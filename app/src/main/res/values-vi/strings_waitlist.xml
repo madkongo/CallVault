@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">Cuộc gọi đang chờ bạn quyết định</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">Đang hiện %1$d trên %2$d cuộc gọi</item>
+        <item quantity="other">Đang hiện %1$d trên %2$d cuộc gọi</item>
+    </plurals>
+    <string name="waitlist_explain_keep">Nếu bạn không trả lời, mỗi cuộc gọi được giữ lại sau khi kết thúc %1$s. Bạn có thể đổi điều này trong Cài đặt.</string>
+    <string name="waitlist_explain_delete">Nếu bạn không trả lời, mỗi cuộc gọi bị xoá sau lần hỏi đầu tiên %1$s, trừ khi có gắn sao, đánh dấu, thẻ, ghi chú hoặc bản chép lời. Bạn có thể đổi điều này trong Cài đặt.</string>
+    <string name="waitlist_explain_waits">Các cuộc gọi bạn không trả lời sẽ chờ ở đây cho đến khi bạn quyết định. Bạn có thể đổi điều này trong Cài đặt.</string>
+    <string name="waitlist_explain_frozen">Sao lưu và dọn dẹp đang tạm dừng vì không đọc được danh sách liên hệ cần bỏ qua. Không có gì được giữ hay xoá cho đến khi bạn quyết định.</string>
+    <string name="waitlist_search_hint">Tìm tên hoặc số</string>
+    <string name="waitlist_filter_no_contact">Không có trong danh bạ</string>
+    <string name="waitlist_sort_newest">Mới nhất trước</string>
+    <string name="waitlist_sort_oldest">Cũ nhất trước</string>
+    <string name="waitlist_sort_longest">Dài nhất trước</string>
+    <string name="waitlist_sort_shortest">Ngắn nhất trước</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">Quyết định sau %1$d phút</item>
+        <item quantity="other">Quyết định sau %1$d phút</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">Quyết định sau %1$d giờ</item>
+        <item quantity="other">Quyết định sau %1$d giờ</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">Quyết định sau %1$d ngày</item>
+        <item quantity="other">Quyết định sau %1$d ngày</item>
+    </plurals>
+    <string name="waitlist_left_soon">Sắp quyết định</string>
+    <string name="waitlist_left_waits">Chờ bạn quyết định</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">Giữ %1$d</item>
+        <item quantity="other">Giữ %1$d</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">Xoá %1$d</item>
+        <item quantity="other">Xoá %1$d</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">Giữ %1$d đang hiện</item>
+        <item quantity="other">Giữ %1$d đang hiện</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">Xoá %1$d đang hiện</item>
+        <item quantity="other">Xoá %1$d đang hiện</item>
+    </plurals>
+    <string name="waitlist_kept_starred">Đã gắn sao</string>
+    <string name="waitlist_kept_marked">Đã đánh dấu</string>
+    <string name="waitlist_kept_tagged">Có thẻ</string>
+    <string name="waitlist_kept_noted">Có ghi chú</string>
+    <string name="waitlist_kept_transcribed">Đã chép lời</string>
+    <string name="waitlist_kept_unreadable">Không kiểm tra được sao hoặc thẻ</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d cuộc gọi có sao, đánh dấu, thẻ, ghi chú hoặc bản chép lời được bỏ qua và giữ lại.</item>
+        <item quantity="other">%1$d cuộc gọi có sao, đánh dấu, thẻ, ghi chú hoặc bản chép lời được bỏ qua và giữ lại.</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">Trong đó có %1$d cuộc gọi có sao, đánh dấu, thẻ, ghi chú hoặc bản chép lời. Chúng cũng sẽ bị xoá.</item>
+        <item quantity="other">Trong đó có %1$d cuộc gọi có sao, đánh dấu, thẻ, ghi chú hoặc bản chép lời. Chúng cũng sẽ bị xoá.</item>
+    </plurals>
+    <string name="waitlist_no_match">Không có cuộc gọi đang chờ nào khớp.</string>
+</resources>

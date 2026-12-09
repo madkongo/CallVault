@@ -26,10 +26,6 @@
     <string name="after_call_undo_too_late">Trop tard pour annuler : cet appel est en cours de suppression.</string>
     <string name="waiting_answer_label">En attente de votre réponse</string>
     <string name="waiting_answer_label_not_backed_up">En attente de votre réponse · pas de sauvegarde tant que vous n’avez pas décidé</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$d appel attend votre réponse</item>
-        <item quantity="other">%1$d appels attendent votre réponse</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="one">Supprimer %1$d enregistrement ?</item>
         <item quantity="other">Supprimer %1$d enregistrements ?</item>

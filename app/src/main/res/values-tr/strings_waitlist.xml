@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">Kararınızı bekleyen aramalar</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">%2$d aramadan %1$d tanesi gösteriliyor</item>
+        <item quantity="other">%2$d aramadan %1$d tanesi gösteriliyor</item>
+    </plurals>
+    <string name="waitlist_explain_keep">Yanıt vermezseniz her arama, bittikten %1$s sonra saklanır. Bunu Ayarlar’dan değiştirebilirsiniz.</string>
+    <string name="waitlist_explain_delete">Yanıt vermezseniz her arama, ilk sorulduktan %1$s sonra silinir; yıldızlı, işaretli, etiketli, notlu veya yazıya dökülmüş olanlar hariç. Bunu Ayarlar’dan değiştirebilirsiniz.</string>
+    <string name="waitlist_explain_waits">Yanıtlamadığınız aramalar siz karar verene kadar burada bekler. Bunu Ayarlar’dan değiştirebilirsiniz.</string>
+    <string name="waitlist_explain_frozen">Atlanacak kişiler listeniz okunamadığı için yedekleme ve temizlik duraklatıldı. Siz karar verene kadar hiçbir şey saklanmaz veya silinmez.</string>
+    <string name="waitlist_search_hint">Ad veya numara ara</string>
+    <string name="waitlist_filter_no_contact">Kişi değil</string>
+    <string name="waitlist_sort_newest">Önce en yeni</string>
+    <string name="waitlist_sort_oldest">Önce en eski</string>
+    <string name="waitlist_sort_longest">Önce en uzun</string>
+    <string name="waitlist_sort_shortest">Önce en kısa</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">%1$d dk içinde karar</item>
+        <item quantity="other">%1$d dk içinde karar</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">%1$d sa içinde karar</item>
+        <item quantity="other">%1$d sa içinde karar</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">%1$d gün içinde karar</item>
+        <item quantity="other">%1$d gün içinde karar</item>
+    </plurals>
+    <string name="waitlist_left_soon">Yakında karar</string>
+    <string name="waitlist_left_waits">Siz karar verene kadar bekler</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">%1$d tanesini sakla</item>
+        <item quantity="other">%1$d tanesini sakla</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">%1$d tanesini sil</item>
+        <item quantity="other">%1$d tanesini sil</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">Gösterilen %1$d tanesini sakla</item>
+        <item quantity="other">Gösterilen %1$d tanesini sakla</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">Gösterilen %1$d tanesini sil</item>
+        <item quantity="other">Gösterilen %1$d tanesini sil</item>
+    </plurals>
+    <string name="waitlist_kept_starred">Yıldızlı</string>
+    <string name="waitlist_kept_marked">İşaretli</string>
+    <string name="waitlist_kept_tagged">Etiketli</string>
+    <string name="waitlist_kept_noted">Notu var</string>
+    <string name="waitlist_kept_transcribed">Yazıya döküldü</string>
+    <string name="waitlist_kept_unreadable">Yıldızı veya etiketleri kontrol edilemedi</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">Yıldızlı, işaretli, etiketli, notlu veya yazıya dökülmüş %1$d arama dışarıda bırakılır ve saklanır.</item>
+        <item quantity="other">Yıldızlı, işaretli, etiketli, notlu veya yazıya dökülmüş %1$d arama dışarıda bırakılır ve saklanır.</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">Buna yıldızlı, işaretli, etiketli, notlu veya yazıya dökülmüş %1$d arama dahil. Onlar da silinecek.</item>
+        <item quantity="other">Buna yıldızlı, işaretli, etiketli, notlu veya yazıya dökülmüş %1$d arama dahil. Onlar da silinecek.</item>
+    </plurals>
+    <string name="waitlist_no_match">Eşleşen bekleyen arama yok.</string>
+</resources>

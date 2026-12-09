@@ -26,14 +26,6 @@
     <string name="after_call_undo_too_late">فات أوان التراجع: هذه المكالمة قيد الحذف.</string>
     <string name="waiting_answer_label">في انتظار إجابتك</string>
     <string name="waiting_answer_label_not_backed_up">في انتظار إجابتك · لا تُنسخ احتياطيًا إلى أن تقرر</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="zero">%1$d مكالمة في انتظار إجابتك</item>
-        <item quantity="one">مكالمة واحدة في انتظار إجابتك</item>
-        <item quantity="two">مكالمتان في انتظار إجابتك</item>
-        <item quantity="few">%1$d مكالمات في انتظار إجابتك</item>
-        <item quantity="many">%1$d مكالمة في انتظار إجابتك</item>
-        <item quantity="other">%1$d مكالمة في انتظار إجابتك</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="zero">حذف %1$d تسجيل؟</item>
         <item quantity="one">حذف تسجيل واحد؟</item>

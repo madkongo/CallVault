@@ -26,10 +26,6 @@
     <string name="after_call_undo_too_late">Troppo tardi per annullare: questa chiamata è in fase di eliminazione.</string>
     <string name="waiting_answer_label">In attesa della tua risposta</string>
     <string name="waiting_answer_label_not_backed_up">In attesa della tua risposta · nessun backup finché non decidi</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$d chiamata è in attesa della tua risposta</item>
-        <item quantity="other">%1$d chiamate sono in attesa della tua risposta</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="one">Eliminare %1$d registrazione?</item>
         <item quantity="other">Eliminare %1$d registrazioni?</item>

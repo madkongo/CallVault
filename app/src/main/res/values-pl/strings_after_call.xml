@@ -26,12 +26,6 @@
     <string name="after_call_undo_too_late">Za późno na cofnięcie: ta rozmowa jest usuwana.</string>
     <string name="waiting_answer_label">Czeka na Twoją odpowiedź</string>
     <string name="waiting_answer_label_not_backed_up">Czeka na Twoją odpowiedź · brak kopii, dopóki nie zdecydujesz</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$d rozmowa czeka na Twoją odpowiedź</item>
-        <item quantity="few">%1$d rozmowy czekają na Twoją odpowiedź</item>
-        <item quantity="many">%1$d rozmów czeka na Twoją odpowiedź</item>
-        <item quantity="other">%1$d rozmowy czeka na Twoją odpowiedź</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="one">Usunąć %1$d nagranie?</item>
         <item quantity="few">Usunąć %1$d nagrania?</item>

@@ -26,10 +26,6 @@
     <string name="after_call_undo_too_late">Zu spät zum Rückgängigmachen: Dieser Anruf wird gerade gelöscht.</string>
     <string name="waiting_answer_label">Wartet auf deine Antwort</string>
     <string name="waiting_answer_label_not_backed_up">Wartet auf deine Antwort · wird erst gesichert, wenn du entscheidest</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$d Anruf wartet auf deine Antwort</item>
-        <item quantity="other">%1$d Anrufe warten auf deine Antwort</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="one">%1$d Aufnahme löschen?</item>
         <item quantity="other">%1$d Aufnahmen löschen?</item>

@@ -26,10 +26,6 @@
     <string name="after_call_undo_too_late">Πολύ αργά για αναίρεση: αυτή η κλήση διαγράφεται.</string>
     <string name="waiting_answer_label">Αναμονή για την απάντησή σας</string>
     <string name="waiting_answer_label_not_backed_up">Αναμονή για την απάντησή σας · χωρίς αντίγραφο ασφαλείας μέχρι να αποφασίσετε</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$d κλήση περιμένει την απάντησή σας</item>
-        <item quantity="other">%1$d κλήσεις περιμένουν την απάντησή σας</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="one">Διαγραφή %1$d ηχογράφησης;</item>
         <item quantity="other">Διαγραφή %1$d ηχογραφήσεων;</item>

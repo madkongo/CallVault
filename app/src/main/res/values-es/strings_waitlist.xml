@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">Llamadas esperando tu decisión</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">%1$d de %2$d llamada mostrada</item>
+        <item quantity="other">%1$d de %2$d llamadas mostradas</item>
+    </plurals>
+    <string name="waitlist_explain_keep">Si no respondes, cada llamada se conserva %1$s después de terminar. Puedes cambiarlo en Ajustes.</string>
+    <string name="waitlist_explain_delete">Si no respondes, cada llamada se elimina %1$s después de la primera pregunta, salvo que tenga estrella, marca, etiqueta, nota o transcripción. Puedes cambiarlo en Ajustes.</string>
+    <string name="waitlist_explain_waits">Las llamadas que no respondas esperan aquí hasta que decidas. Puedes cambiarlo en Ajustes.</string>
+    <string name="waitlist_explain_frozen">La copia de seguridad y la limpieza están en pausa porque no se pudo leer tu lista de contactos a omitir. No se conserva ni se elimina nada hasta que decidas.</string>
+    <string name="waitlist_search_hint">Buscar nombre o número</string>
+    <string name="waitlist_filter_no_contact">Sin contacto</string>
+    <string name="waitlist_sort_newest">Más recientes primero</string>
+    <string name="waitlist_sort_oldest">Más antiguas primero</string>
+    <string name="waitlist_sort_longest">Más largas primero</string>
+    <string name="waitlist_sort_shortest">Más cortas primero</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">Se decide en %1$d min</item>
+        <item quantity="other">Se decide en %1$d min</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">Se decide en %1$d h</item>
+        <item quantity="other">Se decide en %1$d h</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">Se decide en %1$d día</item>
+        <item quantity="other">Se decide en %1$d días</item>
+    </plurals>
+    <string name="waitlist_left_soon">Se decide pronto</string>
+    <string name="waitlist_left_waits">Espera tu decisión</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">Conservar %1$d</item>
+        <item quantity="other">Conservar %1$d</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">Eliminar %1$d</item>
+        <item quantity="other">Eliminar %1$d</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">Conservar %1$d mostrada</item>
+        <item quantity="other">Conservar %1$d mostradas</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">Eliminar %1$d mostrada</item>
+        <item quantity="other">Eliminar %1$d mostradas</item>
+    </plurals>
+    <string name="waitlist_kept_starred">Con estrella</string>
+    <string name="waitlist_kept_marked">Marcada</string>
+    <string name="waitlist_kept_tagged">Etiquetada</string>
+    <string name="waitlist_kept_noted">Tiene una nota</string>
+    <string name="waitlist_kept_transcribed">Transcrita</string>
+    <string name="waitlist_kept_unreadable">No se pudo comprobar su estrella o etiquetas</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d llamada con estrella, marca, etiqueta, nota o transcripción se excluye y se conserva.</item>
+        <item quantity="other">%1$d llamadas con estrella, marca, etiqueta, nota o transcripción se excluyen y se conservan.</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">Incluye %1$d llamada con estrella, marca, etiqueta, nota o transcripción. También se eliminará.</item>
+        <item quantity="other">Incluye %1$d llamadas con estrella, marca, etiqueta, nota o transcripción. También se eliminarán.</item>
+    </plurals>
+    <string name="waitlist_no_match">Ninguna llamada en espera coincide.</string>
+</resources>

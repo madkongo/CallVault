@@ -140,7 +140,7 @@ internal fun AfterCallBackupRow() {
     }
 }
 
-/** "Also ask when I open CallVault": opt-in (GitHub #94). The list itself is [AfterCallWaitingDialog]. */
+/** "Also ask when I open CallVault": opt-in (GitHub #94). The screen itself is [WaitlistScreen]. */
 @Composable
 internal fun AfterCallOnOpenRow() {
     val context = LocalContext.current

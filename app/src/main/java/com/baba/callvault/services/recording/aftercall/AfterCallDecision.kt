@@ -167,7 +167,7 @@ object AfterCallDecision {
         return result == KeepResult.KEPT
     }
 
-    private fun toast(context: Context, text: Int) {
+    internal fun toast(context: Context, text: Int) {
         val app = context.applicationContext
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             android.widget.Toast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show()

@@ -287,18 +287,17 @@ object AfterCallPolicy {
     }
 
     /** Why the waiting-calls list is, or is not, shown when the app opens. The order is the order the conditions are checked in. */
-    enum class OnOpen { SHOW, OFF, WIZARD, KEYGUARD, CALL, OVERLAY, NONE, SESSION, DESTINATION }
-
-    /** A session is a cold launch or a return after this long in the background; the folder picker or a permission screen is not one. */
-    const val NEW_SESSION_BACKGROUND_MS = 30_000L
+    enum class OnOpen { SHOW, OFF, WIZARD, KEYGUARD, CALL, OVERLAY, NONE, DESTINATION }
 
     /**
-     * Whether the app's start shows the list of waiting calls (GitHub #94). All nine conditions must hold; the first that fails is the
-     * reason, which is logged once per session. The app lock is not a parameter: the list is drawn only inside the unlocked app.
+     * Whether an entry into the app shows the list of waiting calls (GitHub #94). Which starts are entries is decided by
+     * [com.baba.callvault.ui.screens.WaitlistOnOpen] (every return from the background, owner 2026-12-09; the old 30 s "session" rule
+     * hid it on every quick return). All eight conditions must hold; the first that fails is the reason, which is logged. The app lock
+     * is not a parameter: the entry waits for the unlock.
      */
     fun shouldShowWaitingOnOpen(
         askOnOpen: Boolean, modeIsAsk: Boolean, wizardDone: Boolean, keyguardLocked: Boolean, callInProgress: Boolean,
-        overlayShowing: Boolean, waitingCount: Int, newSession: Boolean, launchHasDestination: Boolean,
+        overlayShowing: Boolean, waitingCount: Int, launchHasDestination: Boolean,
     ): OnOpen = when {
         !askOnOpen || !modeIsAsk -> OnOpen.OFF
         !wizardDone -> OnOpen.WIZARD
@@ -306,13 +305,9 @@ object AfterCallPolicy {
         callInProgress -> OnOpen.CALL
         overlayShowing -> OnOpen.OVERLAY
         waitingCount <= 0 -> OnOpen.NONE
-        !newSession -> OnOpen.SESSION
         launchHasDestination -> OnOpen.DESTINATION
         else -> OnOpen.SHOW
     }
-
-    /** A new session: a fresh creation, or [backgroundMs] (elapsedRealtime) of at least [NEW_SESSION_BACKGROUND_MS]. Unknown (< 0) is not new. */
-    fun isNewSession(createdFresh: Boolean, backgroundMs: Long): Boolean = createdFresh || backgroundMs >= NEW_SESSION_BACKGROUND_MS
 
     /** "m:ss", or "h:mm:ss" from an hour up; null when the length is unknown (≤ 0), so the title omits it. */
     fun formatDuration(durationMs: Long): String? {

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">আপনার সিদ্ধান্তের অপেক্ষায় থাকা কল</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">%2$dটি কলের মধ্যে %1$dটি দেখানো হচ্ছে</item>
+        <item quantity="other">%2$dটি কলের মধ্যে %1$dটি দেখানো হচ্ছে</item>
+    </plurals>
+    <string name="waitlist_explain_keep">আপনি উত্তর না দিলে, প্রতিটি কল শেষ হওয়ার %1$s পরে রাখা হয়। সেটিংসে এটি বদলাতে পারেন।</string>
+    <string name="waitlist_explain_delete">আপনি উত্তর না দিলে, প্রথমবার জিজ্ঞেস করার %1$s পরে প্রতিটি কল মুছে ফেলা হয়, যদি না তাতে তারা, চিহ্ন, ট্যাগ, নোট বা ট্রান্সক্রিপ্ট থাকে। সেটিংসে এটি বদলাতে পারেন।</string>
+    <string name="waitlist_explain_waits">যে কলের উত্তর দেননি সেগুলো আপনি সিদ্ধান্ত না নেওয়া পর্যন্ত এখানে অপেক্ষা করে। সেটিংসে এটি বদলাতে পারেন।</string>
+    <string name="waitlist_explain_frozen">বাদ দেওয়ার পরিচিতির তালিকা পড়া যায়নি বলে ব্যাকআপ ও পরিষ্কার করা থেমে আছে। আপনি সিদ্ধান্ত না নেওয়া পর্যন্ত কিছু রাখা বা মোছা হবে না।</string>
+    <string name="waitlist_search_hint">নাম বা নম্বর খুঁজুন</string>
+    <string name="waitlist_filter_no_contact">পরিচিতি নয়</string>
+    <string name="waitlist_sort_newest">নতুনগুলো আগে</string>
+    <string name="waitlist_sort_oldest">পুরোনোগুলো আগে</string>
+    <string name="waitlist_sort_longest">দীর্ঘগুলো আগে</string>
+    <string name="waitlist_sort_shortest">ছোটগুলো আগে</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">%1$d মিনিটে সিদ্ধান্ত</item>
+        <item quantity="other">%1$d মিনিটে সিদ্ধান্ত</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">%1$d ঘণ্টায় সিদ্ধান্ত</item>
+        <item quantity="other">%1$d ঘণ্টায় সিদ্ধান্ত</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">%1$d দিনে সিদ্ধান্ত</item>
+        <item quantity="other">%1$d দিনে সিদ্ধান্ত</item>
+    </plurals>
+    <string name="waitlist_left_soon">শীঘ্রই সিদ্ধান্ত</string>
+    <string name="waitlist_left_waits">আপনার সিদ্ধান্তের অপেক্ষায়</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">%1$dটি রাখুন</item>
+        <item quantity="other">%1$dটি রাখুন</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">%1$dটি মুছুন</item>
+        <item quantity="other">%1$dটি মুছুন</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">দেখানো %1$dটি রাখুন</item>
+        <item quantity="other">দেখানো %1$dটি রাখুন</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">দেখানো %1$dটি মুছুন</item>
+        <item quantity="other">দেখানো %1$dটি মুছুন</item>
+    </plurals>
+    <string name="waitlist_kept_starred">তারা দেওয়া</string>
+    <string name="waitlist_kept_marked">চিহ্নিত</string>
+    <string name="waitlist_kept_tagged">ট্যাগ করা</string>
+    <string name="waitlist_kept_noted">নোট আছে</string>
+    <string name="waitlist_kept_transcribed">ট্রান্সক্রাইব করা</string>
+    <string name="waitlist_kept_unreadable">তারা বা ট্যাগ যাচাই করা যায়নি</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">তারা, চিহ্ন, ট্যাগ, নোট বা ট্রান্সক্রিপ্টসহ %1$dটি কল বাদ রেখে রাখা হবে।</item>
+        <item quantity="other">তারা, চিহ্ন, ট্যাগ, নোট বা ট্রান্সক্রিপ্টসহ %1$dটি কল বাদ রেখে রাখা হবে।</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">এর মধ্যে তারা, চিহ্ন, ট্যাগ, নোট বা ট্রান্সক্রিপ্টসহ %1$dটি কল আছে। সেগুলোও মুছে যাবে।</item>
+        <item quantity="other">এর মধ্যে তারা, চিহ্ন, ট্যাগ, নোট বা ট্রান্সক্রিপ্টসহ %1$dটি কল আছে। সেগুলোও মুছে যাবে।</item>
+    </plurals>
+    <string name="waitlist_no_match">অপেক্ষমাণ কোনো কল মেলেনি।</string>
+</resources>

@@ -26,10 +26,6 @@
     <string name="after_call_undo_too_late">來不及撤消：這段通話正在刪除中。</string>
     <string name="waiting_answer_label">等待你的回答</string>
     <string name="waiting_answer_label_not_backed_up">等待你的回答 · 在你決定之前不會備份</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$d 通通話正在等待你的回答</item>
-        <item quantity="other">%1$d 通通話正在等待你的回答</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="one">要刪除 %1$d 段錄音嗎？</item>
         <item quantity="other">要刪除 %1$d 段錄音嗎？</item>

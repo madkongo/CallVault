@@ -26,10 +26,6 @@
     <string name="after_call_undo_too_late">Geri almak için çok geç: bu arama siliniyor.</string>
     <string name="waiting_answer_label">Yanıtınız bekleniyor</string>
     <string name="waiting_answer_label_not_backed_up">Yanıtınız bekleniyor · siz karar verene kadar yedeklenmez</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$d arama yanıtınızı bekliyor</item>
-        <item quantity="other">%1$d arama yanıtınızı bekliyor</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="one">%1$d kayıt silinsin mi?</item>
         <item quantity="other">%1$d kayıt silinsin mi?</item>

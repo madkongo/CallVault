@@ -26,12 +26,6 @@
     <string name="after_call_undo_too_late">Слишком поздно отменять: этот звонок удаляется.</string>
     <string name="waiting_answer_label">Ждёт вашего ответа</string>
     <string name="waiting_answer_label_not_backed_up">Ждёт вашего ответа · резервной копии не будет, пока вы не решите</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$d звонок ждёт вашего ответа</item>
-        <item quantity="few">%1$d звонка ждут вашего ответа</item>
-        <item quantity="many">%1$d звонков ждут вашего ответа</item>
-        <item quantity="other">%1$d звонка ждут вашего ответа</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="one">Удалить %1$d запись?</item>
         <item quantity="few">Удалить %1$d записи?</item>
