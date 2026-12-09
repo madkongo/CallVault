@@ -11,10 +11,12 @@ package com.baba.callvault.integrations.adb
 import android.content.Context
 import com.baba.callvault.utils.SetupLog
 import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.ShellArg
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SetupLines
 import io.github.muntashirakon.adb.AdbStream
+import java.util.concurrent.atomic.AtomicReference
 
 /** The bounded `pm grant` read, moved out of [AdbShell] unchanged (BabApps #554 needed the room). */
 internal object GrantRead {
@@ -28,10 +30,10 @@ internal object GrantRead {
      */
     fun bounded(context: Context): String {
         val sink = StringBuffer()
-        val streamRef = java.util.concurrent.atomic.AtomicReference<AdbStream?>()
-        val t = Thread {
+        val streamRef: AtomicReference<AdbStream?> = AtomicReference(null)
+        val t: Thread = Thread {
             runCatching {
-                val s = AdbShell.openShell(context, "pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS")
+                val s = AdbShell.openShell(context, "pm grant ${ShellArg.quote(context.packageName)} android.permission.WRITE_SECURE_SETTINGS")
                 streamRef.set(s)
                 s.use { ShellOutputRead.readInto(it.openInputStream(), sink) }
             }.onFailure { SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.GRANT_FAILED, Arg.failure(it))) }

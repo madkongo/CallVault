@@ -190,7 +190,7 @@ internal object ThreadNames {
         "cv-wd-read",
         "cv-wd-records",
         "cv-wd-watch",
-        "cv-wifi-approve",
+        "cv-wifi-trust",
         "cv-wifi-join-watch",
         "cv-backup-check",
         "cv-repair-folder-check",

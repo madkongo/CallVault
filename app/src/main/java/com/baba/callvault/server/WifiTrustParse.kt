@@ -82,7 +82,7 @@ object WifiTrustParse {
     private fun adbWifiSection(dump: String?): String? {
         if (dump == null) return null
         var from = 0
-        while (true) {
+        while (from < dump.length) { // from only grows, so the search ends at the end of the dump
             val at = dump.indexOf("adb_wifi", from)
             if (at < 0) return null
             val after = dump.substring(at + "adb_wifi".length).trimStart(' ', '\t')
@@ -94,6 +94,7 @@ object WifiTrustParse {
             }
             from = at + 1
         }
+        return null
     }
 
     /**

@@ -189,8 +189,7 @@ internal fun WifiNetworkAutoApproveToggle() {
     // N2-077: 2.5.1 switched this off on a move to Shizuku and left a mark; say so, never switch it on for the user.
     var marked by rememberSaveable { mutableStateOf(prefs.isModeMarked(WIFI_APPROVE_ID)) }
     val showMarkHint = supported && WifiApproveMarkHint.shows(switchOn = on, marked = marked, shizukuMode = shizukuMode)
-    // BabApps #554: in standalone it only matters with "Keep recording off Wi-Fi" on; greyed with S-2 otherwise.
-    val offlineOff = !shizukuMode && !prefs.isOfflineRecordingEnabled()
+    val offlineOff = !shizukuMode && !prefs.isOfflineRecordingEnabled() // BabApps #554: needs offline recording; else greyed, S-2
     var turnedOff by rememberSaveable { mutableStateOf(prefs.wifiTrustExplicit() == false) }
     SettingsToggleRow(
         icon = Icons.Filled.Wifi,
@@ -684,11 +683,9 @@ internal fun OfflineRecordingToggle() {
         infoExtra = if (look.checked) stringResource(rebootNote(prefs.isWifiNetworkAutoApproveEnabled())) else null,
     )
 
-    // Stated up front, and only to the people it applies to. The listener does not survive a reboot
-    // and cannot be re-armed until the phone associates with Wi-Fi once — four escapes were tested
-    // and every one is shut in AOSP, so this is a platform limit and not a gap we are going to close.
-    // Left unsaid it looks like an oversight the first time a call after a reboot is missed; said
-    // here it is a known condition with a ten-second fix.
+    // Stated up front, and only to the people it applies to (BabApps #554): S-1 with Wi-Fi trust on, S-2 without it,
+    // when the listener cannot be re-armed after a reboot until the phone joins Wi-Fi once (an AOSP limit). Left
+    // unsaid, the first call missed after a reboot looks like an oversight; said, it is a known condition.
     if (look.checked) {
         SettingsExplanation(stringResource(rebootNote(prefs.isWifiNetworkAutoApproveEnabled())))
     }
@@ -798,6 +795,5 @@ internal fun KeepPairedToggle() {
     }
 }
 
-/** BabApps #554 (b): S-1 when "Trust each Wi-Fi you join" is effectively on, S-2 when it is off. */
-private fun rebootNote(trustOn: Boolean): Int =
+private fun rebootNote(trustOn: Boolean): Int = // BabApps #554 (b): S-1 when trust is effectively on, S-2 when off
     if (trustOn) R.string.settings_offline_recording_reboot_note else R.string.settings_offline_recording_reboot_note_no_trust

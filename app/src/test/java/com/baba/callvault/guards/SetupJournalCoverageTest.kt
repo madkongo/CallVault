@@ -34,7 +34,9 @@ class SetupJournalCoverageTest {
                 listOf("CP_SEARCHING", "CP_SEARCHING_RESUMING", "CP_SEARCHING_FROM_LAST_GOOD", "CP_NO_PORT", "CP_CONNECT_PORT"),
             ),
             "a grant succeeds" to Step("integrations/adb/AdbShell.kt", listOf("GRANTED", "HEAL_OK")),
-            "a grant is refused or does not land" to Step("integrations/adb/AdbShell.kt", listOf("GRANT_BLOCKED", "GRANT_SAID_NOTHING", "GRANT_FAILED", "HEAL_FAILED")),
+            "a grant is refused or does not land" to Step("integrations/adb/AdbShell.kt", listOf("GRANT_BLOCKED", "GRANT_SAID_NOTHING", "HEAL_FAILED")),
+            // BabApps #554 moved the bounded `pm grant` read, and its failure line, into GrantRead.kt unchanged.
+            "the grant read fails" to Step("integrations/adb/GrantRead.kt", listOf("GRANT_FAILED")),
             "the Wireless debugging screen is opened" to Step("system/SystemIntentHelpers.kt", listOf("OPEN_WD_LAUNCHED", "OPEN_WD_FAILED")),
             "the boot service connects" to Step("services/boot/AdbConnectionService.kt", listOf("BOOT_SVC_CONNECTED")),
             "the boot broadcast completes" to Step("services/boot/BootReceiver.kt", listOf("BOOT_RECV_COMPLETED")),

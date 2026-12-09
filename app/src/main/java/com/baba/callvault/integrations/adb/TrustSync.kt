@@ -75,6 +75,11 @@ internal object TrustSync {
 
     /** The app's own write, marked as ours before it is made (the switch observer must not take it for the user's). */
     fun ownWrite(context: Context, value: Int): Boolean {
+        // Auto Blocker can strike between the run's gate and this write (N2-113): no write while it blocks, and say so.
+        if (AutoBlocker.isBlocking(context)) {
+            timeline(context, SafeLine.of(TrustLines.TW_SYNC, Arg.code(SyncEnd.AUTO_BLOCKER), Arg.count(value)))
+            return false
+        }
         AdbShell.markOwnWirelessDebuggingWritePending(value)
         val r = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, value.toString(), WritePlan.APP_ONLY)
         if (r.written) AdbShell.confirmOwnWirelessDebuggingWrite(value) else AdbShell.unmarkOwnWirelessDebuggingWrite(value)

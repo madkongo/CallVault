@@ -288,17 +288,22 @@ object WirelessDebuggingApproval {
             else -> null
         }
 
-    private fun callAllow(identity: WifiIdentity, alwaysAllow: Boolean): NetworkApproval {
+    /** The `adb` system service as an IAdbManager proxy; null when there is no such service (BabApps #554 reads it too). */
+    fun adbManager(): Any? {
         val binder = Class.forName("android.os.ServiceManager")
             .getMethod("getService", String::class.java)
             .invoke(null, "adb")
         if (binder == null) {
             AppLogger.w(TAG, "No adb system service")
-            return NetworkApproval.UNSUPPORTED
+            return null
         }
-        val adbManager = Class.forName("android.debug.IAdbManager\$Stub")
+        return Class.forName("android.debug.IAdbManager\$Stub")
             .getMethod("asInterface", Class.forName("android.os.IBinder"))
-            .invoke(null, binder) ?: return NetworkApproval.UNSUPPORTED
+            .invoke(null, binder)
+    }
+
+    private fun callAllow(identity: WifiIdentity, alwaysAllow: Boolean): NetworkApproval {
+        val adbManager = adbManager() ?: return NetworkApproval.UNSUPPORTED
         val method = adbManager.javaClass.methods
             .filter { it.name == "allowWirelessDebugging" }
             .firstOrNull { argumentsFor(it.parameterCount, identity, alwaysAllow) != null }

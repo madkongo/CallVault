@@ -9,7 +9,12 @@
 package com.baba.callvault.services.recording
 
 import android.content.Context
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.LogKeyed
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.TrustLines
 
 /**
  * BabApps #554 (c) C3: one loud notice per recorder outage. The first event of an outage (the R1 three-minute alert, a SEEN
@@ -97,12 +102,10 @@ class OutageNoticeLedger(private val store: Store) {
 object OutageMissNotice {
     fun miss(context: Context, kind: OutageNoticeLedger.Kind, report: (quiet: Boolean) -> Unit) {
         val (act, state) = runCatching { OutageNoticeLedger.of(context).onEvent(kind, System.currentTimeMillis()) }
+            .onFailure { AppLogger.w("CV:OutageLedger", "ledger unreadable, the miss alerts: ${it.javaClass.simpleName}") }
             .getOrElse { OutageNoticeLedger.Act.ALERT to null } // the ledger unreadable: the louder side, never a lost notice
-        val line = com.baba.callvault.utils.safelog.SafeLine.of(
-            com.baba.callvault.utils.safelog.templates.TrustLines.OUTAGE_NOTICE, com.baba.callvault.utils.safelog.Arg.code(act),
-            com.baba.callvault.utils.safelog.Arg.count(state?.seen ?: 0), com.baba.callvault.utils.safelog.Arg.count(state?.possible ?: 0),
-        )
-        runCatching { com.baba.callvault.system.diagnostics.CallEndLog.record(context, line) }
+        val line = SafeLine.of(TrustLines.OUTAGE_NOTICE, Arg.code(act), Arg.count(state?.seen ?: 0), Arg.count(state?.possible ?: 0))
+        runCatching { CallEndLog.record(context, line) }
         report(act == OutageNoticeLedger.Act.FOLD)
     }
 }

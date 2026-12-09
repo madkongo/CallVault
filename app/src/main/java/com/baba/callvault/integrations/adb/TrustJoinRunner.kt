@@ -120,8 +120,8 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
     private fun logSnapshot(s: TrustSnapshot) = ports.log(
         SafeLine.of(
             TrustLines.TW_SNAPSHOT, Arg.code(Tri.of(s.trusted)), Arg.code(Tri.of(s.served)),
-            s.wdSetting?.let { Arg.count(it) } ?: Arg.code(Tri.UNKNOWN), Arg.code(Tri.of(s.reconnectMode)),
-            s.apiShape?.let { Arg.count(it) } ?: Arg.code(Tri.UNKNOWN), s.entries?.let { Arg.count(it) } ?: Arg.code(Tri.UNKNOWN),
+            // -1 = not read: a typed count in every position, so no 8-digit value can reach the line (G12-B2).
+            Arg.count(s.wdSetting ?: -1), Arg.code(Tri.of(s.reconnectMode)), Arg.count(s.apiShape ?: -1), Arg.count(s.entries ?: -1),
             Arg.count(s.siblings.size), Arg.count(s.savedNearby.size), Arg.code(Tri.of(s.nearbyReadable)),
         ),
     )

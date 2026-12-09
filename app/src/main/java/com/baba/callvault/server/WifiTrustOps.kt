@@ -155,10 +155,8 @@ class WifiTrustOps(private val shell: Shell = Shell.REAL) {
         override fun sleep(ms: Long) = Thread.sleep(ms)
         override fun adbdListensOnTcp(): Boolean = WirelessDebuggingApproval.adbdListensOnTcp()
 
-        private fun adbManager(): Any? = runCatching {
-            val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "adb") ?: return null
-            Class.forName("android.debug.IAdbManager\$Stub").getMethod("asInterface", Class.forName("android.os.IBinder")).invoke(null, binder)
-        }.getOrNull()
+        private fun adbManager(): Any? = runCatching { WirelessDebuggingApproval.adbManager() }
+            .onFailure { AppLogger.w(TAG, "IAdbManager lookup failed: ${FailureChain.describe(it)}") }.getOrNull()
 
         private fun adbManagerCall(name: String): Any? = runCatching {
             val m = adbManager() ?: return null
