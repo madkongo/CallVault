@@ -499,7 +499,7 @@
     <string name="settings_needs_newer_android">需要 Android %1$s 或更高版本——此手机运行的是 Android %2$s。</string>
     <string name="settings_offline_recording_desc">需先在 Wi-Fi 下设置一次，重启后再设置一次；之后使用移动数据或没有网络时也能录音。需要开启 USB 调试。</string>
     <string name="settings_offline_recording_label">无 Wi-Fi 时继续录音</string>
-    <string name="settings_offline_recording_reboot_note">重启后，此功能会停止工作，直到手机连接一次 Wi-Fi 网络。任何网络都可以，也不需要联网——几秒钟即可。需要时 CallVault 会提醒你。</string>
+    <string name="settings_offline_recording_reboot_note">手机重启后，只有当手机连接到 Android 允许无线调试的 Wi-Fi 网络时，此功能才会再次生效。不需要联网。CallVault 运行期间会把你加入的每个 Wi-Fi 添加到该列表，让你常用的网络随时可用。如果需要你操作，CallVault 会告诉你。</string>
     <string name="settings_pair_again_hint">如果 Android 忘记了 CallVault 的配对，请使用此项。你的录音和设置保持不变。开启“无 Wi-Fi 时继续录音”可防止配对过期。</string>
     <string name="settings_pair_again_label">重新配对</string>
     <string name="settings_pair_again_value">将 CallVault 与无线调试重新配对</string>
@@ -597,7 +597,7 @@
     <string name="settings_voip_ignore_contacts_label">应用通话也跳过已忽略的联系人</string>
     <string name="settings_voip_recording_description">同时录制在 WhatsApp、Signal、Telegram 等应用中进行的通话。部分应用会阻止录音，而这只有在通话进行时才能得知。</string>
     <string name="settings_voip_recording_label">录制应用通话</string>
-    <string name="settings_wd_auto_approve_description">手机连接到 WLAN 网络时，CallVault 会自行回答 Android 的“要在此网络上允许无线调试吗？”，录音无需等你点按。录音程序运行时有效。只有已与此手机配对的设备才能连接。</string>
+    <string name="settings_wd_auto_approve_description">把手机加入的每个 Wi-Fi 网络添加到 Android 允许无线调试的网络列表，这样重启后录音会自动恢复。只有已与此手机配对的设备才能连接。在某些手机上，Android 随后会在开启期间自动在这些网络上运行无线调试，并把任何同名网络视为已允许。Android 会一直保留该列表，直到你在开发者选项中使用 “撤消 USB 调试授权”，这也会取消 CallVault 的配对。</string>
     <string name="settings_wd_auto_approve_description_shizuku">录音程序运行时手机连接到 WLAN 网络，CallVault 会把该网络加入 Android 的无线调试可信网络，这样重启后 Shizuku 可以在该网络上启动，Android 不会再问“要在此网络上允许无线调试吗？”。如果无线调试原本是关闭的，之后会再次关闭。只有已与此手机配对的设备才能连接。</string>
     <string name="settings_wd_mode_label">无线调试</string>
     <string name="settings_wd_mode_when_needed">仅在需要时</string>
@@ -611,7 +611,7 @@
     <string name="settings_wd_never_off_description">CallVault 不会关闭无线调试，因此调试端口会在你的 WLAN 网络上保持开放。录音程序需要时，CallVault 仍可能开启它。仅限内置模式。</string>
     <string name="settings_wd_left_on_by_setting">无线调试已开启。由于此设置，CallVault 让它保持开启。</string>
     <string name="settings_wd_left_on_by_user">无线调试已开启。是你开启的，因此 CallVault 让它保持开启。</string>
-    <string name="settings_wd_auto_approve_label">自动允许新的 WLAN 网络</string>
+    <string name="settings_wd_auto_approve_label">信任你加入的每个 Wi-Fi</string>
     <string name="settings_wd_disable_when_idle">空闲时关闭无线调试</string>
     <string name="settings_wd_disable_when_idle_description">录音服务连接后即关闭无线调试；仅在需要时短暂重新启用。</string>
     <string name="settings_wd_enforce_description">如果在 CallVault 没有其他连接方式时关闭无线调试，它会重新开启，以便继续录音。关闭此项后，你的开关会保持关闭，通知会提示录音已暂停。</string>

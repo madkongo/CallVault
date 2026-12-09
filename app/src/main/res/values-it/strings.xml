@@ -501,7 +501,7 @@
     <string name="settings_needs_newer_android">Richiede Android %1$s o successivo: questo telefono usa Android %2$s.</string>
     <string name="settings_offline_recording_desc">Configuralo una volta in Wi-Fi, e di nuovo dopo un riavvio; dopo, le chiamate vengono registrate con i dati mobili o senza rete. Richiede il debug USB attivo.</string>
     <string name="settings_offline_recording_label">Continua a registrare senza Wi-Fi</string>
-    <string name="settings_offline_recording_reboot_note">Dopo un riavvio smette di funzionare finché il telefono non si collega una volta a una rete Wi-Fi. Va bene qualsiasi rete e non serve internet: bastano pochi secondi. CallVault ti avviserà quando servirà.</string>
+    <string name="settings_offline_recording_reboot_note">Dopo il riavvio del telefono, questo funziona di nuovo solo quando il telefono è su una rete Wi-Fi in cui Android consente il debug wireless. Non serve internet. CallVault aggiunge a quell\'elenco ogni Wi-Fi a cui ti colleghi mentre è in esecuzione, così le tue reti abituali sono pronte. CallVault ti avvisa se devi fare qualcosa.</string>
     <string name="settings_pair_again_hint">Usalo se Android ha dimenticato l\'associazione di CallVault. Registrazioni e impostazioni restano invariate. Attivare «Continua a registrare senza Wi-Fi» evita che l\'associazione scada.</string>
     <string name="settings_pair_again_label">Associa di nuovo</string>
     <string name="settings_pair_again_value">Associa CallVault al debug wireless</string>
@@ -600,7 +600,7 @@
     <string name="settings_voip_ignore_contacts_label">Salta i contatti ignorati nelle chiamate delle app</string>
     <string name="settings_voip_recording_description">Registra anche le chiamate fatte in app come WhatsApp, Signal e Telegram. Alcune app bloccano la registrazione, e non è possibile saperlo prima che la chiamata sia in corso.</string>
     <string name="settings_voip_recording_label">Registra le chiamate delle app</string>
-    <string name="settings_wd_auto_approve_description">Quando il telefono si collega a una rete Wi-Fi, CallVault risponde da solo alla domanda di Android «Consentire il debug wireless su questa rete?», così la registrazione non aspetta il tuo tocco. Funziona finché il registratore è attivo. Possono connettersi solo i dispositivi già associati a questo telefono.</string>
+    <string name="settings_wd_auto_approve_description">Aggiunge ogni rete Wi-Fi a cui si collega il telefono all\'elenco di Android delle reti in cui il debug wireless è consentito, così la registrazione riparte da sola dopo un riavvio. Possono connettersi solo i dispositivi già associati a questo telefono. Su alcuni telefoni, Android esegue poi il debug wireless da solo su quelle reti finché è attivo e considera consentita qualsiasi rete con lo stesso nome. Android conserva l\'elenco finché non usi «Revoca autorizzazioni di debug USB» in «Opzioni sviluppatore», che dissocia anche CallVault.</string>
     <string name="settings_wd_auto_approve_description_shizuku">Quando il telefono si collega a una rete Wi-Fi mentre il registratore è attivo, CallVault la aggiunge alle reti attendibili di Android per il debug wireless, così dopo un riavvio Shizuku può avviarsi lì senza che Android chieda «Consentire il debug wireless su questa rete?». Se il debug wireless era disattivato, viene poi disattivato di nuovo. Possono connettersi solo i dispositivi già associati a questo telefono.</string>
     <string name="settings_wd_mode_label">Debug wireless</string>
     <string name="settings_wd_mode_when_needed">Solo quando serve</string>
@@ -614,7 +614,7 @@
     <string name="settings_wd_never_off_description">CallVault non disattiverà il debug wireless, quindi la porta di debug resta aperta sulla tua rete Wi-Fi. CallVault può comunque attivarlo quando il registratore ne ha bisogno. Solo in modalità integrata.</string>
     <string name="settings_wd_left_on_by_setting">Il debug wireless è attivo. CallVault lo lascia attivo per questa impostazione.</string>
     <string name="settings_wd_left_on_by_user">Il debug wireless è attivo. L\'hai attivato tu, quindi CallVault lo lascia attivo.</string>
-    <string name="settings_wd_auto_approve_label">Approva automaticamente le nuove reti Wi-Fi</string>
+    <string name="settings_wd_auto_approve_label">Considera attendibile ogni Wi-Fi a cui ti colleghi</string>
     <string name="settings_wd_disable_when_idle">Disattiva il Debug wireless quando inattivo</string>
     <string name="settings_wd_disable_when_idle_description">Disattiva il Debug wireless una volta che il servizio di registrazione è connesso; viene riattivato brevemente solo quando necessario.</string>
     <string name="settings_wd_enforce_description">Se disattivi il debug wireless quando CallVault non ha altri accessi, lo riattiva perché le chiamate continuino a essere registrate. Se questa opzione è disattivata, il tuo interruttore resta spento e la notifica indica che la registrazione è in pausa.</string>

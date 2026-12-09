@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">Після перезавантаження телефону це знову працює, лише коли телефон перебуває в мережі Wi-Fi, де Android дозволяє бездротове налагодження. Коли Android уперше запитає «Дозволити бездротове налагодження в цій мережі?», позначте «Завжди дозволяти в цій мережі». Увімкніть «Довіряти кожній мережі Wi-Fi, до якої ви підключаєтеся», щоб CallVault зробив це за вас.</string>
+    <string name="settings_wd_auto_approve_off_note">Уже додані мережі залишаються в списку Android. Видаляє їх лише пункт «Скасувати дозволи налагодження USB» у розділі «Параметри розробника», і він також розриває з’єднання з CallVault.</string>
+    <string name="readiness_restart_title">Запис вимкнено після перезавантаження</string>
+    <string name="readiness_restart_text">Запис без Wi-Fi потрібно налаштувати знову після перезавантаження. Підключіться до мережі Wi-Fi, якою ви вже користувалися. Інтернет не потрібен.</string>
+    <string name="readiness_until_wifi_title">Запис вимкнено до підключення до Wi-Fi</string>
+    <string name="readiness_until_wifi_text">Рекордер зупинився і може знову запуститися лише через Wi-Fi. Підключіться до мережі Wi-Fi, якою ви вже користувалися. Інтернет не потрібен.</string>
+    <string name="readiness_wifi_card_body">Дзвінки не записуються. 1. Підключіться до мережі Wi-Fi, якою ви вже користувалися. Точка доступу іншого телефона теж підійде; точка доступу цього телефона — ні. 2. Якщо Android запитає «Дозволити бездротове налагодження в цій мережі?», позначте «Завжди дозволяти в цій мережі» і натисніть «Дозволити». Запис знову запуститься сам протягом хвилини.</string>
+    <string name="readiness_action_wifi_settings">Налаштування Wi-Fi</string>
+    <string name="recording_error_start_failed_no_wifi">Цей дзвінок не записується. Рекордер зупинено, і він може знову запуститися лише через Wi-Fi.</string>
+    <string name="recording_error_start_failed_allow_wifi">Цей дзвінок не записується. Android не дозволив бездротове налагодження в цій мережі Wi-Fi. Натисніть «Дозволити цю мережу Wi-Fi» у сповіщенні CallVault.</string>
+    <string name="outage_app_calls_missed">Пропущено дзвінків у застосунках: %1$d, останній о %2$s.</string>
+    <string name="outage_app_call_missed_text">Дзвінок у застосунку о %1$s не записано, бо рекордер зупинено. %2$s</string>
+    <string name="readiness_allow_wifi_title">Дозвольте цю мережу Wi-Fi, щоб почати запис</string>
+    <string name="readiness_allow_wifi_text">Android не дозволив бездротове налагодження в цій мережі Wi-Fi, тому рекордер не може запуститися. Натисніть «Дозволити цю мережу Wi-Fi», потім позначте «Завжди дозволяти в цій мережі» і натисніть «Дозволити».</string>
+    <string name="readiness_action_allow_wifi">Дозволити цю мережу Wi-Fi</string>
+    <string name="readiness_action_open_wireless_debugging">Відкрити бездротове налагодження</string>
+    <string name="readiness_allow_wifi_card_body">Дзвінки не записуються. 1. Натисніть «Дозволити цю мережу Wi-Fi». 2. Android запитає «Дозволити бездротове налагодження в цій мережі?»: позначте «Завжди дозволяти в цій мережі» і натисніть «Дозволити». Якщо Android не запитує, натисніть «Відкрити бездротове налагодження» і ввімкніть його; з’явиться те саме запитання. Це не запитання «Дозволити налагодження USB?», у якому показано ключ RSA комп’ютера: дозволяйте його лише для власного комп’ютера.</string>
+    <string name="onboarding_offline_trust_sentence">Після перезавантаження запис знову запускається в будь-якій мережі Wi-Fi, до якої цей телефон підключався, поки працював CallVault.</string>
+    <string name="outage_calls_may_have_been_missed">Дзвінки могли бути пропущені, поки рекордер був зупинений.</string>
+</resources>

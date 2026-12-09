@@ -525,7 +525,7 @@
     <string name="settings_needs_newer_android">Wymaga Androida %1$s lub nowszego — ten telefon ma Androida %2$s.</string>
     <string name="settings_offline_recording_desc">Skonfiguruj raz przez Wi-Fi i ponownie po restarcie; potem połączenia nagrywają się na danych komórkowych lub bez sieci. Wymaga włączonego debugowania USB.</string>
     <string name="settings_offline_recording_label">Nagrywaj także bez Wi-Fi</string>
-    <string name="settings_offline_recording_reboot_note">Po ponownym uruchomieniu przestaje to działać, dopóki telefon raz nie połączy się z siecią Wi-Fi. Wystarczy dowolna sieć i nie trzeba internetu — kilka sekund wystarczy. CallVault powiadomi, gdy będzie to potrzebne.</string>
+    <string name="settings_offline_recording_reboot_note">Po ponownym uruchomieniu telefonu to działa znowu dopiero wtedy, gdy telefon jest w sieci Wi-Fi, w której Android zezwala na debugowanie bezprzewodowe. Internet nie jest potrzebny. CallVault dodaje do tej listy każdą sieć Wi-Fi, z którą się łączysz, gdy działa, więc Twoje zwykłe sieci są gotowe. CallVault powiadomi Cię, jeśli trzeba coś zrobić.</string>
     <string name="settings_pair_again_hint">Użyj, jeśli Android zapomniał parowanie CallVault. Nagrania i ustawienia pozostaną bez zmian. Włączenie opcji „Nagrywaj także bez Wi-Fi” zapobiega wygaśnięciu parowania.</string>
     <string name="settings_pair_again_label">Sparuj ponownie</string>
     <string name="settings_pair_again_value">Sparuj CallVault z debugowaniem bezprzewodowym</string>
@@ -623,7 +623,7 @@
     <string name="settings_voip_ignore_contacts_label">Pomijaj ignorowane kontakty w połączeniach w aplikacjach</string>
     <string name="settings_voip_recording_description">Nagrywa także rozmowy prowadzone w aplikacjach takich jak WhatsApp, Signal i Telegram. Niektóre aplikacje blokują nagrywanie, a dowiesz się o tym dopiero w trakcie rozmowy.</string>
     <string name="settings_voip_recording_label">Nagrywaj połączenia w aplikacjach</string>
-    <string name="settings_wd_auto_approve_description">Gdy telefon łączy się z siecią Wi-Fi, CallVault sam odpowiada na pytanie Androida „Zezwolić na debugowanie bezprzewodowe w tej sieci?”, więc nagrywanie nie czeka na Twoje dotknięcie. Działa, gdy rejestrator jest uruchomiony. Połączyć mogą się tylko urządzenia już sparowane z tym telefonem.</string>
+    <string name="settings_wd_auto_approve_description">Dodaje każdą sieć Wi-Fi, z którą łączy się telefon, do listy sieci Androida, w których debugowanie bezprzewodowe jest dozwolone, dzięki czemu nagrywanie po ponownym uruchomieniu rusza samo. Połączyć mogą się tylko urządzenia już sparowane z tym telefonem. Na niektórych telefonach Android uruchamia wtedy debugowanie bezprzewodowe samodzielnie w tych sieciach, dopóki jest włączone, i traktuje każdą sieć o tej samej nazwie jako dozwoloną. Android zachowuje listę, dopóki nie użyjesz opcji „Cofnij uprawnienia do debugowania USB” w „Opcje programisty”, co także rozparowuje CallVault.</string>
     <string name="settings_wd_auto_approve_description_shizuku">Gdy telefon łączy się z siecią Wi-Fi, a rejestrator jest uruchomiony, CallVault dodaje ją do zaufanych sieci Androida dla debugowania bezprzewodowego, więc po ponownym uruchomieniu Shizuku może tam wystartować bez pytania Androida „Zezwolić na debugowanie bezprzewodowe w tej sieci?”. Jeśli debugowanie bezprzewodowe było wyłączone, zostaje potem ponownie wyłączone. Połączyć mogą się tylko urządzenia już sparowane z tym telefonem.</string>
     <string name="settings_wd_mode_label">Debugowanie bezprzewodowe</string>
     <string name="settings_wd_mode_when_needed">Tylko gdy potrzebne</string>
@@ -637,7 +637,7 @@
     <string name="settings_wd_never_off_description">CallVault nie wyłączy debugowania bezprzewodowego, więc port debugowania pozostaje otwarty w Twojej sieci Wi-Fi. CallVault może je jednak włączyć, gdy potrzebuje go rejestrator. Tylko w trybie wbudowanym.</string>
     <string name="settings_wd_left_on_by_setting">Debugowanie bezprzewodowe jest włączone. CallVault zostawia je włączone z powodu tego ustawienia.</string>
     <string name="settings_wd_left_on_by_user">Debugowanie bezprzewodowe jest włączone. Zostało włączone przez Ciebie, więc CallVault zostawia je włączone.</string>
-    <string name="settings_wd_auto_approve_label">Automatycznie zatwierdzaj nowe sieci Wi-Fi</string>
+    <string name="settings_wd_auto_approve_label">Ufaj każdej sieci Wi-Fi, do której się łączysz</string>
     <string name="settings_wd_disable_when_idle">Wyłączaj Debugowanie bezprzewodowe w stanie bezczynności</string>
     <string name="settings_wd_disable_when_idle_description">Wyłączaj Debugowanie bezprzewodowe po połączeniu usługi nagrywania; włączane na krótko tylko w razie potrzeby.</string>
     <string name="settings_wd_enforce_description">Jeśli wyłączysz debugowanie bezprzewodowe, gdy CallVault nie ma innego dostępu, włączy je ponownie, aby połączenia dalej były nagrywane. Gdy ta opcja jest wyłączona, Twój przełącznik pozostaje wyłączony, a powiadomienie informuje, że nagrywanie jest wstrzymane.</string>

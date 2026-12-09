@@ -504,7 +504,7 @@
     <string name="settings_needs_newer_android">Requer Android %1$s ou mais recente — este telefone usa Android %2$s.</string>
     <string name="settings_offline_recording_desc">Configure uma vez pelo Wi-Fi e de novo após reiniciar; depois disso, as chamadas são gravadas com dados móveis ou sem rede. Precisa da depuração USB ativada.</string>
     <string name="settings_offline_recording_label">Continuar gravando sem Wi-Fi</string>
-    <string name="settings_offline_recording_reboot_note">Depois de reiniciar, isso para de funcionar até o telefone entrar uma vez em uma rede Wi-Fi. Qualquer rede serve e não precisa de internet — alguns segundos bastam. O CallVault avisa quando for necessário.</string>
+    <string name="settings_offline_recording_reboot_note">Depois que o telefone reinicia, isso só volta a funcionar quando o telefone está em uma rede Wi-Fi em que o Android permite a depuração por Wi-Fi. Não precisa de internet. O CallVault adiciona a essa lista cada Wi-Fi em que você entra enquanto ele está em execução, para que suas redes habituais fiquem prontas. O CallVault avisa se você precisar fazer algo.</string>
     <string name="settings_pair_again_hint">Use se o Android esqueceu o pareamento do CallVault. Suas gravações e configurações continuam como estão. Ativar “Continuar gravando sem Wi-Fi” impede que o pareamento expire.</string>
     <string name="settings_pair_again_label">Parear de novo</string>
     <string name="settings_pair_again_value">Parear o CallVault com a depuração por Wi-Fi</string>
@@ -602,7 +602,7 @@
     <string name="settings_voip_ignore_contacts_label">Aplicar contatos ignorados às chamadas de apps</string>
     <string name="settings_voip_recording_description">Grave também as chamadas feitas em apps como WhatsApp, Signal e Telegram. Alguns apps bloqueiam a gravação, e isso não tem como ser sabido antes de a chamada começar.</string>
     <string name="settings_voip_recording_label">Gravar chamadas de apps</string>
-    <string name="settings_wd_auto_approve_description">Quando o telefone se conecta a uma rede Wi-Fi, o CallVault responde sozinho à pergunta do Android \"Permitir a depuração por Wi-Fi nesta rede?\", para a gravação não esperar seu toque. Funciona enquanto o gravador está em execução. Só dispositivos já pareados com este telefone podem se conectar.</string>
+    <string name="settings_wd_auto_approve_description">Adiciona cada rede Wi-Fi em que o telefone entra à lista de redes do Android em que a depuração por Wi-Fi é permitida, para que a gravação volte sozinha depois de uma reinicialização. Só dispositivos já pareados com este telefone podem se conectar. Em alguns telefones, o Android passa a executar a depuração por Wi-Fi sozinho nessas redes enquanto ela estiver ativada e trata qualquer rede com o mesmo nome como permitida. O Android mantém a lista até você usar \"Revogar autorizações de depuração USB\" em \"Opções do desenvolvedor\", o que também desfaz o pareamento do CallVault.</string>
     <string name="settings_wd_auto_approve_description_shizuku">Quando o telefone se conecta a uma rede Wi-Fi com o gravador em execução, o CallVault a adiciona às redes confiáveis do Android para depuração por Wi-Fi, para que depois de reiniciar o Shizuku possa iniciar nela sem o Android perguntar \"Permitir a depuração por Wi-Fi nesta rede?\". Se a depuração por Wi-Fi estava desativada, ela é desativada de novo em seguida. Só dispositivos já pareados com este telefone podem se conectar.</string>
     <string name="settings_wd_mode_label">Depuração por Wi-Fi</string>
     <string name="settings_wd_mode_when_needed">Só quando necessário</string>
@@ -616,7 +616,7 @@
     <string name="settings_wd_never_off_description">O CallVault não vai desativar a depuração por Wi-Fi, então a porta de depuração fica aberta na sua rede Wi-Fi. O CallVault ainda pode ativá-la quando o gravador precisar. Só no modo integrado.</string>
     <string name="settings_wd_left_on_by_setting">A depuração por Wi-Fi está ativada. O CallVault a mantém ativada por causa desta configuração.</string>
     <string name="settings_wd_left_on_by_user">A depuração por Wi-Fi está ativada. Você a ativou, então o CallVault a mantém ativada.</string>
-    <string name="settings_wd_auto_approve_label">Aprovar novas redes Wi-Fi automaticamente</string>
+    <string name="settings_wd_auto_approve_label">Confiar em cada Wi-Fi em que você entrar</string>
     <string name="settings_wd_disable_when_idle">Desligar a Depuração sem fio quando ocioso</string>
     <string name="settings_wd_disable_when_idle_description">Desativa a Depuração sem fio assim que o serviço de gravação estiver conectado; ela é reativada por pouco tempo, apenas quando necessário.</string>
     <string name="settings_wd_enforce_description">Se você desativar a depuração por Wi-Fi quando o CallVault não tiver outro acesso, ele a ativa de novo para as chamadas continuarem sendo gravadas. Com esta opção desativada, seu interruptor fica desligado e a notificação avisa que a gravação está pausada.</string>

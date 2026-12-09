@@ -847,7 +847,7 @@
     <string name="notif_drive_backup_reason_error">bir hata onu durdurdu (%1$s)</string>
     <string name="notif_drive_backup_reason_copies">Google Drive kopyaları kabul etmiyor</string>
     <string name="notif_health_recorder_text_shizuku">Shizuku yeniden çalışana kadar aramalar kaydedilmeyecek. Yeniden başlatma onu durdurur, bu yüzden telefon yeniden başladıktan sonra bir kez başlatılması gerekir.</string>
-    <string name="settings_offline_recording_reboot_note">Yeniden başlatmadan sonra, telefon bir Wi-Fi ağına bir kez katılana kadar bu çalışmaz. Herhangi bir ağ olur ve internet gerekmez — birkaç saniye yeterli. Bunun ne zaman gerektiğini CallVault size söyler.</string>
+    <string name="settings_offline_recording_reboot_note">Telefon yeniden başladıktan sonra bu özellik, ancak telefon Android\'in kablosuz hata ayıklamaya izin verdiği bir Wi-Fi ağındayken yeniden çalışır. İnternet gerekmez. CallVault, çalışırken bağlandığın her Wi-Fi\'yi bu listeye ekler; böylece sık kullandığın ağlar hazır olur. Yapman gereken bir şey olursa CallVault sana söyler.</string>
     <string name="general_stop">Durdur</string>
     <string name="settings_search_hint">Ayarlarda ara</string>
     <string name="settings_search_no_matches">Eşleşme yok</string>
@@ -917,8 +917,8 @@
     <string name="usb_debugging_off_keep">Açık tut</string>
     <string name="settings_wd_enforce_label">Kayıt için Kablosuz hata ayıklamayı açık tut</string>
     <string name="settings_wd_enforce_description">CallVault’un içeri girmesine başka bir yol yokken Kablosuz hata ayıklamayı kapatırsanız, aramaların kaydedilmesi için onu yeniden açar. Bu kapalıyken anahtarınız kapalı kalır ve bildirim kaydın duraklatıldığını söyler.</string>
-    <string name="settings_wd_auto_approve_label">Yeni Wi-Fi ağlarını otomatik onayla</string>
-    <string name="settings_wd_auto_approve_description">Telefon bir Wi-Fi ağına katıldığında CallVault, Android’in “Bu ağda kablosuz hata ayıklamaya izin verilsin mi?” sorusunu kendisi yanıtlar, böylece kayıt dokunmanızı beklemez. Kaydedici çalışırken işler. Yalnızca bu telefonla zaten eşleştirilmiş cihazlar bağlanabilir.</string>
+    <string name="settings_wd_auto_approve_label">Bağlandığın her Wi-Fi\'ye güven</string>
+    <string name="settings_wd_auto_approve_description">Telefonun bağlandığı her Wi-Fi ağını Android\'in kablosuz hata ayıklamaya izin verilen ağlar listesine ekler; böylece kayıt, yeniden başlatmadan sonra kendiliğinden yeniden başlar. Yalnızca bu telefonla zaten eşlenmiş cihazlar bağlanabilir. Bazı telefonlarda Android, açık olduğu sürece bu ağlarda kablosuz hata ayıklamayı kendisi çalıştırır ve aynı ada sahip her ağı izinli sayar. Android, sen Geliştirici seçeneklerinde \"USB hata ayıklama yetkilerini iptal et\" seçeneğini kullanana kadar listeyi tutar; bu işlem CallVault eşlemesini de kaldırır.</string>
     <string name="settings_wd_auto_approve_description_shizuku">Kaydedici çalışırken telefon bir Wi-Fi ağına katıldığında CallVault bu ağı Android’in kablosuz hata ayıklama için güvenilir ağlarına ekler; böylece yeniden başlatmadan sonra Shizuku, Android “Bu ağda kablosuz hata ayıklamaya izin verilsin mi?” diye sormadan orada başlayabilir. Kablosuz hata ayıklama kapalıysa ardından yeniden kapatılır. Yalnızca bu telefonla zaten eşleştirilmiş cihazlar bağlanabilir.</string>
     <string name="settings_wd_mode_label">Kablosuz hata ayıklama</string>
     <string name="settings_wd_mode_when_needed">Yalnızca gerektiğinde</string>
