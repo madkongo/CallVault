@@ -123,7 +123,7 @@ class JoinToggleMarker(context: Context) {
         val prior = priorToStore(isPending(), priorEnabledByUs(), priorEnabledByUs)
         val e = prefs.edit().putBoolean(KEY_PENDING, true).putBoolean(KEY_PRIOR_OURS, prior).putLong(KEY_BEGAN_AT, nowMs)
             .putLong(KEY_STARTED_AT, nowMs).remove(KEY_UNREADABLE).remove(KEY_CHANGE_SEEN).remove(KEY_WATCH_GAP).remove(KEY_UNREADABLE_STATE)
-            .putInt(KEY_RESTORE_TO, if (restoreTo == 0) 0 else 1)
+            .putInt(KEY_RESTORE_TO, if (restoreTo == 0) 0 else 1).remove(KEY_WAIT_SINCE).remove(KEY_WAIT_BOOT).remove(KEY_ZERO_FAIL_SAID)
         if (trustKey != null) e.putString(KEY_TRUST, trustKey) else e.remove(KEY_TRUST)
         return e.commit()
     }
@@ -137,14 +137,25 @@ class JoinToggleMarker(context: Context) {
     /** BabApps #554: what the recovery puts the switch back to: 1 for the 143 toggle, 0 for the R5r sync (approve, 1, then 0). */
     fun restoreTo(): Int = prefs.getInt(KEY_RESTORE_TO, 1)
 
-    /** BabApps #554: a recovery whose recorder did not answer started waiting at this elapsed time (ticks, not a blocking wait). */
-    fun recoveryWaitSince(): Long? = prefs.getLong(KEY_WAIT_SINCE, -1L).takeIf { it >= 0L }
+    /**
+     * BabApps #554: a recovery whose recorder did not answer started waiting at this elapsed time, in this boot (ticks, not a
+     * blocking wait). Always read with its boot count: an elapsed stamp of another boot is meaningless (M-2).
+     */
+    fun recoveryWait(): Pair<Long, Int>? {
+        val at = prefs.getLong(KEY_WAIT_SINCE, -1L).takeIf { it >= 0L } ?: return null
+        return at to prefs.getInt(KEY_WAIT_BOOT, Int.MIN_VALUE)
+    }
 
-    fun noteRecoveryWait(elapsed: Long): Boolean = prefs.edit().putLong(KEY_WAIT_SINCE, elapsed).commit()
+    fun noteRecoveryWait(elapsedMs: Long, boot: Int): Boolean = prefs.edit().putLong(KEY_WAIT_SINCE, elapsedMs).putInt(KEY_WAIT_BOOT, boot).commit()
+
+    /** BabApps #554 sf L4: the recovery's failed 0 is said once per marker, not at every tick. */
+    fun zeroFailSaid(): Boolean = prefs.getBoolean(KEY_ZERO_FAIL_SAID, false)
+
+    fun noteZeroFailSaid(): Boolean = prefs.edit().putBoolean(KEY_ZERO_FAIL_SAID, true).commit()
 
     fun clear(): Boolean = prefs.edit().remove(KEY_PENDING).remove(KEY_PRIOR_OURS).remove(KEY_BEGAN_AT)
         .remove(KEY_STARTED_AT).remove(KEY_UNREADABLE).remove(KEY_CHANGE_SEEN).remove(KEY_WATCH_GAP).remove(KEY_UNREADABLE_STATE)
-        .remove(KEY_TRUST).remove(KEY_RESTORE_TO).remove(KEY_WAIT_SINCE).commit()
+        .remove(KEY_TRUST).remove(KEY_RESTORE_TO).remove(KEY_WAIT_SINCE).remove(KEY_WAIT_BOOT).remove(KEY_ZERO_FAIL_SAID).commit()
 
     companion object {
         fun treatsAsUsers(pending: Boolean, priorEnabledByUs: Boolean): Boolean = pending && !priorEnabledByUs
@@ -167,7 +178,9 @@ class JoinToggleMarker(context: Context) {
         private const val KEY_PRIOR_OURS = "prior_enabled_by_us"
         private const val KEY_TRUST = "trust_key"
         private const val KEY_RESTORE_TO = "restore_to"
-        private const val KEY_WAIT_SINCE = "recovery_wait_since"
+        private const val KEY_WAIT_SINCE = "recovery_wait_elapsed"
+        private const val KEY_WAIT_BOOT = "recovery_wait_boot"
+        private const val KEY_ZERO_FAIL_SAID = "recovery_zero_fail_said"
     }
 }
 

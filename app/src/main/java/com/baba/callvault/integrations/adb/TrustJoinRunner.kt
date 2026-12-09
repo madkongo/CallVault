@@ -22,37 +22,28 @@ import com.baba.callvault.utils.safelog.templates.TrustLines
  *
  * Steps R0-R10 as the design names them, each with one always-on line. What it keeps between runs is in memory only: the
  * access points to retry at the leave (never persisted, never logged), the access point last seen (for roams), and the per-boot
- * facts ("sync does not work here", the list-full line). [run] and [leave] are serialised; call them off the main thread.
+ * facts ("sync does not work here" and the tries per network, in [TrustJoinPorts.memo] so an OEM kill keeps them; the list-full
+ * line). [run] and [leave] run on ONE worker thread only ([TrustJoinWiring]): no monitor is held across a run (H-1), so the
+ * network callbacks' [isRoam] and [forgetHeld] never wait on a run's binder calls; they touch one atomic only.
  */
-class TrustJoinRunner(private val ports: TrustJoinPorts) {
+class TrustJoinRunner(private val ports: TrustJoinPorts, private val held: HeldAccessPoint = HeldAccessPoint()) {
 
-    private class Kept(val entry: TrustEntry)
+    private class Kept(val entry: TrustEntry, val leaveTries: Int = 0)
 
     /** Access points to allow at the leave (R10), by address; each is tried there once and dropped. */
-    private val kept = LinkedHashMap<String, Kept>()
-    private var heldBssid: String? = null
+    private val kept = LinkedHashMap<String, Kept>() // the worker's own; [keptSize] is what other threads read
+    @Volatile private var keptSize = 0
     private var boot = Int.MIN_VALUE
-    private var hiddenServerThisBoot = false
     private var listFullSaid = false
 
-    @Synchronized
-    fun keptCount(): Int = kept.size
+    fun keptCount(): Int = keptSize
 
-    /** A capabilities callback's access point: true for a readable one that differs from the one held (a roam). The first is held only. */
-    @Synchronized
-    fun isRoam(bssid: String?): Boolean {
-        val b = bssid?.lowercase()?.takeIf { com.baba.callvault.server.WifiTrustParse.isBssid(it) && it != PLACEHOLDER } ?: return false
-        val before = heldBssid
-        heldBssid = b
-        return before != null && before != b
-    }
+    fun isRoam(bssid: String?): Boolean = held.roamFrom(bssid) != null
 
     /** Wi-Fi was lost: the next access point seen is a join's, not a roam. */
-    @Synchronized
-    fun forgetHeld() { heldBssid = null }
+    fun forgetHeld() = held.forget()
 
-    /** One run (R0-R9). Null when R0 refused (the reason is logged). */
-    @Synchronized
+    /** One run (R0-R9). Null when R0 refused (the reason is logged). The worker thread only. */
     fun run(trigger: TrustTrigger): TrustOutcome? {
         ports.log(SafeLine.of(TrustLines.TW_RUN, Arg.code(trigger)))
         newBootCheck()
@@ -60,11 +51,15 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
         val snap = ports.snapshot() ?: run { ports.log(SafeLine.of(TrustLines.TW_GATE, Arg.code(TrustGate.RECORDER_PING))); return null }
         logSnapshot(snap)
         val current = snap.current ?: return end(TrustOutcome.NO_WIFI_IDENTITY, null)
-        heldBssid = current.bssid
+        held.hold(current.bssid)
         var budget = MAX_ALLOWS_PER_RUN - 1 // one is kept for the current network (R6)
         budget -= neighbours(snap, TrustStep.SIBLINGS, budget)
         neighbours(snap, TrustStep.SAVED_NEARBY, budget)
         if (snap.trusted == true) return end(TrustOutcome.ALREADY_TRUSTED, current)
+        // R4's fallback (M-5): the keystore could not be read, and CallVault itself saw this network verified before.
+        if (snap.trusted == null && ports.approvedByUs(current)) return end(TrustOutcome.ALREADY_TRUSTED, current)
+        // An unverified network gets its actions (R5-R8) at most twice per boot, never in a loop (M-5): each R8 kicks Wi-Fi peers.
+        if (ports.memo().tries(boot, current.bssid) >= MAX_TRIES_PER_BOOT) { keep(current); return end(TrustOutcome.TRIED_THIS_BOOT, current) }
         val reconnect = snap.reconnectMode == true || ports.quirkKeptOffWifi()
         return when (snap.wdSetting) {
             0 -> whenOff(current, reconnect)
@@ -76,9 +71,9 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
     /**
      * R10: Wi-Fi was left (or the access point changed). Every kept access point is allowed once, after a fresh identity read drops
      * any that is current now (MEDIUM-7): the current address on 11-16, every entry with the current name on 17. What is left is not
-     * current, so the allow is side-effect free. Returns how many were sent.
+     * current, so the allow is side-effect free. Android's own DISABLE after the loss must have run first (M-4: on 11-16 an allow
+     * while it still serves is ignored); unproven, the entries are kept for ONE later leave, then dropped. Returns how many were sent.
      */
-    @Synchronized
     fun leave(): Int {
         if (kept.isEmpty()) return 0
         val batch = kept.values.map { it.entry }
@@ -87,7 +82,16 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
             ports.log(SafeLine.of(TrustLines.TW_LEAVE_SKIPPED, Arg.code(TrustSkip.NO_ANSWER), Arg.count(batch.size)))
             return 0 // kept for the next leave or run: unknown is never "not current"
         }
+        if (ports.waitDisableProven() != true) {
+            val again = kept.values.filter { it.leaveTries == 0 }
+            kept.clear()
+            again.forEach { kept[it.entry.bssid] = Kept(it.entry, leaveTries = 1) }
+            keptSize = kept.size
+            ports.log(SafeLine.of(TrustLines.TW_LEAVE_SKIPPED, Arg.code(TrustSkip.DISABLE_NOT_PROVEN), Arg.count(batch.size)), warn = true)
+            return 0
+        }
         kept.clear()
+        keptSize = 0
         val (send, dropped) = dropCurrent(batch, id)
         // The ones dropped are current now: a normal run judges them (a roam onto a kept sibling runs R1-R8).
         val reply = if (send.isEmpty()) null else ports.allow(send.take(MAX_ALLOWS_PER_RUN))
@@ -101,7 +105,6 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
         if (b == boot) return
         // Probes are per boot (LOW-5): an OTA may change the API, the keystore and the reconnect behaviour.
         boot = b
-        hiddenServerThisBoot = false
         listFullSaid = false
     }
 
@@ -154,10 +157,17 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
         val (send, dropped) = dropCurrent(all, id)
         val batch = send.take(budget)
         val reply = if (batch.isEmpty()) null else ports.allow(batch)
-        ports.log(SafeLine.of(TrustLines.TW_ALLOW, Arg.code(step), Arg.count(batch.size), Arg.count(reply?.verifiedCount ?: 0), Arg.count(dropped)))
+        logAllow(step, batch.size, reply, dropped)
         batch.zip(reply?.verified.orEmpty()).filter { it.second == true }.forEach { ports.noteTrusted(it.first) }
         return batch.size
     }
+
+    private fun logAllow(step: TrustStep, n: Int, reply: com.baba.callvault.server.TrustAllowReply?, dropped: Int) = ports.log(
+        SafeLine.of(
+            TrustLines.TW_ALLOW, Arg.code(step), Arg.count(n), Arg.count(reply?.verifiedCount ?: 0), Arg.count(reply?.unreadableCount ?: 0),
+            Arg.count(reply?.callFailed ?: 0), Arg.count(dropped),
+        ),
+    )
 
     private fun sayListFull(entries: Int) {
         if (listFullSaid) return
@@ -175,7 +185,7 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
 
     /** WD reads 0: R5 (the built-in approve) or, in reconnect mode, R5r (approve then sync). */
     private fun whenOff(current: TrustEntry, reconnect: Boolean): TrustOutcome {
-        if (hiddenServerThisBoot) {
+        if (ports.memo().hiddenServer(boot)) {
             // Fix (a) for the rest of this boot: the sync did not stop the server here, so the current network waits for the leave.
             keep(current)
             return end(TrustOutcome.DEFERRED_RECONNECT, current)
@@ -196,11 +206,11 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
 
     /** R5r, behind the adbd guard (CRITICAL-1): approve, then 1 then 0 so AdbService's own field follows and DISABLE stops the server. */
     private fun syncOff(current: TrustEntry, allowFirst: Boolean): TrustOutcome {
-        guardRefusal()?.let { keep(current); return end(it, current) }
+        guardRefusal(needListener = false)?.let { keep(current); return end(it, current) }
         val r = ports.syncOff(current, allowFirst)
         ports.log(SafeLine.of(TrustLines.TW_SYNC, Arg.code(r.end), Arg.code(Tri.of(r.trusted))), warn = r.end == SyncEnd.HIDDEN_SERVER)
         if (r.end == SyncEnd.HIDDEN_SERVER) {
-            hiddenServerThisBoot = true
+            ports.memo().noteHiddenServer(boot)
             ports.log(SafeLine.of(TrustLines.TW_HIDDEN_SERVER), warn = true)
             if (r.trusted != true) keep(current)
             return end(TrustOutcome.HIDDEN_SERVER, current)
@@ -209,15 +219,19 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
             r.trusted == true -> end(TrustOutcome.TRUSTED_VERIFIED, current)
             r.end == SyncEnd.SYNCED_OFF || r.end == SyncEnd.SYNC_NOT_NEEDED -> { keep(current); end(TrustOutcome.APPROVED_NOT_IN_LIST, current) }
             r.end == SyncEnd.AUTO_BLOCKER -> { keep(current); end(TrustOutcome.AUTO_BLOCKER, current) }
+            r.end == SyncEnd.ENABLE_GATE -> { keep(current); end(TrustOutcome.ENABLE_GATE, current) }
             else -> { keep(current); end(TrustOutcome.SYNC_NOT_DONE, current) }
         }
     }
 
-    /** WD reads 1: R6 (approve directly, behind the guard), R7 (toggle only when positively served), R8. */
+    /**
+     * WD reads 1: R6 (approve directly, behind USB debugging + adbd only: no loopback listener needed, so it runs with offline
+     * recording off too, H-4 / MEDIUM-8), R7 (toggle only when positively served), R8.
+     */
     private fun whenOn(current: TrustEntry): TrustOutcome {
-        guardRefusal()?.let { keep(current); return end(it, current) }
+        guardRefusal(needListener = false)?.let { keep(current); return end(it, current) }
         val reply = ports.allow(listOf(current))
-        ports.log(SafeLine.of(TrustLines.TW_ALLOW, Arg.code(TrustStep.CURRENT_R6), Arg.count(1), Arg.count(reply?.verifiedCount ?: 0), Arg.count(0)))
+        logAllow(TrustStep.CURRENT_R6, 1, reply, 0)
         if (reply?.verified?.firstOrNull() == true) return end(TrustOutcome.TRUSTED_VERIFIED, current)
         if (reply == null || reply.refused != null) { keep(current); return end(TrustOutcome.ALLOW_FAILED, current) }
         val served = ports.snapshot()?.served
@@ -231,7 +245,7 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
 
     /** R8: the 143 toggle with the allow inserted, only behind every guard (CRITICAL-1, HIGH-1/2, Q6). */
     private fun toggle(current: TrustEntry): TrustOutcome {
-        val refusal = guardRefusal() ?: when {
+        val refusal = guardRefusal(needListener = true) ?: when {
             !ports.appLoopback() -> TrustOutcome.NOT_LOOPBACK
             ports.autoBlocking() -> TrustOutcome.AUTO_BLOCKER
             ports.thirdPartyFresh() -> TrustOutcome.THIRD_PARTY_WD
@@ -247,12 +261,19 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
         }
     }
 
-    /** The shell's guard: USB debugging on (as the shell reads it), adbd running, the loopback listener. Null = may go on. */
-    private fun guardRefusal(): TrustOutcome? {
+    /**
+     * The shell's guard: USB debugging on (as the shell reads it) and adbd running, so a 0 cannot stop adbd (CRITICAL-1). Only R8
+     * ([needListener]) also needs the loopback listener: its 0 kicks the TLS transports. Null = may go on.
+     */
+    private fun guardRefusal(needListener: Boolean): TrustOutcome? {
         val g = ports.adbdGuard() ?: return TrustOutcome.GUARD_UNREADABLE
         return when (g.first) {
             true -> null
-            false -> if (g.second == "NOT_LOOPBACK") TrustOutcome.NOT_LOOPBACK else TrustOutcome.NOT_USB_DEBUGGING
+            false -> when {
+                g.second != NOT_LOOPBACK -> TrustOutcome.NOT_USB_DEBUGGING
+                needListener -> TrustOutcome.NOT_LOOPBACK
+                else -> null // USB debugging and adbd are up; only the listener is missing, which R5r and R6 do not need
+            }
             null -> TrustOutcome.GUARD_UNREADABLE
         }
     }
@@ -260,6 +281,7 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
     private fun keep(entry: TrustEntry) {
         kept.getOrPut(entry.bssid) { Kept(entry) }
         while (kept.size > MAX_KEPT) kept.remove(kept.keys.first())
+        keptSize = kept.size
     }
 
     /** R9: the outcome line (the access point as a salted key only), the stored key, and the run noted for the report header. */
@@ -268,6 +290,7 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
         if (current == null) ports.log(SafeLine.of(TrustLines.TW_OUTCOME_NO_ID, Arg.code(outcome)))
         else ports.log(SafeLine.of(TrustLines.TW_OUTCOME, Arg.code(outcome), Arg.key(current.bssid), Arg.count(kept.size)), warn)
         if (current != null && (outcome.trusted)) ports.noteTrusted(current)
+        if (current != null && outcome in ACTION_UNVERIFIED) ports.memo().noteTry(boot, current.bssid)
         ports.noteRun(outcome)
         return outcome
     }
@@ -282,6 +305,67 @@ class TrustJoinRunner(private val ports: TrustJoinPorts) {
         /** The leave list's own bound: memory only, and a leave sends at most [MAX_ALLOWS_PER_RUN]. */
         private const val MAX_KEPT = 16
 
-        private const val PLACEHOLDER = "02:00:00:00:00:00"
+
+        /** M-5: an unverified network's actions run at most this many times per boot (the first, and one retry). */
+        const val MAX_TRIES_PER_BOOT = 2
+
+        private const val NOT_LOOPBACK = "NOT_LOOPBACK"
+
+        /** Outcomes where an action (R5, R5r, R6, R8) ran and did not verify: they count against [MAX_TRIES_PER_BOOT]. */
+        private val ACTION_UNVERIFIED = setOf(
+            TrustOutcome.APPROVED_NOT_IN_LIST, TrustOutcome.ALLOW_FAILED, TrustOutcome.DISABLE_NOT_PROVEN,
+            TrustOutcome.SYNC_NOT_DONE, TrustOutcome.HIDDEN_SERVER, // a call cutting R8 short (TOGGLE_NOT_DONE) is not the network's fault
+        )
+    }
+}
+
+/**
+ * The access point the phone was last seen on (for roams), shared by the network callbacks and the runner's worker. One atomic:
+ * a callback never waits on a run (H-1).
+ */
+class HeldAccessPoint {
+    private val ref = java.util.concurrent.atomic.AtomicReference<String?>(null)
+
+    /** The one held before when [bssid] is a readable one that differs from it (a roam), else null. The first is held only. */
+    fun roamFrom(bssid: String?): String? {
+        val b = bssid?.lowercase()?.takeIf { com.baba.callvault.server.WifiTrustParse.isBssid(it) && it != PLACEHOLDER } ?: return null
+        return ref.getAndSet(b)?.takeIf { it != b }
+    }
+
+    fun hold(bssid: String) = ref.set(bssid.lowercase())
+
+    fun forget() = ref.set(null)
+
+    private companion object {
+        const val PLACEHOLDER = "02:00:00:00:00:00"
+    }
+}
+
+/**
+ * M-7: the roam and connect triggers at most once per [SPACING_MS] each, and a roam straight back to the access point just left
+ * (band steering, a mesh or MLO link flap) is not a new network. Pure; the wiring passes the clock.
+ */
+class TrustTriggerThrottle {
+    private val lastAt = HashMap<TrustTrigger, Long>()
+    private var lastRoamFrom: String? = null
+    private var lastRoamAt = Long.MIN_VALUE
+
+    @Synchronized
+    fun allow(trigger: TrustTrigger, nowElapsed: Long, from: String? = null, to: String? = null): Boolean {
+        if (trigger == TrustTrigger.ROAM) {
+            val bounce = to != null && to == lastRoamFrom && nowElapsed - lastRoamAt in 0 until SPACING_MS
+            lastRoamFrom = from
+            lastRoamAt = nowElapsed
+            if (bounce) return false
+        }
+        if (trigger != TrustTrigger.ROAM && trigger != TrustTrigger.CONNECT) return true
+        val last = lastAt[trigger]
+        if (last != null && nowElapsed - last in 0 until SPACING_MS) return false
+        lastAt[trigger] = nowElapsed
+        return true
+    }
+
+    companion object {
+        const val SPACING_MS = 30_000L
     }
 }

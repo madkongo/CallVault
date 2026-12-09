@@ -101,6 +101,16 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
      */
     override fun getCertificate(): Certificate = certificate
 
+    /** BabApps #554 M-1: the port of the last connect that succeeded (the loopback tcpip listener, or a Wireless-debugging one). */
+    @Volatile
+    internal var lastConnectedPort: Int? = null
+        private set
+
+    /** The host of that connect; null for [connect] by port alone (the library's own host, loopback). */
+    @Volatile
+    internal var lastConnectedHost: String? = null
+        private set
+
     /** Our own public key (BabApps #434: a TLS connect carrying it is ours, not another tool's). */
     internal fun ownPublicKey(): java.security.PublicKey = certificate.publicKey
 
@@ -117,12 +127,16 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
 
     override fun connect(host: String, port: Int): Boolean {
         OwnAdbTraffic.noteConnect()
-        try { return super.connect(host, port) } finally { OwnAdbTraffic.noteConnect() }
+        lastConnectedPort = null
+        lastConnectedHost = host
+        try { return super.connect(host, port).also { ok -> if (ok) lastConnectedPort = port } } finally { OwnAdbTraffic.noteConnect() }
     }
 
     override fun connect(port: Int): Boolean {
         OwnAdbTraffic.noteConnect()
-        try { return super.connect(port) } finally { OwnAdbTraffic.noteConnect() }
+        lastConnectedPort = null
+        lastConnectedHost = null
+        try { return super.connect(port).also { ok -> if (ok) lastConnectedPort = port } } finally { OwnAdbTraffic.noteConnect() }
     }
 
     override fun openStream(service: Int, vararg args: String): AdbStream =

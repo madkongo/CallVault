@@ -94,7 +94,8 @@ class HomeDownMappingTest {
 
     @Test
     fun `the card uses the notification's own words`() {
-        assertEquals(com.baba.callvault.R.string.notif_readiness_wifi_allow_text, HomeStatus.WIFI_ALLOW_PROMPT.suggestionResId)
+        // BabApps #554 H-2: the card reads the design's S-13 (steps, plus the RSA-key warning), the notice's S-12 title.
+        assertEquals(com.baba.callvault.R.string.readiness_allow_wifi_card_body, HomeStatus.WIFI_ALLOW_PROMPT.suggestionResId)
         assertEquals(com.baba.callvault.R.string.notif_readiness_no_debugging_text, HomeStatus.NO_DEBUGGING.suggestionResId)
         assertEquals(com.baba.callvault.R.string.notif_readiness_shizuku_no_bind_text, HomeStatus.SHIZUKU_NO_BIND.suggestionResId)
         assertEquals(com.baba.callvault.R.string.notif_readiness_shizuku_killed_text, HomeStatus.SHIZUKU_KILLED.suggestionResId)

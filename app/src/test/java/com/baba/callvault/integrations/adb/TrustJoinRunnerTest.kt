@@ -47,8 +47,17 @@ class TrustJoinRunnerTest {
         var quirk = false
         val trustedNoted = mutableListOf<TrustEntry>()
         val lines = mutableListOf<String>()
+        var approvedBefore = false
+        var memo: TrustBootMemo = TrustBootMemo.InMemory()
+        var disableProven: Boolean? = true
+        var runGate: java.util.concurrent.CountDownLatch? = null
+        var runEntered: java.util.concurrent.CountDownLatch? = null
 
-        override fun gate() = facts
+        override fun gate(): TrustGateFacts {
+            runEntered?.countDown()
+            runGate?.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            return facts
+        }
         override fun bootCount() = boot
         override fun nowElapsed() = 1_000L
         override fun snapshot(): TrustSnapshot? = (if (snapshots.isEmpty()) lastSnapshot else snapshots.removeFirst()).also { lastSnapshot = it }
@@ -67,7 +76,10 @@ class TrustJoinRunnerTest {
         override fun quirkKeptOffWifi() = quirk
         override fun noteTrusted(entry: TrustEntry) { trustedNoted += entry }
         override fun noteRun(outcome: TrustOutcome) = Unit
-        override fun log(line: SafeLine, warn: Boolean) { lines += line.render() }
+        override fun log(line: SafeLine, warn: Boolean) { synchronized(lines) { lines += line.render() } }
+        override fun approvedByUs(entry: TrustEntry) = approvedBefore
+        override fun memo() = memo
+        override fun waitDisableProven() = disableProven
     }
 
     private fun snap(
@@ -369,5 +381,115 @@ class TrustJoinRunnerTest {
         assertTrue(r.isRoam("AA:BB:CC:00:00:02"))
         r.forgetHeld()
         assertFalse(r.isRoam("aa:bb:cc:00:00:03"))
+    }
+
+    // ---- Round 2 (review rv-fix-554) ----
+
+    @Test
+    fun `H-1 - isRoam and forgetHeld never wait for a run in progress`() {
+        val fake = Fake().apply {
+            runGate = java.util.concurrent.CountDownLatch(1)
+            runEntered = java.util.concurrent.CountDownLatch(1)
+        }
+        val r = runner(fake, snap(wd = 1))
+        val t = Thread { r.run(TrustTrigger.JOIN) }.apply { isDaemon = true; start() }
+        assertTrue(fake.runEntered!!.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        val done = java.util.concurrent.CountDownLatch(1)
+        Thread { r.isRoam("aa:bb:cc:00:00:09"); r.forgetHeld(); r.keptCount(); done.countDown() }.apply { isDaemon = true; start() }
+        val returned = done.await(1, java.util.concurrent.TimeUnit.SECONDS)
+        fake.runGate!!.countDown()
+        t.join(5_000)
+        assertTrue("a network callback waited on the run's monitor", returned)
+    }
+
+    @Test
+    fun `H-4 - R6 runs with offline recording off - only the listener is missing`() {
+        val fake = Fake().apply { guard = false to "NOT_LOOPBACK"; loopback = false }
+        assertEquals(TrustOutcome.TRUSTED_VERIFIED, runner(fake, snap(wd = 1)).run(TrustTrigger.JOIN))
+        assertEquals(listOf(listOf(home)), fake.allows)
+    }
+
+    @Test
+    fun `H-4 - R5r runs without the listener too, R8 still needs it`() {
+        val sync = Fake().apply { guard = false to "NOT_LOOPBACK"; loopback = false }
+        runner(sync, snap(wd = 0, reconnect = true)).run(TrustTrigger.JOIN)
+        assertEquals(1, sync.syncs.size)
+        val toggle = Fake().apply { guard = false to "NOT_LOOPBACK"; allowVerifies = false }
+        assertEquals(TrustOutcome.NOT_LOOPBACK, runner(toggle, snap(wd = 1, served = true), snap(wd = 1, served = true)).run(TrustTrigger.JOIN))
+        assertEquals(0, toggle.toggles)
+    }
+
+    @Test
+    fun `M-5 - an unverified network gets its actions twice per boot, then TRIED_THIS_BOOT, and again next boot`() {
+        val fake = Fake().apply { allowVerifies = false; toggleEnd = TrustToggleEnd.DISABLE_NOT_PROVEN }
+        val r = runner(fake, snap(wd = 1, served = true))
+        repeat(2) { r.run(TrustTrigger.ROAM) }
+        assertEquals(2, fake.toggles)
+        assertEquals(TrustOutcome.TRIED_THIS_BOOT, r.run(TrustTrigger.ROAM))
+        assertEquals(2, fake.toggles)
+        assertEquals(1, r.keptCount())
+        fake.boot = 2
+        r.run(TrustTrigger.JOIN)
+        assertEquals(3, fake.toggles)
+    }
+
+    @Test
+    fun `M-5 - an unreadable keystore with our own earlier verify is ALREADY_TRUSTED, no toggle`() {
+        val fake = Fake().apply { approvedBefore = true }
+        assertEquals(TrustOutcome.ALREADY_TRUSTED, runner(fake, snap(wd = 1, served = true, trusted = null)).run(TrustTrigger.JOIN))
+        assertTrue(fake.allows.isEmpty())
+        assertEquals(0, fake.toggles)
+    }
+
+    @Test
+    fun `L-2 - HIDDEN_SERVER survives a new runner (an OEM kill) in the same boot`() {
+        val memo = TrustBootMemo.InMemory()
+        val first = Fake().apply { this.memo = memo; syncResult = SyncResult(SyncEnd.HIDDEN_SERVER, false) }
+        runner(first, snap(wd = 0, reconnect = true)).run(TrustTrigger.JOIN)
+        val second = Fake().apply { this.memo = memo }
+        runner(second, snap(wd = 0, reconnect = true)).run(TrustTrigger.JOIN)
+        assertTrue("fix (a) in the same boot: no second sync", second.syncs.isEmpty())
+    }
+
+    @Test
+    fun `M-4 - the leave waits for Android's DISABLE, keeps the entries once, then drops them`() {
+        val fake = Fake().apply { allowVerifies = false }
+        val r = runner(fake, snap(wd = 1), snap(wd = 1, served = false))
+        r.run(TrustTrigger.JOIN)
+        fake.allows.clear()
+        fake.identityAnswer = snap(current = null)
+        fake.disableProven = false
+        assertEquals(0, r.leave())
+        assertTrue(fake.lines.any { it.startsWith("TW_LEAVE_SKIPPED disable-not-proven") || it.contains("disable-not-proven") })
+        assertEquals(1, r.keptCount())
+        assertEquals(0, r.leave())
+        assertEquals(0, r.keptCount())
+        assertTrue(fake.allows.isEmpty())
+    }
+
+    @Test
+    fun `sf M5 - a sync whose recorder did not answer is not SYNC_NOT_NEEDED`() {
+        val fake = Fake().apply { syncResult = SyncResult(SyncEnd.NO_ANSWER, null) }
+        assertEquals(TrustOutcome.SYNC_NOT_DONE, runner(fake, snap(wd = 0, reconnect = true)).run(TrustTrigger.JOIN))
+    }
+
+    @Test
+    fun `TW_ALLOW says how many were unreadable and how many calls failed`() {
+        val fake = Fake()
+        runner(fake, snap(wd = 1)).run(TrustTrigger.JOIN)
+        assertTrue(fake.lines.toString(), fake.lines.any { it.startsWith("TW_ALLOW step=r6 n=1 verified=1 unreadable=0 call-failed=0") })
+    }
+
+    @Test
+    fun `M-7 - roam and connect at most once per 30 s, a bounce back to the access point just left is ignored`() {
+        val t = TrustTriggerThrottle()
+        assertTrue(t.allow(TrustTrigger.CONNECT, 0))
+        assertFalse(t.allow(TrustTrigger.CONNECT, 10_000))
+        assertTrue(t.allow(TrustTrigger.CONNECT, 31_000))
+        assertTrue(t.allow(TrustTrigger.ROAM, 0, from = "a", to = "b"))
+        assertFalse("bounce back to a", t.allow(TrustTrigger.ROAM, 40_000 - 35_000, from = "b", to = "a"))
+        assertTrue(t.allow(TrustTrigger.JOIN, 1))
+        assertTrue(t.allow(TrustTrigger.JOIN, 2))
+        assertTrue(t.allow(TrustTrigger.ROAM, 60_000, from = "a", to = "c"))
     }
 }

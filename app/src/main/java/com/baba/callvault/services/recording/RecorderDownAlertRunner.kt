@@ -10,6 +10,7 @@ package com.baba.callvault.services.recording
 
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.TrustLines
 import com.baba.callvault.utils.safelog.templates.KeepAliveLines as K
 
 /**
@@ -49,8 +50,9 @@ class RecorderDownAlertRunner(
         val switchedOff = isSwitchedOff()
         val step = RecorderDownAlertPolicy.step(state, alive, switchedOff, now)
         state = step.state
-        val ledger = ledgerOf()
-        if (alive) ledger?.onLive() else step.state.downSinceMs?.let { ledger?.outageStarted(it) }
+        // sf M2: the ledger never decides whether R1 runs: each call is fenced, and a failure is said always-on.
+        val ledger = ledgerCall { ledgerOf() }
+        if (alive) ledgerCall { ledger?.onLive() } else if (step.state.downSinceMs != null) ledgerCall { ledger?.outageStarted() }
         // Home reads it (G07-B §3.3): set when the alert is due, shown or not, cleared with it.
         if (step.action == RecorderDownAlertPolicy.Action.POST) RecorderDownState.alerted = true
         if (step.action == RecorderDownAlertPolicy.Action.CLEAR) RecorderDownState.alerted = false
@@ -58,8 +60,14 @@ class RecorderDownAlertRunner(
             RecorderDownAlertPolicy.Action.NONE -> Unit
             RecorderDownAlertPolicy.Action.POST -> {
                 val cause = describeCause()
+                // One notice per outage: an app-call miss that already alerted this outage owns the notice; R1 folds into it.
+                if (ledgerCall { OutageMissNotice.r1Folds(ledger) } == true) {
+                    alwaysOnLog(SafeLine.of(TrustLines.OUTAGE_NOTICE, Arg.code(OutageNoticeLedger.Act.FOLD), Arg.code(OutageNoticeLedger.Kind.R1), Arg.count(0), Arg.count(0), Arg.flag(false)))
+                    return
+                }
+                ledgerCall { ledger?.record(OutageNoticeLedger.Kind.R1) }
                 val shown = post(cause.reason)
-                ledger?.onEvent(OutageNoticeLedger.Kind.R1, now)
+                if (shown) ledgerCall { ledger?.markAlerted() } // alerted only once shown (sf H1): a lost post leaves the next event to alert
                 val downForS = (now - (step.state.downSinceMs ?: now)) / 1000
                 alwaysOnLog(
                     SafeLine.of(
@@ -73,6 +81,11 @@ class RecorderDownAlertRunner(
                 alwaysOnLog(SafeLine.of(if (switchedOff && !alive) K.RD_CLEARED_SWITCHED_OFF else K.RD_CLEARED_READY))
             }
         }
+    }
+
+    private fun <T> ledgerCall(block: () -> T): T? = runCatching(block).getOrElse {
+        alwaysOnLog(SafeLine.of(TrustLines.OUTAGE_LEDGER, Arg.code(OutageNoticeLedger.Trouble.UNREADABLE)))
+        null
     }
 
     /**

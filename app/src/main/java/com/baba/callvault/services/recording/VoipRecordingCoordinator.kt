@@ -1089,7 +1089,7 @@ object VoipRecordingCoordinator {
      *   fault of ours, which is recorded as an unexplained gap instead — the two must never blur,
      *   since one excuses the miss and the other is precisely the failure worth chasing.
      */
-    private fun reportMissed(context: Context, messageRes: Int, prerequisite: Prerequisite?, quiet: Boolean = false) {
+    private fun reportMissed(context: Context, messageRes: Int, prerequisite: Prerequisite?, outage: (() -> Boolean)? = null) {
         VoipArmState.onReceiverTold(android.os.SystemClock.elapsedRealtime())   // #469: as in reportMissedIfReal
         // The user turned recording off on purpose (a tester's master switch): a call they chose not to
         // record is not a miss to warn about — neither the notification nor the status-card gap. Matches
@@ -1112,8 +1112,8 @@ object VoipRecordingCoordinator {
             MissReport.EXCUSED, MissReport.UNEXPLAINED -> Unit
         }
 
-        // BabApps #554 C3: a later event of the same outage is folded (logged, on the status card), not a second alert.
-        if (!quiet) runCatching {
+        // BabApps #554 C3: a not-ready miss goes to the outage notice (alert first, quiet update after); the others keep their own.
+        if (outage != null) outage() else runCatching {
             RecordingNotificationHelper(context).showErrorNotice(messageRes, NoticeRoute.APP)
         }.onFailure { AppLogger.w(TAG, "Could not warn about the missed VoIP call: ${it.message}") }
 
@@ -1343,8 +1343,8 @@ object VoipRecordingCoordinator {
                 ?: entry.lastModified.takeIf { it > 0L })
         }
         override fun record(line: SafeLine) = CallEndLog.record(context, line)
-        override fun reportMiss() = OutageMissNotice.miss(context, OutageNoticeLedger.Kind.SEEN) { quiet -> reportMissed(context, R.string.voip_missed_not_ready, null, quiet) }
-        override fun reportPossible() = OutageMissNotice.miss(context, OutageNoticeLedger.Kind.POSSIBLE) { quiet -> reportMissed(context, R.string.outage_calls_may_have_been_missed, null, quiet) }
+        override fun reportMiss() = reportMissed(context, R.string.voip_missed_not_ready, null) { OutageMissNotice.notify(context, OutageNoticeLedger.Kind.SEEN) }
+        override fun reportPossible() = reportMissed(context, R.string.outage_calls_may_have_been_missed, null) { OutageMissNotice.notify(context, OutageNoticeLedger.Kind.POSSIBLE) }
     }
 
     /**

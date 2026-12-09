@@ -96,19 +96,21 @@ class WifiTrustOps(private val shell: Shell = Shell.REAL) {
     fun allow(raw: List<String>): TrustAllowReply {
         val entries = raw.take(MAX_ALLOWS).map { WifiTrustWire.entryOf(it) }
         val called = entries.map { e -> e != null && shell.allow(e, always = true) }
+        val callFailed = entries.indices.count { entries[it] != null && !called[it] }
         shell.sleep(READ_BACK_FIRST_MS)
         var seen = readBack(entries)
         if (seen.any { it != true }) {
             shell.sleep(READ_BACK_SECOND_MS - READ_BACK_FIRST_MS)
             seen = readBack(entries)
         }
-        return TrustAllowReply(entries.indices.map { i -> if (!called[i]) false else seen[i] }, null)
+        return TrustAllowReply(entries.indices.map { i -> if (!called[i]) false else seen[i] }, null, callFailed)
     }
 
     private fun readBack(entries: List<TrustEntry?>): List<Boolean?> {
         val dump = shell.adbDump()
         val byName = shell.apiShape() == 3
-        return entries.map { e -> e?.let { WifiTrustParse.isTrusted(dump, WifiIdentity(it.ssid, it.bssid), byName) } ?: false }
+        // An unreadable list stays null (sf M8): "not added" and "could not look" are not the same answer.
+        return entries.map { e -> if (e == null) false else WifiTrustParse.isTrusted(dump, WifiIdentity(e.ssid, e.bssid), byName) }
     }
 
     /**

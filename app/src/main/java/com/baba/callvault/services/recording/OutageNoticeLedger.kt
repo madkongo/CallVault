@@ -9,8 +9,8 @@
 package com.baba.callvault.services.recording
 
 import android.content.Context
+import com.baba.callvault.integrations.adb.FirstUnlock
 import com.baba.callvault.system.diagnostics.CallEndLog
-import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.LogKeyed
 import com.baba.callvault.utils.safelog.SafeLine
@@ -18,49 +18,99 @@ import com.baba.callvault.utils.safelog.templates.TrustLines
 
 /**
  * BabApps #554 (c) C3: one loud notice per recorder outage. The first event of an outage (the R1 three-minute alert, a SEEN
- * app-call miss, or a possible one) alerts; every later one is folded quietly into what is already up. A live tick ends the
- * outage. Persisted (its own small file, commit()) so a new process in the same outage keeps folding instead of alerting again.
+ * app-call miss, or a possible one) alerts; every later one updates what is already up, quietly. Persisted (its own small file,
+ * commit()) so a new process in the same outage keeps folding instead of alerting again.
+ *
+ * An outage is "alerted" only once its notice was really shown ([markAlerted], sf H1): a notice that could not be shown leaves
+ * the next event to alert. An outage ends at a live tick or a fresh recorder binder ([onLive]); one opened in another boot or
+ * more than [MAX_AGE_MS] ago is no outage now (M-8), so a missed end can never fold the next outage's first event into silence.
  */
-class OutageNoticeLedger(private val store: Store) {
+class OutageNoticeLedger(
+    private val store: Store,
+    private val wallNow: () -> Long,
+    private val boot: () -> Int,
+    private val log: (SafeLine) -> Unit,
+) {
 
     interface Store {
         fun load(): State?
-        fun save(state: State?)
+
+        /** False when the write did not land (the caller says so; the next event or tick writes again). */
+        fun save(state: State?): Boolean
     }
 
-    data class State(val outageStartMs: Long, val alerted: Boolean, val seen: Int, val possible: Int, val lastSeenAtMs: Long?)
+    data class State(
+        val outageStartMs: Long,
+        val boot: Int,
+        val alerted: Boolean,
+        val seen: Int,
+        val possible: Int,
+        val lastSeenAtMs: Long?,
+    )
 
     enum class Kind(override val logKey: String) : LogKeyed { R1("r1"), SEEN("seen"), POSSIBLE("possible") }
 
     enum class Act(override val logKey: String) : LogKeyed { ALERT("posted"), FOLD("folded") }
 
-    /** The recorder went down at [atMs] (the R1 runner's first down tick). Keeps an outage already open. */
-    @Synchronized
-    fun outageStarted(atMs: Long) {
-        if (store.load() == null) store.save(State(atMs, alerted = false, seen = 0, possible = 0, lastSeenAtMs = null))
+    enum class Trouble(override val logKey: String) : LogKeyed {
+        UNREADABLE("unreadable"), // every event then alerts
+        WRITE_FAILED("write-failed"), // written again at the next event or tick
+        STALE_DROPPED("stale-dropped"), // an outage of another boot, or older than a day, ended
     }
 
-    /** One event at [atMs]: ALERT for the outage's first, FOLD for the rest. Opens an outage when none is (a miss before the first tick). */
+    /** The outage now, or null; a stale one is dropped (and said) on the way. */
+    private fun live(): State? {
+        val s = store.load() ?: return null
+        val age = wallNow() - s.outageStartMs
+        if (s.boot == boot() && age in 0 until MAX_AGE_MS) return s
+        log(SafeLine.of(TrustLines.OUTAGE_LEDGER, Arg.code(Trouble.STALE_DROPPED)))
+        save(null)
+        return null
+    }
+
+    private fun save(state: State?) {
+        if (!store.save(state)) log(SafeLine.of(TrustLines.OUTAGE_LEDGER, Arg.code(Trouble.WRITE_FAILED)))
+    }
+
+    private fun fresh() = State(wallNow(), boot(), alerted = false, seen = 0, possible = 0, lastSeenAtMs = null)
+
+    /** The recorder went down (the R1 runner's first down tick). Keeps an outage already open. */
     @Synchronized
-    fun onEvent(kind: Kind, atMs: Long): Pair<Act, State> {
-        val before = store.load() ?: State(atMs, alerted = false, seen = 0, possible = 0, lastSeenAtMs = null)
+    fun outageStarted() {
+        if (live() == null) save(fresh())
+    }
+
+    /**
+     * One event: counted, and the act it gets: ALERT while the outage's notice has not been shown, FOLD after. Opens an outage when
+     * none is (a miss before the first tick). Never marks it alerted: [markAlerted] does, after the post.
+     */
+    @Synchronized
+    fun record(kind: Kind): Pair<Act, State> {
+        val before = live() ?: fresh()
         val after = before.copy(
-            alerted = true,
             seen = before.seen + if (kind == Kind.SEEN) 1 else 0,
             possible = before.possible + if (kind == Kind.POSSIBLE) 1 else 0,
-            lastSeenAtMs = if (kind == Kind.SEEN) atMs else before.lastSeenAtMs,
+            lastSeenAtMs = if (kind == Kind.SEEN) wallNow() else before.lastSeenAtMs,
         )
-        store.save(after)
+        save(after)
         return (if (before.alerted) Act.FOLD else Act.ALERT) to after
     }
 
-    /** A live tick: the outage is over; the next one alerts again. */
+    /** The outage's notice was shown: later events fold. */
     @Synchronized
-    fun onLive() {
-        if (store.load() != null) store.save(null)
+    fun markAlerted() {
+        val s = live() ?: fresh()
+        if (!s.alerted) save(s.copy(alerted = true))
     }
 
-    fun current(): State? = store.load()
+    @Synchronized
+    fun isAlerted(): Boolean = live()?.alerted == true
+
+    /** A live tick or a fresh recorder binder: the outage is over; the next one alerts again. */
+    @Synchronized
+    fun onLive() {
+        if (store.load() != null) save(null)
+    }
 
     /** The phone's store: a private file, written with commit() (each event is rare). */
     class PrefsStore(context: Context) : Store {
@@ -68,44 +118,55 @@ class OutageNoticeLedger(private val store: Store) {
 
         override fun load(): State? {
             val start = prefs.getLong(K_START, -1L).takeIf { it >= 0 } ?: return null
-            return State(start, prefs.getBoolean(K_ALERTED, false), prefs.getInt(K_SEEN, 0), prefs.getInt(K_POSSIBLE, 0), prefs.getLong(K_LAST, -1L).takeIf { it >= 0 })
+            return State(
+                start, prefs.getInt(K_BOOT, Int.MIN_VALUE), prefs.getBoolean(K_ALERTED, false), prefs.getInt(K_SEEN, 0),
+                prefs.getInt(K_POSSIBLE, 0), prefs.getLong(K_LAST, -1L).takeIf { it >= 0 },
+            )
         }
 
-        override fun save(state: State?) {
+        override fun save(state: State?): Boolean {
             val e = prefs.edit().clear()
             if (state != null) {
-                e.putLong(K_START, state.outageStartMs).putBoolean(K_ALERTED, state.alerted).putInt(K_SEEN, state.seen).putInt(K_POSSIBLE, state.possible)
+                e.putLong(K_START, state.outageStartMs).putInt(K_BOOT, state.boot).putBoolean(K_ALERTED, state.alerted)
+                    .putInt(K_SEEN, state.seen).putInt(K_POSSIBLE, state.possible)
                 state.lastSeenAtMs?.let { e.putLong(K_LAST, it) }
             }
-            e.commit()
+            return e.commit()
         }
 
         private companion object {
             const val FILE = "cv_outage_notice"
-            const val K_START = "start"
+            const val K_START = "outage_start_wall_ms"
+            const val K_BOOT = "boot"
             const val K_ALERTED = "alerted"
             const val K_SEEN = "seen"
             const val K_POSSIBLE = "possible"
-            const val K_LAST = "last_seen"
+            const val K_LAST = "last_seen_wall_ms"
         }
     }
 
     companion object {
+        /** An outage opened longer ago than this is not the one going on now (M-8). */
+        const val MAX_AGE_MS = 24L * 60 * 60 * 1000
+
         @Volatile private var shared: OutageNoticeLedger? = null
 
-        fun of(context: Context): OutageNoticeLedger =
-            shared ?: synchronized(this) { shared ?: OutageNoticeLedger(PrefsStore(context)).also { shared = it } }
-    }
-}
+        fun of(context: Context): OutageNoticeLedger = shared ?: synchronized(this) {
+            shared ?: run {
+                val app = context.applicationContext
+                OutageNoticeLedger(
+                    PrefsStore(app), { System.currentTimeMillis() }, { FirstUnlock.bootCount(app) },
+                    { line -> runCatching { CallEndLog.record(app, line) } },
+                ).also { shared = it }
+            }
+        }
 
-/** BabApps #554 C3: an app-call miss meets the outage ledger: the first event of an outage alerts, the rest are folded quietly. */
-object OutageMissNotice {
-    fun miss(context: Context, kind: OutageNoticeLedger.Kind, report: (quiet: Boolean) -> Unit) {
-        val (act, state) = runCatching { OutageNoticeLedger.of(context).onEvent(kind, System.currentTimeMillis()) }
-            .onFailure { AppLogger.w("CV:OutageLedger", "ledger unreadable, the miss alerts: ${it.javaClass.simpleName}") }
-            .getOrElse { OutageNoticeLedger.Act.ALERT to null } // the ledger unreadable: the louder side, never a lost notice
-        val line = SafeLine.of(TrustLines.OUTAGE_NOTICE, Arg.code(act), Arg.count(state?.seen ?: 0), Arg.count(state?.possible ?: 0))
-        runCatching { CallEndLog.record(context, line) }
-        report(act == OutageNoticeLedger.Act.FOLD)
+        /** The ledger, or null with one always-on line (sf M3): a ledger that cannot be opened means every event alerts. */
+        fun orNull(context: Context): OutageNoticeLedger? = runCatching { of(context) }.getOrElse {
+            runCatching { CallEndLog.record(context, SafeLine.of(TrustLines.OUTAGE_LEDGER, Arg.code(Trouble.UNREADABLE))) }
+            null
+        }
+
+        internal fun forgetForTest() { shared = null }
     }
 }

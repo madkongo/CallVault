@@ -189,7 +189,7 @@ internal fun WifiNetworkAutoApproveToggle() {
     // N2-077: 2.5.1 switched this off on a move to Shizuku and left a mark; say so, never switch it on for the user.
     var marked by rememberSaveable { mutableStateOf(prefs.isModeMarked(WIFI_APPROVE_ID)) }
     val showMarkHint = supported && WifiApproveMarkHint.shows(switchOn = on, marked = marked, shizukuMode = shizukuMode)
-    val offlineOff = !shizukuMode && !prefs.isOfflineRecordingEnabled() // BabApps #554: needs offline recording; else greyed, S-2
+    val offlineOff = com.baba.callvault.integrations.adb.TrustSettingRow.greyed(shizukuMode, prefs.isOfflineRecordingEnabled(), prefs.wifiTrustExplicit()) // #554 H-4
     var turnedOff by rememberSaveable { mutableStateOf(prefs.wifiTrustExplicit() == false) }
     SettingsToggleRow(
         icon = Icons.Filled.Wifi,

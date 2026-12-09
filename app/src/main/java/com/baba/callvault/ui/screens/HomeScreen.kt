@@ -1324,8 +1324,8 @@ fun HomeScreen(
                                     if (com.baba.callvault.integrations.adb.PairAgain.begin(context)) context.openWirelessDebugging()
                                 }
                             }
-                            // "Keep recording off Wi-Fi" lives in Settings; open the panel (BabApps item 115).
-                            HomeViewModel.HomeStatus.NEEDS_WIFI -> onOpenSettings
+                            HomeViewModel.HomeStatus.NEEDS_WIFI -> onOpenSettings // "Keep recording off Wi-Fi" lives in Settings (BabApps item 115)
+                            HomeViewModel.HomeStatus.NEEDS_WIFI_RESTARTED, HomeViewModel.HomeStatus.NEEDS_WIFI_UNTIL -> { { runCatching { com.baba.callvault.services.recording.ReadinessWifiWords.wifiSettingsIntent(context).send() } } } // #554 D1
                             // The switch the user turned off lives on the system's Wireless debugging page (review C97).
                             HomeViewModel.HomeStatus.WD_OFF_BY_USER, HomeViewModel.HomeStatus.WD_OFF_BY_USER_USB_ON, HomeViewModel.HomeStatus.WD_OFF_ASKING -> {
                                 { context.openWirelessDebugging() }
@@ -1359,7 +1359,7 @@ fun HomeScreen(
                             // The recording folder is chosen in Settings (review C98).
                             HomeViewModel.HomeStatus.FOLDER_UNAVAILABLE -> onOpenSettings
                             // G07-B §3.3: each card opens where its fix is; the mode lives in Settings.
-                            HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT, HomeViewModel.HomeStatus.ARMED_NEEDS_ALLOW -> { { context.openWirelessDebugging() } }
+                            HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT -> { { com.baba.callvault.services.recording.ReadinessWifiWords.cardAllow(context) } }; HomeViewModel.HomeStatus.ARMED_NEEDS_ALLOW -> { { context.openWirelessDebugging() } } // #554 S-13
                             HomeViewModel.HomeStatus.NO_DEBUGGING -> { { context.openDeveloperSettings() } }
                             HomeViewModel.HomeStatus.SHIZUKU_NO_BIND, HomeViewModel.HomeStatus.SHIZUKU_KILLED -> onOpenSettings
                             else -> null
@@ -3087,7 +3087,7 @@ internal fun heroTone(status: HomeViewModel.HomeStatus): CvTone {
         // Error, not Warning: the recorder is down and the next call will be missed.
         HomeViewModel.HomeStatus.RECOVERY_STUCK -> CvTone.Error
         // Error: the recorder is down and cannot start without Wi-Fi, so the next call would be missed.
-        HomeViewModel.HomeStatus.NEEDS_WIFI, HomeViewModel.HomeStatus.HANDOVER_NEEDS_WIFI -> CvTone.Error
+        HomeViewModel.HomeStatus.NEEDS_WIFI, HomeViewModel.HomeStatus.NEEDS_WIFI_RESTARTED, HomeViewModel.HomeStatus.NEEDS_WIFI_UNTIL, HomeViewModel.HomeStatus.HANDOVER_NEEDS_WIFI -> CvTone.Error
         // Error: the recorder is down and nothing can restart it until the switch is back on.
         HomeViewModel.HomeStatus.WD_OFF_BY_USER, HomeViewModel.HomeStatus.WD_OFF_BY_USER_USB_ON, HomeViewModel.HomeStatus.WD_OFF_ASKING -> CvTone.Error
         // Error: the recorder is down and Samsung Auto Blocker undoes every attempt to restart it.
@@ -3168,7 +3168,7 @@ private fun HeroStatusCard(
         HomeViewModel.HomeStatus.UPDATE_REGRANT_NEEDED -> stringResource(R.string.home_hero_pill_update_regrant)
         HomeViewModel.HomeStatus.PAIRING_LOST -> stringResource(R.string.home_hero_pill_recovery_stuck)
         HomeViewModel.HomeStatus.RECOVERY_STUCK -> stringResource(R.string.home_hero_pill_recovery_stuck)
-        HomeViewModel.HomeStatus.NEEDS_WIFI, HomeViewModel.HomeStatus.HANDOVER_NEEDS_WIFI -> stringResource(R.string.home_hero_pill_recovery_stuck)
+        HomeViewModel.HomeStatus.NEEDS_WIFI, HomeViewModel.HomeStatus.NEEDS_WIFI_RESTARTED, HomeViewModel.HomeStatus.NEEDS_WIFI_UNTIL, HomeViewModel.HomeStatus.HANDOVER_NEEDS_WIFI -> stringResource(R.string.home_hero_pill_recovery_stuck)
         HomeViewModel.HomeStatus.WD_OFF_BY_USER, HomeViewModel.HomeStatus.WD_OFF_BY_USER_USB_ON, HomeViewModel.HomeStatus.WD_OFF_ASKING -> stringResource(R.string.home_hero_pill_recovery_stuck)
         HomeViewModel.HomeStatus.AUTO_BLOCKER, HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE -> stringResource(R.string.home_hero_pill_recovery_stuck)
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED -> stringResource(R.string.home_hero_pill_recovery_stuck)

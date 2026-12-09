@@ -37,10 +37,14 @@ class TrustSnapshot(
             "entries=$entries, siblings=${siblings.size}, saved=${savedNearby.size}, nearby=$nearbyReadable)"
 }
 
-/** The answer of `allow`: per entry, whether it was read back in the keystore (null = the read-back failed). */
-class TrustAllowReply(val verified: List<Boolean?>, val refused: String?) {
+/**
+ * The answer of `allow`: per entry, whether it was read back in the keystore (null = the read-back failed, sf M8), and how many
+ * allow calls Android itself refused or could not take ([callFailed], an entry that then reads false).
+ */
+class TrustAllowReply(val verified: List<Boolean?>, val refused: String?, val callFailed: Int = 0) {
     val verifiedCount: Int get() = verified.count { it == true }
-    override fun toString(): String = "TrustAllowReply(n=${verified.size}, verified=$verifiedCount, refused=$refused)"
+    val unreadableCount: Int get() = verified.count { it == null }
+    override fun toString(): String = "TrustAllowReply(n=${verified.size}, verified=$verifiedCount, unreadable=$unreadableCount, callFailed=$callFailed, refused=$refused)"
 }
 
 /**
@@ -115,13 +119,14 @@ object WifiTrustWire {
     }
 
     fun encodeAllow(r: TrustAllowReply): String =
-        if (r.refused != null) "$V1;refused=${r.refused}" else "$V1;ver=" + r.verified.joinToString(",") { tri(it) }
+        if (r.refused != null) "$V1;refused=${r.refused}" else "$V1;ver=" + r.verified.joinToString(",") { tri(it) } + ";cf=${r.callFailed}"
 
     fun decodeAllow(raw: String?): TrustAllowReply? {
         val f = fields(raw) ?: return null
         f["refused"]?.let { return TrustAllowReply(emptyList(), it.ifEmpty { "unknown" }) }
         val ver = f["ver"] ?: return null
-        return TrustAllowReply(if (ver.isEmpty()) emptyList() else ver.split(',').map { triOf(it) }, null)
+        val cf = f["cf"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0 // an older recorder sends none
+        return TrustAllowReply(if (ver.isEmpty()) emptyList() else ver.split(',').map { triOf(it) }, null, cf)
     }
 
     /** `v1;key=value;...` to a map, or null when the text is not v1. */

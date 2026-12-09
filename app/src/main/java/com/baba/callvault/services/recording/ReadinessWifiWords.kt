@@ -86,15 +86,35 @@ object ReadinessWifiWords {
             notice == ReadinessNotice.NEEDS_WIFI_TO_RESTART ->
                 builder.addAction(0, loc.getString(R.string.readiness_action_wifi_settings), wifiSettingsIntent(context))
             notice == ReadinessNotice.WIFI_UP_ALLOW_PROMPT -> {
-                val refused = runCatching {
-                    com.baba.callvault.integrations.adb.AdbSettingsWriter.appWriteState(context) == com.baba.callvault.integrations.adb.AppWriteState.BLOCKED
-                }.getOrDefault(false)
-                if (offersAllowButton(refused)) {
+                if (offersAllowButton(appWriteRefused(context))) {
                     builder.addAction(0, loc.getString(R.string.readiness_action_allow_wifi), WirelessDebuggingActionReceiver.pendingIntent(context))
                 }
                 builder.addAction(0, loc.getString(R.string.readiness_action_open_wireless_debugging), context.wirelessDebuggingRowPendingIntent(REQ_OPEN_WD))
             }
         }
+    }
+
+    /** The app's own write is refused for good; unreadable reads as not refused (both buttons), said once (sf L5). */
+    private fun appWriteRefused(context: Context): Boolean = runCatching {
+        com.baba.callvault.integrations.adb.AdbSettingsWriter.appWriteState(context) == com.baba.callvault.integrations.adb.AppWriteState.BLOCKED
+    }.getOrElse {
+        if (!wordsUnreadableSaid) {
+            wordsUnreadableSaid = true
+            com.baba.callvault.utils.SetupLog.w(
+                com.baba.callvault.utils.SetupTag.ADB_SHELL,
+                com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.TrustLines.TW_WORDS),
+            )
+        }
+        false
+    }
+
+    @Volatile private var wordsUnreadableSaid = false
+
+    /** The Home card S-13's tap: Allow this Wi-Fi when the app may write, else Wireless debugging itself (H-2). */
+    fun cardAllow(context: Context) {
+        val pi = if (offersAllowButton(appWriteRefused(context))) WirelessDebuggingActionReceiver.pendingIntent(context)
+        else context.wirelessDebuggingRowPendingIntent(REQ_OPEN_WD)
+        runCatching { pi.send() }
     }
 
     /** Settings.Panel.ACTION_WIFI (Android 10+), falling back to the Wi-Fi settings screen. */

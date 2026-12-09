@@ -782,6 +782,7 @@ object SilentFailureNotifier {
         tag: String? = null,
         deleteIntent: PendingIntent? = null,
         onFailure: ((Throwable) -> Unit)? = null,
+        silent: Boolean = false, // BabApps #554 H-3: an outage notice updated quietly (a folded miss) never sounds
     ): Boolean {
         createChannel(context)
         val open = contentIntent ?: PendingIntent.getActivity(
@@ -803,11 +804,10 @@ object SilentFailureNotifier {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        // A warning posted again inside the quiet window (the user swiped it, the next app start or sweep re-posts it)
-        // appears without a sound; the time of the last real alert is kept in this object's own small preferences (R31).
+        // A re-post inside the quiet window (swiped, re-posted at the next start or sweep) is silent; the last real alert's time is kept here (R31).
         val alerts = context.getSharedPreferences(ALERTS_PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        val alert = !quietRepeat || HealthAlertPolicy.shouldAlert(alerts.getLong("alert_$id", 0L), now)
+        val alert = !silent && (!quietRepeat || HealthAlertPolicy.shouldAlert(alerts.getLong("alert_$id", 0L), now))
         val channelId = if (info) INFO_CHANNEL_ID else CHANNEL_ID
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.stat_sys_warning)

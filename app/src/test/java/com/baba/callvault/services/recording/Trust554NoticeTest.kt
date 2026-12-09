@@ -16,8 +16,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** BabApps #554 §7: ReadinessNoticeTest's (b)/(d) rows, CallSamples (C1/C2) and OutageNoticeLedgerTest (C3). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [30])
 class Trust554NoticeTest {
 
     // ---- (b) NEEDS_WIFI_TO_RESTART split three ways ----
@@ -88,33 +93,74 @@ class Trust554NoticeTest {
 
     // ---- C3: one notice per outage ----
 
-    private class MemStore : OutageNoticeLedger.Store {
+    private class MemStore(var ok: Boolean = true) : OutageNoticeLedger.Store {
         var state: OutageNoticeLedger.State? = null
         override fun load() = state
-        override fun save(state: OutageNoticeLedger.State?) { this.state = state }
+        override fun save(state: OutageNoticeLedger.State?): Boolean { if (ok) this.state = state; return ok }
     }
 
+    private class Clock(var now: Long = 1_000L, var boot: Int = 7)
+
+    private fun ledger(store: MemStore, clock: Clock = Clock(), lines: MutableList<String> = mutableListOf()) =
+        OutageNoticeLedger(store, { clock.now }, { clock.boot }, { lines += it.render() })
+
     @Test
-    fun `the first event of an outage alerts, the rest fold, R1 after a miss folds, a live tick clears`() {
+    fun `the first event alerts until its notice was shown, the rest fold, a live tick clears`() {
         val store = MemStore()
-        val l = OutageNoticeLedger(store)
-        l.outageStarted(1_000)
-        assertEquals(OutageNoticeLedger.Act.ALERT, l.onEvent(OutageNoticeLedger.Kind.SEEN, 2_000).first)
-        assertEquals(OutageNoticeLedger.Act.FOLD, l.onEvent(OutageNoticeLedger.Kind.POSSIBLE, 3_000).first)
-        val (act, state) = l.onEvent(OutageNoticeLedger.Kind.R1, 4_000)
+        val l = ledger(store)
+        l.outageStarted()
+        assertEquals(OutageNoticeLedger.Act.ALERT, l.record(OutageNoticeLedger.Kind.SEEN).first)
+        assertEquals("not shown yet: still alerts (sf H1)", OutageNoticeLedger.Act.ALERT, l.record(OutageNoticeLedger.Kind.SEEN).first)
+        l.markAlerted()
+        val (act, state) = l.record(OutageNoticeLedger.Kind.POSSIBLE)
         assertEquals(OutageNoticeLedger.Act.FOLD, act)
-        assertEquals(1, state.seen)
+        assertEquals(2, state.seen)
         assertEquals(1, state.possible)
-        assertEquals(1_000, state.outageStartMs)
+        assertTrue(OutageMissNotice.r1Folds(l))
         l.onLive()
         assertNull(store.state)
-        assertEquals(OutageNoticeLedger.Act.ALERT, l.onEvent(OutageNoticeLedger.Kind.R1, 9_000).first)
+        assertFalse(OutageMissNotice.r1Folds(l))
     }
 
     @Test
     fun `a new process in the same outage keeps folding (the ledger is restored from its store)`() {
         val store = MemStore()
-        OutageNoticeLedger(store).onEvent(OutageNoticeLedger.Kind.R1, 1_000)
-        assertEquals(OutageNoticeLedger.Act.FOLD, OutageNoticeLedger(store).onEvent(OutageNoticeLedger.Kind.SEEN, 2_000).first)
+        val clock = Clock()
+        ledger(store, clock).apply { record(OutageNoticeLedger.Kind.R1); markAlerted() }
+        assertEquals(OutageNoticeLedger.Act.FOLD, ledger(store, clock).record(OutageNoticeLedger.Kind.SEEN).first)
+    }
+
+    @Test
+    fun `M-8 - an outage of another boot or older than a day is stale - dropped, said, and the next event alerts`() {
+        for (change in listOf<Clock.() -> Unit>({ boot = 8 }, { now += OutageNoticeLedger.MAX_AGE_MS }, { now -= 5_000 })) {
+            val store = MemStore()
+            val clock = Clock()
+            val lines = mutableListOf<String>()
+            ledger(store, clock, lines).apply { record(OutageNoticeLedger.Kind.R1); markAlerted() }
+            clock.change()
+            assertEquals(OutageNoticeLedger.Act.ALERT, ledger(store, clock, lines).record(OutageNoticeLedger.Kind.SEEN).first)
+            assertTrue(lines.toString(), lines.any { it.startsWith("OUTAGE_LEDGER stale-dropped") })
+        }
+    }
+
+    @Test
+    fun `sf M3 - a write that did not land is said always-on`() {
+        val lines = mutableListOf<String>()
+        ledger(MemStore(ok = false), lines = lines).record(OutageNoticeLedger.Kind.SEEN)
+        assertTrue(lines.toString(), lines.any { it.startsWith("OUTAGE_LEDGER write-failed") })
+    }
+
+    @Test
+    fun `H-3 - the outage notice text - S-11 for the first SEEN miss, S-10 count and time on a fold, S-15 for a possible one`() {
+        val loc = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val st = OutageNoticeLedger.State(0, 1, alerted = true, seen = 3, possible = 1, lastSeenAtMs = 5L)
+        val first = OutageMissNotice.text(loc, OutageNoticeLedger.Act.ALERT, OutageNoticeLedger.Kind.SEEN, st, "REASON") { "10:05" }
+        assertEquals(loc.getString(R.string.outage_app_call_missed_text, "10:05", "REASON"), first)
+        val fold = OutageMissNotice.text(loc, OutageNoticeLedger.Act.FOLD, OutageNoticeLedger.Kind.SEEN, st, "REASON") { "10:05" }
+        assertTrue(fold, fold.startsWith("REASON"))
+        assertTrue(fold, fold.contains(loc.getString(R.string.outage_app_calls_missed, 3, "10:05")))
+        assertTrue(fold, fold.contains(loc.getString(R.string.outage_calls_may_have_been_missed)))
+        val possible = OutageMissNotice.text(loc, OutageNoticeLedger.Act.ALERT, OutageNoticeLedger.Kind.POSSIBLE, st, "REASON") { "x" }
+        assertTrue(possible, possible.startsWith(loc.getString(R.string.outage_calls_may_have_been_missed)))
     }
 }

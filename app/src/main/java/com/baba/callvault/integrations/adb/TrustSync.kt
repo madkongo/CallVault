@@ -34,6 +34,9 @@ internal object TrustSync {
 
     fun run(context: Context, current: TrustEntry, allowFirst: Boolean, callUp: () -> Boolean): SyncResult {
         if (AutoBlocker.isBlocking(context)) return SyncResult(SyncEnd.AUTO_BLOCKER, null)
+        // M-6: the sync writes 1 for a few seconds; the same gate as every other 1 of ours (the user's off, the revert window).
+        val gate = AdbShell.wifiEnableGate(context)
+        if (gate != WirelessDebuggingEnable.WRITE) return SyncResult(SyncEnd.ENABLE_GATE, null)
         val prefs = AppPreferences(context)
         val marker = JoinToggleMarker(context)
         return AdbShell.withReviveLockIfFree {
@@ -50,12 +53,15 @@ internal object TrustSync {
     }
 
     private fun pair(context: Context, current: TrustEntry, allowFirst: Boolean): SyncEnd {
-        if (allowFirst) TrustRecorderClient.allow(listOf(current))
-        if (TrustRecorderClient.snapshot()?.served != true) return SyncEnd.SYNC_NOT_NEEDED
+        if (allowFirst) {
+            // On the 3-argument API Android itself writes 1 at the allow: marked ours first, or the observer takes it for the user's (M-6).
+            AdbShell.markOwnWirelessDebuggingWrite(1)
+            TrustRecorderClient.allow(listOf(current))
+        }
+        val served = TrustRecorderClient.snapshot() ?: return SyncEnd.NO_ANSWER // no answer is unknown, never "not needed" (sf M5)
+        if (served.served != true) return SyncEnd.SYNC_NOT_NEEDED
         if (!ownWrite(context, 1)) return SyncEnd.ONE_REFUSED // nothing changed: the switch is still 0
-        // Android's server must be up before the 0, or DISABLE meets a server that is not running yet.
-        waitFor(UP_WAIT_MS) { TrustRecorderClient.disableProven()?.first == false }
-        SystemClock.sleep(SETTLE_MS)
+        upThenSettle(context)
         if (!ownWrite(context, 0)) return SyncEnd.WRITE_FAILED
         return if (waitFor(DOWN_WAIT_MS) { TrustRecorderClient.disableProven()?.first == true }) SyncEnd.SYNCED_OFF else SyncEnd.HIDDEN_SERVER
     }
@@ -63,9 +69,16 @@ internal object TrustSync {
     /** The 1-then-0 pair for a recovery (the marker is the caller's): true when the server was proven stopped. */
     fun pairForRecovery(context: Context): Boolean {
         if (!ownWrite(context, 1)) return false
-        waitFor(UP_WAIT_MS) { TrustRecorderClient.disableProven()?.first == false }
-        SystemClock.sleep(SETTLE_MS)
+        upThenSettle(context)
         return ownWrite(context, 0) && waitFor(DOWN_WAIT_MS) { TrustRecorderClient.disableProven()?.first == true }
+    }
+
+    /** Android's server must be up before the 0, or DISABLE meets a server that is not running yet; not seen up is said (sf M6). */
+    private fun upThenSettle(context: Context) {
+        if (!waitFor(UP_WAIT_MS) { TrustRecorderClient.disableProven()?.first == false }) {
+            timeline(context, SafeLine.of(TrustLines.TW_SYNC_UP_NOT_SEEN, Arg.ms(UP_WAIT_MS)))
+        }
+        SystemClock.sleep(SETTLE_MS)
     }
 
     fun finish(prefs: AppPreferences, marker: JoinToggleMarker) {
@@ -113,21 +126,19 @@ internal object JoinTrustRecovery {
 
     class Step(val line: SafeLine?, val wroteOn: Boolean = false)
 
-    fun before(context: Context, marker: JoinToggleMarker, raw: Int?, leaveAlone: Boolean): Step? {
-        if (leaveAlone) return null
-        if (marker.restoreTo() == 0) return syncRecovery(context, marker, raw)
+    /**
+     * [stale]: the marker is older than the 143 bound; [userOff]: a change of the user's was seen since. A sync (restoreTo 0)
+     * is finished even when stale (M-3): a 0 never prompts, and leaving a 1 of ours on would leave the user's off switch on.
+     */
+    fun before(context: Context, marker: JoinToggleMarker, raw: Int?, stale: Boolean, userOff: Boolean): Step? {
+        if (marker.restoreTo() == 0) return if (userOff) null else syncRecovery(context, marker, raw)
+        if (stale || userOff) return null
         val key = marker.trustKey() ?: return null
         if (raw != 0) return null // already on (or unreadable, handled before): the restore writes nothing
         val entry = WifiTrustWire.entryOf(key)
         val id = TrustRecorderClient.identity()
         if (id == null) {
-            val now = SystemClock.elapsedRealtime()
-            val since = marker.recoveryWaitSince() ?: now.also { marker.noteRecoveryWait(it) }
-            if (now - since < RECOVERY_WAIT_MS) {
-                marker.renew()
-                return Step(if (since == now) SafeLine.of(TrustLines.TW_RECOVERY_WAIT, Arg.ms(RECOVERY_WAIT_MS)) else null)
-            }
-            TrustSync.timeline(context, SafeLine.of(TrustLines.TW_RECOVERY_PROMPT, Arg.code(TrustSkip.NO_ANSWER)))
+            if (waitGoesOn(context, marker)) return Step(null)
             return null
         }
         val same = entry != null && id.current?.bssid == entry.bssid
@@ -136,14 +147,72 @@ internal object JoinTrustRecovery {
         return null
     }
 
-    /** restoreTo 0: write 0 when it reads 1, then the pair when Android still serves it; ownership as before, marker cleared. */
+    /**
+     * The 60 s wait for a silent recorder (M-2): elapsed time stamped with the boot count, so a reboot ends it at once (an
+     * elapsed stamp of another boot means nothing) and a wall-clock change cannot stretch it. True while it goes on (the marker renewed); false once it is over, said with RECOVERY_PROMPT. A wait
+     * that cannot be stored ends at once (sf M4): a wait that never ends would leave the switch off for good.
+     */
+    internal fun waitGoesOn(context: Context, marker: JoinToggleMarker): Boolean {
+        val boot = FirstUnlock.bootCount(context)
+        val now = SystemClock.elapsedRealtime()
+        val w = marker.recoveryWait()
+        val over: TrustSkip? = when {
+            w == null -> if (marker.noteRecoveryWait(now, boot)) {
+                TrustSync.timeline(context, SafeLine.of(TrustLines.TW_RECOVERY_WAIT, Arg.ms(RECOVERY_WAIT_MS)))
+                null
+            } else TrustSkip.WAIT_UNRECORDED
+            w.second != boot -> TrustSkip.NEW_BOOT
+            now - w.first !in 0 until RECOVERY_WAIT_MS -> TrustSkip.NO_ANSWER
+            else -> null
+        }
+        if (over == null) { marker.renew(); return true }
+        TrustSync.timeline(context, SafeLine.of(TrustLines.TW_RECOVERY_PROMPT, Arg.code(over)))
+        return false
+    }
+
+    /**
+     * restoreTo 0: write 0 when it reads 1 (only while USB debugging keeps adbd up, CRITICAL-1), then the pair when Android still
+     * serves it. The marker is cleared only once the pair is proven or nothing is served (sf H2, M-3): otherwise it is kept and the
+     * next tick tries again, with one always-on line.
+     */
     private fun syncRecovery(context: Context, marker: JoinToggleMarker, raw: Int?): Step? {
         if (raw == null) return null
-        val wrote = raw == 1 && TrustSync.ownWrite(context, 0)
-        if (raw == 1 && !wrote) return Step(null) // kept: the next tick tries again
-        val served = TrustRecorderClient.snapshot()?.served
-        if (served == true) TrustSync.pairForRecovery(context)
+        if (raw == 1) {
+            val guard = guardForZero(context)
+            if (guard != true) {
+                marker.renew()
+                val first = !marker.zeroFailSaid()
+                if (first) marker.noteZeroFailSaid()
+                return Step(if (first) SafeLine.of(TrustLines.TW_RECOVERY_SYNC_WAITS, Arg.code(if (guard == null) TrustSkip.NO_ANSWER else TrustSkip.GUARD)) else null)
+            }
+            if (!TrustSync.ownWrite(context, 0)) { marker.renew(); return Step(null) } // ownWrite said why; the next tick tries again
+        }
+        val wrote = raw == 1
+        val snap = TrustRecorderClient.snapshot()
+        if (snap == null) {
+            // Unknown: the server may still run. Waited like the trust recovery, then let go with the switch at 0 (ours, as before).
+            if (waitGoesOn(context, marker)) return Step(null)
+        }
+        val served = snap?.served
+        var pair: Tri = Tri.NO
+        if (served == true) {
+            val ok = guardForZero(context) == true && TrustSync.pairForRecovery(context)
+            pair = Tri.of(ok)
+            if (!ok) {
+                marker.renew()
+                TrustSync.timeline(context, SafeLine.of(TrustLines.TW_RECOVERY_SYNC_KEPT))
+                return Step(SafeLine.of(TrustLines.TW_RECOVERY_SYNC, Arg.flag(wrote), Arg.code(Tri.YES), Arg.code(pair)))
+            }
+        }
         TrustSync.finish(AppPreferences(context), marker)
-        return Step(SafeLine.of(TrustLines.TW_RECOVERY_SYNC, Arg.flag(wrote), Arg.code(Tri.of(served))))
+        return Step(SafeLine.of(TrustLines.TW_RECOVERY_SYNC, Arg.flag(wrote), Arg.code(Tri.of(served)), Arg.code(pair)))
+    }
+
+    /** True only while a 0 cannot stop adbd: USB debugging on and adbd running (the listener is not needed for a 0 alone). */
+    private fun guardForZero(context: Context): Boolean? {
+        val g = TrustRecorderClient.guard()
+        if (g != null && g.first != null) return g.first == true || g.second == "NOT_LOOPBACK"
+        // The recorder is silent: the app's own reading of USB debugging, where it can tell; otherwise unknown.
+        return if (runCatching { AdbShell.usbDebuggingState(context).isOn }.getOrDefault(false)) true else null
     }
 }

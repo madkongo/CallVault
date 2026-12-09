@@ -414,7 +414,7 @@ object AdbShell {
     internal fun isOwnLoopbackListenerOpen(context: Context): Boolean =
         runCatching { LoopbackPorts.isListening(adbdTcpPort()) && isOwnLoopbackArmed(context) }.getOrDefault(false)
 
-    private fun adbdTcpPort(): Int? = LoopbackPorts.parse(getSystemProperty("service.adb.tcp.port"))
+    internal fun adbdTcpPort(): Int? = LoopbackPorts.parse(getSystemProperty("service.adb.tcp.port"))
 
     /**
      * [isOwnLoopbackListenerOpen] for a decision that CLEARS state (rv-g05b-r1 L2): null when the port property cannot be read at all,
@@ -880,6 +880,9 @@ object AdbShell {
     /** BabApps #554: the R5r sync and the trust recovery run under the same lock as every other switch write; null when busy. */
     internal fun <T> withReviveLockIfFree(block: () -> T): T? = reviveLock.withLockIfFree(onBusy = { null }) { block() }
 
+    /** BabApps #554 M-6: the enable gate every 1 of ours passes (R5r's sync writes one too). */
+    internal fun wifiEnableGate(context: Context): WirelessDebuggingEnable = enableGate(context, AppPreferences(context), mayBorrowWirelessDebugging(context))
+
     /** BabApps #554: why the last [approveCurrentNetworkIfWanted] did not approve (the enable gate's word); null when it tried. */
     @Volatile internal var lastWifiApproveSkip: WirelessDebuggingEnable? = null
 
@@ -892,7 +895,7 @@ object AdbShell {
     private val unreadableProps = UnreadablePropCache()
 
     /** Reads a system property via the hidden `SystemProperties.get` (reflection; public SDK-safe). */
-    private fun getSystemProperty(key: String): String = runCatching {
+    internal fun getSystemProperty(key: String): String = runCatching {
         Class.forName("android.os.SystemProperties")
             .getMethod("get", String::class.java)
             .invoke(null, key) as? String ?: ""
@@ -2224,7 +2227,7 @@ object AdbShell {
         val action = JoinToggleRecovery.decide(markerPending = true, wdRaw = raw, userTurnedOff = userOff, ageMs = age, adbMode = adbMode)
         if (action == JoinToggleRecovery.Action.WAIT) return RecoverStep(null)
         // BabApps #554: a sync (restoreTo 0) is finished its own way; a toggle that meant to trust this network trusts it first.
-        JoinTrustRecovery.before(context, marker, raw, stale || userOff)?.let { return RecoverStep(it.line, wroteOn = it.wroteOn) }
+        JoinTrustRecovery.before(context, marker, raw, stale = stale, userOff = userOff)?.let { return RecoverStep(it.line, wroteOn = it.wroteOn) }
         if (action == JoinToggleRecovery.Action.SWITCH_ON_AND_RESTORE) {
             if (waitingForWifi(context)) {
                 // Like a call wait: nothing written, the marker kept fresh, the next tick or Wi-Fi join goes on.

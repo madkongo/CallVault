@@ -427,6 +427,7 @@ internal object KnownLogKeys {
         "overrunsOnRoute",
         "owners",
         "package",
+        "pair",
         "passes",
         "path",
         "paused",

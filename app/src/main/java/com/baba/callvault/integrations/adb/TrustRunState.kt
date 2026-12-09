@@ -69,3 +69,37 @@ object WdKeptOffWifiQuirk {
 
     internal fun forgetForTest() { boot = Int.MIN_VALUE; firstAt = -1L; seen = false }
 }
+
+/**
+ * BabApps #554 L-2 / M-5: [TrustBootMemo] in a small private file, so an OEM kill of the app does not forget "the sync does not
+ * work this boot" or how often a network was tried. The tries hold salted keys only ([BssidPrivacy]), at most [MAX_KEYS].
+ */
+internal class PrefsTrustBootMemo(context: android.content.Context, private val p: com.baba.callvault.data.AppPreferences) : TrustBootMemo {
+    private val prefs = context.applicationContext.getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE)
+
+    private fun at(boot: Int) {
+        if (prefs.getInt(K_BOOT, Int.MIN_VALUE) != boot) prefs.edit().clear().putInt(K_BOOT, boot).apply()
+    }
+
+    private fun key(bssid: String) = K_TRY + com.baba.callvault.server.BssidPrivacy.key(bssid, p.getAccessPointKeySalt())
+
+    @Synchronized override fun hiddenServer(boot: Int): Boolean { at(boot); return prefs.getBoolean(K_HIDDEN, false) }
+
+    @Synchronized override fun noteHiddenServer(boot: Int) { at(boot); prefs.edit().putBoolean(K_HIDDEN, true).apply() }
+
+    @Synchronized override fun tries(boot: Int, bssid: String): Int { at(boot); return prefs.getInt(key(bssid), 0) }
+
+    @Synchronized override fun noteTry(boot: Int, bssid: String) {
+        at(boot)
+        if (prefs.all.keys.count { it.startsWith(K_TRY) } >= MAX_KEYS) return // bounded: a busy boot stops counting, never grows
+        prefs.edit().putInt(key(bssid), prefs.getInt(key(bssid), 0) + 1).apply()
+    }
+
+    private companion object {
+        const val FILE = "cv_wifi_trust_boot"
+        const val K_BOOT = "boot"
+        const val K_HIDDEN = "hidden_server"
+        const val K_TRY = "try_"
+        const val MAX_KEYS = 64
+    }
+}

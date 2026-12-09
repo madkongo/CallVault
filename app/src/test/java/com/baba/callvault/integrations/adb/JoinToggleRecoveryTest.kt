@@ -55,6 +55,8 @@ class JoinToggleRecoveryTest {
     private var served = false
     private var recorderThrows = false
     private var disableProven: Boolean? = true
+    private var guardAnswer: Pair<Boolean?, String?> = true to null
+    private val ownOneAtAllow = mutableListOf<Boolean>()
 
     @Before
     fun setUp() {
@@ -70,6 +72,8 @@ class JoinToggleRecoveryTest {
         AppPreferences(context).setWirelessDebuggingEnabledByUs(true)
         AppPreferences(context).setWirelessDebuggingTurnedOffByUser(false)
         calls.clear()
+        ownOneAtAllow.clear()
+        Settings.Global.putInt(cr, "boot_count", 5)
         recorder = mockk(relaxed = true)
         every { recorder.asBinder().isBinderAlive } returns true
         every { recorder.wifiTrust(any(), any()) } answers {
@@ -79,7 +83,11 @@ class JoinToggleRecoveryTest {
             when (op) {
                 WifiTrustWire.OP_IDENTITY, WifiTrustWire.OP_SNAPSHOT ->
                     WifiTrustWire.encode(TrustSnapshot(current, false, served, wd(), false, 2, 1, emptyList(), emptyList(), true))
-                WifiTrustWire.OP_ALLOW -> WifiTrustWire.encodeAllow(TrustAllowReply(listOf(true), null))
+                WifiTrustWire.OP_ALLOW -> {
+                    ownOneAtAllow += WdLedger.current().isOwnRecent(1)
+                    WifiTrustWire.encodeAllow(TrustAllowReply(listOf(true), null))
+                }
+                WifiTrustWire.OP_GUARD -> WifiTrustWire.encodeVerdict(guardAnswer.first, guardAnswer.second)
                 WifiTrustWire.OP_DISABLE_PROVEN -> WifiTrustWire.encodeVerdict(disableProven ?: (wd() == 0), null)
                 else -> WifiTrustWire.encodeVerdict(true, null)
             }
@@ -235,6 +243,94 @@ class JoinToggleRecoveryTest {
         recorderUp()
         assertEquals(SyncEnd.SYNC_NOT_NEEDED, TrustSync.run(context, home, allowFirst = true, callUp = { false }).end)
         assertEquals(0, wd())
+        assertFalse(marker().isPending())
+    }
+
+    // ---- Round 2 (review rv-fix-554) ----
+
+    @Test
+    fun `M-2 - a reboot ends the recorder wait at once - the 1 is written without the trust`() {
+        assertTrue(marker().begin(priorEnabledByUs = true, trustKey = WifiTrustWire.entry(home)))
+        AdbShell.recoverInterruptedJoinToggle(context) // no recorder: the wait starts in boot 5
+        assertEquals(0, wd())
+        Settings.Global.putInt(cr, "boot_count", 6)
+        marker().renew()
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals("a wait from another boot is over", 1, wd())
+        assertFalse(marker().isPending())
+    }
+
+    @Test
+    fun `M-3 - a sync marker older than 5 min still puts the switch back to 0`() {
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        val old = System.currentTimeMillis() - JoinToggleRecovery.MAX_FRESH_MS - 60_000
+        assertTrue(marker().begin(priorEnabledByUs = false, nowMs = old, restoreTo = 0))
+        recorderUp()
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals("the user's off switch is never left on by a stale sync", 0, wd())
+        assertFalse(marker().isPending())
+    }
+
+    @Test
+    fun `M-3 - with USB debugging off the sync's 0 waits (it could stop adbd), the marker is kept`() {
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        assertTrue(marker().begin(priorEnabledByUs = false, trustKey = WifiTrustWire.entry(home), restoreTo = 0))
+        guardAnswer = false to "NOT_USB_DEBUGGING"
+        recorderUp()
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals(1, wd())
+        assertTrue(marker().isPending())
+    }
+
+    @Test
+    fun `sf H2 - a pair that fails keeps the marker for the next tick`() {
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        assertTrue(marker().begin(priorEnabledByUs = false, trustKey = WifiTrustWire.entry(home), restoreTo = 0))
+        served = true
+        disableProven = false // Android's server never stops
+        recorderUp()
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertTrue("an unproven pair is not finished", marker().isPending())
+    }
+
+    @Test
+    fun `M-6 - R5r respects the enable gate - the user's own off, nothing written`() {
+        AppPreferences(context).setWirelessDebuggingTurnedOffByUser(true)
+        served = true
+        recorderUp()
+        assertEquals(SyncEnd.ENABLE_GATE, TrustSync.run(context, home, allowFirst = true, callUp = { false }).end)
+        assertEquals(0, wd())
+        assertTrue(calls.none { it.startsWith("allow") })
+    }
+
+    @Test
+    fun `M-6 - R5r's allow is marked as our own 1 before it is sent`() {
+        served = true
+        disableProven = null
+        recorderUp()
+        TrustSync.run(context, home, allowFirst = true, callUp = { false })
+        assertEquals(listOf(true), ownOneAtAllow)
+    }
+
+    @Test
+    fun `sf M5 - a recorder that does not answer the snapshot is NO_ANSWER, not SYNC_NOT_NEEDED`() {
+        recorderUp()
+        every { recorder.wifiTrust(WifiTrustWire.OP_SNAPSHOT, any()) } returns null
+        assertEquals(SyncEnd.NO_ANSWER, TrustSync.run(context, home, allowFirst = false, callUp = { false }).end)
+    }
+
+    @Test
+    fun `M-9 - R8 through the real ports - the allow comes only after DISABLE is proven, at 0, marked ours, and the 1 is written`() {
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        served = true
+        disableProven = null // follows the switch: proven once it reads 0
+        recorderUp()
+        TrustJoinPortsReal(context).toggleWithTrust(home)
+        val i = calls.indexOfFirst { it.startsWith("allow") }
+        assertTrue(calls.toString(), i > 0 && calls.subList(0, i).contains("disableProven@wd=0"))
+        assertEquals("allow@wd=0", calls[i])
+        assertEquals(listOf(true), ownOneAtAllow)
+        assertEquals("the toggle's 1 is always written", 1, wd())
         assertFalse(marker().isPending())
     }
 }

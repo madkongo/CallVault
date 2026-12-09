@@ -15,6 +15,9 @@ import com.baba.callvault.server.TrustSnapshot
 import com.baba.callvault.server.WifiTrustWire
 import com.baba.callvault.utils.SetupLog
 import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.TrustLines
 
 /**
  * BabApps #554: the app's side of the recorder's `wifiTrust` op. Every call is bounded ([BoundedCall], one slot per op) so a
@@ -33,18 +36,69 @@ internal object TrustRecorderClient {
         val r = BoundedCall.run(BoundedName.WIFI_TRUST, capMs, { SetupLog.w(SetupTag.ADB_SHELL, it) }, slot = op) {
             svc.wifiTrust(op, args)
         }
+        // TimedOut, Busy and Threw are logged by BoundedCall itself; an empty answer is said here (sf M7).
+        if (r is BoundedResult.NoValue) said(op, TrustAnswer.NO_VALUE)
         return (r as? BoundedResult.Done)?.value
     }
 
-    fun snapshot(): TrustSnapshot? = WifiTrustWire.decodeSnapshot(call(WifiTrustWire.OP_SNAPSHOT, null, PING_MS))
+    /** A reply that is not the op's shape: the recorder's own reason when it sent one ("busy", "threw", "op"), said once per op and reason. */
+    private fun <T> decoded(op: String, raw: String?, decode: (String?) -> T?): T? {
+        if (raw == null) return null
+        return decode(raw) ?: run {
+            said(op, TrustAnswer.of(WifiTrustWire.fields(raw)?.get("why") ?: WifiTrustWire.fields(raw)?.get("refused")))
+            null
+        }
+    }
 
-    fun identity(): TrustSnapshot? = WifiTrustWire.decodeSnapshot(call(WifiTrustWire.OP_IDENTITY, null, PING_MS))
+    private val saidOnce = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
 
-    fun allow(entries: List<TrustEntry>): TrustAllowReply? =
-        WifiTrustWire.decodeAllow(call(WifiTrustWire.OP_ALLOW, entries.map { WifiTrustWire.entry(it) }.toTypedArray(), ALLOW_MS))
+    internal fun forgetSaidForTest() = saidOnce.clear()
 
-    /** (proven, why); null when no answer. A "busy" answer is (null, "busy"). */
-    fun disableProven(): Pair<Boolean?, String?>? = WifiTrustWire.decodeVerdict(call(WifiTrustWire.OP_DISABLE_PROVEN, null, PING_MS))
+    private fun said(op: String, why: TrustAnswer) {
+        // Each (op, reason) once per process: a dead op on an old recorder must not log at every tick.
+        val name = TrustOpName.of(op) ?: return // every op this client sends is listed
+        if (saidOnce.add("$op/$why")) SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(TrustLines.TW_RECORDER, Arg.code(name), Arg.code(why)))
+    }
 
-    fun guard(): Pair<Boolean?, String?>? = WifiTrustWire.decodeVerdict(call(WifiTrustWire.OP_GUARD, null, PING_MS))
+    fun snapshot(): TrustSnapshot? = decoded(WifiTrustWire.OP_SNAPSHOT, call(WifiTrustWire.OP_SNAPSHOT, null, PING_MS), WifiTrustWire::decodeSnapshot)
+
+    fun identity(): TrustSnapshot? = decoded(WifiTrustWire.OP_IDENTITY, call(WifiTrustWire.OP_IDENTITY, null, PING_MS), WifiTrustWire::decodeSnapshot)
+
+    fun allow(entries: List<TrustEntry>): TrustAllowReply? = decoded(
+        WifiTrustWire.OP_ALLOW,
+        call(WifiTrustWire.OP_ALLOW, entries.map { WifiTrustWire.entry(it) }.toTypedArray(), ALLOW_MS),
+        WifiTrustWire::decodeAllow,
+    )?.also { r -> r.refused?.let { said(WifiTrustWire.OP_ALLOW, TrustAnswer.of(it)) } }
+
+    /** (proven, why); null when no answer. A "busy" answer is (null, "busy"), said once. */
+    fun disableProven(): Pair<Boolean?, String?>? = verdict(WifiTrustWire.OP_DISABLE_PROVEN)
+
+    fun guard(): Pair<Boolean?, String?>? = verdict(WifiTrustWire.OP_GUARD)
+
+    private fun verdict(op: String): Pair<Boolean?, String?>? =
+        decoded(op, call(op, null, PING_MS), WifiTrustWire::decodeVerdict)?.also { v -> if (v.first == null) said(op, TrustAnswer.of(v.second)) }
+}
+
+/** sf M7: why a recorder answer could not be used (always-on, a closed set: the recorder's free text never reaches a line). */
+enum class TrustAnswer(override val logKey: String) : com.baba.callvault.utils.safelog.LogKeyed {
+    NO_VALUE("no-value"), BUSY("busy"), THREW("threw"), UNKNOWN_OP("op-unknown"), UNDECODABLE("undecodable");
+
+    companion object {
+        fun of(why: String?): TrustAnswer = when (why) { "busy" -> BUSY; "threw" -> THREW; "op" -> UNKNOWN_OP; else -> UNDECODABLE }
+    }
+}
+
+enum class TrustOpName(override val logKey: String) : com.baba.callvault.utils.safelog.LogKeyed {
+    SNAPSHOT("snapshot"), IDENTITY("identity"), ALLOW("allow"), DISABLE_PROVEN("disable-proven"), GUARD("guard");
+
+    companion object {
+        fun of(op: String): TrustOpName? = when (op) {
+            WifiTrustWire.OP_SNAPSHOT -> SNAPSHOT
+            WifiTrustWire.OP_IDENTITY -> IDENTITY
+            WifiTrustWire.OP_ALLOW -> ALLOW
+            WifiTrustWire.OP_DISABLE_PROVEN -> DISABLE_PROVEN
+            WifiTrustWire.OP_GUARD -> GUARD
+            else -> null
+        }
+    }
 }

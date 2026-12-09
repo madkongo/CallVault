@@ -395,10 +395,7 @@ class DaemonKeepAliveService : Service() {
         },
         clear = { SilentFailureNotifier.clearRecorderUnavailable(applicationContext) },
         alwaysOnLog = { line -> com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(applicationContext, line) },
-        ledgerOf = {
-            runCatching { OutageNoticeLedger.of(this) }
-                .onFailure { AppLogger.w(TAG, "Outage ledger unreadable, alerts unfolded: ${it.javaClass.simpleName}") }.getOrNull()
-        },
+        ledgerOf = { OutageNoticeLedger.orNull(this) }, // unreadable: said always-on (sf M3), every event then alerts
     )
 
     private val healSharedNoticeRunnable = Runnable { healSharedNotice() }
