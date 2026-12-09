@@ -5,7 +5,7 @@ All notable changes to CallVault are documented here. The format is based on
 
 ## [Unreleased]
 
-## [2.5.2] — TBD
+## [2.5.2] — 2026-12-09
 
 <!-- The release step sets the date. Everything in 2.5.2 is 🧪 VERIFYING: almost every review batch since 2026-11-26 was
 tested on emulators only; the OP9 pass and the real calls are batched for the end (OWNER-ASKS A3, A5). -->
