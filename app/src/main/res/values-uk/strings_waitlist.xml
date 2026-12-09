@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">Дзвінки чекають на ваше рішення</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">Показано %1$d дзвінок із %2$d</item>
+        <item quantity="few">Показано %1$d дзвінки з %2$d</item>
+        <item quantity="many">Показано %1$d дзвінків із %2$d</item>
+        <item quantity="other">Показано %1$d дзвінка з %2$d</item>
+    </plurals>
+    <string name="waitlist_explain_keep">Якщо ви не відповісте, кожен дзвінок зберігається через %1$s після завершення. Це можна змінити в налаштуваннях.</string>
+    <string name="waitlist_explain_delete">Якщо ви не відповісте, кожен дзвінок видаляється через %1$s після першого запиту, якщо він не має зірки, позначки, тегу, нотатки чи розшифровки. Це можна змінити в налаштуваннях.</string>
+    <string name="waitlist_explain_waits">Дзвінки без відповіді чекають тут, доки ви не вирішите. Це можна змінити в налаштуваннях.</string>
+    <string name="waitlist_explain_frozen">Резервне копіювання й очищення призупинено: не вдалося прочитати ваш список контактів для пропуску. Нічого не зберігається й не видаляється, доки ви не вирішите.</string>
+    <string name="waitlist_search_hint">Пошук за іменем або номером</string>
+    <string name="waitlist_filter_no_contact">Немає в контактах</string>
+    <string name="waitlist_sort_newest">Спочатку нові</string>
+    <string name="waitlist_sort_oldest">Спочатку старі</string>
+    <string name="waitlist_sort_longest">Спочатку довгі</string>
+    <string name="waitlist_sort_shortest">Спочатку короткі</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">Рішення через %1$d хв</item>
+        <item quantity="few">Рішення через %1$d хв</item>
+        <item quantity="many">Рішення через %1$d хв</item>
+        <item quantity="other">Рішення через %1$d хв</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">Рішення через %1$d год</item>
+        <item quantity="few">Рішення через %1$d год</item>
+        <item quantity="many">Рішення через %1$d год</item>
+        <item quantity="other">Рішення через %1$d год</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">Рішення через %1$d день</item>
+        <item quantity="few">Рішення через %1$d дні</item>
+        <item quantity="many">Рішення через %1$d днів</item>
+        <item quantity="other">Рішення через %1$d дня</item>
+    </plurals>
+    <string name="waitlist_left_soon">Рішення незабаром</string>
+    <string name="waitlist_left_waits">Чекає на ваше рішення</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">Зберегти %1$d</item>
+        <item quantity="few">Зберегти %1$d</item>
+        <item quantity="many">Зберегти %1$d</item>
+        <item quantity="other">Зберегти %1$d</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">Видалити %1$d</item>
+        <item quantity="few">Видалити %1$d</item>
+        <item quantity="many">Видалити %1$d</item>
+        <item quantity="other">Видалити %1$d</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">Зберегти показані (%1$d)</item>
+        <item quantity="few">Зберегти показані (%1$d)</item>
+        <item quantity="many">Зберегти показані (%1$d)</item>
+        <item quantity="other">Зберегти показані (%1$d)</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">Видалити показані (%1$d)</item>
+        <item quantity="few">Видалити показані (%1$d)</item>
+        <item quantity="many">Видалити показані (%1$d)</item>
+        <item quantity="other">Видалити показані (%1$d)</item>
+    </plurals>
+    <string name="waitlist_kept_starred">Із зіркою</string>
+    <string name="waitlist_kept_marked">Позначено</string>
+    <string name="waitlist_kept_tagged">З тегом</string>
+    <string name="waitlist_kept_noted">Є нотатка</string>
+    <string name="waitlist_kept_transcribed">Розшифровано</string>
+    <string name="waitlist_kept_unreadable">Не вдалося перевірити зірку чи теги</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d дзвінок із зіркою, позначкою, тегом, нотаткою чи розшифровкою пропущено й збережено.</item>
+        <item quantity="few">%1$d дзвінки із зіркою, позначкою, тегом, нотаткою чи розшифровкою пропущено й збережено.</item>
+        <item quantity="many">%1$d дзвінків із зіркою, позначкою, тегом, нотаткою чи розшифровкою пропущено й збережено.</item>
+        <item quantity="other">%1$d дзвінка із зіркою, позначкою, тегом, нотаткою чи розшифровкою пропущено й збережено.</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">Серед них %1$d дзвінок із зіркою, позначкою, тегом, нотаткою чи розшифровкою. Його теж буде видалено.</item>
+        <item quantity="few">Серед них %1$d дзвінки із зіркою, позначкою, тегом, нотаткою чи розшифровкою. Їх теж буде видалено.</item>
+        <item quantity="many">Серед них %1$d дзвінків із зіркою, позначкою, тегом, нотаткою чи розшифровкою. Їх теж буде видалено.</item>
+        <item quantity="other">Серед них %1$d дзвінка із зіркою, позначкою, тегом, нотаткою чи розшифровкою. Їх теж буде видалено.</item>
+    </plurals>
+    <string name="waitlist_no_match">Немає відповідних дзвінків, що чекають.</string>
+</resources>

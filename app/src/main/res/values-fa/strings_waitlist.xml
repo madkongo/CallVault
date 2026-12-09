@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">تماس‌هایی که منتظر تصمیم شما هستند</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">نمایش %1$d از %2$d تماس</item>
+        <item quantity="other">نمایش %1$d از %2$d تماس</item>
+    </plurals>
+    <string name="waitlist_explain_keep">اگر پاسخ ندهید، هر تماس %1$s پس از پایانش نگه داشته می‌شود. می‌توانید این را در تنظیمات تغییر دهید.</string>
+    <string name="waitlist_explain_delete">اگر پاسخ ندهید، هر تماس %1$s پس از اولین پرسش حذف می‌شود، مگر اینکه ستاره، نشان، برچسب، یادداشت یا رونوشت داشته باشد. می‌توانید این را در تنظیمات تغییر دهید.</string>
+    <string name="waitlist_explain_waits">تماس‌هایی که پاسخ نمی‌دهید اینجا منتظر می‌مانند تا تصمیم بگیرید. می‌توانید این را در تنظیمات تغییر دهید.</string>
+    <string name="waitlist_explain_frozen">پشتیبان‌گیری و پاک‌سازی متوقف شده‌اند، چون فهرست مخاطبانی که باید نادیده گرفته شوند خوانده نشد. تا شما تصمیم نگیرید، چیزی نگه داشته یا حذف نمی‌شود.</string>
+    <string name="waitlist_search_hint">جستجوی نام یا شماره</string>
+    <string name="waitlist_filter_no_contact">بدون مخاطب</string>
+    <string name="waitlist_sort_newest">اول جدیدترین</string>
+    <string name="waitlist_sort_oldest">اول قدیمی‌ترین</string>
+    <string name="waitlist_sort_longest">اول طولانی‌ترین</string>
+    <string name="waitlist_sort_shortest">اول کوتاه‌ترین</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">تصمیم تا %1$d دقیقه دیگر</item>
+        <item quantity="other">تصمیم تا %1$d دقیقه دیگر</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">تصمیم تا %1$d ساعت دیگر</item>
+        <item quantity="other">تصمیم تا %1$d ساعت دیگر</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">تصمیم تا %1$d روز دیگر</item>
+        <item quantity="other">تصمیم تا %1$d روز دیگر</item>
+    </plurals>
+    <string name="waitlist_left_soon">به‌زودی تصمیم گرفته می‌شود</string>
+    <string name="waitlist_left_waits">منتظر تصمیم شماست</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">نگه داشتن %1$d</item>
+        <item quantity="other">نگه داشتن %1$d</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">حذف %1$d</item>
+        <item quantity="other">حذف %1$d</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">نگه داشتن %1$d مورد نمایش‌داده‌شده</item>
+        <item quantity="other">نگه داشتن %1$d مورد نمایش‌داده‌شده</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">حذف %1$d مورد نمایش‌داده‌شده</item>
+        <item quantity="other">حذف %1$d مورد نمایش‌داده‌شده</item>
+    </plurals>
+    <string name="waitlist_kept_starred">ستاره‌دار</string>
+    <string name="waitlist_kept_marked">نشان‌دار</string>
+    <string name="waitlist_kept_tagged">برچسب‌دار</string>
+    <string name="waitlist_kept_noted">یادداشت دارد</string>
+    <string name="waitlist_kept_transcribed">رونویسی‌شده</string>
+    <string name="waitlist_kept_unreadable">ستاره یا برچسب‌ها بررسی نشد</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d تماس دارای ستاره، نشان، برچسب، یادداشت یا رونوشت کنار گذاشته و نگه داشته می‌شود.</item>
+        <item quantity="other">%1$d تماس دارای ستاره، نشان، برچسب، یادداشت یا رونوشت کنار گذاشته و نگه داشته می‌شود.</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">این شامل %1$d تماس دارای ستاره، نشان، برچسب، یادداشت یا رونوشت است. آن‌ها هم حذف می‌شوند.</item>
+        <item quantity="other">این شامل %1$d تماس دارای ستاره، نشان، برچسب، یادداشت یا رونوشت است. آن‌ها هم حذف می‌شوند.</item>
+    </plurals>
+    <string name="waitlist_no_match">هیچ تماس منتظری مطابقت ندارد.</string>
+</resources>

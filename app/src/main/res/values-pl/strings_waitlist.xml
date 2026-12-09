@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">Połączenia czekające na twoją decyzję</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">Wyświetlono %1$d z %2$d połączenia</item>
+        <item quantity="few">Wyświetlono %1$d z %2$d połączeń</item>
+        <item quantity="many">Wyświetlono %1$d z %2$d połączeń</item>
+        <item quantity="other">Wyświetlono %1$d z %2$d połączenia</item>
+    </plurals>
+    <string name="waitlist_explain_keep">Jeśli nie odpowiesz, każde połączenie zostanie zachowane %1$s po zakończeniu. Możesz to zmienić w Ustawieniach.</string>
+    <string name="waitlist_explain_delete">Jeśli nie odpowiesz, każde połączenie zostanie usunięte %1$s po pierwszym pytaniu, chyba że ma gwiazdkę, znacznik, tag, notatkę lub transkrypcję. Możesz to zmienić w Ustawieniach.</string>
+    <string name="waitlist_explain_waits">Połączenia bez odpowiedzi czekają tutaj, aż zdecydujesz. Możesz to zmienić w Ustawieniach.</string>
+    <string name="waitlist_explain_frozen">Kopia zapasowa i czyszczenie są wstrzymane, bo nie udało się odczytać twojej listy pomijanych kontaktów. Nic nie zostanie zachowane ani usunięte, dopóki nie zdecydujesz.</string>
+    <string name="waitlist_search_hint">Szukaj nazwy lub numeru</string>
+    <string name="waitlist_filter_no_contact">Bez kontaktu</string>
+    <string name="waitlist_sort_newest">Najpierw najnowsze</string>
+    <string name="waitlist_sort_oldest">Najpierw najstarsze</string>
+    <string name="waitlist_sort_longest">Najpierw najdłuższe</string>
+    <string name="waitlist_sort_shortest">Najpierw najkrótsze</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">Decyzja za %1$d min</item>
+        <item quantity="few">Decyzja za %1$d min</item>
+        <item quantity="many">Decyzja za %1$d min</item>
+        <item quantity="other">Decyzja za %1$d min</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">Decyzja za %1$d godz.</item>
+        <item quantity="few">Decyzja za %1$d godz.</item>
+        <item quantity="many">Decyzja za %1$d godz.</item>
+        <item quantity="other">Decyzja za %1$d godz.</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">Decyzja za %1$d dzień</item>
+        <item quantity="few">Decyzja za %1$d dni</item>
+        <item quantity="many">Decyzja za %1$d dni</item>
+        <item quantity="other">Decyzja za %1$d dnia</item>
+    </plurals>
+    <string name="waitlist_left_soon">Decyzja wkrótce</string>
+    <string name="waitlist_left_waits">Czeka na twoją decyzję</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">Zachowaj %1$d</item>
+        <item quantity="few">Zachowaj %1$d</item>
+        <item quantity="many">Zachowaj %1$d</item>
+        <item quantity="other">Zachowaj %1$d</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">Usuń %1$d</item>
+        <item quantity="few">Usuń %1$d</item>
+        <item quantity="many">Usuń %1$d</item>
+        <item quantity="other">Usuń %1$d</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">Zachowaj wyświetlone (%1$d)</item>
+        <item quantity="few">Zachowaj wyświetlone (%1$d)</item>
+        <item quantity="many">Zachowaj wyświetlone (%1$d)</item>
+        <item quantity="other">Zachowaj wyświetlone (%1$d)</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">Usuń wyświetlone (%1$d)</item>
+        <item quantity="few">Usuń wyświetlone (%1$d)</item>
+        <item quantity="many">Usuń wyświetlone (%1$d)</item>
+        <item quantity="other">Usuń wyświetlone (%1$d)</item>
+    </plurals>
+    <string name="waitlist_kept_starred">Z gwiazdką</string>
+    <string name="waitlist_kept_marked">Oznaczone</string>
+    <string name="waitlist_kept_tagged">Z tagiem</string>
+    <string name="waitlist_kept_noted">Ma notatkę</string>
+    <string name="waitlist_kept_transcribed">Z transkrypcją</string>
+    <string name="waitlist_kept_unreadable">Nie udało się sprawdzić gwiazdki ani tagów</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d połączenie z gwiazdką, znacznikiem, tagiem, notatką lub transkrypcją zostaje pominięte i zachowane.</item>
+        <item quantity="few">%1$d połączenia z gwiazdką, znacznikiem, tagiem, notatką lub transkrypcją zostają pominięte i zachowane.</item>
+        <item quantity="many">%1$d połączeń z gwiazdką, znacznikiem, tagiem, notatką lub transkrypcją zostaje pominiętych i zachowanych.</item>
+        <item quantity="other">%1$d połączenia z gwiazdką, znacznikiem, tagiem, notatką lub transkrypcją zostaje pominięte i zachowane.</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">Obejmuje to %1$d połączenie z gwiazdką, znacznikiem, tagiem, notatką lub transkrypcją. Ono też zostanie usunięte.</item>
+        <item quantity="few">Obejmuje to %1$d połączenia z gwiazdką, znacznikiem, tagiem, notatką lub transkrypcją. One też zostaną usunięte.</item>
+        <item quantity="many">Obejmuje to %1$d połączeń z gwiazdką, znacznikiem, tagiem, notatką lub transkrypcją. One też zostaną usunięte.</item>
+        <item quantity="other">Obejmuje to %1$d połączenia z gwiazdką, znacznikiem, tagiem, notatką lub transkrypcją. One też zostaną usunięte.</item>
+    </plurals>
+    <string name="waitlist_no_match">Żadne czekające połączenie nie pasuje.</string>
+</resources>
