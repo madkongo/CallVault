@@ -482,7 +482,11 @@ class RecordingNotificationHelper(base: Context) {
      * a call alerts at most once on the error channel. A notice about no call ([NoticeRoute.NONE]) keeps today's own slot and quiet-repeat
      * rule. The text is the cause's own words and the call's time, never an exception message.
      */
-    fun showErrorNotice(@StringRes res: Int, route: NoticeRoute) {
+    fun showErrorNotice(@StringRes asked: Int, route: NoticeRoute) {
+        // BabApps #554 (b): "open CallVault" is no help off Wi-Fi or on a refused Wi-Fi; the text follows the readiness cause.
+        val res = if (asked != R.string.recording_error_start_failed) asked else runCatching {
+            ReadinessWifiWords.startFailedText(ReadinessNoticeText.current(context, ready = false), refusalLatched = false)
+        }.getOrDefault(asked)
         val known = NoticeCause.of(res)
         if (known == null) CallEndLog.decision(context, SafeLine.of(DecisionLines.NOTICE_UNMAPPED, Arg.code(route)))
         val cause = known ?: NoticeCause.NOT_IN_TABLE

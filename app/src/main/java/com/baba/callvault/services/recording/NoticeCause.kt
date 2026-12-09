@@ -29,6 +29,10 @@ enum class NoticeCause(@param:StringRes val res: Int, val severity: NoticeSeveri
     // NOT_RECORDED: the call has no recording, or it is empty.
     UNEXPECTED_ERROR(R.string.recording_unexpected_error, NoticeSeverity.NOT_RECORDED),
     START_FAILED(R.string.recording_error_start_failed, NoticeSeverity.NOT_RECORDED),
+    // BabApps #554 (b): the start-failed text split by the readiness cause (S-8, S-9); (c) the folded "may have been missed" (S-15).
+    START_FAILED_NO_WIFI(R.string.recording_error_start_failed_no_wifi, NoticeSeverity.NOT_RECORDED),
+    START_FAILED_ALLOW_WIFI(R.string.recording_error_start_failed_allow_wifi, NoticeSeverity.NOT_RECORDED),
+    POSSIBLE_MISS(R.string.outage_calls_may_have_been_missed, NoticeSeverity.NOT_RECORDED),
     FILE_CREATION_FAILED(R.string.recording_error_file_creation, NoticeSeverity.NOT_RECORDED),
     FOLDER_MISSING(R.string.recording_error_folder_missing, NoticeSeverity.NOT_RECORDED),
     DAEMON_DIED(R.string.recording_error_daemon_died, NoticeSeverity.NOT_RECORDED),

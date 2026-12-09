@@ -313,10 +313,26 @@ object ReadinessNoticeText {
         return ReadinessNotice.honestAboutWifi(notice, wifi, usbDebugging)
     }
 
+    /** BabApps #554: [title] as it stands now: the NEEDS_WIFI_TO_RESTART split (S-4/S-5) and D2 (S-12). */
+    @StringRes
+    fun titleNow(context: Context, notice: ReadinessNotice): Int = when (notice) {
+        ReadinessNotice.NEEDS_WIFI_TO_RESTART -> ReadinessWifiWords.restartTitle(restartWords(context)) ?: title(notice)
+        ReadinessNotice.WIFI_UP_ALLOW_PROMPT -> R.string.readiness_allow_wifi_title
+        else -> title(notice)
+    }
+
+    private fun restartWords(context: Context): ReadinessWifiWords.RestartWords =
+        runCatching { ReadinessWifiWords.restartWordsNow(context, AppPreferences(context).isOfflineRecordingEnabled()) }
+            .getOrDefault(ReadinessWifiWords.RestartWords.NO_PROOF)
+
     /** [text] for the notice as it stands now: reads USB debugging only for the one notice whose words depend on it. */
     @StringRes
     fun textNow(context: Context, notice: ReadinessNotice): Int =
-        if (notice == ReadinessNotice.AUTO_BLOCKER) {
+        if (notice == ReadinessNotice.NEEDS_WIFI_TO_RESTART) {
+            ReadinessWifiWords.restartText(restartWords(context)) ?: text(notice)
+        } else if (notice == ReadinessNotice.WIFI_UP_ALLOW_PROMPT) {
+            R.string.readiness_allow_wifi_text
+        } else if (notice == ReadinessNotice.AUTO_BLOCKER) {
             // Said as a fact only where the key was read; the paired off is worded as what CallVault sees. Cached: this runs on main.
             if (AutoBlocker.cachedVerdict() != AutoBlockerVerdict.CONFIRMED) R.string.notif_autoblocker_maybe_text else R.string.notif_autoblocker_text
         } else if (notice == ReadinessNotice.WD_OFF_BY_USER) {

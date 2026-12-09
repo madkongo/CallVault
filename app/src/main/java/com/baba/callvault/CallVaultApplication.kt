@@ -493,6 +493,7 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
  * application can wire the same hook without running the rest of [CallVaultApplication.onCreate] (N27).
  */
 internal fun onDaemonReady(applicationContext: android.content.Context) {
+    com.baba.callvault.integrations.adb.TrustJoinWiring.connected(applicationContext) // BabApps #554 trigger CONNECT
     // W3-G13 §3.4, §17.4: the first transaction on a fresh binder is the host pid read. It warms the recorder's caller-identity proof for our uid
     // (off the call path, once per binder) and gives a Shizuku-hosted recorder's pid (a standalone one was recorded by the delivery).
     RecorderConnection.service?.let { svc ->
