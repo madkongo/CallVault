@@ -61,4 +61,7 @@
         <item quantity="other">Inclui %1$d chamadas com estrela, marca, etiqueta, nota ou transcrição. Elas também serão excluídas.</item>
     </plurals>
     <string name="waitlist_no_match">Nenhuma chamada em espera corresponde.</string>
+    <string name="waitlist_later_next_open">Na próxima vez que eu abrir o CallVault</string>
+    <string name="waitlist_later_one_hour">Em 1 hora</string>
+    <string name="waitlist_later_tomorrow">Amanhã</string>
 </resources>

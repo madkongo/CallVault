@@ -23,7 +23,7 @@ import com.baba.callvault.services.recording.aftercall.AfterCallPolicy
  * going away, [AfterCallPolicy.OnOpen.KEYGUARD]) it waits for the next look only [KEYGUARD_WAIT_MS], the length of an unlock: kept
  * longer, the next focus (a dialog closed, the shade pulled up) would pop the screen up in the middle of use, which is not an entry
  * (review r1 M1). Any other answer, SHOW included, uses it up, so "Later" or the close button keeps the screen away until the next
- * entry. A permission request or a sender CallVault started returns between onStart and onResume ([onOwnScreenResult]).
+ * entry; "Later" with a time ([WaitlistSnooze]) keeps it away past entries until that time (SNOOZED). A permission request or a sender CallVault started returns between onStart and onResume ([onOwnScreenResult]).
  */
 internal class WaitlistOnOpen(private val ownScreenReturnMs: Long = OWN_SCREEN_RETURN_MS) {
 

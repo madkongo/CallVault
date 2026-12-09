@@ -101,4 +101,7 @@
         <item quantity="other">يشمل ذلك %1$d مكالمة عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب. ستُحذف هي أيضًا.</item>
     </plurals>
     <string name="waitlist_no_match">لا توجد مكالمة منتظرة مطابقة.</string>
+    <string name="waitlist_later_next_open">في المرة القادمة التي أفتح فيها CallVault</string>
+    <string name="waitlist_later_one_hour">بعد ساعة</string>
+    <string name="waitlist_later_tomorrow">غدًا</string>
 </resources>

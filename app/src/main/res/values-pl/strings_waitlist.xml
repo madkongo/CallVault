@@ -81,4 +81,7 @@
         <item quantity="other">Obejmuje to %1$d połączenia z gwiazdką, znacznikiem, tagiem, notatką lub transkrypcją. One też zostaną usunięte.</item>
     </plurals>
     <string name="waitlist_no_match">Żadne czekające połączenie nie pasuje.</string>
+    <string name="waitlist_later_next_open">Przy następnym otwarciu CallVault</string>
+    <string name="waitlist_later_one_hour">Za 1 godzinę</string>
+    <string name="waitlist_later_tomorrow">Jutro</string>
 </resources>

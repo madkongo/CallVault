@@ -61,4 +61,7 @@
         <item quantity="other">其中包括 %1$d 個帶星號、標記、標籤、備註或轉錄的通話，它們也會被刪除。</item>
     </plurals>
     <string name="waitlist_no_match">沒有符合的等待通話。</string>
+    <string name="waitlist_later_next_open">下次開啟 CallVault 時</string>
+    <string name="waitlist_later_one_hour">1 小時後</string>
+    <string name="waitlist_later_tomorrow">明天</string>
 </resources>

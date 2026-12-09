@@ -61,4 +61,7 @@
         <item quantity="other">Cela inclut %1$d appels avec étoile, marque, étiquette, note ou transcription. Ils seront aussi supprimés.</item>
     </plurals>
     <string name="waitlist_no_match">Aucun appel en attente ne correspond.</string>
+    <string name="waitlist_later_next_open">À la prochaine ouverture de CallVault</string>
+    <string name="waitlist_later_one_hour">Dans 1 heure</string>
+    <string name="waitlist_later_tomorrow">Demain</string>
 </resources>

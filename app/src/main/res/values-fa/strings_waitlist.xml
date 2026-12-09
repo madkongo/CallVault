@@ -61,4 +61,7 @@
         <item quantity="other">این شامل %1$d تماس دارای ستاره، نشان، برچسب، یادداشت یا رونوشت است. آن‌ها هم حذف می‌شوند.</item>
     </plurals>
     <string name="waitlist_no_match">هیچ تماس منتظری مطابقت ندارد.</string>
+    <string name="waitlist_later_next_open">دفعه بعد که CallVault را باز کنم</string>
+    <string name="waitlist_later_one_hour">یک ساعت دیگر</string>
+    <string name="waitlist_later_tomorrow">فردا</string>
 </resources>

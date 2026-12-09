@@ -111,11 +111,14 @@ class AfterCallTimeoutPolicyTest {
     }
 
     @Test
-    fun `the list on open needs all eight conditions, and says which failed first`() {
+    fun `the list on open needs all nine conditions, and says which failed first`() {
         fun d(
             askOnOpen: Boolean = true, ask: Boolean = true, wizard: Boolean = true, keyguard: Boolean = false, call: Boolean = false,
-            overlay: Boolean = false, waiting: Int = 2, destination: Boolean = false,
-        ) = AfterCallPolicy.shouldShowWaitingOnOpen(askOnOpen, ask, wizard, keyguard, call, overlay, waiting, destination)
+            overlay: Boolean = false, waiting: Int = 2, destination: Boolean = false, snoozed: Boolean = false,
+        ) = AfterCallPolicy.shouldShowWaitingOnOpen(
+            askOnOpen = askOnOpen, modeIsAsk = ask, wizardDone = wizard, keyguardLocked = keyguard, callInProgress = call,
+            overlayShowing = overlay, waitingCount = waiting, launchHasDestination = destination, snoozed = snoozed,
+        )
         assertEquals(OnOpen.SHOW, d())
         assertEquals(OnOpen.OFF, d(askOnOpen = false))
         assertEquals(OnOpen.OFF, d(ask = false))
@@ -125,5 +128,9 @@ class AfterCallTimeoutPolicyTest {
         assertEquals(OnOpen.OVERLAY, d(overlay = true))
         assertEquals(OnOpen.NONE, d(waiting = 0))
         assertEquals(OnOpen.DESTINATION, d(destination = true))
+        assertEquals("Later with a time: not before it", OnOpen.SNOOZED, d(snoozed = true))
+        assertEquals("the setting off still wins", OnOpen.OFF, d(askOnOpen = false, snoozed = true))
+        // A snoozed entry is used up, not kept for the unlock: the screen must not pop up a moment later.
+        assertEquals(OnOpen.SNOOZED, d(snoozed = true, keyguard = true))
     }
 }

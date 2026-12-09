@@ -61,4 +61,7 @@
         <item quantity="other">Darunter sind %1$d Anrufe mit Stern, Markierung, Tag, Notiz oder Transkript. Sie werden ebenfalls gelöscht.</item>
     </plurals>
     <string name="waitlist_no_match">Kein wartender Anruf passt.</string>
+    <string name="waitlist_later_next_open">Wenn ich CallVault das nächste Mal öffne</string>
+    <string name="waitlist_later_one_hour">In 1 Stunde</string>
+    <string name="waitlist_later_tomorrow">Morgen</string>
 </resources>

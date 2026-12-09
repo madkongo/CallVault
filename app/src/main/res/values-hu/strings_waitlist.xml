@@ -61,4 +61,7 @@
         <item quantity="other">Ebben %1$d csillagozott, jelölt, címkézett, jegyzetelt vagy átírt hívás is szerepel. Ezek is törlődnek.</item>
     </plurals>
     <string name="waitlist_no_match">Egy várakozó hívás sem egyezik.</string>
+    <string name="waitlist_later_next_open">Amikor legközelebb megnyitom a CallVaultot</string>
+    <string name="waitlist_later_one_hour">1 óra múlva</string>
+    <string name="waitlist_later_tomorrow">Holnap</string>
 </resources>

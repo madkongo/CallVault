@@ -61,4 +61,7 @@
         <item quantity="other">Include %1$d chiamate con stella, segno, tag, nota o trascrizione. Verranno eliminate anche quelle.</item>
     </plurals>
     <string name="waitlist_no_match">Nessuna chiamata in attesa corrisponde.</string>
+    <string name="waitlist_later_next_open">La prossima volta che apro CallVault</string>
+    <string name="waitlist_later_one_hour">Tra 1 ora</string>
+    <string name="waitlist_later_tomorrow">Domani</string>
 </resources>

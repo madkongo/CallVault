@@ -64,4 +64,41 @@ class WaitlistActionsTest {
         actions.undoAll()
         assertEquals(setOf("b.ogg"), ui.value.marks.pending.keys)
     }
+
+    // ---- "Later" asks when to ask again (owner, OP12 2026-12-09) ----
+
+    private fun actions(closed: MutableList<Unit>) =
+        WaitlistActions(context, mutableStateOf(WaitlistUi()), mutableStateOf(emptySet()), openedAt = 0, onClose = { closed += Unit })
+
+    @Test
+    fun `Later in one hour stores the time and closes the screen`() {
+        val closed = mutableListOf<Unit>()
+        val before = System.currentTimeMillis()
+        actions(closed).later(WaitlistSnooze.ONE_HOUR)
+        val until = com.baba.callvault.data.AfterCallPrefs.waitlistSnoozeUntilMs(context)
+        assertTrue("about an hour from now: $until", until in before + 3_600_000L..System.currentTimeMillis() + 3_600_000L)
+        assertEquals(1, closed.size)
+    }
+
+    @Test
+    fun `Later next time I open CallVault clears a snooze set before`() {
+        com.baba.callvault.data.AfterCallPrefs.setWaitlistSnoozeUntilMs(context, System.currentTimeMillis() + 60_000)
+        actions(mutableListOf()).later(WaitlistSnooze.NEXT_OPEN)
+        assertEquals(0L, com.baba.callvault.data.AfterCallPrefs.waitlistSnoozeUntilMs(context))
+    }
+
+    @Test
+    fun `the close button and Back keep today's next-time behaviour and touch no snooze`() {
+        actions(mutableListOf()).leave(WaitlistClose.CLOSE_BUTTON)
+        actions(mutableListOf()).leave(WaitlistClose.BACK)
+        assertEquals(0L, com.baba.callvault.data.AfterCallPrefs.waitlistSnoozeUntilMs(context))
+    }
+
+    @Test
+    fun `a second answer after the screen closed stores nothing`() {
+        val a = actions(mutableListOf())
+        a.leave(WaitlistClose.BACK)
+        a.later(WaitlistSnooze.TOMORROW)
+        assertEquals(0L, com.baba.callvault.data.AfterCallPrefs.waitlistSnoozeUntilMs(context))
+    }
 }
