@@ -36,6 +36,7 @@ enum class TrustLines(override val text: String) : LogTemplate {
     TW_HEADER_NEVER("Trusted Wi-Fi: setting={} ({}), reconnect mode={}, approved by CallVault={}, last run=none"),
     OUTAGE_NOTICE("OUTAGE_NOTICE {} kind={} seen={} possible={} shown={}"),
     OUTAGE_LEDGER("OUTAGE_LEDGER {}"),
+    OUTAGE_NOTICE_FAILED("OUTAGE_NOTICE failed kind={} error={}: the plain missed-call notice is shown instead"),
     TW_ROUTE_NOT_STORED("TW_ROUTE not stored: the recorder's launch route is unknown, so R8 stays refused until the next launch"),
     TW_WORDS("TW_WORDS app-write-state unreadable: the notice offers both buttons"),
     VOIP_NR_EVIDENCE("VOIP_NR_EVIDENCE {} samples={} consecutive={} maxGap={} ms"),

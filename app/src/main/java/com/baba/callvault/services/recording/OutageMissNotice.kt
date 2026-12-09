@@ -74,6 +74,17 @@ object OutageMissNotice {
         return shown
     }
 
+    /**
+     * Review R2-M2: the outage notice must never cost the miss report. A throw anywhere in [notify] (the ledger's prefs commit,
+     * the text) is said always-on, kind and exception class only (no message: it may carry data), and [fallback] posts the plain
+     * missed-call notice, so the miss is still told.
+     */
+    fun notifyOrFallback(kind: OutageNoticeLedger.Kind, notify: () -> Boolean, fallback: () -> Unit, say: (SafeLine) -> Unit) {
+        val failure = runCatching { notify() }.exceptionOrNull() ?: return
+        runCatching { say(SafeLine.of(TrustLines.OUTAGE_NOTICE_FAILED, Arg.code(kind), Arg.cls(failure))) }
+        fallback()
+    }
+
     /** The R1 three-minute alert asks first: when an app-call miss already alerted this outage, R1 folds (one notice per outage). */
     fun r1Folds(ledger: OutageNoticeLedger?): Boolean = ledger?.isAlerted() == true
 

@@ -163,4 +163,26 @@ class Trust554NoticeTest {
         val possible = OutageMissNotice.text(loc, OutageNoticeLedger.Act.ALERT, OutageNoticeLedger.Kind.POSSIBLE, st, "REASON") { "x" }
         assertTrue(possible, possible.startsWith(loc.getString(R.string.outage_calls_may_have_been_missed)))
     }
+
+    @Test
+    fun `R2-M2 - an outage notice that throws is said always-on and the plain missed-call notice still goes out`() {
+        val said = mutableListOf<String>()
+        var plain = 0
+        OutageMissNotice.notifyOrFallback(
+            OutageNoticeLedger.Kind.SEEN,
+            notify = { throw IllegalStateException("prefs commit") },
+            fallback = { plain++ },
+            say = { said += it.render() },
+        )
+        assertEquals(1, plain)
+        assertEquals(said.toString(), 1, said.size)
+        assertTrue(said.toString(), said[0].startsWith("OUTAGE_NOTICE failed"))
+        assertFalse("no exception message (may carry data) in the line", said[0].contains("prefs commit"))
+
+        said.clear()
+        plain = 0
+        OutageMissNotice.notifyOrFallback(OutageNoticeLedger.Kind.POSSIBLE, notify = { true }, fallback = { plain++ }, say = { said += it.render() })
+        assertEquals(0, plain)
+        assertTrue(said.isEmpty())
+    }
 }

@@ -80,4 +80,17 @@ class Trust554Round2Test {
         val said = ShadowLog.getLogs().filter { it.msg.contains("TW_RECORDER op=guard busy") }
         assertTrue(ShadowLog.getLogs().map { it.msg }.toString(), said.size == 1)
     }
+
+    @Test
+    fun `R2-M3 - the recovery's allow at WD 0 marks Android's own 1 as ours before the allow`() {
+        val steps = mutableListOf<String>()
+        val entry = com.baba.callvault.server.TrustEntry("aa:bb:cc:dd:ee:ff", "net")
+        val verified = JoinTrustRecovery.allowAsOurs(
+            entry,
+            mark = { steps += "mark$it" },
+            allow = { steps += "allow${it.size}"; com.baba.callvault.server.TrustAllowReply(listOf(true), null) },
+        )
+        assertEquals(listOf("mark1", "allow1"), steps)
+        assertEquals(true, verified)
+    }
 }

@@ -1510,7 +1510,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun recorderDownStatus(): HomeStatus? = runCatching {
         if (RecorderConnection.isConnected) {
-            return@runCatching if (ReadinessNoticeText.current(appContext, ready = true) == ReadinessNotice.NEEDS_WIFI) HomeStatus.NEEDS_WIFI else null
+            return@runCatching if (ReadinessNoticeText.current(appContext, ready = true) == ReadinessNotice.NEEDS_WIFI) needsWifiStatus(com.baba.callvault.services.recording.ReadinessWifiWords.restartWordsNow(appContext, preferences.isOfflineRecordingEnabled())) else null
         }
         val notice = ReadinessNoticeText.current(appContext, ready = false)
         // A possible Auto Blocker (message only) names the generic "stuck" card; every named cause keeps its own (BabApps #418).
@@ -1843,8 +1843,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             askingWho: Boolean = false,
             recorderDownAlerted: Boolean = false, restartWords: com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords = com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords.TODAY,
         ): HomeStatus? = when (notice) {
-            ReadinessNotice.NEEDS_WIFI_TO_RESTART -> when (restartWords) { com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords.RESTARTED -> HomeStatus.NEEDS_WIFI_RESTARTED; com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords.NO_PROOF -> HomeStatus.NEEDS_WIFI_UNTIL; else -> HomeStatus.NEEDS_WIFI }
-            ReadinessNotice.NEEDS_WIFI, ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED -> HomeStatus.NEEDS_WIFI
+            // #554 R2-M1: all three off-Wi-Fi notices; with offline recording on, never the card that says to turn it on.
+            ReadinessNotice.NEEDS_WIFI_TO_RESTART, ReadinessNotice.NEEDS_WIFI, ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED -> needsWifiStatus(restartWords)
             ReadinessNotice.AUTO_BLOCKER -> if (autoBlockerInferred) HomeStatus.AUTO_BLOCKER_MAYBE else HomeStatus.AUTO_BLOCKER
             ReadinessNotice.WD_OFF_BY_USER ->
                 if (askingWho) HomeStatus.WD_OFF_ASKING else if (usbDebuggingOn) HomeStatus.WD_OFF_BY_USER_USB_ON else HomeStatus.WD_OFF_BY_USER

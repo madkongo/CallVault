@@ -11,6 +11,7 @@ package com.baba.callvault.integrations.adb
 import android.content.Context
 import android.os.SystemClock
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.server.TrustAllowReply
 import com.baba.callvault.server.TrustEntry
 import com.baba.callvault.server.WifiTrustWire
 import com.baba.callvault.utils.SetupLog
@@ -142,9 +143,22 @@ internal object JoinTrustRecovery {
             return null
         }
         val same = entry != null && id.current?.bssid == entry.bssid
-        val verified = if (same && entry != null) TrustRecorderClient.allow(listOf(entry))?.verified?.firstOrNull() else null
+        val verified = if (same && entry != null) allowAsOurs(entry) else null
         TrustSync.timeline(context, SafeLine.of(TrustLines.TW_RECOVERY_TRUST, Arg.code(if (!same) Tri.NO else Tri.of(verified))))
         return null
+    }
+
+    /**
+     * Review R2-M3: the allow here runs with the switch at 0, and on the 3-argument API Android writes the 1 itself. It is marked
+     * ours first, as at R5/R5r/R8 (M-6), or the observer takes it for the user's and later releases leave Wireless debugging on.
+     */
+    internal fun allowAsOurs(
+        entry: TrustEntry,
+        mark: (Int) -> Unit = AdbShell::markOwnWirelessDebuggingWrite,
+        allow: (List<TrustEntry>) -> TrustAllowReply? = TrustRecorderClient::allow,
+    ): Boolean? {
+        mark(1)
+        return allow(listOf(entry))?.verified?.firstOrNull()
     }
 
     /**
