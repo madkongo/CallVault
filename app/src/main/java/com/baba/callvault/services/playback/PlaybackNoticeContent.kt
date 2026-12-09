@@ -21,7 +21,12 @@ object PlaybackNoticeContent {
 
     enum class StateLine { PLAYING, PAUSED, WAITS_FOR_CALL }
 
-    data class Content(val title: Title, val stateLine: StateLine, val offersPlay: Boolean)
+    /**
+     * @param offLockScreen paused on a phone that counts as locked ([hiddenFromLockScreen]) and not waiting for a call: the notice
+     * is withdrawn and the media session made inactive, so no lock-screen media card at all (owner, OP12 2026-12-09: withholding
+     * Play still left the card). Playing keeps the card with Pause and Stop; "waits for the call" keeps its notice.
+     */
+    data class Content(val title: Title, val stateLine: StateLine, val offersPlay: Boolean, val offLockScreen: Boolean = false)
 
     /**
      * Whether the phone counts as locked for the name. A screen that is off or not interactive counts as locked even when the
@@ -69,6 +74,7 @@ object PlaybackNoticeContent {
             title = if (showsName) Title.LABEL else Title.PRIVATE,
             stateLine = line,
             offersPlay = phase == Phase.PAUSED && !callBlocksPlay && lockAllows && !keyguardLocked,
+            offLockScreen = phase == Phase.PAUSED && !blockedByCall && keyguardLocked,
         )
     }
 }

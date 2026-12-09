@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.baba.callvault.ProcessScope
+import com.baba.callvault.data.AfterCallPrefs
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.search.NumberSearch
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
@@ -326,6 +327,20 @@ internal class WaitlistActions(
             runIoLogged(context) { AfterCallDecision.askByNotification(context) }
         }
         onClose()
+    }
+
+    /**
+     * Later, with when to ask again. The time is stored (main thread, apply) before the screen closes, so the on-open look of the
+     * next entry already sees it. NEXT_OPEN clears an earlier snooze: it is today's Later. Then it closes like [leave].
+     */
+    fun later(choice: WaitlistSnooze) {
+        if (closed) return
+        val now = System.currentTimeMillis()
+        val until = choice.untilMs(now, java.time.ZoneId.systemDefault())
+        runIoLogged(context) { AfterCallPrefs.setWaitlistSnoozeUntilMs(context, until) }
+        val minutes = if (until == 0L) 0 else ((until - now) / MINUTE_MS).toInt()
+        ProcessScope.scope.launch { logSnoozed(context, choice, minutes) }
+        leave(WaitlistClose.LATER)
     }
 
     /** Nothing is undecided and no Undo is pending: the screen closes by itself. */

@@ -547,7 +547,10 @@ class PlaybackNoticeServiceTest {
     private fun offersPlay(service: PlaybackNoticeService): Boolean =
         advertises(service, PlaybackState.ACTION_PLAY) || advertises(service, PlaybackState.ACTION_PLAY_PAUSE)
 
-    private fun noticeOffersPlay(): Boolean = notice()!!.actions.orEmpty().any { it.title.toString() == "Play" }
+    /** No notice at all (withdrawn while paused on a locked phone) offers no Play either. */
+    private fun noticeOffersPlay(): Boolean = notice()?.actions.orEmpty().any { it.title.toString() == "Play" }
+
+    private fun lockLines() = lines.filter { it.startsWith("playback notice: lock screen") }
 
     private fun screenLines() = lines.filter { it.startsWith("playback notice: screen") }
 
@@ -660,5 +663,84 @@ class PlaybackNoticeServiceTest {
             assertEquals("one receiver for $action", 1, receivers.size)
             assertEquals("$action not registered as not-exported", 0, receivers.single().flags and Context.RECEIVER_NOT_EXPORTED)
         }
+    }
+    // ---- owner, OP12 2026-12-09: no media card at all on the lock screen while paused ----
+
+    @Test
+    fun lockhide_paused_then_screen_off_withdraws_the_notice_and_deactivates_the_session() {
+        val service = pausedService()
+        assertEquals(true, service.lastSessionActive)
+        screen(Intent.ACTION_SCREEN_OFF)
+        assertNull("no notice, so no lock-screen media card", notice())
+        assertEquals("the media session is inactive", false, service.lastSessionActive)
+        assertFalse("the service stays for the unlock", shadowOf(service).isStoppedBySelf)
+        assertEquals(lockLines().toString(), listOf("playback notice: lock screen, paused: notice withdrawn, media session inactive (screen off: true, keyguard UNLOCKED)"), lockLines())
+    }
+
+    @Test
+    fun lockhide_stays_hidden_while_the_keyguard_shows_and_comes_back_on_unlock() {
+        val service = pausedService()
+        screen(Intent.ACTION_SCREEN_OFF)
+        keyguard.setKeyguardLocked(true)
+        screen(Intent.ACTION_SCREEN_ON)
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        assertNull("lit but locked: still no card", notice())
+        assertEquals(false, service.lastSessionActive)
+        keyguard.setKeyguardLocked(false)
+        screen(Intent.ACTION_USER_PRESENT)
+        assertNotNull("unlocked: the notice is back", notice())
+        assertTrue(noticeOffersPlay())
+        assertEquals("the session is active again", true, service.lastSessionActive)
+        assertEquals(
+            lockLines().toString(),
+            listOf(
+                "playback notice: lock screen, paused: notice withdrawn, media session inactive (screen off: true, keyguard UNLOCKED)",
+                "playback notice: lock screen: notice and media session back (while PAUSED, keyguard UNLOCKED)",
+            ),
+            lockLines(),
+        )
+    }
+
+    @Test
+    fun lockhide_playing_on_the_lock_screen_keeps_the_card_and_pause_there_withdraws_it() {
+        play()
+        val service = started().get()
+        screen(Intent.ACTION_SCREEN_OFF)
+        keyguard.setKeyguardLocked(true)
+        screen(Intent.ACTION_SCREEN_ON)
+        assertNotNull("playing: the card with Pause and Stop stays", notice())
+        assertEquals(true, service.lastSessionActive)
+        assertTrue(advertises(service, PlaybackState.ACTION_PAUSE))
+        assertTrue("nothing hidden while playing", lockLines().isEmpty())
+        service.sessionCallback.onPause()
+        ShadowLooper.idleMainLooper()
+        assertNull("paused on the lock screen: the card goes", notice())
+        assertEquals(false, service.lastSessionActive)
+    }
+
+    @Test
+    fun lockhide_resuming_from_the_app_restores_the_notice_and_the_session() {
+        val service = pausedService()
+        screen(Intent.ACTION_SCREEN_OFF)
+        assertNull(notice())
+        // The screen comes on without a keyguard and the app plays at once (no USER_PRESENT on a phone with no secure lock).
+        PlaybackSession.resume(context)
+        settle()
+        assertEquals(Phase.PLAYING, PlaybackSession.controller.state.value.phase)
+        assertNotNull("playing again: the notice is back", shadowOf(service).lastForegroundNotification)
+        assertEquals(true, service.lastSessionActive)
+        assertEquals(lockLines().toString(), "playback notice: lock screen: notice and media session back (while PLAYING, keyguard UNLOCKED)", lockLines().last())
+    }
+
+    @Test
+    fun lockhide_a_session_that_waits_for_a_call_keeps_its_notice_on_the_lock_screen() {
+        play()
+        val service = started().get()
+        gate.change(android.media.AudioManager.MODE_IN_CALL)
+        assertTrue(PlaybackSession.controller.state.value.blockedByCall)
+        screen(Intent.ACTION_SCREEN_OFF)
+        assertNotNull("during a call nothing changes", notice())
+        assertEquals(true, service.lastSessionActive)
+        assertTrue(lockLines().isEmpty())
     }
 }

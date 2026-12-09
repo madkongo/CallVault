@@ -312,6 +312,9 @@ class MainActivity : AppCompatActivity() {
                     callInProgress = com.baba.callvault.ui.screens.AfterCallOverlay.isCallInProgress(app),
                     overlayShowing = com.baba.callvault.ui.screens.AfterCallOverlay.isShowing, waitingCount = waiting,
                     launchHasDestination = hasDestination,
+                    snoozed = com.baba.callvault.ui.screens.WaitlistSnooze.isSnoozed(
+                        com.baba.callvault.data.AfterCallPrefs.waitlistSnoozeUntilMs(app), System.currentTimeMillis(),
+                    ),
                 )
                 applyWaitlistDecision(reason, entry, waiting ?: 0)
             } finally {

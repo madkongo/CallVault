@@ -287,20 +287,22 @@ object AfterCallPolicy {
     }
 
     /** Why the waiting-calls list is, or is not, shown when the app opens. The order is the order the conditions are checked in. */
-    enum class OnOpen { SHOW, OFF, WIZARD, KEYGUARD, CALL, OVERLAY, NONE, DESTINATION }
+    enum class OnOpen { SHOW, OFF, WIZARD, SNOOZED, KEYGUARD, CALL, OVERLAY, NONE, DESTINATION }
 
     /**
      * Whether an entry into the app shows the list of waiting calls (GitHub #94). Which starts are entries is decided by
      * [com.baba.callvault.ui.screens.WaitlistOnOpen] (every return from the background, owner 2026-12-09; the old 30 s "session" rule
-     * hid it on every quick return). All eight conditions must hold; the first that fails is the reason, which is logged. The app lock
+     * hid it on every quick return). All nine conditions must hold ("Later" with a time counts as one); the first that fails is the reason, which is logged. The app lock
      * is not a parameter: the entry waits for the unlock.
      */
     fun shouldShowWaitingOnOpen(
         askOnOpen: Boolean, modeIsAsk: Boolean, wizardDone: Boolean, keyguardLocked: Boolean, callInProgress: Boolean,
-        overlayShowing: Boolean, waitingCount: Int, launchHasDestination: Boolean,
+        overlayShowing: Boolean, waitingCount: Int, launchHasDestination: Boolean, snoozed: Boolean,
     ): OnOpen = when {
         !askOnOpen || !modeIsAsk -> OnOpen.OFF
         !wizardDone -> OnOpen.WIZARD
+        // Before the keyguard: a snoozed entry is used up, not kept for the unlock.
+        snoozed -> OnOpen.SNOOZED
         keyguardLocked -> OnOpen.KEYGUARD
         callInProgress -> OnOpen.CALL
         overlayShowing -> OnOpen.OVERLAY

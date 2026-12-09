@@ -141,6 +141,9 @@ internal fun logStep(context: Context, step: WaitlistStep, count: Int) =
 internal fun logBulk(context: Context, step: WaitlistStep, count: Int, scope: BulkScope) =
     record(context, SafeLine.of(CallLines.AFTERCALL_LIST_BULK, Arg.code(step), Arg.count(count), Arg.code(scope)))
 
+internal fun logSnoozed(context: Context, choice: WaitlistSnooze, inMinutes: Int) =
+    record(context, SafeLine.of(CallLines.AFTERCALL_LIST_SNOOZED, Arg.code(choice), Arg.count(inMinutes)))
+
 internal fun logClosed(context: Context, how: WaitlistClose, committed: Int) =
     record(context, SafeLine.of(CallLines.AFTERCALL_LIST_CLOSED, Arg.code(how), Arg.count(committed)))
 

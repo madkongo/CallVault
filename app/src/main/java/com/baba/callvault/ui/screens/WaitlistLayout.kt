@@ -8,6 +8,7 @@
 package com.baba.callvault.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,13 +25,18 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,14 +46,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
+import com.baba.callvault.ui.common.DROPDOWN_MENU_CORNER
+import com.baba.callvault.ui.common.DROPDOWN_MENU_SHADOW
 import com.baba.callvault.ui.common.SearchLine
 
 /** Everything the layout draws, read once per composition. */
@@ -120,10 +133,55 @@ private fun WaitlistControls(state: WaitlistLayoutState, actions: WaitlistAction
 private fun WaitlistFilters(view: WaitView, onPick: (WaitFilter) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(WaitFilter.entries) { f ->
-            FilterChip(selected = view.filter == f, onClick = { onPick(f) }, label = { Text(stringResource(filterLabel(f))) })
+            val style = waitlistChipStyle(MaterialTheme.colorScheme)
+            val selected = view.filter == f
+            FilterChip(
+                selected = selected,
+                onClick = { onPick(f) },
+                label = { Text(stringResource(filterLabel(f))) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = style.container,
+                    labelColor = style.label,
+                    selectedContainerColor = style.selectedContainer,
+                    selectedLabelColor = style.selectedLabel,
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selected,
+                    borderColor = style.border,
+                    selectedBorderColor = style.selectedBorder,
+                    selectedBorderWidth = 1.dp,
+                ),
+            )
         }
     }
 }
+
+/**
+ * The filter chips' colours, stated outright from the scheme: M3's default selected container is secondaryContainer, which is
+ * CoralDeep (dark red) in CallVault's dark theme (owner, OP12 2026-12-09). The same roles as the Recordings chips (HomeScreen's
+ * FilterChip): primary at 14 % with primary text when selected, surfaceVariant and onSurfaceVariant otherwise.
+ */
+internal data class WaitlistChipStyle(
+    val container: Color,
+    val label: Color,
+    val border: Color,
+    val selectedContainer: Color,
+    val selectedLabel: Color,
+    val selectedBorder: Color,
+)
+
+internal fun waitlistChipStyle(s: ColorScheme) = WaitlistChipStyle(
+    container = s.surfaceVariant,
+    label = s.onSurfaceVariant,
+    border = s.outlineVariant,
+    selectedContainer = s.primary.copy(alpha = SELECTED_TINT),
+    selectedLabel = s.primary,
+    selectedBorder = s.primary.copy(alpha = SELECTED_BORDER),
+)
+
+private const val SELECTED_TINT = 0.14f
+private const val SELECTED_BORDER = 0.5f
 
 private fun filterLabel(f: WaitFilter): Int = when (f) {
     WaitFilter.ALL -> R.string.home_filter_direction_all
@@ -197,9 +255,7 @@ private fun WaitlistBottomBar(state: WaitlistLayoutState, actions: WaitlistActio
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // Room for "Delete 12 shown" in any language: two lines and slim padding rather than a cut-off label.
         val each = Modifier.weight(1f).heightIn(min = 48.dp)
-        OutlinedButton(onClick = { actions.leave(WaitlistClose.LATER) }, modifier = Modifier.weight(0.8f).heightIn(min = 48.dp), contentPadding = SLIM) {
-            BarLabel(stringResource(R.string.after_call_waiting_later))
-        }
+        WaitlistLaterButton(actions, Modifier.weight(0.8f))
         if (undoAll) {
             OutlinedButton(onClick = { actions.undoAll() }, modifier = each, contentPadding = SLIM) {
                 BarLabel(stringResource(R.string.after_call_waiting_undo_all))
@@ -221,6 +277,41 @@ private fun WaitlistBottomBar(state: WaitlistLayoutState, actions: WaitlistActio
             contentPadding = SLIM,
         ) { BarLabel(keepLabel(keep)) }
     }
+}
+
+/** Later, and a small menu on it: when to ask again ([WaitlistSnooze]). Dismissing the menu changes nothing and keeps the screen. */
+@Composable
+private fun WaitlistLaterButton(actions: WaitlistActions, modifier: Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box(modifier) {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), contentPadding = SLIM) {
+            BarLabel(stringResource(R.string.after_call_waiting_later))
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = RoundedCornerShape(DROPDOWN_MENU_CORNER),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            tonalElevation = 0.dp,
+            shadowElevation = DROPDOWN_MENU_SHADOW,
+        ) {
+            WaitlistSnooze.entries.forEach { choice ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(laterLabel(choice)), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface) },
+                    onClick = {
+                        open = false
+                        actions.later(choice)
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun laterLabel(choice: WaitlistSnooze): Int = when (choice) {
+    WaitlistSnooze.NEXT_OPEN -> R.string.waitlist_later_next_open
+    WaitlistSnooze.ONE_HOUR -> R.string.waitlist_later_one_hour
+    WaitlistSnooze.TOMORROW -> R.string.waitlist_later_tomorrow
 }
 
 private val SLIM = PaddingValues(horizontal = 8.dp, vertical = 6.dp)

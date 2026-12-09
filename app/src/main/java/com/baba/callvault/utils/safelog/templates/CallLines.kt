@@ -91,6 +91,7 @@ enum class CallLines(override val text: String) : LogTemplate {
     AFTERCALL_LIST_BULK("waiting-calls list: {} on {} call(s), {}"),
     AFTERCALL_LIST_STEP("waiting-calls list: {} on {} call(s)"),
     AFTERCALL_LIST_KEEP_RESULT("waiting-calls list: Keep of {} call(s): {} kept, {} already deleted by the timeout, {} no longer waiting, {} failed"),
+    AFTERCALL_LIST_SNOOZED("waiting-calls list: Later, ask again {} (in {} min)"),
     AFTERCALL_LIST_CLOSED("waiting-calls list closed ({}); {} delete(s) committed on the way out"),
     AFTERCALL_LIST_FAILED("waiting-calls list: {} failed ({})"),
     UPLOAD_TOMBSTONE_FAILED("delete of held call {}: the upload tombstone could not be stored"),

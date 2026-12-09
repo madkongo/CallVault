@@ -64,4 +64,8 @@
         <item quantity="other">This includes %1$d starred, marked, tagged, noted or transcribed calls. They will be deleted too.</item>
     </plurals>
     <string name="waitlist_no_match">No waiting call matches.</string>
+    <!-- The menu on "Later": when the screen may come up again on open. -->
+    <string name="waitlist_later_next_open">Next time I open CallVault</string>
+    <string name="waitlist_later_one_hour">In 1 hour</string>
+    <string name="waitlist_later_tomorrow">Tomorrow</string>
 </resources>

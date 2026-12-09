@@ -166,8 +166,8 @@ private fun M3DropdownRow(option: OptionItem, isSelected: Boolean, onClick: () -
     }
 }
 
-private val DROPDOWN_MENU_CORNER = 16.dp
-private val DROPDOWN_MENU_SHADOW = 8.dp
+internal val DROPDOWN_MENU_CORNER = 16.dp
+internal val DROPDOWN_MENU_SHADOW = 8.dp
 private val DROPDOWN_MENU_PADDING = 4.dp
 private val DROPDOWN_ROW_SPACING = 2.dp
 private val DROPDOWN_ROW_MIN_HEIGHT = 56.dp

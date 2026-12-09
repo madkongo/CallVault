@@ -105,6 +105,12 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
     /** The one re-check KEYGUARD_SETTLE_MS after SCREEN_ON. Cancelled by the next screen event and by the end. */
     private var keyguardRecheck: Job? = null
 
+    /**
+     * Paused on a locked or dark phone ([PlaybackNoticeContent.Content.offLockScreen]): the notice is withdrawn and the session
+     * inactive. Set and cleared only in [leaveForeground] and [render] (main thread), each change one always-on line.
+     */
+    private var lockHidden = false
+
     /** True once the first onStartCommand ran startForeground. Before it, a stop does nothing (stopSelf first would crash the process). */
     private var foregroundCalled = false
     private var inForeground = false
@@ -164,6 +170,8 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
                 Phase.IDLE -> PlaybackSession.stop(StopReason.USER)
                 Phase.ERROR -> PlaybackSession.endNotice(StopReason.ERROR)
                 Phase.LOADING, Phase.PLAYING -> {
+                    // Playing on the lock screen keeps today's card with Pause and Stop: the notice comes back with startForeground.
+                    noteLockHidden(false, null)
                     enterForeground()
                     if (!refuseWhenNotForeground()) updateSession()
                 }
@@ -262,15 +270,44 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
         return ok
     }
 
-    /** Paused: leave the foreground but keep the notice, posted again as not ongoing so it can be swiped (M2). */
+    /**
+     * Paused: leave the foreground but keep the notice, posted again as not ongoing so it can be swiped (M2). On a locked or dark
+     * phone the notice is withdrawn instead (and [updateSession] makes the session inactive): no lock-screen media card. A snapshot
+     * that threw is unknown and counts as locked, like every unreadable lock read here. cancel() fires no delete intent, so the
+     * withdrawal never stops playback; the paused timer keeps running.
+     */
     private fun leaveForeground() {
         if (inForeground) {
             PlaybackLog.ran(this, PlaybackOp.STOP_FOREGROUND) { stopForeground(STOP_FOREGROUND_DETACH) }
             inForeground = false
         }
+        val snap = PlaybackLog.guard(this, PlaybackOp.NOTIFY) { snapshot() }
+        val hide = snap?.content?.offLockScreen ?: true
+        noteLockHidden(hide, snap)
         PlaybackLog.ran(this, PlaybackOp.NOTIFY) {
-            getSystemService(NotificationManager::class.java).notify(PlaybackNotice.ID, buildNotice(ongoing = false))
+            val manager = getSystemService(NotificationManager::class.java)
+            if (hide) manager.cancel(PlaybackNotice.ID) else manager.notify(PlaybackNotice.ID, buildNotice(ongoing = false))
         }
+    }
+
+    /** One always-on line when the lock-screen hiding starts or ends; nothing when it stays as it was (the decision key). */
+    private fun noteLockHidden(hidden: Boolean, snap: Snapshot?) {
+        if (hidden == lockHidden) return
+        lockHidden = hidden
+        val s = snap ?: PlaybackLog.guard(this, PlaybackOp.SESSION) { snapshot() }
+        val keyguard = keyguardRead(s?.keyguardLocked)
+        val line = if (hidden) {
+            SafeLine.of(UiLines.PLAYBACK_NOTICE_LOCK_HIDDEN, Arg.flag(screenOff), Arg.code(keyguard))
+        } else {
+            SafeLine.of(UiLines.PLAYBACK_NOTICE_LOCK_RESTORED, Arg.code(PlaybackSession.controller.state.value.phase), Arg.code(keyguard))
+        }
+        PlaybackLog.record(this, line)
+    }
+
+    private fun keyguardRead(locked: Boolean?): KeyguardRead = when (locked) {
+        true -> KeyguardRead.LOCKED
+        false -> KeyguardRead.UNLOCKED
+        null -> KeyguardRead.UNREADABLE
     }
 
     private fun noteFirstPost() {
@@ -300,6 +337,10 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
     /** The state last given to the session, so a test can read what the media controls would draw. */
     @androidx.annotation.VisibleForTesting
     internal var lastPlaybackState: PlaybackState? = null
+
+    /** What the session was last set to (active or not), so a test can read whether the media controls may draw it. */
+    @androidx.annotation.VisibleForTesting
+    internal var lastSessionActive: Boolean? = null
 
     private fun createSession() {
         PlaybackLog.ran(this, PlaybackOp.SESSION) {
@@ -344,7 +385,9 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
             )
             session.setPlaybackState(state)
             session.setSessionActivity(PlaybackNotice.openIntent(ctx, PlaybackSession.playingRecordingName()))
-            session.isActive = true
+            // Inactive while hidden from the lock screen: SystemUI and OEM lock screens draw active sessions' controls.
+            session.isActive = !lockHidden
+            lastSessionActive = !lockHidden
         }
     }
 
@@ -413,11 +456,7 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
         val snap = snapshot()
         val offered = snap.content.offersPlay
         if (previous == null || previous != offered) {
-            val keyguard = when (snap.keyguardLocked) {
-                true -> KeyguardRead.LOCKED
-                false -> KeyguardRead.UNLOCKED
-                null -> KeyguardRead.UNREADABLE
-            }
+            val keyguard = keyguardRead(snap.keyguardLocked)
             PlaybackLog.record(
                 this,
                 SafeLine.of(UiLines.PLAYBACK_NOTICE_SCREEN, Arg.code(event), Arg.code(snap.state.phase), Arg.code(keyguard), Arg.flag(offered)),

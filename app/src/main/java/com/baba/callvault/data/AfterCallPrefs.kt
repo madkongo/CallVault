@@ -30,6 +30,7 @@ object AfterCallPrefs {
     private const val KEY_HOURS = "after_call_unanswered_hours"
     private const val KEY_BACKUP = "after_call_backup_while_waiting"
     private const val KEY_ON_OPEN = "after_call_ask_on_open"
+    private const val KEY_WAITLIST_SNOOZE = "after_call_waitlist_snooze_until"
 
     /** When a stricter "If I don't answer" took effect (wall clock ms); 0 = never. Internal, never exported. */
     fun sinceMs(context: Context): Long =
@@ -38,6 +39,16 @@ object AfterCallPrefs {
     fun setSinceMs(context: Context, atMs: Long) =
         // commit(), not apply(): this is the anchor of a stricter delete, so it must be on disk before that setting is.
         context.getSharedPreferences(AppPreferences.PREFS_FILE, Context.MODE_PRIVATE).edit(commit = true) { putLong(KEY_SINCE, atMs) }
+
+    /**
+     * "Later" on the waiting-calls screen: not shown on open before this time (wall clock ms); 0 = no snooze. Internal, never
+     * exported: a snooze is about this phone's clock and this moment.
+     */
+    fun waitlistSnoozeUntilMs(context: Context): Long =
+        context.getSharedPreferences(AppPreferences.PREFS_FILE, Context.MODE_PRIVATE).getLong(KEY_WAITLIST_SNOOZE, 0L)
+
+    fun setWaitlistSnoozeUntilMs(context: Context, atMs: Long) =
+        context.getSharedPreferences(AppPreferences.PREFS_FILE, Context.MODE_PRIVATE).edit { putLong(KEY_WAITLIST_SNOOZE, atMs) }
 
     internal fun hours(prefs: AppPreferences): Int = (prefs.rawValues()[KEY_HOURS] as? Int) ?: DEFAULT_HOURS
     internal fun backup(prefs: AppPreferences): Boolean = (prefs.rawValues()[KEY_BACKUP] as? Boolean) ?: DEFAULT_BACKUP_WHILE_WAITING

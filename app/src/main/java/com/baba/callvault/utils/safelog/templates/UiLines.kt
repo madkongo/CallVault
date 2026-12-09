@@ -64,6 +64,8 @@ enum class UiLines(override val text: String) : LogTemplate {
     PLAYBACK_STOPPED_PAUSED_UNSEEN("playback: notice ended, paused with CallVault off screen for {} minutes"),
     PLAYBACK_NOTICE_ENDED("playback notice: ended ({})"),
     PLAYBACK_NOTICE_SCREEN("playback notice: screen {} while {} (keyguard {}, Play offered: {})"),
+    PLAYBACK_NOTICE_LOCK_HIDDEN("playback notice: lock screen, paused: notice withdrawn, media session inactive (screen off: {}, keyguard {})"),
+    PLAYBACK_NOTICE_LOCK_RESTORED("playback notice: lock screen: notice and media session back (while {}, keyguard {})"),
     SHARE_CHOOSER_FAILED("share: chooser failed ({}, n={})"),
     SHARE_OVER_BUDGET("share: the files' addresses do not fit one share ({} files); nothing was sent"),
     LOCK_UNLOCK_STEP("lock screen: {} after unlock {}"),
