@@ -61,4 +61,7 @@
         <item quantity="other">Trong đó có %1$d cuộc gọi có sao, đánh dấu, thẻ, ghi chú hoặc bản chép lời. Chúng cũng sẽ bị xoá.</item>
     </plurals>
     <string name="waitlist_no_match">Không có cuộc gọi đang chờ nào khớp.</string>
+    <string name="waitlist_later_next_open">Lần tới tôi mở CallVault</string>
+    <string name="waitlist_later_one_hour">Sau 1 giờ</string>
+    <string name="waitlist_later_tomorrow">Ngày mai</string>
 </resources>

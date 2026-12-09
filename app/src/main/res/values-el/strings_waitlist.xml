@@ -61,4 +61,7 @@
         <item quantity="other">Περιλαμβάνονται %1$d κλήσεις με αστέρι, σήμανση, ετικέτα, σημείωση ή απομαγνητοφώνηση. Θα διαγραφούν κι αυτές.</item>
     </plurals>
     <string name="waitlist_no_match">Καμία κλήση σε αναμονή δεν ταιριάζει.</string>
+    <string name="waitlist_later_next_open">Την επόμενη φορά που θα ανοίξω το CallVault</string>
+    <string name="waitlist_later_one_hour">Σε 1 ώρα</string>
+    <string name="waitlist_later_tomorrow">Αύριο</string>
 </resources>

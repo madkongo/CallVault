@@ -61,4 +61,7 @@
         <item quantity="other">Buna yıldızlı, işaretli, etiketli, notlu veya yazıya dökülmüş %1$d arama dahil. Onlar da silinecek.</item>
     </plurals>
     <string name="waitlist_no_match">Eşleşen bekleyen arama yok.</string>
+    <string name="waitlist_later_next_open">CallVault’u bir dahaki açışımda</string>
+    <string name="waitlist_later_one_hour">1 saat sonra</string>
+    <string name="waitlist_later_tomorrow">Yarın</string>
 </resources>

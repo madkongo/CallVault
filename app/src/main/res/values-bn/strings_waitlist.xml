@@ -61,4 +61,7 @@
         <item quantity="other">এর মধ্যে তারা, চিহ্ন, ট্যাগ, নোট বা ট্রান্সক্রিপ্টসহ %1$dটি কল আছে। সেগুলোও মুছে যাবে।</item>
     </plurals>
     <string name="waitlist_no_match">অপেক্ষমাণ কোনো কল মেলেনি।</string>
+    <string name="waitlist_later_next_open">পরের বার CallVault খুললে</string>
+    <string name="waitlist_later_one_hour">১ ঘণ্টা পরে</string>
+    <string name="waitlist_later_tomorrow">আগামীকাল</string>
 </resources>
