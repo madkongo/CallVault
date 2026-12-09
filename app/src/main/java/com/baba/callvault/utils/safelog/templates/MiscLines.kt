@@ -35,6 +35,7 @@ enum class MiscLines(override val text: String) : LogTemplate {
     BC_LAUNCHER_SCAN("cv-launcher-scan"),
     BC_LAUNCHER_KILL("cv-launcher-kill"),
     BC_RECORDER_PING("cv-recorder-ping"),
+    BC_WIFI_TRUST("cv-wifi-trust"),
     BC_RECORDER_SETTING_READ("cv-recorder-setting-read"),
     BC_RECORDER_SETTING_WRITE("cv-recorder-setting-write"),
     BC_LATE_FINISH_READ("cv-late-finish-read"),
