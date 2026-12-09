@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The waiting-calls screen, Ask mode (owner's option A, 2.5.2). Group-owned by rf/feat-waitlist. -->
+<resources>
+    <string name="waitlist_title">Calls waiting for you</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">%1$d of %2$d call shown</item>
+        <item quantity="other">%1$d of %2$d calls shown</item>
+    </plurals>
+    <string name="waitlist_explain_keep">If you don\'t answer, each call is kept %1$s after it ended. You can change this in Settings.</string>
+    <string name="waitlist_explain_delete">If you don\'t answer, each call is deleted %1$s after you were first asked, unless you starred, marked, tagged, noted or transcribed it. You can change this in Settings.</string>
+    <string name="waitlist_explain_waits">Calls you don\'t answer wait here until you decide. You can change this in Settings.</string>
+    <string name="waitlist_explain_frozen">Backup and clean-up are paused because your list of contacts to skip could not be read. Nothing is kept or deleted until you decide.</string>
+    <string name="waitlist_search_hint">Search name or number</string>
+    <string name="waitlist_filter_no_contact">No contact</string>
+    <string name="waitlist_sort_newest">Newest first</string>
+    <string name="waitlist_sort_oldest">Oldest first</string>
+    <string name="waitlist_sort_longest">Longest first</string>
+    <string name="waitlist_sort_shortest">Shortest first</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">Decided in %1$d min</item>
+        <item quantity="other">Decided in %1$d min</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">Decided in %1$d h</item>
+        <item quantity="other">Decided in %1$d h</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">Decided in %1$d day</item>
+        <item quantity="other">Decided in %1$d days</item>
+    </plurals>
+    <string name="waitlist_left_soon">Decided soon</string>
+    <string name="waitlist_left_waits">Waits until you decide</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">Keep %1$d</item>
+        <item quantity="other">Keep %1$d</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">Delete %1$d</item>
+        <item quantity="other">Delete %1$d</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">Keep %1$d shown</item>
+        <item quantity="other">Keep %1$d shown</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">Delete %1$d shown</item>
+        <item quantity="other">Delete %1$d shown</item>
+    </plurals>
+    <string name="waitlist_no_match">No waiting call matches.</string>
+</resources>

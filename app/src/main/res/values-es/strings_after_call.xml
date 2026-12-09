@@ -26,10 +26,6 @@
     <string name="after_call_undo_too_late">Demasiado tarde para deshacer: esta llamada se está eliminando.</string>
     <string name="waiting_answer_label">Esperando tu respuesta</string>
     <string name="waiting_answer_label_not_backed_up">Esperando tu respuesta · sin copia de seguridad hasta que decidas</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$d llamada espera tu respuesta</item>
-        <item quantity="other">%1$d llamadas esperan tu respuesta</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="one">¿Eliminar %1$d grabación?</item>
         <item quantity="other">¿Eliminar %1$d grabaciones?</item>

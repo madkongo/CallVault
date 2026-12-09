@@ -26,10 +26,6 @@
     <string name="after_call_undo_too_late">Már késő a visszavonáshoz: ez a hívás éppen törlődik.</string>
     <string name="waiting_answer_label">Válaszodra vár</string>
     <string name="waiting_answer_label_not_backed_up">Válaszodra vár · amíg nem döntesz, nem készül róla biztonsági mentés</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$d hívás vár a válaszodra</item>
-        <item quantity="other">%1$d hívás vár a válaszodra</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="one">Törlöd a(z) %1$d felvételt?</item>
         <item quantity="other">Törlöd a(z) %1$d felvételt?</item>

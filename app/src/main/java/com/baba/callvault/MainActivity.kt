@@ -24,10 +24,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.lifecycleScope
 import com.baba.callvault.ui.common.NewerDataGate
 import kotlinx.coroutines.launch
@@ -36,7 +40,8 @@ import androidx.core.content.ContextCompat
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
 import com.baba.callvault.services.recording.aftercall.AfterCallPolicy
-import com.baba.callvault.ui.screens.AfterCallWaitingDialog
+import com.baba.callvault.ui.screens.WaitlistOnOpen
+import com.baba.callvault.ui.screens.WaitlistScreen
 import com.baba.callvault.ui.screens.AfterCallWaitingState
 import kotlinx.coroutines.withContext
 import com.baba.callvault.services.recording.DaemonKeepAliveService
@@ -120,10 +125,11 @@ class MainActivity : AppCompatActivity() {
     /** The waiting-calls list is up (GitHub #94). Saved across a rotation; the rows themselves are read again. */
     private var waitingListOpen by mutableStateOf(false)
 
-    /** Session tracking for the list: a fresh creation, or a return after 30 s in the background (elapsedRealtime). */
-    private var createdFresh = false
-    private var stoppedAtElapsed = -1L
-    private var sessionCheckPending = false
+    /** Which starts look for waiting calls: every entry into the foreground, not a rotation (see [WaitlistOnOpen]). */
+    private val waitlistGate = WaitlistOnOpen()
+
+    /** A look for waiting calls is reading the store; a second trigger meanwhile (resume, focus, unlock) waits for it. */
+    private var waitlistLookRunning = false
 
     /**
      * The start-screen gate (G17-C): read on IO before the app is drawn. While it reads, nothing is drawn (the window background
@@ -145,7 +151,7 @@ class MainActivity : AppCompatActivity() {
         // switch, process restore) restores what was still waiting, because the Intent keeps the
         // request that was already acted on. C75: the read is guarded against hostile extras.
         applyRequests(LaunchRequests.forCreate(savedInstanceState, intent))
-        createdFresh = savedInstanceState == null
+        waitlistGate.onCreate(savedState = savedInstanceState != null, configChange = savedInstanceState?.getBoolean(KEY_CONFIG_RECREATE) == true)
         waitingListOpen = savedInstanceState?.getBoolean(KEY_WAITING_LIST_OPEN) == true
         // "Restart now": a start that came by that route says so in the always-on log (first creation only).
         if (savedInstanceState == null) {
@@ -170,6 +176,9 @@ class MainActivity : AppCompatActivity() {
                     NewerDataGate.State.Checking -> Unit
                     is NewerDataGate.State.Card -> NewerDataHost(this, gate, onRecheck = ::readSchemaGate)
                     NewerDataGate.State.Usable -> appState.SaveableStateProvider(APP_STATE_KEY) {
+                    // The waiting-calls screen covers the app: the app below is hidden from TalkBack while it is up (the Box is
+                    // always there, so opening the screen never resets the app's own state).
+                    Box(Modifier.fillMaxSize().then(if (waitingListOpen) Modifier.clearAndSetSemantics {} else Modifier), propagateMinConstraints = true) {
                     AppNavigationScreen(
                         notificationDestination = notificationDestination,
                         onNotificationDestinationHandled = {
@@ -180,7 +189,8 @@ class MainActivity : AppCompatActivity() {
                         openTranscript = openTranscript,
                         onOpenTranscriptHandled = { openTranscript = null }
                     )
-                    if (waitingListOpen) AfterCallWaitingDialog(onClose = { waitingListOpen = false })
+                    }
+                    if (waitingListOpen) WaitlistScreen(onClose = { waitingListOpen = false })
                     }
                 }
                 // Background only. The prompt is coming or already up, so there is nothing to act on
@@ -218,6 +228,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        // First: an app-lock prompt below may open the system's credential screen, which must not count as leaving.
+        waitlistGate.onStarted(android.os.SystemClock.elapsedRealtime())
         // A note save that failed earlier (a full disk) is tried again whenever the app comes back (G11-A); non-blocking.
         com.baba.callvault.data.UserWrites.retryPending(this)
         lockEnabled = AppLock.isEnabled(this)
@@ -227,9 +239,6 @@ class MainActivity : AppCompatActivity() {
         isOnScreen = true
         PlaybackSession.setAppState(visible = true, unlocked = isUnlocked)
         PlaybackSession.refreshCallGate()
-        val away = if (stoppedAtElapsed >= 0L) android.os.SystemClock.elapsedRealtime() - stoppedAtElapsed else -1L
-        sessionCheckPending = AfterCallPolicy.isNewSession(createdFresh, away)
-        createdFresh = false
     }
 
     override fun onResume() {
@@ -251,10 +260,8 @@ class MainActivity : AppCompatActivity() {
         com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.APP_START)
         requestOutgoingCallsPermissionOnce()
         AfterCallWaitingState.isOpen = waitingListOpen
-        if (sessionCheckPending) {
-            sessionCheckPending = false
-            maybeShowWaitingList()
-        }
+        waitlistGate.onResumed()
+        maybeShowWaitingList()
     }
 
     override fun onPause() {
@@ -264,42 +271,76 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Opens the waiting-calls list when every condition of [AfterCallPolicy.shouldShowWaitingOnOpen] holds. The store and the catalog
-     * are read off the main thread; the overlay is read, and the decision taken, back on it (the overlay's flag is main-thread only).
-     * The reason it was skipped is written once per session.
+     * Looks for waiting calls when this start was an entry into the app ([WaitlistOnOpen]) and the app lock is open; called from
+     * onResume, after an unlock, and when the window gets focus (a phone unlocked with the app on top can resume while the keyguard
+     * still reads locked: that entry waits for the focus). Opens the screen when every condition of
+     * [AfterCallPolicy.shouldShowWaitingOnOpen] holds. The store and the catalog are read off the main thread; the overlay is read,
+     * and the decision taken, back on it (the overlay's flag is main-thread only). Each showing and each skip is logged always-on.
      */
     private fun maybeShowWaitingList() {
+        if (waitlistLookRunning) return
+        val entry = waitlistGate.takeCheck(listOpen = waitingListOpen, appLocked = AppLock.isEnabled(this) && !isUnlocked) ?: return
         val app = applicationContext
         val prefs = AppPreferences(app)
-        if (!prefs.isAfterCallAskOnOpen()) return
+        if (!prefs.isAfterCallAskOnOpen()) {
+            waitlistGate.onDecided(AfterCallPolicy.OnOpen.OFF)
+            return
+        }
         val hasDestination = notificationDestination != NotificationDestination.None || openRecording != null || openTranscript != null
+        waitlistLookRunning = true
         lifecycleScope.launch {
-            val waiting = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatchingSuspend {
-                    AfterCallDecisions.all(app).filterNot { it.deleteRequested }
-                        .count { com.baba.callvault.data.recordings.RecordingCatalog.contains(app, it.displayName) != false }
-                }.getOrNull()
-            }
-            val keyguard = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked ?: true
-            val reason = if (waiting == null) null else AfterCallPolicy.shouldShowWaitingOnOpen(
-                askOnOpen = prefs.isAfterCallAskOnOpen(), modeIsAsk = prefs.getAfterCallMode() == AppPreferences.AfterCallMode.ASK,
-                wizardDone = prefs.isWizardCompleted(), keyguardLocked = keyguard,
-                callInProgress = com.baba.callvault.ui.screens.AfterCallOverlay.isCallInProgress(app),
-                overlayShowing = com.baba.callvault.ui.screens.AfterCallOverlay.isShowing, waitingCount = waiting,
-                newSession = true, launchHasDestination = hasDestination,
-            )
-            when (reason) {
-                AfterCallPolicy.OnOpen.SHOW -> {
-                    waitingListOpen = true
-                    AfterCallWaitingState.isOpen = true
-                    com.baba.callvault.system.diagnostics.CallEndLog.record(app, SafeLine.of(CallLines.AFTERCALL_ONOPEN_SHOWN, Arg.count(waiting ?: 0)))
+            try {
+                val waiting = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatchingSuspend {
+                        AfterCallDecisions.all(app).filterNot { it.deleteRequested }
+                            .count { com.baba.callvault.data.recordings.RecordingCatalog.contains(app, it.displayName) != false }
+                    }.getOrNull()
                 }
-                null -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, SafeLine.of(CallLines.AFTERCALL_ONOPEN_SKIPPED, Arg.code(AfterCallPolicy.OnOpen.NONE)))
-                else -> if (reason != AfterCallPolicy.OnOpen.OFF && reason != AfterCallPolicy.OnOpen.NONE) {
-                    com.baba.callvault.system.diagnostics.CallEndLog.record(app, SafeLine.of(CallLines.AFTERCALL_ONOPEN_SKIPPED, Arg.code(reason)))
-                }
+                val keyguard = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked ?: true
+                val reason = if (waiting == null) null else AfterCallPolicy.shouldShowWaitingOnOpen(
+                    askOnOpen = prefs.isAfterCallAskOnOpen(), modeIsAsk = prefs.getAfterCallMode() == AppPreferences.AfterCallMode.ASK,
+                    wizardDone = prefs.isWizardCompleted(), keyguardLocked = keyguard,
+                    callInProgress = com.baba.callvault.ui.screens.AfterCallOverlay.isCallInProgress(app),
+                    overlayShowing = com.baba.callvault.ui.screens.AfterCallOverlay.isShowing, waitingCount = waiting,
+                    launchHasDestination = hasDestination,
+                )
+                applyWaitlistDecision(reason, entry, waiting ?: 0)
+            } finally {
+                waitlistLookRunning = false
             }
         }
+    }
+
+    /** Opens the screen or logs why not. An unreadable store (null) is logged as NONE and ends the entry: nothing is shown on a guess. */
+    private fun applyWaitlistDecision(reason: AfterCallPolicy.OnOpen?, entry: WaitlistOnOpen.Entry, waiting: Int) {
+        val app = applicationContext
+        waitlistGate.onDecided(reason ?: AfterCallPolicy.OnOpen.NONE)
+        when (reason) {
+            AfterCallPolicy.OnOpen.SHOW -> {
+                waitingListOpen = true
+                AfterCallWaitingState.isOpen = true
+                com.baba.callvault.system.diagnostics.CallEndLog.record(app, SafeLine.of(CallLines.AFTERCALL_ONOPEN_SHOWN, Arg.code(entry), Arg.count(waiting)))
+            }
+            null -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, SafeLine.of(CallLines.AFTERCALL_ONOPEN_SKIPPED, Arg.code(AfterCallPolicy.OnOpen.NONE), Arg.code(entry)))
+            AfterCallPolicy.OnOpen.OFF, AfterCallPolicy.OnOpen.NONE -> Unit
+            else -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, SafeLine.of(CallLines.AFTERCALL_ONOPEN_SKIPPED, Arg.code(reason), Arg.code(entry)))
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) maybeShowWaitingList()
+    }
+
+    /**
+     * Every screen CallVault opens from here (the folder picker, a settings page, a share sheet, a link) goes through this overload,
+     * including the Activity Result API's launchers: a return from it is not a new entry into the app ([WaitlistOnOpen]).
+     */
+    @Deprecated("Overridden only to see that CallVault opened another screen; behaviour unchanged")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        waitlistGate.onOwnScreenLaunched(android.os.SystemClock.elapsedRealtime())
+        @Suppress("DEPRECATION")
+        super.startActivityForResult(intent, requestCode, options)
     }
 
     /**
@@ -343,12 +384,14 @@ class MainActivity : AppCompatActivity() {
         // Requests not yet acted on (for instance waiting behind the lock) outlive the recreation (C160).
         LaunchRequests(notificationDestination, openRecording, openTranscript).writeTo(outState)
         outState.putBoolean(KEY_WAITING_LIST_OPEN, waitingListOpen)
+        // Read by the next onCreate: a recreation for a configuration change is not an entry into the app.
+        outState.putBoolean(KEY_CONFIG_RECREATE, isChangingConfigurations)
         if (isChangingConfigurations) outState.putBoolean(KEY_IS_UNLOCKED, isUnlocked)
     }
 
     override fun onStop() {
         super.onStop()
-        stoppedAtElapsed = android.os.SystemClock.elapsedRealtime()
+        waitlistGate.onStopped(android.os.SystemClock.elapsedRealtime())
         // Re-lock on the way out, so returning from the recents list asks again — but a rotation is
         // not a way out. Without this guard the recreated Activity's onStart would fire a second
         // biometric prompt before the restored flag above could be of any use.
@@ -415,6 +458,8 @@ class MainActivity : AppCompatActivity() {
                     isPrompting = false
                     isUnlocked = true
                     PlaybackSession.setAppState(visible = isOnScreen, unlocked = true)
+                    // An entry that waited behind the app lock is looked at now (the screen is drawn only inside the unlocked app).
+                    maybeShowWaitingList()
                 }
 
                 override fun onAuthenticationError(code: Int, message: CharSequence) {
@@ -447,6 +492,7 @@ class MainActivity : AppCompatActivity() {
         /** Survives an Activity recreation only; never written when the process is going away. */
         const val KEY_IS_UNLOCKED = "is_unlocked"
         const val KEY_WAITING_LIST_OPEN = "waiting_list_open"
+        const val KEY_CONFIG_RECREATE = "recreated_for_config_change"
 
         /** Key of the app subtree's saved state while the lock surface is up (C157). */
         const val APP_STATE_KEY = "app_navigation"

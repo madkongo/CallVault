@@ -26,10 +26,6 @@
     <string name="after_call_undo_too_late">برای واگرد دیر شده است: این تماس در حال حذف شدن است.</string>
     <string name="waiting_answer_label">در انتظار پاسخ شما</string>
     <string name="waiting_answer_label_not_backed_up">در انتظار پاسخ شما · تا وقتی تصمیم نگیرید پشتیبان‌گیری نمی‌شود</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$d تماس منتظر پاسخ شماست</item>
-        <item quantity="other">%1$d تماس منتظر پاسخ شماست</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="one">%1$d ضبط حذف شود؟</item>
         <item quantity="other">%1$d ضبط حذف شوند؟</item>

@@ -16,10 +16,6 @@
     <string name="after_call_auto_keep_after">If you don\'t answer, it is kept %1$s after this question was first shown.</string>
     <string name="after_call_auto_delete_after">If you don\'t answer, it is deleted %1$s after this question was first shown.</string>
     <string name="after_call_not_backed_up">Not backed up until you decide.</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$d call is waiting for your answer</item>
-        <item quantity="other">%1$d calls are waiting for your answer</item>
-    </plurals>
     <string name="after_call_waiting_keep_all">Keep all</string>
     <string name="after_call_waiting_delete_all">Delete all</string>
     <string name="after_call_waiting_later">Later</string>

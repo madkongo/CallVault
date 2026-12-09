@@ -111,11 +111,11 @@ class AfterCallTimeoutPolicyTest {
     }
 
     @Test
-    fun `the list on open needs all nine conditions, and says which failed first`() {
+    fun `the list on open needs all eight conditions, and says which failed first`() {
         fun d(
             askOnOpen: Boolean = true, ask: Boolean = true, wizard: Boolean = true, keyguard: Boolean = false, call: Boolean = false,
-            overlay: Boolean = false, waiting: Int = 2, session: Boolean = true, destination: Boolean = false,
-        ) = AfterCallPolicy.shouldShowWaitingOnOpen(askOnOpen, ask, wizard, keyguard, call, overlay, waiting, session, destination)
+            overlay: Boolean = false, waiting: Int = 2, destination: Boolean = false,
+        ) = AfterCallPolicy.shouldShowWaitingOnOpen(askOnOpen, ask, wizard, keyguard, call, overlay, waiting, destination)
         assertEquals(OnOpen.SHOW, d())
         assertEquals(OnOpen.OFF, d(askOnOpen = false))
         assertEquals(OnOpen.OFF, d(ask = false))
@@ -124,15 +124,6 @@ class AfterCallTimeoutPolicyTest {
         assertEquals(OnOpen.CALL, d(call = true))
         assertEquals(OnOpen.OVERLAY, d(overlay = true))
         assertEquals(OnOpen.NONE, d(waiting = 0))
-        assertEquals(OnOpen.SESSION, d(session = false))
         assertEquals(OnOpen.DESTINATION, d(destination = true))
-    }
-
-    @Test
-    fun `a session is a fresh launch or 30 seconds away, not a trip to the folder picker`() {
-        assertTrue(AfterCallPolicy.isNewSession(createdFresh = true, backgroundMs = -1))
-        assertTrue(AfterCallPolicy.isNewSession(false, 30_000))
-        assertFalse(AfterCallPolicy.isNewSession(false, 29_999))
-        assertFalse("unknown is not new", AfterCallPolicy.isNewSession(false, -1))
     }
 }

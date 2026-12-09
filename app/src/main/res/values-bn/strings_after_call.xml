@@ -26,10 +26,6 @@
     <string name="after_call_undo_too_late">পূর্বাবস্থায় ফেরানোর সময় পার হয়ে গেছে: এই কলটি মুছে ফেলা হচ্ছে।</string>
     <string name="waiting_answer_label">আপনার উত্তরের অপেক্ষায়</string>
     <string name="waiting_answer_label_not_backed_up">আপনার উত্তরের অপেক্ষায় · আপনি সিদ্ধান্ত না নেওয়া পর্যন্ত ব্যাকআপ হবে না</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$dটি কল আপনার উত্তরের অপেক্ষায়</item>
-        <item quantity="other">%1$dটি কল আপনার উত্তরের অপেক্ষায়</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="one">%1$dটি রেকর্ডিং মুছে ফেলবেন?</item>
         <item quantity="other">%1$dটি রেকর্ডিং মুছে ফেলবেন?</item>

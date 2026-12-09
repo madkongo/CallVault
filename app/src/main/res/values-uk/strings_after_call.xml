@@ -26,12 +26,6 @@
     <string name="after_call_undo_too_late">Надто пізно скасовувати: цей дзвінок видаляється.</string>
     <string name="waiting_answer_label">Чекає на вашу відповідь</string>
     <string name="waiting_answer_label_not_backed_up">Чекає на вашу відповідь · резервної копії не буде, доки ви не вирішите</string>
-    <plurals name="after_call_waiting_title">
-        <item quantity="one">%1$d дзвінок чекає на вашу відповідь</item>
-        <item quantity="few">%1$d дзвінки чекають на вашу відповідь</item>
-        <item quantity="many">%1$d дзвінків чекають на вашу відповідь</item>
-        <item quantity="other">%1$d дзвінка чекають на вашу відповідь</item>
-    </plurals>
     <plurals name="after_call_waiting_delete_all_title">
         <item quantity="one">Видалити %1$d запис?</item>
         <item quantity="few">Видалити %1$d записи?</item>
