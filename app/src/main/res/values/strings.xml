@@ -348,7 +348,7 @@
     <string name="audio_source_mic_description">Captures audio directly from the device main microphone. Minor noise reduction.</string>
 
     <string name="audio_source_voice_call" translatable="false">Voice call</string>
-    <string name="audio_source_voice_call_description">Records both sides of a phone calls. The raw audio, with phone tones.</string>
+    <string name="audio_source_voice_call_description">Records both sides of a phone call: the raw audio, with phone tones.</string>
 
     <string name="audio_source_playback" translatable="false">Audio playback</string>
     <string name="audio_source_playback_description">Capture audio from other apps, except those that restrict recording (respects app opt-out flags).</string>
