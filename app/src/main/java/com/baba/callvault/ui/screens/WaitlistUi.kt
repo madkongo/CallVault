@@ -27,6 +27,7 @@ internal data class WaitlistUi(
         marks.encode().forEach { out += "m|$it" }
         confirm?.let { c ->
             out += "k|${c.scope.name}"
+            out += "p|${c.spared}"
             c.names.forEach { out += "c|$it" }
         }
         return out
@@ -40,6 +41,7 @@ internal data class WaitlistUi(
             val selected = LinkedHashSet<String>()
             val marks = ArrayList<String>()
             var scope: BulkScope? = null
+            var spared = 0
             val confirmNames = ArrayList<String>()
             for (line in lines) {
                 val value = line.substringAfter('|', "")
@@ -50,10 +52,11 @@ internal data class WaitlistUi(
                     "x" -> if (value.isNotEmpty()) selected += value
                     "m" -> marks += value
                     "k" -> scope = BulkScope.entries.firstOrNull { it.name == value }
+                    "p" -> spared = value.toIntOrNull()?.coerceAtLeast(0) ?: 0
                     "c" -> if (value.isNotEmpty()) confirmNames += value
                 }
             }
-            val confirm = scope?.takeIf { confirmNames.isNotEmpty() }?.let { BulkTarget(confirmNames, it) }
+            val confirm = scope?.takeIf { confirmNames.isNotEmpty() }?.let { BulkTarget(confirmNames, it, spared) }
             return WaitlistUi(WaitView(query, filter, sort), selected, WaitingListModel.decode(marks), confirm)
         }
     }

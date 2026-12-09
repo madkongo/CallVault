@@ -46,5 +46,16 @@
         <item quantity="one">Delete %1$d shown</item>
         <item quantity="other">Delete %1$d shown</item>
     </plurals>
+    <!-- A mark on a waiting call the user engaged with: a Delete on all shown calls leaves it out, and the timeout keeps it. -->
+    <string name="waitlist_kept_starred">Kept: starred</string>
+    <string name="waitlist_kept_marked">Kept: marked</string>
+    <string name="waitlist_kept_tagged">Kept: tagged</string>
+    <string name="waitlist_kept_noted">Kept: has a note</string>
+    <string name="waitlist_kept_transcribed">Kept: transcribed</string>
+    <string name="waitlist_kept_unreadable">Kept: could not check its star or tags</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d starred, marked, tagged, noted or transcribed call is left out and kept.</item>
+        <item quantity="other">%1$d starred, marked, tagged, noted or transcribed calls are left out and kept.</item>
+    </plurals>
     <string name="waitlist_no_match">No waiting call matches.</string>
 </resources>

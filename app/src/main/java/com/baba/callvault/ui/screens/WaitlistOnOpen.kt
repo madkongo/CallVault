@@ -19,9 +19,11 @@ import com.baba.callvault.services.recording.aftercall.AfterCallPolicy
  * - a return from a screen CallVault itself opened (the folder picker, a system settings page, a share sheet) within
  *   [OWN_SCREEN_RETURN_MS], which is part of using the app, not opening it.
  *
- * An entry stays pending until it is decided: behind the app lock it waits for the unlock, and on a locked phone (the keyguard still
- * going away) for the next look ([AfterCallPolicy.OnOpen.KEYGUARD]). Any other answer, SHOW included, uses it up, so "Later" or the
- * close button keeps the screen away until the next entry.
+ * An entry stays pending until it is decided: behind the app lock it waits for the unlock. On a locked phone (the keyguard still
+ * going away, [AfterCallPolicy.OnOpen.KEYGUARD]) it waits for the next look only [KEYGUARD_WAIT_MS], the length of an unlock: kept
+ * longer, the next focus (a dialog closed, the shade pulled up) would pop the screen up in the middle of use, which is not an entry
+ * (review r1 M1). Any other answer, SHOW included, uses it up, so "Later" or the close button keeps the screen away until the next
+ * entry. A permission request or a sender CallVault started returns between onStart and onResume ([onOwnScreenResult]).
  */
 internal class WaitlistOnOpen(private val ownScreenReturnMs: Long = OWN_SCREEN_RETURN_MS) {
 
@@ -32,6 +34,8 @@ internal class WaitlistOnOpen(private val ownScreenReturnMs: Long = OWN_SCREEN_R
     private var skipNextStart = false
     private var ownScreenAt = NONE
     private var stoppedAt = NONE
+    private var keyguardUntil = NONE
+    private var resultCanUndo = false
 
     /** [savedState]: the activity was re-created from a saved state; [configChange]: that was for a configuration change. */
     fun onCreate(savedState: Boolean, configChange: Boolean) {
@@ -51,13 +55,36 @@ internal class WaitlistOnOpen(private val ownScreenReturnMs: Long = OWN_SCREEN_R
         skipNextStart = false
         firstStart = null
         ownScreenAt = NONE
-        if (entry != null) pending = entry
+        if (entry != null) {
+            pending = entry
+            keyguardUntil = NONE
+        }
+        resultCanUndo = entry == Entry.FOREGROUND
         return entry
     }
 
     /** onResume: a screen that only paused the app (a dialog-style one) was not left for; its mark must not swallow a later entry. */
     fun onResumed() {
         ownScreenAt = NONE
+        resultCanUndo = false
+    }
+
+    /**
+     * A result of a screen CallVault opened (a permission request, an intent sender) arrived, between onStart and onResume: the start
+     * it came with was a return from that screen, not an entry. Only that start's FOREGROUND entry is undone, never a cold start.
+     */
+    fun onOwnScreenResult() {
+        if (resultCanUndo && pending == Entry.FOREGROUND) pending = null
+        resultCanUndo = false
+    }
+
+    /** A keyguard-kept entry past its wait is dropped at [now]; returns it, for the log, or null. */
+    fun expired(now: Long): Entry? {
+        if (keyguardUntil == NONE || now <= keyguardUntil) return null
+        val dropped = pending
+        pending = null
+        keyguardUntil = NONE
+        return dropped
     }
 
     fun onStopped(now: Long) {
@@ -76,14 +103,21 @@ internal class WaitlistOnOpen(private val ownScreenReturnMs: Long = OWN_SCREEN_R
         return if (appLocked) null else pending
     }
 
-    /** The look ended with [reason]. Only a locked phone keeps the entry for the next look. */
-    fun onDecided(reason: AfterCallPolicy.OnOpen) {
-        if (reason != AfterCallPolicy.OnOpen.KEYGUARD) pending = null
+    /** The look ended with [reason] at [now]. Only a locked phone keeps the entry, for the next look within [KEYGUARD_WAIT_MS]. */
+    fun onDecided(reason: AfterCallPolicy.OnOpen, now: Long) {
+        if (reason != AfterCallPolicy.OnOpen.KEYGUARD) {
+            pending = null
+            keyguardUntil = NONE
+        } else if (keyguardUntil == NONE) {
+            keyguardUntil = now + KEYGUARD_WAIT_MS
+        }
     }
 
     companion object {
         /** A return from a screen CallVault opened within this long is still the same use of the app. */
         const val OWN_SCREEN_RETURN_MS = 10 * 60_000L
+        /** How long an entry that met a locked phone waits for the unlock (the keyguard going away after the app resumed). */
+        const val KEYGUARD_WAIT_MS = 5_000L
         private const val NONE = -1L
     }
 }

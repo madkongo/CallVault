@@ -10,6 +10,7 @@ package com.baba.callvault.ui.screens
 import android.content.Context
 import android.text.format.DateUtils
 import com.baba.callvault.R
+import com.baba.callvault.services.recording.aftercall.AfterCallEngagement
 import com.baba.callvault.services.recording.aftercall.AfterCallPolicy
 
 /** The waiting-calls screen's words, in the phone's language and locale. */
@@ -62,4 +63,14 @@ internal object WaitlistText {
     }
 
     private fun isolated(text: String): String = "\u2068$text\u2069"
+
+    /** The "Kept: starred" mark of an engaged call. */
+    fun keptLabel(kind: AfterCallEngagement.Kind): Int = when (kind) {
+        AfterCallEngagement.Kind.STARRED -> R.string.waitlist_kept_starred
+        AfterCallEngagement.Kind.MARKED -> R.string.waitlist_kept_marked
+        AfterCallEngagement.Kind.TAGGED -> R.string.waitlist_kept_tagged
+        AfterCallEngagement.Kind.NOTED -> R.string.waitlist_kept_noted
+        AfterCallEngagement.Kind.TRANSCRIBED -> R.string.waitlist_kept_transcribed
+        AfterCallEngagement.Kind.UNREADABLE -> R.string.waitlist_kept_unreadable
+    }
 }

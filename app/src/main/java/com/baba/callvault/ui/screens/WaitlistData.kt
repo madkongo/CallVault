@@ -17,6 +17,7 @@ import com.baba.callvault.data.search.NumberSearch
 import com.baba.callvault.data.settings.DistributionFreeze
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
+import com.baba.callvault.services.recording.aftercall.AfterCallEngagement
 import com.baba.callvault.services.recording.aftercall.AfterCallText
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.transcription.ContactNameResolver
@@ -56,6 +57,13 @@ internal fun readRows(context: Context, known: Map<String, WaitCall> = emptyMap(
     }
 }
 
+/**
+ * [rows] with how the user engaged with each (starred, marked, tagged, noted, transcribed), read fresh on every store read: the user
+ * can star a call in the library while it waits. A Delete on the shown rows leaves these out. Up to five lookups per row; IO only.
+ */
+internal suspend fun withKept(context: Context, rows: List<WaitCall>): List<WaitCall> =
+    rows.map { it.copy(kept = AfterCallEngagement.kind(context, it.name)) }
+
 /** Who, which way, when and how long: from the file name, one contact lookup and one container read. Blocking. */
 private fun describe(context: Context, held: AfterCallDecisions.Held): WaitCall {
     val name = held.displayName
@@ -92,12 +100,16 @@ internal fun readExplain(context: Context): WaitExplain =
 /**
  * Commits the Deletes the user chose (after their Undo window, or when the screen closed): the real delete is scheduled and the
  * question notification goes. Nothing here touches a name that is not in [names]. A delete the timeout already owns is refused
- * inside [AfterCallDecision.delete] (the call is being deleted anyway).
+ * inside [AfterCallDecision.delete] (the call is being deleted anyway). Returns the names whose delete threw (logged), so the screen
+ * stops treating them as handed over.
  */
-internal fun commitDeletes(context: Context, names: Collection<String>) {
-    if (names.isEmpty()) return
-    names.forEach { name -> runCatching { AfterCallDecision.delete(context, name, notify = false) }.onFailure { logFailure(context, it, WaitlistFailure.DELETE) } }
-    logStep(context, WaitlistStep.DELETE_COMMITTED, names.size)
+internal fun commitDeletes(context: Context, names: Collection<String>): Set<String> {
+    if (names.isEmpty()) return emptySet()
+    val failed = names.filterTo(HashSet()) { name ->
+        runCatching { AfterCallDecision.delete(context, name, notify = false) }.onFailure { logFailure(context, it, WaitlistFailure.DELETE) }.isFailure
+    }
+    logStep(context, WaitlistStep.DELETE_COMMITTED, names.size - failed.size)
+    return failed
 }
 
 /**

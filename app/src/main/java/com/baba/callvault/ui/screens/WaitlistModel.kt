@@ -8,6 +8,7 @@
 package com.baba.callvault.ui.screens
 
 import com.baba.callvault.data.search.NumberSearch
+import com.baba.callvault.services.recording.aftercall.AfterCallEngagement
 import com.baba.callvault.utils.PhoneNumberManager
 
 /** Which way a waiting call went; null on a row whose file name does not say. */
@@ -27,6 +28,8 @@ internal enum class WaitSort {
  * One waiting call as the screen shows it. [name] is the store key (the file name) and never shown. [who] is the contact or the app
  * caller's name, null when there is none ("No contact"); [number] the number from the file name; [app] the app a VoIP call was made in.
  * [decideAtMs] is when the unanswered check decides it, or null when nothing decides it unasked (Keep asking, or the freeze).
+ * [kept] says why the call counts as one the user engaged with (starred, tagged, noted ...), null when not: a Delete on the shown rows
+ * leaves such a call out ([WaitlistBulk.deleteTarget]).
  */
 internal data class WaitCall(
     val name: String,
@@ -37,6 +40,7 @@ internal data class WaitCall(
     val startedAtMs: Long,
     val durationMs: Long,
     val decideAtMs: Long?,
+    val kept: AfterCallEngagement.Kind? = null,
 ) {
     val hasContact: Boolean get() = who != null
 }
@@ -83,27 +87,40 @@ internal object WaitlistQuery {
 /** What a bulk button acts on, and how its label must say it. */
 internal enum class BulkScope { SELECTED, SHOWN, ALL }
 
-internal data class BulkTarget(val names: List<String>, val scope: BulkScope)
+/** [spared]: engaged calls a Delete on the shown rows left out (they are kept); the confirmation says how many. */
+internal data class BulkTarget(val names: List<String>, val scope: BulkScope, val spared: Int = 0)
 
 /**
  * The selection rules. Rows already marked Deleted (waiting out their Undo) are never selected and never in a bulk action, and a row
- * a filter or a search hides is never acted on: a selected row that is hidden now is left alone, and the label says "all" only when
- * nothing is hidden.
+ * a filter or a search hides is never acted on.
+ * - While anything is selected, the buttons act on the selected rows that are shown, and on nothing when a filter hides all of them
+ *   (review r1 M2: they never switch to the shown rows behind the user's back). Clearing the selection is the way to the shown rows.
+ * - With nothing selected they act on every shown row; the label says "all" only when nothing is hidden.
+ * - A Delete on the shown rows leaves starred, marked, tagged, noted and transcribed calls out (the timeout keeps those too); a
+ *   selected one is deleted, because the user picked it.
  */
 internal object WaitlistBulk {
 
     fun target(shown: List<WaitCall>, selected: Set<String>, marked: Set<String>, undecidedTotal: Int): BulkTarget {
         val open = shown.map { it.name }.filter { it !in marked }
-        val picked = open.filter { it in selected }
-        if (picked.isNotEmpty()) return BulkTarget(picked, BulkScope.SELECTED)
+        if (hasSelection(selected, marked)) return BulkTarget(open.filter { it in selected }, BulkScope.SELECTED)
         val scope = if (open.isNotEmpty() && open.size == undecidedTotal) BulkScope.ALL else BulkScope.SHOWN
         return BulkTarget(open, scope)
     }
 
-    fun hasShownSelection(shown: List<WaitCall>, selected: Set<String>, marked: Set<String>): Boolean =
-        shown.any { it.name in selected && it.name !in marked }
+    /** What Delete acts on, from Keep's [keep] target: the same rows, less the engaged ones unless the user selected them. */
+    fun deleteTarget(keep: BulkTarget, shown: List<WaitCall>): BulkTarget {
+        if (keep.scope == BulkScope.SELECTED) return keep
+        val engaged = shown.filter { it.kept != null }.mapTo(HashSet()) { it.name }
+        val names = keep.names.filter { it !in engaged }
+        val spared = keep.names.size - names.size
+        return if (spared == 0) keep else BulkTarget(names, BulkScope.SHOWN, spared)
+    }
 
-    /** "Select all shown" when nothing shown is selected, else "Clear selection" (all of it, hidden rows included). */
+    /** Anything selected, shown or hidden (a marked row never counts). */
+    fun hasSelection(selected: Set<String>, marked: Set<String>): Boolean = selected.any { it !in marked }
+
+    /** "Clear selection" (all of it, hidden rows included) while anything is selected, else "Select all shown". */
     fun toggleAll(shown: List<WaitCall>, selected: Set<String>, marked: Set<String>): Set<String> =
-        if (hasShownSelection(shown, selected, marked)) emptySet() else shown.map { it.name }.filterTo(LinkedHashSet()) { it !in marked }
+        if (hasSelection(selected, marked)) emptySet() else shown.map { it.name }.filterTo(LinkedHashSet()) { it !in marked }
 }

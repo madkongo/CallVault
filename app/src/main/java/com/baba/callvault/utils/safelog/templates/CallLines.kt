@@ -87,6 +87,7 @@ enum class CallLines(override val text: String) : LogTemplate {
     AFTERCALL_UPLOAD_ID_FAILED("held call {}: the upload's identity could not be stored; a timeout will keep its Drive copy"),
     AFTERCALL_ONOPEN_SHOWN("waiting-calls list shown on open ({}): {} call(s)"),
     AFTERCALL_ONOPEN_SKIPPED("waiting-calls list not shown on open ({}, {})"),
+    AFTERCALL_ONOPEN_EXPIRED("waiting-calls entry ({}) dropped: the phone was still locked {} ms after it"),
     AFTERCALL_LIST_BULK("waiting-calls list: {} on {} call(s), {}"),
     AFTERCALL_LIST_STEP("waiting-calls list: {} on {} call(s)"),
     AFTERCALL_LIST_KEEP_RESULT("waiting-calls list: Keep of {} call(s): {} kept, {} already deleted by the timeout, {} no longer waiting, {} failed"),

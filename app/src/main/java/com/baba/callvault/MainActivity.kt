@@ -131,6 +131,9 @@ class MainActivity : AppCompatActivity() {
     /** A look for waiting calls is reading the store; a second trigger meanwhile (resume, focus, unlock) waits for it. */
     private var waitlistLookRunning = false
 
+    /** A trigger (the focus after an unlock) arrived while a look ran: look once more when it ends (review r1 M1). */
+    private var waitlistLookAgain = false
+
     /**
      * The start-screen gate (G17-C): read on IO before the app is drawn. While it reads, nothing is drawn (the window background
      * shows); NEWER draws the "newer data" card instead of the app, so no screen or ViewModel meets a database it cannot read.
@@ -278,12 +281,18 @@ class MainActivity : AppCompatActivity() {
      * and the decision taken, back on it (the overlay's flag is main-thread only). Each showing and each skip is logged always-on.
      */
     private fun maybeShowWaitingList() {
-        if (waitlistLookRunning) return
+        if (waitlistLookRunning) {
+            waitlistLookAgain = true
+            return
+        }
+        waitlistGate.expired(android.os.SystemClock.elapsedRealtime())?.let { dropped ->
+            com.baba.callvault.system.diagnostics.CallEndLog.record(applicationContext, SafeLine.of(CallLines.AFTERCALL_ONOPEN_EXPIRED, Arg.code(dropped), Arg.ms(WaitlistOnOpen.KEYGUARD_WAIT_MS)))
+        }
         val entry = waitlistGate.takeCheck(listOpen = waitingListOpen, appLocked = AppLock.isEnabled(this) && !isUnlocked) ?: return
         val app = applicationContext
         val prefs = AppPreferences(app)
         if (!prefs.isAfterCallAskOnOpen()) {
-            waitlistGate.onDecided(AfterCallPolicy.OnOpen.OFF)
+            waitlistGate.onDecided(AfterCallPolicy.OnOpen.OFF, android.os.SystemClock.elapsedRealtime())
             return
         }
         val hasDestination = notificationDestination != NotificationDestination.None || openRecording != null || openTranscript != null
@@ -294,7 +303,7 @@ class MainActivity : AppCompatActivity() {
                     runCatchingSuspend {
                         AfterCallDecisions.all(app).filterNot { it.deleteRequested }
                             .count { com.baba.callvault.data.recordings.RecordingCatalog.contains(app, it.displayName) != false }
-                    }.getOrNull()
+                    }.onFailure { com.baba.callvault.ui.screens.logReadFailed(app, it) }.getOrNull()
                 }
                 val keyguard = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked ?: true
                 val reason = if (waiting == null) null else AfterCallPolicy.shouldShowWaitingOnOpen(
@@ -307,22 +316,30 @@ class MainActivity : AppCompatActivity() {
                 applyWaitlistDecision(reason, entry, waiting ?: 0)
             } finally {
                 waitlistLookRunning = false
+                if (waitlistLookAgain) {
+                    waitlistLookAgain = false
+                    if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) maybeShowWaitingList()
+                }
             }
         }
     }
 
-    /** Opens the screen or logs why not. An unreadable store (null) is logged as NONE and ends the entry: nothing is shown on a guess. */
+    /**
+     * Opens the screen or logs why not (every answer but OFF, "nothing waiting" included, so a missing screen can be explained). An
+     * unreadable store (null) was logged as a READ failure, is logged here as NONE, and ends the entry: nothing is shown on a guess.
+     */
     private fun applyWaitlistDecision(reason: AfterCallPolicy.OnOpen?, entry: WaitlistOnOpen.Entry, waiting: Int) {
         val app = applicationContext
-        waitlistGate.onDecided(reason ?: AfterCallPolicy.OnOpen.NONE)
+        waitlistGate.onDecided(reason ?: AfterCallPolicy.OnOpen.NONE, android.os.SystemClock.elapsedRealtime())
         when (reason) {
             AfterCallPolicy.OnOpen.SHOW -> {
                 waitingListOpen = true
-                AfterCallWaitingState.isOpen = true
+                // Only while resumed: onResume sets it when the app comes back; onPause cleared it already (kt r1 LOW).
+                AfterCallWaitingState.isOpen = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
                 com.baba.callvault.system.diagnostics.CallEndLog.record(app, SafeLine.of(CallLines.AFTERCALL_ONOPEN_SHOWN, Arg.code(entry), Arg.count(waiting)))
             }
             null -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, SafeLine.of(CallLines.AFTERCALL_ONOPEN_SKIPPED, Arg.code(AfterCallPolicy.OnOpen.NONE), Arg.code(entry)))
-            AfterCallPolicy.OnOpen.OFF, AfterCallPolicy.OnOpen.NONE -> Unit
+            AfterCallPolicy.OnOpen.OFF -> Unit
             else -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, SafeLine.of(CallLines.AFTERCALL_ONOPEN_SKIPPED, Arg.code(reason), Arg.code(entry)))
         }
     }
@@ -343,6 +360,16 @@ class MainActivity : AppCompatActivity() {
         super.startActivityForResult(intent, requestCode, options)
     }
 
+    /** The same for an intent sender (a PendingIntent screen, the Activity Result API's StartIntentSenderForResult). */
+    @Deprecated("Overridden only to see that CallVault opened another screen; behaviour unchanged")
+    override fun startIntentSenderForResult(
+        intent: android.content.IntentSender, requestCode: Int, fillInIntent: Intent?, flagsMask: Int, flagsValues: Int, extraFlags: Int, options: Bundle?,
+    ) {
+        waitlistGate.onOwnScreenLaunched(android.os.SystemClock.elapsedRealtime())
+        @Suppress("DEPRECATION")
+        super.startIntentSenderForResult(intent, requestCode, fillInIntent, flagsMask, flagsValues, extraFlags, options)
+    }
+
     /**
      * Asks once for [Manifest.permission.PROCESS_OUTGOING_CALLS] (see NewOutgoingCallReceiver), only once the call log is
      * granted: same permission group, so Android grants it without a dialog.
@@ -361,8 +388,11 @@ class MainActivity : AppCompatActivity() {
         ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.PROCESS_OUTGOING_CALLS), REQUEST_OUTGOING_CALLS)
     }
 
-    @Deprecated("Only for the one-off request in requestOutgoingCallsPermissionOnce")
+    @Deprecated("Only for the one-off request in requestOutgoingCallsPermissionOnce, and to see a permission request return")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        // Every permission request (this one and the Activity Result launchers') ends here, between onStart and onResume: the start
+        // it came with was a return from CallVault's own request, not an entry ([WaitlistOnOpen]).
+        waitlistGate.onOwnScreenResult()
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         // An empty result is a cancelled request (another dialog took over): ask again on the next visit.
         if (requestCode == REQUEST_OUTGOING_CALLS && grantResults.isNotEmpty()) {

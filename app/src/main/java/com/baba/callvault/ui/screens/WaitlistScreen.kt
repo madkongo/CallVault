@@ -47,8 +47,9 @@ import kotlinx.coroutines.withContext
  * AlertDialog that sat outside the theme and drew light purple on a dark phone). Opened by "Also ask when I open CallVault" on every
  * entry into the foreground ([WaitlistOnOpen]), only inside the unlocked app.
  *
- * Search, filter and sort only change what is SHOWN. Keep and Delete act on the selected rows that are shown, else on every shown
- * row, and the button says which ([WaitlistBulk]); a row a filter hides is never answered. A Delete changes nothing in the store: the
+ * Search, filter and sort only change what is SHOWN. Keep and Delete act on the selected rows that are shown (nothing, while the
+ * selection is all hidden), else on every shown row, and the button says which ([WaitlistBulk]); a row a filter hides is never
+ * answered, and a Delete on the shown rows leaves starred, tagged and noted calls out. A Delete changes nothing in the store: the
  * row reads "Recording deleted · Undo" and its notification stays, and the delete is committed after the 10 s Undo window or when
  * the screen closes ([WaitingListModel]). Every Keep, Delete and confirm button refuses a tap another app's window covered
  * ([ObscuredTouch]) and the first 600 ms of taps; every Delete re-checks the phone lock. The answers go through [AfterCallDecision],
@@ -82,17 +83,21 @@ private fun WaitlistHost(onClose: () -> Unit) {
     val context = LocalContext.current
     val data by rememberWaitlistRows(context)
     val uiState = rememberSaveable(stateSaver = UiSaver) { mutableStateOf(WaitlistUi()) }
-    val committing = remember { mutableStateOf(emptySet<String>()) }
+    val committing = WaitlistCommits.names
     val openedAt = rememberSaveable { SystemClock.elapsedRealtime() }
     val actions = remember { WaitlistActions(context, uiState, committing, openedAt, onClose) }
     val ui = uiState.value
     val numbers = rememberNumbers(context, ui.view.query)
     val now = rememberMinuteClock()
     val shown = remember(data.rows, ui.view, numbers) { WaitlistQuery.shown(data.rows, ui.view, numbers) }
-    val marked = ui.marks.pending.keys
-    val target = WaitlistBulk.target(shown, ui.selected, marked, data.rows.count { it.name !in marked })
+    val keep = remember(shown, ui.selected, ui.marks, data.rows) {
+        val marked = ui.marks.pending.keys
+        WaitlistBulk.target(shown, ui.selected, marked, data.rows.count { it.name !in marked })
+    }
+    val delete = remember(keep, shown) { WaitlistBulk.deleteTarget(keep, shown) }
 
-    LaunchedEffect(data.rows) { actions.onRows(data.rows) }
+    // Keyed on the whole read, run only on a real one: the first frame after a rotation has no rows yet (review r1 H1).
+    LaunchedEffect(data) { actions.onRows(data.rows, data.loaded) }
     LaunchedEffect(ui.marks.pending) { actions.commitWhenDue() }
     LaunchedEffect(data, ui.marks) {
         val undecided = data.rows.count { it.name !in ui.marks.pending }
@@ -103,7 +108,7 @@ private fun WaitlistHost(onClose: () -> Unit) {
 
     WaitlistLayout(
         state = WaitlistLayoutState(
-            ui = ui, all = data.rows.size, shown = shown, explain = data.explain, loaded = data.loaded, target = target,
+            ui = ui, all = data.rows.size, shown = shown, explain = data.explain, loaded = data.loaded, keep = keep, delete = delete,
             committing = committing.value, nowMs = now,
         ),
         actions = actions,
@@ -129,7 +134,8 @@ private fun rememberWaitlistRows(context: Context): State<WaitlistRows> {
     LaunchedEffect(version) {
         val known = state.value.rows.associateBy { it.name }
         val read = withContext(Dispatchers.IO) {
-            runCatchingSuspend { readRows(context, known) to readExplain(context) }.onFailure { logReadFailed(context, it) }.getOrNull()
+            runCatchingSuspend { withKept(context, readRows(context, known)) to readExplain(context) }
+                .onFailure { logReadFailed(context, it) }.getOrNull()
         }
         // A failed read keeps what is on screen; an unknown is never shown as "nothing waiting", so the screen does not close on it.
         if (read != null) state.value = WaitlistRows(read.first, read.second, loaded = true)
@@ -162,8 +168,17 @@ private fun rememberMinuteClock(): Long {
 }
 
 /**
- * The screen went away without a close button (the app lock covered it, the app was left): marks still waiting out their Undo are
- * committed, as "when the screen closes" says. Not on a rotation or a theme change, which keep the marks (they are saved).
+ * The Deletes handed to the store and still running there. Process-wide, not saved: the commit job runs on [ProcessScope] and outlives
+ * a rotation, so the new screen must still see it as handed over (no Undo, no second commit; review r1 kt-M1); a process death ends the
+ * job too, and the restored marks are then committed again (a repeated delete of the same call is a no-op). Main thread only.
+ */
+internal object WaitlistCommits {
+    val names: MutableState<Set<String>> = mutableStateOf(emptySet())
+}
+
+/**
+ * The screen went away without a close button (the app lock replaced it; a plain Home press does not dispose it, and there the 10 s
+ * timer commits): marks still waiting out their Undo are committed, as "when the screen closes" says. Not on a rotation or a theme change, which keep the marks (they are saved).
  */
 @Composable
 private fun CommitOnScreenGone(actions: WaitlistActions) {
@@ -188,12 +203,14 @@ private fun Context.findActivity(): Activity? {
  * Keep or a commit tapped just before the screen closes still happens.
  */
 internal class WaitlistActions(
-    private val context: Context,
+    context: Context,
     private val ui: MutableState<WaitlistUi>,
     private val committing: MutableState<Set<String>>,
     private val openedAt: Long,
     private val onClose: () -> Unit,
 ) {
+    /** The application context: the store work below outlives the screen, and must not hold the activity. */
+    private val context: Context = context.applicationContext
     val obscured = ObscuredTouch.Tracker()
     private var closed = false
 
@@ -225,7 +242,8 @@ internal class WaitlistActions(
     fun delete(target: BulkTarget) {
         if (!tapOk() || target.names.isEmpty() || isLocked(context)) return
         if (refused(if (target.scope == BulkScope.SELECTED) ObscuredTouch.Answer.LIST_DELETE else ObscuredTouch.Answer.LIST_DELETE_ALL)) return
-        if (target.names.size == 1) mark(target) else ui.value = ui.value.copy(confirm = target)
+        // A single call is marked at once (its Undo is the confirmation); several, or any left out as engaged, are confirmed first.
+        if (target.names.size == 1 && target.spared == 0) mark(target) else ui.value = ui.value.copy(confirm = target)
     }
 
     /** The "Delete N recordings?" confirmation: it acts on exactly the names it was opened for. */
@@ -249,19 +267,26 @@ internal class WaitlistActions(
         ProcessScope.scope.launch { logBulk(context, WaitlistStep.DELETE_MARKED, target.names.size, target.scope) }
     }
 
+    /** Refused once the delete is handed to the store: the row must not come back while its delete runs. */
     fun undo(name: String) {
+        if (name in committing.value) return
         ui.value = ui.value.copy(marks = ui.value.marks.undo(name))
         ProcessScope.scope.launch { logStep(context, WaitlistStep.UNDO, 1) }
     }
 
     fun undoAll() {
-        val n = ui.value.marks.batch.count { it !in committing.value }
-        ui.value = ui.value.copy(marks = ui.value.marks.undoAll())
+        val undoable = ui.value.marks.batch.filter { it !in committing.value }
+        val n = undoable.size
+        ui.value = ui.value.copy(marks = undoable.fold(ui.value.marks) { m, name -> m.undo(name) })
         ProcessScope.scope.launch { logStep(context, WaitlistStep.UNDO_ALL, n) }
     }
 
-    /** Drops marks and selections of calls that left the store by themselves, and finished commits. */
-    fun onRows(rows: List<WaitCall>) {
+    /**
+     * Drops marks and selections of calls that left the store by themselves, and finished commits. Only after a real read ([loaded]):
+     * before it the rows are an empty placeholder, and the marks and selection a rotation restored must stay.
+     */
+    fun onRows(rows: List<WaitCall>, loaded: Boolean) {
+        if (!loaded) return
         val present = rows.mapTo(HashSet()) { it.name }
         val u = ui.value
         ui.value = u.copy(marks = u.marks.onlyIn(present), selected = u.selected.filterTo(LinkedHashSet()) { it in present })
@@ -284,7 +309,11 @@ internal class WaitlistActions(
         val fresh = names.filter { it !in committing.value }
         if (fresh.isEmpty()) return 0
         committing.value = committing.value + fresh
-        ProcessScope.scope.launch { commitDeletes(context, fresh) }
+        ProcessScope.scope.launch {
+            val failed = commitDeletes(context, fresh)
+            // A delete that threw is no longer handed over: its row keeps "Undo", and the next commit tries again.
+            if (failed.isNotEmpty()) withContext(Dispatchers.Main) { committing.value = committing.value - failed }
+        }
         return fresh.size
     }
 

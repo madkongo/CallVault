@@ -37,12 +37,14 @@ import com.baba.callvault.R
 
 /**
  * One waiting call: a checkbox (the whole row toggles it), the avatar letter ('#' with no contact), the name or number, "Incoming ·
- * date time · m:ss", and "Decided in …". A row marked Deleted reads "Recording deleted" with its Undo until the delete is committed.
+ * date time · m:ss", "Decided in …", and a "Kept: starred" mark on a call the user engaged with (a Delete on the shown rows leaves
+ * it out). A row marked Deleted reads "Recording deleted" with its Undo until the delete is committed.
  * Selecting is not an answer, so it needs no tap guard; the answers are the bottom bar's.
  */
 @Composable
 internal fun WaitlistRow(
     call: WaitCall,
+    modifier: Modifier = Modifier,
     selected: Boolean,
     deleted: Boolean,
     canUndo: Boolean,
@@ -54,7 +56,7 @@ internal fun WaitlistRow(
     val colors = MaterialTheme.colorScheme
     val toggle = if (deleted) Modifier else Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggle() })
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(if (selected && !deleted) colors.secondaryContainer else Color.Transparent)
             .then(toggle).padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -78,6 +80,7 @@ internal fun WaitlistRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.outline,
                 )
+                call.kept?.let { Text(stringResource(WaitlistText.keptLabel(it)), style = MaterialTheme.typography.labelSmall, color = colors.primary) }
             }
         }
     }

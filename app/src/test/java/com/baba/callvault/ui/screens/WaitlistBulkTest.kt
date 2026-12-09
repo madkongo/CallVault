@@ -7,6 +7,7 @@
  */
 package com.baba.callvault.ui.screens
 
+import com.baba.callvault.services.recording.aftercall.AfterCallEngagement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,8 +46,34 @@ class WaitlistBulkTest {
     fun `a selected row a filter now hides is not acted on`() {
         val t = WaitlistBulk.target(shown = listOf(a, c), selected = setOf("b.ogg", "c.ogg"), marked = emptySet(), undecidedTotal = 3)
         assertEquals(BulkTarget(listOf("c.ogg"), BulkScope.SELECTED), t)
+    }
+
+    @Test
+    fun `a selection a filter hides entirely never turns the buttons onto the shown rows`() {
         val hiddenOnly = WaitlistBulk.target(shown = listOf(a, c), selected = setOf("b.ogg"), marked = emptySet(), undecidedTotal = 3)
-        assertEquals("only hidden rows selected: the shown rows, labelled as shown", BulkTarget(listOf("a.ogg", "c.ogg"), BulkScope.SHOWN), hiddenOnly)
+        assertEquals("still the selection, nothing of it shown: the buttons act on nothing", BulkTarget(emptyList(), BulkScope.SELECTED), hiddenOnly)
+    }
+
+    private val starred = call("s.ogg").copy(kept = AfterCallEngagement.Kind.STARRED)
+    private val noted = call("n.ogg").copy(kept = AfterCallEngagement.Kind.NOTED)
+
+    @Test
+    fun `Delete on the shown rows leaves starred, tagged and noted calls out, and counts them`() {
+        val shown = listOf(a, starred, b, noted)
+        val keep = WaitlistBulk.target(shown, selected = emptySet(), marked = emptySet(), undecidedTotal = 4)
+        assertEquals("Keep takes them all", BulkTarget(listOf("a.ogg", "s.ogg", "b.ogg", "n.ogg"), BulkScope.ALL), keep)
+        assertEquals(
+            "not 'all' any more: two are left out",
+            BulkTarget(listOf("a.ogg", "b.ogg"), BulkScope.SHOWN, spared = 2),
+            WaitlistBulk.deleteTarget(keep, shown),
+        )
+    }
+
+    @Test
+    fun `a starred call the user selected is deleted when they say so`() {
+        val shown = listOf(a, starred)
+        val keep = WaitlistBulk.target(shown, selected = setOf("s.ogg"), marked = emptySet(), undecidedTotal = 2)
+        assertEquals(BulkTarget(listOf("s.ogg"), BulkScope.SELECTED), WaitlistBulk.deleteTarget(keep, shown))
     }
 
     @Test
@@ -69,7 +96,12 @@ class WaitlistBulkTest {
         val selectedAll = WaitlistBulk.toggleAll(shown = listOf(a, b), selected = emptySet(), marked = setOf("b.ogg"))
         assertEquals("a marked row is not selected", setOf("a.ogg"), selectedAll)
         assertEquals(emptySet<String>(), WaitlistBulk.toggleAll(shown = listOf(a, b), selected = selectedAll, marked = emptySet()))
-        assertTrue(WaitlistBulk.hasShownSelection(listOf(a, b), setOf("a.ogg"), emptySet()))
+        assertTrue(WaitlistBulk.hasSelection(setOf("a.ogg"), emptySet()))
+    }
+
+    @Test
+    fun `with only hidden rows selected the toggle clears the selection, the one way to reach the shown rows`() {
+        assertEquals(emptySet<String>(), WaitlistBulk.toggleAll(shown = listOf(a, c), selected = setOf("b.ogg"), marked = emptySet()))
     }
 
     @Test
@@ -78,7 +110,7 @@ class WaitlistBulkTest {
             view = WaitView(query = "05|0", filter = WaitFilter.NO_CONTACT, sort = WaitSort.LONGEST),
             selected = setOf("a.ogg"),
             marks = WaitingListModel().delete("b.ogg", 5).deleteAll(listOf("d.ogg", "e.ogg"), 7),
-            confirm = BulkTarget(listOf("c.ogg", "a.ogg"), BulkScope.SHOWN),
+            confirm = BulkTarget(listOf("c.ogg", "a.ogg"), BulkScope.SHOWN, spared = 3),
         )
         assertEquals(ui, WaitlistUi.decode(ui.encode()))
         assertEquals("junk reads as the defaults", WaitlistUi(), WaitlistUi.decode(listOf("zz|1", "f|NOPE", "k|NOPE", "c|x.ogg")))

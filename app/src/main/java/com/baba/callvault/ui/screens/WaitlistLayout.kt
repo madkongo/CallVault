@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
@@ -56,28 +57,23 @@ internal data class WaitlistLayoutState(
     val shown: List<WaitCall>,
     val explain: WaitExplain?,
     val loaded: Boolean,
-    val target: BulkTarget,
+    /** What Keep acts on, and what Delete acts on (the same rows less engaged ones, unless selected). */
+    val keep: BulkTarget,
+    val delete: BulkTarget,
     val committing: Set<String>,
     val nowMs: Long,
 )
 
 /**
- * The full screen: close, title and "N of M calls shown"; the one explanation line; search; filter chips; select-all and sort; the
- * rows; and the bottom bar. A [Surface] over the whole window, so no tap reaches the app below it.
+ * The full screen: close, title and "N of M calls shown" (fixed); the one explanation line, search, filter chips, select-all and
+ * sort, and the rows, which scroll together (in landscape the controls alone fill the height); and the bottom bar (fixed). A
+ * [Surface] over the whole window, so no tap reaches the app below it.
  */
 @Composable
 internal fun WaitlistLayout(state: WaitlistLayoutState, actions: WaitlistActions) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             WaitlistHeader(state, onClose = { actions.leave(WaitlistClose.CLOSE_BUTTON) })
-            SearchLine(
-                query = state.ui.view.query,
-                onQueryChange = { actions.setView(state.ui.view.copy(query = it)) },
-                placeholder = stringResource(R.string.waitlist_search_hint),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            WaitlistFilters(state.ui.view, onPick = { actions.setView(state.ui.view.copy(filter = it)) })
-            WaitlistTools(state, actions)
             WaitlistRowsList(state, actions, Modifier.weight(1f))
             WaitlistBottomBar(state, actions)
         }
@@ -97,6 +93,11 @@ private fun WaitlistHeader(state: WaitlistLayoutState, onClose: () -> Unit) {
             )
         }
     }
+}
+
+/** The explanation line, search, filter chips, and select-all and sort: the first item of the scrolling list. */
+@Composable
+private fun WaitlistControls(state: WaitlistLayoutState, actions: WaitlistActions) {
     state.explain?.let {
         Text(
             WaitlistText.explanation(androidx.compose.ui.platform.LocalContext.current, it),
@@ -105,6 +106,14 @@ private fun WaitlistHeader(state: WaitlistLayoutState, onClose: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+    SearchLine(
+        query = state.ui.view.query,
+        onQueryChange = { actions.setView(state.ui.view.copy(query = it)) },
+        placeholder = stringResource(R.string.waitlist_search_hint),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+    WaitlistFilters(state.ui.view, onPick = { actions.setView(state.ui.view.copy(filter = it)) })
+    WaitlistTools(state, actions)
 }
 
 @Composable
@@ -132,9 +141,9 @@ private fun sortLabel(s: WaitSort): Int = when (s) {
 
 @Composable
 private fun WaitlistTools(state: WaitlistLayoutState, actions: WaitlistActions) {
-    val anySelected = WaitlistBulk.hasShownSelection(state.shown, state.ui.selected, state.ui.marks.pending.keys)
+    val anySelected = WaitlistBulk.hasSelection(state.ui.selected, state.ui.marks.pending.keys)
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { actions.toggleAll(state.shown) }, enabled = state.shown.isNotEmpty()) {
+        TextButton(onClick = { actions.toggleAll(state.shown) }, enabled = anySelected || state.shown.isNotEmpty()) {
             Text(stringResource(if (anySelected) R.string.selection_clear_all else R.string.g09_contact_select_shown))
         }
         Spacer(Modifier.weight(1f))
@@ -148,18 +157,21 @@ private fun WaitlistTools(state: WaitlistLayoutState, actions: WaitlistActions) 
 
 @Composable
 private fun WaitlistRowsList(state: WaitlistLayoutState, actions: WaitlistActions, modifier: Modifier) {
-    if (state.loaded && state.shown.isEmpty()) {
-        Text(
-            stringResource(R.string.waitlist_no_match),
-            modifier = modifier.fillMaxWidth().padding(24.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        return
-    }
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 4.dp)) {
+        item(key = CONTROLS_KEY) { Column { WaitlistControls(state, actions) } }
+        if (state.loaded && state.shown.isEmpty()) {
+            item(key = NO_MATCH_KEY) {
+                Text(
+                    stringResource(R.string.waitlist_no_match),
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         items(state.shown, key = { it.name }) { call ->
             WaitlistRow(
+                modifier = Modifier.padding(horizontal = 8.dp),
                 call = call,
                 selected = call.name in state.ui.selected,
                 deleted = call.name in state.ui.marks.pending,
@@ -178,34 +190,46 @@ private fun WaitlistRowsList(state: WaitlistLayoutState, actions: WaitlistAction
  */
 @Composable
 private fun WaitlistBottomBar(state: WaitlistLayoutState, actions: WaitlistActions) {
-    val t = state.target
-    val enabled = t.names.isNotEmpty()
+    val keep = state.keep
+    val delete = state.delete
     val undoAll = state.ui.marks.batch.any { it in state.ui.marks.pending && it !in state.committing }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val each = Modifier.weight(1f).height(48.dp)
-        OutlinedButton(onClick = { actions.leave(WaitlistClose.LATER) }, modifier = each) {
-            Text(stringResource(R.string.after_call_waiting_later), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Room for "Delete 12 shown" in any language: two lines and slim padding rather than a cut-off label.
+        val each = Modifier.weight(1f).heightIn(min = 48.dp)
+        OutlinedButton(onClick = { actions.leave(WaitlistClose.LATER) }, modifier = Modifier.weight(0.8f).heightIn(min = 48.dp), contentPadding = SLIM) {
+            BarLabel(stringResource(R.string.after_call_waiting_later))
         }
         if (undoAll) {
-            OutlinedButton(onClick = { actions.undoAll() }, modifier = each) {
-                Text(stringResource(R.string.after_call_waiting_undo_all), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            OutlinedButton(onClick = { actions.undoAll() }, modifier = each, contentPadding = SLIM) {
+                BarLabel(stringResource(R.string.after_call_waiting_undo_all))
             }
         } else {
             OutlinedButton(
-                onClick = { actions.delete(t) },
-                enabled = enabled,
+                onClick = { actions.delete(delete) },
+                enabled = delete.names.isNotEmpty(),
                 modifier = each.trackObscured(actions.obscured),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(deleteLabel(t), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                contentPadding = SLIM,
+            ) { BarLabel(deleteLabel(delete)) }
         }
         Button(
-            onClick = { actions.keep(t) },
-            enabled = enabled,
+            onClick = { actions.keep(keep) },
+            enabled = keep.names.isNotEmpty(),
             modifier = each.trackObscured(actions.obscured),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
-        ) { Text(keepLabel(t), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            contentPadding = SLIM,
+        ) { BarLabel(keepLabel(keep)) }
     }
+}
+
+private val SLIM = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+private const val CONTROLS_KEY = "controls"
+private const val NO_MATCH_KEY = "no-match"
+
+@Composable
+private fun BarLabel(text: String) {
+    Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
 }
 
 @Composable
@@ -222,13 +246,18 @@ private fun deleteLabel(t: BulkTarget): String = when (t.scope) {
     BulkScope.ALL -> stringResource(R.string.after_call_waiting_delete_all)
 }
 
-/** "Delete 5 recordings?": pinned to the names it was opened for (saved across a rotation), refused when another window covers it. */
+/** "Delete 5 recordings?" (and how many engaged calls are left out and kept): pinned to the names it was opened for (saved across a rotation), refused when another window covers it. */
 @Composable
 internal fun WaitlistDeleteConfirm(target: BulkTarget, actions: WaitlistActions) {
     AlertDialog(
         onDismissRequest = { actions.cancelConfirm() },
         title = { Text(pluralStringResource(R.plurals.after_call_waiting_delete_all_title, target.names.size, target.names.size)) },
-        text = { Text(stringResource(R.string.after_call_waiting_delete_all_message)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.after_call_waiting_delete_all_message))
+                if (target.spared > 0) Text(pluralStringResource(R.plurals.waitlist_confirm_spared, target.spared, target.spared))
+            }
+        },
         confirmButton = {
             TextButton(modifier = Modifier.trackObscured(actions.obscured), onClick = { actions.confirmDelete() }) {
                 Text(stringResource(R.string.after_call_delete), color = MaterialTheme.colorScheme.error)
