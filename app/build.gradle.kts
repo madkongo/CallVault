@@ -131,7 +131,7 @@ val extractLibphonenumberMetadata = tasks.register<ExtractMetadataTask>("extract
 val ciVersionCode = providers.gradleProperty("versionCode").map { raw ->
     raw.toIntOrNull()?.takeIf { it > 0 }
         ?: throw GradleException("-PversionCode must be a positive integer, got '$raw'")
-}.orElse(20850)
+}.orElse(20890)
 
 val ciVersionName = providers.gradleProperty("versionName").orElse("2.5.2")
 

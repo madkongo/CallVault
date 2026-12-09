@@ -117,6 +117,51 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
 - **More languages for alerts.** Alerts that were still in English are translated in all 17 languages (machine
   translations, marked for a native-speaker check).
   <!-- 🧪 VERIFYING (N2-095, W0/#444). -->
+- **Ask mode decides for you after a time you choose (BabApps #548 / #468, GitHub #94).** In Settings ▸ Recording ▸ "When a
+  call ends" ▸ "Ask me: keep or delete", "If I don't answer" is Keep it, Delete it or Keep asking, and "Decide after" is 1 hour,
+  6 hours, 24 hours, 3 days or 7 days. "Also ask when I open CallVault" lists the calls still waiting, with Keep all, Delete all
+  and Later; a Delete there reads "Recording deleted" with Undo and is final after 10 seconds or when the list closes.
+  "Back up waiting calls right away" (on by default) sends a waiting call to Drive at once; a timeout Delete removes the Drive
+  copy too, but only if it is still the file this phone uploaded, and a call you starred, tagged, noted or transcribed is always
+  kept. Keep asking needs backup on; turning backup off asks first. Choosing a shorter time asks "Delete unanswered calls sooner?".
+  A Keep or Undo that comes too late is told so ("This call was already deleted when its time ran out." / "Too late to undo:
+  this call is being deleted.").
+  <!-- 🧪 VERIFYING (BabApps #548, #468, GitHub #94): unit-tested only. To settle it: on the OnePlus 12 make a real call in Ask mode
+  with backup on and check the Drive copy appears at call end; let a Delete timeout pass and check the Drive copy goes; edit the
+  Drive copy first and check it stays; open the app and check the waiting list; with backup off check the call stays phone-only. -->
+- **Playback notification with controls on the lock screen (GitHub #96, BabApps #536).** While a recording plays, CallVault
+  shows "Playing" / "Paused" with Play, Pause and Stop in the notification and the lock-screen media card, and headset buttons
+  work; the lock screen shows "Call recording" instead of the name. Playback never starts during a call: the notice says
+  "Playback waits until the call is over" and Play comes back by itself when the call ends. A paused notice closes itself after
+  10 minutes with CallVault off screen, and the player in the app keeps its place; Play in the app brings the notice back. With
+  the app lock on, Play is offered only while CallVault is open and unlocked, and no Play is offered on a locked phone.
+  <!-- 🧪 VERIFYING (BabApps #536, GitHub #96): JVM tests and the cv-a16 emulator only. To settle it on the OnePlus 12: Play, go
+  Home, Pause, swipe the player away and check it ends after 10 minutes; lock the phone and check there is no Play, unlock and
+  check it is back; press Play during a call and check the notice stays with "waits", then Play after hang-up. Not guaranteed:
+  a visible Stop on every maker's media panel (OxygenOS 14 shows none; check OxygenOS 16). -->
+- **Less load on the phone during calls, and fewer freezes (BabApps #543 / GitHub #97, #325, #545).** CallVault no longer asks
+  Android for its full list of every app's microphone permission, which could freeze some phones for about 4 seconds; it asks
+  only about the microphone. Detecting a Wi-Fi or app call, naming the caller, and checking who else is recording now ask
+  Android's heavy system reports far less often, and only
+  fall back to the full report when the quick answer is unavailable. Detection and recording work the same.
+  <!-- 🧪 VERIFYING (BabApps #543, #325, #545 S1-S3, GitHub #97): unit- and guard-tested; nothing counted on a phone. To settle it:
+  make one WhatsApp and one carrier call on the OnePlus 12 and check the phone does not stutter and both sides are recorded.
+  Not done, by design: the 2-per-second call-state check (H2, M1) is unchanged. -->
+- **Custom file names keep contact and number, and the preview shows the real date (BabApps #464).** A name template with
+  {direction} before or after the date now keeps the contact and the number; an empty contact or number no longer leaves a
+  stray "_" or "-" (only for templates with the full {date}); the preview under the template shows the real form, with the
+  milliseconds and the phone's time zone, and a line explains them.
+  <!-- 🧪 VERIFYING (BabApps #464): unit-tested; the help line is in every app language. To settle it: set a custom
+  template, record a call with and without a contact name, and check the file name and the list. -->
+- **Security fixes (BabApps #546).** With the app lock on, the after-call question shows no name or number before you unlock;
+  a locked phone no longer starts playback from the lock screen or a headset (Pause and Stop still work); Delete, Keep and Keep all
+  ignore a tap made while another app's window covers the button, and say why; new installs hide recordings from other apps
+  by default, and existing installs keep their setting and see a one-time "Hide recordings from other apps?" card; stray boot
+  and phone-state signals can no longer end a recording or run the boot steps twice.
+  <!-- 🧪 VERIFYING (BabApps #546): JVM tests, lint and a debug build only. To settle it on the OnePlus 12: app lock on, end a call
+  in Ask mode and check the card and notification say "Call" only; lock with a recording paused and press Play on the lock
+  screen and a headset; with a screen-filter app on, tap Delete in the pop-up (toast, nothing deleted); with a picture-in-picture
+  window up, Delete still works; a fresh install shows the hidden-recordings marker, an install-over shows the card once. -->
 
 
 ### Added
