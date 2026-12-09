@@ -58,10 +58,19 @@ verify() { # $1 = expected mode
     check "'$label' enabled" "enabled" "$(echo "$r" | grep -F "$label:" | awk -F': ' '{print $2}')"
   done
   local off; [ "$want" = SHIZUKU ] && off=DISABLED || off=enabled
-  for label in "Offline recording (no Wi-Fi)" "Keep Wireless debugging on for recording" \
+  for label in "Keep recording off Wi-Fi" "Keep Wireless debugging on for recording" \
                "Never turn Wireless debugging off"; do
     check "'$label' $off" "$off" "$(echo "$r" | grep -F "$label:" | awk -F': ' '{print $2}')"
   done
+  trust_rows "$want" "$r"
+}
+val() { echo "$2" | grep -F "  $1:" | head -1 | awk -F': ' '{print $2}'; }
+trust_rows() { # BabApps #554: the trust row is greyed only while it is off by default with offline recording off (H-4)
+  local want=$1 r=$2 t; t=$(val "Trust each Wi-Fi you join" "$r")
+  if [ "$want" = SHIZUKU ]; then check "'Trust each Wi-Fi you join' enabled in Shizuku mode" enabled "$t"; return; fi
+  [ "$(val "Keep recording off Wi-Fi checked" "$r")" = on ] && check "offline on => trust row enabled" enabled "$t"
+  [ "$(val "Trust each Wi-Fi you join checked" "$r")" = on ] && check "trust on => trust row enabled (an explicit on is never greyed)" enabled "$t"
+  check "trust row found" yes "$([ -n "$t" ] && [ "$t" != - ] && echo yes)"
 }
 switch() { tap "Shizuku mode"; sleep 30; tap OK; sleep 1; }
 
