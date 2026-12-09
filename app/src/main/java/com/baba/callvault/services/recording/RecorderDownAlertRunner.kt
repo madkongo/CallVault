@@ -28,6 +28,8 @@ class RecorderDownAlertRunner(
     private val post: (reason: String) -> Boolean,
     private val clear: () -> Unit,
     private val alwaysOnLog: (SafeLine) -> Unit,
+    /** BabApps #554 C3: one loud notice per outage; null in the tests that do not look at it. */
+    private val ledger: OutageNoticeLedger? = null,
 ) {
     /** [notice] goes to the log (as its name); [reason] is the localized sentence the user reads. */
     data class Cause(val notice: ReadinessNotice, val reason: String, val shizukuMode: Boolean)
@@ -47,6 +49,7 @@ class RecorderDownAlertRunner(
         val switchedOff = isSwitchedOff()
         val step = RecorderDownAlertPolicy.step(state, alive, switchedOff, now)
         state = step.state
+        if (alive) ledger?.onLive() else step.state.downSinceMs?.let { ledger?.outageStarted(it) }
         // Home reads it (G07-B §3.3): set when the alert is due, shown or not, cleared with it.
         if (step.action == RecorderDownAlertPolicy.Action.POST) RecorderDownState.alerted = true
         if (step.action == RecorderDownAlertPolicy.Action.CLEAR) RecorderDownState.alerted = false
@@ -55,6 +58,7 @@ class RecorderDownAlertRunner(
             RecorderDownAlertPolicy.Action.POST -> {
                 val cause = describeCause()
                 val shown = post(cause.reason)
+                ledger?.onEvent(OutageNoticeLedger.Kind.R1, now)
                 val downForS = (now - (step.state.downSinceMs ?: now)) / 1000
                 alwaysOnLog(
                     SafeLine.of(

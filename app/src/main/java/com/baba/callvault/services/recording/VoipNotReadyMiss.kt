@@ -28,8 +28,10 @@ class VoipNotReadyMiss {
     /** What the decision reads and does; the phone in the app, a fake in tests. */
     interface Env {
         fun now(): Long
-        /** [CallEvidence.looksLikeACall]. */
-        fun looksLikeACall(): Boolean
+        /** [CallEvidence.activeCaptureSources]: null when unreadable (BabApps #554 C1, sampled across the call). */
+        fun captureSources(): List<Int>?
+        /** The audio mode is IN_COMMUNICATION; null when unreadable. */
+        fun inCommunication(): Boolean?
         /** When the call in progress began, as noted by the process that saw it begin (kept across a kill); null = unknown. */
         fun liveCallBeganAt(): Long?
         /** The recorder is recording a session this process does not own; null when it could not be asked. */
@@ -42,8 +44,10 @@ class VoipNotReadyMiss {
         fun catalogued(): List<Pair<String, Long?>>?
         /** The always-on log. */
         fun record(line: SafeLine)
-        /** Tell the user the call was not recorded. */
+        /** Tell the user the call was not recorded (SEEN evidence). */
         fun reportMiss()
+        /** BabApps #554 C2: no claim, folded into the outage notice as "may have been missed" (UNREADABLE / INCOMPLETE). */
+        fun reportPossible()
     }
 
     /** Why a not-ready start no longer stands (a closed set, #484 R2; [template] holds the words the line always had). */
@@ -56,11 +60,16 @@ class VoipNotReadyMiss {
         RECONNECT_START_RECORDED(VoipLines.NR_CLEAR_RECONNECT_START_RECORDED),
     }
 
-    data class Pending(val call: Int, val atMillis: Long, val callBeganAt: Long?, val lookedLikeCall: Boolean)
+    data class Pending(val call: Int, val atMillis: Long, val callBeganAt: Long?, val evidence: CallSamples)
 
     data class Ended(val pending: Pending, val endedAtMillis: Long)
 
     private var pending: Pending? = null
+
+    companion object {
+        /** BabApps #554 C1: set by the coordinator at a not-ready start; run by [VoipCallDetector]'s 5 s endprobe heartbeat. */
+        @Volatile var heartbeat: (() -> Unit)? = null
+    }
 
     /** A start of [call] found no recorder. The first such start of a call stands; any other call's record is replaced. */
     @Synchronized
@@ -68,7 +77,15 @@ class VoipNotReadyMiss {
         val current = pending
         if (current != null && current.call == call) return
         if (current != null) env.record(SafeLine.of(VoipLines.NR_DROP_EARLIER))
-        pending = Pending(call, env.now(), env.liveCallBeganAt(), env.looksLikeACall())
+        val now = env.now()
+        pending = Pending(call, now, env.liveCallBeganAt(), CallSamples().with(env.captureSources(), env.inCommunication(), now, now))
+    }
+
+    /** BabApps #554 C1: one evidence sample, from the endprobe heartbeat (every 5 s) while this call's record stands. */
+    @Synchronized
+    fun sample(env: Env) {
+        val current = pending ?: return
+        pending = current.copy(evidence = current.evidence.with(env.captureSources(), env.inCommunication(), env.now(), current.atMillis))
     }
 
     /** A start of [call] began: a record of any other call is stale (its end never came) and is dropped. */
@@ -116,7 +133,14 @@ class VoipNotReadyMiss {
             library == null -> null
             else -> false
         }
-        val verdict = VoipMissPolicy.notReadyAtCallEnd(p.lookedLikeCall, unowned, found)
+        val evidence = p.evidence.summary(until)
+        val verdict = VoipMissPolicy.notReadyAtCallEnd(evidence, unowned, found)
+        env.record(
+            SafeLine.of(
+                com.baba.callvault.utils.safelog.templates.TrustLines.VOIP_NR_EVIDENCE, Arg.code(evidence), Arg.count(p.evidence.taken),
+                Arg.count(p.evidence.bestRun), Arg.ms(p.evidence.maxGapMs),
+            ),
+        )
         val libraryArg: Arg = when {
             catalogued != null -> Arg.recording(catalogued)
             library == null && unowned != true && staged == null -> Arg.line(SafeLine.of(VoipLines.NR_WORD_UNREADABLE))
@@ -128,12 +152,13 @@ class VoipNotReadyMiss {
                 unowned?.let { Arg.flag(it) } ?: Arg.line(SafeLine.of(CallLines.WORD_UNKNOWN)),
                 staged?.let { Arg.recording(it.name) } ?: Arg.line(SafeLine.of(CallLines.WORD_NONE)),
                 libraryArg,
-                Arg.flag(p.lookedLikeCall),
+                Arg.flag(evidence == AppCallMissWatch.Evidence.SEEN),
                 p.callBeganAt?.let { Arg.epochMs(it) } ?: Arg.line(SafeLine.of(CallLines.WORD_UNKNOWN)),
                 Arg.code(verdict),
             ),
         )
         if (verdict == NotReadyVerdict.REPORT) env.reportMiss()
+        if (verdict == NotReadyVerdict.POSSIBLE) env.reportPossible()
         return verdict
     }
 }

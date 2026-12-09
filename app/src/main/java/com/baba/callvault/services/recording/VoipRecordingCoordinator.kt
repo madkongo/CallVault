@@ -378,6 +378,7 @@ object VoipRecordingCoordinator {
             // unrecorded is only known at its end (review N18): a CallVault restarted into a call gets here before its
             // recorder connection is back, while the recorder is still recording the call for the killed process.
             notReadyMiss.onNotReadyStart(callEnds, notReadyEnv)
+            VoipNotReadyMiss.heartbeat = { notReadyMiss.sample(notReadyEnv) } // BabApps #554 C1: sampled by the endprobe heartbeat
             VoipArmState.onReceiverTold(android.os.SystemClock.elapsedRealtime())   // #469: this miss is reported by its own check at the end
             AppLogger.w(TAG, "VoIP call detected but the daemon is not connected — not recording; a miss is decided at the call's end")
             logOutcome(context, VoipOutcome.Reason.RECORDER_NOT_CONNECTED)
@@ -1088,7 +1089,7 @@ object VoipRecordingCoordinator {
      *   fault of ours, which is recorded as an unexplained gap instead — the two must never blur,
      *   since one excuses the miss and the other is precisely the failure worth chasing.
      */
-    private fun reportMissed(context: Context, messageRes: Int, prerequisite: Prerequisite?) {
+    private fun reportMissed(context: Context, messageRes: Int, prerequisite: Prerequisite?, quiet: Boolean = false) {
         VoipArmState.onReceiverTold(android.os.SystemClock.elapsedRealtime())   // #469: as in reportMissedIfReal
         // The user turned recording off on purpose (a tester's master switch): a call they chose not to
         // record is not a miss to warn about — neither the notification nor the status-card gap. Matches
@@ -1111,7 +1112,8 @@ object VoipRecordingCoordinator {
             MissReport.EXCUSED, MissReport.UNEXPLAINED -> Unit
         }
 
-        runCatching {
+        // BabApps #554 C3: a later event of the same outage is folded (logged, on the status card), not a second alert.
+        if (!quiet) runCatching {
             RecordingNotificationHelper(context).showErrorNotice(messageRes, NoticeRoute.APP)
         }.onFailure { AppLogger.w(TAG, "Could not warn about the missed VoIP call: ${it.message}") }
 
@@ -1318,9 +1320,9 @@ object VoipRecordingCoordinator {
     /** [VoipNotReadyMiss.Env] on the phone. */
     private class NotReadyEnv(private val context: Context) : VoipNotReadyMiss.Env {
         override fun now(): Long = System.currentTimeMillis()
-        override fun looksLikeACall(): Boolean = runCatching { CallEvidence.looksLikeACall(context) }
-            .onFailure { AppLogger.w(TAG, "Call evidence unreadable at a not-ready start (counted as a call): ${it.message}") }
-            .getOrDefault(true)
+        override fun captureSources(): List<Int>? = CallEvidence.activeCaptureSources(context)
+        override fun inCommunication(): Boolean? = runCatching { context.getSystemService(android.media.AudioManager::class.java)?.mode }
+            .getOrNull()?.let { it == android.media.AudioManager.MODE_IN_COMMUNICATION }
         override fun liveCallBeganAt(): Long? = OrphanRecorderSession.liveCallBeganAt(context)
         override fun recorderRecordingUnowned(): Boolean? {
             val service = RecorderConnection.service ?: return null
@@ -1341,7 +1343,8 @@ object VoipRecordingCoordinator {
                 ?: entry.lastModified.takeIf { it > 0L })
         }
         override fun record(line: SafeLine) = CallEndLog.record(context, line)
-        override fun reportMiss() = reportMissed(context, R.string.voip_missed_not_ready, null)
+        override fun reportMiss() = OutageMissNotice.miss(context, OutageNoticeLedger.Kind.SEEN) { quiet -> reportMissed(context, R.string.voip_missed_not_ready, null, quiet) }
+        override fun reportPossible() = OutageMissNotice.miss(context, OutageNoticeLedger.Kind.POSSIBLE) { quiet -> reportMissed(context, R.string.outage_calls_may_have_been_missed, null, quiet) }
     }
 
     /**

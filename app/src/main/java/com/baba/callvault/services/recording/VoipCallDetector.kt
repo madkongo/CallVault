@@ -212,7 +212,7 @@ class VoipCallDetector(private val context: Context) {
 
     /** Shows the mode still being held (or not) when nothing changes — the Honor symptom. */
     private val probeHeartbeat: Runnable = Runnable {
-        heartbeatScheduled = false
+        heartbeatScheduled = false; runCatching { VoipNotReadyMiss.heartbeat?.invoke() } // BabApps #554 C1
         probe("tick", always = true)
         // A carrier call that ends with no audio event would otherwise leave the latch up.
         if (carrierEpisode.active) evaluate(audioManager?.mode ?: AudioManager.MODE_NORMAL)
