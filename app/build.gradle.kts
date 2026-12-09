@@ -653,6 +653,8 @@ dependencies {
     mockkAgent("io.mockk:mockk:1.13.13")
     testImplementation("org.robolectric:robolectric:4.14")
     testImplementation("androidx.test:core:1.6.1")
+    // Compose UI tests on Robolectric (BOM-managed version, no bump): M3DropdownFieldTest.
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     // Lets tests exercise code that enqueues work. Without it WorkManager throws "not initialized"
     // the moment a test touches a scheduler, which would otherwise push that code out of test reach.
     testImplementation("androidx.work:work-testing:2.10.0")
