@@ -189,23 +189,31 @@ internal fun WifiNetworkAutoApproveToggle() {
     // N2-077: 2.5.1 switched this off on a move to Shizuku and left a mark; say so, never switch it on for the user.
     var marked by rememberSaveable { mutableStateOf(prefs.isModeMarked(WIFI_APPROVE_ID)) }
     val showMarkHint = supported && WifiApproveMarkHint.shows(switchOn = on, marked = marked, shizukuMode = shizukuMode)
+    // BabApps #554: in standalone it only matters with "Keep recording off Wi-Fi" on; greyed with S-2 otherwise.
+    val offlineOff = !shizukuMode && !prefs.isOfflineRecordingEnabled()
+    var turnedOff by rememberSaveable { mutableStateOf(prefs.wifiTrustExplicit() == false) }
     SettingsToggleRow(
         icon = Icons.Filled.Wifi,
         label = stringResource(R.string.settings_wd_auto_approve_label),
         description = unavailableReason(ModeCapability.WIFI_NETWORK_APPROVAL)
             ?: if (showMarkHint) stringResource(R.string.g09_wd_auto_approve_marked)
             else stringResource(
-                if (shizukuMode) R.string.settings_wd_auto_approve_description_shizuku
-                else R.string.settings_wd_auto_approve_description,
+                when {
+                    shizukuMode -> R.string.settings_wd_auto_approve_description_shizuku
+                    offlineOff -> R.string.settings_offline_recording_reboot_note_no_trust
+                    turnedOff -> R.string.settings_wd_auto_approve_off_note
+                    else -> R.string.settings_wd_auto_approve_description
+                },
             ),
         checked = on && supported,
-        enabled = supported,
+        enabled = supported && !offlineOff,
         onCheckedChange = { turnOn ->
             prefs.setWifiNetworkAutoApproveEnabled(turnOn)
             // The user has decided: no later restore may undo it, and the hint goes.
             prefs.forgetModeMark(WIFI_APPROVE_ID)
             marked = false
             on = turnOn
+            turnedOff = !turnOn
             // Shizuku mode: the recorder watches Wi-Fi joins itself; no app service and no new notification.
             runCatching { WifiJoinWatch.sync(context.applicationContext) }
                 .onFailure { AppLogger.w("CV:Settings", "Could not update the Wi-Fi join watch: ${it.message}") }
@@ -673,7 +681,7 @@ internal fun OfflineRecordingToggle() {
             // Off has no warning gate: the work starts at once and its spinner is the feedback.
             if (turnOn) asking = OfflineDialogMode.ENABLE else OfflineToggleRunner.start(context, OfflineDialogMode.DISABLE)
         },
-        infoExtra = if (look.checked) stringResource(R.string.settings_offline_recording_reboot_note) else null,
+        infoExtra = if (look.checked) stringResource(rebootNote(prefs.isWifiNetworkAutoApproveEnabled())) else null,
     )
 
     // Stated up front, and only to the people it applies to. The listener does not survive a reboot
@@ -682,7 +690,7 @@ internal fun OfflineRecordingToggle() {
     // Left unsaid it looks like an oversight the first time a call after a reboot is missed; said
     // here it is a known condition with a ten-second fix.
     if (look.checked) {
-        SettingsExplanation(stringResource(R.string.settings_offline_recording_reboot_note))
+        SettingsExplanation(stringResource(rebootNote(prefs.isWifiNetworkAutoApproveEnabled())))
     }
 
     view?.let { shown ->
@@ -789,3 +797,7 @@ internal fun KeepPairedToggle() {
         on && !ours -> SettingsHint(stringResource(R.string.keep_paired_setting_external))
     }
 }
+
+/** BabApps #554 (b): S-1 when "Trust each Wi-Fi you join" is effectively on, S-2 when it is off. */
+private fun rebootNote(trustOn: Boolean): Int =
+    if (trustOn) R.string.settings_offline_recording_reboot_note else R.string.settings_offline_recording_reboot_note_no_trust

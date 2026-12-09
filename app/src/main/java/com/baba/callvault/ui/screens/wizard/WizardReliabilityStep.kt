@@ -89,6 +89,8 @@ internal fun ReliabilityStep() {
         // embedded ADB to arm and the next mode switch turns it straight back off. Sharing the
         // composable is what stops that drift from happening again — as the experimental step already does.
         CvCard { OfflineRecordingToggle() }
+        // BabApps #554 S-14: no step of its own; "Trust each Wi-Fi you join" follows offline recording by default.
+        com.baba.callvault.ui.screens.SettingsExplanation(stringResource(R.string.onboarding_offline_trust_sentence))
 
     }
 }
