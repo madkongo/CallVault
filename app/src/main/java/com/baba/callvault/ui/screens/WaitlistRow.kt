@@ -37,7 +37,7 @@ import com.baba.callvault.R
 
 /**
  * One waiting call: a checkbox (the whole row toggles it), the avatar letter ('#' with no contact), the name or number, "Incoming ·
- * date time · m:ss", "Decided in …", and a "Kept: starred" mark on a call the user engaged with (a Delete on the shown rows leaves
+ * date time · m:ss", "Decided in …", and a "Starred" mark on a call the user engaged with (a Delete on the shown rows leaves
  * it out). A row marked Deleted reads "Recording deleted" with its Undo until the delete is committed.
  * Selecting is not an answer, so it needs no tap guard; the answers are the bottom bar's.
  */

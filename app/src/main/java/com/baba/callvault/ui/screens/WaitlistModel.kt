@@ -87,8 +87,11 @@ internal object WaitlistQuery {
 /** What a bulk button acts on, and how its label must say it. */
 internal enum class BulkScope { SELECTED, SHOWN, ALL }
 
-/** [spared]: engaged calls a Delete on the shown rows left out (they are kept); the confirmation says how many. */
-internal data class BulkTarget(val names: List<String>, val scope: BulkScope, val spared: Int = 0)
+/**
+ * [spared]: engaged calls a Delete on the shown rows left out (they are kept); the confirmation says how many. [engaged]: engaged calls
+ * the user ticked by hand that a SELECTED Delete includes; the confirmation names how many will be deleted (review r2 H1).
+ */
+internal data class BulkTarget(val names: List<String>, val scope: BulkScope, val spared: Int = 0, val engaged: Int = 0)
 
 /**
  * The selection rules. Rows already marked Deleted (waiting out their Undo) are never selected and never in a bulk action, and a row
@@ -96,8 +99,9 @@ internal data class BulkTarget(val names: List<String>, val scope: BulkScope, va
  * - While anything is selected, the buttons act on the selected rows that are shown, and on nothing when a filter hides all of them
  *   (review r1 M2: they never switch to the shown rows behind the user's back). Clearing the selection is the way to the shown rows.
  * - With nothing selected they act on every shown row; the label says "all" only when nothing is hidden.
- * - A Delete on the shown rows leaves starred, marked, tagged, noted and transcribed calls out (the timeout keeps those too); a
- *   selected one is deleted, because the user picked it.
+ * - A Delete on the shown rows leaves starred, marked, tagged, noted, transcribed and unreadable calls out (the timeout keeps those
+ *   too), and "Select all shown" never selects them, so both bulk gestures delete the same rows (review r2 H1). A call ticked by
+ *   hand is deleted, because the user picked it, but only after a confirmation that counts it ([needsConfirm]).
  */
 internal object WaitlistBulk {
 
@@ -108,19 +112,26 @@ internal object WaitlistBulk {
         return BulkTarget(open, scope)
     }
 
-    /** What Delete acts on, from Keep's [keep] target: the same rows, less the engaged ones unless the user selected them. */
+    /** What Delete acts on, from Keep's [keep] target: the same rows, less the engaged ones unless the user selected them (counted). */
     fun deleteTarget(keep: BulkTarget, shown: List<WaitCall>): BulkTarget {
-        if (keep.scope == BulkScope.SELECTED) return keep
         val engaged = shown.filter { it.kept != null }.mapTo(HashSet()) { it.name }
+        if (keep.scope == BulkScope.SELECTED) return keep.copy(engaged = keep.names.count { it in engaged })
         val names = keep.names.filter { it !in engaged }
         val spared = keep.names.size - names.size
         return if (spared == 0) keep else BulkTarget(names, BulkScope.SHOWN, spared)
     }
 
+    /** A single plain call is marked at once (its Undo is the confirmation); several, any left out, or any engaged one ask first. */
+    fun needsConfirm(target: BulkTarget): Boolean = target.names.size > 1 || target.spared > 0 || target.engaged > 0
+
     /** Anything selected, shown or hidden (a marked row never counts). */
     fun hasSelection(selected: Set<String>, marked: Set<String>): Boolean = selected.any { it !in marked }
 
-    /** "Clear selection" (all of it, hidden rows included) while anything is selected, else "Select all shown". */
+    /** "Clear selection" (all of it, hidden rows included) while anything is selected, else "Select all shown", engaged rows left out. */
     fun toggleAll(shown: List<WaitCall>, selected: Set<String>, marked: Set<String>): Set<String> =
-        if (hasSelection(selected, marked)) emptySet() else shown.map { it.name }.filterTo(LinkedHashSet()) { it !in marked }
+        if (hasSelection(selected, marked)) {
+            emptySet()
+        } else {
+            shown.filter { it.kept == null && it.name !in marked }.mapTo(LinkedHashSet()) { it.name }
+        }
 }

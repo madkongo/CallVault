@@ -242,8 +242,7 @@ internal class WaitlistActions(
     fun delete(target: BulkTarget) {
         if (!tapOk() || target.names.isEmpty() || isLocked(context)) return
         if (refused(if (target.scope == BulkScope.SELECTED) ObscuredTouch.Answer.LIST_DELETE else ObscuredTouch.Answer.LIST_DELETE_ALL)) return
-        // A single call is marked at once (its Undo is the confirmation); several, or any left out as engaged, are confirmed first.
-        if (target.names.size == 1 && target.spared == 0) mark(target) else ui.value = ui.value.copy(confirm = target)
+        if (WaitlistBulk.needsConfirm(target)) ui.value = ui.value.copy(confirm = target) else mark(target)
     }
 
     /** The "Delete N recordings?" confirmation: it acts on exactly the names it was opened for. */

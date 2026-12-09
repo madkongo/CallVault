@@ -246,7 +246,10 @@ private fun deleteLabel(t: BulkTarget): String = when (t.scope) {
     BulkScope.ALL -> stringResource(R.string.after_call_waiting_delete_all)
 }
 
-/** "Delete 5 recordings?" (and how many engaged calls are left out and kept): pinned to the names it was opened for (saved across a rotation), refused when another window covers it. */
+/**
+ * "Delete 5 recordings?" (and how many engaged calls are left out and kept, or ticked by hand and deleted too): pinned to the names it
+ * was opened for (saved across a rotation), refused when another window covers it.
+ */
 @Composable
 internal fun WaitlistDeleteConfirm(target: BulkTarget, actions: WaitlistActions) {
     AlertDialog(
@@ -256,6 +259,12 @@ internal fun WaitlistDeleteConfirm(target: BulkTarget, actions: WaitlistActions)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.after_call_waiting_delete_all_message))
                 if (target.spared > 0) Text(pluralStringResource(R.plurals.waitlist_confirm_spared, target.spared, target.spared))
+                if (target.engaged > 0) {
+                    Text(
+                        pluralStringResource(R.plurals.waitlist_confirm_engaged, target.engaged, target.engaged),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         },
         confirmButton = {

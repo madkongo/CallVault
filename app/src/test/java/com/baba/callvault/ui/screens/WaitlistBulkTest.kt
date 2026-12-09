@@ -9,6 +9,7 @@ package com.baba.callvault.ui.screens
 
 import com.baba.callvault.services.recording.aftercall.AfterCallEngagement
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -70,10 +71,57 @@ class WaitlistBulkTest {
     }
 
     @Test
-    fun `a starred call the user selected is deleted when they say so`() {
+    fun `a starred call the user selected is deleted when they say so, and counted as engaged`() {
         val shown = listOf(a, starred)
         val keep = WaitlistBulk.target(shown, selected = setOf("s.ogg"), marked = emptySet(), undecidedTotal = 2)
-        assertEquals(BulkTarget(listOf("s.ogg"), BulkScope.SELECTED), WaitlistBulk.deleteTarget(keep, shown))
+        assertEquals(BulkTarget(listOf("s.ogg"), BulkScope.SELECTED, engaged = 1), WaitlistBulk.deleteTarget(keep, shown))
+    }
+
+    @Test
+    fun `Select all shown never selects a starred, marked, tagged, noted, transcribed or unreadable call (review r2 H1)`() {
+        val engaged = AfterCallEngagement.Kind.entries.map { call("${it.name}.ogg").copy(kept = it) }
+        val selected = WaitlistBulk.toggleAll(shown = listOf(a) + engaged + listOf(b), selected = emptySet(), marked = emptySet())
+        assertEquals(setOf("a.ogg", "b.ogg"), selected)
+    }
+
+    @Test
+    fun `Select all shown then Delete deletes the same rows a plain Delete shown does`() {
+        val shown = listOf(a, starred, b, noted)
+        val viaSelect = WaitlistBulk.toggleAll(shown, selected = emptySet(), marked = emptySet())
+        val selectedDelete = WaitlistBulk.deleteTarget(WaitlistBulk.target(shown, viaSelect, emptySet(), 4), shown)
+        val plainDelete = WaitlistBulk.deleteTarget(WaitlistBulk.target(shown, emptySet(), emptySet(), 4), shown)
+        assertEquals(plainDelete.names, selectedDelete.names)
+        assertEquals(0, selectedDelete.engaged)
+    }
+
+    @Test
+    fun `a hand-picked engaged call always asks first, even alone, and the confirmation counts it`() {
+        val shown = listOf(a, starred, noted)
+        val one = WaitlistBulk.deleteTarget(WaitlistBulk.target(shown, setOf("s.ogg"), emptySet(), 3), shown)
+        assertTrue("one starred call: confirmation", WaitlistBulk.needsConfirm(one))
+        val mixed = WaitlistBulk.deleteTarget(WaitlistBulk.target(shown, setOf("a.ogg", "s.ogg", "n.ogg"), emptySet(), 3), shown)
+        assertEquals(BulkTarget(listOf("a.ogg", "s.ogg", "n.ogg"), BulkScope.SELECTED, engaged = 2), mixed)
+        assertTrue(WaitlistBulk.needsConfirm(mixed))
+    }
+
+    @Test
+    fun `a single plain call is deleted at once, its Undo is the confirmation`() {
+        val shown = listOf(a, starred)
+        val one = WaitlistBulk.deleteTarget(WaitlistBulk.target(shown, setOf("a.ogg"), emptySet(), 2), shown)
+        assertFalse(WaitlistBulk.needsConfirm(one))
+        assertTrue("several plain calls ask first", WaitlistBulk.needsConfirm(BulkTarget(listOf("a.ogg", "b.ogg"), BulkScope.SELECTED)))
+        val oneLeftOut = BulkTarget(listOf("a.ogg"), BulkScope.SHOWN, spared = 1)
+        assertTrue("one left out as engaged asks first", WaitlistBulk.needsConfirm(oneLeftOut))
+    }
+
+    @Test
+    fun `the row marks no longer say Kept, and the engaged-delete count has its plural`() {
+        val paths = listOf("src/main/res/values/strings_waitlist.xml", "app/src/main/res/values/strings_waitlist.xml")
+        val xml = java.io.File(paths.first { java.io.File(it).exists() }).readText()
+        val marks = Regex("""<string name="waitlist_kept_\w+">([^<]*)</string>""").findAll(xml).map { it.groupValues[1] }.toList()
+        assertEquals(6, marks.size)
+        marks.forEach { assertFalse("'$it' still says Kept", it.contains("Kept", ignoreCase = true)) }
+        assertTrue(xml.contains("""<plurals name="waitlist_confirm_engaged">"""))
     }
 
     @Test
@@ -110,7 +158,7 @@ class WaitlistBulkTest {
             view = WaitView(query = "05|0", filter = WaitFilter.NO_CONTACT, sort = WaitSort.LONGEST),
             selected = setOf("a.ogg"),
             marks = WaitingListModel().delete("b.ogg", 5).deleteAll(listOf("d.ogg", "e.ogg"), 7),
-            confirm = BulkTarget(listOf("c.ogg", "a.ogg"), BulkScope.SHOWN, spared = 3),
+            confirm = BulkTarget(listOf("c.ogg", "a.ogg"), BulkScope.SELECTED, spared = 3, engaged = 2),
         )
         assertEquals(ui, WaitlistUi.decode(ui.encode()))
         assertEquals("junk reads as the defaults", WaitlistUi(), WaitlistUi.decode(listOf("zz|1", "f|NOPE", "k|NOPE", "c|x.ogg")))

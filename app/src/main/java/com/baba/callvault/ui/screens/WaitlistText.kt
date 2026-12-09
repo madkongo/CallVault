@@ -64,7 +64,7 @@ internal object WaitlistText {
 
     private fun isolated(text: String): String = "\u2068$text\u2069"
 
-    /** The "Kept: starred" mark of an engaged call. */
+    /** The "Starred" mark of an engaged call (not "Kept": it still waits, and a hand-ticked Delete removes it). */
     fun keptLabel(kind: AfterCallEngagement.Kind): Int = when (kind) {
         AfterCallEngagement.Kind.STARRED -> R.string.waitlist_kept_starred
         AfterCallEngagement.Kind.MARKED -> R.string.waitlist_kept_marked
