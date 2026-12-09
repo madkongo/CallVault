@@ -523,7 +523,7 @@
     <string name="settings_needs_newer_android">Нужен Android %1$s или новее — на этом телефоне Android %2$s.</string>
     <string name="settings_offline_recording_desc">Настройте один раз по Wi-Fi и снова после перезагрузки; после этого звонки записываются через мобильный интернет или вообще без сети. Требуется включённая отладка по USB.</string>
     <string name="settings_offline_recording_label">Записывать без Wi-Fi</string>
-    <string name="settings_offline_recording_reboot_note">После перезагрузки это перестаёт работать, пока телефон один раз не подключится к сети Wi-Fi. Подойдёт любая сеть, интернет не нужен — хватит нескольких секунд. CallVault сообщит, когда это понадобится.</string>
+    <string name="settings_offline_recording_reboot_note">После перезагрузки телефона это снова работает, только когда телефон находится в сети Wi-Fi, где Android разрешает отладку по Wi-Fi. Интернет не нужен. CallVault добавляет в этот список каждую сеть Wi-Fi, к которой вы подключаетесь, пока он работает, так что ваши обычные сети готовы. CallVault сообщит вам, если нужно что-то сделать.</string>
     <string name="settings_pair_again_hint">Используйте, если Android забыл сопряжение CallVault. Записи и настройки сохранятся. Включённая настройка «Записывать без Wi-Fi» не даёт сопряжению истечь.</string>
     <string name="settings_pair_again_label">Выполнить сопряжение заново</string>
     <string name="settings_pair_again_value">Сопрячь CallVault с отладкой по Wi-Fi</string>
@@ -621,7 +621,7 @@
     <string name="settings_voip_ignore_contacts_label">Пропускать игнорируемые контакты при звонках в приложениях</string>
     <string name="settings_voip_recording_description">Записывает и звонки в приложениях вроде WhatsApp, Signal и Telegram. Некоторые приложения блокируют запись, и узнать об этом можно только во время звонка.</string>
     <string name="settings_voip_recording_label">Записывать звонки в приложениях</string>
-    <string name="settings_wd_auto_approve_description">Когда телефон подключается к сети Wi-Fi, CallVault сам отвечает на вопрос Android «Разрешить отладку по Wi-Fi в этой сети?», чтобы запись не ждала вашего нажатия. Работает, пока запущен рекордер. Подключиться могут только устройства, уже сопряжённые с этим телефоном.</string>
+    <string name="settings_wd_auto_approve_description">Добавляет каждую сеть Wi-Fi, к которой подключается телефон, в список сетей Android, где разрешена отладка по Wi-Fi, чтобы запись после перезагрузки снова запускалась сама. Подключиться могут только устройства, уже сопряжённые с этим телефоном. На некоторых телефонах Android затем сам запускает отладку по Wi-Fi в этих сетях, пока она включена, и считает разрешённой любую сеть с тем же названием. Android хранит список, пока вы не воспользуетесь пунктом «Отозвать доступ для USB-отладки» в разделе «Для разработчиков»; он также разрывает сопряжение с CallVault.</string>
     <string name="settings_wd_auto_approve_description_shizuku">Когда телефон подключается к сети Wi-Fi при запущенном рекордере, CallVault добавляет её в доверенные сети Android для отладки по Wi-Fi, чтобы после перезагрузки Shizuku мог запуститься в ней без вопроса Android «Разрешить отладку по Wi-Fi в этой сети?». Если отладка по Wi-Fi была выключена, затем она снова выключается. Подключиться могут только устройства, уже сопряжённые с этим телефоном.</string>
     <string name="settings_wd_mode_label">Отладка по Wi-Fi</string>
     <string name="settings_wd_mode_when_needed">Только когда нужно</string>
@@ -635,7 +635,7 @@
     <string name="settings_wd_never_off_description">CallVault не будет выключать отладку по Wi-Fi, поэтому порт отладки остаётся открытым в вашей сети Wi-Fi. CallVault всё равно может включать её, когда она нужна рекордеру. Только во встроенном режиме.</string>
     <string name="settings_wd_left_on_by_setting">Отладка по Wi-Fi включена. CallVault оставляет её включённой из-за этой настройки.</string>
     <string name="settings_wd_left_on_by_user">Отладка по Wi-Fi включена. Вы включили её сами, поэтому CallVault оставляет её включённой.</string>
-    <string name="settings_wd_auto_approve_label">Автоматически одобрять новые сети Wi-Fi</string>
+    <string name="settings_wd_auto_approve_label">Доверять каждой сети Wi-Fi, к которой вы подключаетесь</string>
     <string name="settings_wd_disable_when_idle">Выключать отладку по Wi-Fi в режиме ожидания</string>
     <string name="settings_wd_disable_when_idle_description">Отключать отладку по Wi-Fi после подключения службы записи; ненадолго включать снова только при необходимости.</string>
     <string name="settings_wd_enforce_description">Если выключить отладку по Wi-Fi, когда у CallVault нет другого доступа, он включит её снова, чтобы звонки продолжали записываться. Если эта настройка выключена, ваш переключатель остаётся выключенным, а уведомление сообщает, что запись приостановлена.</string>

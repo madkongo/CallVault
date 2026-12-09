@@ -525,4 +525,13 @@ interface IRecorderService {
      * null of an old recorder carry the version, so no other level check moves. Appended last: transaction codes are positional.
      */
     String reassertA11yUid(String reason);
+
+    /**
+     * BabApps #554 (design 2026-12-09-design-554-trusted-wifi.md): the trusted-Wi-Fi ops the app's TrustJoinRunner asks the shell for, one
+     * slot for all of them: [op] is `snapshot`, `identity`, `allow` ([args]: `bssid/hexname` entries, at most 8), `disableProven` or `guard`.
+     * Every answer is one `v1;`-prefixed line (WifiTrustWire); only `allow` acts, and it only calls `allowWirelessDebugging` (never a write of the
+     * switch). Refused with `busy` while a recording runs. A recorder from an older APK lacks the transaction and answers null: "unknown", never "no".
+     * Slot first+52. Appended last: transaction codes are positional.
+     */
+    String wifiTrust(String op, in String[] args);
 }

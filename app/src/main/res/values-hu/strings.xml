@@ -501,7 +501,7 @@
     <string name="settings_needs_newer_android">Android %1$s vagy újabb szükséges – ezen a telefonon Android %2$s fut.</string>
     <string name="settings_offline_recording_desc">Egyszer Wi-Fi-n kell beállítani, majd újraindítás után ismét; ezután a hívások mobiladattal vagy hálózat nélkül is rögzülnek. Bekapcsolt USB-hibakeresés kell hozzá.</string>
     <string name="settings_offline_recording_label">Rögzítés Wi-Fi nélkül is</string>
-    <string name="settings_offline_recording_reboot_note">Újraindítás után ez addig nem működik, amíg a telefon egyszer nem csatlakozik egy Wi-Fi hálózathoz. Bármelyik hálózat megfelel, és internet sem kell — néhány másodperc elég. A CallVault szólni fog, amikor szükség van rá.</string>
+    <string name="settings_offline_recording_reboot_note">A telefon újraindítása után ez csak akkor működik újra, ha a telefon olyan Wi-Fi-hálózaton van, ahol az Android engedélyezi a vezeték nélküli hibakeresést. Internet nem kell. A CallVault futás közben minden Wi-Fi-hálózatot felvesz erre a listára, amelyhez csatlakozol, így a szokásos hálózataid készen állnak. A CallVault szól, ha tenned kell valamit.</string>
     <string name="settings_pair_again_hint">Használd, ha az Android elfelejtette a CallVault párosítását. A felvételek és beállítások megmaradnak. A „Rögzítés Wi-Fi nélkül is” bekapcsolásával a párosítás nem jár le.</string>
     <string name="settings_pair_again_label">Újrapárosítás</string>
     <string name="settings_pair_again_value">CallVault párosítása a vezeték nélküli hibakereséssel</string>
@@ -599,7 +599,7 @@
     <string name="settings_voip_ignore_contacts_label">Figyelmen kívül hagyott névjegyek kihagyása alkalmazáshívásoknál</string>
     <string name="settings_voip_recording_description">A WhatsApp, Signal, Telegram és hasonló alkalmazásokban indított hívásokat is rögzíti. Egyes alkalmazások letiltják a rögzítést, és ez csak hívás közben derül ki.</string>
     <string name="settings_voip_recording_label">Alkalmazáshívások rögzítése</string>
-    <string name="settings_wd_auto_approve_description">Amikor a telefon Wi-Fi-hálózathoz csatlakozik, a CallVault maga válaszol az Android „Engedélyezed a vezeték nélküli hibakeresést ezen a hálózaton?” kérdésére, így a rögzítés nem vár a koppintásodra. Addig működik, amíg a rögzítő fut. Csak a telefonnal már párosított eszközök csatlakozhatnak.</string>
+    <string name="settings_wd_auto_approve_description">Minden Wi-Fi-hálózatot felvesz az Android azon hálózatainak listájára, ahol a vezeték nélküli hibakeresés engedélyezett, amelyhez a telefon csatlakozik, így a rögzítés újraindítás után magától újraindul. Csak a telefonnal már párosított eszközök csatlakozhatnak. Egyes telefonokon az Android ilyenkor magától futtatja a vezeték nélküli hibakeresést ezeken a hálózatokon, amíg be van kapcsolva, és engedélyezettnek tekint minden azonos nevű hálózatot. Az Android addig őrzi a listát, amíg a Fejlesztői beállításokban nem használod a(z) „USB-hibakeresési engedélyek visszavonása” lehetőséget, ami a CallVault párosítását is megszünteti.</string>
     <string name="settings_wd_auto_approve_description_shizuku">Ha a telefon a rögzítő futása közben Wi-Fi-hálózathoz csatlakozik, a CallVault felveszi azt az Android vezeték nélküli hibakereséshez megbízható hálózatai közé, így újraindítás után a Shizuku ott is elindulhat anélkül, hogy az Android megkérdezné: „Engedélyezed a vezeték nélküli hibakeresést ezen a hálózaton?” Ha a vezeték nélküli hibakeresés ki volt kapcsolva, utána újra kikapcsol. Csak a telefonnal már párosított eszközök csatlakozhatnak.</string>
     <string name="settings_wd_mode_label">Vezeték nélküli hibakeresés</string>
     <string name="settings_wd_mode_when_needed">Csak ha szükséges</string>
@@ -613,7 +613,7 @@
     <string name="settings_wd_never_off_description">A CallVault nem kapcsolja ki a vezeték nélküli hibakeresést, így a hibakeresési port nyitva marad a Wi-Fi-hálózatodon. A CallVault ettől még bekapcsolhatja, ha a rögzítőnek szüksége van rá. Csak beépített módban.</string>
     <string name="settings_wd_left_on_by_setting">A vezeték nélküli hibakeresés be van kapcsolva. A CallVault e beállítás miatt bekapcsolva hagyja.</string>
     <string name="settings_wd_left_on_by_user">A vezeték nélküli hibakeresés be van kapcsolva. Te kapcsoltad be, ezért a CallVault bekapcsolva hagyja.</string>
-    <string name="settings_wd_auto_approve_label">Új Wi-Fi-hálózatok automatikus jóváhagyása</string>
+    <string name="settings_wd_auto_approve_label">Minden csatlakozott Wi-Fi megbízhatónak jelölése</string>
     <string name="settings_wd_disable_when_idle">Vezeték nélküli hibakeresés kikapcsolása tétlenkor</string>
     <string name="settings_wd_disable_when_idle_description">A vezeték nélküli hibakeresés letiltása, amint a rögzítőszolgáltatás csatlakozott; csak szükség esetén kapcsol be röviden.</string>
     <string name="settings_wd_enforce_description">Ha kikapcsolod a vezeték nélküli hibakeresést, miközben a CallVault máshogy nem fér hozzá, visszakapcsolja, hogy a hívások rögzítése folytatódjon. Ha ez ki van kapcsolva, a kapcsolód kikapcsolva marad, és az értesítés jelzi, hogy a rögzítés szünetel.</string>

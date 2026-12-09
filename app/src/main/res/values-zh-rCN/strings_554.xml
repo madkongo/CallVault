@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">手机重启后，只有当手机连接到 Android 允许无线调试的 Wi-Fi 网络时，此功能才会再次生效。Android 第一次询问 “要在此网络上允许无线调试吗？” 时，请勾选 “在此网络上始终允许”。开启 “信任你加入的每个 Wi-Fi”，即可由 CallVault 替你完成。</string>
+    <string name="settings_wd_auto_approve_off_note">已添加的网络会保留在 Android 的列表中。只有在“开发者选项”中使用 “撤消 USB 调试授权” 才能移除它们，这也会取消 CallVault 的配对。</string>
+    <string name="readiness_restart_title">重启后录音已关闭</string>
+    <string name="readiness_restart_text">重启后，无 Wi-Fi 录音需要重新设置。请连接到你以前用过的 Wi-Fi 网络。不需要联网。</string>
+    <string name="readiness_until_wifi_title">连接 Wi-Fi 前录音已关闭</string>
+    <string name="readiness_until_wifi_text">录音程序已停止，只能通过 Wi-Fi 重新启动。请连接到你以前用过的 Wi-Fi 网络。不需要联网。</string>
+    <string name="readiness_wifi_card_body">通话未被录音。1. 连接到你以前用过的 Wi-Fi 网络。其他手机的热点也可以；本机自己的热点不行。2. 如果 Android 询问 “要在此网络上允许无线调试吗？”，请勾选 “在此网络上始终允许” 并点按“允许”。录音会在一分钟内自动恢复。</string>
+    <string name="readiness_action_wifi_settings">Wi-Fi 设置</string>
+    <string name="recording_error_start_failed_no_wifi">此通话未被录音。录音程序已停止，只能通过 Wi-Fi 重新启动。</string>
+    <string name="recording_error_start_failed_allow_wifi">此通话未被录音。Android 尚未允许在此 Wi-Fi 上使用无线调试。请点按 CallVault 通知中的“允许此 Wi-Fi”。</string>
+    <string name="outage_app_calls_missed">错过的应用通话：%1$d 次，最近一次在 %2$s。</string>
+    <string name="outage_app_call_missed_text">%1$s 的一次应用通话未被录音，因为录音程序已停止。%2$s</string>
+    <string name="readiness_allow_wifi_title">允许此 Wi-Fi 以开始录音</string>
+    <string name="readiness_allow_wifi_text">Android 尚未允许在此 Wi-Fi 上使用无线调试，因此录音程序无法启动。请点按“允许此 Wi-Fi”，然后勾选 “在此网络上始终允许” 并点按“允许”。</string>
+    <string name="readiness_action_allow_wifi">允许此 Wi-Fi</string>
+    <string name="readiness_action_open_wireless_debugging">打开无线调试</string>
+    <string name="readiness_allow_wifi_card_body">通话未被录音。1. 点按“允许此 Wi-Fi”。2. Android 会询问 “要在此网络上允许无线调试吗？”：请勾选 “在此网络上始终允许” 并点按“允许”。如果 Android 没有询问，请点按“打开无线调试”并将其开启；同样的问题会出现。这不是显示电脑 RSA 密钥的 “是否允许 USB 调试？” 问题：仅对你自己的电脑允许该问题。</string>
+    <string name="onboarding_offline_trust_sentence">重启后，它会在 CallVault 运行期间此手机加入过的任何 Wi-Fi 上重新启动。</string>
+    <string name="outage_calls_may_have_been_missed">录音程序停止期间可能错过了一些通话。</string>
+</resources>

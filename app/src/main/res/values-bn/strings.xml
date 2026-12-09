@@ -778,7 +778,7 @@
     <string name="notif_drive_backup_reason_error">একটি ত্রুটির কারণে এটি থেমে গেছে (%1$s)</string>
     <string name="notif_drive_backup_reason_copies">Google Drive কপি গ্রহণ করছে না</string>
     <string name="notif_health_recorder_text_shizuku">Shizuku আবার চালু না হওয়া পর্যন্ত কল রেকর্ড হবে না। রিবুট করলে এটি বন্ধ হয়ে যায়, তাই ফোন রিস্টার্টের পর একবার চালু করতে হয়।</string>
-    <string name="settings_offline_recording_reboot_note">রিস্টার্টের পর ফোনটি অন্তত একবার কোনো Wi-Fi নেটওয়ার্কে যুক্ত না হওয়া পর্যন্ত এটি কাজ করে না। যেকোনো নেটওয়ার্ক চলবে, ইন্টারনেট লাগবে না — কয়েক সেকেন্ডই যথেষ্ট। কখন দরকার, CallVault আপনাকে জানাবে।</string>
+    <string name="settings_offline_recording_reboot_note">ফোন রিস্টার্ট হওয়ার পর এটি আবার কাজ করে শুধু তখনই, যখন ফোনটি এমন কোনো Wi-Fi নেটওয়ার্কে থাকে যেখানে Android ওয়্যারলেস ডিবাগিংয়ের অনুমতি দেয়। ইন্টারনেট লাগবে না। CallVault চলার সময় আপনি যে Wi-Fi-তে যুক্ত হন, তা সেই তালিকায় যোগ করে, ফলে আপনার নিয়মিত নেটওয়ার্কগুলো প্রস্তুত থাকে। আপনাকে কিছু করতে হলে CallVault জানিয়ে দেবে।</string>
     <string name="general_stop">থামান</string>
     <string name="settings_search_hint">সেটিংস খুঁজুন</string>
     <string name="settings_search_no_matches">কিছু মেলেনি</string>
@@ -848,8 +848,8 @@
     <string name="usb_debugging_off_keep">চালু রাখুন</string>
     <string name="settings_wd_enforce_label">রেকর্ডিংয়ের জন্য ওয়্যারলেস ডিবাগিং চালু রাখুন</string>
     <string name="settings_wd_enforce_description">CallVault-কে ঢুকতে দেওয়ার আর কিছু না থাকা অবস্থায় আপনি ওয়্যারলেস ডিবাগিং (Wireless debugging) বন্ধ করলে, এটি আবার চালু করে দেয় যাতে কল রেকর্ড হতে থাকে। এটি বন্ধ থাকলে আপনার সুইচ বন্ধই থাকে এবং নোটিফিকেশনে দেখায় রেকর্ডিং থেমে আছে।</string>
-    <string name="settings_wd_auto_approve_label">নতুন Wi-Fi নেটওয়ার্ক স্বয়ংক্রিয়ভাবে অনুমোদন করুন</string>
-    <string name="settings_wd_auto_approve_description">ফোন কোনো Wi-Fi নেটওয়ার্কে যুক্ত হলে Android-এর \"এই নেটওয়ার্কে ওয়্যারলেস ডিবাগিংয়ের অনুমতি দেবেন?\" প্রশ্নের উত্তর CallVault নিজেই দেয়, তাই রেকর্ডিং আপনার ট্যাপের অপেক্ষায় থাকে না। রেকর্ডার চলার সময় কাজ করে। শুধু এই ফোনের সাথে আগে থেকে পেয়ার করা ডিভাইসই সংযোগ করতে পারে।</string>
+    <string name="settings_wd_auto_approve_label">যে Wi-Fi-তে যুক্ত হন তাতেই বিশ্বাস করুন</string>
+    <string name="settings_wd_auto_approve_description">ফোন যে Wi-Fi নেটওয়ার্কে যুক্ত হয়, তা Android-এর সেই নেটওয়ার্ক তালিকায় যোগ করে যেখানে ওয়্যারলেস ডিবাগিং অনুমোদিত, ফলে রিস্টার্টের পর রেকর্ডিং নিজে থেকেই আবার শুরু হয়। শুধু এই ফোনের সাথে আগে থেকে পেয়ার করা ডিভাইসই সংযোগ করতে পারে। কিছু ফোনে Android তখন চালু থাকা অবস্থায় ওই নেটওয়ার্কগুলোতে নিজেই ওয়্যারলেস ডিবাগিং চালায় এবং একই নামের যেকোনো নেটওয়ার্ককে অনুমোদিত ধরে। আপনি ডেভেলপার বিকল্পে \"USB ডিবাগিং অনুমোদন প্রত্যাহার করুন\" ব্যবহার না করা পর্যন্ত Android তালিকাটি রেখে দেয়; এতে CallVault-এর পেয়ারিংও বাতিল হয়।</string>
     <string name="settings_wd_auto_approve_description_shizuku">রেকর্ডার চলার সময় ফোন কোনো Wi-Fi নেটওয়ার্কে যুক্ত হলে CallVault সেটিকে ওয়্যারলেস ডিবাগিংয়ের জন্য Android-এর বিশ্বস্ত নেটওয়ার্কে যোগ করে, তাই রিস্টার্টের পর Android \"এই নেটওয়ার্কে ওয়্যারলেস ডিবাগিংয়ের অনুমতি দেবেন?\" জিজ্ঞেস না করেই Shizuku সেখানে চালু হতে পারে। ওয়্যারলেস ডিবাগিং আগে বন্ধ থাকলে তারপর আবার বন্ধ করে দেওয়া হয়। শুধু এই ফোনের সাথে আগে থেকে পেয়ার করা ডিভাইসই সংযোগ করতে পারে।</string>
     <string name="settings_wd_mode_label">ওয়্যারলেস ডিবাগিং (Wireless debugging)</string>
     <string name="settings_wd_mode_when_needed">শুধু দরকার হলে</string>

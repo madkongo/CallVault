@@ -66,6 +66,7 @@ object ReportSettingsBlock {
         Item("Apps marked as calling apps") { packages(p.getVoipUserCallApps(), ourPackage) },
         Item("Offline recording (loopback)") { onOff(p.isOfflineRecordingEnabled()) },
         Item("Wireless debugging plan") { wdPlan() },
+        Item("Trusted Wi-Fi") { com.baba.callvault.integrations.adb.TrustRunState.reportValue(p, android.os.SystemClock.elapsedRealtime()) }, // BabApps #554
         Item("App list") { appList?.let { "${it.calling} calling apps, ${it.other} other, ${it.dropped} not readable" } ?: UNREAD },
         Item("App-call identity unread streak") { identityStreak?.toString() ?: UNREAD },
     )

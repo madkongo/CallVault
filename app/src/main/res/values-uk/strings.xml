@@ -513,7 +513,7 @@
     <string name="settings_needs_newer_android">Потрібен Android %1$s або новіший. На цьому телефоні Android %2$s.</string>
     <string name="settings_offline_recording_desc">Налаштуйте один раз через Wi-Fi і знову після перезавантаження; після цього дзвінки записуються через мобільний інтернет або взагалі без мережі. Потрібне налагодження USB.</string>
     <string name="settings_offline_recording_label">Записувати без Wi-Fi</string>
-    <string name="settings_offline_recording_reboot_note">Після перезавантаження телефону потрібно хоча б раз підключитися до Wi-Fi. Інтернет не потрібен. CallVault повідомить, якщо знадобиться цей крок.</string>
+    <string name="settings_offline_recording_reboot_note">Після перезавантаження телефону це знову працює, лише коли телефон перебуває в мережі Wi-Fi, де Android дозволяє бездротове налагодження. Інтернет не потрібен. CallVault додає до цього списку кожну мережу Wi-Fi, до якої ви підключаєтеся, поки він працює, тож ваші звичні мережі готові. CallVault повідомить вас, якщо потрібно щось зробити.</string>
     <string name="settings_pair_again_hint">Використовуйте це, якщо Android забув сполучення CallVault. Ваші записи та налаштування залишаться без змін. Увімкнене «Записувати без Wi-Fi» не дає сполученню втратити чинність.</string>
     <string name="settings_pair_again_label">Повторити сполучення</string>
     <string name="settings_pair_again_value">Підключити CallVault через бездротове налагодження</string>
@@ -611,7 +611,7 @@
     <string name="settings_voip_ignore_contacts_label">Пропускати ігноровані контакти під час дзвінків у застосунках</string>
     <string name="settings_voip_recording_description">Запис дзвінків із WhatsApp, Signal і Telegram. Деякі програми або прошивки блокують захоплення звуку.</string>
     <string name="settings_voip_recording_label">Записувати дзвінки в застосунках</string>
-    <string name="settings_wd_auto_approve_description">Коли телефон підключається до мережі Wi-Fi, CallVault сам відповідає на запитання Android «Дозволити бездротове налагодження в цій мережі?», щоб запис не чекав вашого натискання. Працює, поки запущено рекордер. Підключитися можуть лише пристрої, уже з’єднані з цим телефоном.</string>
+    <string name="settings_wd_auto_approve_description">Додає кожну мережу Wi-Fi, до якої підключається телефон, до списку мереж Android, де дозволено бездротове налагодження, щоб запис після перезавантаження знову запускався сам. Підключитися можуть лише пристрої, уже з’єднані з цим телефоном. На деяких телефонах Android тоді сам запускає бездротове налагодження в цих мережах, поки воно ввімкнене, і вважає дозволеною будь-яку мережу з такою самою назвою. Android зберігає список, доки ви не скористаєтеся пунктом «Скасувати дозволи налагодження USB» у розділі «Параметри розробника»; це також розриває з’єднання з CallVault.</string>
     <string name="settings_wd_auto_approve_description_shizuku">Коли телефон підключається до мережі Wi-Fi, поки запущено рекордер, CallVault додає її до довірених мереж Android для бездротового налагодження, щоб після перезапуску Shizuku міг запуститися в ній без запитання Android «Дозволити бездротове налагодження в цій мережі?». Якщо бездротове налагодження було вимкнене, потім його знову вимикають. Підключитися можуть лише пристрої, уже з’єднані з цим телефоном.</string>
     <string name="settings_wd_mode_label">Бездротове налагодження</string>
     <string name="settings_wd_mode_when_needed">Лише коли потрібно</string>
@@ -625,7 +625,7 @@
     <string name="settings_wd_never_off_description">CallVault не вимикатиме бездротове налагодження, тож порт налагодження лишається відкритим у вашій мережі Wi-Fi. CallVault однаково може вмикати його, коли воно потрібне рекордеру. Лише у вбудованому режимі.</string>
     <string name="settings_wd_left_on_by_setting">Бездротове налагодження ввімкнено. CallVault залишає його ввімкненим через це налаштування.</string>
     <string name="settings_wd_left_on_by_user">Бездротове налагодження ввімкнено. Ви ввімкнули його самі, тож CallVault залишає його ввімкненим.</string>
-    <string name="settings_wd_auto_approve_label">Автоматично схвалювати нові мережі Wi-Fi</string>
+    <string name="settings_wd_auto_approve_label">Довіряти кожній мережі Wi-Fi, до якої ви підключаєтеся</string>
     <string name="settings_wd_disable_when_idle">Вимикати бездротове налагодження в простої</string>
     <string name="settings_wd_disable_when_idle_description">Вимикає бездротове налагодження після підключення служби запису.</string>
     <string name="settings_wd_enforce_description">Якщо бездротове налагодження вимкнено, а іншого способу запустити рекордер немає, CallVault спробує ввімкнути його знову.</string>

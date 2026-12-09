@@ -147,7 +147,8 @@ class SettingDecisionsTest {
         "transcription_custom_base_url" to Decision(SettingsOnly("#48: Custom (advanced) only")),
         "transcription_custom_model" to Decision(SettingsOnly("#48: Custom (advanced) only")),
         "wd_auto_approve_network" to Decision(
-            SettingsOnly("off by default; only matters to people who move between Wi-Fi networks, found next to Keep Wireless debugging on"),
+            // BabApps #554: no wizard step; the wizard's offline step says it in one sentence (S-14).
+            SettingsOnly("derived default: on with offline recording in standalone; greyed with S-2 while offline recording is off"),
             ModeCapability.WIFI_NETWORK_APPROVAL,
         ),
         // Stay paired for good (2026-11-22): device-only. Asked ONCE on Home after setup (the wizard is not

@@ -319,6 +319,7 @@ enum class AdbLines(override val text: String) : LogTemplate {
     JT_ENDED("Join toggle ended: {}"),
     JT_AB_NOT_STARTED("Join toggle: not started, Samsung Auto Blocker is blocking"),
     JT_WRITE0_FAILED("Join toggle: could not write adb_wifi_enabled=0: {} ({})"),
+    JT_HOOK_FAILED("Join toggle: the trust step between the 0 and the 1 failed: {}; the 1 is written anyway"),
     JT_RESTORE_WAITS("Join toggle: restore waits, Samsung Auto Blocker is blocking"),
     JT_WRITE1_FAILED("Join toggle: could not write adb_wifi_enabled=1 (try {}): {} ({})"),
     JT_RENEW_FAIL("Join toggle: could not renew the in-flight marker; it may go stale before the switch is put back"),

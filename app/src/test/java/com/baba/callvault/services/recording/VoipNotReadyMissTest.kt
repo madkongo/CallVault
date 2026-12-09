@@ -36,6 +36,8 @@ class VoipNotReadyMissTest {
 
     private class FakeEnv(var nowMs: Long) : VoipNotReadyMiss.Env {
         var looksLikeACall = true
+        var sourcesUnreadable = false
+        var possible = 0
         var liveCallBeganAt: Long? = null
         var recorderRecordingUnowned: Boolean? = null
         var staged: List<File> = emptyList()
@@ -45,7 +47,9 @@ class VoipNotReadyMissTest {
         var reports = 0
 
         override fun now(): Long = nowMs
-        override fun looksLikeACall(): Boolean = looksLikeACall
+        override fun captureSources(): List<Int>? =
+            if (sourcesUnreadable) null else if (looksLikeACall) listOf(android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION) else emptyList()
+        override fun inCommunication(): Boolean? = true
         override fun liveCallBeganAt(): Long? = liveCallBeganAt
         override fun recorderRecordingUnowned(): Boolean? = recorderRecordingUnowned
         override fun stagedFiles(): List<File> = staged
@@ -53,11 +57,16 @@ class VoipNotReadyMissTest {
         override fun catalogued(): List<Pair<String, Long?>>? = catalogued
         override fun record(line: com.baba.callvault.utils.safelog.SafeLine) { lines += line.render() }
         override fun reportMiss() { reports++ }
+        override fun reportPossible() { possible++ }
     }
 
     /** A not-ready start of [call] at [env]'s now, then its end at [endAt], then the settle: the coordinator's wiring. */
     private fun startEndSettle(miss: VoipNotReadyMiss, env: FakeEnv, call: Int, endAt: Long): NotReadyVerdict? {
         miss.onNotReadyStart(call, env)
+        // BabApps #554 C1: the endprobe heartbeat samples every 5 s until the call ends.
+        val from = env.nowMs
+        var at = from + 5_000
+        while (at <= endAt) { env.nowMs = at; miss.sample(env); at += 5_000 }
         env.nowMs = endAt
         val ended = miss.takeAtEnd(call, env) ?: return null
         return miss.settle(ended, env)
@@ -182,5 +191,29 @@ class VoipNotReadyMissTest {
         assertNull(VoipMissPolicy.stagedRecordingOfCall(listOf(before, note, empty), t, t + 30_000) { false })
         // One a live recording in this process owns is not this app call's recording.
         assertNull(VoipMissPolicy.stagedRecordingOfCall(listOf(during), t, t + 30_000) { it == during })
+    }
+
+    // ---- BabApps #554 C1/C2 ----
+
+    @Test
+    fun `554 - a single sample (a voice note shorter than one heartbeat) never claims a call`() {
+        val env = FakeEnv(t)
+        val miss = VoipNotReadyMiss()
+        miss.onNotReadyStart(0, env)
+        env.looksLikeACall = false
+        env.nowMs = t + 4_000
+        miss.sample(env)
+        val ended = miss.takeAtEnd(0, env)!!
+        assertEquals(NotReadyVerdict.NOT_A_CALL, miss.settle(ended, env))
+        assertEquals(0, env.reports)
+    }
+
+    @Test
+    fun `554 - unreadable evidence never claims a call - it is folded as may have been missed`() {
+        val env = FakeEnv(t).apply { sourcesUnreadable = true }
+        assertEquals(NotReadyVerdict.POSSIBLE, startEndSettle(VoipNotReadyMiss(), env, call = 0, endAt = t + 30_000))
+        assertEquals(0, env.reports)
+        assertEquals(1, env.possible)
+        assertTrue(env.lines.toString(), env.lines.any { it.startsWith("VOIP_NR_EVIDENCE UNREADABLE") })
     }
 }

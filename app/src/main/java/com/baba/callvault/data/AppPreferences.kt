@@ -1915,20 +1915,18 @@ class AppPreferences(context: Context) {
 
     private fun ledger() = com.baba.callvault.integrations.adb.WdLedger.of(appContext)
 
-    /**
-     * The opt-in "keep Wireless debugging on for recording" setting. Off by default (decided 2026-09-14): a
-     * switch the user turned off stays off, and the notification says recording is paused.
-     */
+    /** "Keep Wireless debugging on for recording": off by default (2026-09-14); a switch the user turned off stays off. */
     fun isWirelessDebuggingEnforced() = getBoolean(Key.WD_ENFORCED, false)
 
     fun setWirelessDebuggingEnforced(enforced: Boolean) = setBoolean(Key.WD_ENFORCED, enforced)
 
-    /**
-     * The opt-in "approve new Wi-Fi networks for Wireless debugging" setting. Off by default (2026-10-21): the
-     * prompt is Android's guard against opening the debugging port on a network the owner did not choose.
-     * See [com.baba.callvault.integrations.adb.NetworkApprovalPolicy].
-     */
-    fun isWifiNetworkAutoApproveEnabled() = getBoolean(Key.WD_AUTO_APPROVE_NETWORK, false)
+    /** "Trust each Wi-Fi you join". BabApps #554: tri-state; unset follows [NetworkApprovalPolicy.effective] (on in standalone with offline recording). */
+    fun isWifiNetworkAutoApproveEnabled() = com.baba.callvault.integrations.adb.NetworkApprovalPolicy.effective(
+        wifiTrustExplicit(), getPrivilegedMode() == PrivilegedMode.STANDALONE, isOfflineRecordingEnabled(),
+    )
+
+    /** The stored choice: null while the user never chose (no migration write, 2.5.1's explicit values kept). */
+    fun wifiTrustExplicit(): Boolean? = if (prefs.contains(Key.WD_AUTO_APPROVE_NETWORK.id)) getBoolean(Key.WD_AUTO_APPROVE_NETWORK, false) else null
 
     fun setWifiNetworkAutoApproveEnabled(enabled: Boolean) = setBoolean(Key.WD_AUTO_APPROVE_NETWORK, enabled)
 

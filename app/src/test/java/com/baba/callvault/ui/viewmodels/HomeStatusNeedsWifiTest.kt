@@ -140,4 +140,39 @@ class HomeStatusNeedsWifiTest {
         assertFalse(HomeViewModel.HomeStatus.WD_OFF_ASKING.isReady)
         assertEquals(com.baba.callvault.R.string.notif_readiness_wd_off_asking_text, HomeViewModel.HomeStatus.WD_OFF_ASKING.suggestionResId)
     }
+
+    // ---- BabApps #554 H-2: the Home card speaks S-6 / S-7 / S-13 ----
+
+    @Test
+    fun `554 - offline on - a proven restart reads S-6, no proof reads S-7, never 'turn on Keep recording off Wi-Fi'`() {
+        val words = com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords::class.java.enumConstants!!
+        val byWord = words.associateWith { HomeViewModel.statusForNotice(ReadinessNotice.NEEDS_WIFI_TO_RESTART, restartWords = it) }
+        assertEquals(HomeViewModel.HomeStatus.NEEDS_WIFI_RESTARTED, byWord.getValue(com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords.RESTARTED))
+        assertEquals(HomeViewModel.HomeStatus.NEEDS_WIFI_UNTIL, byWord.getValue(com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords.NO_PROOF))
+        assertEquals(HomeViewModel.HomeStatus.NEEDS_WIFI, byWord.getValue(com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords.TODAY))
+        assertEquals(com.baba.callvault.R.string.readiness_restart_title, HomeViewModel.HomeStatus.NEEDS_WIFI_RESTARTED.titleResId)
+        assertEquals(com.baba.callvault.R.string.readiness_until_wifi_title, HomeViewModel.HomeStatus.NEEDS_WIFI_UNTIL.titleResId)
+        assertEquals(com.baba.callvault.R.string.readiness_wifi_card_body, HomeViewModel.HomeStatus.NEEDS_WIFI_UNTIL.suggestionResId)
+    }
+
+    @Test
+    fun `554 - the Allow-this-Wi-Fi card reads S-12 and S-13`() {
+        assertEquals(com.baba.callvault.R.string.readiness_allow_wifi_title, HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT.titleResId)
+        assertEquals(com.baba.callvault.R.string.readiness_allow_wifi_card_body, HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT.suggestionResId)
+    }
+    @Test
+    fun `554 R2-M1 - with offline recording on, no Wi-Fi card tells the user to turn it on`() {
+        val w = com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords::class.java.enumConstants!!
+        val restarted = w.single { it.name == "RESTARTED" }
+        val noProof = w.single { it.name == "NO_PROOF" }
+        for (n in listOf(ReadinessNotice.NEEDS_WIFI, ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED)) {
+            assertEquals(n.name, HomeViewModel.HomeStatus.NEEDS_WIFI_RESTARTED, HomeViewModel.statusForNotice(n, restartWords = restarted))
+            assertEquals(n.name, HomeViewModel.HomeStatus.NEEDS_WIFI_UNTIL, HomeViewModel.statusForNotice(n, restartWords = noProof))
+            // Offline off: the old card, whose "Keep recording off Wi-Fi" advice is true there.
+            assertEquals(n.name, HomeViewModel.HomeStatus.NEEDS_WIFI, HomeViewModel.statusForNotice(n))
+        }
+        // The live-recorder flag (USB off, Wi-Fi gone) uses the same mapping.
+        assertEquals(HomeViewModel.HomeStatus.NEEDS_WIFI_UNTIL, needsWifiStatus(noProof))
+        assertEquals(HomeViewModel.HomeStatus.NEEDS_WIFI, needsWifiStatus(w.single { it.name == "TODAY" }))
+    }
 }

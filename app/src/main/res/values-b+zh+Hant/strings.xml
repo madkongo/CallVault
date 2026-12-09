@@ -472,7 +472,7 @@
     <string name="settings_needs_newer_android">需要 Android %1$s 或更高版本——此手機執行的是 Android %2$s。</string>
     <string name="settings_offline_recording_desc">需先在 Wi-Fi 下設定一次，重啟後再設定一次；之後使用行動數據或沒有網路時也能錄音。需要開啟 USB 偵錯。</string>
     <string name="settings_offline_recording_label">無 Wi-Fi 時繼續錄音</string>
-    <string name="settings_offline_recording_reboot_note">重啟後，此功能會停止工作，直到手機連線一次 Wi-Fi 網路。任何網路都可以，也不需要聯網——幾秒鐘即可。需要時 CallVault 會提醒你。</string>
+    <string name="settings_offline_recording_reboot_note">手機重新啟動後，只有當手機連上 Android 允許無線偵錯的 Wi-Fi 網路時，這項功能才會再次生效。不需要網際網路。CallVault 執行期間會把你加入的每個 Wi-Fi 加到該清單，讓你常用的網路隨時可用。如果需要你操作，CallVault 會告訴你。</string>
     <string name="settings_pair_again_hint">如果 Android 忘記了 CallVault 的配對，請使用此項。你的錄音和設定保持不變。開啟「無 Wi-Fi 時繼續錄音」可防止配對過期。</string>
     <string name="settings_pair_again_label">重新配對</string>
     <string name="settings_pair_again_value">將 CallVault 與無線偵錯重新配對</string>
@@ -568,7 +568,7 @@
     <string name="settings_voip_ignore_contacts_label">App 通話也跳過已忽略的聯絡人</string>
     <string name="settings_voip_recording_description">同時錄製在 WhatsApp、Signal、Telegram 等 App 中進行的通話。部分 App 會阻止錄音，而這只有在通話進行時才能得知。</string>
     <string name="settings_voip_recording_label">錄製 App 通話</string>
-    <string name="settings_wd_auto_approve_description">手機連線到 Wi-Fi 網路時，CallVault 會自行回答 Android 的「要在此網路上允許無線偵錯嗎？」，錄音不必等你輕觸。錄音程式執行時有效。只有已與此手機配對的裝置才能連線。</string>
+    <string name="settings_wd_auto_approve_description">把手機加入的每個 Wi-Fi 網路加到 Android 允許無線偵錯的網路清單，這樣重新啟動後錄音就會自動恢復。只有已與這支手機配對的裝置才能連線。在某些手機上，Android 隨後會在開啟期間自動在這些網路上執行無線偵錯，並把任何同名的網路視為已允許。Android 會一直保留該清單，直到你在開發人員選項中使用 「撤銷 USB 偵錯授權」，這也會取消 CallVault 的配對。</string>
     <string name="settings_wd_mode_label">無線偵錯</string>
     <string name="settings_wd_mode_when_needed">僅在需要時</string>
     <string name="settings_wd_mode_keep_on">保持開啟</string>
@@ -581,7 +581,7 @@
     <string name="settings_wd_never_off_description">CallVault 不會關閉無線偵錯，因此偵錯埠會在你的 Wi-Fi 網路上保持開放。錄音程式需要時，CallVault 仍可能開啟它。僅限內建模式。</string>
     <string name="settings_wd_left_on_by_setting">無線偵錯已開啟。由於此設定，CallVault 讓它保持開啟。</string>
     <string name="settings_wd_left_on_by_user">無線偵錯已開啟。是你開啟的，因此 CallVault 讓它保持開啟。</string>
-    <string name="settings_wd_auto_approve_label">自動允許新的 Wi-Fi 網路</string>
+    <string name="settings_wd_auto_approve_label">信任你加入的每個 Wi-Fi</string>
     <string name="settings_wd_disable_when_idle">空閒時關閉無線偵錯</string>
     <string name="settings_wd_disable_when_idle_description">錄音服務連線後即關閉無線偵錯；僅在需要時短暫重新啟用。</string>
     <string name="settings_wd_enforce_description">如果在 CallVault 沒有其他連線方式時關閉無線偵錯，它會重新開啟，以便繼續錄音。關閉此項後，你的開關會保持關閉，通知會提示錄音已暫停。</string>

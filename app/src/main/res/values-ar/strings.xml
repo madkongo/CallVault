@@ -543,7 +543,7 @@
     <string name="settings_needs_newer_android">يتطلب Android %1$s أو أحدث؛ يعمل هذا الهاتف بنظام Android %2$s.</string>
     <string name="settings_offline_recording_desc">اضبطه عبر Wi-Fi مرة واحدة، ثم مرة أخرى بعد إعادة التشغيل؛ بعد ذلك تُسجَّل المكالمات عبر بيانات الجوال أو بدون أي شبكة. يحتاج إلى تشغيل تصحيح أخطاء USB.</string>
     <string name="settings_offline_recording_label">مواصلة التسجيل بدون Wi-Fi</string>
-    <string name="settings_offline_recording_reboot_note">بعد إعادة التشغيل، يتوقف هذا عن العمل حتى يتصل الهاتف بشبكة Wi-Fi مرة واحدة. ستفي أي شبكة بالغرض ولا تحتاج إلى إنترنت؛ بضع ثوانٍ تكفي. سيخبرك CallVault عندما يكون ذلك ضروريًا.</string>
+    <string name="settings_offline_recording_reboot_note">بعد إعادة تشغيل الهاتف، لا يعمل هذا مجددًا إلا عندما يكون الهاتف على شبكة Wi-Fi يسمح فيها Android بالتصحيح اللاسلكي. لا حاجة إلى إنترنت. يضيف CallVault كل شبكة Wi-Fi تتصل بها إلى تلك القائمة أثناء تشغيله، فتكون شبكاتك المعتادة جاهزة. سيخبرك CallVault إذا كان عليك فعل شيء.</string>
     <string name="settings_pair_again_hint">استخدم هذا إذا نسي Android اقتران CallVault. تبقى تسجيلاتك وإعداداتك كما هي. يؤدي تشغيل «مواصلة التسجيل بدون Wi-Fi» إلى منع انتهاء صلاحية الاقتران.</string>
     <string name="settings_pair_again_label">إعادة الاقتران</string>
     <string name="settings_pair_again_value">إقران CallVault عبر تصحيح الأخطاء اللاسلكي</string>
@@ -641,7 +641,7 @@
     <string name="settings_voip_ignore_contacts_label">تخطي جهات الاتصال المتجاهَلة في مكالمات التطبيقات</string>
     <string name="settings_voip_recording_description">أيضًا تسجيل المكالمات التي تتم في تطبيقات مثل WhatsApp وSignal وTelegram؛ كلا الجانبين من المحادثة، وليس صوتك فقط. تظهر التسجيلات التطبيق الذي تم إجراء المكالمة فيه، واسم جهة الاتصال عندما يوفره التطبيق. بعض التطبيقات تمنع التسجيل، ولا يمكن معرفة ذلك إلا بعد بدء المكالمة.</string>
     <string name="settings_voip_recording_label">تسجيل مكالمات التطبيقات</string>
-    <string name="settings_wd_auto_approve_description">عندما يتصل الهاتف بشبكة Wi-Fi، يجيب CallVault بنفسه على سؤال Android \"السماح بتصحيح الأخطاء اللاسلكي على هذه الشبكة؟\"، فلا ينتظر التسجيل نقرتك. يعمل ما دام المسجّل قيد التشغيل. لا يمكن أن تتصل إلا الأجهزة المقترنة مسبقًا بهذا الهاتف.</string>
+    <string name="settings_wd_auto_approve_description">يضيف كل شبكة Wi-Fi يتصل بها الهاتف إلى قائمة Android للشبكات التي يُسمح فيها بالتصحيح اللاسلكي، فيبدأ التسجيل من جديد من تلقاء نفسه بعد إعادة التشغيل. لا يمكن أن تتصل إلا الأجهزة المقترنة مسبقًا بهذا الهاتف. في بعض الهواتف يشغّل Android التصحيح اللاسلكي بنفسه على هذه الشبكات ما دام مفعّلًا، ويعدّ أي شبكة بالاسم نفسه مسموحًا بها. يحتفظ Android بالقائمة إلى أن تستخدم «إلغاء عمليات تفويض تصحيح أخطاء USB» في «خيارات المطوّرين»، وهذا يلغي أيضًا اقتران CallVault.</string>
     <string name="settings_wd_auto_approve_description_shizuku">عندما يتصل الهاتف بشبكة Wi-Fi أثناء تشغيل المسجّل، يضيفها CallVault إلى الشبكات الموثوقة في Android لتصحيح الأخطاء اللاسلكي، فيستطيع Shizuku أن يبدأ عليها بعد إعادة التشغيل دون أن يسأل Android \"السماح بتصحيح الأخطاء اللاسلكي على هذه الشبكة؟\". ثم يُعاد إيقاف تصحيح الأخطاء اللاسلكي إن كان متوقفًا. لا يمكن أن تتصل إلا الأجهزة المقترنة مسبقًا بهذا الهاتف.</string>
     <string name="settings_wd_mode_label">تصحيح الأخطاء اللاسلكي</string>
     <string name="settings_wd_mode_when_needed">عند الحاجة فقط</string>
@@ -655,7 +655,7 @@
     <string name="settings_wd_never_off_description">لن يوقف CallVault تصحيح الأخطاء اللاسلكي، لذا يبقى منفذ تصحيح الأخطاء مفتوحًا على شبكة Wi-Fi لديك. قد يشغّله CallVault مع ذلك عندما يحتاج إليه المسجّل. في الوضع المدمج فقط.</string>
     <string name="settings_wd_left_on_by_setting">تصحيح الأخطاء اللاسلكي قيد التشغيل. يتركه CallVault قيد التشغيل بسبب هذا الإعداد.</string>
     <string name="settings_wd_left_on_by_user">تصحيح الأخطاء اللاسلكي قيد التشغيل. أنت شغّلته، لذا يتركه CallVault قيد التشغيل.</string>
-    <string name="settings_wd_auto_approve_label">الموافقة تلقائيًا على شبكات Wi-Fi الجديدة</string>
+    <string name="settings_wd_auto_approve_label">الوثوق بكل شبكة Wi-Fi تتصل بها</string>
     <string name="settings_wd_disable_when_idle">إيقاف تصحيح الأخطاء اللاسلكي عند خمول التطبيق</string>
     <string name="settings_wd_disable_when_idle_description">تعطيل تصحيح الأخطاء اللاسلكي فور اتصال خدمة المسجل، وإعادة تفعيله لحظيًا فقط عند الحاجة.</string>
     <string name="settings_wd_enforce_description">إذا قمت بإيقاف تصحيح الأخطاء اللاسلكي دون توفر وسيلة اتصال بديلة، سيقوم CallVault بإعادة تفعيله لضمان استمرار تسجيل المكالمات.</string>

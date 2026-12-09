@@ -168,6 +168,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
          * it (BabApps item 115). Named causes outrank the generic [RECOVERY_STUCK]. Tapping opens Settings.
          */
         NEEDS_WIFI(R.string.home_status_needs_wifi_title, R.string.home_status_needs_wifi_suggestion),
+        NEEDS_WIFI_RESTARTED(R.string.readiness_restart_title, R.string.readiness_wifi_card_body), NEEDS_WIFI_UNTIL(R.string.readiness_until_wifi_title, R.string.readiness_wifi_card_body), // #554 S-6/S-7: offline on, so never "turn on Keep recording off Wi-Fi"
         /**
          * An update left the old recorder running and the hand-over to the new one gave up or is unsupported by it (W5 G04-D2 §2.12): without
          * Wi-Fi nothing else can restart it, so calls are not recorded until Wi-Fi is on. Cleared as soon as a recorder is held.
@@ -208,7 +209,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         BATTERY_EXEMPTION_ADVISED(R.string.home_status_battery_title, R.string.home_status_battery_advised_suggestion),
         RECOVERY_STUCK(R.string.home_status_recovery_stuck_title, R.string.home_status_recovery_stuck_suggestion),
         /** The notice's "tap Allow" cause (#244), in the notification's words; tapping opens Wireless debugging. */
-        WIFI_ALLOW_PROMPT(R.string.notif_readiness_down_title, R.string.notif_readiness_wifi_allow_text),
+        WIFI_ALLOW_PROMPT(R.string.readiness_allow_wifi_title, R.string.readiness_allow_wifi_card_body),
         /** Both debugging switches off and no grant to turn one on (#244); tapping opens Developer options. */
         NO_DEBUGGING(R.string.notif_readiness_down_title, R.string.notif_readiness_no_debugging_text),
         /** Shizuku runs but never started the recorder (N2-073, G07-B §3.2); tapping opens Settings (the mode). */
@@ -1509,7 +1510,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun recorderDownStatus(): HomeStatus? = runCatching {
         if (RecorderConnection.isConnected) {
-            return@runCatching if (ReadinessNoticeText.current(appContext, ready = true) == ReadinessNotice.NEEDS_WIFI) HomeStatus.NEEDS_WIFI else null
+            return@runCatching if (ReadinessNoticeText.current(appContext, ready = true) == ReadinessNotice.NEEDS_WIFI) needsWifiStatus(com.baba.callvault.services.recording.ReadinessWifiWords.restartWordsNow(appContext, preferences.isOfflineRecordingEnabled())) else null
         }
         val notice = ReadinessNoticeText.current(appContext, ready = false)
         // A possible Auto Blocker (message only) names the generic "stuck" card; every named cause keeps its own (BabApps #418).
@@ -1522,6 +1523,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             autoBlockerInferred = com.baba.callvault.integrations.adb.AutoBlocker.cachedVerdict() != com.baba.callvault.integrations.adb.AutoBlockerVerdict.CONFIRMED,
             askingWho = com.baba.callvault.integrations.adb.WdLedger.of(appContext).wish == com.baba.callvault.integrations.adb.UserWdWish.ASKING,
             recorderDownAlerted = com.baba.callvault.services.recording.RecorderDownState.alerted,
+            restartWords = com.baba.callvault.services.recording.ReadinessWifiWords.restartWordsNow(appContext, preferences.isOfflineRecordingEnabled()),
         )
     }.getOrNull()
 
@@ -1817,7 +1819,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         ): HomeStatus =
             // The hand-over's own notice names the update as the cause only when Wi-Fi IS the blocker (r2 M4): never on a Wi-Fi phone right after the
             // update, and never above a named cause (Wireless debugging off by the user, pairing lost, ...), whose own card says what to do.
-            (recorderDown().let { down -> if (down == HomeStatus.NEEDS_WIFI && handoverTold() != null) HomeStatus.HANDOVER_NEEDS_WIFI else down }) ?: micOff() ?: phoneOff() ?: battery() ?: if (recoveryStuck()) HomeStatus.RECOVERY_STUCK else HomeStatus.READY
+            (recorderDown().let { down -> if ((down == HomeStatus.NEEDS_WIFI || down == HomeStatus.NEEDS_WIFI_RESTARTED || down == HomeStatus.NEEDS_WIFI_UNTIL) && handoverTold() != null) HomeStatus.HANDOVER_NEEDS_WIFI else down }) ?: micOff() ?: phoneOff() ?: battery() ?: if (recoveryStuck()) HomeStatus.RECOVERY_STUCK else HomeStatus.READY
 
         /**
          * The card for a live recording (UI-1), or null when none is running and the normal checks decide. Only while the
@@ -1839,9 +1841,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             usbDebuggingOn: Boolean = false,
             autoBlockerInferred: Boolean = false,
             askingWho: Boolean = false,
-            recorderDownAlerted: Boolean = false,
+            recorderDownAlerted: Boolean = false, restartWords: com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords = com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords.TODAY,
         ): HomeStatus? = when (notice) {
-            ReadinessNotice.NEEDS_WIFI, ReadinessNotice.NEEDS_WIFI_TO_RESTART, ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED -> HomeStatus.NEEDS_WIFI
+            // #554 R2-M1: all three off-Wi-Fi notices; with offline recording on, never the card that says to turn it on.
+            ReadinessNotice.NEEDS_WIFI_TO_RESTART, ReadinessNotice.NEEDS_WIFI, ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED -> needsWifiStatus(restartWords)
             ReadinessNotice.AUTO_BLOCKER -> if (autoBlockerInferred) HomeStatus.AUTO_BLOCKER_MAYBE else HomeStatus.AUTO_BLOCKER
             ReadinessNotice.WD_OFF_BY_USER ->
                 if (askingWho) HomeStatus.WD_OFF_ASKING else if (usbDebuggingOn) HomeStatus.WD_OFF_BY_USER_USB_ON else HomeStatus.WD_OFF_BY_USER

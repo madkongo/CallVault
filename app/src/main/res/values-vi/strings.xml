@@ -500,7 +500,7 @@
     <string name="settings_needs_newer_android">Cần Android %1$s trở lên — điện thoại này chạy Android %2$s.</string>
     <string name="settings_offline_recording_desc">Thiết lập qua Wi-Fi một lần, và lại sau khi khởi động lại; sau đó cuộc gọi vẫn được ghi âm khi dùng dữ liệu di động hoặc không có mạng. Cần bật gỡ lỗi USB.</string>
     <string name="settings_offline_recording_label">Vẫn ghi âm khi không có Wi-Fi</string>
-    <string name="settings_offline_recording_reboot_note">Sau khi khởi động lại, tính năng này ngừng hoạt động cho đến khi điện thoại kết nối một lần vào mạng Wi-Fi. Mạng nào cũng được và không cần internet — vài giây là đủ. CallVault sẽ báo cho bạn khi cần.</string>
+    <string name="settings_offline_recording_reboot_note">Sau khi điện thoại khởi động lại, tính năng này chỉ hoạt động trở lại khi điện thoại nằm trong mạng Wi-Fi mà Android cho phép gỡ lỗi không dây. Không cần internet. CallVault thêm mọi Wi-Fi bạn kết nối vào danh sách đó khi đang chạy, nên các mạng quen thuộc của bạn luôn sẵn sàng. CallVault sẽ báo nếu bạn cần làm gì đó.</string>
     <string name="settings_pair_again_hint">Dùng khi Android quên ghép nối của CallVault. Bản ghi và cài đặt vẫn được giữ nguyên. Bật “Vẫn ghi âm khi không có Wi-Fi” giúp ghép nối không hết hạn.</string>
     <string name="settings_pair_again_label">Ghép nối lại</string>
     <string name="settings_pair_again_value">Ghép nối CallVault với gỡ lỗi không dây</string>
@@ -598,7 +598,7 @@
     <string name="settings_voip_ignore_contacts_label">Áp dụng danh sách bỏ qua cho cuộc gọi qua ứng dụng</string>
     <string name="settings_voip_recording_description">Ghi âm cả những cuộc gọi thực hiện trong các ứng dụng như WhatsApp, Signal và Telegram. Một số ứng dụng chặn việc ghi âm, và chỉ khi cuộc gọi đang diễn ra mới biết được.</string>
     <string name="settings_voip_recording_label">Ghi âm cuộc gọi qua ứng dụng</string>
-    <string name="settings_wd_auto_approve_description">Khi điện thoại kết nối với một mạng Wi-Fi, CallVault tự trả lời câu hỏi của Android \"Cho phép gỡ lỗi không dây trên mạng này?\", để việc ghi âm không phải chờ bạn chạm. Hoạt động khi trình ghi đang chạy. Chỉ những thiết bị đã ghép nối với điện thoại này mới có thể kết nối.</string>
+    <string name="settings_wd_auto_approve_description">Thêm mọi mạng Wi-Fi mà điện thoại kết nối vào danh sách mạng của Android được phép gỡ lỗi không dây, để việc ghi âm tự bắt đầu lại sau khi khởi động lại. Chỉ những thiết bị đã ghép nối với điện thoại này mới có thể kết nối. Trên một số điện thoại, Android sau đó tự chạy gỡ lỗi không dây trên các mạng đó khi tính năng này đang bật, và coi mọi mạng cùng tên là được phép. Android giữ danh sách này cho đến khi bạn dùng \"Thu hồi quyền gỡ lỗi qua USB\" trong \"Tùy chọn cho nhà phát triển\"; thao tác đó cũng hủy ghép nối CallVault.</string>
     <string name="settings_wd_auto_approve_description_shizuku">Khi điện thoại kết nối với một mạng Wi-Fi trong lúc trình ghi đang chạy, CallVault thêm mạng đó vào danh sách mạng tin cậy của Android cho gỡ lỗi không dây, để sau khi khởi động lại Shizuku có thể chạy trên mạng đó mà Android không hỏi \"Cho phép gỡ lỗi không dây trên mạng này?\". Nếu gỡ lỗi không dây đang tắt, sau đó nó sẽ được tắt lại. Chỉ những thiết bị đã ghép nối với điện thoại này mới có thể kết nối.</string>
     <string name="settings_wd_mode_label">Gỡ lỗi không dây</string>
     <string name="settings_wd_mode_when_needed">Chỉ khi cần</string>
@@ -612,7 +612,7 @@
     <string name="settings_wd_never_off_description">CallVault sẽ không tắt gỡ lỗi không dây, nên cổng gỡ lỗi vẫn mở trên mạng Wi-Fi của bạn. CallVault vẫn có thể bật nó khi trình ghi cần. Chỉ ở chế độ tích hợp.</string>
     <string name="settings_wd_left_on_by_setting">Gỡ lỗi không dây đang bật. CallVault để nguyên vì cài đặt này.</string>
     <string name="settings_wd_left_on_by_user">Gỡ lỗi không dây đang bật. Bạn đã bật nó, nên CallVault để nguyên.</string>
-    <string name="settings_wd_auto_approve_label">Tự động chấp thuận mạng Wi-Fi mới</string>
+    <string name="settings_wd_auto_approve_label">Tin cậy mọi Wi-Fi bạn kết nối</string>
     <string name="settings_wd_disable_when_idle">Tắt Gỡ lỗi không dây khi rảnh</string>
     <string name="settings_wd_disable_when_idle_description">Tắt Gỡ lỗi không dây khi dịch vụ ghi âm đã kết nối; chỉ bật lại trong thời gian ngắn khi cần.</string>
     <string name="settings_wd_enforce_description">Nếu bạn tắt gỡ lỗi không dây trong khi CallVault không còn cách nào khác để truy cập, ứng dụng sẽ bật lại để cuộc gọi tiếp tục được ghi. Khi tắt tùy chọn này, công tắc của bạn giữ nguyên trạng thái tắt và thông báo cho biết việc ghi âm đang tạm dừng.</string>

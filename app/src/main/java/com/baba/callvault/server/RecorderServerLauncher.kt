@@ -402,6 +402,7 @@ object RecorderServerLauncher {
             when (pollConnected(perAttemptMs)) {
                 Poll.CONNECTED -> {
                     SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_CONNECTED_ON_ATTEMPT, Arg.seq(n)))
+                    runCatching { com.baba.callvault.integrations.adb.TrustRoute.noteLaunch(context) } // BabApps #554 M-1, before any WD release
                     applyWdPolicy(context)
                     return true
                 }

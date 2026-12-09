@@ -414,7 +414,7 @@ object AdbShell {
     internal fun isOwnLoopbackListenerOpen(context: Context): Boolean =
         runCatching { LoopbackPorts.isListening(adbdTcpPort()) && isOwnLoopbackArmed(context) }.getOrDefault(false)
 
-    private fun adbdTcpPort(): Int? = LoopbackPorts.parse(getSystemProperty("service.adb.tcp.port"))
+    internal fun adbdTcpPort(): Int? = LoopbackPorts.parse(getSystemProperty("service.adb.tcp.port"))
 
     /**
      * [isOwnLoopbackListenerOpen] for a decision that CLEARS state (rv-g05b-r1 L2): null when the port property cannot be read at all,
@@ -877,6 +877,15 @@ object AdbShell {
     /** Serialises [reviveAdbdIfStopped]. Its own lock, so a revival never blocks unrelated ADB work. */
     private val reviveLock = BoundedEntryLock(REVIVE_ENTRY_WAIT_MS)
 
+    /** BabApps #554: the R5r sync and the trust recovery run under the same lock as every other switch write; null when busy. */
+    internal fun <T> withReviveLockIfFree(block: () -> T): T? = reviveLock.withLockIfFree(onBusy = { null }) { block() }
+
+    /** BabApps #554 M-6: the enable gate every 1 of ours passes (R5r's sync writes one too). */
+    internal fun wifiEnableGate(context: Context): WirelessDebuggingEnable = enableGate(context, AppPreferences(context), mayBorrowWirelessDebugging(context))
+
+    /** BabApps #554: why the last [approveCurrentNetworkIfWanted] did not approve (the enable gate's word); null when it tried. */
+    @Volatile internal var lastWifiApproveSkip: WirelessDebuggingEnable? = null
+
     /** A system property for the always-on report; "" when the app cannot read it. */
     internal fun systemPropertyForReport(key: String): SafeLine {
         val value = unreadableProps.get(key) { getSystemProperty(it) }
@@ -886,7 +895,7 @@ object AdbShell {
     private val unreadableProps = UnreadablePropCache()
 
     /** Reads a system property via the hidden `SystemProperties.get` (reflection; public SDK-safe). */
-    private fun getSystemProperty(key: String): String = runCatching {
+    internal fun getSystemProperty(key: String): String = runCatching {
         Class.forName("android.os.SystemProperties")
             .getMethod("get", String::class.java)
             .invoke(null, key) as? String ?: ""
@@ -1839,11 +1848,13 @@ object AdbShell {
      * Blocking; call off the main thread.
      */
     fun approveCurrentNetworkIfWanted(context: Context): Boolean {
+        lastWifiApproveSkip = null
         val prefs = AppPreferences(context)
         if (!prefs.isWifiNetworkAutoApproveEnabled()) return false
         val borrowing = mayBorrowWirelessDebugging(context)
         val gate = enableGate(context, prefs, borrowing)
         if (gate != WirelessDebuggingEnable.WRITE) {
+            lastWifiApproveSkip = gate
             SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.WIFI_NOT_APPROVING, Arg.code(gate)))
             decision(context, "wifi-approve", "skip:$gate", SafeLine.of(AdbLines.EG_WIFI_SKIP, Arg.code(gate)))
             return false
@@ -1914,7 +1925,13 @@ object AdbShell {
      * [mayWriteNow] is asked right before the 0; [callUp] is polled during the off wait and cuts it short, because the
      * 1 is always written.
      */
-    fun toggleWirelessDebuggingForJoin(context: Context, mayWriteNow: () -> Boolean, callUp: () -> Boolean = { false }): JoinToggle {
+    fun toggleWirelessDebuggingForJoin(
+        context: Context,
+        mayWriteNow: () -> Boolean,
+        callUp: () -> Boolean = { false },
+        trustKey: String? = null, // BabApps #554: the network the toggle trusts, kept in the marker for a crash recovery
+        betweenOffAndOn: (() -> Unit)? = null, // BabApps #554 R8: replaces the fixed wait; the 1 is written whatever it does
+    ): JoinToggle {
         val prefs = AppPreferences(context)
         val marker = JoinToggleMarker(context)
         var busy = true
@@ -1922,7 +1939,7 @@ object AdbShell {
         val written = reviveLock.withLockIfFree(onBusy = { null }) {
             busy = false
             if (!mayWriteNow()) return@withLockIfFree JoinToggle.VETOED_AT_WRITE
-            if (!marker.begin(prefs.wasWirelessDebuggingEnabledByUs())) {
+            if (!marker.begin(prefs.wasWirelessDebuggingEnabledByUs(), trustKey = trustKey)) {
                 timeline(context, SafeLine.of(AdbLines.JT_MARKER_FAIL))
                 return@withLockIfFree JoinToggle.WRITE_FAILED
             }
@@ -1931,7 +1948,9 @@ object AdbShell {
                 return@withLockIfFree JoinToggle.WRITE_FAILED
             }
             // From here the switch is off by our hand: the 1 is written whatever happens to the wait in between.
-            try {
+            if (betweenOffAndOn != null) {
+                runCatching(betweenOffAndOn).onFailure { timeline(context, SafeLine.of(AdbLines.JT_HOOK_FAILED, Arg.failure(it))) }
+            } else try {
                 var waited = 0L
                 while (waited < JOIN_TOGGLE_OFF_MS && !callUp()) {
                     Thread.sleep(JOIN_TOGGLE_STEP_MS)
@@ -2207,6 +2226,8 @@ object AdbShell {
         var wrote = false
         val action = JoinToggleRecovery.decide(markerPending = true, wdRaw = raw, userTurnedOff = userOff, ageMs = age, adbMode = adbMode)
         if (action == JoinToggleRecovery.Action.WAIT) return RecoverStep(null)
+        // BabApps #554: a sync (restoreTo 0) is finished its own way; a toggle that meant to trust this network trusts it first.
+        JoinTrustRecovery.before(context, marker, raw, stale = stale, userOff = userOff)?.let { return RecoverStep(it.line, wroteOn = it.wroteOn) }
         if (action == JoinToggleRecovery.Action.SWITCH_ON_AND_RESTORE) {
             if (waitingForWifi(context)) {
                 // Like a call wait: nothing written, the marker kept fresh, the next tick or Wi-Fi join goes on.
@@ -2242,7 +2263,7 @@ object AdbShell {
         WdLedger.current().unmarkOwn(value)
     }
 
-    private const val JOIN_TOGGLE_OFF_MS = 1_000L
+    internal const val JOIN_TOGGLE_OFF_MS = 1_000L
     private const val JOIN_TOGGLE_READBACK_MS = 3_000L
     private const val JOIN_TOGGLE_ON_TRIES = 3
     private const val JOIN_TOGGLE_STEP_MS = 100L
@@ -2267,7 +2288,7 @@ object AdbShell {
                 gate = gate,
             )
         ) return false
-        val alwaysAllow = NetworkApprovalPolicy.alwaysAllow(prefs.isWdDisableWhenIdle())
+        val alwaysAllow = NetworkApprovalPolicy.ALWAYS_ALLOW
         val answer = runCatching { recorder?.approveWirelessDebuggingNetwork(alwaysAllow) }
             .onFailure { SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.RECORDER_APPROVE_FAILED, Arg.failure(it))) }
             .getOrNull()
@@ -2621,34 +2642,6 @@ object AdbShell {
     /** Test hook: a test JVM runs many "processes", each says the skip once. */
     internal fun forgetGrantSkipForTest() { grantSkipSaid.set(false) }
 
-    /** How long the `pm grant` read may take; the grant is best-effort and runs inside the connect lock (C103). */
-    private const val GRANT_READ_CAP_MS = 4_000L
-
-    /**
-     * Runs `pm grant` and returns what it printed, bounded. The unbounded read to end-of-file either threw and lost
-     * the refusal text or never ended, parking the connect lock (C103). What arrived before a cap or an exception is
-     * kept; a stream that never answers gives "" exactly as a failed open always did.
-     */
-    private fun readGrantOutputBounded(context: Context): String {
-        val sink = StringBuffer()
-        val streamRef = java.util.concurrent.atomic.AtomicReference<AdbStream?>()
-        val t = Thread {
-            runCatching {
-                val s = openShell(context, "pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS")
-                streamRef.set(s)
-                s.use { ShellOutputRead.readInto(it.openInputStream(), sink) }
-            }.onFailure { SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.GRANT_FAILED, Arg.failure(it))) }
-        }.apply { isDaemon = true; name = "cv-grant-read" }
-        t.start()
-        t.join(GRANT_READ_CAP_MS)
-        if (t.isAlive) {
-            SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.GRANT_NO_END, Arg.ms(GRANT_READ_CAP_MS)))
-            runCatching { streamRef.get()?.close() }
-            t.interrupt()
-        }
-        return sink.toString()
-    }
-
     /**
      * While connected, grant ourselves WRITE_SECURE_SETTINGS via our own ADB shell so we can
      * re-enable Wireless debugging on future boots. Idempotent; no-op once already granted.
@@ -2671,7 +2664,7 @@ object AdbShell {
         // READ the command's output, don't just drain it: several OEMs refuse a grant from the shell, and the
         // refusal arrives as a SecurityException on this stream. Without it, a user whose phone blocks the
         // grant saw "setup done" and a recorder that never worked, with nothing anywhere naming the cause.
-        val output = readGrantOutputBounded(context)
+        val output = GrantRead.bounded(context)
         // The read-back is the only proof: a grant can print nothing and still not land (reported on HyperOS).
         val held = hasWriteSecureSettings(context)
         com.baba.callvault.system.permissions.GrantObservations.observe(context)

@@ -45,12 +45,17 @@ object NetworkApprovalPolicy {
     ): Boolean = settingOn && builtInMode && recorderAlive && gate == WirelessDebuggingEnable.WRITE
 
     /**
-     * Whether to add the network to Android's own trusted list ("Always allow"), or approve this visit only.
-     *
-     * This visit is enough while Wireless debugging stays on, the default: the next restart of the recorder
-     * finds it on. When CallVault switches it off between uses, a once-only approval is gone by then.
+     * BabApps #554: every approval adds the network to Android's list ("Always allow"). "This visit only" was gone by the next
+     * restart, the very restart off Wi-Fi the feature is for, whatever the idle setting.
      */
-    fun alwaysAllow(disableWhenIdle: Boolean): Boolean = disableWhenIdle
+    const val ALWAYS_ALLOW = true
+
+    /**
+     * BabApps #554 §3: "Trust each Wi-Fi you join" is tri-state. A stored choice is kept as it is (an explicit on stays on in any
+     * mode, an explicit off stays off); never chosen ([explicit] null) follows the default: on in standalone with offline recording
+     * on, off otherwise (Shizuku mode unchanged). No migration write.
+     */
+    fun effective(explicit: Boolean?, standalone: Boolean, offlineRecording: Boolean): Boolean = explicit ?: (standalone && offlineRecording)
 
     fun approved(answer: String?): Boolean = answer == APPROVED
 

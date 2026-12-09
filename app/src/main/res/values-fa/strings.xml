@@ -594,7 +594,7 @@
     <string name="settings_needs_newer_android">به Android %1$s یا جدیدتر نیاز دارد — این گوشی Android %2$s را اجرا می‌کند.</string>
     <string name="settings_offline_recording_desc">یک بار از طریق Wi-Fi راه‌اندازی کنید و پس از راه‌اندازی مجدد دوباره؛ پس از آن تماس‌ها با داده تلفن همراه یا بدون هیچ شبکه‌ای ضبط می‌شوند. به روشن بودن اشکال‌زدایی USB نیاز دارد.</string>
     <string name="settings_offline_recording_label">ادامه ضبط بدون Wi-Fi</string>
-    <string name="settings_offline_recording_reboot_note">پس از راه‌اندازی مجدد، این تا زمانی که گوشی یک‌بار به یک شبکه Wi-Fi بپیوندد کار نمی‌کند. هر شبکه‌ای مناسب است و نیازی به اینترنت ندارد — چند ثانیه کافی است. CallVault وقتی این لازم باشد به شما اطلاع می‌دهد.</string>
+    <string name="settings_offline_recording_reboot_note">پس از راه‌اندازی مجدد گوشی، این قابلیت فقط وقتی دوباره کار می‌کند که گوشی روی شبکهٔ Wi-Fi‌ای باشد که Android در آن اشکال‌زدایی بی‌سیم را مجاز می‌داند. به اینترنت نیازی نیست. CallVault تا زمانی که در حال اجراست هر Wi-Fi را که به آن می‌پیوندید به آن فهرست اضافه می‌کند تا شبکه‌های همیشگی شما آماده باشند. اگر لازم باشد کاری انجام دهید، CallVault به شما اطلاع می‌دهد.</string>
     <string name="settings_pair_again_hint">اگر Android مرتبط‌سازی CallVault را فراموش کرد از این استفاده کنید. فایل‌های ضبط‌شده و تنظیمات شما همان‌طور که هستند می‌مانند. روشن کردن «ادامه ضبط بدون Wi-Fi» از منقضی شدن مرتبط‌سازی جلوگیری می‌کند.</string>
     <string name="settings_pair_again_label">مرتبط‌سازی دوباره</string>
     <string name="settings_pair_again_value">مرتبط‌سازی CallVault با اشکال‌زدایی بی‌سیم</string>
@@ -692,7 +692,7 @@
     <string name="settings_voip_ignore_contacts_label">رد کردن مخاطبان نادیده‌گرفته‌شده در تماس‌های برنامه‌ها</string>
     <string name="settings_voip_recording_description">تماس‌های انجام‌شده در برنامه‌هایی مانند WhatsApp، Signal و Telegram را نیز ضبط می‌کند. برخی برنامه‌ها ضبط را مسدود می‌کنند و این تا زمانی که تماس در جریان باشد قابل تشخیص نیست.</string>
     <string name="settings_voip_recording_label">ضبط تماس‌های برنامه‌ها</string>
-    <string name="settings_wd_auto_approve_description">وقتی گوشی به یک شبکهٔ Wi-Fi وصل می‌شود، CallVault خودش به پرسش Android «اجازهٔ اشکال‌زدایی بی‌سیم در این شبکه داده شود؟» پاسخ می‌دهد تا ضبط منتظر لمس شما نماند. تا وقتی ضبط‌کننده در حال اجراست کار می‌کند. فقط دستگاه‌هایی که از قبل با این گوشی جفت شده‌اند می‌توانند وصل شوند.</string>
+    <string name="settings_wd_auto_approve_description">هر شبکهٔ Wi-Fi را که گوشی به آن می‌پیوندد به فهرست شبکه‌های Android که اشکال‌زدایی بی‌سیم در آن‌ها مجاز است اضافه می‌کند تا ضبط پس از راه‌اندازی مجدد خودکار دوباره شروع شود. فقط دستگاه‌هایی که از قبل با این گوشی جفت شده‌اند می‌توانند وصل شوند. در برخی گوشی‌ها Android در آن شبکه‌ها تا زمانی که روشن است خودش اشکال‌زدایی بی‌سیم را اجرا می‌کند و هر شبکه‌ای با همان نام را مجاز می‌شمارد. Android این فهرست را نگه می‌دارد تا زمانی که در «گزینه‌های برنامه‌نویس» از «لغو مجوزهای اشکال‌زدایی USB» استفاده کنید؛ این کار جفت‌شدگی CallVault را هم لغو می‌کند.</string>
     <string name="settings_wd_auto_approve_description_shizuku">وقتی گوشی در حالی که ضبط‌کننده در حال اجراست به یک شبکهٔ Wi-Fi وصل می‌شود، CallVault آن را به شبکه‌های مورد اعتماد Android برای اشکال‌زدایی بی‌سیم اضافه می‌کند تا Shizuku پس از راه‌اندازی مجدد بتواند بدون پرسش Android «اجازهٔ اشکال‌زدایی بی‌سیم در این شبکه داده شود؟» روی آن شروع شود. اگر اشکال‌زدایی بی‌سیم خاموش بود، دوباره خاموش می‌شود. فقط دستگاه‌هایی که از قبل با این گوشی جفت شده‌اند می‌توانند وصل شوند.</string>
     <string name="settings_wd_mode_label">اشکال‌زدایی بی‌سیم</string>
     <string name="settings_wd_mode_when_needed">فقط در صورت نیاز</string>
@@ -706,7 +706,7 @@
     <string name="settings_wd_never_off_description">CallVault اشکال‌زدایی بی‌سیم را خاموش نمی‌کند، پس درگاه اشکال‌زدایی روی شبکهٔ Wi-Fi شما باز می‌ماند. CallVault همچنان ممکن است وقتی ضبط‌کننده به آن نیاز دارد روشنش کند. فقط در حالت داخلی.</string>
     <string name="settings_wd_left_on_by_setting">اشکال‌زدایی بی‌سیم روشن است. CallVault به‌خاطر این تنظیم آن را روشن نگه می‌دارد.</string>
     <string name="settings_wd_left_on_by_user">اشکال‌زدایی بی‌سیم روشن است. شما آن را روشن کردید، پس CallVault آن را روشن نگه می‌دارد.</string>
-    <string name="settings_wd_auto_approve_label">تأیید خودکار شبکه‌های Wi-Fi جدید</string>
+    <string name="settings_wd_auto_approve_label">اعتماد به هر Wi-Fi که به آن می‌پیوندید</string>
     <string name="settings_wd_disable_when_idle">خاموش کردن اشکال‌زدایی بی‌سیم در زمان بی‌کاری</string>
     <string name="settings_wd_disable_when_idle_description">پس از اتصال سرویس ضبط‌کننده، اشکال‌زدایی بی‌سیم را غیرفعال می‌کند؛ فقط در صورت نیاز به‌طور کوتاه دوباره فعال می‌شود.</string>
     <string name="settings_wd_enforce_description">اگر اشکال‌زدایی بی‌سیم را خاموش کنید در حالی که هیچ چیز دیگری به CallVault اجازه دسترسی نمی‌دهد، آن را دوباره روشن می‌کند تا تماس‌ها ضبط بمانند. وقتی این خاموش باشد، کلید شما خاموش می‌ماند و اعلان می‌گوید ضبط متوقف شده است.</string>

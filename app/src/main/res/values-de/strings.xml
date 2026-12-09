@@ -501,7 +501,7 @@
     <string name="settings_needs_newer_android">Erfordert Android %1$s oder neuer – dieses Handy läuft mit Android %2$s.</string>
     <string name="settings_offline_recording_desc">Einmal im WLAN einrichten und nach einem Neustart erneut; danach werden Anrufe auch über mobile Daten oder ganz ohne Netz aufgenommen. Benötigt eingeschaltetes USB-Debugging.</string>
     <string name="settings_offline_recording_label">Ohne WLAN weiter aufnehmen</string>
-    <string name="settings_offline_recording_reboot_note">Nach einem Neustart funktioniert dies erst wieder, wenn sich das Telefon einmal mit einem WLAN verbindet. Jedes Netz genügt, Internet ist nicht nötig — ein paar Sekunden reichen. CallVault sagt Ihnen Bescheid, wenn es so weit ist.</string>
+    <string name="settings_offline_recording_reboot_note">Nach einem Neustart funktioniert das erst wieder, wenn sich das Telefon in einem WLAN befindet, in dem Android WLAN-Debugging zulässt. Internet ist nicht nötig. CallVault trägt jedes WLAN, mit dem du dich verbindest, in diese Liste ein, solange es läuft, sodass deine üblichen Netzwerke bereit sind. CallVault sagt dir Bescheid, wenn du etwas tun musst.</string>
     <string name="settings_pair_again_hint">Nutze dies, wenn Android die Kopplung von CallVault vergessen hat. Aufnahmen und Einstellungen bleiben erhalten. Mit „Ohne WLAN weiter aufnehmen“ läuft die Kopplung nicht ab.</string>
     <string name="settings_pair_again_label">Erneut koppeln</string>
     <string name="settings_pair_again_value">CallVault mit WLAN-Debugging koppeln</string>
@@ -599,7 +599,7 @@
     <string name="settings_voip_ignore_contacts_label">Ignorierte Kontakte bei App-Anrufen überspringen</string>
     <string name="settings_voip_recording_description">Nimmt auch Anrufe in Apps wie WhatsApp, Signal und Telegram auf. Manche Apps blockieren die Aufnahme, und das lässt sich erst während eines Anrufs feststellen.</string>
     <string name="settings_voip_recording_label">App-Anrufe aufnehmen</string>
-    <string name="settings_wd_auto_approve_description">Verbindet sich das Telefon mit einem WLAN, beantwortet CallVault die Android-Frage „WLAN-Debugging in diesem Netzwerk zulassen?“ selbst, damit die Aufnahme nicht auf dein Tippen wartet. Funktioniert, solange der Rekorder läuft. Verbinden können sich nur Geräte, die bereits mit diesem Telefon gekoppelt sind.</string>
+    <string name="settings_wd_auto_approve_description">Trägt jedes WLAN, mit dem sich das Telefon verbindet, in die Liste der Netzwerke von Android ein, in denen WLAN-Debugging zugelassen ist, damit die Aufnahme nach einem Neustart von selbst wieder startet. Verbinden können sich nur Geräte, die bereits mit diesem Telefon gekoppelt sind. Auf manchen Telefonen führt Android WLAN-Debugging in diesen Netzwerken dann von selbst aus, solange es eingeschaltet ist, und behandelt jedes Netzwerk mit demselben Namen als zugelassen. Android behält die Liste, bis du in den Entwickleroptionen „Berechtigungen für USB-Debugging aufheben“ verwendest; das hebt auch die Kopplung mit CallVault auf.</string>
     <string name="settings_wd_auto_approve_description_shizuku">Verbindet sich das Telefon mit einem WLAN, während der Rekorder läuft, fügt CallVault es den vertrauenswürdigen Netzwerken für WLAN-Debugging hinzu, damit Shizuku nach einem Neustart dort starten kann, ohne dass Android „WLAN-Debugging in diesem Netzwerk zulassen?“ fragt. War WLAN-Debugging aus, wird es danach wieder ausgeschaltet. Verbinden können sich nur Geräte, die bereits mit diesem Telefon gekoppelt sind.</string>
     <string name="settings_wd_mode_label">WLAN-Debugging</string>
     <string name="settings_wd_mode_when_needed">Nur bei Bedarf</string>
@@ -613,7 +613,7 @@
     <string name="settings_wd_never_off_description">CallVault schaltet WLAN-Debugging nicht aus, daher bleibt der Debugging-Port in deinem WLAN offen. CallVault kann es trotzdem einschalten, wenn der Rekorder es braucht. Nur im integrierten Modus.</string>
     <string name="settings_wd_left_on_by_setting">WLAN-Debugging ist an. CallVault lässt es wegen dieser Einstellung an.</string>
     <string name="settings_wd_left_on_by_user">WLAN-Debugging ist an. Du hast es eingeschaltet, daher lässt CallVault es an.</string>
-    <string name="settings_wd_auto_approve_label">Neue WLAN-Netze automatisch zulassen</string>
+    <string name="settings_wd_auto_approve_label">Jedem verbundenen WLAN vertrauen</string>
     <string name="settings_wd_disable_when_idle">Drahtloses Debugging im Leerlauf ausschalten</string>
     <string name="settings_wd_disable_when_idle_description">Drahtloses Debugging deaktivieren, sobald der Aufnahmedienst verbunden ist; nur bei Bedarf kurz wieder aktiviert.</string>
     <string name="settings_wd_enforce_description">Schaltest du WLAN-Debugging aus, während CallVault keinen anderen Zugang hat, schaltet CallVault es wieder ein, damit Anrufe weiter aufgenommen werden. Ist diese Option aus, bleibt dein Schalter aus und die Benachrichtigung meldet, dass die Aufnahme pausiert ist.</string>

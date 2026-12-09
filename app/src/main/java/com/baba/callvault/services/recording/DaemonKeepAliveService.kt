@@ -182,6 +182,7 @@ class DaemonKeepAliveService : Service() {
             reconcileAdbWatchers(WatchWhy.TICK)
             // One look at adbd per tick, so a running adbd clears a stopped streak and a real one accumulates (H1).
             if (usesAdb()) {
+                runCatching { com.baba.callvault.integrations.adb.TrustJoinWiring.tick(applicationContext) }
                 runCatching { AdbShell.observeAdbd() }
                     .onFailure { AdbShell.logReadFailureOnce(applicationContext, "observeAdbd", it) }
             }
@@ -394,6 +395,7 @@ class DaemonKeepAliveService : Service() {
         },
         clear = { SilentFailureNotifier.clearRecorderUnavailable(applicationContext) },
         alwaysOnLog = { line -> com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(applicationContext, line) },
+        ledgerOf = { OutageNoticeLedger.orNull(this) }, // unreadable: said always-on (sf M3), every event then alerts
     )
 
     private val healSharedNoticeRunnable = Runnable { healSharedNotice() }
@@ -866,6 +868,7 @@ class DaemonKeepAliveService : Service() {
             // Can change the answer: a backed-off relaunch loop starts over at once (BabApps item 143).
             endBackoff(BackoffEnd.WIFI_LOST)
             wifiLostSinceRegistration = true
+            if (usesAdb()) com.baba.callvault.integrations.adb.TrustJoinWiring.lost(applicationContext) // BabApps #554 R10
             // A listener the pairing refresh left open is closed over loopback now, whatever network is left (BabApps #496, round 2).
             com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.NETWORK)
         }
@@ -883,6 +886,7 @@ class DaemonKeepAliveService : Service() {
             val bssid = (networkCapabilities.transportInfo as? android.net.wifi.WifiInfo)?.bssid
                 ?.takeIf { it != "02:00:00:00:00:00" }.orEmpty()
             linkChanges.noteIdentity(SystemClock.elapsedRealtime(), "${network.networkHandle}|$bssid")
+            if (usesAdb()) com.baba.callvault.integrations.adb.TrustJoinWiring.capabilities(applicationContext, bssid.ifEmpty { null })
         }
 
         override fun onAvailable(network: Network) {
@@ -1091,14 +1095,8 @@ class DaemonKeepAliveService : Service() {
             return@Runnable
         }
         lastApprovalStartedAtMs = WifiApprovalSpacing.recordStart(lastApprovalStartedAtMs, SystemClock.elapsedRealtime(), wifiNow)
-        Thread {
-            if (!usesAdb()) return@Thread
-            runCatching {
-                if (AdbShell.approveCurrentNetworkIfWanted(applicationContext)) {
-                    AppLogger.i(TAG, "Joined a Wi-Fi: approved it for Wireless debugging")
-                }
-            }.onFailure { AppLogger.w(TAG, "Could not approve the joined Wi-Fi: ${it.message}") }
-        }.apply { isDaemon = true; name = "cv-wifi-approve" }.start()
+        // BabApps #554: the trust runner (R0-R10, on its own thread) is this join's one approver; its R5 is the old approve.
+        com.baba.callvault.integrations.adb.TrustJoinWiring.join(applicationContext)
     }
 
     /**
@@ -2106,7 +2104,7 @@ class DaemonKeepAliveService : Service() {
             .setContentTitle(
                 when {
                     voipRecording -> loc.getString(R.string.notif_voip_recording_title)
-                    else -> loc.getString(ReadinessNoticeText.title(notice))
+                    else -> loc.getString(ReadinessNoticeText.titleNow(this, notice))
                 },
             )
             .setContentText(baseText)
@@ -2140,6 +2138,7 @@ class DaemonKeepAliveService : Service() {
                 UsbDebuggingActionReceiver.pendingIntent(this),
             )
         }
+        ReadinessWifiWords.addActions(this, loc, builder, notice) // BabApps #554 D1/D2
         if (notice == ReadinessNotice.WD_OFF_BY_USER) {
             builder.addAction(
                 0,

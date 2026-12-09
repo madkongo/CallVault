@@ -967,7 +967,7 @@
     <string name="notif_drive_backup_reason_error">an error stopped it (%1$s)</string>
     <string name="notif_drive_backup_reason_copies">Google Drive is not accepting copies</string>
     <string name="notif_health_recorder_text_shizuku">Calls will not be recorded until Shizuku is running again. A reboot stops it, so it has to be started once after the phone restarts.</string>
-    <string name="settings_offline_recording_reboot_note">After a restart this stops working until the phone joins a Wi-Fi network once. Any network will do and it does not need internet — a few seconds is enough. CallVault will tell you when that is needed.</string>
+    <string name="settings_offline_recording_reboot_note">After the phone restarts, this works again only once the phone is on a Wi-Fi network where Android allows wireless debugging. Internet is not needed. CallVault adds each Wi-Fi you join to that list while it is running, so your usual networks are ready. CallVault tells you if you need to do anything.</string>
     <string name="general_stop">Stop</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_no_matches">No matches</string>
@@ -1037,8 +1037,8 @@
     <string name="usb_debugging_off_keep">Keep it on</string>
     <string name="settings_wd_enforce_label">Keep Wireless debugging on for recording</string>
     <string name="settings_wd_enforce_description">If you switch Wireless debugging off while nothing else lets CallVault in, it turns it back on so calls keep recording. When this is off, your switch stays off and the notification says recording is paused.</string>
-    <string name="settings_wd_auto_approve_label">Approve new Wi-Fi networks automatically</string>
-    <string name="settings_wd_auto_approve_description">When the phone joins a Wi-Fi network, CallVault answers Android\'s \"Allow wireless debugging on this network?\" itself, so recording does not wait for your tap. Works while the recorder is running. Only devices already paired with this phone can connect.</string>
+    <string name="settings_wd_auto_approve_label">Trust each Wi-Fi you join</string>
+    <string name="settings_wd_auto_approve_description">Adds each Wi-Fi network the phone joins to Android\'s list of networks where wireless debugging is allowed, so recording starts again by itself after a restart. Only devices already paired with this phone can connect. On some phones Android then runs wireless debugging by itself on those networks while it is switched on, and treats any network with the same name as allowed. Android keeps the list until you use \"Revoke USB debugging authorizations\" in Developer options, which also unpairs CallVault.</string>
     <string name="settings_wd_auto_approve_description_shizuku">When the phone joins a Wi-Fi network while the recorder is running, CallVault adds it to Android\'s trusted networks for wireless debugging, so after a restart Shizuku can start there without Android asking \"Allow wireless debugging on this network?\". Wireless debugging is then switched back off if it was off. Only devices already paired with this phone can connect.</string>
     <string name="settings_wd_mode_label">Wireless debugging</string>
     <string name="settings_wd_mode_when_needed">Only when needed</string>

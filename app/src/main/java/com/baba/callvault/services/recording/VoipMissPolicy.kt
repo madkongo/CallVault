@@ -79,8 +79,11 @@ object VoipMissPolicy {
         /** The library could not be read, so a rescued recording of the call cannot be ruled out: not reported. */
         UNVERIFIABLE,
 
-        /** Nothing on the phone looked like a call when it started (issue #29): not a miss. */
+        /** Nothing on the phone looked like a call across it (issue #29): not a miss. */
         NOT_A_CALL,
+
+        /** BabApps #554: the evidence could not be read across the call: no call is claimed; "may have been missed" is folded in. */
+        POSSIBLE,
     }
 
     /**
@@ -96,9 +99,11 @@ object VoipMissPolicy {
      * @param foundElsewhere a recording of the call was found staged or in the library; null when the library could
      *   not be read and nothing else was found.
      */
-    fun notReadyAtCallEnd(lookedLikeCallAtStart: Boolean, recorderRecordingUnowned: Boolean?, foundElsewhere: Boolean?): NotReadyVerdict = when {
+    fun notReadyAtCallEnd(evidence: AppCallMissWatch.Evidence, recorderRecordingUnowned: Boolean?, foundElsewhere: Boolean?): NotReadyVerdict = when {
         recorderRecordingUnowned == true || foundElsewhere == true -> NotReadyVerdict.RECORDED_ELSEWHERE
-        !lookedLikeCallAtStart -> NotReadyVerdict.NOT_A_CALL
+        // BabApps #554 C2: no call-only capture in two consecutive samples while in communication: #29's playback, a voice note.
+        evidence == AppCallMissWatch.Evidence.NONE -> NotReadyVerdict.NOT_A_CALL
+        evidence != AppCallMissWatch.Evidence.SEEN -> NotReadyVerdict.POSSIBLE
         foundElsewhere == null -> NotReadyVerdict.UNVERIFIABLE
         else -> NotReadyVerdict.REPORT
     }
