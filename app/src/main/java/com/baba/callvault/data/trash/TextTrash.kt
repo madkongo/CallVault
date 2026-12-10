@@ -47,11 +47,11 @@ object TextTrash {
     @VisibleForTesting
     internal var clock: () -> Long = System::currentTimeMillis
 
-    /** What one [write] did, for the deleter's always-on line after its commit (never logged inside the transaction). */
-    internal enum class Written { MOVED, MOVED_REPLACING_OLDER, NOTHING_STORED }
+    /** How many milliseconds after the wanted one a writer tries before it gives up (see [write]). */
+    internal const val FREE_SLOT_TRIES = 1_000L
 
-    /** An entry of this name and kind is mid-step or from a newer build: the delete is not made (unknown means keep). */
-    internal class EntryInTheWay : IllegalStateException("a trash entry of this text is mid-step or unrecognised")
+    /** What one [write] did, for the deleter's always-on line after its commit (never logged inside the transaction). */
+    internal enum class Written { MOVED, NOTHING_STORED }
 
     fun kindOf(page: LibraryRowActions.Page): TrashKind = when (page) {
         LibraryRowActions.Page.Transcripts -> TrashKind.TRANSCRIPT
@@ -75,8 +75,8 @@ object TextTrash {
 
     /**
      * [writeInTransaction], saying what it did. Nothing stored (no transcript row / no summary row): no entry, the delete goes on
-     * as before. An older IN_TRASH entry of the same kind is replaced (the key is name + kind); an entry in any other state throws
-     * [EntryInTheWay] (an empty or a restore is running on it, or a newer build wrote it).
+     * as before. An older entry of the same name and kind is never touched: the new one takes the next free millisecond at or
+     * after [now] (so an empty or a restore running on the older one acts on the older one only).
      */
     internal suspend fun write(
         db: TranscriptDatabase,
@@ -88,12 +88,13 @@ object TextTrash {
         require(keepDays > TrashSettings.KEEP_OFF) { "a stored entry never holds keepDays 0" }
         val kind = kindOf(page)
         val trash = db.trashDao()
-        val older = trash.find(displayName, kind)
-        if (older != null && older.state != TrashState.IN_TRASH) throw EntryInTheWay()
         val text = readText(db, displayName, page) ?: return Written.NOTHING_STORED
-        trash.putText(TrashTextEntry(displayName, kind, TextTrashPayload.encode(text), now))
-        trash.put(entryFor(displayName, kind, now, keepDays))
-        return if (older != null) Written.MOVED_REPLACING_OLDER else Written.MOVED
+        // The next free millisecond, bounded: a name with that many entries in one second is not real; the delete fails, nothing lost.
+        val at = (now until now + FREE_SLOT_TRIES).firstOrNull { trash.find(displayName, kind, it) == null && trash.text(displayName, kind, it) == null }
+            ?: throw IllegalStateException("no free trash key")
+        trash.putText(TrashTextEntry(displayName, kind, TextTrashPayload.encode(text), at))
+        trash.put(entryFor(displayName, kind, at, keepDays))
+        return Written.MOVED
     }
 
     private suspend fun readText(db: TranscriptDatabase, name: String, page: LibraryRowActions.Page): TextTrashPayload.Text? =
@@ -142,16 +143,16 @@ object TextTrash {
     private suspend fun restoreLocked(db: TranscriptDatabase, key: TrashKey, now: Long): Restore {
         val trash = db.trashDao()
         val name = key.displayName
-        val entry = trash.find(name, key.kind) ?: return Restore.NOT_IN_TRASH
+        val entry = trash.find(name, key.kind, key.trashedAt) ?: return Restore.NOT_IN_TRASH
         if (entry.state != TrashState.IN_TRASH && entry.state != TrashState.RESTORING) return Restore.BUSY
-        val text = trash.text(name, key.kind)?.let { TextTrashPayload.decode(it.payload, name) }
+        val text = trash.text(name, key.kind, key.trashedAt)?.let { TextTrashPayload.decode(it.payload, name) }
         val refusal = when {
             text == null || !matches(text, key.kind) -> Restore.UNREADABLE
             hasNewer(db, name, key.kind) -> Restore.NEWER_TEXT
             else -> null
         }
         if (refusal != null) {
-            if (entry.state == TrashState.RESTORING) trash.setState(name, key.kind, TrashState.IN_TRASH, now)
+            if (entry.state == TrashState.RESTORING) trash.setState(name, key.kind, key.trashedAt, TrashState.IN_TRASH, now)
             return refusal
         }
         when (text) {
@@ -165,8 +166,8 @@ object TextTrash {
             null -> return Restore.UNREADABLE // unreachable: refused above
         }
         db.textDeleteDao().markDirty(name, now)
-        trash.removeText(name, key.kind)
-        trash.remove(name, key.kind)
+        trash.removeText(name, key.kind, key.trashedAt)
+        trash.remove(name, key.kind, key.trashedAt)
         return Restore.RESTORED
     }
 
@@ -200,8 +201,8 @@ object TextTrash {
         if (!key.kind.isText || !TranscriptDatabase.exists(context)) return false
         val db = TranscriptDatabase.get(context)
         val removed = db.withTransaction {
-            db.trashDao().removeText(key.displayName, key.kind)
-            db.trashDao().remove(key.displayName, key.kind) > 0
+            db.trashDao().removeText(key.displayName, key.kind, key.trashedAt)
+            db.trashDao().remove(key.displayName, key.kind, key.trashedAt) > 0
         }
         if (removed) CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_DELETED_FOREVER, Arg.code(key.kind)))
         return removed
@@ -215,8 +216,7 @@ object TextTrash {
     internal suspend fun forgetFor(db: TranscriptDatabase, displayNames: Collection<String>): Int = db.withTransaction {
         val trash = db.trashDao()
         displayNames.sumOf { name ->
-            trash.remove(name, TrashKind.TRANSCRIPT)
-            trash.remove(name, TrashKind.SUMMARY)
+            trash.removeTextEntriesFor(name)
             trash.removeAllTextFor(name)
         }
     }

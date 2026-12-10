@@ -273,7 +273,9 @@ class LibraryTextDeleterTest {
             assertEquals(ListenableWorker.Result.success(), runWorker())
             assertNull("the trashed words left the .md", files.textOf(rec, "a.md"))
 
-            val key = com.baba.callvault.data.trash.TrashKey("a.ogg", com.baba.callvault.data.transcripts.db.TrashKind.TRANSCRIPT)
+            val key = db.trashDao().entriesOf("a.ogg", com.baba.callvault.data.transcripts.db.TrashKind.TRANSCRIPT).single().let {
+                com.baba.callvault.data.trash.TrashKey(it.displayName, it.kind, it.trashedAt)
+            }
             assertEquals(com.baba.callvault.data.trash.RestoreResult.Restored(), com.baba.callvault.data.trash.TextTrash.restore(context, key))
             assertTrue(calls.contains("restore-enqueue"))
             assertEquals(ListenableWorker.Result.success(), runWorker())

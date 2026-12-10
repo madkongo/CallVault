@@ -415,8 +415,8 @@ abstract class TranscriptDatabase : RoomDatabase() {
          * SQL is copied from the exported schema 16; a test holds it equal. NO DOWNGRADE below v16 exists (RollbackFloorTest).
          */
         internal val MIGRATION_15_16_SQL = listOf(
-            "CREATE TABLE IF NOT EXISTS `trash_entries` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `state` TEXT NOT NULL, `hidesName` INTEGER NOT NULL, `trashedAt` INTEGER NOT NULL, `keepDays` INTEGER NOT NULL, `localPlacement` TEXT NOT NULL, `origLocalUri` TEXT, `localParentUri` TEXT, `trashLocalUri` TEXT, `localSize` INTEGER, `localModified` INTEGER, `driveUri` TEXT, `driveSize` INTEGER, `driveModified` INTEGER, `sidecarUris` TEXT NOT NULL, `catalogJson` TEXT, `label` TEXT, `appKey` TEXT, `durationMs` INTEGER, `bytes` INTEGER NOT NULL, `lastTryAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`))",
-            "CREATE TABLE IF NOT EXISTS `trash_text` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `payload` TEXT NOT NULL, `trashedAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`))"
+            "CREATE TABLE IF NOT EXISTS `trash_entries` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `state` TEXT NOT NULL, `hidesName` INTEGER NOT NULL, `trashedAt` INTEGER NOT NULL, `keepDays` INTEGER NOT NULL, `localPlacement` TEXT NOT NULL, `origLocalUri` TEXT, `localParentUri` TEXT, `trashLocalUri` TEXT, `localSize` INTEGER, `localModified` INTEGER, `driveUri` TEXT, `driveSize` INTEGER, `driveModified` INTEGER, `sidecarUris` TEXT NOT NULL, `catalogJson` TEXT, `label` TEXT, `appKey` TEXT, `durationMs` INTEGER, `bytes` INTEGER NOT NULL, `lastTryAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`, `trashedAt`))",
+            "CREATE TABLE IF NOT EXISTS `trash_text` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `payload` TEXT NOT NULL, `trashedAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`, `trashedAt`))"
         )
 
         private val MIGRATION_15_16 = object : Migration(15, 16) {

@@ -78,8 +78,9 @@ class TrashConverters {
 }
 
 /**
- * One thing in the trash, keyed by (recording name, [kind]): a name can hold a RECORDING entry and, from an earlier text delete,
- * a TRANSCRIPT or SUMMARY entry at the same time.
+ * One thing in the trash, keyed by (recording name, [kind], [trashedAt]): a name can hold a RECORDING entry and, from earlier text
+ * deletes, TRANSCRIPT or SUMMARY entries at the same time, and several of one kind (nothing trashed is silently replaced). A writer
+ * that finds its key taken uses the next free millisecond.
  *
  * @param hidesName true: every list, count and search hides [displayName] while this entry exists ([com.baba.callvault.data.trash.TrashedKeys]).
  *   False only for a RECORDING entry that took some copies while another copy stays in the library (U9 with a Drive copy the
@@ -96,7 +97,7 @@ class TrashConverters {
  *   PHONE copy and phone sidecars only (the space the trash costs this phone; §1.7). Text entries: 0.
  * @param lastTryAt when an automatic step last tried this entry (the daily retry of F8); 0 never.
  */
-@Entity(tableName = "trash_entries", primaryKeys = ["displayName", "kind"])
+@Entity(tableName = "trash_entries", primaryKeys = ["displayName", "kind", "trashedAt"])
 data class TrashEntry(
     val displayName: String,
     val kind: TrashKind,
@@ -142,10 +143,10 @@ data class TrashEntry(
 
 /**
  * The text a transcript or summary delete moved out of its tables (T1-T4), written in the deleter's OWN transaction before the
- * rows go. [kind] is TRANSCRIPT or SUMMARY, never RECORDING. [payload] is part D's JSON (versioned inside the JSON); only part D
+ * rows go, keyed like its [TrashEntry] (name, kind, trashedAt). [kind] is TRANSCRIPT or SUMMARY, never RECORDING. [payload] is part D's JSON (versioned inside the JSON); only part D
  * reads or writes it.
  */
-@Entity(tableName = "trash_text", primaryKeys = ["displayName", "kind"])
+@Entity(tableName = "trash_text", primaryKeys = ["displayName", "kind", "trashedAt"])
 data class TrashTextEntry(
     val displayName: String,
     val kind: TrashKind,
@@ -164,8 +165,12 @@ abstract class TrashDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun put(entry: TrashEntry)
 
-    @Query("SELECT * FROM trash_entries WHERE displayName = :displayName AND kind = :kind")
-    abstract suspend fun find(displayName: String, kind: TrashKind): TrashEntry?
+    @Query("SELECT * FROM trash_entries WHERE displayName = :displayName AND kind = :kind AND trashedAt = :trashedAt")
+    abstract suspend fun find(displayName: String, kind: TrashKind, trashedAt: Long): TrashEntry?
+
+    /** Every entry of [displayName] of one [kind], newest first. */
+    @Query("SELECT * FROM trash_entries WHERE displayName = :displayName AND kind = :kind ORDER BY trashedAt DESC")
+    abstract suspend fun entriesOf(displayName: String, kind: TrashKind): List<TrashEntry>
 
     @Query("SELECT * FROM trash_entries WHERE displayName = :displayName")
     abstract suspend fun entriesFor(displayName: String): List<TrashEntry>
@@ -188,11 +193,15 @@ abstract class TrashDao {
     abstract suspend fun oldestWithPhoneCopy(): List<TrashEntry>
 
     /** Returns the number of rows changed: 0 means the entry is gone (another step finished it), which the caller must honour. */
-    @Query("UPDATE trash_entries SET state = :state, lastTryAt = :lastTryAt WHERE displayName = :displayName AND kind = :kind")
-    abstract suspend fun setState(displayName: String, kind: TrashKind, state: TrashState, lastTryAt: Long): Int
+    @Query("UPDATE trash_entries SET state = :state, lastTryAt = :lastTryAt WHERE displayName = :displayName AND kind = :kind AND trashedAt = :trashedAt")
+    abstract suspend fun setState(displayName: String, kind: TrashKind, trashedAt: Long, state: TrashState, lastTryAt: Long): Int
 
-    @Query("DELETE FROM trash_entries WHERE displayName = :displayName AND kind = :kind")
-    abstract suspend fun remove(displayName: String, kind: TrashKind): Int
+    @Query("DELETE FROM trash_entries WHERE displayName = :displayName AND kind = :kind AND trashedAt = :trashedAt")
+    abstract suspend fun remove(displayName: String, kind: TrashKind, trashedAt: Long): Int
+
+    /** Every TRANSCRIPT and SUMMARY entry of [displayName] (never a RECORDING one): the delete cascade (F14). */
+    @Query("DELETE FROM trash_entries WHERE displayName = :displayName AND kind != 'recording'")
+    abstract suspend fun removeTextEntriesFor(displayName: String): Int
 
     @Query("SELECT DISTINCT displayName FROM trash_entries WHERE hidesName = 1")
     abstract suspend fun hiddenNames(): List<String>
@@ -215,11 +224,11 @@ abstract class TrashDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putText(entry: TrashTextEntry)
 
-    @Query("SELECT * FROM trash_text WHERE displayName = :displayName AND kind = :kind")
-    abstract suspend fun text(displayName: String, kind: TrashKind): TrashTextEntry?
+    @Query("SELECT * FROM trash_text WHERE displayName = :displayName AND kind = :kind AND trashedAt = :trashedAt")
+    abstract suspend fun text(displayName: String, kind: TrashKind, trashedAt: Long): TrashTextEntry?
 
-    @Query("DELETE FROM trash_text WHERE displayName = :displayName AND kind = :kind")
-    abstract suspend fun removeText(displayName: String, kind: TrashKind): Int
+    @Query("DELETE FROM trash_text WHERE displayName = :displayName AND kind = :kind AND trashedAt = :trashedAt")
+    abstract suspend fun removeText(displayName: String, kind: TrashKind, trashedAt: Long): Int
 
     /** Every text payload of [displayName]: the delete cascade takes them with the recording (F14). */
     @Query("DELETE FROM trash_text WHERE displayName = :displayName")

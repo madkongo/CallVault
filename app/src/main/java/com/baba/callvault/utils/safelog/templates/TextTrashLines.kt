@@ -11,7 +11,6 @@ package com.baba.callvault.utils.safelog.templates
 enum class TextTrashLines(override val text: String) : LogTemplate {
     TEXT_TRASH_PHASE0_RESERVED("text trash: reserved"),
     TEXT_TRASH_MOVED("text trash: {} text(s) moved to the trash ({})"),
-    TEXT_TRASH_REPLACED_OLDER("text trash: {} older trashed text(s) of the same call replaced by the newer delete ({})"),
     TEXT_TRASH_OFF_AT_COMMIT("text trash: the trash was off at the commit; {} text(s) deleted for good"),
     TEXT_TRASH_SETTING_UNREAD("text trash: keep setting unread ({}); kept for the default days"),
     TEXT_TRASH_SETTING_IMPOSSIBLE("text trash: keep setting held an impossible value; kept for the default days"),

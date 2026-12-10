@@ -112,6 +112,9 @@ class TranscriptMigration15to16Test {
             dao.putText(TrashTextEntry("c.ogg", TrashKind.TRANSCRIPT, "{}", 5 * day))
 
             assertEquals("one name holds a recording and a text entry at once", 2, store.entriesFor("c.ogg").size)
+            store.put(text.copy(trashedAt = 6 * day))
+            assertEquals("a second entry of one name and kind is kept, never replacing the first", 2, dao.entriesOf("c.ogg", TrashKind.TRANSCRIPT).size)
+            assertTrue(store.remove(TrashKey("c.ogg", TrashKind.TRANSCRIPT, 6 * day)))
             assertEquals(listOf("c.ogg"), dao.hiddenNames())
             assertEquals(listOf("c.ogg"), dao.observeHiddenNames().first())
             assertEquals(TrashTotals(2, 100), store.totals())
@@ -120,13 +123,13 @@ class TranscriptMigration15to16Test {
             assertEquals("oldest first", listOf(TrashKind.RECORDING, TrashKind.TRANSCRIPT), store.dueAt(30 * day).map { it.kind })
             assertEquals(listOf(rec), store.oldestWithPhoneCopy())
 
-            assertTrue(store.setState(TrashKey("c.ogg", TrashKind.RECORDING), TrashState.EMPTYING, 9))
-            assertEquals(TrashState.EMPTYING, store.find(TrashKey("c.ogg", TrashKind.RECORDING))!!.state)
-            assertFalse("a missing entry reports false", store.setState(TrashKey("gone.ogg", TrashKind.RECORDING), TrashState.IN_TRASH, 9))
+            assertTrue(store.setState(TrashKey("c.ogg", TrashKind.RECORDING, 0L), TrashState.EMPTYING, 9))
+            assertEquals(TrashState.EMPTYING, store.find(TrashKey("c.ogg", TrashKind.RECORDING, 0L))!!.state)
+            assertFalse("a missing entry reports false", store.setState(TrashKey("gone.ogg", TrashKind.RECORDING, 0L), TrashState.IN_TRASH, 9))
 
-            assertTrue(store.remove(TrashKey("c.ogg", TrashKind.TRANSCRIPT)))
-            assertNull("removing a text entry takes its payload", dao.text("c.ogg", TrashKind.TRANSCRIPT))
-            assertFalse(store.remove(TrashKey("c.ogg", TrashKind.TRANSCRIPT)))
+            assertTrue(store.remove(TrashKey("c.ogg", TrashKind.TRANSCRIPT, 5 * day)))
+            assertNull("removing a text entry takes its payload", dao.text("c.ogg", TrashKind.TRANSCRIPT, 5 * day))
+            assertFalse(store.remove(TrashKey("c.ogg", TrashKind.TRANSCRIPT, 5 * day)))
         } finally {
             room.close()
             context.deleteDatabase(name)

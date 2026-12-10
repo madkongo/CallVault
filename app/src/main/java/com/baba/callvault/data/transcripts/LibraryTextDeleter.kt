@@ -274,8 +274,6 @@ object LibraryTextDeleter {
         }
         val moved = trashed.count { it != TextTrash.Written.NOTHING_STORED }
         if (moved > 0) CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_MOVED, Arg.count(moved), Arg.code(TextTrash.kindOf(page))))
-        val replaced = trashed.count { it == TextTrash.Written.MOVED_REPLACING_OLDER }
-        if (replaced > 0) CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_REPLACED_OLDER, Arg.count(replaced), Arg.code(TextTrash.kindOf(page))))
     }
 
     /** One name's transaction. Returns what the trash took (TRASH), or null (PERMANENT). */
