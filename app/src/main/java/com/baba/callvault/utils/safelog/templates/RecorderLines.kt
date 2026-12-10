@@ -58,6 +58,7 @@ enum class RecorderLines(override val text: String) : LogTemplate {
     RS_SDC_HOSTS("Hosts(pids=[{}])"),
     RS_SDC_NOT_SPARING("Not sparing the recording daemon any more (its hand-over was refused or never came); killing it, its file may be unfinalised; {}"),
     RS_SDC_SPARED("A session is being recorded by a running daemon: not killing it, not launching another; {}"),
+    RS_SDC_WATCH_HELD("A recorder holds a call-watch recording (live={}, hosts {}): not killing it, not launching another"),
     RS_SDC_KILL_ORPHAN("killing a recording orphan; file will be unfinalised; rescue expected; {}"),
     RS_SDC_KILL_STALE("killing any stale daemon before the launch; {}"),
     RS_SDC_DETAIL_NO_SESSION("the app records no session"),

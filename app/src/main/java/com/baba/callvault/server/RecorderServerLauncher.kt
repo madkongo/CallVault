@@ -616,6 +616,7 @@ object RecorderServerLauncher {
      */
     private fun clearStaleDaemons(context: Context): Boolean = StaleDaemonClearing.clear(object : StaleDaemonClearing.Env {
         override fun staging(): StaleDaemonClearing.Staging = stagingFacts(context)
+        override fun watchSpares(): StaleDaemonClearing.WatchSpares = watchSpareFacts(context)
 
         override fun inCall(): Boolean? = callUpByAudioMode(context, SetupTag.RECORDER_LAUNCHER)
 
@@ -657,6 +658,19 @@ object RecorderServerLauncher {
                 if (after == null) Arg.line(SafeLine.of(RecorderLines.RS_SDC_NA)) else Arg.bytes(after),
             ),
         )
+    }
+
+    /**
+     * The call watch's spares on disk (review H3), for both clears (this launcher and [ShizukuSpareEnv]). Empty when the folder does not
+     * exist (the switch was never on): no read, nothing changes.
+     */
+    internal fun watchSpareFacts(context: Context): StaleDaemonClearing.WatchSpares {
+        val dir = com.baba.callvault.services.recording.callwatch.CallWatchSpares.dir(context)
+        if (!dir.isDirectory) return StaleDaemonClearing.WatchSpares.NONE
+        return com.baba.callvault.services.recording.callwatch.CallWatchDisk.watchSpares(dir, System.currentTimeMillis()) { f ->
+            runCatching { Thread.sleep(STAGING_REREAD_MS) }
+            f.length()
+        }
     }
 
     /** Whether a call is up by the audio mode; null when it could not be read. Said under [tag]. Shared as above. */
