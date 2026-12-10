@@ -10,6 +10,11 @@ All notable changes to CallVault are documented here. The format is based on
 <!-- The release step sets the date. Everything in 2.5.2 is 🧪 VERIFYING: almost every review batch since 2026-11-26 was
 tested on emulators only; the OP9 pass and the real calls are batched for the end (OWNER-ASKS A3, A5). -->
 
+### Fixed after the private 2.5.2 (build 20910, 2026-12-10)
+- **Contact photos now show on recording cards.** Recordings named by the contact alone had no number, so their photo was never looked up; the card now finds the number from the call details or the call log. <!-- ✅ VERIFIED 2026-12-10 (owner, OP12) -->
+- **Deleting a recording you already removed in a file manager works again.** It no longer says "the device copy could not be reached"; a folder CallVault can't open now offers "Choose folder". (BabApps #557) <!-- ✅ VERIFIED 2026-12-10 (owner, OP12) -->
+- **"Your phone has closed CallVault" tells the real cause.** After "Clear all" in recent apps it says so and asks you to lock CallVault there, gives no battery advice when the battery is already unrestricted, and ignores closes from before the update. (BabApps #558) <!-- ✅ VERIFIED 2026-12-10 (owner, OP12) -->
+
 ### Highlights
 
 The ten changes on the What's New card (owner-approved selection, 2026-12-03). The detailed entries follow below.
