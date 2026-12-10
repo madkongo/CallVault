@@ -56,7 +56,8 @@ class CallWatchRegistrar(private val sink: (CallPush, Boolean) -> Unit, private 
             val initial = !preciseSeen
             preciseSeen = true
             firstCallback.countDown()
-            val edge = runCatching { preciseEdge(state.ringingCallState, state.foregroundCallState, state.backgroundCallState) }.getOrNull() ?: return
+            val edge = runCatching { preciseEdge(state.ringingCallState, state.foregroundCallState, state.backgroundCallState) }
+                .onFailure { log.add("CW_REG precise_unread=${it.javaClass.simpleName} reg=$reg") }.getOrNull() ?: return
             if (!initial && edge == lastPrecise) return
             lastPrecise = edge
             deliver(CallPush(reg, edge, subId), initial)
@@ -64,6 +65,11 @@ class CallWatchRegistrar(private val sink: (CallPush, Boolean) -> Unit, private 
     }
 
     private val listeners = mutableListOf<Listener>()
+    private val registryLink = DeathLink()
+    /** True between a register() and an unregister(): a re-registration after a registry death runs only while it is wanted. */
+    @Volatile private var wanted = false
+    /** Bumped at every registry death and unregister, so an older retry loop stops. */
+    @Volatile private var generation = 0
     private var trm: Any? = null
     private var method: Method? = null
     @Volatile var state: String = "OFF(not_armed)"
@@ -79,6 +85,7 @@ class CallWatchRegistrar(private val sink: (CallPush, Boolean) -> Unit, private 
     /** Registers DEFAULT plus one per active subscription (read best-effort). Idempotent: a second call while LIVE does nothing. */
     @Synchronized
     fun register(sdk: Int = android.os.Build.VERSION.SDK_INT): String {
+        wanted = true
         if (state == "LIVE") return state
         val m = try {
             val r = trm ?: newTrm().also { trm = it }
@@ -113,10 +120,14 @@ class CallWatchRegistrar(private val sink: (CallPush, Boolean) -> Unit, private 
     @Synchronized
     fun unregister(why: String) {
         val m = method
+        wanted = false
+        generation++
         if (m != null) listeners.forEach { l ->
             runCatching { m.invoke(trm, *args(m, l.subId ?: DEFAULT_SUB, l, 0, false, android.os.Build.VERSION.SDK_INT)) }
+                .onFailure { log.add("CW_REG unregister_threw=${((it as? java.lang.reflect.InvocationTargetException)?.cause ?: it).javaClass.simpleName} reg=${l.reg}") }
         }
         listeners.clear()
+        registryLink.clear()
         state = "OFF(${why.filter { it.isLetterOrDigit() || it == '_' }.take(16)})"
         log.add("CW_REG ${state}")
     }
@@ -145,14 +156,25 @@ class CallWatchRegistrar(private val sink: (CallPush, Boolean) -> Unit, private 
     }
 
     private fun linkRegistryDeath() {
-        runCatching {
-            val b = service("telephony.registry")
-            b.linkToDeath({
-                log.add("CW_REG_LOST why=registry_died")
-                synchronized(this) { state = "BROKEN(registry)"; trm = null; method = null; listeners.clear() }
-                Thread({ Thread.sleep(REREGISTER_DELAY_MS); register() }, "cv-callwatch-rereg").start()
-            }, 0)
-        }.onFailure { log.add("CW_REG link_failed=${it.javaClass.simpleName}") }
+        runCatching { registryLink.link(service("telephony.registry"), IBinder.DeathRecipient { onRegistryDied() }) }
+            .onFailure { log.add("CW_REG link_failed=${it.javaClass.simpleName}") }
+    }
+
+    /** The registry died: every registration is gone. Re-registered with backoff while still wanted (review sf HIGH); one loop at a time. */
+    private fun onRegistryDied() {
+        log.add("CW_REG_LOST why=registry_died")
+        val gen = synchronized(this) {
+            state = "BROKEN(registry)"; trm = null; method = null; listeners.clear(); registryLink.clear()
+            ++generation
+        }
+        Thread({
+            CallWatchReregister.run(
+                attempt = { register() },
+                wanted = { wanted && generation == gen },
+                sleep = { runCatching { Thread.sleep(it) } },
+                log = log,
+            )
+        }, "cv-callwatch-rereg").apply { isDaemon = true; start() }
     }
 
     private fun service(name: String): IBinder = com.baba.callvault.server.AppStartBinderSender.systemService(name) ?: error("no $name")
@@ -161,10 +183,11 @@ class CallWatchRegistrar(private val sink: (CallPush, Boolean) -> Unit, private 
     private fun activeSubIds(): List<Int>? = runCatching {
         val b = service("isub")
         val sub = com.android.internal.telephony.ISub.Stub::class.java.getMethod("asInterface", IBinder::class.java).invoke(null, b)
-        val m = sub.javaClass.methods.firstOrNull { it.name == "getActiveSubIdList" } ?: return@runCatching null
+        val m = sub.javaClass.methods.firstOrNull { it.name == "getActiveSubIdList" }
+            ?: return@runCatching null.also { log.add("CW_SUBS unread=no_method") }
         val a = m.parameterTypes.map { t -> if (t == java.lang.Boolean.TYPE) false else null }.toTypedArray()
         (m.invoke(sub, *a) as? IntArray)?.toList()?.filter { it >= 0 && it != DEFAULT_SUB }?.take(MAX_SUBS)
-    }.getOrNull()
+    }.onFailure { log.add("CW_SUBS unread=${((it as? java.lang.reflect.InvocationTargetException)?.cause ?: it).javaClass.simpleName}") }.getOrNull()
 
     companion object {
         const val SHELL = "com.android.shell"
@@ -172,7 +195,6 @@ class CallWatchRegistrar(private val sink: (CallPush, Boolean) -> Unit, private 
         const val DEFAULT_SUB = Int.MAX_VALUE
         const val EVENTS = 0x20 or 0x800
         private const val PROOF_MS = 1_000L
-        private const val REREGISTER_DELAY_MS = 2_000L
         private const val MAX_SUBS = 4
 
         private val INT = Integer.TYPE
