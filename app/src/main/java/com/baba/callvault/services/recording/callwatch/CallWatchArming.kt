@@ -65,7 +65,9 @@ object CallWatchArming {
     fun onDaemonReady(context: Context) {
         if (!CallWatchSwitch.isOn(context)) return
         val svc = RecorderConnection.service ?: return
-        Thread({ arm(context.applicationContext, svc, Trigger.CONNECT) }, "cv-callwatch-arm").start()
+        val app = context.applicationContext
+        // §5.7: the ENDED watch recordings are adopted first (judged, then published, deleted or held), then the spares are re-armed.
+        Thread({ CallWatchAdoption.run(app, svc); arm(app, svc, Trigger.CONNECT) }, "cv-callwatch-arm").start()
     }
 
     /** Arms with the current policy (recording off → disarm). Blocking: call off the main thread. */
@@ -99,12 +101,15 @@ object CallWatchArming {
      */
     fun disarm(context: Context, svc: IRecorderService, why: DisarmWhy): Answer {
         val answer = try {
-            Answer.of(CallWatchGate(switchOn = { com.baba.callvault.BuildConfig.CALL_WATCH }, level = { com.baba.callvault.server.RecorderApiLevel.of(svc) {} })
-                .ask(svc) { it.disarmCallWatch(why.wire) })
+            Answer.of(levelGate(svc).ask(svc) { it.disarmCallWatch(why.wire) })
         } catch (e: Exception) { Answer.THREW }
         log(context, SafeLine.of(CallWatchLines.CW_DISARM, Arg.code(why), Arg.code(answer)))
         return answer
     }
+
+    /** The build's kill switch and the recorder's level, without the user's switch: for the steps that must run as it turns off. */
+    fun levelGate(svc: IRecorderService) =
+        CallWatchGate(switchOn = { com.baba.callvault.BuildConfig.CALL_WATCH }, level = { com.baba.callvault.server.RecorderApiLevel.of(svc) {} })
 
     enum class DisarmWhy(val wire: String) { SWITCH_OFF("switch_off"), RECORDING_OFF("recording_off"), UPDATE("update") }
 
@@ -130,6 +135,8 @@ object CallWatchSpares {
         val out = mutableListOf<ParcelFileDescriptor>()
         try {
             ids.forEach { id ->
+                // The recorder names the spare by the id at the head of its facts file (CallWatchSpareSet.readId).
+                File(d, "$id.facts").takeIf { it.length() == 0L }?.writeText("v=1;id=$id\n")
                 PARTS.forEach { part ->
                     out += ParcelFileDescriptor.open(File(d, "$id.$part"), ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE)
                 }

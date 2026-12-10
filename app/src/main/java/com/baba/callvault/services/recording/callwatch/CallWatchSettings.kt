@@ -15,14 +15,18 @@ import com.baba.callvault.data.AppPreferences
 object CallWatchSettings {
     /**
      * On: saved, then the held recorder is armed. Off (§5.18): saved first (so no new arm starts), then the recorder is disarmed by
-     * `switch_off`; adopting the ENDED watch recordings before the disarm comes with slice 4. Binder work runs off the main thread.
+     * `switch_off`, after the ENDED watch recordings are adopted (a live one is left to end and is adopted at the next start, when the
+     * switch is on again; the disarm itself stops it by its own id). Binder work runs off the main thread.
      */
     fun set(context: Context, on: Boolean) {
         val app = context.applicationContext
         AppPreferences(app).setCallWatchEnabled(on)
         val svc = com.baba.callvault.server.RecorderConnection.service ?: return
         Thread({
-            if (on) CallWatchArming.arm(app, svc, CallWatchArming.Trigger.SWITCH_ON) else CallWatchArming.disarm(app, svc, CallWatchArming.DisarmWhy.SWITCH_OFF)
+            if (on) CallWatchArming.arm(app, svc, CallWatchArming.Trigger.SWITCH_ON) else {
+                CallWatchAdoption.run(app, svc, CallWatchArming.levelGate(svc))
+                CallWatchArming.disarm(app, svc, CallWatchArming.DisarmWhy.SWITCH_OFF)
+            }
         }, "cv-callwatch-switch").start()
     }
 }

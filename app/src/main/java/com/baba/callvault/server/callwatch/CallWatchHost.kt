@@ -59,6 +59,7 @@ class CallWatchHost(
                 return if (recorderBusy()) WatchCapture.Claim.APP_OWNS else WatchCapture.Claim.FAILED
             }
             spares.markLive(spare)
+            spares.writeFacts(sessionId, mapOf("codec" to p.codec))
             startTicker()
             return WatchCapture.Claim.STARTED
         }

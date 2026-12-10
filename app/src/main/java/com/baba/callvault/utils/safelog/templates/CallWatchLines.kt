@@ -12,6 +12,8 @@ enum class CallWatchLines(override val text: String) : LogTemplate {
     CW_ARM("CW_ARM answer={} spares={} trigger={}"),
     CW_ARM_FAILED("CW_ARM failed={}"),
     CW_DISARM("CW_DISARM why={} answer={}"),
+    CW_ADOPT("CW_ADOPT result={} why={} dir={}"),
+    CW_ADOPT_FAILED("CW_ADOPT failed={}"),
     ;
     override val area get() = "CALLWATCH"
 }

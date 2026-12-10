@@ -28,6 +28,8 @@ class NoteWriterGuardsTest {
     private val durableAllowed = setOf(
         "system/storage/WaitingPublisher.kt", "system/storage/WaitingRecordingsWorker.kt", "system/storage/CutOffRescueWorker.kt",
         "system/storage/WaitingRecovery.kt", "system/storage/StagingLeftoverSweep.kt",
+        // The call watch's adoption (design 2026-12-10 §5.7): its own background thread after the call, never the stop path.
+        "services/recording/callwatch/CallWatchAdoption.kt",
         "system/storage/repair/RepairState.kt", "system/storage/repair/CutOffRepairWorker.kt", "system/storage/repair/UnfinishedRecordings.kt", "system/storage/repair/RepairFolder.kt", "system/storage/repair/OriginalRepairRunner.kt",
     )
 

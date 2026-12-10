@@ -177,3 +177,4 @@ utils/AppLogger.kt	File.delete	clearLogs	our own log, key, journal, download or 
 utils/DebugLogFile.kt	File.delete	moveOldOnce	our own log, key, journal, download or cache file; no recording
 utils/SetupJournal.kt	File.delete	clear	our own log, key, journal, download or cache file; no recording
 utils/SetupJournal.kt	File.delete	writeAtomically	our own log, key, journal, download or cache file; no recording
+services/recording/callwatch/CallWatchAdoption.kt	File.delete	removeLeftovers	our own log, key, journal, download or cache file; no recording
