@@ -18,6 +18,7 @@ import com.baba.callvault.integrations.scrcpy.ScrcpyAudioSource
 import com.baba.callvault.services.recording.handoff.AudioHandoffNative
 import com.baba.callvault.services.recording.handoff.HandoffSource
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -618,30 +619,9 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
 
     // ---- Privileged grants (shell-level, no root) -------------------------------------------
 
-    override fun grantAppOp(packageName: String?, opName: String?, userId: Int): Boolean {
-        if (packageName.isNullOrBlank() || opName.isNullOrBlank()) {
-            AppLogger.e(TAG, "grantAppOp: null arg (package=$packageName op=$opName)")
-            return false
-        }
-        // W3-G13 §3.2: the app grants only itself; no AIDL caller can ask the recorder to grant another package.
-        if (packageName != com.baba.callvault.BuildConfig.APPLICATION_ID) {
-            AppLogger.w(TAG, "grantAppOp: refused (not CallVault's package)")
-            return false
-        }
-        return PrivilegedGrants.grantAppOp(packageName, opName, userId)
-    }
+    override fun grantAppOp(packageName: String?, opName: String?, userId: Int): Boolean = OwnPackageGrants.appOp(packageName, opName, userId)
 
-    override fun grantRole(roleName: String?, packageName: String?, userId: Int): Boolean {
-        if (roleName.isNullOrBlank() || packageName.isNullOrBlank()) {
-            AppLogger.e(TAG, "grantRole: null arg (role=$roleName package=$packageName)")
-            return false
-        }
-        if (packageName != com.baba.callvault.BuildConfig.APPLICATION_ID) {
-            AppLogger.w(TAG, "grantRole: refused (not CallVault's package)")
-            return false
-        }
-        return PrivilegedGrants.grantRole(roleName, packageName, userId)
-    }
+    override fun grantRole(roleName: String?, packageName: String?, userId: Int): Boolean = OwnPackageGrants.role(roleName, packageName, userId)
 
     override fun approveWirelessDebuggingNetwork(alwaysAllow: Boolean): String =
         approvalCalls.approveNetwork { WirelessDebuggingApproval.approveCurrentNetwork(alwaysAllow) }
@@ -677,7 +657,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         synchronized(captureGate) {
             if (onResult != null && HandoffSource.isHolding()) {
                 AppLogger.w(TAG, "call watch start refused: a handoff record is held")
-                runCatching { outFd?.close() }; runCatching { journalFd?.close() }
+                runCatchingSuspend { outFd?.close() }; runCatchingSuspend { journalFd?.close() }
                 null
             } else startRecordingWith(source, codec, bitRate, outFd, journalFd, onResult).also { if (it != null) watchClaimed = onResult != null }
         }
@@ -776,7 +756,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
             return HeldCapturesFact(StrayCaptureRegistry.shared.liveSessionIds().size, HandoffSource.isHolding(), CaptureAudit.liveCount()).encode()
         }
         if (key == DebugLeakDump.KEY || key == DebugLeakDump.KEY_STOPPED) {
-            return DebugLeakDump.handle(key, com.baba.callvault.BuildConfig.DEBUG) { stopOp -> leakCaptureForTest(stopOp) }
+            return DebugLeakDump.handle(key, com.baba.callvault.BuildConfig.DEBUG, DebugLeakDump::leakCapture)
         }
         if (key == StaleRecorderScan.DUMP_KEY) return staleScan.last
         // G06-D (#277): what an earlier start of this uid's recorder wrote when it died while starting (see RecorderStartupLog).
@@ -792,20 +772,6 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
     }
 
     private val settingRead by lazy { RecorderSettingRead.create() }
-
-    /** Debug builds only ([DebugLeakDump]): a started microphone capture that is never released, as the stuck-mic fault leaves one. */
-    private fun leakCaptureForTest(stopOp: Boolean): String {
-        val rate = 16_000
-        val minBuf = android.media.AudioRecord.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT)
-        val record = HostAudioRecord.open(
-            "debug leak", android.media.MediaRecorder.AudioSource.MIC, rate,
-            android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, minBuf * 2,
-        ) ?: error("could not open a record")
-        HostAudioRecord.start("debug leak", record)
-        // The stopped variant is the BabApps #414 shape: the op ends, the record stays registered and is never released.
-        if (stopOp) record.stop()
-        return "leaked session=${record.audioSessionId} recordingState=${record.recordingState} stopped=$stopOp pid=${android.os.Process.myPid()}"
-    }
 
     /** Why this recorder must not be ended or have its captures released now, or null ([RecorderBusy]). */
     fun busyReason(): String? = RecorderBusy.reason(isRecording(), takeoverState.isBusy())

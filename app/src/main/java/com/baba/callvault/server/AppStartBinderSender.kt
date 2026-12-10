@@ -484,12 +484,15 @@ internal object AppStartBinderSender {
         }.getOrNull()
     }
 
+    /** The ITelecomService binder proxy the shell may read, or null when it cannot be had (shared with the call watch's carrier signals). */
+    internal fun telecomService(): Any? = runCatching {
+        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "telecom") as? IBinder
+        binder?.let { Class.forName("com.android.internal.telecom.ITelecomService\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, it) }
+    }.getOrNull()
+
     /** Telecom's own "a call is up" flag, read through ITelecomService (the shell may read it). */
     internal class TelecomProbe {
-        private val service: Any? = runCatching {
-            val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "telecom") as? IBinder
-            binder?.let { Class.forName("com.android.internal.telecom.ITelecomService\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, it) }
-        }.getOrNull()
+        private val service: Any? = telecomService()
         private val isInCall = runCatching {
             service?.javaClass?.methods?.firstOrNull { m -> m.name == "isInCall" && m.parameterTypes.all { it == String::class.java } }
         }.getOrNull()

@@ -17,10 +17,7 @@ import com.baba.callvault.server.AppStartBinderSender
  */
 class CarrierSignals {
     private val audio = AppStartBinderSender.AudioProbe()
-    private val telecom: Any? = runCatching {
-        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "telecom") as? android.os.IBinder
-        binder?.let { Class.forName("com.android.internal.telecom.ITelecomService\$Stub").getMethod("asInterface", android.os.IBinder::class.java).invoke(null, it) }
-    }.getOrNull()
+    private val telecom: Any? = AppStartBinderSender.telecomService()
 
     fun mode(): Int? = audio.mode()
 

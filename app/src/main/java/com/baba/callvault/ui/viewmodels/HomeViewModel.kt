@@ -65,7 +65,6 @@ import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.system.takePersistableFolderPermission
 import com.baba.callvault.data.merge.MergeCandidates
 import com.baba.callvault.data.merge.MergePhase
 import com.baba.callvault.data.merge.MergeService
@@ -1534,11 +1533,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /** Reconciles the call log and derives the card's second line; the work and its notes live in [sweepHomeSetupHealth] (moved out of this file, C182). IO-bound: off the main thread. */
     private fun sweepSetupHealth(isReady: Boolean): SetupHealth = sweepHomeSetupHealth(appContext, preferences, isReady)
 
-    /**
-     * Deletes [item] from disk (and any same-named copy in the other configured folder) off the main
-     * thread, then reloads the recordings list. If [item] is the track currently loaded in the inline
-     * player, playback is stopped first.
-     */
     // ---- Merging ------------------------------------------------------------------------------
 
     /**
@@ -1601,14 +1595,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             refresh()
-            onDone(
-                when (outcome) {
-                    is MergeService.Outcome.Merged -> null
-                    is MergeService.Outcome.Refused -> outcome.failure
-                    is MergeService.Outcome.Failed -> outcome.failure
-                    is MergeService.Outcome.UnMerged -> null
-                }
-            )
+            onDone(outcome.failureOrNull())
         }
     }
 
@@ -1626,14 +1613,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             refresh()
-            onDone(
-                when (outcome) {
-                    is MergeService.Outcome.UnMerged -> null
-                    is MergeService.Outcome.Refused -> outcome.failure
-                    is MergeService.Outcome.Failed -> outcome.failure
-                    is MergeService.Outcome.Merged -> null
-                }
-            )
+            onDone(outcome.failureOrNull())
         }
     }
 
@@ -1649,29 +1629,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { finishDelete(RecordingDeleter.deleteCopies(appContext, left), left.toSet()) }
     }
 
-    /**
-     * "Choose folder" in the delete dialog (BabApps #557): a device copy was kept because its own folder could not be read. The
-     * picked folder's access is taken (the recordings folder setting is NOT changed: this is a re-grant, not a folder switch), then
-     * the pending-delete drain and the rescan finish what the user asked for. A copy that is still there afterwards is tried once
-     * more through the normal delete, so the dialog comes back with the truth (the wrong folder was picked, or it is still
-     * unreadable) instead of a silent no-op.
-     */
+    /** "Choose folder" in the delete dialog (BabApps #557): re-grants a folder a device copy was kept for; the work is [regrantDeleteFolderWork]. */
     fun regrantDeleteFolder(picked: Uri) {
         val kept = _deleteOutcome.value?.survivors.orEmpty()
         _deleteOutcome.value = null
         viewModelScope.launch {
-            val left = withContext(Dispatchers.IO) {
-                val granted = runCatching { appContext.takePersistableFolderPermission(picked) }
-                    .onFailure { AppLogger.w("CV:HomeViewModel", "The re-picked folder's access could not be kept: ${it.javaClass.simpleName}") }
-                    .isSuccess
-                if (granted) {
-                    runCatchingSuspend { com.baba.callvault.data.userdata.FolderHealth.refresh(appContext) }
-                    RecordingDeleter.drain(appContext)
-                    DeviceFolderRescan.run(appContext)
-                }
-                val dao = RecordingDatabase.get(appContext).recordingDao()
-                kept.map { it.uri }.filter { u -> runCatchingSuspend { dao.findByUri(u.toString()) }.getOrNull() != null }
-            }
+            val left = regrantDeleteFolderWork(appContext, picked, kept)
             if (left.isEmpty()) refresh() else {
                 _uiState.update { it.copy(deletingUris = it.deletingUris + left) }
                 finishDelete(RecordingDeleter.deleteCopies(appContext, left), left.toSet())
