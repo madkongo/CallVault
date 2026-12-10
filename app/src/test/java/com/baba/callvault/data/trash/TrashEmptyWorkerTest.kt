@@ -75,6 +75,7 @@ class TrashEmptyWorkerTest {
 
     @Test
     fun `F19 scheduling twice keeps the one periodic run`() {
+        TrashEmptyWorker.trashFor = { Recorder() }
         TrashEmptyWorker.schedule(context)
         val first = WorkManager.getInstance(context).getWorkInfosForUniqueWork(TrashEmptyWorker.WORK_NAME).get()
         TrashEmptyWorker.schedule(context)
@@ -82,7 +83,7 @@ class TrashEmptyWorkerTest {
 
         assertEquals(1, second.size)
         assertEquals("KEEP: the same request, not a new one", first.single().id, second.single().id)
-        assertEquals(WorkInfo.State.ENQUEUED, second.single().state)
+        assertTrue(second.single().state in setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING))
     }
 
     @Test

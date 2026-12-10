@@ -61,6 +61,7 @@ class TrashTestProvider : ContentProvider() {
         when (method) {
             "android:deleteDocument" -> {
                 deletes += id
+                onDelete?.invoke(id)
                 if (id in refuseDelete) throw SecurityException("refused")
                 files.remove(id)
             }
@@ -106,6 +107,8 @@ class TrashTestProvider : ContentProvider() {
         val noMoveRoots = mutableSetOf<String>()
         val deletes = mutableListOf<String>()
         val moves = mutableListOf<Pair<String, String>>()
+        /** Runs inside a delete call, before the document goes: a test acts "in the gap" between the empty's two locked steps. */
+        var onDelete: ((String) -> Unit)? = null
 
         fun parentOf(id: String): String? = id.substringBeforeLast('/', "").takeIf { it.isNotEmpty() }
 
@@ -115,7 +118,7 @@ class TrashTestProvider : ContentProvider() {
 
         fun reset() {
             files.clear(); dirs.clear(); dirs += listOf("dev", "drive"); failQuery.clear(); failChildren.clear(); refuseDelete.clear()
-            refuseMove.clear(); refuseCreate.clear(); noMoveRoots.clear(); deletes.clear(); moves.clear()
+            refuseMove.clear(); refuseCreate.clear(); noMoveRoots.clear(); deletes.clear(); moves.clear(); onDelete = null
             com.baba.callvault.system.storage.DocumentProbe.networkValidated = { true }
         }
     }

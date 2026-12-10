@@ -131,7 +131,7 @@ class RecordingTrashImplTest {
     @After
     fun tearDown(): Unit = runBlocking {
         unmockkAll()
-        context.contentResolver.persistedUriPermissions.forEach {
+        context.contentResolver.persistedUriPermissions.toList().forEach {
             context.contentResolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
         catalog.getAll().forEach { catalog.deleteByName(it.displayName) }
@@ -382,6 +382,21 @@ class RecordingTrashImplTest {
         assertNull(catalog.findByName(a)?.localUri)
         assertEquals("note for $a", tdb.noteDao().note(a)?.text)
         assertNull(entry())
+    }
+
+    @Test
+    fun `a name trashed again while the empty deletes is never removed early, nor its data`() = runBlocking {
+        trash.trash(listOf(item(a)))
+        val again = entry()!!.copy(trashedAt = now + day, state = TrashState.IN_TRASH)
+        p.onDelete = { id -> if (id == "drive/$a") runBlocking { store.put(again) } } // the gap: the delete lock is released here
+        mockkObject(TranscriptCascade)
+
+        val outcome = trash.deleteForever(listOf(key))
+
+        assertEquals(KeptReason.BUSY, outcome.kept[key])
+        assertEquals("the new trash's entry is untouched", again, entry())
+        coVerify(exactly = 0) { TranscriptCascade.deleteFor(any(), listOf(a), any()) }
+        assertEquals("note for $a", tdb.noteDao().note(a)?.text)
     }
 
     @Test

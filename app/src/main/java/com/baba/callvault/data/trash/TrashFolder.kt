@@ -10,14 +10,28 @@ package com.baba.callvault.data.trash
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.storage.DocumentProbe
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.TrashFileLines
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * PART A owns this file. The phone trash folder: `<device folder>/.CallVault trash/` with a `.nomedia` inside.
+ *
+ * Every move is DocumentsContract.moveDocument on the same provider: no second copy, no extra space. A provider that cannot move,
+ * refuses, or would land the file on a same-named one is [MoveResult.MarkInPlace]; never copy-then-delete (F4, F5). Every provider
+ * call is bounded ([DocumentProbe.bounded]); a timeout is [MoveResult.Unknown], and the caller's journal lets the drain find where
+ * the file ended up (F1, F2).
  */
 object TrashFolder {
 
     const val NAME = ".CallVault trash"
     const val NOMEDIA = ".nomedia"
+    private const val NOMEDIA_MIME = "application/octet-stream"
 
     /** Placement of a move: where the file now is, or why it stayed. */
     sealed interface MoveResult {
@@ -30,16 +44,72 @@ object TrashFolder {
 
     /**
      * The trash folder's document URI under [deviceTreeUri], creating it and its `.nomedia` when absent. Null when it cannot be
-     * made (read-only tree, full disk): the caller marks in place.
+     * made (read-only tree, full disk) or the tree cannot be listed (a second folder is never made beside one we could not see):
+     * the caller marks in place.
      */
-    suspend fun ensure(context: Context, deviceTreeUri: Uri): Uri? =
-        throw NotImplementedError("#539 part A: TrashFolder.ensure")
+    suspend fun ensure(context: Context, deviceTreeUri: Uri): Uri? = withContext(Dispatchers.IO) {
+        val root = TrashDocs.treeRoot(deviceTreeUri) ?: return@withContext null
+        val listed = TrashDocs.children(context, root) ?: return@withContext null.also { log(context, TrashFileLines.FOLDER_NOT_LISTED) }
+        val folder = listed.byName[NAME] ?: create(context, root, DocumentsContract.Document.MIME_TYPE_DIR, NAME) ?: return@withContext null
+        ensureNomedia(context, folder)
+        folder
+    }
+
+    /** The `.nomedia` is a courtesy to media apps (the dot-name already hides the folder): failing to make it never stops a trash. */
+    private fun ensureNomedia(context: Context, folder: Uri) {
+        val inside = TrashDocs.children(context, folder) ?: return
+        if (NOMEDIA !in inside.byName && create(context, folder, NOMEDIA_MIME, NOMEDIA) == null) log(context, TrashFileLines.NOMEDIA_NOT_MADE)
+    }
+
+    private fun create(context: Context, parent: Uri, mime: String, name: String): Uri? =
+        when (val r = DocumentProbe.bounded(context, parent.authority.orEmpty()) { DocumentsContract.createDocument(context.contentResolver, parent, mime, name) }) {
+            is DocumentProbe.Bounded.Value -> r.value ?: null.also { log(context, TrashFileLines.FOLDER_NOT_MADE) }
+            is DocumentProbe.Bounded.Failed -> null.also { failure(context, r.failure) }
+        }
 
     /** Moves [documentUri] from [parentUri] into [trashFolderUri]. Bounded (DocumentProbe's timeout); a timeout is [MoveResult.Unknown]. */
     suspend fun moveIn(context: Context, documentUri: Uri, parentUri: Uri, trashFolderUri: Uri): MoveResult =
-        throw NotImplementedError("#539 part A: TrashFolder.moveIn")
+        move(context, documentUri, parentUri, trashFolderUri)
 
     /** Moves [documentUri] back from [trashFolderUri] to [parentUri]. */
     suspend fun moveOut(context: Context, documentUri: Uri, trashFolderUri: Uri, parentUri: Uri): MoveResult =
-        throw NotImplementedError("#539 part A: TrashFolder.moveOut")
+        move(context, documentUri, trashFolderUri, parentUri)
+
+    private suspend fun move(context: Context, documentUri: Uri, from: Uri, to: Uri): MoveResult = withContext(Dispatchers.IO) {
+        val doc = when (val m = TrashDocs.meta(context, documentUri)) {
+            is TrashDocs.Meta.Present -> m
+            TrashDocs.Meta.Missing, TrashDocs.Meta.Unknown -> return@withContext MoveResult.Unknown
+        }
+        if (!doc.supportsMove || from.authority != to.authority) return@withContext MoveResult.MarkInPlace.also { log(context, TrashFileLines.MOVE_UNSUPPORTED) }
+        // A same-named file at the target would make the provider pick another name (or refuse): never land on, or beside, another file.
+        val target = TrashDocs.children(context, to) ?: return@withContext MoveResult.Unknown
+        if (doc.name == null || doc.name in target.byName) return@withContext MoveResult.MarkInPlace.also { log(context, TrashFileLines.MOVE_NAME_TAKEN) }
+        when (val r = DocumentProbe.bounded(context, documentUri.authority.orEmpty()) { DocumentsContract.moveDocument(context.contentResolver, documentUri, from, to) }) {
+            is DocumentProbe.Bounded.Value -> r.value?.let { MoveResult.Moved(it) } ?: MoveResult.MarkInPlace.also { log(context, TrashFileLines.MOVE_REFUSED) }
+            is DocumentProbe.Bounded.Failed -> failed(context, documentUri, r.failure)
+        }
+    }
+
+    /**
+     * A move that threw. moveDocument rethrows a provider's RuntimeException (targetSdk >= O): a refusal (SecurityException,
+     * UnsupportedOperationException, IllegalStateException, IllegalArgumentException) is [MoveResult.MarkInPlace] only while the
+     * document still answers PRESENT where it was; a FileNotFoundException, a timeout or any doubt is [MoveResult.Unknown] (the move
+     * may have happened; the journal and the drain decide).
+     */
+    private fun failed(context: Context, documentUri: Uri, e: Throwable?): MoveResult {
+        failure(context, e)
+        if (e !is RuntimeException) return MoveResult.Unknown
+        return if (TrashDocs.meta(context, documentUri) is TrashDocs.Meta.Present) MoveResult.MarkInPlace.also { log(context, TrashFileLines.MOVE_REFUSED) }
+        else MoveResult.Unknown
+    }
+
+    private fun log(context: Context, line: TrashFileLines) {
+        runCatching { CallEndLog.record(context, SafeLine.of(line)) }
+    }
+
+    private fun failure(context: Context, e: Throwable?) {
+        runCatching {
+            CallEndLog.record(context, if (e != null) SafeLine.of(TrashFileLines.PROVIDER_FAILED, Arg.cls(e)) else SafeLine.of(TrashFileLines.PROVIDER_NO_ANSWER))
+        }
+    }
 }
