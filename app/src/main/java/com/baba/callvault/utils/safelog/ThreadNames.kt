@@ -38,6 +38,7 @@ internal object ThreadNames {
         "cv-call-episodes",
         "cv-call-hold-read",
         "cv-callapp-device",
+        "cv-callwatch-adopt",
         "cv-callwatch-arm",
         "cv-callwatch-death",
         "cv-callwatch-rereg",

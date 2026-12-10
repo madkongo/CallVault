@@ -60,6 +60,8 @@ class CallWatch(
     private var episode: Episode? = null
     private var episodes = 0
     private var voipSeen = false
+    /** Called (under the core's lock) when a session enters ENDING, so the host polls once a second from now on. */
+    @Volatile var onEnding: () -> Unit = {}
     private val records = ArrayDeque<CallRecord>()
     private val skips = sortedMapOf<String, Int>()
     /** ENDED sessions waiting for adoption (slice 4), newest last; `discard` marks an app SKIP (§5.4). */
@@ -204,6 +206,7 @@ class CallWatch(
             ep.endRule = CarrierEndRule(env.elapsed(), ep.startAt, CarrierEndRule.Cause.IDLE)
             capture.note(id, mapOf("idle_at" to env.wall().toString()))
             log.add("CW_END ending=idle")
+            onEnding()
         }
     }
 
@@ -222,6 +225,7 @@ class CallWatch(
             if (now - ep.lastPushAt < CarrierEndRule.BACKSTOP_MS) return
             rule = CarrierEndRule(now, ep.startAt, CarrierEndRule.Cause.BACKSTOP).also { ep.endRule = it }
             log.add("CW_END ending=backstop")
+            onEnding()
         }
         // After a pushed IDLE the episode's own state is "down" (a later non-IDLE push cancels ENDING); after the backstop it is stale.
         val telephonyUp: Boolean? = if (rule.cause == CarrierEndRule.Cause.IDLE) false else null

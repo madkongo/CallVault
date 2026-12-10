@@ -39,7 +39,27 @@ object CallWatchDecisions {
                 gate.ask(svc) { s -> CallWatchSessions.live(s.callWatchSession())?.takeIf { it.state == CallWatchSessions.State.RECORDING }?.let { s.discardWatchSession(it.id) } }
             }
         }.onFailure { AppLogger.w(TAG, "call watch: the decision did not reach the recorder (${it.javaClass.simpleName})") }
+        adoptAfterCall(context.applicationContext, svc)
     }
+
+    /**
+     * §5.7: adoption also runs after a call while the app is alive (it gets no fresh binder then, so the connect-time run never comes): a
+     * few bounded tries after the decision, ending early once the recorder holds no watch session. Calls longer than the last try are
+     * adopted at the next app start or fresh binder.
+     */
+    private fun adoptAfterCall(context: Context, svc: com.baba.callvault.server.IRecorderService) {
+        Thread({
+            for (at in ADOPT_AFTER_MS) {
+                runCatching { Thread.sleep(at) }.onFailure { return@Thread }
+                val left = runCatching { CallWatchGate.forService(context, svc).ask(svc) { CallWatchSessions.parse(it.callWatchSession()) } }.getOrNull() ?: return@Thread
+                if (left.isEmpty()) return@Thread
+                CallWatchAdoption.run(context, svc)
+            }
+        }, "cv-callwatch-adopt").apply { isDaemon = true; start() }
+    }
+
+    /** Gaps between the tries: 1 min, then 3, 10 and 30 min (a live session's end needs 35 s of quiet after its IDLE). */
+    private val ADOPT_AFTER_MS = longArrayOf(60_000L, 180_000L, 600_000L, 1_800_000L)
 
     private const val TAG = "CV:CallWatch"
 }

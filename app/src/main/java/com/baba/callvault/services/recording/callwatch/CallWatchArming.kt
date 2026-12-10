@@ -130,7 +130,10 @@ object CallWatchSpares {
     /** Opens (creating when missing) [COUNT] spares; the caller closes every fd after the call. */
     fun open(context: Context): List<ParcelFileDescriptor> {
         val d = dir(context).apply { mkdirs() }
-        val ids = d.listFiles().orEmpty().map { it.name.substringBefore('.') }.distinct().sorted().take(COUNT).toMutableList()
+        // Only a spare with no audio is handed out again: one with audio is a recording not adopted yet (an earlier recorder's), kept
+        // for adoption or rescue and never written over.
+        val ids = d.listFiles().orEmpty().map { it.name.substringBefore('.') }.distinct().sorted()
+            .filter { File(d, "$it.audio").length() == 0L }.take(COUNT).toMutableList()
         while (ids.size < COUNT) ids += java.lang.Long.toHexString(java.security.SecureRandom().nextLong())
         val out = mutableListOf<ParcelFileDescriptor>()
         try {

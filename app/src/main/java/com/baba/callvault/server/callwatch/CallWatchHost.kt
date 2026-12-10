@@ -50,6 +50,8 @@ class CallWatchHost(
             val p = policyNow ?: return WatchCapture.Claim.FAILED
             val spare = spares.take(sessionId) ?: return WatchCapture.Claim.NO_SPARE
             if (recorderBusy()) { spares.giveBack(spare); return WatchCapture.Claim.APP_OWNS }
+            // A capture always starts on an empty file: never a tail of older bytes past the new end.
+            runCatching { java.io.FileOutputStream(spare.audio.fileDescriptor).channel.truncate(0) }
             val out = runCatching { spare.audio.dup() }.getOrNull()
             val journal = runCatching { spare.journal.dup() }.getOrNull()
             val started = if (out != null && journal != null) runCatching { startCapture(p.source, p.codec, p.bitRate, out, journal) }.getOrNull() else null
@@ -73,6 +75,11 @@ class CallWatchHost(
     private val core = CallWatch(env, { CallWatchSupport.cell(mode, sdk) }, log, capture, { spares.nextId() ?: "0" })
     private val audio by lazy { CarrierSignals() }
     @Volatile private var ticker: Thread? = null
+
+    init {
+        // The ticker sleeps a minute while a session records; ENDING must be polled every second from its start (35 s quiet rule).
+        core.onEnding = { ticker?.interrupt() }
+    }
 
     /** One thread while a session lives: once a second while ENDING, every [RECORDING_TICK_MS] while it records (backstop and 4 h cap). */
     private fun startTicker() {

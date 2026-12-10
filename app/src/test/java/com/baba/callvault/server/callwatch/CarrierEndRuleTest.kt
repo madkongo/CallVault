@@ -37,7 +37,7 @@ class CarrierEndRuleTest {
         val r = CarrierEndRule(0, 0, Cause.IDLE)
         val (at, _) = run(r, 0, 200_000) { t -> Poll(t, false, false, null) }!!
         assertEquals(35_000L, at)
-        assertTrue(r.nullsField().contains("telecom:36"))
+        assertTrue(r.nullsField().contains("telecom_nulls=36"))
     }
 
     @Test fun `N-H2 - all signals unreadable stops at 120 s (cap_unreadable), backstop the same`() {

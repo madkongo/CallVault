@@ -49,7 +49,7 @@ class CarrierEndRule(private val enteredAt: Long, private val startedAt: Long, v
 
     private fun quietS(now: Long) = quietSince?.let { (now - it) / 1_000 } ?: 0
 
-    fun nullsField(): String = listOf("tel", "mode", "telecom").mapIndexed { i, n -> "$n:${nulls[i]}" }.joinToString(",")
+    fun nullsField(): String = listOf("phone", "mode", "telecom").mapIndexed { i, n -> "${n}_nulls=${nulls[i]}" }.joinToString(" ")
 
     companion object {
         /** The orphan stop's own quiet rule (OrphanSelfStop.QUIET_MS). */
