@@ -74,11 +74,9 @@ import com.baba.callvault.data.trash.DeleteDefault
 import com.baba.callvault.data.trash.TrashKey
 import com.baba.callvault.data.trash.TrashSettings
 import com.baba.callvault.data.trash.key
-import com.baba.callvault.ui.common.BidiText
 import com.baba.callvault.ui.common.CvScaffold
 import com.baba.callvault.ui.common.M3DropdownField
 import com.baba.callvault.ui.common.OptionItem
-import com.baba.callvault.ui.common.RecordingLabel
 import com.baba.callvault.ui.theme.LocalCvBrand
 import com.baba.callvault.ui.viewmodels.TrashViewModel
 
@@ -145,10 +143,14 @@ fun TrashScreen(onBack: () -> Unit) {
                         Icon(Icons.Filled.DeleteForever, contentDescription = stringResource(R.string.trash_row_delete_forever), tint = red)
                     }
                 } else {
+                    // Disabled, and visibly so (never red), when there is nothing to empty: the disabled colour is stated, not left to M3.
                     TextButton(
-                        enabled = state.entries.isNotEmpty() && !state.busy,
+                        enabled = TrashUi.canEmpty(state.loaded, state.loadFailed, state.busy, state.entries),
                         onClick = { confirmEmpty = true },
-                        colors = ButtonDefaults.textButtonColors(contentColor = red),
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = red,
+                            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA),
+                        ),
                     ) { Text(stringResource(R.string.trash_empty_action)) }
                 }
             },
@@ -254,6 +256,7 @@ private fun TrashList(
                 val key = entry.key()
                 TrashRow(
                     entry = entry,
+                    title = TrashUi.titleOf(entry, state.labels),
                     rowState = TrashUi.rowState(entry, state.kept[key]),
                     busy = state.busy,
                     isSelected = key in selected,
@@ -296,6 +299,7 @@ private fun TrashHeader(state: TrashViewModel.State) {
 @Composable
 private fun TrashRow(
     entry: TrashEntry,
+    title: String,
     rowState: TrashUi.RowState,
     busy: Boolean,
     isSelected: Boolean,
@@ -306,7 +310,6 @@ private fun TrashRow(
 ) {
     val context = LocalContext.current
     val brand = LocalCvBrand.current
-    val title = entry.label?.takeIf { it.isNotBlank() }?.let(BidiText::isolate) ?: RecordingLabel.forName(entry.displayName)
     val kindLine = when (entry.kind) {
         TrashKind.TRANSCRIPT -> stringResource(R.string.trash_row_kind_transcript)
         TrashKind.SUMMARY -> stringResource(R.string.trash_row_kind_summary)
@@ -319,7 +322,7 @@ private fun TrashRow(
     val details = listOfNotNull(
         kindLine,
         deletedOn,
-        entry.durationMs?.takeIf { it > 0 }?.let { DateUtils.formatElapsedTime(it / 1000) },
+        TrashUi.durationText(entry.durationMs),
         entry.bytes.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) },
     ).joinToString(" · ")
     val stateLine = when (rowState) {
@@ -515,6 +518,9 @@ internal fun noticeText(context: android.content.Context, notice: TrashUi.Notice
         TrashUi.Note.KEPT_BUSY -> context.getString(R.string.trash_kept_busy)
         TrashUi.Note.KEPT_FAILED -> context.getString(R.string.trash_kept_failed)
         TrashUi.Note.ACTION_FAILED -> context.getString(R.string.trash_action_failed)
+        TrashUi.Note.ACTION_PARTIAL -> context.getString(R.string.trash_action_partial)
+        TrashUi.Note.KEPT_FINISHING -> context.getString(R.string.trash_kept_finishing)
+        TrashUi.Note.FILES_GONE -> context.getString(R.string.trash_restore_files_gone)
     }
 }
 
@@ -533,3 +539,6 @@ private fun decodeKey(code: String): TrashKey? {
 @Composable
 private fun forgetMessage(kinds: Set<TrashKind>, count: Int, withTexts: Int, plain: Int): String =
     pluralStringResource(if (TrashUi.forgetWords(kinds) == TrashUi.ForgetWords.WITH_TEXTS) withTexts else plain, count)
+
+/** Material's disabled-content alpha, stated here so the disabled "Empty trash" never keeps its red. */
+private const val DISABLED_ALPHA = 0.38f

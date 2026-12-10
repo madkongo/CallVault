@@ -1343,6 +1343,25 @@
         <item quantity="many">تحتفظ به سلة المحذوفات لمدة %1$d يومًا. يمكنك استعادته حتى ذلك الحين.</item>
         <item quantity="other">تحتفظ به سلة المحذوفات لمدة %1$d يوم. يمكنك استعادته حتى ذلك الحين.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="zero">يُحتفظ بها %1$d يوم. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="one">يُحتفظ بها %1$d يوم. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="two">يُحتفظ بها %1$d يومان. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="few">يُحتفظ بها %1$d أيام. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="many">يُحتفظ بها %1$d يومًا. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="other">يُحتفظ بها %1$d يوم. يمكنك استعادتها حتى ذلك الحين.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="zero">تحتفظ بها سلة المحذوفات لمدة %1$d يوم. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="one">تحتفظ بها سلة المحذوفات لمدة %1$d يوم. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="two">تحتفظ بها سلة المحذوفات لمدة %1$d يومان. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="few">تحتفظ بها سلة المحذوفات لمدة %1$d أيام. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="many">تحتفظ بها سلة المحذوفات لمدة %1$d يومًا. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="other">تحتفظ بها سلة المحذوفات لمدة %1$d يوم. يمكنك استعادتها حتى ذلك الحين.</item>
+    </plurals>
+    <string name="trash_kept_finishing">حُذفت ملفاته. يُزال الباقي في الخلفية.</string>
+    <string name="trash_restore_files_gone">ملفات التسجيل لم تعد موجودة، فلا يوجد ما يُستعاد. يبقى في سلة المحذوفات.</string>
+    <string name="trash_action_partial">توقف ذلك في منتصفه. ربما اكتمل بعض العناصر؛ تُظهر القائمة ما تبقى.</string>
     <string name="trash_snack_moved_one">نُقل إلى سلة المحذوفات</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="zero">نُقلت %1$d مكالمة إلى سلة المحذوفات</item>

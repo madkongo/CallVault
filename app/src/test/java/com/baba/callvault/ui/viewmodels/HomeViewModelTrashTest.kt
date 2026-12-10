@@ -150,6 +150,8 @@ class HomeViewModelTrashTest {
 
         until { trash.restoreCalls.isNotEmpty() }
         assertTrue(copyDeletes.isEmpty() && wholeDeletes.isEmpty())
+        // Review M1: the snackbar is gone by now; the user is told the call is still in the trash.
+        until { org.robolectric.shadows.ShadowToast.getTextOfLatestToast() == app.getString(com.baba.callvault.R.string.trash_undo_failed) }
     }
 
     @Test

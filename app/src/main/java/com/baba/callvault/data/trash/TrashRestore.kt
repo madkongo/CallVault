@@ -56,6 +56,14 @@ internal class TrashRestore(private val context: Context, private val store: Tra
         val driveMeta = drive?.let { TrashDocs.meta(context, it) }
         if (localMeta == TrashDocs.Meta.Unknown) return unreachableOrUnknown(local)
         if (driveMeta == TrashDocs.Meta.Unknown) return unreachableOrUnknown(drive)
+        // Review M2: no phone copy and no Drive copy left (the low-space step took the only phone copy, or it went outside the app),
+        // and no library row to put anything back on: there is no call to restore. Said so, and the entry stays in the trash (a
+        // RESTORING one goes back to IN_TRASH, so the drain does not try again forever).
+        if (existing == null && localMeta.isGoneOrNone() && driveMeta.isGoneOrNone()) {
+            if (e.state == TrashState.RESTORING) runCatchingSuspend { store.setState(key, TrashState.IN_TRASH, clock()) }
+                .onFailure { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))) }
+            return RestoreResult.FilesGone
+        }
         if (e.state != TrashState.RESTORING && !runCatchingSuspend { store.setState(key, TrashState.RESTORING, clock()) }.getOrDefault(false)) return RestoreResult.NotInTrash
         val back = when (val r = moveBack(e, localMeta, listings)) {
             is Back.Ok -> r.entry
@@ -116,14 +124,20 @@ internal class TrashRestore(private val context: Context, private val store: Tra
                 TrashListings.Where.Gone, TrashListings.Where.Unknown -> return Back.Stop(RestoreResult.Unknown, keepJournal = true)
             }
         }
+        var left = 0
         val sidecars = e.sidecarList().map { raw ->
             when (val r = TrashFolder.moveOut(context, Uri.parse(raw), folder, parent, listings)) {
                 is TrashFolder.MoveResult.Moved -> r.newUri.toString()
-                else -> raw // one that stayed in the trash folder (or was never moved) is left where it is
+                // Review M3: one that stayed in the trash folder is counted; the drain moves it back once its call is in the library
+                // (TrashDrain.adoptOrphans), and never adopts it as an entry of its own that the timer would empty.
+                else -> raw.also { if (TrashDocs.meta(context, Uri.parse(raw)) is TrashDocs.Meta.Present) left++ }
             }
         }
+        if (left > 0) log.line(SafeLine.of(TrashFileLines.SIDECARS_LEFT_ON_RESTORE, Arg.count(left)))
         return Back.Ok(e.copy(localPlacement = LocalPlacement.MARKED, origLocalUri = newUri.toString(), trashLocalUri = null, sidecarUris = TrashEntry.joinSidecars(sidecars)))
     }
+
+    private fun TrashDocs.Meta?.isGoneOrNone() = this == null || this == TrashDocs.Meta.Missing
 
     /** The row to write: the kept one with its phone copy back (U9, rollback), or the saved one with the copies that are still there. */
     private fun rowFor(e: TrashEntry, existing: RecordingEntry?, driveHere: Boolean): RecordingEntry? {
@@ -163,6 +177,7 @@ internal class TrashRestore(private val context: Context, private val store: Tra
             RestoreResult.FolderUnreachable -> TrashOp.FOLDER_UNREACHABLE
             RestoreResult.Unknown -> TrashOp.UNKNOWN
             RestoreResult.NotInTrash -> TrashOp.NOT_IN_TRASH
+            RestoreResult.FilesGone -> TrashOp.FILES_GONE
         }
     }
 }

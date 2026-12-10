@@ -47,7 +47,11 @@ class RouteFakeTrash : RecordingTrash {
         return outcome
     }
 
+    /** Review M4: journals each name's entry (as part A does before the catalog drop), THEN throws [throwOnTrash]. */
+    var journalBeforeThrow = false
+
     override suspend fun trash(items: List<RecordingItem>, stillWanted: (() -> Boolean)?): TrashOutcome {
+        if (journalBeforeThrow) items.forEach { keys += TrashKey(it.displayName, com.baba.callvault.data.transcripts.db.TrashKind.RECORDING, ++clock) }
         throwOnTrash?.let { throw it }
         if (stillWanted != null && !stillWanted()) return TrashOutcome.NOT_WANTED
         val names = items.map { it.displayName }

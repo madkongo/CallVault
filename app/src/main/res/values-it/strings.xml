@@ -1255,6 +1255,19 @@
         <item quantity="many">Il cestino lo conserva per %1$d giorni. Puoi ripristinarlo fino ad allora.</item>
         <item quantity="other">Il cestino lo conserva per %1$d giorni. Puoi ripristinarlo fino ad allora.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">Conservati %1$d giorno. Puoi ripristinarli fino ad allora.</item>
+        <item quantity="many">Conservati %1$d giorni. Puoi ripristinarli fino ad allora.</item>
+        <item quantity="other">Conservati %1$d giorni. Puoi ripristinarli fino ad allora.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">Il cestino li conserva per %1$d giorno. Puoi ripristinarli fino ad allora.</item>
+        <item quantity="many">Il cestino li conserva per %1$d giorni. Puoi ripristinarli fino ad allora.</item>
+        <item quantity="other">Il cestino li conserva per %1$d giorni. Puoi ripristinarli fino ad allora.</item>
+    </plurals>
+    <string name="trash_kept_finishing">I suoi file sono stati eliminati. Il resto viene rimosso in background.</string>
+    <string name="trash_restore_files_gone">I file della registrazione non esistono più, quindi non c\'è nulla da ripristinare. Resta nel cestino.</string>
+    <string name="trash_action_partial">L\'operazione si è fermata a metà. Alcuni elementi potrebbero essere già fatti; l\'elenco mostra ciò che resta.</string>
     <string name="trash_snack_moved_one">Spostato nel cestino</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d chiamata spostata nel cestino</item>

@@ -1254,6 +1254,19 @@
         <item quantity="many">La papelera lo conserva %1$d días. Puedes restaurarlo hasta entonces.</item>
         <item quantity="other">La papelera lo conserva %1$d días. Puedes restaurarlo hasta entonces.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">Se conservan %1$d día. Puedes restaurarlos hasta entonces.</item>
+        <item quantity="many">Se conservan %1$d días. Puedes restaurarlos hasta entonces.</item>
+        <item quantity="other">Se conservan %1$d días. Puedes restaurarlos hasta entonces.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">La papelera los conserva %1$d día. Puedes restaurarlos hasta entonces.</item>
+        <item quantity="many">La papelera los conserva %1$d días. Puedes restaurarlos hasta entonces.</item>
+        <item quantity="other">La papelera los conserva %1$d días. Puedes restaurarlos hasta entonces.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Sus archivos se han eliminado. El resto se quita en segundo plano.</string>
+    <string name="trash_restore_files_gone">Sus archivos de grabación ya no existen, así que no hay nada que restaurar. Sigue en la papelera.</string>
+    <string name="trash_action_partial">Se detuvo a medias. Puede que algunos elementos ya estén hechos; la lista muestra lo que queda.</string>
     <string name="trash_snack_moved_one">Movido a la papelera</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d llamada movida a la papelera</item>

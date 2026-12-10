@@ -1295,6 +1295,21 @@
         <item quantity="many">Kosz przechowuje to przez %1$d dni. Do tego czasu możesz to przywrócić.</item>
         <item quantity="other">Kosz przechowuje to przez %1$d dnia. Do tego czasu możesz to przywrócić.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">Przechowywane %1$d dzień. Do tego czasu możesz je przywrócić.</item>
+        <item quantity="few">Przechowywane %1$d dni. Do tego czasu możesz je przywrócić.</item>
+        <item quantity="many">Przechowywane %1$d dni. Do tego czasu możesz je przywrócić.</item>
+        <item quantity="other">Przechowywane %1$d dnia. Do tego czasu możesz je przywrócić.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">Kosz przechowuje je przez %1$d dzień. Do tego czasu możesz je przywrócić.</item>
+        <item quantity="few">Kosz przechowuje je przez %1$d dni. Do tego czasu możesz je przywrócić.</item>
+        <item quantity="many">Kosz przechowuje je przez %1$d dni. Do tego czasu możesz je przywrócić.</item>
+        <item quantity="other">Kosz przechowuje je przez %1$d dnia. Do tego czasu możesz je przywrócić.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Jego pliki zostały usunięte. Reszta jest usuwana w tle.</string>
+    <string name="trash_restore_files_gone">Pliki nagrania już nie istnieją, więc nie ma czego przywrócić. Zostaje w koszu.</string>
+    <string name="trash_action_partial">Działanie zatrzymało się w połowie. Niektóre elementy mogą być już gotowe; lista pokazuje, co zostało.</string>
     <string name="trash_snack_moved_one">Przeniesiono do kosza</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d rozmowę przeniesiono do kosza</item>

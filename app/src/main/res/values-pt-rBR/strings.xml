@@ -1257,6 +1257,19 @@
         <item quantity="many">A lixeira mantém por %1$d dias. Você pode restaurar até lá.</item>
         <item quantity="other">A lixeira mantém por %1$d dias. Você pode restaurar até lá.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">Mantidos por %1$d dia. Você pode restaurá-los até lá.</item>
+        <item quantity="many">Mantidos por %1$d dias. Você pode restaurá-los até lá.</item>
+        <item quantity="other">Mantidos por %1$d dias. Você pode restaurá-los até lá.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">A lixeira os mantém por %1$d dia. Você pode restaurá-los até lá.</item>
+        <item quantity="many">A lixeira os mantém por %1$d dias. Você pode restaurá-los até lá.</item>
+        <item quantity="other">A lixeira os mantém por %1$d dias. Você pode restaurá-los até lá.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Os arquivos foram excluídos. O restante é removido em segundo plano.</string>
+    <string name="trash_restore_files_gone">Os arquivos da gravação não existem mais, então não há nada para restaurar. Ele continua na lixeira.</string>
+    <string name="trash_action_partial">A ação parou no meio. Alguns itens talvez já estejam prontos; a lista mostra o que resta.</string>
     <string name="trash_snack_moved_one">Movido para a lixeira</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d chamada movida para a lixeira</item>

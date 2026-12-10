@@ -49,7 +49,8 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
 
     private sealed interface Plan {
         data class Keep(val reason: KeptReason) : Plan
-        data class Act(val entry: TrashEntry, val uris: List<Uri>, val giveBack: Boolean) : Plan
+        /** [fileLeft]: F9, the user's own tap on a copy in a folder the app no longer reaches; the file stays there (review M8). */
+        data class Act(val entry: TrashEntry, val uris: List<Uri>, val giveBack: Boolean, val fileLeft: Boolean = false) : Plan
     }
 
     /** The phone copy, read under the bound. [Here] carries where it is now ([entry] points there). */
@@ -124,6 +125,7 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
         // The phone copy: gone, here and still the file that was trashed, or unknown (F9: unreachable only matters when it is unknown).
         val local = e.currentLocalUri()?.let(Uri::parse)
         var planned = e
+        var fileLeft = false
         if (local != null) {
             when (val c = localCopy(e, local, listings)) {
                 Copy.Gone -> Unit
@@ -132,7 +134,7 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
                 Copy.Unknown -> when {
                     TrashDocs.holdsGrant(context, local) -> return Plan.Keep(KeptReason.UNKNOWN)
                     automatic -> return Plan.Keep(KeptReason.FOLDER_UNREACHABLE)
-                    else -> Unit // F9, the user's own Delete permanently: the data goes, the file stays in the old folder
+                    else -> fileLeft = true // F9, the user's own Delete permanently: the data goes, the file stays in the old folder
                 }
             }
         }
@@ -165,7 +167,7 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
         }
         // Read back: the EMPTYING mark must be on the entry that was planned, not on one written again under the same key meanwhile.
         if (!stillOurs(planned)) return Plan.Keep(KeptReason.BUSY)
-        return Plan.Act(planned, uris, giveBack)
+        return Plan.Act(planned, uris, giveBack, fileLeft)
     }
 
     /**
@@ -201,22 +203,33 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
         }
         if (act.giveBack) return giveBack(e)
         // Every copy is gone. The data goes only when no catalog row holds the name (a partial trash, U9, kept the Drive copy listed).
+        // From here on the files are gone: a failed step keeps the entry EMPTYING (the call stays hidden, the drain runs the rest
+        // again) and is told as FINISHING, never as "nothing changed" (review H1).
         val row = runCatchingSuspend { catalog().findByName(e.displayName) }.getOrElse {
             log.line(SafeLine.of(TrashFileLines.CATALOG_FAILED, Arg.cls(it)))
-            return KeptReason.FAILED // stays EMPTYING: the drain finishes the cascade
+            return KeptReason.FINISHING // stays EMPTYING: the drain finishes the cascade
         }
         // A later trash of the same name (its own trashedAt, its own entry) still needs the name's data: the cascade waits for the last.
         val laterTrash = runCatchingSuspend { store.entriesFor(e.displayName) }.getOrElse {
             log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it)))
-            return KeptReason.FAILED // stays EMPTYING: the drain finishes it
+            return KeptReason.FINISHING // stays EMPTYING: the drain finishes it
         }.any { it.kind == TrashKind.RECORDING && it.trashedAt != e.trashedAt }
         // An entry that hides nothing (a partial trash, an adopted orphan) never takes the name's data: that data is in the library.
         if (row == null && !laterTrash && e.hidesName) {
-            TranscriptCascade.deleteFor(context, listOf(e.displayName), CascadeReason.USER_DELETE)
+            // Review H1: a step of the cascade that failed (a busy or locked transcripts.db) leaves the transcript, notes or summary of
+            // a call deleted for good. The entry, which hides the name, stays EMPTYING and the drain runs the cascade again.
+            if (!TranscriptCascade.deleteFor(context, listOf(e.displayName), CascadeReason.USER_DELETE)) {
+                log.line(SafeLine.of(TrashFileLines.CASCADE_FAILED))
+                return KeptReason.FINISHING
+            }
+            // Review M6: a Drive document of this call that landed untracked (an upload while the trash was unreadable) must not be
+            // seeded back as a new call once the name is free.
+            TrashTombstones.record(context, e.displayName, clock())?.let { log.line(SafeLine.of(TrashFileLines.TOMBSTONE_FAILED, Arg.cls(it))) }
             cascaded += e.displayName
             log.line(SafeLine.of(TrashFileLines.CASCADE_DONE, Arg.count(1)))
         }
-        runCatchingSuspend { store.remove(key) }.getOrElse { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))); return KeptReason.FAILED }
+        runCatchingSuspend { store.remove(key) }.getOrElse { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))); return KeptReason.FINISHING }
+        if (act.fileLeft) log.line(SafeLine.of(TrashFileLines.EMPTY_FILE_LEFT))
         return null
     }
 

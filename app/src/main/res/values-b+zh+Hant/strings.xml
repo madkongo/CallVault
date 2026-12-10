@@ -1177,6 +1177,15 @@
     <plurals name="trash_confirm_message">
         <item quantity="other">垃圾桶會將其保留 %1$d 天。在此之前你可以還原它。</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="other">保留 %1$d 天。在此之前你可以還原它們。</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="other">垃圾桶會將它們保留 %1$d 天。在此之前你可以還原它們。</item>
+    </plurals>
+    <string name="trash_kept_finishing">它的檔案已刪除。其餘部分會在背景中移除。</string>
+    <string name="trash_restore_files_gone">它的錄音檔案已不存在，因此沒有可還原的內容。它會留在垃圾桶中。</string>
+    <string name="trash_action_partial">操作中途停止。部分項目可能已完成；清單會顯示剩下的項目。</string>
     <string name="trash_snack_moved_one">已移至垃圾桶</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="other">已將 %1$d 通通話移至垃圾桶</item>

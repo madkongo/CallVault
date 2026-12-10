@@ -338,4 +338,31 @@ class TrashDeleteRouterTest {
             cancelCopy = { _, _ -> false }, withdrawHeld = { _, _ -> 0 }, recordingKeys = { _, n -> trash.keysOf(n) },
         )
     }
+
+    // ---- review fixes (rv-trash-integrated-sf M4, M5)
+
+    @Test
+    fun `M4 a trash that throws after journalling the call reports it trashed, with its Undo key, and says so always-on`() = runBlocking {
+        trash.journalBeforeThrow = true
+        trash.throwOnTrash = IllegalStateException("database locked")
+
+        val routed = TrashDeleteRouter.deleteWhole(context, listOf(item), DeleteChoice.TRASH) as TrashDeleteRouter.Routed.Trashed
+
+        assertEquals("the drain finishes it: told as trashed, never as failed", listOf(name), routed.outcome.trashed)
+        assertFalse(routed.outcome.failed)
+        assertEquals("its Undo restores that half-done entry", trash.keysOf(name), routed.created)
+        assertTrue("its queued upload is cancelled like any trashed call", name in cancelled)
+        assertTrue(com.baba.callvault.system.storage.DriveCopyJournal.readForReport(context).orEmpty().contains("were left half-done"))
+    }
+
+    @Test
+    fun `M5 an upload cancel that throws is said always-on and does not stop the rest`() = runBlocking {
+        TrashDeleteRouter.seams = TrashDeleteRouter.Seams(settings = { settings }, trash = { trash }, withdrawHeld = { _, n -> n.size },
+            recordingKeys = { _, n -> trash.keysOf(n) }, cancelCopy = { _, _ -> error("work manager down") })
+
+        val routed = TrashDeleteRouter.deleteWhole(context, listOf(item), DeleteChoice.TRASH) as TrashDeleteRouter.Routed.Trashed
+
+        assertEquals(listOf(name), routed.outcome.trashed)
+        assertTrue(com.baba.callvault.system.storage.DriveCopyJournal.readForReport(context).orEmpty().contains("queued upload cancel(s)"))
+    }
 }

@@ -1333,6 +1333,17 @@
         <item quantity="one">Çöp kutusu bunu %1$d gün saklar. O zamana kadar geri yükleyebilirsiniz.</item>
         <item quantity="other">Çöp kutusu bunu %1$d gün saklar. O zamana kadar geri yükleyebilirsiniz.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">%1$d gün saklanır. O zamana kadar onları geri yükleyebilirsiniz.</item>
+        <item quantity="other">%1$d gün saklanır. O zamana kadar onları geri yükleyebilirsiniz.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">Çöp kutusu bunları %1$d gün saklar. O zamana kadar onları geri yükleyebilirsiniz.</item>
+        <item quantity="other">Çöp kutusu bunları %1$d gün saklar. O zamana kadar onları geri yükleyebilirsiniz.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Dosyaları silindi. Geri kalanı arka planda kaldırılıyor.</string>
+    <string name="trash_restore_files_gone">Kayıt dosyaları artık yok, bu yüzden geri yüklenecek bir şey yok. Çöp kutusunda kalır.</string>
+    <string name="trash_action_partial">İşlem yarıda durdu. Bazı öğeler zaten tamamlanmış olabilir; liste kalanları gösterir.</string>
     <string name="trash_snack_moved_one">Çöp kutusuna taşındı</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d arama çöp kutusuna taşındı</item>

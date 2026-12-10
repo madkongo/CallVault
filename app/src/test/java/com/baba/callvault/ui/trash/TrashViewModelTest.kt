@@ -126,15 +126,15 @@ class TrashViewModelTest {
     }
 
     @Test
-    fun `an act that throws is told as nothing changed and frees the screen`() {
+    fun `an act that throws is told as stopped partway, never as nothing changed, and frees the screen (review M7)`() {
         trash.throwOnAct = IllegalStateException("provider")
         val vm = model()
         vm.restore(listOf(a))
-        assertEquals(listOf(Notice(Note.ACTION_FAILED, 1)), vm.state.value.notices)
+        assertEquals(listOf(Notice(Note.ACTION_PARTIAL, 1)), vm.state.value.notices)
         assertFalse(vm.state.value.busy)
         vm.noticesShown()
         vm.emptyAll()
-        assertEquals(listOf(Notice(Note.ACTION_FAILED, 1)), vm.state.value.notices)
+        assertEquals(listOf(Notice(Note.ACTION_PARTIAL, 1)), vm.state.value.notices)
     }
 
     @Test

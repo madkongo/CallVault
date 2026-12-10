@@ -74,7 +74,7 @@ object TrashDeleteRouter {
         if (choice == DeleteChoice.PERMANENT) return@offMain Routed.Deleted(seams.deleteWhole(context, items, stillWanted))
         if (items.isEmpty()) return@offMain Routed.Trashed(TrashOutcome.NOTHING)
         val names = items.map { it.displayName }.distinct()
-        val (outcome, created) = keepingNewKeys(context, names) { trashSafely(context) { it.trash(items, stillWanted) } }
+        val (outcome, created) = keepingNewKeys(context, names) { trashSafely(context, names) { it.trash(items, stillWanted) } }
         afterTrash(context, Path.LIBRARY, outcome)
         withdrawHeld(context, outcome.trashed)
         return@offMain Routed.Trashed(outcome, created)
@@ -102,7 +102,7 @@ object TrashDeleteRouter {
         if (unnamed.isNotEmpty()) record(context, SafeLine.of(TrashRouteLines.RETRY_NAME_UNKNOWN, Arg.count(unnamed.size)))
         var merged = TrashOutcome(emptyList(), emptyList(), unnamed.map { keptUnknown(context, it) }, failed = false)
         val (outcome, created) = keepingNewKeys(context, byName.keys.toList()) {
-            for ((name, uris) in byName) merged = merged.plus(trashSafely(context) { it.trashCopies(name, uris, hidesName = true, stillWanted = null) })
+            for ((name, uris) in byName) merged = merged.plus(trashSafely(context, listOf(name)) { it.trashCopies(name, uris, hidesName = true, stillWanted = null) })
             merged
         }
         afterTrash(context, Path.RETRY, outcome)
@@ -121,7 +121,7 @@ object TrashDeleteRouter {
         val choice = afterCallChoice(context)
         logRouted(context, Path.AFTER_CALL, choice, 1)
         if (choice == DeleteChoice.PERMANENT) return@offMain Explicit(seams.deleteByName(context, item, stillWanted))
-        val (outcome, created) = keepingNewKeys(context, listOf(item.displayName)) { trashSafely(context) { it.trash(listOf(item), stillWanted) } }
+        val (outcome, created) = keepingNewKeys(context, listOf(item.displayName)) { trashSafely(context, listOf(item.displayName)) { it.trash(listOf(item), stillWanted) } }
         afterTrash(context, Path.AFTER_CALL, outcome)
         return@offMain Explicit(item.displayName in outcome.trashed, created)
     }
@@ -137,7 +137,7 @@ object TrashDeleteRouter {
         logRouted(context, Path.TIMEOUT, if (toTrash) DeleteChoice.TRASH else DeleteChoice.PERMANENT, 1)
         if (!toTrash) return@offMain Routed.Deleted(timeoutDeletes(context, uris, stillWanted))
         record(context, SafeLine.of(TrashRouteLines.TIMEOUT_TRASH, Arg.count(uris.size), Arg.flag(hidesName)))
-        val outcome = trashSafely(context) { it.trashCopies(displayName, uris, hidesName, stillWanted) }
+        val outcome = trashSafely(context, listOf(displayName)) { it.trashCopies(displayName, uris, hidesName, stillWanted) }
         afterTrash(context, Path.TIMEOUT, outcome)
         return@offMain Routed.Trashed(outcome)
     }
@@ -201,12 +201,23 @@ object TrashDeleteRouter {
             null
         }
 
-    /** A trash call that throws (or any failure of the trash itself) is a failed outcome: nothing is claimed, nothing more is done. */
-    private suspend fun trashSafely(context: Context, act: suspend (RecordingTrash) -> TrashOutcome): TrashOutcome =
-        runCatchingSuspend { act(seams.trash(context)) }.getOrElse {
-            AppLogger.w(TAG, "The trash failed: ${it.javaClass.simpleName}")
-            TrashOutcome(emptyList(), emptyList(), emptyList(), failed = true)
+    /**
+     * A trash call that throws is told by what it left (review M4). The trash journals each call MOVING before it drops the catalog
+     * row, so a throw can come after a name was already hidden: the entries of [names] made since the act started are read back.
+     * Those names count as trashed (the drain finishes a MOVING entry, and an Undo restores it); the others failed. When the read-back
+     * fails too, nothing is claimed: failed, and said always-on.
+     */
+    private suspend fun trashSafely(context: Context, names: List<String>, act: suspend (RecordingTrash) -> TrashOutcome): TrashOutcome {
+        val before = recordingKeysOrNull(context, names)
+        return runCatchingSuspend { act(seams.trash(context)) }.getOrElse { e ->
+            val after = if (before == null) null else recordingKeysOrNull(context, names)
+            val halfDone = if (after == null) null else (after - before.orEmpty()).map { it.displayName }.distinct()
+            if (halfDone == null) record(context, SafeLine.of(TrashRouteLines.TRASH_THREW_UNREAD, Arg.cls(e), Arg.count(names.size)))
+            else record(context, SafeLine.of(TrashRouteLines.TRASH_THREW, Arg.cls(e), Arg.count(names.size), Arg.count(halfDone.size)))
+            val done = halfDone.orEmpty()
+            TrashOutcome(done, emptyList(), emptyList(), failed = done.size < names.distinct().size)
         }
+    }
 
     /** The always-on result line, and the queued uploads of every trashed call cancelled (F7: a running one is the copy worker's). */
     private fun afterTrash(context: Context, path: Path, outcome: TrashOutcome) {
@@ -218,12 +229,19 @@ object TrashDeleteRouter {
             ),
         )
         var cancelled = 0
+        var cancelFailed = 0
+        var failure: Throwable? = null
         outcome.trashed.forEach { name ->
             listOf(name, MetadataSidecar.sidecarNameFor(name)).forEach { which ->
-                if (runCatching { seams.cancelCopy(context, which) }.getOrDefault(false)) cancelled++
+                // Review M5: a cancel that throws is counted and said; the upload may still run, and its landed copy goes to the trash
+                // entry through TrashStampGate, never to the library.
+                runCatching { seams.cancelCopy(context, which) }
+                    .onSuccess { if (it) cancelled++ }
+                    .onFailure { cancelFailed++; failure = it }
             }
         }
         if (cancelled > 0) record(context, SafeLine.of(TrashRouteLines.UPLOADS_CANCELLED, Arg.count(cancelled)))
+        failure?.let { record(context, SafeLine.of(TrashRouteLines.UPLOAD_CANCEL_FAILED, Arg.count(cancelFailed), Arg.cls(it))) }
     }
 
     /** A held call moved to the trash from the library: its question is withdrawn, so its 24-hour check never acts on a trashed call. */

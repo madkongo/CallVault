@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
+import com.baba.callvault.ui.screens.TrashUi
 import com.baba.callvault.data.trash.DeleteChoice
 import com.baba.callvault.ui.theme.LocalCvBrand
 
@@ -72,7 +73,7 @@ const val DELETE_CHOICE_REMEMBER_TAG = "delete_choice_remember"
 fun DeleteChoiceDialog(
     title: String,
     message: String,
-    @Suppress("UNUSED_PARAMETER") count: Int,
+    count: Int,
     keepDays: Int,
     onConfirm: (choice: DeleteChoice, remember: Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -94,7 +95,7 @@ fun DeleteChoiceDialog(
                     ChoiceRow(
                         selected = choice == DeleteChoice.TRASH,
                         label = stringResource(R.string.trash_choice_move),
-                        detail = pluralStringResource(R.plurals.trash_choice_move_desc, keepDays, keepDays),
+                        detail = pluralStringResource(TrashUi.keepLine(count, confirm = false), keepDays, keepDays),
                         accent = teal,
                         labelColor = MaterialTheme.colorScheme.onSurface,
                         tag = DELETE_CHOICE_TRASH_TAG,
@@ -148,13 +149,14 @@ fun DeleteChoiceDialog(
 
 /**
  * "Always move to trash" (#539): the plain confirm. [message] names what goes (the call's label, or empty for a selection whose
- * [title] names the count); the line under it names the keep time. The button is the brand teal.
+ * [title] names the count); the line under it names the keep time, "it" or "them" by [count]. The button is the brand teal.
  */
 @Composable
 fun MoveToTrashConfirmDialog(
     title: String,
     message: String,
     keepDays: Int,
+    count: Int = 1,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -167,7 +169,7 @@ fun MoveToTrashConfirmDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (message.isNotBlank()) Text(text = message)
-                Text(text = pluralStringResource(R.plurals.trash_confirm_message, keepDays, keepDays))
+                Text(text = pluralStringResource(TrashUi.keepLine(count, confirm = true), keepDays, keepDays))
             }
         },
         confirmButton = {

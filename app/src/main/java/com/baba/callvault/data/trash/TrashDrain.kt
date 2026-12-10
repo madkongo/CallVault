@@ -11,6 +11,7 @@ package com.baba.callvault.data.trash
 import android.content.Context
 import android.net.Uri
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.transcripts.db.LocalPlacement
@@ -108,6 +109,7 @@ internal class TrashDrain(
         val parents = (now.mapNotNull { it.localParentUri?.let(Uri::parse) } +
             listOfNotNull(AppPreferences(context).getRecordingFolderUri()?.let(TrashDocs::treeRoot))).distinct()
         var made = 0
+        val leftovers = Leftovers()
         for (parent in parents) {
             val folder = listings.trashFolderOf(parent) ?: continue
             val files = listings.fresh(folder)?.byName ?: continue
@@ -116,12 +118,48 @@ internal class TrashDrain(
             val untracked = files.filterKeys { it != TrashFolder.NOMEDIA && it !in owned }.filterValues { keyOf(it.toString()) !in tracked }
             val sidecarOf = untracked.keys.flatMap { audio -> TrashListings.sidecarNames(audio).map { it to audio } }.toMap()
             for ((name, uri) in untracked) {
+                // Review M3: a sidecar a restore could not move back belongs to a call in the library: moved back, never adopted.
+                if (RecordingCatalog.isSidecarFile(name) && leftovers.handled(name, uri, folder, parent, listings)) continue
                 if (sidecarOf[name]?.let { it in untracked } == true) continue // goes with its audio's entry
                 val sidecars = TrashListings.sidecarNames(name).mapNotNull { untracked[it] }
                 if (RecordingDeleter.withDeleteLock { adopt(name, uri, sidecars, parent) }) made++
             }
         }
+        leftovers.log()
         return made
+    }
+
+    /**
+     * Review M3: the leftover sidecars of restored calls. A sidecar whose base name is a library call's is moved back to [parent]
+     * (under the delete lock); one that will not move stays where it is, tried again at the next drain. The library is read once
+     * per drain, and only when such a file is found; a library that cannot be read adopts nothing that looks like a sidecar.
+     */
+    private inner class Leftovers {
+        private var bases: Set<String>? = null
+        private var read = false
+        private var moved = 0
+        private var left = 0
+        private var unread = 0
+
+        /** True when [name] is a leftover (moved back, or left for the next drain), false when it may be adopted as before. */
+        suspend fun handled(name: String, uri: Uri, folder: Uri, parent: Uri, listings: TrashListings): Boolean {
+            if (!read) {
+                read = true
+                bases = runCatchingSuspend { RecordingDatabase.get(context).recordingDao().getAll().map { it.displayName.substringBeforeLast('.') }.toSet() }
+                    .onFailure { log.line(SafeLine.of(TrashFileLines.CATALOG_FAILED, Arg.cls(it))) }
+                    .getOrNull()
+            }
+            val known = bases ?: return true.also { unread++ }
+            if (name.substringBeforeLast('.') !in known) return false
+            val r = RecordingDeleter.withDeleteLock { TrashFolder.moveOut(context, uri, folder, parent, listings) }
+            if (r is TrashFolder.MoveResult.Moved) moved++ else left++
+            return true
+        }
+
+        fun log() {
+            if (moved + left > 0) log.line(SafeLine.of(TrashFileLines.SIDECARS_MOVED_BACK, Arg.count(moved), Arg.count(left)))
+            if (unread > 0) log.line(SafeLine.of(TrashFileLines.SIDECARS_LIBRARY_UNREAD, Arg.count(unread)))
+        }
     }
 
     private suspend fun adopt(name: String, uri: Uri, sidecars: List<Uri>, parent: Uri): Boolean {

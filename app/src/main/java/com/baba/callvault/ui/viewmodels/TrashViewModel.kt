@@ -17,6 +17,7 @@ import com.baba.callvault.data.trash.DeleteDefault
 import com.baba.callvault.data.trash.EmptyOutcome
 import com.baba.callvault.data.trash.KeptReason
 import com.baba.callvault.data.trash.PreferencesTrashSettings
+import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.data.trash.RecordingTrash
 import com.baba.callvault.data.trash.RestoreOutcome
 import com.baba.callvault.data.trash.RestoreResult
@@ -58,6 +59,8 @@ class TrashViewModel(
     private val lastFreedBytes: () -> Long? = { TrashNotice.lastFreed(application)?.bytes },
     /** The freed figure was shown on this screen: part A's [TrashNotice.seen], so it is not shown again. */
     private val freedSeen: () -> Unit = { TrashNotice.seen(application) },
+    /** A call's name as the Recordings rows show it (contact, else number, else the file's label); run on [io], one per name. */
+    private val labelFor: (String) -> String = { RecordingsRepository.labelFor(application, it) },
 ) : AndroidViewModel(application) {
 
     constructor(application: Application) : this(
@@ -90,6 +93,8 @@ class TrashViewModel(
          * notification permission learns why the trash shrank. Stays on the screen for this visit once read.
          */
         val freedBytes: Long? = null,
+        /** Titles for entries that store no label (transcript and summary entries), by name; see [TrashUi.titleOf]. */
+        val labels: Map<String, String> = emptyMap(),
     )
 
     private val _state = MutableStateFlow(State(keepDays = settings.keepDays(), deleteDefault = settings.deleteDefault()))
@@ -114,11 +119,28 @@ class TrashViewModel(
                     // A key no longer in the trash has no row to mark.
                     val keys = list.map { it.key() }.toSet()
                     _state.update { s -> s.copy(entries = list, kept = s.kept.filterKeys { it in keys }, loaded = true, loadFailed = false) }
+                    resolveLabels(list)
                 }
         }
         viewModelScope.launch {
             trash.observeTotals().catch { e -> readFailed(e) }.collect { t -> _state.update { it.copy(totals = t) } }
         }
+    }
+
+    /** Names of entries with no stored label, resolved once each off the main thread; a lookup that fails keeps the file's label. */
+    private suspend fun resolveLabels(list: List<TrashEntry>) {
+        val known = _state.value.labels
+        val wanted = list.filter { it.label.isNullOrBlank() }.map { it.displayName }.distinct().filterNot { it in known }
+        if (wanted.isEmpty()) return
+        val found = try {
+            withContext(io) { wanted.associateWith { labelFor(it) } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            AppLogger.w(TAG, "Could not name the trashed texts: ${e.javaClass.simpleName}")
+            return
+        }
+        _state.update { it.copy(labels = it.labels + found) }
     }
 
     /** A Room error while reading the trash (a damaged or locked database): said on the screen, never a crash (review M2). */
@@ -228,7 +250,7 @@ class TrashViewModel(
                     RestoreResult.FolderUnreachable -> kept[key] = KeptReason.FOLDER_UNREACHABLE
                     RestoreResult.Unknown -> kept[key] = KeptReason.UNKNOWN
                     is RestoreResult.Restored, RestoreResult.NotInTrash -> kept.remove(key)
-                    RestoreResult.NameTaken, RestoreResult.NewerText -> Unit
+                    RestoreResult.NameTaken, RestoreResult.NewerText, RestoreResult.FilesGone -> Unit
                 }
             }
             s.copy(kept = kept.toMap(), notices = TrashUi.restoreNotices(outcome.results))
@@ -245,7 +267,10 @@ class TrashViewModel(
         }
     }
 
-    /** One act at a time; a throw is told as "nothing changed" (the trash journals first, so a throw leaves its entry as it was). */
+    /**
+     * One act at a time. A throw is told as "stopped partway" (review M7): restore, delete and empty go entry by entry, so earlier
+     * entries may already be done; the list, read live, shows what is left. Each entry's own step journals first, so none is lost.
+     */
     private fun act(block: suspend () -> Unit) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true) }
@@ -256,7 +281,7 @@ class TrashViewModel(
                 throw e
             } catch (e: Throwable) {
                 AppLogger.w(TAG, "A trash act failed: ${e.javaClass.simpleName}")
-                _state.update { it.copy(notices = listOf(TrashUi.Notice(TrashUi.Note.ACTION_FAILED, 1))) }
+                _state.update { it.copy(notices = listOf(TrashUi.Notice(TrashUi.Note.ACTION_PARTIAL, 1))) }
             } finally {
                 _state.update { it.copy(busy = false) }
             }

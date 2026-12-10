@@ -54,15 +54,19 @@ object TranscriptCascade {
      * Never throws: a failure here must not turn a working delete into a failed one. It is also a
      * no-op before the first transcription, so deleting a recording on a device that has never used
      * the feature does not create a database.
+     *
+     * Returns true when every piece of the call's data that this removes is gone (or there was nothing to remove), false when a
+     * step failed (each is logged) or the starred check could not be read. A caller that journals the delete (the trash's empty)
+     * keeps its journal on false so the step is run again; the other callers keep today's behaviour and ignore it.
      */
-    suspend fun deleteFor(context: Context, requested: Collection<String>, reason: CascadeReason) {
-        if (requested.isEmpty()) return
+    suspend fun deleteFor(context: Context, requested: Collection<String>, reason: CascadeReason): Boolean {
+        if (requested.isEmpty()) return true
         // A merged recording holds its parts' data, hidden, for un-merge (N2). Deleting it for good takes that too.
         val expanded = HiddenMergeParts.withHiddenPartsOf(context, requested)
         // The clean-up never takes a star's data: starred calls are protected before they get here, and this is the last
         // line if one slips through (BabApps #431).
-        val displayNames = if (reason == CascadeReason.RETENTION_DELETE) withoutStarred(context, expanded) else expanded
-        if (displayNames.isEmpty()) return
+        val displayNames = if (reason == CascadeReason.RETENTION_DELETE) withoutStarred(context, expanded) ?: return false else expanded
+        if (displayNames.isEmpty()) return true
 
         // Before anything is removed, and before the early return below: a recording can be deleted
         // while it is being transcribed, and whisper would otherwise grind on for minutes producing
@@ -79,12 +83,16 @@ object TranscriptCascade {
         // (not at a count that would end its generation early). Before the database check: the count lives in its own prefs.
         runCatchingSuspend { withContext(Dispatchers.IO) { SummaryStoreFailures.clear(context, displayNames) } }
             .onFailure { AppLogger.w(TAG, "Could not clear the summary store-failure counts: ${it.javaClass.simpleName}") }
-        if (!TranscriptDatabase.exists(context)) return
+        if (!TranscriptDatabase.exists(context)) return true
 
-        runCatching {
+        // Every data step's result; a failed one makes the whole cascade "not done" (review H1: never reported as gone).
+        var allGone = true
+        fun Result<*>.counted(): Result<*> = also { if (it.isFailure) allGone = false }
+
+        runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).transcriptDao()
             displayNames.forEach { dao.deleteFor(it) }
-        }.onFailure {
+        }.counted().onFailure {
             AppLogger.w(TAG, "Failed to delete transcripts for ${displayNames.size} recording(s): ${it.message}")
         }
 
@@ -97,60 +105,60 @@ object TranscriptCascade {
             AppLogger.w(TAG, "Failed to settle pending transcript checks: ${it.javaClass.simpleName}")
         }
 
-        runCatching {
+        runCatchingSuspend {
             displayNames.forEach { RecordingExtrasRepository.deleteFor(context, it) }
-        }.onFailure {
+        }.counted().onFailure {
             // Names are logged; note and transcript text never are.
             AppLogger.w(TAG, "Failed to delete notes for ${displayNames.size} recording(s): ${it.message}")
         }
 
-        runCatching {
+        runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).speakerTurnsDao()
             displayNames.forEach { dao.deleteFor(it) }
-        }.onFailure {
+        }.counted().onFailure {
             AppLogger.w(TAG, "Failed to delete speaker turns for ${displayNames.size} recording(s): ${it.message}")
         }
 
-        runCatching {
+        runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).summaryDao()
             displayNames.forEach { dao.deleteFor(it) }
-        }.onFailure {
+        }.counted().onFailure {
             // As above: the summary is an account of a private call and is never logged.
             AppLogger.w(TAG, "Failed to delete summaries for ${displayNames.size} recording(s): ${it.message}")
         }
 
-        runCatching {
+        runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).tagDao()
             displayNames.forEach { dao.deleteFor(it) }
-        }.onFailure {
+        }.counted().onFailure {
             // A tag is short, but it is the user's own word for what a call was about — an orphaned
             // `lawyer` or `hospital` is a readable record of a conversation they deleted, and it
             // would go on appearing in the filter row afterwards. Never logged, for that reason.
             AppLogger.w(TAG, "Failed to delete tags for ${displayNames.size} recording(s): ${it.message}")
         }
 
-        runCatching {
+        runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).favouriteDao()
             displayNames.forEach { dao.deleteFor(it) }
-        }.onFailure {
+        }.counted().onFailure {
             // Left behind, a star would silently re-attach itself to the next recording to reuse the
             // name, exempting a call the user never protected from the sweeps.
             AppLogger.w(TAG, "Failed to delete stars for ${displayNames.size} recording(s): ${it.message}")
         }
 
-        runCatching {
+        runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).labelDao()
             displayNames.forEach { dao.deleteFor(it) }
-        }.onFailure {
+        }.counted().onFailure {
             // The label is the contact name and date of a call the user deleted; kept, the database
             // would still say who they spoke to and when (R48). Never logged, for that reason.
             AppLogger.w(TAG, "Failed to delete labels for ${displayNames.size} recording(s): ${it.message}")
         }
 
-        runCatching {
+        runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).flagDao()
             displayNames.forEach { dao.deleteFor(it) }
-        }.onFailure {
+        }.counted().onFailure {
             // Orphaned marks would reattach to the next recording to reuse the name, putting the
             // user's bookmarks on a call they were never made in.
             AppLogger.w(TAG, "Failed to delete marks for ${displayNames.size} recording(s): ${it.message}")
@@ -162,7 +170,7 @@ object TranscriptCascade {
             // marks stay by design (§2.3: the stamp until its prune, the sidecar mark until the worker finds no file).
             val dao = TranscriptDatabase.get(context).textDeleteDao()
             displayNames.forEach { dao.clearUserDeleted(it) }
-        }.onFailure {
+        }.counted().onFailure {
             AppLogger.w(TAG, "Failed to clear the deleted-by-user marks for ${displayNames.size} recording(s): ${it.javaClass.simpleName}")
         }
 
@@ -170,19 +178,21 @@ object TranscriptCascade {
         // a merge retire (review M1): the trash promised its keep days, so the text stays to expire, restorable only if the name
         // is back in the library (an un-merge); TextTrash.restore refuses it otherwise.
         if (reason != CascadeReason.MERGE_RETIRE_AFTER_CARRY) runCatchingSuspend { TextTrash.forgetFor(TranscriptDatabase.get(context), displayNames) }
+            .also { if (it.isFailure) allGone = false }
             .onSuccess { removed -> if (removed > 0) CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_CASCADE_REMOVED, Arg.count(removed))) }
             .onFailure { CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_CASCADE_FAILED, Arg.count(displayNames.size), Arg.cls(it))) }
 
         runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).userSyncDao()
             displayNames.forEach { dao.deleteFor(it) }
-        }.onFailure {
+        }.counted().onFailure {
             AppLogger.w(TAG, "Failed to delete the sidecar ledger for ${displayNames.size} recording(s): ${it.message}")
         }
+        return allGone
     }
 
-    /** [names] minus the starred ones. A failed read keeps nothing from being deleted: the whole batch is spared. */
-    private suspend fun withoutStarred(context: Context, names: List<String>): List<String> {
+    /** [names] minus the starred ones. A failed read (null) keeps nothing from being deleted: the whole batch is spared. */
+    private suspend fun withoutStarred(context: Context, names: List<String>): List<String>? {
         if (!TranscriptDatabase.exists(context)) return names
         return runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).favouriteDao()
@@ -191,7 +201,7 @@ object TranscriptCascade {
             kept
         }.getOrElse {
             AppLogger.w(TAG, "Could not tell which recordings are starred; the clean-up cascades nothing this time: ${it.message}")
-            emptyList()
+            null
         }
     }
 }

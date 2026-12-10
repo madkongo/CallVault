@@ -36,6 +36,13 @@ enum class TrashFileLines(override val text: String) : LogTemplate {
     DRAIN("trash file: drain finished {} of {} half-done entries, {} back after a rollback"),
     WORKER_FAILED("trash file: timed empty run failed ({})"),
     SCHEDULE_FAILED("trash file: timed empty not scheduled ({})"),
+    CASCADE_FAILED("trash file: the data of an emptied call was not all removed; kept emptying for the drain"),
+    EMPTY_FILE_LEFT("trash file: emptied a call whose file stays in a folder the app can no longer reach"),
+    TOMBSTONE_FAILED("trash file: the emptied-call record was not written ({})"),
+    SIDECARS_LEFT_ON_RESTORE("trash file: {} sidecars stayed in the trash folder after a restore; the drain moves them back"),
+    SIDECARS_MOVED_BACK("trash file: drain moved {} leftover sidecars of restored calls back, {} still left"),
+    SIDECARS_LIBRARY_UNREAD("trash file: {} leftover sidecars not adopted: the library could not be read"),
+    LOW_SPACE_ENTRY_STALE("trash file: low space deleted a phone copy but its entry was not updated ({})"),
     ;
     override val area get() = "TRASHFILE"
 }

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.ui.screens
 
+import com.baba.callvault.R
 import com.baba.callvault.data.transcripts.LibraryRowActions
 import com.baba.callvault.data.transcripts.LibraryTextDeleter
 import com.baba.callvault.data.transcripts.db.TrashEntry
@@ -22,6 +23,8 @@ import com.baba.callvault.data.trash.RestoreResult
 import com.baba.callvault.data.trash.TrashDeleteRouter
 import com.baba.callvault.data.trash.TrashKey
 import com.baba.callvault.data.trash.TrashSettings
+import com.baba.callvault.ui.common.BidiText
+import com.baba.callvault.ui.common.RecordingLabel
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -53,9 +56,11 @@ object TrashUi {
 
     /** One sentence a result is told in; [count] how many items it covers. */
     enum class Note {
-        RESTORED, RESTORED_DRIVE_GONE, NAME_TAKEN, NEWER_TEXT, FOLDER_UNREACHABLE, STORAGE_UNKNOWN, NOT_IN_TRASH,
+        RESTORED, RESTORED_DRIVE_GONE, NAME_TAKEN, NEWER_TEXT, FOLDER_UNREACHABLE, STORAGE_UNKNOWN, NOT_IN_TRASH, FILES_GONE,
         DELETED, FILE_STAYS_OLD_FOLDER, KEPT_DRIVE_CHANGED, KEPT_UNKNOWN, KEPT_FOLDER_UNREACHABLE, KEPT_BUSY, KEPT_FAILED,
-        ACTION_FAILED,
+        KEPT_FINISHING, ACTION_FAILED,
+        /** Review M7: an act that threw partway; earlier items may already be done, so "nothing changed" would not be true. */
+        ACTION_PARTIAL,
     }
 
     data class Notice(val note: Note, val count: Int)
@@ -122,6 +127,36 @@ object TrashUi {
         else -> RowState.NORMAL
     }
 
+    /**
+     * Whether "Empty trash" may be tapped: the trash was read, nothing is running, and at least one entry is settled in the trash
+     * (an entry mid-step is kept by the empty anyway). An empty or unread trash has nothing to empty.
+     */
+    fun canEmpty(loaded: Boolean, loadFailed: Boolean, busy: Boolean, entries: List<TrashEntry>): Boolean =
+        loaded && !loadFailed && !busy && entries.any { it.state == TrashState.IN_TRASH }
+
+    /** A row's call length, written as the Recordings list writes it ("0:35", "1:02:03"), never as a clock time. */
+    fun durationText(durationMs: Long?): String? = durationMs?.takeIf { it > 0 }?.let { formatCallDuration(it / 1000) }
+
+    /**
+     * A row's title: the label stored with the entry (the contact the call was saved under), else the one [resolved] for its name
+     * (a transcript or summary entry stores none: the contact or number, as the Recordings rows show it), else the file's own label.
+     */
+    fun titleOf(entry: TrashEntry, resolved: Map<String, String>): String =
+        entry.label?.takeIf { it.isNotBlank() }?.let(BidiText::isolate)
+            ?: resolved[entry.displayName]?.takeIf { it.isNotBlank() }
+            ?: RecordingLabel.forName(entry.displayName)
+
+    /**
+     * The keep-time line of the delete dialogs: its plural follows the days, so "it" or "them" is chosen by [count] (how many calls
+     * the delete covers). [confirm]: the plain "Always move to trash" confirm, else the Ask-each-time choice.
+     */
+    fun keepLine(count: Int, confirm: Boolean): Int = when {
+        confirm && count > 1 -> R.plurals.trash_confirm_message_many
+        confirm -> R.plurals.trash_confirm_message
+        count > 1 -> R.plurals.trash_choice_move_desc_many
+        else -> R.plurals.trash_choice_move_desc
+    }
+
     /** F9: a lost folder cannot be restored into. */
     fun canRestore(state: RowState): Boolean = state == RowState.NORMAL || state == RowState.WAITING_FOR_DRIVE
 
@@ -145,6 +180,7 @@ object TrashUi {
                 RestoreResult.FolderUnreachable -> Note.FOLDER_UNREACHABLE
                 RestoreResult.Unknown -> Note.STORAGE_UNKNOWN
                 RestoreResult.NotInTrash -> Note.NOT_IN_TRASH
+                RestoreResult.FilesGone -> Note.FILES_GONE
             }
         }
         return counted(notes)
@@ -163,6 +199,7 @@ object TrashUi {
                 KeptReason.FOLDER_UNREACHABLE -> Note.KEPT_FOLDER_UNREACHABLE
                 KeptReason.FROZEN, KeptReason.BUSY -> Note.KEPT_BUSY
                 KeptReason.FAILED -> Note.KEPT_FAILED
+                KeptReason.FINISHING -> Note.KEPT_FINISHING
             }
         }
         return counted(emptied + kept)

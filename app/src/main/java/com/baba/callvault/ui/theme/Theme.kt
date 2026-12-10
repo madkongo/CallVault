@@ -50,8 +50,11 @@ val LocalCvBrand = staticCompositionLocalOf {
     CvBrandColors(success = Success, warning = Warning, info = Sky, accent = Teal, highlight = Coral, recording = RecordingRed, recordingContainer = RecordingRedContainer, onRecordingMuted = RecordingRedMuted)
 }
 
-private val DarkColors = darkColorScheme(
+// inversePrimary is stated (review of #539 on the OP9): it colours a snackbar's action ("Undo"), and the M3 default is purple. On the
+// inverse (light) surface of the dark theme the deeper teal reads; on the dark inverse surface of the light theme the bright one does.
+internal val DarkColors = darkColorScheme(
     primary = Teal,
+    inversePrimary = TealOnLight,
     onPrimary = Color(0xFF00322C),
     primaryContainer = TealDeep,
     onPrimaryContainer = TealBright,
@@ -83,8 +86,9 @@ private val DarkColors = darkColorScheme(
     scrim = Color(0xCC050912),
 )
 
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
     primary = TealOnLight,
+    inversePrimary = Teal,
     onPrimary = White,
     primaryContainer = TealCtrLight,
     onPrimaryContainer = Color(0xFF00322C),

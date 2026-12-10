@@ -106,6 +106,12 @@ sealed interface RestoreResult {
 
     /** No such entry (another tap or the timer finished it first). */
     data object NotInTrash : RestoreResult
+
+    /**
+     * Review M2: neither the phone copy nor the Drive copy exists any more (the low-space step took the only phone copy, or it was
+     * deleted outside CallVault), so there is no call to put back. The entry stays in the trash, unchanged.
+     */
+    data object FilesGone : RestoreResult
 }
 
 data class RestoreOutcome(val results: Map<TrashKey, RestoreResult>)
@@ -123,6 +129,11 @@ enum class KeptReason {
     /** The entry was not IN_TRASH (a step is in progress, or the state is unrecognised). */
     BUSY,
     FAILED,
+    /**
+     * Review H1: the files are deleted but a later step (the data cascade, a catalog or store read) failed. The entry stays EMPTYING,
+     * so the call stays hidden and the drain runs the rest again; never told as "nothing changed".
+     */
+    FINISHING,
 }
 
 data class EmptyOutcome(val emptied: List<TrashKey>, val kept: Map<TrashKey, KeptReason>) {

@@ -42,4 +42,21 @@ object TrashUndo {
         runCatchingSuspend { DriveCopyJournal.record(context, line) }
         return restored
     }
+
+    /**
+     * [restore], and a toast when it brought back fewer than asked (review M1: the snackbar that offered the Undo is gone by now; the
+     * rest stays in the trash). The toast is posted to the main looper, so this may run on any thread.
+     */
+    suspend fun restoreAndTell(context: Context, keys: List<TrashKey>, unmatched: Int): Int {
+        val restored = restore(context, keys, unmatched)
+        if (fellShort(restored, keys.distinct().size, unmatched)) {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(context, com.baba.callvault.R.string.trash_undo_failed, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+        return restored
+    }
+
+    /** Whether an Undo of [keys] entries plus [unmatched] names without a key brought back fewer than asked ([restored]). */
+    fun fellShort(restored: Int, keys: Int, unmatched: Int): Boolean = restored < keys + unmatched
 }

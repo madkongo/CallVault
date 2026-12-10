@@ -72,7 +72,11 @@ internal class TrashFreeSpace(
 
     /** The entry no longer holds what went: a gone phone copy leaves it with none (bytes down), so the Drive copy and text stay. */
     private suspend fun settle(plan: Plan, gone: Set<String>, freed: Long) {
-        val now = runCatchingSuspend { store.find(plan.entry.key()) }.getOrNull() ?: return
+        // Review M9: the files are already gone here; an entry that cannot be updated still points at them, which is said (a later
+        // restore finds no copy and says FilesGone; the empty finds them gone).
+        val now = runCatchingSuspend { store.find(plan.entry.key()) }
+            .getOrElse { log.line(SafeLine.of(TrashFileLines.LOW_SPACE_ENTRY_STALE, Arg.cls(it))); return }
+            ?: return
         if (now != plan.entry) return
         val localGone = plan.local.toString() in gone
         val updated = now.copy(
@@ -83,6 +87,6 @@ internal class TrashFreeSpace(
             bytes = (now.bytes - freed).coerceAtLeast(0L),
             lastTryAt = clock(),
         )
-        runCatchingSuspend { store.put(updated) }.onFailure { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))) }
+        runCatchingSuspend { store.put(updated) }.onFailure { log.line(SafeLine.of(TrashFileLines.LOW_SPACE_ENTRY_STALE, Arg.cls(it))) }
     }
 }

@@ -1283,6 +1283,21 @@
         <item quantity="many">Кошик зберігає його %1$d днів. До цього часу можна відновити.</item>
         <item quantity="other">Кошик зберігає його %1$d дня. До цього часу можна відновити.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">Зберігаються %1$d день. До цього часу їх можна відновити.</item>
+        <item quantity="few">Зберігаються %1$d дні. До цього часу їх можна відновити.</item>
+        <item quantity="many">Зберігаються %1$d днів. До цього часу їх можна відновити.</item>
+        <item quantity="other">Зберігаються %1$d дня. До цього часу їх можна відновити.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">Кошик зберігає їх %1$d день. До цього часу їх можна відновити.</item>
+        <item quantity="few">Кошик зберігає їх %1$d дні. До цього часу їх можна відновити.</item>
+        <item quantity="many">Кошик зберігає їх %1$d днів. До цього часу їх можна відновити.</item>
+        <item quantity="other">Кошик зберігає їх %1$d дня. До цього часу їх можна відновити.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Його файли видалено. Решта видаляється у фоні.</string>
+    <string name="trash_restore_files_gone">Файлів запису більше немає, тож відновлювати нічого. Запис лишається в кошику.</string>
+    <string name="trash_action_partial">Дію зупинено на півдорозі. Деякі елементи, можливо, вже оброблено; у списку видно, що лишилося.</string>
     <string name="trash_snack_moved_one">Переміщено в кошик</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d дзвінок переміщено в кошик</item>

@@ -63,6 +63,23 @@ class TranscriptCascadeTest {
      * waits for a result that is thrown away.
      */
     @Test
+    fun a_cascade_whose_step_fails_says_so_and_one_that_ran_says_done() = runBlocking {
+        // Review H1 (rv-trash-integrated-sf): a swallowed failure let the trash report a call emptied while its notes stayed.
+        val name = "cascade-fails.ogg"
+        RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 0L, origin = RecordingOrigin.RECORDED)
+        seedTranscript(name)
+        io.mockk.mockkObject(com.baba.callvault.data.waveform.RecordingExtrasRepository)
+        try {
+            io.mockk.coEvery { com.baba.callvault.data.waveform.RecordingExtrasRepository.deleteFor(any(), any()) } throws IllegalStateException("database is locked")
+            assertFalse("a failed step is not done", TranscriptCascade.deleteFor(context, listOf(name), CascadeReason.USER_DELETE))
+        } finally {
+            io.mockk.unmockkObject(com.baba.callvault.data.waveform.RecordingExtrasRepository)
+        }
+        assertTrue("run again, every step goes", TranscriptCascade.deleteFor(context, listOf(name), CascadeReason.USER_DELETE))
+        assertNull(transcript(name))
+    }
+
+    @Test
     fun a_retention_cascade_never_takes_a_starred_recordings_data() = runBlocking {
         // BabApps #431: the clean-up protects starred calls before it gets here; this is the last line if one slips through.
         val starred = "retention-starred.ogg"

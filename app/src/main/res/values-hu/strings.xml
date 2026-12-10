@@ -1237,6 +1237,17 @@
         <item quantity="one">A kuka %1$d napig őrzi meg. Addig visszaállíthatod.</item>
         <item quantity="other">A kuka %1$d napig őrzi meg. Addig visszaállíthatod.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">%1$d napig megőrizzük őket. Addig visszaállíthatod őket.</item>
+        <item quantity="other">%1$d napig megőrizzük őket. Addig visszaállíthatod őket.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">A kuka %1$d napig őrzi meg őket. Addig visszaállíthatod őket.</item>
+        <item quantity="other">A kuka %1$d napig őrzi meg őket. Addig visszaállíthatod őket.</item>
+    </plurals>
+    <string name="trash_kept_finishing">A fájljai törölve. A többit a háttérben távolítjuk el.</string>
+    <string name="trash_restore_files_gone">A felvétel fájljai már nincsenek meg, így nincs mit visszaállítani. A kukában marad.</string>
+    <string name="trash_action_partial">Ez félúton leállt. Néhány elem talán már elkészült; a lista mutatja, mi maradt.</string>
     <string name="trash_snack_moved_one">Áthelyezve a kukába</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d hívás a kukába került</item>

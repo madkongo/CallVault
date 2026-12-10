@@ -1652,7 +1652,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         if (names.isEmpty()) return
         trashDeletes.clearSnack()
         val (keys, unmatched) = trashDeletes.undoKeysFor(names)
-        viewModelScope.launch { withContext(Dispatchers.IO) { TrashUndo.restore(appContext, keys, unmatched) }; refresh() }
+        viewModelScope.launch { withContext(Dispatchers.IO) { TrashUndo.restoreAndTell(appContext, keys, unmatched) }; refresh() }
     }
 
     private suspend fun finishRouted(routed: TrashDeleteRouter.Routed, uris: Set<Uri>) = finishDelete(trashDeletes.outcomeOf(routed), uris)

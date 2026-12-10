@@ -468,10 +468,7 @@ object RecordingsRepository {
                 com.baba.callvault.system.storage.TrashStampGate.unknown(context, com.baba.callvault.system.storage.TrashStampGate.Reader.SEED)
                 return@withDeleteLock null
             }
-            fun held(uri: String?) = uri != null && trash.holdsDocument(Uri.parse(uri))
-            val (kept, left) = batch.partition { !trash.holdsName(it.displayName) && !held(it.localUri) && !held(it.driveUri) }
-            com.baba.callvault.system.storage.TrashStampGate.skipped(context, com.baba.callvault.system.storage.TrashStampGate.Reader.SEED, left.size)
-            RecordingCatalog.seedBatch(context, kept)
+            RecordingCatalog.seedBatch(context, com.baba.callvault.system.storage.TrashStampGate.seedable(context, trash, batch))
         }
 
     private const val PART_DEVICE = "device"

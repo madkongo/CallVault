@@ -1256,6 +1256,17 @@
         <item quantity="one">ট্র্যাশ এটি %1$d দিন রাখে। ততদিন আপনি এটি পুনরুদ্ধার করতে পারবেন।</item>
         <item quantity="other">ট্র্যাশ এটি %1$d দিন রাখে। ততদিন আপনি এটি পুনরুদ্ধার করতে পারবেন।</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">%1$d দিন রাখা হয়। ততদিন আপনি এগুলি পুনরুদ্ধার করতে পারবেন।</item>
+        <item quantity="other">%1$d দিন রাখা হয়। ততদিন আপনি এগুলি পুনরুদ্ধার করতে পারবেন।</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">ট্র্যাশ এগুলি %1$d দিন রাখে। ততদিন আপনি এগুলি পুনরুদ্ধার করতে পারবেন।</item>
+        <item quantity="other">ট্র্যাশ এগুলি %1$d দিন রাখে। ততদিন আপনি এগুলি পুনরুদ্ধার করতে পারবেন।</item>
+    </plurals>
+    <string name="trash_kept_finishing">এর ফাইলগুলি মুছে ফেলা হয়েছে। বাকিটা পটভূমিতে সরানো হচ্ছে।</string>
+    <string name="trash_restore_files_gone">এর রেকর্ডিং ফাইলগুলি আর নেই, তাই ফিরিয়ে আনার কিছু নেই। এটি ট্র্যাশে থাকবে।</string>
+    <string name="trash_action_partial">এটি মাঝপথে থেমে গেছে। কিছু আইটেম হয়তো ইতিমধ্যে সম্পন্ন হয়েছে; তালিকায় বাকিগুলি দেখা যাচ্ছে।</string>
     <string name="trash_snack_moved_one">ট্র্যাশে সরানো হয়েছে</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$dটি কল ট্র্যাশে সরানো হয়েছে</item>

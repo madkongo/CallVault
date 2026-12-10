@@ -11,6 +11,7 @@ package com.baba.callvault.system.storage
 import android.content.Context
 import android.net.Uri
 import com.baba.callvault.data.recordings.RecordingDeleter
+import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TrashKind
 import com.baba.callvault.data.transcripts.db.TrashState
@@ -84,6 +85,25 @@ internal object TrashStampGate {
     /** The always-on line for a reader that left [count] trashed items alone (nothing when 0). */
     fun skipped(context: Context, reader: Reader, count: Int) {
         if (count > 0) record(context, SafeLine.of(TrashRouteLines.READER_SKIPPED, Arg.code(reader), Arg.count(count)))
+    }
+
+    /**
+     * The rows of a seed [batch] that may be written (#539): none of a call in the trash (by name or by a document it holds), and
+     * none that is a Drive-only leftover of a call emptied for good (review M6: an upload that landed untracked while the trash was
+     * unreadable, from before the empty, is never seeded back as a new call). What is left out is said always-on.
+     */
+    fun seedable(context: Context, trash: TrashedKeys.Snapshot, batch: List<RecordingEntry>): List<RecordingEntry> {
+        fun held(uri: String?) = uri != null && trash.holdsDocument(Uri.parse(uri))
+        val (notTrashed, left) = batch.partition { !trash.holdsName(it.displayName) && !held(it.localUri) && !held(it.driveUri) }
+        val (kept, emptied) = notTrashed.partition { it.localUri != null || it.driveUri == null || !trash.emptiedBefore(it.displayName, it.lastModified) }
+        skipped(context, Reader.SEED, left.size)
+        emptiedNotReadopted(context, Reader.SEED, emptied.size)
+        return kept
+    }
+
+    /** Review M6: [count] Drive documents of calls emptied for good were left out of the library by [reader]. */
+    fun emptiedNotReadopted(context: Context, reader: Reader, count: Int) {
+        if (count > 0) record(context, SafeLine.of(TrashRouteLines.EMPTIED_NOT_READOPTED, Arg.code(reader), Arg.count(count)))
     }
 
     /**

@@ -1220,6 +1220,15 @@
     <plurals name="trash_confirm_message">
         <item quantity="other">Thùng rác giữ mục này %1$d ngày. Bạn có thể khôi phục cho đến lúc đó.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="other">Các mục được giữ %1$d ngày. Bạn có thể khôi phục cho đến lúc đó.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="other">Thùng rác giữ các mục này %1$d ngày. Bạn có thể khôi phục cho đến lúc đó.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Các tệp của mục này đã bị xóa. Phần còn lại được xóa trong nền.</string>
+    <string name="trash_restore_files_gone">Các tệp ghi âm không còn nữa nên không có gì để khôi phục. Mục này vẫn nằm trong thùng rác.</string>
+    <string name="trash_action_partial">Thao tác đã dừng giữa chừng. Một số mục có thể đã xong; danh sách cho thấy những gì còn lại.</string>
     <string name="trash_snack_moved_one">Đã chuyển vào thùng rác</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="other">Đã chuyển %1$d cuộc gọi vào thùng rác</item>

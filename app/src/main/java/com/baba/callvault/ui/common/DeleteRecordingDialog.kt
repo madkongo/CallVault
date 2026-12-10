@@ -249,6 +249,7 @@ fun TrashAwareDelete(
             keepDays = keepDays,
             onConfirm = onTrash,
             onDismiss = onDismiss,
+            count = count,
         )
         else -> DeleteChoiceDialog(
             title = title,

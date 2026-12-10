@@ -1391,6 +1391,17 @@
         <item quantity="one">Ο κάδος το κρατά για %1$d ημέρα. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
         <item quantity="other">Ο κάδος το κρατά για %1$d ημέρες. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">Διατηρούνται %1$d ημέρα. Μπορείτε να τα επαναφέρετε μέχρι τότε.</item>
+        <item quantity="other">Διατηρούνται %1$d ημέρες. Μπορείτε να τα επαναφέρετε μέχρι τότε.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">Ο κάδος τα κρατά για %1$d ημέρα. Μπορείτε να τα επαναφέρετε μέχρι τότε.</item>
+        <item quantity="other">Ο κάδος τα κρατά για %1$d ημέρες. Μπορείτε να τα επαναφέρετε μέχρι τότε.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Τα αρχεία του διαγράφηκαν. Τα υπόλοιπα αφαιρούνται στο παρασκήνιο.</string>
+    <string name="trash_restore_files_gone">Τα αρχεία της ηχογράφησης δεν υπάρχουν πια, οπότε δεν υπάρχει κάτι να επαναφερθεί. Παραμένει στον κάδο.</string>
+    <string name="trash_action_partial">Η ενέργεια σταμάτησε στη μέση. Ορισμένα στοιχεία ίσως έχουν ήδη ολοκληρωθεί· η λίστα δείχνει τι απομένει.</string>
     <string name="trash_snack_moved_one">Μετακινήθηκε στον κάδο</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d κλήση μετακινήθηκε στον κάδο</item>

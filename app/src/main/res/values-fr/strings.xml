@@ -1254,6 +1254,19 @@
         <item quantity="many">La corbeille le garde %1$d jours. Vous pouvez le restaurer d\'ici là.</item>
         <item quantity="other">La corbeille le garde %1$d jours. Vous pouvez le restaurer d\'ici là.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">Conservés %1$d jour. Vous pouvez les restaurer d\'ici là.</item>
+        <item quantity="many">Conservés %1$d jours. Vous pouvez les restaurer d\'ici là.</item>
+        <item quantity="other">Conservés %1$d jours. Vous pouvez les restaurer d\'ici là.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">La corbeille les garde %1$d jour. Vous pouvez les restaurer d\'ici là.</item>
+        <item quantity="many">La corbeille les garde %1$d jours. Vous pouvez les restaurer d\'ici là.</item>
+        <item quantity="other">La corbeille les garde %1$d jours. Vous pouvez les restaurer d\'ici là.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Ses fichiers sont supprimés. Le reste est retiré en arrière-plan.</string>
+    <string name="trash_restore_files_gone">Ses fichiers d\'enregistrement n\'existent plus, il n\'y a donc rien à restaurer. Il reste dans la corbeille.</string>
+    <string name="trash_action_partial">L\'action s\'est arrêtée en cours de route. Certains éléments sont peut-être déjà traités ; la liste montre ce qui reste.</string>
     <string name="trash_snack_moved_one">Mis à la corbeille</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d appel mis à la corbeille</item>

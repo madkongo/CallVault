@@ -1330,6 +1330,17 @@
         <item quantity="one">سطل زباله آن را %1$d روز نگه می‌دارد. تا آن زمان می‌توانید بازیابی‌اش کنید.</item>
         <item quantity="other">سطل زباله آن را %1$d روز نگه می‌دارد. تا آن زمان می‌توانید بازیابی‌اش کنید.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">%1$d روز نگه داشته می‌شود. تا آن زمان می‌توانید بازیابی‌شان کنید.</item>
+        <item quantity="other">%1$d روز نگه داشته می‌شود. تا آن زمان می‌توانید بازیابی‌شان کنید.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">سطل زباله آن‌ها را %1$d روز نگه می‌دارد. تا آن زمان می‌توانید بازیابی‌شان کنید.</item>
+        <item quantity="other">سطل زباله آن‌ها را %1$d روز نگه می‌دارد. تا آن زمان می‌توانید بازیابی‌شان کنید.</item>
+    </plurals>
+    <string name="trash_kept_finishing">فایل‌هایش حذف شد. بقیه در پس‌زمینه پاک می‌شود.</string>
+    <string name="trash_restore_files_gone">فایل‌های ضبط آن دیگر وجود ندارند، پس چیزی برای بازگرداندن نیست. در سطل زباله می‌ماند.</string>
+    <string name="trash_action_partial">این کار در میانه متوقف شد. ممکن است برخی موارد انجام شده باشند؛ فهرست آنچه را مانده نشان می‌دهد.</string>
     <string name="trash_snack_moved_one">به سطل زباله منتقل شد</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d تماس به سطل زباله منتقل شد</item>

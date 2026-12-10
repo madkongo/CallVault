@@ -1237,6 +1237,17 @@
         <item quantity="one">Der Papierkorb behält es %1$d Tag lang. Bis dahin können Sie es wiederherstellen.</item>
         <item quantity="other">Der Papierkorb behält es %1$d Tage lang. Bis dahin können Sie es wiederherstellen.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">Werden %1$d Tag aufbewahrt. Bis dahin können Sie sie wiederherstellen.</item>
+        <item quantity="other">Werden %1$d Tage aufbewahrt. Bis dahin können Sie sie wiederherstellen.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">Der Papierkorb behält sie %1$d Tag lang. Bis dahin können Sie sie wiederherstellen.</item>
+        <item quantity="other">Der Papierkorb behält sie %1$d Tage lang. Bis dahin können Sie sie wiederherstellen.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Die Dateien sind gelöscht. Der Rest wird im Hintergrund entfernt.</string>
+    <string name="trash_restore_files_gone">Die Aufnahmedateien sind nicht mehr vorhanden, daher gibt es nichts wiederherzustellen. Es bleibt im Papierkorb.</string>
+    <string name="trash_action_partial">Das wurde mittendrin abgebrochen. Einige Einträge sind eventuell schon erledigt; die Liste zeigt, was übrig ist.</string>
     <string name="trash_snack_moved_one">In den Papierkorb verschoben</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d Anruf in den Papierkorb verschoben</item>

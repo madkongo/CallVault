@@ -1293,6 +1293,21 @@
         <item quantity="many">Корзина хранит его %1$d дней. Вы можете восстановить до этого срока.</item>
         <item quantity="other">Корзина хранит его %1$d дня. Вы можете восстановить до этого срока.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">Хранятся %1$d день. Вы можете восстановить их до этого срока.</item>
+        <item quantity="few">Хранятся %1$d дня. Вы можете восстановить их до этого срока.</item>
+        <item quantity="many">Хранятся %1$d дней. Вы можете восстановить их до этого срока.</item>
+        <item quantity="other">Хранятся %1$d дня. Вы можете восстановить их до этого срока.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">Корзина хранит их %1$d день. Вы можете восстановить их до этого срока.</item>
+        <item quantity="few">Корзина хранит их %1$d дня. Вы можете восстановить их до этого срока.</item>
+        <item quantity="many">Корзина хранит их %1$d дней. Вы можете восстановить их до этого срока.</item>
+        <item quantity="other">Корзина хранит их %1$d дня. Вы можете восстановить их до этого срока.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Его файлы удалены. Остальное удаляется в фоне.</string>
+    <string name="trash_restore_files_gone">Файлов записи больше нет, поэтому восстанавливать нечего. Запись остаётся в корзине.</string>
+    <string name="trash_action_partial">Действие остановилось на полпути. Часть элементов могла уже обработаться; в списке видно, что осталось.</string>
     <string name="trash_snack_moved_one">Перемещено в корзину</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d звонок перемещён в корзину</item>

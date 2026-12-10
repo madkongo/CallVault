@@ -1409,6 +1409,17 @@
         <item quantity="one">The trash keeps it for %1$d day. You can restore it until then.</item>
         <item quantity="other">The trash keeps it for %1$d days. You can restore it until then.</item>
     </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">Kept %1$d day. You can restore them until then.</item>
+        <item quantity="other">Kept %1$d days. You can restore them until then.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">The trash keeps them for %1$d day. You can restore them until then.</item>
+        <item quantity="other">The trash keeps them for %1$d days. You can restore them until then.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Its files are deleted. The rest is removed in the background.</string>
+    <string name="trash_restore_files_gone">Its recording files are gone, so there is nothing to put back. It stays in the trash.</string>
+    <string name="trash_action_partial">That stopped partway. Some items may already be done; the list shows what is left.</string>
     <string name="trash_snack_moved_one">Moved to trash</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d call moved to trash</item>

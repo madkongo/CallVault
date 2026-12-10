@@ -36,8 +36,14 @@ object TrashedKeys {
     private const val TAG = "CV:TrashedKeys"
 
     /** The names an act must leave alone, and the document keys ([RecordingDeleter.keyOf]) of every copy the trash holds. */
-    data class Snapshot(val names: Set<String>, val documentKeys: Set<String>) {
+    data class Snapshot(val names: Set<String>, val documentKeys: Set<String>, val emptied: Map<String, Long> = emptyMap()) {
         fun holdsName(name: String): Boolean = name in names
+
+        /**
+         * Review M6: [name] was emptied for good, and a document of it last changed at [modified] dates from before that (or its time
+         * is unknown): it is that call's leftover, never a new call. See [TrashTombstones].
+         */
+        fun emptiedBefore(name: String, modified: Long): Boolean = emptied[name]?.let { modified <= 0L || modified <= it } == true
 
         fun holdsDocument(uri: Uri): Boolean = RecordingDeleter.keyOf(uri) in documentKeys
 
@@ -49,14 +55,14 @@ object TrashedKeys {
     /** For an ACT. Null = unreadable = UNKNOWN: do nothing this run. Every recording entry counts, hiding or not, in any state. */
     suspend fun snapshotOrNull(context: Context): Snapshot? = try {
         if (!TranscriptDatabase.exists(context)) {
-            Snapshot.EMPTY
+            Snapshot(emptySet(), emptySet(), TrashTombstones.all(context))
         } else {
             val db = TranscriptDatabase.getOrNull(context) ?: return null
             val dao = db.trashDao()
             val entries = dao.all()
             val names = entries.filter { it.kind == com.baba.callvault.data.transcripts.db.TrashKind.RECORDING }.map { it.displayName }.toSet()
             val keys = dao.documentUris().map { RecordingDeleter.keyOf(Uri.parse(it)) }.toSet()
-            Snapshot(names, keys)
+            Snapshot(names, keys, TrashTombstones.all(context))
         }
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
