@@ -23,6 +23,10 @@ class TrashEmptyWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
     companion object {
         const val WORK_NAME = "cv_trash_empty"
+        const val ONCE_NAME = "cv_trash_empty_now"
+
+        /** A seam for the tests; production always uses [RecordingTrash.get]. */
+        internal var trashFor: (Context) -> RecordingTrash = { RecordingTrash.get(it) }
 
         /** Unique periodic work, ExistingPeriodicWorkPolicy.KEEP. Called from CallVaultApplication (part A's edit there). */
         fun schedule(context: Context): Unit =

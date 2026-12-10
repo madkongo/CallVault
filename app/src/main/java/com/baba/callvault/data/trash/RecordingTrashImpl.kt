@@ -29,6 +29,12 @@ class RecordingTrashImpl(
     private val settings: TrashSettings,
 ) : RecordingTrash {
 
+    /** Seams for the tests (part A); production keeps the defaults. */
+    internal var clock: () -> Long = System::currentTimeMillis
+    internal var freeBytes: () -> Long = { com.baba.callvault.system.storage.FreeSpaceMonitor.freeBytes(context) }
+    internal var onPhoneVolume: () -> Boolean = { com.baba.callvault.system.storage.FreeSpaceMonitor.folderOnPhoneStorage(context) }
+    internal var freedNotice: (Long) -> Unit = { }
+
     override suspend fun trash(items: List<RecordingItem>, stillWanted: (() -> Boolean)?): TrashOutcome =
         throw NotImplementedError("#539 part A: RecordingTrashImpl.trash")
 
