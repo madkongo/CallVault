@@ -31,6 +31,7 @@ import com.baba.callvault.data.transcripts.db.TrashKind
 import com.baba.callvault.data.transcripts.db.TrashState
 import com.baba.callvault.system.storage.WaitingPolicy
 import com.baba.callvault.testing.IsolatedDbRule
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
@@ -69,6 +70,7 @@ class RecordingTrashImplTest {
     private val tdb get() = TranscriptDatabase.get(context)
     private val a = "20240101_101010.000+0200_in_0501111111.ogg"
     private val b = "20240102_101010.000+0200_in_0502222222.ogg"
+    private val c = "20240103_101010.000+0200_in_0503333333.ogg"
     private val base = a.substringBeforeLast('.')
     private val trashDir = "dev/${TrashFolder.NAME}"
     private val day = TrashEntry.DAY_MS
@@ -121,6 +123,7 @@ class RecordingTrashImplTest {
             it.clock = { clockNow }
             it.freeBytes = { 1L shl 40 }
             it.onPhoneVolume = { true }
+            it.onPhoneVolumeUri = { uri -> "/tree/dev/" in uri }
             it.freedNotice = { bytes -> notices += bytes }
         }
         seed(a)
@@ -493,7 +496,7 @@ class RecordingTrashImplTest {
     // --- F13 low space ---
 
     @Test
-    fun `F13 low space empties the oldest trash first and stops once above the line`() = runBlocking {
+    fun `F13 low space frees the oldest phone copy first and stops once above the line`() = runBlocking {
         seed(b)
         trash.trash(listOf(item(a)))
         clockNow = now + day
@@ -505,9 +508,38 @@ class RecordingTrashImplTest {
 
         assertEquals(listOf(key), outcome.emptied)
         assertTrue(outcome.enough)
-        assertNotNull("the newer one stays", entry(b))
-        assertEquals("one notice, with what was freed", 1, notices.size)
-        assertTrue(notices.single() > 0)
+        assertTrue("the newer one is untouched", p.files.containsKey("$trashDir/$b"))
+        assertEquals("one notice, with exactly the bytes freed: audio and two sidecars", listOf(300L), notices)
+    }
+
+    @Test
+    fun `F13 takes only the phone copy, the Drive copy, the entry and the data stay`() = runBlocking {
+        trash.trash(listOf(item(a)))
+        trash.freeBytes = { 0L }
+        mockkObject(TranscriptCascade)
+
+        trash.freeSpaceForRecording(0L)
+
+        assertFalse(p.files.containsKey("$trashDir/$a"))
+        assertTrue("never a Drive copy for space", p.files.containsKey("drive/$a"))
+        assertEquals(LocalPlacement.NONE, entry()!!.localPlacement)
+        assertEquals(TrashState.IN_TRASH, entry()!!.state)
+        coVerify(exactly = 0) { TranscriptCascade.deleteFor(any(), listOf(a), any()) }
+        assertEquals("never text for space", "note for $a", tdb.noteDao().note(a)?.text)
+    }
+
+    @Test
+    fun `F13 takes nothing whose phone copy is on another volume, and says nothing`() = runBlocking {
+        trash.trash(listOf(item(a)))
+        trash.freeBytes = { 0L }
+        trash.onPhoneVolumeUri = { false } // the folder moved: this trash is on the SD card, the phone is what is full
+
+        val outcome = trash.freeSpaceForRecording(0L)
+
+        assertTrue(outcome.emptied.isEmpty())
+        assertEquals(0L, outcome.freedBytes)
+        assertTrue(p.deletes.isEmpty())
+        assertTrue(notices.isEmpty())
     }
 
     @Test
@@ -651,7 +683,7 @@ class RecordingTrashImplTest {
 
         assertNull(store.find(k))
         assertNotNull(tdb.summaryDao().summary(a))
-        assertTrue(p.queries.isEmpty())
+        assertTrue("no document lookup, only the orphan sweep's folder listings", p.queries.all { it.endsWith("/children") })
     }
 
     @Test
@@ -661,7 +693,7 @@ class RecordingTrashImplTest {
         assertEquals(1, trash.drain())
 
         assertNull(store.find(k))
-        assertTrue(p.queries.isEmpty())
+        assertTrue("no document lookup, only the orphan sweep's folder listings", p.queries.all { it.endsWith("/children") })
         assertTrue(p.deletes.isEmpty())
     }
 
@@ -675,5 +707,187 @@ class RecordingTrashImplTest {
         assertNull(store.find(k))
         assertTrue(p.queries.isEmpty())
         assertTrue(p.deletes.isEmpty())
+    }
+
+    // --- review fixes: unknown keeps (H2), batch cost (M1), MOVING (M2), notice (M3), re-dirty (M4), rollback mid-empty (M5) ---
+
+    @Test
+    fun `H2a a restore whose move answer is lost finds the file back in its folder and finishes`() = runBlocking {
+        trash.trash(listOf(item(a)))
+        p.moveThenFail += "$trashDir/$a"
+
+        assertEquals(RestoreResult.Restored(), trash.restore(listOf(key)).results[key])
+
+        assertNull(entry())
+        assertEquals(p.uri("dev/$a").toString(), catalog.findByName(a)?.localUri)
+        assertEquals("note for $a", tdb.noteDao().note(a)?.text)
+    }
+
+    @Test
+    fun `H2a a restore whose move cannot be placed stays RESTORING, and no empty takes it`() = runBlocking {
+        trash.trash(listOf(item(a)))
+        p.moveThenFail += "$trashDir/$a"
+        p.onMove = { p.failChildren += "dev" } // after the move landed, the parent cannot be listed: where the file is cannot be told
+        mockkObject(TranscriptCascade)
+
+        assertEquals(RestoreResult.Unknown, trash.restore(listOf(key)).results[key])
+        assertEquals(TrashState.RESTORING, entry()!!.state)
+
+        assertTrue(key in trash.deleteForever(listOf(key)).kept)
+        assertTrue(trash.emptyExpired(now + 365 * day).emptied.isEmpty())
+        assertTrue(p.files.containsKey("dev/$a"))
+        coVerify(exactly = 0) { TranscriptCascade.deleteFor(any(), listOf(a), any()) }
+
+        p.failChildren.clear()
+        trash.drain()
+        assertNull("the drain finishes the restore", entry())
+        assertEquals(p.uri("dev/$a").toString(), catalog.findByName(a)?.localUri)
+    }
+
+    @Test
+    fun `H2 an empty finds a trashed file back in its folder, keeps everything and finishes the restore`() = runBlocking {
+        trash.trash(listOf(item(a)))
+        p.files["dev/$a"] = p.files.remove("$trashDir/$a")!! // a restore's move that landed after its answer was lost
+        mockkObject(TranscriptCascade)
+
+        assertEquals(KeptReason.UNKNOWN, trash.deleteForever(listOf(key)).kept[key])
+
+        assertEquals(TrashState.RESTORING, entry()!!.state)
+        assertTrue(p.files.containsKey("dev/$a"))
+        assertTrue(p.files.containsKey("drive/$a"))
+        coVerify(exactly = 0) { TranscriptCascade.deleteFor(any(), listOf(a), any()) }
+        trash.drain()
+        assertNull(entry())
+        assertEquals(p.uri("dev/$a").toString(), catalog.findByName(a)?.localUri)
+    }
+
+    @Test
+    fun `H2 an empty calls a missing copy gone only when both folders list without it`() = runBlocking {
+        trash.trash(listOf(item(a)))
+        p.files.remove("$trashDir/$a")
+        p.failChildren += "dev"
+        mockkObject(TranscriptCascade)
+
+        assertEquals(KeptReason.UNKNOWN, trash.deleteForever(listOf(key)).kept[key])
+        coVerify(exactly = 0) { TranscriptCascade.deleteFor(any(), listOf(a), any()) }
+
+        p.failChildren.clear()
+        assertEquals(listOf(key), trash.deleteForever(listOf(key)).emptied)
+    }
+
+    @Test
+    fun `H2b a trash whose move answer is lost adopts the file it finds in the trash folder`() = runBlocking {
+        p.moveThenFail += "dev/$a"
+
+        trash.trash(listOf(item(a)))
+
+        val e = entry()!!
+        assertEquals(TrashState.IN_TRASH, e.state)
+        assertEquals(LocalPlacement.MOVED, e.localPlacement)
+        assertEquals(p.uri("$trashDir/$a").toString(), e.trashLocalUri)
+    }
+
+    @Test
+    fun `H2b the drain adopts an untracked file in the trash folder as an entry that hides nothing`() = runBlocking {
+        p.dirs += trashDir
+        p.files["$trashDir/lost.ogg"] = TrashTestProvider.Doc(50L, 1_000L)
+
+        trash.drain()
+
+        val e = entry("lost.ogg")!!
+        assertEquals(TrashState.IN_TRASH, e.state)
+        assertFalse(e.hidesName)
+        assertEquals(TrashSettings.DEFAULT_KEEP_DAYS, e.keepDays)
+        assertEquals(p.uri("$trashDir/lost.ogg").toString(), e.trashLocalUri)
+        trash.drain()
+        assertEquals("adopted once", 1, store.entriesFor("lost.ogg").size)
+    }
+
+    @Test
+    fun `M1 a batch trash lists the device folder once, not once per name`() = runBlocking {
+        seed(b); seed(c)
+        p.queries.clear()
+
+        trash.trash(listOf(item(a), item(b), item(c)))
+
+        assertEquals(1, p.queries.count { it.endsWith("/document/dev/children") })
+    }
+
+    @Test
+    fun `M1 a batch empty lists the Drive folder at most once`() = runBlocking {
+        seed(b); seed(c)
+        trash.trash(listOf(item(a), item(b), item(c)))
+        p.queries.clear()
+
+        trash.emptyAll()
+
+        assertTrue(p.queries.count { it.endsWith("/document/drive/children") } <= 1)
+    }
+
+    @Test
+    fun `M2 a second try of a trash whose move did not answer reuses its entry`() = runBlocking {
+        journal(TrashState.MOVING, LocalPlacement.MARKED)
+
+        trash.trash(listOf(item(a)))
+
+        assertEquals(1, store.entriesFor(a).count { it.kind == TrashKind.RECORDING })
+        assertEquals(TrashState.IN_TRASH, entry()!!.state)
+    }
+
+    @Test
+    fun `M2 a restore of a MOVING entry puts the call back`() = runBlocking {
+        journal(TrashState.MOVING, LocalPlacement.MARKED)
+
+        assertEquals(RestoreResult.Restored(), trash.restore(listOf(key)).results[key])
+        assertNull(entry())
+        assertEquals(p.uri("dev/$a").toString(), catalog.findByName(a)?.localUri)
+    }
+
+    @Test
+    fun `M3 the freed figure is kept for the trash screen even without the notification permission`() {
+        TrashNotice.seen(context)
+        runCatching { TrashNotice.freed(context, 300L, now) }
+
+        assertEquals(TrashNotice.LastFreed(300L, now), TrashNotice.lastFreed(context))
+        TrashNotice.seen(context)
+        assertNull(TrashNotice.lastFreed(context))
+    }
+
+    @Test
+    fun `M4 a restore re-dirties the data only after its entry is gone`() = runBlocking {
+        trash.trash(listOf(item(a)))
+        mockkObject(TrashRedirty)
+        var entryAtRedirty: TrashEntry? = entry()
+        coEvery { TrashRedirty.run(any(), a, any()) } coAnswers { entryAtRedirty = entry(); callOriginal() }
+
+        trash.restore(listOf(key))
+
+        coVerify(exactly = 1) { TrashRedirty.run(any(), a, any()) }
+        assertNull(entryAtRedirty)
+    }
+
+    @Test
+    fun `M4 the Drive give-back re-dirties the call's data`() = runBlocking {
+        trash.trash(listOf(item(a)))
+        p.files["drive/$a"] = TrashTestProvider.Doc(999L, 2_000L)
+        mockkObject(TrashRedirty)
+
+        trash.deleteForever(listOf(key))
+
+        coVerify(exactly = 1) { TrashRedirty.run(any(), a, any()) }
+    }
+
+    @Test
+    fun `M5 an empty interrupted after a rollback re-adopted the Drive copy leaves nothing hidden`() = runBlocking {
+        trash.trash(listOf(item(a)))
+        store.setState(key, TrashState.EMPTYING, now)
+        catalog.upsert(row(a, local = false, drive = true))
+
+        trash.drain()
+
+        assertNull(entry())
+        assertTrue(p.files.containsKey("drive/$a"))
+        assertNotNull(catalog.findByName(a))
+        assertEquals("note for $a", tdb.noteDao().note(a)?.text)
     }
 }

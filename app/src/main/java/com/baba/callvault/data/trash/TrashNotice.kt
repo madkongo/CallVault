@@ -32,9 +32,21 @@ internal object TrashNotice {
     /** Part C's string. Looked up by name until part C's strings land on this branch (merge order C first); then `R.string`. */
     private const val STRING_NAME = "trash_freed_space_notification"
 
-    /** Posts the notice. Throws when it cannot (the string is missing, no permission): the caller logs it always-on. */
+    private const val PREFS = "trash_notice"
+    private const val KEY_BYTES = "last_freed_bytes"
+    private const val KEY_AT = "last_freed_at"
+
+    /** What the low-space step last freed, for the trash screen (review M3); [at] 0 = never, or the user has seen it. */
+    data class LastFreed(val bytes: Long, val at: Long)
+
+    /**
+     * Tells the user. The figure is ALWAYS kept for the trash screen first (review M3: without the notification permission it is the
+     * only way the user learns why the trash shrank), then the notification is posted. Throws when that cannot be posted (the string
+     * is missing, no permission): the caller logs it always-on; the kept figure stands.
+     */
     @SuppressLint("MissingPermission")
-    fun freed(context: Context, bytes: Long) {
+    fun freed(context: Context, bytes: Long, now: Long = System.currentTimeMillis()) {
+        prefs(context).edit().putLong(KEY_BYTES, bytes).putLong(KEY_AT, now).apply()
         check(PermissionChecks.hasNotificationPermission(context)) { "no notification permission" }
         val localized = LocalizedContext.of(context)
         @Suppress("DiscouragedApi") // the one lookup by name, removed once part C's R.string exists on this branch
@@ -60,4 +72,17 @@ internal object TrashNotice {
             .build()
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
     }
+
+    /** The last freed figure, or null when there is none to show. Part C's trash screen reads it and calls [seen] once shown. */
+    fun lastFreed(context: Context): LastFreed? = runCatching {
+        val p = prefs(context)
+        LastFreed(p.getLong(KEY_BYTES, 0L), p.getLong(KEY_AT, 0L)).takeIf { it.at > 0L && it.bytes > 0L }
+    }.getOrNull()
+
+    /** The user has seen the figure: it is not shown again. */
+    fun seen(context: Context) {
+        runCatching { prefs(context).edit().remove(KEY_BYTES).remove(KEY_AT).apply() }
+    }
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

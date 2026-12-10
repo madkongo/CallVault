@@ -21,7 +21,7 @@ internal class TrashLog(private val context: Context) {
 }
 
 /** Why the low-space empty did nothing, for [TrashFileLines.LOW_SPACE_SKIPPED] (printed as a code). */
-internal enum class TrashSkip { FROZEN, OTHER_VOLUME, FREE_UNREADABLE }
+internal enum class TrashSkip { FROZEN, OTHER_VOLUME, FREE_UNREADABLE, NOTHING_ON_VOLUME }
 
 /** Codes for the trash's always-on lines: which step, and how a restore ended. */
 internal enum class TrashOp {

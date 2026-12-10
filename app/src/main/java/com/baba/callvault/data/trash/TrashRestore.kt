@@ -10,18 +10,13 @@ package com.baba.callvault.data.trash
 
 import android.content.Context
 import android.net.Uri
-import androidx.room.withTransaction
-import androidx.work.ExistingWorkPolicy
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.db.LocalPlacement
-import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TrashEntry
 import com.baba.callvault.data.transcripts.db.TrashState
-import com.baba.callvault.data.userdata.UserDataStore
-import com.baba.callvault.system.interop.TextSidecarRefresh
 import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
@@ -39,44 +34,70 @@ internal class TrashRestore(private val context: Context, private val store: Tra
 
     private val log = TrashLog(context)
 
-    suspend fun restore(e: TrashEntry): RestoreResult = when (e.state) {
-        TrashState.IN_TRASH, TrashState.RESTORING -> run(e)
+    /**
+     * IN_TRASH and RESTORING restore. MOVING (a trash whose move did not answer, review M2) restores too: the copy is looked for in both
+     * folders first, so it goes back from wherever it is. EMPTYING and UNRECOGNISED: unknown, which keeps.
+     */
+    suspend fun restore(e: TrashEntry, listings: TrashListings = TrashListings(context)): RestoreResult = when (e.state) {
+        TrashState.IN_TRASH, TrashState.RESTORING, TrashState.MOVING -> run(e, listings)
         else -> RestoreResult.Unknown // another step is running on it, or this build does not know the state: unknown means keep
     }.also { log.line(SafeLine.of(TrashFileLines.RESTORED, Arg.code(TrashOp.RESTORE), Arg.code(codeOf(it)))) }
 
-    private suspend fun run(e: TrashEntry): RestoreResult {
-        val key = e.key()
-        val existing = runCatchingSuspend { catalog().findByName(e.displayName) }.getOrElse { log.line(SafeLine.of(TrashFileLines.CATALOG_FAILED, Arg.cls(it))); return RestoreResult.Unknown }
+    private suspend fun run(found: TrashEntry, listings: TrashListings): RestoreResult {
+        val key = found.key()
+        val existing = runCatchingSuspend { catalog().findByName(found.displayName) }.getOrElse { log.line(SafeLine.of(TrashFileLines.CATALOG_FAILED, Arg.cls(it))); return RestoreResult.Unknown }
         // F10: the name is in the library again, holding none of this entry's copies (a new file, a merge). A row that holds our Drive copy
         // is the rollback case, and a row of a partial trash (U9) kept the Drive copy: the phone copy goes back on it.
-        if (existing != null && e.hidesName && !holdsOurCopy(existing, e)) return RestoreResult.NameTaken
+        if (existing != null && found.hidesName && !holdsOurCopy(existing, found)) return RestoreResult.NameTaken
+        // Review H2: a phone copy missing where the entry says is looked for in BOTH folders before anything is decided.
+        val (e, localMeta) = whereNow(found, listings) ?: return RestoreResult.Unknown
         val local = e.currentLocalUri()?.let(Uri::parse)
-        val localMeta = local?.let { TrashDocs.meta(context, it) }
         val drive = e.driveUri?.let(Uri::parse)
         val driveMeta = drive?.let { TrashDocs.meta(context, it) }
         if (localMeta == TrashDocs.Meta.Unknown) return unreachableOrUnknown(local)
         if (driveMeta == TrashDocs.Meta.Unknown) return unreachableOrUnknown(drive)
         if (e.state != TrashState.RESTORING && !runCatchingSuspend { store.setState(key, TrashState.RESTORING, clock()) }.getOrDefault(false)) return RestoreResult.NotInTrash
-        val back = when (val r = moveBack(e, localMeta)) {
+        val back = when (val r = moveBack(e, localMeta, listings)) {
             is Back.Ok -> r.entry
-            is Back.Stop -> return r.result.also { runCatchingSuspend { store.setState(key, TrashState.IN_TRASH, clock()) } }
+            // The file is verifiably still in the trash: the entry is IN_TRASH again. Unknown: it stays RESTORING, which nothing empties,
+            // and the drain looks again.
+            is Back.Stop -> return r.result.also { if (!r.keepJournal) runCatchingSuspend { store.setState(key, TrashState.IN_TRASH, clock()) } }
         }
-        if (back != e) runCatchingSuspend { store.put(back) }.getOrElse { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))); return RestoreResult.Unknown }
+        if (back != found) runCatchingSuspend { store.put(back) }.getOrElse { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))); return RestoreResult.Unknown }
         val driveHere = driveMeta is TrashDocs.Meta.Present
         val row = rowFor(back, existing, driveHere)
         if (row != null) runCatchingSuspend { catalog().upsert(row) }.getOrElse { log.line(SafeLine.of(TrashFileLines.CATALOG_FAILED, Arg.cls(it))); return RestoreResult.Unknown }
-        redirty(e.displayName)
-        runCatchingSuspend { store.remove(key) }.getOrElse { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))) }
+        // Review M4: the entry goes FIRST, so the name is no longer hidden when the ledger is made dirty (a backfill running between the
+        // two would otherwise drop the new dirty rows again). A failed removal stays RESTORING: the drain finishes it.
+        runCatchingSuspend { store.remove(key) }.getOrElse { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))); return RestoreResult.Unknown }
+        TrashRedirty.run(context, e.displayName, clock())
         return RestoreResult.Restored(driveCopyGone = drive != null && driveMeta == TrashDocs.Meta.Missing)
     }
 
     private sealed interface Back {
         data class Ok(val entry: TrashEntry) : Back
-        data class Stop(val result: RestoreResult) : Back
+        /** [keepJournal]: the file's place is unknown, so the entry stays RESTORING (never IN_TRASH, which an empty could take). */
+        data class Stop(val result: RestoreResult, val keepJournal: Boolean = false) : Back
+    }
+
+    /**
+     * The entry as it is on disk now, with its phone copy's state. A copy MISSING where the entry says is looked for in the trash folder
+     * and the parent: found in one of them, the entry points there; gone from both (both listed): no phone copy. Null: unknown.
+     */
+    private fun whereNow(e: TrashEntry, listings: TrashListings): Pair<TrashEntry, TrashDocs.Meta?>? {
+        val local = e.currentLocalUri()?.let(Uri::parse) ?: return e to null
+        val meta = TrashDocs.meta(context, local)
+        if (meta != TrashDocs.Meta.Missing) return e to meta
+        return when (val w = listings.locate(e)) {
+            is TrashListings.Where.InTrash -> e.copy(localPlacement = LocalPlacement.MOVED, trashLocalUri = w.uri.toString()) to w.meta
+            is TrashListings.Where.InParent -> e.copy(localPlacement = LocalPlacement.MARKED, origLocalUri = w.uri.toString(), trashLocalUri = null) to w.meta
+            TrashListings.Where.Gone -> e to TrashDocs.Meta.Missing
+            TrashListings.Where.Unknown -> null
+        }
     }
 
     /** The phone copy back where it was. The entry is rewritten so it points at the file's place now (MARKED = "at origLocalUri"). */
-    private suspend fun moveBack(e: TrashEntry, localMeta: TrashDocs.Meta?): Back {
+    private suspend fun moveBack(e: TrashEntry, localMeta: TrashDocs.Meta?, listings: TrashListings): Back {
         if (e.localPlacement != LocalPlacement.MOVED) {
             // Marked in place: the file never moved. Gone outside the app: nothing to put back on the row.
             return Back.Ok(if (localMeta == TrashDocs.Meta.Missing) e.copy(localPlacement = LocalPlacement.NONE, origLocalUri = null) else e)
@@ -84,14 +105,19 @@ internal class TrashRestore(private val context: Context, private val store: Tra
         if (localMeta == TrashDocs.Meta.Missing) return Back.Ok(e.copy(localPlacement = LocalPlacement.NONE, origLocalUri = null, trashLocalUri = null))
         val trashed = Uri.parse(e.trashLocalUri!!)
         val parent = e.localParentUri?.let(Uri::parse) ?: TrashDocs.treeRoot(trashed) ?: return Back.Stop(RestoreResult.Unknown)
-        val folder = TrashDocs.children(context, parent)?.byName?.get(TrashFolder.NAME) ?: return Back.Stop(unreachableOrUnknown(parent))
-        val newUri = when (val r = TrashFolder.moveOut(context, trashed, folder, parent)) {
+        val folder = listings.trashFolderOf(parent) ?: return Back.Stop(unreachableOrUnknown(parent))
+        val newUri = when (val r = TrashFolder.moveOut(context, trashed, folder, parent, listings)) {
             is TrashFolder.MoveResult.Moved -> r.newUri
-            TrashFolder.MoveResult.MarkInPlace -> return Back.Stop(if (nameInFolder(parent, e.displayName)) RestoreResult.NameTaken else RestoreResult.Unknown)
-            TrashFolder.MoveResult.Unknown -> return Back.Stop(RestoreResult.Unknown)
+            TrashFolder.MoveResult.MarkInPlace -> return Back.Stop(if (nameInFolder(parent, e.displayName, listings)) RestoreResult.NameTaken else RestoreResult.Unknown)
+            // Review H2a: the rename may have landed late. Back in the parent: it moved. Still in the trash: it did not. Else unknown.
+            TrashFolder.MoveResult.Unknown -> when (val w = listings.locate(e)) {
+                is TrashListings.Where.InParent -> w.uri
+                is TrashListings.Where.InTrash -> return Back.Stop(RestoreResult.Unknown) // still in the trash: IN_TRASH again is true
+                TrashListings.Where.Gone, TrashListings.Where.Unknown -> return Back.Stop(RestoreResult.Unknown, keepJournal = true)
+            }
         }
         val sidecars = e.sidecarList().map { raw ->
-            when (val r = TrashFolder.moveOut(context, Uri.parse(raw), folder, parent)) {
+            when (val r = TrashFolder.moveOut(context, Uri.parse(raw), folder, parent, listings)) {
                 is TrashFolder.MoveResult.Moved -> r.newUri.toString()
                 else -> raw // one that stayed in the trash folder (or was never moved) is left where it is
             }
@@ -116,20 +142,6 @@ internal class TrashRestore(private val context: Context, private val store: Tra
         )
     }
 
-    /** Contracts note 7: a hidden name's dirty ledger rows were dropped by the backfill; the restore makes the sidecars catch up. */
-    private suspend fun redirty(name: String) {
-        runCatchingSuspend {
-            val db = TranscriptDatabase.get(context)
-            val now = clock()
-            db.withTransaction {
-                db.userSyncDao().ensureDirty(name, now)
-                db.textDeleteDao().markDirty(name, now)
-            }
-        }.onFailure { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))); return }
-        UserDataStore.requestWrite(context)
-        runCatchingSuspend { TextSidecarRefresh.enqueue(context, ExistingWorkPolicy.APPEND_OR_REPLACE) }.onFailure { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))) }
-    }
-
     private fun holdsOurCopy(row: RecordingEntry, e: TrashEntry): Boolean {
         val ours = listOfNotNull(e.driveUri, e.origLocalUri).map { RecordingDeleter.keyOf(Uri.parse(it)) }.toSet()
         return listOfNotNull(row.driveUri, row.localUri).any { RecordingDeleter.keyOf(Uri.parse(it)) in ours }
@@ -139,7 +151,7 @@ internal class TrashRestore(private val context: Context, private val store: Tra
     private fun unreachableOrUnknown(uri: Uri?): RestoreResult =
         if (uri != null && !TrashDocs.holdsGrant(context, uri)) RestoreResult.FolderUnreachable else RestoreResult.Unknown
 
-    private fun nameInFolder(folder: Uri, name: String) = TrashDocs.children(context, folder)?.byName?.containsKey(name) == true
+    private fun nameInFolder(folder: Uri, name: String, listings: TrashListings) = listings.fresh(folder)?.byName?.containsKey(name) == true
 
     private fun catalog() = RecordingDatabase.get(context).recordingDao()
 

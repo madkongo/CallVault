@@ -32,6 +32,7 @@ enum class TrashFileLines(override val text: String) : LogTemplate {
     LOW_SPACE_SKIPPED("trash file: low space empty skipped ({})"),
     LOW_SPACE_FREED("trash file: low space emptied {} oldest, freed {} bytes, above the line {}"),
     NOTICE_NOT_SHOWN("trash file: freed space notice not shown ({})"),
+    ORPHANS_ADOPTED("trash file: {} untracked files in a trash folder adopted as entries"),
     DRAIN("trash file: drain finished {} of {} half-done entries, {} back after a rollback"),
     WORKER_FAILED("trash file: timed empty run failed ({})"),
     SCHEDULE_FAILED("trash file: timed empty not scheduled ({})"),

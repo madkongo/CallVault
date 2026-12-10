@@ -10,8 +10,8 @@ package com.baba.callvault.data.trash
 
 import android.content.Context
 import android.net.Uri
+import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingDeleter
-import com.baba.callvault.data.recordings.RecordingSidecars
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.recordings.db.RecordingOrigin
@@ -36,8 +36,12 @@ import com.baba.callvault.utils.safelog.templates.TrashFileLines
  *    empty: the drain restores that entry. The entry is journalled EMPTYING.
  * 2. With the lock RELEASED (it is not re-entrant): [RecordingDeleter.deleteCopies] on exactly those documents, recording nothing
  *    (the entry is the journal). A trashed name has no catalog row, so the deleter's own cascade never runs here.
- * 3. Under the lock again: only when every copy is proven gone, [TranscriptCascade.deleteFor] USER_DELETE runs, once, then the Drive
- *    sidecars go and the entry is dropped. A survivor puts the entry back IN_TRASH with its data.
+ * 3. Under the lock again: only when every copy is proven gone, [TranscriptCascade.deleteFor] USER_DELETE runs, once, and the entry is
+ *    dropped. A survivor puts the entry back IN_TRASH with its data. The library folders' leftover sidecars of the emptied names go
+ *    once per batch, after the loop, from one bounded listing per folder (review M1).
+ *
+ * A phone copy missing where the entry says is looked for in BOTH the trash folder and its parent; it is gone only when both list in
+ * full without it (review H2). Found back in the library folder: the entry is a restore that landed, journalled RESTORING for the drain.
  */
 internal class TrashEmpty(private val context: Context, private val store: TrashStore, private val clock: () -> Long) {
 
@@ -48,48 +52,70 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
         data class Act(val entry: TrashEntry, val uris: List<Uri>, val giveBack: Boolean) : Plan
     }
 
-    /** Copy states, read under the bound. */
-    private sealed interface Copy {
-        data class Here(val meta: TrashDocs.Meta.Present) : Copy
+    /** The phone copy, read under the bound. [Here] carries where it is now ([entry] points there). */
+    internal sealed interface Copy {
+        data class Here(val uri: Uri, val meta: TrashDocs.Meta.Present, val entry: TrashEntry) : Copy
         data object Gone : Copy
         data object Unknown : Copy
+        /** A trashed (moved) copy found back in its library folder: a restore that landed. */
+        data object BackInLibrary : Copy
     }
 
-    /** Empties [keys] one at a time. [automatic]: the timer, the low-space check or the drain; false: the user's own tap. */
+    /** Empties [keys] one at a time, each under its own holds of the lock. [automatic]: the timer or the drain; false: the user's tap. */
     suspend fun emptyKeys(keys: List<TrashKey>, automatic: Boolean, trigger: TrashOp): EmptyOutcome {
+        val listings = TrashListings(context)
         val emptied = ArrayList<TrashKey>()
+        val cascaded = ArrayList<String>()
         val kept = LinkedHashMap<TrashKey, KeptReason>()
         for (k in keys) {
-            val r = emptyOne(k, automatic)
+            val r = emptyOne(k, automatic, listings, cascaded)
             if (r == null) emptied += k else kept[k] = r
         }
+        cleanLibrarySidecars(cascaded, automatic, listings)
         if (keys.isNotEmpty()) log.line(SafeLine.of(TrashFileLines.EMPTIED, Arg.code(trigger), Arg.count(emptied.size), Arg.count(kept.size)))
         kept.values.toSet().forEach { log.line(SafeLine.of(TrashFileLines.EMPTY_KEPT, Arg.code(it))) }
         return EmptyOutcome(emptied, kept)
     }
 
-    /** One entry; null when it is gone for good, else why it was kept. */
-    suspend fun emptyOne(key: TrashKey, automatic: Boolean): KeptReason? {
+    /** One entry; null when it is gone for good, else why it was kept. A name whose data went is added to [cascaded]. */
+    private suspend fun emptyOne(key: TrashKey, automatic: Boolean, listings: TrashListings, cascaded: MutableList<String>): KeptReason? {
         if (key.kind.isText) return RecordingDeleter.withDeleteLock { emptyText(key, automatic) }
-        val act = when (val plan = RecordingDeleter.withDeleteLock { plan(key, automatic) }) {
+        val act = when (val plan = RecordingDeleter.withDeleteLock { plan(key, automatic, listings) }) {
             is Plan.Keep -> return plan.reason
             is Plan.Act -> plan
         }
         val outcome = deleteDocuments(act.uris, automatic)
             ?: return KeptReason.FROZEN.also { RecordingDeleter.withDeleteLock { if (stillOurs(act.entry)) backInTrash(key) } }
-        return RecordingDeleter.withDeleteLock { settle(act, outcome) }
+        return RecordingDeleter.withDeleteLock { settle(act, outcome, cascaded) }
+    }
+
+    /**
+     * Review M1: the leftover sidecars (the Drive folder's, and any in the device folder) of the names whose data went, from ONE bounded
+     * listing per folder for the whole batch. A folder that does not list keeps its sidecars (logged), never a retry loop.
+     */
+    private suspend fun cleanLibrarySidecars(names: List<String>, automatic: Boolean, listings: TrashListings) {
+        if (names.isEmpty()) return
+        val wanted = names.flatMap(TrashListings::sidecarNames).toSet()
+        val prefs = AppPreferences(context)
+        val folders = listOfNotNull(prefs.getRecordingFolderUri(), prefs.getDriveFolderUri()).mapNotNull(TrashDocs::treeRoot)
+        val uris = folders.flatMap { folder ->
+            val listed = listings.children(folder) ?: return@flatMap emptyList<Uri>().also { log.line(SafeLine.of(TrashFileLines.SIDECARS_NOT_MOVED, Arg.count(names.size))) }
+            listed.byName.filterKeys { it in wanted }.values.filter { (TrashDocs.meta(context, it) as? TrashDocs.Meta.Present)?.isDir == false }
+        }
+        if (uris.isNotEmpty()) deleteDocuments(uris, automatic)
     }
 
     /** F16: an automatic empty reads the freeze again right before the act; the user's own tap is never frozen. Null = frozen. */
-    private suspend fun deleteDocuments(uris: List<Uri>, automatic: Boolean): RecordingDeleter.DeleteOutcome? {
+    internal suspend fun deleteDocuments(uris: List<Uri>, automatic: Boolean, stillWanted: (() -> Boolean)? = null): RecordingDeleter.DeleteOutcome? {
         if (automatic && FreezeGate.holds(context, FrozenConsumer.TRASH_EMPTY)) return null
         if (uris.isEmpty()) return RecordingDeleter.DeleteOutcome(deleted = false, survivors = emptyList())
         // recordPending = false: the trash entry (EMPTYING) is the journal; a pending-delete row would let the deleter's drain finish
         // it by NAME, which could reach a same-named file that is not the one the user trashed.
-        return RecordingDeleter.deleteCopies(context, uris, recordPending = false)
+        // [stillWanted] is asked under the deleter's own lock, right before the files go (the low-space path holds no journal state).
+        return RecordingDeleter.deleteCopies(context, uris, recordPending = false, stillWanted = stillWanted)
     }
 
-    private suspend fun plan(key: TrashKey, automatic: Boolean): Plan {
+    private suspend fun plan(key: TrashKey, automatic: Boolean, listings: TrashListings): Plan {
         val e = runCatchingSuspend { store.find(key) }.getOrElse { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))); return Plan.Keep(KeptReason.FAILED) }
             ?: return Plan.Keep(KeptReason.BUSY)
         if (e.state != TrashState.IN_TRASH && e.state != TrashState.EMPTYING) return Plan.Keep(KeptReason.BUSY)
@@ -97,10 +123,12 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
         val uris = ArrayList<Uri>()
         // The phone copy: gone, here and still the file that was trashed, or unknown (F9: unreachable only matters when it is unknown).
         val local = e.currentLocalUri()?.let(Uri::parse)
+        var planned = e
         if (local != null) {
-            when (val c = localCopy(e, local)) {
+            when (val c = localCopy(e, local, listings)) {
                 Copy.Gone -> Unit
-                is Copy.Here -> if (matches(c.meta, e.localSize, e.localModified)) { uris += local } else return Plan.Keep(KeptReason.UNKNOWN)
+                is Copy.Here -> if (matches(c.meta, e.localSize, e.localModified)) { uris += c.uri; planned = c.entry } else return Plan.Keep(KeptReason.UNKNOWN)
+                Copy.BackInLibrary -> return Plan.Keep(KeptReason.UNKNOWN).also { toRestore(e) }
                 Copy.Unknown -> when {
                     TrashDocs.holdsGrant(context, local) -> return Plan.Keep(KeptReason.UNKNOWN)
                     automatic -> return Plan.Keep(KeptReason.FOLDER_UNREACHABLE)
@@ -123,33 +151,45 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
             TrashDocs.Meta.Unknown -> return Plan.Keep(KeptReason.UNKNOWN) // F8: "Waiting for Drive"
             // In the library again (a rollback re-adopted it): nothing is emptied; the drain restores the rest of the entry onto that row.
             is TrashDocs.Meta.Present -> when {
-                inLibrary(row, drive) -> return Plan.Keep(KeptReason.DRIVE_CHANGED)
+                // Review M5: never left EMPTYING (which the rollback walk does not handle): IN_TRASH again, and the caller restores it.
+                inLibrary(row, drive) -> return Plan.Keep(KeptReason.DRIVE_CHANGED).also { if (e.state == TrashState.EMPTYING) backInTrash(key) }
                 !matches(m, e.driveSize, e.driveModified) -> { giveBack = true }
                 else -> { uris += drive }
             }
         }
         if (automatic && FreezeGate.holds(context, FrozenConsumer.TRASH_EMPTY)) return Plan.Keep(KeptReason.FROZEN)
+        // The copy was found elsewhere than the entry said (a move that did not answer): the entry points at it before anything is deleted.
+        if (planned != e) runCatchingSuspend { store.put(planned) }.getOrElse { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))); return Plan.Keep(KeptReason.FAILED) }
         if (e.state == TrashState.IN_TRASH && !runCatchingSuspend { store.setState(key, TrashState.EMPTYING, clock()) }.getOrDefault(false)) {
             return Plan.Keep(KeptReason.BUSY)
         }
         // Read back: the EMPTYING mark must be on the entry that was planned, not on one written again under the same key meanwhile.
-        if (!stillOurs(e)) return Plan.Keep(KeptReason.BUSY)
-        return Plan.Act(e, uris, giveBack)
+        if (!stillOurs(planned)) return Plan.Keep(KeptReason.BUSY)
+        return Plan.Act(planned, uris, giveBack)
     }
 
-    /** The phone copy. MISSING needs a second proof (BabApps #557): its own folder lists without the name. Anything else is unknown. */
-    private fun localCopy(e: TrashEntry, uri: Uri): Copy = when (val m = TrashDocs.meta(context, uri)) {
-        is TrashDocs.Meta.Present -> Copy.Here(m)
+    /**
+     * The phone copy. MISSING where the entry says needs more (BabApps #557, review H2): the name is looked for in BOTH the trash folder
+     * and its parent, listed fresh. Gone only when both list in full without it. Anything else is unknown.
+     */
+    internal fun localCopy(e: TrashEntry, uri: Uri, listings: TrashListings): Copy = when (val m = TrashDocs.meta(context, uri)) {
+        is TrashDocs.Meta.Present -> Copy.Here(uri, m, e)
         TrashDocs.Meta.Unknown -> Copy.Unknown
-        TrashDocs.Meta.Missing -> {
-            val root = e.localParentUri?.let(Uri::parse) ?: TrashDocs.treeRoot(uri)
-            val folder = if (e.localPlacement == LocalPlacement.MOVED) root?.let { TrashDocs.children(context, it)?.byName?.get(TrashFolder.NAME) } else root
-            val listed = folder?.let { TrashDocs.children(context, it) }
-            if (listed != null && e.displayName !in listed.byName) Copy.Gone else Copy.Unknown
+        TrashDocs.Meta.Missing -> when (val w = listings.locate(e)) {
+            is TrashListings.Where.InTrash -> Copy.Here(w.uri, w.meta, e.copy(localPlacement = LocalPlacement.MOVED, trashLocalUri = w.uri.toString()))
+            is TrashListings.Where.InParent ->
+                if (e.localPlacement == LocalPlacement.MOVED) Copy.BackInLibrary else Copy.Here(w.uri, w.meta, e.copy(origLocalUri = w.uri.toString()))
+            TrashListings.Where.Gone -> Copy.Gone
+            TrashListings.Where.Unknown -> Copy.Unknown
         }
     }
 
-    private suspend fun settle(act: Plan.Act, outcome: RecordingDeleter.DeleteOutcome): KeptReason? {
+    /** A moved copy is back in its library folder: a restore that landed. RESTORING, which nothing empties; the drain finishes it. */
+    internal suspend fun toRestore(e: TrashEntry) {
+        runCatchingSuspend { store.setState(e.key(), TrashState.RESTORING, clock()) }.onFailure { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))) }
+    }
+
+    private suspend fun settle(act: Plan.Act, outcome: RecordingDeleter.DeleteOutcome, cascaded: MutableList<String>): KeptReason? {
         val e = act.entry
         val key = e.key()
         // The lock was released for the delete: the exact entry must still be the one planned and still EMPTYING, or nothing more is
@@ -170,9 +210,10 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
             log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it)))
             return KeptReason.FAILED // stays EMPTYING: the drain finishes it
         }.any { it.kind == TrashKind.RECORDING && it.trashedAt != e.trashedAt }
-        if (row == null && !laterTrash) {
+        // An entry that hides nothing (a partial trash, an adopted orphan) never takes the name's data: that data is in the library.
+        if (row == null && !laterTrash && e.hidesName) {
             TranscriptCascade.deleteFor(context, listOf(e.displayName), CascadeReason.USER_DELETE)
-            RecordingSidecars.deleteOrphanedFor(context, listOf(e.displayName))
+            cascaded += e.displayName
             log.line(SafeLine.of(TrashFileLines.CASCADE_DONE, Arg.count(1)))
         }
         runCatchingSuspend { store.remove(key) }.getOrElse { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))); return KeptReason.FAILED }
@@ -191,6 +232,7 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
             }
             store.remove(key)
         }
+        if (done.isSuccess) TrashRedirty.run(context, e.displayName, clock()) // review M4: the given-back call's sidecars catch up
         if (done.isFailure) {
             log.line(SafeLine.of(TrashFileLines.CATALOG_FAILED, Arg.cls(done.exceptionOrNull()!!)))
             return KeptReason.FAILED
@@ -220,7 +262,7 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
         runCatchingSuspend { store.setState(key, TrashState.IN_TRASH, clock()) }.onFailure { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))) }
     }
 
-    private fun matches(m: TrashDocs.Meta.Present, size: Long?, modified: Long?): Boolean =
+    internal fun matches(m: TrashDocs.Meta.Present, size: Long?, modified: Long?): Boolean =
         size != null && m.size == size && (modified == null || m.modified == modified)
 
     private fun inLibrary(row: RecordingEntry?, drive: Uri): Boolean =

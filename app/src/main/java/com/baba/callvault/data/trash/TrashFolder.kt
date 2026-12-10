@@ -47,17 +47,21 @@ object TrashFolder {
      * made (read-only tree, full disk) or the tree cannot be listed (a second folder is never made beside one we could not see):
      * the caller marks in place.
      */
-    suspend fun ensure(context: Context, deviceTreeUri: Uri): Uri? = withContext(Dispatchers.IO) {
+    suspend fun ensure(context: Context, deviceTreeUri: Uri): Uri? = ensure(context, deviceTreeUri, TrashListings(context))
+
+    /** [ensure] with one batch's listings (review M1). */
+    internal suspend fun ensure(context: Context, deviceTreeUri: Uri, listings: TrashListings): Uri? = withContext(Dispatchers.IO) {
         val root = TrashDocs.treeRoot(deviceTreeUri) ?: return@withContext null
-        val listed = TrashDocs.children(context, root) ?: return@withContext null.also { log(context, TrashFileLines.FOLDER_NOT_LISTED) }
-        val folder = listed.byName[NAME] ?: create(context, root, DocumentsContract.Document.MIME_TYPE_DIR, NAME) ?: return@withContext null
-        ensureNomedia(context, folder)
+        val listed = listings.children(root) ?: return@withContext null.also { log(context, TrashFileLines.FOLDER_NOT_LISTED) }
+        val folder = listed.byName[NAME]
+            ?: (create(context, root, DocumentsContract.Document.MIME_TYPE_DIR, NAME) ?: return@withContext null).also { listings.created(root, NAME, it) }
+        ensureNomedia(context, folder, listings)
         folder
     }
 
     /** The `.nomedia` is a courtesy to media apps (the dot-name already hides the folder): failing to make it never stops a trash. */
-    private fun ensureNomedia(context: Context, folder: Uri) {
-        val inside = TrashDocs.children(context, folder) ?: return
+    private fun ensureNomedia(context: Context, folder: Uri, listings: TrashListings) {
+        val inside = listings.children(folder) ?: return
         if (NOMEDIA !in inside.byName && create(context, folder, NOMEDIA_MIME, NOMEDIA) == null) log(context, TrashFileLines.NOMEDIA_NOT_MADE)
     }
 
@@ -69,23 +73,30 @@ object TrashFolder {
 
     /** Moves [documentUri] from [parentUri] into [trashFolderUri]. Bounded (DocumentProbe's timeout); a timeout is [MoveResult.Unknown]. */
     suspend fun moveIn(context: Context, documentUri: Uri, parentUri: Uri, trashFolderUri: Uri): MoveResult =
-        move(context, documentUri, parentUri, trashFolderUri)
+        moveIn(context, documentUri, parentUri, trashFolderUri, TrashListings(context))
+
+    internal suspend fun moveIn(context: Context, documentUri: Uri, parentUri: Uri, trashFolderUri: Uri, listings: TrashListings): MoveResult =
+        move(context, documentUri, parentUri, trashFolderUri, listings)
 
     /** Moves [documentUri] back from [trashFolderUri] to [parentUri]. */
     suspend fun moveOut(context: Context, documentUri: Uri, trashFolderUri: Uri, parentUri: Uri): MoveResult =
-        move(context, documentUri, trashFolderUri, parentUri)
+        moveOut(context, documentUri, trashFolderUri, parentUri, TrashListings(context))
 
-    private suspend fun move(context: Context, documentUri: Uri, from: Uri, to: Uri): MoveResult = withContext(Dispatchers.IO) {
+    internal suspend fun moveOut(context: Context, documentUri: Uri, trashFolderUri: Uri, parentUri: Uri, listings: TrashListings): MoveResult =
+        move(context, documentUri, trashFolderUri, parentUri, listings)
+
+    private suspend fun move(context: Context, documentUri: Uri, from: Uri, to: Uri, listings: TrashListings): MoveResult = withContext(Dispatchers.IO) {
         val doc = when (val m = TrashDocs.meta(context, documentUri)) {
             is TrashDocs.Meta.Present -> m
             TrashDocs.Meta.Missing, TrashDocs.Meta.Unknown -> return@withContext MoveResult.Unknown
         }
         if (!doc.supportsMove || from.authority != to.authority) return@withContext MoveResult.MarkInPlace.also { log(context, TrashFileLines.MOVE_UNSUPPORTED) }
         // A same-named file at the target would make the provider pick another name (or refuse): never land on, or beside, another file.
-        val target = TrashDocs.children(context, to) ?: return@withContext MoveResult.Unknown
+        val target = listings.children(to) ?: return@withContext MoveResult.Unknown
         if (doc.name == null || doc.name in target.byName) return@withContext MoveResult.MarkInPlace.also { log(context, TrashFileLines.MOVE_NAME_TAKEN) }
         when (val r = DocumentProbe.bounded(context, documentUri.authority.orEmpty()) { DocumentsContract.moveDocument(context.contentResolver, documentUri, from, to) }) {
-            is DocumentProbe.Bounded.Value -> r.value?.let { MoveResult.Moved(it) } ?: MoveResult.MarkInPlace.also { log(context, TrashFileLines.MOVE_REFUSED) }
+            is DocumentProbe.Bounded.Value -> r.value?.let { MoveResult.Moved(it).also { _ -> listings.moved(from, to, doc.name, it) } }
+                ?: MoveResult.MarkInPlace.also { log(context, TrashFileLines.MOVE_REFUSED) }
             is DocumentProbe.Bounded.Failed -> failed(context, documentUri, r.failure)
         }
     }

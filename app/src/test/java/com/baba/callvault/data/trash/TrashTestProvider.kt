@@ -72,6 +72,9 @@ class TrashTestProvider : ContentProvider() {
                 val file = files.remove(id) ?: throw java.io.FileNotFoundException("no such document")
                 val newId = "$target/${id.substringAfterLast('/')}"
                 files[newId] = file
+                onMove?.invoke(id)
+                // The rename happened but its answer is lost (a provider process that died after it, a bound that ran out).
+                if (id in moveThenFail) { moves += id to newId; throw IllegalStateException("provider died after the move") }
                 moves += id to newId
                 out.putParcelable(EXTRA_URI, DocumentsContract.buildDocumentUriUsingTree(uri, newId))
             }
@@ -106,12 +109,16 @@ class TrashTestProvider : ContentProvider() {
         val refuseMove = mutableSetOf<String>()
         val refuseCreate = mutableSetOf<String>()
         val noMoveRoots = mutableSetOf<String>()
+        /** Moves these documents, then throws: the move landed and the caller cannot tell. */
+        val moveThenFail = mutableSetOf<String>()
         val deletes = mutableListOf<String>()
         val moves = mutableListOf<Pair<String, String>>()
         /** Every query the provider answered (a text-only act must make none). */
         val queries = mutableListOf<String>()
         /** Runs inside a delete call, before the document goes: a test acts "in the gap" between the empty's two locked steps. */
         var onDelete: ((String) -> Unit)? = null
+        /** Runs right after a move lands (before its answer): a test changes the world in that instant. */
+        var onMove: ((String) -> Unit)? = null
 
         fun parentOf(id: String): String? = id.substringBeforeLast('/', "").takeIf { it.isNotEmpty() }
 
@@ -121,7 +128,7 @@ class TrashTestProvider : ContentProvider() {
 
         fun reset() {
             files.clear(); dirs.clear(); dirs += listOf("dev", "drive"); failQuery.clear(); failChildren.clear(); refuseDelete.clear()
-            refuseMove.clear(); refuseCreate.clear(); noMoveRoots.clear(); deletes.clear(); moves.clear(); queries.clear(); onDelete = null
+            refuseMove.clear(); refuseCreate.clear(); noMoveRoots.clear(); moveThenFail.clear(); deletes.clear(); moves.clear(); queries.clear(); onDelete = null; onMove = null
             com.baba.callvault.system.storage.DocumentProbe.networkValidated = { true }
         }
     }
