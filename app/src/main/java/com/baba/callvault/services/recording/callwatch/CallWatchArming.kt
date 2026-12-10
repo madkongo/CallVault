@@ -148,9 +148,19 @@ object CallWatchSpares {
                     runCatching { CallEndLog.record(context, SafeLine.of(CallWatchLines.CW_JOURNAL_PREAMBLE_FAILED, Arg.cls(e))) }
                 }
                 PARTS.forEach { part ->
-                    // The journal is append-only (as the app's own, JournalFiles.open): the recorder's records follow the preamble, never over it.
-                    val mode = if (part == "journal") ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_APPEND else ParcelFileDescriptor.MODE_READ_WRITE
-                    out += ParcelFileDescriptor.open(File(d, "$id.$part"), mode or ParcelFileDescriptor.MODE_CREATE)
+                    // Never O_APPEND: phones refuse an append-mode fd sent to the shell recorder (OP12 2026-12-10: the arm failed with
+                    // BR_FAILED_REPLY EPERM; #561 Samsung, the same). The journal is opened read-write and positioned at its end, so the
+                    // recorder's records (written at the shared file offset) still follow the preamble and never overwrite it.
+                    val pfd = ParcelFileDescriptor.open(File(d, "$id.$part"), ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE)
+                    if (part == "journal") {
+                        try {
+                            android.system.Os.lseek(pfd.fileDescriptor, 0L, android.system.OsConstants.SEEK_END)
+                        } catch (e: android.system.ErrnoException) {
+                            runCatching { pfd.close() }
+                            throw java.io.IOException("journal seek failed", e)
+                        }
+                    }
+                    out += pfd
                 }
             }
         } catch (e: Exception) {
