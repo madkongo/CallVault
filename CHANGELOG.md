@@ -15,6 +15,9 @@ tested on emulators only; the OP9 pass and the real calls are batched for the en
 - **Deleting a recording you already removed in a file manager works again.** It no longer says "the device copy could not be reached"; a folder CallVault can't open now offers "Choose folder". (BabApps #557) <!-- ✅ VERIFIED 2026-12-10 (owner, OP12) -->
 - **"Your phone has closed CallVault" tells the real cause.** After "Clear all" in recent apps it says so and asks you to lock CallVault there, gives no battery advice when the battery is already unrestricted, and ignores closes from before the update. (BabApps #558) <!-- ✅ VERIFIED 2026-12-10 (owner, OP12) -->
 
+- **Calls are recorded even when CallVault was closed.** If the phone (or "Clear all", or a force stop) closes CallVault, the recorder now notices calls itself, records them, and hands them to CallVault when it comes back, checked against your recording settings. On by default; Settings → Recording can turn it off. (BabApps #558, reporter 001) <!-- ✅ VERIFIED 2026-12-10 (owner, OP12: carrier call with CallVault closed, recorded and adopted, listened) -->
+- **App calls record again on phones that refuse an append-mode file.** On Samsung's December update (and on the OP12 for the new recorder files), handing the recorder the AAC recovery file failed, so every WhatsApp/Telegram call was lost without a warning. The file is now opened normally; a start that still fails is retried once without it, logged as a transport failure (not "refused"), and the user is warned. (BabApps #561, reporter @leonkonan) <!-- 🧪 VERIFYING: OP12 WhatsApp call in AAC recorded first try (owner 2026-12-10); waits for the Samsung reporter -->
+
 ### Highlights
 
 The ten changes on the What's New card (owner-approved selection, 2026-12-03). The detailed entries follow below.
