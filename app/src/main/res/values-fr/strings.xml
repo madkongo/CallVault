@@ -1149,4 +1149,6 @@
     <string name="playback_notice_state_playing">Lecture en cours</string>
     <string name="playback_notice_state_paused">En pause</string>
     <string name="playback_waits_for_call">La lecture attend la fin de l\'appel</string>
+    <string name="settings_call_watch">Enregistrer les appels quand CallVault est fermé (bêta)</string>
+    <string name="settings_call_watch_description">Si le téléphone ferme CallVault, l\'enregistreur continue d\'enregistrer les appels téléphoniques. Ils sont vérifiés selon vos règles et enregistrés à la prochaine ouverture de CallVault.</string>
 </resources>

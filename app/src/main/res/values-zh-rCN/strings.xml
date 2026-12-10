@@ -1140,4 +1140,6 @@
     <string name="playback_notice_state_playing">正在播放</string>
     <string name="playback_notice_state_paused">已暂停</string>
     <string name="playback_waits_for_call">通话结束后才会播放</string>
+    <string name="settings_call_watch">CallVault 关闭时仍录制通话（测试版）</string>
+    <string name="settings_call_watch_description">如果手机关闭了 CallVault，录音程序仍会录制电话通话。通话会按您的规则检查，并在 CallVault 再次打开时保存。</string>
 </resources>

@@ -1164,4 +1164,6 @@
     <string name="playback_notice_state_playing">চলছে</string>
     <string name="playback_notice_state_paused">বিরতি</string>
     <string name="playback_waits_for_call">কল শেষ না হওয়া পর্যন্ত প্লেব্যাক অপেক্ষা করবে</string>
+    <string name="settings_call_watch">CallVault বন্ধ থাকলেও কল রেকর্ড করুন (বেটা)</string>
+    <string name="settings_call_watch_description">ফোন CallVault বন্ধ করে দিলেও রেকর্ডার ফোন কল রেকর্ড করতে থাকে। কলগুলো আপনার নিয়ম অনুযায়ী যাচাই করা হয় এবং CallVault আবার খুললে সংরক্ষিত হয়।</string>
 </resources>

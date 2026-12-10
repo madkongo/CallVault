@@ -1165,4 +1165,6 @@
     <string name="playback_notice_state_playing">Відтворюється</string>
     <string name="playback_notice_state_paused">Призупинено</string>
     <string name="playback_waits_for_call">Відтворення зачекає, доки дзвінок завершиться</string>
+    <string name="settings_call_watch">Записувати дзвінки, поки CallVault закрито (бета)</string>
+    <string name="settings_call_watch_description">Якщо телефон закриє CallVault, рекордер і далі записуватиме телефонні дзвінки. Їх перевіряють за вашими правилами й зберігають, коли CallVault знову відкриється.</string>
 </resources>

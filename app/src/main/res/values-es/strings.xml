@@ -1149,4 +1149,6 @@
     <string name="playback_notice_state_playing">Reproduciendo</string>
     <string name="playback_notice_state_paused">En pausa</string>
     <string name="playback_waits_for_call">La reproducción espera a que termine la llamada</string>
+    <string name="settings_call_watch">Grabar llamadas mientras CallVault está cerrado (beta)</string>
+    <string name="settings_call_watch_description">Si el teléfono cierra CallVault, la grabadora sigue grabando las llamadas telefónicas. Se comprueban según tus reglas y se guardan cuando CallVault vuelve a abrirse.</string>
 </resources>

@@ -1141,4 +1141,6 @@
     <string name="playback_notice_state_playing">Đang phát</string>
     <string name="playback_notice_state_paused">Đã tạm dừng</string>
     <string name="playback_waits_for_call">Phát lại sẽ chờ đến khi cuộc gọi kết thúc</string>
+    <string name="settings_call_watch">Ghi âm cuộc gọi khi CallVault đã đóng (beta)</string>
+    <string name="settings_call_watch_description">Nếu điện thoại đóng CallVault, trình ghi vẫn ghi âm các cuộc gọi điện thoại. Chúng được kiểm tra theo quy tắc của bạn và được lưu khi CallVault mở lại.</string>
 </resources>

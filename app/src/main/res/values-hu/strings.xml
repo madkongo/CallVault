@@ -1145,4 +1145,6 @@
     <string name="playback_notice_state_playing">Lejátszás</string>
     <string name="playback_notice_state_paused">Szüneteltetve</string>
     <string name="playback_waits_for_call">A lejátszás a hívás végéig vár</string>
+    <string name="settings_call_watch">Hívások rögzítése, amíg a CallVault be van zárva (béta)</string>
+    <string name="settings_call_watch_description">Ha a telefon bezárja a CallVaultot, a rögzítő továbbra is rögzíti a telefonhívásokat. A hívásokat a szabályaid szerint ellenőrzi, és a CallVault következő megnyitásakor menti.</string>
 </resources>

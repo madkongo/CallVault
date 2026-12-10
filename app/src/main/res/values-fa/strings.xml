@@ -1238,4 +1238,6 @@
     <string name="playback_notice_state_playing">در حال پخش</string>
     <string name="playback_notice_state_paused">مکث شده</string>
     <string name="playback_waits_for_call">پخش تا پایان تماس صبر می‌کند</string>
+    <string name="settings_call_watch">ضبط تماس‌ها وقتی CallVault بسته است (آزمایشی)</string>
+    <string name="settings_call_watch_description">اگر گوشی CallVault را ببندد، ضبط‌کننده همچنان تماس‌های تلفنی را ضبط می‌کند. این تماس‌ها با قوانین شما بررسی و هنگام باز شدن دوبارهٔ CallVault ذخیره می‌شوند.</string>
 </resources>
