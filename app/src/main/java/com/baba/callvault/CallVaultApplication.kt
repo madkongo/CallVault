@@ -246,6 +246,11 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // call starts — there is no arming it once a call is under way. Re-arm on every fresh daemon
         // binder. Off the binder thread: arming is a blocking IPC.
         RecorderConnection.onDaemonReady = { onDaemonReady(applicationContext) }
+        // A recorder's hand-over through RecorderBinderProvider runs before this onCreate (a provider is created first), so that binder
+        // found no hook: the call watch was never armed nor its recording adopted in such a process (emulator journey 2026-12-10).
+        if (RecorderConnection.service != null) {
+            com.baba.callvault.services.recording.callwatch.CallWatchArming.onDaemonReady(applicationContext)
+        }
 
         // Push the diagnostics switch once at start as well as on every fresh binder.
         //
@@ -493,6 +498,8 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
  * application can wire the same hook without running the rest of [CallVaultApplication.onCreate] (N27).
  */
 internal fun onDaemonReady(applicationContext: android.content.Context) {
+    // Design 2026-12-10 §5.6: arm the recorder's call watch on every fresh binder; nothing at all while the kill switch is off.
+    com.baba.callvault.services.recording.callwatch.CallWatchArming.onDaemonReady(applicationContext)
     com.baba.callvault.integrations.adb.TrustJoinWiring.connected(applicationContext) // BabApps #554 trigger CONNECT
     com.baba.callvault.services.recording.OutageNoticeLedger.orNull(applicationContext)?.let { runCatching { it.onLive() } } // M-8: a live recorder ends the outage
     // W3-G13 §3.4, §17.4: the first transaction on a fresh binder is the host pid read. It warms the recorder's caller-identity proof for our uid

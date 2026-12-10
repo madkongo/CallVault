@@ -34,6 +34,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "CallVault"
 include(":app")
+// Compile-only stubs of hidden framework types (the call watch, design 2026-12-10 §5.3).
+include(":hiddenstubs")
 // G03-A (BabApps #433): the debug-only test app for the emulator identity runs. Only with -PwithCallSim=true, so the gate
 // and every release build never see it: ./gradlew -PwithCallSim=true :testapp-callsim:assembleFullDebug :testapp-callsim:assembleModeonlyDebug
 if (providers.gradleProperty("withCallSim").orNull == "true") include(":testapp-callsim")

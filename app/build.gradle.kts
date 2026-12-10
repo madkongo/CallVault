@@ -329,6 +329,9 @@ android {
             // 2.5.2 Telegram build. -PwifiCallSwitch=false still builds it OFF (then 2.5.1's Samsung route is used exactly as
             // before). See CallSwitchEnable.
             buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") != "false").toString())
+            // Call watch kill switch (design 2026-12-10 §5.17, D8): OFF in release until the owner's phone test passes; -PcallWatch=true builds it in
+            // (the beta setting, itself OFF by default, then decides).
+            buildConfigField("boolean", "CALL_WATCH", (project.findProperty("callWatch") != "false").toString())
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -365,6 +368,8 @@ android {
             // #393 enable gate: ON, as in release (owner decision 2026-12-04, ships ON in the 2.5.2 Telegram build);
             // -PwifiCallSwitch=false builds it OFF.
             buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") != "false").toString())
+            // Call watch (design 2026-12-10 §5.17): built in for debug/test builds; the beta setting (OFF by default) decides. -PcallWatch=false builds it out.
+            buildConfigField("boolean", "CALL_WATCH", (project.findProperty("callWatch") != "false").toString())
             // Debug builds keep the app's own certificate (installs over every existing CallVault stay possible). Without the
             // key or its password they fall back to the Mac's debug key, a DIFFERENT certificate: such an APK can never be
             // installed over CallVault (install-over fails, and uninstalling is never allowed), so say so loudly.
@@ -641,6 +646,8 @@ dependencies {
     // bcprov is already a runtime transitive dep of libadb-android; we need it at compile time too
     // so SpikeAdbManager can use X509V3CertificateGenerator for self-signed cert generation.
     compileOnly("org.bouncycastle:bcprov-jdk15to18:1.81")
+    // The call watch names the hidden android.telephony.PreciseCallState in a listener method (design 2026-12-10 §5.3); never packaged.
+    compileOnly(project(":hiddenstubs"))
     // Required by libadb-android for ADB TLS pairing: its SslUtils prefers the bundled
     // Conscrypt (org.conscrypt.OpenSSLProvider) for TLSv1.3 + exportKeyingMaterial. Without it,
     // pairing falls back to the platform Conscrypt and fails on Android 14+/OEM builds with

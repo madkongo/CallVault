@@ -1098,4 +1098,6 @@
     <string name="playback_notice_state_playing">播放中</string>
     <string name="playback_notice_state_paused">已暫停</string>
     <string name="playback_waits_for_call">通話結束後才會播放</string>
+    <string name="settings_call_watch">CallVault 關閉時仍錄製通話（測試版）</string>
+    <string name="settings_call_watch_description">若手機關閉了 CallVault，錄音程式仍會錄製電話通話。通話會依您的規則檢查，並在 CallVault 再次開啟時儲存。</string>
 </resources>

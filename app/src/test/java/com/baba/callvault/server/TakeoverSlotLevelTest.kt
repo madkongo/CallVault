@@ -39,7 +39,7 @@ class TakeoverSlotLevelTest {
     @Test
     fun `takeOverCapture is the slot first+49 and this recorder answers level 4 (G02-D3 added switchCallSource)`() {
         assertEquals(first + 49, IRecorderService.Stub.TRANSACTION_takeOverCapture)
-        assertEquals(4, RecorderServiceImpl.RECORDER_API_LEVEL)
+        assertEquals(5, RecorderServiceImpl.RECORDER_API_LEVEL)
         assertTrue("the app asks only a recorder that has the method", RecorderServiceImpl.RECORDER_API_LEVEL >= TakeoverThresholds.MIN_RECORDER_LEVEL)
     }
 

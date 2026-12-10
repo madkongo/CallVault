@@ -1199,4 +1199,6 @@
     <string name="playback_notice_state_playing">قيد التشغيل</string>
     <string name="playback_notice_state_paused">متوقف مؤقتًا</string>
     <string name="playback_waits_for_call">ينتظر التشغيل حتى تنتهي المكالمة</string>
+    <string name="settings_call_watch">تسجيل المكالمات أثناء إغلاق CallVault (تجريبي)</string>
+    <string name="settings_call_watch_description">إذا أغلق الهاتف CallVault، يواصل المسجّل تسجيل المكالمات الهاتفية. تُفحص وفق قواعدك وتُحفظ عند فتح CallVault مرة أخرى.</string>
 </resources>

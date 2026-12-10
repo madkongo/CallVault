@@ -35,6 +35,9 @@ object OrphanSessionPolicy {
 
         /** An orphan that may be recording the call still in progress (Q25): leave it, it is that call's recording. */
         KEEP_LIVE_CALL,
+
+        /** The recorder's own call watch holds a live session (design 2026-12-10 §5.7 step 1): never stopped, never adopted live. */
+        WATCH_OWNED,
     }
 
     /**
@@ -197,6 +200,9 @@ object OrphanSessionPolicy {
 
         /** The busy session is this same start's own capture, still running for this call: keep it, never error out. */
         KEEP_OWN,
+
+        /** The recorder's call watch records this carrier call (§5.4 "App side"): start nothing, stop nothing, show nothing. */
+        WATCH_HAS_IT,
     }
 
     /**
@@ -209,6 +215,7 @@ object OrphanSessionPolicy {
         stillRecording: Boolean?,
         ownedBySelf: Boolean = false,
         otherOwnerReleasing: Boolean = false,
+        trigger: SettleTrigger? = null,
     ): StartVerdict = when (action) {
         Action.NONE -> StartVerdict.START
         Action.OWNED -> when {
@@ -218,5 +225,7 @@ object OrphanSessionPolicy {
         }
         Action.KEEP_LIVE_CALL -> StartVerdict.ADOPT
         Action.STOP_ORPHAN -> if (stillRecording == false) StartVerdict.START else StartVerdict.FAIL_BUSY
+        // A carrier start: the watch has the call. An app call (or an unnamed trigger) during a carrier watch capture: busy, as today.
+        Action.WATCH_OWNED -> if (trigger != null && trigger.name.startsWith("CALL_START_")) StartVerdict.WATCH_HAS_IT else StartVerdict.FAIL_BUSY
     }
 }

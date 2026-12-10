@@ -28,6 +28,7 @@ import com.baba.callvault.utils.safelog.SafeLine
  */
 internal class ShizukuSpareEnv(private val context: Context) : StaleDaemonClearing.Env {
     override fun staging(): StaleDaemonClearing.Staging = RecorderServerLauncher.stagingFacts(context)
+    override fun watchSpares(): StaleDaemonClearing.WatchSpares = RecorderServerLauncher.watchSpareFacts(context)
     override fun inCall(): Boolean? = RecorderServerLauncher.callUpByAudioMode(context, SetupTag.RECORDER_BACKEND)
     override fun probeOutput(): String? = null
     override fun kill() = Unit

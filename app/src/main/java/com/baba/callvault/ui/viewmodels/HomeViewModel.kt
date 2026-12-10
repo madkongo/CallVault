@@ -1131,7 +1131,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // In Shizuku mode the sweep's isReady comes only from an exact recompute (a guessed READY would not move the window forward).
             val current = if (preferences.getPrivilegedMode().needsShizuku) recomputeStatus() else status
             val (waiting, waitingBytes) = withContext(Dispatchers.IO) {
-                WaitingRecordings.count(appContext) to WaitingRecordings.totalBytes(appContext)
+                // Call-watch recordings held until they can be judged (review H6) are counted too, so none waits unseen.
+                (WaitingRecordings.count(appContext) + com.baba.callvault.services.recording.callwatch.CallWatchAdoption.heldCount(appContext)) to
+                    WaitingRecordings.totalBytes(appContext)
             }
             _uiState.update { it.copy(waitingCalls = waiting, waitingBytes = waitingBytes) }
             val health = withContext(Dispatchers.IO) { sweepSetupHealth(current.isReady) }

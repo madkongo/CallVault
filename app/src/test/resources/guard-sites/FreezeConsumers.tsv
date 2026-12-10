@@ -42,6 +42,8 @@ services/recording/AudioRecordingEngine.kt	File.delete	finalizeStagingIfNeeded	o
 services/recording/AudioRecordingEngine.kt	File.delete	moveRaw	our own staging file of the live capture
 services/recording/RecordingForegroundService.kt	SafHelper.deleteDocument	discardSilentSelfManaged	a stub or staging file of a call that never recorded (empty, never connected); the too-short delete sits behind MinDurationPolicy.shouldDiscard(frozen)
 services/recording/VoipRecordingCoordinator.kt	SafHelper.deleteDocument	discardStarted	a stub or staging file of a call that never recorded (empty, never connected); the too-short delete sits behind MinDurationPolicy.shouldDiscard(frozen)
+services/recording/callwatch/CallWatchTrim.kt	File.delete	apply	our own scratch file of the trim (the <stem>.cut copy); the recording itself is never deleted, a failed trim publishes it whole
+services/recording/callwatch/CallWatchTrim.kt	File.delete	apply	our own scratch file of the trim (the <stem>.cut copy); the recording itself is never deleted, a failed trim publishes it whole
 summary/SummaryRunner.kt	SummaryRunner	<none>	built only by the worker or the clip transcriber, both of which check FreezeGate first
 summary/SummaryWorker.kt	SummaryRunner	<none>	SummaryWorker.doWork checks FreezeGate before any of its steps
 summary/SummaryWorker.kt	SummaryRunner	resetForTest	SummaryWorker.doWork checks FreezeGate before any of its steps
@@ -173,6 +175,7 @@ ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	deleteRecording	the user'
 ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	deleteRecordings	the user's own Delete tap, which is allowed while frozen
 ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	deleteUris	the user's own Delete tap, which is allowed while frozen
 ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	retryDelete	the user's own Delete tap, which is allowed while frozen
+ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	regrantDeleteFolder	the user's own Delete tap, which is allowed while frozen: the delete dialog's re-picked folder finishes the copies the user chose to delete
 utils/AppLogger.kt	File.delete	clearLogs	our own log, key, journal, download or cache file; no recording
 utils/DebugLogFile.kt	File.delete	moveOldOnce	our own log, key, journal, download or cache file; no recording
 utils/SetupJournal.kt	File.delete	clear	our own log, key, journal, download or cache file; no recording

@@ -42,7 +42,7 @@ import kotlin.system.exitProcess
  *   load `libaudiohandoff.so` from inside the APK.
  */
 @Keep
-open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.Stub() {
+open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
 
     /**
      * Who may call this recorder (W3-G13 §3.2). The app id is learned from a delivery proven ours, from the Shizuku host's Context, or per
@@ -172,16 +172,13 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         workerHandler.post(InterruptSafeJob.wrap(job))
     }
 
-    override fun startRecording(
-        source: String?,
-        codec: String?,
-        bitRate: Int,
-        outFd: ParcelFileDescriptor?
-    ) = startRecordingWith(source, codec, bitRate, outFd, null)
+    override fun startRecording(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?) { appStarted(startRecordingWith(source, codec, bitRate, outFd, null)) }
 
     /** G02-E §2c: [startRecording] with the AAC journal fd. Chosen by the app before the start (never a retry). */
-    override fun startRecording2(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?) =
-        startRecordingWith(source, codec, bitRate, outFd, journalFd)
+    override fun startRecording2(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?) { appStarted(startRecordingWith(source, codec, bitRate, outFd, journalFd)) }
+
+    /** Review H2 (r4 M4): an app start that won the latch tells the call watch the call is the app's, on every app start path. */
+    private fun appStarted(finishId: Long?) { if (finishId != null) { watchClaimed = false; watchSafe(Unit) { callWatch.onAppSession() } } } // N3: the latch is the app's
 
     /** G02-E §2c: [startVoipRecording] with the AAC journal fd. A false is a real refusal, as from [startVoipRecording]. */
     override fun startVoipRecording2(codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?): Boolean =
@@ -206,7 +203,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         bitRate: Int,
         outFd: ParcelFileDescriptor?,
         journalFd: ParcelFileDescriptor?,
-    ) {
+        /** The call watch's start (review H4): told once, from the worker, whether the posted start ran. Null for the app's starts. */
+        onResult: com.baba.callvault.server.callwatch.StartResult? = null,
+    ): Long? {
         val journal = journalSink(journalFd)
         interruptIfOverdue() // a previous stop wedged past its budget must not hold this call's start behind it
         // Taken first, so even a start that is refused below leaves no stereo request behind.
@@ -214,13 +213,13 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         if (outFd == null || source == null || codec == null) {
             AppLogger.e(TAG, "startRecording: null arg (source=$source codec=$codec fd=${outFd != null})")
             journal.close()
-            return
+            return null
         }
         // Reject if already recording; only the winner of the CAS proceeds.
         if (!RecordingLatch.claim(captureGate, recordingActive, takeoverState)) {
             AppLogger.w(TAG, "startRecording ignored: already recording")
             journal.close()
-            return
+            return null
         }
         AppStartBinderSender.noteOwnerCall() // only a start that won the latch owns the session (see ClientSignals)
         AppStartBinderSender.noteSessionStarted()
@@ -232,7 +231,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             AppLogger.e(TAG, "startRecording: bad keys source=$source codec=$codec")
             recordingActive.set(false)
             journal.close()
-            return
+            return null
         }
 
         AppLogger.i(TAG, "startRecording source=$source codec=$codec bitRate=$bitRate stereo=$stereo")
@@ -250,6 +249,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
                 .getOrNull()
             if (active != null) {
                 session = active
+                onResult?.let { cb -> runCatching { cb(true, "started") } }
             } else {
                 // Both paths failed and neither owns the fd now — close it so it isn't leaked, and
                 // release the recording latch so a later attempt can run.
@@ -259,17 +259,21 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
                 // Its final line (round 3, B2-2): FAILED, nothing written; the app takes the empty-capture path at once.
                 captureHealth.captureFailed(finishId, failedStartRoute)
                 recordingActive.set(false)
+                onResult?.let { cb -> runCatching { cb(false, failedStartRoute.ifEmpty { "all_paths" }) } }
             }
         }
+        return finishId
     }
 
-    override fun stopRecording() {
+    override fun stopRecording() { if (!watchSafe(false) { callWatch.refusesLegacyStop() }) stopForWatch() } // design 2026-12-10 §5.5: never a live watch session
+    override fun stopForWatch() {
         interruptIfOverdue()
         // Only the CAS winner tears down; idempotent against repeat/late calls.
         if (!recordingActive.compareAndSet(true, false)) {
             AppLogger.d(TAG, "stopRecording ignored: not recording")
             return
         }
+        watchClaimed = false
         AppStartBinderSender.noteOwnerCall() // a stop that really tears a session down ends the app's ownership
         AppLogger.i(TAG, "stopRecording requested")
         // BLOCK this (synchronous) binder call until teardown finishes, so when the app's
@@ -384,7 +388,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     // extract the IAudioRecord + cblk, and DELIVER them to the app. Runs on the binder thread so the
     // synchronous push completes (app is capturing) before this returns true. Fast (create+extract).
     override fun startHandoff(source: String?, sampleRate: Int, channels: Int): Boolean {
-        if (source == null) { AppLogger.e(TAG, "startHandoff: null source"); return false }
+        if (source == null || watchSafe(false) { callWatch.ownsCapture() }) { AppLogger.e(TAG, "startHandoff refused: ${if (source == null) "null source" else "a watch session holds the capture"}"); return false }
         AppLogger.i(TAG, "startHandoff source=$source rate=$sampleRate channels=$channels")
         speakerTurnsHold.beginCall() // a handoff call has no daemon turns; the last daemon call's are not its own (review C60)
         // Loaded lazily (not at daemon boot): a user who never enables Resilient recording should
@@ -396,6 +400,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         }
         return runCatching {
             synchronized(captureGate) {
+                // Fix round 2 N3: a watch start that claimed (under this gate) after the check above refuses it; flags only, never the core's lock.
+                if (watchClaimed && recordingActive.get()) { AppLogger.w(TAG, "startHandoff refused: a watch session holds the capture"); return@synchronized false }
                 // A late re-arm (or a new call's delivery) must never open a second VOICE_CALL capture beside a running takeover's (Q39, design §3.3 M5).
                 if (takeoverState.isBusy()) {
                     AppLogger.w(TAG, "startHandoff refused: a takeover is running")
@@ -421,6 +427,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
                 delivered
             }
         }.onFailure { AppLogger.w(TAG, "startHandoff error: ${it.message}") }.getOrDefault(false)
+            .also { if (it) watchSafe(Unit) { callWatch.onAppSession() } } // review H2: a handoff capture is the app's call
     }
 
     // ---- VoIP capture (experimental) -------------------------------------------------------
@@ -658,6 +665,23 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
     override fun wifiTrust(op: String?, args: Array<String>?): String = wifiTrustOps.handle(op, args, ::busyReason) // BabApps #554
 
+    /** Review H2: the latch, or a handoff record held for the app (a VOICE_CALL capture that never sets the latch). */
+    internal fun watchBusy(): Boolean = isRecording() || HandoffSource.isHolding()
+    override fun watchBusyNow(): Boolean = watchBusy()
+
+    /**
+     * The watch's start and startRecording3's (§5.4 step 7). Under the capture gate so a handoff delivery (also under it) and this start
+     * see each other: a held handoff record refuses the watch (review H2), never a second VOICE_CALL capture beside it.
+     */
+    override fun startForWatch(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?, onResult: com.baba.callvault.server.callwatch.StartResult?): Long? =
+        synchronized(captureGate) {
+            if (onResult != null && HandoffSource.isHolding()) {
+                AppLogger.w(TAG, "call watch start refused: a handoff record is held")
+                runCatching { outFd?.close() }; runCatching { journalFd?.close() }
+                null
+            } else startRecordingWith(source, codec, bitRate, outFd, journalFd, onResult).also { if (it != null) watchClaimed = onResult != null }
+        }
+
     override fun allowBatteryUse(): String =
         BatteryAllowListWrite.run(
             com.baba.callvault.BuildConfig.APPLICATION_ID,
@@ -739,6 +763,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
      */
     override fun diagnosticDump(key: String?, arg: String?): String? {
         if (key == null) return null
+        watchSafe(null) { callWatch.dump(key) }?.let { return it } // call_watch / call_watch_log (design 2026-12-10 §5.8)
         if (key == RecorderBusy.DUMP_KEY) return busyReason().orEmpty()
         if (key == HANDOVER_CHILD_DUMP_KEY) return handoverChildFact()
         if (key == HandoverStay.DUMP_KEY) return if (HandoverStay.stayed) "1" else "0"
@@ -1064,9 +1089,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
         /**
          * What [recorderApiLevel] answers: 1 = startRecording2 / startVoipRecording2 exist (G02-E §2c); 2 = handoverToInstalled (G04-D2, first+48);
-         * 3 = takeOverCapture exists (G02-D2, BabApps #400, first+49); 4 = switchCallSource exists (G02-D3, BabApps #393, first+50). Assigned together with the AIDL slot (AIDL-SLOTS.md, 2026-12-03).
+         * 3 = takeOverCapture (first+49); 4 = switchCallSource (first+50); 5 = the nine call-watch slots (first+53..first+61). Assigned together with the AIDL slot (AIDL-SLOTS.md, 2026-12-03).
          */
-        const val RECORDER_API_LEVEL = 4
+        const val RECORDER_API_LEVEL = 5
 
         private const val TAG = "CV:RecorderServer"
 

@@ -20,8 +20,18 @@ object StaleDaemonClearing {
 
     data class Staging(val path: String?, val growing: Boolean, val detail: SafeLine)
 
+    /**
+     * The call watch's spares (review H3, fix round 2 N1): [live] = a spare's audio is being written now (the recorder captures a dead-app
+     * call) and the capture is younger than the watch's own 4 h cap; [livePids] = the recorder pids named in those live spares' facts (empty
+     * when unreadable). An ENDED spare is not here: it never spares its recorder, the disk rescue covers it.
+     */
+    data class WatchSpares(val live: Boolean, val livePids: Set<Int>) { companion object { val NONE = WatchSpares(false, emptySet()) } }
+
     interface Env {
         fun staging(): Staging
+
+        /** The call watch's spares on disk; none by default. */
+        fun watchSpares(): WatchSpares = WatchSpares.NONE
 
         /** Whether a call (any kind) is in progress by the audio mode; null when it could not be read. */
         fun inCall(): Boolean?
@@ -48,6 +58,7 @@ object StaleDaemonClearing {
 
     /** True when the caller may launch a recorder; false when a recording daemon was left alone and nothing may be launched. */
     fun clear(env: Env): Boolean {
+        watchHold(env)?.let { return it }
         val staging = env.staging()
         val callUp = env.inCall()
         // A call is up, but the daemon's file is an EARLIER call's: sparing it would put this call into that file.
@@ -87,6 +98,32 @@ object StaleDaemonClearing {
                 killAndConfirm(env, probe)
             }
         }
+    }
+
+    /**
+     * Review H3, fix round 2 N1: a recorder that is capturing a call-watch call is never killed by a cold-started app that cannot reach its
+     * binder yet, but only while it shows it is alive: its spare grows (re-read at every clear), the capture is younger than the watch's
+     * 4 h cap ([WatchSpares.live]), and a scan that names hosts still lists the pid that wrote the spare. Sparing it is not bounded by the
+     * audio mode or the usual patience: the watch ends it on its own caps (35 s quiet, 120 s unreadable, 4 h). A recorder that only holds an
+     * ENDED spare is never spared for it (a VoIP app in mode 3 would otherwise keep an unreachable recorder forever): the kill loses
+     * nothing, that spare is rescued from disk. Null = no live watch capture: today's clear.
+     */
+    private fun watchHold(env: Env): Boolean? {
+        val watch = runCatching { env.watchSpares() }.getOrDefault(WatchSpares.NONE)
+        if (!watch.live) return null
+        val probe = StaleDaemonPolicy.parseProbe(env.probeOutput())
+        val hosts = (probe as? StaleDaemonPolicy.Probe.Hosts)?.pids
+        if (hosts != null && hosts.isEmpty()) return null // no recorder host at all: nothing to spare
+        // The writer must still be there: a scan that names hosts but not the spare's writer means that capture's recorder is gone.
+        if (hosts != null && watch.livePids.isNotEmpty() && hosts.none { it in watch.livePids }) return null
+        env.noteSpared()
+        env.log(
+            SafeLine.of(
+                RecorderLines.RS_SDC_WATCH_HELD, Arg.flag(true),
+                hosts?.let { h -> Arg.list(h.map { Arg.pid(it) }, ListSep.COMMA) } ?: Arg.line(SafeLine.of(RecorderLines.RS_SDC_UNKNOWN)),
+            ),
+        )
+        return false
     }
 
     /**

@@ -657,6 +657,7 @@ class CallSessionManager private constructor(context: Context) {
             }
         }
         maybeFloodAlwaysOnForDebug()
+        managerScope.launch(Dispatchers.IO) { com.baba.callvault.services.recording.callwatch.CallWatchDecisions.note(appContext, decided) } // design 2026-12-10 §5.4
         if (start == null) {
             session.wasRecordingServiceStartIntentSend = true
             writeDecision(decided, sessionMetadata.direction)

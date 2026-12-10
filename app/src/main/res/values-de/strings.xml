@@ -1145,4 +1145,6 @@
     <string name="playback_notice_state_playing">Wird abgespielt</string>
     <string name="playback_notice_state_paused">Pausiert</string>
     <string name="playback_waits_for_call">Die Wiedergabe wartet, bis der Anruf beendet ist</string>
+    <string name="settings_call_watch">Anrufe aufnehmen, während CallVault geschlossen ist (Beta)</string>
+    <string name="settings_call_watch_description">Wenn das Telefon CallVault schließt, nimmt der Recorder Telefonanrufe weiter auf. Sie werden anhand Ihrer Regeln geprüft und gespeichert, sobald CallVault wieder geöffnet wird.</string>
 </resources>

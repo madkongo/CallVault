@@ -1241,4 +1241,6 @@
     <string name="playback_notice_state_playing">Oynatılıyor</string>
     <string name="playback_notice_state_paused">Duraklatıldı</string>
     <string name="playback_waits_for_call">Oynatma, arama bitene kadar bekler</string>
+    <string name="settings_call_watch">CallVault kapalıyken aramaları kaydet (beta)</string>
+    <string name="settings_call_watch_description">Telefon CallVault\'u kapatırsa kaydedici telefon aramalarını kaydetmeye devam eder. Aramalar kurallarınıza göre denetlenir ve CallVault yeniden açıldığında kaydedilir.</string>
 </resources>

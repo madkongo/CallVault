@@ -299,6 +299,8 @@
     <string name="settings_carrier_recording_description">Off: phone calls are ignored completely — no recording, no notification. App calls are unaffected.</string>
     <string name="settings_auto_record_incoming">Auto-record incoming phone calls</string>
     <string name="settings_auto_record_outgoing">Auto-record outgoing phone calls</string>
+    <string name="settings_call_watch">Record calls while CallVault is closed (beta)</string>
+    <string name="settings_call_watch_description">If the phone closes CallVault, the recorder still records phone calls. They are checked against your rules and saved when CallVault opens again.</string>
     <string name="settings_record_from_answer">Start when they answer</string>
     <string name="settings_record_from_answer_description">Outgoing phone calls are recorded from the moment the other person picks up, not from the dial. App calls too, when the app shows a call timer on its notification (WhatsApp does).</string>
     <string name="settings_ignore_anonymous_incoming">Skip hidden-number calls</string>

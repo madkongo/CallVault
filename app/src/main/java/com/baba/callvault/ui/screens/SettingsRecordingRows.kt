@@ -85,6 +85,28 @@ internal fun RecordFromAnswerRow(preferences: AppPreferences, updateTrigger: Int
     )
 }
 
+/**
+ * Design 2026-12-10 §5.17 (D8): "Record calls while CallVault is closed (beta)". Drawn only when BuildConfig.CALL_WATCH is on; OFF by default.
+ * Turning it on arms the recorder at its next connect; turning it off first saves the finished watch recordings, then disarms
+ * ([com.baba.callvault.services.recording.callwatch.CallWatchSettings]).
+ */
+@Composable
+internal fun CallWatchRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { AppPreferences(context) }
+    var on by remember { mutableStateOf(prefs.isCallWatchEnabled()) }
+    SettingsToggleRow(
+        icon = Icons.Filled.PhoneInTalk,
+        label = stringResource(R.string.settings_call_watch),
+        description = stringResource(R.string.settings_call_watch_description),
+        checked = on,
+        onCheckedChange = { wanted ->
+            on = wanted
+            com.baba.callvault.services.recording.callwatch.CallWatchSettings.set(context.applicationContext, wanted)
+        }
+    )
+}
+
 @Composable
 internal fun IgnoreAnonymousIncomingRow(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
     val ignoreAnonymousIncoming = remember(updateTrigger) { preferences.isIgnoreAnonymousIncomingEnabled() }

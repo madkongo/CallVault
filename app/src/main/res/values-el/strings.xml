@@ -1299,4 +1299,6 @@
     <string name="playback_notice_state_playing">Αναπαραγωγή</string>
     <string name="playback_notice_state_paused">Σε παύση</string>
     <string name="playback_waits_for_call">Η αναπαραγωγή περιμένει να τελειώσει η κλήση</string>
+    <string name="settings_call_watch">Ηχογράφηση κλήσεων ενώ το CallVault είναι κλειστό (beta)</string>
+    <string name="settings_call_watch_description">Αν το τηλέφωνο κλείσει το CallVault, η εγγραφή τηλεφωνικών κλήσεων συνεχίζεται. Ελέγχονται με βάση τους κανόνες σας και αποθηκεύονται όταν ανοίξει ξανά το CallVault.</string>
 </resources>
