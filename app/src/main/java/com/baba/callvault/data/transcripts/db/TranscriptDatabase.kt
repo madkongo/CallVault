@@ -57,12 +57,14 @@ import com.baba.callvault.data.SchemaGuard
         VerifyPendingEntry::class,
         TextDeleteStampEntry::class,
         SidecarDirtyEntry::class,
-        UserDeletedTextEntry::class
+        UserDeletedTextEntry::class,
+        TrashEntry::class,
+        TrashTextEntry::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = true
 )
-@TypeConverters(TranscriptStateConverter::class, TextKindConverter::class)
+@TypeConverters(TranscriptStateConverter::class, TextKindConverter::class, TrashConverters::class)
 abstract class TranscriptDatabase : RoomDatabase() {
 
     abstract fun transcriptDao(): TranscriptDao
@@ -90,6 +92,8 @@ abstract class TranscriptDatabase : RoomDatabase() {
     abstract fun verifyPendingDao(): VerifyPendingDao
 
     abstract fun textDeleteDao(): TextDeleteDao
+
+    abstract fun trashDao(): TrashDao
 
     companion object {
 
@@ -373,7 +377,7 @@ abstract class TranscriptDatabase : RoomDatabase() {
          * The schema version in the `@Database` annotation above, as a constant other code can read once per process
          * (G10 §2.7: `DeleteStamps` answers None below G11-A2's v15). A test holds the two equal.
          */
-        const val SCHEMA_VERSION = 15
+        const val SCHEMA_VERSION = 16
 
         /**
          * v13 → v14 (G10-A, #190): `verify_pending`, a finished transcript whose recording could not be confirmed present
@@ -406,13 +410,27 @@ abstract class TranscriptDatabase : RoomDatabase() {
         }
 
         /**
+         * v15 -> v16 (BabApps #539, the trash bin): `trash_entries` (one row per trashed recording or text, with its crash-journal
+         * state) and `trash_text` (the rows a transcript or summary delete moved out). Two new tables; nothing existing changes. The
+         * SQL is copied from the exported schema 16; a test holds it equal. NO DOWNGRADE below v16 exists (RollbackFloorTest).
+         */
+        internal val MIGRATION_15_16_SQL = listOf(
+            "CREATE TABLE IF NOT EXISTS `trash_entries` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `state` TEXT NOT NULL, `hidesName` INTEGER NOT NULL, `trashedAt` INTEGER NOT NULL, `keepDays` INTEGER NOT NULL, `localPlacement` TEXT NOT NULL, `origLocalUri` TEXT, `localParentUri` TEXT, `trashLocalUri` TEXT, `localSize` INTEGER, `localModified` INTEGER, `driveUri` TEXT, `driveSize` INTEGER, `driveModified` INTEGER, `sidecarUris` TEXT NOT NULL, `catalogJson` TEXT, `label` TEXT, `appKey` TEXT, `durationMs` INTEGER, `bytes` INTEGER NOT NULL, `lastTryAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`))",
+            "CREATE TABLE IF NOT EXISTS `trash_text` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `payload` TEXT NOT NULL, `trashedAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`))"
+        )
+
+        private val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_15_16_SQL.forEach(db::execSQL)
+        }
+
+        /**
          * Every migration, in one place, used by both [get] and the migration test.
          *
          * One list rather than two so a migration that is written but never registered cannot
          * happen — that mistake would look exactly like a correct build until an upgrading user
          * opened the app, and this database has no destructive fallback to catch them.
          */
-        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
 
         @Volatile
         private var INSTANCE: TranscriptDatabase? = null

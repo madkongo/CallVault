@@ -52,6 +52,9 @@ object TemplateRegistry {
         ShizukuLines::class.java,
         TrustLines::class.java,
         CallWatchLines::class.java,
+        TrashFileLines::class.java,
+        TrashRouteLines::class.java,
+        TextTrashLines::class.java,
     )
 
     val all: List<LogTemplate> get() = AREAS.flatMap { it.enumConstants.orEmpty().toList() }

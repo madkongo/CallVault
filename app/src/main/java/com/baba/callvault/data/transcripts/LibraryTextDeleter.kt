@@ -120,8 +120,16 @@ object LibraryTextDeleter {
     /**
      * Deletes the [page]'s text of [names]. Returns at once with the result's sequence number; the result is published on
      * [results] when step 1 has committed. Never suspends and never blocks the caller (the main thread).
+     *
+     * [choice] (#539, part D): TRASH writes the text into the trash in the same transaction before the rows go; PERMANENT is the
+     * delete as before #539. The caller (part C's dialog) resolves it with TrashDeleteRouter.choiceFor first.
      */
-    fun delete(context: Context, names: Collection<String>, page: LibraryRowActions.Page): Long {
+    fun delete(
+        context: Context,
+        names: Collection<String>,
+        page: LibraryRowActions.Page,
+        choice: com.baba.callvault.data.trash.DeleteChoice = com.baba.callvault.data.trash.DeleteChoice.PERMANENT,
+    ): Long {
         val app = context.applicationContext
         val picked = names.distinct()
         if (picked.isEmpty()) return 0L
@@ -134,7 +142,7 @@ object LibraryTextDeleter {
                 issueCancels(app, picked, page)
                 // The FIFO item is enqueued only after the cancels were issued (L10).
                 UserWrites.write(app, UserWrites.Kind.TEXT_DELETE, null) {
-                    try { publish(deleteNow(app, picked, page, seq)) } finally { finish() }
+                    try { publish(deleteNow(app, picked, page, seq, choice)) } finally { finish() }
                 }
             } catch (e: Throwable) {
                 finish()
@@ -174,7 +182,13 @@ object LibraryTextDeleter {
     }
 
     /** Steps 1 and 2, in the FIFO consumer. Internal for tests, which call it directly. */
-    internal suspend fun deleteNow(context: Context, names: List<String>, page: LibraryRowActions.Page, seq: Long): BatchResult {
+    internal suspend fun deleteNow(
+        context: Context,
+        names: List<String>,
+        page: LibraryRowActions.Page,
+        seq: Long,
+        choice: com.baba.callvault.data.trash.DeleteChoice = com.baba.callvault.data.trash.DeleteChoice.PERMANENT,
+    ): BatchResult {
         // A delete can only happen where rows exist; with no database there is no text, no file holding it, and nothing to mark.
         if (!TranscriptDatabase.exists(context)) return BatchResult(seq, page, deleted = names, failed = emptyList(), sidecarsPending = 0)
         // Only the open can fail before any commit: then, and only then, nothing was deleted (review r1 LOW).
@@ -185,7 +199,7 @@ object LibraryTextDeleter {
         val deleted = mutableListOf<String>()
         val failed = mutableListOf<String>()
         for (name in names) {
-            val committed = runCatchingSuspend { db.withTransaction { deleteOne(db, name, page, clock()) } }
+            val committed = runCatchingSuspend { db.withTransaction { deleteOne(db, name, page, clock(), choice) } }
             if (committed.isSuccess) {
                 deleted += name
             } else {
@@ -217,7 +231,18 @@ object LibraryTextDeleter {
         return SidecarMarks.markOf(context, TranscriptSidecar.sidecarNameFor(name)) != SidecarMarks.Mark.NONE
     }
 
-    private suspend fun deleteOne(db: TranscriptDatabase, name: String, page: LibraryRowActions.Page, now: Long) {
+    private suspend fun deleteOne(
+        db: TranscriptDatabase,
+        name: String,
+        page: LibraryRowActions.Page,
+        now: Long,
+        choice: com.baba.callvault.data.trash.DeleteChoice,
+    ) {
+        // #539 part D: TRASH writes the payload and its entry first, in THIS transaction (a throw rolls the delete back).
+        // TODO(#539 part D): read the keep days before the transaction and pass them; Phase 0 stub throws NotImplementedError.
+        if (choice == com.baba.callvault.data.trash.DeleteChoice.TRASH) {
+            com.baba.callvault.data.trash.TextTrash.writeInTransaction(db, name, page, now, keepDays = com.baba.callvault.data.trash.TrashSettings.DEFAULT_KEEP_DAYS)
+        }
         val marks = db.textDeleteDao()
         when (page) {
             LibraryRowActions.Page.Transcripts -> {

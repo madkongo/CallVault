@@ -1687,6 +1687,33 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(deletingUris = it.deletingUris - uris) }
     }
 
+    // --- #539 trash: PART B owns these bodies (docs/dev-notes/2026-12-10-trash-contracts.md). Final signatures; Phase 0 stubs. ---
+
+    /** The last trash this screen made, for the "Moved to trash · Undo" snackbar (part C shows it). Null: nothing to show. */
+    data class TrashSnack(val names: List<String>, val markedInPlace: Int)
+
+    private val _trashSnack = MutableStateFlow<TrashSnack?>(null)
+    val trashSnack: StateFlow<TrashSnack?> = _trashSnack.asStateFlow()
+
+    /** U1/U2 with the dialog's answer (or the setting's, when the dialog did not ask). */
+    fun deleteRecording(item: RecordingItem, choice: com.baba.callvault.data.trash.DeleteChoice) {
+        throw NotImplementedError("#539 part B: HomeViewModel.deleteRecording(item, choice)")
+    }
+
+    /** U3 with the dialog's answer. One snackbar for the batch. */
+    fun deleteRecordings(items: List<RecordingItem>, choice: com.baba.callvault.data.trash.DeleteChoice) {
+        throw NotImplementedError("#539 part B: HomeViewModel.deleteRecordings(items, choice)")
+    }
+
+    /** The snackbar's Undo: restores [names] (RECORDING entries) now. */
+    fun undoTrash(names: List<String>) {
+        throw NotImplementedError("#539 part B: HomeViewModel.undoTrash")
+    }
+
+    fun dismissTrashSnack() {
+        _trashSnack.value = null
+    }
+
     fun deleteRecording(item: RecordingItem) {
         // Stop the inline player if ANY of this item's copies (primary, device, or Drive) is loaded,
         // since delete removes every same-named copy across the configured folders.

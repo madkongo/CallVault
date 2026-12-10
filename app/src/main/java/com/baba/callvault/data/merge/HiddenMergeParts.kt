@@ -11,9 +11,11 @@ package com.baba.callvault.data.merge
 import android.content.Context
 import com.baba.callvault.data.recordings.RecordingSidecars
 import com.baba.callvault.data.recordings.db.RecordingDatabase
+import com.baba.callvault.data.trash.TrashedKeys
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /**
@@ -25,20 +27,26 @@ import kotlinx.coroutines.flow.map
  * A hidden part is a manifest entry ([com.baba.callvault.data.recordings.db.MergePartEntry]) with no catalog row.
  *
  * Reading this is display-only, so a failure shows the rows rather than hiding real recordings; it is logged.
+ *
+ * #539: [now] and [observe] also include the names the trash hides ([com.baba.callvault.data.trash.TrashedKeys.namesForDisplay]),
+ * so every list, count, tag, favourite and search that hides merged parts hides trashed calls the same way. [withHiddenPartsOf]
+ * (the delete cascade) is unchanged: it reads the merge manifest only.
  */
 object HiddenMergeParts {
 
     private const val TAG = "CV:HiddenParts"
 
-    /** The hidden part names now; empty (logged) when they cannot be read. */
-    suspend fun now(context: Context): Set<String> = runCatching {
+    /** The hidden part names and the trashed names now; each empty (logged) when it cannot be read. */
+    suspend fun now(context: Context): Set<String> = mergePartsNow(context) + TrashedKeys.namesForDisplay(context)
+
+    private suspend fun mergePartsNow(context: Context): Set<String> = runCatching {
         RecordingDatabase.get(context).mergePartDao().hiddenPartNames().toSet()
     }.getOrElse {
         AppLogger.w(TAG, "Could not read the hidden merge parts; showing everything: ${it.message}")
         emptySet()
     }
 
-    /** The hidden part names, live. */
+    /** The hidden part names and the trashed names, live. */
     fun observe(context: Context): Flow<Set<String>> =
         RecordingDatabase.get(context).mergePartDao().observeHiddenPartNames()
             .map { it.toSet() }
@@ -46,6 +54,7 @@ object HiddenMergeParts {
                 AppLogger.w(TAG, "Could not watch the hidden merge parts; showing everything: ${it.message}")
                 emit(emptySet())
             }
+            .combine(TrashedKeys.observeNames(context)) { parts, trashed -> parts + trashed }
 
     /**
      * [names] plus the hidden parts of any merged recording among them, for the delete cascade: deleting a merged

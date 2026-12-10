@@ -89,7 +89,7 @@ class TranscriptMigration14to15Test {
             assertEquals("no mark starts dirty", 0, marks.dirtyCount())
             assertTrue("no transcript starts marked as deleted by the user (#475)", marks.allUserDeleted().isEmpty())
             assertTrue(room.openHelper.readableDatabase.version == TranscriptDatabase.SCHEMA_VERSION)
-            assertEquals(15, TranscriptDatabase.SCHEMA_VERSION)
+            assertTrue("v15 is a floor, never a ceiling", TranscriptDatabase.SCHEMA_VERSION >= 15)
         } finally {
             room.close()
             context.deleteDatabase(name)

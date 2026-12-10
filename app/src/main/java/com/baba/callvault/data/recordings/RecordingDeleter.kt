@@ -92,6 +92,12 @@ object RecordingDeleter {
     /** One delete at a time; the app-start drain waits for a user's delete and the other way round (round 2, Kotlin L4). */
     private val deleteLock = Mutex()
 
+    /**
+     * Runs [block] holding the one delete lock (#539 F18): the trash's trash, restore and empty steps run under it, so a trash and a
+     * delete never interleave. NOT re-entrant: [block] must not call [deleteRecordings] or [deleteCopies] (they take the lock).
+     */
+    internal suspend fun <T> withDeleteLock(block: suspend () -> T): T = deleteLock.withLock { block() }
+
     /** Whether a delete holds the lock now. For the test that proves the after-call withdraw runs after it is released. */
     internal val isBusy: Boolean get() = deleteLock.isLocked
 

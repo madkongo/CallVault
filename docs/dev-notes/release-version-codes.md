@@ -34,9 +34,9 @@ Two files and one default hold the version code. Their meaning:
 
 ## Database floors (no downgrade)
 
-- transcripts.db v15 has no downgrade; never ship a build below it to a user who ran 2.5.2. (BabApps #431, #441. The database has no destructive
+- transcripts.db v16 has no downgrade; never ship a build below it to a user who ran a build with the trash bin (#539; 2.5.2 itself is v15). (BabApps #431, #441. The database has no destructive
   fallback, so an older build that opens a newer file crashes on launch for everyone who ever transcribed a call. v11 added two ledger
-  columns, v12 one more, v13 the per-folder check and reachability tables and the unstar revision, v14 `verify_pending` (G10-A), v15 the text-delete stamps, the sidecar-dirty marks and the lasting deleted-by-user mark (G11-A2, #475); the floor moved up with each. `RollbackFloorTest` fails the build if the schema version is below 15 or this line is missing.)
+  columns, v12 one more, v13 the per-folder check and reachability tables and the unstar revision, v14 `verify_pending` (G10-A), v15 the text-delete stamps, the sidecar-dirty marks and the lasting deleted-by-user mark (G11-A2, #475), v16 the trash tables `trash_entries` and `trash_text` (#539, 🧪 VERIFYING: not released); the floor moved up with each. `RollbackFloorTest` fails the build if the schema version is below 15 or this line is missing. The prepared 2.5.2 rollback build must be redone before a release carrying v16 ships (design §1.5).)
 - recordings.db v9 has no downgrade; never ship a build below it to a user who ran 2.5.2. (v9: G16-C, BabApps #446, adds each row's
   `origin` (who put the file in the folder; a downgrade forgets it, and every row then behaves as 2.5.1's), `driveSeenEqualAt` and the
   `drive_catchup` back-off. v8: G16-B, BabApps #446, adds `catalog_meta`
