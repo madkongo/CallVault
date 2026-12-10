@@ -1319,4 +1319,126 @@
     <string name="playback_notice_state_playing">Playing</string>
     <string name="playback_notice_state_paused">Paused</string>
     <string name="playback_waits_for_call">Playback waits until the call is over</string>
+    <!-- #539 trash bin (part C): the screen, the delete dialog (layout B), the snackbar and the Settings rows. -->
+    <string name="trash_title">Trash</string>
+    <string name="trash_menu_item">Trash</string>
+    <string name="trash_empty_action">Empty trash</string>
+    <string name="trash_empty_state">Nothing in the trash.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Calls here are deleted for good %1$d day after they were deleted.</item>
+        <item quantity="other">Calls here are deleted for good %1$d days after they were deleted.</item>
+    </plurals>
+    <string name="trash_header_off">The trash is off, so new deletes are permanent. What is here keeps the time it was given.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d item · %2$s on this phone</item>
+        <item quantity="other">%1$d items · %2$s on this phone</item>
+    </plurals>
+    <string name="trash_header_drive_note">Drive copies stay in your Drive folder until they are deleted for good.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Deleted for good in %1$d day</item>
+        <item quantity="other">Deleted for good in %1$d days</item>
+    </plurals>
+    <string name="trash_group_due">Deleted for good at the next clean-up</string>
+    <string name="trash_row_restore">Restore</string>
+    <string name="trash_row_delete_forever">Delete permanently</string>
+    <string name="trash_row_kind_transcript">Transcript only</string>
+    <string name="trash_row_kind_summary">Summary only</string>
+    <string name="trash_row_deleted_on">Deleted %1$s</string>
+    <string name="trash_row_waiting_drive">Waiting for Drive: kept until it answers</string>
+    <string name="trash_row_folder_unreachable">Can\'t reach the old folder</string>
+    <string name="trash_row_busy">Being worked on</string>
+    <string name="trash_row_selected">Selected</string>
+    <string name="trash_empty_confirm_title">Empty the trash?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d item (%2$s on this phone) will be deleted for good, with its transcript, summary and notes. This cannot be undone.</item>
+        <item quantity="other">%1$d items (%2$s on this phone) will be deleted for good, with their transcripts, summaries and notes. This cannot be undone.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">Delete %1$d item permanently?</item>
+        <item quantity="other">Delete %1$d items permanently?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">It is deleted for good, with its transcript, summary and notes. This cannot be undone.</item>
+        <item quantity="other">They are deleted for good, with their transcripts, summaries and notes. This cannot be undone.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">It is deleted for good. This cannot be undone.</item>
+        <item quantity="other">They are deleted for good. This cannot be undone.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d item (%2$s on this phone) will be deleted for good. This cannot be undone.</item>
+        <item quantity="other">%1$d items (%2$s on this phone) will be deleted for good. This cannot be undone.</item>
+    </plurals>
+    <string name="trash_load_failed">The trash could not be read. Try again later.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d item moved to trash</item>
+        <item quantity="other">%1$d items moved to trash</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">%1$d restored</item>
+        <item quantity="other">%1$d restored</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Restored. The Drive copy was removed outside CallVault.</string>
+    <string name="trash_restore_name_taken">A recording with this name is already in your library. Nothing was moved.</string>
+    <string name="trash_restore_newer_text">This call has a newer transcript or summary. Nothing was changed; you can delete the one in the trash permanently.</string>
+    <string name="trash_restore_folder_unreachable">Can\'t reach the old recording folder. Nothing was changed.</string>
+    <string name="trash_restore_unknown">The storage did not answer. Nothing was changed; try again later.</string>
+    <string name="trash_not_in_trash">It is no longer in the trash.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">%1$d deleted for good</item>
+        <item quantity="other">%1$d deleted for good</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Deleted from CallVault. The file stays in the old folder, which CallVault can no longer reach.</string>
+    <string name="trash_kept_drive_changed">The Drive copy changed outside CallVault, so it was kept and put back in your library.</string>
+    <string name="trash_kept_unknown">Drive did not answer, so it was kept. It is tried again later.</string>
+    <string name="trash_kept_folder_unreachable">Can\'t reach the old folder, so it was kept.</string>
+    <string name="trash_kept_busy">Something else is working on it. Try again in a moment.</string>
+    <string name="trash_kept_failed">Could not delete it. Nothing was changed; try again.</string>
+    <string name="trash_action_failed">That did not work. Nothing was changed.</string>
+    <string name="trash_choice_move">Move to trash</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">Kept %1$d day. You can restore it until then.</item>
+        <item quantity="other">Kept %1$d days. You can restore it until then.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Delete permanently</string>
+    <string name="trash_choice_permanent_desc">Gone now. It cannot be restored.</string>
+    <string name="trash_choice_remember">Remember my choice</string>
+    <string name="trash_choice_footnote">You can change this in Settings, under Cleaning up.</string>
+    <string name="trash_confirm_title">Move to trash?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">The trash keeps it for %1$d day. You can restore it until then.</item>
+        <item quantity="other">The trash keeps it for %1$d days. You can restore it until then.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">Moved to trash</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d call moved to trash</item>
+        <item quantity="other">%1$d calls moved to trash</item>
+    </plurals>
+    <string name="trash_snack_undo">Undo</string>
+    <string name="trash_settings_row_label">Trash</string>
+    <string name="trash_settings_row_empty">Empty</string>
+    <string name="trash_keep_label">Keep deleted calls in the trash for</string>
+    <string name="trash_keep_off">Off (deletes are permanent)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="trash_keep_desc">Then they are deleted for good. With Off, every delete is permanent, as before. The clean-up by age and the storage limit never use the trash.</string>
+    <string name="trash_delete_default_label">When I delete</string>
+    <string name="trash_delete_default_ask">Ask each time</string>
+    <string name="trash_delete_default_trash">Always move to trash</string>
+    <string name="trash_delete_default_permanent">Always delete permanently</string>
+    <string name="trash_delete_default_off_note">The trash is off, so every delete is permanent.</string>
+    <string name="trash_keep_shorten_title">Shorten the trash time?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d item in the trash is older than that and will be deleted for good now, with its transcript and notes.</item>
+        <item quantity="other">%1$d items in the trash are older than that and will be deleted for good now, with their transcripts and notes.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">Delete %1$d and change</item>
+        <item quantity="other">Delete %1$d and change</item>
+    </plurals>
+    <!-- Requested by part A (F13) and part B (U8), contracts §5. -->
+    <string name="trash_freed_space_notification">Freed %1$s by emptying old trash</string>
+    <string name="aftercall_moved_to_trash">Moved to trash</string>
 </resources>

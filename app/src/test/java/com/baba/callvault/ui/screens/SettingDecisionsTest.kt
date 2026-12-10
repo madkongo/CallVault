@@ -96,6 +96,10 @@ class SettingDecisionsTest {
         "write_transcript_sidecar" to Decision(SettingsOnly("PC-backup users; changeable any time and back-fills")),
         "hide_recordings" to Decision(SettingsOnly("ON for new installs (E1, written at first start, applied when the wizard picks the folder); existing installs keep theirs and get a one-time Home card; changeable any time")),
         "keep_originals_after_merge" to Decision(SettingsOnly("only meaningful once merging is used")),
+        // #539 trash bin: safe defaults (30 days; ask each time), getting them wrong costs no recording, and the first delete
+        // shows the feature (the dialog's trash line names the keep time; Remember my choice sets the second). No mode gate.
+        "trash_keep_days" to Decision(SettingsOnly("#539: safe default 30 days; visible on the first delete; Settings ▸ Cleaning up")),
+        "delete_default" to Decision(SettingsOnly("#539: Ask each time by default; the delete dialog's Remember my choice sets it")),
         // G16 §4.2 (#343): the row appears only once a backup run met audio CallVault did not write; off keeps a stranger's file private.
         // G16 §4.1 (#371): for people on metered mobile data; off keeps today's behaviour (any network that is not roaming).
         "drive_wifi_only" to Decision(SettingsOnly("G16 #371: a data-cost choice next to the upload schedule; off keeps today's behaviour")),

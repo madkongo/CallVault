@@ -71,6 +71,8 @@ enum class LoggedSetting(val key: String, val kind: Kind, val words: ((String) -
     WRITE_TRANSCRIPT_SIDECAR("write_transcript_sidecar", Kind.SWITCH),
     HIDE_RECORDINGS("hide_recordings", Kind.SWITCH),
     KEEP_ORIGINALS_AFTER_MERGE("keep_originals_after_merge", Kind.SWITCH),
+    TRASH_KEEP_DAYS("trash_keep_days", Kind.COUNT),
+    DELETE_DEFAULT("delete_default", Kind.WORD, word(com.baba.callvault.data.trash.DeleteDefault.entries) { it.key }),
     BACKUP_OTHER_AUDIO("backup_other_audio", Kind.SWITCH),
     DRIVE_WIFI_ONLY("drive_wifi_only", Kind.SWITCH),
     SYNC_SCHEDULE_MODE("sync_schedule_mode", Kind.WORD, word(SyncScheduleMode.entries) { it.key }),

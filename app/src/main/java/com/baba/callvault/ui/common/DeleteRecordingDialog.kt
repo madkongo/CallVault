@@ -20,6 +20,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.baba.callvault.data.trash.DeleteChoice
+import com.baba.callvault.data.trash.PreferencesTrashSettings
+import com.baba.callvault.ui.screens.TrashUi
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
@@ -94,10 +99,15 @@ fun DeleteCopiesDialog(
     item: RecordingItem,
     name: String,
     onConfirm: (DeleteAction) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /**
+     * Where the pin starts: null opens it on [item] now. The trash dialog (#539) passes the pin it opened with, settled against the
+     * live row, so a copy set that changed while the user was choosing asks again with nothing selected (G11-A H2).
+     */
+    initial: DeleteDialogState? = null,
 ) {
     var saved by rememberSaveable(item.displayName, stateSaver = DeleteDialogStateSaver) {
-        mutableStateOf(DeleteDialogState.opened(item))
+        mutableStateOf(initial ?: DeleteDialogState.opened(item))
     }
     val state = DeleteDialogState.settle(saved, item)
     if (state != saved) SideEffect { saved = state }
@@ -192,4 +202,124 @@ private fun RecordingItem.bytesFor(scope: DeleteScope): Long? = when (scope) {
         val drive = driveSizeBytes
         if (local != null && drive != null) local + drive else null
     }
+}
+
+/**
+ * A delete with the trash in front of it (#539 part C, design §1.3 step 1). Picks the dialog once, when it opens, by
+ * [TrashUi.dialogMode] (the router's mustAsk / choiceFor):
+ *  - ASK: [DeleteChoiceDialog] (layout B). "Remember my choice" saves the answer as "When I delete" before the act.
+ *  - CONFIRM_TRASH ("Always move to trash"): [MoveToTrashConfirmDialog].
+ *  - PERMANENT (the trash off, or "Always delete permanently"): [permanentDialog], today's dialog, unchanged.
+ * After "Delete permanently" in layout B, [onPermanent] acts at once when nothing more needs asking and returns true; it returns
+ * false when today's dialog still has a question (which copies of a two-copy call, a changed pin), and that dialog follows.
+ *
+ * @param onTrash the caller's trash act (it also closes its own dialog state).
+ */
+@Composable
+fun TrashAwareDelete(
+    title: String,
+    message: String,
+    count: Int,
+    onTrash: () -> Unit,
+    onPermanent: () -> Boolean,
+    /** Today's dialog. It calls `onConfirmed` when its own confirm is pressed, before acting (so "Remember my choice" is kept). */
+    permanentDialog: @Composable (onDismiss: () -> Unit, onConfirmed: () -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val settings = remember { PreferencesTrashSettings(context) }
+    // Decided when the dialog opens and kept across rotation, so the layout never changes under the user's finger.
+    val mode = rememberSaveable { TrashUi.dialogMode(settings) }
+    val keepDays = remember { settings.keepDays() }
+    var permanentStep by rememberSaveable { mutableStateOf(false) }
+    // "Remember my choice" ticked for a "Delete permanently" that still has a step to go: saved only if that step is confirmed.
+    var pendingRemember by rememberSaveable { mutableStateOf(false) }
+    val save = { choice: DeleteChoice, rememberIt: Boolean, acted: Boolean ->
+        TrashUi.rememberToSave(choice, rememberIt, acted)?.let(settings::setDeleteDefault)
+        Unit
+    }
+    if (permanentStep || mode == TrashUi.DialogMode.PERMANENT) {
+        permanentDialog(onDismiss) { save(DeleteChoice.PERMANENT, pendingRemember, true) }
+        return
+    }
+    when (mode) {
+        TrashUi.DialogMode.CONFIRM_TRASH -> MoveToTrashConfirmDialog(
+            title = stringResource(R.string.trash_confirm_title),
+            message = message,
+            keepDays = keepDays,
+            onConfirm = onTrash,
+            onDismiss = onDismiss,
+        )
+        else -> DeleteChoiceDialog(
+            title = title,
+            message = message,
+            count = count,
+            keepDays = keepDays,
+            onConfirm = { choice, rememberIt ->
+                when (choice) {
+                    DeleteChoice.TRASH -> {
+                        save(choice, rememberIt, true)
+                        onTrash()
+                    }
+                    DeleteChoice.PERMANENT -> if (onPermanent()) {
+                        save(choice, rememberIt, true)
+                    } else {
+                        // Today's dialog still has a question (which copies, a changed copy set, the only-record warning).
+                        pendingRemember = rememberIt
+                        permanentStep = true
+                    }
+                }
+            },
+            onDismiss = onDismiss,
+        )
+    }
+}
+
+/**
+ * The single-recording delete (U1 row ⋮, U2 playback screen) with the trash in front of it. "Move to trash" trashes the whole call
+ * by name ([onTrash]). "Delete permanently" is today's path exactly: a one-copy call acts on its pinned copy at once (the pin taken
+ * when the dialog opened, checked against the live row: a changed pin falls through to [DeleteCopiesDialog], which asks again);
+ * a two-copy call goes on to [DeleteCopiesDialog] for which copies (U4 single-copy deletes stay permanent).
+ *
+ * @param onPermanent receives what to delete permanently; [DeleteAction.Nothing] is never passed.
+ */
+@Composable
+fun TrashAwareDeleteCopies(
+    item: RecordingItem,
+    name: String,
+    onTrash: () -> Unit,
+    onPermanent: (DeleteAction) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val opened = rememberSaveable(item.displayName, saver = DeleteDialogStateSaver) { DeleteDialogState.opened(item) }
+    TrashAwareDelete(
+        title = stringResource(R.string.home_delete_confirm_title),
+        message = name,
+        count = 1,
+        onTrash = onTrash,
+        onPermanent = {
+            val action = DeleteAction.of(opened, item)
+            if (opened.pin?.isBoth == false && action is DeleteAction.PinnedCopy) {
+                onPermanent(action)
+                true
+            } else {
+                false
+            }
+        },
+        permanentDialog = { dismiss, confirmed ->
+            DeleteCopiesDialog(
+                item = item,
+                name = name,
+                onConfirm = { action ->
+                    confirmed()
+                    onPermanent(action)
+                },
+                onDismiss = dismiss,
+                // The pin taken when the trash dialog opened, settled against the live row: a changed copy set re-asks with nothing
+                // selected and the "copies changed" line (G11-A H2), instead of a fresh "Both copies" pre-selected.
+                initial = DeleteDialogState.settle(opened, item),
+            )
+        },
+        onDismiss = onDismiss,
+    )
 }

@@ -190,6 +190,8 @@ private fun SaveAndSyncBody(
 
 @Composable
 private fun CleaningUpBody(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
+    SearchFiltered("TrashSettingsRows") { TrashSettingsRows(rememberTrashTotals(), LocalOpenTrash.current ?: {}) }
+    SettingsDivider()
     SearchFiltered("RetentionPolicyRows") { RetentionPolicyRows(preferences, updateTrigger, actions) }
     SettingsDivider()
     SearchFiltered("MergeSubSection") { MergeSubSection(preferences, updateTrigger) }

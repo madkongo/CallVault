@@ -44,6 +44,15 @@ import com.baba.callvault.ui.screens.FreezeDialogHost
 import com.baba.callvault.ui.screens.HomeScreen
 import com.baba.callvault.ui.screens.PermissionsScreen
 import com.baba.callvault.ui.screens.SettingsScreen
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import com.baba.callvault.ui.screens.TrashUndoSnackbar
+import com.baba.callvault.ui.screens.TrashScreen
+import com.baba.callvault.ui.screens.LocalOpenTrash
 import com.baba.callvault.ui.screens.WizardScreen
 import com.baba.callvault.ui.theme.CallVaultTheme
 import com.baba.callvault.ui.viewmodels.AppNavigationViewModel
@@ -259,6 +268,9 @@ fun AppNavigationScreen(
             AppScreen.Home -> {
                 // Whether the Settings page is showing. It is a full page over Home (BabApps item 135).
                 var settingsOpen by rememberSaveable { mutableStateOf(false) }
+                // #539: whether the Trash screen is showing. Like Settings, a page OVER Home, not a destination: Home stays composed,
+                // so its lifecycle observer, its saved state (selection, open recording) and the Settings page under it all survive.
+                var trashOpen by rememberSaveable { mutableStateOf(false) }
 
                 // Held here rather than defaulted inside HomeScreen so the resume observer below and
                 // the list are demonstrably the same instance. `viewModel()` resolves against the
@@ -291,7 +303,7 @@ fun AppNavigationScreen(
 
                 // Back from Settings or another section: Home is in view again, so a stale folder answer is
                 // looked at (a preference read when it is fresh). OnePlus 9 Pro, 2026-11-20.
-                LaunchedEffect(settingsOpen, section) { if (!settingsOpen) homeViewModel.onHomeVisible() }
+                LaunchedEffect(settingsOpen, trashOpen, section) { if (!settingsOpen && !trashOpen) homeViewModel.onHomeVisible() }
 
                 // Back from a section returns to the hub. From the hub, nothing is registered at all
                 // and the gesture leaves the app — swallowing it there would make CallVault the one
@@ -326,7 +338,11 @@ fun AppNavigationScreen(
                 val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
                 FreezeDialogHost(recordings = homeState.recordings, onDelete = homeViewModel::deleteRecording)
 
-                CompositionLocalProvider(LocalOpenSettingsGroup provides openSettingsGroup) {
+                val openTrash: () -> Unit = { trashOpen = true }
+                CompositionLocalProvider(LocalOpenSettingsGroup provides openSettingsGroup, LocalOpenTrash provides openTrash) {
+                Box(Modifier.fillMaxSize()) {
+                // Under the Trash page, Home and Settings are hidden from TalkBack (they are covered, not gone).
+                Box(if (trashOpen) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
                 SettingsSidebar(
                     open = settingsOpen,
                     onClose = { settingsOpen = false },
@@ -343,7 +359,7 @@ fun AppNavigationScreen(
                 ) {
                     HomeScreen(
                         section = section,
-                        isCoveredBySettings = settingsOpen,
+                        isCoveredBySettings = settingsOpen || trashOpen,
                         onSelectSection = goToSection,
                         onOpenRepairForm = { appNavViewModel.navigateTo(AppScreen.Permissions) },
                         onOpenSettings = {
@@ -354,8 +370,16 @@ fun AppNavigationScreen(
                         onOpenRecordingHandled = onOpenRecordingHandled,
                         openTranscript = openTranscript,
                         onOpenTranscriptHandled = onOpenTranscriptHandled,
+                        onOpenTrash = openTrash,
                         viewModel = homeViewModel
                     )
+                }
+                }
+                // #539: "Moved to trash · Undo" after a trash from Home, over whichever section is showing.
+                if (!settingsOpen && !trashOpen) TrashUndoSnackbar(homeViewModel, Modifier.align(Alignment.BottomCenter))
+                // #539: the Trash page over everything; back returns to what it was opened from (Home, or Settings).
+                // A Surface: it draws the background and takes every touch, so nothing underneath can be tapped through it.
+                if (trashOpen) Surface(Modifier.fillMaxSize()) { TrashScreen(onBack = { trashOpen = false }) }
                 }
                 }
             }

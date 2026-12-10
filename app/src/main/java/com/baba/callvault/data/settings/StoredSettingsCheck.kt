@@ -65,6 +65,9 @@ object StoredSettingsCheck {
         DeletingSettings.STORAGE_CAP -> 0L
         DeletingSettings.AFTER_CALL_MODE -> AppPreferences.AfterCallMode.KEEP.key
         DeletingSettings.AFTER_CALL_UNANSWERED -> AppPreferences.AfterCallUnanswered.KEEP.key
+        // #539: what PreferencesTrashSettings reads an unreadable value as (never Off, which would make deletes permanent).
+        DeletingSettings.TRASH_KEEP_DAYS -> com.baba.callvault.data.trash.TrashSettings.DEFAULT_KEEP_DAYS
+        DeletingSettings.DELETE_DEFAULT -> com.baba.callvault.data.trash.DeleteDefault.ASK.key
         else -> null
     }
 

@@ -96,6 +96,7 @@ object SettingsSchema {
         "audio_codec" to ScrcpyAudioCodec.entries.map { it.cliKey }.toSet(),
         "start_page" to HomeSection.entries.map { it.key }.toSet(),
         "transcription_model_id" to TranscriptionModel.entries.map { it.id }.toSet(),
+        "delete_default" to com.baba.callvault.data.trash.DeleteDefault.entries.map { it.key }.toSet(),
     )
 
     private val SUPPORTED_LANGUAGES = TranscriptionLanguageChoice.SUPPORTED.toSet()
@@ -122,6 +123,7 @@ object SettingsSchema {
         rules["sync_day_of_week"] = ints(1..7)
         rules["transcription_batch_limit"] = ints(0..MAX_BATCH_LIMIT)
         rules["min_duration_seconds"] = ints(0..MAX_MIN_DURATION_SECONDS)
+        rules["trash_keep_days"] = intsOneOf(com.baba.callvault.data.trash.TrashSettings.KEEP_CHOICES)
         rules["storage_cap_bytes"] = longs(0L..Long.MAX_VALUE)
         listOf(
             "ignored_contacts_incoming", "ignored_contacts_outgoing", "record_only_contacts_incoming",
