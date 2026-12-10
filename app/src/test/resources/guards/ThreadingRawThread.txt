@@ -72,3 +72,7 @@ server/callwatch/CallWatchRegistrar.kt 1 # call watch (design 2026-12-10 §5.3):
 server/callwatch/CallWatchSignals.kt 1 # call watch (§5.4 step 4): one short-lived thread per app death reads the stopped flag 2 s later and the exit record, in the shell recorder (no coroutine runtime there)
 services/recording/callwatch/CallWatchArming.kt 1 # call watch (§5.6): one short-lived arm thread per fresh recorder binder; the binder call blocks, so never on the main thread
 services/recording/callwatch/CallWatchSettings.kt 1 # call watch (§5.17): one short-lived thread per beta-switch flip for the arm/disarm binder call
+server/callwatch/CallWatchHost.kt 2 # call watch, in the shell recorder (no coroutine runtime there): cv-callwatch-tick, one ticker while a watch session lives (it exits with the session); cv-callwatch-startfail, one short thread per failed watch start (rare), so the core is never entered from the capture worker (review H4)
+server/callwatch/PostCallWake.kt 1 # cv-callwatch-wake: one short-lived thread per stopped watch session (three wakes over 30 min, ends as soon as the app runs), in the shell recorder
+services/recording/callwatch/CallWatchDecisions.kt 1 # cv-callwatch-adopt: one short-lived thread per carrier call decision (switch on only) for the bounded post-call adoption tries
+services/recording/callwatch/CallWatchPolicyWatch.kt 1 # cv-callwatch-policy: one single-thread executor for the process (switch on only), coalescing the setting re-arms off the main thread (review C1)

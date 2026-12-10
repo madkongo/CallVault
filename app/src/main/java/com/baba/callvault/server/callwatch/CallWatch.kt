@@ -181,7 +181,7 @@ class CallWatch(
         noteAppCapture(ep)
         if (ep.pendingAnswer && (edge == Edge.PRECISE_ACTIVE || (edge == Edge.PLAIN_OFFHOOK && !ep.sawPrecise))) {
             ep.pendingAnswer = false
-            startCapture(ep, at = if (edge == Edge.PRECISE_ACTIVE) "answer" else "offhook answer_signal=none")
+            answerStart(ep, at = if (edge == Edge.PRECISE_ACTIVE) "answer" else "offhook answer_signal=none")
             return
         }
         // r4 M4: an APP_ALIVE episode the app has not taken: re-run step 6 at each later edge; a trusted false is a provable death.
@@ -191,6 +191,21 @@ class CallWatch(
         ) {
             if (procVisible && env.mainRunning() == false) decide(ep, at = "proc_gone")
         }
+    }
+
+    /**
+     * Record-from-answer (review H1): D0 runs again at the answer edge. The app may have come back while the call rang (the PHONE_STATE
+     * broadcast cold-starts it) and opened its own capture (daemon or handoff): that call is the app's, and its own path runs as today.
+     */
+    private fun answerStart(ep: Episode, at: String) {
+        if (ep.appSession) return settle(ep, "APP_OWNS", Outcome.APP)
+        appAlive()?.let { alive ->
+            ep.verdict = alive
+            ep.waitingForApp = true
+            log.add("CW_DECIDE $alive at=answer")
+            return
+        }
+        startCapture(ep, at)
     }
 
     private fun onIdle(ep: Episode, push: CallPush) {
@@ -215,7 +230,7 @@ class CallWatch(
      * carrier reads (null = unreadable); the episode's own pushed state is the third signal.
      */
     @Synchronized
-    fun tick(audioMode: Int?, telecomUp: Boolean?) {
+    fun tick(audioMode: Int?, telecomUp: Boolean?, voipCall: Boolean = false) {
         val ep = episode ?: return
         val id = ep.sessionId ?: return
         val now = env.elapsed()
@@ -229,14 +244,12 @@ class CallWatch(
         }
         // After a pushed IDLE the episode's own state is "down" (a later non-IDLE push cancels ENDING); after the backstop it is stale.
         val telephonyUp: Boolean? = if (rule.cause == CarrierEndRule.Cause.IDLE) false else null
+        // r4 M2 (review H5): a VoIP call (audio mode 3, or Telecom in a call that is not a managed one) never keeps a carrier session; it is only seen.
+        if (audioMode == 3 || voipCall) voipSeen = true
         when (val v = rule.onPoll(CarrierEndRule.Poll(now, telephonyUp, CarrierEndRule.modeUp(audioMode), telecomUp))) {
             CarrierEndRule.Verdict.Keep -> Unit
-            is CarrierEndRule.Verdict.Stop -> {
-                if (audioMode == 3) voipSeen = true
-                finishSession(ep, id, v.cause, v.confirm, v.quietS, rule.nullsField())
-            }
+            is CarrierEndRule.Verdict.Stop -> finishSession(ep, id, v.cause, v.confirm, v.quietS, rule.nullsField())
         }
-        if (audioMode == 3) voipSeen = true
     }
 
     @Synchronized fun ending(): Boolean = episode?.endRule != null
@@ -416,6 +429,27 @@ class CallWatch(
     }
 
     @Synchronized fun isDiscarded(id: String): Boolean = id in discarded
+
+    /**
+     * The capture worker could not start the capture [capture.start] had accepted (review H4): the call is missed, never "recorded". The
+     * session is dropped before anything can adopt it (its spare holds no call audio), the call's record becomes CAPTURE_FAILED, and the
+     * cause is logged. A report for any other id changes nothing.
+     */
+    @Synchronized
+    fun onCaptureFailed(id: String, why: String) {
+        val ep = episode?.takeIf { it.sessionId == id }
+        val wasEnded = ended.removeAll { it.id == id }
+        if (ep == null && !wasEnded) return
+        log.add("CW_START result=failed why=${word(why)}")
+        if (ep != null) {
+            ep.sessionId = null
+            ep.endRule = null
+            spares += 1
+            val at = records.indexOfLast { it.wall == ep.startWall && it.outcome == Outcome.RECORDED }
+            if (at >= 0) records.removeAt(at)
+            settle(ep, "CAPTURE_FAILED", Outcome.MISSED)
+        }
+    }
 
     private fun stopSession(id: String, cause: String) {
         capture.note(id, mapOf("end_wall" to env.wall().toString(), "end_cause" to word(cause), "discard" to if (id in discarded) "1" else "0"))

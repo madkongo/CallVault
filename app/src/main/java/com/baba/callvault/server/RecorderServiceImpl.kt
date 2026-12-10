@@ -172,10 +172,13 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         workerHandler.post(InterruptSafeJob.wrap(job))
     }
 
-    override fun startRecording(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?) { startRecordingWith(source, codec, bitRate, outFd, null) }
+    override fun startRecording(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?) { appStarted(startRecordingWith(source, codec, bitRate, outFd, null)) }
 
     /** G02-E §2c: [startRecording] with the AAC journal fd. Chosen by the app before the start (never a retry). */
-    override fun startRecording2(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?) { startRecordingWith(source, codec, bitRate, outFd, journalFd) }
+    override fun startRecording2(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?) { appStarted(startRecordingWith(source, codec, bitRate, outFd, journalFd)) }
+
+    /** Review H2 (r4 M4): an app start that won the latch tells the call watch the call is the app's, on every app start path. */
+    private fun appStarted(finishId: Long?) { if (finishId != null) watchSafe(Unit) { callWatch.onAppSession() } }
 
     /** G02-E §2c: [startVoipRecording] with the AAC journal fd. A false is a real refusal, as from [startVoipRecording]. */
     override fun startVoipRecording2(codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?): Boolean =
@@ -200,6 +203,8 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         bitRate: Int,
         outFd: ParcelFileDescriptor?,
         journalFd: ParcelFileDescriptor?,
+        /** The call watch's start (review H4): told once, from the worker, whether the posted start ran. Null for the app's starts. */
+        onResult: com.baba.callvault.server.callwatch.StartResult? = null,
     ): Long? {
         val journal = journalSink(journalFd)
         interruptIfOverdue() // a previous stop wedged past its budget must not hold this call's start behind it
@@ -244,6 +249,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
                 .getOrNull()
             if (active != null) {
                 session = active
+                onResult?.let { cb -> runCatching { cb(true, "started") } }
             } else {
                 // Both paths failed and neither owns the fd now — close it so it isn't leaked, and
                 // release the recording latch so a later attempt can run.
@@ -253,12 +259,13 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
                 // Its final line (round 3, B2-2): FAILED, nothing written; the app takes the empty-capture path at once.
                 captureHealth.captureFailed(finishId, failedStartRoute)
                 recordingActive.set(false)
+                onResult?.let { cb -> runCatching { cb(false, failedStartRoute.ifEmpty { "all_paths" }) } }
             }
         }
         return finishId
     }
 
-    override fun stopRecording() { if (!callWatch.refusesLegacyStop()) stopForWatch() } // design 2026-12-10 §5.5: never a live watch session
+    override fun stopRecording() { if (!watchSafe(false) { callWatch.refusesLegacyStop() }) stopForWatch() } // design 2026-12-10 §5.5: never a live watch session
     override fun stopForWatch() {
         interruptIfOverdue()
         // Only the CAS winner tears down; idempotent against repeat/late calls.
@@ -380,7 +387,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
     // extract the IAudioRecord + cblk, and DELIVER them to the app. Runs on the binder thread so the
     // synchronous push completes (app is capturing) before this returns true. Fast (create+extract).
     override fun startHandoff(source: String?, sampleRate: Int, channels: Int): Boolean {
-        if (source == null || callWatch.ownsCapture()) { AppLogger.e(TAG, "startHandoff refused: ${if (source == null) "null source" else "a watch session holds the capture"}"); return false }
+        if (source == null || watchSafe(false) { callWatch.ownsCapture() }) { AppLogger.e(TAG, "startHandoff refused: ${if (source == null) "null source" else "a watch session holds the capture"}"); return false }
         AppLogger.i(TAG, "startHandoff source=$source rate=$sampleRate channels=$channels")
         speakerTurnsHold.beginCall() // a handoff call has no daemon turns; the last daemon call's are not its own (review C60)
         // Loaded lazily (not at daemon boot): a user who never enables Resilient recording should
@@ -417,6 +424,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
                 delivered
             }
         }.onFailure { AppLogger.w(TAG, "startHandoff error: ${it.message}") }.getOrDefault(false)
+            .also { if (it) watchSafe(Unit) { callWatch.onAppSession() } } // review H2: a handoff capture is the app's call
     }
 
     // ---- VoIP capture (experimental) -------------------------------------------------------
@@ -654,7 +662,22 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
 
     override fun wifiTrust(op: String?, args: Array<String>?): String = wifiTrustOps.handle(op, args, ::busyReason) // BabApps #554
 
-    override fun startForWatch(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?) = startRecordingWith(source, codec, bitRate, outFd, journalFd)
+    /** Review H2: the latch, or a handoff record held for the app (a VOICE_CALL capture that never sets the latch). */
+    internal fun watchBusy(): Boolean = isRecording() || HandoffSource.isHolding()
+    override fun watchBusyNow(): Boolean = watchBusy()
+
+    /**
+     * The watch's start and startRecording3's (§5.4 step 7). Under the capture gate so a handoff delivery (also under it) and this start
+     * see each other: a held handoff record refuses the watch (review H2), never a second VOICE_CALL capture beside it.
+     */
+    override fun startForWatch(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?, onResult: com.baba.callvault.server.callwatch.StartResult?): Long? =
+        synchronized(captureGate) {
+            if (onResult != null && HandoffSource.isHolding()) {
+                AppLogger.w(TAG, "call watch start refused: a handoff record is held")
+                runCatching { outFd?.close() }; runCatching { journalFd?.close() }
+                null
+            } else startRecordingWith(source, codec, bitRate, outFd, journalFd, onResult)
+        }
     override fun allowBatteryUse(): String =
         BatteryAllowListWrite.run(
             com.baba.callvault.BuildConfig.APPLICATION_ID,
@@ -735,7 +758,8 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
      * collecting these over its own ADB shell.
      */
     override fun diagnosticDump(key: String?, arg: String?): String? {
-        callWatch.dump(key ?: return null)?.let { return it } // call_watch / call_watch_log (design 2026-12-10 §5.8)
+        if (key == null) return null
+        watchSafe(null) { callWatch.dump(key) }?.let { return it } // call_watch / call_watch_log (design 2026-12-10 §5.8)
         if (key == RecorderBusy.DUMP_KEY) return busyReason().orEmpty()
         if (key == HANDOVER_CHILD_DUMP_KEY) return handoverChildFact()
         if (key == HandoverStay.DUMP_KEY) return if (HandoverStay.stayed) "1" else "0"

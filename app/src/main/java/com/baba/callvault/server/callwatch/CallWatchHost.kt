@@ -27,8 +27,12 @@ class CallWatchHost(
     private val sdk: Int = android.os.Build.VERSION.SDK_INT,
     /** The recorder's shared latch is held (any capture: the app's, or the watch's own). */
     private val recorderBusy: () -> Boolean,
-    /** The recorder's own start (latch claim + startWithFallback); the finish id, or null when the latch was busy or the start refused. */
-    private val startCapture: (source: String, codec: String, bitRate: Int, out: ParcelFileDescriptor, journal: ParcelFileDescriptor) -> Long? = { _, _, _, _, _ -> null },
+    /**
+     * The recorder's own start (latch claim + startWithFallback); the finish id, or null when the latch was busy or the start refused.
+     * [StartResult] is called once from the capture worker when the posted start has run (review H4): ok, or failed with its route.
+     */
+    private val startCapture: (source: String, codec: String, bitRate: Int, out: ParcelFileDescriptor, journal: ParcelFileDescriptor, onResult: StartResult) -> Long? =
+        { _, _, _, _, _, _ -> null },
     /** The recorder's synchronous capture stop (never the legacy AIDL stop, which refuses a watch session). */
     private val stopCapture: () -> Unit = {},
 ) : CallWatchPort, CallWatchSignals.Listener {
@@ -47,18 +51,30 @@ class CallWatchHost(
     private val capture = object : WatchCapture {
         override val enabled = true
         override fun start(sessionId: String, incoming: Boolean?, flags: Set<String>): WatchCapture.Claim {
-            val p = policyNow ?: return WatchCapture.Claim.FAILED
+            val p = policyNow ?: return failed("no_policy")
             val spare = spares.take(sessionId) ?: return WatchCapture.Claim.NO_SPARE
             if (recorderBusy()) { spares.giveBack(spare); return WatchCapture.Claim.APP_OWNS }
-            // A capture always starts on an empty file: never a tail of older bytes past the new end.
-            runCatching { java.io.FileOutputStream(spare.audio.fileDescriptor).channel.truncate(0) }
-            val out = runCatching { spare.audio.dup() }.getOrNull()
-            val journal = runCatching { spare.journal.dup() }.getOrNull()
-            val started = if (out != null && journal != null) runCatching { startCapture(p.source, p.codec, p.bitRate, out, journal) }.getOrNull() else null
+            // A capture always starts on an empty file: a truncate that fails would leave older bytes past the new end, so it stops here.
+            try { java.io.FileOutputStream(spare.audio.fileDescriptor).channel.truncate(0) } catch (e: Exception) {
+                spares.giveBack(spare); return failed("truncate_${e.javaClass.simpleName}")
+            }
+            var out: ParcelFileDescriptor? = null
+            var journal: ParcelFileDescriptor? = null
+            val t0 = env.elapsed()
+            val started = try {
+                out = spare.audio.dup()
+                journal = spare.journal.dup()
+                startCapture(p.source, p.codec, p.bitRate, out, journal) { ok, route -> onStartResult(sessionId, ok, route, env.elapsed() - t0) }
+            } catch (e: Exception) {
+                log.add("CW_START result=failed why=${if (out == null || journal == null) "dup" else "start"}_${e.javaClass.simpleName}")
+                null
+            }
             if (started == null) {
+                // The recorder closes what it was handed only on its own paths; both dups are closed here on every refusal (closing twice is a no-op).
                 runCatching { out?.close() }
+                runCatching { journal?.close() }
                 spares.giveBack(spare)
-                return if (recorderBusy()) WatchCapture.Claim.APP_OWNS else WatchCapture.Claim.FAILED
+                return if (recorderBusy()) WatchCapture.Claim.APP_OWNS else failed("refused")
             }
             spares.markLive(spare)
             spares.writeFacts(sessionId, mapOf("codec" to p.codec))
@@ -72,6 +88,26 @@ class CallWatchHost(
         }
         override fun note(sessionId: String, facts: Map<String, String>) = spares.writeFacts(sessionId, facts)
     }
+
+    private fun failed(why: String): WatchCapture.Claim {
+        log.add("CW_START result=failed why=${why.filter { it.isLetterOrDigit() || it == '_' }.take(40)}")
+        return WatchCapture.Claim.FAILED
+    }
+
+    /**
+     * Review H4: called from the capture worker. A failed start is handed to the core on a short thread of its own (never under the
+     * worker: the core may be in a synchronous stop that waits on the worker), and its spare is made empty and ARMED again.
+     */
+    private fun onStartResult(sessionId: String, ok: Boolean, route: String, ms: Long) {
+        val path = route.filter { it.isLetterOrDigit() || it == '_' }.take(24).ifEmpty { "none" }
+        if (ok) { log.add("CW_START result=ok path=$path start_ms=$ms"); return }
+        Thread({
+            core.onCaptureFailed(sessionId, "worker_$path")
+            spares.revertFailed(sessionId)
+            log.add("CW_START result=failed path=$path start_ms=$ms")
+        }, "cv-callwatch-startfail").apply { isDaemon = true; start() }
+    }
+
     private val core = CallWatch(env, { CallWatchSupport.cell(mode, sdk) }, log, capture, { spares.nextId() ?: "0" })
     private val audio by lazy { CarrierSignals() }
     @Volatile private var ticker: Thread? = null
@@ -86,7 +122,7 @@ class CallWatchHost(
         if (ticker?.isAlive == true) return
         ticker = Thread({
             while (core.liveSession() != null) {
-                runCatching { core.tick(audio.mode(), audio.telecomUp()) }.onFailure { log.add("CW_END tick_threw=${it.javaClass.simpleName}") }
+                runCatching { core.tick(audio.mode(), audio.telecomUp(), voipCall = core.ending() && audio.voipCall()) }.onFailure { log.add("CW_END tick_threw=${it.javaClass.simpleName}") }
                 runCatching { Thread.sleep(if (core.ending()) CarrierEndRule.POLL_MS else RECORDING_TICK_MS) }
             }
         }, "cv-callwatch-tick").apply { isDaemon = true; start() }
@@ -230,6 +266,9 @@ class CallWatchHost(
         private const val PER_USER_RANGE = 100_000
     }
 }
+
+/** The capture worker's answer for one watch start (review H4): ok, or failed, with the route word. */
+typealias StartResult = (ok: Boolean, route: String) -> Unit
 
 /** §5.4 step 3 (r2 H5, r4 L1): the installed and stopped reads, from the package manager, never from the APK path alone. */
 object PkgProbe {

@@ -24,6 +24,8 @@ class CallWatchSpareSet(private val log: CallWatchLog) {
 
     class Spare(val id: String, val audio: ParcelFileDescriptor, val journal: ParcelFileDescriptor, val facts: ParcelFileDescriptor) {
         var state = State.ARMED
+        /** adoptSession handed this ENDED spare to the app at least once; only then can the app's confirm release it (review H6). */
+        var handed = false
         val known = linkedMapOf<String, String>()
         fun close() = listOf(audio, journal, facts).forEach { runCatching { it.close() } }
     }
@@ -92,6 +94,26 @@ class CallWatchSpareSet(private val log: CallWatchLog) {
                 }
             }
         }
+    }
+
+    /**
+     * The worker could not start the capture of [id] (review H4): its file is emptied and it is ARMED again for the next call; nothing of
+     * it is ever adopted (it holds no call audio). A truncate that fails keeps it out of use (closed and forgotten; the app re-arms).
+     */
+    @Synchronized
+    fun revertFailed(id: String) {
+        val s = all[id]?.takeIf { it.state == State.LIVE || it.state == State.ENDED } ?: return
+        val emptied = runCatching { FileOutputStream(s.audio.fileDescriptor).channel.truncate(0) }.isSuccess
+        if (!emptied) {
+            log.add("CW_START revert=failed")
+            s.close()
+            all.remove(id)
+            return
+        }
+        s.known.keys.retainAll(setOf("id"))
+        s.state = State.ARMED
+        s.handed = false
+        writeFacts(id, emptyMap())
     }
 
     @Synchronized fun listWire(): String = "v1;ids=" + all.values.joinToString(",") { "${it.id}:${it.state.name}" }
