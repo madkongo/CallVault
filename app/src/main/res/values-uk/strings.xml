@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Українська локалізація Zilla Recorder. Незазначені ключі використовують англійську локаль Android. -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <plurals name="home_selected_count">
         <item quantity="one">Вибрано %1$d</item>
@@ -1215,14 +1215,14 @@
         <item quantity="many">Остаточно видалити %1$d елементів?</item>
         <item quantity="other">Остаточно видалити %1$d елемента?</item>
     </plurals>
-    <plurals name="trash_delete_forever_confirm_message">
-        <item quantity="one">Його буде остаточно видалено разом із розшифруванням, підсумком і нотатками. Це не можна скасувати.</item>
+    <plurals name="trash_delete_forever_confirm_message" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Буде остаточно видалено разом із розшифруваннями, підсумками й нотатками. Це не можна скасувати.</item>
         <item quantity="few">Їх буде остаточно видалено разом із розшифруваннями, підсумками й нотатками. Це не можна скасувати.</item>
         <item quantity="many">Їх буде остаточно видалено разом із розшифруваннями, підсумками й нотатками. Це не можна скасувати.</item>
         <item quantity="other">Їх буде остаточно видалено разом із розшифруваннями, підсумками й нотатками. Це не можна скасувати.</item>
     </plurals>
-    <plurals name="trash_delete_forever_confirm_message_plain">
-        <item quantity="one">Його буде остаточно видалено. Це не можна скасувати.</item>
+    <plurals name="trash_delete_forever_confirm_message_plain" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Буде остаточно видалено. Це не можна скасувати.</item>
         <item quantity="few">Їх буде остаточно видалено. Це не можна скасувати.</item>
         <item quantity="many">Їх буде остаточно видалено. Це не можна скасувати.</item>
         <item quantity="other">Їх буде остаточно видалено. Це не можна скасувати.</item>

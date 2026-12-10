@@ -1225,14 +1225,14 @@
         <item quantity="many">Удалить навсегда %1$d элементов?</item>
         <item quantity="other">Удалить навсегда %1$d элемента?</item>
     </plurals>
-    <plurals name="trash_delete_forever_confirm_message">
-        <item quantity="one">Он будет удалён навсегда вместе с расшифровкой, сводкой и заметками. Это нельзя отменить.</item>
+    <plurals name="trash_delete_forever_confirm_message" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Будет удалено навсегда вместе с расшифровками, сводками и заметками. Это нельзя отменить.</item>
         <item quantity="few">Они будут удалены навсегда вместе с расшифровками, сводками и заметками. Это нельзя отменить.</item>
         <item quantity="many">Они будут удалены навсегда вместе с расшифровками, сводками и заметками. Это нельзя отменить.</item>
         <item quantity="other">Они будут удалены навсегда вместе с расшифровками, сводками и заметками. Это нельзя отменить.</item>
     </plurals>
-    <plurals name="trash_delete_forever_confirm_message_plain">
-        <item quantity="one">Он будет удалён навсегда. Это нельзя отменить.</item>
+    <plurals name="trash_delete_forever_confirm_message_plain" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Будет удалено навсегда. Это нельзя отменить.</item>
         <item quantity="few">Они будут удалены навсегда. Это нельзя отменить.</item>
         <item quantity="many">Они будут удалены навсегда. Это нельзя отменить.</item>
         <item quantity="other">Они будут удалены навсегда. Это нельзя отменить.</item>

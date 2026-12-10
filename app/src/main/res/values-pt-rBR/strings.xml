@@ -1197,12 +1197,12 @@
         <item quantity="many">Excluir %1$d itens permanentemente?</item>
         <item quantity="other">Excluir %1$d itens permanentemente?</item>
     </plurals>
-    <plurals name="trash_delete_forever_confirm_message">
+    <plurals name="trash_delete_forever_confirm_message" tools:ignore="ImpliedQuantity">
         <item quantity="one">Ele será excluído permanentemente, com transcrição, resumo e anotações. Isso não pode ser desfeito.</item>
         <item quantity="many">Eles serão excluídos permanentemente, com transcrições, resumos e anotações. Isso não pode ser desfeito.</item>
         <item quantity="other">Eles serão excluídos permanentemente, com transcrições, resumos e anotações. Isso não pode ser desfeito.</item>
     </plurals>
-    <plurals name="trash_delete_forever_confirm_message_plain">
+    <plurals name="trash_delete_forever_confirm_message_plain" tools:ignore="ImpliedQuantity">
         <item quantity="one">Ele será excluído permanentemente. Isso não pode ser desfeito.</item>
         <item quantity="many">Eles serão excluídos permanentemente. Isso não pode ser desfeito.</item>
         <item quantity="other">Eles serão excluídos permanentemente. Isso não pode ser desfeito.</item>

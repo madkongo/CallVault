@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Bengali (বাংলা) translation. Unlisted keys fall back to English. -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="general_close">বন্ধ করুন</string>
     <string name="voicemail_contact_label">ভয়েসমেইল</string>
     <string name="general_recommended">প্রস্তাবিত</string>
@@ -1204,11 +1204,11 @@
         <item quantity="one">%1$dটি আইটেম স্থায়ীভাবে মুছবেন?</item>
         <item quantity="other">%1$dটি আইটেম স্থায়ীভাবে মুছবেন?</item>
     </plurals>
-    <plurals name="trash_delete_forever_confirm_message">
+    <plurals name="trash_delete_forever_confirm_message" tools:ignore="ImpliedQuantity">
         <item quantity="one">এটি ট্রান্সক্রিপ্ট, সারাংশ ও নোটসহ চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
         <item quantity="other">এগুলো ট্রান্সক্রিপ্ট, সারাংশ ও নোটসহ চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
     </plurals>
-    <plurals name="trash_delete_forever_confirm_message_plain">
+    <plurals name="trash_delete_forever_confirm_message_plain" tools:ignore="ImpliedQuantity">
         <item quantity="one">এটি চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
         <item quantity="other">এগুলো চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
     </plurals>

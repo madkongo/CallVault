@@ -6,7 +6,7 @@
   ~  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
   -->
 
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- ========================================== -->
     <!-- GENERAL MESSAGES & APP LEVEL               -->
     <!-- ========================================== -->
@@ -1278,11 +1278,11 @@
         <item quantity="one">%1$d مورد برای همیشه حذف شود؟</item>
         <item quantity="other">%1$d مورد برای همیشه حذف شود؟</item>
     </plurals>
-    <plurals name="trash_delete_forever_confirm_message">
+    <plurals name="trash_delete_forever_confirm_message" tools:ignore="ImpliedQuantity">
         <item quantity="one">همراه با رونوشت، خلاصه و یادداشت‌هایش برای همیشه پاک می‌شود. این کار قابل بازگشت نیست.</item>
         <item quantity="other">همراه با رونوشت‌ها، خلاصه‌ها و یادداشت‌هایشان برای همیشه پاک می‌شوند. این کار قابل بازگشت نیست.</item>
     </plurals>
-    <plurals name="trash_delete_forever_confirm_message_plain">
+    <plurals name="trash_delete_forever_confirm_message_plain" tools:ignore="ImpliedQuantity">
         <item quantity="one">برای همیشه پاک می‌شود. این کار قابل بازگشت نیست.</item>
         <item quantity="other">برای همیشه پاک می‌شوند. این کار قابل بازگشت نیست.</item>
     </plurals>

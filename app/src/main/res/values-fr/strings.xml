@@ -1194,12 +1194,12 @@
         <item quantity="many">Supprimer définitivement %1$d éléments ?</item>
         <item quantity="other">Supprimer définitivement %1$d éléments ?</item>
     </plurals>
-    <plurals name="trash_delete_forever_confirm_message">
+    <plurals name="trash_delete_forever_confirm_message" tools:ignore="ImpliedQuantity">
         <item quantity="one">Il sera supprimé définitivement, avec sa transcription, son résumé et ses notes. Cette action est irréversible.</item>
         <item quantity="many">Ils seront supprimés définitivement, avec leurs transcriptions, résumés et notes. Cette action est irréversible.</item>
         <item quantity="other">Ils seront supprimés définitivement, avec leurs transcriptions, résumés et notes. Cette action est irréversible.</item>
     </plurals>
-    <plurals name="trash_delete_forever_confirm_message_plain">
+    <plurals name="trash_delete_forever_confirm_message_plain" tools:ignore="ImpliedQuantity">
         <item quantity="one">Il sera supprimé définitivement. Cette action est irréversible.</item>
         <item quantity="many">Ils seront supprimés définitivement. Cette action est irréversible.</item>
         <item quantity="other">Ils seront supprimés définitivement. Cette action est irréversible.</item>

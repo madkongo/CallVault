@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import android.widget.Toast
@@ -49,13 +50,14 @@ fun TrashUndoSnackbar(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
     val host = remember { SnackbarHostState() }
     val snack by viewModel.trashSnack.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val textOffer by TextTrashUndo.offers.collectAsStateWithLifecycle()
     LaunchedEffect(textOffer) {
         val offer = textOffer ?: return@LaunchedEffect
         val n = offer.result.deleted.size
-        val message = if (n == 1) context.getString(R.string.trash_snack_moved_one)
-            else context.resources.getQuantityString(R.plurals.trash_snack_moved_texts, n, n)
-        val result = host.showSnackbar(message, actionLabel = context.getString(R.string.trash_snack_undo), duration = SnackbarDuration.Long)
+        val message = if (n == 1) resources.getString(R.string.trash_snack_moved_one)
+            else resources.getQuantityString(R.plurals.trash_snack_moved_texts, n, n)
+        val result = host.showSnackbar(message, actionLabel = resources.getString(R.string.trash_snack_undo), duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) TextTrashUndo.undo(context.applicationContext, offer)
         TextTrashUndo.consumed(offer)
     }
@@ -65,11 +67,11 @@ fun TrashUndoSnackbar(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
             viewModel.dismissTrashSnack()
             return@LaunchedEffect
         }
-        val message = if (shown.names.size == 1) context.getString(R.string.trash_snack_moved_one)
-            else context.resources.getQuantityString(R.plurals.trash_snack_moved_many, shown.names.size, shown.names.size)
+        val message = if (shown.names.size == 1) resources.getString(R.string.trash_snack_moved_one)
+            else resources.getQuantityString(R.plurals.trash_snack_moved_many, shown.names.size, shown.names.size)
         val result = host.showSnackbar(
             message = message,
-            actionLabel = context.getString(R.string.trash_snack_undo),
+            actionLabel = resources.getString(R.string.trash_snack_undo),
             duration = SnackbarDuration.Long,
         )
         if (result == SnackbarResult.ActionPerformed) viewModel.undoTrash(shown.names)
