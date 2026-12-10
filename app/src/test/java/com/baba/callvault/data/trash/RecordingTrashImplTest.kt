@@ -20,6 +20,8 @@ import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.transcripts.TranscriptCascade
+import com.baba.callvault.data.transcripts.db.CallSummaryEntry
+import com.baba.callvault.data.transcripts.LibraryRowActions.Page
 import com.baba.callvault.data.transcripts.db.LocalPlacement
 import com.baba.callvault.data.transcripts.db.RecordingNoteEntry
 import com.baba.callvault.data.transcripts.db.RecordingTagEntry
@@ -137,8 +139,10 @@ class RecordingTrashImplTest {
         catalog.getAll().forEach { catalog.deleteByName(it.displayName) }
     }
 
-    private suspend fun entry(name: String = a) = store.find(TrashKey(name, TrashKind.RECORDING))
-    private val key = TrashKey(a, TrashKind.RECORDING)
+    /** The newest RECORDING entry of [name] (a name can hold several, keyed by trashedAt). */
+    private suspend fun entry(name: String = a) =
+        store.entriesFor(name).filter { it.kind == TrashKind.RECORDING }.maxByOrNull { it.trashedAt }
+    private val key = TrashKey(a, TrashKind.RECORDING, now)
 
     // --- trash ---
 
@@ -385,7 +389,7 @@ class RecordingTrashImplTest {
     }
 
     @Test
-    fun `a name trashed again while the empty deletes is never removed early, nor its data`() = runBlocking {
+    fun `a name trashed again while the empty deletes keeps the new trash and the name's data`() = runBlocking {
         trash.trash(listOf(item(a)))
         val again = entry()!!.copy(trashedAt = now + day, state = TrashState.IN_TRASH)
         p.onDelete = { id -> if (id == "drive/$a") runBlocking { store.put(again) } } // the gap: the delete lock is released here
@@ -393,10 +397,35 @@ class RecordingTrashImplTest {
 
         val outcome = trash.deleteForever(listOf(key))
 
-        assertEquals(KeptReason.BUSY, outcome.kept[key])
-        assertEquals("the new trash's entry is untouched", again, entry())
+        assertEquals("the exact key planned is the one emptied", listOf(key), outcome.emptied)
+        assertNull(store.find(key))
+        assertEquals("the new trash's entry is untouched", again, store.find(again.key()))
         coVerify(exactly = 0) { TranscriptCascade.deleteFor(any(), listOf(a), any()) }
         assertEquals("note for $a", tdb.noteDao().note(a)?.text)
+    }
+
+    @Test
+    fun `the empty re-checks its own entry after the delete and stops when it is no longer EMPTYING`() = runBlocking {
+        trash.trash(listOf(item(a)))
+        p.onDelete = { id -> if (id == "drive/$a") runBlocking { store.setState(key, TrashState.IN_TRASH, now) } }
+        mockkObject(TranscriptCascade)
+
+        val outcome = trash.deleteForever(listOf(key))
+
+        assertEquals(KeptReason.BUSY, outcome.kept[key])
+        assertEquals(TrashState.IN_TRASH, store.find(key)?.state)
+        coVerify(exactly = 0) { TranscriptCascade.deleteFor(any(), listOf(a), any()) }
+        assertEquals("note for $a", tdb.noteDao().note(a)?.text)
+    }
+
+    @Test
+    fun `a second trash of a name already in the trash keeps both entries`() = runBlocking {
+        journal(TrashState.IN_TRASH, LocalPlacement.NONE)
+
+        trash.trash(listOf(item(a)))
+
+        val all = store.entriesFor(a).filter { it.kind == TrashKind.RECORDING }.map { it.trashedAt }.sorted()
+        assertEquals("the new one takes the next free millisecond", listOf(now, now + 1), all)
     }
 
     @Test
@@ -590,5 +619,61 @@ class RecordingTrashImplTest {
         assertEquals(0, trash.drain())
         assertEquals(TrashState.UNRECOGNISED, entry()!!.state)
         assertTrue(p.moves.isEmpty())
+    }
+
+    @Test
+    fun `a restore interrupted after its journal write is finished by the drain`() = runBlocking {
+        trash.trash(listOf(item(a)))
+        store.setState(key, TrashState.RESTORING, now)
+
+        assertEquals(1, trash.drain())
+
+        assertNull(store.find(key))
+        assertTrue(p.files.containsKey("dev/$a"))
+        assertEquals(p.uri("dev/$a").toString(), catalog.findByName(a)?.localUri)
+    }
+
+    private suspend fun trashedSummary(state: TrashState): TrashKey {
+        tdb.summaryDao().upsert(CallSummaryEntry(a, """{"intent":"x","summary":"y"}""", "m", 5L, "x"))
+        assertEquals(TextTrash.Written.MOVED, TextTrash.write(tdb, a, Page.Summaries, now, 30))
+        tdb.summaryDao().deleteFor(a) // the text deleter's own step, after the payload is written
+        val k = TrashKey(a, TrashKind.SUMMARY, now)
+        if (state != TrashState.IN_TRASH) store.setState(k, state, now)
+        p.queries.clear()
+        return k
+    }
+
+    @Test
+    fun `a text restore left RESTORING is finished by the drain, with no file lookup`() = runBlocking {
+        val k = trashedSummary(TrashState.RESTORING)
+
+        assertEquals(1, trash.drain())
+
+        assertNull(store.find(k))
+        assertNotNull(tdb.summaryDao().summary(a))
+        assertTrue(p.queries.isEmpty())
+    }
+
+    @Test
+    fun `a text empty left EMPTYING is finished by the drain, with no file lookup`() = runBlocking {
+        val k = trashedSummary(TrashState.EMPTYING)
+
+        assertEquals(1, trash.drain())
+
+        assertNull(store.find(k))
+        assertTrue(p.queries.isEmpty())
+        assertTrue(p.deletes.isEmpty())
+    }
+
+    @Test
+    fun `a text key is emptied through the text trash, never a file lookup, and only when due`() = runBlocking {
+        val k = trashedSummary(TrashState.IN_TRASH)
+        settings.days = 7
+
+        assertTrue(trash.emptyExpired(now + 6 * day).emptied.isEmpty())
+        assertEquals(listOf(k), trash.emptyExpired(now + 7 * day).emptied)
+        assertNull(store.find(k))
+        assertTrue(p.queries.isEmpty())
+        assertTrue(p.deletes.isEmpty())
     }
 }

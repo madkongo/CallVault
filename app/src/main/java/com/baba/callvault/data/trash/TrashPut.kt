@@ -94,7 +94,7 @@ internal class TrashPut(
         val sidecars = if (lm != null && parent != null) sidecarsIn(parent, name) else emptyList()
         // 2. Journal first.
         val entry = TrashEntry(
-            displayName = name, kind = TrashKind.RECORDING, state = TrashState.MOVING, hidesName = hidesName, trashedAt = clock(),
+            displayName = name, kind = TrashKind.RECORDING, state = TrashState.MOVING, hidesName = hidesName, trashedAt = freeTrashedAt(name) ?: return One.Failed,
             keepDays = keepDays(), localPlacement = if (lm != null) LocalPlacement.MARKED else LocalPlacement.NONE,
             origLocalUri = local?.takeIf { lm != null }?.toString(), localParentUri = parent?.toString(), trashLocalUri = null,
             localSize = lm?.size, localModified = lm?.modified, driveUri = drive?.takeIf { dm != null }?.toString(), driveSize = dm?.size,
@@ -105,6 +105,18 @@ internal class TrashPut(
         runCatchingSuspend { store.put(entry) }.getOrElse { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))); return One.Failed }
         // 3-5.
         return finish(entry)
+    }
+
+    /**
+     * The trashedAt for a new entry of [name]: now, or the next free millisecond when an older entry of the same name holds it (an
+     * older entry is never replaced, part D's key rule). Null when the store cannot be read or no slot is free: nothing is trashed.
+     */
+    private suspend fun freeTrashedAt(name: String): Long? {
+        val now = clock()
+        val taken = runCatchingSuspend { store.entriesFor(name) }
+            .getOrElse { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))); return null }
+            .filter { it.kind == TrashKind.RECORDING }.mapTo(HashSet()) { it.trashedAt }
+        return (now until now + FREE_SLOT_TRIES).firstOrNull { it !in taken }
     }
 
     /** Steps 3-5 for a MOVING entry: the first run, or the drain's resume after a process death (F1, F2). */
@@ -217,4 +229,9 @@ internal class TrashPut(
     private fun isDrive(uri: Uri) = RecordingsRepository.copyLabelOf(context, uri) == com.baba.callvault.data.recordings.DeleteLog.DRIVE
 
     private fun catalog() = RecordingDatabase.get(context).recordingDao()
+
+    private companion object {
+        /** How many milliseconds after now a new entry tries (as part D's text writer): that many same-name trashes in one go is not real. */
+        const val FREE_SLOT_TRIES = 1_000L
+    }
 }

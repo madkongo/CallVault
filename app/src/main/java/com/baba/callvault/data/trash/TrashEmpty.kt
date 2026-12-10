@@ -21,6 +21,7 @@ import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.data.transcripts.db.LocalPlacement
 import com.baba.callvault.data.transcripts.db.TrashEntry
+import com.baba.callvault.data.transcripts.db.TrashKind
 import com.baba.callvault.data.transcripts.db.TrashState
 import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
@@ -150,9 +151,9 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
 
     private suspend fun settle(act: Plan.Act, outcome: RecordingDeleter.DeleteOutcome): KeptReason? {
         val e = act.entry
-        val key = TrashKey(e.displayName, e.kind)
-        // The lock was released for the delete: the name may have been trashed AGAIN in that gap (a put under the same key). That new
-        // entry, its data and its state are never touched by this empty: no cascade, no removal, no state change.
+        val key = e.key()
+        // The lock was released for the delete: the exact entry must still be the one planned and still EMPTYING, or nothing more is
+        // done (no cascade, no removal, no state change).
         if (!stillOurs(e)) return KeptReason.BUSY.also { log.line(SafeLine.of(TrashFileLines.EMPTY_KEPT, Arg.code(KeptReason.BUSY))) }
         if (outcome.survivors.isNotEmpty() || outcome.failed) {
             backInTrash(key)
@@ -164,7 +165,12 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
             log.line(SafeLine.of(TrashFileLines.CATALOG_FAILED, Arg.cls(it)))
             return KeptReason.FAILED // stays EMPTYING: the drain finishes the cascade
         }
-        if (row == null) {
+        // A later trash of the same name (its own trashedAt, its own entry) still needs the name's data: the cascade waits for the last.
+        val laterTrash = runCatchingSuspend { store.entriesFor(e.displayName) }.getOrElse {
+            log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it)))
+            return KeptReason.FAILED // stays EMPTYING: the drain finishes it
+        }.any { it.kind == TrashKind.RECORDING && it.trashedAt != e.trashedAt }
+        if (row == null && !laterTrash) {
             TranscriptCascade.deleteFor(context, listOf(e.displayName), CascadeReason.USER_DELETE)
             RecordingSidecars.deleteOrphanedFor(context, listOf(e.displayName))
             log.line(SafeLine.of(TrashFileLines.CASCADE_DONE, Arg.count(1)))
@@ -175,7 +181,7 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
 
     /** F6: the Drive copy stays and is listed again with its data; the entry goes (it is no longer what the user trashed). */
     private suspend fun giveBack(e: TrashEntry): KeptReason {
-        val key = TrashKey(e.displayName, e.kind)
+        val key = e.key()
         val done = runCatchingSuspend {
             val existing = catalog().findByName(e.displayName)
             if (existing == null) {
@@ -202,11 +208,11 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
     }
 
     /**
-     * Whether the entry under [planned]'s key is still the one this empty planned (same trashedAt) and marked EMPTYING. A failed read
-     * is "no": nothing is removed on a guess. (Entries are keyed by name and kind; trashedAt tells a later trash of the same key apart.)
+     * Whether the exact entry this empty planned (name, kind AND trashedAt) still exists and is still EMPTYING. A failed read is "no":
+     * nothing is removed on a guess. A later trash of the same name has its own trashedAt, so it is another entry and never touched.
      */
     private suspend fun stillOurs(planned: TrashEntry): Boolean {
-        val now = runCatchingSuspend { store.find(TrashKey(planned.displayName, planned.kind)) }.getOrNull() ?: return false
+        val now = runCatchingSuspend { store.find(planned.key()) }.getOrNull() ?: return false
         return now.trashedAt == planned.trashedAt && now.state == TrashState.EMPTYING
     }
 

@@ -26,6 +26,7 @@ class TrashTestProvider : ContentProvider() {
     override fun onCreate() = true
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?): Cursor? {
+        queries += uri.toString()
         val cols = projection ?: arrayOf(Document.COLUMN_DOCUMENT_ID)
         val c = MatrixCursor(cols)
         val id = DocumentsContract.getDocumentId(uri)
@@ -107,6 +108,8 @@ class TrashTestProvider : ContentProvider() {
         val noMoveRoots = mutableSetOf<String>()
         val deletes = mutableListOf<String>()
         val moves = mutableListOf<Pair<String, String>>()
+        /** Every query the provider answered (a text-only act must make none). */
+        val queries = mutableListOf<String>()
         /** Runs inside a delete call, before the document goes: a test acts "in the gap" between the empty's two locked steps. */
         var onDelete: ((String) -> Unit)? = null
 
@@ -118,7 +121,7 @@ class TrashTestProvider : ContentProvider() {
 
         fun reset() {
             files.clear(); dirs.clear(); dirs += listOf("dev", "drive"); failQuery.clear(); failChildren.clear(); refuseDelete.clear()
-            refuseMove.clear(); refuseCreate.clear(); noMoveRoots.clear(); deletes.clear(); moves.clear(); onDelete = null
+            refuseMove.clear(); refuseCreate.clear(); noMoveRoots.clear(); deletes.clear(); moves.clear(); queries.clear(); onDelete = null
             com.baba.callvault.system.storage.DocumentProbe.networkValidated = { true }
         }
     }

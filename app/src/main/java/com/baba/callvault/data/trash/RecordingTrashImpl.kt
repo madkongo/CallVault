@@ -100,14 +100,14 @@ class RecordingTrashImpl(
 
     override suspend fun emptyAll(): EmptyOutcome = act {
         val keys = runCatchingSuspend { store.all() }.getOrElse { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))); return@act EmptyOutcome.NOTHING }
-            .filter { it.state == TrashState.IN_TRASH }.map { TrashKey(it.displayName, it.kind) }
+            .filter { it.state == TrashState.IN_TRASH }.map { it.key() }
         emptier.emptyKeys(keys, automatic = false, trigger = TrashOp.USER_TAP)
     }
 
     override suspend fun emptyExpired(now: Long): EmptyOutcome = act {
         val all = runCatchingSuspend { store.all() }.getOrElse { log.line(SafeLine.of(TrashFileLines.STORE_FAILED, Arg.cls(it))); return@act EmptyOutcome.NOTHING }
         val current = currentKeepDays()
-        val due = all.filter { it.state == TrashState.IN_TRASH && dueAt(it, current) <= now }.map { TrashKey(it.displayName, it.kind) }
+        val due = all.filter { it.state == TrashState.IN_TRASH && dueAt(it, current) <= now }.map { it.key() }
         if (due.isEmpty()) return@act EmptyOutcome.NOTHING
         if (FreezeGate.holds(context, FrozenConsumer.TRASH_EMPTY)) {
             log.line(SafeLine.of(TrashFileLines.FROZEN, Arg.code(TrashOp.TIMED)))
@@ -135,7 +135,7 @@ class RecordingTrashImpl(
         val emptied = ArrayList<TrashKey>()
         var freed = 0L
         for (e in oldest) {
-            val key = TrashKey(e.displayName, e.kind)
+            val key = e.key()
             if (emptier.emptyOne(key, automatic = true) == null) {
                 emptied += key
                 freed += e.bytes
@@ -166,8 +166,12 @@ class RecordingTrashImpl(
         var finished = 0
         var rollback = 0
         val halfDone = all.count { it.state == TrashState.MOVING || it.state == TrashState.RESTORING || it.state == TrashState.EMPTYING }
-        for (e in all.filter { it.kind == TrashKind.RECORDING }) {
-            val key = TrashKey(e.displayName, e.kind)
+        for (e in all) {
+            val key = e.key()
+            if (e.kind.isText) {
+                if (drainText(e)) finished++
+                continue
+            }
             when (e.state) {
                 TrashState.MOVING -> if (RecordingDeleter.withDeleteLock { fresh(key, TrashState.MOVING)?.let { put.finish(it) } } is TrashPut.One.Done) finished++
                 TrashState.RESTORING -> if (RecordingDeleter.withDeleteLock { fresh(key, TrashState.RESTORING)?.let { restorer.restore(it) } } is RestoreResult.Restored) finished++
@@ -178,6 +182,25 @@ class RecordingTrashImpl(
         }
         if (halfDone > 0 || rollback > 0) log.line(SafeLine.of(TrashFileLines.DRAIN, Arg.count(finished), Arg.count(halfDone), Arg.count(rollback)))
         finished + rollback
+    }
+
+    /**
+     * A text entry left half-done (no file is involved: part D's [TextTrash] does the work). RESTORING is restored again (TextTrash puts
+     * it back to IN_TRASH when the restore is refused, so it is never stranded); EMPTYING is emptied (automatic: the freeze holds it).
+     * D writes text entries IN_TRASH with their payload in one transaction, so a MOVING one is complete: it is settled to IN_TRASH.
+     */
+    private suspend fun drainText(e: TrashEntry): Boolean {
+        val key = e.key()
+        return when (e.state) {
+            TrashState.RESTORING -> RecordingDeleter.withDeleteLock {
+                fresh(key, TrashState.RESTORING)?.let { TextTrash.restore(context, key) }
+            } is RestoreResult.Restored
+            TrashState.EMPTYING -> emptier.emptyOne(key, automatic = true) == null
+            TrashState.MOVING -> RecordingDeleter.withDeleteLock {
+                fresh(key, TrashState.MOVING)?.let { runCatchingSuspend { store.setState(key, TrashState.IN_TRASH, clock()) }.getOrDefault(false) }
+            } == true
+            TrashState.IN_TRASH, TrashState.UNRECOGNISED -> false
+        }
     }
 
     /** The entry as it is now, under the lock, when it is still in [state] (another step may have finished it meanwhile). */

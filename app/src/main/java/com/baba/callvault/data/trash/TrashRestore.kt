@@ -45,7 +45,7 @@ internal class TrashRestore(private val context: Context, private val store: Tra
     }.also { log.line(SafeLine.of(TrashFileLines.RESTORED, Arg.code(TrashOp.RESTORE), Arg.code(codeOf(it)))) }
 
     private suspend fun run(e: TrashEntry): RestoreResult {
-        val key = TrashKey(e.displayName, e.kind)
+        val key = e.key()
         val existing = runCatchingSuspend { catalog().findByName(e.displayName) }.getOrElse { log.line(SafeLine.of(TrashFileLines.CATALOG_FAILED, Arg.cls(it))); return RestoreResult.Unknown }
         // F10: the name is in the library again, holding none of this entry's copies (a new file, a merge). A row that holds our Drive copy
         // is the rollback case, and a row of a partial trash (U9) kept the Drive copy: the phone copy goes back on it.
