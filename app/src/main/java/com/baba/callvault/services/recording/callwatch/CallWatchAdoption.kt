@@ -70,6 +70,9 @@ object CallWatchAdoption {
         Thread({ if (runCatching { Thread.sleep(ms) }.isSuccess) job() }, "cv-callwatch-rescue").apply { isDaemon = true; start() }
     }
 
+    /** The trim's media work (ClipCutter + MediaMetadataRetriever); a test seam. */
+    @Volatile internal var trimMedia: (Context) -> CallWatchTrim.Media = { AndroidTrimMedia(it) }
+
     private val rescueQueued = java.util.concurrent.atomic.AtomicBoolean(false)
 
     @Synchronized
@@ -230,7 +233,10 @@ object CallWatchAdoption {
     private fun publish(context: Context, dir: File, stem: String, facts: Map<String, String>, start: Long, direction: RecordingDirection, number: String?) {
         val codec = AudioSettingResolver.codec(facts["codec"]).value
         val name = RecordingFileNameFormatter.formatFileName(context, RecordingMetadata(rawPhoneNumber = number, direction = direction), codec, startedAt = Date(start))
-        carryJournal(context, dir, stem, codec.mimeType)
+        val trim = CallWatchTrim.apply(dir, stem, facts, trimMedia(context)) { log(context, SafeLine.of(CallWatchLines.CW_TRIM_FAILED, Arg.cls(it))) }
+        if (trim == CallWatchTrim.Outcome.TRIMMED || trim == CallWatchTrim.Outcome.ALREADY) log(context, SafeLine.of(CallWatchLines.CW_TRIM, Arg.code(trim)))
+        // A trimmed file no longer matches its journal (and was finalised by a normal stop): only an untrimmed one carries it.
+        if (trim == CallWatchTrim.Outcome.NOT_ELIGIBLE || trim == CallWatchTrim.Outcome.FAILED) carryJournal(context, dir, stem, codec.mimeType)
         WaitingRecordings.adopt(context, File(dir, "$stem.audio"), name, codec.mimeType, WaitingRecordings.Kind.PHONE_CALL, finished = true, live = false, durable = true)
             ?: throw IllegalStateException("waiting storage refused")
         removeLeftovers(context, dir, stem, From.DISK)
@@ -300,5 +306,22 @@ object CallWatchSpareList {
                 id to state
             }
         }.getOrNull()
+    }
+}
+
+/** The trim's media work on the phone: the length by MediaMetadataRetriever, the cut by [com.baba.callvault.data.clips.ClipCutter]. */
+internal class AndroidTrimMedia(private val context: Context) : CallWatchTrim.Media {
+    override fun durationMs(file: File): Long? = runCatching {
+        val r = android.media.MediaMetadataRetriever()
+        try {
+            r.setDataSource(file.path)
+            r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+        } finally {
+            runCatching { r.release() }
+        }
+    }.getOrNull()
+
+    override fun cut(src: File, endMs: Long, out: File) {
+        com.baba.callvault.data.clips.ClipCutter.cut(context, android.net.Uri.fromFile(src), com.baba.callvault.data.clips.ClipRange.of(0L, endMs, endMs), out)
     }
 }

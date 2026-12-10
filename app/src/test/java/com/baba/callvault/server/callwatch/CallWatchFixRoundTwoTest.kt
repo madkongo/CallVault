@@ -77,4 +77,21 @@ class CallWatchFixRoundTwoTest {
         assertNull(core.liveSession())
         assertFalse(core.snapshot().open)
     }
+
+    @Test fun `7a - a quiet-rule end after IDLE notes the tail since the hang-up for the trim`() {
+        push(Edge.PRECISE_INCOMING)
+        now += 60_000
+        push(Edge.PRECISE_IDLE)
+        ticks(40_000, 0, false)
+        val tail = facts.getValue("s0")["tail_ms"]?.toLong()
+        assertNotNull(tail)
+        assertTrue("tail $tail", tail!! in 35_000..37_000)
+    }
+
+    @Test fun `7a - a backstop end notes no tail (never trimmed)`() {
+        push(Edge.PRECISE_INCOMING)
+        ticks(CarrierEndRule.BACKSTOP_MS + 40_000, 0, false)
+        assertEquals("backstop", stopped.single().second)
+        assertNull(facts.getValue("s0")["tail_ms"])
+    }
 }

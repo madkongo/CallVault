@@ -262,7 +262,11 @@ class CallWatch(
         if (audioMode == 3 || voipCall) voipSeen = true
         when (val v = rule.onPoll(CarrierEndRule.Poll(now, telephonyUp, CarrierEndRule.modeUp(audioMode), telecomUp))) {
             CarrierEndRule.Verdict.Keep -> Unit
-            is CarrierEndRule.Verdict.Stop -> finishSession(ep, id, v.cause, v.confirm, v.quietS, rule.nullsField())
+            is CarrierEndRule.Verdict.Stop -> {
+                // §7(a): the quiet tail after the hang-up, on elapsedRealtime (a wall-clock change cannot touch it), for the app's trim.
+                if (v.cause == "idle") capture.note(id, mapOf("tail_ms" to (now - rule.enteredAt).toString()))
+                finishSession(ep, id, v.cause, v.confirm, v.quietS, rule.nullsField())
+            }
         }
     }
 

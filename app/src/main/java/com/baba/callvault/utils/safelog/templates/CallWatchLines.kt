@@ -20,6 +20,8 @@ enum class CallWatchLines(override val text: String) : LogTemplate {
     CW_ADOPT_UNCONFIRMED("CW_ADOPT confirm={}"),
     CW_DELETE_FAILED("CW_DELETE left={} from={}"),
     CW_HELD("CW_HELD n={}"),
+    CW_TRIM("CW_TRIM result={}"),
+    CW_TRIM_FAILED("CW_TRIM failed={}"),
     CW_JOURNAL_FAILED("CW_JOURNAL carry_failed={}"),
     CW_JOURNAL_PREAMBLE_FAILED("CW_JOURNAL preamble_failed={}"),
     CW_RESCUE_LATER("CW_RESCUE later_ms={}"),

@@ -65,6 +65,7 @@ class CallWatchRescueTest {
         pending.toList().forEach { it.second() } // frees the one-queued slot for the next test
         pending.clear()
         CallWatchAdoption.later = { ms, job -> Thread({ Thread.sleep(ms); job() }).apply { isDaemon = true; start() } }
+        CallWatchAdoption.trimMedia = { AndroidTrimMedia(it) }
     }
 
     @Test fun `a spare with audio that no recorder holds (reboot, update, recorder death) is rescued through the judge`() {
@@ -149,5 +150,17 @@ class CallWatchRescueTest {
         assertFalse(File(spare, "q1.audio").exists())
         assertEquals(1, WaitingRecordings.files(ctx).size)
         assertTrue(pending.isEmpty()) // the later pass never queues another
+    }
+
+    @Test fun `7a - adoption publishes a quiet-rule end trimmed to 2 s after the hang-up`() {
+        CallWatchAdoption.trimMedia = {
+            object : CallWatchTrim.Media {
+                override fun durationMs(file: File): Long? = file.length() * 100 // 2 048 bytes = 204.8 s
+                override fun cut(src: File, endMs: Long, out: File) { out.writeBytes(src.readBytes().copyOf((endMs / 100).toInt())) }
+            }
+        }
+        write(spare, "t1", "$facts;tail_ms=35000")
+        CallWatchAdoption.run(ctx, svc(), gate)
+        assertEquals((204_800L - 33_000L) / 100, WaitingRecordings.files(ctx).single().length())
     }
 }

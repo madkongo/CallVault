@@ -14,7 +14,7 @@ package com.baba.callvault.server.callwatch
  * call state); a VoIP call never extends it. The 35 s quiet rule of the orphan stop, with two changes: a null signal is dropped from that
  * poll (never "up"), and when every signal is unreadable the session stops at a hard cap of 120 s. Every session also stops at 4 h.
  */
-class CarrierEndRule(private val enteredAt: Long, private val startedAt: Long, val cause: Cause) {
+class CarrierEndRule(val enteredAt: Long, private val startedAt: Long, val cause: Cause) {
     enum class Cause { IDLE, BACKSTOP }
 
     /** One poll's readings; null = unreadable. [telephonyUp] is the episode's own pushed state. */
