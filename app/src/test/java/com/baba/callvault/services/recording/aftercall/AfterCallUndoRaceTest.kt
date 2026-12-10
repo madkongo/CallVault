@@ -59,6 +59,8 @@ class AfterCallUndoRaceTest {
 
     @Before
     fun setUp() {
+        // #539: these pin today's delete; the trash's own routes are AfterCallTrashTest's.
+        com.baba.callvault.data.trash.TrashDeleteRouter.seams = com.baba.callvault.data.trash.TrashDeleteRouter.Seams(settings = { com.baba.callvault.data.trash.RouteFakeSettings.OFF })
         workManagerRule.start(Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build())
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         prefs.setAfterCallMode(AfterCallMode.ASK)
@@ -71,6 +73,7 @@ class AfterCallUndoRaceTest {
 
     @After
     fun tearDown() {
+        com.baba.callvault.data.trash.TrashDeleteRouter.seams = com.baba.callvault.data.trash.TrashDeleteRouter.Seams.APP
         AfterCallDecision.recordingDeleter = realByName
         AfterCallDecision.fileStillExists = realExists
         prefs.setAfterCallMode(AfterCallMode.KEEP)
@@ -80,7 +83,7 @@ class AfterCallUndoRaceTest {
     private fun deleterThat(beforeLock: () -> Unit = {}, insideDelete: () -> Unit = {}) {
         AfterCallDecision.recordingDeleter = { _, _, stillWanted ->
             beforeLock()
-            if (!stillWanted()) false else { insideDelete(); byNameCalls++; true }
+            com.baba.callvault.data.trash.TrashDeleteRouter.Explicit(if (!stillWanted()) false else { insideDelete(); byNameCalls++; true })
         }
     }
 
@@ -140,7 +143,7 @@ class AfterCallUndoRaceTest {
 
     @Test
     fun `a delete that could not finish lets Undo work again`() = runBlocking {
-        AfterCallDecision.recordingDeleter = { _, _, stillWanted -> stillWanted(); false } // entered the lock, the provider refused
+        AfterCallDecision.recordingDeleter = { _, _, stillWanted -> stillWanted(); com.baba.callvault.data.trash.TrashDeleteRouter.Explicit(false) } // entered the lock, the provider refused
 
         assertFalse(AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false))
 

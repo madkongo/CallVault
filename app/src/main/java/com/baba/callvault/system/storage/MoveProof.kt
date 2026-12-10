@@ -149,10 +149,21 @@ internal class MoveProof(
                         countUnknown(c.name); r = r.copy(unknown = r.unknown + 1); continue
                     }
                     clearBackoff(c.name)
-                    RecordingCatalog.markDrive(context, c.name, c.driveUri, c.driveSize, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
-                    DriveEvidence.record(context, c.name, c.driveUri, c.deviceSize, DriveEvidence.PROOF, providerMtime = CopyProof.statMtime(copier, c.driveUri))
-                    val deleted = device.delete(c.deviceUri, c.name)
-                    RecordingCatalog.markDrive(context, c.name, c.driveUri, c.driveSize, deleteLocalAfter = deleted, origin = RecordingOrigin.DRIVE_SEEN)
+                    val providerMtime = CopyProof.statMtime(copier, c.driveUri)
+                    // #539 (review H2): the stamp and the phone-copy delete run under the delete lock after re-reading the trash. A call
+                    // in the trash (by name or by this phone document) is the trash's: no row is re-created and its phone copy stays.
+                    // Unreadable: the same, this run.
+                    val deleted = TrashStampGate.deleteUnlessTrashed(context, TrashStampGate.Reader.MOVE, c.name, c.deviceUri) {
+                        RecordingCatalog.markDrive(context, c.name, c.driveUri, c.driveSize, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
+                        DriveEvidence.record(context, c.name, c.driveUri, c.deviceSize, DriveEvidence.PROOF, providerMtime = providerMtime)
+                        val gone = device.delete(c.deviceUri, c.name)
+                        RecordingCatalog.markDrive(context, c.name, c.driveUri, c.driveSize, deleteLocalAfter = gone, origin = RecordingOrigin.DRIVE_SEEN)
+                        gone
+                    }
+                    if (deleted == null) {
+                        TrashStampGate.skipped(context, TrashStampGate.Reader.MOVE, 1)
+                        continue
+                    }
                     val hours = (at - c.seenAt!!) / HOUR_MS
                     journal(
                         if (deleted) SafeLine.of(DriveLines.MOVE_REMOVED, safe, Arg.count(hours.toInt()))

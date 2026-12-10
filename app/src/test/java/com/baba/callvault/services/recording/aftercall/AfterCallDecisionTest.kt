@@ -65,6 +65,8 @@ class AfterCallDecisionTest {
 
     @Before
     fun setUp() = runBlocking {
+        // #539: these pin today's delete; the trash's own routes are AfterCallTrashTest's.
+        com.baba.callvault.data.trash.TrashDeleteRouter.seams = com.baba.callvault.data.trash.TrashDeleteRouter.Seams(settings = { com.baba.callvault.data.trash.RouteFakeSettings.OFF })
         // The delete asks the provider directly; one that answers "no such document" means gone (an unknown authority is UNKNOWN, kept).
         com.baba.callvault.data.recordings.TwoFoldersProvider.reset()
         org.robolectric.Robolectric.setupContentProvider(com.baba.callvault.data.recordings.TwoFoldersProvider::class.java, "test")
@@ -83,6 +85,7 @@ class AfterCallDecisionTest {
 
     @After
     fun tearDown() {
+        com.baba.callvault.data.trash.TrashDeleteRouter.seams = com.baba.callvault.data.trash.TrashDeleteRouter.Seams.APP
         AfterCallDecision.popUpOpener = realOpener
         prefs.setAfterCallMode(AfterCallMode.KEEP)
         prefs.setAfterCallAskStyle(AfterCallAskStyle.NOTIFICATION)
@@ -202,7 +205,7 @@ class AfterCallDecisionTest {
         AfterCallDecisions.setDeleteRequested(context, name, requested = true) // as delete() does before its worker runs
         val realDeleter = AfterCallDecision.recordingDeleter
         val realExists = AfterCallDecision.fileStillExists
-        AfterCallDecision.recordingDeleter = { _, _, _ -> false }
+        AfterCallDecision.recordingDeleter = { _, _, _ -> com.baba.callvault.data.trash.TrashDeleteRouter.Explicit(false) }
         AfterCallDecision.fileStillExists = { _, _ -> true }
         try {
             val deleted = AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)
@@ -239,7 +242,7 @@ class AfterCallDecisionTest {
         AfterCallDecisions.setDeleteRequested(context, name, requested = true) // as delete() does before its worker runs
         val realDeleter = AfterCallDecision.recordingDeleter
         val realExists = AfterCallDecision.fileStillExists
-        AfterCallDecision.recordingDeleter = { _, _, _ -> false }
+        AfterCallDecision.recordingDeleter = { _, _, _ -> com.baba.callvault.data.trash.TrashDeleteRouter.Explicit(false) }
         AfterCallDecision.fileStillExists = { _, _ -> false }
         try {
             AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)

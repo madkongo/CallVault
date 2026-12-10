@@ -67,6 +67,8 @@ class AfterCallTimeoutDeleteTest {
 
     @Before
     fun setUp() = runBlocking {
+        // #539: these pin today's delete; the trash's own routes are AfterCallTrashTest's.
+        com.baba.callvault.data.trash.TrashDeleteRouter.seams = com.baba.callvault.data.trash.TrashDeleteRouter.Seams(settings = { com.baba.callvault.data.trash.RouteFakeSettings.OFF })
         workManagerRule.start(Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build())
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         prefs.setAfterCallMode(AfterCallMode.ASK)
@@ -75,12 +77,13 @@ class AfterCallTimeoutDeleteTest {
         RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         copyCalls.clear(); byNameCalls = 0
         AfterCallDecision.copyDeleter = { _, uris, record, _ -> copyCalls += uris to record; phoneOutcome }
-        AfterCallDecision.recordingDeleter = { _, _, _ -> byNameCalls++; true }
+        AfterCallDecision.recordingDeleter = { _, _, _ -> byNameCalls++; com.baba.callvault.data.trash.TrashDeleteRouter.Explicit(true) }
         AfterCallDecision.fileStillExists = { _, _ -> false }
     }
 
     @After
     fun tearDown() {
+        com.baba.callvault.data.trash.TrashDeleteRouter.seams = com.baba.callvault.data.trash.TrashDeleteRouter.Seams.APP
         AfterCallDecision.copyDeleter = realCopyDeleter
         AfterCallDecision.recordingDeleter = realByName
         AfterCallDecision.timeoutVerdict = realVerdict

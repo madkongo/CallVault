@@ -115,6 +115,12 @@ object UserDataReconciler {
             state.purgeSettledChecks()
             return Report(0, 0, 0, 0)
         }
+        // #539: a call in the trash keeps its data hidden and untouched; its sidecar's block is not applied while it is there (it stays
+        // queued, and is applied once it is restored). An unreadable trash is UNKNOWN: this pass does nothing.
+        val trash = com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(context) ?: run {
+            com.baba.callvault.system.storage.TrashStampGate.unknown(context, com.baba.callvault.system.storage.TrashStampGate.Reader.RECONCILE)
+            return Report(0, 0, 0, pending.size)
+        }
         val prefs = AppPreferences(context)
         val folders = listOfNotNull(prefs.getRecordingFolderUri(), prefs.getDriveFolderUri())
         // One listing per folder for the whole pass. A folder that cannot be listed is UNCHECKED (the keep rule protects the calls whose
@@ -134,8 +140,10 @@ object UserDataReconciler {
         val newChecks = ArrayList<ReconcileFolderCheck>()
         val finished = ArrayList<String>()
         val lacking = ArrayList<String>()
+        var trashedSkipped = 0
         for (name in pending) {
             if (reads >= maxReads) break
+            if (trash.holdsName(name)) { trashedSkipped++; continue }
             val jsonName = MetadataSidecar.sidecarNameFor(name)
             val had = doneBefore[name].orEmpty()
             var checkedEverywhere = true
@@ -182,6 +190,7 @@ object UserDataReconciler {
                 if (!sawJson && had.isEmpty()) lacking += name
             }
         }
+        com.baba.callvault.system.storage.TrashStampGate.skipped(context, com.baba.callvault.system.storage.TrashStampGate.Reader.RECONCILE, trashedSkipped)
         if (newChecks.isNotEmpty()) newChecks.chunked(500).forEach { state.insertChecks(it) }
         // Orphans: a sidecar whose audio is not in a folder, for names that had no sidecar of their own. Best effort; the orphan
         // itself stays in its folder (and protects its file by content key) whether or not it is matched now.

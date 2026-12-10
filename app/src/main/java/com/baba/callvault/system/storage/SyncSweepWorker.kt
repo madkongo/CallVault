@@ -289,6 +289,15 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             return Result.success()
         }
         val heldNames = noUpload + deviceKept
+        // #539: a call in the trash is never uploaded, stamped or taken off the phone (a stamp would put it back in the library). A
+        // trash that cannot be read does not stop backups (review M5, coordinator's policy: uploading is the safe direction): the
+        // uploads go ahead as if nothing were trashed, while every stamp, move and phone-copy delete re-reads the trash under the
+        // delete lock and stands down while it stays unreadable.
+        val trash = com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(applicationContext) ?: run {
+            TrashStampGate.unknown(applicationContext, TrashStampGate.Reader.SWEEP)
+            com.baba.callvault.data.trash.TrashedKeys.Snapshot.EMPTY
+        }
+        var trashedSkipped = 0
         // A superseded 2.5.1 original (G02-E2) is not uploaded (and so never taken off the phone in Drive-only mode): it does not play,
         // and its copies go only on the user's "Delete the unplayable original". Unknown means no sweep this run.
         val supersededNames = com.baba.callvault.data.recordings.SupersededOriginals.namesOrNull(applicationContext) ?: run {
@@ -337,6 +346,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             if (!CloudCopyPolicy.mayGoToCloud(name)) continue
             if (AfterCallPolicy.isHeldFile(name, heldNames)) continue
             if (name in supersededNames) continue
+            // A phone copy marked in place in the trash (or its sidecar beside it), by name or by its document.
+            if (AfterCallPolicy.isHeldFile(name, trash.names) || trash.holdsDocument(listed.uri)) { trashedSkipped++; continue }
 
             // A size or time the provider did not give is read for this file alone, as before.
             if (listed.size == null || listed.mtime == null) perFileReads++
@@ -376,10 +387,17 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 // Stamping alone is enough: the health check asks for a row with a device copy and
                 // NO Drive copy, and this row now has one.
                 // The size Drive listed (just checked equal to the device file), never the device's own.
-                RecordingCatalog.markDrive(
-                    applicationContext, name, alreadyThere.uri,
-                    CloudCopyPolicy.driveSizeToRecord(alreadyThere.sizeBytes), deleteLocalAfter = false, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN,
-                )
+                // #539: re-checked under the delete lock right before the stamp, not only from the run's start snapshot: a call trashed
+                // since then keeps its row out of the library (its Drive copy goes to the trash entry); unknown stamps nothing.
+                val stamped = TrashStampGate.stampUnlessTrashed(
+                    applicationContext, TrashStampGate.Reader.SWEEP, name, alreadyThere.uri, alreadyThere.sizeBytes, 0L, listed.uri,
+                ) {
+                    RecordingCatalog.markDrive(
+                        applicationContext, name, alreadyThere.uri,
+                        CloudCopyPolicy.driveSizeToRecord(alreadyThere.sizeBytes), deleteLocalAfter = false, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN,
+                    )
+                } == TrashStampGate.Verdict.NOT_TRASHED
+                if (!stamped) continue
                 // T4 candidates: Drive-only, own (never foreign or UNKNOWN), not a stub, not skipped (M2), not the same file.
                 if (moveSkips != null && ownership.classOf(name) == Ownership.OWN && !moveSkips.skips(name) &&
                     CloudCopyPolicy.noAudioStubReason(name, sourceSize) == null && !FolderOverlap.isSameFile(applicationContext, listed.uri, alreadyThere.uri)
@@ -414,6 +432,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         }
 
         if (perFileReads > 0) journal(SafeLine.of(DriveLines.SWEEP_LISTING_FALLBACK, Arg.count(perFileReads)))
+        TrashStampGate.skipped(applicationContext, TrashStampGate.Reader.SWEEP, trashedSkipped)
         AppLogger.i(TAG, "Sweep: ${pending.size} recording(s) to copy to Drive, newest first")
         val total = pending.size
         var done = 0
@@ -502,6 +521,15 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
 
             // Exact-case key (B2, C28) and only the size Drive itself reported (B1, C7).
             existingInDrive[name] = DriveCopy(driveUri, driveSize)
+            // #539 F7: every stamp of this upload asks the trash first, under the delete lock. A call moved to the trash while it uploaded
+            // gets the document added to its trash entry; then nothing is stamped and its phone copy stays (unknown: the same).
+            var notStamped = false
+            suspend fun stampDrive(size: Long?, clearLocal: Boolean) {
+                if (notStamped) return
+                notStamped = TrashStampGate.stampUnlessTrashed(applicationContext, TrashStampGate.Reader.SWEEP, name, driveUri, driveSize, driveMtime, fileUri) {
+                    RecordingCatalog.markDrive(applicationContext, name, driveUri, size, clearLocal, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
+                } != TrashStampGate.Verdict.NOT_TRASHED
+            }
             // The device copy goes only when Drive itself reports a document of the same length, and never
             // when the Drive copy IS the device file (see [FolderOverlap]). Every branch says what it did.
             var deletedLocally = false
@@ -533,26 +561,30 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                     // A failed SAF delete leaves the local recording intact, so keep the
                     // catalog pointer to it. Only clear that pointer on confirmed deletion.
                     // Stamp the Drive copy before the device copy goes (review C50); the final stamp below clears the local link.
-                    RecordingCatalog.markDrive(applicationContext, name, driveUri, CloudCopyPolicy.driveSizeToRecord(driveSize), deleteLocalAfter = false, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
-                    // No document to delete is "not deleted" (SafHelper.deleteDocument(null) says true): the device copy stays.
-                    // R44 (Kotlin review): the listing is one snapshot taken before the uploads, so the length is read again right here;
-                    // a file that grew or was replaced since is not the one that was proved and copied, and stays.
-                    val live = documentOf(fileUri)
-                    val changed = live == null || gap.timed { live.length() } != sourceSize
-                    deletedLocally = !changed && gap.timed { SafHelper.deleteDocument(live, "the device copy of '$name'") }
-                    if (deletedLocally) deleted++ else kept++
-                    journal(when {
-                        deletedLocally -> SafeLine.of(DriveLines.SWEEP_DELETED, safe, Arg.bytes(driveSize))
-                        changed -> SafeLine.of(DriveLines.SWEEP_KEPT_CHANGED_SINCE_LISTING, safe, Arg.bytes(sourceSize))
-                        else -> SafeLine.of(DriveLines.DEVICE_COPY_KEPT_REFUSED, safe)
-                    })
+                    stampDrive(CloudCopyPolicy.driveSizeToRecord(driveSize), clearLocal = false)
+                    if (notStamped) {
+                        kept++ // in the trash, or the trash unreadable: the gate wrote its own always-on line
+                    } else {
+                        // No document to delete is "not deleted" (SafHelper.deleteDocument(null) says true): the device copy stays.
+                        // R44 (Kotlin review): the listing is one snapshot taken before the uploads, so the length is read again right
+                        // here; a file that grew or was replaced since is not the one that was proved and copied, and stays.
+                        val live = documentOf(fileUri)
+                        val changed = live == null || gap.timed { live.length() } != sourceSize
+                        deletedLocally = !changed && gap.timed { SafHelper.deleteDocument(live, "the device copy of '$name'") }
+                        if (deletedLocally) deleted++ else kept++
+                        journal(when {
+                            deletedLocally -> SafeLine.of(DriveLines.SWEEP_DELETED, safe, Arg.bytes(driveSize))
+                            changed -> SafeLine.of(DriveLines.SWEEP_KEPT_CHANGED_SINCE_LISTING, safe, Arg.bytes(sourceSize))
+                            else -> SafeLine.of(DriveLines.DEVICE_COPY_KEPT_REFUSED, safe)
+                        })
+                    }
                 }
             }
             // Drive's reported length, or none when it reported none (the UNVERIFIED line above says so): the device
             // size here would let retention take an unconfirmed upload as proof (review C7).
             val sizeToRecord = if (foundByName && proofThisFile?.verified != true) null else CloudCopyPolicy.driveSizeToRecord(driveSize)
-            RecordingCatalog.markDrive(applicationContext, name, driveUri, sizeToRecord,
-                CloudCopyPolicy.shouldClearLocalReference(deleteLocal, deletedLocally), origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
+            stampDrive(sizeToRecord, CloudCopyPolicy.shouldClearLocalReference(deleteLocal, deletedLocally))
+            if (notStamped) continue
             // Strong evidence (Q36, round 4): a VERIFIED proof, or our own fresh upload whose full size Drive reported. Never a listing.
             when {
                 proofThisFile?.verified == true -> DriveEvidence.record(applicationContext, name, driveUri, sourceSize, DriveEvidence.PROOF, providerMtime = proofThisFile!!.mtime)

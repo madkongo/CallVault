@@ -8,6 +8,9 @@
 
 package com.baba.callvault.ui.viewmodels
 
+import com.baba.callvault.data.trash.DeleteChoice
+import com.baba.callvault.data.trash.TrashDeleteRouter
+import com.baba.callvault.data.trash.TrashUndo
 import com.baba.callvault.services.playback.PlaybackSession
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.safelog.templates.UiLines
@@ -583,6 +586,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile private var statusEvidence = false
     /** The stop-card reload and its dismissal are one race: a dismissal invalidates a reload that is still reading (G07-D). */
     private val stopCardLatest = LatestOnly<Long?> { at -> _uiState.update { it.copy(stoppedByUserAtMillis = at) } }
+
+    private val trashDeletes = HomeTrashDeletes()
+    val trashSnack: StateFlow<TrashSnack?> = trashDeletes.snack
 
     init {
         viewModelScope.launch(Dispatchers.IO) { PairingProof.cancelPairingNotice(appContext) } // a pairing result has no use once Home is open (N2-130)
@@ -1621,12 +1627,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _deleteOutcome.value = null
     }
 
-    /** Tries the copies that survived again. */
+    /** Tries the copies that survived again, each with the choice its first tap made (#539 U6: a trash retry moves, a delete deletes). */
     fun retryDelete() {
         val left = _deleteOutcome.value?.survivors?.map { it.uri } ?: return
         _deleteOutcome.value = null
         _uiState.update { it.copy(deletingUris = it.deletingUris + left) }
-        viewModelScope.launch { finishDelete(RecordingDeleter.deleteCopies(appContext, left), left.toSet()) }
+        viewModelScope.launch { retryCopies(left) }
+    }
+
+    private suspend fun retryCopies(uris: List<Uri>) {
+        val (trash, permanent) = trashDeletes.takeRetry(uris, withContext(Dispatchers.IO) { TrashDeleteRouter.unknownRetryChoice(appContext) })
+        if (permanent.isNotEmpty()) finishDelete(RecordingDeleter.deleteCopies(appContext, permanent), permanent.toSet())
+        if (trash.isNotEmpty()) finishDelete(trashDeletes.outcomeOf(TrashDeleteRouter.retry(appContext, trash, DeleteChoice.TRASH), isRetry = true), trash.toSet())
     }
 
     /** "Choose folder" in the delete dialog (BabApps #557): re-grants a folder a device copy was kept for; the work is [regrantDeleteFolderWork]. */
@@ -1637,7 +1649,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val left = regrantDeleteFolderWork(appContext, picked, kept)
             if (left.isEmpty()) refresh() else {
                 _uiState.update { it.copy(deletingUris = it.deletingUris + left) }
-                finishDelete(RecordingDeleter.deleteCopies(appContext, left), left.toSet())
+                retryCopies(left)
             }
         }
     }
@@ -1650,45 +1662,29 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(deletingUris = it.deletingUris - uris) }
     }
 
-    // --- #539 trash: PART B owns these bodies (docs/dev-notes/2026-12-10-trash-contracts.md). Final signatures; Phase 0 stubs. ---
-
     /** The last trash this screen made, for the "Moved to trash · Undo" snackbar (part C shows it). Null: nothing to show. */
     data class TrashSnack(val names: List<String>, val markedInPlace: Int)
 
-    private val _trashSnack = MutableStateFlow<TrashSnack?>(null)
-    val trashSnack: StateFlow<TrashSnack?> = _trashSnack.asStateFlow()
-
     /** U1/U2 with the dialog's answer (or the setting's, when the dialog did not ask). */
-    fun deleteRecording(item: RecordingItem, choice: com.baba.callvault.data.trash.DeleteChoice) {
-        throw NotImplementedError("#539 part B: HomeViewModel.deleteRecording(item, choice)")
-    }
+    fun deleteRecording(item: RecordingItem, choice: DeleteChoice) = deleteRecordings(listOf(item), choice)
 
     /** U3 with the dialog's answer. One snackbar for the batch. */
-    fun deleteRecordings(items: List<RecordingItem>, choice: com.baba.callvault.data.trash.DeleteChoice) {
-        throw NotImplementedError("#539 part B: HomeViewModel.deleteRecordings(items, choice)")
-    }
+    fun deleteRecordings(items: List<RecordingItem>, choice: DeleteChoice) =
+        startWholeDelete(items) { finishRouted(TrashDeleteRouter.deleteWhole(appContext, items, choice), it) }
 
-    /** The snackbar's Undo: restores [names] (RECORDING entries) now. */
+    /** The snackbar's Undo: restores [names] (RECORDING entries) now. What could not be restored stays in the trash (logged). */
     fun undoTrash(names: List<String>) {
-        throw NotImplementedError("#539 part B: HomeViewModel.undoTrash")
+        if (names.isEmpty()) return
+        trashDeletes.clearSnack()
+        val (keys, unmatched) = trashDeletes.undoKeysFor(names)
+        viewModelScope.launch { withContext(Dispatchers.IO) { TrashUndo.restore(appContext, keys, unmatched) }; refresh() }
     }
 
-    fun dismissTrashSnack() {
-        _trashSnack.value = null
-    }
+    private suspend fun finishRouted(routed: TrashDeleteRouter.Routed, uris: Set<Uri>) = finishDelete(trashDeletes.outcomeOf(routed), uris)
 
-    fun deleteRecording(item: RecordingItem) {
-        // Stop the inline player if ANY of this item's copies (primary, device, or Drive) is loaded,
-        // since delete removes every same-named copy across the configured folders.
-        val active = playback.value.activeUri
-        if (active == item.uri || active == item.localUri || active == item.driveUri) {
-            PlaybackSession.stop(PlaybackSession.StopReason.USER)
-        }
-        _uiState.update { it.copy(deletingUris = it.deletingUris + item.uri) }
-        // The deleter is not cancellable and records the tap first, so leaving the screen (or the process dying) cannot leave a
-        // half-delete that the rescan would read as a lost file (#258).
-        viewModelScope.launch { finishDelete(RecordingDeleter.deleteRecordings(appContext, listOf(item)), setOf(item.uri)) }
-    }
+    fun dismissTrashSnack() = trashDeletes.clearSnack()
+
+    fun deleteRecording(item: RecordingItem) = deleteRecordings(listOf(item))
 
     /**
      * Deletes ONLY the single file at [uri] (one physical copy, e.g. just the Device or just the Drive copy of a BOTH
@@ -1725,16 +1721,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * Deletes a whole multi-selection thoroughly (every copy of each recording, matched by name, plus sidecars), batched:
      * the "delete both copies" bulk path. The per-URI [deleteUris] stays for a narrowed Device-only / Drive-only bulk delete.
      */
-    fun deleteRecordings(items: List<RecordingItem>) {
+    fun deleteRecordings(items: List<RecordingItem>) =
+        startWholeDelete(items) { finishDelete(RecordingDeleter.deleteRecordings(appContext, items), it) }
+
+    /** Stops the player on any copy of [items], marks them deleting, runs [act]: not cancellable, journalled first (#258, #539 F1). */
+    private fun startWholeDelete(items: List<RecordingItem>, act: suspend (Set<Uri>) -> Unit) {
         if (items.isEmpty()) return
         val uris = items.map { it.uri }
-        // Stop the inline player if it is on any copy of anything being removed.
         val active = playback.value.activeUri
         if (active != null && items.any { active == it.uri || active == it.localUri || active == it.driveUri }) {
             PlaybackSession.stop(PlaybackSession.StopReason.USER)
         }
         _uiState.update { it.copy(deletingUris = it.deletingUris + uris) }
-        viewModelScope.launch { finishDelete(RecordingDeleter.deleteRecordings(appContext, items), uris.toSet()) }
+        viewModelScope.launch { act(uris.toSet()) }
     }
 
     /** Starts inline playback of [item]'s primary copy. */

@@ -146,17 +146,22 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                     DriveCopyJournal.record(applicationContext, SafeLine.of(DriveLines.RCW_DRIVE_IS_RECORDING_FOLDER, recording))
                     return Result.success()
                 }
+                val sidecarTrash = if (isSidecar) sidecarTrash(name) else SidecarTrash.NOT_TRASHED
+                if (sidecarTrash == SidecarTrash.TRASHED) return Result.success()
                 AppLogger.i(TAG, "${CallEndLog.safeName(name)} is already in Drive; not uploading it again")
                 // Found by NAME (round 3, R2-H1 and Q36): a stale or lying entry looks exactly like this. Its size is recorded only if
                 // this run's proof verifies it, so retention, the size cap and UnstarRisk treat an unproven copy as absent.
-                finish(copier, name, result.uri, deleteLocal, src, isSidecar, driveSize, foundByName = true)
+                finish(copier, name, result.uri, deleteLocal && sidecarTrash != SidecarTrash.UNKNOWN, src, isSidecar, driveSize, foundByName = true)
             }
 
             is SafHelper.CopyResult.Copied -> {
+                val sidecarTrash = if (isSidecar) sidecarTrash(name) else SidecarTrash.NOT_TRASHED
+                if (sidecarTrash == SidecarTrash.TRASHED) return Result.success()
                 // The call was deleted while this upload ran (BabApps #548): what just landed on Drive is not stamped, it is removed.
                 if (removedBecauseDeleted(name, src, srcSize, result.uri, isSidecar)) return Result.success()
                 AppLogger.i(TAG, "Recording copied to Drive (${CallEndLog.safeName(name)}, ${result.bytes} bytes, deleteLocal=$deleteLocal)")
-                finish(copier, name, result.uri, deleteLocal, src, isSidecar, driveSize, foundByName = false, driveMtime = driveMtime)
+                // A details file whose call's trash state is unknown is uploaded but its phone copy stays (unknown never deletes).
+                finish(copier, name, result.uri, deleteLocal && sidecarTrash != SidecarTrash.UNKNOWN, src, isSidecar, driveSize, foundByName = false, driveMtime = driveMtime)
             }
 
             is SafHelper.CopyResult.Failed -> giveUpOrRetry(name, result.reason, isSidecar, fromCatchUp)
@@ -226,12 +231,24 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         if (!isSidecar) com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.data.recordings.db.RecordingDatabase.get(applicationContext).driveCatchUpDao().delete(name) }
         // The catalog is stamped before the device copy goes and the local link cleared after (review C50); a sidecar has
         // no catalog row of its own (it belongs to its recording, stamped when the audio uploaded).
+        // #539 F7/A5: each stamp asks the trash first, under the delete lock: a call moved to the trash while this upload ran gets the
+        // landed document added to its trash entry (never markDrive, which would put the call back), and its phone copy is not deleted.
+        var notStamped = false
         val deletedLocally = CloudCopyPolicy.stampAndDelete(
             isSidecar = isSidecar,
             mayDelete = localDocument != null,
-            stamp = { clearLocal -> RecordingCatalog.markDrive(applicationContext, name, driveUri, recorded, deleteLocalAfter = clearLocal, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN) },
-            delete = { SafHelper.deleteDocument(localDocument!!, "the device copy of ${CallEndLog.safeName(name)}") },
+            stamp = { clearLocal ->
+                if (!notStamped) {
+                    val verdict = TrashStampGate.stampUnlessTrashed(applicationContext, TrashStampGate.Reader.COPY, name, driveUri, driveSize, driveMtime, src) {
+                        RecordingCatalog.markDrive(applicationContext, name, driveUri, recorded, deleteLocalAfter = clearLocal, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
+                    }
+                    notStamped = verdict != TrashStampGate.Verdict.NOT_TRASHED
+                }
+            },
+            delete = { !notStamped && SafHelper.deleteDocument(localDocument!!, "the device copy of ${CallEndLog.safeName(name)}") },
         )
+        // Trashed (the gate said so always-on) or unknown: nothing more is recorded for a call that is not in the library.
+        if (notStamped) return Result.success()
         // A held call's own upload: remember exactly what we put on Drive, so a timeout delete can prove the file is unchanged (R2-H1).
         if (!foundByName && verified) recordUploadIdentity(name, driveUri, driveSize, driveMtime)
         // Strong evidence for this Drive copy (Q36, round 4): a VERIFIED proof, or our own fresh upload whose full size Drive reported.
@@ -256,6 +273,27 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             DriveCopyJournal.record(applicationContext, line)
         }
         return Result.success()
+    }
+
+    private enum class SidecarTrash { NOT_TRASHED, TRASHED, UNKNOWN }
+
+    /**
+     * #539: whether the sidecar [name] belongs to a call in the trash. TRASHED: its phone copy is left where it is (part A moves or
+     * keeps it with its recording) and nothing else is done; what landed on Drive stays beside the Drive audio. UNKNOWN: uploaded,
+     * never deleted.
+     */
+
+    private suspend fun sidecarTrash(name: String): SidecarTrash {
+        val snapshot = com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(applicationContext)
+        if (snapshot == null) {
+            // Unknown: the details file is still uploaded (review M5: backups never stop because the trash cannot be read), but its
+            // phone copy is not deleted.
+            TrashStampGate.unknown(applicationContext, TrashStampGate.Reader.COPY)
+            return SidecarTrash.UNKNOWN
+        }
+        val trashed = com.baba.callvault.services.recording.aftercall.AfterCallPolicy.isHeldFile(name, snapshot.names)
+        if (trashed) TrashStampGate.skipped(applicationContext, TrashStampGate.Reader.COPY, 1)
+        return if (trashed) SidecarTrash.TRASHED else SidecarTrash.NOT_TRASHED
     }
 
     /** Stores a held call's upload identity (audio or its .json). Nothing happens for a call that is not held; a failed write is logged. */

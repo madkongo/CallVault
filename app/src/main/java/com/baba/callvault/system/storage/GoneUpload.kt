@@ -57,8 +57,12 @@ internal object GoneUpload {
             journal(SafeLine.of(DriveLines.GONE_NOT_UPLOADED, Arg.recording(c.name), DriveLogArgs.word(why)))
             return false
         }
-        RecordingCatalog.markDrive(context, c.name, copied.uri, CloudCopyPolicy.driveSizeToRecord(reply.driveSize), deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
-        DriveEvidence.record(context, c.name, copied.uri, c.deviceSize, DriveEvidence.UPLOAD, reply.driveSize, reply.driveMtime)
+        // #539 (review H2): the upload itself goes ahead (the safe direction); the stamp asks the trash first, under the delete lock, so
+        // a call trashed meanwhile is never put back in the library (its new Drive copy goes to its trash entry instead).
+        TrashStampGate.stampUnlessTrashed(context, TrashStampGate.Reader.GONE, c.name, copied.uri, reply.driveSize, reply.driveMtime, c.deviceUri) {
+            RecordingCatalog.markDrive(context, c.name, copied.uri, CloudCopyPolicy.driveSizeToRecord(reply.driveSize), deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
+            DriveEvidence.record(context, c.name, copied.uri, c.deviceSize, DriveEvidence.UPLOAD, reply.driveSize, reply.driveMtime)
+        }
         journal(SafeLine.of(DriveLines.GONE_UPLOADED, Arg.recording(c.name)))
         return true
     }
