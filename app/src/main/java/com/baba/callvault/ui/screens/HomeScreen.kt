@@ -4329,15 +4329,18 @@ private fun RecordingRow(
     // time and remembers every answer, and this effect is cancelled when the row scrolls away.
     // Keyed on the contacts version too (C149): when the address book changes, a row looks its contact up again.
     val contactsVersion by ContactsChanges.version.collectAsStateWithLifecycle()
+    // A saved contact's recording often carries only the name, so the name is the lookup key then.
+    val photoKey = ContactPhotos.keyOf(number, item.contactName)
     val contact by produceState<ContactPhotos.Info?>(
-        initialValue = number?.let { ContactPhotos.peek(it) }, number, contactsVersion, item.contactName
+        initialValue = photoKey?.let { ContactPhotos.peek(it) }, photoKey, contactsVersion
     ) {
-        value = number?.let { ContactPhotos.load(context, it) }
+        value = photoKey?.let { ContactPhotos.load(context, it) }
     }
     val photoTap = RecordingCardLogic.photoTap(
         selectionMode = selectionMode,
         number = number,
-        contactKnown = contact?.contactUri != null || item.contactName != null
+        contactKnown = contact?.contactUri != null || item.contactName != null,
+        hasContactUri = contact?.contactUri != null
     )
     val photoDescription = when (photoTap) {
         RecordingCardLogic.PhotoTap.OPEN_CONTACT -> stringResource(R.string.row_open_contact, primaryLabel)

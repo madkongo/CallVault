@@ -78,6 +78,9 @@ class RecordingCardLogicTest {
         assertEquals(PhotoTap.ADD_CONTACT, RecordingCardLogic.photoTap(false, "+123", false))
         assertEquals(PhotoTap.NOTHING, RecordingCardLogic.photoTap(false, null, false))
         assertEquals(PhotoTap.NOTHING, RecordingCardLogic.photoTap(false, " ", true))
+        // A saved contact's recording carries only the name: a found contact still opens on a tap.
+        assertEquals(PhotoTap.OPEN_CONTACT, RecordingCardLogic.photoTap(false, null, true, hasContactUri = true))
+        assertEquals(PhotoTap.NOTHING, RecordingCardLogic.photoTap(false, null, true, hasContactUri = false))
     }
 
     @Test fun dayKindAndShortWording() {
