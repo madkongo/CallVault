@@ -4311,12 +4311,29 @@ private fun RecordingRow(
     // time and remembers every answer, and this effect is cancelled when the row scrolls away.
     // Keyed on the contacts version too (C149): when the address book changes, a row looks its contact up again.
     val contactsVersion by ContactsChanges.version.collectAsStateWithLifecycle()
-    // A saved contact's recording often carries only the name, so the name is the lookup key then.
-    val photoKey = ContactPhotos.keyOf(number, item.contactName)
+    // A saved contact's recording often carries only the name: its number is then found from the details file or
+    // the call log (off the main thread, cached), and the name is used only when no number exists.
+    val photoRequest = remember(item.displayName, number, item.contactName, item.localUri, item.startedAtMillis, item.direction) {
+        ContactPhotos.Request(
+            recordingName = item.displayName,
+            number = number,
+            contactName = item.contactName,
+            recording = com.baba.callvault.ui.common.ContactNumberSources.Recording(
+                localUri = item.localUri,
+                startedAt = item.startedAtMillis,
+                incoming = when (item.direction) {
+                    RecordingDirection.INCOMING -> true
+                    RecordingDirection.OUTGOING -> false
+                    else -> null
+                },
+                isPhoneCall = com.baba.callvault.data.recordings.RecordingsRepository.isCarrierCall(item.displayName),
+            ),
+        )
+    }
     val contact by produceState<ContactPhotos.Info?>(
-        initialValue = photoKey?.let { ContactPhotos.peek(it) }, photoKey, contactsVersion
+        initialValue = ContactPhotos.peek(photoRequest), photoRequest, contactsVersion
     ) {
-        value = photoKey?.let { ContactPhotos.load(context, it) }
+        value = if (number.isNullOrBlank() && item.contactName.isNullOrBlank()) null else ContactPhotos.load(context, photoRequest)
     }
     val photoTap = RecordingCardLogic.photoTap(
         selectionMode = selectionMode,
