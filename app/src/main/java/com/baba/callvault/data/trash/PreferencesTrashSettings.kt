@@ -9,19 +9,22 @@
 package com.baba.callvault.data.trash
 
 import android.content.Context
+import com.baba.callvault.data.AppPreferences
 
 /**
- * PART C owns this file. [TrashSettings] over AppPreferences (part C adds the two keys there, with their export, the
- * DeletingSettings stricter-import rows, the logged-setting entries and the SettingDecisionsTest rows).
+ * [TrashSettings] over AppPreferences (#539 part C). An unreadable or unknown stored keep time reads as 30 days, never as Off
+ * (Off makes every delete permanent); an unknown "When I delete" reads as Ask. Reads go to SharedPreferences' in-memory map.
  */
-class PreferencesTrashSettings(private val context: Context) : TrashSettings {
+class PreferencesTrashSettings(context: Context) : TrashSettings {
 
-    override fun keepDays(): Int = throw NotImplementedError("#539 part C: PreferencesTrashSettings.keepDays")
+    private val prefs = AppPreferences(context.applicationContext)
 
-    override fun setKeepDays(days: Int): Unit = throw NotImplementedError("#539 part C: PreferencesTrashSettings.setKeepDays")
+    override fun keepDays(): Int = prefs.getTrashKeepDays()
 
-    override fun deleteDefault(): DeleteDefault = throw NotImplementedError("#539 part C: PreferencesTrashSettings.deleteDefault")
+    /** Only a [TrashSettings.KEEP_CHOICES] value; anything else is a caller bug and throws IllegalArgumentException. */
+    override fun setKeepDays(days: Int) = prefs.setTrashKeepDays(days)
 
-    override fun setDeleteDefault(value: DeleteDefault): Unit =
-        throw NotImplementedError("#539 part C: PreferencesTrashSettings.setDeleteDefault")
+    override fun deleteDefault(): DeleteDefault = prefs.getDeleteDefault()
+
+    override fun setDeleteDefault(value: DeleteDefault) = prefs.setDeleteDefault(value)
 }

@@ -22,10 +22,15 @@ object DeletingSettings {
     const val MIN_DURATION = "min_duration_seconds"
     const val AFTER_CALL_MODE = "after_call_mode"
     const val AFTER_CALL_UNANSWERED = "after_call_unanswered"
+    /** #539: a shorter trash time (or Off) deletes trashed calls sooner, so an import that shortens it is asked first. */
+    const val TRASH_KEEP_DAYS = com.baba.callvault.data.trash.TrashSettings.KEY_KEEP_DAYS
+    /** #539: "Always delete permanently" skips the trash, so an import that picks it is asked first. */
+    const val DELETE_DEFAULT = com.baba.callvault.data.trash.TrashSettings.KEY_DELETE_DEFAULT
 
     /** Every key a stricter line can be built from. After-call unanswered is in it: Ask + delete-if-unanswered deletes (r2 M2). */
     val KEYS: Set<String> = setOf(
         RETENTION_LINKED, RETENTION_LOCAL, RETENTION_DRIVE, STORAGE_CAP, MIN_DURATION, AFTER_CALL_MODE, AFTER_CALL_UNANSWERED,
+        TRASH_KEEP_DAYS, DELETE_DEFAULT,
     )
 
     /** What each deleting setting reads as when the phone has nothing stored. */
@@ -37,13 +42,15 @@ object DeletingSettings {
         MIN_DURATION -> AppPreferences.DefaultsValue.MIN_DURATION_SECONDS
         AFTER_CALL_MODE -> AppPreferences.DefaultsValue.AFTER_CALL_MODE.key
         AFTER_CALL_UNANSWERED -> AppPreferences.DefaultsValue.AFTER_CALL_UNANSWERED.key
+        TRASH_KEEP_DAYS -> com.baba.callvault.data.trash.TrashSettings.DEFAULT_KEEP_DAYS
+        DELETE_DEFAULT -> com.baba.callvault.data.trash.DeleteDefault.ASK.key
         else -> null
     }
 
     /** One line of the dialog: which setting, what it is now and what the file makes it. */
     data class Line(val id: Id, val keys: Set<String>, val from: Any?, val to: Any?)
 
-    enum class Id { KEEP_LOCAL, KEEP_DRIVE, SPACE_LIMIT, MIN_LENGTH, ASK_AND_DELETE }
+    enum class Id { KEEP_LOCAL, KEEP_DRIVE, SPACE_LIMIT, MIN_LENGTH, ASK_AND_DELETE, TRASH_KEEP, TRASH_DELETE_DEFAULT }
 
     /**
      * What [key] holds now. A key never stored reads as its default; a stored value of the wrong type reads as [UNKNOWN]
@@ -54,7 +61,7 @@ object DeletingSettings {
         val raw = stored[key]
         val fits = when (key) {
             RETENTION_LINKED -> raw is Boolean
-            RETENTION_LOCAL, RETENTION_DRIVE, MIN_DURATION -> raw is Int
+            RETENTION_LOCAL, RETENTION_DRIVE, MIN_DURATION, TRASH_KEEP_DAYS -> raw is Int
             STORAGE_CAP -> raw is Long
             else -> raw is String
         }
@@ -93,7 +100,37 @@ object DeletingSettings {
             if (fromInt == null || to > fromInt) lines += Line(Id.MIN_LENGTH, setOf(MIN_DURATION), fromInt, to)
         }
         pairLine(accepted, stored)?.let { lines += it }
+        trashKeepLine(accepted, stored)?.let { lines += it }
+        deleteDefaultLine(accepted, stored)?.let { lines += it }
         return lines
+    }
+
+    /**
+     * #539: the trash keeps deletes for less time. Off (0) from any number is stricter (every delete becomes permanent); a number
+     * from Off is not (deletes become recoverable); an unreadable current value is asked.
+     */
+    private fun trashKeepLine(accepted: Map<String, Any>, stored: Map<String, Any?>): Line? {
+        val to = accepted[TRASH_KEEP_DAYS] as? Int ?: return null
+        val from = currentOf(TRASH_KEEP_DAYS, stored)
+        val fromInt = from as? Int
+        val stricter = when {
+            fromInt == null -> true
+            to == fromInt -> false
+            to <= 0 -> true
+            fromInt <= 0 -> false
+            else -> to < fromInt
+        }
+        return if (stricter) Line(Id.TRASH_KEEP, setOf(TRASH_KEEP_DAYS), fromInt, to) else null
+    }
+
+    /** #539: "Always delete permanently" from anything else is stricter; an unreadable current value is asked when the file picks it. */
+    private fun deleteDefaultLine(accepted: Map<String, Any>, stored: Map<String, Any?>): Line? {
+        val to = accepted[DELETE_DEFAULT] as? String ?: return null
+        val permanent = com.baba.callvault.data.trash.DeleteDefault.PERMANENT.key
+        if (to != permanent) return null
+        val from = currentOf(DELETE_DEFAULT, stored)
+        if (from == permanent) return null
+        return Line(Id.TRASH_DELETE_DEFAULT, setOf(DELETE_DEFAULT), from.takeIf { it !== UNKNOWN }, to)
     }
 
     /** True when mode is Ask AND unanswered is delete-after-24h. An unreadable half is not the pair (the fallback keeps more). */
@@ -120,6 +157,7 @@ object DeletingSettings {
             RETENTION_DRIVE -> Id.KEEP_DRIVE
             STORAGE_CAP -> Id.SPACE_LIMIT
             MIN_DURATION -> Id.MIN_LENGTH
+            TRASH_KEEP_DAYS -> Id.TRASH_KEEP
             else -> return null
         }
         if (reading !is Int && reading !is Long) return null

@@ -30,5 +30,8 @@ enum class AppScreen {
     Home,
 
     /** Settings. Reachable only via manual navigation from [Home]. */
-    Settings
+    Settings,
+
+    /** #539: the Trash screen, over [Home] (Recordings ⋮ → Trash, Settings ▸ Cleaning up ▸ Trash). Back returns to Home. */
+    Trash
 }

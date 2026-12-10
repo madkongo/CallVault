@@ -20,6 +20,8 @@ internal object SettingLabels {
         DeletingSettings.RETENTION_DRIVE -> R.string.g09_import_name_keep_drive
         DeletingSettings.STORAGE_CAP -> R.string.g09_import_name_space_limit
         DeletingSettings.MIN_DURATION -> R.string.g09_import_name_min_length
+        DeletingSettings.TRASH_KEEP_DAYS -> R.string.trash_keep_label
+        DeletingSettings.DELETE_DEFAULT -> R.string.trash_delete_default_label
         "auto_record_incoming" -> R.string.settings_auto_record_incoming
         "auto_record_outgoing" -> R.string.settings_auto_record_outgoing
         "audio_source" -> R.string.settings_audio_source

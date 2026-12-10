@@ -44,6 +44,13 @@ import com.baba.callvault.ui.screens.FreezeDialogHost
 import com.baba.callvault.ui.screens.HomeScreen
 import com.baba.callvault.ui.screens.PermissionsScreen
 import com.baba.callvault.ui.screens.SettingsScreen
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import com.baba.callvault.ui.screens.TrashUndoSnackbar
+import com.baba.callvault.ui.screens.TrashScreen
+import com.baba.callvault.ui.screens.LocalOpenTrash
 import com.baba.callvault.ui.screens.WizardScreen
 import com.baba.callvault.ui.theme.CallVaultTheme
 import com.baba.callvault.ui.viewmodels.AppNavigationViewModel
@@ -223,6 +230,10 @@ fun AppNavigationScreen(
 
     // -------- Show the right screen
     CallVaultTheme(darkTheme = darkTheme, dynamicColor = dynamicColor) {
+        // Whether the Settings page is showing, and which page's settings it shows. Held above the `when` (#539) so a trip
+        // to the Trash screen from Settings ▸ Cleaning up comes back to Settings, not to the list underneath.
+        var settingsOpen by rememberSaveable { mutableStateOf(false) }
+        var settingsScope by rememberSaveable { mutableStateOf(SettingsScope.ALL) }
         when (screenState) {
 
             // Every setup screen carries the pinned "Send a report" link, so a setup that never finishes
@@ -257,8 +268,7 @@ fun AppNavigationScreen(
             // closing is instant and nothing behind is rebuilt. SettingsSidebar owns back, the scrim
             // tap and the swipe; the gear only has to open it.
             AppScreen.Home -> {
-                // Whether the Settings page is showing. It is a full page over Home (BabApps item 135).
-                var settingsOpen by rememberSaveable { mutableStateOf(false) }
+                // settingsOpen (above): whether the Settings page is showing. It is a full page over Home (BabApps item 135).
 
                 // Held here rather than defaulted inside HomeScreen so the resume observer below and
                 // the list are demonstrably the same instance. `viewModel()` resolves against the
@@ -307,7 +317,7 @@ fun AppNavigationScreen(
                 // Which page's settings the panel shows. Taken from the section showing when the gear is
                 // tapped, so each page's settings icon opens its own scope and the hub opens everything,
                 // without the pages themselves knowing about it. Only the new Settings screen uses it.
-                var settingsScope by rememberSaveable { mutableStateOf(SettingsScope.ALL) }
+                // settingsScope: held above the `when`, with settingsOpen.
 
                 // A shortcut asked for one group ("No speech model yet", the summary card): the key of the
                 // group to open and scroll to, cleared once Settings has done it.
@@ -326,7 +336,9 @@ fun AppNavigationScreen(
                 val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
                 FreezeDialogHost(recordings = homeState.recordings, onDelete = homeViewModel::deleteRecording)
 
-                CompositionLocalProvider(LocalOpenSettingsGroup provides openSettingsGroup) {
+                val openTrash: () -> Unit = { appNavViewModel.navigateTo(AppScreen.Trash) }
+                CompositionLocalProvider(LocalOpenSettingsGroup provides openSettingsGroup, LocalOpenTrash provides openTrash) {
+                Box(Modifier.fillMaxSize()) {
                 SettingsSidebar(
                     open = settingsOpen,
                     onClose = { settingsOpen = false },
@@ -354,11 +366,18 @@ fun AppNavigationScreen(
                         onOpenRecordingHandled = onOpenRecordingHandled,
                         openTranscript = openTranscript,
                         onOpenTranscriptHandled = onOpenTranscriptHandled,
+                        onOpenTrash = openTrash,
                         viewModel = homeViewModel
                     )
                 }
+                // #539: "Moved to trash · Undo" after a trash from Home, over whichever section is showing.
+                if (!settingsOpen) TrashUndoSnackbar(homeViewModel, Modifier.align(Alignment.BottomCenter))
+                }
                 }
             }
+
+            // #539: the Trash screen. Back returns to Home (and to Settings when it was opened from there).
+            AppScreen.Trash -> TrashScreen(onBack = { appNavViewModel.navigateBack() })
 
             // Kept so an in-flight manual navigation (or a restored state that still names Settings)
             // resolves to something rather than falling through the `when`. It is no longer reachable
