@@ -506,8 +506,7 @@ class AppPreferences(context: Context) {
         AUTO_RECORD_INCOMING("auto_record_incoming"),
         AUTO_RECORD_OUTGOING("auto_record_outgoing"),
         RECORD_FROM_ANSWER("record_from_answer"),
-        // Design 2026-12-10 §5.17 (D8): the call watch's beta switch. Device-only, deliberately NOT in EXPORTABLE_KEYS; OFF by default.
-        CALL_WATCH_ENABLED("call_watch_enabled"),
+        CALL_WATCH_ENABLED("call_watch_enabled"), // design 2026-12-10 §5.17: the call watch's beta switch; device-only (not exported), OFF by default
         AFTER_CALL_MODE("after_call_mode"),
         AFTER_CALL_ASK_STYLE("after_call_ask_style"),
         AFTER_CALL_UNANSWERED("after_call_unanswered"), AFTER_CALL_UNANSWERED_HOURS("after_call_unanswered_hours"), AFTER_CALL_BACKUP_WHILE_WAITING("after_call_backup_while_waiting"), AFTER_CALL_ASK_ON_OPEN("after_call_ask_on_open"),
@@ -1783,11 +1782,7 @@ class AppPreferences(context: Context) {
      * dial. Phone calls only: an app call has no answer signal to wait for. See AnswerWait.
      */
     fun isRecordFromAnswerEnabled() = getBoolean(Key.RECORD_FROM_ANSWER, DefaultsValue.RECORD_FROM_ANSWER)
-
-    /** The call watch's beta switch (design 2026-12-10 §5.17): OFF unless the user turns it on; read only when BuildConfig.CALL_WATCH is on. */
-    fun isCallWatchEnabled() = getBoolean(Key.CALL_WATCH_ENABLED, false)
-
-    fun setCallWatchEnabled(enabled: Boolean) = setBoolean(Key.CALL_WATCH_ENABLED, enabled)
+    fun isCallWatchEnabled() = getBoolean(Key.CALL_WATCH_ENABLED, false); fun setCallWatchEnabled(on: Boolean) = setBoolean(Key.CALL_WATCH_ENABLED, on)
 
     fun setRecordFromAnswerEnabled(enabled: Boolean) = setBoolean(Key.RECORD_FROM_ANSWER, enabled)
 

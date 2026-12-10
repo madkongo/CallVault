@@ -171,6 +171,8 @@ internal object AppStartBinderSender {
     /** Called for every transaction an app process makes on this daemon's binder: the app holds the binder. */
     fun noteClientCall() {
         rememberClientPid(Binder.getCallingPid())
+        // r4 M1: any binder call from the app's uid is a sign of the app, for the call watch's "no sign since the death".
+        if (Binder.getCallingUid() >= android.os.Process.FIRST_APPLICATION_UID) com.baba.callvault.server.callwatch.CallWatchSignals.appSign()
         lastClientCallElapsed = android.os.SystemClock.elapsedRealtime()
         clientSignals.noteHold(lastClientCallElapsed)
         // The Shizuku host after an app death: the restarted app's provider is a new binder, and its first call on this host is the
@@ -268,6 +270,11 @@ internal object AppStartBinderSender {
             mayRestart = recording && restartCycles.tryStart(now)
         }
         ownerTouch?.onAppDied()
+        val diedAtWall = System.currentTimeMillis()
+        com.baba.callvault.server.callwatch.CallWatchSignals.appDied(
+            readStopped = { isAppStopped(ctx.authority) },
+            readExit = { appPackage(ctx.authority)?.let { ExitInfoRead.read(it, clientPids(), diedAtWall) } ?: ExitInfoRead.Result.UNREADABLE },
+        )
         if (!recording) {
             // The standalone host brings an idle app back with the call it already makes (G07-D). The Shizuku host does so only after the
             // phone closed it (BabApps #533, IdleDeathReturn.Env.oemOnly): an ordinary idle death is left to the next call's broadcast.
@@ -522,7 +529,7 @@ internal object AppStartBinderSender {
      */
     fun register(binder: IBinder, authority: String, apkPath: String, isRecording: () -> Boolean, stopRecording: () -> Unit): Boolean = try {
         startDeathWatch(binder, authority, apkPath, isRecording, stopRecording)
-        registerUidObserver(binder, authority, apkPath)
+        registerUidObserver(binder, authority, apkPath).also { com.baba.callvault.server.callwatch.CallWatchSignals.uidObserver(it) }
     } catch (t: Throwable) {
         AppLogger.w(TAG, "Cannot watch the app: ${t.message}", t)
         false
@@ -594,6 +601,8 @@ internal object AppStartBinderSender {
     }
 
     private fun onAppActive(binder: IBinder, authority: String, apkPath: String) {
+        // r4 M1: stamped BEFORE the echo filter, so a real start right after a wake still counts as a sign of the app.
+        com.baba.callvault.server.callwatch.CallWatchSignals.appSign()
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastSentAt < ECHO_WINDOW_MS) return
         lastSentAt = now
@@ -610,10 +619,17 @@ internal object AppStartBinderSender {
         return appInfo.javaClass.getField("uid").getInt(appInfo)
     }
 
-    private fun packageManager(): Any {
+    /** The package manager binder for the call watch's installed / stopped reads (design 2026-12-10 §5.4 step 3). */
+    internal fun packageManagerForWatch(): Any = packageManager()
+
+    /** A system service binder by name, or null (the call watch's registrar reads `telephony.registry` and `isub` through it). */
+    internal fun systemService(name: String): IBinder? {
         val serviceManager = Class.forName("android.os.ServiceManager")
-        val pmBinder = serviceManager.getMethod("getService", String::class.java).invoke(null, "package") as? IBinder
-            ?: error("no package service")
+        return serviceManager.getMethod("getService", String::class.java).invoke(null, name) as? IBinder
+    }
+
+    private fun packageManager(): Any {
+        val pmBinder = systemService("package") ?: error("no package service")
         return Class.forName("android.content.pm.IPackageManager\$Stub").getMethod("asInterface", IBinder::class.java)
             .invoke(null, pmBinder) ?: error("no package manager")
     }

@@ -26,6 +26,10 @@ interface CallWatchPort {
     fun adopt(id: String?): Bundle
     fun discard(id: String?): String
     fun spares(): String
+    /** Dump keys `call_watch` / `call_watch_log`; null for any other key. */
+    fun dump(key: String): String? = null
+    /** The app started its own capture (any start path): the episode is the app's (r4 M4). */
+    fun onAppSession() = Unit
 
     /** Slice 0: every slot exists and refuses; nothing is armed, registered or recorded. */
     object NotBuilt : CallWatchPort {

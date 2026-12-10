@@ -646,6 +646,8 @@ dependencies {
     // bcprov is already a runtime transitive dep of libadb-android; we need it at compile time too
     // so SpikeAdbManager can use X509V3CertificateGenerator for self-signed cert generation.
     compileOnly("org.bouncycastle:bcprov-jdk15to18:1.81")
+    // The call watch names the hidden android.telephony.PreciseCallState in a listener method (design 2026-12-10 §5.3); never packaged.
+    compileOnly(project(":hiddenstubs"))
     // Required by libadb-android for ADB TLS pairing: its SslUtils prefers the bundled
     // Conscrypt (org.conscrypt.OpenSSLProvider) for TLSv1.3 + exportKeyingMaterial. Without it,
     // pairing falls back to the platform Conscrypt and fails on Android 14+/OEM builds with

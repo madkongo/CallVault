@@ -493,6 +493,8 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
  * application can wire the same hook without running the rest of [CallVaultApplication.onCreate] (N27).
  */
 internal fun onDaemonReady(applicationContext: android.content.Context) {
+    // Design 2026-12-10 §5.6: arm the recorder's call watch on every fresh binder; nothing at all while the kill switch is off.
+    com.baba.callvault.services.recording.callwatch.CallWatchArming.onDaemonReady(applicationContext)
     com.baba.callvault.integrations.adb.TrustJoinWiring.connected(applicationContext) // BabApps #554 trigger CONNECT
     com.baba.callvault.services.recording.OutageNoticeLedger.orNull(applicationContext)?.let { runCatching { it.onLive() } } // M-8: a live recorder ends the outage
     // W3-G13 §3.4, §17.4: the first transaction on a fresh binder is the host pid read. It warms the recorder's caller-identity proof for our uid
