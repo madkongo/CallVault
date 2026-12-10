@@ -46,6 +46,8 @@ object VoipOutcome {
         RECORDER_REFUSED(Kind.NOT_STARTED, "the recorder refused the app-call capture", DecisionLines.VOIP_OUTCOME_RECORDER_REFUSED),
         ENDED_DURING_START_CHECK(Kind.NOT_STARTED, "the call ended while its start waited for the leftover-session check", DecisionLines.VOIP_OUTCOME_ENDED_DURING_START_CHECK),
         STARTED_TOO_LATE(Kind.NOT_STARTED, "the call's audio began before the capture policy was armed, so only one side could be captured; refused, nothing recorded (G03 §5.1)", DecisionLines.VOIP_OUTCOME_STARTED_TOO_LATE),
+        /** BabApps #561: the start never reached the recorder (a binder failure), as opposed to a recorder that said no. */
+        START_TRANSPORT_FAILED(Kind.NOT_STARTED, "the start did not reach the recorder (a binder failure while it was alive); not recorded", DecisionLines.VOIP_OUTCOME_START_TRANSPORT_FAILED),
         START_FAILED(Kind.NOT_STARTED, "a start step threw (see the step line before this one); not recorded", DecisionLines.VOIP_OUTCOME_START_FAILED),
         ENDED_BEFORE_START(Kind.NOT_STARTED, "the call ended while its start was being decided (identity read off the main thread)", DecisionLines.VOIP_OUTCOME_ENDED_BEFORE_START),
 
@@ -69,6 +71,14 @@ object VoipOutcome {
     }
 
     /**
+     * BabApps #561: the outcome of an app-call start that did not start. A binder failure ([android.os.RemoteException], e.g.
+     * "Transaction failed on small parcel") never reached the recorder, so it is not "the recorder refused"; a plain false or a trust
+     * refusal (SecurityException) is.
+     */
+    fun failedStartReason(error: Throwable?): Reason =
+        if (error is android.os.RemoteException) Reason.START_TRANSPORT_FAILED else Reason.RECORDER_REFUSED
+
+    /**
      * The always-on line. [recordedMs] and [sizeBytes] are null when unknown, never guessed. Both carry their unit:
      * the report's redaction hides a bare run of seven or more digits as a phone number.
      */
@@ -83,6 +93,8 @@ object VoipOutcome {
     fun safeLine(reason: Reason, recordedMs: Long?, sizeBytes: Long?, app: String? = null): SafeLine {
         val recorded = recordedMs?.let { SafeLine.of(DecisionLines.VOIP_VALUE_MS, Arg.ms(it)) } ?: SafeLine.of(DecisionLines.VOIP_VALUE_UNKNOWN)
         val size = sizeBytes?.let { SafeLine.of(DecisionLines.VOIP_VALUE_BYTES, Arg.bytes(it)) } ?: SafeLine.of(DecisionLines.VOIP_VALUE_UNKNOWN)
+        // #561: its own call site, so the long-number scan sees both positions are typed lines (never a bare number).
+        if (reason == Reason.START_TRANSPORT_FAILED) return SafeLine.of(DecisionLines.VOIP_OUTCOME_START_TRANSPORT_FAILED, Arg.line(recorded), Arg.line(size))
         if (reason !in NAMES_APP) return SafeLine.of(reason.template, Arg.line(recorded), Arg.line(size))
         val named = app?.let { Arg.pkg(it) } ?: Arg.line(SafeLine.of(DecisionLines.VOIP_VALUE_UNKNOWN))
         return SafeLine.of(reason.template, Arg.line(recorded), Arg.line(size), named)

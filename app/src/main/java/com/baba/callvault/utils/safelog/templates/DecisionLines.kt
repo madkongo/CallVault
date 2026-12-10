@@ -58,6 +58,7 @@ enum class DecisionLines(override val text: String) : LogTemplate {
     VOIP_OUTCOME_RECORDER_REFUSED("app call outcome: NOT STARTED (recorder_refused: the recorder refused the app-call capture) recorded={} size={}"),
     VOIP_OUTCOME_ENDED_DURING_START_CHECK("app call outcome: NOT STARTED (ended_during_start_check: the call ended while its start waited for the leftover-session check) recorded={} size={}"),
     VOIP_OUTCOME_STARTED_TOO_LATE("app call outcome: NOT STARTED (started_too_late: the call's audio began before the capture policy was armed, so only one side could be captured; refused, nothing recorded (G03 §5.1)) recorded={} size={} app={}"),
+    VOIP_OUTCOME_START_TRANSPORT_FAILED("app call outcome: NOT STARTED (start_transport_failed: the start did not reach the recorder (a binder failure while it was alive); not recorded) recorded={} size={}"),
     VOIP_OUTCOME_START_FAILED("app call outcome: NOT STARTED (start_failed: a start step threw (see the step line before this one); not recorded) recorded={} size={}"),
     VOIP_OUTCOME_ENDED_BEFORE_START("app call outcome: NOT STARTED (ended_before_start: the call ended while its start was being decided (identity read off the main thread)) recorded={} size={}"),
     VOIP_OUTCOME_IGNORED_AT_START("app call outcome: DISCARDED (ignored_at_start: the caller, read right after the capture opened, is on the ignore list) recorded={} size={} app={}"),

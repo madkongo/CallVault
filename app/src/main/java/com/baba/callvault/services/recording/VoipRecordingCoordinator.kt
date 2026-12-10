@@ -473,13 +473,14 @@ object VoipRecordingCoordinator {
         val attempt = com.baba.callvault.server.StartRefusals.nextAttempt(readRecorderFact(service, com.baba.callvault.server.StartRefusals.ATTEMPT_KEY))
         DaemonSessionOwnership.claim(this)
         OrphanRecorderSession.noteSessionStarted(context, saf.stagingFile, isAppCall = true)
-        val started = runCatching {
+        val startCall = runCatching {
             DaemonStereo.request(service, prefs.getRecordStereo()) { AppLogger.w(TAG, it) }
             com.baba.callvault.server.RecorderStart.voip(service, codec.cliKey, bitRate, saf.descriptor, saf.journalFd) {
-                // The recorder start's own typed lines (journal off, the API level read): kept and said after the lock.
+                // The recorder start's own typed lines (journal off, the API level read, the #561 journal ladder): said after the lock.
                 synchronized(recorderWordsLock) { recorderWords.add(it) }
             }
-        }.onFailure { AppLogger.e(TAG, "startVoipRecording threw: ${it.message}", it) }.getOrDefault(false)
+        }.onFailure { AppLogger.e(TAG, "startVoipRecording threw: ${it.message}", it) }
+        val started = startCall.getOrDefault(false)
 
         if (!started) {
             DaemonSessionOwnership.release(this)
@@ -505,7 +506,8 @@ object VoipRecordingCoordinator {
             AppLogger.e(TAG, "VoIP recording refused by the daemon; discarding the empty file")
             // Nothing in the user's folder yet: the destination is not created until a recording has actually
             // been made. Only the staging file exists, and it holds nothing.
-            discardStarted(context, saf, VoipOutcome.Reason.RECORDER_REFUSED, null, "the refused app call")
+            // #561: a start that failed in the binder is not a refusal; its outcome says so.
+            discardStarted(context, saf, VoipOutcome.failedStartReason(startCall.exceptionOrNull()), null, "the refused app call")
             return StartResult.REFUSED
         }
 
@@ -1055,15 +1057,9 @@ object VoipRecordingCoordinator {
     private fun reportMissedIfReal(context: Context, messageRes: Int, prerequisite: Prerequisite?) {
         // #469: the app-call path decides this call's notice itself (posted, or kept quiet by its own policy); the hand-off adds none.
         VoipArmState.onReceiverTold(android.os.SystemClock.elapsedRealtime())
-        if (!CallEvidence.looksLikeACall(context)) {
-            AppLogger.i(
-                TAG,
-                "The audio mode says a call, but nothing on this phone is capturing for one — " +
-                    "not reporting a missed call (issue #29)",
-            )
-            return
-        }
-        reportMissed(context, messageRes, prerequisite)
+        // #561: the calling app opens its capture seconds after the mode flips: the #29 evidence is read again while this call lasts.
+        val endsAtMiss = callEnds
+        MissEvidenceRecheck.forMiss(context, sameCall = { callEnds == endsAtMiss }) { app -> reportMissed(app, messageRes, prerequisite) }
     }
 
     /**
