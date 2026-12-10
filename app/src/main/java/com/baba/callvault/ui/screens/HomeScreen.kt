@@ -618,7 +618,9 @@ fun HomeScreen(
         // Oldest first; marking it seen re-runs this effect for the next one, so none is lost (review r1 LOW).
         val result = textDeleteResults.firstOrNull() ?: return@LaunchedEffect
         librarySelection = librarySelection.withoutNames(result.deleted)
-        Toast.makeText(context, textDeleteMessage(context, result), Toast.LENGTH_LONG).show()
+        // #539: a text TRASH is told by the "Moved to trash · Undo" snackbar; a failure in it is still told here.
+        val toTrash = TextTrashUndo.finished(result)
+        if (!toTrash || result.failed.isNotEmpty()) Toast.makeText(context, textDeleteMessage(context, result), Toast.LENGTH_LONG).show()
         LibraryTextDeleter.markSeen(result.seq)
     }
 
@@ -2015,10 +2017,11 @@ fun HomeScreen(
                     true
                 }
             },
-            permanentDialog = { dismiss -> BulkDeleteDialog(
+            permanentDialog = { dismiss, confirmed -> BulkDeleteDialog(
             items = selectedItems,
             needsScopeChoice = RecordingSelection.needsScopeChoice(selectedItems),
             onConfirm = { scope ->
+                confirmed()
                 showBulkDelete = false
                 // "Both copies" (the default, and the only scope when nothing is held in two places)
                 // deletes by NAME across both folders — as thorough as a single-row delete, so a row
@@ -2416,7 +2419,18 @@ fun HomeScreen(
                 onTrash = {
                     confirmDeleteFor = null
                     playbackFor = null
-                    viewModel.deleteRecording(row, com.baba.callvault.data.trash.DeleteChoice.TRASH)
+                    if (uiState.transcribeOnly.any { it.displayName == displayName }) {
+                        // A "Transcribe only" import is its words: they go to the text trash (T4), restorable as a transcript.
+                        TextTrashUndo.started(
+                            com.baba.callvault.data.trash.DeleteChoice.TRASH,
+                            LibraryTextDeleter.delete(
+                                context, listOf(displayName), LibraryRowActions.Page.Transcripts,
+                                com.baba.callvault.data.trash.DeleteChoice.TRASH,
+                            ),
+                        )
+                    } else {
+                        viewModel.deleteRecording(row, com.baba.callvault.data.trash.DeleteChoice.TRASH)
+                    }
                 },
                 onPermanent = { action ->
                     confirmDeleteFor = null
@@ -2638,7 +2652,7 @@ fun HomeScreen(
         }
         val redoNote = if (redoOpen == true) "\n\n" + stringResource(R.string.transcript_delete_confirm_redo) else ""
         val deleteTranscript = { choice: com.baba.callvault.data.trash.DeleteChoice ->
-            LibraryTextDeleter.delete(context, listOf(displayName), LibraryRowActions.Page.Transcripts, choice)
+            TextTrashUndo.started(choice, LibraryTextDeleter.delete(context, listOf(displayName), LibraryRowActions.Page.Transcripts, choice))
             // Deleted, so there is nothing to go back to — and nothing left on the page that was
             // showing it, which is still composed underneath this dialog. Leaving it there would
             // hold a reader on a page whose text is being removed from under them, and leave the
@@ -2650,6 +2664,10 @@ fun HomeScreen(
             }
             deleteTranscriptFor = null
         }
+        // The only record of the call (a finished "Transcribe only" import, a transcript that outlived its recording): a
+        // permanent delete must show today's warning, so layout B's "Delete permanently" goes on to that dialog (review M1).
+        val isOnlyRecord = LibraryRowActions.forTranscript(TranscriptState.DONE, hasAudio = row != null).delete ==
+            LibraryRowActions.DeleteMeaning.TranscriptAndNothingLeft
         val dismissTranscriptDelete = {
             deleteTranscriptFor = null
             transcriptFor = reopenTranscriptAfterDelete
@@ -2661,9 +2679,16 @@ fun HomeScreen(
             message = label + redoNote,
             count = 1,
             onTrash = { deleteTranscript(com.baba.callvault.data.trash.DeleteChoice.TRASH) },
-            onPermanent = { deleteTranscript(com.baba.callvault.data.trash.DeleteChoice.PERMANENT); true },
+            onPermanent = {
+                if (isOnlyRecord) {
+                    false
+                } else {
+                    deleteTranscript(com.baba.callvault.data.trash.DeleteChoice.PERMANENT)
+                    true
+                }
+            },
             onDismiss = dismissTranscriptDelete,
-            permanentDialog = { dismiss -> DeleteRecordingDialog(
+            permanentDialog = { dismiss, confirmed -> DeleteRecordingDialog(
             name = label,
             title = stringResource(R.string.transcript_delete_confirm_title),
             // Two sentences, because the two cases are not the same act. With the recording still
@@ -2671,15 +2696,15 @@ fun HomeScreen(
             // gone — every finished "Transcribe only" import, and any transcript that outlived its
             // recording — the words ARE the item, and the reassuring half of the usual sentence
             // would be a lie told to somebody about to lose the only record of a conversation.
-            message = when (
-                LibraryRowActions.forTranscript(TranscriptState.DONE, hasAudio = row != null).delete
-            ) {
-                LibraryRowActions.DeleteMeaning.TranscriptAndNothingLeft ->
-                    stringResource(R.string.transcript_delete_confirm_message_text_only, label)
-
-                else -> stringResource(R.string.transcript_delete_confirm_message, label)
+            message = if (isOnlyRecord) {
+                stringResource(R.string.transcript_delete_confirm_message_text_only, label)
+            } else {
+                stringResource(R.string.transcript_delete_confirm_message, label)
             } + redoNote,
-            onConfirm = { deleteTranscript(com.baba.callvault.data.trash.DeleteChoice.PERMANENT) },
+            onConfirm = {
+                confirmed()
+                deleteTranscript(com.baba.callvault.data.trash.DeleteChoice.PERMANENT)
+            },
             onDismiss = dismiss,
         ) },
         )
@@ -2688,7 +2713,7 @@ fun HomeScreen(
     deleteSummaryFor?.let { displayName ->
         val label = libraryTitleOf(displayName)
         val deleteSummary = { choice: com.baba.callvault.data.trash.DeleteChoice ->
-            LibraryTextDeleter.delete(context, listOf(displayName), LibraryRowActions.Page.Summaries, choice)
+            TextTrashUndo.started(choice, LibraryTextDeleter.delete(context, listOf(displayName), LibraryRowActions.Page.Summaries, choice))
             deleteSummaryFor = null
         }
         // #539 (T2): the trash first; today's dialog when the trash is off or "Always delete permanently".
@@ -2699,7 +2724,7 @@ fun HomeScreen(
             onTrash = { deleteSummary(com.baba.callvault.data.trash.DeleteChoice.TRASH) },
             onPermanent = { deleteSummary(com.baba.callvault.data.trash.DeleteChoice.PERMANENT); true },
             onDismiss = { deleteSummaryFor = null },
-            permanentDialog = { dismiss -> DeleteRecordingDialog(
+            permanentDialog = { dismiss, confirmed -> DeleteRecordingDialog(
             name = label,
             title = stringResource(R.string.library_summary_delete_confirm_title),
             // Says what survives, which here is everything else: the transcript the summary was
@@ -2707,7 +2732,10 @@ fun HomeScreen(
             // the row's own reading view. Nothing about this delete is irreversible, and a
             // confirmation that implied otherwise would teach the user to distrust the ones that are.
             message = stringResource(R.string.library_summary_delete_confirm_message, label),
-            onConfirm = { deleteSummary(com.baba.callvault.data.trash.DeleteChoice.PERMANENT) },
+            onConfirm = {
+                confirmed()
+                deleteSummary(com.baba.callvault.data.trash.DeleteChoice.PERMANENT)
+            },
             onDismiss = dismiss,
         ) },
         )
@@ -2720,12 +2748,17 @@ fun HomeScreen(
         } else {
             LibraryRowActions.Page.Transcripts
         }
+        // Counted here, against the catalog the page itself was drawn from, so the warning is about the rows actually picked
+        // rather than about the page in general. Zero for Summaries by construction: deleting a summary never touches audio.
+        val textOnlyCount = if (page == LibraryRowActions.Page.Summaries) 0 else picked.count { name ->
+            libraryRecordings.none { it.displayName == name }
+        }
         val deleteTexts = { choice: com.baba.callvault.data.trash.DeleteChoice ->
             // One at a time, in the order they were listed; each row its own transaction, on the process-level writer so
             // leaving the screen cannot stop the batch halfway (G11-A2). The TEXT only, never RecordingCatalog.removeName,
             // which would take the recording's note, tags and stars with it — from a page about words. The selection
             // is cleared by the result, after the commit, and keeps any row that could not be deleted (§2.3).
-            LibraryTextDeleter.delete(context, picked, page, choice)
+            TextTrashUndo.started(choice, LibraryTextDeleter.delete(context, picked, page, choice))
             showLibraryBulkDelete = false
         }
         // #539 (T3): the trash first; today's dialog when the trash is off or "Always delete permanently".
@@ -2738,21 +2771,26 @@ fun HomeScreen(
             message = "",
             count = picked.size,
             onTrash = { deleteTexts(com.baba.callvault.data.trash.DeleteChoice.TRASH) },
-            onPermanent = { deleteTexts(com.baba.callvault.data.trash.DeleteChoice.PERMANENT); true },
+            // Some picked rows are the only record of their call: today's dialog says how many before anything goes (review M1).
+            onPermanent = {
+                if (textOnlyCount > 0) {
+                    false
+                } else {
+                    deleteTexts(com.baba.callvault.data.trash.DeleteChoice.PERMANENT)
+                    true
+                }
+            },
             // Cancel keeps the selection: somebody who thought better of a delete has not thought
             // better of the forty rows they spent a minute picking.
             onDismiss = { showLibraryBulkDelete = false },
-            permanentDialog = { dismiss -> LibraryBulkDeleteDialog(
+            permanentDialog = { dismiss, confirmed -> LibraryBulkDeleteDialog(
             page = page,
             count = picked.size,
-            // Counted here, against the catalog the page itself was drawn from, so the warning is
-            // about the rows actually picked rather than about the page in general. Zero for
-            // Summaries by construction: deleting a summary never touches audio, so whether the
-            // audio is there is not part of what is being agreed to.
-            textOnlyCount = if (page == LibraryRowActions.Page.Summaries) 0 else picked.count { name ->
-                libraryRecordings.none { it.displayName == name }
+            textOnlyCount = textOnlyCount,
+            onConfirm = {
+                confirmed()
+                deleteTexts(com.baba.callvault.data.trash.DeleteChoice.PERMANENT)
             },
-            onConfirm = { deleteTexts(com.baba.callvault.data.trash.DeleteChoice.PERMANENT) },
             onDismiss = dismiss,
         ) },
         )

@@ -1357,7 +1357,23 @@
         <item quantity="one">Delete %1$d item permanently?</item>
         <item quantity="other">Delete %1$d items permanently?</item>
     </plurals>
-    <string name="trash_delete_forever_confirm_message">It is deleted for good, with its transcript, summary and notes. This cannot be undone.</string>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">It is deleted for good, with its transcript, summary and notes. This cannot be undone.</item>
+        <item quantity="other">They are deleted for good, with their transcripts, summaries and notes. This cannot be undone.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">It is deleted for good. This cannot be undone.</item>
+        <item quantity="other">They are deleted for good. This cannot be undone.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d item (%2$s on this phone) will be deleted for good. This cannot be undone.</item>
+        <item quantity="other">%1$d items (%2$s on this phone) will be deleted for good. This cannot be undone.</item>
+    </plurals>
+    <string name="trash_load_failed">The trash could not be read. Try again later.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d item moved to trash</item>
+        <item quantity="other">%1$d items moved to trash</item>
+    </plurals>
     <plurals name="trash_restored">
         <item quantity="one">%1$d restored</item>
         <item quantity="other">%1$d restored</item>

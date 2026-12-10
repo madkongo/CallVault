@@ -129,7 +129,7 @@ class TrashUiTest {
 
     @Test
     fun `restore results are told in words, restored ones counted, each problem once`() {
-        val k = { n: String -> TrashKey(n, TrashKind.RECORDING) }
+        val k = { n: String -> TrashKey(n, TrashKind.RECORDING, 0L) }
         val notices = TrashUi.restoreNotices(
             mapOf(
                 k("a") to RestoreResult.Restored(),
@@ -154,10 +154,10 @@ class TrashUiTest {
 
     @Test
     fun `an empty is told as what went and what was kept, and a lost-folder delete says the file stays there`() {
-        val a = TrashKey("a", TrashKind.RECORDING)
-        val b = TrashKey("b", TrashKind.RECORDING)
-        val c = TrashKey("c", TrashKind.RECORDING)
-        val d = TrashKey("d", TrashKind.RECORDING)
+        val a = TrashKey("a", TrashKind.RECORDING, 0L)
+        val b = TrashKey("b", TrashKind.RECORDING, 0L)
+        val c = TrashKey("c", TrashKind.RECORDING, 0L)
+        val d = TrashKey("d", TrashKind.RECORDING, 0L)
         val outcome = EmptyOutcome(
             emptied = listOf(a, b),
             kept = mapOf(c to KeptReason.DRIVE_CHANGED, d to KeptReason.UNKNOWN),
@@ -170,7 +170,7 @@ class TrashUiTest {
 
     @Test
     fun `a frozen or failed keep is never told as deleted`() {
-        val a = TrashKey("a", TrashKind.RECORDING)
+        val a = TrashKey("a", TrashKind.RECORDING, 0L)
         assertEquals(listOf(Notice(Note.KEPT_BUSY, 1)), TrashUi.emptyNotices(EmptyOutcome(emptyList(), mapOf(a to KeptReason.FROZEN)), emptySet()))
         assertEquals(listOf(Notice(Note.KEPT_FAILED, 1)), TrashUi.emptyNotices(EmptyOutcome(emptyList(), mapOf(a to KeptReason.FAILED)), emptySet()))
     }

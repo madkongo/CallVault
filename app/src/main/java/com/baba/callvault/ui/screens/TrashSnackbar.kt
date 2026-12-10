@@ -20,8 +20,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.content.Context
+import android.widget.Toast
 import com.baba.callvault.R
+import com.baba.callvault.data.transcripts.LibraryTextDeleter
+import com.baba.callvault.data.trash.DeleteChoice
+import com.baba.callvault.data.trash.RecordingTrash
 import com.baba.callvault.ui.viewmodels.HomeViewModel
+import com.baba.callvault.utils.AppLogger
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * "Moved to trash · Undo" (#539 part C, design §1.3 step 2) after a trash from Home. One snackbar per batch ("12 calls moved to
@@ -33,6 +50,16 @@ fun TrashUndoSnackbar(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
     val host = remember { SnackbarHostState() }
     val snack by viewModel.trashSnack.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val textOffer by TextTrashUndo.offers.collectAsStateWithLifecycle()
+    LaunchedEffect(textOffer) {
+        val offer = textOffer ?: return@LaunchedEffect
+        val n = offer.result.deleted.size
+        val message = if (n == 1) context.getString(R.string.trash_snack_moved_one)
+            else context.resources.getQuantityString(R.plurals.trash_snack_moved_texts, n, n)
+        val result = host.showSnackbar(message, actionLabel = context.getString(R.string.trash_snack_undo), duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) TextTrashUndo.undo(context.applicationContext, offer)
+        TextTrashUndo.consumed(offer)
+    }
     LaunchedEffect(snack) {
         val shown = snack ?: return@LaunchedEffect
         if (shown.names.isEmpty()) {
@@ -50,4 +77,63 @@ fun TrashUndoSnackbar(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
         viewModel.dismissTrashSnack()
     }
     SnackbarHost(host, modifier.navigationBarsPadding())
+}
+
+/**
+ * "Moved to trash · Undo" for the text deletes (T1-T4, review M3). A text delete is asynchronous ([LibraryTextDeleter]): the
+ * caller registers its batch with [started]; the page's result handler passes the result to [finished], which offers the Undo.
+ * Undo restores exactly the entries that batch made ([TrashUi.textUndoKeys]: each name's newest entry of the page's kind since
+ * the batch started), never an older trash of the same text.
+ */
+object TextTrashUndo {
+    /** What a batch can be undone with. */
+    data class Offer(val result: LibraryTextDeleter.BatchResult, val since: Long)
+
+    /** A trash is stamped after the batch is registered; this slack only guards a clock step between the two. */
+    private const val CLOCK_SLACK_MS = 1_000L
+    private const val TAG = "CV:TrashUndo"
+
+    private val pending = ConcurrentHashMap<Long, Long>()
+    private val _offers = MutableStateFlow<Offer?>(null)
+    val offers: StateFlow<Offer?> = _offers.asStateFlow()
+
+    /** Process-level, so leaving the screen cannot stop a restore halfway (like the deleter's own writer). */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Registers batch [seq] when [choice] is a trash; returns [seq]. */
+    fun started(choice: DeleteChoice, seq: Long): Long {
+        if (choice == DeleteChoice.TRASH && seq > 0) pending[seq] = System.currentTimeMillis() - CLOCK_SLACK_MS
+        return seq
+    }
+
+    /** True when [result] is a registered text trash (then its Undo is offered when it moved anything). */
+    fun finished(result: LibraryTextDeleter.BatchResult): Boolean {
+        val since = pending.remove(result.seq) ?: return false
+        if (result.deleted.isNotEmpty()) _offers.value = Offer(result, since)
+        return true
+    }
+
+    fun consumed(offer: Offer) {
+        _offers.compareAndSet(offer, null)
+    }
+
+    fun undo(context: Context, offer: Offer) {
+        scope.launch {
+            val problems = try {
+                val trash = RecordingTrash.get(context)
+                val keys = TrashUi.textUndoKeys(offer.result, trash.observeEntries().first(), offer.since)
+                val outcome = trash.restore(keys)
+                val notices = TrashUi.restoreNotices(outcome.results).filter { it.note != TrashUi.Note.RESTORED }
+                if (keys.size < offer.result.deleted.size) notices + TrashUi.Notice(TrashUi.Note.NOT_IN_TRASH, 1) else notices
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.w(TAG, "Undo of a text trash failed: ${e.javaClass.simpleName}")
+                listOf(TrashUi.Notice(TrashUi.Note.ACTION_FAILED, 1))
+            }
+            if (problems.isEmpty()) return@launch
+            val text = problems.distinctBy { it.note }.joinToString("\n") { noticeText(context, it) }
+            withContext(Dispatchers.Main) { Toast.makeText(context, text, Toast.LENGTH_LONG).show() }
+        }
+    }
 }

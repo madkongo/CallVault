@@ -8,7 +8,11 @@
 
 package com.baba.callvault.ui.screens
 
+import com.baba.callvault.data.transcripts.LibraryRowActions
+import com.baba.callvault.data.transcripts.LibraryTextDeleter
 import com.baba.callvault.data.transcripts.db.TrashEntry
+import com.baba.callvault.data.transcripts.db.TrashKind
+import com.baba.callvault.data.trash.key
 import com.baba.callvault.data.transcripts.db.TrashState
 import com.baba.callvault.data.trash.DeleteChoice
 import com.baba.callvault.data.trash.DeleteDefault
@@ -167,4 +171,31 @@ object TrashUi {
     /** Each note once, in [Note] order, with how many times it came. */
     private fun counted(notes: List<Note>): List<Notice> =
         notes.groupingBy { it }.eachCount().toSortedMap().map { (note, n) -> Notice(note, n) }
+
+    /** Which words a delete-forever or empty confirm uses (review M7). */
+    enum class ForgetWords { WITH_TEXTS, PLAIN }
+
+    /**
+     * "…with its transcript, summary and notes" is true only of a recording; a transcript or summary entry goes alone. So the
+     * longer words are used only when every entry concerned is a recording, the plain ones otherwise.
+     */
+    fun forgetWords(kinds: Set<TrashKind>): ForgetWords =
+        if (kinds.isNotEmpty() && kinds.all { it == TrashKind.RECORDING }) ForgetWords.WITH_TEXTS else ForgetWords.PLAIN
+
+    /**
+     * The exact entries a text trash batch made, for its Undo: per name it deleted, the newest entry of the page's kind trashed
+     * at or after [since] (when the batch started). An older trash of the same text is never restored by this Undo.
+     */
+    fun textUndoKeys(result: LibraryTextDeleter.BatchResult, entries: List<TrashEntry>, since: Long): List<TrashKey> {
+        val kind = if (result.page == LibraryRowActions.Page.Summaries) TrashKind.SUMMARY else TrashKind.TRANSCRIPT
+        return result.deleted.mapNotNull { name ->
+            entries.filter { it.displayName == name && it.kind == kind && it.trashedAt >= since && it.state == TrashState.IN_TRASH }
+                .maxByOrNull { it.trashedAt }
+                ?.key()
+        }
+    }
+
+    /** "Remember my choice" is saved only once the act it was ticked for has happened (not when a follow-up step is cancelled). */
+    fun rememberToSave(choice: DeleteChoice, remember: Boolean, acted: Boolean): DeleteDefault? =
+        if (remember && acted) rememberedDefault(choice) else null
 }

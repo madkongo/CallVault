@@ -83,7 +83,8 @@ fun DeleteChoiceDialog(
     val red = LocalCvBrand.current.recording
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(imageVector = Icons.Filled.Delete, contentDescription = null) },
+        // Tinted on purpose: the M3 default for a dialog icon is the secondary role, which renders coral here and reads as danger.
+        icon = { Icon(imageVector = Icons.Filled.Delete, contentDescription = null, tint = teal) },
         title = { Text(text = title) },
         text = {
             // Scrolls at a large font scale instead of pushing the buttons off the screen.
@@ -160,7 +161,8 @@ fun MoveToTrashConfirmDialog(
     val teal = LocalCvBrand.current.accent
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(imageVector = Icons.Filled.Delete, contentDescription = null) },
+        // Tinted on purpose: the M3 default for a dialog icon is the secondary role, which renders coral here and reads as danger.
+        icon = { Icon(imageVector = Icons.Filled.Delete, contentDescription = null, tint = teal) },
         title = { Text(text = title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -25,6 +25,8 @@ import com.baba.callvault.data.trash.TrashKey
 import com.baba.callvault.data.trash.TrashSettings
 import com.baba.callvault.ui.screens.TrashUi
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.data.trash.key
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,6 +76,10 @@ class TrashViewModel(
         val busy: Boolean = false,
         val notices: List<TrashUi.Notice> = emptyList(),
         val keepConfirm: KeepConfirm? = null,
+        /** The first read of the trash has landed (so an empty list means an empty trash). */
+        val loaded: Boolean = false,
+        /** Reading the trash failed (a Room error): said on the screen instead of an empty list. */
+        val loadFailed: Boolean = false,
     )
 
     private val _state = MutableStateFlow(State(keepDays = settings.keepDays(), deleteDefault = settings.deleteDefault()))
@@ -81,13 +87,24 @@ class TrashViewModel(
 
     init {
         viewModelScope.launch {
-            trash.observeEntries().collect { list ->
-                // A key no longer in the trash has no row to mark.
-                val keys = list.map { TrashKey(it.displayName, it.kind) }.toSet()
-                _state.update { s -> s.copy(entries = list, kept = s.kept.filterKeys { it in keys }) }
-            }
+            trash.observeEntries()
+                .catch { e -> readFailed(e) }
+                .collect { list ->
+                    // A key no longer in the trash has no row to mark.
+                    val keys = list.map { it.key() }.toSet()
+                    _state.update { s -> s.copy(entries = list, kept = s.kept.filterKeys { it in keys }, loaded = true, loadFailed = false) }
+                }
         }
-        viewModelScope.launch { trash.observeTotals().collect { t -> _state.update { it.copy(totals = t) } } }
+        viewModelScope.launch {
+            trash.observeTotals().catch { e -> readFailed(e) }.collect { t -> _state.update { it.copy(totals = t) } }
+        }
+    }
+
+    /** A Room error while reading the trash (a damaged or locked database): said on the screen, never a crash (review M2). */
+    private fun readFailed(e: Throwable) {
+        if (e is CancellationException) throw e
+        AppLogger.w(TAG, "Could not read the trash: ${e.javaClass.simpleName}")
+        _state.update { it.copy(loaded = true, loadFailed = true) }
     }
 
     /** Settings may have changed elsewhere (an import, the other screen): re-read both. */

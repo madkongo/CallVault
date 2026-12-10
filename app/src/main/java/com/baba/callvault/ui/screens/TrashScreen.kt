@@ -72,6 +72,7 @@ import com.baba.callvault.data.transcripts.db.TrashTotals
 import com.baba.callvault.data.trash.DeleteDefault
 import com.baba.callvault.data.trash.TrashKey
 import com.baba.callvault.data.trash.TrashSettings
+import com.baba.callvault.data.trash.key
 import com.baba.callvault.ui.common.BidiText
 import com.baba.callvault.ui.common.CvScaffold
 import com.baba.callvault.ui.common.M3DropdownField
@@ -104,7 +105,7 @@ fun TrashScreen(onBack: () -> Unit) {
 
     // A selected entry that has left the trash (restored, emptied by the timer) is no longer selected.
     LaunchedEffect(state.entries) {
-        val liveKeys = state.entries.map { TrashKey(it.displayName, it.kind) }.toSet()
+        val liveKeys = state.entries.map { it.key() }.toSet()
         val kept = selection.filter { code -> decodeKey(code)?.let { it in liveKeys } == true }
         if (kept.size != selection.size) selection = kept
     }
@@ -128,8 +129,8 @@ fun TrashScreen(onBack: () -> Unit) {
             onBack = if (selection.isEmpty()) onBack else ({ selection = emptyList() }),
             actions = {
                 if (selection.isNotEmpty()) {
-                    val restorable = state.entries.filter { TrashKey(it.displayName, it.kind) in selected }
-                        .all { TrashUi.canRestore(TrashUi.rowState(it, state.kept[TrashKey(it.displayName, it.kind)])) }
+                    val restorable = state.entries.filter { it.key() in selected }
+                        .all { TrashUi.canRestore(TrashUi.rowState(it, state.kept[it.key()])) }
                     IconButton(enabled = !state.busy && restorable, onClick = {
                         model.restore(selected.toList())
                         selection = emptyList()
@@ -148,10 +149,13 @@ fun TrashScreen(onBack: () -> Unit) {
                 }
             },
         ) { padding ->
-            if (state.entries.isEmpty()) {
+            if (!state.loaded) {
+                // Nothing said until the first read lands: "Nothing in the trash." flashing over a full trash would be a lie.
+                Box(Modifier.fillMaxSize().padding(padding))
+            } else if (state.entries.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                     Text(
-                        stringResource(R.string.trash_empty_state),
+                        stringResource(if (state.loadFailed) R.string.trash_load_failed else R.string.trash_empty_state),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -177,7 +181,10 @@ fun TrashScreen(onBack: () -> Unit) {
         val keys = codes.mapNotNull(::decodeKey)
         DangerConfirm(
             title = pluralStringResource(R.plurals.trash_delete_forever_confirm_title, keys.size, keys.size),
-            message = stringResource(R.string.trash_delete_forever_confirm_message),
+            message = forgetMessage(
+                keys.map { it.kind }.toSet(), keys.size,
+                R.plurals.trash_delete_forever_confirm_message, R.plurals.trash_delete_forever_confirm_message_plain,
+            ),
             confirm = stringResource(R.string.trash_row_delete_forever),
             onConfirm = {
                 confirmDelete = null
@@ -191,7 +198,12 @@ fun TrashScreen(onBack: () -> Unit) {
         DangerConfirm(
             title = stringResource(R.string.trash_empty_confirm_title),
             message = pluralStringResource(
-                R.plurals.trash_empty_confirm_message, state.totals.count, state.totals.count,
+                if (TrashUi.forgetWords(state.entries.map { it.kind }.toSet()) == TrashUi.ForgetWords.WITH_TEXTS) {
+                    R.plurals.trash_empty_confirm_message
+                } else {
+                    R.plurals.trash_empty_confirm_message_plain
+                },
+                state.totals.count, state.totals.count,
                 Formatter.formatShortFileSize(context, state.totals.bytes),
             ),
             confirm = stringResource(R.string.trash_empty_action),
@@ -230,8 +242,9 @@ private fun TrashList(
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
                 )
             }
-            items(group.entries, key = { "${it.kind.key}/${it.displayName}" }) { entry ->
-                val key = TrashKey(entry.displayName, entry.kind)
+            // One call can have two entries of one kind (trashed, made again, trashed again): each its own row, by its full key.
+            items(group.entries, key = { encodeKey(it.key()) }) { entry ->
+                val key = entry.key()
                 TrashRow(
                     entry = entry,
                     rowState = TrashUi.rowState(entry, state.kept[key]),
@@ -493,12 +506,18 @@ internal fun noticeText(context: android.content.Context, notice: TrashUi.Notice
     }
 }
 
-/** A selection survives rotation as plain strings: `<kind key>/<name>` (the kind key has no slash). */
-private fun encodeKey(key: TrashKey): String = "${key.kind.key}/${key.displayName}"
+/** A selection survives rotation as plain strings: `<kind key>/<trashedAt>/<name>` (neither the kind key nor the number has a slash). */
+private fun encodeKey(key: TrashKey): String = "${key.kind.key}/${key.trashedAt}/${key.displayName}"
 
 private fun decodeKey(code: String): TrashKey? {
-    val slash = code.indexOf('/')
-    if (slash <= 0) return null
-    val kind = TrashKind.entries.firstOrNull { it.key == code.substring(0, slash) } ?: return null
-    return TrashKey(code.substring(slash + 1), kind)
+    val parts = code.split('/', limit = 3)
+    if (parts.size != 3) return null
+    val kind = TrashKind.entries.firstOrNull { it.key == parts[0] } ?: return null
+    val trashedAt = parts[1].toLongOrNull() ?: return null
+    return TrashKey(parts[2], kind, trashedAt)
 }
+
+/** The delete-forever words: "with its transcript, summary and notes" only when every entry is a recording (review M7). */
+@Composable
+private fun forgetMessage(kinds: Set<TrashKind>, count: Int, withTexts: Int, plain: Int): String =
+    pluralStringResource(if (TrashUi.forgetWords(kinds) == TrashUi.ForgetWords.WITH_TEXTS) withTexts else plain, count)

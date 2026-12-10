@@ -16,6 +16,7 @@ import com.baba.callvault.data.trash.KeptReason
 import com.baba.callvault.data.trash.RestoreOutcome
 import com.baba.callvault.data.trash.RestoreResult
 import com.baba.callvault.data.trash.TrashKey
+import com.baba.callvault.data.trash.key
 import com.baba.callvault.data.trash.TrashSettings
 import com.baba.callvault.ui.screens.TrashUi.Note
 import com.baba.callvault.ui.screens.TrashUi.Notice
@@ -44,8 +45,8 @@ class TrashViewModelTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val now = 100 * DAY
-    private val a = TrashKey("a", TrashKind.RECORDING)
-    private val b = TrashKey("b", TrashKind.RECORDING)
+    private val a = TrashKey("a", TrashKind.RECORDING, now - 25 * DAY)
+    private val b = TrashKey("b", TrashKind.RECORDING, now - DAY)
     private lateinit var trash: FakeRecordingTrash
     private lateinit var settings: FakeTrashSettings
     private var shortenedRuns = 0
@@ -190,5 +191,30 @@ class TrashViewModelTest {
         vm.setDeleteDefault(com.baba.callvault.data.trash.DeleteDefault.PERMANENT)
         assertEquals(com.baba.callvault.data.trash.DeleteDefault.PERMANENT, settings.default)
         assertEquals(com.baba.callvault.data.trash.DeleteDefault.PERMANENT, vm.state.value.deleteDefault)
+    }
+
+    @Test
+    fun `a database error while reading the trash is told on the screen and never crashes`() {
+        trash.throwOnObserve = android.database.sqlite.SQLiteException("locked")
+        val vm = model()
+        assertTrue(vm.state.value.loadFailed)
+    }
+
+    @Test
+    fun `the screen is not loaded until the first read lands`() {
+        val vm = model()
+        assertTrue(vm.state.value.loaded)
+        assertFalse(vm.state.value.loadFailed)
+    }
+
+    @Test
+    fun `two trashes of one call and kind are both listed, and a restore acts on the exact one`() {
+        val older = entry("x", now - 10 * DAY, kind = TrashKind.TRANSCRIPT)
+        val newer = entry("x", now - DAY, kind = TrashKind.TRANSCRIPT)
+        trash.entries.value = listOf(older, newer)
+        val vm = model()
+        assertEquals(2, vm.state.value.entries.size)
+        vm.restore(listOf(newer.key()))
+        assertEquals(listOf(listOf(TrashKey("x", TrashKind.TRANSCRIPT, now - DAY))), trash.restored)
     }
 }

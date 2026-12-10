@@ -59,6 +59,8 @@ class FakeRecordingTrash(initial: List<TrashEntry> = emptyList()) : RecordingTra
     var deleteAnswer: (List<TrashKey>) -> EmptyOutcome = { EmptyOutcome(it, emptyMap()) }
     var emptyAllAnswer: () -> EmptyOutcome = { EmptyOutcome.NOTHING }
     var throwOnAct: Throwable? = null
+    /** A Room error from the observing queries (a damaged or locked database). */
+    var throwOnObserve: Throwable? = null
     val restored = mutableListOf<List<TrashKey>>()
     val deletedForever = mutableListOf<List<TrashKey>>()
     var emptyAllCalls = 0
@@ -74,8 +76,10 @@ class FakeRecordingTrash(initial: List<TrashEntry> = emptyList()) : RecordingTra
     override suspend fun emptyExpired(now: Long) = EmptyOutcome.NOTHING
     override suspend fun freeSpaceForRecording(needBytes: Long) = FreeSpaceOutcome(0, emptyList(), true)
     override suspend fun drain() = 0
-    override fun observeEntries(): Flow<List<TrashEntry>> = entries
-    override fun observeTotals(): Flow<TrashTotals> = entries.map { l -> TrashTotals(l.size, l.sumOf { it.bytes }) }
+    override fun observeEntries(): Flow<List<TrashEntry>> =
+        throwOnObserve?.let { e -> kotlinx.coroutines.flow.flow { throw e } } ?: entries
+    override fun observeTotals(): Flow<TrashTotals> =
+        throwOnObserve?.let { e -> kotlinx.coroutines.flow.flow { throw e } } ?: entries.map { l -> TrashTotals(l.size, l.sumOf { it.bytes }) }
     override suspend fun dueIfKeepDays(newKeepDays: Int, now: Long): List<TrashEntry> {
         dueAsked += newKeepDays
         if (newKeepDays <= TrashSettings.KEEP_OFF) return emptyList()

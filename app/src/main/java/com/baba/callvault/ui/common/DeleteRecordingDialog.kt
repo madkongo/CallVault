@@ -99,10 +99,15 @@ fun DeleteCopiesDialog(
     item: RecordingItem,
     name: String,
     onConfirm: (DeleteAction) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /**
+     * Where the pin starts: null opens it on [item] now. The trash dialog (#539) passes the pin it opened with, settled against the
+     * live row, so a copy set that changed while the user was choosing asks again with nothing selected (G11-A H2).
+     */
+    initial: DeleteDialogState? = null,
 ) {
     var saved by rememberSaveable(item.displayName, stateSaver = DeleteDialogStateSaver) {
-        mutableStateOf(DeleteDialogState.opened(item))
+        mutableStateOf(initial ?: DeleteDialogState.opened(item))
     }
     val state = DeleteDialogState.settle(saved, item)
     if (state != saved) SideEffect { saved = state }
@@ -217,7 +222,8 @@ fun TrashAwareDelete(
     count: Int,
     onTrash: () -> Unit,
     onPermanent: () -> Boolean,
-    permanentDialog: @Composable (onDismiss: () -> Unit) -> Unit,
+    /** Today's dialog. It calls `onConfirmed` when its own confirm is pressed, before acting (so "Remember my choice" is kept). */
+    permanentDialog: @Composable (onDismiss: () -> Unit, onConfirmed: () -> Unit) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -226,8 +232,14 @@ fun TrashAwareDelete(
     val mode = rememberSaveable { TrashUi.dialogMode(settings) }
     val keepDays = remember { settings.keepDays() }
     var permanentStep by rememberSaveable { mutableStateOf(false) }
+    // "Remember my choice" ticked for a "Delete permanently" that still has a step to go: saved only if that step is confirmed.
+    var pendingRemember by rememberSaveable { mutableStateOf(false) }
+    val save = { choice: DeleteChoice, rememberIt: Boolean, acted: Boolean ->
+        TrashUi.rememberToSave(choice, rememberIt, acted)?.let(settings::setDeleteDefault)
+        Unit
+    }
     if (permanentStep || mode == TrashUi.DialogMode.PERMANENT) {
-        permanentDialog(onDismiss)
+        permanentDialog(onDismiss) { save(DeleteChoice.PERMANENT, pendingRemember, true) }
         return
     }
     when (mode) {
@@ -244,10 +256,18 @@ fun TrashAwareDelete(
             count = count,
             keepDays = keepDays,
             onConfirm = { choice, rememberIt ->
-                if (rememberIt) settings.setDeleteDefault(TrashUi.rememberedDefault(choice))
                 when (choice) {
-                    DeleteChoice.TRASH -> onTrash()
-                    DeleteChoice.PERMANENT -> if (!onPermanent()) permanentStep = true
+                    DeleteChoice.TRASH -> {
+                        save(choice, rememberIt, true)
+                        onTrash()
+                    }
+                    DeleteChoice.PERMANENT -> if (onPermanent()) {
+                        save(choice, rememberIt, true)
+                    } else {
+                        // Today's dialog still has a question (which copies, a changed copy set, the only-record warning).
+                        pendingRemember = rememberIt
+                        permanentStep = true
+                    }
                 }
             },
             onDismiss = onDismiss,
@@ -286,7 +306,20 @@ fun TrashAwareDeleteCopies(
                 false
             }
         },
-        permanentDialog = { dismiss -> DeleteCopiesDialog(item = item, name = name, onConfirm = onPermanent, onDismiss = dismiss) },
+        permanentDialog = { dismiss, confirmed ->
+            DeleteCopiesDialog(
+                item = item,
+                name = name,
+                onConfirm = { action ->
+                    confirmed()
+                    onPermanent(action)
+                },
+                onDismiss = dismiss,
+                // The pin taken when the trash dialog opened, settled against the live row: a changed copy set re-asks with nothing
+                // selected and the "copies changed" line (G11-A H2), instead of a fresh "Both copies" pre-selected.
+                initial = DeleteDialogState.settle(opened, item),
+            )
+        },
         onDismiss = onDismiss,
     )
 }
