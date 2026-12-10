@@ -41,6 +41,8 @@ object ContactPhotos {
         val photo: Bitmap?,
         /** The contact's lookup URI, to open it; null when the number is in nobody's contacts. */
         val contactUri: Uri?,
+        /** False for an answer that must not be remembered (the photo could not be decoded): the next look asks again. */
+        internal val keep: Boolean = true,
     )
 
     private const val TAG = "CV:ContactPhotos"
@@ -92,21 +94,34 @@ object ContactPhotos {
         }
     }
 
-    /** The cached answer, or null when this number has not been looked up yet. Cheap; any thread. */
-    fun peek(number: String): Info? {
-        dropIfContactsChanged()
-        return cache.get(number)
+    private const val NAME_KEY_PREFIX = "name:"
+
+    /**
+     * The cache key for a recording: its number, else its contact name. A saved contact's recording is often named
+     * by the contact alone ("{date}_in_{name}"), with no number in it, so looking photos up only by number showed
+     * the initial on every such card (2.5.2, proven on the OP12: almost every recording name had no number).
+     */
+    fun keyOf(number: String?, contactName: String?): String? = when {
+        !number.isNullOrBlank() -> number
+        !contactName.isNullOrBlank() -> NAME_KEY_PREFIX + contactName
+        else -> null
     }
 
-    /** Looks [number] up (off the main thread) unless it is cached. Never throws. */
-    suspend fun load(context: Context, number: String): Info {
+    /** The cached answer, or null when this key ([keyOf]) has not been looked up yet. Cheap; any thread. */
+    fun peek(key: String): Info? {
         dropIfContactsChanged()
-        cache.get(number)?.let { return it }
+        return cache.get(key)
+    }
+
+    /** Looks the key ([keyOf]) up (off the main thread) unless it is cached. Never throws. */
+    suspend fun load(context: Context, key: String): Info {
+        dropIfContactsChanged()
+        cache.get(key)?.let { return it }
         val app = context.applicationContext
         if (!PermissionChecks.hasContactsPermission(app)) return NO_CONTACT
         ContactsChanges.ensureRegistered(app)
         return gate.withPermit {
-            withContext(Dispatchers.IO) { resolve(number) { query(app, number) } }
+            withContext(Dispatchers.IO) { resolve(key) { query(app, key) } }
         }
     }
 
@@ -119,35 +134,62 @@ object ContactPhotos {
         val version = ContactsChanges.version.value
         val found = lookup() ?: return NO_CONTACT
         // A contact change while the query ran makes this answer possibly stale: use it, do not keep it.
-        if (version == ContactsChanges.version.value) cache.put(number, found)
+        if (found.keep && version == ContactsChanges.version.value) cache.put(number, found)
         return found
     }
 
     internal fun clearForTest() = cache.evictAll()
 
-    private fun query(context: Context, number: String): Info? = try {
-        val uri = Uri.withAppendedPath(
-            ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)
-        )
+    private fun query(context: Context, key: String): Info? = try {
+        val row = if (key.startsWith(NAME_KEY_PREFIX)) {
+            byName(context, key.removePrefix(NAME_KEY_PREFIX))
+        } else {
+            byNumber(context, key)
+        }
+        row?.let { toInfo(context, it) } ?: NO_CONTACT
+    } catch (e: Exception) {
+        // Not remembered (see [resolve]); the next look at this row asks again.
+        AppLogger.w(TAG, "Contact photo lookup failed; not remembered: ${e.javaClass.name}")
+        null
+    }
+
+    private class Row(val id: Long, val lookupKey: String?, val thumbnailUri: String?)
+
+    private fun byNumber(context: Context, number: String): Row? {
+        val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
         val projection = arrayOf(
             ContactsContract.PhoneLookup._ID,
             ContactsContract.PhoneLookup.LOOKUP_KEY,
             ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI,
         )
-        context.contentResolver.query(uri, projection, null, null, null)?.use { c ->
-            if (!c.moveToFirst()) return@use NO_CONTACT
-            val id = c.getLong(0)
-            val key = c.getString(1)
-            val thumb = c.getString(2)
-            val contactUri = if (key != null) ContactsContract.Contacts.getLookupUri(id, key) else null
-            val bitmap = thumb?.let {
-                context.contentResolver.openInputStream(Uri.parse(it))?.use { s -> BitmapFactory.decodeStream(s) }
-            }
-            Info(bitmap, contactUri)
-        } ?: NO_CONTACT
-    } catch (e: Exception) {
-        // Not remembered (see [resolve]); the next look at this row asks again.
-        AppLogger.w(TAG, "Contact photo lookup failed; not remembered: ${e.message}")
-        null
+        return context.contentResolver.query(uri, projection, null, null, null)?.use { c ->
+            if (c.moveToFirst()) Row(c.getLong(0), c.getString(1), c.getString(2)) else null
+        }
+    }
+
+    /** The one contact whose display name is exactly [name]; none when no contact or several share it. */
+    private fun byName(context: Context, name: String): Row? {
+        val projection = arrayOf(
+            ContactsContract.Contacts._ID,
+            ContactsContract.Contacts.LOOKUP_KEY,
+            ContactsContract.Contacts.PHOTO_THUMBNAIL_URI,
+        )
+        return context.contentResolver.query(
+            ContactsContract.Contacts.CONTENT_URI, projection,
+            "${ContactsContract.Contacts.DISPLAY_NAME} = ?", arrayOf(name), null
+        )?.use { c ->
+            if (c.count != 1 || !c.moveToFirst()) null else Row(c.getLong(0), c.getString(1), c.getString(2))
+        }
+    }
+
+    private fun toInfo(context: Context, row: Row): Info {
+        val contactUri = row.lookupKey?.let { ContactsContract.Contacts.getLookupUri(row.id, it) }
+        val source = ContactPhotoBytes.ResolverSource(context.contentResolver)
+        val bytes = ContactPhotoBytes.read(source, row.thumbnailUri, row.id) { AppLogger.w(TAG, it) }
+            ?: return Info(null, contactUri, keep = row.thumbnailUri == null)
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        if (bitmap == null) AppLogger.w(TAG, "Contact photo could not be decoded (${bytes.size} bytes); not remembered")
+        // A photo that is there but could not be read or decoded is not remembered as "no photo".
+        return Info(bitmap, contactUri, keep = bitmap != null)
     }
 }

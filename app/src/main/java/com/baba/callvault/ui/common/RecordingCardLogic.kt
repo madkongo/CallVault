@@ -91,9 +91,10 @@ object RecordingCardLogic {
         NOTHING,
     }
 
-    fun photoTap(selectionMode: Boolean, number: String?, contactKnown: Boolean): PhotoTap = when {
+    fun photoTap(selectionMode: Boolean, number: String?, contactKnown: Boolean, hasContactUri: Boolean = false): PhotoTap = when {
         selectionMode -> PhotoTap.TOGGLE_SELECTION
-        number.isNullOrBlank() -> PhotoTap.NOTHING
+        // A recording named by the contact alone has no number, but a contact found by name still opens.
+        number.isNullOrBlank() -> if (hasContactUri) PhotoTap.OPEN_CONTACT else PhotoTap.NOTHING
         contactKnown -> PhotoTap.OPEN_CONTACT
         else -> PhotoTap.ADD_CONTACT
     }
