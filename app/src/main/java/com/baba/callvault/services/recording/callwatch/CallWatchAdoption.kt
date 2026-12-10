@@ -18,7 +18,6 @@ import com.baba.callvault.data.recordings.RecordingDirection
 import com.baba.callvault.data.recordings.RecordingMetadata
 import com.baba.callvault.integrations.scrcpy.AudioSettingResolver
 import com.baba.callvault.server.IRecorderService
-import com.baba.callvault.server.callwatch.CallWatchSessions
 import com.baba.callvault.server.callwatch.CallWatchWire
 import com.baba.callvault.services.boot.BootUnlockJudge
 import com.baba.callvault.services.boot.CallVerdict
@@ -37,23 +36,49 @@ import java.io.File
 import java.util.Date
 
 /**
- * Adoption of the recorder's ENDED watch recordings (design 2026-12-10 §5.7): find → adopt → judge → publish | delete | hold, one
- * serialised run, idempotent per session id. A live session (RECORDING or ENDING) is left for the next run. Kept recordings go into
- * waiting storage, which saves them into the recording folder and the library (the proven path of a call whose folder failed); deleted
- * ones never leave the app; held ones wait in `files/callwatch/held/` until they can be judged. Blocking: call off the main thread.
+ * Adoption of the call watch's recordings (design 2026-12-10 §5.7): judge, then publish | delete | hold, one serialised run, idempotent
+ * per recording. Kept recordings go into waiting storage, which saves them into the recording folder and the library (the proven path of a
+ * call whose folder failed); deleted ones never leave the app; held ones wait in `files/callwatch/held/` until they can be judged.
+ * Blocking: call off the main thread.
+ *
+ * No watch recording is ever lost (review H6 + sf HIGHs). One pass, in this order:
+ * 1. every ENDED spare the recorder holds is adopted, acted on, and only THEN confirmed (`discardWatchSession`), so a death or a failure
+ *    in between leaves it with the recorder for the next pass; one already acted on (its audio gone from the spare folder) is only confirmed;
+ * 2. every spare on disk with audio that the recorder does not hold (a reboot, an update, a recorder death) is rescued through the same
+ *    judge, unless it was written in the last [RESCUE_QUIET_MS] (another host's live capture); an unreachable recorder touches nothing;
+ * 3. every held call is judged again; the ones still held are counted in the always-on log and in the waiting-calls notice.
  */
 object CallWatchAdoption {
     private const val MATCH_MS = 60_000L
     private const val CALL_LOG_TIMEOUT_MS = 3_000L
     private const val MAX_ROWS = 20
 
+    /** A spare whose audio changed this recently may be a live capture of a host the app is not talking to: never rescued. */
+    const val RESCUE_QUIET_MS = 120_000L
+
+    /** Where an acted-on recording came from, for the log. */
+    enum class From { RECORDER, DISK, HELD }
+
+    /** The recorder's answer to a confirm or an adopt, as a closed word. */
+    enum class Answer { RELEASED, REFUSED_LIVE, REFUSED_UNKNOWN, REFUSED_DUP, REFUSED_OTHER, NO_CALL, OTHER }
+
     @Synchronized
     fun run(context: Context, svc: IRecorderService, gate: CallWatchGate = CallWatchGate.forService(context, svc)) {
-        val ended = try {
-            gate.ask(svc) { CallWatchSessions.parse(it.callWatchSession()) }.orEmpty().filter { it.state == CallWatchSessions.State.ENDED }
-        } catch (e: Exception) { return log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(e))) }
-        ended.forEach { s -> runCatching { adoptOne(context, svc, gate, s.id) }.onFailure { log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(it))) } }
+        // The recorder's own list is the source of truth for what it holds; unreadable (dead, older, refused) → nothing is touched.
+        val holds = try { gate.ask(svc) { CallWatchSpareList.parse(it.listSpares()) } } catch (e: Exception) {
+            return log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(e)))
+        } ?: return
+        holds.filterValues { it == "ENDED" }.keys.forEach { id ->
+            runCatching { adoptOne(context, svc, gate, id) }.onFailure { log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(it))) }
+        }
+        runCatching { rescueDisk(context, holds.keys) }.onFailure { log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(it))) }
+        runCatching { rejudgeHeld(context) }.onFailure { log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(it))) }
     }
+
+    /** Held calls waiting for a judgement, for the waiting-calls notice. */
+    fun heldCount(context: Context): Int = runCatching { CallWatchDisk.heldCount(heldDir(context)) }.getOrDefault(0)
+
+    fun heldDir(context: Context) = File(context.filesDir, "callwatch/held")
 
     private fun adoptOne(context: Context, svc: IRecorderService, gate: CallWatchGate, id: String) {
         val bundle: Bundle = gate.ask(svc) { it.adoptSession(id) } ?: return
@@ -61,22 +86,83 @@ object CallWatchAdoption {
         listOf(CallWatchWire.KEY_AUDIO, CallWatchWire.KEY_JOURNAL, CallWatchWire.KEY_FACTS_FD).forEach { k ->
             @Suppress("DEPRECATION") (bundle.getParcelable(k) as? ParcelFileDescriptor)?.let { runCatching { it.close() } }
         }
-        if (bundle.containsKey(CallWatchWire.KEY_REFUSED)) return
-        val facts = CallWatchAdoptPolicy.parseFacts(bundle.getString(CallWatchWire.KEY_FACTS)) ?: return
-        val incoming = facts["dir"]?.let { it == "in" }
-        val start = facts["start_wall"]?.toLongOrNull() ?: 0L
-        val row = findRow(context, start, incoming)
-        val decision = CallWatchAdoptPolicy.decide(facts, judge(context, row), nowSettings(context))
-        val dir = if (incoming == false) RecordingDirection.OUTGOING else RecordingDirection.INCOMING
-        when (decision.result) {
-            Result.DELETE -> deleteRecording(context, id)
-            Result.HOLD -> hold(context, id)
-            Result.PUBLISH -> publish(context, id, facts, start, dir, (row as? RowRead.Found)?.entry?.number)
+        bundle.getString(CallWatchWire.KEY_REFUSED)?.let { why ->
+            return log(context, SafeLine.of(CallWatchLines.CW_ADOPT_REFUSED, Arg.code(refusal(why))))
         }
-        log(context, SafeLine.of(CallWatchLines.CW_ADOPT, Arg.code(decision.result), Arg.code(decision.why), Arg.code(dir)))
+        val facts = CallWatchAdoptPolicy.parseFacts(bundle.getString(CallWatchWire.KEY_FACTS))
+            ?: return log(context, SafeLine.of(CallWatchLines.CW_ADOPT_UNREADABLE, Arg.code(From.RECORDER)))
+        val dir = CallWatchSpares.dir(context)
+        if (!File(dir, "$id.audio").exists()) {
+            // An earlier pass already published, held or deleted it and died before its confirm: confirm now, never act twice.
+            removeLeftovers(context, dir, id, From.RECORDER)
+            log(context, SafeLine.of(CallWatchLines.CW_ADOPT_GONE, Arg.code(confirm(svc, gate, id))))
+            return
+        }
+        act(context, dir, id, facts, From.RECORDER)
+        val answer = confirm(svc, gate, id)
+        if (answer != Answer.RELEASED) log(context, SafeLine.of(CallWatchLines.CW_ADOPT_UNCONFIRMED, Arg.code(answer)))
     }
 
-    /** Review C1: the user's settings now (master, phone calls, number rules), never only the recorder's armed policy. */
+    private fun confirm(svc: IRecorderService, gate: CallWatchGate, id: String): Answer = runCatching {
+        when (gate.ask(svc) { it.discardWatchSession(id) }) { null -> Answer.NO_CALL; CallWatchWire.RELEASED -> Answer.RELEASED; else -> Answer.OTHER }
+    }.getOrDefault(Answer.NO_CALL)
+
+    private fun refusal(why: String) = when (why) {
+        "live" -> Answer.REFUSED_LIVE; "unknown" -> Answer.REFUSED_UNKNOWN; "dup_failed" -> Answer.REFUSED_DUP; else -> Answer.REFUSED_OTHER
+    }
+
+    /** Step 2: spares with audio that no recorder holds and nobody writes. */
+    private fun rescueDisk(context: Context, heldByRecorder: Set<String>) {
+        val dir = CallWatchSpares.dir(context)
+        val now = System.currentTimeMillis()
+        CallWatchDisk.audioStems(dir).filter { it !in heldByRecorder }.forEach { stem ->
+            val audio = File(dir, "$stem.audio")
+            if (audio.length() <= 0L || now - audio.lastModified() < RESCUE_QUIET_MS) return@forEach
+            runCatching { act(context, dir, stem, factsOnDisk(context, dir, stem, From.DISK), From.DISK) }
+                .onFailure { log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(it))) }
+        }
+    }
+
+    /** Step 3: every held call is judged again; the ones still held are counted. */
+    private fun rejudgeHeld(context: Context) {
+        val dir = heldDir(context)
+        CallWatchDisk.audioStems(dir).forEach { stem ->
+            runCatching { act(context, dir, stem, factsOnDisk(context, dir, stem, From.HELD), From.HELD) }
+                .onFailure { log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(it))) }
+        }
+        val n = CallWatchDisk.heldCount(dir)
+        if (n > 0) log(context, SafeLine.of(CallWatchLines.CW_HELD, Arg.count(n)))
+    }
+
+    /**
+     * The facts file on disk. Unreadable or missing: the recording is still kept, judged as one that cannot be judged under a number rule
+     * (so it is held, never published unjudged), and the gap is logged.
+     */
+    private fun factsOnDisk(context: Context, dir: File, stem: String, from: From): Map<String, String> {
+        val f = File(dir, "$stem.facts")
+        val text = runCatching { f.readText().take(CallWatchDisk.MAX_FACTS) }.getOrNull()
+        return CallWatchAdoptPolicy.parseFacts(text?.lineSequence()?.firstOrNull()) ?: run {
+            log(context, SafeLine.of(CallWatchLines.CW_ADOPT_UNREADABLE, Arg.code(from)))
+            mapOf("id" to stem, "dir" to "unknown", "flags" to "rules_pending", "decision" to "none")
+        }
+    }
+
+    /** Judge, then publish | delete | hold one recording whose files are `<stem>.*` in [dir]. Throws when it could not do what it decided. */
+    private fun act(context: Context, dir: File, stem: String, facts: Map<String, String>, from: From) {
+        val incoming = when (facts["dir"]) { "in" -> true; "out" -> false; else -> null }
+        val start = facts["start_wall"]?.toLongOrNull()
+        val row = if (start == null) RowRead.Missing(Why.NO_ROW) else findRow(context, start, incoming)
+        val decision = CallWatchAdoptPolicy.decide(facts, judge(context, row), nowSettings(context))
+        val direction = if (incoming == false) RecordingDirection.OUTGOING else RecordingDirection.INCOMING
+        when (decision.result) {
+            Result.DELETE -> deleteRecording(context, dir, stem, from)
+            Result.HOLD -> if (dir != heldDir(context)) hold(context, dir, stem)
+            Result.PUBLISH -> publish(context, dir, stem, facts, start ?: File(dir, "$stem.audio").lastModified(), direction, (row as? RowRead.Found)?.entry?.number)
+        }
+        if (from == From.HELD && decision.result == Result.HOLD) return // still held: counted once per pass, not one line each
+        log(context, SafeLine.of(CallWatchLines.CW_ADOPT, Arg.code(decision.result), Arg.code(decision.why), Arg.code(direction), Arg.code(from)))
+    }
+
     private fun nowSettings(context: Context): CallWatchAdoptPolicy.Now {
         val p = CallWatchArming.policyFrom(AppPreferences(context))
         return CallWatchAdoptPolicy.Now(p.recordingOn, p.numberRuleIncoming, p.numberRuleOutgoing)
@@ -104,31 +190,63 @@ object CallWatchAdoption {
         }
     }
 
-    private fun publish(context: Context, id: String, facts: Map<String, String>, start: Long, dir: RecordingDirection, number: String?) {
+    private fun publish(context: Context, dir: File, stem: String, facts: Map<String, String>, start: Long, direction: RecordingDirection, number: String?) {
         val codec = AudioSettingResolver.codec(facts["codec"]).value
-        val name = RecordingFileNameFormatter.formatFileName(context, RecordingMetadata(rawPhoneNumber = number, direction = dir), codec, startedAt = Date(start))
-        val audio = File(CallWatchSpares.dir(context), "$id.audio")
-        WaitingRecordings.adopt(context, audio, name, codec.mimeType, WaitingRecordings.Kind.PHONE_CALL, finished = true, live = false, durable = true)
+        val name = RecordingFileNameFormatter.formatFileName(context, RecordingMetadata(rawPhoneNumber = number, direction = direction), codec, startedAt = Date(start))
+        WaitingRecordings.adopt(context, File(dir, "$stem.audio"), name, codec.mimeType, WaitingRecordings.Kind.PHONE_CALL, finished = true, live = false, durable = true)
             ?: throw IllegalStateException("waiting storage refused")
-        removeLeftovers(context, id)
+        removeLeftovers(context, dir, stem, From.DISK)
         WaitingRecordingsWorker.schedule(context)
     }
 
+    /**
+     * The journal and facts left after the audio moved (our own files, no recording). Kept while a distribution freeze holds (nothing is
+     * deleted on its own then); a part that could not be deleted is logged.
+     */
+    private fun removeLeftovers(context: Context, dir: File, stem: String, from: From) {
+        if (com.baba.callvault.data.settings.DistributionFreeze.active(AppPreferences(context))) return
+        val parts = CallWatchDisk.parts(dir, stem).drop(1)
+        parts.forEach { it.delete() }
+        val left = CallWatchDisk.remaining(parts)
+        if (left > 0) log(context, SafeLine.of(CallWatchLines.CW_DELETE_FAILED, Arg.count(left), Arg.code(from)))
+    }
+
     /** An excluded or skipped call is deleted, never published; while a distribution freeze holds, it is held instead (G09-A). */
-    private fun deleteRecording(context: Context, id: String) {
-        if (com.baba.callvault.data.settings.DistributionFreeze.active(AppPreferences(context))) return hold(context, id)
-        parts(context, id).forEach { it.delete() }
+    private fun deleteRecording(context: Context, dir: File, stem: String, from: From) {
+        if (com.baba.callvault.data.settings.DistributionFreeze.active(AppPreferences(context))) {
+            if (dir != heldDir(context)) hold(context, dir, stem)
+            return
+        }
+        // A part that could not be deleted stays on disk and is logged (privacy: an excluded call must not linger unseen); the next pass
+        // finds it again (a spare with audio is rescued, a held one re-judged) and deletes it then.
+        val parts = CallWatchDisk.parts(dir, stem)
+        parts.forEach { it.delete() }
+        val left = CallWatchDisk.remaining(parts)
+        if (left > 0) log(context, SafeLine.of(CallWatchLines.CW_DELETE_FAILED, Arg.count(left), Arg.code(from)))
     }
 
-    /** The spare's journal and facts after its audio moved into waiting storage: our own files, no recording. */
-    private fun removeLeftovers(context: Context, id: String) = parts(context, id).forEach { it.delete() }
-
-    private fun hold(context: Context, id: String) {
-        val held = File(context.filesDir, "callwatch/held").apply { mkdirs() }
-        parts(context, id).forEach { f -> if (java.nio.file.Files.exists(f.toPath()) && !f.renameTo(File(held, f.name))) throw IllegalStateException("hold move failed") }
+    private fun hold(context: Context, dir: File, stem: String) {
+        val parts = CallWatchDisk.parts(dir, stem).filter { java.nio.file.Files.exists(it.toPath()) }
+        if (!CallWatchDisk.moveInto(parts, heldDir(context))) throw IllegalStateException("hold move failed")
     }
-
-    private fun parts(context: Context, id: String) = listOf("audio", "journal", "facts").map { File(CallWatchSpares.dir(context), "$id.$it") }
 
     private fun log(context: Context, line: SafeLine) { runCatching { CallEndLog.record(context, line) } }
+}
+
+/** `listSpares()`'s answer (`v1;ids=<id>:<STATE>,...`): id → state; null when unreadable (another version, a refusal, malformed). */
+object CallWatchSpareList {
+    private val ID = Regex("[0-9a-f]{1,16}")
+    private val STATES = setOf("ARMED", "TAKEN", "LIVE", "ENDED")
+
+    fun parse(text: String?): Map<String, String>? {
+        if (text == null || !text.startsWith("v1;ids=")) return null
+        val body = text.removePrefix("v1;ids=")
+        if (body.isEmpty()) return emptyMap()
+        return runCatching {
+            body.split(',').associate { e ->
+                val (id, state) = e.split(':').also { require(it.size == 2 && ID.matches(it[0]) && it[1] in STATES) }
+                id to state
+            }
+        }.getOrNull()
+    }
 }

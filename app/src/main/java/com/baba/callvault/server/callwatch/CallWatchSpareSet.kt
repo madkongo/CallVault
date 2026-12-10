@@ -73,27 +73,44 @@ class CallWatchSpareSet(private val log: CallWatchLog) {
         }.onFailure { log.add("CW_FACTS write_failed=${it.javaClass.simpleName}") }
     }
 
-    /** §5.7 step 5: ENDED only. The bundle carries the facts line and dups of the three fds; the recorder then forgets the spare. */
+    /**
+     * §5.7 step 5: ENDED only. The bundle carries the facts line and dups of the three fds. The recorder KEEPS the spare (review H6): the
+     * app may die, or fail to judge or publish, after this; only its confirm ([release]) lets the recorder forget it. A repeat hands it again.
+     */
     @Synchronized
     fun adopt(id: String?, live: String?, discarded: Boolean): Bundle = Bundle().apply {
         val s = id?.let { all[it] }
         when {
             id != null && id == live -> { putString(CallWatchWire.KEY_REFUSED, "live"); log.add("CW_ADOPT refused=live") }
-            s == null || s.state != State.ENDED -> putString(CallWatchWire.KEY_REFUSED, "unknown")
+            s == null || s.state != State.ENDED -> { putString(CallWatchWire.KEY_REFUSED, "unknown"); log.add("CW_ADOPT refused=unknown") }
             else -> {
                 putString(CallWatchWire.KEY_FACTS, "v=1;" + s.known.entries.joinToString(";") { "${it.key}=${it.value}" } + if (discarded) ";discard=1" else "")
-                runCatching {
-                    putParcelable(CallWatchWire.KEY_AUDIO, s.audio.dup())
-                    putParcelable(CallWatchWire.KEY_JOURNAL, s.journal.dup())
-                    putParcelable(CallWatchWire.KEY_FACTS_FD, s.facts.dup())
-                }.onFailure { putString(CallWatchWire.KEY_REFUSED, "dup_failed") }
-                if (!containsKey(CallWatchWire.KEY_REFUSED)) {
-                    s.close()
-                    all.remove(s.id)
-                    log.add("CW_ADOPT handed=1 decision=${s.known["decision"] ?: "none"}")
+                val dups = mutableListOf<ParcelFileDescriptor>()
+                val again = s.handed
+                try {
+                    listOf(CallWatchWire.KEY_AUDIO to s.audio, CallWatchWire.KEY_JOURNAL to s.journal, CallWatchWire.KEY_FACTS_FD to s.facts).forEach { (k, fd) ->
+                        val d = fd.dup().also { dups += it }
+                        putParcelable(k, d)
+                    }
+                    s.handed = true
+                    log.add("CW_ADOPT handed=1 again=${if (again) 1 else 0} decision=${s.known["decision"] ?: "none"}")
+                } catch (e: Exception) {
+                    dups.forEach { runCatching { it.close() } }
+                    listOf(CallWatchWire.KEY_AUDIO, CallWatchWire.KEY_JOURNAL, CallWatchWire.KEY_FACTS_FD).forEach { remove(it) }
+                    putString(CallWatchWire.KEY_REFUSED, "dup_failed")
+                    log.add("CW_ADOPT refused=dup_failed err=${e.javaClass.simpleName}")
                 }
             }
         }
+    }
+
+    /** The app confirmed it took the ENDED spare [id] it was handed (review H6): only now the recorder closes and forgets it. */
+    @Synchronized
+    fun release(id: String): Boolean {
+        val s = all[id]?.takeIf { it.state == State.ENDED && it.handed } ?: return false
+        s.close()
+        all.remove(id)
+        return true
     }
 
     /**

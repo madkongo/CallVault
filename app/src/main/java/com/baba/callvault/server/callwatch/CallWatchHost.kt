@@ -205,7 +205,17 @@ class CallWatchHost(
     override fun noteCallDecision(callKey: Long, decision: String?) = core.noteDecision(AppDecision.parse(decision))
     override fun sessions(): String = CallWatchSessions.encode(core.sessions())
     override fun adopt(id: String?): Bundle = spares.adopt(id, live = core.liveSession()?.id, discarded = id != null && core.isDiscarded(id))
-    override fun discard(id: String?): String = if (id != null && core.discard(id)) CallWatchWire.STOPPED else CallWatchWire.NOT_RUNNING
+    /**
+     * Two meanings by the session's state (§5.4, §5.7 step 5): a LIVE session is the app's late SKIP (stopped, marked `discard`); an ENDED
+     * spare the app was handed is its confirm that it took the recording (review H6): only then the recorder forgets it.
+     */
+    override fun discard(id: String?): String {
+        if (id == null) return CallWatchWire.NOT_RUNNING
+        if (core.discard(id)) return CallWatchWire.STOPPED
+        if (!spares.release(id)) return CallWatchWire.NOT_RUNNING
+        core.forgetEnded(id)
+        return CallWatchWire.RELEASED
+    }
     override fun spares(): String = spares.listWire()
 
     override fun dump(key: String): String? = when (key) {

@@ -451,6 +451,12 @@ class CallWatch(
         }
     }
 
+    /** The app confirmed it has taken the ENDED session [id] (§5.7 step 5, review H6): the core stops listing it. */
+    @Synchronized
+    fun forgetEnded(id: String) {
+        if (ended.removeAll { it.id == id }) log.add("CW_ADOPT released=1")
+    }
+
     private fun stopSession(id: String, cause: String) {
         capture.note(id, mapOf("end_wall" to env.wall().toString(), "end_cause" to word(cause), "discard" to if (id in discarded) "1" else "0"))
         capture.stop(id, cause)

@@ -12,8 +12,14 @@ enum class CallWatchLines(override val text: String) : LogTemplate {
     CW_ARM("CW_ARM answer={} spares={} trigger={}"),
     CW_ARM_FAILED("CW_ARM failed={}"),
     CW_DISARM("CW_DISARM why={} answer={}"),
-    CW_ADOPT("CW_ADOPT result={} why={} dir={}"),
+    CW_ADOPT("CW_ADOPT result={} why={} dir={} from={}"),
     CW_ADOPT_FAILED("CW_ADOPT failed={}"),
+    CW_ADOPT_REFUSED("CW_ADOPT refused={}"),
+    CW_ADOPT_UNREADABLE("CW_ADOPT facts=unreadable from={}"),
+    CW_ADOPT_GONE("CW_ADOPT gone=1 confirm={}"),
+    CW_ADOPT_UNCONFIRMED("CW_ADOPT confirm={}"),
+    CW_DELETE_FAILED("CW_DELETE left={} from={}"),
+    CW_HELD("CW_HELD n={}"),
     ;
     override val area get() = "CALLWATCH"
 }

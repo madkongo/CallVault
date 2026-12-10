@@ -65,6 +65,8 @@ object CallWatchWire {
     const val WATCH_HAS_IT = "WATCH_HAS_IT"
     const val STOPPED = "STOPPED"
     const val NOT_RUNNING = "NOT_RUNNING"
+    /** discardWatchSession on an ENDED spare the app took: the recorder has forgotten it (review H6). */
+    const val RELEASED = "RELEASED"
     const val OK = "OK"
     const val LOCK_BUSY = "LOCK_BUSY"
     const val REFUSED_PREFIX = "REFUSED:"
