@@ -12,9 +12,11 @@ import android.content.Context
 import androidx.annotation.VisibleForTesting
 import androidx.room.withTransaction
 import androidx.work.ExistingWorkPolicy
+import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.transcripts.LibraryRowActions
 import com.baba.callvault.data.transcripts.db.LocalPlacement
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
+import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.data.transcripts.db.TrashEntry
 import com.baba.callvault.data.transcripts.db.TrashKind
 import com.baba.callvault.data.transcripts.db.TrashState
@@ -70,7 +72,7 @@ object TextTrash {
         now: Long,
         keepDays: Int,
     ) {
-        write(db, displayName, page, now, keepDays)
+        write(db, displayName, page, now, keepDays, hadAudio = null)
     }
 
     /**
@@ -84,6 +86,7 @@ object TextTrash {
         page: LibraryRowActions.Page,
         now: Long,
         keepDays: Int,
+        hadAudio: Boolean?,
     ): Written {
         require(keepDays > TrashSettings.KEEP_OFF) { "a stored entry never holds keepDays 0" }
         val kind = kindOf(page)
@@ -92,7 +95,7 @@ object TextTrash {
         // The next free millisecond, bounded: a name with that many entries in one second is not real; the delete fails, nothing lost.
         val at = (now until now + FREE_SLOT_TRIES).firstOrNull { trash.find(displayName, kind, it) == null && trash.text(displayName, kind, it) == null }
             ?: throw IllegalStateException("no free trash key")
-        trash.putText(TrashTextEntry(displayName, kind, TextTrashPayload.encode(text), at))
+        trash.putText(TrashTextEntry(displayName, kind, TextTrashPayload.encode(text, hadAudio), at))
         trash.put(entryFor(displayName, kind, at, keepDays))
         return Written.MOVED
     }
@@ -112,7 +115,7 @@ object TextTrash {
         sidecarUris = "", catalogJson = null, label = null, appKey = null, durationMs = null, bytes = 0L, lastTryAt = 0L,
     )
 
-    private enum class Restore { RESTORED, NEWER_TEXT, NOT_IN_TRASH, BUSY, UNREADABLE }
+    private enum class Restore { RESTORED, NEWER_TEXT, NOT_IN_TRASH, BUSY, UNREADABLE, RECORDING_GONE, LIBRARY_UNREAD }
 
     /**
      * Puts [key]'s text back in one transaction: re-inserts the rows, clears the #475 user-deleted mark (TRANSCRIPT), drops the
@@ -125,8 +128,11 @@ object TextTrash {
     suspend fun restore(context: Context, key: TrashKey): RestoreResult {
         if (!key.kind.isText || !TranscriptDatabase.exists(context)) return logged(context, key, Restore.NOT_IN_TRASH)
         val outcome = runCatchingSuspend {
+            // Read before the transaction (another database); null = unreadable. A delete racing this restore runs the cascade
+            // after the catalog drop, which takes a restored text with the rest of the call.
+            val inLibrary = RecordingCatalog.contains(context, key.displayName)
             val db = TranscriptDatabase.get(context)
-            db.withTransaction { restoreLocked(db, key, clock()) }
+            db.withTransaction { restoreLocked(db, key, clock(), inLibrary) }
         }.getOrElse {
             CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_RESTORE_FAILED, Arg.cls(it)))
             return RestoreResult.Unknown
@@ -140,14 +146,20 @@ object TextTrash {
         return logged(context, key, outcome)
     }
 
-    private suspend fun restoreLocked(db: TranscriptDatabase, key: TrashKey, now: Long): Restore {
+    private suspend fun restoreLocked(db: TranscriptDatabase, key: TrashKey, now: Long, inLibrary: Boolean?): Restore {
         val trash = db.trashDao()
         val name = key.displayName
         val entry = trash.find(name, key.kind, key.trashedAt) ?: return Restore.NOT_IN_TRASH
         if (entry.state != TrashState.IN_TRASH && entry.state != TrashState.RESTORING) return Restore.BUSY
-        val text = trash.text(name, key.kind, key.trashedAt)?.let { TextTrashPayload.decode(it.payload, name) }
+        val payload = trash.text(name, key.kind, key.trashedAt)?.payload
+        val text = payload?.let { TextTrashPayload.decode(it, name) }
+        // Review M2: a text that belonged to a recording comes back only while that recording is in the library (never as an
+        // orphan of a call deleted for good, or under a hidden merge part); a transcribe-only import (hadAudio = false) is the item.
+        val needsRecording = payload == null || TextTrashPayload.hadAudio(payload) != false
         val refusal = when {
             text == null || !matches(text, key.kind) -> Restore.UNREADABLE
+            needsRecording && inLibrary == null -> Restore.LIBRARY_UNREAD
+            needsRecording && inLibrary == false -> Restore.RECORDING_GONE
             hasNewer(db, name, key.kind) -> Restore.NEWER_TEXT
             else -> null
         }
@@ -157,7 +169,9 @@ object TextTrash {
         }
         when (text) {
             is TextTrashPayload.Text.Transcript -> {
-                db.transcriptDao().upsertTranscript(text.row)
+                // A row trashed mid-run comes back as needing to run again, never stuck RUNNING (review LOW).
+                val row = if (text.row.state == TranscriptState.RUNNING) text.row.copy(state = TranscriptState.QUEUED, errorMessage = null) else text.row
+                db.transcriptDao().upsertTranscript(row)
                 if (text.segments.isNotEmpty()) db.transcriptDao().insertSegments(text.segments)
                 // The user brought the words back: the lasting #475 mark of their delete goes, as a Transcribe tap clears it.
                 db.textDeleteDao().clearUserDeleted(name)
@@ -190,6 +204,8 @@ object TextTrash {
             Restore.NOT_IN_TRASH -> RestoreResult.NotInTrash.also { CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_RESTORE_NOT_IN_TRASH, Arg.code(key.kind))) }
             Restore.BUSY -> RestoreResult.Unknown.also { CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_RESTORE_BUSY, Arg.code(key.kind))) }
             Restore.UNREADABLE -> RestoreResult.Unknown.also { CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_RESTORE_PAYLOAD_UNREADABLE, Arg.code(key.kind))) }
+            Restore.RECORDING_GONE -> RestoreResult.NotInTrash.also { CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_RESTORE_RECORDING_GONE, Arg.code(key.kind))) }
+            Restore.LIBRARY_UNREAD -> RestoreResult.Unknown.also { CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_RESTORE_LIBRARY_UNREAD, Arg.code(key.kind))) }
         }
     }
 

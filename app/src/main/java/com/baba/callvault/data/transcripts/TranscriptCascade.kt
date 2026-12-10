@@ -166,8 +166,10 @@ object TranscriptCascade {
             AppLogger.w(TAG, "Failed to clear the deleted-by-user marks for ${displayNames.size} recording(s): ${it.javaClass.simpleName}")
         }
 
-        // F14 (#539): text the user put in the trash is still a private account of the call; it goes with the recording.
-        runCatchingSuspend { TextTrash.forgetFor(TranscriptDatabase.get(context), displayNames) }
+        // F14 (#539): text the user put in the trash is still a private account of the call; it goes with the recording. Not on
+        // a merge retire (review M1): the trash promised its keep days, so the text stays to expire, restorable only if the name
+        // is back in the library (an un-merge); TextTrash.restore refuses it otherwise.
+        if (reason != CascadeReason.MERGE_RETIRE_AFTER_CARRY) runCatchingSuspend { TextTrash.forgetFor(TranscriptDatabase.get(context), displayNames) }
             .onSuccess { removed -> if (removed > 0) CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_CASCADE_REMOVED, Arg.count(removed))) }
             .onFailure { CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_CASCADE_FAILED, Arg.count(displayNames.size), Arg.cls(it))) }
 

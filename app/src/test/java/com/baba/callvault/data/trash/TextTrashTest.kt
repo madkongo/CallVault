@@ -388,6 +388,49 @@ class TextTrashTest {
         assertEquals(RestoreResult.NotInTrash, TextTrash.restore(context, TrashKey("a.ogg", TrashKind.RECORDING, 0L)))
     }
 
+    // --- review round 1 (rv-trash-d.md) ---
+
+    @Test
+    fun `M1 - a merge retire leaves the trashed text to expire normally`() = runBlocking {
+        transcript("a.ogg")
+        delete("a.ogg", Page.Transcripts)
+
+        TranscriptCascade.deleteFor(context, listOf("a.ogg"), CascadeReason.MERGE_RETIRE_AFTER_CARRY)
+
+        assertNotNull(find("a.ogg", TrashKind.TRANSCRIPT))
+        assertNotNull(text("a.ogg", TrashKind.TRANSCRIPT))
+    }
+
+    @Test
+    fun `M2 - a text whose recording was in the library at the delete is not restored once the recording is gone`() = runBlocking {
+        val uri = android.net.Uri.parse("content://tree/rec/doc/r.ogg")
+        com.baba.callvault.data.recordings.RecordingCatalog.recordLocal(context, "r.ogg", uri, 10L, 1L, com.baba.callvault.data.recordings.db.RecordingOrigin.RECORDED)
+        transcript("r.ogg"); summary("r.ogg")
+        delete("r.ogg", Page.Transcripts)
+        delete("r.ogg", Page.Summaries)
+        com.baba.callvault.data.recordings.RecordingCatalog.forgetName(context, "r.ogg")
+
+        assertEquals(RestoreResult.NotInTrash, TextTrash.restore(context, keyOf("r.ogg", TrashKind.TRANSCRIPT)))
+        assertEquals(RestoreResult.NotInTrash, TextTrash.restore(context, keyOf("r.ogg", TrashKind.SUMMARY)))
+        assertNull("no orphan transcript", db.transcriptDao().findTranscript("r.ogg"))
+        assertNull("no orphan summary", db.summaryDao().summary("r.ogg"))
+        assertNotNull("the entry is kept to expire", find("r.ogg", TrashKind.TRANSCRIPT))
+
+        com.baba.callvault.data.recordings.RecordingCatalog.recordLocal(context, "r.ogg", uri, 10L, 1L, com.baba.callvault.data.recordings.db.RecordingOrigin.RECORDED)
+        assertEquals("back in the library (un-merge, a restored recording): restorable", RestoreResult.Restored(), TextTrash.restore(context, keyOf("r.ogg", TrashKind.TRANSCRIPT)))
+    }
+
+    @Test
+    fun `LOW - a row trashed while RUNNING comes back QUEUED, never stuck running`() = runBlocking {
+        transcript("a.ogg")
+        db.transcriptDao().upsertTranscript(TranscriptEntry("a.ogg", TranscriptState.RUNNING, "base-q5", null, 77L, null))
+        delete("a.ogg", Page.Transcripts)
+
+        assertEquals(RestoreResult.Restored(), TextTrash.restore(context, tKey()))
+
+        assertEquals(TranscriptState.QUEUED, db.transcriptDao().findTranscript("a.ogg")!!.state)
+    }
+
     // --- delete for good, and the cascade (F14) ---
 
     @Test

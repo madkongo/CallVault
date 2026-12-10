@@ -32,8 +32,14 @@ internal object TextTrashPayload {
         data class Summary(val row: CallSummaryEntry) : Text
     }
 
-    fun encode(text: Text): String = JSONObject().apply {
+    /**
+     * [hadAudio]: whether the recording was in the library when the text was trashed. False = a transcribe-only import (T4), whose
+     * text IS the item and restores on its own; true or unknown (null, not written) = the text belongs to a recording, and restores
+     * only while that recording is in the library (review M2).
+     */
+    fun encode(text: Text, hadAudio: Boolean? = null): String = JSONObject().apply {
         put("v", VERSION)
+        if (hadAudio != null) put("hadAudio", hadAudio)
         when (text) {
             is Text.Transcript -> {
                 put("transcript", transcriptJson(text.row))
@@ -56,6 +62,12 @@ internal object TextTrashPayload {
             o.has("summary") -> Text.Summary(summaryFrom(o.getJSONObject("summary"), displayName))
             else -> null
         }
+    }.getOrNull()
+
+    /** The [encode] `hadAudio` of [json]; null when absent or unreadable (the stricter reading). */
+    fun hadAudio(json: String): Boolean? = runCatching {
+        val o = JSONObject(json)
+        if (o.has("hadAudio")) o.getBoolean("hadAudio") else null
     }.getOrNull()
 
     private fun transcriptJson(t: TranscriptEntry) = JSONObject()

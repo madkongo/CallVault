@@ -14,6 +14,7 @@ import androidx.room.withTransaction
 import androidx.work.ExistingWorkPolicy
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.UserWrites
+import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.trash.DeleteChoice
 import com.baba.callvault.data.trash.PreferencesTrashSettings
 import com.baba.callvault.data.trash.TextTrash
@@ -212,7 +213,10 @@ object LibraryTextDeleter {
         val failed = mutableListOf<String>()
         val trashed = mutableListOf<TextTrash.Written>()
         for (name in names) {
-            val committed = runCatchingSuspend { db.withTransaction { deleteOne(db, name, page, clock(), effective, keepDays) } }
+            // Whether the recording is in the library, read before the transaction (another database; null = unreadable): a
+            // restore later needs it back unless this is a transcribe-only import (review M2).
+            val hadAudio = if (effective == DeleteChoice.TRASH) RecordingCatalog.contains(context, name) else null
+            val committed = runCatchingSuspend { db.withTransaction { deleteOne(db, name, page, clock(), effective, keepDays, hadAudio) } }
             if (committed.isSuccess) {
                 deleted += name
                 committed.getOrNull()?.let { trashed += it }
@@ -284,10 +288,11 @@ object LibraryTextDeleter {
         now: Long,
         choice: DeleteChoice,
         keepDays: Int,
+        hadAudio: Boolean?,
     ): TextTrash.Written? {
         // #539 part D: TRASH writes the payload and its entry first, in THIS transaction (a throw rolls the delete back). Every
         // stamp and mark below is still written: a run must not refill the text while it is in the trash.
-        val written = if (choice == DeleteChoice.TRASH) TextTrash.write(db, name, page, now, keepDays) else null
+        val written = if (choice == DeleteChoice.TRASH) TextTrash.write(db, name, page, now, keepDays, hadAudio) else null
         val marks = db.textDeleteDao()
         when (page) {
             LibraryRowActions.Page.Transcripts -> {

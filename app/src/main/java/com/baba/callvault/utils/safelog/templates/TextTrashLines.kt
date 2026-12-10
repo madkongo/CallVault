@@ -19,6 +19,8 @@ enum class TextTrashLines(override val text: String) : LogTemplate {
     TEXT_TRASH_RESTORE_NOT_IN_TRASH("text trash: restore found no entry ({})"),
     TEXT_TRASH_RESTORE_BUSY("text trash: restore skipped, the entry is mid-step or unrecognised ({}); kept"),
     TEXT_TRASH_RESTORE_PAYLOAD_UNREADABLE("text trash: restore skipped, the payload is missing or unreadable ({}); kept"),
+    TEXT_TRASH_RESTORE_RECORDING_GONE("text trash: restore refused, its recording is not in the library ({}); kept to expire"),
+    TEXT_TRASH_RESTORE_LIBRARY_UNREAD("text trash: restore skipped, the library could not be read ({}); kept"),
     TEXT_TRASH_RESTORE_FAILED("text trash: restore failed ({}); nothing changed"),
     TEXT_TRASH_WORKER_NOT_QUEUED("text trash: md worker not queued after a restore ({}); the next app start queues it"),
     TEXT_TRASH_DELETED_FOREVER("text trash: deleted for good ({})"),
