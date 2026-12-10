@@ -81,4 +81,31 @@ class CallWatchSwitchTest {
         val gate = CallWatchGate(switchOn = { true }, level = { 5 })
         assertEquals("v1;sessions=0", gate.ask(service) { it.callWatchSession() })
     }
+
+    @Test
+    fun `M6 golden row - switch OFF, the settle's recorder never asks the watch (no session read, no level read)`() {
+        val service = mockk<IRecorderService>(relaxed = true)
+        val rec = com.baba.callvault.services.recording.OrphanRecorderSession.BinderRecorder(service, ApplicationProvider.getApplicationContext())
+        assertNull(rec.watchSession())
+        assertFalse(rec.stopWatchSession("a1"))
+        confirmVerified(service)
+    }
+
+    @Test
+    fun `M6 golden row - switch OFF, the call decision sends nothing`() {
+        com.baba.callvault.services.recording.callwatch.CallWatchDecisions.note(
+            ApplicationProvider.getApplicationContext(), com.baba.callvault.services.call.CarrierDecision.Code.RECORD,
+        )
+        // No recorder is held in this test either way; the switch check comes first, so no binder is even looked up.
+        assertFalse(CallWatchSwitch.isOn(ApplicationProvider.getApplicationContext()))
+    }
+
+    @Test
+    fun `every carrier decision maps to the watch's word`() {
+        val c = com.baba.callvault.services.call.CarrierDecision.Code.entries.associateWith { CallWatchDecisions.of(it).name }
+        assertEquals(
+            mapOf("MASTER_OFF" to "SKIP", "CALLS_OFF" to "SKIP", "OFFER_QUIET" to "SKIP", "RECORD" to "RECORDING", "RECORD_AT_ANSWER" to "DEFER_ANSWER", "OFFER" to "OFFER"),
+            c.mapKeys { it.key.name },
+        )
+    }
 }

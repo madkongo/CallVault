@@ -21,6 +21,9 @@ abstract class CallWatchSlots : IRecorderService.Stub() {
     /** The existing startRecording2 path; the started capture's finish id, or null when the latch was busy or the start was refused. */
     protected abstract fun startForWatch(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?): Long?
 
+    /** The capture stop itself (the legacy stopRecording minus the call watch's refusal). */
+    protected abstract fun stopForWatch()
+
     protected open val callWatch: CallWatchPort by lazy {
         val mode = when {
             this is RecorderUserService -> WatchHostMode.SHIZUKU
@@ -34,7 +37,7 @@ abstract class CallWatchSlots : IRecorderService.Stub() {
     override fun disarmCallWatch(why: String?): String = callWatch.disarm(why)
     override fun startRecording3(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?, callKey: Long): String =
         callWatch.startRecording3(callKey) { startForWatch(source, codec, bitRate, outFd, journalFd) }
-    override fun stopRecording2(sessionId: String?): String = callWatch.stopRecording2(sessionId) { stopRecording() }
+    override fun stopRecording2(sessionId: String?): String = callWatch.stopRecording2(sessionId) { stopForWatch() }
     override fun noteCallDecision(callKey: Long, decision: String?) = callWatch.noteCallDecision(callKey, decision)
     override fun callWatchSession(): String = callWatch.sessions()
     override fun adoptSession(id: String?): android.os.Bundle = callWatch.adopt(id)

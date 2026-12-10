@@ -162,6 +162,7 @@ enum class CallLines(override val text: String) : LogTemplate {
     ENG_START_SESSION_CHECK("call start ({}): recorder session check {} -> {} in {}ms"),
     ENG_START_KEEP_OWN("call start ({}): the recorder is still running this call's own earlier capture; keeping it"),
     ENG_START_BUSY("call start FAILED ({}): recorder busy with another session, action={}"),
+    ENG_START_WATCH_HAS_IT("call start ({}): the recorder's call watch records this call; nothing started, nothing stopped, nothing shown"),
     ENG_START_ADOPT("call start ({}): the recorder is already recording this call for the process the phone killed; keeping that recording"),
     FGS_START_WAITED_FOR_STOP("call start: waited {}ms for the last call's capture to stop (stopped={})"),
     FGS_NOT_LIVE("call start #{} is no longer the live start; its {} is skipped (R3-M1)"),

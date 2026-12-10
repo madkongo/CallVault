@@ -58,6 +58,9 @@ class CallWatch(
     private var episodes = 0
     private val records = ArrayDeque<CallRecord>()
     private val skips = sortedMapOf<String, Int>()
+    /** ENDED sessions waiting for adoption (slice 4), newest last; `discard` marks an app SKIP (§5.4). */
+    private val ended = ArrayDeque<CallWatchSessions.Session>()
+    private val discarded = mutableSetOf<String>()
 
     /** Set when the package is really gone (§5.4 step 3): the host disarms and exits. */
     @Volatile var exitRequested = false
@@ -190,7 +193,7 @@ class CallWatch(
 
     private fun endEpisode(ep: Episode) {
         noteAppCapture(ep)
-        ep.sessionId?.let { capture.stop(it, "idle") }
+        ep.sessionId?.let { stopSession(it, "idle") }
         if (ep.outcome == Outcome.OPEN) {
             when {
                 ep.pendingAnswer -> settle(ep, "NOT_ANSWERED", Outcome.SKIPPED)
@@ -312,6 +315,43 @@ class CallWatch(
         return if (c.cell == WatchCell.RECORD && !capture.enabled) c.copy(cell = WatchCell.COUNT_ONLY, reason = "slice1") else c
     }
 
+    // ---- sessions (§5.5 scoped stops, §5.7 step 1) ----
+
+    /** The live watch session, if any: owner=recorder until it has ENDED (r4 D7, never adopted live). */
+    @Synchronized
+    fun liveSession(): CallWatchSessions.Session? = episode?.sessionId?.let { CallWatchSessions.Session(it, CallWatchSessions.State.RECORDING) }
+
+    @Synchronized
+    fun sessions(): List<CallWatchSessions.Session> = listOfNotNull(liveSession()) + ended
+
+    /** Stops the live session [id] only; false for any other id (the caller refuses and logs it). */
+    @Synchronized
+    fun stopOwn(id: String, cause: String): Boolean {
+        val ep = episode ?: return false
+        if (ep.sessionId != id) return false
+        stopSession(id, cause)
+        ep.sessionId = null
+        return true
+    }
+
+    /** The app skipped the call the live session records (§5.4): the recorder stops its own session and marks it `discard`. */
+    @Synchronized
+    fun discard(id: String): Boolean {
+        if (liveSession()?.id != id) return false
+        discarded += id
+        log.add("CW_LATE_SKIP")
+        return stopOwn(id, "app_skip")
+    }
+
+    @Synchronized fun isDiscarded(id: String): Boolean = id in discarded
+
+    private fun stopSession(id: String, cause: String) {
+        capture.stop(id, cause)
+        ended.addLast(CallWatchSessions.Session(id, CallWatchSessions.State.ENDED))
+        while (ended.size > MAX_ENDED) ended.removeFirst()
+        log.add("CW_END cause=${word(cause)} session=ended")
+    }
+
     // ---- read side ----
 
     @Synchronized
@@ -328,6 +368,7 @@ class CallWatch(
     companion object {
         const val DEFAULT_REG = "default"
         const val MAX_RECORDS = 20
+        const val MAX_ENDED = 8
 
         private fun yn(b: Boolean) = if (b) "yes" else "no"
         private fun dir(incoming: Boolean?) = when (incoming) { true -> "in"; false -> "out"; null -> "unknown" }

@@ -258,7 +258,8 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         return finishId
     }
 
-    override fun stopRecording() {
+    override fun stopRecording() { if (!callWatch.refusesLegacyStop()) stopForWatch() } // design 2026-12-10 §5.5: never a live watch session
+    override fun stopForWatch() {
         interruptIfOverdue()
         // Only the CAS winner tears down; idempotent against repeat/late calls.
         if (!recordingActive.compareAndSet(true, false)) {

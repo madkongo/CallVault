@@ -73,6 +73,8 @@ class CallWatchHost(
     }
 
     override fun startRecording3(callKey: Long, legacyStart: () -> Long?): String {
+        // §5.4 "App side": the race where a watch session went live between the app's settle and this start.
+        core.liveSession()?.let { return "${CallWatchWire.WATCH_HAS_IT}:${it.id}" }
         val id = legacyStart() ?: return CallWatchWire.BUSY
         core.onAppSession()
         return "${CallWatchWire.STARTED}:$id"
@@ -80,16 +82,31 @@ class CallWatchHost(
 
     override fun onAppSession() = core.onAppSession()
 
-    /** Slice 1 has no watch session, so a stop by id is the legacy stop. */
+    /**
+     * §5.5 (r2 H1): with no live watch session a stop by id is the app's own stop (today's). With one, only its own id stops it; any other
+     * id is refused and logged, never a stop of the watch's capture.
+     */
     override fun stopRecording2(sessionId: String?, legacyStop: () -> Unit): String {
-        legacyStop()
-        return CallWatchWire.STOPPED
+        val live = core.liveSession()
+        if (live == null) {
+            legacyStop()
+            return CallWatchWire.STOPPED
+        }
+        if (sessionId == live.id && core.stopOwn(live.id, "app_stop")) return CallWatchWire.STOPPED
+        log.add("CW_STOP refused owner=recorder by=id")
+        return CallWatchWire.REFUSED_PREFIX + "owner"
+    }
+
+    override fun refusesLegacyStop(): Boolean {
+        if (core.liveSession() == null) return false
+        log.add("CW_STOP refused owner=recorder by=legacy")
+        return true
     }
 
     override fun noteCallDecision(callKey: Long, decision: String?) = core.noteDecision(AppDecision.parse(decision))
-    override fun sessions(): String = "v1;sessions="
+    override fun sessions(): String = CallWatchSessions.encode(core.sessions())
     override fun adopt(id: String?): Bundle = Bundle().apply { putString(CallWatchWire.KEY_REFUSED, "unknown") }
-    override fun discard(id: String?): String = CallWatchWire.NOT_RUNNING
+    override fun discard(id: String?): String = if (id != null && core.discard(id)) CallWatchWire.STOPPED else CallWatchWire.NOT_RUNNING
     override fun spares(): String = "v1;ids="
 
     override fun dump(key: String): String? = when (key) {

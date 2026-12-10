@@ -28,6 +28,8 @@ interface CallWatchPort {
     fun spares(): String
     /** Dump keys `call_watch` / `call_watch_log`; null for any other key. */
     fun dump(key: String): String? = null
+    /** Design §5.5 (r2 H1): true while a watch session is owner=recorder; the legacy stopRecording() is then refused (and logged). */
+    fun refusesLegacyStop(): Boolean = false
     /** The app started its own capture (any start path): the episode is the app's (r4 M4). */
     fun onAppSession() = Unit
 

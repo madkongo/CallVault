@@ -1877,7 +1877,7 @@ class AudioRecordingEngine {
         val startWord: Arg = CallWords.word(startPath.word)
         val t0 = android.os.SystemClock.elapsedRealtime()
         var outcome = OrphanRecorderSession.resolve(context, startPath.settleTrigger, exclude = stagingFile)
-        var verdict = startVerdict(outcome)
+        var verdict = startVerdict(outcome, startPath.settleTrigger)
         if (verdict == OrphanSessionPolicy.StartVerdict.WAIT_FOR_OWNER) {
             // C1: the app call this phone call interrupted is being stopped on another thread. The phone call must
             // not be lost to that: wait (bounded) for the stop, then decide again.
@@ -1887,7 +1887,7 @@ class AudioRecordingEngine {
                 SafeLine.of(CallLines.ENG_START_WAITED, startWord, Arg.ms(android.os.SystemClock.elapsedRealtime() - t0), Arg.flag(freed)),
             )
             outcome = OrphanRecorderSession.resolve(context, startPath.settleTriggerAfterWaiting, exclude = stagingFile)
-            verdict = startVerdict(outcome).takeUnless { it == OrphanSessionPolicy.StartVerdict.WAIT_FOR_OWNER }
+            verdict = startVerdict(outcome, startPath.settleTriggerAfterWaiting).takeUnless { it == OrphanSessionPolicy.StartVerdict.WAIT_FOR_OWNER }
                 ?: OrphanSessionPolicy.StartVerdict.FAIL_BUSY
         }
         val tookMs = android.os.SystemClock.elapsedRealtime() - t0
@@ -1915,14 +1915,12 @@ class AudioRecordingEngine {
                 CallEndLog.record(context, SafeLine.of(CallLines.ENG_START_ADOPT, startWord))
                 throw OrphanSessionKeptException("Recorder already recording a live call for a killed CallVault process; not starting a second recording")
             }
+            OrphanSessionPolicy.StartVerdict.WATCH_HAS_IT -> throw WatchSessionOwnsCallException.logged(context, startPath.word) // design 2026-12-10 §5.4
         }
     }
 
-    private fun startVerdict(outcome: OrphanRecorderSession.Outcome) = OrphanSessionPolicy.forStart(
-        outcome.action, outcome.stillRecording,
-        ownedBySelf = DaemonSessionOwnership.isOwnedBy(this),
-        otherOwnerReleasing = DaemonSessionOwnership.othersAllReleasing(this),
-    )
+    private fun startVerdict(outcome: OrphanRecorderSession.Outcome, trigger: SettleTrigger) = OrphanSessionPolicy.forStart(outcome.action, outcome.stillRecording,
+        ownedBySelf = DaemonSessionOwnership.isOwnedBy(this), otherOwnerReleasing = DaemonSessionOwnership.othersAllReleasing(this), trigger = trigger)
 
     /** Claims the recorder's session for this engine and records which staged file it writes, across a kill (C2). */
     private fun claimSession(context: Context) {
@@ -2088,5 +2086,6 @@ open class PipelineInitializationException(
  * so no second recording is started and nothing failed: that session is the call's recording, and it is
  * stopped and rescued under its own name when the call ends (review C2). The caller shows no error.
  */
-class OrphanSessionKeptException(technicalLogMessage: String) :
+open class OrphanSessionKeptException(technicalLogMessage: String) :
     PipelineInitializationException(noticeRes = 0, technicalLogMessage = technicalLogMessage)
+

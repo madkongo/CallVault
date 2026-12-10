@@ -72,6 +72,10 @@ object OrphanRecorderSession {
         /** Null when the recorder could not be asked. */
         fun isRecording(): Boolean?
         fun stopRecording()
+        /** The recorder's live call-watch session (design 2026-12-10 §5.7 step 1); null when none, the switch is off or the recorder is older. */
+        fun watchSession(): com.baba.callvault.server.callwatch.CallWatchSessions.Session? = null
+        /** `stopRecording2(id)`: true only when the recorder confirmed it stopped that session. */
+        fun stopWatchSession(id: String): Boolean = false
     }
 
     /** Everything else the decision reads or does; a fake in tests. */
@@ -185,6 +189,7 @@ object OrphanRecorderSession {
             env.markNoSession()
             return Outcome(Action.NONE, null)
         }
+        watchGuard(recorder, trigger, notes)?.let { return it }
         if (env.ownedHere()) {
             notes += { SafeLine.of(O.OS_OWNED_HERE, trigger.arg()) }
             return Outcome(Action.OWNED, null)
@@ -202,7 +207,7 @@ object OrphanRecorderSession {
             SafeLine.of(O.OS_FACTS, Arg.flag(inCall), unknownOr(startedAt), unknownOr(began), Arg.flag(ended))
         }
         return when (action) {
-            Action.NONE, Action.OWNED -> Outcome(action, null)
+            Action.NONE, Action.OWNED, Action.WATCH_OWNED -> Outcome(action, null)
             Action.KEEP_LIVE_CALL -> {
                 notes += { SafeLine.of(O.OS_KEEP_LIVE, trigger.arg(), Arg.line(facts())) }
                 // Note (owner decision 2026-11-22): the app start now runs DaemonKeepAliveService in standalone too
@@ -228,6 +233,26 @@ object OrphanRecorderSession {
                 Outcome(action, still)
             }
         }
+    }
+
+    /**
+     * Design 2026-12-10 §5.7 step 1 and §5.18 R4-H1, on every trigger: a live watch session is the watch's (WATCH_OWNED, never the legacy
+     * stop). One that is ENDING (its call's IDLE was seen) on a call start is handled like STOP_ORPHAN: stopped by its own id, then the
+     * start goes on only when the stop is confirmed. Null when no watch session is live: today's path, unchanged.
+     */
+    private fun watchGuard(recorder: Recorder, trigger: SettleTrigger, notes: MutableList<Note>): Outcome? {
+        val watch = runCatching { recorder.watchSession() }.getOrNull() ?: return null
+        if (!watch.isLive) return null
+        val isStart = trigger.name.startsWith("CALL_START_") || trigger == SettleTrigger.APP_CALL_START
+        if (watch.state == com.baba.callvault.server.callwatch.CallWatchSessions.State.ENDING && isStart) {
+            notes += { SafeLine.of(O.OS_WATCH_ENDING_STOP, Arg.code(trigger)) }
+            val stopped = runCatching { recorder.stopWatchSession(watch.id) }.getOrDefault(false)
+            val still = if (stopped) recorder.isRecording() else true
+            if (still != false) notes += { SafeLine.of(O.OS_WATCH_STOP_FAILED, Arg.code(trigger)) }
+            return Outcome(Action.STOP_ORPHAN, still)
+        }
+        notes += { SafeLine.of(O.OS_WATCH_OWNED, Arg.code(trigger), Arg.code(watch.state)) }
+        return Outcome(Action.WATCH_OWNED, null)
     }
 
     private fun unknownOr(v: Long?): Arg = if (v == null) Arg.line(SafeLine.of(O.OS_UNKNOWN)) else Arg.epochMs(v)
@@ -330,13 +355,13 @@ object OrphanRecorderSession {
 
     /** Android entry point. Blocking (a stop waits for the recorder to finalise the file): never on the main thread. */
     fun resolve(context: Context, trigger: SettleTrigger, exclude: File? = null): Outcome =
-        resolve(RecorderConnection.service?.let { BinderRecorder(it) }, AndroidEnvironment(context.applicationContext), trigger, exclude)
+        resolve(RecorderConnection.service?.let { BinderRecorder(it, context) }, AndroidEnvironment(context.applicationContext), trigger, exclude)
 
     /** [noteNoCallIfFree] then [resolve]; blocking, for a background thread after a call ended. */
     fun settle(context: Context, trigger: SettleTrigger): Outcome {
         val env = AndroidEnvironment(context.applicationContext)
         noteNoCallIfFree(env)
-        return resolve(RecorderConnection.service?.let { BinderRecorder(it) }, env, trigger)
+        return resolve(RecorderConnection.service?.let { BinderRecorder(it, context) }, env, trigger)
     }
 
     /** [settle] on a background thread, for triggers on the main thread. */
@@ -417,11 +442,19 @@ object OrphanRecorderSession {
         }.onFailure { AppLogger.w(TAG, "Could not update the orphan-session facts: ${it.message}") }
     }
 
-    private class BinderRecorder(private val service: com.baba.callvault.server.IRecorderService) : Recorder {
+    internal class BinderRecorder(private val service: com.baba.callvault.server.IRecorderService, context: Context) : Recorder {
+        // Design §5.18: every watch call goes through the gate; with the switch off nothing is asked, not even the level.
+        private val gate = com.baba.callvault.services.recording.callwatch.CallWatchGate.forService(context.applicationContext, service)
+
         override fun isRecording(): Boolean? = runCatching { service.isRecording() }
             .onFailure { AppLogger.w(TAG, "isRecording failed: ${it.message}") }.getOrNull()
 
         override fun stopRecording() = service.stopRecording()
+
+        override fun watchSession() = runCatching { gate.ask(service) { com.baba.callvault.server.callwatch.CallWatchSessions.live(it.callWatchSession()) } }.getOrNull()
+
+        override fun stopWatchSession(id: String): Boolean =
+            runCatching { gate.ask(service) { it.stopRecording2(id) } == com.baba.callvault.server.callwatch.CallWatchWire.STOPPED }.getOrDefault(false)
     }
 
     private class AndroidEnvironment(private val context: Context) : Environment {
