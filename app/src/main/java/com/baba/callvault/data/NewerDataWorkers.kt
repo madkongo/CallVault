@@ -51,6 +51,8 @@ object NewerDataSkips {
         "CatalogSeedWorker", "WaveformDrawWorker", "AppCallJoinSuggestionWorker", "AppCallJoinWorker",
         "UserSidecarBackfillWorker", "UserSidecarWorker",
         "AfterCallDeleteWorker", "AfterCallKeepWorker", "AfterCallUnansweredWorker",
+        // Empties the trash (deletes files, runs the cascade): never against data from a newer build.
+        "TrashEmptyWorker",
     )
 
     const val OUTPUT_KEY = "skipped"

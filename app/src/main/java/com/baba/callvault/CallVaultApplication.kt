@@ -300,6 +300,10 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         com.baba.callvault.system.storage.repair.RepairScanWorker.schedule(applicationContext)
         // A delete the user made that a process death interrupted is finished now (BabApps #258, #431).
         RecordingDeleter.scheduleDrain(applicationContext)
+        // The trash (#539): the daily timed empty (unique, KEEP; F19), and one run now that finishes a trash, restore or empty a
+        // process death interrupted (F1, F2), then the due entries and the low-space check. WorkManager work, never the call path.
+        com.baba.callvault.data.trash.TrashEmptyWorker.schedule(applicationContext)
+        com.baba.callvault.data.trash.TrashEmptyWorker.runOnce(applicationContext)
         // Own calls whose catalog write failed (G16 §4.2): retried while the own-publish ledger holds any (Q35). One small file read.
         com.baba.callvault.data.recordings.OwnPublishDrain.scheduleIfPending(applicationContext)
         // Note saves that failed in an earlier process (G11-A, #268): retried now, on the writer's own IO consumer.
