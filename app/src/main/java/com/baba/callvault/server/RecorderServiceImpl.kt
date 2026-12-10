@@ -178,7 +178,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
     override fun startRecording2(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?) { appStarted(startRecordingWith(source, codec, bitRate, outFd, journalFd)) }
 
     /** Review H2 (r4 M4): an app start that won the latch tells the call watch the call is the app's, on every app start path. */
-    private fun appStarted(finishId: Long?) { if (finishId != null) watchSafe(Unit) { callWatch.onAppSession() } }
+    private fun appStarted(finishId: Long?) { if (finishId != null) { watchClaimed = false; watchSafe(Unit) { callWatch.onAppSession() } } } // N3: the latch is the app's
 
     /** G02-E §2c: [startVoipRecording] with the AAC journal fd. A false is a real refusal, as from [startVoipRecording]. */
     override fun startVoipRecording2(codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?): Boolean =
@@ -273,6 +273,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
             AppLogger.d(TAG, "stopRecording ignored: not recording")
             return
         }
+        watchClaimed = false
         AppStartBinderSender.noteOwnerCall() // a stop that really tears a session down ends the app's ownership
         AppLogger.i(TAG, "stopRecording requested")
         // BLOCK this (synchronous) binder call until teardown finishes, so when the app's
@@ -399,6 +400,8 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         }
         return runCatching {
             synchronized(captureGate) {
+                // Fix round 2 N3: a watch start that claimed (under this gate) after the check above refuses it; flags only, never the core's lock.
+                if (watchClaimed && recordingActive.get()) { AppLogger.w(TAG, "startHandoff refused: a watch session holds the capture"); return@synchronized false }
                 // A late re-arm (or a new call's delivery) must never open a second VOICE_CALL capture beside a running takeover's (Q39, design §3.3 M5).
                 if (takeoverState.isBusy()) {
                     AppLogger.w(TAG, "startHandoff refused: a takeover is running")
@@ -676,8 +679,9 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
                 AppLogger.w(TAG, "call watch start refused: a handoff record is held")
                 runCatching { outFd?.close() }; runCatching { journalFd?.close() }
                 null
-            } else startRecordingWith(source, codec, bitRate, outFd, journalFd, onResult)
+            } else startRecordingWith(source, codec, bitRate, outFd, journalFd, onResult).also { if (it != null) watchClaimed = onResult != null }
         }
+
     override fun allowBatteryUse(): String =
         BatteryAllowListWrite.run(
             com.baba.callvault.BuildConfig.APPLICATION_ID,

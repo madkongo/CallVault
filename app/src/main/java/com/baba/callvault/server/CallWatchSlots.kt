@@ -30,6 +30,12 @@ abstract class CallWatchSlots : IRecorderService.Stub() {
     /** The capture stop itself (the legacy stopRecording minus the call watch's refusal). */
     protected abstract fun stopForWatch()
 
+    /**
+     * Fix round 2 N3: the latch is held by the call watch's own capture. Set under the capture gate by [startForWatch], cleared by an app
+     * start and by a stop that tears a capture down; read under the same gate by the handoff delivery, together with the latch.
+     */
+    @Volatile protected var watchClaimed = false
+
     protected open val callWatch: CallWatchPort by lazy {
         val mode = when {
             this is RecorderUserService -> WatchHostMode.SHIZUKU
