@@ -23,8 +23,8 @@ import java.io.File
 
 /**
  * BabApps #561 emulator smoke, on the real recorder over a real binder (uid 2000), the way [RecorderDaemonRoundTripTest] starts it:
- * a VoIP start through [RecorderStart.voip] with the journal still records, and a journal fd whose O_APPEND was cleared (the ladder's
- * second rung) crosses the binder and is written by the recorder after its preamble, so the cut-off repair still has its journal.
+ * a VoIP start through [RecorderStart.voip] with the journal (now opened without O_APPEND) still records, the journal fd crosses the
+ * binder, and the recorder's records land after its preamble, so the cut-off repair still has its journal.
  *
  * ⚠️ Emulator only: it pkills the recorder daemon by class name.
  */
@@ -45,23 +45,17 @@ class RecorderJournalRungDeviceTest {
     }
 
     @Test
-    fun a_voip_start_with_the_plain_journal_still_records() = recordVoip(clearAppend = false)
-
-    @Test
-    fun a_journal_fd_without_append_crosses_the_binder_and_is_written_after_its_preamble() = recordVoip(clearAppend = true)
-
-    private fun recordVoip(clearAppend: Boolean) {
+    fun a_voip_start_with_the_journal_records_and_the_journal_follows_its_preamble() {
         val binder = startDaemonAndAwaitBinder()
         assertNotNull("The daemon never delivered its binder to the app", binder)
         service = binder
         assumeTrue("the VoIP capture policy could not be armed on this emulator", binder!!.armVoipCapture())
 
-        val out = File(context.filesDir, "rung-smoke-$clearAppend.m4a").apply { delete() }
+        val out = File(context.filesDir, "rung-smoke.m4a").apply { delete() }
         val journalFile = AacJournal.fileFor(out).apply { delete() }
         val outPfd = ParcelFileDescriptor.open(out, ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE)
         val journal = requireNotNull(JournalFiles.open(context, out, "audio/mp4a-latm")) { "the journal could not be made" }
         val preamble = journalFile.length()
-        if (clearAppend) assertTrue("the append flag could not be cleared", JournalAppend.drop(journal))
 
         val lines = ArrayList<String>()
         val started = outPfd.use { RecorderStart.voip(binder, "aac", 64_000, it, journal) { l -> lines += l.render() } }

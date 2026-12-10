@@ -58,21 +58,21 @@ object RecorderApiLevel {
 /**
  * Starts a recorder capture with the method chosen BEFORE the start (G02-E §2c): `…2` with the journal when the recorder's level is
  * 1 or more, the old method otherwise. A `false` from `startVoipRecording2` is a real refusal, returned as it is, never retried.
- * BabApps #561: a start with the journal whose transaction failed in the binder goes down [JournalLadder] (the journal without
- * O_APPEND, then no journal) only while the recorder answers and says it is not capturing; the rung that reached it is remembered.
+ * BabApps #561: a start with the journal whose transaction failed in the binder is tried once without it ([JournalLadder]), only while
+ * the recorder answers and says it is not capturing; a recorder that took it is remembered.
  * The app's own copy of [journalFd] is closed on every exit (the recorder holds its received copy).
  */
 object RecorderStart {
     fun recording(
         service: IRecorderService, source: String, codec: String, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?,
-        dropAppend: (ParcelFileDescriptor) -> Boolean = JournalAppend::drop, log: (SafeLine) -> Unit,
+        log: (SafeLine) -> Unit,
     ) {
         try {
             // W3-G13 §3.6: no successor swap runs while this start reads the held recorder and makes the call; §17.4: one retry on an identity timeout.
             SwapStartGate.start(service, held = { RecorderConnection.service }) { svc ->
                 if (journalFd != null && RecorderApiLevel.of(svc, log) >= 1) {
                     JournalLadder.start(
-                        svc, journalFd, dropAppend, log,
+                        svc, journalFd, log,
                         withJournal = { j -> RecorderIdentityRetry.call { svc.startRecording2(source, codec, bitRate, outFd, j) } },
                         without = { RecorderIdentityRetry.call { svc.startRecording(source, codec, bitRate, outFd) } },
                         started = { true },
@@ -92,13 +92,13 @@ object RecorderStart {
 
     fun voip(
         service: IRecorderService, codec: String, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?,
-        dropAppend: (ParcelFileDescriptor) -> Boolean = JournalAppend::drop, log: (SafeLine) -> Unit,
+        log: (SafeLine) -> Unit,
     ): Boolean {
         try {
             return SwapStartGate.start(service, held = { RecorderConnection.service }) { svc ->
                 if (journalFd != null && RecorderApiLevel.of(svc, log) >= 1) {
                     JournalLadder.start(
-                        svc, journalFd, dropAppend, log,
+                        svc, journalFd, log,
                         withJournal = { j -> RecorderIdentityRetry.call { svc.startVoipRecording2(codec, bitRate, outFd, j) } },
                         without = { RecorderIdentityRetry.call { svc.startVoipRecording(codec, bitRate, outFd) } },
                         started = { it },

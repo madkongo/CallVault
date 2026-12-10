@@ -27,14 +27,20 @@ import java.io.File
 object JournalFiles {
     fun isAac(mimeType: String?): Boolean = mimeType == MediaFormat.MIMETYPE_AUDIO_AAC
 
-    /** The journal's append-only fd, or null (not AAC, or it could not be made; then the file is removed). */
+    /** The journal's write fd (never O_APPEND, #561), its offset after the preamble, or null (not AAC, or it could not be made; then the file is removed). */
     fun open(context: Context, recording: File, mimeType: String?, elapsed: Long = CaptureClock.elapsedMs()): ParcelFileDescriptor? {
         if (!isAac(mimeType)) return null
         val file = AacJournal.fileFor(recording)
         var pfd: ParcelFileDescriptor? = null
         try {
-            file.writeBytes(AacJournal.preamble(CaptureClock.cachedBootCount() ?: -1, elapsed))
-            pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_APPEND)
+            // #561: never O_APPEND. Samsung One UI 9 (December 2026) and the OP12 refuse to pass an O_APPEND app-file fd to the recorder
+            // (shell uid): the binder start fails and the call is not recorded. Opened like the recording's own fd (read-write, which every
+            // phone passes), and the preamble is written THROUGH this fd, so the shared offset sits right after it and the recorder's
+            // sequential writes follow it. The stream is not closed: it does not own the fd, which passes to the caller.
+            pfd = ParcelFileDescriptor.open(
+                file, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE,
+            )
+            java.io.FileOutputStream(pfd.fileDescriptor).write(AacJournal.preamble(CaptureClock.cachedBootCount() ?: -1, elapsed))
             return pfd.also { pfd = null } // ownership passes to the caller
         } catch (e: java.io.IOException) {
             off(context, file, e)
