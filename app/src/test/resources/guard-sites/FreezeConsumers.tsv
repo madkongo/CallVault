@@ -175,6 +175,7 @@ ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	deleteRecording	the user'
 ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	deleteRecordings	the user's own Delete tap, which is allowed while frozen
 ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	deleteUris	the user's own Delete tap, which is allowed while frozen
 ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	retryDelete	the user's own Delete tap, which is allowed while frozen
+ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	regrantDeleteFolder	the user's own Delete tap, which is allowed while frozen: the delete dialog's re-picked folder finishes the copies the user chose to delete
 utils/AppLogger.kt	File.delete	clearLogs	our own log, key, journal, download or cache file; no recording
 utils/DebugLogFile.kt	File.delete	moveOldOnce	our own log, key, journal, download or cache file; no recording
 utils/SetupJournal.kt	File.delete	clear	our own log, key, journal, download or cache file; no recording
