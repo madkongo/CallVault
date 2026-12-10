@@ -80,7 +80,11 @@ object PinnedCopyResolver {
         val matching = if (stored == null) candidates else candidates.filter { i ->
             bounded { io.contentKey(context, listing.uris[i], size, listing.lastModified.getOrElse(i) { -1L }) } == stored
         }
-        return matching.singleOrNull()?.let { listing.uris[it] }
+        matching.singleOrNull()?.let { return listing.uris[it] }
+        // A device copy deleted outside the app (BabApps #557): only after the search by name, size and content key found NO candidate
+        // in a listing that worked, the pinned URI itself, proven GONE with the deleter's two proofs, is what the delete crosses off.
+        if (candidates.isEmpty() && !present && kind == CopyKind.DEVICE && bounded { io.deviceCopyGone(context, uri, name) } == true) return uri
+        return null
     }
 
     /** The stored fingerprint's content key (bytes only, no time), or null when none is stored or it cannot be read. */
@@ -106,6 +110,9 @@ object PinnedCopyResolver {
         fun size(context: Context, uri: Uri): Long?
         fun list(context: Context, folder: Uri): DriveCopyProtocol.Listing?
         fun contentKey(context: Context, uri: Uri, size: Long, modifiedMs: Long): String?
+
+        /** Whether the device copy at [uri] named [name] is proven GONE ([DeviceCopyCheck]); false (never "gone") by default. */
+        fun deviceCopyGone(context: Context, uri: Uri, name: String): Boolean = false
     }
 
     @androidx.annotation.VisibleForTesting
@@ -122,5 +129,14 @@ object PinnedCopyResolver {
 
         override fun contentKey(context: Context, uri: Uri, size: Long, modifiedMs: Long) =
             FileFingerprint.of(context, uri, size, modifiedMs)?.contentKey()
+
+        override fun deviceCopyGone(context: Context, uri: Uri, name: String): Boolean {
+            val check = DeviceCopyCheck(context)
+            return try {
+                check.judge(uri, name, DocumentProbe.probe(context, uri)) == DeviceCopyState.GONE
+            } finally {
+                check.flush() // a kept copy's reason reaches the always-on log here too
+            }
+        }
     }
 }

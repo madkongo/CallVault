@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">A CallVault nem tudja olvasni a telefonon lévő másolatot tartalmazó mappát, ezért a másolat nem lett törölve. A felvétel és a jegyzetei megmaradtak. Válaszd ki újra a mappát, és a CallVault befejezi a törlést.</string>
+    <string name="delete_choose_folder">Mappa kiválasztása</string>
+</resources>

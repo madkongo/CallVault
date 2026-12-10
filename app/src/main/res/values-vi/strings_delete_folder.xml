@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">CallVault không đọc được thư mục chứa bản sao trên điện thoại này, nên bản sao đó chưa bị xóa. Bản ghi và ghi chú của nó vẫn được giữ. Hãy chọn lại thư mục và CallVault sẽ hoàn tất việc xóa.</string>
+    <string name="delete_choose_folder">Chọn thư mục</string>
+</resources>

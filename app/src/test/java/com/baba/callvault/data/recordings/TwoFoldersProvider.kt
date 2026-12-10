@@ -23,19 +23,34 @@ import android.provider.DocumentsContract
 class TwoFoldersProvider : ContentProvider() {
     override fun onCreate() = true
 
-    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?): Cursor {
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?): Cursor? {
         val cols = projection ?: arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
         val c = MatrixCursor(cols)
         fun row(id: String, name: String) = c.addRow(cols.map { col -> value(col, id, name) }.toTypedArray())
         if (uri.path!!.endsWith("/children")) {
             childrenQueries++
             val root = DocumentsContract.getDocumentId(uri).substringBefore('/')
-            files.filter { it.startsWith("$root/") }.forEach { row(it, it.substringAfter('/')) }
+            failChildren[root]?.let { throw it() }
+            if (root in loadingChildren) return c.apply { extras = Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) } }
+            if (root in goneRoots || root in noRootFnfRoots) return null // DocumentsProvider.query turns the folder's FileNotFoundException into no cursor
+            // A document that answers "not found" is not listed either: the fake stays one consistent world (BabApps #557).
+            files.filter { it.startsWith("$root/") && it !in notFoundThrows }.forEach { row(it, it.substringAfter('/')) }
         } else {
             val id = DocumentsContract.getDocumentId(uri)
+            val root = id.substringBefore('/')
+            if (root in noRootFnfRoots) throw java.io.FileNotFoundException("No root for 1234-5678") // a card that is not mounted
+            if (root in goneRoots) {
+                if (id == root) return null // the tree document itself: no cursor, as AOSP answers a missing folder
+                throw IllegalArgumentException(goneRootMessage(id)) // enforceTree: the PARENT is the missing file
+            }
             if (id in failQuery) throw IllegalStateException("provider glitch")
             if (id in notFoundThrows) throw java.io.FileNotFoundException("no such document")
+            if (id in missingFileIae) throw IllegalArgumentException(missingFileMessage(id))
+            if (id in noRootIae) throw IllegalArgumentException(noRootMessage(id))
+            if (id in securityQuery) throw SecurityException("Permission Denial: no grant for this tree")
             if (id in files) row(id, id.substringAfter('/'))
+            // A missing document asked for outside a tree: AOSP's DocumentsProvider.query turns the FileNotFoundException into no cursor.
+            else if (!uri.path!!.contains("/tree/") && id !in loadingEmpty && id !in errorEmpty) return null
             if (id in loadingEmpty) c.extras = Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) }
             if (id in errorEmpty) c.extras = Bundle().apply { putString(DocumentsContract.EXTRA_ERROR, "provider error") }
         }
@@ -88,8 +103,37 @@ class TwoFoldersProvider : ContentProvider() {
         /** Document ids answered with an empty cursor that carries EXTRA_LOADING / EXTRA_ERROR. */
         val loadingEmpty = mutableSetOf<String>()
         val errorEmpty = mutableSetOf<String>()
+        /** Document ids whose query throws Android's own missing-file IllegalArgumentException (ExternalStorageProvider.isChildDocument). */
+        val missingFileIae = mutableSetOf<String>()
+        /** Document ids whose query throws the IllegalArgumentException of a volume that is not mounted (an SD card removed). */
+        val noRootIae = mutableSetOf<String>()
+        /** Document ids whose query throws a SecurityException (a lost grant). */
+        val securityQuery = mutableSetOf<String>()
+        /** Roots whose children query throws the given exception. */
+        val failChildren = mutableMapOf<String, () -> Exception>()
+
+        /** The message as AOSP's FileSystemProvider.isChildDocument writes it (seen on an OP9, Android 14), cause folded into the text. */
+        fun missingFileMessage(id: String) =
+            "Failed to determine if $id is child of ${id.substringBefore('/')}: java.io.FileNotFoundException: Missing file for $id at /storage/emulated/0/$id"
+
+        /** Roots whose folder was deleted (in a file manager): AOSP's words name the folder, not the file, as the missing one. */
+        val goneRoots = mutableSetOf<String>()
+        /** Roots on a volume that is not mounted, answered with a RAW FileNotFoundException "No root for …" (round 3). */
+        val noRootFnfRoots = mutableSetOf<String>()
+        /** Roots whose children query answers a partial cursor flagged EXTRA_LOADING (a cloud folder still loading). */
+        val loadingChildren = mutableSetOf<String>()
+        var goneRootWords = "Missing file for %s at /storage/emulated/0/%s"
+
+        fun goneRootMessage(id: String): String {
+            val root = id.substringBefore('/')
+            return "Failed to determine if $id is child of $root: java.io.FileNotFoundException: " + goneRootWords.format(root, root)
+        }
+
+        fun noRootMessage(id: String) =
+            "Failed to determine if $id is child of ${id.substringBefore('/')}: java.io.FileNotFoundException: No root for 1234-5678"
+
         var childrenQueries = 0
         var onDelete: ((String) -> Unit)? = null
-        fun reset() { files.clear(); refuse.clear(); refuseRename.clear(); failQuery.clear(); notFoundThrows.clear(); loadingEmpty.clear(); errorEmpty.clear(); com.baba.callvault.system.storage.DocumentProbe.networkValidated = { true }; childrenQueries = 0; onDelete = null }
+        fun reset() { files.clear(); refuse.clear(); refuseRename.clear(); failQuery.clear(); notFoundThrows.clear(); loadingEmpty.clear(); errorEmpty.clear(); missingFileIae.clear(); noRootIae.clear(); securityQuery.clear(); failChildren.clear(); goneRoots.clear(); noRootFnfRoots.clear(); loadingChildren.clear(); goneRootWords = "Missing file for %s at /storage/emulated/0/%s"; com.baba.callvault.system.storage.DocumentProbe.networkValidated = { true }; childrenQueries = 0; onDelete = null }
     }
 }

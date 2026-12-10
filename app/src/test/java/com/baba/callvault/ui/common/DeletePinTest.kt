@@ -112,6 +112,19 @@ class DeletePinTest {
     }
 
     @Test
+    fun `557 - the search by name and size runs first, and a copy proven gone is used only when the listing found nothing`() = runBlocking {
+        seedRow()
+        val moved = "content://dev/tree/d/document/d%2Fmoved".toUri()
+        val pin = CopyPin(dev, 100L)
+        PinnedCopyResolver.io = FakeIo(DocState.MISSING, null, DriveCopyProtocol.Listing(listOf(name), listOf(moved), listOf(100L)), gone = true)
+        assertEquals("a moved copy wins over 'gone'", Resolution.Resolved(moved), PinnedCopyResolver.resolve(context, name, CopyKind.DEVICE, pin))
+        PinnedCopyResolver.io = FakeIo(DocState.MISSING, null, null, gone = true)
+        assertEquals("no listing: never gone", Resolution.Unknown, PinnedCopyResolver.resolve(context, name, CopyKind.DEVICE, pin))
+        PinnedCopyResolver.io = FakeIo(DocState.MISSING, null, DriveCopyProtocol.Listing(emptyList(), emptyList(), emptyList()), gone = true)
+        assertEquals(Resolution.Resolved(dev.toUri()), PinnedCopyResolver.resolve(context, name, CopyKind.DEVICE, pin))
+    }
+
+    @Test
     fun `r2 L3 - a pin with no stored size resolves when its URI reads present`() = runBlocking {
         seedRow()
         PinnedCopyResolver.io = FakeIo(DocState.PRESENT, 100L, null)
@@ -157,7 +170,9 @@ class DeletePinTest {
 
     private class FakeIo(
         val state: DocState, val size: Long?, val listing: DriveCopyProtocol.Listing?, val keys: Map<Uri, String> = emptyMap(),
+        val gone: Boolean = false,
     ) : PinnedCopyResolver.Io {
+        override fun deviceCopyGone(context: Context, uri: Uri, name: String) = gone
         override fun state(context: Context, uri: Uri) = state
         override fun size(context: Context, uri: Uri) = size
         override fun list(context: Context, folder: Uri) = listing

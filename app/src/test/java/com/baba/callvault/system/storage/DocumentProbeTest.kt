@@ -20,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -134,6 +135,56 @@ class DocumentProbeTest {
         assertEquals(DocState.PRESENT, DocumentProbe.stateOf(context, goodUri))
     }
 
+    @Test
+    fun `Android's own missing-file IllegalArgumentException is flagged as a missing-file report, never MISSING on its own`() {
+        // The exact words of ExternalStorageProvider.isChildDocument for a file deleted in a file manager (OP9, Android 14), BabApps #557.
+        HangingProvider.iaeMessage = "Failed to determine if primary:Recordings/x.ogg is child of primary:Recordings: " +
+            "java.io.FileNotFoundException: Missing file for primary:Recordings/x.ogg at /storage/emulated/0/Recordings/x.ogg"
+
+        val answer = DocumentProbe.probe(context, goodUri)
+
+        assertEquals(DocState.UNKNOWN, answer.state)
+        assertTrue("flagged for the two-proof check", answer.missingFileReport)
+        assertEquals(IllegalArgumentException::class, answer.failure)
+    }
+
+    @Test
+    fun `the missing-file report names a folder with spaces in full`() {
+        HangingProvider.iaeMessage = "Failed to determine if primary:My Recordings/x.ogg is child of primary:My Recordings: " +
+            "java.io.FileNotFoundException: Missing file for primary:My Recordings at /storage/emulated/0/My Recordings"
+
+        assertEquals("primary:My Recordings", DocumentProbe.probe(context, goodUri).missingDocumentId)
+    }
+
+    @Test
+    fun `an SD card that is not mounted is not a missing-file report`() {
+        HangingProvider.iaeMessage = "Failed to determine if 1234-5678:Recordings/x.ogg is child of 1234-5678:Recordings: " +
+            "java.io.FileNotFoundException: No root for 1234-5678"
+
+        val answer = DocumentProbe.probe(context, goodUri)
+
+        assertEquals(DocState.UNKNOWN, answer.state)
+        assertFalse("No root for is a missing volume, never a missing file", answer.missingFileReport)
+    }
+
+    @Test
+    fun `a raw FileNotFoundException No root for is unknown, never missing`() {
+        HangingProvider.notFound = true
+        HangingProvider.fnfMessage = "No root for 1234-5678"
+
+        assertEquals(DocState.UNKNOWN, DocumentProbe.stateOf(context, goodUri))
+    }
+
+    @Test
+    fun `an unrelated IllegalArgumentException is unknown and not a missing-file report`() {
+        HangingProvider.iaeMessage = "Invalid URI"
+
+        val answer = DocumentProbe.probe(context, goodUri)
+
+        assertEquals(DocState.UNKNOWN, answer.state)
+        assertFalse(answer.missingFileReport)
+    }
+
     class HangingProvider : ContentProvider() {
         override fun onCreate() = true
 
@@ -145,7 +196,8 @@ class DocumentProbeTest {
                 while (!gate.await(50, TimeUnit.MILLISECONDS)) { /* wait for the test to end */ }
             }
             if (fail) throw IllegalStateException("glitch")
-            if (notFound) throw java.io.FileNotFoundException("gone")
+            iaeMessage?.let { throw IllegalArgumentException(it) }
+            if (notFound) throw java.io.FileNotFoundException(fnfMessage)
             val c = MatrixCursor(arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID))
             repeat(rows) { c.addRow(arrayOf("doc1")) }
             return c
@@ -164,9 +216,11 @@ class DocumentProbeTest {
             @Volatile var fail = false
             @Volatile var notFound = false
             @Volatile var rows = 0
+            @Volatile var iaeMessage: String? = null
+            @Volatile var fnfMessage = "gone"
             @Volatile var release = CountDownLatch(1)
             @Volatile var cancelled = CountDownLatch(1)
-            fun reset() { hungAuthorities.clear(); fail = false; notFound = false; rows = 0; release = CountDownLatch(1); cancelled = CountDownLatch(1) }
+            fun reset() { hungAuthorities.clear(); fail = false; notFound = false; rows = 0; iaeMessage = null; fnfMessage = "gone"; release = CountDownLatch(1); cancelled = CountDownLatch(1) }
         }
     }
 }

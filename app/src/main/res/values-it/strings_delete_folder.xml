@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">CallVault non riesce a leggere la cartella che contiene la copia su questo telefono, quindi la copia non è stata eliminata. La registrazione e le sue note sono conservate. Scegli di nuovo la cartella e CallVault completerà l\'eliminazione.</string>
+    <string name="delete_choose_folder">Scegli cartella</string>
+</resources>

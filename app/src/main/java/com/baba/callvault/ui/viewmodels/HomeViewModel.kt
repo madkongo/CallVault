@@ -64,6 +64,8 @@ import com.baba.callvault.data.recordings.RecordingDirection
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.system.takePersistableFolderPermission
 import com.baba.callvault.data.merge.MergeCandidates
 import com.baba.callvault.data.merge.MergePhase
 import com.baba.callvault.data.merge.MergeService
@@ -1643,6 +1645,36 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _deleteOutcome.value = null
         _uiState.update { it.copy(deletingUris = it.deletingUris + left) }
         viewModelScope.launch { finishDelete(RecordingDeleter.deleteCopies(appContext, left), left.toSet()) }
+    }
+
+    /**
+     * "Choose folder" in the delete dialog (BabApps #557): a device copy was kept because its own folder could not be read. The
+     * picked folder's access is taken (the recordings folder setting is NOT changed: this is a re-grant, not a folder switch), then
+     * the pending-delete drain and the rescan finish what the user asked for. A copy that is still there afterwards is tried once
+     * more through the normal delete, so the dialog comes back with the truth (the wrong folder was picked, or it is still
+     * unreadable) instead of a silent no-op.
+     */
+    fun regrantDeleteFolder(picked: Uri) {
+        val kept = _deleteOutcome.value?.survivors.orEmpty()
+        _deleteOutcome.value = null
+        viewModelScope.launch {
+            val left = withContext(Dispatchers.IO) {
+                val granted = runCatching { appContext.takePersistableFolderPermission(picked) }
+                    .onFailure { AppLogger.w("CV:HomeViewModel", "The re-picked folder's access could not be kept: ${it.javaClass.simpleName}") }
+                    .isSuccess
+                if (granted) {
+                    runCatchingSuspend { com.baba.callvault.data.userdata.FolderHealth.refresh(appContext) }
+                    RecordingDeleter.drain(appContext)
+                    DeviceFolderRescan.run(appContext)
+                }
+                val dao = RecordingDatabase.get(appContext).recordingDao()
+                kept.map { it.uri }.filter { u -> runCatchingSuspend { dao.findByUri(u.toString()) }.getOrNull() != null }
+            }
+            if (left.isEmpty()) refresh() else {
+                _uiState.update { it.copy(deletingUris = it.deletingUris + left) }
+                finishDelete(RecordingDeleter.deleteCopies(appContext, left), left.toSet())
+            }
+        }
     }
 
     /** Shows what survived (if anything), reloads the list and clears the rows' spinners. */

@@ -21,6 +21,26 @@ import com.baba.callvault.utils.safelog.templates.DriveLines
 enum class DocState { PRESENT, MISSING, UNKNOWN }
 
 /**
+ * [DocumentProbe.probe]'s answer with the reason behind an UNKNOWN (BabApps #557), for the callers that must say why a copy was kept.
+ *
+ * @param missingFileReport the provider threw the IllegalArgumentException that is its way of saying "no such file" inside a tree
+ *   ([com.baba.callvault.data.recordings.DeviceFolderRescan.isMissingFileReport]). The state stays UNKNOWN: on its own it proves
+ *   nothing; [com.baba.callvault.data.recordings.DeviceCopyCheck] believes it only next to a folder listing without the name.
+ * @param failure the class of what the query threw, when it threw.
+ */
+data class DocAnswer(
+    val state: DocState,
+    val why: DocUnknownWhy = DocUnknownWhy.NONE,
+    val missingFileReport: Boolean = false,
+    val failure: kotlin.reflect.KClass<out Throwable>? = null,
+    /** Which document the missing-file report names ("Missing file for <id> at …"): the copy, or its FOLDER when that is gone. Never logged. */
+    val missingDocumentId: String? = null,
+)
+
+/** Why a probe answered UNKNOWN; NONE when it did not. */
+enum class DocUnknownWhy { NONE, THREW, NO_CURSOR, PROVIDER_ERROR, LOADING, OFFLINE_NOT_FOUND, TIMED_OUT, BUSY }
+
+/**
  * Asks the provider about ONE document directly (BabApps #431 follow-up). [androidx.documentfile.provider.DocumentFile.exists] turns
  * every provider error into "false", so a lost grant, an unmounted card, a provider that is not ready or a Drive glitch read as
  * "the file is gone". Here only a FileNotFoundException or an answer with no rows is MISSING; a row is PRESENT; any other exception, a
@@ -73,16 +93,36 @@ object DocumentProbe {
     /** What the provider said, before the network rule turns an empty answer into MISSING or UNKNOWN. */
     private enum class Raw { PRESENT, EMPTY, UNKNOWN }
 
+    /** [Raw] with the reason behind an UNKNOWN. */
+    private data class RawAnswer(
+        val kind: Raw,
+        val why: DocUnknownWhy = DocUnknownWhy.NONE,
+        val missingFileReport: Boolean = false,
+        val failure: kotlin.reflect.KClass<out Throwable>? = null,
+        val missingDocumentId: String? = null,
+    )
+
+    private fun unknown(why: DocUnknownWhy, e: Throwable? = null, missingFileReport: Boolean = false, missingDocumentId: String? = null) =
+        RawAnswer(Raw.UNKNOWN, why, missingFileReport, e?.let { it::class }, missingDocumentId)
+
+    /** AOSP FileSystemProvider's words for the document it could not find: "Missing file for <document id> at <path>". */
+    private val MISSING_FILE_FOR = Regex("Missing file for (.+?) at /")
+
     private fun isLocalProvider(uri: Uri) = uri.authority == "com.android.externalstorage.documents"
 
-    fun stateOf(context: Context, uri: Uri): DocState {
-        // "Not found" from a cloud (non-local) provider is believed only with a validated network: offline, a cloud provider
-        // answers "not found" for files that are there. The same rule as the folder probe.
-        val missing = { if (!isLocalProvider(uri) && !runCatching { networkValidated(context) }.getOrDefault(false)) DocState.UNKNOWN else DocState.MISSING }
-        return when (askProvider(context, uri)) {
-            Raw.PRESENT -> DocState.PRESENT
-            Raw.EMPTY -> missing()
-            Raw.UNKNOWN -> DocState.UNKNOWN
+    fun stateOf(context: Context, uri: Uri): DocState = probe(context, uri).state
+
+    /** [stateOf] with the reason behind an UNKNOWN (BabApps #557). Same bound, same rules. */
+    fun probe(context: Context, uri: Uri): DocAnswer {
+        val raw = askProvider(context, uri)
+        return when (raw.kind) {
+            Raw.PRESENT -> DocAnswer(DocState.PRESENT)
+            // "Not found" from a cloud (non-local) provider is believed only with a validated network: offline, a cloud provider
+            // answers "not found" for files that are there. The same rule as the folder probe.
+            Raw.EMPTY ->
+                if (!isLocalProvider(uri) && !runCatching { networkValidated(context) }.getOrDefault(false)) DocAnswer(DocState.UNKNOWN, DocUnknownWhy.OFFLINE_NOT_FOUND)
+                else DocAnswer(DocState.MISSING)
+            Raw.UNKNOWN -> DocAnswer(DocState.UNKNOWN, raw.why, raw.missingFileReport, raw.failure, raw.missingDocumentId)
         }
     }
 
@@ -92,19 +132,33 @@ object DocumentProbe {
      * query on a DocumentsProvider does not take a signal, so the thread stays held until the provider returns. The future is NEVER
      * cancelled: the task always runs to its end and gives its slot back itself, so no slot is ever lost. The thread is a daemon.
      */
-    private fun askProvider(context: Context, uri: Uri): Raw {
-        val authority = uri.authority.orEmpty()
+    private fun askProvider(context: Context, uri: Uri): RawAnswer = when (val r = bounded(context, uri.authority.orEmpty()) { signal -> queryOnce(context, uri, signal) }) {
+        is Bounded.Value -> r.value
+        is Bounded.Failed -> unknown(r.why, r.failure)
+    }
+
+    /** What a [bounded] read gave: its value, or why there is none (every such case is UNKNOWN to the caller). */
+    sealed interface Bounded<out T> {
+        data class Value<T>(val value: T) : Bounded<T>
+        data class Failed(val why: DocUnknownWhy, val failure: Throwable? = null) : Bounded<Nothing>
+    }
+
+    /**
+     * Runs one provider read for [authority] under the probe's bound and per-authority cap (BabApps #528, row 50; reused for the
+     * folder listing of BabApps #557). A read that throws, times out or finds the slots full is [Bounded.Failed], never a value.
+     */
+    fun <T> bounded(context: Context, authority: String, timeoutMs: Long = queryTimeoutMs, read: (CancellationSignal) -> T): Bounded<T> {
         val mine = slots.computeIfAbsent(authority) { Slots() }
         if (mine.running.incrementAndGet() > MAX_PER_AUTHORITY) {
             mine.running.decrementAndGet()
             logOnce(context, mine.busyLogged, SafeLine.of(DriveLines.DOC_PROBE_BUSY, Arg.count(MAX_PER_AUTHORITY)))
-            return Raw.UNKNOWN
+            return Bounded.Failed(DocUnknownWhy.BUSY)
         }
         val signal = CancellationSignal()
         val future = try {
-            executor.submit<Raw> {
+            executor.submit<T> {
                 try {
-                    queryOnce(context, uri, signal)
+                    read(signal)
                 } finally {
                     if (mine.running.decrementAndGet() == 0) { mine.timedOutLogged.set(false); mine.busyLogged.set(false) } // a quiet provider: the next stuck spell is logged again
                 }
@@ -112,22 +166,22 @@ object DocumentProbe {
         } catch (e: java.util.concurrent.RejectedExecutionException) {
             mine.running.decrementAndGet()
             log(context, SafeLine.of(DriveLines.DOC_PROBE_FAILED, Arg.cls(e)))
-            return Raw.UNKNOWN
+            return Bounded.Failed(DocUnknownWhy.THREW, e)
         }
         return try {
-            future.get(queryTimeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+            Bounded.Value(future.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS))
         } catch (e: java.util.concurrent.TimeoutException) {
             signal.cancel()
-            logOnce(context, mine.timedOutLogged, SafeLine.of(DriveLines.DOC_PROBE_TIMED_OUT, Arg.ms(queryTimeoutMs)))
-            Raw.UNKNOWN
+            logOnce(context, mine.timedOutLogged, SafeLine.of(DriveLines.DOC_PROBE_TIMED_OUT, Arg.ms(timeoutMs)))
+            Bounded.Failed(DocUnknownWhy.TIMED_OUT)
         } catch (e: InterruptedException) {
             signal.cancel()
             Thread.currentThread().interrupt()
             log(context, SafeLine.of(DriveLines.DOC_PROBE_FAILED, Arg.cls(e)))
-            Raw.UNKNOWN
+            Bounded.Failed(DocUnknownWhy.THREW, e)
         } catch (e: java.util.concurrent.ExecutionException) {
             log(context, SafeLine.of(DriveLines.DOC_PROBE_FAILED, Arg.cls(e.cause ?: e)))
-            Raw.UNKNOWN
+            Bounded.Failed(DocUnknownWhy.THREW, e.cause ?: e)
         }
     }
 
@@ -140,21 +194,27 @@ object DocumentProbe {
         runCatching { UsbDebuggingEvents.record(context, line) }
     }
 
-    private fun queryOnce(context: Context, uri: Uri, signal: CancellationSignal): Raw = try {
+    private fun queryOnce(context: Context, uri: Uri, signal: CancellationSignal): RawAnswer = try {
         val cursor = context.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null, signal)
-        if (cursor == null) Raw.UNKNOWN else cursor.use {
+        if (cursor == null) unknown(DocUnknownWhy.NO_CURSOR) else cursor.use {
             val extras = it.extras
             when {
                 // The provider says it is still loading or had an error: an empty answer then means nothing.
-                extras != null && extras.containsKey(DocumentsContract.EXTRA_ERROR) -> Raw.UNKNOWN
-                it.count > 0 -> Raw.PRESENT
-                extras != null && extras.containsKey(DocumentsContract.EXTRA_LOADING) -> Raw.UNKNOWN
-                else -> Raw.EMPTY
+                extras != null && extras.containsKey(DocumentsContract.EXTRA_ERROR) -> unknown(DocUnknownWhy.PROVIDER_ERROR)
+                it.count > 0 -> RawAnswer(Raw.PRESENT)
+                extras != null && extras.containsKey(DocumentsContract.EXTRA_LOADING) -> unknown(DocUnknownWhy.LOADING)
+                else -> RawAnswer(Raw.EMPTY)
             }
         }
     } catch (e: java.io.FileNotFoundException) {
-        Raw.EMPTY
+        // "No root for <volume>" is a volume that is not mounted (an SD card), never a missing file (BabApps #557 round 3).
+        if (e.message?.contains("No root for") == true) unknown(DocUnknownWhy.THREW, e) else RawAnswer(Raw.EMPTY)
+    } catch (e: IllegalArgumentException) {
+        // Android's own storage provider says "no such file inside this tree" with an IllegalArgumentException (BabApps #557). It stays
+        // UNKNOWN here, but is flagged: the delete believes it only next to a folder listing that lacks the name (DeviceCopyCheck).
+        val report = com.baba.callvault.data.recordings.DeviceFolderRescan.isMissingFileReport(e)
+        unknown(DocUnknownWhy.THREW, e, report, if (report) e.message?.let { MISSING_FILE_FOR.find(it)?.groupValues?.get(1) } else null)
     } catch (e: Exception) {
-        Raw.UNKNOWN
+        unknown(DocUnknownWhy.THREW, e)
     }
 }

@@ -151,7 +151,9 @@ object DeviceFolderRescan {
                 prefs.getStorageTarget(), audio, names, catalog,
                 inFolder, System.currentTimeMillis(), fingerprintOf,
             )
-            val gone = plan.forgetCandidates.filter { isGone(context, it.toUri()) }.toSet()
+            // Rows outside today's folder (a folder used before) are checked against their OWN folder, with the same two proofs (#557).
+            val elsewhere = goneElsewhere(context, catalog, inFolder, System.currentTimeMillis())
+            val gone = plan.forgetCandidates.filter { isGone(context, it.toUri()) }.toSet() + elsewhere.gone
             // Renamed in the folder (C100): the call moves to its new name with its transcript and notes. Only for a
             // copy proven gone. A pair that could not be linked now (being transcribed, or the move failed) is neither
             // renamed nor forgotten, and its new file is not added: the next rescan tries again.
@@ -189,7 +191,7 @@ object DeviceFolderRescan {
                 SafeLine.of(
                     LibraryLines.RESCAN_DONE,
                     Arg.count(plan.add.size - renamedTo.size - heldBackTo.size), Arg.count(relinked.size),
-                    Arg.count(heldBack.size), Arg.count(forgotten.size), Arg.count(plan.forgetCandidates.size),
+                    Arg.count(heldBack.size), Arg.count(forgotten.size), Arg.count(plan.forgetCandidates.size + elsewhere.candidates),
                 ),
             )
             Result(plan.add.size - renamedTo.size - heldBackTo.size, forgotten.size)
@@ -198,6 +200,44 @@ object DeviceFolderRescan {
             Result(0, 0)
         }
     }
+
+    /** What [goneElsewhere] found: the URIs proven gone, and how many rows were missing from their folder's listing. */
+    internal data class Elsewhere(val gone: Set<String>, val candidates: Int)
+
+    /**
+     * Device copies OUTSIDE today's recordings folder (a folder used before), checked against their OWN folder (BabApps #557), with
+     * the two proofs of [DeviceCopyCheck]: the folder lists without the name AND the document says it is missing. Each folder is listed
+     * once; only a name absent from its listing is probed, so a large old folder costs one listing per refresh, not one query per row.
+     * A folder that cannot be listed (a released grant, a removed card) forgets nothing. Cloud folders and copies that are not tree
+     * documents are never judged here. Settled copies only ([SETTLE_MS]). Never throws.
+     */
+    internal fun goneElsewhere(context: Context, catalog: List<RecordingEntry>, inFolder: (String) -> Boolean, now: Long): Elsewhere =
+        runCatching {
+            val rows = catalog.filter { r ->
+                val local = r.localUri ?: return@filter false
+                !inFolder(local) && now - r.lastModified > SETTLE_MS && !SafHelper.isCloudFolder(local.toUri()) && treeOf(local.toUri()) != null
+            }
+            if (rows.isEmpty()) return Elsewhere(emptySet(), 0)
+            val check = DeviceCopyCheck(context)
+            val byTree = rows.groupBy { treeOf(it.localUri!!.toUri())!! }
+            var unreadable = 0
+            var candidates = 0
+            val gone = HashSet<String>()
+            byTree.forEach { (tree, inTree) ->
+                val listed = check.listingOf(tree) ?: run { unreadable++; return@forEach }
+                inTree.filter { it.displayName !in listed }.forEach { row ->
+                    candidates++
+                    val uri = row.localUri!!.toUri()
+                    if (check.judge(uri, row.displayName, com.baba.callvault.system.storage.DocumentProbe.probe(context, uri)) == DeviceCopyState.GONE) gone += row.localUri!!
+                }
+            }
+            check.flush() // why a candidate was kept (or judged gone) reaches the always-on log, as on the delete path
+            journal(context, SafeLine.of(LibraryLines.RESCAN_ELSEWHERE, Arg.count(byTree.size), Arg.count(unreadable), Arg.count(candidates)))
+            Elsewhere(gone, candidates)
+        }.getOrElse {
+            AppLogger.w(TAG, "Could not check the rows outside the recordings folder: ${it.javaClass.simpleName}")
+            Elsewhere(emptySet(), 0)
+        }
 
     /** To the debug log and to the always-on journal: a re-link or a forget changes what the user sees of a call. */
     private fun journal(context: Context, line: SafeLine) {
@@ -323,7 +363,7 @@ object DeviceFolderRescan {
     }
 
     /** The tree a document URI was granted under, or null when it is not a tree document. Never throws. */
-    private fun treeOf(uri: Uri): Uri? = runCatching {
+    internal fun treeOf(uri: Uri): Uri? = runCatching {
         if (!DocumentsContract.isTreeUri(uri)) null
         else DocumentsContract.buildTreeDocumentUri(uri.authority, DocumentsContract.getTreeDocumentId(uri))
     }.getOrNull()
@@ -334,21 +374,62 @@ object DeviceFolderRescan {
         u.authority == authority && DocumentsContract.isTreeUri(u) && DocumentsContract.getTreeDocumentId(u) == treeId
     }.getOrDefault(false)
 
-    /** Whether the provider's IllegalArgumentException is its way of saying "no such file". */
-    internal fun isMissingFileReport(e: IllegalArgumentException): Boolean =
-        generateSequence<Throwable>(e) { it.cause }.any { it is FileNotFoundException } ||
-            e.message?.contains("FileNotFoundException") == true
+    /**
+     * Whether the provider's IllegalArgumentException is its way of saying "no such file".
+     *
+     * Never for "No root for …" (BabApps #557): Android's storage provider says that when the VOLUME is gone (an SD card removed or
+     * not mounted yet), wrapped the same way ("…: java.io.FileNotFoundException: No root for 1234-5678"). The file may be on the card.
+     */
+    internal fun isMissingFileReport(e: IllegalArgumentException): Boolean {
+        val chain = generateSequence<Throwable>(e) { it.cause }.toList()
+        if (chain.any { it.message?.contains(NO_ROOT) == true }) return false
+        return chain.any { it is FileNotFoundException } || e.message?.contains("FileNotFoundException") == true
+    }
+
+    /** ExternalStorageProvider's words for a volume it cannot find (an SD card not mounted): never a missing file. */
+    private const val NO_ROOT = "No root for"
 
     /** Names in the folder, or null when the query failed (DocumentFile.listFiles would say "empty"). */
-    private fun listedNames(context: Context, folder: Uri): Set<String>? = runCatching {
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
-        context.contentResolver.query(
-            children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null,
-        )?.use { c -> buildSet { while (c.moveToNext()) c.getString(0)?.takeUnless { com.baba.callvault.system.storage.RecordingNames.isNeverARecording(it) }?.let { add(it) } } }
-    }.getOrNull()
+    private fun listedNames(context: Context, folder: Uri): Set<String>? = runCatching { listedNamesOrThrow(context, folder, null) }.getOrNull()
 
-    /** Only a "file not found" from the document itself counts; any other failure keeps the copy. */
-    private fun isGone(context: Context, uri: Uri): Boolean = try {
+    /**
+     * Names in [folder], or null when the provider gave no full answer: no cursor, or one that says it is still loading or had an
+     * error (a partial listing must never read as "the name is absent"). Throws what the provider throws.
+     */
+    internal fun listedNamesOrThrow(
+        context: Context, folder: Uri, signal: android.os.CancellationSignal?, parentId: String = DocumentsContract.getTreeDocumentId(folder),
+    ): Set<String>? = (listFolderOrThrow(context, folder, signal, parentId) as? FolderListing.Names)?.names
+
+    /** One folder listing: the names, a partial answer (still loading or an error flagged by the provider), or no cursor. */
+    internal sealed interface FolderListing {
+        data class Names(val names: Set<String>) : FolderListing
+        object Partial : FolderListing
+        object NoCursor : FolderListing
+    }
+
+    /** [listedNamesOrThrow] that tells a partial answer (UNKNOWN to a caller) from no answer. Throws what the provider throws. */
+    internal fun listFolderOrThrow(context: Context, folder: Uri, signal: android.os.CancellationSignal?, parentId: String): FolderListing {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, parentId)
+        return context.contentResolver.query(
+            children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null, signal,
+        )?.use { c ->
+            val extras = c.extras
+            if (extras != null && (extras.containsKey(DocumentsContract.EXTRA_LOADING) || extras.containsKey(DocumentsContract.EXTRA_ERROR))) return FolderListing.Partial
+            FolderListing.Names(buildSet { while (c.moveToNext()) c.getString(0)?.takeUnless { com.baba.callvault.system.storage.RecordingNames.isNeverARecording(it) }?.let { add(it) } })
+        } ?: FolderListing.NoCursor
+    }
+
+    /**
+     * Only a "file not found" from the document itself counts; any other failure keeps the copy. The open runs under the document
+     * probe's bound (BabApps #557 round 2): a provider that does not answer, or whose slots are all stuck, is "not gone".
+     */
+    private fun isGone(context: Context, uri: Uri): Boolean =
+        when (val r = com.baba.callvault.system.storage.DocumentProbe.bounded(context, uri.authority.orEmpty()) { isGoneUnbounded(context, uri) }) {
+            is com.baba.callvault.system.storage.DocumentProbe.Bounded.Value -> r.value
+            is com.baba.callvault.system.storage.DocumentProbe.Bounded.Failed -> false
+        }
+
+    private fun isGoneUnbounded(context: Context, uri: Uri): Boolean = try {
         context.contentResolver.openFileDescriptor(uri, "r")?.use { false } ?: false
     } catch (e: FileNotFoundException) {
         true

@@ -120,7 +120,7 @@ class DeleteRefusedNarrowsPendingTest {
     fun `a failure part-way still drops the copy that was refused before it`() = runBlocking {
         TwoFoldersProvider.refuse += "dev/$a"
         mockkObject(RecordingsRepository)
-        every { RecordingsRepository.deleteOne(any(), any(), any()) } answers {
+        every { RecordingsRepository.deleteOne(any(), any(), any(), any(), any()) } answers {
             if (secondArg<android.net.Uri>() == uri("drive", a)) throw IllegalStateException("died") else callOriginal()
         }
         try {

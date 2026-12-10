@@ -57,10 +57,24 @@ object RecordingDeleter {
     /** A pending delete older than this is dropped, not finished: the user's tap was long ago and the world has moved. */
     private const val PENDING_MAX_AGE_MS = 24L * 60 * 60 * 1000
 
+    /** How long the delete waits for one folder listing: listChildren's own wait for a loading folder plus one query's bound. */
+    private const val LISTING_BOUND_MS = com.baba.callvault.system.storage.CloudCopyPolicy.LIST_LOADING_WAIT_MS + com.baba.callvault.system.storage.DocumentProbe.QUERY_TIMEOUT_MS
+
     enum class CopyKind { DEVICE, DRIVE }
 
-    /** [unknown]: the provider could not say whether the copy is there (not refused): the dialog says it will be finished later. */
-    data class CopyPlace(val kind: CopyKind, val uri: Uri, val unknown: Boolean = false)
+    /**
+     * [unknown]: the provider could not say whether the copy is there (not refused): the dialog says it will be finished later.
+     * [folderUnreadable]: a device copy whose own folder cannot be listed (BabApps #557); also [unknown] (its record stays for the
+     * drain), and the dialog offers to choose the folder again instead of Retry.
+     */
+    data class CopyPlace(val kind: CopyKind, val uri: Uri, val unknown: Boolean = false, val folderUnreadable: Boolean = false)
+
+    /** The survivor entry for a copy that was not proven gone. */
+    private fun survivor(context: Context, uri: Uri, outcome: DeleteLog.Outcome) =
+        CopyPlace(kindOf(context, uri), uri, unknown = outcome.keepsPending(), folderUnreadable = outcome == DeleteLog.Outcome.FOLDER_UNREADABLE)
+
+    /** A copy that was neither deleted nor refused: its pending record stays so the drain (or a re-grant) asks again. */
+    private fun DeleteLog.Outcome.keepsPending() = this == DeleteLog.Outcome.UNKNOWN || this == DeleteLog.Outcome.FOLDER_UNREADABLE
 
     /**
      * @param deleted at least one file went.
@@ -133,13 +147,14 @@ object RecordingDeleter {
         val unknownNames = HashSet<String>() // a copy the provider could not answer for: its record stays for the drain
         // Row 49: copies whose handling is finished (refused, or gone AND catalog clean-up done). Outside the guarded block so a failure part-way keeps them.
         val settled = HashSet<String>()
+        val check = DeviceCopyCheck(context) // BabApps #557: a device copy deleted outside the app is GONE only with two proofs
         val outcome = runCatchingSuspend {
             val survivors = mutableListOf<CopyPlace>()
             val orphaned = ArrayList<String>()
             var deleted = false
             for (uri in uris) {
-                val result = RecordingsRepository.deleteOne(context, uri, RecordingsRepository.copyLabelOf(context, uri))
                 val owner = found.firstOrNull { it.second == uri }?.first?.displayName
+                val result = RecordingsRepository.deleteOne(context, uri, RecordingsRepository.copyLabelOf(context, uri), check, owner)
                 if (result.isGone()) {
                     deleted = deleted || result == DeleteLog.Outcome.DELETED
                     if (result == DeleteLog.Outcome.DELETED && owner != null) marks.deleted(owner, keyOf(uri))
@@ -148,9 +163,9 @@ object RecordingDeleter {
                     settled += uri.toString() // only now: a failed catalog clean-up leaves the line for the drain to finish
                 } else {
                     AppLogger.w(TAG, "A copy survives: the provider refused or could not answer; its row and data are kept")
-                    survivors += CopyPlace(kindOf(context, uri), uri, unknown = result == DeleteLog.Outcome.UNKNOWN)
-                    if (result != DeleteLog.Outcome.UNKNOWN) settled += uri.toString() // refused: the dialog calls it kept
-                    if (result == DeleteLog.Outcome.UNKNOWN) owner?.let { unknownNames += it } else owner?.let { marks.survived += it }
+                    survivors += survivor(context, uri, result)
+                    if (!result.keepsPending()) settled += uri.toString() // refused: the dialog calls it kept
+                    if (result.keepsPending()) owner?.let { unknownNames += it } else owner?.let { marks.survived += it }
                 }
             }
             RecordingSidecars.deleteOrphanedFor(context, orphaned)
@@ -161,6 +176,7 @@ object RecordingDeleter {
             AppLogger.w(TAG, "A copy delete failed part-way: ${it.javaClass.simpleName}")
             DeleteOutcome(deleted = false, survivors = emptyList(), failed = true)
         }
+        check.flush() // after the guarded block, so a failure part-way still writes the kept copies' lines
         // The record goes once the user has had the answer (done, or the dialog with the survivors); a failure leaves it for the drain.
         runCatchingSuspend { db.pendingUserDeleteDao().clear(told) }
             .onFailure { AppLogger.w(TAG, "Could not clear the pending deletes: ${it.javaClass.simpleName}") }
@@ -279,6 +295,7 @@ object RecordingDeleter {
         reported: MutableList<String>, marks: RunMarks,
     ): DeleteOutcome {
         val prefs = AppPreferences(context)
+        val check = DeviceCopyCheck(context) // BabApps #557: a device copy deleted outside the app is GONE only with two proofs
         // 1. Every copy: the rows' own, the exact files the screen holds, and any same-named audio in the folders.
         // Keyed by the document, not the URI text: the row's URI and the folder listing's name the same file differently.
         val copies = LinkedHashMap<String, Pair<String, Uri>>() // document key -> (name, uri)
@@ -289,8 +306,14 @@ object RecordingDeleter {
         // Each folder is listed ONCE for the whole batch; the same listings later tell which sidecars to remove (N2-121).
         val listings = mutableListOf<com.baba.callvault.system.storage.DriveCopyProtocol.Listing>()
         for (folder in listOfNotNull(prefs.getRecordingFolderUri(), prefs.getDriveFolderUri())) {
-            val listing = runCatchingSuspend { SafHelper.listChildren(context, folder) }.getOrNull() ?: continue
+            // Bounded (round 2): a hung provider must not hold the delete lock. The bound covers listChildren's own wait for a folder
+            // that is still loading; a timeout is "not listed", so only the same-named extras and sidecars of that folder are skipped.
+            val listing = when (val r = com.baba.callvault.system.storage.DocumentProbe.bounded(context, folder.authority.orEmpty(), LISTING_BOUND_MS) { SafHelper.listChildren(context, folder) }) {
+                is com.baba.callvault.system.storage.DocumentProbe.Bounded.Value -> r.value
+                is com.baba.callvault.system.storage.DocumentProbe.Bounded.Failed -> null
+            } ?: continue
             listings += listing
+            if (folder == prefs.getRecordingFolderUri()) check.seed(folder, listing.names) // the device copies' check reuses it
             listing.names.forEachIndexed { i, n -> if (n in wanted) copies.putIfAbsent(keyOf(listing.uris[i]), n to listing.uris[i]) }
         }
         // 2. Delete each copy; only a copy PROVEN gone is crossed off.
@@ -298,18 +321,22 @@ object RecordingDeleter {
         val survivingNames = HashSet<String>()
         val unknownNames = HashSet<String>()
         var deleted = false
-        for ((name, uri) in copies.values) {
-            val outcome = RecordingsRepository.deleteOne(context, uri, RecordingsRepository.copyLabelOf(context, uri))
-            if (outcome.isGone()) {
-                deleted = deleted || outcome == DeleteLog.Outcome.DELETED
-                if (outcome == DeleteLog.Outcome.DELETED) marks.deleted(name, keyOf(uri))
-                // The row loses this copy only; its data stays until the last one is gone.
-                RecordingCatalog.removeCopyByUri(context, uri, reason = null)
-            } else {
-                survivors += CopyPlace(kindOf(context, uri), uri, unknown = outcome == DeleteLog.Outcome.UNKNOWN)
-                survivingNames += name
-                if (outcome == DeleteLog.Outcome.UNKNOWN) unknownNames += name
+        try {
+            for ((name, uri) in copies.values) {
+                val outcome = RecordingsRepository.deleteOne(context, uri, RecordingsRepository.copyLabelOf(context, uri), check, name)
+                if (outcome.isGone()) {
+                    deleted = deleted || outcome == DeleteLog.Outcome.DELETED
+                    if (outcome == DeleteLog.Outcome.DELETED) marks.deleted(name, keyOf(uri))
+                    // The row loses this copy only; its data stays until the last one is gone.
+                    RecordingCatalog.removeCopyByUri(context, uri, reason = null)
+                } else {
+                    survivors += survivor(context, uri, outcome)
+                    survivingNames += name
+                    if (outcome.keepsPending()) unknownNames += name
+                }
             }
+        } finally {
+            check.flush() // the always-on lines for kept copies are written even when the loop fails part-way
         }
         // 3. A recording with no copy left goes for good: row, data (USER_DELETE), and its sidecars in one batch.
         reported += survivingNames - unknownNames // an UNKNOWN copy keeps its record so the drain asks again
