@@ -30,6 +30,11 @@ class RecorderServiceWatchGuardTest {
         override val callWatch: CallWatchPort get() = error("lazy init failed")
     }
 
+    /** Fix round 2 M1: an Error from the lazy build (a missing class, a failed static init), not an Exception. */
+    private class ErrorWatch : RecorderServiceImpl("/nowhere.apk") {
+        override val callWatch: CallWatchPort get() = throw ExceptionInInitializerError("static init failed")
+    }
+
     @Test fun `H2 - a held handoff capture makes the recorder busy for the watch, so no second VOICE_CALL capture opens`() {
         val svc = RecorderServiceImpl("/nowhere.apk")
         assertFalse(svc.watchBusy())
@@ -39,6 +44,13 @@ class RecorderServiceWatchGuardTest {
 
     @Test fun `M1 - a call watch that cannot be built never breaks the legacy stop, the handoff start or the dump`() {
         val svc = ThrowingWatch()
+        svc.stopRecording()
+        assertFalse(svc.startHandoff("voice_call", 48_000, 1))
+        assertNotNull(svc.diagnosticDump(RecorderBusy.DUMP_KEY, null))
+    }
+
+    @Test fun `M1 - an Error from the call watch's build never breaks the legacy stop, the handoff start or the dump`() {
+        val svc = ErrorWatch()
         svc.stopRecording()
         assertFalse(svc.startHandoff("voice_call", 48_000, 1))
         assertNotNull(svc.diagnosticDump(RecorderBusy.DUMP_KEY, null))

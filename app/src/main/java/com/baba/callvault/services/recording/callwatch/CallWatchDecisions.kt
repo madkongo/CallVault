@@ -48,13 +48,17 @@ object CallWatchDecisions {
      * watch session still live or ending (the app came back mid-call): the connect-time run cannot adopt it yet. Calls longer than the last try are
      * adopted at the next app start or fresh binder.
      */
-    internal fun adoptAfterCall(context: Context, svc: com.baba.callvault.server.IRecorderService) {
+    internal fun adoptAfterCall(
+        context: Context, svc: com.baba.callvault.server.IRecorderService,
+        /** The switch-off flow passes the level-only gate: the session it left live is adopted once it ends (§5.18, review M2). */
+        gate: CallWatchGate = CallWatchGate.forService(context, svc),
+    ) {
         Thread({
             for (at in ADOPT_AFTER_MS) {
                 runCatching { Thread.sleep(at) }.onFailure { return@Thread }
-                val left = runCatching { CallWatchGate.forService(context, svc).ask(svc) { CallWatchSessions.parse(it.callWatchSession()) } }.getOrNull() ?: return@Thread
+                val left = runCatching { gate.ask(svc) { CallWatchSessions.parse(it.callWatchSession()) } }.getOrNull() ?: return@Thread
                 if (left.isEmpty()) return@Thread
-                CallWatchAdoption.run(context, svc)
+                CallWatchAdoption.run(context, svc, gate)
             }
         }, "cv-callwatch-adopt").apply { isDaemon = true; start() }
     }

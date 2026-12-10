@@ -83,12 +83,26 @@ class CallWatch(
         log.add("CW_ARM spares=$spareCount proc_visible=${yn(procVisibleNow)} policy_v=${CallWatchPolicy.VERSION}")
     }
 
+    /**
+     * Disarms: no new call is decided or captured. A live session is either left to end itself on its own rule ([keepLive], the switch
+     * turned off: design §5.18, review M2), which keeps its episode so its IDLE still ends it, and answers true; or stopped by its own id.
+     * Without a kept live session the open episode is closed (review M3): its IDLE may never come (the registrations go), and a stale
+     * episode would swallow the next call's start edge after a re-arm.
+     */
     @Synchronized
-    fun disarm(why: String) {
+    fun disarm(why: String, keepLive: Boolean = false): Boolean {
         policy = null
         spares = 0
-        episode?.sessionId?.let { capture.stop(it, "disarm") }
+        val ep = episode
+        val live = ep?.sessionId
+        if (live != null && keepLive) {
+            log.add("CW_DISARM why=${word(why)} live=kept")
+            return true
+        }
+        if (live != null) stopOwn(live, "disarm_${word(why)}")
+        ep?.let { closeEpisode(it, "disarm") }
         log.add("CW_DISARM why=${word(why)}")
+        return false
     }
 
     @Synchronized fun isArmed(): Boolean = policy != null

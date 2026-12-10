@@ -126,6 +126,7 @@ class CallWatchHost(
                 runCatching { core.tick(audio.mode(), audio.telecomUp(), voipCall = core.ending() && audio.voipCall()) }.onFailure { log.add("CW_END tick_threw=${it.javaClass.simpleName}") }
                 runCatching { Thread.sleep(if (core.ending()) CarrierEndRule.POLL_MS else RECORDING_TICK_MS) }
             }
+            runCatching { afterSessionEnded() }.onFailure { log.add("CW_DISARM deferred_threw=${it.javaClass.simpleName}") }
         }, "cv-callwatch-tick").apply { isDaemon = true; start() }
     }
     private val registrar = CallWatchRegistrar({ push, initial -> core.onPush(push, initial) }, log)
@@ -140,6 +141,7 @@ class CallWatchHost(
         }
         val spareCount = this.spares.replaceUnused(spares.orEmpty())
         policyNow = p
+        pendingDisarm = null // armed again: a disarm deferred for a live session is withdrawn (the registration it kept is the one in use)
         if (!takeLock()) {
             log.add("CW_LOCK busy")
             return CallWatchWire.LOCK_BUSY
@@ -153,17 +155,41 @@ class CallWatchHost(
         return CallWatchWire.OK
     }
 
+    /**
+     * Turning the switch off (§5.18, review M2) leaves a live watch session to end itself: the registration, the signals and the lock stay
+     * until it has ended (so its IDLE still ends it), then go ([afterSessionEnded]). Any other disarm (recording off §5.6, an update) stops
+     * the live session by its own id at once.
+     */
     @Synchronized
     override fun disarm(why: String?): String {
         val w = (why ?: "app").filter { it.isLetterOrDigit() || it == '_' }.take(16)
-        core.liveSession()?.let { core.stopOwn(it.id, "disarm_$w") }
-        core.disarm(w)
         policyNow = null
+        if (core.disarm(w, keepLive = w == SWITCH_OFF)) {
+            pendingDisarm = w
+            return CallWatchWire.OK
+        }
+        pendingDisarm = null
+        finishDisarm(w)
+        return CallWatchWire.OK
+    }
+
+    /** A disarm kept for a live session ([disarm]), finished once that session has ended, unless the app armed again since. */
+    @Volatile private var pendingDisarm: String? = null
+
+    @Synchronized
+    private fun afterSessionEnded() {
+        val w = pendingDisarm ?: return
+        if (core.liveSession() != null || core.isArmed()) return
+        pendingDisarm = null
+        finishDisarm(w)
+        log.add("CW_DISARM deferred=done")
+    }
+
+    private fun finishDisarm(w: String) {
         registrar.unregister(w)
         CallWatchSignals.listener = null
         releaseLock()
-        if (w == "switch_off") log.add("CW_SWITCH off")
-        return CallWatchWire.OK
+        if (w == SWITCH_OFF) log.add("CW_SWITCH off")
     }
 
     override fun startRecording3(callKey: Long, legacyStart: () -> Long?): String {
@@ -275,6 +301,7 @@ class CallWatchHost(
         const val FDS_PER_SPARE = 3
         private const val RECORDING_TICK_MS = 60_000L
         private const val PER_USER_RANGE = 100_000
+        private const val SWITCH_OFF = "switch_off"
     }
 }
 

@@ -63,7 +63,8 @@ abstract class CallWatchSlots : IRecorderService.Stub() {
     override fun listSpares(): String = callWatch.spares()
 
     /** Review M1: the legacy paths (stop, handoff start, dump) never fail because the watch could not be built; [fallback] is today's branch. */
-    protected inline fun <T> watchSafe(fallback: T, block: () -> T): T = try { block() } catch (e: Exception) {
+    protected inline fun <T> watchSafe(fallback: T, block: () -> T): T = try { block() } catch (e: Throwable) {
+        // Fix round 2 M1: Throwable, so an Error in the lazy build (LinkageError, ExceptionInInitializerError) cannot break the legacy paths.
         com.baba.callvault.utils.AppLogger.w("CV:CallWatch", "call watch unavailable: ${e.javaClass.simpleName}")
         fallback
     }
