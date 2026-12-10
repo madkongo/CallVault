@@ -21,6 +21,7 @@ object CallWatchSettings {
     fun set(context: Context, on: Boolean) {
         val app = context.applicationContext
         AppPreferences(app).setCallWatchEnabled(on)
+        if (on) CallWatchPolicyWatch.install(app) // review C1; with the switch off the listener does nothing (it checks the switch first)
         val svc = com.baba.callvault.server.RecorderConnection.service ?: return
         Thread({
             if (on) CallWatchArming.arm(app, svc, CallWatchArming.Trigger.SWITCH_ON) else {

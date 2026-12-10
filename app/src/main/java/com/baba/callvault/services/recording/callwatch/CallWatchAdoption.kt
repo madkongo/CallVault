@@ -66,7 +66,7 @@ object CallWatchAdoption {
         val incoming = facts["dir"]?.let { it == "in" }
         val start = facts["start_wall"]?.toLongOrNull() ?: 0L
         val row = findRow(context, start, incoming)
-        val decision = CallWatchAdoptPolicy.decide(facts, judge(context, row))
+        val decision = CallWatchAdoptPolicy.decide(facts, judge(context, row), nowSettings(context))
         val dir = if (incoming == false) RecordingDirection.OUTGOING else RecordingDirection.INCOMING
         when (decision.result) {
             Result.DELETE -> deleteRecording(context, id)
@@ -74,6 +74,12 @@ object CallWatchAdoption {
             Result.PUBLISH -> publish(context, id, facts, start, dir, (row as? RowRead.Found)?.entry?.number)
         }
         log(context, SafeLine.of(CallWatchLines.CW_ADOPT, Arg.code(decision.result), Arg.code(decision.why), Arg.code(dir)))
+    }
+
+    /** Review C1: the user's settings now (master, phone calls, number rules), never only the recorder's armed policy. */
+    private fun nowSettings(context: Context): CallWatchAdoptPolicy.Now {
+        val p = CallWatchArming.policyFrom(AppPreferences(context))
+        return CallWatchAdoptPolicy.Now(p.recordingOn, p.numberRuleIncoming, p.numberRuleOutgoing)
     }
 
     private sealed interface RowRead {

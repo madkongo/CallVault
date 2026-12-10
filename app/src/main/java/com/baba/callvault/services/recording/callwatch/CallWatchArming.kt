@@ -66,6 +66,7 @@ object CallWatchArming {
         if (!CallWatchSwitch.isOn(context)) return
         val svc = RecorderConnection.service ?: return
         val app = context.applicationContext
+        CallWatchPolicyWatch.install(app) // review C1: from now on every policy write re-arms (or disarms) the recorder
         // §5.7: the ENDED watch recordings are adopted first (judged, then published, deleted or held), then the spares are re-armed.
         Thread({ CallWatchAdoption.run(app, svc); arm(app, svc, Trigger.CONNECT) }, "cv-callwatch-arm").start()
     }

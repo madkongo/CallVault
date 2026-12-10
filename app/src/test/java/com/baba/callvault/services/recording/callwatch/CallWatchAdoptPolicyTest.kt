@@ -28,19 +28,40 @@ class CallWatchAdoptPolicyTest {
     }
 
     @Test fun `an app SKIP or a discard mark deletes, whatever the judge says`() {
-        assertEquals(Decision(Result.DELETE, Why.APP_SKIP), CallWatchAdoptPolicy.decide(base + ("discard" to "1"), Judged.Kept))
-        assertEquals(Decision(Result.DELETE, Why.APP_SKIP), CallWatchAdoptPolicy.decide(base + ("decision" to "SKIP"), Judged.Kept))
+        assertEquals(Decision(Result.DELETE, Why.APP_SKIP), CallWatchAdoptPolicy.decide(base + ("discard" to "1"), Judged.Kept, on))
+        assertEquals(Decision(Result.DELETE, Why.APP_SKIP), CallWatchAdoptPolicy.decide(base + ("decision" to "SKIP"), Judged.Kept, on))
     }
 
     @Test fun `C1 - an excluded call is deleted, never published, a kept one is published`() {
-        assertEquals(Decision(Result.DELETE, Why.RULE), CallWatchAdoptPolicy.decide(base, Judged.Excluded))
-        assertEquals(Decision(Result.PUBLISH, Why.KEPT), CallWatchAdoptPolicy.decide(base, Judged.Kept))
+        assertEquals(Decision(Result.DELETE, Why.RULE), CallWatchAdoptPolicy.decide(base, Judged.Excluded, on))
+        assertEquals(Decision(Result.PUBLISH, Why.KEPT), CallWatchAdoptPolicy.decide(base, Judged.Kept, on))
     }
 
     @Test fun `M5 - cannot judge with a number rule on is held, with none it is published`() {
         val ruled = base + ("flags" to "ask,rules_pending")
-        assertEquals(Decision(Result.HOLD, Why.NO_PERMISSION), CallWatchAdoptPolicy.decide(ruled, Judged.Cannot(Why.NO_PERMISSION)))
-        assertEquals(Decision(Result.HOLD, Why.NO_ROW), CallWatchAdoptPolicy.decide(ruled, Judged.Cannot(Why.NO_ROW)))
-        assertEquals(Decision(Result.PUBLISH, Why.NO_RULE), CallWatchAdoptPolicy.decide(base, Judged.Cannot(Why.NO_ROW)))
+        assertEquals(Decision(Result.HOLD, Why.NO_PERMISSION), CallWatchAdoptPolicy.decide(ruled, Judged.Cannot(Why.NO_PERMISSION), on))
+        assertEquals(Decision(Result.HOLD, Why.NO_ROW), CallWatchAdoptPolicy.decide(ruled, Judged.Cannot(Why.NO_ROW), on))
+        assertEquals(Decision(Result.PUBLISH, Why.NO_RULE), CallWatchAdoptPolicy.decide(base, Judged.Cannot(Why.NO_ROW), on))
+    }
+
+    private val on = CallWatchAdoptPolicy.Now(recordingOn = true, numberRuleIncoming = false, numberRuleOutgoing = false)
+
+    @Test fun `C1 - recording or phone calls switched off now, never published, held (not deleted), whatever the judge says`() {
+        val off = on.copy(recordingOn = false)
+        assertEquals(Decision(Result.HOLD, Why.RECORDING_OFF), CallWatchAdoptPolicy.decide(base, Judged.Kept, off))
+        assertEquals(Decision(Result.HOLD, Why.RECORDING_OFF), CallWatchAdoptPolicy.decide(base, Judged.Cannot(Why.NO_ROW), off))
+    }
+
+    @Test fun `C1 - a number rule added after the arm still holds a call that cannot be judged`() {
+        val ruleIn = on.copy(numberRuleIncoming = true)
+        assertEquals(Decision(Result.HOLD, Why.NO_PERMISSION), CallWatchAdoptPolicy.decide(base, Judged.Cannot(Why.NO_PERMISSION), ruleIn))
+        val outCall = base + ("dir" to "out")
+        assertEquals(Decision(Result.PUBLISH, Why.NO_RULE), CallWatchAdoptPolicy.decide(outCall, Judged.Cannot(Why.NO_ROW), ruleIn))
+        val unknownDir = base + ("dir" to "unknown")
+        assertEquals(Decision(Result.HOLD, Why.NO_ROW), CallWatchAdoptPolicy.decide(unknownDir, Judged.Cannot(Why.NO_ROW), ruleIn))
+    }
+
+    @Test fun `C1 - the user's skip still deletes when recording is off`() {
+        assertEquals(Decision(Result.DELETE, Why.APP_SKIP), CallWatchAdoptPolicy.decide(base + ("discard" to "1"), Judged.Kept, on.copy(recordingOn = false)))
     }
 }

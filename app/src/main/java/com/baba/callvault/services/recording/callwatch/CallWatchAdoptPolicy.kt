@@ -14,7 +14,7 @@ package com.baba.callvault.services.recording.callwatch
  */
 object CallWatchAdoptPolicy {
     enum class Result { PUBLISH, DELETE, HOLD }
-    enum class Why { KEPT, NO_RULE, APP_SKIP, RULE, NO_PERMISSION, NO_ROW, NO_NUMBER, JUDGE_FAILED, NOT_FOUND }
+    enum class Why { KEPT, NO_RULE, APP_SKIP, RULE, NO_PERMISSION, NO_ROW, NO_NUMBER, JUDGE_FAILED, NOT_FOUND, RECORDING_OFF }
 
     sealed interface Judged {
         object Kept : Judged
@@ -24,6 +24,12 @@ object CallWatchAdoptPolicy {
 
     data class Decision(val result: Result, val why: Why)
 
+    /**
+     * The user's settings at adoption (review C1; D6: an adopted call follows the settings at adoption). The recorder's armed policy can be
+     * stale (a write it never got), so master / phone-call recording and the number rules are read again here, before anything is published.
+     */
+    data class Now(val recordingOn: Boolean, val numberRuleIncoming: Boolean, val numberRuleOutgoing: Boolean)
+
     /** `v=1;k=v;...` → the map; null for anything else (another version, or no id). */
     fun parseFacts(line: String?): Map<String, String>? {
         val parts = line?.trim()?.split(';') ?: return null
@@ -32,9 +38,13 @@ object CallWatchAdoptPolicy {
         return map.takeIf { it["id"] != null }
     }
 
-    fun decide(facts: Map<String, String>, judged: Judged): Decision {
+    fun decide(facts: Map<String, String>, judged: Judged, now: Now): Decision {
         if (facts["discard"] == "1" || facts["decision"] == "SKIP") return Decision(Result.DELETE, Why.APP_SKIP)
-        val numberRule = facts["flags"].orEmpty().split(',').contains("rules_pending")
+        // Recording (master) or phone-call recording is off now: never published. Held, not deleted: the user's switch is no delete action,
+        // and a call recorded while it was on is not lost; it stays counted in the waiting notice until it can be published.
+        if (!now.recordingOn) return Decision(Result.HOLD, Why.RECORDING_OFF)
+        val ruleNow = when (facts["dir"]) { "in" -> now.numberRuleIncoming; "out" -> now.numberRuleOutgoing; else -> now.numberRuleIncoming || now.numberRuleOutgoing }
+        val numberRule = ruleNow || facts["flags"].orEmpty().split(',').contains("rules_pending")
         return when (judged) {
             Judged.Kept -> Decision(Result.PUBLISH, Why.KEPT)
             Judged.Excluded -> Decision(Result.DELETE, Why.RULE)
