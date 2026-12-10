@@ -24,4 +24,18 @@ internal object DebugLeakDump {
         if (!isDebugBuild || (key != KEY && key != KEY_STOPPED)) return null
         return runCatching { leak(key == KEY_STOPPED) }.getOrElse { "leak failed: ${it.javaClass.simpleName}: ${it.message}" }
     }
+
+    /** Debug builds only: a started microphone capture that is never released, as the stuck-mic fault leaves one. */
+    fun leakCapture(stopOp: Boolean): String {
+        val rate = 16_000
+        val minBuf = android.media.AudioRecord.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT)
+        val record = HostAudioRecord.open(
+            "debug leak", android.media.MediaRecorder.AudioSource.MIC, rate,
+            android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, minBuf * 2,
+        ) ?: error("could not open a record")
+        HostAudioRecord.start("debug leak", record)
+        // The stopped variant is the BabApps #414 shape: the op ends, the record stays registered and is never released.
+        if (stopOp) record.stop()
+        return "leaked session=${record.audioSessionId} recordingState=${record.recordingState} stopped=$stopOp pid=${android.os.Process.myPid()}"
+    }
 }

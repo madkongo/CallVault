@@ -42,6 +42,7 @@ internal object ThreadNames {
         "cv-callwatch-arm",
         "cv-callwatch-death",
         "cv-callwatch-policy",
+        "cv-callwatch-rescue",
         "cv-callwatch-rereg",
         "cv-callwatch-startfail",
         "cv-callwatch-switch",

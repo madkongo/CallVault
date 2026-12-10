@@ -41,8 +41,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import com.baba.callvault.system.PersistentFolderPickerContract
-import com.baba.callvault.data.recordings.DeviceFolderRescan
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
@@ -713,48 +711,7 @@ fun HomeScreen(
             },
         )
     }
-    val deleteOutcome by viewModel.deleteOutcome.collectAsStateWithLifecycle()
-    // BabApps #557: "Choose folder" for a device copy whose own folder cannot be read; the picker opens at that folder when it can.
-    val deleteFolderPicker = rememberLauncherForActivityResult(PersistentFolderPickerContract()) { picked ->
-        if (picked != null) viewModel.regrantDeleteFolder(picked) // cancelled: the dialog stays as it was
-    }
-    deleteOutcome?.let { outcome ->
-        // A copy the provider refused to delete: the recording and its notes are kept, and Retry tries that copy again.
-        val unreadable = outcome.survivors.filter { it.folderUnreadable }
-        val retryable = outcome.survivors.any { !it.folderUnreadable }
-        AlertDialog(
-            onDismissRequest = viewModel::dismissDeleteOutcome,
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // A copy the provider REFUSED, one it could not be asked about, and one whose folder cannot be read are different
-                    // states, with different words.
-                    fun has(kind: RecordingDeleter.CopyKind, unknown: Boolean) =
-                        outcome.survivors.any { it.kind == kind && it.unknown == unknown && !it.folderUnreadable }
-                    if (has(RecordingDeleter.CopyKind.DRIVE, false)) Text(stringResource(R.string.delete_drive_copy_failed))
-                    if (has(RecordingDeleter.CopyKind.DRIVE, true)) Text(stringResource(R.string.delete_drive_copy_unreachable))
-                    if (has(RecordingDeleter.CopyKind.DEVICE, false)) Text(stringResource(R.string.delete_device_copy_failed))
-                    if (has(RecordingDeleter.CopyKind.DEVICE, true)) Text(stringResource(R.string.delete_device_copy_unreachable))
-                    if (unreadable.isNotEmpty()) Text(stringResource(R.string.delete_device_folder_unreadable))
-                    if (outcome.failed) Text(stringResource(R.string.delete_failed_generic))
-                }
-            },
-            // Retry only where a copy is left to retry; a copy whose folder cannot be read gets "Choose folder" instead (Retry would
-            // fail the same way until access is given back). A failed clean-up is finished by the app itself at its next start.
-            confirmButton = {
-                Row {
-                    if (unreadable.isNotEmpty()) {
-                        val initial = DeviceFolderRescan.treeOf(unreadable.first().uri)
-                        TextButton(onClick = { deleteFolderPicker.launch(initial) }) { Text(stringResource(R.string.delete_choose_folder)) }
-                    }
-                    if (retryable) TextButton(onClick = viewModel::retryDelete) { Text(stringResource(R.string.delete_retry)) }
-                    if (outcome.survivors.isEmpty()) TextButton(onClick = viewModel::dismissDeleteOutcome) { Text(stringResource(R.string.general_ok)) }
-                }
-            },
-            dismissButton = if (outcome.survivors.isNotEmpty()) {
-                { TextButton(onClick = viewModel::dismissDeleteOutcome) { Text(stringResource(R.string.general_ok)) } }
-            } else null,
-        )
-    }
+    DeleteOutcomeDialog(viewModel)
     uiState.updateAsk?.let { ask ->
         val sizeContext = LocalContext.current
         MobileDataDownloadDialog(

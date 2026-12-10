@@ -120,7 +120,7 @@ object StaleDaemonClearing {
         env.log(
             SafeLine.of(
                 RecorderLines.RS_SDC_WATCH_HELD, Arg.flag(true),
-                hosts?.let { h -> Arg.list(h.map { Arg.pid(it) }, ListSep.COMMA) } ?: Arg.line(SafeLine.of(RecorderLines.RS_SDC_UNKNOWN)),
+                Arg.list(hosts?.map { Arg.pid(it) } ?: listOf(Arg.line(SafeLine.of(RecorderLines.RS_SDC_UNKNOWN))), ListSep.COMMA),
             ),
         )
         return false

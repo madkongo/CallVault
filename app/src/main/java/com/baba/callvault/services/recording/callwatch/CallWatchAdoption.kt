@@ -60,7 +60,7 @@ object CallWatchAdoption {
     enum class From { RECORDER, DISK, HELD }
 
     /** The recorder's answer to a confirm or an adopt, as a closed word. */
-    enum class Answer { RELEASED, REFUSED_LIVE, REFUSED_UNKNOWN, REFUSED_DUP, REFUSED_OTHER, NO_CALL, OTHER }
+    enum class Answer { RELEASED, REFUSED_LIVE, REFUSED_UNKNOWN, REFUSED_DUP, REFUSED_OTHER, NO_CALL, UNEXPECTED }
 
     /** Slack after [RESCUE_QUIET_MS] before the one later pass (fix round 2 N2), so the skipped spare is past the quiet rule then. */
     private const val RESCUE_SLACK_MS = 5_000L
@@ -121,7 +121,7 @@ object CallWatchAdoption {
     }
 
     private fun confirm(svc: IRecorderService, gate: CallWatchGate, id: String): Answer = runCatching {
-        when (gate.ask(svc) { it.discardWatchSession(id) }) { null -> Answer.NO_CALL; CallWatchWire.RELEASED -> Answer.RELEASED; else -> Answer.OTHER }
+        when (gate.ask(svc) { it.discardWatchSession(id) }) { null -> Answer.NO_CALL; CallWatchWire.RELEASED -> Answer.RELEASED; else -> Answer.UNEXPECTED }
     }.getOrDefault(Answer.NO_CALL)
 
     private fun refusal(why: String) = when (why) {

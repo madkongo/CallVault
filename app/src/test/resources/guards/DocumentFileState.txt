@@ -41,3 +41,5 @@ utils/SetupJournal.kt 5 # java.io.File in app-private or local staging storage: 
 server/WdWatchLog.kt 3 # java.io.File on the recorder's own storage and its app-folder copy, never a DocumentFile (BabApps #454)
 utils/DebugLogFile.kt 2 # java.io.File in app-private storage (cacheDir, noBackupFilesDir): exists() is accurate there, no provider involved
 system/diagnostics/AlwaysOnFile.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved (moved from UsbDebuggingEvents.kt, G12-A1)
+services/recording/callwatch/CallWatchAdoption.kt 1 # java.io.File in the app-private call-watch spares folder: exists() is accurate there, no provider involved
+services/recording/callwatch/CallWatchDisk.kt 2 # java.io.File in the app-private call-watch spares folder: exists() is accurate there, no provider involved
