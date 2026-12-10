@@ -76,3 +76,4 @@ server/callwatch/CallWatchHost.kt 2 # call watch, in the shell recorder (no coro
 server/callwatch/PostCallWake.kt 1 # cv-callwatch-wake: one short-lived thread per stopped watch session (three wakes over 30 min, ends as soon as the app runs), in the shell recorder
 services/recording/callwatch/CallWatchDecisions.kt 1 # cv-callwatch-adopt: one short-lived thread per carrier call decision (switch on only) for the bounded post-call adoption tries
 services/recording/callwatch/CallWatchPolicyWatch.kt 1 # cv-callwatch-policy: one single-thread executor for the process (switch on only), coalescing the setting re-arms off the main thread (review C1)
+services/recording/callwatch/CallWatchAdoption.kt 1 # cv-callwatch-rescue (fix round 2 N2): at most one short-lived thread queued at a time, one later adoption pass after the 120 s quiet rule when a spare was skipped for it (fast reboot); never re-queued by that pass

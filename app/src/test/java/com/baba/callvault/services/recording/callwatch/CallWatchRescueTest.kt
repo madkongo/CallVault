@@ -19,6 +19,7 @@ import io.mockk.verify
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,7 +54,18 @@ class CallWatchRescueTest {
 
     private val facts = "start_wall=${old - 60_000};dir=in;sub=unknown;flags=none;decision=none;codec=aac;end_wall=$old;end_cause=idle"
 
-    @Before fun clean() { spare.deleteRecursively(); held.deleteRecursively(); WaitingRecordings.files(ctx).forEach { it.delete() } }
+    private val pending = mutableListOf<Pair<Long, () -> Unit>>()
+
+    @Before fun clean() {
+        spare.deleteRecursively(); held.deleteRecursively(); WaitingRecordings.files(ctx).forEach { it.delete() }
+        CallWatchAdoption.later = { ms, job -> pending += ms to job }
+    }
+
+    @After fun restore() {
+        pending.toList().forEach { it.second() } // frees the one-queued slot for the next test
+        pending.clear()
+        CallWatchAdoption.later = { ms, job -> Thread({ Thread.sleep(ms); job() }).apply { isDaemon = true; start() } }
+    }
 
     @Test fun `a spare with audio that no recorder holds (reboot, update, recorder death) is rescued through the judge`() {
         write(spare, "d1", facts)
@@ -110,5 +122,32 @@ class CallWatchRescueTest {
         CallWatchAdoption.run(ctx, svc(), gate)
         assertTrue(File(held, "h2.audio").exists())
         assertEquals(1, CallWatchAdoption.heldCount(ctx))
+    }
+
+    @Test fun `N2 - a rescued AAC spare carries its journal to waiting storage, named as the repair expects`() {
+        write(spare, "j1", facts.replace(";end_cause=idle", ""))
+        File(spare, "j1.journal").writeBytes(ByteArray(64) { 7 })
+        CallWatchAdoption.run(ctx, svc(), gate)
+        val waiting = WaitingRecordings.files(ctx).single()
+        val journal = com.baba.callvault.media.journal.AacJournal.fileFor(waiting)
+        assertTrue("journal beside ${waiting.name}", journal.exists())
+        assertEquals(64L, journal.length())
+        assertFalse(File(spare, "j1.journal").exists())
+    }
+
+    @Test fun `N2 - a spare skipped for the quiet rule (fast reboot) gets one later pass, which rescues it`() {
+        write(spare, "q1", facts, mtime = System.currentTimeMillis())
+        CallWatchAdoption.run(ctx, svc(), gate)
+        assertTrue(File(spare, "q1.audio").exists())
+        assertEquals(1, pending.size)
+        assertTrue(pending.single().first >= CallWatchAdoption.RESCUE_QUIET_MS)
+        CallWatchAdoption.run(ctx, svc(), gate) // a second pass meanwhile queues nothing more
+        assertEquals(1, pending.size)
+        File(spare, "q1.audio").setLastModified(old)
+        val job = pending.removeAt(0).second
+        job()
+        assertFalse(File(spare, "q1.audio").exists())
+        assertEquals(1, WaitingRecordings.files(ctx).size)
+        assertTrue(pending.isEmpty()) // the later pass never queues another
     }
 }

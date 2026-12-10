@@ -144,8 +144,13 @@ object CallWatchSpares {
             ids.forEach { id ->
                 // The recorder names the spare by the id at the head of its facts file (CallWatchSpareSet.readId).
                 File(d, "$id.facts").takeIf { it.length() == 0L }?.writeText("v=1;id=$id\n")
+                writePreamble(File(d, "$id.journal"))?.let { e ->
+                    runCatching { CallEndLog.record(context, SafeLine.of(CallWatchLines.CW_JOURNAL_PREAMBLE_FAILED, Arg.cls(e))) }
+                }
                 PARTS.forEach { part ->
-                    out += ParcelFileDescriptor.open(File(d, "$id.$part"), ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE)
+                    // The journal is append-only (as the app's own, JournalFiles.open): the recorder's records follow the preamble, never over it.
+                    val mode = if (part == "journal") ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_APPEND else ParcelFileDescriptor.MODE_READ_WRITE
+                    out += ParcelFileDescriptor.open(File(d, "$id.$part"), mode or ParcelFileDescriptor.MODE_CREATE)
                 }
             }
         } catch (e: Exception) {
@@ -153,5 +158,24 @@ object CallWatchSpares {
             throw e
         }
         return out
+    }
+
+    /**
+     * Fix round 2 N2: the AAC journal's preamble (boot count, creation time) is the app's to write (AacJournal); without it a rescued
+     * journal is unusable. Written fresh at every arm while the journal holds no records yet (at most the preamble), so its boot count is
+     * this boot's; a journal with records belongs to a recording and is never touched. A failure leaves the spare without a usable journal,
+     * which costs only the repair of a recorder death mid-call.
+     */
+    internal fun writePreamble(journal: File): Throwable? {
+        if (journal.length() > com.baba.callvault.media.journal.AacJournal.PREAMBLE_BYTES) return null
+        return runCatching {
+            java.io.RandomAccessFile(journal, "rw").use { f ->
+                f.seek(0)
+                f.write(com.baba.callvault.media.journal.AacJournal.preamble(
+                    com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount() ?: -1,
+                    com.baba.callvault.system.storage.repair.CaptureClock.elapsedMs(),
+                ))
+            }
+        }.exceptionOrNull()
     }
 }

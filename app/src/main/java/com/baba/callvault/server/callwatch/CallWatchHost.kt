@@ -58,6 +58,7 @@ class CallWatchHost(
             try { java.io.FileOutputStream(spare.audio.fileDescriptor).channel.truncate(0) } catch (e: Exception) {
                 spares.giveBack(spare); return failed("truncate_${e.javaClass.simpleName}")
             }
+            if (!spares.resetJournal(spare)) log.add("CW_START journal_reset=failed")
             var out: ParcelFileDescriptor? = null
             var journal: ParcelFileDescriptor? = null
             val t0 = env.elapsed()

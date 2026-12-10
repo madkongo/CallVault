@@ -18,7 +18,11 @@ import java.nio.file.Files
  * tested on plain folders.
  */
 object CallWatchDisk {
-    val PARTS = listOf("audio", "journal", "facts")
+    /**
+     * Every part of one call, audio first: the recorder's three files and the AAC journal once it is named for publishing (`audio.cvj`, fix
+     * round 2 N2). Hold, delete and leftover removal carry them all.
+     */
+    val PARTS = listOf("audio", "journal", "facts", "audio.cvj")
 
     fun parts(dir: File, stem: String): List<File> = PARTS.map { File(dir, "$stem.$it") }
 

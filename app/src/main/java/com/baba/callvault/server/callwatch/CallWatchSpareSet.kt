@@ -126,11 +126,21 @@ class CallWatchSpareSet(private val log: CallWatchLog) {
             all.remove(id)
             return
         }
+        if (!resetJournal(s)) log.add("CW_START revert_journal=failed")
         s.known.keys.retainAll(setOf("id"))
         s.state = State.ARMED
         s.handed = false
         writeFacts(id, emptyMap())
     }
+
+    /**
+     * Fix round 2 N2: the spare's AAC journal back to the app's preamble, so records of an earlier failed start never precede this capture's
+     * (a rescued journal must describe only its own audio). False when it could not be done (the capture still runs; the caller logs it).
+     */
+    @Synchronized
+    fun resetJournal(s: Spare): Boolean = runCatching {
+        FileOutputStream(s.journal.fileDescriptor).channel.let { ch -> if (ch.size() > JOURNAL_PREAMBLE) ch.truncate(JOURNAL_PREAMBLE) }
+    }.isSuccess
 
     @Synchronized fun listWire(): String = "v1;ids=" + all.values.joinToString(",") { "${it.id}:${it.state.name}" }
 
@@ -149,5 +159,6 @@ class CallWatchSpareSet(private val log: CallWatchLog) {
     companion object {
         const val FDS = 3
         private const val MAX_HEAD = 512
+        private val JOURNAL_PREAMBLE = com.baba.callvault.media.journal.AacJournal.PREAMBLE_BYTES.toLong()
     }
 }

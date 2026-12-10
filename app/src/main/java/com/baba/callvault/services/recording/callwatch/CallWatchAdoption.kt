@@ -62,8 +62,20 @@ object CallWatchAdoption {
     /** The recorder's answer to a confirm or an adopt, as a closed word. */
     enum class Answer { RELEASED, REFUSED_LIVE, REFUSED_UNKNOWN, REFUSED_DUP, REFUSED_OTHER, NO_CALL, OTHER }
 
+    /** Slack after [RESCUE_QUIET_MS] before the one later pass (fix round 2 N2), so the skipped spare is past the quiet rule then. */
+    private const val RESCUE_SLACK_MS = 5_000L
+
+    /** Runs [job] once after [ms], off the caller's thread. A test seam; production uses one short-lived daemon thread. */
+    @Volatile internal var later: (ms: Long, job: () -> Unit) -> Unit = { ms, job ->
+        Thread({ if (runCatching { Thread.sleep(ms) }.isSuccess) job() }, "cv-callwatch-rescue").apply { isDaemon = true; start() }
+    }
+
+    private val rescueQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+
     @Synchronized
-    fun run(context: Context, svc: IRecorderService, gate: CallWatchGate = CallWatchGate.forService(context, svc)) {
+    fun run(context: Context, svc: IRecorderService, gate: CallWatchGate = CallWatchGate.forService(context, svc)) = runPass(context, svc, gate, retry = false)
+
+    private fun runPass(context: Context, svc: IRecorderService, gate: CallWatchGate, retry: Boolean) {
         // The recorder's own list is the source of truth for what it holds; unreadable (dead, older, refused) → nothing is touched.
         val holds = try { gate.ask(svc) { CallWatchSpareList.parse(it.listSpares()) } } catch (e: Exception) {
             return log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(e)))
@@ -71,7 +83,9 @@ object CallWatchAdoption {
         holds.filterValues { it == "ENDED" }.keys.forEach { id ->
             runCatching { adoptOne(context, svc, gate, id) }.onFailure { log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(it))) }
         }
-        runCatching { rescueDisk(context, holds.keys) }.onFailure { log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(it))) }
+        val quietSkipped = runCatching { rescueDisk(context, holds.keys) }
+            .onFailure { log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(it))) }.getOrDefault(false)
+        if (quietSkipped && !retry) rescueLater(context, svc, gate)
         runCatching { rejudgeHeld(context) }.onFailure { log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(it))) }
     }
 
@@ -111,14 +125,37 @@ object CallWatchAdoption {
         "live" -> Answer.REFUSED_LIVE; "unknown" -> Answer.REFUSED_UNKNOWN; "dup_failed" -> Answer.REFUSED_DUP; else -> Answer.REFUSED_OTHER
     }
 
-    /** Step 2: spares with audio that no recorder holds and nobody writes. */
-    private fun rescueDisk(context: Context, heldByRecorder: Set<String>) {
+    /**
+     * Step 2: spares with audio that no recorder holds and nobody writes. True when a spare was skipped only because it was written in the
+     * last [RESCUE_QUIET_MS] (after a fast reboot the first pass often comes sooner than that after the capture died).
+     */
+    private fun rescueDisk(context: Context, heldByRecorder: Set<String>): Boolean {
         val dir = CallWatchSpares.dir(context)
         val now = System.currentTimeMillis()
+        var quietSkipped = false
         CallWatchDisk.audioStems(dir).filter { it !in heldByRecorder }.forEach { stem ->
             val audio = File(dir, "$stem.audio")
-            if (audio.length() <= 0L || now - audio.lastModified() < RESCUE_QUIET_MS) return@forEach
+            if (audio.length() <= 0L) return@forEach
+            if (now - audio.lastModified() < RESCUE_QUIET_MS) { quietSkipped = true; return@forEach }
             runCatching { act(context, dir, stem, factsOnDisk(context, dir, stem, From.DISK), From.DISK) }
+                .onFailure { log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(it))) }
+        }
+        return quietSkipped
+    }
+
+    /**
+     * Fix round 2 N2: one more pass once the quiet rule has passed, so a recording left by a recorder that died just before (a fast reboot)
+     * is not left waiting, unseen, for the next call. One queued at a time; the later pass never queues another (a spare still written
+     * then is another host's live capture, which its own end reports).
+     */
+    private fun rescueLater(context: Context, svc: IRecorderService, gate: CallWatchGate) {
+        if (!rescueQueued.compareAndSet(false, true)) return
+        val waitMs = RESCUE_QUIET_MS + RESCUE_SLACK_MS
+        log(context, SafeLine.of(CallWatchLines.CW_RESCUE_LATER, Arg.ms(waitMs)))
+        later(waitMs) {
+            rescueQueued.set(false)
+            val now = com.baba.callvault.server.RecorderConnection.service ?: svc
+            runCatching { synchronized(CallWatchAdoption) { runPass(context, now, if (now === svc) gate else CallWatchGate.forService(context, now), retry = true) } }
                 .onFailure { log(context, SafeLine.of(CallWatchLines.CW_ADOPT_FAILED, Arg.cls(it))) }
         }
     }
@@ -193,10 +230,25 @@ object CallWatchAdoption {
     private fun publish(context: Context, dir: File, stem: String, facts: Map<String, String>, start: Long, direction: RecordingDirection, number: String?) {
         val codec = AudioSettingResolver.codec(facts["codec"]).value
         val name = RecordingFileNameFormatter.formatFileName(context, RecordingMetadata(rawPhoneNumber = number, direction = direction), codec, startedAt = Date(start))
+        carryJournal(context, dir, stem, codec.mimeType)
         WaitingRecordings.adopt(context, File(dir, "$stem.audio"), name, codec.mimeType, WaitingRecordings.Kind.PHONE_CALL, finished = true, live = false, durable = true)
             ?: throw IllegalStateException("waiting storage refused")
         removeLeftovers(context, dir, stem, From.DISK)
         WaitingRecordingsWorker.schedule(context)
+    }
+
+    /**
+     * Fix round 2 N2: the watch's AAC journal (`<stem>.journal`) is renamed to the name waiting storage moves with the audio
+     * ([com.baba.callvault.media.journal.AacJournal.fileFor]), so a recording whose recorder died mid-call (an unfinalised MP4) can be
+     * rebuilt from it. Only a journal that holds more than its preamble; a rename that fails is logged and the recording still goes.
+     */
+    private fun carryJournal(context: Context, dir: File, stem: String, mimeType: String) {
+        if (!com.baba.callvault.media.journal.JournalFiles.isAac(mimeType)) return
+        val journal = File(dir, "$stem.journal")
+        if (journal.length() <= com.baba.callvault.media.journal.AacJournal.PREAMBLE_BYTES) return
+        val target = com.baba.callvault.media.journal.AacJournal.fileFor(File(dir, "$stem.audio"))
+        runCatching { java.nio.file.Files.move(journal.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+            .onFailure { log(context, SafeLine.of(CallWatchLines.CW_JOURNAL_FAILED, Arg.cls(it))) }
     }
 
     /**
