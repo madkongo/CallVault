@@ -70,9 +70,31 @@ object CallWatchArming {
         // §5.7: the ENDED watch recordings are adopted first (judged, then published, deleted or held), then the spares are re-armed.
         // A session still live or ending when the app came back is adopted by the bounded post-call tries (emulator journey 2026-12-10).
         Thread({
-            CallWatchAdoption.run(app, svc); arm(app, svc, Trigger.CONNECT); CallWatchDecisions.adoptAfterCall(app, svc)
+            CallWatchAdoption.run(app, svc); armUntilLockFree(app, svc); CallWatchDecisions.adoptAfterCall(app, svc)
         }, "cv-callwatch-arm").start()
     }
+
+    /**
+     * OP12 2026-12-10: right after an update the retiring recorder can still hold the watch lock when the new one is first armed
+     * (CW_LOCK busy), and nothing armed it again, so the watch stayed off until the next connect. The kernel frees the lock when the
+     * old recorder dies, so the arm is tried again with growing pauses (about 1 min in all) while this recorder is still the one held.
+     */
+    internal fun armUntilLockFree(
+        context: Context, svc: IRecorderService,
+        held: () -> IRecorderService? = { RecorderConnection.service },
+        sleep: (Long) -> Unit = { Thread.sleep(it) },
+    ): Answer {
+        var answer = arm(context, svc, Trigger.CONNECT)
+        for (pause in LOCK_RETRY_PAUSES_MS) {
+            if (answer != Answer.LOCK_BUSY) return answer
+            sleep(pause)
+            if (held()?.asBinder() !== svc.asBinder()) return answer // another recorder now: its own connect arms it
+            answer = arm(context, svc, Trigger.CONNECT)
+        }
+        return answer
+    }
+
+    private val LOCK_RETRY_PAUSES_MS = longArrayOf(1_000, 2_000, 4_000, 8_000, 15_000, 30_000)
 
     /** Arms with the current policy (recording off → disarm). Blocking: call off the main thread. */
     fun arm(context: Context, svc: IRecorderService, trigger: Trigger): Answer {
