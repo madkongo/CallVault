@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import android.widget.Toast
+import com.baba.callvault.ProcessScope
 import com.baba.callvault.R
 import com.baba.callvault.data.transcripts.LibraryTextDeleter
 import com.baba.callvault.data.trash.DeleteChoice
@@ -29,9 +30,7 @@ import com.baba.callvault.data.trash.RecordingTrash
 import com.baba.callvault.ui.viewmodels.HomeViewModel
 import com.baba.callvault.utils.AppLogger
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -97,8 +96,8 @@ object TextTrashUndo {
     private val _offers = MutableStateFlow<Offer?>(null)
     val offers: StateFlow<Offer?> = _offers.asStateFlow()
 
-    /** Process-level, so leaving the screen cannot stop a restore halfway (like the deleter's own writer). */
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** Process-level, so leaving the screen cannot stop a restore halfway (like the deleter's own writer): the policy's Process scope. */
+    private val scope get() = ProcessScope.scope
 
     /** Registers batch [seq] when [choice] is a trash; returns [seq]. */
     fun started(choice: DeleteChoice, seq: Long): Long {

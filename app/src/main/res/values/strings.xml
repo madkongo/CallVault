@@ -1441,4 +1441,6 @@
     <!-- Requested by part A (F13) and part B (U8), contracts §5. -->
     <string name="trash_freed_space_notification">Freed %1$s by emptying old trash</string>
     <string name="aftercall_moved_to_trash">Moved to trash</string>
+    <string name="aftercall_moved_to_trash_text">The recording is in the trash. Tap Undo to bring it back.</string>
+    <string name="trash_undo_failed">Couldn\'t bring it back. It is still in the trash.</string>
 </resources>

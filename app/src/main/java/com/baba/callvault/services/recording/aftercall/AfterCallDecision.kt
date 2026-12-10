@@ -260,7 +260,7 @@ object AfterCallDecision {
     suspend fun undoTrashAndTell(context: Context, displayName: String, keys: List<com.baba.callvault.data.trash.TrashKey>, notificationId: Int?) {
         val restored = com.baba.callvault.data.trash.TrashUndo.restore(context, keys.filter { it.displayName == displayName })
         notificationId?.let { AfterCallNotifier.cancel(context, it) }
-        if (keys.isEmpty() || restored < keys.size) toast(context, com.baba.callvault.R.string.trashb_undo_failed)
+        if (keys.isEmpty() || restored < keys.size) toast(context, com.baba.callvault.R.string.trash_undo_failed)
     }
 
     /** The question was swiped away: still held, the 24-hour check still decides, but startup will not re-ask. */

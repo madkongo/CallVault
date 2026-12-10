@@ -1147,4 +1147,127 @@
     <string name="playback_waits_for_call">Die Wiedergabe wartet, bis der Anruf beendet ist</string>
     <string name="settings_call_watch">Anrufe aufnehmen, während CallVault geschlossen ist (Beta)</string>
     <string name="settings_call_watch_description">Wenn das Telefon CallVault schließt, nimmt der Recorder Telefonanrufe weiter auf. Sie werden anhand Ihrer Regeln geprüft und gespeichert, sobald CallVault wieder geöffnet wird.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Papierkorb</string>
+    <string name="trash_menu_item">Papierkorb</string>
+    <string name="trash_empty_action">Papierkorb leeren</string>
+    <string name="trash_empty_state">Der Papierkorb ist leer.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Anrufe hier werden %1$d Tag nach dem Löschen endgültig gelöscht.</item>
+        <item quantity="other">Anrufe hier werden %1$d Tage nach dem Löschen endgültig gelöscht.</item>
+    </plurals>
+    <string name="trash_header_off">Der Papierkorb ist aus, daher sind neue Löschungen endgültig. Was hier liegt, behält die ihm zugewiesene Zeit.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d Element · %2$s auf diesem Telefon</item>
+        <item quantity="other">%1$d Elemente · %2$s auf diesem Telefon</item>
+    </plurals>
+    <string name="trash_header_drive_note">Drive-Kopien bleiben in Ihrem Drive-Ordner, bis sie endgültig gelöscht werden.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Endgültige Löschung in %1$d Tag</item>
+        <item quantity="other">Endgültige Löschung in %1$d Tagen</item>
+    </plurals>
+    <string name="trash_group_due">Endgültige Löschung bei der nächsten Bereinigung</string>
+    <string name="trash_row_restore">Wiederherstellen</string>
+    <string name="trash_row_delete_forever">Endgültig löschen</string>
+    <string name="trash_row_kind_transcript">Nur Transkript</string>
+    <string name="trash_row_kind_summary">Nur Zusammenfassung</string>
+    <string name="trash_row_deleted_on">Gelöscht am %1$s</string>
+    <string name="trash_row_waiting_drive">Wartet auf Drive: wird behalten, bis es antwortet</string>
+    <string name="trash_row_folder_unreachable">Der alte Ordner ist nicht erreichbar</string>
+    <string name="trash_row_busy">Wird gerade bearbeitet</string>
+    <string name="trash_row_selected">Ausgewählt</string>
+    <string name="trash_empty_confirm_title">Papierkorb leeren?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d Element (%2$s auf diesem Telefon) wird endgültig gelöscht, samt Transkript, Zusammenfassung und Notizen. Das kann nicht rückgängig gemacht werden.</item>
+        <item quantity="other">%1$d Elemente (%2$s auf diesem Telefon) werden endgültig gelöscht, samt Transkripten, Zusammenfassungen und Notizen. Das kann nicht rückgängig gemacht werden.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">%1$d Element endgültig löschen?</item>
+        <item quantity="other">%1$d Elemente endgültig löschen?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">Es wird endgültig gelöscht, samt Transkript, Zusammenfassung und Notizen. Das kann nicht rückgängig gemacht werden.</item>
+        <item quantity="other">Sie werden endgültig gelöscht, samt Transkripten, Zusammenfassungen und Notizen. Das kann nicht rückgängig gemacht werden.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">Es wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</item>
+        <item quantity="other">Sie werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d Element (%2$s auf diesem Telefon) wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</item>
+        <item quantity="other">%1$d Elemente (%2$s auf diesem Telefon) werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</item>
+    </plurals>
+    <string name="trash_load_failed">Der Papierkorb konnte nicht gelesen werden. Versuchen Sie es später erneut.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d Element in den Papierkorb verschoben</item>
+        <item quantity="other">%1$d Elemente in den Papierkorb verschoben</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">%1$d wiederhergestellt</item>
+        <item quantity="other">%1$d wiederhergestellt</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Wiederhergestellt. Die Drive-Kopie wurde außerhalb von CallVault entfernt.</string>
+    <string name="trash_restore_name_taken">Eine Aufnahme mit diesem Namen ist bereits in Ihrer Bibliothek. Es wurde nichts verschoben.</string>
+    <string name="trash_restore_newer_text">Dieser Anruf hat ein neueres Transkript oder eine neuere Zusammenfassung. Es wurde nichts geändert; Sie können das Element im Papierkorb endgültig löschen.</string>
+    <string name="trash_restore_folder_unreachable">Der alte Aufnahmeordner ist nicht erreichbar. Es wurde nichts geändert.</string>
+    <string name="trash_restore_unknown">Der Speicher hat nicht geantwortet. Es wurde nichts geändert; versuchen Sie es später erneut.</string>
+    <string name="trash_not_in_trash">Es ist nicht mehr im Papierkorb.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">%1$d endgültig gelöscht</item>
+        <item quantity="other">%1$d endgültig gelöscht</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Aus CallVault gelöscht. Die Datei bleibt im alten Ordner, den CallVault nicht mehr erreichen kann.</string>
+    <string name="trash_kept_drive_changed">Die Drive-Kopie wurde außerhalb von CallVault geändert, daher wurde sie behalten und in Ihre Bibliothek zurückgelegt.</string>
+    <string name="trash_kept_unknown">Drive hat nicht geantwortet, daher wurde es behalten. Es wird später erneut versucht.</string>
+    <string name="trash_kept_folder_unreachable">Der alte Ordner ist nicht erreichbar, daher wurde es behalten.</string>
+    <string name="trash_kept_busy">Etwas anderes bearbeitet es gerade. Versuchen Sie es gleich noch einmal.</string>
+    <string name="trash_kept_failed">Löschen nicht möglich. Es wurde nichts geändert; versuchen Sie es erneut.</string>
+    <string name="trash_action_failed">Das hat nicht geklappt. Es wurde nichts geändert.</string>
+    <string name="trash_choice_move">In den Papierkorb verschieben</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">Wird %1$d Tag aufbewahrt. Bis dahin können Sie es wiederherstellen.</item>
+        <item quantity="other">Wird %1$d Tage aufbewahrt. Bis dahin können Sie es wiederherstellen.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Endgültig löschen</string>
+    <string name="trash_choice_permanent_desc">Sofort weg. Es kann nicht wiederhergestellt werden.</string>
+    <string name="trash_choice_remember">Meine Auswahl merken</string>
+    <string name="trash_choice_footnote">Das können Sie in den Einstellungen unter „Aufräumen“ ändern.</string>
+    <string name="trash_confirm_title">In den Papierkorb verschieben?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">Der Papierkorb behält es %1$d Tag lang. Bis dahin können Sie es wiederherstellen.</item>
+        <item quantity="other">Der Papierkorb behält es %1$d Tage lang. Bis dahin können Sie es wiederherstellen.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">In den Papierkorb verschoben</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d Anruf in den Papierkorb verschoben</item>
+        <item quantity="other">%1$d Anrufe in den Papierkorb verschoben</item>
+    </plurals>
+    <string name="trash_snack_undo">Rückgängig</string>
+    <string name="trash_settings_row_label">Papierkorb</string>
+    <string name="trash_settings_row_empty">Leer</string>
+    <string name="trash_keep_label">Gelöschte Anrufe im Papierkorb behalten für</string>
+    <string name="trash_keep_off">Aus (Löschen ist endgültig)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tage</item>
+    </plurals>
+    <string name="trash_keep_desc">Danach werden sie endgültig gelöscht. Bei „Aus“ ist jedes Löschen endgültig, wie bisher. Die Bereinigung nach Alter und das Speicherlimit nutzen den Papierkorb nie.</string>
+    <string name="trash_delete_default_label">Beim Löschen</string>
+    <string name="trash_delete_default_ask">Jedes Mal fragen</string>
+    <string name="trash_delete_default_trash">Immer in den Papierkorb verschieben</string>
+    <string name="trash_delete_default_permanent">Immer endgültig löschen</string>
+    <string name="trash_delete_default_off_note">Der Papierkorb ist aus, daher ist jedes Löschen endgültig.</string>
+    <string name="trash_keep_shorten_title">Papierkorb-Zeit verkürzen?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d Element im Papierkorb ist älter und wird jetzt endgültig gelöscht, samt Transkript und Notizen.</item>
+        <item quantity="other">%1$d Elemente im Papierkorb sind älter und werden jetzt endgültig gelöscht, samt Transkripten und Notizen.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">%1$d löschen und ändern</item>
+        <item quantity="other">%1$d löschen und ändern</item>
+    </plurals>
+    <string name="trash_freed_space_notification">%1$s durch Leeren des alten Papierkorbs freigegeben</string>
+    <string name="aftercall_moved_to_trash">In den Papierkorb verschoben</string>
+    <string name="aftercall_moved_to_trash_text">Die Aufnahme liegt im Papierkorb. Tippen Sie auf „Rückgängig“, um sie zurückzuholen.</string>
+    <string name="trash_undo_failed">Konnte nicht zurückgeholt werden. Es liegt noch im Papierkorb.</string>
 </resources>

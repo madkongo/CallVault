@@ -222,7 +222,7 @@ class AfterCallTrashTest {
     fun `a Delete tap that goes to the trash says Moved to trash, and one that deletes says deleted`() {
         val held = hold()
         AfterCallDecision.delete(context, name)
-        assertEquals(context.getString(com.baba.callvault.R.string.trashb_aftercall_moved_to_trash_title), titleOf(posted(held)))
+        assertEquals(context.getString(com.baba.callvault.R.string.aftercall_moved_to_trash), titleOf(posted(held)))
 
         AfterCallDecision.undo(context, name, repost = false)
         settings = RouteFakeSettings(default = DeleteDefault.PERMANENT)
@@ -240,7 +240,7 @@ class AfterCallTrashTest {
         assertTrue(AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false))
 
         val n = posted(held)
-        assertEquals(context.getString(com.baba.callvault.R.string.trashb_aftercall_moved_to_trash_title), titleOf(n))
+        assertEquals(context.getString(com.baba.callvault.R.string.aftercall_moved_to_trash), titleOf(n))
         val intent = shadowOf(n!!.actions.single().actionIntent).savedIntent
         assertEquals(AfterCallDecisionReceiver.ACTION_UNDO_TRASH, intent.action)
         assertEquals(trash.keysOf(name) - older, AfterCallDecisionReceiver.trashKeysOf(intent, name))
@@ -263,13 +263,13 @@ class AfterCallTrashTest {
 
         AfterCallDecision.undoTrashAndTell(context, name, listOf(key), notificationId = 7)
         shadowOf(android.os.Looper.getMainLooper()).idle()
-        assertEquals(context.getString(com.baba.callvault.R.string.trashb_undo_failed), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertEquals(context.getString(com.baba.callvault.R.string.trash_undo_failed), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
 
         org.robolectric.shadows.ShadowToast.reset()
         AfterCallDecision.undoTrashAndTell(context, name, emptyList(), notificationId = 7)
         shadowOf(android.os.Looper.getMainLooper()).idle()
         assertEquals(1, trash.restoreCalls.size)
-        assertEquals(context.getString(com.baba.callvault.R.string.trashb_undo_failed), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertEquals(context.getString(com.baba.callvault.R.string.trash_undo_failed), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
     }
 
     // ---- review H3 and M2

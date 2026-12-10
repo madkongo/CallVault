@@ -1179,4 +1179,161 @@
     <string name="playback_waits_for_call">Odtwarzanie czeka na koniec rozmowy</string>
     <string name="settings_call_watch">Nagrywaj połączenia, gdy CallVault jest zamknięty (beta)</string>
     <string name="settings_call_watch_description">Jeśli telefon zamknie CallVault, rejestrator nadal nagrywa połączenia telefoniczne. Są sprawdzane według Twoich reguł i zapisywane, gdy CallVault zostanie ponownie otwarty.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Kosz</string>
+    <string name="trash_menu_item">Kosz</string>
+    <string name="trash_empty_action">Opróżnij kosz</string>
+    <string name="trash_empty_state">W koszu nic nie ma.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Rozmowy tutaj są usuwane na stałe %1$d dzień po skasowaniu.</item>
+        <item quantity="few">Rozmowy tutaj są usuwane na stałe %1$d dni po skasowaniu.</item>
+        <item quantity="many">Rozmowy tutaj są usuwane na stałe %1$d dni po skasowaniu.</item>
+        <item quantity="other">Rozmowy tutaj są usuwane na stałe %1$d dnia po skasowaniu.</item>
+    </plurals>
+    <string name="trash_header_off">Kosz jest wyłączony, więc nowe usunięcia są trwałe. To, co tu jest, zachowuje przyznany czas.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d element · %2$s na tym telefonie</item>
+        <item quantity="few">%1$d elementy · %2$s na tym telefonie</item>
+        <item quantity="many">%1$d elementów · %2$s na tym telefonie</item>
+        <item quantity="other">%1$d elementu · %2$s na tym telefonie</item>
+    </plurals>
+    <string name="trash_header_drive_note">Kopie na Drive pozostają w Twoim folderze Drive, dopóki nie zostaną usunięte na stałe.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Trwałe usunięcie za %1$d dzień</item>
+        <item quantity="few">Trwałe usunięcie za %1$d dni</item>
+        <item quantity="many">Trwałe usunięcie za %1$d dni</item>
+        <item quantity="other">Trwałe usunięcie za %1$d dnia</item>
+    </plurals>
+    <string name="trash_group_due">Trwałe usunięcie przy następnym czyszczeniu</string>
+    <string name="trash_row_restore">Przywróć</string>
+    <string name="trash_row_delete_forever">Usuń na stałe</string>
+    <string name="trash_row_kind_transcript">Tylko transkrypcja</string>
+    <string name="trash_row_kind_summary">Tylko podsumowanie</string>
+    <string name="trash_row_deleted_on">Usunięto: %1$s</string>
+    <string name="trash_row_waiting_drive">Czekanie na Drive: zachowane, dopóki nie odpowie</string>
+    <string name="trash_row_folder_unreachable">Nie można dotrzeć do starego folderu</string>
+    <string name="trash_row_busy">W trakcie przetwarzania</string>
+    <string name="trash_row_selected">Zaznaczono</string>
+    <string name="trash_empty_confirm_title">Opróżnić kosz?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d element (%2$s na tym telefonie) zostanie usunięty na stałe wraz z transkrypcją, podsumowaniem i notatkami. Tego nie można cofnąć.</item>
+        <item quantity="few">%1$d elementy (%2$s na tym telefonie) zostaną usunięte na stałe wraz z transkrypcjami, podsumowaniami i notatkami. Tego nie można cofnąć.</item>
+        <item quantity="many">%1$d elementów (%2$s na tym telefonie) zostanie usuniętych na stałe wraz z transkrypcjami, podsumowaniami i notatkami. Tego nie można cofnąć.</item>
+        <item quantity="other">%1$d elementu (%2$s na tym telefonie) zostanie usuniętych na stałe wraz z transkrypcjami, podsumowaniami i notatkami. Tego nie można cofnąć.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">Usunąć na stałe %1$d element?</item>
+        <item quantity="few">Usunąć na stałe %1$d elementy?</item>
+        <item quantity="many">Usunąć na stałe %1$d elementów?</item>
+        <item quantity="other">Usunąć na stałe %1$d elementu?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">Zostanie usunięty na stałe wraz z transkrypcją, podsumowaniem i notatkami. Tego nie można cofnąć.</item>
+        <item quantity="few">Zostaną usunięte na stałe wraz z transkrypcjami, podsumowaniami i notatkami. Tego nie można cofnąć.</item>
+        <item quantity="many">Zostaną usunięte na stałe wraz z transkrypcjami, podsumowaniami i notatkami. Tego nie można cofnąć.</item>
+        <item quantity="other">Zostaną usunięte na stałe wraz z transkrypcjami, podsumowaniami i notatkami. Tego nie można cofnąć.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">Zostanie usunięty na stałe. Tego nie można cofnąć.</item>
+        <item quantity="few">Zostaną usunięte na stałe. Tego nie można cofnąć.</item>
+        <item quantity="many">Zostaną usunięte na stałe. Tego nie można cofnąć.</item>
+        <item quantity="other">Zostaną usunięte na stałe. Tego nie można cofnąć.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d element (%2$s na tym telefonie) zostanie usunięty na stałe. Tego nie można cofnąć.</item>
+        <item quantity="few">%1$d elementy (%2$s na tym telefonie) zostaną usunięte na stałe. Tego nie można cofnąć.</item>
+        <item quantity="many">%1$d elementów (%2$s na tym telefonie) zostanie usuniętych na stałe. Tego nie można cofnąć.</item>
+        <item quantity="other">%1$d elementu (%2$s na tym telefonie) zostanie usuniętych na stałe. Tego nie można cofnąć.</item>
+    </plurals>
+    <string name="trash_load_failed">Nie udało się odczytać kosza. Spróbuj ponownie później.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d element przeniesiono do kosza</item>
+        <item quantity="few">%1$d elementy przeniesiono do kosza</item>
+        <item quantity="many">%1$d elementów przeniesiono do kosza</item>
+        <item quantity="other">%1$d elementu przeniesiono do kosza</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">Przywrócono: %1$d</item>
+        <item quantity="few">Przywrócono: %1$d</item>
+        <item quantity="many">Przywrócono: %1$d</item>
+        <item quantity="other">Przywrócono: %1$d</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Przywrócono. Kopia na Drive została usunięta poza CallVault.</string>
+    <string name="trash_restore_name_taken">Nagranie o tej nazwie jest już w Twojej bibliotece. Nic nie zostało przeniesione.</string>
+    <string name="trash_restore_newer_text">Ta rozmowa ma nowszą transkrypcję lub podsumowanie. Nic nie zmieniono; możesz usunąć na stałe ten element z kosza.</string>
+    <string name="trash_restore_folder_unreachable">Nie można dotrzeć do starego folderu nagrań. Nic nie zmieniono.</string>
+    <string name="trash_restore_unknown">Pamięć nie odpowiedziała. Nic nie zmieniono; spróbuj ponownie później.</string>
+    <string name="trash_not_in_trash">Nie ma go już w koszu.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">Usunięto na stałe: %1$d</item>
+        <item quantity="few">Usunięto na stałe: %1$d</item>
+        <item quantity="many">Usunięto na stałe: %1$d</item>
+        <item quantity="other">Usunięto na stałe: %1$d</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Usunięto z CallVault. Plik pozostaje w starym folderze, do którego CallVault nie ma już dostępu.</string>
+    <string name="trash_kept_drive_changed">Kopia na Drive zmieniła się poza CallVault, więc została zachowana i wróciła do Twojej biblioteki.</string>
+    <string name="trash_kept_unknown">Drive nie odpowiedział, więc element zachowano. Zostanie to ponowione później.</string>
+    <string name="trash_kept_folder_unreachable">Nie można dotrzeć do starego folderu, więc element zachowano.</string>
+    <string name="trash_kept_busy">Coś innego właśnie to przetwarza. Spróbuj za chwilę.</string>
+    <string name="trash_kept_failed">Nie udało się usunąć. Nic nie zmieniono; spróbuj ponownie.</string>
+    <string name="trash_action_failed">To nie zadziałało. Nic nie zmieniono.</string>
+    <string name="trash_choice_move">Przenieś do kosza</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">Przechowywane %1$d dzień. Do tego czasu możesz to przywrócić.</item>
+        <item quantity="few">Przechowywane %1$d dni. Do tego czasu możesz to przywrócić.</item>
+        <item quantity="many">Przechowywane %1$d dni. Do tego czasu możesz to przywrócić.</item>
+        <item quantity="other">Przechowywane %1$d dnia. Do tego czasu możesz to przywrócić.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Usuń na stałe</string>
+    <string name="trash_choice_permanent_desc">Znika od razu. Nie można tego przywrócić.</string>
+    <string name="trash_choice_remember">Zapamiętaj mój wybór</string>
+    <string name="trash_choice_footnote">Możesz to zmienić w Ustawieniach, w sekcji „Porządkowanie”.</string>
+    <string name="trash_confirm_title">Przenieść do kosza?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">Kosz przechowuje to przez %1$d dzień. Do tego czasu możesz to przywrócić.</item>
+        <item quantity="few">Kosz przechowuje to przez %1$d dni. Do tego czasu możesz to przywrócić.</item>
+        <item quantity="many">Kosz przechowuje to przez %1$d dni. Do tego czasu możesz to przywrócić.</item>
+        <item quantity="other">Kosz przechowuje to przez %1$d dnia. Do tego czasu możesz to przywrócić.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">Przeniesiono do kosza</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d rozmowę przeniesiono do kosza</item>
+        <item quantity="few">%1$d rozmowy przeniesiono do kosza</item>
+        <item quantity="many">%1$d rozmów przeniesiono do kosza</item>
+        <item quantity="other">%1$d rozmowy przeniesiono do kosza</item>
+    </plurals>
+    <string name="trash_snack_undo">Cofnij</string>
+    <string name="trash_settings_row_label">Kosz</string>
+    <string name="trash_settings_row_empty">Pusty</string>
+    <string name="trash_keep_label">Przechowuj usunięte rozmowy w koszu przez</string>
+    <string name="trash_keep_off">Wyłączone (usunięcia są trwałe)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d dzień</item>
+        <item quantity="few">%1$d dni</item>
+        <item quantity="many">%1$d dni</item>
+        <item quantity="other">%1$d dnia</item>
+    </plurals>
+    <string name="trash_keep_desc">Potem są usuwane na stałe. Przy ustawieniu „Wyłączone” każde usunięcie jest trwałe, jak dotąd. Czyszczenie według wieku i limit miejsca nigdy nie korzystają z kosza.</string>
+    <string name="trash_delete_default_label">Gdy usuwam</string>
+    <string name="trash_delete_default_ask">Pytaj za każdym razem</string>
+    <string name="trash_delete_default_trash">Zawsze przenoś do kosza</string>
+    <string name="trash_delete_default_permanent">Zawsze usuwaj na stałe</string>
+    <string name="trash_delete_default_off_note">Kosz jest wyłączony, więc każde usunięcie jest trwałe.</string>
+    <string name="trash_keep_shorten_title">Skrócić czas w koszu?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d element w koszu jest starszy i zostanie teraz usunięty na stałe wraz z transkrypcją i notatkami.</item>
+        <item quantity="few">%1$d elementy w koszu są starsze i zostaną teraz usunięte na stałe wraz z transkrypcjami i notatkami.</item>
+        <item quantity="many">%1$d elementów w koszu jest starszych i zostanie teraz usuniętych na stałe wraz z transkrypcjami i notatkami.</item>
+        <item quantity="other">%1$d elementu w koszu jest starszych i zostanie teraz usuniętych na stałe wraz z transkrypcjami i notatkami.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">Usuń (%1$d) i zmień</item>
+        <item quantity="few">Usuń (%1$d) i zmień</item>
+        <item quantity="many">Usuń (%1$d) i zmień</item>
+        <item quantity="other">Usuń (%1$d) i zmień</item>
+    </plurals>
+    <string name="trash_freed_space_notification">Zwolniono %1$s po opróżnieniu starego kosza</string>
+    <string name="aftercall_moved_to_trash">Przeniesiono do kosza</string>
+    <string name="aftercall_moved_to_trash_text">Nagranie jest w koszu. Dotknij Cofnij, aby je przywrócić.</string>
+    <string name="trash_undo_failed">Nie udało się go przywrócić. Nadal jest w koszu.</string>
 </resources>

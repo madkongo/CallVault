@@ -59,7 +59,8 @@ class TextDeleteWiringTest {
         val found = sources().filter { (_, src) -> oldDeletes.containsMatchIn(src) }.keys
         assertEquals(emptySet<String>(), found)
         val home = File(main, "com/baba/callvault/ui/screens/HomeScreen.kt").readText()
-        assertEquals(3, Regex("""LibraryTextDeleter\.delete\(""").findAll(home).count())
+        // Transcript, summary, bulk text, and #539 T4: a "Transcribe only" import's playback trash goes to the text trash.
+        assertEquals(4, Regex("""LibraryTextDeleter\.delete\(""").findAll(home).count())
         assertTrue(oldDeletes.containsMatchIn("HomeUserWrites.deleteTexts(context, picked, page)"))
     }
 }

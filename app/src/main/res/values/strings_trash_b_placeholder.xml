@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- #539 part B placeholders, English only. The coordinator maps them to part C's names at merge (trash-strings-B.json). -->
-<resources>
-    <string name="trashb_aftercall_moved_to_trash_title">Moved to trash</string>
-    <string name="trashb_aftercall_moved_to_trash_text">The recording is in the trash. Tap Undo to bring it back.</string>
-    <string name="trashb_undo_failed">Couldn\'t bring it back. It is still in the trash.</string>
-</resources>

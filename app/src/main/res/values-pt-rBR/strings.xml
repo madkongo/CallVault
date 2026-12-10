@@ -1154,4 +1154,144 @@
     <string name="playback_waits_for_call">A reprodução espera a chamada terminar</string>
     <string name="settings_call_watch">Gravar chamadas enquanto o CallVault está fechado (beta)</string>
     <string name="settings_call_watch_description">Se o telefone fechar o CallVault, o gravador continua gravando as chamadas telefônicas. Elas são verificadas pelas suas regras e salvas quando o CallVault abrir de novo.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Lixeira</string>
+    <string name="trash_menu_item">Lixeira</string>
+    <string name="trash_empty_action">Esvaziar lixeira</string>
+    <string name="trash_empty_state">Não há nada na lixeira.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">As chamadas aqui são excluídas permanentemente %1$d dia depois de apagadas.</item>
+        <item quantity="many">As chamadas aqui são excluídas permanentemente %1$d dias depois de apagadas.</item>
+        <item quantity="other">As chamadas aqui são excluídas permanentemente %1$d dias depois de apagadas.</item>
+    </plurals>
+    <string name="trash_header_off">A lixeira está desativada, então novas exclusões são permanentes. O que está aqui mantém o prazo que recebeu.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d item · %2$s neste telefone</item>
+        <item quantity="many">%1$d itens · %2$s neste telefone</item>
+        <item quantity="other">%1$d itens · %2$s neste telefone</item>
+    </plurals>
+    <string name="trash_header_drive_note">As cópias do Drive ficam na sua pasta do Drive até serem excluídas permanentemente.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Exclusão permanente em %1$d dia</item>
+        <item quantity="many">Exclusão permanente em %1$d dias</item>
+        <item quantity="other">Exclusão permanente em %1$d dias</item>
+    </plurals>
+    <string name="trash_group_due">Exclusão permanente na próxima limpeza</string>
+    <string name="trash_row_restore">Restaurar</string>
+    <string name="trash_row_delete_forever">Excluir permanentemente</string>
+    <string name="trash_row_kind_transcript">Somente transcrição</string>
+    <string name="trash_row_kind_summary">Somente resumo</string>
+    <string name="trash_row_deleted_on">Excluído em %1$s</string>
+    <string name="trash_row_waiting_drive">Aguardando o Drive: mantido até ele responder</string>
+    <string name="trash_row_folder_unreachable">Não foi possível acessar a pasta antiga</string>
+    <string name="trash_row_busy">Em andamento</string>
+    <string name="trash_row_selected">Selecionado</string>
+    <string name="trash_empty_confirm_title">Esvaziar a lixeira?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d item (%2$s neste telefone) será excluído permanentemente, com transcrição, resumo e anotações. Isso não pode ser desfeito.</item>
+        <item quantity="many">%1$d itens (%2$s neste telefone) serão excluídos permanentemente, com transcrições, resumos e anotações. Isso não pode ser desfeito.</item>
+        <item quantity="other">%1$d itens (%2$s neste telefone) serão excluídos permanentemente, com transcrições, resumos e anotações. Isso não pode ser desfeito.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">Excluir %1$d item permanentemente?</item>
+        <item quantity="many">Excluir %1$d itens permanentemente?</item>
+        <item quantity="other">Excluir %1$d itens permanentemente?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">Ele será excluído permanentemente, com transcrição, resumo e anotações. Isso não pode ser desfeito.</item>
+        <item quantity="many">Eles serão excluídos permanentemente, com transcrições, resumos e anotações. Isso não pode ser desfeito.</item>
+        <item quantity="other">Eles serão excluídos permanentemente, com transcrições, resumos e anotações. Isso não pode ser desfeito.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">Ele será excluído permanentemente. Isso não pode ser desfeito.</item>
+        <item quantity="many">Eles serão excluídos permanentemente. Isso não pode ser desfeito.</item>
+        <item quantity="other">Eles serão excluídos permanentemente. Isso não pode ser desfeito.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d item (%2$s neste telefone) será excluído permanentemente. Isso não pode ser desfeito.</item>
+        <item quantity="many">%1$d itens (%2$s neste telefone) serão excluídos permanentemente. Isso não pode ser desfeito.</item>
+        <item quantity="other">%1$d itens (%2$s neste telefone) serão excluídos permanentemente. Isso não pode ser desfeito.</item>
+    </plurals>
+    <string name="trash_load_failed">Não foi possível ler a lixeira. Tente novamente mais tarde.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d item movido para a lixeira</item>
+        <item quantity="many">%1$d itens movidos para a lixeira</item>
+        <item quantity="other">%1$d itens movidos para a lixeira</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">%1$d restaurado</item>
+        <item quantity="many">%1$d restaurados</item>
+        <item quantity="other">%1$d restaurados</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Restaurado. A cópia do Drive foi removida fora do CallVault.</string>
+    <string name="trash_restore_name_taken">Já existe uma gravação com este nome na sua biblioteca. Nada foi movido.</string>
+    <string name="trash_restore_newer_text">Esta chamada tem uma transcrição ou um resumo mais recente. Nada foi alterado; você pode excluir permanentemente o que está na lixeira.</string>
+    <string name="trash_restore_folder_unreachable">Não foi possível acessar a pasta de gravações antiga. Nada foi alterado.</string>
+    <string name="trash_restore_unknown">O armazenamento não respondeu. Nada foi alterado; tente novamente mais tarde.</string>
+    <string name="trash_not_in_trash">Não está mais na lixeira.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">%1$d excluído permanentemente</item>
+        <item quantity="many">%1$d excluídos permanentemente</item>
+        <item quantity="other">%1$d excluídos permanentemente</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Excluído do CallVault. O arquivo continua na pasta antiga, que o CallVault não consegue mais acessar.</string>
+    <string name="trash_kept_drive_changed">A cópia do Drive mudou fora do CallVault, então foi mantida e devolvida à sua biblioteca.</string>
+    <string name="trash_kept_unknown">O Drive não respondeu, então foi mantido. Será tentado de novo mais tarde.</string>
+    <string name="trash_kept_folder_unreachable">Não foi possível acessar a pasta antiga, então foi mantido.</string>
+    <string name="trash_kept_busy">Outra coisa está trabalhando nisso. Tente novamente em instantes.</string>
+    <string name="trash_kept_failed">Não foi possível excluir. Nada foi alterado; tente novamente.</string>
+    <string name="trash_action_failed">Isso não funcionou. Nada foi alterado.</string>
+    <string name="trash_choice_move">Mover para a lixeira</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">Mantido por %1$d dia. Você pode restaurar até lá.</item>
+        <item quantity="many">Mantido por %1$d dias. Você pode restaurar até lá.</item>
+        <item quantity="other">Mantido por %1$d dias. Você pode restaurar até lá.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Excluir permanentemente</string>
+    <string name="trash_choice_permanent_desc">Some agora. Não pode ser restaurado.</string>
+    <string name="trash_choice_remember">Lembrar minha escolha</string>
+    <string name="trash_choice_footnote">Você pode mudar isso em Configurações, em \"Limpeza\".</string>
+    <string name="trash_confirm_title">Mover para a lixeira?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">A lixeira mantém por %1$d dia. Você pode restaurar até lá.</item>
+        <item quantity="many">A lixeira mantém por %1$d dias. Você pode restaurar até lá.</item>
+        <item quantity="other">A lixeira mantém por %1$d dias. Você pode restaurar até lá.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">Movido para a lixeira</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d chamada movida para a lixeira</item>
+        <item quantity="many">%1$d chamadas movidas para a lixeira</item>
+        <item quantity="other">%1$d chamadas movidas para a lixeira</item>
+    </plurals>
+    <string name="trash_snack_undo">Desfazer</string>
+    <string name="trash_settings_row_label">Lixeira</string>
+    <string name="trash_settings_row_empty">Vazia</string>
+    <string name="trash_keep_label">Manter chamadas excluídas na lixeira por</string>
+    <string name="trash_keep_off">Desativado (exclusões são permanentes)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d dia</item>
+        <item quantity="many">%1$d dias</item>
+        <item quantity="other">%1$d dias</item>
+    </plurals>
+    <string name="trash_keep_desc">Depois elas são excluídas permanentemente. Com \"Desativado\", toda exclusão é permanente, como antes. A limpeza por idade e o limite de armazenamento nunca usam a lixeira.</string>
+    <string name="trash_delete_default_label">Ao excluir</string>
+    <string name="trash_delete_default_ask">Perguntar sempre</string>
+    <string name="trash_delete_default_trash">Sempre mover para a lixeira</string>
+    <string name="trash_delete_default_permanent">Sempre excluir permanentemente</string>
+    <string name="trash_delete_default_off_note">A lixeira está desativada, então toda exclusão é permanente.</string>
+    <string name="trash_keep_shorten_title">Reduzir o tempo da lixeira?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d item na lixeira é mais antigo e será excluído permanentemente agora, com transcrição e anotações.</item>
+        <item quantity="many">%1$d itens na lixeira são mais antigos e serão excluídos permanentemente agora, com transcrições e anotações.</item>
+        <item quantity="other">%1$d itens na lixeira são mais antigos e serão excluídos permanentemente agora, com transcrições e anotações.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">Excluir %1$d e alterar</item>
+        <item quantity="many">Excluir %1$d e alterar</item>
+        <item quantity="other">Excluir %1$d e alterar</item>
+    </plurals>
+    <string name="trash_freed_space_notification">%1$s liberados ao esvaziar a lixeira antiga</string>
+    <string name="aftercall_moved_to_trash">Movido para a lixeira</string>
+    <string name="aftercall_moved_to_trash_text">A gravação está na lixeira. Toque em Desfazer para trazê-la de volta.</string>
+    <string name="trash_undo_failed">Não foi possível trazer de volta. Ainda está na lixeira.</string>
 </resources>

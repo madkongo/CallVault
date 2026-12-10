@@ -1177,4 +1177,161 @@
     <string name="playback_waits_for_call">Воспроизведение начнётся после окончания звонка</string>
     <string name="settings_call_watch">Записывать звонки, пока CallVault закрыт (бета)</string>
     <string name="settings_call_watch_description">Если телефон закроет CallVault, рекордер продолжит записывать телефонные звонки. Они проверяются по вашим правилам и сохраняются, когда CallVault снова откроется.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Корзина</string>
+    <string name="trash_menu_item">Корзина</string>
+    <string name="trash_empty_action">Очистить корзину</string>
+    <string name="trash_empty_state">В корзине ничего нет.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Звонки здесь удаляются навсегда через %1$d день после удаления.</item>
+        <item quantity="few">Звонки здесь удаляются навсегда через %1$d дня после удаления.</item>
+        <item quantity="many">Звонки здесь удаляются навсегда через %1$d дней после удаления.</item>
+        <item quantity="other">Звонки здесь удаляются навсегда через %1$d дня после удаления.</item>
+    </plurals>
+    <string name="trash_header_off">Корзина выключена, поэтому новые удаления необратимы. Уже лежащее здесь сохраняет назначенный срок.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d элемент · %2$s на этом телефоне</item>
+        <item quantity="few">%1$d элемента · %2$s на этом телефоне</item>
+        <item quantity="many">%1$d элементов · %2$s на этом телефоне</item>
+        <item quantity="other">%1$d элемента · %2$s на этом телефоне</item>
+    </plurals>
+    <string name="trash_header_drive_note">Копии в Drive остаются в вашей папке Drive, пока не будут удалены навсегда.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Будет удалено навсегда через %1$d день</item>
+        <item quantity="few">Будет удалено навсегда через %1$d дня</item>
+        <item quantity="many">Будет удалено навсегда через %1$d дней</item>
+        <item quantity="other">Будет удалено навсегда через %1$d дня</item>
+    </plurals>
+    <string name="trash_group_due">Будет удалено навсегда при ближайшей очистке</string>
+    <string name="trash_row_restore">Восстановить</string>
+    <string name="trash_row_delete_forever">Удалить навсегда</string>
+    <string name="trash_row_kind_transcript">Только расшифровка</string>
+    <string name="trash_row_kind_summary">Только сводка</string>
+    <string name="trash_row_deleted_on">Удалено: %1$s</string>
+    <string name="trash_row_waiting_drive">Ожидание Drive: хранится, пока он не ответит</string>
+    <string name="trash_row_folder_unreachable">Старая папка недоступна</string>
+    <string name="trash_row_busy">Обрабатывается</string>
+    <string name="trash_row_selected">Выбрано</string>
+    <string name="trash_empty_confirm_title">Очистить корзину?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d элемент (%2$s на этом телефоне) будет удалён навсегда вместе с расшифровкой, сводкой и заметками. Это нельзя отменить.</item>
+        <item quantity="few">%1$d элемента (%2$s на этом телефоне) будут удалены навсегда вместе с расшифровками, сводками и заметками. Это нельзя отменить.</item>
+        <item quantity="many">%1$d элементов (%2$s на этом телефоне) будут удалены навсегда вместе с расшифровками, сводками и заметками. Это нельзя отменить.</item>
+        <item quantity="other">%1$d элемента (%2$s на этом телефоне) будут удалены навсегда вместе с расшифровками, сводками и заметками. Это нельзя отменить.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">Удалить навсегда %1$d элемент?</item>
+        <item quantity="few">Удалить навсегда %1$d элемента?</item>
+        <item quantity="many">Удалить навсегда %1$d элементов?</item>
+        <item quantity="other">Удалить навсегда %1$d элемента?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">Он будет удалён навсегда вместе с расшифровкой, сводкой и заметками. Это нельзя отменить.</item>
+        <item quantity="few">Они будут удалены навсегда вместе с расшифровками, сводками и заметками. Это нельзя отменить.</item>
+        <item quantity="many">Они будут удалены навсегда вместе с расшифровками, сводками и заметками. Это нельзя отменить.</item>
+        <item quantity="other">Они будут удалены навсегда вместе с расшифровками, сводками и заметками. Это нельзя отменить.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">Он будет удалён навсегда. Это нельзя отменить.</item>
+        <item quantity="few">Они будут удалены навсегда. Это нельзя отменить.</item>
+        <item quantity="many">Они будут удалены навсегда. Это нельзя отменить.</item>
+        <item quantity="other">Они будут удалены навсегда. Это нельзя отменить.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d элемент (%2$s на этом телефоне) будет удалён навсегда. Это нельзя отменить.</item>
+        <item quantity="few">%1$d элемента (%2$s на этом телефоне) будут удалены навсегда. Это нельзя отменить.</item>
+        <item quantity="many">%1$d элементов (%2$s на этом телефоне) будут удалены навсегда. Это нельзя отменить.</item>
+        <item quantity="other">%1$d элемента (%2$s на этом телефоне) будут удалены навсегда. Это нельзя отменить.</item>
+    </plurals>
+    <string name="trash_load_failed">Не удалось прочитать корзину. Попробуйте позже.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d элемент перемещён в корзину</item>
+        <item quantity="few">%1$d элемента перемещены в корзину</item>
+        <item quantity="many">%1$d элементов перемещено в корзину</item>
+        <item quantity="other">%1$d элемента перемещены в корзину</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">Восстановлено: %1$d</item>
+        <item quantity="few">Восстановлено: %1$d</item>
+        <item quantity="many">Восстановлено: %1$d</item>
+        <item quantity="other">Восстановлено: %1$d</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Восстановлено. Копия в Drive была удалена вне CallVault.</string>
+    <string name="trash_restore_name_taken">Запись с таким именем уже есть в вашей библиотеке. Ничего не перемещено.</string>
+    <string name="trash_restore_newer_text">У этого звонка есть более новая расшифровка или сводка. Ничего не изменено; вы можете удалить навсегда ту, что в корзине.</string>
+    <string name="trash_restore_folder_unreachable">Старая папка с записями недоступна. Ничего не изменено.</string>
+    <string name="trash_restore_unknown">Хранилище не ответило. Ничего не изменено; попробуйте позже.</string>
+    <string name="trash_not_in_trash">Его больше нет в корзине.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">Удалено навсегда: %1$d</item>
+        <item quantity="few">Удалено навсегда: %1$d</item>
+        <item quantity="many">Удалено навсегда: %1$d</item>
+        <item quantity="other">Удалено навсегда: %1$d</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Удалено из CallVault. Файл остался в старой папке, до которой CallVault больше не может добраться.</string>
+    <string name="trash_kept_drive_changed">Копия в Drive изменилась вне CallVault, поэтому она сохранена и возвращена в вашу библиотеку.</string>
+    <string name="trash_kept_unknown">Drive не ответил, поэтому элемент сохранён. Позже будет повторная попытка.</string>
+    <string name="trash_kept_folder_unreachable">Старая папка недоступна, поэтому элемент сохранён.</string>
+    <string name="trash_kept_busy">Сейчас с ним работает что-то другое. Повторите через мгновение.</string>
+    <string name="trash_kept_failed">Не удалось удалить. Ничего не изменено; попробуйте ещё раз.</string>
+    <string name="trash_action_failed">Не получилось. Ничего не изменено.</string>
+    <string name="trash_choice_move">Переместить в корзину</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">Хранится %1$d день. Вы можете восстановить до этого срока.</item>
+        <item quantity="few">Хранится %1$d дня. Вы можете восстановить до этого срока.</item>
+        <item quantity="many">Хранится %1$d дней. Вы можете восстановить до этого срока.</item>
+        <item quantity="other">Хранится %1$d дня. Вы можете восстановить до этого срока.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Удалить навсегда</string>
+    <string name="trash_choice_permanent_desc">Исчезнет сразу. Восстановить нельзя.</string>
+    <string name="trash_choice_remember">Запомнить мой выбор</string>
+    <string name="trash_choice_footnote">Это можно изменить в настройках, в разделе «Очистка».</string>
+    <string name="trash_confirm_title">Переместить в корзину?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">Корзина хранит его %1$d день. Вы можете восстановить до этого срока.</item>
+        <item quantity="few">Корзина хранит его %1$d дня. Вы можете восстановить до этого срока.</item>
+        <item quantity="many">Корзина хранит его %1$d дней. Вы можете восстановить до этого срока.</item>
+        <item quantity="other">Корзина хранит его %1$d дня. Вы можете восстановить до этого срока.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">Перемещено в корзину</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d звонок перемещён в корзину</item>
+        <item quantity="few">%1$d звонка перемещены в корзину</item>
+        <item quantity="many">%1$d звонков перемещено в корзину</item>
+        <item quantity="other">%1$d звонка перемещены в корзину</item>
+    </plurals>
+    <string name="trash_snack_undo">Отменить</string>
+    <string name="trash_settings_row_label">Корзина</string>
+    <string name="trash_settings_row_empty">Пусто</string>
+    <string name="trash_keep_label">Хранить удалённые звонки в корзине</string>
+    <string name="trash_keep_off">Выкл. (удаление необратимо)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дня</item>
+        <item quantity="many">%1$d дней</item>
+        <item quantity="other">%1$d дня</item>
+    </plurals>
+    <string name="trash_keep_desc">После этого они удаляются навсегда. При значении «Выкл.» каждое удаление необратимо, как раньше. Очистка по возрасту и лимит хранилища никогда не используют корзину.</string>
+    <string name="trash_delete_default_label">При удалении</string>
+    <string name="trash_delete_default_ask">Спрашивать каждый раз</string>
+    <string name="trash_delete_default_trash">Всегда перемещать в корзину</string>
+    <string name="trash_delete_default_permanent">Всегда удалять навсегда</string>
+    <string name="trash_delete_default_off_note">Корзина выключена, поэтому каждое удаление необратимо.</string>
+    <string name="trash_keep_shorten_title">Сократить срок хранения в корзине?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d элемент в корзине старше этого срока и будет сейчас удалён навсегда вместе с расшифровкой и заметками.</item>
+        <item quantity="few">%1$d элемента в корзине старше этого срока и будут сейчас удалены навсегда вместе с расшифровками и заметками.</item>
+        <item quantity="many">%1$d элементов в корзине старше этого срока и будут сейчас удалены навсегда вместе с расшифровками и заметками.</item>
+        <item quantity="other">%1$d элемента в корзине старше этого срока и будут сейчас удалены навсегда вместе с расшифровками и заметками.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">Удалить (%1$d) и изменить</item>
+        <item quantity="few">Удалить (%1$d) и изменить</item>
+        <item quantity="many">Удалить (%1$d) и изменить</item>
+        <item quantity="other">Удалить (%1$d) и изменить</item>
+    </plurals>
+    <string name="trash_freed_space_notification">Освобождено %1$s при очистке старой корзины</string>
+    <string name="aftercall_moved_to_trash">Перемещено в корзину</string>
+    <string name="aftercall_moved_to_trash_text">Запись в корзине. Нажмите «Отменить», чтобы вернуть её.</string>
+    <string name="trash_undo_failed">Не удалось вернуть. Она всё ещё в корзине.</string>
 </resources>

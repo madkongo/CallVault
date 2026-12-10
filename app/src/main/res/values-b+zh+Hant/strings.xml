@@ -1100,4 +1100,110 @@
     <string name="playback_waits_for_call">通話結束後才會播放</string>
     <string name="settings_call_watch">CallVault 關閉時仍錄製通話（測試版）</string>
     <string name="settings_call_watch_description">若手機關閉了 CallVault，錄音程式仍會錄製電話通話。通話會依您的規則檢查，並在 CallVault 再次開啟時儲存。</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">垃圾桶</string>
+    <string name="trash_menu_item">垃圾桶</string>
+    <string name="trash_empty_action">清空垃圾桶</string>
+    <string name="trash_empty_state">垃圾桶是空的。</string>
+    <plurals name="trash_header_keep">
+        <item quantity="other">這裡的通話會在刪除 %1$d 天後永久刪除。</item>
+    </plurals>
+    <string name="trash_header_off">垃圾桶已關閉，因此新的刪除是永久性的。已在這裡的項目保留原有的時間。</string>
+    <plurals name="trash_totals">
+        <item quantity="other">%1$d 個項目 · 佔用本機 %2$s</item>
+    </plurals>
+    <string name="trash_header_drive_note">Drive 副本會保留在你的 Drive 資料夾中，直到被永久刪除。</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="other">%1$d 天後永久刪除</item>
+    </plurals>
+    <string name="trash_group_due">下次清理時永久刪除</string>
+    <string name="trash_row_restore">還原</string>
+    <string name="trash_row_delete_forever">永久刪除</string>
+    <string name="trash_row_kind_transcript">僅逐字稿</string>
+    <string name="trash_row_kind_summary">僅摘要</string>
+    <string name="trash_row_deleted_on">刪除於 %1$s</string>
+    <string name="trash_row_waiting_drive">等待 Drive：在其回應前保留</string>
+    <string name="trash_row_folder_unreachable">無法存取原資料夾</string>
+    <string name="trash_row_busy">處理中</string>
+    <string name="trash_row_selected">已選取</string>
+    <string name="trash_empty_confirm_title">要清空垃圾桶嗎？</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="other">%1$d 個項目（佔用本機 %2$s）將被永久刪除，包括其逐字稿、摘要和筆記。此操作無法復原。</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="other">要永久刪除 %1$d 個項目嗎？</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="other">將被永久刪除，包括其逐字稿、摘要和筆記。此操作無法復原。</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="other">將被永久刪除。此操作無法復原。</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="other">%1$d 個項目（佔用本機 %2$s）將被永久刪除。此操作無法復原。</item>
+    </plurals>
+    <string name="trash_load_failed">無法讀取垃圾桶。請稍後再試。</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="other">已將 %1$d 個項目移至垃圾桶</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="other">已還原 %1$d 個</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">已還原。Drive 副本已在 CallVault 之外被刪除。</string>
+    <string name="trash_restore_name_taken">你的資料庫中已有同名錄音。未移動任何內容。</string>
+    <string name="trash_restore_newer_text">這通通話有較新的逐字稿或摘要。未變更任何內容；你可以永久刪除垃圾桶中的那一項。</string>
+    <string name="trash_restore_folder_unreachable">無法存取原錄音資料夾。未變更任何內容。</string>
+    <string name="trash_restore_unknown">儲存空間沒有回應。未變更任何內容；請稍後再試。</string>
+    <string name="trash_not_in_trash">它已不在垃圾桶中。</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="other">已永久刪除 %1$d 個</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">已從 CallVault 刪除。檔案仍留在原資料夾中，CallVault 已無法存取該資料夾。</string>
+    <string name="trash_kept_drive_changed">Drive 副本在 CallVault 之外被變更，因此已保留並放回你的資料庫。</string>
+    <string name="trash_kept_unknown">Drive 沒有回應，因此已保留。稍後會再次嘗試。</string>
+    <string name="trash_kept_folder_unreachable">無法存取原資料夾，因此已保留。</string>
+    <string name="trash_kept_busy">其他作業正在處理它。請稍後再試。</string>
+    <string name="trash_kept_failed">無法刪除。未變更任何內容；請再試一次。</string>
+    <string name="trash_action_failed">操作未成功。未變更任何內容。</string>
+    <string name="trash_choice_move">移至垃圾桶</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="other">保留 %1$d 天。在此之前你可以還原它。</item>
+    </plurals>
+    <string name="trash_choice_permanent">永久刪除</string>
+    <string name="trash_choice_permanent_desc">立即消失，無法還原。</string>
+    <string name="trash_choice_remember">記住我的選擇</string>
+    <string name="trash_choice_footnote">你可以在「設定」的「清理」中變更此項。</string>
+    <string name="trash_confirm_title">要移至垃圾桶嗎？</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="other">垃圾桶會將其保留 %1$d 天。在此之前你可以還原它。</item>
+    </plurals>
+    <string name="trash_snack_moved_one">已移至垃圾桶</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="other">已將 %1$d 通通話移至垃圾桶</item>
+    </plurals>
+    <string name="trash_snack_undo">復原</string>
+    <string name="trash_settings_row_label">垃圾桶</string>
+    <string name="trash_settings_row_empty">空</string>
+    <string name="trash_keep_label">已刪除的通話在垃圾桶中保留</string>
+    <string name="trash_keep_off">關閉（刪除為永久刪除）</string>
+    <plurals name="trash_keep_days">
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <string name="trash_keep_desc">之後它們會被永久刪除。選擇「關閉」時，每次刪除都是永久刪除，與以前一樣。依時間清理和儲存空間上限從不使用垃圾桶。</string>
+    <string name="trash_delete_default_label">刪除時</string>
+    <string name="trash_delete_default_ask">每次詢問</string>
+    <string name="trash_delete_default_trash">一律移至垃圾桶</string>
+    <string name="trash_delete_default_permanent">一律永久刪除</string>
+    <string name="trash_delete_default_off_note">垃圾桶已關閉，因此每次刪除都是永久刪除。</string>
+    <string name="trash_keep_shorten_title">要縮短垃圾桶保留時間嗎？</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="other">垃圾桶中有 %1$d 個項目早於該時間，現在將被永久刪除，包括其逐字稿和筆記。</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="other">刪除 %1$d 個並變更</item>
+    </plurals>
+    <string name="trash_freed_space_notification">清空舊垃圾桶，釋出了 %1$s</string>
+    <string name="aftercall_moved_to_trash">已移至垃圾桶</string>
+    <string name="aftercall_moved_to_trash_text">錄音在垃圾桶中。點一下「復原」即可取回。</string>
+    <string name="trash_undo_failed">無法取回。它仍在垃圾桶中。</string>
 </resources>

@@ -89,12 +89,10 @@ class AppPreferences(context: Context) {
             "audio_source", "audio_codec", "audio_bitrate", "record_stereo", "file_name_template", "show_sim_label",
             // UI
             "theme_mode", "dynamic_color", "show_toasts", "vibration_enabled", "start_page",
-            // Retention / storage policy (not the folder URIs, which are per-device)
-            "retention_linked", "retention_local_days", "retention_drive_days",
+            // Retention / storage policy and the #539 trash (PreferencesTrashSettings) (not the folder URIs, which are per-device)
+            "retention_linked", "retention_local_days", "retention_drive_days", "trash_keep_days", "delete_default",
             "retention_time_hour", "retention_time_minute", "storage_cap_bytes", "min_duration_seconds",
             "write_metadata_file", "write_transcript_sidecar", "hide_recordings", "keep_originals_after_merge",
-            // #539 trash bin: how long the trash keeps a delete, and what a delete does (both stricter-import keys, DeletingSettings).
-            "trash_keep_days", "delete_default",
             // What goes to Drive (G16 §4.2): the user's choice to back up audio CallVault did not write. Its Drive-only confirmation is
             // pinned to this phone's folders and is never exported.
             "backup_other_audio",
@@ -466,9 +464,6 @@ class AppPreferences(context: Context) {
         RETENTION_DRIVE_DAYS("retention_drive_days"),
         RETENTION_TIME_HOUR("retention_time_hour"),
         RETENTION_TIME_MINUTE("retention_time_minute"),
-        // #539 trash bin (part C). Read through data/trash/PreferencesTrashSettings, which maps an unreadable value to the safe default.
-        TRASH_KEEP_DAYS("trash_keep_days"),
-        DELETE_DEFAULT("delete_default"),
 
         // --- ADB ---
         ADB_PAIRED("adb_paired"),
@@ -1717,32 +1712,6 @@ class AppPreferences(context: Context) {
 
     /** Sets the shortest recording worth keeping, in seconds (0 = keep every recording). */
     fun setMinDurationSeconds(seconds: Int) = setInt(Key.MIN_DURATION_SECONDS, seconds)
-
-    /**
-     * #539: days the trash keeps a delete; 0 = the trash is off. A stored value that is not one of
-     * [com.baba.callvault.data.trash.TrashSettings.KEEP_CHOICES], or not an Int, reads as the default (30): never as Off, because
-     * Off makes every delete permanent, the stricter direction. Read directly, not through [getInt], whose unreadable fallback
-     * for a deleting key is 0 (right for retention, wrong here).
-     */
-    fun getTrashKeepDays(): Int {
-        val fallback = com.baba.callvault.data.trash.TrashSettings.DEFAULT_KEEP_DAYS
-        val stored = try { prefs.getInt(Key.TRASH_KEEP_DAYS.id, fallback) } catch (_: ClassCastException) { fallback }
-        return stored.takeIf { it in com.baba.callvault.data.trash.TrashSettings.KEEP_CHOICES } ?: fallback
-    }
-
-    /** #539: only a [com.baba.callvault.data.trash.TrashSettings.KEEP_CHOICES] value is written. */
-    fun setTrashKeepDays(days: Int) {
-        require(days in com.baba.callvault.data.trash.TrashSettings.KEEP_CHOICES) { "not a keep choice" }
-        setInt(Key.TRASH_KEEP_DAYS, days)
-    }
-
-    /** #539 "When I delete": an unknown or unreadable stored value reads as Ask (the dialog asks; nothing is decided for the user). */
-    fun getDeleteDefault(): com.baba.callvault.data.trash.DeleteDefault =
-        com.baba.callvault.data.trash.DeleteDefault.fromKey(
-            try { prefs.getString(Key.DELETE_DEFAULT.id, null) } catch (_: ClassCastException) { null },
-        )
-
-    fun setDeleteDefault(value: com.baba.callvault.data.trash.DeleteDefault) = setString(Key.DELETE_DEFAULT, value.key)
 
     /** Delete the oldest device recordings once the library exceeds this many bytes (0 = no cap). */
     fun getStorageCapBytes() = getLong(Key.STORAGE_CAP_BYTES, DefaultsValue.STORAGE_CAP_BYTES)

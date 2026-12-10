@@ -1240,4 +1240,127 @@
     <string name="playback_waits_for_call">پخش تا پایان تماس صبر می‌کند</string>
     <string name="settings_call_watch">ضبط تماس‌ها وقتی CallVault بسته است (آزمایشی)</string>
     <string name="settings_call_watch_description">اگر گوشی CallVault را ببندد، ضبط‌کننده همچنان تماس‌های تلفنی را ضبط می‌کند. این تماس‌ها با قوانین شما بررسی و هنگام باز شدن دوبارهٔ CallVault ذخیره می‌شوند.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">سطل زباله</string>
+    <string name="trash_menu_item">سطل زباله</string>
+    <string name="trash_empty_action">خالی کردن سطل زباله</string>
+    <string name="trash_empty_state">سطل زباله خالی است.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">تماس‌های اینجا %1$d روز پس از حذف، برای همیشه پاک می‌شوند.</item>
+        <item quantity="other">تماس‌های اینجا %1$d روز پس از حذف، برای همیشه پاک می‌شوند.</item>
+    </plurals>
+    <string name="trash_header_off">سطل زباله خاموش است، پس حذف‌های جدید دائمی هستند. آنچه اینجاست مدتی را که به آن داده شده حفظ می‌کند.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d مورد · %2$s روی این گوشی</item>
+        <item quantity="other">%1$d مورد · %2$s روی این گوشی</item>
+    </plurals>
+    <string name="trash_header_drive_note">نسخه‌های Drive تا زمانی که برای همیشه پاک شوند در پوشه Drive شما می‌مانند.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">%1$d روز دیگر برای همیشه پاک می‌شود</item>
+        <item quantity="other">%1$d روز دیگر برای همیشه پاک می‌شود</item>
+    </plurals>
+    <string name="trash_group_due">در پاک‌سازی بعدی برای همیشه پاک می‌شود</string>
+    <string name="trash_row_restore">بازیابی</string>
+    <string name="trash_row_delete_forever">حذف دائمی</string>
+    <string name="trash_row_kind_transcript">فقط رونوشت</string>
+    <string name="trash_row_kind_summary">فقط خلاصه</string>
+    <string name="trash_row_deleted_on">حذف‌شده در %1$s</string>
+    <string name="trash_row_waiting_drive">در انتظار Drive: تا زمان پاسخ نگه داشته می‌شود</string>
+    <string name="trash_row_folder_unreachable">دسترسی به پوشه قبلی ممکن نیست</string>
+    <string name="trash_row_busy">در حال پردازش</string>
+    <string name="trash_row_selected">انتخاب شد</string>
+    <string name="trash_empty_confirm_title">سطل زباله خالی شود؟</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d مورد (%2$s روی این گوشی) همراه با رونوشت، خلاصه و یادداشت‌هایش برای همیشه پاک می‌شود. این کار قابل بازگشت نیست.</item>
+        <item quantity="other">%1$d مورد (%2$s روی این گوشی) همراه با رونوشت‌ها، خلاصه‌ها و یادداشت‌هایشان برای همیشه پاک می‌شوند. این کار قابل بازگشت نیست.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">%1$d مورد برای همیشه حذف شود؟</item>
+        <item quantity="other">%1$d مورد برای همیشه حذف شود؟</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">همراه با رونوشت، خلاصه و یادداشت‌هایش برای همیشه پاک می‌شود. این کار قابل بازگشت نیست.</item>
+        <item quantity="other">همراه با رونوشت‌ها، خلاصه‌ها و یادداشت‌هایشان برای همیشه پاک می‌شوند. این کار قابل بازگشت نیست.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">برای همیشه پاک می‌شود. این کار قابل بازگشت نیست.</item>
+        <item quantity="other">برای همیشه پاک می‌شوند. این کار قابل بازگشت نیست.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d مورد (%2$s روی این گوشی) برای همیشه پاک می‌شود. این کار قابل بازگشت نیست.</item>
+        <item quantity="other">%1$d مورد (%2$s روی این گوشی) برای همیشه پاک می‌شوند. این کار قابل بازگشت نیست.</item>
+    </plurals>
+    <string name="trash_load_failed">سطل زباله خوانده نشد. بعداً دوباره امتحان کنید.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d مورد به سطل زباله منتقل شد</item>
+        <item quantity="other">%1$d مورد به سطل زباله منتقل شد</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">%1$d مورد بازیابی شد</item>
+        <item quantity="other">%1$d مورد بازیابی شد</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">بازیابی شد. نسخه Drive بیرون از CallVault حذف شده بود.</string>
+    <string name="trash_restore_name_taken">ضبطی با این نام از قبل در کتابخانه شما هست. چیزی جابه‌جا نشد.</string>
+    <string name="trash_restore_newer_text">این تماس رونوشت یا خلاصه جدیدتری دارد. چیزی تغییر نکرد؛ می‌توانید مورد داخل سطل زباله را برای همیشه حذف کنید.</string>
+    <string name="trash_restore_folder_unreachable">دسترسی به پوشه ضبط قبلی ممکن نیست. چیزی تغییر نکرد.</string>
+    <string name="trash_restore_unknown">حافظه پاسخ نداد. چیزی تغییر نکرد؛ بعداً دوباره امتحان کنید.</string>
+    <string name="trash_not_in_trash">دیگر در سطل زباله نیست.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">%1$d مورد برای همیشه حذف شد</item>
+        <item quantity="other">%1$d مورد برای همیشه حذف شد</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">از CallVault حذف شد. فایل در پوشه قبلی می‌ماند که CallVault دیگر به آن دسترسی ندارد.</string>
+    <string name="trash_kept_drive_changed">نسخه Drive بیرون از CallVault تغییر کرده بود، پس نگه داشته شد و به کتابخانه شما برگشت.</string>
+    <string name="trash_kept_unknown">Drive پاسخ نداد، پس نگه داشته شد. بعداً دوباره تلاش می‌شود.</string>
+    <string name="trash_kept_folder_unreachable">دسترسی به پوشه قبلی ممکن نیست، پس نگه داشته شد.</string>
+    <string name="trash_kept_busy">کار دیگری روی آن در حال انجام است. چند لحظه بعد دوباره امتحان کنید.</string>
+    <string name="trash_kept_failed">حذف نشد. چیزی تغییر نکرد؛ دوباره امتحان کنید.</string>
+    <string name="trash_action_failed">انجام نشد. چیزی تغییر نکرد.</string>
+    <string name="trash_choice_move">انتقال به سطل زباله</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">%1$d روز نگه داشته می‌شود. تا آن زمان می‌توانید بازیابی‌اش کنید.</item>
+        <item quantity="other">%1$d روز نگه داشته می‌شود. تا آن زمان می‌توانید بازیابی‌اش کنید.</item>
+    </plurals>
+    <string name="trash_choice_permanent">حذف دائمی</string>
+    <string name="trash_choice_permanent_desc">همین حالا پاک می‌شود. قابل بازیابی نیست.</string>
+    <string name="trash_choice_remember">انتخاب من را به خاطر بسپار</string>
+    <string name="trash_choice_footnote">می‌توانید این را در تنظیمات، زیر «پاک‌سازی» تغییر دهید.</string>
+    <string name="trash_confirm_title">به سطل زباله منتقل شود؟</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">سطل زباله آن را %1$d روز نگه می‌دارد. تا آن زمان می‌توانید بازیابی‌اش کنید.</item>
+        <item quantity="other">سطل زباله آن را %1$d روز نگه می‌دارد. تا آن زمان می‌توانید بازیابی‌اش کنید.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">به سطل زباله منتقل شد</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d تماس به سطل زباله منتقل شد</item>
+        <item quantity="other">%1$d تماس به سطل زباله منتقل شد</item>
+    </plurals>
+    <string name="trash_snack_undo">واگرد</string>
+    <string name="trash_settings_row_label">سطل زباله</string>
+    <string name="trash_settings_row_empty">خالی</string>
+    <string name="trash_keep_label">نگه داشتن تماس‌های حذف‌شده در سطل زباله برای</string>
+    <string name="trash_keep_off">خاموش (حذف‌ها دائمی هستند)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d روز</item>
+        <item quantity="other">%1$d روز</item>
+    </plurals>
+    <string name="trash_keep_desc">پس از آن برای همیشه پاک می‌شوند. با گزینه «خاموش»، هر حذفی مثل قبل دائمی است. پاک‌سازی بر اساس قدمت و محدودیت فضا هرگز از سطل زباله استفاده نمی‌کنند.</string>
+    <string name="trash_delete_default_label">وقتی حذف می‌کنم</string>
+    <string name="trash_delete_default_ask">هر بار بپرس</string>
+    <string name="trash_delete_default_trash">همیشه به سطل زباله منتقل کن</string>
+    <string name="trash_delete_default_permanent">همیشه برای همیشه حذف کن</string>
+    <string name="trash_delete_default_off_note">سطل زباله خاموش است، پس هر حذفی دائمی است.</string>
+    <string name="trash_keep_shorten_title">مدت سطل زباله کوتاه‌تر شود؟</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d مورد در سطل زباله قدیمی‌تر از این است و اکنون همراه با رونوشت و یادداشت‌هایش برای همیشه پاک می‌شود.</item>
+        <item quantity="other">%1$d مورد در سطل زباله قدیمی‌تر از این است و اکنون همراه با رونوشت‌ها و یادداشت‌هایشان برای همیشه پاک می‌شوند.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">حذف %1$d مورد و تغییر</item>
+        <item quantity="other">حذف %1$d مورد و تغییر</item>
+    </plurals>
+    <string name="trash_freed_space_notification">با خالی کردن سطل زباله قدیمی، %1$s آزاد شد</string>
+    <string name="aftercall_moved_to_trash">به سطل زباله منتقل شد</string>
+    <string name="aftercall_moved_to_trash_text">ضبط در سطل زباله است. برای برگرداندن آن روی «واگرد» بزنید.</string>
+    <string name="trash_undo_failed">برگرداندن ممکن نشد. هنوز در سطل زباله است.</string>
 </resources>

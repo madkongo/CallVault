@@ -217,4 +217,30 @@ class TrashViewModelTest {
         vm.restore(listOf(newer.key()))
         assertEquals(listOf(listOf(TrashKey("x", TrashKind.TRANSCRIPT, now - DAY))), trash.restored)
     }
+
+    @Test
+    fun `the low-space freed figure is shown once and then marked seen`() {
+        var seen = 0
+        val vm = TrashViewModel(
+            ApplicationProvider.getApplicationContext<Application>(), trash, settings, clock = { now }, io = dispatcher,
+            onKeepShortened = {}, lastFreedBytes = { 120L * 1024 * 1024 }, freedSeen = { seen++ },
+        )
+        assertEquals(120L * 1024 * 1024, vm.state.value.freedBytes)
+        assertEquals(0, seen)
+        vm.freedShown()
+        assertEquals(1, seen)
+        assertEquals(120L * 1024 * 1024, vm.state.value.freedBytes)
+    }
+
+    @Test
+    fun `nothing freed shows no line and marks nothing`() {
+        var seen = 0
+        val vm = TrashViewModel(
+            ApplicationProvider.getApplicationContext<Application>(), trash, settings, clock = { now }, io = dispatcher,
+            onKeepShortened = {}, lastFreedBytes = { null }, freedSeen = { seen++ },
+        )
+        assertNull(vm.state.value.freedBytes)
+        vm.freedShown()
+        assertEquals(0, seen)
+    }
 }

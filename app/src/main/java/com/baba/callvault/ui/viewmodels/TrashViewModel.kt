@@ -22,6 +22,7 @@ import com.baba.callvault.data.trash.RestoreOutcome
 import com.baba.callvault.data.trash.RestoreResult
 import com.baba.callvault.data.trash.TrashEmptyWorker
 import com.baba.callvault.data.trash.TrashKey
+import com.baba.callvault.data.trash.TrashNotice
 import com.baba.callvault.data.trash.TrashSettings
 import com.baba.callvault.ui.screens.TrashUi
 import com.baba.callvault.utils.AppLogger
@@ -53,6 +54,10 @@ class TrashViewModel(
     private val io: CoroutineDispatcher,
     /** F17 / a shorter keep time: one run of the timed empty now (part A's worker), so "deleted for good now" is what happens. */
     private val onKeepShortened: () -> Unit,
+    /** What the low-space step last freed (part A's [TrashNotice.lastFreed]), in bytes; null when there is nothing to tell. */
+    private val lastFreedBytes: () -> Long? = { TrashNotice.lastFreed(application)?.bytes },
+    /** The freed figure was shown on this screen: part A's [TrashNotice.seen], so it is not shown again. */
+    private val freedSeen: () -> Unit = { TrashNotice.seen(application) },
 ) : AndroidViewModel(application) {
 
     constructor(application: Application) : this(
@@ -80,12 +85,28 @@ class TrashViewModel(
         val loaded: Boolean = false,
         /** Reading the trash failed (a Room error): said on the screen instead of an empty list. */
         val loadFailed: Boolean = false,
+        /**
+         * Bytes the low-space step freed since this screen last showed it (F13, review M3): the only way a user without the
+         * notification permission learns why the trash shrank. Stays on the screen for this visit once read.
+         */
+        val freedBytes: Long? = null,
     )
 
     private val _state = MutableStateFlow(State(keepDays = settings.keepDays(), deleteDefault = settings.deleteDefault()))
     val state: StateFlow<State> = _state.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            val freed = try {
+                withContext(io) { lastFreedBytes() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                AppLogger.w(TAG, "Could not read what the low-space clean-up freed: ${e.javaClass.simpleName}")
+                null
+            }
+            if (freed != null && freed > 0L) _state.update { it.copy(freedBytes = freed) }
+        }
         viewModelScope.launch {
             trash.observeEntries()
                 .catch { e -> readFailed(e) }
@@ -125,6 +146,20 @@ class TrashViewModel(
     }
 
     fun noticesShown() = _state.update { it.copy(notices = emptyList()) }
+
+    /** The freed line was on screen: it is marked seen (not shown on the next visit) but stays for this one. */
+    fun freedShown() {
+        if (_state.value.freedBytes == null) return
+        viewModelScope.launch {
+            try {
+                withContext(io) { freedSeen() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                AppLogger.w(TAG, "Could not mark the freed figure as seen: ${e.javaClass.simpleName}")
+            }
+        }
+    }
 
     /** The keep setting row: applies, or asks first when the new time makes items due (F17). */
     fun requestKeepDays(days: Int) {

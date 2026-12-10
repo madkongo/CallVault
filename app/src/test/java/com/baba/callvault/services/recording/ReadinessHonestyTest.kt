@@ -59,7 +59,8 @@ class ReadinessHonestyTest {
         val text = listOf("src/main/java/com/baba/callvault/services/recording/ReadinessNotice.kt", "app/src/main/java/com/baba/callvault/services/recording/ReadinessNotice.kt")
             .map(::File).first { it.exists() }.readText()
         assertEquals(true, text.contains("return ReadinessNotice.honestAboutWifi(notice, wifi, usbDebugging)"))
-        val home = listOf("src/main/java/com/baba/callvault/ui/viewmodels/HomeViewModel.kt", "app/src/main/java/com/baba/callvault/ui/viewmodels/HomeViewModel.kt")
+        // Home's recorder-down rule moved out of HomeViewModel (FILE_SIZE) into HomeRecorderDownStatus.kt, unchanged.
+        val home = listOf("src/main/java/com/baba/callvault/ui/viewmodels/HomeRecorderDownStatus.kt", "app/src/main/java/com/baba/callvault/ui/viewmodels/HomeRecorderDownStatus.kt")
             .map(::File).first { it.exists() }.readText()
         assertEquals(true, home.contains("ReadinessNoticeText.current(appContext, ready = true) == ReadinessNotice.NEEDS_WIFI"))
     }

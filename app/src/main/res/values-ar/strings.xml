@@ -1201,4 +1201,195 @@
     <string name="playback_waits_for_call">ينتظر التشغيل حتى تنتهي المكالمة</string>
     <string name="settings_call_watch">تسجيل المكالمات أثناء إغلاق CallVault (تجريبي)</string>
     <string name="settings_call_watch_description">إذا أغلق الهاتف CallVault، يواصل المسجّل تسجيل المكالمات الهاتفية. تُفحص وفق قواعدك وتُحفظ عند فتح CallVault مرة أخرى.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">سلة المحذوفات</string>
+    <string name="trash_menu_item">سلة المحذوفات</string>
+    <string name="trash_empty_action">إفراغ سلة المحذوفات</string>
+    <string name="trash_empty_state">سلة المحذوفات فارغة.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="zero">تُحذف المكالمات هنا نهائيًا بعد %1$d يوم من حذفها.</item>
+        <item quantity="one">تُحذف المكالمات هنا نهائيًا بعد %1$d يوم من حذفها.</item>
+        <item quantity="two">تُحذف المكالمات هنا نهائيًا بعد %1$d يومان من حذفها.</item>
+        <item quantity="few">تُحذف المكالمات هنا نهائيًا بعد %1$d أيام من حذفها.</item>
+        <item quantity="many">تُحذف المكالمات هنا نهائيًا بعد %1$d يومًا من حذفها.</item>
+        <item quantity="other">تُحذف المكالمات هنا نهائيًا بعد %1$d يوم من حذفها.</item>
+    </plurals>
+    <string name="trash_header_off">سلة المحذوفات متوقفة، لذا فإن عمليات الحذف الجديدة نهائية. ما هو هنا يحتفظ بالمدة التي مُنحت له.</string>
+    <plurals name="trash_totals">
+        <item quantity="zero">%1$d عنصر · %2$s على هذا الهاتف</item>
+        <item quantity="one">%1$d عنصر · %2$s على هذا الهاتف</item>
+        <item quantity="two">%1$d عنصران · %2$s على هذا الهاتف</item>
+        <item quantity="few">%1$d عناصر · %2$s على هذا الهاتف</item>
+        <item quantity="many">%1$d عنصرًا · %2$s على هذا الهاتف</item>
+        <item quantity="other">%1$d عنصر · %2$s على هذا الهاتف</item>
+    </plurals>
+    <string name="trash_header_drive_note">تبقى نسخ Drive في مجلد Drive الخاص بك إلى أن تُحذف نهائيًا.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="zero">يُحذف نهائيًا بعد %1$d يوم</item>
+        <item quantity="one">يُحذف نهائيًا بعد %1$d يوم</item>
+        <item quantity="two">يُحذف نهائيًا بعد %1$d يومان</item>
+        <item quantity="few">يُحذف نهائيًا بعد %1$d أيام</item>
+        <item quantity="many">يُحذف نهائيًا بعد %1$d يومًا</item>
+        <item quantity="other">يُحذف نهائيًا بعد %1$d يوم</item>
+    </plurals>
+    <string name="trash_group_due">يُحذف نهائيًا عند التنظيف التالي</string>
+    <string name="trash_row_restore">استعادة</string>
+    <string name="trash_row_delete_forever">حذف نهائي</string>
+    <string name="trash_row_kind_transcript">النص المفرغ فقط</string>
+    <string name="trash_row_kind_summary">الملخص فقط</string>
+    <string name="trash_row_deleted_on">حُذف: %1$s</string>
+    <string name="trash_row_waiting_drive">بانتظار Drive: يُحتفظ به إلى أن يستجيب</string>
+    <string name="trash_row_folder_unreachable">يتعذر الوصول إلى المجلد القديم</string>
+    <string name="trash_row_busy">قيد المعالجة</string>
+    <string name="trash_row_selected">محدد</string>
+    <string name="trash_empty_confirm_title">إفراغ سلة المحذوفات؟</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="zero">سيُحذف %1$d عنصر (%2$s على هذا الهاتف) نهائيًا مع نصوصه المفرغة وملخصاته وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="one">سيُحذف %1$d عنصر (%2$s على هذا الهاتف) نهائيًا مع نصوصه المفرغة وملخصاته وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="two">سيُحذف %1$d عنصران (%2$s على هذا الهاتف) نهائيًا مع نصوصه المفرغة وملخصاته وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="few">سيُحذف %1$d عناصر (%2$s على هذا الهاتف) نهائيًا مع نصوصه المفرغة وملخصاته وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="many">سيُحذف %1$d عنصرًا (%2$s على هذا الهاتف) نهائيًا مع نصوصه المفرغة وملخصاته وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="other">سيُحذف %1$d عنصر (%2$s على هذا الهاتف) نهائيًا مع نصوصه المفرغة وملخصاته وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="zero">حذف %1$d عنصر نهائيًا؟</item>
+        <item quantity="one">حذف %1$d عنصر نهائيًا؟</item>
+        <item quantity="two">حذف %1$d عنصران نهائيًا؟</item>
+        <item quantity="few">حذف %1$d عناصر نهائيًا؟</item>
+        <item quantity="many">حذف %1$d عنصرًا نهائيًا؟</item>
+        <item quantity="other">حذف %1$d عنصر نهائيًا؟</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="zero">ستُحذف نهائيًا مع نصوصها المفرغة وملخصاتها وملاحظاتها. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="one">سيُحذف نهائيًا مع نصه المفرغ وملخصه وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="two">ستُحذف نهائيًا مع نصوصها المفرغة وملخصاتها وملاحظاتها. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="few">ستُحذف نهائيًا مع نصوصها المفرغة وملخصاتها وملاحظاتها. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="many">ستُحذف نهائيًا مع نصوصها المفرغة وملخصاتها وملاحظاتها. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="other">ستُحذف نهائيًا مع نصوصها المفرغة وملخصاتها وملاحظاتها. لا يمكن التراجع عن ذلك.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="zero">ستُحذف نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="one">سيُحذف نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="two">ستُحذف نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="few">ستُحذف نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="many">ستُحذف نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="other">ستُحذف نهائيًا. لا يمكن التراجع عن ذلك.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="zero">سيُحذف %1$d عنصر (%2$s على هذا الهاتف) نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="one">سيُحذف %1$d عنصر (%2$s على هذا الهاتف) نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="two">سيُحذف %1$d عنصران (%2$s على هذا الهاتف) نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="few">سيُحذف %1$d عناصر (%2$s على هذا الهاتف) نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="many">سيُحذف %1$d عنصرًا (%2$s على هذا الهاتف) نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="other">سيُحذف %1$d عنصر (%2$s على هذا الهاتف) نهائيًا. لا يمكن التراجع عن ذلك.</item>
+    </plurals>
+    <string name="trash_load_failed">تعذرت قراءة سلة المحذوفات. حاول لاحقًا.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="zero">نُقل %1$d عنصر إلى سلة المحذوفات</item>
+        <item quantity="one">نُقل %1$d عنصر إلى سلة المحذوفات</item>
+        <item quantity="two">نُقل %1$d عنصران إلى سلة المحذوفات</item>
+        <item quantity="few">نُقل %1$d عناصر إلى سلة المحذوفات</item>
+        <item quantity="many">نُقل %1$d عنصرًا إلى سلة المحذوفات</item>
+        <item quantity="other">نُقل %1$d عنصر إلى سلة المحذوفات</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="zero">تمت استعادة %1$d عنصر</item>
+        <item quantity="one">تمت استعادة %1$d عنصر</item>
+        <item quantity="two">تمت استعادة %1$d عنصران</item>
+        <item quantity="few">تمت استعادة %1$d عناصر</item>
+        <item quantity="many">تمت استعادة %1$d عنصرًا</item>
+        <item quantity="other">تمت استعادة %1$d عنصر</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">تمت الاستعادة. أُزيلت نسخة Drive خارج CallVault.</string>
+    <string name="trash_restore_name_taken">يوجد تسجيل بهذا الاسم في مكتبتك بالفعل. لم يُنقل شيء.</string>
+    <string name="trash_restore_newer_text">لهذه المكالمة نص مفرغ أو ملخص أحدث. لم يتغير شيء؛ يمكنك حذف الموجود في سلة المحذوفات نهائيًا.</string>
+    <string name="trash_restore_folder_unreachable">يتعذر الوصول إلى مجلد التسجيلات القديم. لم يتغير شيء.</string>
+    <string name="trash_restore_unknown">لم يستجب التخزين. لم يتغير شيء؛ حاول لاحقًا.</string>
+    <string name="trash_not_in_trash">لم يعد في سلة المحذوفات.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="zero">تم حذف %1$d عنصر نهائيًا</item>
+        <item quantity="one">تم حذف %1$d عنصر نهائيًا</item>
+        <item quantity="two">تم حذف %1$d عنصران نهائيًا</item>
+        <item quantity="few">تم حذف %1$d عناصر نهائيًا</item>
+        <item quantity="many">تم حذف %1$d عنصرًا نهائيًا</item>
+        <item quantity="other">تم حذف %1$d عنصر نهائيًا</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">حُذف من CallVault. يبقى الملف في المجلد القديم الذي لم يعد CallVault قادرًا على الوصول إليه.</string>
+    <string name="trash_kept_drive_changed">تغيّرت نسخة Drive خارج CallVault، لذا أُبقيت وأُعيدت إلى مكتبتك.</string>
+    <string name="trash_kept_unknown">لم يستجب Drive، لذا أُبقي العنصر. ستُعاد المحاولة لاحقًا.</string>
+    <string name="trash_kept_folder_unreachable">يتعذر الوصول إلى المجلد القديم، لذا أُبقي العنصر.</string>
+    <string name="trash_kept_busy">هناك عملية أخرى تعمل عليه. حاول مرة أخرى بعد قليل.</string>
+    <string name="trash_kept_failed">تعذر الحذف. لم يتغير شيء؛ حاول مرة أخرى.</string>
+    <string name="trash_action_failed">لم تنجح العملية. لم يتغير شيء.</string>
+    <string name="trash_choice_move">نقل إلى سلة المحذوفات</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="zero">يُحتفظ به %1$d يوم. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="one">يُحتفظ به %1$d يوم. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="two">يُحتفظ به %1$d يومان. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="few">يُحتفظ به %1$d أيام. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="many">يُحتفظ به %1$d يومًا. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="other">يُحتفظ به %1$d يوم. يمكنك استعادته حتى ذلك الحين.</item>
+    </plurals>
+    <string name="trash_choice_permanent">حذف نهائي</string>
+    <string name="trash_choice_permanent_desc">يُحذف فورًا. لا يمكن استعادته.</string>
+    <string name="trash_choice_remember">تذكّر اختياري</string>
+    <string name="trash_choice_footnote">يمكنك تغيير هذا من الإعدادات، تحت «التنظيف».</string>
+    <string name="trash_confirm_title">نقل إلى سلة المحذوفات؟</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="zero">تحتفظ به سلة المحذوفات لمدة %1$d يوم. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="one">تحتفظ به سلة المحذوفات لمدة %1$d يوم. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="two">تحتفظ به سلة المحذوفات لمدة %1$d يومان. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="few">تحتفظ به سلة المحذوفات لمدة %1$d أيام. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="many">تحتفظ به سلة المحذوفات لمدة %1$d يومًا. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="other">تحتفظ به سلة المحذوفات لمدة %1$d يوم. يمكنك استعادته حتى ذلك الحين.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">نُقل إلى سلة المحذوفات</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="zero">نُقلت %1$d مكالمة إلى سلة المحذوفات</item>
+        <item quantity="one">نُقلت %1$d مكالمة إلى سلة المحذوفات</item>
+        <item quantity="two">نُقلت %1$d مكالمتان إلى سلة المحذوفات</item>
+        <item quantity="few">نُقلت %1$d مكالمات إلى سلة المحذوفات</item>
+        <item quantity="many">نُقلت %1$d مكالمة إلى سلة المحذوفات</item>
+        <item quantity="other">نُقلت %1$d مكالمة إلى سلة المحذوفات</item>
+    </plurals>
+    <string name="trash_snack_undo">تراجع</string>
+    <string name="trash_settings_row_label">سلة المحذوفات</string>
+    <string name="trash_settings_row_empty">فارغة</string>
+    <string name="trash_keep_label">الاحتفاظ بالمكالمات المحذوفة في سلة المحذوفات لمدة</string>
+    <string name="trash_keep_off">متوقف (عمليات الحذف نهائية)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="zero">%1$d يوم</item>
+        <item quantity="one">%1$d يوم</item>
+        <item quantity="two">%1$d يومان</item>
+        <item quantity="few">%1$d أيام</item>
+        <item quantity="many">%1$d يومًا</item>
+        <item quantity="other">%1$d يوم</item>
+    </plurals>
+    <string name="trash_keep_desc">بعد ذلك تُحذف نهائيًا. مع «متوقف»، يكون كل حذف نهائيًا كما كان من قبل. التنظيف حسب العمر وحد التخزين لا يستخدمان سلة المحذوفات أبدًا.</string>
+    <string name="trash_delete_default_label">عند الحذف</string>
+    <string name="trash_delete_default_ask">السؤال في كل مرة</string>
+    <string name="trash_delete_default_trash">النقل دائمًا إلى سلة المحذوفات</string>
+    <string name="trash_delete_default_permanent">الحذف نهائيًا دائمًا</string>
+    <string name="trash_delete_default_off_note">سلة المحذوفات متوقفة، لذا فإن كل حذف نهائي.</string>
+    <string name="trash_keep_shorten_title">تقصير مدة سلة المحذوفات؟</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="zero">%1$d عنصر في سلة المحذوفات أقدم من ذلك وسيُحذف نهائيًا الآن مع نصوصه المفرغة وملاحظاته.</item>
+        <item quantity="one">%1$d عنصر في سلة المحذوفات أقدم من ذلك وسيُحذف نهائيًا الآن مع نصوصه المفرغة وملاحظاته.</item>
+        <item quantity="two">%1$d عنصران في سلة المحذوفات أقدم من ذلك وسيُحذف نهائيًا الآن مع نصوصه المفرغة وملاحظاته.</item>
+        <item quantity="few">%1$d عناصر في سلة المحذوفات أقدم من ذلك وسيُحذف نهائيًا الآن مع نصوصه المفرغة وملاحظاته.</item>
+        <item quantity="many">%1$d عنصرًا في سلة المحذوفات أقدم من ذلك وسيُحذف نهائيًا الآن مع نصوصه المفرغة وملاحظاته.</item>
+        <item quantity="other">%1$d عنصر في سلة المحذوفات أقدم من ذلك وسيُحذف نهائيًا الآن مع نصوصه المفرغة وملاحظاته.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="zero">حذف %1$d وتغيير</item>
+        <item quantity="one">حذف %1$d وتغيير</item>
+        <item quantity="two">حذف %1$d وتغيير</item>
+        <item quantity="few">حذف %1$d وتغيير</item>
+        <item quantity="many">حذف %1$d وتغيير</item>
+        <item quantity="other">حذف %1$d وتغيير</item>
+    </plurals>
+    <string name="trash_freed_space_notification">تم تحرير %1$s بإفراغ سلة المحذوفات القديمة</string>
+    <string name="aftercall_moved_to_trash">نُقل إلى سلة المحذوفات</string>
+    <string name="aftercall_moved_to_trash_text">التسجيل في سلة المحذوفات. اضغط «تراجع» لاسترجاعه.</string>
+    <string name="trash_undo_failed">تعذر استرجاعه. ما زال في سلة المحذوفات.</string>
 </resources>

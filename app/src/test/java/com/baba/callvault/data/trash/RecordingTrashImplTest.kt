@@ -666,8 +666,10 @@ class RecordingTrashImplTest {
     }
 
     private suspend fun trashedSummary(state: TrashState): TrashKey {
+        // A summary of a call still in the library (part D's M2: a text restore needs its recording, unless it is the item itself).
+        catalog.upsert(row(a))
         tdb.summaryDao().upsert(CallSummaryEntry(a, """{"intent":"x","summary":"y"}""", "m", 5L, "x"))
-        assertEquals(TextTrash.Written.MOVED, TextTrash.write(tdb, a, Page.Summaries, now, 30))
+        assertEquals(TextTrash.Written.MOVED, TextTrash.write(tdb, a, Page.Summaries, now, 30, hadAudio = true))
         tdb.summaryDao().deleteFor(a) // the text deleter's own step, after the payload is written
         val k = TrashKey(a, TrashKind.SUMMARY, now)
         if (state != TrashState.IN_TRASH) store.setState(k, state, now)

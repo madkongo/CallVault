@@ -1143,4 +1143,110 @@
     <string name="playback_waits_for_call">Phát lại sẽ chờ đến khi cuộc gọi kết thúc</string>
     <string name="settings_call_watch">Ghi âm cuộc gọi khi CallVault đã đóng (beta)</string>
     <string name="settings_call_watch_description">Nếu điện thoại đóng CallVault, trình ghi vẫn ghi âm các cuộc gọi điện thoại. Chúng được kiểm tra theo quy tắc của bạn và được lưu khi CallVault mở lại.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Thùng rác</string>
+    <string name="trash_menu_item">Thùng rác</string>
+    <string name="trash_empty_action">Dọn sạch thùng rác</string>
+    <string name="trash_empty_state">Thùng rác trống.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="other">Cuộc gọi ở đây bị xóa vĩnh viễn sau khi xóa %1$d ngày.</item>
+    </plurals>
+    <string name="trash_header_off">Thùng rác đang tắt nên các lần xóa mới là vĩnh viễn. Những mục đã ở đây giữ thời hạn đã được cấp.</string>
+    <plurals name="trash_totals">
+        <item quantity="other">%1$d mục · %2$s trên điện thoại này</item>
+    </plurals>
+    <string name="trash_header_drive_note">Bản sao trên Drive vẫn nằm trong thư mục Drive của bạn cho đến khi bị xóa vĩnh viễn.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="other">Xóa vĩnh viễn sau %1$d ngày</item>
+    </plurals>
+    <string name="trash_group_due">Xóa vĩnh viễn ở lần dọn dẹp tiếp theo</string>
+    <string name="trash_row_restore">Khôi phục</string>
+    <string name="trash_row_delete_forever">Xóa vĩnh viễn</string>
+    <string name="trash_row_kind_transcript">Chỉ bản chép lời</string>
+    <string name="trash_row_kind_summary">Chỉ bản tóm tắt</string>
+    <string name="trash_row_deleted_on">Đã xóa %1$s</string>
+    <string name="trash_row_waiting_drive">Đang chờ Drive: được giữ lại cho đến khi Drive phản hồi</string>
+    <string name="trash_row_folder_unreachable">Không truy cập được thư mục cũ</string>
+    <string name="trash_row_busy">Đang xử lý</string>
+    <string name="trash_row_selected">Đã chọn</string>
+    <string name="trash_empty_confirm_title">Dọn sạch thùng rác?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="other">%1$d mục (%2$s trên điện thoại này) sẽ bị xóa vĩnh viễn, cùng bản chép lời, bản tóm tắt và ghi chú. Không thể hoàn tác.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="other">Xóa vĩnh viễn %1$d mục?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="other">Sẽ bị xóa vĩnh viễn, cùng bản chép lời, bản tóm tắt và ghi chú. Không thể hoàn tác.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="other">Sẽ bị xóa vĩnh viễn. Không thể hoàn tác.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="other">%1$d mục (%2$s trên điện thoại này) sẽ bị xóa vĩnh viễn. Không thể hoàn tác.</item>
+    </plurals>
+    <string name="trash_load_failed">Không đọc được thùng rác. Hãy thử lại sau.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="other">Đã chuyển %1$d mục vào thùng rác</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="other">Đã khôi phục %1$d mục</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Đã khôi phục. Bản sao trên Drive đã bị xóa bên ngoài CallVault.</string>
+    <string name="trash_restore_name_taken">Thư viện của bạn đã có bản ghi âm trùng tên. Không có gì được di chuyển.</string>
+    <string name="trash_restore_newer_text">Cuộc gọi này có bản chép lời hoặc bản tóm tắt mới hơn. Không có gì thay đổi; bạn có thể xóa vĩnh viễn mục trong thùng rác.</string>
+    <string name="trash_restore_folder_unreachable">Không truy cập được thư mục ghi âm cũ. Không có gì thay đổi.</string>
+    <string name="trash_restore_unknown">Bộ nhớ không phản hồi. Không có gì thay đổi; hãy thử lại sau.</string>
+    <string name="trash_not_in_trash">Mục này không còn trong thùng rác.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="other">Đã xóa vĩnh viễn %1$d mục</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Đã xóa khỏi CallVault. Tệp vẫn nằm trong thư mục cũ mà CallVault không còn truy cập được.</string>
+    <string name="trash_kept_drive_changed">Bản sao trên Drive đã bị thay đổi bên ngoài CallVault nên được giữ lại và đưa trở lại thư viện của bạn.</string>
+    <string name="trash_kept_unknown">Drive không phản hồi nên mục được giữ lại. Sẽ thử lại sau.</string>
+    <string name="trash_kept_folder_unreachable">Không truy cập được thư mục cũ nên mục được giữ lại.</string>
+    <string name="trash_kept_busy">Có tác vụ khác đang xử lý mục này. Hãy thử lại sau giây lát.</string>
+    <string name="trash_kept_failed">Không thể xóa. Không có gì thay đổi; hãy thử lại.</string>
+    <string name="trash_action_failed">Không thành công. Không có gì thay đổi.</string>
+    <string name="trash_choice_move">Chuyển vào thùng rác</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="other">Được giữ %1$d ngày. Bạn có thể khôi phục cho đến lúc đó.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Xóa vĩnh viễn</string>
+    <string name="trash_choice_permanent_desc">Mất ngay. Không thể khôi phục.</string>
+    <string name="trash_choice_remember">Ghi nhớ lựa chọn của tôi</string>
+    <string name="trash_choice_footnote">Bạn có thể thay đổi trong Cài đặt, mục \"Dọn dẹp\".</string>
+    <string name="trash_confirm_title">Chuyển vào thùng rác?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="other">Thùng rác giữ mục này %1$d ngày. Bạn có thể khôi phục cho đến lúc đó.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">Đã chuyển vào thùng rác</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="other">Đã chuyển %1$d cuộc gọi vào thùng rác</item>
+    </plurals>
+    <string name="trash_snack_undo">Hoàn tác</string>
+    <string name="trash_settings_row_label">Thùng rác</string>
+    <string name="trash_settings_row_empty">Trống</string>
+    <string name="trash_keep_label">Giữ cuộc gọi đã xóa trong thùng rác trong</string>
+    <string name="trash_keep_off">Tắt (xóa là vĩnh viễn)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="other">%1$d ngày</item>
+    </plurals>
+    <string name="trash_keep_desc">Sau đó chúng bị xóa vĩnh viễn. Khi chọn \"Tắt\", mọi lần xóa đều vĩnh viễn như trước. Dọn dẹp theo thời gian và giới hạn dung lượng không bao giờ dùng thùng rác.</string>
+    <string name="trash_delete_default_label">Khi tôi xóa</string>
+    <string name="trash_delete_default_ask">Hỏi mỗi lần</string>
+    <string name="trash_delete_default_trash">Luôn chuyển vào thùng rác</string>
+    <string name="trash_delete_default_permanent">Luôn xóa vĩnh viễn</string>
+    <string name="trash_delete_default_off_note">Thùng rác đang tắt nên mọi lần xóa đều vĩnh viễn.</string>
+    <string name="trash_keep_shorten_title">Rút ngắn thời gian giữ trong thùng rác?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="other">%1$d mục trong thùng rác cũ hơn mức đó và sẽ bị xóa vĩnh viễn ngay bây giờ, cùng bản chép lời và ghi chú.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="other">Xóa %1$d mục và thay đổi</item>
+    </plurals>
+    <string name="trash_freed_space_notification">Đã giải phóng %1$s khi dọn sạch thùng rác cũ</string>
+    <string name="aftercall_moved_to_trash">Đã chuyển vào thùng rác</string>
+    <string name="aftercall_moved_to_trash_text">Bản ghi âm đang ở trong thùng rác. Nhấn Hoàn tác để lấy lại.</string>
+    <string name="trash_undo_failed">Không thể lấy lại. Mục vẫn còn trong thùng rác.</string>
 </resources>

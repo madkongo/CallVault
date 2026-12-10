@@ -1167,4 +1167,161 @@
     <string name="playback_waits_for_call">Відтворення зачекає, доки дзвінок завершиться</string>
     <string name="settings_call_watch">Записувати дзвінки, поки CallVault закрито (бета)</string>
     <string name="settings_call_watch_description">Якщо телефон закриє CallVault, рекордер і далі записуватиме телефонні дзвінки. Їх перевіряють за вашими правилами й зберігають, коли CallVault знову відкриється.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Кошик</string>
+    <string name="trash_menu_item">Кошик</string>
+    <string name="trash_empty_action">Очистити кошик</string>
+    <string name="trash_empty_state">У кошику нічого немає.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Дзвінки тут остаточно видаляються через %1$d день після видалення.</item>
+        <item quantity="few">Дзвінки тут остаточно видаляються через %1$d дні після видалення.</item>
+        <item quantity="many">Дзвінки тут остаточно видаляються через %1$d днів після видалення.</item>
+        <item quantity="other">Дзвінки тут остаточно видаляються через %1$d дня після видалення.</item>
+    </plurals>
+    <string name="trash_header_off">Кошик вимкнено, тому нові видалення остаточні. Те, що вже тут, зберігає призначений строк.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d елемент · %2$s на цьому телефоні</item>
+        <item quantity="few">%1$d елементи · %2$s на цьому телефоні</item>
+        <item quantity="many">%1$d елементів · %2$s на цьому телефоні</item>
+        <item quantity="other">%1$d елемента · %2$s на цьому телефоні</item>
+    </plurals>
+    <string name="trash_header_drive_note">Копії в Drive залишаються у вашій папці Drive, доки їх не буде остаточно видалено.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Буде остаточно видалено через %1$d день</item>
+        <item quantity="few">Буде остаточно видалено через %1$d дні</item>
+        <item quantity="many">Буде остаточно видалено через %1$d днів</item>
+        <item quantity="other">Буде остаточно видалено через %1$d дня</item>
+    </plurals>
+    <string name="trash_group_due">Буде остаточно видалено під час наступного очищення</string>
+    <string name="trash_row_restore">Відновити</string>
+    <string name="trash_row_delete_forever">Видалити остаточно</string>
+    <string name="trash_row_kind_transcript">Лише розшифрування</string>
+    <string name="trash_row_kind_summary">Лише підсумок</string>
+    <string name="trash_row_deleted_on">Видалено: %1$s</string>
+    <string name="trash_row_waiting_drive">Очікування Drive: зберігається, доки він не відповість</string>
+    <string name="trash_row_folder_unreachable">Стара папка недоступна</string>
+    <string name="trash_row_busy">Обробляється</string>
+    <string name="trash_row_selected">Вибрано</string>
+    <string name="trash_empty_confirm_title">Очистити кошик?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d елемент (%2$s на цьому телефоні) буде остаточно видалено разом із розшифруванням, підсумком і нотатками. Це не можна скасувати.</item>
+        <item quantity="few">%1$d елементи (%2$s на цьому телефоні) буде остаточно видалено разом із розшифруваннями, підсумками й нотатками. Це не можна скасувати.</item>
+        <item quantity="many">%1$d елементів (%2$s на цьому телефоні) буде остаточно видалено разом із розшифруваннями, підсумками й нотатками. Це не можна скасувати.</item>
+        <item quantity="other">%1$d елемента (%2$s на цьому телефоні) буде остаточно видалено разом із розшифруваннями, підсумками й нотатками. Це не можна скасувати.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">Остаточно видалити %1$d елемент?</item>
+        <item quantity="few">Остаточно видалити %1$d елементи?</item>
+        <item quantity="many">Остаточно видалити %1$d елементів?</item>
+        <item quantity="other">Остаточно видалити %1$d елемента?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">Його буде остаточно видалено разом із розшифруванням, підсумком і нотатками. Це не можна скасувати.</item>
+        <item quantity="few">Їх буде остаточно видалено разом із розшифруваннями, підсумками й нотатками. Це не можна скасувати.</item>
+        <item quantity="many">Їх буде остаточно видалено разом із розшифруваннями, підсумками й нотатками. Це не можна скасувати.</item>
+        <item quantity="other">Їх буде остаточно видалено разом із розшифруваннями, підсумками й нотатками. Це не можна скасувати.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">Його буде остаточно видалено. Це не можна скасувати.</item>
+        <item quantity="few">Їх буде остаточно видалено. Це не можна скасувати.</item>
+        <item quantity="many">Їх буде остаточно видалено. Це не можна скасувати.</item>
+        <item quantity="other">Їх буде остаточно видалено. Це не можна скасувати.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d елемент (%2$s на цьому телефоні) буде остаточно видалено. Це не можна скасувати.</item>
+        <item quantity="few">%1$d елементи (%2$s на цьому телефоні) буде остаточно видалено. Це не можна скасувати.</item>
+        <item quantity="many">%1$d елементів (%2$s на цьому телефоні) буде остаточно видалено. Це не можна скасувати.</item>
+        <item quantity="other">%1$d елемента (%2$s на цьому телефоні) буде остаточно видалено. Це не можна скасувати.</item>
+    </plurals>
+    <string name="trash_load_failed">Не вдалося прочитати кошик. Спробуйте пізніше.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d елемент переміщено в кошик</item>
+        <item quantity="few">%1$d елементи переміщено в кошик</item>
+        <item quantity="many">%1$d елементів переміщено в кошик</item>
+        <item quantity="other">%1$d елемента переміщено в кошик</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">Відновлено: %1$d</item>
+        <item quantity="few">Відновлено: %1$d</item>
+        <item quantity="many">Відновлено: %1$d</item>
+        <item quantity="other">Відновлено: %1$d</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Відновлено. Копію в Drive було видалено поза CallVault.</string>
+    <string name="trash_restore_name_taken">Запис із такою назвою вже є у вашій бібліотеці. Нічого не переміщено.</string>
+    <string name="trash_restore_newer_text">Цей дзвінок має новіше розшифрування або підсумок. Нічого не змінено; ви можете остаточно видалити той, що в кошику.</string>
+    <string name="trash_restore_folder_unreachable">Стара папка із записами недоступна. Нічого не змінено.</string>
+    <string name="trash_restore_unknown">Сховище не відповіло. Нічого не змінено; спробуйте пізніше.</string>
+    <string name="trash_not_in_trash">Його більше немає в кошику.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">Остаточно видалено: %1$d</item>
+        <item quantity="few">Остаточно видалено: %1$d</item>
+        <item quantity="many">Остаточно видалено: %1$d</item>
+        <item quantity="other">Остаточно видалено: %1$d</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Видалено з CallVault. Файл залишився в старій папці, до якої CallVault більше не може дістатися.</string>
+    <string name="trash_kept_drive_changed">Копія в Drive змінилася поза CallVault, тому її збережено й повернуто у вашу бібліотеку.</string>
+    <string name="trash_kept_unknown">Drive не відповів, тому елемент збережено. Пізніше буде повторна спроба.</string>
+    <string name="trash_kept_folder_unreachable">Стара папка недоступна, тому елемент збережено.</string>
+    <string name="trash_kept_busy">Зараз із ним працює щось інше. Спробуйте за мить.</string>
+    <string name="trash_kept_failed">Не вдалося видалити. Нічого не змінено; спробуйте ще раз.</string>
+    <string name="trash_action_failed">Не вийшло. Нічого не змінено.</string>
+    <string name="trash_choice_move">Перемістити в кошик</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">Зберігається %1$d день. До цього часу можна відновити.</item>
+        <item quantity="few">Зберігається %1$d дні. До цього часу можна відновити.</item>
+        <item quantity="many">Зберігається %1$d днів. До цього часу можна відновити.</item>
+        <item quantity="other">Зберігається %1$d дня. До цього часу можна відновити.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Видалити остаточно</string>
+    <string name="trash_choice_permanent_desc">Зникне одразу. Відновити не можна.</string>
+    <string name="trash_choice_remember">Запам\'ятати мій вибір</string>
+    <string name="trash_choice_footnote">Це можна змінити в налаштуваннях, у розділі «Очищення».</string>
+    <string name="trash_confirm_title">Перемістити в кошик?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">Кошик зберігає його %1$d день. До цього часу можна відновити.</item>
+        <item quantity="few">Кошик зберігає його %1$d дні. До цього часу можна відновити.</item>
+        <item quantity="many">Кошик зберігає його %1$d днів. До цього часу можна відновити.</item>
+        <item quantity="other">Кошик зберігає його %1$d дня. До цього часу можна відновити.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">Переміщено в кошик</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d дзвінок переміщено в кошик</item>
+        <item quantity="few">%1$d дзвінки переміщено в кошик</item>
+        <item quantity="many">%1$d дзвінків переміщено в кошик</item>
+        <item quantity="other">%1$d дзвінка переміщено в кошик</item>
+    </plurals>
+    <string name="trash_snack_undo">Скасувати</string>
+    <string name="trash_settings_row_label">Кошик</string>
+    <string name="trash_settings_row_empty">Порожній</string>
+    <string name="trash_keep_label">Зберігати видалені дзвінки в кошику</string>
+    <string name="trash_keep_off">Вимк. (видалення остаточне)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дні</item>
+        <item quantity="many">%1$d днів</item>
+        <item quantity="other">%1$d дня</item>
+    </plurals>
+    <string name="trash_keep_desc">Після цього їх буде остаточно видалено. Зі значенням «Вимк.» кожне видалення остаточне, як раніше. Очищення за віком і ліміт сховища ніколи не використовують кошик.</string>
+    <string name="trash_delete_default_label">Під час видалення</string>
+    <string name="trash_delete_default_ask">Питати щоразу</string>
+    <string name="trash_delete_default_trash">Завжди переміщувати в кошик</string>
+    <string name="trash_delete_default_permanent">Завжди видаляти остаточно</string>
+    <string name="trash_delete_default_off_note">Кошик вимкнено, тому кожне видалення остаточне.</string>
+    <string name="trash_keep_shorten_title">Скоротити строк зберігання в кошику?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d елемент у кошику старший за цей строк і буде зараз остаточно видалений разом із розшифруванням і нотатками.</item>
+        <item quantity="few">%1$d елементи в кошику старші за цей строк і будуть зараз остаточно видалені разом із розшифруваннями й нотатками.</item>
+        <item quantity="many">%1$d елементів у кошику старші за цей строк і будуть зараз остаточно видалені разом із розшифруваннями й нотатками.</item>
+        <item quantity="other">%1$d елемента в кошику старші за цей строк і будуть зараз остаточно видалені разом із розшифруваннями й нотатками.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">Видалити (%1$d) і змінити</item>
+        <item quantity="few">Видалити (%1$d) і змінити</item>
+        <item quantity="many">Видалити (%1$d) і змінити</item>
+        <item quantity="other">Видалити (%1$d) і змінити</item>
+    </plurals>
+    <string name="trash_freed_space_notification">Звільнено %1$s після очищення старого кошика</string>
+    <string name="aftercall_moved_to_trash">Переміщено в кошик</string>
+    <string name="aftercall_moved_to_trash_text">Запис у кошику. Торкніться «Скасувати», щоб повернути його.</string>
+    <string name="trash_undo_failed">Не вдалося повернути. Він досі в кошику.</string>
 </resources>

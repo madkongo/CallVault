@@ -1152,4 +1152,144 @@
     <string name="playback_waits_for_call">La riproduzione attende la fine della chiamata</string>
     <string name="settings_call_watch">Registra le chiamate mentre CallVault è chiuso (beta)</string>
     <string name="settings_call_watch_description">Se il telefono chiude CallVault, il registratore continua a registrare le chiamate telefoniche. Vengono verificate secondo le tue regole e salvate quando CallVault si riapre.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Cestino</string>
+    <string name="trash_menu_item">Cestino</string>
+    <string name="trash_empty_action">Svuota cestino</string>
+    <string name="trash_empty_state">Il cestino è vuoto.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Le chiamate qui vengono eliminate definitivamente %1$d giorno dopo la cancellazione.</item>
+        <item quantity="many">Le chiamate qui vengono eliminate definitivamente %1$d giorni dopo la cancellazione.</item>
+        <item quantity="other">Le chiamate qui vengono eliminate definitivamente %1$d giorni dopo la cancellazione.</item>
+    </plurals>
+    <string name="trash_header_off">Il cestino è disattivato, quindi le nuove eliminazioni sono definitive. Quanto c\'è qui mantiene il tempo che gli era stato dato.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d elemento · %2$s su questo telefono</item>
+        <item quantity="many">%1$d elementi · %2$s su questo telefono</item>
+        <item quantity="other">%1$d elementi · %2$s su questo telefono</item>
+    </plurals>
+    <string name="trash_header_drive_note">Le copie su Drive restano nella tua cartella Drive finché non vengono eliminate definitivamente.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Eliminazione definitiva tra %1$d giorno</item>
+        <item quantity="many">Eliminazione definitiva tra %1$d giorni</item>
+        <item quantity="other">Eliminazione definitiva tra %1$d giorni</item>
+    </plurals>
+    <string name="trash_group_due">Eliminazione definitiva alla prossima pulizia</string>
+    <string name="trash_row_restore">Ripristina</string>
+    <string name="trash_row_delete_forever">Elimina definitivamente</string>
+    <string name="trash_row_kind_transcript">Solo trascrizione</string>
+    <string name="trash_row_kind_summary">Solo riepilogo</string>
+    <string name="trash_row_deleted_on">Eliminato il %1$s</string>
+    <string name="trash_row_waiting_drive">In attesa di Drive: conservato finché non risponde</string>
+    <string name="trash_row_folder_unreachable">Impossibile raggiungere la cartella precedente</string>
+    <string name="trash_row_busy">In elaborazione</string>
+    <string name="trash_row_selected">Selezionato</string>
+    <string name="trash_empty_confirm_title">Svuotare il cestino?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d elemento (%2$s su questo telefono) verrà eliminato definitivamente, con trascrizione, riepilogo e note. L\'operazione non si può annullare.</item>
+        <item quantity="many">%1$d elementi (%2$s su questo telefono) verranno eliminati definitivamente, con trascrizioni, riepiloghi e note. L\'operazione non si può annullare.</item>
+        <item quantity="other">%1$d elementi (%2$s su questo telefono) verranno eliminati definitivamente, con trascrizioni, riepiloghi e note. L\'operazione non si può annullare.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">Eliminare definitivamente %1$d elemento?</item>
+        <item quantity="many">Eliminare definitivamente %1$d elementi?</item>
+        <item quantity="other">Eliminare definitivamente %1$d elementi?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">Verrà eliminato definitivamente, con trascrizione, riepilogo e note. L\'operazione non si può annullare.</item>
+        <item quantity="many">Verranno eliminati definitivamente, con trascrizioni, riepiloghi e note. L\'operazione non si può annullare.</item>
+        <item quantity="other">Verranno eliminati definitivamente, con trascrizioni, riepiloghi e note. L\'operazione non si può annullare.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">Verrà eliminato definitivamente. L\'operazione non si può annullare.</item>
+        <item quantity="many">Verranno eliminati definitivamente. L\'operazione non si può annullare.</item>
+        <item quantity="other">Verranno eliminati definitivamente. L\'operazione non si può annullare.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d elemento (%2$s su questo telefono) verrà eliminato definitivamente. L\'operazione non si può annullare.</item>
+        <item quantity="many">%1$d elementi (%2$s su questo telefono) verranno eliminati definitivamente. L\'operazione non si può annullare.</item>
+        <item quantity="other">%1$d elementi (%2$s su questo telefono) verranno eliminati definitivamente. L\'operazione non si può annullare.</item>
+    </plurals>
+    <string name="trash_load_failed">Impossibile leggere il cestino. Riprova più tardi.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d elemento spostato nel cestino</item>
+        <item quantity="many">%1$d elementi spostati nel cestino</item>
+        <item quantity="other">%1$d elementi spostati nel cestino</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">%1$d ripristinato</item>
+        <item quantity="many">%1$d ripristinati</item>
+        <item quantity="other">%1$d ripristinati</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Ripristinato. La copia su Drive è stata rimossa fuori da CallVault.</string>
+    <string name="trash_restore_name_taken">Nella tua libreria c\'è già una registrazione con questo nome. Non è stato spostato nulla.</string>
+    <string name="trash_restore_newer_text">Questa chiamata ha una trascrizione o un riepilogo più recente. Non è stato modificato nulla; puoi eliminare definitivamente quello nel cestino.</string>
+    <string name="trash_restore_folder_unreachable">Impossibile raggiungere la cartella delle registrazioni precedente. Non è stato modificato nulla.</string>
+    <string name="trash_restore_unknown">L\'archiviazione non ha risposto. Non è stato modificato nulla; riprova più tardi.</string>
+    <string name="trash_not_in_trash">Non è più nel cestino.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">%1$d eliminato definitivamente</item>
+        <item quantity="many">%1$d eliminati definitivamente</item>
+        <item quantity="other">%1$d eliminati definitivamente</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Eliminato da CallVault. Il file resta nella cartella precedente, che CallVault non riesce più a raggiungere.</string>
+    <string name="trash_kept_drive_changed">La copia su Drive è cambiata fuori da CallVault, quindi è stata conservata e rimessa nella tua libreria.</string>
+    <string name="trash_kept_unknown">Drive non ha risposto, quindi è stato conservato. Si riproverà più tardi.</string>
+    <string name="trash_kept_folder_unreachable">Impossibile raggiungere la cartella precedente, quindi è stato conservato.</string>
+    <string name="trash_kept_busy">Qualcos\'altro sta lavorando su questo elemento. Riprova tra un attimo.</string>
+    <string name="trash_kept_failed">Impossibile eliminarlo. Non è stato modificato nulla; riprova.</string>
+    <string name="trash_action_failed">Non ha funzionato. Non è stato modificato nulla.</string>
+    <string name="trash_choice_move">Sposta nel cestino</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">Conservato %1$d giorno. Puoi ripristinarlo fino ad allora.</item>
+        <item quantity="many">Conservato %1$d giorni. Puoi ripristinarlo fino ad allora.</item>
+        <item quantity="other">Conservato %1$d giorni. Puoi ripristinarlo fino ad allora.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Elimina definitivamente</string>
+    <string name="trash_choice_permanent_desc">Sparisce subito. Non si può ripristinare.</string>
+    <string name="trash_choice_remember">Ricorda la mia scelta</string>
+    <string name="trash_choice_footnote">Puoi cambiarlo in Impostazioni, sotto «Pulizia».</string>
+    <string name="trash_confirm_title">Spostare nel cestino?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">Il cestino lo conserva per %1$d giorno. Puoi ripristinarlo fino ad allora.</item>
+        <item quantity="many">Il cestino lo conserva per %1$d giorni. Puoi ripristinarlo fino ad allora.</item>
+        <item quantity="other">Il cestino lo conserva per %1$d giorni. Puoi ripristinarlo fino ad allora.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">Spostato nel cestino</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d chiamata spostata nel cestino</item>
+        <item quantity="many">%1$d chiamate spostate nel cestino</item>
+        <item quantity="other">%1$d chiamate spostate nel cestino</item>
+    </plurals>
+    <string name="trash_snack_undo">Annulla</string>
+    <string name="trash_settings_row_label">Cestino</string>
+    <string name="trash_settings_row_empty">Vuoto</string>
+    <string name="trash_keep_label">Conserva le chiamate eliminate nel cestino per</string>
+    <string name="trash_keep_off">Disattivato (le eliminazioni sono definitive)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d giorno</item>
+        <item quantity="many">%1$d giorni</item>
+        <item quantity="other">%1$d giorni</item>
+    </plurals>
+    <string name="trash_keep_desc">Poi vengono eliminate definitivamente. Con «Disattivato», ogni eliminazione è definitiva, come prima. La pulizia per età e il limite di spazio non usano mai il cestino.</string>
+    <string name="trash_delete_default_label">Quando elimino</string>
+    <string name="trash_delete_default_ask">Chiedi ogni volta</string>
+    <string name="trash_delete_default_trash">Sposta sempre nel cestino</string>
+    <string name="trash_delete_default_permanent">Elimina sempre definitivamente</string>
+    <string name="trash_delete_default_off_note">Il cestino è disattivato, quindi ogni eliminazione è definitiva.</string>
+    <string name="trash_keep_shorten_title">Ridurre il tempo del cestino?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d elemento nel cestino è più vecchio e verrà eliminato definitivamente ora, con trascrizione e note.</item>
+        <item quantity="many">%1$d elementi nel cestino sono più vecchi e verranno eliminati definitivamente ora, con trascrizioni e note.</item>
+        <item quantity="other">%1$d elementi nel cestino sono più vecchi e verranno eliminati definitivamente ora, con trascrizioni e note.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">Elimina %1$d e modifica</item>
+        <item quantity="many">Elimina %1$d e modifica</item>
+        <item quantity="other">Elimina %1$d e modifica</item>
+    </plurals>
+    <string name="trash_freed_space_notification">Liberati %1$s svuotando il vecchio cestino</string>
+    <string name="aftercall_moved_to_trash">Spostato nel cestino</string>
+    <string name="aftercall_moved_to_trash_text">La registrazione è nel cestino. Tocca Annulla per riaverla.</string>
+    <string name="trash_undo_failed">Impossibile recuperarlo. È ancora nel cestino.</string>
 </resources>

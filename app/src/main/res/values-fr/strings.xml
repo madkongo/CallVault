@@ -1151,4 +1151,144 @@
     <string name="playback_waits_for_call">La lecture attend la fin de l\'appel</string>
     <string name="settings_call_watch">Enregistrer les appels quand CallVault est fermé (bêta)</string>
     <string name="settings_call_watch_description">Si le téléphone ferme CallVault, l\'enregistreur continue d\'enregistrer les appels téléphoniques. Ils sont vérifiés selon vos règles et enregistrés à la prochaine ouverture de CallVault.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Corbeille</string>
+    <string name="trash_menu_item">Corbeille</string>
+    <string name="trash_empty_action">Vider la corbeille</string>
+    <string name="trash_empty_state">La corbeille est vide.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Les appels ici sont supprimés définitivement %1$d jour après leur suppression.</item>
+        <item quantity="many">Les appels ici sont supprimés définitivement %1$d jours après leur suppression.</item>
+        <item quantity="other">Les appels ici sont supprimés définitivement %1$d jours après leur suppression.</item>
+    </plurals>
+    <string name="trash_header_off">La corbeille est désactivée : les nouvelles suppressions sont définitives. Ce qui s\'y trouve garde le délai qui lui a été donné.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d élément · %2$s sur ce téléphone</item>
+        <item quantity="many">%1$d éléments · %2$s sur ce téléphone</item>
+        <item quantity="other">%1$d éléments · %2$s sur ce téléphone</item>
+    </plurals>
+    <string name="trash_header_drive_note">Les copies Drive restent dans votre dossier Drive jusqu\'à leur suppression définitive.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Suppression définitive dans %1$d jour</item>
+        <item quantity="many">Suppression définitive dans %1$d jours</item>
+        <item quantity="other">Suppression définitive dans %1$d jours</item>
+    </plurals>
+    <string name="trash_group_due">Suppression définitive au prochain nettoyage</string>
+    <string name="trash_row_restore">Restaurer</string>
+    <string name="trash_row_delete_forever">Supprimer définitivement</string>
+    <string name="trash_row_kind_transcript">Transcription seule</string>
+    <string name="trash_row_kind_summary">Résumé seul</string>
+    <string name="trash_row_deleted_on">Supprimé le %1$s</string>
+    <string name="trash_row_waiting_drive">En attente de Drive : conservé jusqu\'à sa réponse</string>
+    <string name="trash_row_folder_unreachable">Dossier d\'origine inaccessible</string>
+    <string name="trash_row_busy">En cours de traitement</string>
+    <string name="trash_row_selected">Sélectionné</string>
+    <string name="trash_empty_confirm_title">Vider la corbeille ?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d élément (%2$s sur ce téléphone) sera supprimé définitivement, avec sa transcription, son résumé et ses notes. Cette action est irréversible.</item>
+        <item quantity="many">%1$d éléments (%2$s sur ce téléphone) seront supprimés définitivement, avec leurs transcriptions, résumés et notes. Cette action est irréversible.</item>
+        <item quantity="other">%1$d éléments (%2$s sur ce téléphone) seront supprimés définitivement, avec leurs transcriptions, résumés et notes. Cette action est irréversible.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">Supprimer définitivement %1$d élément ?</item>
+        <item quantity="many">Supprimer définitivement %1$d éléments ?</item>
+        <item quantity="other">Supprimer définitivement %1$d éléments ?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">Il sera supprimé définitivement, avec sa transcription, son résumé et ses notes. Cette action est irréversible.</item>
+        <item quantity="many">Ils seront supprimés définitivement, avec leurs transcriptions, résumés et notes. Cette action est irréversible.</item>
+        <item quantity="other">Ils seront supprimés définitivement, avec leurs transcriptions, résumés et notes. Cette action est irréversible.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">Il sera supprimé définitivement. Cette action est irréversible.</item>
+        <item quantity="many">Ils seront supprimés définitivement. Cette action est irréversible.</item>
+        <item quantity="other">Ils seront supprimés définitivement. Cette action est irréversible.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d élément (%2$s sur ce téléphone) sera supprimé définitivement. Cette action est irréversible.</item>
+        <item quantity="many">%1$d éléments (%2$s sur ce téléphone) seront supprimés définitivement. Cette action est irréversible.</item>
+        <item quantity="other">%1$d éléments (%2$s sur ce téléphone) seront supprimés définitivement. Cette action est irréversible.</item>
+    </plurals>
+    <string name="trash_load_failed">Impossible de lire la corbeille. Réessayez plus tard.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d élément mis à la corbeille</item>
+        <item quantity="many">%1$d éléments mis à la corbeille</item>
+        <item quantity="other">%1$d éléments mis à la corbeille</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">%1$d restauré</item>
+        <item quantity="many">%1$d restaurés</item>
+        <item quantity="other">%1$d restaurés</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Restauré. La copie Drive a été supprimée en dehors de CallVault.</string>
+    <string name="trash_restore_name_taken">Un enregistrement portant ce nom se trouve déjà dans votre bibliothèque. Rien n\'a été déplacé.</string>
+    <string name="trash_restore_newer_text">Cet appel a une transcription ou un résumé plus récent. Rien n\'a été modifié ; vous pouvez supprimer définitivement l\'élément de la corbeille.</string>
+    <string name="trash_restore_folder_unreachable">Le dossier d\'enregistrement d\'origine est inaccessible. Rien n\'a été modifié.</string>
+    <string name="trash_restore_unknown">Le stockage n\'a pas répondu. Rien n\'a été modifié ; réessayez plus tard.</string>
+    <string name="trash_not_in_trash">Il n\'est plus dans la corbeille.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">%1$d supprimé définitivement</item>
+        <item quantity="many">%1$d supprimés définitivement</item>
+        <item quantity="other">%1$d supprimés définitivement</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Supprimé de CallVault. Le fichier reste dans l\'ancien dossier, que CallVault ne peut plus atteindre.</string>
+    <string name="trash_kept_drive_changed">La copie Drive a été modifiée en dehors de CallVault ; elle a donc été conservée et remise dans votre bibliothèque.</string>
+    <string name="trash_kept_unknown">Drive n\'a pas répondu ; il a donc été conservé. Une nouvelle tentative aura lieu plus tard.</string>
+    <string name="trash_kept_folder_unreachable">Dossier d\'origine inaccessible ; il a donc été conservé.</string>
+    <string name="trash_kept_busy">Autre chose le traite en ce moment. Réessayez dans un instant.</string>
+    <string name="trash_kept_failed">Suppression impossible. Rien n\'a été modifié ; réessayez.</string>
+    <string name="trash_action_failed">Cela n\'a pas fonctionné. Rien n\'a été modifié.</string>
+    <string name="trash_choice_move">Mettre à la corbeille</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">Conservé %1$d jour. Vous pouvez le restaurer d\'ici là.</item>
+        <item quantity="many">Conservé %1$d jours. Vous pouvez le restaurer d\'ici là.</item>
+        <item quantity="other">Conservé %1$d jours. Vous pouvez le restaurer d\'ici là.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Supprimer définitivement</string>
+    <string name="trash_choice_permanent_desc">Supprimé immédiatement. Impossible de le restaurer.</string>
+    <string name="trash_choice_remember">Mémoriser mon choix</string>
+    <string name="trash_choice_footnote">Vous pouvez le modifier dans les Paramètres, sous « Nettoyage ».</string>
+    <string name="trash_confirm_title">Mettre à la corbeille ?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">La corbeille le garde %1$d jour. Vous pouvez le restaurer d\'ici là.</item>
+        <item quantity="many">La corbeille le garde %1$d jours. Vous pouvez le restaurer d\'ici là.</item>
+        <item quantity="other">La corbeille le garde %1$d jours. Vous pouvez le restaurer d\'ici là.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">Mis à la corbeille</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d appel mis à la corbeille</item>
+        <item quantity="many">%1$d appels mis à la corbeille</item>
+        <item quantity="other">%1$d appels mis à la corbeille</item>
+    </plurals>
+    <string name="trash_snack_undo">Annuler</string>
+    <string name="trash_settings_row_label">Corbeille</string>
+    <string name="trash_settings_row_empty">Vide</string>
+    <string name="trash_keep_label">Garder les appels supprimés dans la corbeille pendant</string>
+    <string name="trash_keep_off">Désactivé (les suppressions sont définitives)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d jour</item>
+        <item quantity="many">%1$d jours</item>
+        <item quantity="other">%1$d jours</item>
+    </plurals>
+    <string name="trash_keep_desc">Ils sont ensuite supprimés définitivement. Avec « Désactivé », chaque suppression est définitive, comme avant. Le nettoyage par ancienneté et la limite de stockage n\'utilisent jamais la corbeille.</string>
+    <string name="trash_delete_default_label">Quand je supprime</string>
+    <string name="trash_delete_default_ask">Demander à chaque fois</string>
+    <string name="trash_delete_default_trash">Toujours mettre à la corbeille</string>
+    <string name="trash_delete_default_permanent">Toujours supprimer définitivement</string>
+    <string name="trash_delete_default_off_note">La corbeille est désactivée : chaque suppression est définitive.</string>
+    <string name="trash_keep_shorten_title">Raccourcir la durée de la corbeille ?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d élément de la corbeille est plus ancien et sera supprimé définitivement maintenant, avec sa transcription et ses notes.</item>
+        <item quantity="many">%1$d éléments de la corbeille sont plus anciens et seront supprimés définitivement maintenant, avec leurs transcriptions et notes.</item>
+        <item quantity="other">%1$d éléments de la corbeille sont plus anciens et seront supprimés définitivement maintenant, avec leurs transcriptions et notes.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">Supprimer %1$d et modifier</item>
+        <item quantity="many">Supprimer %1$d et modifier</item>
+        <item quantity="other">Supprimer %1$d et modifier</item>
+    </plurals>
+    <string name="trash_freed_space_notification">%1$s libérés en vidant l\'ancienne corbeille</string>
+    <string name="aftercall_moved_to_trash">Mis à la corbeille</string>
+    <string name="aftercall_moved_to_trash_text">L\'enregistrement est dans la corbeille. Appuyez sur Annuler pour le récupérer.</string>
+    <string name="trash_undo_failed">Impossible de le récupérer. Il est toujours dans la corbeille.</string>
 </resources>

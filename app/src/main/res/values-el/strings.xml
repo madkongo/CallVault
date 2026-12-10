@@ -1301,4 +1301,127 @@
     <string name="playback_waits_for_call">Η αναπαραγωγή περιμένει να τελειώσει η κλήση</string>
     <string name="settings_call_watch">Ηχογράφηση κλήσεων ενώ το CallVault είναι κλειστό (beta)</string>
     <string name="settings_call_watch_description">Αν το τηλέφωνο κλείσει το CallVault, η εγγραφή τηλεφωνικών κλήσεων συνεχίζεται. Ελέγχονται με βάση τους κανόνες σας και αποθηκεύονται όταν ανοίξει ξανά το CallVault.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Κάδος</string>
+    <string name="trash_menu_item">Κάδος</string>
+    <string name="trash_empty_action">Άδειασμα κάδου</string>
+    <string name="trash_empty_state">Ο κάδος είναι άδειος.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Οι κλήσεις εδώ διαγράφονται οριστικά %1$d ημέρα μετά τη διαγραφή τους.</item>
+        <item quantity="other">Οι κλήσεις εδώ διαγράφονται οριστικά %1$d ημέρες μετά τη διαγραφή τους.</item>
+    </plurals>
+    <string name="trash_header_off">Ο κάδος είναι απενεργοποιημένος, οπότε οι νέες διαγραφές είναι οριστικές. Ό,τι υπάρχει εδώ κρατά τον χρόνο που του δόθηκε.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d στοιχείο · %2$s σε αυτό το τηλέφωνο</item>
+        <item quantity="other">%1$d στοιχεία · %2$s σε αυτό το τηλέφωνο</item>
+    </plurals>
+    <string name="trash_header_drive_note">Τα αντίγραφα στο Drive παραμένουν στον φάκελο Drive σας μέχρι να διαγραφούν οριστικά.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Οριστική διαγραφή σε %1$d ημέρα</item>
+        <item quantity="other">Οριστική διαγραφή σε %1$d ημέρες</item>
+    </plurals>
+    <string name="trash_group_due">Οριστική διαγραφή στον επόμενο καθαρισμό</string>
+    <string name="trash_row_restore">Επαναφορά</string>
+    <string name="trash_row_delete_forever">Οριστική διαγραφή</string>
+    <string name="trash_row_kind_transcript">Μόνο απομαγνητοφώνηση</string>
+    <string name="trash_row_kind_summary">Μόνο σύνοψη</string>
+    <string name="trash_row_deleted_on">Διαγράφηκε: %1$s</string>
+    <string name="trash_row_waiting_drive">Αναμονή για το Drive: διατηρείται μέχρι να απαντήσει</string>
+    <string name="trash_row_folder_unreachable">Δεν είναι δυνατή η πρόσβαση στον παλιό φάκελο</string>
+    <string name="trash_row_busy">Σε επεξεργασία</string>
+    <string name="trash_row_selected">Επιλέχθηκε</string>
+    <string name="trash_empty_confirm_title">Άδειασμα του κάδου;</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d στοιχείο (%2$s σε αυτό το τηλέφωνο) θα διαγραφεί οριστικά, μαζί με την απομαγνητοφώνηση, τη σύνοψη και τις σημειώσεις του. Αυτό δεν αναιρείται.</item>
+        <item quantity="other">%1$d στοιχεία (%2$s σε αυτό το τηλέφωνο) θα διαγραφούν οριστικά, μαζί με τις απομαγνητοφωνήσεις, τις συνόψεις και τις σημειώσεις τους. Αυτό δεν αναιρείται.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">Οριστική διαγραφή %1$d στοιχείου;</item>
+        <item quantity="other">Οριστική διαγραφή %1$d στοιχείων;</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">Θα διαγραφεί οριστικά, μαζί με την απομαγνητοφώνηση, τη σύνοψη και τις σημειώσεις. Αυτό δεν αναιρείται.</item>
+        <item quantity="other">Θα διαγραφούν οριστικά, μαζί με τις απομαγνητοφωνήσεις, τις συνόψεις και τις σημειώσεις τους. Αυτό δεν αναιρείται.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">Θα διαγραφεί οριστικά. Αυτό δεν αναιρείται.</item>
+        <item quantity="other">Θα διαγραφούν οριστικά. Αυτό δεν αναιρείται.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d στοιχείο (%2$s σε αυτό το τηλέφωνο) θα διαγραφεί οριστικά. Αυτό δεν αναιρείται.</item>
+        <item quantity="other">%1$d στοιχεία (%2$s σε αυτό το τηλέφωνο) θα διαγραφούν οριστικά. Αυτό δεν αναιρείται.</item>
+    </plurals>
+    <string name="trash_load_failed">Δεν ήταν δυνατή η ανάγνωση του κάδου. Δοκιμάστε ξανά αργότερα.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d στοιχείο μετακινήθηκε στον κάδο</item>
+        <item quantity="other">%1$d στοιχεία μετακινήθηκαν στον κάδο</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">%1$d επαναφέρθηκε</item>
+        <item quantity="other">%1$d επαναφέρθηκαν</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Έγινε επαναφορά. Το αντίγραφο στο Drive αφαιρέθηκε εκτός CallVault.</string>
+    <string name="trash_restore_name_taken">Υπάρχει ήδη ηχογράφηση με αυτό το όνομα στη βιβλιοθήκη σας. Δεν μετακινήθηκε τίποτα.</string>
+    <string name="trash_restore_newer_text">Αυτή η κλήση έχει νεότερη απομαγνητοφώνηση ή σύνοψη. Δεν άλλαξε τίποτα· μπορείτε να διαγράψετε οριστικά αυτήν που είναι στον κάδο.</string>
+    <string name="trash_restore_folder_unreachable">Δεν είναι δυνατή η πρόσβαση στον παλιό φάκελο ηχογραφήσεων. Δεν άλλαξε τίποτα.</string>
+    <string name="trash_restore_unknown">Ο χώρος αποθήκευσης δεν απάντησε. Δεν άλλαξε τίποτα· δοκιμάστε ξανά αργότερα.</string>
+    <string name="trash_not_in_trash">Δεν βρίσκεται πια στον κάδο.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">%1$d διαγράφηκε οριστικά</item>
+        <item quantity="other">%1$d διαγράφηκαν οριστικά</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Διαγράφηκε από το CallVault. Το αρχείο μένει στον παλιό φάκελο, στον οποίο το CallVault δεν έχει πλέον πρόσβαση.</string>
+    <string name="trash_kept_drive_changed">Το αντίγραφο στο Drive άλλαξε εκτός CallVault, γι\' αυτό διατηρήθηκε και επέστρεψε στη βιβλιοθήκη σας.</string>
+    <string name="trash_kept_unknown">Το Drive δεν απάντησε, γι\' αυτό διατηρήθηκε. Θα γίνει νέα προσπάθεια αργότερα.</string>
+    <string name="trash_kept_folder_unreachable">Δεν είναι δυνατή η πρόσβαση στον παλιό φάκελο, γι\' αυτό διατηρήθηκε.</string>
+    <string name="trash_kept_busy">Κάτι άλλο το επεξεργάζεται. Δοκιμάστε ξανά σε λίγο.</string>
+    <string name="trash_kept_failed">Δεν ήταν δυνατή η διαγραφή. Δεν άλλαξε τίποτα· δοκιμάστε ξανά.</string>
+    <string name="trash_action_failed">Δεν λειτούργησε. Δεν άλλαξε τίποτα.</string>
+    <string name="trash_choice_move">Μετακίνηση στον κάδο</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">Διατηρείται %1$d ημέρα. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
+        <item quantity="other">Διατηρείται %1$d ημέρες. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Οριστική διαγραφή</string>
+    <string name="trash_choice_permanent_desc">Χάνεται αμέσως. Δεν μπορεί να επαναφερθεί.</string>
+    <string name="trash_choice_remember">Να θυμάσαι την επιλογή μου</string>
+    <string name="trash_choice_footnote">Μπορείτε να το αλλάξετε στις Ρυθμίσεις, στην ενότητα «Καθαρισμός».</string>
+    <string name="trash_confirm_title">Μετακίνηση στον κάδο;</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">Ο κάδος το κρατά για %1$d ημέρα. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
+        <item quantity="other">Ο κάδος το κρατά για %1$d ημέρες. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">Μετακινήθηκε στον κάδο</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d κλήση μετακινήθηκε στον κάδο</item>
+        <item quantity="other">%1$d κλήσεις μετακινήθηκαν στον κάδο</item>
+    </plurals>
+    <string name="trash_snack_undo">Αναίρεση</string>
+    <string name="trash_settings_row_label">Κάδος</string>
+    <string name="trash_settings_row_empty">Άδειος</string>
+    <string name="trash_keep_label">Διατήρηση διαγραμμένων κλήσεων στον κάδο για</string>
+    <string name="trash_keep_off">Ανενεργό (οι διαγραφές είναι οριστικές)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d ημέρα</item>
+        <item quantity="other">%1$d ημέρες</item>
+    </plurals>
+    <string name="trash_keep_desc">Μετά διαγράφονται οριστικά. Με το «Ανενεργό», κάθε διαγραφή είναι οριστική, όπως πριν. Ο καθαρισμός ανά ηλικία και το όριο αποθήκευσης δεν χρησιμοποιούν ποτέ τον κάδο.</string>
+    <string name="trash_delete_default_label">Όταν διαγράφω</string>
+    <string name="trash_delete_default_ask">Ερώτηση κάθε φορά</string>
+    <string name="trash_delete_default_trash">Πάντα μετακίνηση στον κάδο</string>
+    <string name="trash_delete_default_permanent">Πάντα οριστική διαγραφή</string>
+    <string name="trash_delete_default_off_note">Ο κάδος είναι απενεργοποιημένος, οπότε κάθε διαγραφή είναι οριστική.</string>
+    <string name="trash_keep_shorten_title">Μείωση του χρόνου του κάδου;</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d στοιχείο στον κάδο είναι παλαιότερο και θα διαγραφεί οριστικά τώρα, μαζί με την απομαγνητοφώνηση και τις σημειώσεις του.</item>
+        <item quantity="other">%1$d στοιχεία στον κάδο είναι παλαιότερα και θα διαγραφούν οριστικά τώρα, μαζί με τις απομαγνητοφωνήσεις και τις σημειώσεις τους.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">Διαγραφή %1$d και αλλαγή</item>
+        <item quantity="other">Διαγραφή %1$d και αλλαγή</item>
+    </plurals>
+    <string name="trash_freed_space_notification">Αποδεσμεύτηκαν %1$s με το άδειασμα του παλιού κάδου</string>
+    <string name="aftercall_moved_to_trash">Μετακινήθηκε στον κάδο</string>
+    <string name="aftercall_moved_to_trash_text">Η ηχογράφηση είναι στον κάδο. Πατήστε Αναίρεση για να την επαναφέρετε.</string>
+    <string name="trash_undo_failed">Δεν ήταν δυνατή η επαναφορά. Είναι ακόμα στον κάδο.</string>
 </resources>

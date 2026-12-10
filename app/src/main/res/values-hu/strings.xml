@@ -1147,4 +1147,127 @@
     <string name="playback_waits_for_call">A lejátszás a hívás végéig vár</string>
     <string name="settings_call_watch">Hívások rögzítése, amíg a CallVault be van zárva (béta)</string>
     <string name="settings_call_watch_description">Ha a telefon bezárja a CallVaultot, a rögzítő továbbra is rögzíti a telefonhívásokat. A hívásokat a szabályaid szerint ellenőrzi, és a CallVault következő megnyitásakor menti.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Kuka</string>
+    <string name="trash_menu_item">Kuka</string>
+    <string name="trash_empty_action">Kuka ürítése</string>
+    <string name="trash_empty_state">A kuka üres.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Az itteni hívások a törlésük után %1$d nappal véglegesen törlődnek.</item>
+        <item quantity="other">Az itteni hívások a törlésük után %1$d nappal véglegesen törlődnek.</item>
+    </plurals>
+    <string name="trash_header_off">A kuka ki van kapcsolva, ezért az új törlések véglegesek. Ami itt van, megtartja a kapott időt.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d elem · %2$s ezen a telefonon</item>
+        <item quantity="other">%1$d elem · %2$s ezen a telefonon</item>
+    </plurals>
+    <string name="trash_header_drive_note">A Drive-másolatok a Drive-mappádban maradnak, amíg véglegesen nem törlöd őket.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Végleges törlés %1$d nap múlva</item>
+        <item quantity="other">Végleges törlés %1$d nap múlva</item>
+    </plurals>
+    <string name="trash_group_due">Végleges törlés a következő takarításkor</string>
+    <string name="trash_row_restore">Visszaállítás</string>
+    <string name="trash_row_delete_forever">Végleges törlés</string>
+    <string name="trash_row_kind_transcript">Csak átirat</string>
+    <string name="trash_row_kind_summary">Csak összefoglaló</string>
+    <string name="trash_row_deleted_on">Törölve: %1$s</string>
+    <string name="trash_row_waiting_drive">Várakozás a Drive-ra: megőrizve, amíg nem válaszol</string>
+    <string name="trash_row_folder_unreachable">A régi mappa nem érhető el</string>
+    <string name="trash_row_busy">Feldolgozás alatt</string>
+    <string name="trash_row_selected">Kiválasztva</string>
+    <string name="trash_empty_confirm_title">Kiüríted a kukát?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d elem (%2$s ezen a telefonon) véglegesen törlődik az átiratával, összefoglalójával és jegyzeteivel együtt. Ez nem vonható vissza.</item>
+        <item quantity="other">%1$d elem (%2$s ezen a telefonon) véglegesen törlődik az átirataival, összefoglalóival és jegyzeteivel együtt. Ez nem vonható vissza.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">Véglegesen törlöd a(z) %1$d elemet?</item>
+        <item quantity="other">Véglegesen törlöd a(z) %1$d elemet?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">Véglegesen törlődik az átiratával, összefoglalójával és jegyzeteivel együtt. Ez nem vonható vissza.</item>
+        <item quantity="other">Véglegesen törlődnek az átirataikkal, összefoglalóikkal és jegyzeteikkel együtt. Ez nem vonható vissza.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">Véglegesen törlődik. Ez nem vonható vissza.</item>
+        <item quantity="other">Véglegesen törlődnek. Ez nem vonható vissza.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d elem (%2$s ezen a telefonon) véglegesen törlődik. Ez nem vonható vissza.</item>
+        <item quantity="other">%1$d elem (%2$s ezen a telefonon) véglegesen törlődik. Ez nem vonható vissza.</item>
+    </plurals>
+    <string name="trash_load_failed">A kukát nem sikerült beolvasni. Próbáld újra később.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d elem a kukába került</item>
+        <item quantity="other">%1$d elem a kukába került</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">%1$d visszaállítva</item>
+        <item quantity="other">%1$d visszaállítva</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Visszaállítva. A Drive-másolatot a CallVaulton kívül eltávolították.</string>
+    <string name="trash_restore_name_taken">Már van ilyen nevű felvétel a könyvtáradban. Semmi sem lett áthelyezve.</string>
+    <string name="trash_restore_newer_text">Ennek a hívásnak újabb átirata vagy összefoglalója van. Semmi sem változott; a kukában lévőt véglegesen törölheted.</string>
+    <string name="trash_restore_folder_unreachable">A régi felvételmappa nem érhető el. Semmi sem változott.</string>
+    <string name="trash_restore_unknown">A tároló nem válaszolt. Semmi sem változott; próbáld újra később.</string>
+    <string name="trash_not_in_trash">Már nincs a kukában.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">%1$d véglegesen törölve</item>
+        <item quantity="other">%1$d véglegesen törölve</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Törölve a CallVaultból. A fájl a régi mappában marad, amelyet a CallVault már nem ér el.</string>
+    <string name="trash_kept_drive_changed">A Drive-másolat a CallVaulton kívül megváltozott, ezért megőriztük és visszatettük a könyvtáradba.</string>
+    <string name="trash_kept_unknown">A Drive nem válaszolt, ezért megőriztük. Később újra megpróbáljuk.</string>
+    <string name="trash_kept_folder_unreachable">A régi mappa nem érhető el, ezért megőriztük.</string>
+    <string name="trash_kept_busy">Valami más dolgozik rajta. Próbáld újra egy pillanat múlva.</string>
+    <string name="trash_kept_failed">Nem sikerült törölni. Semmi sem változott; próbáld újra.</string>
+    <string name="trash_action_failed">Ez nem sikerült. Semmi sem változott.</string>
+    <string name="trash_choice_move">Áthelyezés a kukába</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">%1$d napig megőrizzük. Addig visszaállíthatod.</item>
+        <item quantity="other">%1$d napig megőrizzük. Addig visszaállíthatod.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Végleges törlés</string>
+    <string name="trash_choice_permanent_desc">Azonnal eltűnik. Nem állítható vissza.</string>
+    <string name="trash_choice_remember">Emlékezzen a választásomra</string>
+    <string name="trash_choice_footnote">Ezt a Beállításokban, a „Takarítás” alatt módosíthatod.</string>
+    <string name="trash_confirm_title">Áthelyezed a kukába?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">A kuka %1$d napig őrzi meg. Addig visszaállíthatod.</item>
+        <item quantity="other">A kuka %1$d napig őrzi meg. Addig visszaállíthatod.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">Áthelyezve a kukába</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d hívás a kukába került</item>
+        <item quantity="other">%1$d hívás a kukába került</item>
+    </plurals>
+    <string name="trash_snack_undo">Visszavonás</string>
+    <string name="trash_settings_row_label">Kuka</string>
+    <string name="trash_settings_row_empty">Üres</string>
+    <string name="trash_keep_label">A törölt hívások megőrzése a kukában</string>
+    <string name="trash_keep_off">Ki (a törlések végleges)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d nap</item>
+        <item quantity="other">%1$d nap</item>
+    </plurals>
+    <string name="trash_keep_desc">Utána véglegesen törlődnek. „Ki” esetén minden törlés végleges, mint eddig. A kor szerinti takarítás és a tárhelykorlát soha nem használja a kukát.</string>
+    <string name="trash_delete_default_label">Törléskor</string>
+    <string name="trash_delete_default_ask">Kérdezzen minden alkalommal</string>
+    <string name="trash_delete_default_trash">Mindig a kukába</string>
+    <string name="trash_delete_default_permanent">Mindig véglegesen töröl</string>
+    <string name="trash_delete_default_off_note">A kuka ki van kapcsolva, ezért minden törlés végleges.</string>
+    <string name="trash_keep_shorten_title">Lerövidíted a kuka idejét?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">A kukában lévő %1$d elem régebbi ennél, és most véglegesen törlődik az átiratával és jegyzeteivel együtt.</item>
+        <item quantity="other">A kukában lévő %1$d elem régebbi ennél, és most véglegesen törlődik az átirataival és jegyzeteivel együtt.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">%1$d törlése és módosítás</item>
+        <item quantity="other">%1$d törlése és módosítás</item>
+    </plurals>
+    <string name="trash_freed_space_notification">%1$s felszabadítva a régi kuka ürítésével</string>
+    <string name="aftercall_moved_to_trash">Áthelyezve a kukába</string>
+    <string name="aftercall_moved_to_trash_text">A felvétel a kukában van. Koppints a Visszavonásra a visszahozásához.</string>
+    <string name="trash_undo_failed">Nem sikerült visszahozni. Még a kukában van.</string>
 </resources>

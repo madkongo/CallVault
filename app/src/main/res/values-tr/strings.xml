@@ -1243,4 +1243,127 @@
     <string name="playback_waits_for_call">Oynatma, arama bitene kadar bekler</string>
     <string name="settings_call_watch">CallVault kapalıyken aramaları kaydet (beta)</string>
     <string name="settings_call_watch_description">Telefon CallVault\'u kapatırsa kaydedici telefon aramalarını kaydetmeye devam eder. Aramalar kurallarınıza göre denetlenir ve CallVault yeniden açıldığında kaydedilir.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Çöp kutusu</string>
+    <string name="trash_menu_item">Çöp kutusu</string>
+    <string name="trash_empty_action">Çöp kutusunu boşalt</string>
+    <string name="trash_empty_state">Çöp kutusunda hiçbir şey yok.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Buradaki aramalar silindikten %1$d gün sonra kalıcı olarak silinir.</item>
+        <item quantity="other">Buradaki aramalar silindikten %1$d gün sonra kalıcı olarak silinir.</item>
+    </plurals>
+    <string name="trash_header_off">Çöp kutusu kapalı, bu yüzden yeni silmeler kalıcıdır. Buradakiler kendilerine verilen süreyi korur.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d öğe · bu telefonda %2$s</item>
+        <item quantity="other">%1$d öğe · bu telefonda %2$s</item>
+    </plurals>
+    <string name="trash_header_drive_note">Drive kopyaları, kalıcı olarak silinene kadar Drive klasörünüzde kalır.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">%1$d gün içinde kalıcı olarak silinecek</item>
+        <item quantity="other">%1$d gün içinde kalıcı olarak silinecek</item>
+    </plurals>
+    <string name="trash_group_due">Bir sonraki temizlikte kalıcı olarak silinecek</string>
+    <string name="trash_row_restore">Geri yükle</string>
+    <string name="trash_row_delete_forever">Kalıcı olarak sil</string>
+    <string name="trash_row_kind_transcript">Yalnızca transkript</string>
+    <string name="trash_row_kind_summary">Yalnızca özet</string>
+    <string name="trash_row_deleted_on">Silinme: %1$s</string>
+    <string name="trash_row_waiting_drive">Drive bekleniyor: yanıt verene kadar saklanır</string>
+    <string name="trash_row_folder_unreachable">Eski klasöre ulaşılamıyor</string>
+    <string name="trash_row_busy">İşleniyor</string>
+    <string name="trash_row_selected">Seçildi</string>
+    <string name="trash_empty_confirm_title">Çöp kutusu boşaltılsın mı?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d öğe (bu telefonda %2$s) transkripti, özeti ve notlarıyla birlikte kalıcı olarak silinecek. Bu geri alınamaz.</item>
+        <item quantity="other">%1$d öğe (bu telefonda %2$s) transkriptleri, özetleri ve notlarıyla birlikte kalıcı olarak silinecek. Bu geri alınamaz.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">%1$d öğe kalıcı olarak silinsin mi?</item>
+        <item quantity="other">%1$d öğe kalıcı olarak silinsin mi?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">Transkripti, özeti ve notlarıyla birlikte kalıcı olarak silinir. Bu geri alınamaz.</item>
+        <item quantity="other">Transkriptleri, özetleri ve notlarıyla birlikte kalıcı olarak silinir. Bu geri alınamaz.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">Kalıcı olarak silinir. Bu geri alınamaz.</item>
+        <item quantity="other">Kalıcı olarak silinir. Bu geri alınamaz.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d öğe (bu telefonda %2$s) kalıcı olarak silinecek. Bu geri alınamaz.</item>
+        <item quantity="other">%1$d öğe (bu telefonda %2$s) kalıcı olarak silinecek. Bu geri alınamaz.</item>
+    </plurals>
+    <string name="trash_load_failed">Çöp kutusu okunamadı. Daha sonra tekrar deneyin.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d öğe çöp kutusuna taşındı</item>
+        <item quantity="other">%1$d öğe çöp kutusuna taşındı</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">%1$d geri yüklendi</item>
+        <item quantity="other">%1$d geri yüklendi</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Geri yüklendi. Drive kopyası CallVault dışında kaldırılmıştı.</string>
+    <string name="trash_restore_name_taken">Kitaplığınızda bu adda bir kayıt zaten var. Hiçbir şey taşınmadı.</string>
+    <string name="trash_restore_newer_text">Bu aramanın daha yeni bir transkripti veya özeti var. Hiçbir şey değiştirilmedi; çöp kutusundakini kalıcı olarak silebilirsiniz.</string>
+    <string name="trash_restore_folder_unreachable">Eski kayıt klasörüne ulaşılamıyor. Hiçbir şey değiştirilmedi.</string>
+    <string name="trash_restore_unknown">Depolama yanıt vermedi. Hiçbir şey değiştirilmedi; daha sonra tekrar deneyin.</string>
+    <string name="trash_not_in_trash">Artık çöp kutusunda değil.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">%1$d kalıcı olarak silindi</item>
+        <item quantity="other">%1$d kalıcı olarak silindi</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">CallVault\'tan silindi. Dosya, CallVault\'un artık ulaşamadığı eski klasörde kalıyor.</string>
+    <string name="trash_kept_drive_changed">Drive kopyası CallVault dışında değiştirildi, bu yüzden saklandı ve kitaplığınıza geri konuldu.</string>
+    <string name="trash_kept_unknown">Drive yanıt vermedi, bu yüzden saklandı. Daha sonra tekrar denenecek.</string>
+    <string name="trash_kept_folder_unreachable">Eski klasöre ulaşılamıyor, bu yüzden saklandı.</string>
+    <string name="trash_kept_busy">Başka bir işlem bunun üzerinde çalışıyor. Birazdan tekrar deneyin.</string>
+    <string name="trash_kept_failed">Silinemedi. Hiçbir şey değiştirilmedi; tekrar deneyin.</string>
+    <string name="trash_action_failed">Bu işe yaramadı. Hiçbir şey değiştirilmedi.</string>
+    <string name="trash_choice_move">Çöp kutusuna taşı</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">%1$d gün saklanır. O zamana kadar geri yükleyebilirsiniz.</item>
+        <item quantity="other">%1$d gün saklanır. O zamana kadar geri yükleyebilirsiniz.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Kalıcı olarak sil</string>
+    <string name="trash_choice_permanent_desc">Hemen silinir. Geri yüklenemez.</string>
+    <string name="trash_choice_remember">Seçimimi hatırla</string>
+    <string name="trash_choice_footnote">Bunu Ayarlar\'da \"Temizlik\" bölümünden değiştirebilirsiniz.</string>
+    <string name="trash_confirm_title">Çöp kutusuna taşınsın mı?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">Çöp kutusu bunu %1$d gün saklar. O zamana kadar geri yükleyebilirsiniz.</item>
+        <item quantity="other">Çöp kutusu bunu %1$d gün saklar. O zamana kadar geri yükleyebilirsiniz.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">Çöp kutusuna taşındı</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d arama çöp kutusuna taşındı</item>
+        <item quantity="other">%1$d arama çöp kutusuna taşındı</item>
+    </plurals>
+    <string name="trash_snack_undo">Geri al</string>
+    <string name="trash_settings_row_label">Çöp kutusu</string>
+    <string name="trash_settings_row_empty">Boş</string>
+    <string name="trash_keep_label">Silinen aramaları çöp kutusunda şu kadar sakla</string>
+    <string name="trash_keep_off">Kapalı (silmeler kalıcıdır)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d gün</item>
+        <item quantity="other">%1$d gün</item>
+    </plurals>
+    <string name="trash_keep_desc">Sonra kalıcı olarak silinirler. \"Kapalı\" iken her silme eskisi gibi kalıcıdır. Yaşa göre temizlik ve depolama sınırı çöp kutusunu asla kullanmaz.</string>
+    <string name="trash_delete_default_label">Sildiğimde</string>
+    <string name="trash_delete_default_ask">Her seferinde sor</string>
+    <string name="trash_delete_default_trash">Her zaman çöp kutusuna taşı</string>
+    <string name="trash_delete_default_permanent">Her zaman kalıcı olarak sil</string>
+    <string name="trash_delete_default_off_note">Çöp kutusu kapalı, bu yüzden her silme kalıcıdır.</string>
+    <string name="trash_keep_shorten_title">Çöp kutusu süresi kısaltılsın mı?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">Çöp kutusundaki %1$d öğe bundan eski ve şimdi transkripti ve notlarıyla birlikte kalıcı olarak silinecek.</item>
+        <item quantity="other">Çöp kutusundaki %1$d öğe bundan eski ve şimdi transkriptleri ve notlarıyla birlikte kalıcı olarak silinecek.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">%1$d öğeyi sil ve değiştir</item>
+        <item quantity="other">%1$d öğeyi sil ve değiştir</item>
+    </plurals>
+    <string name="trash_freed_space_notification">Eski çöp kutusu boşaltılarak %1$s yer açıldı</string>
+    <string name="aftercall_moved_to_trash">Çöp kutusuna taşındı</string>
+    <string name="aftercall_moved_to_trash_text">Kayıt çöp kutusunda. Geri getirmek için Geri al\'a dokunun.</string>
+    <string name="trash_undo_failed">Geri getirilemedi. Hâlâ çöp kutusunda.</string>
 </resources>

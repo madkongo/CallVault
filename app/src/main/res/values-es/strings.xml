@@ -1151,4 +1151,144 @@
     <string name="playback_waits_for_call">La reproducción espera a que termine la llamada</string>
     <string name="settings_call_watch">Grabar llamadas mientras CallVault está cerrado (beta)</string>
     <string name="settings_call_watch_description">Si el teléfono cierra CallVault, la grabadora sigue grabando las llamadas telefónicas. Se comprueban según tus reglas y se guardan cuando CallVault vuelve a abrirse.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Papelera</string>
+    <string name="trash_menu_item">Papelera</string>
+    <string name="trash_empty_action">Vaciar la papelera</string>
+    <string name="trash_empty_state">No hay nada en la papelera.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Las llamadas de aquí se eliminan definitivamente %1$d día después de borrarlas.</item>
+        <item quantity="many">Las llamadas de aquí se eliminan definitivamente %1$d días después de borrarlas.</item>
+        <item quantity="other">Las llamadas de aquí se eliminan definitivamente %1$d días después de borrarlas.</item>
+    </plurals>
+    <string name="trash_header_off">La papelera está desactivada, así que los nuevos borrados son permanentes. Lo que hay aquí conserva el plazo que tenía.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d elemento · %2$s en este teléfono</item>
+        <item quantity="many">%1$d elementos · %2$s en este teléfono</item>
+        <item quantity="other">%1$d elementos · %2$s en este teléfono</item>
+    </plurals>
+    <string name="trash_header_drive_note">Las copias de Drive permanecen en tu carpeta de Drive hasta que se eliminen definitivamente.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Se elimina definitivamente en %1$d día</item>
+        <item quantity="many">Se elimina definitivamente en %1$d días</item>
+        <item quantity="other">Se elimina definitivamente en %1$d días</item>
+    </plurals>
+    <string name="trash_group_due">Se elimina definitivamente en la próxima limpieza</string>
+    <string name="trash_row_restore">Restaurar</string>
+    <string name="trash_row_delete_forever">Eliminar definitivamente</string>
+    <string name="trash_row_kind_transcript">Solo transcripción</string>
+    <string name="trash_row_kind_summary">Solo resumen</string>
+    <string name="trash_row_deleted_on">Eliminado el %1$s</string>
+    <string name="trash_row_waiting_drive">Esperando a Drive: se conserva hasta que responda</string>
+    <string name="trash_row_folder_unreachable">No se puede acceder a la carpeta anterior</string>
+    <string name="trash_row_busy">En proceso</string>
+    <string name="trash_row_selected">Seleccionado</string>
+    <string name="trash_empty_confirm_title">¿Vaciar la papelera?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d elemento (%2$s en este teléfono) se eliminará definitivamente, con su transcripción, resumen y notas. No se puede deshacer.</item>
+        <item quantity="many">%1$d elementos (%2$s en este teléfono) se eliminarán definitivamente, con sus transcripciones, resúmenes y notas. No se puede deshacer.</item>
+        <item quantity="other">%1$d elementos (%2$s en este teléfono) se eliminarán definitivamente, con sus transcripciones, resúmenes y notas. No se puede deshacer.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">¿Eliminar definitivamente %1$d elemento?</item>
+        <item quantity="many">¿Eliminar definitivamente %1$d elementos?</item>
+        <item quantity="other">¿Eliminar definitivamente %1$d elementos?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">Se elimina definitivamente, con su transcripción, resumen y notas. No se puede deshacer.</item>
+        <item quantity="many">Se eliminan definitivamente, con sus transcripciones, resúmenes y notas. No se puede deshacer.</item>
+        <item quantity="other">Se eliminan definitivamente, con sus transcripciones, resúmenes y notas. No se puede deshacer.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">Se elimina definitivamente. No se puede deshacer.</item>
+        <item quantity="many">Se eliminan definitivamente. No se puede deshacer.</item>
+        <item quantity="other">Se eliminan definitivamente. No se puede deshacer.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d elemento (%2$s en este teléfono) se eliminará definitivamente. No se puede deshacer.</item>
+        <item quantity="many">%1$d elementos (%2$s en este teléfono) se eliminarán definitivamente. No se puede deshacer.</item>
+        <item quantity="other">%1$d elementos (%2$s en este teléfono) se eliminarán definitivamente. No se puede deshacer.</item>
+    </plurals>
+    <string name="trash_load_failed">No se pudo leer la papelera. Inténtalo más tarde.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d elemento movido a la papelera</item>
+        <item quantity="many">%1$d elementos movidos a la papelera</item>
+        <item quantity="other">%1$d elementos movidos a la papelera</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">%1$d restaurado</item>
+        <item quantity="many">%1$d restaurados</item>
+        <item quantity="other">%1$d restaurados</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Restaurado. La copia de Drive se eliminó fuera de CallVault.</string>
+    <string name="trash_restore_name_taken">Ya hay una grabación con este nombre en tu biblioteca. No se movió nada.</string>
+    <string name="trash_restore_newer_text">Esta llamada tiene una transcripción o un resumen más reciente. No se cambió nada; puedes eliminar definitivamente el de la papelera.</string>
+    <string name="trash_restore_folder_unreachable">No se puede acceder a la carpeta de grabaciones anterior. No se cambió nada.</string>
+    <string name="trash_restore_unknown">El almacenamiento no respondió. No se cambió nada; inténtalo más tarde.</string>
+    <string name="trash_not_in_trash">Ya no está en la papelera.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">%1$d eliminado definitivamente</item>
+        <item quantity="many">%1$d eliminados definitivamente</item>
+        <item quantity="other">%1$d eliminados definitivamente</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Eliminado de CallVault. El archivo permanece en la carpeta anterior, a la que CallVault ya no puede acceder.</string>
+    <string name="trash_kept_drive_changed">La copia de Drive cambió fuera de CallVault, así que se conservó y se devolvió a tu biblioteca.</string>
+    <string name="trash_kept_unknown">Drive no respondió, así que se conservó. Se volverá a intentar más tarde.</string>
+    <string name="trash_kept_folder_unreachable">No se puede acceder a la carpeta anterior, así que se conservó.</string>
+    <string name="trash_kept_busy">Otra tarea está trabajando en ello. Inténtalo de nuevo en un momento.</string>
+    <string name="trash_kept_failed">No se pudo eliminar. No se cambió nada; inténtalo de nuevo.</string>
+    <string name="trash_action_failed">No funcionó. No se cambió nada.</string>
+    <string name="trash_choice_move">Mover a la papelera</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">Se conserva %1$d día. Puedes restaurarlo hasta entonces.</item>
+        <item quantity="many">Se conserva %1$d días. Puedes restaurarlo hasta entonces.</item>
+        <item quantity="other">Se conserva %1$d días. Puedes restaurarlo hasta entonces.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Eliminar definitivamente</string>
+    <string name="trash_choice_permanent_desc">Se borra ya. No se puede restaurar.</string>
+    <string name="trash_choice_remember">Recordar mi elección</string>
+    <string name="trash_choice_footnote">Puedes cambiarlo en Ajustes, en «Limpieza».</string>
+    <string name="trash_confirm_title">¿Mover a la papelera?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">La papelera lo conserva %1$d día. Puedes restaurarlo hasta entonces.</item>
+        <item quantity="many">La papelera lo conserva %1$d días. Puedes restaurarlo hasta entonces.</item>
+        <item quantity="other">La papelera lo conserva %1$d días. Puedes restaurarlo hasta entonces.</item>
+    </plurals>
+    <string name="trash_snack_moved_one">Movido a la papelera</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d llamada movida a la papelera</item>
+        <item quantity="many">%1$d llamadas movidas a la papelera</item>
+        <item quantity="other">%1$d llamadas movidas a la papelera</item>
+    </plurals>
+    <string name="trash_snack_undo">Deshacer</string>
+    <string name="trash_settings_row_label">Papelera</string>
+    <string name="trash_settings_row_empty">Vacía</string>
+    <string name="trash_keep_label">Conservar las llamadas eliminadas en la papelera durante</string>
+    <string name="trash_keep_off">Desactivado (los borrados son permanentes)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="many">%1$d días</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
+    <string name="trash_keep_desc">Después se eliminan definitivamente. Con «Desactivado», cada borrado es permanente, como antes. La limpieza por antigüedad y el límite de almacenamiento nunca usan la papelera.</string>
+    <string name="trash_delete_default_label">Al eliminar</string>
+    <string name="trash_delete_default_ask">Preguntar cada vez</string>
+    <string name="trash_delete_default_trash">Mover siempre a la papelera</string>
+    <string name="trash_delete_default_permanent">Eliminar siempre definitivamente</string>
+    <string name="trash_delete_default_off_note">La papelera está desactivada, así que cada borrado es permanente.</string>
+    <string name="trash_keep_shorten_title">¿Acortar el tiempo de la papelera?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d elemento de la papelera es más antiguo y se eliminará definitivamente ahora, con su transcripción y notas.</item>
+        <item quantity="many">%1$d elementos de la papelera son más antiguos y se eliminarán definitivamente ahora, con sus transcripciones y notas.</item>
+        <item quantity="other">%1$d elementos de la papelera son más antiguos y se eliminarán definitivamente ahora, con sus transcripciones y notas.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">Eliminar %1$d y cambiar</item>
+        <item quantity="many">Eliminar %1$d y cambiar</item>
+        <item quantity="other">Eliminar %1$d y cambiar</item>
+    </plurals>
+    <string name="trash_freed_space_notification">Se liberaron %1$s al vaciar la papelera antigua</string>
+    <string name="aftercall_moved_to_trash">Movido a la papelera</string>
+    <string name="aftercall_moved_to_trash_text">La grabación está en la papelera. Toca Deshacer para recuperarla.</string>
+    <string name="trash_undo_failed">No se pudo recuperar. Sigue en la papelera.</string>
 </resources>

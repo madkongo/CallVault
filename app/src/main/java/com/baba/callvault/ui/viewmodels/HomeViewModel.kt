@@ -1474,7 +1474,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         // be brought up. Gated on the recovery streak rather than on the daemon simply being down —
         // an idle daemon is the normal, healthy state and must never turn the card red.
         null -> pickConfiguredStatus(
-            recorderDown = ::recorderDownStatus,
+            recorderDown = { recorderDownHomeStatus(appContext, preferences) },
             battery = ::batteryExemptionStatus,
             recoveryStuck = { DaemonKeepAliveService.isRecoveryStuck(shizukuMode = AppPreferences(appContext).getPrivilegedMode().needsShizuku) },
             handoverTold = { if (com.baba.callvault.server.SideloadHandoverWiring.needsWifiNotice()) HomeStatus.HANDOVER_NEEDS_WIFI else null },
@@ -1509,31 +1509,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             UsbDebuggingEvents.record(appContext, advice)
         }
         HomeStatus.BATTERY_EXEMPTION_ADVISED
-    }.getOrNull()
-
-    /**
-     * The named cause the recorder is down for, using the notification's own rule ([ReadinessNoticeText.current]),
-     * so the card never says "Ready" under a notification that says "Calls aren't being recorded" (review C97).
-     * Both modes: Shizuku mode's causes come from the same rule (G07-B §3.2). A live recorder is flagged only when the same rule says
-     * NEEDS_WIFI over it: connected, but Wi-Fi gone with USB debugging off, so it cannot outlive adbd (#115, G04-D).
-     */
-    private fun recorderDownStatus(): HomeStatus? = runCatching {
-        if (RecorderConnection.isConnected) {
-            return@runCatching if (ReadinessNoticeText.current(appContext, ready = true) == ReadinessNotice.NEEDS_WIFI) needsWifiStatus(com.baba.callvault.services.recording.ReadinessWifiWords.restartWordsNow(appContext, preferences.isOfflineRecordingEnabled())) else null
-        }
-        val notice = ReadinessNoticeText.current(appContext, ready = false)
-        // A possible Auto Blocker (message only) names the generic "stuck" card; every named cause keeps its own (BabApps #418).
-        val maybeAutoBlocker = notice == ReadinessNotice.STUCK &&
-            com.baba.callvault.integrations.adb.AutoBlocker.cachedVerdict() == com.baba.callvault.integrations.adb.AutoBlockerVerdict.INFERRED
-        if (maybeAutoBlocker) return@runCatching HomeStatus.AUTO_BLOCKER_MAYBE
-        statusForNotice(
-            notice,
-            usbDebuggingOn = notice == ReadinessNotice.WD_OFF_BY_USER && AdbShell.usbDebuggingState(appContext).isOn,
-            autoBlockerInferred = com.baba.callvault.integrations.adb.AutoBlocker.cachedVerdict() != com.baba.callvault.integrations.adb.AutoBlockerVerdict.CONFIRMED,
-            askingWho = com.baba.callvault.integrations.adb.WdLedger.of(appContext).wish == com.baba.callvault.integrations.adb.UserWdWish.ASKING,
-            recorderDownAlerted = com.baba.callvault.services.recording.RecorderDownState.alerted,
-            restartWords = com.baba.callvault.services.recording.ReadinessWifiWords.restartWordsNow(appContext, preferences.isOfflineRecordingEnabled()),
-        )
     }.getOrNull()
 
     /** Reconciles the call log and derives the card's second line; the work and its notes live in [sweepHomeSetupHealth] (moved out of this file, C182). IO-bound: off the main thread. */

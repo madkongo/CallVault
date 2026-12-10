@@ -61,6 +61,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -121,6 +122,9 @@ fun TrashScreen(onBack: () -> Unit) {
         model.noticesShown()
     }
 
+    // F13: what the low-space clean-up freed, for users who never saw its notification; seen once it is on screen.
+    LaunchedEffect(state.freedBytes) { if (state.freedBytes != null) model.freedShown() }
+
     val red = LocalCvBrand.current.recording
     Box(Modifier.fillMaxSize()) {
         CvScaffold(
@@ -154,10 +158,13 @@ fun TrashScreen(onBack: () -> Unit) {
                 Box(Modifier.fillMaxSize().padding(padding))
             } else if (state.entries.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    val emptyText = stringResource(if (state.loadFailed) R.string.trash_load_failed else R.string.trash_empty_state)
                     Text(
-                        stringResource(if (state.loadFailed) R.string.trash_load_failed else R.string.trash_empty_state),
+                        listOfNotNull(emptyText, freedText(context, state.freedBytes)).joinToString("\n"),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp),
                     )
                 }
             } else {
@@ -271,6 +278,7 @@ private fun TrashHeader(state: TrashViewModel.State) {
         )
         add(totalsText(context, state.totals))
         if (state.entries.any { it.driveUri != null }) add(stringResource(R.string.trash_header_drive_note))
+        freedText(context, state.freedBytes)?.let(::add)
     }
     Text(
         text = lines.joinToString("\n"),
@@ -354,7 +362,7 @@ private fun TrashRow(
 
 @Composable
 private fun RowMenu(enabled: Boolean, danger: Color, onDelete: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
     Box {
         IconButton(enabled = enabled, onClick = { open = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.home_row_menu))
@@ -478,6 +486,10 @@ fun TrashSettingsRows(totals: TrashTotals, onOpenTrash: () -> Unit) {
         )
     }
 }
+
+/** Part A's "Freed X by emptying old trash" (F13), or null when nothing was freed since the last visit. */
+private fun freedText(context: android.content.Context, bytes: Long?): String? =
+    bytes?.let { context.getString(R.string.trash_freed_space_notification, Formatter.formatShortFileSize(context, it)) }
 
 private fun totalsText(context: android.content.Context, totals: TrashTotals): String =
     context.resources.getQuantityString(

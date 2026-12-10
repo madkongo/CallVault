@@ -1166,4 +1166,127 @@
     <string name="playback_waits_for_call">কল শেষ না হওয়া পর্যন্ত প্লেব্যাক অপেক্ষা করবে</string>
     <string name="settings_call_watch">CallVault বন্ধ থাকলেও কল রেকর্ড করুন (বেটা)</string>
     <string name="settings_call_watch_description">ফোন CallVault বন্ধ করে দিলেও রেকর্ডার ফোন কল রেকর্ড করতে থাকে। কলগুলো আপনার নিয়ম অনুযায়ী যাচাই করা হয় এবং CallVault আবার খুললে সংরক্ষিত হয়।</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">ট্র্যাশ</string>
+    <string name="trash_menu_item">ট্র্যাশ</string>
+    <string name="trash_empty_action">ট্র্যাশ খালি করুন</string>
+    <string name="trash_empty_state">ট্র্যাশে কিছু নেই।</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">এখানকার কল মুছে ফেলার %1$d দিন পরে চিরতরে মুছে যায়।</item>
+        <item quantity="other">এখানকার কল মুছে ফেলার %1$d দিন পরে চিরতরে মুছে যায়।</item>
+    </plurals>
+    <string name="trash_header_off">ট্র্যাশ বন্ধ আছে, তাই নতুন মুছে ফেলা স্থায়ী। এখানে যা আছে তা আগে দেওয়া সময়ই ধরে রাখে।</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$dটি আইটেম · এই ফোনে %2$s</item>
+        <item quantity="other">%1$dটি আইটেম · এই ফোনে %2$s</item>
+    </plurals>
+    <string name="trash_header_drive_note">Drive-এর কপি চিরতরে মুছে না যাওয়া পর্যন্ত আপনার Drive ফোল্ডারে থাকে।</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">%1$d দিনের মধ্যে চিরতরে মুছে যাবে</item>
+        <item quantity="other">%1$d দিনের মধ্যে চিরতরে মুছে যাবে</item>
+    </plurals>
+    <string name="trash_group_due">পরবর্তী পরিষ্কারে চিরতরে মুছে যাবে</string>
+    <string name="trash_row_restore">পুনরুদ্ধার</string>
+    <string name="trash_row_delete_forever">স্থায়ীভাবে মুছুন</string>
+    <string name="trash_row_kind_transcript">শুধু ট্রান্সক্রিপ্ট</string>
+    <string name="trash_row_kind_summary">শুধু সারাংশ</string>
+    <string name="trash_row_deleted_on">মোছা হয়েছে %1$s</string>
+    <string name="trash_row_waiting_drive">Drive-এর অপেক্ষায়: সাড়া না দেওয়া পর্যন্ত রাখা হয়েছে</string>
+    <string name="trash_row_folder_unreachable">আগের ফোল্ডারে পৌঁছানো যাচ্ছে না</string>
+    <string name="trash_row_busy">প্রক্রিয়াধীন</string>
+    <string name="trash_row_selected">নির্বাচিত</string>
+    <string name="trash_empty_confirm_title">ট্র্যাশ খালি করবেন?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$dটি আইটেম (এই ফোনে %2$s) ট্রান্সক্রিপ্ট, সারাংশ ও নোটসহ চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
+        <item quantity="other">%1$dটি আইটেম (এই ফোনে %2$s) ট্রান্সক্রিপ্ট, সারাংশ ও নোটসহ চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">%1$dটি আইটেম স্থায়ীভাবে মুছবেন?</item>
+        <item quantity="other">%1$dটি আইটেম স্থায়ীভাবে মুছবেন?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">এটি ট্রান্সক্রিপ্ট, সারাংশ ও নোটসহ চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
+        <item quantity="other">এগুলো ট্রান্সক্রিপ্ট, সারাংশ ও নোটসহ চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">এটি চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
+        <item quantity="other">এগুলো চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$dটি আইটেম (এই ফোনে %2$s) চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
+        <item quantity="other">%1$dটি আইটেম (এই ফোনে %2$s) চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
+    </plurals>
+    <string name="trash_load_failed">ট্র্যাশ পড়া যায়নি। পরে আবার চেষ্টা করুন।</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$dটি আইটেম ট্র্যাশে সরানো হয়েছে</item>
+        <item quantity="other">%1$dটি আইটেম ট্র্যাশে সরানো হয়েছে</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">%1$dটি পুনরুদ্ধার হয়েছে</item>
+        <item quantity="other">%1$dটি পুনরুদ্ধার হয়েছে</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">পুনরুদ্ধার হয়েছে। Drive-এর কপিটি CallVault-এর বাইরে মুছে ফেলা হয়েছিল।</string>
+    <string name="trash_restore_name_taken">আপনার লাইব্রেরিতে এই নামের একটি রেকর্ডিং আগে থেকেই আছে। কিছু সরানো হয়নি।</string>
+    <string name="trash_restore_newer_text">এই কলের আরও নতুন ট্রান্সক্রিপ্ট বা সারাংশ আছে। কিছু বদলানো হয়নি; ট্র্যাশের টিকে আপনি স্থায়ীভাবে মুছতে পারেন।</string>
+    <string name="trash_restore_folder_unreachable">আগের রেকর্ডিং ফোল্ডারে পৌঁছানো যাচ্ছে না। কিছু বদলানো হয়নি।</string>
+    <string name="trash_restore_unknown">স্টোরেজ সাড়া দেয়নি। কিছু বদলানো হয়নি; পরে আবার চেষ্টা করুন।</string>
+    <string name="trash_not_in_trash">এটি আর ট্র্যাশে নেই।</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">%1$dটি চিরতরে মুছে গেছে</item>
+        <item quantity="other">%1$dটি চিরতরে মুছে গেছে</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">CallVault থেকে মুছে ফেলা হয়েছে। ফাইলটি আগের ফোল্ডারে থেকে গেছে, যেখানে CallVault আর পৌঁছাতে পারে না।</string>
+    <string name="trash_kept_drive_changed">Drive-এর কপিটি CallVault-এর বাইরে বদলে গিয়েছিল, তাই এটি রাখা হয়েছে এবং আপনার লাইব্রেরিতে ফিরিয়ে দেওয়া হয়েছে।</string>
+    <string name="trash_kept_unknown">Drive সাড়া দেয়নি, তাই এটি রাখা হয়েছে। পরে আবার চেষ্টা করা হবে।</string>
+    <string name="trash_kept_folder_unreachable">আগের ফোল্ডারে পৌঁছানো যাচ্ছে না, তাই এটি রাখা হয়েছে।</string>
+    <string name="trash_kept_busy">অন্য কিছু এটি নিয়ে কাজ করছে। একটু পরে আবার চেষ্টা করুন।</string>
+    <string name="trash_kept_failed">মোছা যায়নি। কিছু বদলানো হয়নি; আবার চেষ্টা করুন।</string>
+    <string name="trash_action_failed">এটি কাজ করেনি। কিছু বদলানো হয়নি।</string>
+    <string name="trash_choice_move">ট্র্যাশে সরান</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">%1$d দিন রাখা হয়। ততদিন আপনি এটি পুনরুদ্ধার করতে পারবেন।</item>
+        <item quantity="other">%1$d দিন রাখা হয়। ততদিন আপনি এটি পুনরুদ্ধার করতে পারবেন।</item>
+    </plurals>
+    <string name="trash_choice_permanent">স্থায়ীভাবে মুছুন</string>
+    <string name="trash_choice_permanent_desc">এখনই চলে যাবে। পুনরুদ্ধার করা যাবে না।</string>
+    <string name="trash_choice_remember">আমার পছন্দ মনে রাখুন</string>
+    <string name="trash_choice_footnote">আপনি সেটিংসে \"পরিষ্কার করা\"-র অধীনে এটি বদলাতে পারেন।</string>
+    <string name="trash_confirm_title">ট্র্যাশে সরাবেন?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">ট্র্যাশ এটি %1$d দিন রাখে। ততদিন আপনি এটি পুনরুদ্ধার করতে পারবেন।</item>
+        <item quantity="other">ট্র্যাশ এটি %1$d দিন রাখে। ততদিন আপনি এটি পুনরুদ্ধার করতে পারবেন।</item>
+    </plurals>
+    <string name="trash_snack_moved_one">ট্র্যাশে সরানো হয়েছে</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$dটি কল ট্র্যাশে সরানো হয়েছে</item>
+        <item quantity="other">%1$dটি কল ট্র্যাশে সরানো হয়েছে</item>
+    </plurals>
+    <string name="trash_snack_undo">পূর্বাবস্থায় ফেরান</string>
+    <string name="trash_settings_row_label">ট্র্যাশ</string>
+    <string name="trash_settings_row_empty">খালি</string>
+    <string name="trash_keep_label">মুছে ফেলা কল ট্র্যাশে রাখুন</string>
+    <string name="trash_keep_off">বন্ধ (মোছা স্থায়ী)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d দিন</item>
+        <item quantity="other">%1$d দিন</item>
+    </plurals>
+    <string name="trash_keep_desc">তারপর সেগুলো চিরতরে মুছে যায়। \"বন্ধ\" থাকলে আগের মতোই প্রতিটি মোছা স্থায়ী। বয়স অনুযায়ী পরিষ্কার ও স্টোরেজ সীমা কখনো ট্র্যাশ ব্যবহার করে না।</string>
+    <string name="trash_delete_default_label">আমি মুছলে</string>
+    <string name="trash_delete_default_ask">প্রতিবার জিজ্ঞাসা করুন</string>
+    <string name="trash_delete_default_trash">সবসময় ট্র্যাশে সরান</string>
+    <string name="trash_delete_default_permanent">সবসময় স্থায়ীভাবে মুছুন</string>
+    <string name="trash_delete_default_off_note">ট্র্যাশ বন্ধ আছে, তাই প্রতিটি মোছা স্থায়ী।</string>
+    <string name="trash_keep_shorten_title">ট্র্যাশের সময় কমাবেন?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">ট্র্যাশের %1$dটি আইটেম এর চেয়ে পুরোনো এবং এখনই ট্রান্সক্রিপ্ট ও নোটসহ চিরতরে মুছে যাবে।</item>
+        <item quantity="other">ট্র্যাশের %1$dটি আইটেম এর চেয়ে পুরোনো এবং এখনই ট্রান্সক্রিপ্ট ও নোটসহ চিরতরে মুছে যাবে।</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">%1$dটি মুছুন ও বদলান</item>
+        <item quantity="other">%1$dটি মুছুন ও বদলান</item>
+    </plurals>
+    <string name="trash_freed_space_notification">পুরোনো ট্র্যাশ খালি করে %1$s খালি হয়েছে</string>
+    <string name="aftercall_moved_to_trash">ট্র্যাশে সরানো হয়েছে</string>
+    <string name="aftercall_moved_to_trash_text">রেকর্ডিংটি ট্র্যাশে আছে। ফিরিয়ে আনতে পূর্বাবস্থায় ফেরান-এ ট্যাপ করুন।</string>
+    <string name="trash_undo_failed">ফিরিয়ে আনা যায়নি। এটি এখনও ট্র্যাশে আছে।</string>
 </resources>

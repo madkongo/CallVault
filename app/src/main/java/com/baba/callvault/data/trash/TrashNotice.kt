@@ -16,6 +16,7 @@ import android.text.format.Formatter
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.baba.callvault.MainActivity
+import com.baba.callvault.R
 import com.baba.callvault.services.recording.RecordingNotificationHelper
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.system.permissions.PermissionChecks
@@ -29,9 +30,6 @@ internal object TrashNotice {
     /** Its own id ([com.baba.callvault.services.recording.SharedStatusNotice.ID] 4720 is never touched). */
     const val NOTIFICATION_ID = 4762
 
-    /** Part C's string. Looked up by name until part C's strings land on this branch (merge order C first); then `R.string`. */
-    private const val STRING_NAME = "trash_freed_space_notification"
-
     private const val PREFS = "trash_notice"
     private const val KEY_BYTES = "last_freed_bytes"
     private const val KEY_AT = "last_freed_at"
@@ -41,18 +39,15 @@ internal object TrashNotice {
 
     /**
      * Tells the user. The figure is ALWAYS kept for the trash screen first (review M3: without the notification permission it is the
-     * only way the user learns why the trash shrank), then the notification is posted. Throws when that cannot be posted (the string
-     * is missing, no permission): the caller logs it always-on; the kept figure stands.
+     * only way the user learns why the trash shrank), then the notification is posted. Throws when that cannot be posted (no
+     * permission): the caller logs it always-on; the kept figure stands.
      */
     @SuppressLint("MissingPermission")
     fun freed(context: Context, bytes: Long, now: Long = System.currentTimeMillis()) {
         prefs(context).edit().putLong(KEY_BYTES, bytes).putLong(KEY_AT, now).apply()
         check(PermissionChecks.hasNotificationPermission(context)) { "no notification permission" }
         val localized = LocalizedContext.of(context)
-        @Suppress("DiscouragedApi") // the one lookup by name, removed once part C's R.string exists on this branch
-        val id = localized.resources.getIdentifier(STRING_NAME, "string", context.packageName)
-        check(id != 0) { "string not found" }
-        val text = localized.getString(id, Formatter.formatShortFileSize(localized, bytes))
+        val text = localized.getString(R.string.trash_freed_space_notification, Formatter.formatShortFileSize(localized, bytes))
         RecordingNotificationHelper(context).createNotificationChannels()
         val open = PendingIntent.getActivity(
             context, NOTIFICATION_ID,
