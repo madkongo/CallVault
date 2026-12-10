@@ -39,12 +39,15 @@ object PhoneCallReader {
         sinceOrNull(context, since, limit).orEmpty()
 
     /** As [since], but null when the log could not be read (no permission, or the read failed): "none" is not "unreadable". */
-    fun sinceOrNull(context: Context, since: Long, limit: Int = DEFAULT_LIMIT): List<PhoneCall>? {
+    /** Calls strictly between [from] and [until] (epoch ms), newest first; null when the log could not be read. */
+    fun betweenOrNull(context: Context, from: Long, until: Long): List<PhoneCall>? = sinceOrNull(context, from, DEFAULT_LIMIT, until)
+
+    fun sinceOrNull(context: Context, since: Long, limit: Int = DEFAULT_LIMIT, until: Long = Long.MAX_VALUE): List<PhoneCall>? {
         if (!PermissionChecks.hasCallLogPermission(context)) return null
         return runCatching {
             context.contentResolver.query(
                 CallLog.Calls.CONTENT_URI, PROJECTION,
-                "${CallLog.Calls.DATE} > ?", arrayOf(since.toString()),
+                "${CallLog.Calls.DATE} > ? AND ${CallLog.Calls.DATE} < ?", arrayOf(since.toString(), until.toString()),
                 "${CallLog.Calls.DATE} DESC",
             )?.use { c ->
                 buildList {

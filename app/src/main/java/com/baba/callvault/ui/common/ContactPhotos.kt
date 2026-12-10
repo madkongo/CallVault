@@ -84,11 +84,30 @@ object ContactPhotos {
     /** The contacts version the cache was filled under; a change drops everything in it (C149). */
     private var cacheVersion = ContactsChanges.version.value
 
+    /**
+     * The number found for a recording named without one, by recording name ([ContactNumberSources]); "" when none was
+     * found. Dropped with the photo cache when the address book changes.
+     */
+    private val numbers = object : LinkedHashMap<String, String>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > MAX_NUMBERS
+    }
+    private const val MAX_NUMBERS = 2000
+    private const val NO_NUMBER = ""
+
+    /** One card's question: its file name, the number in it (if any), its contact name, and its call facts. */
+    class Request(
+        val recordingName: String,
+        val number: String?,
+        val contactName: String?,
+        val recording: ContactNumberSources.Recording,
+    )
+
     private fun dropIfContactsChanged() {
         val now = ContactsChanges.version.value
         synchronized(cache) {
             if (now != cacheVersion) {
                 cache.evictAll()
+                synchronized(numbers) { numbers.clear() }
                 cacheVersion = now
             }
         }
@@ -105,6 +124,32 @@ object ContactPhotos {
         !number.isNullOrBlank() -> number
         !contactName.isNullOrBlank() -> NAME_KEY_PREFIX + contactName
         else -> null
+    }
+
+    /** The key for [request] from what is already known, or null when its number has not been resolved yet. */
+    private fun knownKey(request: Request): String? {
+        if (!request.number.isNullOrBlank()) return request.number
+        val found = synchronized(numbers) { numbers[request.recordingName] } ?: return null
+        return keyOf(found.ifEmpty { null }, request.contactName)
+    }
+
+    /** The cached answer for a card, or null when it has not been looked up yet. Cheap; any thread. */
+    fun peek(request: Request): Info? = knownKey(request)?.let { peek(it) }
+
+    /**
+     * Looks a card's contact up (off the main thread): by number, finding the number first when the file name has
+     * none (details file, then call log; [ContactNumberSources]), and by contact name only when no number exists.
+     */
+    suspend fun load(context: Context, request: Request): Info {
+        dropIfContactsChanged()
+        knownKey(request)?.let { key -> return load(context, key) }
+        val app = context.applicationContext
+        val found = gate.withPermit {
+            withContext(Dispatchers.IO) { ContactNumberSources.resolve(app, request.number, request.recording) }
+        }
+        synchronized(numbers) { numbers[request.recordingName] = found ?: NO_NUMBER }
+        val key = keyOf(found, request.contactName) ?: return NO_CONTACT
+        return load(context, key)
     }
 
     /** The cached answer, or null when this key ([keyOf]) has not been looked up yet. Cheap; any thread. */
@@ -138,7 +183,10 @@ object ContactPhotos {
         return found
     }
 
-    internal fun clearForTest() = cache.evictAll()
+    internal fun clearForTest() {
+        cache.evictAll()
+        synchronized(numbers) { numbers.clear() }
+    }
 
     private fun query(context: Context, key: String): Info? = try {
         val row = if (key.startsWith(NAME_KEY_PREFIX)) {
@@ -167,7 +215,10 @@ object ContactPhotos {
         }
     }
 
-    /** The one contact whose display name is exactly [name]; none when no contact or several share it. */
+    /**
+     * The one contact whose display name is exactly [name]; none when no contact or several share it. Reached only when
+     * no number exists for the recording (none in its name, details file or call log), so a shared name shows the initial.
+     */
     private fun byName(context: Context, name: String): Row? {
         val projection = arrayOf(
             ContactsContract.Contacts._ID,
