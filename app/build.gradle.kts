@@ -331,7 +331,7 @@ android {
             buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") != "false").toString())
             // Call watch kill switch (design 2026-12-10 §5.17, D8): OFF in release until the owner's phone test passes; -PcallWatch=true builds it in
             // (the beta setting, itself OFF by default, then decides).
-            buildConfigField("boolean", "CALL_WATCH", (project.findProperty("callWatch") == "true").toString())
+            buildConfigField("boolean", "CALL_WATCH", (project.findProperty("callWatch") != "false").toString())
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

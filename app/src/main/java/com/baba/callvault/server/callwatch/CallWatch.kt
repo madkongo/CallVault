@@ -323,15 +323,11 @@ class CallWatch(
             }
             PkgState.PRESENT -> Unit
         }
-        when (env.isStopped()) {
-            false -> Unit
-            null -> return settle(ep, "SKIP_STOPPED_UNKNOWN", Outcome.MISSED)
-            true -> {
-                // Not stopped at the death but stopped now: someone stopped the dead app (row 6).
-                val cached = if (deathVerdict == StoppedReturnPolicy.Verdict.NOT_STOPPED) StoppedReturnPolicy.Verdict.STOPPED_AFTER_KILL else deathVerdict
-                val skip = if (deathAt == null) "SKIP_STOPPED_UNKNOWN" else StoppedMap.skip(cached)
-                if (skip != null) return settle(ep, skip, if (skip == "SKIP_STOPPED_UNKNOWN") Outcome.MISSED else Outcome.SKIPPED)
-            }
+        // Owner 2026-12-10: the watch is resilience against whatever closed CallVault, the user's own force-stop or the phone's.
+        // A stopped app no longer skips the call; the user's way to stop recording is the recording settings (checked below and
+        // again at adoption). The stopped state and the death verdict are only logged.
+        env.isStopped().let { stopped ->
+            if (stopped != false) log.add("CW_DECIDE STOPPED=${stopped ?: "unknown"} death=${deathVerdict ?: "none"} -> record")
         }
         if (!p.recordingOn) return settle(ep, "SKIP_RULE(off)", Outcome.SKIPPED)
         ep.flags = flagsFor(p, ep.incoming, ep.decision)

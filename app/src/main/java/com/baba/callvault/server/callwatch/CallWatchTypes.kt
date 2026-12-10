@@ -67,12 +67,3 @@ interface WatchCapture {
     }
 }
 
-/** §5.4 step 4: the death-time verdict → the watch's word; null = go on. */
-object StoppedMap {
-    fun skip(v: StoppedReturnPolicy.Verdict?): String? = when (v) {
-        StoppedReturnPolicy.Verdict.NOT_STOPPED, StoppedReturnPolicy.Verdict.RETURN_AFTER_OEM, StoppedReturnPolicy.Verdict.CAP_DAY -> null
-        StoppedReturnPolicy.Verdict.STOPPED_BY_USER -> "SKIP_USER_STOPPED"
-        StoppedReturnPolicy.Verdict.STOPPED_AFTER_KILL -> "SKIP_STOPPED_AFTER_KILL"
-        StoppedReturnPolicy.Verdict.STOPPED_CAUSE_UNKNOWN, StoppedReturnPolicy.Verdict.STOPPED_UNKNOWN, null -> "SKIP_STOPPED_UNKNOWN"
-    }
-}

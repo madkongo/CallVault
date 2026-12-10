@@ -154,10 +154,12 @@ object CallWatchSpares {
                     val pfd = ParcelFileDescriptor.open(File(d, "$id.$part"), ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE)
                     if (part == "journal") {
                         try {
-                            android.system.Os.lseek(pfd.fileDescriptor, 0L, android.system.OsConstants.SEEK_END)
-                        } catch (e: android.system.ErrnoException) {
+                            // Moves the fd's shared offset to the end (the stream does not own the fd, so it is not closed with it).
+                            val end = File(d, "$id.$part").length()
+                            java.io.FileOutputStream(pfd.fileDescriptor).channel.position(end)
+                        } catch (e: java.io.IOException) {
                             runCatching { pfd.close() }
-                            throw java.io.IOException("journal seek failed", e)
+                            throw e
                         }
                     }
                     out += pfd

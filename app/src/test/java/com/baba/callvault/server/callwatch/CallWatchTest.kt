@@ -91,14 +91,9 @@ class CallWatchTest {
         assertEquals("PKG_UNREADABLE", w.last().verdict)
     }
 
-    /** NOT_STOPPED at the death but stopped now = someone stopped the dead app (row 6), so it reads as STOPPED_AFTER_KILL. */
-    @Test fun `M2 table - every stopped verdict cached at the death maps as designed`() {
-        val expected = mapOf(
-            Verdict.NOT_STOPPED to "SKIP_STOPPED_AFTER_KILL", Verdict.RETURN_AFTER_OEM to "RECORD", Verdict.CAP_DAY to "RECORD",
-            Verdict.STOPPED_BY_USER to "SKIP_USER_STOPPED", Verdict.STOPPED_AFTER_KILL to "SKIP_STOPPED_AFTER_KILL",
-            Verdict.STOPPED_CAUSE_UNKNOWN to "SKIP_STOPPED_UNKNOWN", Verdict.STOPPED_UNKNOWN to "SKIP_STOPPED_UNKNOWN",
-        )
-        assertEquals(Verdict.entries.toSet(), expected.keys)
+    /** Owner 2026-12-10: whatever stopped the app (the user's force-stop included), a stopped app's call is recorded; the verdict is only logged. */
+    @Test fun `M2 table - every stopped verdict cached at the death records`() {
+        val expected = Verdict.entries.associateWith { "RECORD" }
         expected.forEach { (v, word) ->
             env.stopped = true; env.running = false
             val w = core(); w.onAppDied(v); env.now += 10; w.ring()
@@ -106,9 +101,9 @@ class CallWatchTest {
         }
     }
 
-    @Test fun `stopped now with no death seen, or the flag unreadable, is SKIP_STOPPED_UNKNOWN`() {
-        env.stopped = true; var w = core(); w.ring(); assertEquals("SKIP_STOPPED_UNKNOWN", w.last().verdict)
-        env.stopped = null; w = core(); w.ring(); assertEquals("SKIP_STOPPED_UNKNOWN", w.last().verdict)
+    @Test fun `stopped now with no death seen, or the flag unreadable, still records`() {
+        env.stopped = true; env.running = false; var w = core(); w.ring(); assertEquals("RECORD", w.last().verdict)
+        env.stopped = null; w = core(); w.ring(); assertEquals("RECORD", w.last().verdict)
     }
 
     @Test fun `H3 - a running app is never pre-empted, however late it is`() {

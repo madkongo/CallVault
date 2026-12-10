@@ -36,10 +36,10 @@ class CallWatchSwitchTest {
     }
 
     @Test
-    fun `the setting is off by default on a fresh install`() {
+    fun `the setting is on by default on a fresh install, the build flag still decides`() {
         val prefs = AppPreferences(ApplicationProvider.getApplicationContext())
-        assertFalse(prefs.isCallWatchEnabled())
-        assertFalse(CallWatchSwitch.isOn(ApplicationProvider.getApplicationContext()))
+        assertTrue(prefs.isCallWatchEnabled())
+        assertEquals(com.baba.callvault.BuildConfig.CALL_WATCH, CallWatchSwitch.isOn(ApplicationProvider.getApplicationContext()))
     }
 
     @Test
@@ -84,6 +84,7 @@ class CallWatchSwitchTest {
 
     @Test
     fun `M6 golden row - switch OFF, the settle's recorder never asks the watch (no session read, no level read)`() {
+        AppPreferences(ApplicationProvider.getApplicationContext()).setCallWatchEnabled(false)
         val service = mockk<IRecorderService>(relaxed = true)
         val rec = com.baba.callvault.services.recording.OrphanRecorderSession.BinderRecorder(service, ApplicationProvider.getApplicationContext())
         assertNull(rec.watchSession())
@@ -93,6 +94,7 @@ class CallWatchSwitchTest {
 
     @Test
     fun `M6 golden row - switch OFF, the call decision sends nothing`() {
+        AppPreferences(ApplicationProvider.getApplicationContext()).setCallWatchEnabled(false)
         com.baba.callvault.services.recording.callwatch.CallWatchDecisions.note(
             ApplicationProvider.getApplicationContext(), com.baba.callvault.services.call.CarrierDecision.Code.RECORD,
         )
