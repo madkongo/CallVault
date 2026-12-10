@@ -19,6 +19,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.RecordingsRepository
+import com.baba.callvault.data.trash.TrashDeleteRouter
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.interop.MetadataSidecar
 import com.baba.callvault.system.storage.StorageRouter
@@ -349,6 +350,8 @@ object AfterCallDecision {
     private suspend fun timeoutDelete(context: Context, held: AfterCallDecisions.Held, run: DeleteRun): Boolean {
         val verdict = runCatchingSuspend { timeoutVerdict(context, held) }
             .getOrElse { AfterCallTimeoutDrive.Verdict.Keep(AfterCallTimeoutDrive.KeepReason.UNREADABLE) }
+        // #539 U9: with the trash on, the same copies go to the trash instead (the owner's pick); with it off, today's deletes below.
+        if (TrashDeleteRouter.timeoutGoesToTrash(context)) return timeoutTrash(context, held, verdict, run)
         // The call is claimed (see deleteNow), and each delete re-checks the claim inside the deleter's lock (round 3, N1): a claim
         // that ran out while this worker waited, was answered, or was taken over deletes nothing.
         val stillMine = { confirmTimeout(context, held.displayName, run) }
@@ -368,6 +371,42 @@ object AfterCallDecision {
         }
         return deleted
     }
+
+    /**
+     * #539 U9 with the trash on: exactly the copies [timeoutDelete] may take (the phone copy by its URI, and the Drive documents the
+     * identity rule proved ours), never by name. When a Drive copy stays in the library (not proven ours, or the catalog cannot say),
+     * the entry does not hide the call ([com.baba.callvault.data.transcripts.db.TrashEntry.hidesName] false): the live copy stays seen.
+     */
+    private suspend fun timeoutTrash(context: Context, held: AfterCallDecisions.Held, verdict: AfterCallTimeoutDrive.Verdict, run: DeleteRun): Boolean {
+        val driveUris = (verdict as? AfterCallTimeoutDrive.Verdict.Delete)?.uris.orEmpty()
+        val hidesName = driveUris.isNotEmpty() || !driveCopyRemains(context, held.displayName)
+        val stillMine = { confirmTimeout(context, held.displayName, run) }
+        val routed = runCatchingSuspend { timeoutTrasher(context, held.displayName, listOf(held.uri) + driveUris, hidesName, stillMine) }
+            .onFailure { AppLogger.e(TAG, "Moving a held recording to the trash failed", it) }
+            .getOrNull()
+        if (run.lost != null) return false
+        val outcome = (routed as? TrashDeleteRouter.Routed.Trashed)?.outcome ?: return false
+        return held.displayName in outcome.trashed
+    }
+
+    /** Whether the catalog holds a Drive copy of [name] the timeout leaves; a catalog that cannot be read says yes (show, never hide). */
+    private suspend fun driveCopyRemains(context: Context, name: String): Boolean = runCatchingSuspend {
+        com.baba.callvault.data.recordings.db.RecordingDatabase.get(context).recordingDao().findByName(name)?.driveUri != null
+    }.getOrDefault(true)
+
+    /**
+     * The timeout's trash. Automatic like the delete it replaces, so a distribution freeze holds it too (the outcome then reads as
+     * failed and the call stays held). A seam for tests; [TrashDeleteRouter.afterCallTimeout] in the app.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal var timeoutTrasher: suspend (Context, String, List<Uri>, Boolean, () -> Boolean) -> TrashDeleteRouter.Routed =
+        { context, name, uris, hidesName, stillWanted ->
+            if (com.baba.callvault.data.settings.FreezeGate.holds(context, com.baba.callvault.data.settings.FrozenConsumer.AFTERCALL_TIMEOUT_DELETE)) {
+                TrashDeleteRouter.Routed.Trashed(com.baba.callvault.data.trash.TrashOutcome.NOT_WANTED)
+            } else {
+                TrashDeleteRouter.afterCallTimeout(context, name, uris, hidesName, stillWanted)
+            }
+        }
 
     /** What the timeout may do with the Drive copy. A seam so a test can drive the provider. */
     @androidx.annotation.VisibleForTesting
@@ -394,7 +433,7 @@ object AfterCallDecision {
      */
     @androidx.annotation.VisibleForTesting
     internal var recordingDeleter: suspend (Context, RecordingsRepository.RecordingItem, () -> Boolean) -> Boolean =
-        { context, item, stillWanted -> RecordingsRepository.deleteRecording(context, item, stillWanted) }
+        { context, item, stillWanted -> TrashDeleteRouter.afterCallExplicit(context, item, stillWanted) }
 
     /** Whether the file at [uri] is still there. A seam for tests; unreadable counts as gone (the old behaviour). */
     @androidx.annotation.VisibleForTesting
@@ -433,13 +472,24 @@ object AfterCallDecision {
         }
     }
 
+    /**
+     * #539: the user moved held recordings to the trash from the library. A trashed call has left the catalog, so its question is
+     * withdrawn as for a delete, and its 24-hour check never acts on a call in the trash. Not one whose Delete was tapped on the
+     * question: that flow owns it. Returns how many were withdrawn.
+     */
+    fun withdrawTrashed(context: Context, names: Collection<String>): Int = names.count { name ->
+        val held = AfterCallDecisions.peek(context, name)
+        held != null && !held.deleteRequested && withdraw(context, name, logLine = false)
+    }
+
     /** Ends the wait for a recording the user deleted in the app: no hand-offs, no question, no delete work left. */
-    private fun withdraw(context: Context, name: String) {
-        val held = AfterCallDecisions.release(context, name) ?: return
+    private fun withdraw(context: Context, name: String, logLine: Boolean = true): Boolean {
+        val held = AfterCallDecisions.release(context, name) ?: return false
         AfterCallWork.cancelDelete(context, name)
         AfterCallWork.cancelUnansweredCheck(context, name)
         AfterCallNotifier.cancel(context, held.notificationId)
-        CallEndLog.record(context, SafeLine.of(CallLines.AFTERCALL_WITHDRAWN_DELETED))
+        if (logLine) CallEndLog.record(context, SafeLine.of(CallLines.AFTERCALL_WITHDRAWN_DELETED))
+        return true
     }
 
     /**

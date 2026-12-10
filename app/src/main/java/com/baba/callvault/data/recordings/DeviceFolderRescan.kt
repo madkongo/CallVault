@@ -136,19 +136,28 @@ object DeviceFolderRescan {
             val audio = RecordingsRepository.enumerateFolder(context, folder).map {
                 Listed(it.displayName, it.uri.toString(), it.sizeBytes, it.lastModified)
             }
+            // The device folder's own listing of a copy marked in place in the trash (by name or by document) is not a new file.
+            val inTrash = { file: Listed, trash: com.baba.callvault.data.trash.TrashedKeys.Snapshot ->
+                trash.holdsName(file.name) || trash.holdsDocument(file.uri.toUri())
+            }
             val treeId = DocumentsContract.getTreeDocumentId(folder)
             val inFolder = { uri: String -> isUnderTree(uri, folder.authority, treeId) }
             // Rows that have no fingerprint yet get one in the background, for the next rename.
             FingerprintBackfill.schedule(context, delayMinutes = 0L)
             val fingerprintOf = { file: Listed -> FileFingerprint.of(context, file.uri.toUri(), file.sizeBytes, file.lastModified) }
-            val catalog = RecordingCatalog.all(context)
+            // #539 F3: a call in the trash is never added back, parked or forgotten here. An unreadable trash is UNKNOWN: no rescan.
+            val trash = com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(context) ?: run {
+                com.baba.callvault.system.storage.TrashStampGate.unknown(context, com.baba.callvault.system.storage.TrashStampGate.Reader.RESCAN)
+                return@withContext Result(0, 0)
+            }
+            val catalog = RecordingCatalog.all(context).filterNot { trash.holdsName(it.displayName) }
             val names = listedNames(context, folder)
             // Any transcript `.md` in the folder (ours, copied in by hand, or restored) may hold text a later delete must clear (r3).
             names?.filter { com.baba.callvault.system.interop.TranscriptSidecar.isSidecarName(it) }?.let {
                 com.baba.callvault.system.interop.SidecarMarks.markFound(context, it)
             }
             val plan = plan(
-                prefs.getStorageTarget(), audio, names, catalog,
+                prefs.getStorageTarget(), audio.filterNot { inTrash(it, trash) }, names, catalog,
                 inFolder, System.currentTimeMillis(), fingerprintOf,
             )
             // Rows outside today's folder (a folder used before) are checked against their OWN folder, with the same two proofs (#557).
@@ -167,17 +176,28 @@ object DeviceFolderRescan {
                     RenameResult.DEFERRED, RenameResult.NOT_LINKED -> { heldBack += rename.from.uri; heldBackTo += rename.to.name }
                 }
             }
-            val newNames = plan.add.filter { it.name !in renamedTo && it.name !in heldBackTo }
             val ledger = OwnPublishLedger.hashedNames(context).orEmpty()
-            newNames.forEach { recordFound(context, it.name, it.uri.toUri(), it.sizeBytes, it.lastModified, ledger) }
+            // Adds and forgets run under the one delete lock with the trash read again there: a trash that ran while this rescan
+            // listed and probed (seconds) is seen, so its file is not added back and its name is not parked (F3). Unknown: neither runs.
+            val acted = RecordingDeleter.withDeleteLock {
+                val now = com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(context) ?: return@withDeleteLock null
+                val newNames = plan.add.filter { it.name !in renamedTo && it.name !in heldBackTo && !inTrash(it, now) }
+                newNames.forEach { recordFound(context, it.name, it.uri.toUri(), it.sizeBytes, it.lastModified, ledger) }
+                // Only the catalog row is forgotten: a rescan never deletes a transcript, note, summary or tag (data goes on a
+                // user's delete only). A forgotten call's data stays, and a later rename or restore finds it again.
+                val trashedNow = catalog.filter { now.holdsName(it.displayName) }.mapNotNull { it.localUri }.toSet()
+                val forgotten = gone - relinked - heldBack - trashedNow
+                forgetRows(context, catalog, forgotten)
+                newNames to forgotten
+            } ?: run {
+                com.baba.callvault.system.storage.TrashStampGate.unknown(context, com.baba.callvault.system.storage.TrashStampGate.Reader.RESCAN)
+                return@withContext Result(0, 0)
+            }
+            val (newNames, forgotten) = acted
             // A file met under a new name brings its star and tags with it, from the user block beside it, whether it was renamed
             // outside the app (matched by content key) or copied in from another phone (N2-004, #247; BabApps #431).
             runCatchingSuspend { UserDataReconciler.reconcile(context, newNames.map { it.name }) }
                 .onFailure { AppLogger.w(TAG, "Could not read the user data beside new files: ${it.javaClass.simpleName}") }
-            // Only the catalog row is forgotten: a rescan never deletes a transcript, note, summary or tag (data goes on a
-            // user's delete only). A forgotten call's data stays, and a later rename or restore finds it again.
-            val forgotten = gone - relinked - heldBack
-            forgetRows(context, catalog, forgotten)
             // A catalogued file that looks like a call forgotten earlier, whenever it arrived: offered once, attached only on
             // a tap. From the catalog, so it does not depend on the file being new in this scan.
             val offers = ForgottenRecordings.offerCandidates(context, RecordingCatalog.all(context))

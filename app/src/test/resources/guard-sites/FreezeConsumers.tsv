@@ -30,6 +30,7 @@ data/recordings/RecordingsRepository.kt	RecordingDeleter.delete	deleteRecordings
 data/recordings/SharedAudio.kt	ACTION_SEND	verdictFor	reads an incoming share, sends nothing out
 data/recordings/TranscribeOnlyAudio.kt	SafHelper.deleteDocument	deleteAudio	removes the staging copy of a file the user imported
 data/transcripts/export/TranscriptExportFile.kt	File.delete	writeAll	our own log, key, journal, download or cache file; no recording
+data/trash/TrashDeleteRouter.kt	RecordingDeleter.delete	<none>	the router's seam defaults; every route is the user's own Delete tap (library, retry, after-call Delete), allowed while frozen, or the after-call timeout, whose only caller checks FreezeGate AFTERCALL_TIMEOUT_DELETE first
 data/userdata/SidecarFolderIo.kt	File.delete	delete	the sidecar of a call the user deleted or renamed; local, not distribution
 integrations/adb/AdbConnectionManager.kt	File.delete	generateAndPersistIdentity	our own log, key, journal, download or cache file; no recording
 integrations/adb/AdbConnectionManager.kt	File.delete	generateAndPersistIdentity	our own log, key, journal, download or cache file; no recording
@@ -171,11 +172,9 @@ transcription/model/ModelTransferWorker.kt	File.delete	importModel	a model file,
 transcription/model/ModelTransferWorker.kt	File.delete	importUnderLock	a model file, a checkpoint or a cloud temp file; no recording
 transcription/model/ModelTransferWorker.kt	File.delete	importUnderLock	a model file, a checkpoint or a cloud temp file; no recording
 ui/viewmodels/HomeViewModel.kt	MergeService.merge	merge	the user's own Delete tap, which is allowed while frozen
-ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	deleteRecording	the user's own Delete tap, which is allowed while frozen
 ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	deleteRecordings	the user's own Delete tap, which is allowed while frozen
 ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	deleteUris	the user's own Delete tap, which is allowed while frozen
-ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	retryDelete	the user's own Delete tap, which is allowed while frozen
-ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	regrantDeleteFolder	the user's own Delete tap, which is allowed while frozen: the delete dialog's re-picked folder finishes the copies the user chose to delete
+ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	retryCopies	the user's own Delete tap (Retry or Choose folder in the delete dialog), which is allowed while frozen
 utils/AppLogger.kt	File.delete	clearLogs	our own log, key, journal, download or cache file; no recording
 utils/DebugLogFile.kt	File.delete	moveOldOnce	our own log, key, journal, download or cache file; no recording
 utils/SetupJournal.kt	File.delete	clear	our own log, key, journal, download or cache file; no recording

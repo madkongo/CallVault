@@ -145,6 +145,14 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             AppLogger.w(TAG, "The catalog could not be read; skipping retention this run")
             return Result.success()
         }
+        // #539 A3: what the trash holds is the trash's to empty, never retention's. A trashed Drive copy (or a phone copy marked in place)
+        // has no catalog row and would look "untracked"; a partial trash keeps a row for the Drive copy it could not take. An unreadable
+        // trash is UNKNOWN: this run deletes nothing.
+        val trash = com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(applicationContext) ?: run {
+            TrashStampGate.unknown(applicationContext, TrashStampGate.Reader.RETENTION)
+            return Result.success()
+        }
+        var keptTrashed = 0
         // Round 5 (H1): a call retention or the cap would remove, whose Drive copy has no strong evidence yet (a row from before it
         // existed, or downgraded), gets ONE proof now, bounded; the deletes below still need their same-run check.
         val onDemand = EvidenceOnDemand(applicationContext, stillThere, now)
@@ -157,7 +165,11 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         }
         // Only the sidecars of THIS run's deletion candidates are read (the rest come from the cache), so a night's reads follow the
         // candidates, not the library (round 2, H2). The cap may take any device copy, so with a cap every device call is a candidate.
-        val untracked = UntrackedRecordings.find(applicationContext)
+        val untracked = UntrackedRecordings.find(applicationContext).let { found ->
+            fun inTrash(item: RecordingItem) = trash.holdsDocument(item.uri) || trash.holdsName(item.displayName)
+            keptTrashed += found.device.count(::inTrash) + found.drive.count(::inTrash)
+            found.copy(device = found.device.filterNot(::inTrash), drive = found.drive.filterNot(::inTrash))
+        }
         fun base(name: String) = name.substringBeforeLast('.', name)
         val deviceCandidates = HashSet<String>().apply {
             catalogue.filter { it.localUri != null && (capBytes > 0L || RetentionPolicy.isExpired(it.lastModified, localCutoff)) }.forEach { add(base(it.displayName)) }
@@ -191,6 +203,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             // survives and the row keeps its transcript, while an import has no Drive copy by design.
             // The same delete would therefore destroy the only copy of something the user handed us.
             if (!RetentionPolicy.agesOut(entry.displayName)) continue
+            if (trash.holdsName(entry.displayName)) { keptTrashed++; continue }
             // Catalogued is not authored: the rescan lists other apps' audio too (review C10).
             if (!RetentionPolicy.isOursToSweep(entry, template, mergedNames)) {
                 keptForeign++
@@ -222,6 +235,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             }
         }
 
+        TrashStampGate.skipped(applicationContext, TrashStampGate.Reader.RETENTION, keptTrashed)
         if (stoppedEarly) {
             AppLogger.w(TAG, "Retention sweep was asked to stop; the rest is left for the next run (deletedLocal=$deletedLocal deletedDrive=$deletedDrive)")
             gap.timed { RecordingSidecars.deleteOrphanedFor(applicationContext, orphanedNames) }

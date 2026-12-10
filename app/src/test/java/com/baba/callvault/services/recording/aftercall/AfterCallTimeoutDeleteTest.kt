@@ -67,6 +67,8 @@ class AfterCallTimeoutDeleteTest {
 
     @Before
     fun setUp() = runBlocking {
+        // #539: these pin today's delete; the trash's own routes are AfterCallTrashTest's.
+        com.baba.callvault.data.trash.TrashDeleteRouter.seams = com.baba.callvault.data.trash.TrashDeleteRouter.Seams(settings = { com.baba.callvault.data.trash.RouteFakeSettings.OFF })
         workManagerRule.start(Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build())
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         prefs.setAfterCallMode(AfterCallMode.ASK)
@@ -81,6 +83,7 @@ class AfterCallTimeoutDeleteTest {
 
     @After
     fun tearDown() {
+        com.baba.callvault.data.trash.TrashDeleteRouter.seams = com.baba.callvault.data.trash.TrashDeleteRouter.Seams.APP
         AfterCallDecision.copyDeleter = realCopyDeleter
         AfterCallDecision.recordingDeleter = realByName
         AfterCallDecision.timeoutVerdict = realVerdict

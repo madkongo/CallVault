@@ -57,6 +57,8 @@ class AfterCallUnansweredWorkerTest {
 
     @Before
     fun setUp() = runBlocking {
+        // #539: these pin today's delete; the trash's own routes are AfterCallTrashTest's.
+        com.baba.callvault.data.trash.TrashDeleteRouter.seams = com.baba.callvault.data.trash.TrashDeleteRouter.Seams(settings = { com.baba.callvault.data.trash.RouteFakeSettings.OFF })
         // The delete asks the provider directly; one that answers "no such document" means gone (an unknown authority is UNKNOWN, kept).
         com.baba.callvault.data.recordings.TwoFoldersProvider.reset()
         org.robolectric.Robolectric.setupContentProvider(com.baba.callvault.data.recordings.TwoFoldersProvider::class.java, "test")
@@ -70,7 +72,10 @@ class AfterCallUnansweredWorkerTest {
     }
 
     @After
-    fun tearDown() = prefs.setAfterCallUnanswered(AfterCallUnanswered.KEEP)
+    fun tearDown() {
+        com.baba.callvault.data.trash.TrashDeleteRouter.seams = com.baba.callvault.data.trash.TrashDeleteRouter.Seams.APP
+        prefs.setAfterCallUnanswered(AfterCallUnanswered.KEEP)
+    }
 
     @Test
     fun `an untouched recording is deleted under delete after 24 hours once its question had its day`() = runBlocking {
