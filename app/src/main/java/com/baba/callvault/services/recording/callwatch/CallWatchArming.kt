@@ -176,7 +176,8 @@ object CallWatchSpares {
                     val pfd = ParcelFileDescriptor.open(File(d, "$id.$part"), ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE)
                     if (part == "journal") {
                         try {
-                            // Moves the fd's shared offset to the end (the stream does not own the fd, so it is not closed with it).
+                            // Moves the fd's shared offset to the end. The channel is not closed here (closing it could close the fd before
+                            // it is sent); the app closes its copy of every spare fd right after the arm (finally below), which is safe.
                             val end = File(d, "$id.$part").length()
                             java.io.FileOutputStream(pfd.fileDescriptor).channel.position(end)
                         } catch (e: java.io.IOException) {

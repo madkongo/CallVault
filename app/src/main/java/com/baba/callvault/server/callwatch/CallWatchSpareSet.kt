@@ -64,10 +64,13 @@ class CallWatchSpareSet(private val log: CallWatchLog) {
         s.known["host_pid"] = android.os.Process.myPid().toString()
         val text = "v=1;" + s.known.entries.joinToString(";") { "${it.key}=${it.value}" } + "\n"
         runCatching {
-            FileOutputStream(s.facts.fileDescriptor).channel.let { ch ->
-                ch.truncate(0)
-                ch.write(ByteBuffer.wrap(text.toByteArray()), 0)
-                ch.force(false)
+            // Through an owned dup closed here (OP12 2026-12-10: CloseGuard flagged a channel on the spare's own fd at every call end).
+            android.os.ParcelFileDescriptor.dup(s.facts.fileDescriptor).use { dup ->
+                FileOutputStream(dup.fileDescriptor).channel.use { ch ->
+                    ch.truncate(0)
+                    ch.write(ByteBuffer.wrap(text.toByteArray()), 0)
+                    ch.force(false)
+                }
             }
         }.onFailure { log.add("CW_FACTS write_failed=${it.javaClass.simpleName}") }
     }
@@ -139,7 +142,9 @@ class CallWatchSpareSet(private val log: CallWatchLog) {
      */
     @Synchronized
     fun resetJournal(s: Spare): Boolean = runCatching {
-        FileOutputStream(s.journal.fileDescriptor).channel.let { ch -> if (ch.size() > JOURNAL_PREAMBLE) ch.truncate(JOURNAL_PREAMBLE) }
+        android.os.ParcelFileDescriptor.dup(s.journal.fileDescriptor).use { dup ->
+            FileOutputStream(dup.fileDescriptor).channel.use { ch -> if (ch.size() > JOURNAL_PREAMBLE) ch.truncate(JOURNAL_PREAMBLE) }
+        }
     }.isSuccess
 
     @Synchronized fun listWire(): String = "v1;ids=" + all.values.joinToString(",") { "${it.id}:${it.state.name}" }
