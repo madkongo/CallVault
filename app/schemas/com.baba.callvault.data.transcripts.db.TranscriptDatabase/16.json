@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 16,
-    "identityHash": "460bdf7c32ccdfa1877797e6ffc884a9",
+    "identityHash": "0ecd7bdd132f232a9e52745947f69c45",
     "entities": [
       {
         "tableName": "transcripts",
@@ -763,7 +763,7 @@
       },
       {
         "tableName": "trash_entries",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `state` TEXT NOT NULL, `hidesName` INTEGER NOT NULL, `trashedAt` INTEGER NOT NULL, `keepDays` INTEGER NOT NULL, `localPlacement` TEXT NOT NULL, `origLocalUri` TEXT, `localParentUri` TEXT, `trashLocalUri` TEXT, `localSize` INTEGER, `localModified` INTEGER, `driveUri` TEXT, `driveSize` INTEGER, `driveModified` INTEGER, `sidecarUris` TEXT NOT NULL, `catalogJson` TEXT, `label` TEXT, `appKey` TEXT, `durationMs` INTEGER, `bytes` INTEGER NOT NULL, `lastTryAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `state` TEXT NOT NULL, `hidesName` INTEGER NOT NULL, `trashedAt` INTEGER NOT NULL, `keepDays` INTEGER NOT NULL, `localPlacement` TEXT NOT NULL, `origLocalUri` TEXT, `localParentUri` TEXT, `trashLocalUri` TEXT, `localSize` INTEGER, `localModified` INTEGER, `driveUri` TEXT, `driveSize` INTEGER, `driveModified` INTEGER, `sidecarUris` TEXT NOT NULL, `catalogJson` TEXT, `label` TEXT, `appKey` TEXT, `durationMs` INTEGER, `bytes` INTEGER NOT NULL, `lastTryAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`, `trashedAt`))",
         "fields": [
           {
             "fieldPath": "displayName",
@@ -890,13 +890,14 @@
           "autoGenerate": false,
           "columnNames": [
             "displayName",
-            "kind"
+            "kind",
+            "trashedAt"
           ]
         }
       },
       {
         "tableName": "trash_text",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `payload` TEXT NOT NULL, `trashedAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `payload` TEXT NOT NULL, `trashedAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`, `trashedAt`))",
         "fields": [
           {
             "fieldPath": "displayName",
@@ -927,14 +928,15 @@
           "autoGenerate": false,
           "columnNames": [
             "displayName",
-            "kind"
+            "kind",
+            "trashedAt"
           ]
         }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '460bdf7c32ccdfa1877797e6ffc884a9')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0ecd7bdd132f232a9e52745947f69c45')"
     ]
   }
 }

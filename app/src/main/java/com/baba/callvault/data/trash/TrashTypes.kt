@@ -30,8 +30,14 @@ enum class DeleteDefault(val key: String) {
     }
 }
 
-/** The key of one trash entry. */
-data class TrashKey(val displayName: String, val kind: TrashKind)
+/**
+ * The key of one trash entry. [trashedAt] is part of it: one name can hold several entries of one kind (a transcript trashed, made
+ * again and trashed again), and none may silently replace another (coordinator decision, 2026-12-10).
+ */
+data class TrashKey(val displayName: String, val kind: TrashKind, val trashedAt: Long)
+
+/** This entry's [TrashKey]. */
+fun com.baba.callvault.data.transcripts.db.TrashEntry.key(): TrashKey = TrashKey(displayName, kind, trashedAt)
 
 /**
  * The two trash settings. Implemented by part C ([PreferencesTrashSettings]); every other part reads them through this interface

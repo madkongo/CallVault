@@ -60,7 +60,7 @@ class RoomTrashStore(private val db: TranscriptDatabase) : TrashStore {
 
     override suspend fun put(entry: TrashEntry) = dao.put(entry)
 
-    override suspend fun find(key: TrashKey): TrashEntry? = dao.find(key.displayName, key.kind)
+    override suspend fun find(key: TrashKey): TrashEntry? = dao.find(key.displayName, key.kind, key.trashedAt)
 
     override suspend fun entriesFor(displayName: String): List<TrashEntry> = dao.entriesFor(displayName)
 
@@ -75,11 +75,11 @@ class RoomTrashStore(private val db: TranscriptDatabase) : TrashStore {
     override suspend fun oldestWithPhoneCopy(): List<TrashEntry> = dao.oldestWithPhoneCopy()
 
     override suspend fun setState(key: TrashKey, state: TrashState, now: Long): Boolean =
-        dao.setState(key.displayName, key.kind, state, now) > 0
+        dao.setState(key.displayName, key.kind, key.trashedAt, state, now) > 0
 
     override suspend fun remove(key: TrashKey): Boolean = db.withTransaction {
-        if (key.kind != TrashKind.RECORDING) dao.removeText(key.displayName, key.kind)
-        dao.remove(key.displayName, key.kind) > 0
+        if (key.kind != TrashKind.RECORDING) dao.removeText(key.displayName, key.kind, key.trashedAt)
+        dao.remove(key.displayName, key.kind, key.trashedAt) > 0
     }
 
     override suspend fun totals(): TrashTotals = dao.totals()

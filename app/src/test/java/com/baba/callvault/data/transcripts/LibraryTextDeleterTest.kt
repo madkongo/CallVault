@@ -259,6 +259,43 @@ class LibraryTextDeleterTest {
     }
 
     @Test
+    fun `#539 T1 - a TRASH delete clears the md like any delete, and a restore writes the words back into it`() = runBlocking {
+        val settings = LibraryTextDeleter.trashSettings
+        val enqueue = com.baba.callvault.data.trash.TextTrash.enqueueWorker
+        LibraryTextDeleter.trashSettings = { fixedKeep(30) }
+        com.baba.callvault.data.trash.TextTrash.enqueueWorker = { calls += "restore-enqueue" }
+        try {
+            transcript("a.ogg")
+            files.put(rec, "a.md", "hello there")
+            val seq = LibraryTextDeleter.delete(context, listOf("a.ogg"), LibraryRowActions.Page.Transcripts, com.baba.callvault.data.trash.DeleteChoice.TRASH)
+            val result = withTimeout(10_000) { LibraryTextDeleter.results.first { q -> q.any { it.seq == seq } } }.first { it.seq == seq }
+            assertEquals(listOf("a.ogg"), result.deleted)
+            assertEquals(ListenableWorker.Result.success(), runWorker())
+            assertNull("the trashed words left the .md", files.textOf(rec, "a.md"))
+
+            val key = db.trashDao().entriesOf("a.ogg", com.baba.callvault.data.transcripts.db.TrashKind.TRANSCRIPT).single().let {
+                com.baba.callvault.data.trash.TrashKey(it.displayName, it.kind, it.trashedAt)
+            }
+            assertEquals(com.baba.callvault.data.trash.RestoreResult.Restored(), com.baba.callvault.data.trash.TextTrash.restore(context, key))
+            assertTrue(calls.contains("restore-enqueue"))
+            assertEquals(ListenableWorker.Result.success(), runWorker())
+
+            assertTrue("the .md has the words again", files.textOf(rec, "a.md").orEmpty().contains("hello there"))
+            assertNull(marks.dirty("a.ogg"))
+        } finally {
+            LibraryTextDeleter.trashSettings = settings
+            com.baba.callvault.data.trash.TextTrash.enqueueWorker = enqueue
+        }
+    }
+
+    private fun fixedKeep(days: Int) = object : com.baba.callvault.data.trash.TrashSettings {
+        override fun keepDays(): Int = days
+        override fun setKeepDays(days: Int) = Unit
+        override fun deleteDefault() = com.baba.callvault.data.trash.DeleteDefault.ASK
+        override fun setDeleteDefault(value: com.baba.callvault.data.trash.DeleteDefault) = Unit
+    }
+
+    @Test
     fun `after a summary delete the worker rewrites the file with the transcript only (WROTE)`() = runBlocking {
         transcript("a.ogg"); summary("a.ogg")
         files.put(rec, "a.md", "hello there\nChasing invoice 4021")

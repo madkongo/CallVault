@@ -183,6 +183,7 @@ abstract class TextDeleteDao {
      */
     open suspend fun rekeyMarks(from: String, to: String) {
         if (from == to) return
+        rekeyTextTrash(from, to)
         val moving = dirty(from)
         if (moving != null) {
             val there = dirty(to)
@@ -207,5 +208,64 @@ abstract class TextDeleteDao {
             if (toId != null) dropStamp(to, kind)
             moveStamp(from, to, kind)
         }
+    }
+
+    // --- the text trash (#539 part D): a rename carries trashed transcripts and summaries with the rest of the name's text ---
+
+    @Query("SELECT * FROM trash_entries WHERE displayName = :displayName AND kind != 'recording'")
+    protected abstract suspend fun textTrashEntries(displayName: String): List<TrashEntry>
+
+    @Query("SELECT * FROM trash_text WHERE displayName = :displayName")
+    protected abstract suspend fun textTrashPayloads(displayName: String): List<TrashTextEntry>
+
+    @Query("SELECT COUNT(*) FROM trash_entries WHERE displayName = :displayName AND kind = :kind AND trashedAt = :trashedAt")
+    protected abstract suspend fun trashEntryCount(displayName: String, kind: TrashKind, trashedAt: Long): Int
+
+    @Query("SELECT COUNT(*) FROM trash_text WHERE displayName = :displayName AND kind = :kind AND trashedAt = :trashedAt")
+    protected abstract suspend fun trashPayloadCount(displayName: String, kind: TrashKind, trashedAt: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    protected abstract suspend fun insertTrashEntry(entry: TrashEntry)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    protected abstract suspend fun insertTrashPayload(entry: TrashTextEntry)
+
+    @Query("DELETE FROM trash_entries WHERE displayName = :displayName AND kind != 'recording'")
+    protected abstract suspend fun dropTextTrashEntries(displayName: String)
+
+    @Query("DELETE FROM trash_text WHERE displayName = :displayName")
+    protected abstract suspend fun dropTextTrashPayloads(displayName: String)
+
+    /**
+     * Moves [from]'s TRANSCRIPT and SUMMARY trash entries and their payloads to [to] (a RECORDING entry is a trashed FILE of an
+     * earlier recording of that name and stays). Nothing is replaced: an entry whose key is taken under [to] moves to the next free
+     * millisecond, and its payload with it, so the pair stays together. A clash past the bound throws: the rename rolls back.
+     */
+    private suspend fun rekeyTextTrash(from: String, to: String) {
+        val entries = textTrashEntries(from)
+        val payloads = textTrashPayloads(from)
+        if (entries.isEmpty() && payloads.isEmpty()) return
+        val moved = HashMap<Pair<TrashKind, Long>, Long>()
+        for (e in entries) {
+            val at = freeSlot(e.trashedAt) { trashEntryCount(to, e.kind, it) > 0 || trashPayloadCount(to, e.kind, it) > 0 }
+            moved[e.kind to e.trashedAt] = at
+            insertTrashEntry(e.copy(displayName = to, trashedAt = at))
+        }
+        for (p in payloads) {
+            val at = moved[p.kind to p.trashedAt] ?: freeSlot(p.trashedAt) { trashPayloadCount(to, p.kind, it) > 0 }
+            insertTrashPayload(p.copy(displayName = to, trashedAt = at))
+        }
+        dropTextTrashEntries(from)
+        dropTextTrashPayloads(from)
+    }
+
+    /** The first millisecond at or after [wanted] that [taken] says is free; bounded, a throw past the bound rolls back. */
+    private suspend fun freeSlot(wanted: Long, taken: suspend (Long) -> Boolean): Long {
+        for (at in wanted until wanted + TRASH_SLOT_TRIES) if (!taken(at)) return at
+        throw IllegalStateException("no free trash key")
+    }
+
+    private companion object {
+        const val TRASH_SLOT_TRIES = 1_000L
     }
 }
