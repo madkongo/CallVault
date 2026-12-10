@@ -20,6 +20,7 @@ enum class TrashRouteLines(override val text: String) : LogTemplate {
     READER_SKIPPED("{}: {} trashed item(s) left alone"),
     UPLOAD_ADDED_TO_TRASH("an upload landed for a call in the trash; its Drive copy was added to the trash entry, not to the library"),
     UPLOAD_EXTRA_DRIVE_COPY("an upload landed for a call in the trash that already holds a Drive copy; the new document was left untracked"),
+    UPLOAD_NOT_ATTACHED("an upload landed for a name in the trash that no settled entry of it matches; the new document was left untracked"),
     UPLOADS_CANCELLED("{} queued upload(s) of calls moved to the trash were cancelled"),
     ;
     override val area get() = "TRASHROUTE"

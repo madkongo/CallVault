@@ -148,7 +148,7 @@ class AfterCallUnansweredWorkerTest {
         AfterCallDecisions.setDeleteRequested(context, name, true)
         val realDeleter = AfterCallDecision.recordingDeleter
         val realExists = AfterCallDecision.fileStillExists
-        AfterCallDecision.recordingDeleter = { _, _, _ -> false }
+        AfterCallDecision.recordingDeleter = { _, _, _ -> com.baba.callvault.data.trash.TrashDeleteRouter.Explicit(false) }
         AfterCallDecision.fileStillExists = { _, _ -> true }
         try {
             val deleteResult = TestListenableWorkerBuilder<AfterCallDeleteWorker>(context)

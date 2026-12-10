@@ -14,7 +14,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.baba.callvault.data.transcripts.db.TrashKind
+import com.baba.callvault.data.trash.TrashKey
 import com.baba.callvault.utils.AppLogger
+import kotlinx.coroutines.runBlocking
 
 /**
  * Keep / Delete / Undo on the after-call notification. Not exported: only our own notification can send it.
@@ -33,7 +36,7 @@ class AfterCallDecisionReceiver : BroadcastReceiver() {
         // Off the main thread: every answer commits to the store, and Undo reads the duration.
         Thread {
             try {
-                applyAction(app, action, name)
+                applyAction(app, action, name, trashKeysOf(intent, name), intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1).takeIf { it >= 0 })
             } catch (e: Exception) {
                 AppLogger.e(TAG, "The after-call answer could not be applied", e)
             } finally {
@@ -49,8 +52,10 @@ class AfterCallDecisionReceiver : BroadcastReceiver() {
          * The question stays in place, so the same button works once the phone is unlocked. Keep and Undo are
          * not destructive and are never refused.
          */
-        internal fun applyAction(context: Context, action: String, name: String) =
-            applyAction(context, action, name, isLocked = { isDeviceLocked(context) }, sleep = Thread::sleep)
+        internal fun applyAction(
+            context: Context, action: String, name: String,
+            trashKeys: List<TrashKey> = emptyList(), notificationId: Int? = null,
+        ) = applyAction(context, action, name, isLocked = { isDeviceLocked(context) }, sleep = Thread::sleep, trashKeys = trashKeys, notificationId = notificationId)
 
         private fun isDeviceLocked(context: Context): Boolean =
             runCatching { context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked }.getOrNull() == true
@@ -67,6 +72,8 @@ class AfterCallDecisionReceiver : BroadcastReceiver() {
             name: String,
             isLocked: () -> Boolean,
             sleep: (Long) -> Unit,
+            trashKeys: List<TrashKey> = emptyList(),
+            notificationId: Int? = null,
         ) {
             when (action) {
                 ACTION_KEEP -> AfterCallDecision.keepAndTell(context, name)
@@ -79,6 +86,8 @@ class AfterCallDecisionReceiver : BroadcastReceiver() {
                     AfterCallDecision.delete(context, name)
                 }
                 ACTION_UNDO -> AfterCallDecision.undoAndTell(context, name)
+                // Not refused while locked either: a restore is not destructive.
+                ACTION_UNDO_TRASH -> runBlocking { AfterCallDecision.undoTrashAndTell(context, name, trashKeys, notificationId) }
                 ACTION_DISMISSED -> AfterCallDecision.dismissed(context, name)
                 else -> AppLogger.w(TAG, "Unknown after-call action ignored")
             }
@@ -91,6 +100,30 @@ class AfterCallDecisionReceiver : BroadcastReceiver() {
         const val ACTION_DELETE = "com.baba.callvault.action.AFTER_CALL_DELETE"
         const val ACTION_UNDO = "com.baba.callvault.action.AFTER_CALL_UNDO"
         const val ACTION_DISMISSED = "com.baba.callvault.action.AFTER_CALL_DISMISSED"
+        const val ACTION_UNDO_TRASH = "com.baba.callvault.action.AFTER_CALL_UNDO_TRASH"
+        private const val EXTRA_TRASH_KEYS = "com.baba.callvault.extra.TRASH_KEYS"
+        private const val EXTRA_NOTIFICATION_ID = "com.baba.callvault.extra.NOTIFICATION_ID"
+
+        /** The "Moved to trash" Undo: the name rides in the data URI, each key as "kind:trashedAt" (#539 U8). */
+        fun undoTrashIntent(context: Context, displayName: String, notificationId: Int, keys: List<TrashKey>): PendingIntent =
+            PendingIntent.getBroadcast(
+                context,
+                notificationId,
+                Intent(context, AfterCallDecisionReceiver::class.java)
+                    .setAction(ACTION_UNDO_TRASH)
+                    .setData(dataUriFor(displayName))
+                    .putStringArrayListExtra(EXTRA_TRASH_KEYS, ArrayList(keys.filter { it.displayName == displayName }.map { "${it.kind.name}:${it.trashedAt}" }))
+                    .putExtra(EXTRA_NOTIFICATION_ID, notificationId),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+
+        /** The keys an Undo intent carries; one that does not parse is dropped (and then counts as not restored). */
+        internal fun trashKeysOf(intent: Intent, name: String): List<TrashKey> =
+            intent.getStringArrayListExtra(EXTRA_TRASH_KEYS).orEmpty().mapNotNull { text ->
+                val kind = runCatching { TrashKind.valueOf(text.substringBefore(':')) }.getOrNull()
+                val at = text.substringAfter(':', "").toLongOrNull()
+                if (kind == null || at == null) null else TrashKey(name, kind, at)
+            }
 
         /** The recording's identity on an Intent: an opaque URI, so the name survives any character in it. */
         fun dataUriFor(displayName: String): Uri = Uri.fromParts(DATA_SCHEME, displayName, null)

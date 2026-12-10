@@ -16,6 +16,7 @@ import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -213,7 +214,7 @@ class TrashDeleteRouterTest {
     fun `the after-call Delete trashes under Ask and Always trash, with no second question`() = runBlocking {
         for (d in listOf(DeleteDefault.ASK, DeleteDefault.TRASH)) {
             settings = RouteFakeSettings(default = d)
-            assertTrue(TrashDeleteRouter.afterCallExplicit(context, item) { true })
+            assertTrue(TrashDeleteRouter.afterCallExplicit(context, item) { true }.gone)
         }
         assertEquals(2, trash.trashCalls.size)
         assertTrue(byNameDeletes.isEmpty())
@@ -246,7 +247,7 @@ class TrashDeleteRouterTest {
 
     @Test
     fun `an answer that changed while the trash waited trashes nothing and reports false`() = runBlocking {
-        assertFalse(TrashDeleteRouter.afterCallExplicit(context, item) { false })
+        assertFalse(TrashDeleteRouter.afterCallExplicit(context, item) { false }.gone)
         assertTrue(trash.trashCalls.isEmpty())
     }
 
@@ -282,5 +283,59 @@ class TrashDeleteRouterTest {
         TrashDeleteRouter.afterCallTimeout(context, name, listOf(phone, drive), hidesName = true) { true }
 
         assertEquals(listOf(listOf(phone) to true), copyDeletes)
+    }
+
+    // ---- review fixes (H1, M3, M8)
+
+    @Test
+    fun `every routed act runs off the main thread and to its end even when its caller is cancelled (H1)`() = runBlocking {
+        val threads = ArrayList<Boolean>()
+        trash.answer = { names ->
+            threads += android.os.Looper.myLooper() == android.os.Looper.getMainLooper()
+            TrashOutcome(names, emptyList(), emptyList(), failed = false)
+        }
+        TrashDeleteRouter.deleteWhole(context, listOf(item), DeleteChoice.TRASH)
+        TrashDeleteRouter.retry(context, listOf(phone), DeleteChoice.TRASH)
+        TrashDeleteRouter.afterCallExplicit(context, item) { true }
+        assertEquals("a trash ran on the main thread", listOf(false, false, false), threads)
+
+        // A caller that goes away mid-trash (the screen closed) does not stop the steps after the trash.
+        withdrawn.clear()
+        val started = java.util.concurrent.CountDownLatch(1)
+        trash.answer = { names -> started.countDown(); Thread.sleep(300); TrashOutcome(names, emptyList(), emptyList(), failed = false) }
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            TrashDeleteRouter.deleteWhole(context, listOf(item), DeleteChoice.TRASH)
+        }
+        started.await()
+        job.cancel()
+        job.join()
+        Thread.sleep(500)
+        assertEquals("a cancelled caller skipped the held-question withdraw", listOf<Collection<String>>(listOf(name)), withdrawn.map { it.toList() })
+    }
+
+    @Test
+    fun `a surviving copy with no remembered choice goes to the trash unless the trash is off (M3)`() {
+        settings = RouteFakeSettings(default = DeleteDefault.ASK)
+        assertEquals(DeleteChoice.TRASH, TrashDeleteRouter.unknownRetryChoice(context))
+        seamsWith { throw IllegalStateException("prefs gone") }
+        assertEquals(DeleteChoice.TRASH, TrashDeleteRouter.unknownRetryChoice(context))
+        seamsWith { RouteFakeSettings.OFF }
+        assertEquals(DeleteChoice.PERMANENT, TrashDeleteRouter.unknownRetryChoice(context))
+    }
+
+    @Test
+    fun `settings that throw an Error read as unreadable and trash, never crash (M8)`() = runBlocking {
+        seamsWith { throw NotImplementedError("stub") }
+        TrashDeleteRouter.afterCallExplicit(context, item) { true }
+        assertEquals(1, trash.trashCalls.size)
+        assertTrue(byNameDeletes.isEmpty())
+    }
+
+    private fun seamsWith(read: (Context) -> TrashSettings) {
+        TrashDeleteRouter.seams = TrashDeleteRouter.Seams(
+            settings = read, trash = { trash },
+            deleteByName = { _, it, _ -> byNameDeletes += it.displayName; true },
+            cancelCopy = { _, _ -> false }, withdrawHeld = { _, _ -> 0 }, recordingKeys = { _, n -> trash.keysOf(n) },
+        )
     }
 }

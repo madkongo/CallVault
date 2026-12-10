@@ -94,7 +94,7 @@ class SeedAndReconcileTrashTest {
         val plan = RecordingsRepository.seedPlan(context)
 
         assertTrue(plan.rows.isEmpty())
-        assertTrue(plan.unknownParts.isNotEmpty())
+        assertEquals(listOf(com.baba.callvault.data.recordings.SeedPlan.TRASH_UNREADABLE), plan.unknownParts)
     }
 
     // ---- the sidecar reconcile
@@ -121,5 +121,58 @@ class SeedAndReconcileTrashTest {
 
         assertEquals(0, io.reads)
         assertEquals(2, report.deferred)
+    }
+
+    // ---- round 2: the seed re-checks the trash right before each write
+
+    private fun row(name: String) = com.baba.callvault.data.recordings.db.RecordingEntry(
+        name, localUri = "$device/document/$name", localSizeBytes = 10L, lastModified = 1L,
+        origin = com.baba.callvault.data.recordings.db.RecordingOrigin.FOUND,
+    )
+
+    @Test
+    fun `a seed batch leaves out a call trashed after the plan was made`() = runBlocking {
+        mockkObject(TrashedKeys)
+        coEvery { TrashedKeys.snapshotOrNull(any()) } returns TrashedKeys.Snapshot(setOf(trashed), emptySet())
+
+        val written = RecordingsRepository.seedBatchUnlessTrashed(context, listOf(row(trashed), row(kept)))
+
+        assertEquals(listOf(kept), written)
+        assertEquals(null, com.baba.callvault.data.recordings.db.RecordingDatabase.get(context).recordingDao().findByName(trashed))
+    }
+
+    @Test
+    fun `a seed batch with the trash unreadable writes nothing`() = runBlocking {
+        mockkObject(TrashedKeys)
+        coEvery { TrashedKeys.snapshotOrNull(any()) } returns null
+
+        assertEquals(null, RecordingsRepository.seedBatchUnlessTrashed(context, listOf(row(kept))))
+        assertEquals(null, com.baba.callvault.data.recordings.db.RecordingDatabase.get(context).recordingDao().findByName(kept))
+    }
+
+    // ---- review M9: an unreadable trash must not use up the seed's tries
+
+    @Test
+    fun `an unreadable trash waits without a counted try, so it never ends the seed`() = runBlocking {
+        val db = com.baba.callvault.data.recordings.db.RecordingDatabase.get(context)
+        val meta = db.catalogMetaDao()
+        try {
+            meta.put(com.baba.callvault.data.recordings.db.CatalogMetaEntry(com.baba.callvault.data.recordings.CatalogSeed.KEY, "STARTED", 1L))
+            meta.put(com.baba.callvault.data.recordings.db.CatalogMetaEntry(com.baba.callvault.data.recordings.CatalogSeed.KEY_TRIES, "4", 1L))
+            mockkObject(TrashedKeys)
+            coEvery { TrashedKeys.snapshotOrNull(any()) } returns null
+            fun run(plan: com.baba.callvault.data.recordings.SeedPlan) =
+                com.baba.callvault.data.recordings.CatalogSeedRun(context, plan = { plan }, inCall = { false }, check = {})
+
+            // The plan read an unreadable trash; then a plan that was fine but whose batch met an unreadable trash.
+            val unreadable = com.baba.callvault.data.recordings.SeedPlan(emptyList(), listOf(com.baba.callvault.data.recordings.SeedPlan.TRASH_UNREADABLE))
+            assertEquals(com.baba.callvault.data.recordings.CatalogSeedRun.Outcome.RETRY, run(unreadable).run(attempt = 4))
+            assertEquals(com.baba.callvault.data.recordings.CatalogSeedRun.Outcome.RETRY, run(com.baba.callvault.data.recordings.SeedPlan(listOf(row(kept)), emptyList())).run(attempt = 4))
+            assertEquals("a try was counted", "4", meta.value(com.baba.callvault.data.recordings.CatalogSeed.KEY_TRIES))
+        } finally {
+            listOf(com.baba.callvault.data.recordings.CatalogSeed.KEY, com.baba.callvault.data.recordings.CatalogSeed.KEY_ATTEMPTED,
+                com.baba.callvault.data.recordings.CatalogSeed.KEY_GAVE_UP, com.baba.callvault.data.recordings.CatalogSeed.KEY_TRIES).forEach { meta.delete(it) }
+            com.baba.callvault.data.recordings.CatalogSeed.resetForTest()
+        }
     }
 }

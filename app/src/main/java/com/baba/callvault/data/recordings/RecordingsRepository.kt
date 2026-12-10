@@ -442,10 +442,10 @@ object RecordingsRepository {
     /** [seedPlan] for the current settings: one query per folder; the Drive part only on a validated network. */
     internal suspend fun seedPlan(context: Context): SeedPlan {
         val prefs = AppPreferences(context)
-        // An unreadable trash is UNKNOWN: nothing is seeded this run (both parts unknown, so the seed stays STARTED and tries again).
+        // An unreadable trash is UNKNOWN: nothing is seeded this run, and the seed waits without a counted try (review M9).
         val trash = com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(context) ?: run {
             com.baba.callvault.system.storage.TrashStampGate.unknown(context, com.baba.callvault.system.storage.TrashStampGate.Reader.SEED)
-            return SeedPlan(emptyList(), listOf(PART_DEVICE, PART_DRIVE))
+            return SeedPlan(emptyList(), listOf(SeedPlan.TRASH_UNREADABLE))
         }
         return seedPlan(
             target = prefs.getStorageTarget(),
@@ -456,6 +456,23 @@ object RecordingsRepository {
             trash = trash,
         )
     }
+
+    /**
+     * #539: writes one seed batch, re-checking the trash under the delete lock right before the write (the plan's snapshot is from
+     * the walk's start): a call trashed meanwhile, by name or by a document the trash holds, is left out. Null when the trash cannot
+     * be read: nothing is written (unknown means keep out), and the seed tries again.
+     */
+    internal suspend fun seedBatchUnlessTrashed(context: Context, batch: List<RecordingEntry>): List<String>? =
+        RecordingDeleter.withDeleteLock {
+            val trash = com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(context) ?: run {
+                com.baba.callvault.system.storage.TrashStampGate.unknown(context, com.baba.callvault.system.storage.TrashStampGate.Reader.SEED)
+                return@withDeleteLock null
+            }
+            fun held(uri: String?) = uri != null && trash.holdsDocument(Uri.parse(uri))
+            val (kept, left) = batch.partition { !trash.holdsName(it.displayName) && !held(it.localUri) && !held(it.driveUri) }
+            com.baba.callvault.system.storage.TrashStampGate.skipped(context, com.baba.callvault.system.storage.TrashStampGate.Reader.SEED, left.size)
+            RecordingCatalog.seedBatch(context, kept)
+        }
 
     private const val PART_DEVICE = "device"
     private const val PART_DRIVE = "drive"

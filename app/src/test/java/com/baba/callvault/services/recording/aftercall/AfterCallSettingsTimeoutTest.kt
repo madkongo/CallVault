@@ -21,6 +21,7 @@ import androidx.work.testing.SynchronousExecutor
 import android.util.Log
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.AppPreferences.AfterCallUnanswered
+import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -38,6 +39,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class AfterCallSettingsTimeoutTest {
 
+    @get:Rule val isolatedDb = IsolatedDbRule()
     @get:Rule val workManagerRule = IsolatedWorkManagerRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()

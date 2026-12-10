@@ -89,12 +89,12 @@ class SyncSweepTrashTest {
     }
 
     /** Lists an empty Drive folder and records every copy request; each copy "fails", so nothing is stamped. */
-    private class FakeCopier : DriveCopier {
+    private class FakeCopier(private val drive: DriveCopyProtocol.Listing = DriveCopyProtocol.Listing(emptyList(), emptyList(), emptyList())) : DriveCopier {
         val copies = ArrayList<String>()
         override val where = "fake copier"
         override suspend fun call(what: Int, data: Bundle, timeoutMs: Long): DriveCopyClient.Outcome =
             if (what == DriveCopyProtocol.MSG_LIST) {
-                DriveCopyClient.Outcome.Reply(DriveCopyProtocol.listReply(DriveCopyProtocol.Listing(emptyList(), emptyList(), emptyList())))
+                DriveCopyClient.Outcome.Reply(DriveCopyProtocol.listReply(drive))
             } else {
                 val r = DriveCopyProtocol.readCopyRequest(data)!!
                 copies += r.name
@@ -105,7 +105,7 @@ class SyncSweepTrashTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val tree = "content://$SOURCE/tree/root".toUri()
-    private val copier = FakeCopier()
+    private var copier = FakeCopier()
 
     private fun entry(name: String) = TrashEntry(
         displayName = name, kind = TrashKind.RECORDING, state = TrashState.MOVING, hidesName = true, trashedAt = 1L, keepDays = 30,
@@ -154,13 +154,48 @@ class SyncSweepTrashTest {
     }
 
     @Test
-    fun `an unreadable trash uploads nothing this run`() {
+    fun `an unreadable trash still uploads every call (backups never stop) but stamps nothing (review M5)`() = runBlocking {
         mockkObject(TrashedKeys)
         coEvery { TrashedKeys.snapshotOrNull(any()) } returns null
 
         sweep()
 
-        assertEquals(emptyList<String>(), copier.copies)
+        assertEquals(setOf(KEPT, TRASHED), copier.copies.filter { it.endsWith(".m4a") }.toSet())
+        assertEquals("a stamp ran while the trash could not be read", null, RecordingCatalog.all(context).singleOrNull { it.displayName == KEPT }?.driveUri)
+    }
+
+    @Test
+    fun `a call trashed after the sweep started is not stamped as in Drive, the re-check right before the stamp sees it`() = runBlocking {
+        val inDrive = "content://com.google.android.apps.docs.storage/document/kept".toUri()
+        copier = FakeCopier(DriveCopyProtocol.Listing(listOf(KEPT), listOf(inDrive), listOf(40_000L)))
+        mockkObject(TrashedKeys)
+        coEvery { TrashedKeys.snapshotOrNull(any()) } returnsMany listOf(TrashedKeys.Snapshot.EMPTY, TrashedKeys.Snapshot(setOf(KEPT), emptySet()))
+
+        sweep()
+
+        assertEquals(null, RecordingCatalog.all(context).single { it.displayName == KEPT }.driveUri)
+    }
+
+    @Test
+    fun `a trash unreadable right before the already-in-Drive stamp stamps nothing`() = runBlocking {
+        val inDrive = "content://com.google.android.apps.docs.storage/document/kept".toUri()
+        copier = FakeCopier(DriveCopyProtocol.Listing(listOf(KEPT), listOf(inDrive), listOf(40_000L)))
+        mockkObject(TrashedKeys)
+        coEvery { TrashedKeys.snapshotOrNull(any()) } returnsMany listOf(TrashedKeys.Snapshot.EMPTY, null)
+
+        sweep()
+
+        assertEquals(null, RecordingCatalog.all(context).single { it.displayName == KEPT }.driveUri)
+    }
+
+    @Test
+    fun `with nothing in the trash the already-in-Drive copy is stamped, as before`() = runBlocking {
+        val inDrive = "content://com.google.android.apps.docs.storage/document/kept".toUri()
+        copier = FakeCopier(DriveCopyProtocol.Listing(listOf(KEPT), listOf(inDrive), listOf(40_000L)))
+
+        sweep()
+
+        assertEquals(inDrive.toString(), RecordingCatalog.all(context).single { it.displayName == KEPT }.driveUri)
     }
 
     companion object {

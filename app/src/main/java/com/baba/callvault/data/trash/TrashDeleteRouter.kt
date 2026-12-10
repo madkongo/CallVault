@@ -69,21 +69,29 @@ object TrashDeleteRouter {
     fun mustAsk(settings: TrashSettings): Boolean = settings.isTrashOn && settings.deleteDefault() == DeleteDefault.ASK
 
     /** U1, U2, U3: whole recordings by name. */
-    suspend fun deleteWhole(context: Context, items: List<RecordingItem>, choice: DeleteChoice, stillWanted: (() -> Boolean)? = null): Routed {
+    suspend fun deleteWhole(context: Context, items: List<RecordingItem>, choice: DeleteChoice, stillWanted: (() -> Boolean)? = null): Routed = offMain {
         logRouted(context, Path.LIBRARY, choice, items.size)
-        if (choice == DeleteChoice.PERMANENT) return Routed.Deleted(seams.deleteWhole(context, items, stillWanted))
-        if (items.isEmpty()) return Routed.Trashed(TrashOutcome.NOTHING)
+        if (choice == DeleteChoice.PERMANENT) return@offMain Routed.Deleted(seams.deleteWhole(context, items, stillWanted))
+        if (items.isEmpty()) return@offMain Routed.Trashed(TrashOutcome.NOTHING)
         val names = items.map { it.displayName }.distinct()
         val (outcome, created) = keepingNewKeys(context, names) { trashSafely(context) { it.trash(items, stillWanted) } }
         afterTrash(context, Path.LIBRARY, outcome)
         withdrawHeld(context, outcome.trashed)
-        return Routed.Trashed(outcome, created)
+        return@offMain Routed.Trashed(outcome, created)
     }
 
+    /**
+     * Every routed act runs off the main thread and to its end (review H1): the trash, its journal lines, the queued-upload cancels
+     * (blocking WorkManager reads) and the held-question withdraw, as the old delete did inside RecordingDeleter (#258). Leaving the
+     * screen must not stop the steps after the trash.
+     */
+    private suspend fun <T> offMain(block: suspend () -> T): T =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) { block() }
+
     /** U6: retry of the survivors, with the same choice the first tap made. */
-    suspend fun retry(context: Context, survivors: List<Uri>, choice: DeleteChoice): Routed {
+    suspend fun retry(context: Context, survivors: List<Uri>, choice: DeleteChoice): Routed = offMain {
         logRouted(context, Path.RETRY, choice, survivors.size)
-        if (choice == DeleteChoice.PERMANENT) return Routed.Deleted(seams.deleteCopies(context, survivors, true, null))
+        if (choice == DeleteChoice.PERMANENT) return@offMain Routed.Deleted(seams.deleteCopies(context, survivors, true, null))
         // Only the copies that survived, each under its own name (never the whole name again: checklist 2, the narrow scope).
         val byName = LinkedHashMap<String, MutableList<Uri>>()
         val unnamed = ArrayList<Uri>()
@@ -98,17 +106,24 @@ object TrashDeleteRouter {
             merged
         }
         afterTrash(context, Path.RETRY, outcome)
-        return Routed.Trashed(outcome, created)
+        return@offMain Routed.Trashed(outcome, created)
     }
 
-    /** U8: the after-call Delete answer. ASK and TRASH settings trash; PERMANENT deletes as today. True when something went. */
-    suspend fun afterCallExplicit(context: Context, item: RecordingItem, stillWanted: () -> Boolean): Boolean {
+    /**
+     * U8's result: whether the recording went ([gone]) and, when it went to the trash, the exact entries that act created
+     * ([trashed]: their keys carry trashedAt), which the notification's Undo restores and nothing else. Empty after a permanent delete,
+     * or when the entries could not be read back (the Undo then restores nothing and says so).
+     */
+    data class Explicit(val gone: Boolean, val trashed: List<TrashKey> = emptyList())
+
+    /** U8: the after-call Delete answer. ASK and TRASH settings trash; PERMANENT deletes as today. */
+    suspend fun afterCallExplicit(context: Context, item: RecordingItem, stillWanted: () -> Boolean): Explicit = offMain {
         val choice = afterCallChoice(context)
         logRouted(context, Path.AFTER_CALL, choice, 1)
-        if (choice == DeleteChoice.PERMANENT) return seams.deleteByName(context, item, stillWanted)
-        val outcome = trashSafely(context) { it.trash(listOf(item), stillWanted) }
+        if (choice == DeleteChoice.PERMANENT) return@offMain Explicit(seams.deleteByName(context, item, stillWanted))
+        val (outcome, created) = keepingNewKeys(context, listOf(item.displayName)) { trashSafely(context) { it.trash(listOf(item), stillWanted) } }
         afterTrash(context, Path.AFTER_CALL, outcome)
-        return item.displayName in outcome.trashed
+        return@offMain Explicit(item.displayName in outcome.trashed, created)
     }
 
     /**
@@ -117,14 +132,14 @@ object TrashDeleteRouter {
      * trash off: today's per-URI deletes (the phone copy first with its pending record, a Drive copy only once the phone copy is gone
      * and with none, as AfterCallDecision's own timeout path does).
      */
-    suspend fun afterCallTimeout(context: Context, displayName: String, uris: List<Uri>, hidesName: Boolean, stillWanted: () -> Boolean): Routed {
+    suspend fun afterCallTimeout(context: Context, displayName: String, uris: List<Uri>, hidesName: Boolean, stillWanted: () -> Boolean): Routed = offMain {
         val toTrash = timeoutGoesToTrash(context)
         logRouted(context, Path.TIMEOUT, if (toTrash) DeleteChoice.TRASH else DeleteChoice.PERMANENT, 1)
-        if (!toTrash) return Routed.Deleted(timeoutDeletes(context, uris, stillWanted))
+        if (!toTrash) return@offMain Routed.Deleted(timeoutDeletes(context, uris, stillWanted))
         record(context, SafeLine.of(TrashRouteLines.TIMEOUT_TRASH, Arg.count(uris.size), Arg.flag(hidesName)))
         val outcome = trashSafely(context) { it.trashCopies(displayName, uris, hidesName, stillWanted) }
         afterTrash(context, Path.TIMEOUT, outcome)
-        return Routed.Trashed(outcome)
+        return@offMain Routed.Trashed(outcome)
     }
 
     /**
@@ -137,6 +152,13 @@ object TrashDeleteRouter {
     }
 
     /**
+     * U6 for a surviving copy whose first choice is not known (review M3): the trash when it is on or its settings cannot be read
+     * (the side that loses nothing), a delete only when the trash is off.
+     */
+    fun unknownRetryChoice(context: Context): DeleteChoice =
+        if (settingsOrNull(context)?.isTrashOn == false) DeleteChoice.PERMANENT else DeleteChoice.TRASH
+
+    /**
      * U9's choice (owner's pick, design §7 Q2): the trash whenever it is on. "When I delete" is about the user's own deletes; nobody
      * answered this call, and the trash is the only way back from a missed question. Unreadable settings: the trash (logged).
      */
@@ -145,7 +167,9 @@ object TrashDeleteRouter {
     /** The settings, or null (logged always-on) when they cannot be read. */
     private fun settingsOrNull(context: Context): TrashSettings? = try {
         seams.settings(context).also { it.keepDays() }
-    } catch (e: Exception) {
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Throwable) { // an Error too (a stub's NotImplementedError, a broken prefs file): unreadable, never a crash (review M8)
         record(context, SafeLine.of(TrashRouteLines.SETTINGS_UNREADABLE, Arg.cls(e)))
         null
     }

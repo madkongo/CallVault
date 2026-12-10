@@ -290,10 +290,12 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         }
         val heldNames = noUpload + deviceKept
         // #539: a call in the trash is never uploaded, stamped or taken off the phone (a stamp would put it back in the library). A
-        // trash that cannot be read is UNKNOWN: no sweep this run, like an unreadable held list.
+        // trash that cannot be read does not stop backups (review M5, coordinator's policy: uploading is the safe direction): the
+        // uploads go ahead as if nothing were trashed, while every stamp, move and phone-copy delete re-reads the trash under the
+        // delete lock and stands down while it stays unreadable.
         val trash = com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(applicationContext) ?: run {
             TrashStampGate.unknown(applicationContext, TrashStampGate.Reader.SWEEP)
-            return Result.success()
+            com.baba.callvault.data.trash.TrashedKeys.Snapshot.EMPTY
         }
         var trashedSkipped = 0
         // A superseded 2.5.1 original (G02-E2) is not uploaded (and so never taken off the phone in Drive-only mode): it does not play,
@@ -385,10 +387,17 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 // Stamping alone is enough: the health check asks for a row with a device copy and
                 // NO Drive copy, and this row now has one.
                 // The size Drive listed (just checked equal to the device file), never the device's own.
-                RecordingCatalog.markDrive(
-                    applicationContext, name, alreadyThere.uri,
-                    CloudCopyPolicy.driveSizeToRecord(alreadyThere.sizeBytes), deleteLocalAfter = false, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN,
-                )
+                // #539: re-checked under the delete lock right before the stamp, not only from the run's start snapshot: a call trashed
+                // since then keeps its row out of the library (its Drive copy goes to the trash entry); unknown stamps nothing.
+                val stamped = TrashStampGate.stampUnlessTrashed(
+                    applicationContext, TrashStampGate.Reader.SWEEP, name, alreadyThere.uri, alreadyThere.sizeBytes, 0L, listed.uri,
+                ) {
+                    RecordingCatalog.markDrive(
+                        applicationContext, name, alreadyThere.uri,
+                        CloudCopyPolicy.driveSizeToRecord(alreadyThere.sizeBytes), deleteLocalAfter = false, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN,
+                    )
+                } == TrashStampGate.Verdict.NOT_TRASHED
+                if (!stamped) continue
                 // T4 candidates: Drive-only, own (never foreign or UNKNOWN), not a stub, not skipped (M2), not the same file.
                 if (moveSkips != null && ownership.classOf(name) == Ownership.OWN && !moveSkips.skips(name) &&
                     CloudCopyPolicy.noAudioStubReason(name, sourceSize) == null && !FolderOverlap.isSameFile(applicationContext, listed.uri, alreadyThere.uri)
@@ -517,7 +526,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             var notStamped = false
             suspend fun stampDrive(size: Long?, clearLocal: Boolean) {
                 if (notStamped) return
-                notStamped = TrashStampGate.stampUnlessTrashed(applicationContext, TrashStampGate.Reader.SWEEP, name, driveUri, driveSize, driveMtime) {
+                notStamped = TrashStampGate.stampUnlessTrashed(applicationContext, TrashStampGate.Reader.SWEEP, name, driveUri, driveSize, driveMtime, fileUri) {
                     RecordingCatalog.markDrive(applicationContext, name, driveUri, size, clearLocal, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
                 } != TrashStampGate.Verdict.NOT_TRASHED
             }

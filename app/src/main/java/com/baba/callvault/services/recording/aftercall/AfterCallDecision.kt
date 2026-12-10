@@ -219,7 +219,9 @@ object AfterCallDecision {
      */
     fun delete(context: Context, displayName: String, notify: Boolean = true) {
         val held = AfterCallDecisions.setDeleteRequested(context, displayName, requested = true) ?: return
-        if (notify) AfterCallNotifier.postDeleted(context, held) else AfterCallNotifier.cancel(context, held.notificationId)
+        // U8: the same words before and after the act, so the user sees one notice ("Moved to trash · Undo" when it goes there).
+        val toTrash = TrashDeleteRouter.afterCallChoice(context) == com.baba.callvault.data.trash.DeleteChoice.TRASH
+        if (notify) AfterCallNotifier.postDeleted(context, held, movedToTrash = toTrash) else AfterCallNotifier.cancel(context, held.notificationId)
         if (!AfterCallWork.scheduleDelete(context, displayName, AfterCallPolicy.DELETE_UNDO_WINDOW_MS, replace = true)) {
             AppLogger.w(TAG, "Could not schedule the delete; deleting now")
             runBlocking { deleteNow(context, displayName, fromUnansweredCheck = false) }
@@ -250,6 +252,17 @@ object AfterCallDecision {
         toast(context, com.baba.callvault.R.string.after_call_undo_too_late)
     }
 
+    /**
+     * U8's Undo after the act: restores exactly [keys], the entries this call's Delete put in the trash (never another trash of the
+     * same name). One that cannot come back stays in the trash, and the user is told. [keys] empty (unreadable on the notification):
+     * nothing is restored, and the user is told.
+     */
+    suspend fun undoTrashAndTell(context: Context, displayName: String, keys: List<com.baba.callvault.data.trash.TrashKey>, notificationId: Int?) {
+        val restored = com.baba.callvault.data.trash.TrashUndo.restore(context, keys.filter { it.displayName == displayName })
+        notificationId?.let { AfterCallNotifier.cancel(context, it) }
+        if (keys.isEmpty() || restored < keys.size) toast(context, com.baba.callvault.R.string.trashb_undo_failed)
+    }
+
     /** The question was swiped away: still held, the 24-hour check still decides, but startup will not re-ask. */
     fun dismissed(context: Context, displayName: String) {
         AfterCallDecisions.setDismissed(context, displayName)
@@ -270,6 +283,20 @@ object AfterCallDecision {
             if (!fromUnansweredCheck) AfterCallWork.cancelUnansweredCheck(context, displayName)
             return false
         }
+        // #539 (review H3): a call the trash holds is the trash's alone. Neither a Delete nor the timeout acts on it (a second trash
+        // entry over the same documents, or with the trash Off a permanent delete of what sits in the trash); its wait just ends. The
+        // trash unreadable: nothing is done and the call stays held, so a later run decides (BabApps #557).
+        val trash = trashSnapshot(context) ?: run {
+            AppLogger.w(TAG, "The trash could not be read; the held recording waits")
+            return false
+        }
+        if (trash.holdsName(displayName) || trash.holdsDocument(held.uri)) {
+            AfterCallDecisions.release(context, displayName)
+            if (!fromUnansweredCheck) AfterCallWork.cancelUnansweredCheck(context, displayName)
+            AfterCallNotifier.cancel(context, held.notificationId)
+            CallEndLog.record(context, SafeLine.of(com.baba.callvault.utils.safelog.templates.TrashRouteLines.HELD_WITHDRAWN, Arg.count(1)))
+            return false
+        }
         // A delete nobody tapped (the timeout) must not take a Drive copy by name (R3-H1): see [timeoutDelete].
         val isTimeout = fromUnansweredCheck && !held.deleteRequested
         // The timeout claims the call first, in one compare-and-set: a Keep tapped from here on loses cleanly, one tapped before wins (M1).
@@ -282,7 +309,8 @@ object AfterCallDecision {
         val run = DeleteRun(claim?.timeoutClaimedAt ?: 0L)
         var finished = false
         try {
-            val deleted = if (isTimeout) timeoutDelete(context, held, run) else explicitDelete(context, held, run)
+            val result = if (isTimeout) TrashDeleteRouter.Explicit(timeoutDelete(context, held, run)) else explicitDelete(context, held, run)
+            val deleted = result.gone
             run.lost?.let { lost ->
                 // Always on: a delete that stood down because the answer changed while it waited for the lock.
                 CallEndLog.record(context, SafeLine.of(CallLines.AFTERCALL_DELETE_STOOD_DOWN, Arg.recording(displayName), Arg.code(lost)))
@@ -296,7 +324,9 @@ object AfterCallDecision {
             if (isTimeout) AfterCallDecisions.markTimeoutDeleted(context, displayName)
             AfterCallDecisions.releaseClaimed(context, displayName)
             if (!fromUnansweredCheck) AfterCallWork.cancelUnansweredCheck(context, displayName)
-            AfterCallNotifier.cancel(context, held.notificationId)
+            // U8: a Delete that went to the trash keeps its "Moved to trash · Undo", now restoring exactly the entries it created.
+            if (result.trashed.isNotEmpty()) AfterCallNotifier.postMovedToTrash(context, held, result.trashed)
+            else AfterCallNotifier.cancel(context, held.notificationId)
             AppLogger.i(TAG, "Deleted a held recording: removed=$deleted${if (fromUnansweredCheck) " (no answer in time)" else ""}")
             return deleted
         } finally {
@@ -322,7 +352,7 @@ object AfterCallDecision {
     }
 
     /** The user's own Delete: every copy by name, in both folders, as a library delete does. */
-    private suspend fun explicitDelete(context: Context, held: AfterCallDecisions.Held, run: DeleteRun): Boolean {
+    private suspend fun explicitDelete(context: Context, held: AfterCallDecisions.Held, run: DeleteRun): TrashDeleteRouter.Explicit {
         val item = RecordingsRepository.RecordingItem(
             uri = held.uri,
             displayName = held.displayName,
@@ -339,7 +369,7 @@ object AfterCallDecision {
         }
         return runCatchingSuspend { recordingDeleter(context, item, stillWanted) }
             .onFailure { AppLogger.e(TAG, "Deleting a held recording failed", it) }
-            .getOrDefault(false)
+            .getOrDefault(TrashDeleteRouter.Explicit(false))
     }
 
     /**
@@ -379,7 +409,9 @@ object AfterCallDecision {
      */
     private suspend fun timeoutTrash(context: Context, held: AfterCallDecisions.Held, verdict: AfterCallTimeoutDrive.Verdict, run: DeleteRun): Boolean {
         val driveUris = (verdict as? AfterCallTimeoutDrive.Verdict.Delete)?.uris.orEmpty()
-        val hidesName = driveUris.isNotEmpty() || !driveCopyRemains(context, held.displayName)
+        // Hidden only when no catalogued Drive copy stays outside what this trash takes (review M2): a different Drive document
+        // keeps the call visible. Read right before the trash; A's trash takes the lock itself, so it cannot be read inside it.
+        val hidesName = !driveCopyRemains(context, held.displayName, listOf(held.uri) + driveUris)
         val stillMine = { confirmTimeout(context, held.displayName, run) }
         val routed = runCatchingSuspend { timeoutTrasher(context, held.displayName, listOf(held.uri) + driveUris, hidesName, stillMine) }
             .onFailure { AppLogger.e(TAG, "Moving a held recording to the trash failed", it) }
@@ -389,9 +421,14 @@ object AfterCallDecision {
         return held.displayName in outcome.trashed
     }
 
-    /** Whether the catalog holds a Drive copy of [name] the timeout leaves; a catalog that cannot be read says yes (show, never hide). */
-    private suspend fun driveCopyRemains(context: Context, name: String): Boolean = runCatchingSuspend {
-        com.baba.callvault.data.recordings.db.RecordingDatabase.get(context).recordingDao().findByName(name)?.driveUri != null
+    /**
+     * Whether the catalog holds a Drive copy of [name] that is not among [taken] (the documents this trash takes); a catalog that
+     * cannot be read says yes (show, never hide).
+     */
+    private suspend fun driveCopyRemains(context: Context, name: String, taken: List<Uri>): Boolean = runCatchingSuspend {
+        val drive = com.baba.callvault.data.recordings.db.RecordingDatabase.get(context).recordingDao().findByName(name)?.driveUri
+        val takenKeys = taken.map { RecordingDeleter.keyOf(it) }.toSet()
+        drive != null && RecordingDeleter.keyOf(Uri.parse(drive)) !in takenKeys
     }.getOrDefault(true)
 
     /**
@@ -432,8 +469,13 @@ object AfterCallDecision {
      * (false: nothing is deleted). A seam so tests can stand in for a provider that refuses or a process that dies.
      */
     @androidx.annotation.VisibleForTesting
-    internal var recordingDeleter: suspend (Context, RecordingsRepository.RecordingItem, () -> Boolean) -> Boolean =
+    internal var recordingDeleter: suspend (Context, RecordingsRepository.RecordingItem, () -> Boolean) -> TrashDeleteRouter.Explicit =
         { context, item, stillWanted -> TrashDeleteRouter.afterCallExplicit(context, item, stillWanted) }
+
+    /** The trash's names and documents, or null when it cannot be read. A seam for tests. */
+    @androidx.annotation.VisibleForTesting
+    internal var trashSnapshot: suspend (Context) -> com.baba.callvault.data.trash.TrashedKeys.Snapshot? =
+        { com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(it) }
 
     /** Whether the file at [uri] is still there. A seam for tests; unreadable counts as gone (the old behaviour). */
     @androidx.annotation.VisibleForTesting

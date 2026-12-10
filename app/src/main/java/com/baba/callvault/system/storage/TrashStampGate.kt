@@ -13,6 +13,7 @@ import android.net.Uri
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TrashKind
+import com.baba.callvault.data.transcripts.db.TrashState
 import com.baba.callvault.data.trash.RoomTrashStore
 import com.baba.callvault.data.trash.TrashedKeys
 import com.baba.callvault.utils.AppLogger
@@ -33,13 +34,14 @@ internal object TrashStampGate {
     private const val TAG = "CV:TrashStampGate"
 
     /** Which reader is talking, for the always-on line. */
-    enum class Reader { RETENTION, COPY, SWEEP, RESCAN, SEED, RECONCILE }
+    enum class Reader { RETENTION, COPY, SWEEP, RESCAN, SEED, RECONCILE, MOVE, GONE }
 
     enum class Verdict { NOT_TRASHED, TRASHED, UNKNOWN }
 
     /** See the class comment. [stamp] runs inside the delete lock, so it must not take it (it is a catalog write, no provider I/O). */
     suspend fun stampUnlessTrashed(
-        context: Context, reader: Reader, name: String, driveUri: Uri, driveSize: Long, driveMtime: Long, stamp: suspend () -> Unit,
+        context: Context, reader: Reader, name: String, driveUri: Uri, driveSize: Long, driveMtime: Long, sourceUri: Uri?,
+        stamp: suspend () -> Unit,
     ): Verdict = RecordingDeleter.withDeleteLock {
         val snapshot = TrashedKeys.snapshotOrNull(context)
         when {
@@ -51,7 +53,7 @@ internal object TrashStampGate {
                 stamp()
                 Verdict.NOT_TRASHED
             }
-            runCatchingSuspend { addDriveCopy(context, name, driveUri, driveSize, driveMtime) }
+            runCatchingSuspend { addDriveCopy(context, name, sourceUri, driveUri, driveSize, driveMtime) }
                 .onFailure { AppLogger.w(TAG, "Could not add a landed upload to its trash entry: ${it.javaClass.simpleName}") }
                 .isSuccess -> Verdict.TRASHED
             else -> {
@@ -60,6 +62,21 @@ internal object TrashStampGate {
             }
         }
     }
+
+    /**
+     * Runs [delete] (an automatic delete of [name]'s copy at [uri]) inside the delete lock, after re-reading the trash there: a trash
+     * that ran since the caller's start snapshot wins. Null when it was not run: the call is in the trash, or the trash could not be
+     * read (unknown means keep). [delete] must not take the delete lock itself.
+     */
+    suspend fun deleteUnlessTrashed(context: Context, reader: Reader, name: String, uri: Uri?, delete: suspend () -> Boolean): Boolean? =
+        RecordingDeleter.withDeleteLock {
+            val snapshot = TrashedKeys.snapshotOrNull(context)
+            when {
+                snapshot == null -> { unknown(context, reader); null }
+                snapshot.holdsName(name) || (uri != null && snapshot.holdsDocument(uri)) -> null
+                else -> delete()
+            }
+        }
 
     /** The always-on line for a reader that could not read the trash this time. */
     fun unknown(context: Context, reader: Reader) = record(context, SafeLine.of(TrashRouteLines.READER_UNKNOWN, Arg.code(reader)))
@@ -70,23 +87,33 @@ internal object TrashStampGate {
     }
 
     /**
-     * Records [driveUri] on [name]'s recording entry, with Drive's own size and time (none when Drive reported none, so part A's
-     * identity check finds nothing to match and keeps the file). An entry that already holds another Drive document keeps it; the new
-     * one stays untracked (said always-on). Called with the delete lock held.
+     * Records [driveUri] on the ONE recording entry of [name] whose phone copy is [sourceUri] (its original or trash-folder document),
+     * with Drive's own size and time (none when Drive reported none, so part A's identity check finds nothing to match and keeps the
+     * file). Review M1: never "the newest entry of the name" (a new call under a trashed name must not have its upload emptied with
+     * the old one), and only an entry settled IN_TRASH, re-read and written in one transaction so it cannot undo a state step part A
+     * took meanwhile. No match, an entry not settled, or one that already holds another Drive document: the new document stays
+     * untracked (said always-on). Called with the delete lock held.
      */
-    private suspend fun addDriveCopy(context: Context, name: String, driveUri: Uri, driveSize: Long, driveMtime: Long) {
+    private suspend fun addDriveCopy(context: Context, name: String, sourceUri: Uri?, driveUri: Uri, driveSize: Long, driveMtime: Long) {
         val store = RoomTrashStore(TranscriptDatabase.get(context))
-        // The upload belongs to the newest trash of the name (the one that hid it while the copy ran).
-        val entry = store.entriesFor(name).filter { it.kind == TrashKind.RECORDING }.maxByOrNull { it.trashedAt } ?: error("the trash entry is gone")
-        val held = entry.driveUri
-        when {
-            held == null -> {
-                store.put(entry.copy(driveUri = driveUri.toString(), driveSize = driveSize.takeIf { it > 0L }, driveModified = driveMtime.takeIf { it > 0L }))
-                record(context, SafeLine.of(TrashRouteLines.UPLOAD_ADDED_TO_TRASH))
+        val line = store.inTransaction {
+            val source = sourceUri?.let { RecordingDeleter.keyOf(it) }
+            fun isSource(uri: String?) = uri != null && source != null && RecordingDeleter.keyOf(Uri.parse(uri)) == source
+            val entry = store.entriesFor(name).firstOrNull {
+                it.kind == TrashKind.RECORDING && (isSource(it.origLocalUri) || isSource(it.trashLocalUri))
             }
-            RecordingDeleter.keyOf(Uri.parse(held)) == RecordingDeleter.keyOf(driveUri) -> Unit
-            else -> record(context, SafeLine.of(TrashRouteLines.UPLOAD_EXTRA_DRIVE_COPY))
+            val held = entry?.driveUri
+            when {
+                entry == null || entry.state != TrashState.IN_TRASH -> TrashRouteLines.UPLOAD_NOT_ATTACHED
+                held == null -> {
+                    store.put(entry.copy(driveUri = driveUri.toString(), driveSize = driveSize.takeIf { it > 0L }, driveModified = driveMtime.takeIf { it > 0L }))
+                    TrashRouteLines.UPLOAD_ADDED_TO_TRASH
+                }
+                RecordingDeleter.keyOf(Uri.parse(held)) == RecordingDeleter.keyOf(driveUri) -> null
+                else -> TrashRouteLines.UPLOAD_EXTRA_DRIVE_COPY
+            }
         }
+        line?.let { record(context, SafeLine.of(it)) }
     }
 
     private fun record(context: Context, line: SafeLine) {

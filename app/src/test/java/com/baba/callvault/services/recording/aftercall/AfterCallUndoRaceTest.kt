@@ -83,7 +83,7 @@ class AfterCallUndoRaceTest {
     private fun deleterThat(beforeLock: () -> Unit = {}, insideDelete: () -> Unit = {}) {
         AfterCallDecision.recordingDeleter = { _, _, stillWanted ->
             beforeLock()
-            if (!stillWanted()) false else { insideDelete(); byNameCalls++; true }
+            com.baba.callvault.data.trash.TrashDeleteRouter.Explicit(if (!stillWanted()) false else { insideDelete(); byNameCalls++; true })
         }
     }
 
@@ -143,7 +143,7 @@ class AfterCallUndoRaceTest {
 
     @Test
     fun `a delete that could not finish lets Undo work again`() = runBlocking {
-        AfterCallDecision.recordingDeleter = { _, _, stillWanted -> stillWanted(); false } // entered the lock, the provider refused
+        AfterCallDecision.recordingDeleter = { _, _, stillWanted -> stillWanted(); com.baba.callvault.data.trash.TrashDeleteRouter.Explicit(false) } // entered the lock, the provider refused
 
         assertFalse(AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false))
 

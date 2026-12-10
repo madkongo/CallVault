@@ -1656,9 +1656,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun retryCopies(uris: List<Uri>) {
-        val (trash, permanent) = trashDeletes.takeRetry(uris)
+        val (trash, permanent) = trashDeletes.takeRetry(uris, withContext(Dispatchers.IO) { TrashDeleteRouter.unknownRetryChoice(appContext) })
         if (permanent.isNotEmpty()) finishDelete(RecordingDeleter.deleteCopies(appContext, permanent), permanent.toSet())
-        if (trash.isNotEmpty()) finishRouted(TrashDeleteRouter.retry(appContext, trash, DeleteChoice.TRASH), trash.toSet())
+        if (trash.isNotEmpty()) finishDelete(trashDeletes.outcomeOf(TrashDeleteRouter.retry(appContext, trash, DeleteChoice.TRASH), isRetry = true), trash.toSet())
     }
 
     /**

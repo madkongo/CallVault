@@ -105,14 +105,32 @@ internal object AfterCallNotifier {
         }
     }
 
-    /** Replaces the question with "Recording deleted" and its Undo, for the length of the Undo window. */
-    fun postDeleted(base: Context, held: AfterCallDecisions.Held) {
+    /**
+     * Replaces the question with "Recording deleted" (or, when the Delete goes to the trash, "Moved to trash", #539 U8) and its Undo,
+     * for the length of the Undo window. That Undo cancels the delete before it runs.
+     */
+    fun postDeleted(base: Context, held: AfterCallDecisions.Held, movedToTrash: Boolean = false) {
         val context = LocalizedContext.of(base)
         val builder = base(context, held)
-            .setContentTitle(context.getString(R.string.after_call_deleted_title))
-            .setContentText(context.getString(R.string.after_call_deleted_text))
+            .setContentTitle(context.getString(if (movedToTrash) R.string.trashb_aftercall_moved_to_trash_title else R.string.after_call_deleted_title))
+            .setContentText(context.getString(if (movedToTrash) R.string.trashb_aftercall_moved_to_trash_text else R.string.after_call_deleted_text))
             .setTimeoutAfter(DELETED_NOTICE_TIMEOUT_MS)
             .addAction(0, context.getString(R.string.after_call_undo), receiverIntent(context, AfterCallDecisionReceiver.ACTION_UNDO, held))
+        notify(context, held.notificationId, builder)
+    }
+
+    /**
+     * #539 U8 after the act: the same "Moved to trash" notice, whose Undo now restores exactly [keys] (the entries this Delete
+     * created, trashedAt included), never another trash of the same name.
+     */
+    fun postMovedToTrash(base: Context, held: AfterCallDecisions.Held, keys: List<com.baba.callvault.data.trash.TrashKey>) {
+        val context = LocalizedContext.of(base)
+        val undo = AfterCallDecisionReceiver.undoTrashIntent(context, held.displayName, held.notificationId, keys)
+        val builder = base(context, held)
+            .setContentTitle(context.getString(R.string.trashb_aftercall_moved_to_trash_title))
+            .setContentText(context.getString(R.string.trashb_aftercall_moved_to_trash_text))
+            .setTimeoutAfter(DELETED_NOTICE_TIMEOUT_MS)
+            .addAction(0, context.getString(R.string.after_call_undo), undo)
         notify(context, held.notificationId, builder)
     }
 

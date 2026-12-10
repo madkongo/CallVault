@@ -50,6 +50,8 @@ data class SeedPlan(val rows: List<RecordingEntry>, val unknownParts: List<Strin
     companion object {
         /** The Drive part was not tried: no validated network. Not a failure of the folder, so not a counted try (round 3, R2-M1). */
         const val DRIVE_OFFLINE = "drive-offline"
+        /** #539: the trash could not be read (logged always-on where it was read). Nothing seeds, and it is not a counted try (review M9). */
+        const val TRASH_UNREADABLE = "trash-unreadable"
     }
 }
 
@@ -191,7 +193,8 @@ internal class CatalogSeedRun(
                 return Outcome.CALL
             }
             if (isStopped()) return Outcome.STOPPED
-            inserted += RecordingCatalog.seedBatch(context, batch)
+            // #539: the trash is re-read right before each write; unreadable writes nothing and the seed tries again.
+            inserted += RecordingsRepository.seedBatchUnlessTrashed(context, batch) ?: return Outcome.RETRY
         }
         if (inserted.isNotEmpty()) {
             // The queue is on disk, so a call or a kill here loses nothing: the names wait for the next run or G01's backfill.
@@ -245,6 +248,8 @@ internal class CatalogSeedRun(
      * try records a give-up, which holds for 24 h, until the folder setting changes, or until a pull.
      */
     private suspend fun retryOrGiveUp(db: RecordingDatabase, folderKey: String, attempt: Int, parts: List<String>, inserted: Int = 0): Outcome {
+        // An unreadable trash waits like an offline Drive: a persistent one must not use up the tries and end the seed (review M9).
+        if (SeedPlan.TRASH_UNREADABLE in parts) return Outcome.RETRY
         if (parts.all { it == SeedPlan.DRIVE_OFFLINE }) {
             UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_SEED_WAITS_NETWORK, Arg.count(inserted)))
             return Outcome.RETRY

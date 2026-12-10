@@ -77,7 +77,7 @@ class AfterCallTimeoutDeleteTest {
         RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         copyCalls.clear(); byNameCalls = 0
         AfterCallDecision.copyDeleter = { _, uris, record, _ -> copyCalls += uris to record; phoneOutcome }
-        AfterCallDecision.recordingDeleter = { _, _, _ -> byNameCalls++; true }
+        AfterCallDecision.recordingDeleter = { _, _, _ -> byNameCalls++; com.baba.callvault.data.trash.TrashDeleteRouter.Explicit(true) }
         AfterCallDecision.fileStillExists = { _, _ -> false }
     }
 

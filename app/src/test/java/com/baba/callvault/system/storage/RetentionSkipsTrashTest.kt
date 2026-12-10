@@ -147,4 +147,27 @@ class RetentionSkipsTrashTest {
 
         verify(exactly = 1) { doc.delete() }
     }
+
+    // ---- round 2: a trash that lands after the run's start snapshot still wins, under the delete lock
+
+    @Test
+    fun `a copy trashed after the run started is not deleted, the re-check under the lock sees it`() {
+        val held = TrashedKeys.Snapshot(setOf(trashedName, cataloguedName), setOf(com.baba.callvault.data.recordings.RecordingDeleter.keyOf(trashedUri)))
+        coEvery { TrashedKeys.snapshotOrNull(any()) } returnsMany listOf(TrashedKeys.Snapshot.EMPTY, held)
+
+        sweep()
+
+        verify(exactly = 0) { doc.delete() }
+        assertEquals(false, catalogedDeletes())
+    }
+
+    @Test
+    fun `a trash that cannot be read at delete time deletes nothing`() {
+        coEvery { TrashedKeys.snapshotOrNull(any()) } returnsMany listOf(TrashedKeys.Snapshot.EMPTY, null)
+
+        sweep()
+
+        verify(exactly = 0) { doc.delete() }
+        assertEquals(false, catalogedDeletes())
+    }
 }

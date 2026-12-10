@@ -69,6 +69,7 @@ class AfterCallTrashTest {
     private var realCopyDeleter = AfterCallDecision.copyDeleter
     private var realVerdict = AfterCallDecision.timeoutVerdict
     private var realExists = AfterCallDecision.fileStillExists
+    private var realSnapshot = AfterCallDecision.trashSnapshot
 
     @Before
     fun setUp() = runBlocking {
@@ -86,7 +87,10 @@ class AfterCallTrashTest {
             deleteByName = { _, item, _ -> byNameCalls += item.displayName; true },
             cancelCopy = { _, _ -> false },
             withdrawHeld = { c, n -> AfterCallDecision.withdrawTrashed(c, n) },
+            recordingKeys = { _, n -> trash.keysOf(n) },
         )
+        context.getSystemService(android.app.NotificationManager::class.java).cancelAll()
+        org.robolectric.shadows.ShadowToast.reset()
     }
 
     @After
@@ -94,6 +98,7 @@ class AfterCallTrashTest {
         AfterCallDecision.copyDeleter = realCopyDeleter
         AfterCallDecision.timeoutVerdict = realVerdict
         AfterCallDecision.fileStillExists = realExists
+        AfterCallDecision.trashSnapshot = realSnapshot
         TrashDeleteRouter.seams = TrashDeleteRouter.Seams.APP
         prefs.setAfterCallMode(AfterCallMode.KEEP)
     }
@@ -204,5 +209,105 @@ class AfterCallTrashTest {
         assertEquals(0, AfterCallDecision.withdrawTrashed(context, listOf(name)))
 
         assertNotNull(AfterCallDecisions.peek(context, name))
+    }
+
+    // ---- U8: "Moved to trash · Undo" (round 2)
+
+    private fun posted(held: AfterCallDecisions.Held) =
+        shadowOf(context.getSystemService(android.app.NotificationManager::class.java)).getNotification(held.notificationId)
+
+    private fun titleOf(n: android.app.Notification?) = n?.extras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+
+    @Test
+    fun `a Delete tap that goes to the trash says Moved to trash, and one that deletes says deleted`() {
+        val held = hold()
+        AfterCallDecision.delete(context, name)
+        assertEquals(context.getString(com.baba.callvault.R.string.trashb_aftercall_moved_to_trash_title), titleOf(posted(held)))
+
+        AfterCallDecision.undo(context, name, repost = false)
+        settings = RouteFakeSettings(default = DeleteDefault.PERMANENT)
+        AfterCallDecision.delete(context, name)
+        assertEquals(context.getString(com.baba.callvault.R.string.after_call_deleted_title), titleOf(posted(held)))
+    }
+
+    @Test
+    fun `after the act the notice stays Moved to trash, and its Undo carries exactly the entry this Delete created`() = runBlocking {
+        val older = com.baba.callvault.data.trash.TrashKey(name, com.baba.callvault.data.transcripts.db.TrashKind.RECORDING, 5L)
+        trash.keys += older // an earlier recording of the same name, trashed before
+        val held = hold()
+        AfterCallDecisions.setDeleteRequested(context, name, requested = true)
+
+        assertTrue(AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false))
+
+        val n = posted(held)
+        assertEquals(context.getString(com.baba.callvault.R.string.trashb_aftercall_moved_to_trash_title), titleOf(n))
+        val intent = shadowOf(n!!.actions.single().actionIntent).savedIntent
+        assertEquals(AfterCallDecisionReceiver.ACTION_UNDO_TRASH, intent.action)
+        assertEquals(trash.keysOf(name) - older, AfterCallDecisionReceiver.trashKeysOf(intent, name))
+    }
+
+    @Test
+    fun `the trash Undo restores exactly its keys and clears the notice`() = runBlocking {
+        val key = com.baba.callvault.data.trash.TrashKey(name, com.baba.callvault.data.transcripts.db.TrashKind.RECORDING, 42L)
+
+        AfterCallDecision.undoTrashAndTell(context, name, listOf(key), notificationId = 7)
+
+        assertEquals(listOf(listOf(key)), trash.restoreCalls)
+        assertNull(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun `a trash Undo that cannot restore tells the user, and one with no keys restores nothing and tells too`() = runBlocking {
+        trash.restoreAnswer = { com.baba.callvault.data.trash.RestoreResult.NameTaken }
+        val key = com.baba.callvault.data.trash.TrashKey(name, com.baba.callvault.data.transcripts.db.TrashKind.RECORDING, 42L)
+
+        AfterCallDecision.undoTrashAndTell(context, name, listOf(key), notificationId = 7)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(context.getString(com.baba.callvault.R.string.trashb_undo_failed), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+
+        org.robolectric.shadows.ShadowToast.reset()
+        AfterCallDecision.undoTrashAndTell(context, name, emptyList(), notificationId = 7)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(1, trash.restoreCalls.size)
+        assertEquals(context.getString(com.baba.callvault.R.string.trashb_undo_failed), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+    }
+
+    // ---- review H3 and M2
+
+    @Test
+    fun `a Delete or the timeout of a call already in the trash does nothing to it and just ends the wait (H3)`() = runBlocking {
+        for (timeout in listOf(false, true)) {
+            hold().let { if (!timeout) AfterCallDecisions.setDeleteRequested(context, name, true) }
+            AfterCallDecision.trashSnapshot = { com.baba.callvault.data.trash.TrashedKeys.Snapshot(setOf(name), emptySet()) }
+            AfterCallDecision.timeoutVerdict = { _, _ -> AfterCallTimeoutDrive.Verdict.Delete(listOf(driveUri)) }
+
+            assertFalse(AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = timeout))
+
+            assertTrue("a trashed call was acted on", trash.trashCalls.isEmpty() && trash.copiesCalls.isEmpty() && byNameCalls.isEmpty() && copyCalls.isEmpty())
+            assertNull("the wait is over", AfterCallDecisions.peek(context, name))
+        }
+    }
+
+    @Test
+    fun `a trash that cannot be read leaves the held call untouched and waiting (H3, unknown means keep)`() = runBlocking {
+        hold()
+        AfterCallDecision.trashSnapshot = { null }
+        AfterCallDecision.timeoutVerdict = { _, _ -> AfterCallTimeoutDrive.Verdict.Delete(listOf(driveUri)) }
+
+        assertFalse(AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true))
+
+        assertTrue(trash.trashCalls.isEmpty() && trash.copiesCalls.isEmpty() && byNameCalls.isEmpty() && copyCalls.isEmpty())
+        assertTrue("still held", AfterCallDecisions.peek(context, name) != null)
+    }
+
+    @Test
+    fun `a timeout that takes its own Drive upload but leaves another catalogued Drive copy does not hide the call (M2)`() = runBlocking {
+        RecordingCatalog.markDrive(context, name, "content://drive/doc/other".toUri(), 1_000L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
+        hold()
+        AfterCallDecision.timeoutVerdict = { _, _ -> AfterCallTimeoutDrive.Verdict.Delete(listOf(driveUri)) }
+
+        AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true)
+
+        assertEquals(listOf(RouteFakeTrash.CopiesCall(name, listOf(uri, driveUri), hidesName = false)), trash.copiesCalls)
     }
 }

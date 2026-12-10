@@ -205,7 +205,7 @@ class AfterCallDecisionTest {
         AfterCallDecisions.setDeleteRequested(context, name, requested = true) // as delete() does before its worker runs
         val realDeleter = AfterCallDecision.recordingDeleter
         val realExists = AfterCallDecision.fileStillExists
-        AfterCallDecision.recordingDeleter = { _, _, _ -> false }
+        AfterCallDecision.recordingDeleter = { _, _, _ -> com.baba.callvault.data.trash.TrashDeleteRouter.Explicit(false) }
         AfterCallDecision.fileStillExists = { _, _ -> true }
         try {
             val deleted = AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)
@@ -242,7 +242,7 @@ class AfterCallDecisionTest {
         AfterCallDecisions.setDeleteRequested(context, name, requested = true) // as delete() does before its worker runs
         val realDeleter = AfterCallDecision.recordingDeleter
         val realExists = AfterCallDecision.fileStillExists
-        AfterCallDecision.recordingDeleter = { _, _, _ -> false }
+        AfterCallDecision.recordingDeleter = { _, _, _ -> com.baba.callvault.data.trash.TrashDeleteRouter.Explicit(false) }
         AfterCallDecision.fileStillExists = { _, _ -> false }
         try {
             AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)
