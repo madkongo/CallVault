@@ -57,13 +57,29 @@ class CallWatchDiskTest {
         assertTrue(w.live)
     }
 
-    @Test fun `an ended spare with audio names the recorder that holds it`() {
+    @Test fun `N1 - an ended spare with audio spares nobody (the disk rescue covers it)`() {
         val spare = tmp.newFolder("spare")
         File(spare, "a1.audio").apply { writeText("audio"); setLastModified(now - 600_000) }
         File(spare, "a1.facts").writeText("v=1;id=a1;end_cause=idle;host_pid=4242\n")
         val w = CallWatchDisk.watchSpares(spare, now) { it.length() }
         assertFalse(w.live)
-        assertEquals(setOf(4242), w.hostPids)
+        assertTrue(w.livePids.isEmpty())
+    }
+
+    @Test fun `N1 - a live spare names the recorder writing it`() {
+        val spare = tmp.newFolder("spare")
+        File(spare, "a1.audio").apply { writeText("audio"); setLastModified(now - 1_000) }
+        File(spare, "a1.facts").writeText("v=1;id=a1;codec=aac;host_pid=4242;start_wall=${now - 60_000}\n")
+        val w = CallWatchDisk.watchSpares(spare, now) { it.length() }
+        assertTrue(w.live)
+        assertEquals(setOf(4242), w.livePids)
+    }
+
+    @Test fun `N1 - a spare still growing past the watch's 4 h cap is not a live watch capture`() {
+        val spare = tmp.newFolder("spare")
+        File(spare, "a1.audio").apply { writeText("audio"); setLastModified(now - 1_000) }
+        File(spare, "a1.facts").writeText("v=1;id=a1;host_pid=4242;start_wall=${now - CallWatchDisk.MAX_LIVE_MS - 1}\n")
+        assertFalse(CallWatchDisk.watchSpares(spare, now) { it.length() }.live)
     }
 
     @Test fun `an empty spare is nobody's recording`() {
@@ -72,6 +88,6 @@ class CallWatchDiskTest {
         File(spare, "a1.facts").writeText("v=1;id=a1;host_pid=4242\n")
         val w = CallWatchDisk.watchSpares(spare, now) { it.length() }
         assertFalse(w.live)
-        assertTrue(w.hostPids.isEmpty())
+        assertTrue(w.livePids.isEmpty())
     }
 }

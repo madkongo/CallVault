@@ -21,10 +21,11 @@ object StaleDaemonClearing {
     data class Staging(val path: String?, val growing: Boolean, val detail: SafeLine)
 
     /**
-     * The call watch's spares (review H3): [live] = a spare's audio is being written (the recorder captures a dead-app call); [hostPids] =
-     * the recorders that wrote a spare with audio that waits for adoption. Neither is in the app's own session record.
+     * The call watch's spares (review H3, fix round 2 N1): [live] = a spare's audio is being written now (the recorder captures a dead-app
+     * call) and the capture is younger than the watch's own 4 h cap; [livePids] = the recorder pids named in those live spares' facts (empty
+     * when unreadable). An ENDED spare is not here: it never spares its recorder, the disk rescue covers it.
      */
-    data class WatchSpares(val live: Boolean, val hostPids: Set<Int>) { companion object { val NONE = WatchSpares(false, emptySet()) } }
+    data class WatchSpares(val live: Boolean, val livePids: Set<Int>) { companion object { val NONE = WatchSpares(false, emptySet()) } }
 
     interface Env {
         fun staging(): Staging
@@ -100,33 +101,28 @@ object StaleDaemonClearing {
     }
 
     /**
-     * Review H3: a recorder that holds a call-watch recording is never killed by a cold-started app that cannot reach its binder yet.
-     * A live watch capture (its spare is being written) is spared whatever the audio mode says and past the usual patience: the watch ends
-     * it on its own caps (35 s quiet, 120 s unreadable, 4 h). A recorder whose pid wrote an ENDED spare waiting for adoption is spared under
-     * the usual patience; after it the kill loses nothing, the spare is rescued from disk. Null = no watch recording held: today's clear.
+     * Review H3, fix round 2 N1: a recorder that is capturing a call-watch call is never killed by a cold-started app that cannot reach its
+     * binder yet, but only while it shows it is alive: its spare grows (re-read at every clear), the capture is younger than the watch's
+     * 4 h cap ([WatchSpares.live]), and a scan that names hosts still lists the pid that wrote the spare. Sparing it is not bounded by the
+     * audio mode or the usual patience: the watch ends it on its own caps (35 s quiet, 120 s unreadable, 4 h). A recorder that only holds an
+     * ENDED spare is never spared for it (a VoIP app in mode 3 would otherwise keep an unreachable recorder forever): the kill loses
+     * nothing, that spare is rescued from disk. Null = no live watch capture: today's clear.
      */
     private fun watchHold(env: Env): Boolean? {
         val watch = runCatching { env.watchSpares() }.getOrDefault(WatchSpares.NONE)
-        if (!watch.live && watch.hostPids.isEmpty()) return null
+        if (!watch.live) return null
         val probe = StaleDaemonPolicy.parseProbe(env.probeOutput())
         val hosts = (probe as? StaleDaemonPolicy.Probe.Hosts)?.pids
         if (hosts != null && hosts.isEmpty()) return null // no recorder host at all: nothing to spare
-        val holder = when {
-            watch.live -> true
-            hosts != null -> hosts.any { it in watch.hostPids }
-            else -> false // an unreadable scan cannot name the holder of an ENDED spare; that spare is rescued from disk
-        }
-        if (!holder) return null
-        val line = SafeLine.of(
-            RecorderLines.RS_SDC_WATCH_HELD, Arg.flag(watch.live),
-            hosts?.let { h -> Arg.list(h.map { Arg.pid(it) }, ListSep.COMMA) } ?: Arg.line(SafeLine.of(RecorderLines.RS_SDC_UNKNOWN)),
-        )
-        if (!watch.live && !env.spareAllowed(env.inCall())) {
-            env.warn(SafeLine.of(RecorderLines.RS_SDC_NOT_SPARING, Arg.line(line)))
-            return killAndConfirm(env, probe)
-        }
+        // The writer must still be there: a scan that names hosts but not the spare's writer means that capture's recorder is gone.
+        if (hosts != null && watch.livePids.isNotEmpty() && hosts.none { it in watch.livePids }) return null
         env.noteSpared()
-        env.log(line)
+        env.log(
+            SafeLine.of(
+                RecorderLines.RS_SDC_WATCH_HELD, Arg.flag(true),
+                hosts?.let { h -> Arg.list(h.map { Arg.pid(it) }, ListSep.COMMA) } ?: Arg.line(SafeLine.of(RecorderLines.RS_SDC_UNKNOWN)),
+            ),
+        )
         return false
     }
 
