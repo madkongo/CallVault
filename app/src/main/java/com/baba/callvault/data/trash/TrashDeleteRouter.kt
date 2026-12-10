@@ -45,7 +45,11 @@ object TrashDeleteRouter {
     /** What a routed delete did. The screen shows [Deleted] exactly as today, and [Trashed] as "Moved to trash · Undo". */
     sealed interface Routed {
         data class Deleted(val outcome: RecordingDeleter.DeleteOutcome) : Routed
-        data class Trashed(val outcome: TrashOutcome) : Routed
+        /**
+         * [created] are the exact entries this act put in the trash (name, kind, trashedAt), so an Undo restores those and never "the
+         * newest entry of the name". Empty when they could not be read back: the Undo then restores nothing and says so.
+         */
+        data class Trashed(val outcome: TrashOutcome, val created: List<TrashKey> = emptyList()) : Routed
     }
 
     /**
@@ -69,10 +73,11 @@ object TrashDeleteRouter {
         logRouted(context, Path.LIBRARY, choice, items.size)
         if (choice == DeleteChoice.PERMANENT) return Routed.Deleted(seams.deleteWhole(context, items, stillWanted))
         if (items.isEmpty()) return Routed.Trashed(TrashOutcome.NOTHING)
-        val outcome = trashSafely(context) { it.trash(items, stillWanted) }
+        val names = items.map { it.displayName }.distinct()
+        val (outcome, created) = keepingNewKeys(context, names) { trashSafely(context) { it.trash(items, stillWanted) } }
         afterTrash(context, Path.LIBRARY, outcome)
         withdrawHeld(context, outcome.trashed)
-        return Routed.Trashed(outcome)
+        return Routed.Trashed(outcome, created)
     }
 
     /** U6: retry of the survivors, with the same choice the first tap made. */
@@ -88,12 +93,12 @@ object TrashDeleteRouter {
         }
         if (unnamed.isNotEmpty()) record(context, SafeLine.of(TrashRouteLines.RETRY_NAME_UNKNOWN, Arg.count(unnamed.size)))
         var merged = TrashOutcome(emptyList(), emptyList(), unnamed.map { keptUnknown(context, it) }, failed = false)
-        for ((name, uris) in byName) {
-            val one = trashSafely(context) { it.trashCopies(name, uris, hidesName = true, stillWanted = null) }
-            merged = merged.plus(one)
+        val (outcome, created) = keepingNewKeys(context, byName.keys.toList()) {
+            for ((name, uris) in byName) merged = merged.plus(trashSafely(context) { it.trashCopies(name, uris, hidesName = true, stillWanted = null) })
+            merged
         }
-        afterTrash(context, Path.RETRY, merged)
-        return Routed.Trashed(merged)
+        afterTrash(context, Path.RETRY, outcome)
+        return Routed.Trashed(outcome, created)
     }
 
     /** U8: the after-call Delete answer. ASK and TRASH settings trash; PERMANENT deletes as today. True when something went. */
@@ -152,6 +157,25 @@ object TrashDeleteRouter {
         val second = seams.deleteCopies(context, drive, false, stillWanted)
         return RecordingDeleter.DeleteOutcome(first.deleted || second.deleted, second.survivors, second.failed)
     }
+
+    /**
+     * Runs [act] and returns the RECORDING entries of [names] that it added: the keys there after it and not before. A read that fails
+     * either side gives no keys (logged): an Undo then restores nothing rather than guess (BabApps #557).
+     */
+    private suspend fun keepingNewKeys(context: Context, names: List<String>, act: suspend () -> TrashOutcome): Pair<TrashOutcome, List<TrashKey>> {
+        val before = recordingKeysOrNull(context, names)
+        val outcome = act()
+        if (outcome.trashed.isEmpty()) return outcome to emptyList()
+        val after = recordingKeysOrNull(context, outcome.trashed)
+        if (before == null || after == null) return outcome to emptyList()
+        return outcome to (after - before).toList()
+    }
+
+    private suspend fun recordingKeysOrNull(context: Context, names: List<String>): Set<TrashKey>? =
+        runCatchingSuspend { names.flatMap { seams.recordingKeys(context, it) }.toSet() }.getOrElse {
+            AppLogger.w(TAG, "The trash entries could not be read back: ${it.javaClass.simpleName}")
+            null
+        }
 
     /** A trash call that throws (or any failure of the trash itself) is a failed outcome: nothing is claimed, nothing more is done. */
     private suspend fun trashSafely(context: Context, act: suspend (RecordingTrash) -> TrashOutcome): TrashOutcome =
@@ -235,6 +259,9 @@ object TrashDeleteRouter {
         val isDriveCopy: (Context, Uri) -> Boolean = { c, uri -> RecordingsRepository.copyLabelOf(c, uri) == DeleteLog.DRIVE },
         val cancelCopy: (Context, String) -> Boolean = { c, name -> StorageRouter.cancelCopyIfNotStarted(c, name) },
         val withdrawHeld: (Context, Collection<String>) -> Int = { c, names -> AfterCallDecision.withdrawTrashed(c, names) },
+        val recordingKeys: suspend (Context, String) -> List<TrashKey> = { c, name ->
+            RoomTrashStore(TranscriptDatabase.get(c)).entriesFor(name).filter { it.kind == TrashKind.RECORDING }.map { it.key() }
+        },
     ) {
         companion object {
             val APP = Seams()

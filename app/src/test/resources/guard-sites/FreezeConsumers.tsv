@@ -31,6 +31,7 @@ data/recordings/SharedAudio.kt	ACTION_SEND	verdictFor	reads an incoming share, s
 data/recordings/TranscribeOnlyAudio.kt	SafHelper.deleteDocument	deleteAudio	removes the staging copy of a file the user imported
 data/transcripts/export/TranscriptExportFile.kt	File.delete	writeAll	our own log, key, journal, download or cache file; no recording
 data/trash/TrashDeleteRouter.kt	RecordingDeleter.delete	<none>	the router's seam defaults; every route is the user's own Delete tap (library, retry, after-call Delete), allowed while frozen, or the after-call timeout, whose only caller checks FreezeGate AFTERCALL_TIMEOUT_DELETE first
+data/trash/TrashDeleteRouter.kt	RecordingDeleter.delete	<none>	the router's copy-delete seam default; used by the user's Retry and by the after-call timeout with the trash off, whose only caller checks FreezeGate AFTERCALL_TIMEOUT_DELETE first
 data/userdata/SidecarFolderIo.kt	File.delete	delete	the sidecar of a call the user deleted or renamed; local, not distribution
 integrations/adb/AdbConnectionManager.kt	File.delete	generateAndPersistIdentity	our own log, key, journal, download or cache file; no recording
 integrations/adb/AdbConnectionManager.kt	File.delete	generateAndPersistIdentity	our own log, key, journal, download or cache file; no recording

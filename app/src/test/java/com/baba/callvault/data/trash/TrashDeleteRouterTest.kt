@@ -69,6 +69,7 @@ class TrashDeleteRouterTest {
             isDriveCopy = { _, uri -> uri == drive },
             cancelCopy = { _, n -> cancelled += n; true },
             withdrawHeld = { _, n -> withdrawn += n; n.size },
+            recordingKeys = { _, n -> trash.keysOf(n) },
         )
     }
 
@@ -119,6 +120,28 @@ class TrashDeleteRouterTest {
         assertEquals(listOf(name), (routed as TrashDeleteRouter.Routed.Trashed).outcome.trashed)
         assertEquals("the audio's and the details file's queued uploads", listOf(name, name.substringBeforeLast('.') + ".json"), cancelled)
         assertEquals(listOf<Collection<String>>(listOf(name)), withdrawn)
+    }
+
+    @Test
+    fun `a trash carries exactly the entries it created, so its Undo never takes an older trash of the name`() = runBlocking {
+        val older = TrashKey(name, com.baba.callvault.data.transcripts.db.TrashKind.RECORDING, 5L)
+        trash.keys += older
+
+        val routed = TrashDeleteRouter.deleteWhole(context, listOf(item), DeleteChoice.TRASH) as TrashDeleteRouter.Routed.Trashed
+
+        assertEquals(trash.keysOf(name) - older, routed.created)
+        assertEquals(1, routed.created.size)
+    }
+
+    @Test
+    fun `entries that cannot be read back give no keys, so the Undo restores nothing rather than guess`() = runBlocking {
+        TrashDeleteRouter.seams = TrashDeleteRouter.Seams(settings = { settings }, trash = { trash }, cancelCopy = { _, _ -> true },
+            withdrawHeld = { _, n -> n.size }, recordingKeys = { _, _ -> error("database closed") })
+
+        val routed = TrashDeleteRouter.deleteWhole(context, listOf(item), DeleteChoice.TRASH) as TrashDeleteRouter.Routed.Trashed
+
+        assertEquals(listOf(name), routed.outcome.trashed)
+        assertTrue(routed.created.isEmpty())
     }
 
     @Test

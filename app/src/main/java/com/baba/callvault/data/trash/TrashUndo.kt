@@ -9,7 +9,6 @@
 package com.baba.callvault.data.trash
 
 import android.content.Context
-import com.baba.callvault.data.transcripts.db.TrashKind
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
@@ -18,7 +17,8 @@ import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.TrashRouteLines
 
 /**
- * #539 part B: the "Moved to trash · Undo" snackbar's Undo. It restores the recording entries of the names just trashed, through
+ * #539 part B: the "Moved to trash · Undo" snackbar's Undo. It restores exactly the entries the trash just created (their keys carry
+ * trashedAt, never "the newest entry of the name": an older trash of the same name stays where it is), through
  * [RecordingTrash.restore] (part A), and says always-on how many came back. One that did not (its name was taken, Drive did not answer,
  * the restore threw) stays in the trash, where the Trash screen shows why: nothing is lost by a failed Undo.
  */
@@ -26,15 +26,18 @@ object TrashUndo {
 
     private const val TAG = "CV:TrashUndo"
 
-    /** Returns how many came back. Never throws. */
-    suspend fun restore(context: Context, names: List<String>): Int {
-        val keys = names.distinct().map { TrashKey(it, TrashKind.RECORDING) }
-        if (keys.isEmpty()) return 0
-        val results = runCatchingSuspend { TrashDeleteRouter.seams.trash(context).restore(keys).results }
+    /**
+     * Restores [keys]; [unmatched] more were asked for but have no known key (their entries could not be read back after the trash),
+     * so they stay in the trash and count as not restored. Returns how many came back. Never throws.
+     */
+    suspend fun restore(context: Context, keys: List<TrashKey>, unmatched: Int = 0): Int {
+        val keys = keys.distinct()
+        if (keys.isEmpty() && unmatched == 0) return 0
+        val results = if (keys.isEmpty()) emptyMap() else runCatchingSuspend { TrashDeleteRouter.seams.trash(context).restore(keys).results }
             .onFailure { AppLogger.w(TAG, "The undo of a trash failed: ${it.javaClass.simpleName}") }
             .getOrDefault(emptyMap())
         val restored = keys.count { results[it] is RestoreResult.Restored }
-        val line: SafeLine = SafeLine.of(TrashRouteLines.UNDO_RESULT, Arg.count(restored), Arg.count(keys.size - restored))
+        val line: SafeLine = SafeLine.of(TrashRouteLines.UNDO_RESULT, Arg.count(restored), Arg.count(keys.size - restored + unmatched))
         AppLogger.i(TAG, line.render())
         runCatchingSuspend { DriveCopyJournal.record(context, line) }
         return restored

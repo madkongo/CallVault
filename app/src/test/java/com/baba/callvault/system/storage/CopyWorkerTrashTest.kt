@@ -106,7 +106,7 @@ class CopyWorkerTrashTest {
         runCopy()
 
         assertNull("markDrive would have put the call back", dao.findByName(name))
-        val held = trashDao.find(name, TrashKind.RECORDING)!!
+        val held = trashDao.find(name, TrashKind.RECORDING, 1L)!!
         assertEquals(driveCopy.toString(), held.driveUri)
         assertEquals("Drive's own size and time, for part A's identity check", size, held.driveSize)
         assertEquals(mtime, held.driveModified)
@@ -120,7 +120,7 @@ class CopyWorkerTrashTest {
         runCopy()
 
         assertNull(dao.findByName(name))
-        assertEquals("content://com.google.android.apps.docs.storage/tree/d/document/older", trashDao.find(name, TrashKind.RECORDING)!!.driveUri)
+        assertEquals("content://com.google.android.apps.docs.storage/tree/d/document/older", trashDao.find(name, TrashKind.RECORDING, 1L)!!.driveUri)
     }
 
     @Test
@@ -151,7 +151,7 @@ class CopyWorkerTrashTest {
         runCopy(fileName = sidecar, isSidecar = true)
 
         verify(exactly = 0) { SafHelper.deleteDocument(any(), any()) }
-        assertNotNull(trashDao.find(name, TrashKind.RECORDING))
+        assertNotNull(trashDao.find(name, TrashKind.RECORDING, 1L))
         assertNull(dao.findByName(sidecar))
     }
 }

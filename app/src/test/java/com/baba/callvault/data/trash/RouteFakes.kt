@@ -36,20 +36,30 @@ class RouteFakeTrash : RecordingTrash {
     var answer: (List<String>) -> TrashOutcome = { names -> TrashOutcome(names, emptyList(), emptyList(), failed = false) }
     var restoreAnswer: (TrashKey) -> RestoreResult = { RestoreResult.Restored() }
     var throwOnTrash: Throwable? = null
+    /** The RECORDING entries the fake holds, as part A keys them; each trash adds one per trashed name at the next millisecond. */
+    val keys = mutableListOf<TrashKey>()
+    private var clock = 1_000L
+
+    fun keysOf(name: String): List<TrashKey> = keys.filter { it.displayName == name }
+
+    private fun keep(outcome: TrashOutcome): TrashOutcome {
+        outcome.trashed.forEach { keys += TrashKey(it, com.baba.callvault.data.transcripts.db.TrashKind.RECORDING, ++clock) }
+        return outcome
+    }
 
     override suspend fun trash(items: List<RecordingItem>, stillWanted: (() -> Boolean)?): TrashOutcome {
         throwOnTrash?.let { throw it }
         if (stillWanted != null && !stillWanted()) return TrashOutcome.NOT_WANTED
         val names = items.map { it.displayName }
         trashCalls += names
-        return answer(names)
+        return keep(answer(names))
     }
 
     override suspend fun trashCopies(displayName: String, uris: List<Uri>, hidesName: Boolean, stillWanted: (() -> Boolean)?): TrashOutcome {
         throwOnTrash?.let { throw it }
         if (stillWanted != null && !stillWanted()) return TrashOutcome.NOT_WANTED
         copiesCalls += CopiesCall(displayName, uris, hidesName)
-        return answer(listOf(displayName))
+        return keep(answer(listOf(displayName)))
     }
 
     override suspend fun restore(keys: List<TrashKey>): RestoreOutcome {

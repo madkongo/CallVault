@@ -12,6 +12,7 @@ import android.net.Uri
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.trash.DeleteChoice
 import com.baba.callvault.data.trash.TrashDeleteRouter
+import com.baba.callvault.data.trash.TrashKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,15 @@ internal class HomeTrashDeletes {
     val snack: StateFlow<HomeViewModel.TrashSnack?> = _snack.asStateFlow()
 
     private var survivorChoices: Map<String, DeleteChoice> = emptyMap()
+
+    /** The exact entries the latest trash created, by name, for its Undo (replaced by each new trash). */
+    private var undoKeys: Map<String, List<TrashKey>> = emptyMap()
+
+    /** The Undo's keys for [names], and how many of [names] have none (not restorable: they stay in the trash). */
+    fun undoKeysFor(names: List<String>): Pair<List<TrashKey>, Int> {
+        val wanted = names.distinct()
+        return wanted.flatMap { undoKeys[it].orEmpty() } to wanted.count { undoKeys[it].isNullOrEmpty() }
+    }
 
     fun clearSnack() {
         _snack.value = null
@@ -47,7 +57,10 @@ internal class HomeTrashDeletes {
             is TrashDeleteRouter.Routed.Deleted -> routed.outcome to DeleteChoice.PERMANENT
             is TrashDeleteRouter.Routed.Trashed -> {
                 val t = routed.outcome
-                if (t.trashed.isNotEmpty()) _snack.value = HomeViewModel.TrashSnack(t.trashed, t.markedInPlace.size)
+                if (t.trashed.isNotEmpty()) {
+                    undoKeys = routed.created.groupBy { it.displayName }
+                    _snack.value = HomeViewModel.TrashSnack(t.trashed, t.markedInPlace.size)
+                }
                 RecordingDeleter.DeleteOutcome(deleted = t.trashed.isNotEmpty(), survivors = t.survivors, failed = t.failed) to DeleteChoice.TRASH
             }
         }

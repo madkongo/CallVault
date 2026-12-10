@@ -14,7 +14,6 @@ import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TrashKind
 import com.baba.callvault.data.trash.RoomTrashStore
-import com.baba.callvault.data.trash.TrashKey
 import com.baba.callvault.data.trash.TrashedKeys
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
@@ -77,7 +76,8 @@ internal object TrashStampGate {
      */
     private suspend fun addDriveCopy(context: Context, name: String, driveUri: Uri, driveSize: Long, driveMtime: Long) {
         val store = RoomTrashStore(TranscriptDatabase.get(context))
-        val entry = store.find(TrashKey(name, TrashKind.RECORDING)) ?: error("the trash entry is gone")
+        // The upload belongs to the newest trash of the name (the one that hid it while the copy ran).
+        val entry = store.entriesFor(name).filter { it.kind == TrashKind.RECORDING }.maxByOrNull { it.trashedAt } ?: error("the trash entry is gone")
         val held = entry.driveUri
         when {
             held == null -> {

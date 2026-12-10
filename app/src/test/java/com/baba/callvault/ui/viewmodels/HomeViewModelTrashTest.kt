@@ -83,6 +83,7 @@ class HomeViewModelTrashTest {
             isDriveCopy = { _, uri -> uri == drive },
             cancelCopy = { _, _ -> false },
             withdrawHeld = { _, _ -> 0 },
+            recordingKeys = { _, n -> trash.keysOf(n) },
         )
     }
 
@@ -123,7 +124,9 @@ class HomeViewModelTrashTest {
     }
 
     @Test
-    fun `Undo restores exactly the names just trashed and clears the snackbar`() {
+    fun `Undo restores exactly the entry just trashed, never an older trash of the same name, and clears the snackbar`() {
+        val older = TrashKey(name, TrashKind.RECORDING, 5L) // an earlier recording of the same name, trashed before
+        trash.keys += older
         val vm = newVm()
         vm.deleteRecording(item, DeleteChoice.TRASH)
         until { vm.trashSnack.value != null }
@@ -131,7 +134,8 @@ class HomeViewModelTrashTest {
         vm.undoTrash(vm.trashSnack.value!!.names)
 
         until { trash.restoreCalls.isNotEmpty() }
-        assertEquals(listOf(listOf(TrashKey(name, TrashKind.RECORDING))), trash.restoreCalls)
+        assertEquals(listOf(trash.keysOf(name) - older), trash.restoreCalls)
+        assertEquals(1, trash.restoreCalls.single().size)
         assertNull(vm.trashSnack.value)
     }
 
@@ -139,11 +143,24 @@ class HomeViewModelTrashTest {
     fun `an Undo that cannot restore leaves the call in the trash and changes nothing else`() {
         trash.restoreAnswer = { RestoreResult.NameTaken }
         val vm = newVm()
+        vm.deleteRecording(item, DeleteChoice.TRASH)
+        until { vm.trashSnack.value != null }
 
         vm.undoTrash(listOf(name))
 
         until { trash.restoreCalls.isNotEmpty() }
         assertTrue(copyDeletes.isEmpty() && wholeDeletes.isEmpty())
+    }
+
+    @Test
+    fun `an Undo for a name this screen did not trash restores nothing`() = runBlocking {
+        trash.keys += TrashKey(name, TrashKind.RECORDING, 5L)
+        val vm = newVm()
+
+        vm.undoTrash(listOf(name))
+        delay(200); ShadowLooper.idleMainLooper()
+
+        assertTrue("never the newest entry of the name", trash.restoreCalls.isEmpty())
     }
 
     @Test
@@ -166,7 +183,7 @@ class HomeViewModelTrashTest {
         TrashDeleteRouter.seams = TrashDeleteRouter.Seams(
             settings = { RouteFakeSettings() }, trash = { trash },
             deleteWhole = { _, _, _ -> RecordingDeleter.DeleteOutcome(false, listOf(RecordingDeleter.CopyPlace(RecordingDeleter.CopyKind.DRIVE, drive))) },
-            cancelCopy = { _, _ -> false }, withdrawHeld = { _, _ -> 0 },
+            cancelCopy = { _, _ -> false }, withdrawHeld = { _, _ -> 0 }, recordingKeys = { _, n -> trash.keysOf(n) },
         )
         val vm = newVm()
         vm.deleteRecording(item, DeleteChoice.PERMANENT)

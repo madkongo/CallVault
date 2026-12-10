@@ -1713,7 +1713,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun undoTrash(names: List<String>) {
         if (names.isEmpty()) return
         trashDeletes.clearSnack()
-        viewModelScope.launch { withContext(Dispatchers.IO) { TrashUndo.restore(appContext, names) }; refresh() }
+        val (keys, unmatched) = trashDeletes.undoKeysFor(names)
+        viewModelScope.launch { withContext(Dispatchers.IO) { TrashUndo.restore(appContext, keys, unmatched) }; refresh() }
     }
 
     private suspend fun finishRouted(routed: TrashDeleteRouter.Routed, uris: Set<Uri>) = finishDelete(trashDeletes.outcomeOf(routed), uris)
