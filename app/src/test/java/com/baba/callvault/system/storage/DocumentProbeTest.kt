@@ -149,6 +149,14 @@ class DocumentProbeTest {
     }
 
     @Test
+    fun `the missing-file report names a folder with spaces in full`() {
+        HangingProvider.iaeMessage = "Failed to determine if primary:My Recordings/x.ogg is child of primary:My Recordings: " +
+            "java.io.FileNotFoundException: Missing file for primary:My Recordings at /storage/emulated/0/My Recordings"
+
+        assertEquals("primary:My Recordings", DocumentProbe.probe(context, goodUri).missingDocumentId)
+    }
+
+    @Test
     fun `an SD card that is not mounted is not a missing-file report`() {
         HangingProvider.iaeMessage = "Failed to determine if 1234-5678:Recordings/x.ogg is child of 1234-5678:Recordings: " +
             "java.io.FileNotFoundException: No root for 1234-5678"
@@ -157,6 +165,14 @@ class DocumentProbeTest {
 
         assertEquals(DocState.UNKNOWN, answer.state)
         assertFalse("No root for is a missing volume, never a missing file", answer.missingFileReport)
+    }
+
+    @Test
+    fun `a raw FileNotFoundException No root for is unknown, never missing`() {
+        HangingProvider.notFound = true
+        HangingProvider.fnfMessage = "No root for 1234-5678"
+
+        assertEquals(DocState.UNKNOWN, DocumentProbe.stateOf(context, goodUri))
     }
 
     @Test
@@ -181,7 +197,7 @@ class DocumentProbeTest {
             }
             if (fail) throw IllegalStateException("glitch")
             iaeMessage?.let { throw IllegalArgumentException(it) }
-            if (notFound) throw java.io.FileNotFoundException("gone")
+            if (notFound) throw java.io.FileNotFoundException(fnfMessage)
             val c = MatrixCursor(arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID))
             repeat(rows) { c.addRow(arrayOf("doc1")) }
             return c
@@ -201,9 +217,10 @@ class DocumentProbeTest {
             @Volatile var notFound = false
             @Volatile var rows = 0
             @Volatile var iaeMessage: String? = null
+            @Volatile var fnfMessage = "gone"
             @Volatile var release = CountDownLatch(1)
             @Volatile var cancelled = CountDownLatch(1)
-            fun reset() { hungAuthorities.clear(); fail = false; notFound = false; rows = 0; iaeMessage = null; release = CountDownLatch(1); cancelled = CountDownLatch(1) }
+            fun reset() { hungAuthorities.clear(); fail = false; notFound = false; rows = 0; iaeMessage = null; fnfMessage = "gone"; release = CountDownLatch(1); cancelled = CountDownLatch(1) }
         }
     }
 }

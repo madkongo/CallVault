@@ -69,9 +69,6 @@ object PinnedCopyResolver {
     private suspend fun find(context: Context, name: String, kind: CopyKind, pin: CopyPin): Uri? {
         val uri = Uri.parse(pin.uri)
         val present = bounded { io.state(context, uri) } == DocState.PRESENT
-        // A device copy deleted outside the app (BabApps #557): the pinned URI itself, proven GONE with the deleter's two proofs, so the
-        // delete crosses it off. A copy that merely moved is still listed under its name, is not GONE, and goes to the search below.
-        if (!present && kind == CopyKind.DEVICE && bounded { io.deviceCopyGone(context, uri, name) } == true) return uri
         // An older row with no stored size (review L3): the URI reading PRESENT is the whole identity there is.
         val size = pin.size ?: return uri.takeIf { present }
         if (present && bounded { io.size(context, uri) } == size) return uri
@@ -83,7 +80,11 @@ object PinnedCopyResolver {
         val matching = if (stored == null) candidates else candidates.filter { i ->
             bounded { io.contentKey(context, listing.uris[i], size, listing.lastModified.getOrElse(i) { -1L }) } == stored
         }
-        return matching.singleOrNull()?.let { listing.uris[it] }
+        matching.singleOrNull()?.let { return listing.uris[it] }
+        // A device copy deleted outside the app (BabApps #557): only after the search by name, size and content key found NO candidate
+        // in a listing that worked, the pinned URI itself, proven GONE with the deleter's two proofs, is what the delete crosses off.
+        if (candidates.isEmpty() && !present && kind == CopyKind.DEVICE && bounded { io.deviceCopyGone(context, uri, name) } == true) return uri
+        return null
     }
 
     /** The stored fingerprint's content key (bytes only, no time), or null when none is stored or it cannot be read. */

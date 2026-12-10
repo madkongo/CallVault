@@ -106,7 +106,7 @@ object DocumentProbe {
         RawAnswer(Raw.UNKNOWN, why, missingFileReport, e?.let { it::class }, missingDocumentId)
 
     /** AOSP FileSystemProvider's words for the document it could not find: "Missing file for <document id> at <path>". */
-    private val MISSING_FILE_FOR = Regex("Missing file for (\\S+) at ")
+    private val MISSING_FILE_FOR = Regex("Missing file for (.+?) at /")
 
     private fun isLocalProvider(uri: Uri) = uri.authority == "com.android.externalstorage.documents"
 
@@ -207,7 +207,8 @@ object DocumentProbe {
             }
         }
     } catch (e: java.io.FileNotFoundException) {
-        RawAnswer(Raw.EMPTY)
+        // "No root for <volume>" is a volume that is not mounted (an SD card), never a missing file (BabApps #557 round 3).
+        if (e.message?.contains("No root for") == true) unknown(DocUnknownWhy.THREW, e) else RawAnswer(Raw.EMPTY)
     } catch (e: IllegalArgumentException) {
         // Android's own storage provider says "no such file inside this tree" with an IllegalArgumentException (BabApps #557). It stays
         // UNKNOWN here, but is flagged: the delete believes it only next to a folder listing that lacks the name (DeviceCopyCheck).

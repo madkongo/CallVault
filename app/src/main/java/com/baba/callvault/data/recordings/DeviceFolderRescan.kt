@@ -231,6 +231,7 @@ object DeviceFolderRescan {
                     if (check.judge(uri, row.displayName, com.baba.callvault.system.storage.DocumentProbe.probe(context, uri)) == DeviceCopyState.GONE) gone += row.localUri!!
                 }
             }
+            check.flush() // why a candidate was kept (or judged gone) reaches the always-on log, as on the delete path
             journal(context, SafeLine.of(LibraryLines.RESCAN_ELSEWHERE, Arg.count(byTree.size), Arg.count(unreadable), Arg.count(candidates)))
             Elsewhere(gone, candidates)
         }.getOrElse {
@@ -395,15 +396,27 @@ object DeviceFolderRescan {
      * Names in [folder], or null when the provider gave no full answer: no cursor, or one that says it is still loading or had an
      * error (a partial listing must never read as "the name is absent"). Throws what the provider throws.
      */
-    internal fun listedNamesOrThrow(context: Context, folder: Uri, signal: android.os.CancellationSignal?): Set<String>? {
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
+    internal fun listedNamesOrThrow(
+        context: Context, folder: Uri, signal: android.os.CancellationSignal?, parentId: String = DocumentsContract.getTreeDocumentId(folder),
+    ): Set<String>? = (listFolderOrThrow(context, folder, signal, parentId) as? FolderListing.Names)?.names
+
+    /** One folder listing: the names, a partial answer (still loading or an error flagged by the provider), or no cursor. */
+    internal sealed interface FolderListing {
+        data class Names(val names: Set<String>) : FolderListing
+        object Partial : FolderListing
+        object NoCursor : FolderListing
+    }
+
+    /** [listedNamesOrThrow] that tells a partial answer (UNKNOWN to a caller) from no answer. Throws what the provider throws. */
+    internal fun listFolderOrThrow(context: Context, folder: Uri, signal: android.os.CancellationSignal?, parentId: String): FolderListing {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, parentId)
         return context.contentResolver.query(
             children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null, signal,
         )?.use { c ->
             val extras = c.extras
-            if (extras != null && (extras.containsKey(DocumentsContract.EXTRA_LOADING) || extras.containsKey(DocumentsContract.EXTRA_ERROR))) return null
-            buildSet { while (c.moveToNext()) c.getString(0)?.takeUnless { com.baba.callvault.system.storage.RecordingNames.isNeverARecording(it) }?.let { add(it) } }
-        }
+            if (extras != null && (extras.containsKey(DocumentsContract.EXTRA_LOADING) || extras.containsKey(DocumentsContract.EXTRA_ERROR))) return FolderListing.Partial
+            FolderListing.Names(buildSet { while (c.moveToNext()) c.getString(0)?.takeUnless { com.baba.callvault.system.storage.RecordingNames.isNeverARecording(it) }?.let { add(it) } })
+        } ?: FolderListing.NoCursor
     }
 
     /**
