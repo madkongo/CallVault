@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">CallVault cannot read the folder that holds the copy on this phone, so that copy was not deleted. The recording and its notes are kept. Choose the folder again and CallVault will finish deleting it.</string>
+    <string name="delete_choose_folder">Choose folder</string>
+</resources>

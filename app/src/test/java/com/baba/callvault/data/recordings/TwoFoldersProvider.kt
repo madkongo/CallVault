@@ -30,11 +30,16 @@ class TwoFoldersProvider : ContentProvider() {
         if (uri.path!!.endsWith("/children")) {
             childrenQueries++
             val root = DocumentsContract.getDocumentId(uri).substringBefore('/')
-            files.filter { it.startsWith("$root/") }.forEach { row(it, it.substringAfter('/')) }
+            failChildren[root]?.let { throw it() }
+            // A document that answers "not found" is not listed either: the fake stays one consistent world (BabApps #557).
+            files.filter { it.startsWith("$root/") && it !in notFoundThrows }.forEach { row(it, it.substringAfter('/')) }
         } else {
             val id = DocumentsContract.getDocumentId(uri)
             if (id in failQuery) throw IllegalStateException("provider glitch")
             if (id in notFoundThrows) throw java.io.FileNotFoundException("no such document")
+            if (id in missingFileIae) throw IllegalArgumentException(missingFileMessage(id))
+            if (id in noRootIae) throw IllegalArgumentException(noRootMessage(id))
+            if (id in securityQuery) throw SecurityException("Permission Denial: no grant for this tree")
             if (id in files) row(id, id.substringAfter('/'))
             if (id in loadingEmpty) c.extras = Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) }
             if (id in errorEmpty) c.extras = Bundle().apply { putString(DocumentsContract.EXTRA_ERROR, "provider error") }
@@ -88,8 +93,24 @@ class TwoFoldersProvider : ContentProvider() {
         /** Document ids answered with an empty cursor that carries EXTRA_LOADING / EXTRA_ERROR. */
         val loadingEmpty = mutableSetOf<String>()
         val errorEmpty = mutableSetOf<String>()
+        /** Document ids whose query throws Android's own missing-file IllegalArgumentException (ExternalStorageProvider.isChildDocument). */
+        val missingFileIae = mutableSetOf<String>()
+        /** Document ids whose query throws the IllegalArgumentException of a volume that is not mounted (an SD card removed). */
+        val noRootIae = mutableSetOf<String>()
+        /** Document ids whose query throws a SecurityException (a lost grant). */
+        val securityQuery = mutableSetOf<String>()
+        /** Roots whose children query throws the given exception. */
+        val failChildren = mutableMapOf<String, () -> Exception>()
+
+        /** The message as AOSP's FileSystemProvider.isChildDocument writes it (seen on an OP9, Android 14), cause folded into the text. */
+        fun missingFileMessage(id: String) =
+            "Failed to determine if $id is child of ${id.substringBefore('/')}: java.io.FileNotFoundException: Missing file for $id at /storage/emulated/0/$id"
+
+        fun noRootMessage(id: String) =
+            "Failed to determine if $id is child of ${id.substringBefore('/')}: java.io.FileNotFoundException: No root for 1234-5678"
+
         var childrenQueries = 0
         var onDelete: ((String) -> Unit)? = null
-        fun reset() { files.clear(); refuse.clear(); refuseRename.clear(); failQuery.clear(); notFoundThrows.clear(); loadingEmpty.clear(); errorEmpty.clear(); com.baba.callvault.system.storage.DocumentProbe.networkValidated = { true }; childrenQueries = 0; onDelete = null }
+        fun reset() { files.clear(); refuse.clear(); refuseRename.clear(); failQuery.clear(); notFoundThrows.clear(); loadingEmpty.clear(); errorEmpty.clear(); missingFileIae.clear(); noRootIae.clear(); securityQuery.clear(); failChildren.clear(); com.baba.callvault.system.storage.DocumentProbe.networkValidated = { true }; childrenQueries = 0; onDelete = null }
     }
 }

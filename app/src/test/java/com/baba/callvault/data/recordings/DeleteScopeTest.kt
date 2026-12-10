@@ -107,7 +107,7 @@ class DeleteScopeTest {
     @Test
     fun `a process death between the row write and the delete - the restart finishes only the copy the user chose`() = runBlocking {
         mockkObject(RecordingsRepository)
-        every { RecordingsRepository.deleteOne(any(), any(), any()) } throws Error("the process died")
+        every { RecordingsRepository.deleteOne(any(), any(), any(), any(), any()) } throws Error("the process died")
         runCatching { RecordingDeleter.deleteCopies(context, listOf(uri("dev", a))) }
         unmockkAll()
 
@@ -148,7 +148,7 @@ class DeleteScopeTest {
     @Test
     fun `a single-copy delete that throws does not crash the caller and leaves the other copy alone`() = runBlocking {
         mockkObject(RecordingsRepository)
-        every { RecordingsRepository.deleteOne(any(), any(), any()) } throws IllegalStateException("provider blew up")
+        every { RecordingsRepository.deleteOne(any(), any(), any(), any(), any()) } throws IllegalStateException("provider blew up")
 
         val outcome = RecordingDeleter.deleteCopies(context, listOf(uri("dev", a)))
 

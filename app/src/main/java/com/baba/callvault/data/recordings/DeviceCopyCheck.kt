@@ -1,0 +1,132 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.data.recordings
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.storage.DocAnswer
+import com.baba.callvault.system.storage.DocState
+import com.baba.callvault.system.storage.DocumentProbe
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
+
+/** One device copy, judged with two proofs (BabApps #557). Only GONE lets a caller remove the user's data. */
+enum class DeviceCopyState { PRESENT, GONE, FOLDER_UNREADABLE, UNKNOWN }
+
+/** What the copy's own folder listing said, for the always-on line. */
+enum class CopyFolderRead { NAME_LISTED, NAME_ABSENT, UNREADABLE, NO_TREE }
+
+/**
+ * Judges device copies the way the folder rescan does (BabApps #557): a copy is GONE only when BOTH
+ *
+ * 1. its OWN folder (the tree it was granted under, not today's recordings folder) is listed in full and the name is absent, and
+ * 2. the document itself says it is missing: no row, FileNotFoundException, or the provider's missing-file IllegalArgumentException
+ *    ([DeviceFolderRescan.isMissingFileReport], which never counts "No root for …", the words for an SD card that is not mounted).
+ *
+ * A folder that cannot be listed (a lost grant, a removed card, a provider error, a timeout) is FOLDER_UNREADABLE, whatever the document
+ * said. A listing that still holds the name, or a document that answers neither yes nor no, is UNKNOWN. A copy that is not a tree
+ * document has no folder to list and stays UNKNOWN when it does not answer PRESENT.
+ *
+ * One instance per delete run: each folder is listed at most once (bounded, through [DocumentProbe.bounded]), and every UNKNOWN or
+ * FOLDER_UNREADABLE is counted by its reason and written to the always-on log once per reason by [flush], never once per copy.
+ */
+class DeviceCopyCheck(private val context: Context) {
+
+    /** Listings already read in this run, by tree; null value = the folder could not be listed. */
+    private val listings = HashMap<String, Set<String>?>()
+
+    /** Kept copies by the reason they were kept, for [flush]. */
+    private val kept = LinkedHashMap<KeptKey, Int>()
+
+    private data class KeptKey(
+        val state: DeviceCopyState, val why: com.baba.callvault.system.storage.DocUnknownWhy, val failure: kotlin.reflect.KClass<out Throwable>?,
+        val missingFileReport: Boolean, val folder: CopyFolderRead,
+    )
+
+    /** A listing the caller already holds for [folder] (the deleter lists the recordings folder anyway): no second query for it. */
+    fun seed(folder: Uri, names: Collection<String>) {
+        treeKey(folder)?.let { listings.putIfAbsent(it, names.toSet()) }
+    }
+
+    /** The state of the device copy at [uri] named [name] (the catalog's name; null when unknown), given the probe's [answer]. */
+    fun judge(uri: Uri, name: String?, answer: DocAnswer): DeviceCopyState {
+        if (answer.state == DocState.PRESENT) return DeviceCopyState.PRESENT
+        val tree = DeviceFolderRescan.treeOf(uri)
+        val names = setOfNotNull(name, nameFromDocumentId(uri)).filter { it.isNotEmpty() }
+        val folder = when {
+            tree == null || names.isEmpty() -> CopyFolderRead.NO_TREE
+            else -> when (val listed = listingOf(tree)) {
+                null -> CopyFolderRead.UNREADABLE
+                else -> if (names.any { it in listed }) CopyFolderRead.NAME_LISTED else CopyFolderRead.NAME_ABSENT
+            }
+        }
+        val fileSaysMissing = answer.state == DocState.MISSING || answer.missingFileReport
+        val state = when {
+            folder == CopyFolderRead.UNREADABLE -> DeviceCopyState.FOLDER_UNREADABLE
+            folder == CopyFolderRead.NAME_ABSENT && fileSaysMissing -> DeviceCopyState.GONE
+            else -> DeviceCopyState.UNKNOWN
+        }
+        if (state != DeviceCopyState.GONE) {
+            val key = KeptKey(state, answer.why, answer.failure, answer.missingFileReport, folder)
+            kept[key] = (kept[key] ?: 0) + 1
+        }
+        return state
+    }
+
+    /** Writes one always-on line per reason a copy was kept in this run. Never throws. */
+    fun flush() {
+        kept.forEach { (k, count) ->
+            val line = if (k.failure != null) {
+                SafeLine.of(
+                    LibraryLines.DELETE_DEVICE_COPY_KEPT_THREW, Arg.code(k.state), Arg.cls(k.failure), Arg.flag(k.missingFileReport),
+                    Arg.code(k.folder), Arg.count(count),
+                )
+            } else {
+                SafeLine.of(
+                    LibraryLines.DELETE_DEVICE_COPY_KEPT, Arg.code(k.state), Arg.code(k.why), Arg.flag(k.missingFileReport),
+                    Arg.code(k.folder), Arg.count(count),
+                )
+            }
+            runCatching { CallEndLog.record(context, line) }
+        }
+        kept.clear()
+    }
+
+    /** The names in [tree], listed once per run under the probe's bound; null when the folder could not be listed in full. */
+    fun listingOf(tree: Uri): Set<String>? {
+        val key = treeKey(tree) ?: return null
+        if (key in listings) return listings[key]
+        val listed = when (val r = DocumentProbe.bounded(context, tree.authority.orEmpty()) { signal -> readListing(tree, signal) }) {
+            is DocumentProbe.Bounded.Value -> r.value
+            is DocumentProbe.Bounded.Failed -> null
+        }
+        listings[key] = listed
+        return listed
+    }
+
+    /** A listing that throws (a SecurityException for a lost grant, the provider's error for a missing volume) is unreadable. */
+    private fun readListing(tree: Uri, signal: android.os.CancellationSignal): Set<String>? =
+        try {
+            DeviceFolderRescan.listedNamesOrThrow(context, tree, signal)
+        } catch (e: Exception) {
+            null
+        }
+
+    private companion object {
+        /** A tree's identity: its authority and tree document id. Null when [uri] is not a tree URI. */
+        fun treeKey(uri: Uri): String? = runCatching { "${uri.authority}|${DocumentsContract.getTreeDocumentId(uri)}" }.getOrNull()
+
+        /** The file name in a path-like document id ("primary:Recordings/x.ogg" gives "x.ogg"); null when the id is not path-like. */
+        fun nameFromDocumentId(uri: Uri): String? = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
+            ?.takeIf { it.contains('/') }?.substringAfterLast('/')
+    }
+}

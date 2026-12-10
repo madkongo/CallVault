@@ -524,17 +524,29 @@ object RecordingsRepository {
         return if (uri.toString().startsWith(drive.substringBefore("/document/"))) DeleteLog.DRIVE else DeleteLog.LOCAL
     }
 
-    /** Deletes the single document at [uri] and logs the outcome (deleted, refused or threw); never throws. */
-    internal fun deleteOne(context: Context, uri: Uri, copy: String): DeleteLog.Outcome {
+    /**
+     * Deletes the single document at [uri] and logs the outcome (deleted, refused or threw); never throws.
+     *
+     * With a [check] (the user's delete, its Retry and the pending-delete drain), a DEVICE copy that does not answer PRESENT is judged
+     * with the rescan's two proofs (BabApps #557): ABSENT only when its own folder lists without the name AND the document says it is
+     * missing; FOLDER_UNREADABLE when that folder cannot be listed; UNKNOWN otherwise. [catalogName] is the catalog's name of the copy.
+     * Without a check (the retention sweep, which acts on DELETED only) the answer is the probe's alone, as before.
+     */
+    internal fun deleteOne(context: Context, uri: Uri, copy: String, check: DeviceCopyCheck? = null, catalogName: String? = null): DeleteLog.Outcome {
         var name: String? = null
         return try {
             // The provider is asked directly: DocumentFile.exists() would read any provider error as "gone", and the caller removes
             // the user's data for a gone copy. An answer that is not a clear yes or no is UNKNOWN and the copy counts as surviving.
             val doc = DocumentFile.fromSingleUri(context, uri)
-            when (DocumentProbe.stateOf(context, uri)) {
-                DocState.MISSING -> DeleteLog.Outcome.ABSENT
-                DocState.UNKNOWN -> DeleteLog.Outcome.UNKNOWN
-                DocState.PRESENT -> {
+            val answer = DocumentProbe.probe(context, uri)
+            val state = if (check != null && copy == DeleteLog.LOCAL) check.judge(uri, catalogName, answer) else null
+            when {
+                state == DeviceCopyState.GONE -> DeleteLog.Outcome.ABSENT
+                state == DeviceCopyState.FOLDER_UNREADABLE -> DeleteLog.Outcome.FOLDER_UNREADABLE
+                state == DeviceCopyState.UNKNOWN -> DeleteLog.Outcome.UNKNOWN
+                answer.state == DocState.MISSING -> DeleteLog.Outcome.ABSENT
+                answer.state == DocState.UNKNOWN -> DeleteLog.Outcome.UNKNOWN
+                else -> {
                     name = doc?.name
                     if (doc != null && doc.delete()) DeleteLog.Outcome.DELETED else DeleteLog.Outcome.REFUSED
                 }
