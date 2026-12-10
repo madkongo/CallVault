@@ -246,6 +246,11 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // call starts — there is no arming it once a call is under way. Re-arm on every fresh daemon
         // binder. Off the binder thread: arming is a blocking IPC.
         RecorderConnection.onDaemonReady = { onDaemonReady(applicationContext) }
+        // A recorder's hand-over through RecorderBinderProvider runs before this onCreate (a provider is created first), so that binder
+        // found no hook: the call watch was never armed nor its recording adopted in such a process (emulator journey 2026-12-10).
+        if (RecorderConnection.service != null) {
+            com.baba.callvault.services.recording.callwatch.CallWatchArming.onDaemonReady(applicationContext)
+        }
 
         // Push the diagnostics switch once at start as well as on every fresh binder.
         //

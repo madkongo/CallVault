@@ -44,10 +44,11 @@ object CallWatchDecisions {
 
     /**
      * §5.7: adoption also runs after a call while the app is alive (it gets no fresh binder then, so the connect-time run never comes): a
-     * few bounded tries after the decision, ending early once the recorder holds no watch session. Calls longer than the last try are
+     * few bounded tries after the decision, ending early once the recorder holds no watch session. Also after a fresh binder that finds a
+     * watch session still live or ending (the app came back mid-call): the connect-time run cannot adopt it yet. Calls longer than the last try are
      * adopted at the next app start or fresh binder.
      */
-    private fun adoptAfterCall(context: Context, svc: com.baba.callvault.server.IRecorderService) {
+    internal fun adoptAfterCall(context: Context, svc: com.baba.callvault.server.IRecorderService) {
         Thread({
             for (at in ADOPT_AFTER_MS) {
                 runCatching { Thread.sleep(at) }.onFailure { return@Thread }

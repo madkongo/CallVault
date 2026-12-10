@@ -10,7 +10,6 @@ package com.baba.callvault.server.callwatch
 
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 
@@ -135,10 +134,14 @@ class CallWatchSpareSet(private val log: CallWatchLog) {
 
     @Synchronized fun listWire(): String = "v1;ids=" + all.values.joinToString(",") { "${it.id}:${it.state.name}" }
 
-    /** The id the app wrote at the head of the facts file (`v=1;id=<hex>`), read without moving the fd's offset. */
+    /**
+     * The id the app wrote at the head of the facts file (`v=1;id=<hex>`), read without moving the fd's offset. Read through an owned dup
+     * that is closed here: a channel opened on the spare's own fd and left to the GC could close that fd under the capture (emulator
+     * journey 2026-12-10: CloseGuard flagged it at every arm).
+     */
     private fun readId(facts: ParcelFileDescriptor): String? = runCatching {
         val buf = ByteBuffer.allocate(MAX_HEAD)
-        FileInputStream(facts.fileDescriptor).channel.read(buf, 0)
+        ParcelFileDescriptor.AutoCloseInputStream(facts.dup()).use { it.channel.read(buf, 0) }
         val head = String(buf.array(), 0, buf.position())
         Regex("""(?:^|;)id=([0-9a-f]{1,16})(?:;|\n|$)""").find(head)?.groupValues?.get(1)
     }.getOrNull()
