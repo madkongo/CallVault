@@ -14,6 +14,11 @@ import androidx.room.withTransaction
 import androidx.work.ExistingWorkPolicy
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.UserWrites
+import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.trash.DeleteChoice
+import com.baba.callvault.data.trash.PreferencesTrashSettings
+import com.baba.callvault.data.trash.TextTrash
+import com.baba.callvault.data.trash.TrashSettings
 import com.baba.callvault.data.transcripts.db.TextKind
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.summary.SummaryControl
@@ -26,6 +31,7 @@ import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.templates.TextTrashLines
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
@@ -117,6 +123,10 @@ object LibraryTextDeleter {
     @VisibleForTesting
     internal var clock: () -> Long = System::currentTimeMillis
 
+    /** The trash settings (#539). A seam for tests; part C's prefs in the app. */
+    @VisibleForTesting
+    internal var trashSettings: (Context) -> TrashSettings = { PreferencesTrashSettings(it) }
+
     /**
      * Deletes the [page]'s text of [names]. Returns at once with the result's sequence number; the result is published on
      * [results] when step 1 has committed. Never suspends and never blocks the caller (the main thread).
@@ -128,7 +138,7 @@ object LibraryTextDeleter {
         context: Context,
         names: Collection<String>,
         page: LibraryRowActions.Page,
-        choice: com.baba.callvault.data.trash.DeleteChoice = com.baba.callvault.data.trash.DeleteChoice.PERMANENT,
+        choice: DeleteChoice = DeleteChoice.PERMANENT,
     ): Long {
         val app = context.applicationContext
         val picked = names.distinct()
@@ -187,7 +197,7 @@ object LibraryTextDeleter {
         names: List<String>,
         page: LibraryRowActions.Page,
         seq: Long,
-        choice: com.baba.callvault.data.trash.DeleteChoice = com.baba.callvault.data.trash.DeleteChoice.PERMANENT,
+        choice: DeleteChoice = DeleteChoice.PERMANENT,
     ): BatchResult {
         // A delete can only happen where rows exist; with no database there is no text, no file holding it, and nothing to mark.
         if (!TranscriptDatabase.exists(context)) return BatchResult(seq, page, deleted = names, failed = emptyList(), sidecarsPending = 0)
@@ -196,12 +206,20 @@ object LibraryTextDeleter {
             CallEndLog.record(context, SafeLine.of(LibraryLines.TEXT_DELETE_NOTHING_DB_UNOPENED, Arg.cls(it)))
             return BatchResult(seq, page, deleted = emptyList(), failed = names, sidecarsPending = 0)
         }
+        // #539: the keep days are read BEFORE any transaction (a prefs read never runs inside one).
+        val keepDays = if (choice == DeleteChoice.TRASH) trashKeepDays(context) else TrashSettings.KEEP_OFF
+        val effective = if (keepDays == TrashSettings.KEEP_OFF) DeleteChoice.PERMANENT else choice
         val deleted = mutableListOf<String>()
         val failed = mutableListOf<String>()
+        val trashed = mutableListOf<TextTrash.Written>()
         for (name in names) {
-            val committed = runCatchingSuspend { db.withTransaction { deleteOne(db, name, page, clock(), choice) } }
+            // Whether the recording is in the library, read before the transaction (another database; null = unreadable): a
+            // restore later needs it back unless this is a transcribe-only import (review M2).
+            val hadAudio = if (effective == DeleteChoice.TRASH) RecordingCatalog.contains(context, name) else null
+            val committed = runCatchingSuspend { db.withTransaction { deleteOne(db, name, page, clock(), effective, keepDays, hadAudio) } }
             if (committed.isSuccess) {
                 deleted += name
+                committed.getOrNull()?.let { trashed += it }
             } else {
                 failed += name
                 CallEndLog.record(context, SafeLine.of(LibraryLines.TEXT_DELETE_ONE_NOT_DELETED, Arg.cls(committed.exceptionOrNull()!!)))
@@ -216,6 +234,7 @@ object LibraryTextDeleter {
             }
         }
         if (deleted.isNotEmpty()) queueWorker(context, ExistingWorkPolicy.APPEND_OR_REPLACE)
+        logTrash(context, page, choice, effective, deleted.size, trashed)
         val resultLine = if (page == LibraryRowActions.Page.Transcripts) LibraryLines.TEXT_DELETE_RESULT_TRANSCRIPTS else LibraryLines.TEXT_DELETE_RESULT_SUMMARIES
         CallEndLog.record(context, SafeLine.of(resultLine, Arg.count(deleted.size), Arg.count(failed.size)))
         val pending = runCatchingSuspend { deleted.count { mayHaveSidecar(context, it) } }.getOrDefault(deleted.size) // unknown: say "updating"
@@ -231,18 +250,49 @@ object LibraryTextDeleter {
         return SidecarMarks.markOf(context, TranscriptSidecar.sidecarNameFor(name)) != SidecarMarks.Mark.NONE
     }
 
+    /**
+     * The keep setting for a TRASH delete. Unreadable (a prefs failure, an impossible value) reads as the default days: the text is
+     * kept, never deleted for good on a guess. [TrashSettings.KEEP_OFF] means the trash was turned off: the delete is permanent.
+     */
+    private fun trashKeepDays(context: Context): Int {
+        val read = runCatching { trashSettings(context).keepDays() }
+        val days = read.getOrNull()
+        if (days != null && days >= TrashSettings.KEEP_OFF) return days
+        val failure = read.exceptionOrNull()
+        if (failure != null) CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_SETTING_UNREAD, Arg.cls(failure)))
+        else CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_SETTING_IMPOSSIBLE))
+        return TrashSettings.DEFAULT_KEEP_DAYS
+    }
+
+    /** The always-on lines of the trash part of one batch, after every commit (never from inside a transaction that may roll back). */
+    private fun logTrash(
+        context: Context,
+        page: LibraryRowActions.Page,
+        asked: DeleteChoice,
+        effective: DeleteChoice,
+        deletedCount: Int,
+        trashed: List<TextTrash.Written>,
+    ) {
+        if (asked == DeleteChoice.TRASH && effective == DeleteChoice.PERMANENT && deletedCount > 0) {
+            CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_OFF_AT_COMMIT, Arg.count(deletedCount)))
+        }
+        val moved = trashed.count { it != TextTrash.Written.NOTHING_STORED }
+        if (moved > 0) CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_MOVED, Arg.count(moved), Arg.code(TextTrash.kindOf(page))))
+    }
+
+    /** One name's transaction. Returns what the trash took (TRASH), or null (PERMANENT). */
     private suspend fun deleteOne(
         db: TranscriptDatabase,
         name: String,
         page: LibraryRowActions.Page,
         now: Long,
-        choice: com.baba.callvault.data.trash.DeleteChoice,
-    ) {
-        // #539 part D: TRASH writes the payload and its entry first, in THIS transaction (a throw rolls the delete back).
-        // TODO(#539 part D): read the keep days before the transaction and pass them; Phase 0 stub throws NotImplementedError.
-        if (choice == com.baba.callvault.data.trash.DeleteChoice.TRASH) {
-            com.baba.callvault.data.trash.TextTrash.writeInTransaction(db, name, page, now, keepDays = com.baba.callvault.data.trash.TrashSettings.DEFAULT_KEEP_DAYS)
-        }
+        choice: DeleteChoice,
+        keepDays: Int,
+        hadAudio: Boolean?,
+    ): TextTrash.Written? {
+        // #539 part D: TRASH writes the payload and its entry first, in THIS transaction (a throw rolls the delete back). Every
+        // stamp and mark below is still written: a run must not refill the text while it is in the trash.
+        val written = if (choice == DeleteChoice.TRASH) TextTrash.write(db, name, page, now, keepDays, hadAudio) else null
         val marks = db.textDeleteDao()
         when (page) {
             LibraryRowActions.Page.Transcripts -> {
@@ -259,6 +309,7 @@ object LibraryTextDeleter {
         }
         marks.markDirty(name, now)
         insideTransactionForTest?.invoke(name)
+        return written
     }
 
     /**

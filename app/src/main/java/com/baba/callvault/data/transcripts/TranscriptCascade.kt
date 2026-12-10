@@ -10,13 +10,18 @@ package com.baba.callvault.data.transcripts
 
 import android.content.Context
 import com.baba.callvault.data.merge.HiddenMergeParts
+import com.baba.callvault.data.trash.TextTrash
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
 import com.baba.callvault.summary.SummaryStoreFailures
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.transcription.RunStore
 import com.baba.callvault.transcription.TranscriptionControl
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.TextTrashLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -160,6 +165,13 @@ object TranscriptCascade {
         }.onFailure {
             AppLogger.w(TAG, "Failed to clear the deleted-by-user marks for ${displayNames.size} recording(s): ${it.javaClass.simpleName}")
         }
+
+        // F14 (#539): text the user put in the trash is still a private account of the call; it goes with the recording. Not on
+        // a merge retire (review M1): the trash promised its keep days, so the text stays to expire, restorable only if the name
+        // is back in the library (an un-merge); TextTrash.restore refuses it otherwise.
+        if (reason != CascadeReason.MERGE_RETIRE_AFTER_CARRY) runCatchingSuspend { TextTrash.forgetFor(TranscriptDatabase.get(context), displayNames) }
+            .onSuccess { removed -> if (removed > 0) CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_CASCADE_REMOVED, Arg.count(removed))) }
+            .onFailure { CallEndLog.record(context, SafeLine.of(TextTrashLines.TEXT_TRASH_CASCADE_FAILED, Arg.count(displayNames.size), Arg.cls(it))) }
 
         runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).userSyncDao()
