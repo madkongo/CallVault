@@ -92,3 +92,17 @@ class VoipOutcomeTest {
         assertTrue(VoipOutcome.line(VoipOutcome.Reason.ENDED_BEFORE_START, null, null).startsWith("app call outcome: NOT STARTED"))
     }
 }
+
+/** BabApps #561: a start that failed in the binder is not "the recorder refused"; it has its own reason. */
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [35])
+class VoipFailedStartReasonTest {
+    @Test
+    fun `a binder failure is start_transport_failed, a plain false or a trust refusal stays recorder_refused`() {
+        assertEquals(VoipOutcome.Reason.START_TRANSPORT_FAILED, VoipOutcome.failedStartReason(android.os.DeadObjectException("Transaction failed on small parcel")))
+        assertEquals(VoipOutcome.Reason.START_TRANSPORT_FAILED, VoipOutcome.failedStartReason(android.os.RemoteException()))
+        assertEquals(VoipOutcome.Reason.RECORDER_REFUSED, VoipOutcome.failedStartReason(null))
+        assertEquals(VoipOutcome.Reason.RECORDER_REFUSED, VoipOutcome.failedStartReason(SecurityException("refused")))
+        assertTrue(VoipOutcome.line(VoipOutcome.Reason.START_TRANSPORT_FAILED, null, null).startsWith("app call outcome: NOT STARTED (start_transport_failed: "))
+    }
+}
