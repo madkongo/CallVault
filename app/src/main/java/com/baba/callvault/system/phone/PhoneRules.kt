@@ -87,6 +87,8 @@ object PhoneRules {
         // CALL_LOSS (BabApps #533): the phone's power manager closes the app while its keep-alive runs (Honor SmartClean, PowerGenie, vivo cleaner ...).
         // The facts are in the report section "Phone closed the app (OEM kills)"; there is no profile predicate yet.
         PhoneRule("Q78", DetectionKind.PROBE, Severity.CALL_LOSS),
+        // RISK (BabApps #558): Xiaomi/HyperOS Recents "Clear all" (OneKeyClean) or swipe (SwipeUpClean) closes the app; told by the same card, Recents words.
+        PhoneRule("Q79", DetectionKind.PROBE, Severity.RISK),
         none("Q76", "Other apps' debugging checks cannot be seen from CallVault; answered in the FAQ only."),
         // Unclear items.
         none("U1", "Whether Honor kills the :drive copier on its own is not shown; waits for a report."),

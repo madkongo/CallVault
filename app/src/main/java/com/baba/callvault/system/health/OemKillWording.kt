@@ -10,7 +10,10 @@ package com.baba.callvault.system.health
 
 import com.baba.callvault.system.health.OemKillText.ExitCause
 import com.baba.callvault.system.phone.Rom
+import com.baba.callvault.system.health.OemKillNotice.Variant
 import com.baba.callvault.system.phone.RomFamily
+import java.util.Calendar
+import java.util.TimeZone
 
 /**
  * Which words the user reads for a phone kill (BabApps #533, design 3.3), chosen from the TEXT of the exit and never from the brand. Pure:
@@ -33,6 +36,56 @@ object OemKillWording {
             else -> Body.GENERIC
         }
         else -> Body.GENERIC
+    }
+
+    /**
+     * The one text the card shows (BabApps #558). A Recents clean (the user's Clear all or swipe) is told as a Recents clean in every variant but
+     * the cap, so it never gets battery advice. Battery advice is left out when [batteryFree] proves the app is exempt and unrestricted; an
+     * unreadable state (null) keeps it.
+     */
+    enum class Text {
+        CAPPED, AGAIN, UNCONFIRMED, UNCONFIRMED_EXEMPT, HONOR, MEMORY, LOCK_CLEAN, RECENTS_CLEAR_ALL, RECENTS_SWIPE, RECENTS_OTHER, VIVO, GENERIC, GENERIC_EXEMPT,
+
+        /** No card (only in the decision line). */
+        NONE,
+    }
+
+    fun textOf(variant: Variant, cause: ExitCause, batteryFree: Boolean?): Text {
+        if (variant == Variant.CAPPED) return Text.CAPPED
+        if (cause is ExitCause.OemGesture) return recentsText(cause)
+        val free = batteryFree == true
+        return when (variant) {
+            Variant.CLOSED_AGAIN -> Text.AGAIN
+            Variant.CLOSED_UNCONFIRMED -> if (free) Text.UNCONFIRMED_EXEMPT else Text.UNCONFIRMED
+            else -> when (bodyOf(cause)) {
+                Body.HONOR -> Text.HONOR
+                Body.MEMORY -> Text.MEMORY
+                Body.LOCK_CLEAN -> Text.LOCK_CLEAN
+                Body.RECENTS_CLEAN -> recentsText(cause)
+                Body.VIVO -> Text.VIVO
+                Body.GENERIC -> if (free) Text.GENERIC_EXEMPT else Text.GENERIC
+            }
+        }
+    }
+
+    private fun recentsText(cause: ExitCause): Text = when (OemKillText.featureOf(cause)) {
+        OemKillText.Feature.ONE_KEY_CLEAN -> Text.RECENTS_CLEAR_ALL
+        OemKillText.Feature.SWIPE_CLEAN -> Text.RECENTS_SWIPE
+        else -> Text.RECENTS_OTHER
+    }
+
+    /** Battery use is free: exempt from battery optimisation AND not restricted. true only when both reads say so; a known limit is false; else unknown. */
+    fun batteryFree(batteryLimited: Boolean?, backgroundRestricted: Boolean?): Boolean? = when {
+        batteryLimited == true || backgroundRestricted == true -> false
+        batteryLimited == false && backgroundRestricted == false -> true
+        else -> null
+    }
+
+    /** The kill's time is printed as the clock alone when it was today, else with its date. */
+    fun sameDay(atMillis: Long, nowMillis: Long, zone: TimeZone): Boolean {
+        val a = Calendar.getInstance(zone).apply { timeInMillis = atMillis }
+        val b = Calendar.getInstance(zone).apply { timeInMillis = nowMillis }
+        return a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
     }
 
     /** The product word the Honor text names ("SmartClean", "PowerGenie"); null when the cause names none. */

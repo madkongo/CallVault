@@ -8,7 +8,7 @@
 
 package com.baba.callvault.ui.screens
 
-import androidx.compose.material3.Text
+import androidx.compose.material3.Text as M3Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +26,7 @@ import com.baba.callvault.system.health.OemKillNotice.Variant
 import com.baba.callvault.system.health.OemKillNoticeRunner
 import com.baba.callvault.system.health.OemKillWording
 import com.baba.callvault.system.health.OemKillWording.Body
+import com.baba.callvault.system.health.OemKillWording.Text
 import com.baba.callvault.system.health.OemKillWording.Where
 import com.baba.callvault.system.phone.MakerBackgroundScreens
 import kotlinx.coroutines.Dispatchers
@@ -53,18 +54,22 @@ internal fun OemKillCard() {
     val scope = rememberCoroutineScope()
     val body = OemKillWording.bodyOf(shown.kill.cause)
     val suffix = OemKillWording.countSuffix(shown.killsLastDay)
-    val text = when (shown.variant) {
-        Variant.CAPPED -> stringResource(R.string.oem_kill_capped, shown.cappedCount)
-        Variant.CLOSED_AGAIN -> stringResource(R.string.oem_kill_again)
-        Variant.CLOSED_UNCONFIRMED -> stringResource(R.string.oem_kill_unconfirmed, suffix)
-        Variant.PHONE_CLOSED -> when (body) {
-            Body.HONOR -> stringResource(R.string.oem_kill_honor, OemKillWording.featureWord(shown.kill.cause).orEmpty(), suffix)
-            Body.MEMORY -> stringResource(R.string.oem_kill_memory, suffix)
-            Body.LOCK_CLEAN -> stringResource(R.string.oem_kill_lock_clean, suffix)
-            Body.RECENTS_CLEAN -> stringResource(R.string.oem_kill_recents_clean, suffix)
-            Body.VIVO -> stringResource(R.string.oem_kill_vivo, suffix)
-            Body.GENERIC -> stringResource(R.string.oem_kill_generic, suffix)
-        }
+    // The text was chosen with the model (BabApps #558: a Recents clean is told as one in every variant; no battery advice when battery use is free).
+    val text = when (shown.text) {
+        Text.CAPPED -> stringResource(R.string.oem_kill_capped, shown.cappedCount)
+        Text.AGAIN -> stringResource(R.string.oem_kill_again)
+        Text.UNCONFIRMED -> stringResource(R.string.oem_kill_unconfirmed, suffix)
+        Text.UNCONFIRMED_EXEMPT -> stringResource(R.string.oem_kill_unconfirmed_exempt, suffix)
+        Text.HONOR -> stringResource(R.string.oem_kill_honor, OemKillWording.featureWord(shown.kill.cause).orEmpty(), suffix)
+        Text.MEMORY -> stringResource(R.string.oem_kill_memory, suffix)
+        Text.LOCK_CLEAN -> stringResource(R.string.oem_kill_lock_clean, suffix)
+        Text.RECENTS_CLEAR_ALL -> stringResource(R.string.oem_kill_recents_clear_all, killTime(context, shown.kill.atMillis), suffix)
+        Text.RECENTS_SWIPE -> stringResource(R.string.oem_kill_recents_swipe, killTime(context, shown.kill.atMillis), suffix)
+        Text.RECENTS_OTHER -> stringResource(R.string.oem_kill_recents_clean, suffix)
+        Text.VIVO -> stringResource(R.string.oem_kill_vivo, suffix)
+        Text.GENERIC -> stringResource(R.string.oem_kill_generic, suffix)
+        Text.GENERIC_EXEMPT -> stringResource(R.string.oem_kill_generic_exempt, suffix)
+        Text.NONE -> return
     }
     val where = if (body == Body.HONOR && shown.variant != Variant.CAPPED) {
         stringResource(
@@ -98,11 +103,19 @@ internal fun OemKillCard() {
                     MakerBackgroundScreens.open(context, found)
                 },
             ) {
-                Text(
+                M3Text(
                     if (found != null) stringResource(R.string.maker_steps_open_screen, found.label.toString())
                     else stringResource(R.string.maker_steps_open_app_info),
                 )
             }
         }
     }
+}
+
+/** The kill's time in the phone's own clock format: the clock alone when it was today, else the date and the clock. */
+private fun killTime(context: android.content.Context, atMillis: Long): String {
+    val date = java.util.Date(atMillis)
+    val clock = android.text.format.DateFormat.getTimeFormat(context).format(date)
+    return if (OemKillWording.sameDay(atMillis, System.currentTimeMillis(), java.util.TimeZone.getDefault())) clock
+    else android.text.format.DateFormat.getDateFormat(context).format(date) + " " + clock
 }

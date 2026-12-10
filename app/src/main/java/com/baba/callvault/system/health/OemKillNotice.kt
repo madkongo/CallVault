@@ -20,8 +20,8 @@ import com.baba.callvault.system.health.OemKillText.ExitCause
  */
 object OemKillNotice {
 
-    /** One kill worth telling: when, which phone feature, and whether it left the app stopped. */
-    data class Kill(val atMillis: Long, val cause: ExitCause, val importance: Int?, val forceStopRecord: Boolean)
+    /** One kill worth telling: when, which phone feature, and whether it left the app stopped. [reason] is the exit record's REASON_* (0 = not known), for the log. */
+    data class Kill(val atMillis: Long, val cause: ExitCause, val importance: Int?, val forceStopRecord: Boolean, val reason: Int = 0)
 
     /** What is saved between starts (one private file, see [OemKillStore]). Zero = never. */
     data class State(
@@ -45,7 +45,8 @@ object OemKillNotice {
         CAPPED,
     }
 
-    enum class Why { NO_KILL, MASTER_OFF, OLD, DISMISSED, HELD, CARD, HELD_NOW }
+    /** [BEFORE_INSTALL]: every kill seen is from before the current install or update (BabApps #558), so it is not this version's news. */
+    enum class Why { NO_KILL, MASTER_OFF, OLD, DISMISSED, HELD, CARD, HELD_NOW, BEFORE_INSTALL }
 
     /** [card] null = none. [notify]: post the notification now (the caller writes [State.lastNotifiedAt] only after it was shown). [heldNow]: write heldSince. */
     data class Decision(val card: Variant?, val kill: Kill?, val notify: Boolean, val heldNow: Boolean, val why: Why)
@@ -72,7 +73,7 @@ object OemKillNotice {
             // A record of reason USER_REQUESTED (a force stop); SmartClean's own kill is reason OTHER yet may also leave the app stopped, which the exit record alone cannot say.
             val forceStopRecord = record.reason == USER_REQUESTED
             val anchored = record.importance != null && record.importance <= ANCHORED_IMPORTANCE
-            if (!anchored && !forceStopRecord) null else Kill(record.atMillis, cause, record.importance, forceStopRecord)
+            if (!anchored && !forceStopRecord) null else Kill(record.atMillis, cause, record.importance, forceStopRecord, record.reason)
         }.sortedBy { it.atMillis }
         val merged = ArrayList<Kill>()
         for (kill in kills) if (merged.isEmpty() || kill.atMillis - merged.last().atMillis > MERGE_MS) merged += kill
@@ -88,12 +89,26 @@ object OemKillNotice {
         else -> false
     }
 
-    fun decide(kills: List<Kill>, state: State, nowMs: Long, recordingOn: Boolean, fact: OemReturnFact.Fact? = null): Decision {
+    /** The kills at or after the current install or update ([installedAtMs], `PackageInfo.lastUpdateTime`); 0 (unknown) keeps them all. */
+    fun sinceInstall(kills: List<Kill>, installedAtMs: Long): List<Kill> =
+        if (installedAtMs <= 0L) kills else kills.filter { it.atMillis >= installedAtMs }
+
+    /**
+     * [installedAtMs] anchors the history at the current install or update (BabApps #558): a kill from before it never makes a card or a
+     * notification; it is still handed back as [Decision.kill] with [Why.BEFORE_INSTALL], so the log can name what was left out.
+     */
+    fun decide(kills: List<Kill>, state: State, nowMs: Long, recordingOn: Boolean, fact: OemReturnFact.Fact? = null, installedAtMs: Long = 0L): Decision {
         if (!recordingOn) return Decision(null, null, false, false, Why.MASTER_OFF)
-        val newest = kills.maxByOrNull { it.atMillis }
+        val newest = sinceInstall(kills, installedAtMs).maxByOrNull { it.atMillis }
         if (newest == null) {
             val held = state.screenOpenedAt > 0L && state.heldSince == 0L && nowMs - state.screenOpenedAt >= HELD_AFTER_MS
-            return Decision(null, null, false, held, if (held) Why.HELD_NOW else Why.NO_KILL)
+            val old = kills.maxByOrNull { it.atMillis }
+            val why = when {
+                held -> Why.HELD_NOW
+                old != null -> Why.BEFORE_INSTALL
+                else -> Why.NO_KILL
+            }
+            return Decision(null, old, false, held, why)
         }
         if (nowMs - newest.atMillis > CARD_MAX_AGE_MS) return Decision(null, newest, false, false, Why.OLD)
         // The kill that follows a held spell is news again; one before it is the old story.

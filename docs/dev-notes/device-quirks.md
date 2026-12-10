@@ -1073,6 +1073,20 @@ If CallVault is killed during call A, stays dead until call B goes off-hook, and
 | Test | `OemKillTextTest`, `StoppedReturnPolicyTest`, `IdleDeathReturnTest`, `OemKillNoticeTest`; device proof per the design |
 | Priority | P0 |
 
+### Q79 — Xiaomi/HyperOS "Clear all" in Recents closes the app (OneKeyClean), and the user reads it as the phone's doing
+| | |
+|---|---|
+| Other apps | none |
+| Who | Redmi 2502FRA65G "emerald" (HyperOS 3.0, A16, 2.5.2 standalone; BabApps #558, 2026-12-10); Xiaomi 2201117SG (the OneKeyClean / SwipeUpClean shapes) |
+| Symptom | the app process is killed with reason OTHER, importance 125, text `OneKeyClean` (Clear all) or `SwipeUpClean` (swipe away); the recorder survives; the app returns only when the recorder brings it back. Battery exemption and "unrestricted" do not stop it: only the Recents lock does. 📐 the user's own Clear all, inferred from unlocks 26–43 s before two kills. |
+| Detect | **B**: the app's exit record text, `OemKillText` markers ONE_KEY_CLEAN / SWIPE_CLEAN → `ExitCause.OemGesture` |
+| Current handling | 🧪 VERIFYING (BabApps #558): the "Your phone closed CallVault" card always tells a Recents clean as one ("“Clear all” in Recents closed CallVault at <time> … lock CallVault in Recents"), in every variant but the day cap; no battery advice when battery use is already free; kills from before the current install or update never make a card; one always-on decision line per start (`oem notice decision: exit reason … text … shown … why …`). Not built: a quiet Home line for repeats (no such mechanism on Home); a quicker return after Clear all; the recorder-side call watch while the app is dead (#534 D2). |
+| Path | partial: the app is still down until the recorder returns it (seen 10 min on 12-10, unexplained) |
+| Message (plain words) | strings `oem_kill_recents_clear_all`, `oem_kill_recents_swipe`, `oem_kill_notif_recents` (strings_g533.xml) |
+| Action (intent) | none: the Recents lock has no intent; the text gives the three steps |
+| Test | `OemKill558Test`, `OemKillTextTest` |
+| Priority | P1 |
+
 ## F. Other apps that conflict with CallVault (A1-A19)
 
 📐 Written 2026-11-20 from notes, code, store reviews and public issue trackers; nothing here was run on a phone.

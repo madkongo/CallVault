@@ -27,8 +27,11 @@ object OemKillNotifier {
         val words = LocalizedContext.of(context)
         val text = when (variant) {
             Variant.CAPPED -> words.getString(R.string.oem_kill_capped, killsLastDay)
-            Variant.CLOSED_UNCONFIRMED -> words.getString(R.string.oem_kill_notif_unconfirmed)
-            else -> words.getString(R.string.oem_kill_notif_text)
+            // BabApps #558: a Recents clean is the user's Clear all or swipe; the notification names it like the card does.
+            else -> if (kill.cause is OemKillText.ExitCause.OemGesture) words.getString(R.string.oem_kill_notif_recents) else when (variant) {
+                Variant.CLOSED_UNCONFIRMED -> words.getString(R.string.oem_kill_notif_unconfirmed)
+                else -> words.getString(R.string.oem_kill_notif_text)
+            }
         }
         return SilentFailureNotifier.post(context, id = ID_OEM_KILL, title = words.getString(R.string.oem_kill_title), text = text)
     }

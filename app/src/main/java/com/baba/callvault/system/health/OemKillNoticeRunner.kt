@@ -38,9 +38,18 @@ object OemKillNoticeRunner {
     private const val REPORT_NEWEST = 5
 
     /** What the Home card shows now. */
-    data class CardModel(val variant: OemKillNotice.Variant, val kill: Kill, val killsLastDay: Int, val rom: Rom, val cappedCount: Int)
+    data class CardModel(
+        val variant: OemKillNotice.Variant,
+        val kill: Kill,
+        val killsLastDay: Int,
+        val rom: Rom,
+        val cappedCount: Int,
+        /** The text chosen for this kill (BabApps #558): Recents-specific for a Recents clean, no battery advice when battery use is free. */
+        val text: OemKillWording.Text = OemKillWording.Text.NONE,
+    )
 
-    private data class Reading(val kills: List<Kill>, val decision: Decision, val state: OemKillNotice.State)
+    /** [kills] are only those since the current install or update ([installedAt], 0 = unknown, then all are kept). */
+    private data class Reading(val kills: List<Kill>, val decision: Decision, val state: OemKillNotice.State, val installedAt: Long)
 
     /** A card or a notification is due: only then does the recorder's fact change anything that is shown or logged. */
     fun factWanted(decision: Decision): Boolean = decision.card != null || decision.notify
@@ -49,10 +58,37 @@ object OemKillNoticeRunner {
         val app = context.applicationContext
         // The debug proof seam is applied inside AppStopHistory.exits, so this and every other card read the same record.
         val records = AppStopHistory.exits(app, 0)
-        val kills = OemKillNotice.consider(records, app.packageName)
+        val all = OemKillNotice.consider(records, app.packageName)
+        val installedAt = installedAt(app)
         val state = OemKillStore.load(app)
         val on = AppPreferences(app).getRecordingState() != RecordingState.STOPPED
-        return Reading(kills, OemKillNotice.decide(kills, state, now, on, fact), state)
+        return Reading(OemKillNotice.sinceInstall(all, installedAt), OemKillNotice.decide(all, state, now, on, fact, installedAt), state, installedAt)
+    }
+
+    /**
+     * The current install or update's time (BabApps #558): kills before it are an earlier version's story. Unreadable is 0, which keeps every
+     * kill as before (never a silent drop); the plain "oem notice" line then reads as it did before this anchor.
+     */
+    private fun installedAt(app: Context): Long = try {
+        app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime
+    } catch (e: Exception) {
+        AppLogger.w(TAG, "Could not read the install time: ${e.javaClass.simpleName}")
+        0L
+    }
+
+    /** Battery use is free (exempt and unrestricted) by the same reads the risk card uses; null when either could not be read. */
+    private fun batteryFree(app: Context): Boolean? = try {
+        val reading = RecordingRiskReasons.readRaw(app)
+        OemKillWording.batteryFree(reading.batteryLimited, reading.backgroundRestricted)
+    } catch (e: RuntimeException) {
+        AppLogger.w(TAG, "Could not read the battery state: ${e.javaClass.simpleName}")
+        null
+    }
+
+    private fun textOf(decision: Decision, batteryFree: Boolean?): OemKillWording.Text {
+        val variant = decision.card ?: return OemKillWording.Text.NONE
+        val kill = decision.kill ?: return OemKillWording.Text.NONE
+        return OemKillWording.textOf(variant, kill.cause, batteryFree)
     }
 
     /** At every main-process start, beside [UserStopNotice.onAppStart]: log what was seen and decided, post the notification when due. */
@@ -77,6 +113,9 @@ object OemKillNoticeRunner {
         CallEndLog.record(app, SafeLine.of(SystemLines.OEM_NOTICE, Arg.code(decision.why), Arg.flag(decision.card != null), Arg.flag(decision.notify)))
         asked?.let { CallEndLog.record(app, SafeLine.of(SystemLines.OEM_FACT, Arg.count(it.returns24), Arg.flag(it.capped), Arg.flag(it.lastReturnAgeS != null))) }
         decision.card?.let { CallEndLog.record(app, SafeLine.of(SystemLines.OEM_NOTICE_CARD, Arg.code(it), Arg.flag(asked != null))) }
+        // One line per start that saw a kill (BabApps #558): its exit reason, the variant and text chosen, shown or why not, the battery state.
+        val free = if (decision.card != null) batteryFree(app) else null
+        OemKillDecisionLog.lineOrNull(decision, textOf(decision, free), free)?.let { CallEndLog.record(app, it) }
         if (decision.heldNow) {
             val held = OemKillStore.markHeld(app, now)
             saved(app, OemKillStore.Mark.HELD, held)
@@ -152,7 +191,12 @@ object OemKillNoticeRunner {
         val reading = read(context, now, fact)
         val variant = reading.decision.card
         val kill = reading.decision.kill
-        if (variant == null || kill == null) null else CardModel(variant, kill, killsLastDay(reading.kills, now), rom(), OemKillNotice.cappedCount(fact, killsLastDay(reading.kills, now)))
+        if (variant == null || kill == null) {
+            null
+        } else {
+            val count = killsLastDay(reading.kills, now)
+            CardModel(variant, kill, count, rom(), OemKillNotice.cappedCount(fact, count), textOf(reading.decision, batteryFree(context.applicationContext)))
+        }
     } catch (e: RuntimeException) {
         cardUnread(context, e)
     } catch (e: LinkageError) {
@@ -194,7 +238,7 @@ object OemKillNoticeRunner {
         val state = reading.state
         listOf(
             "--- Phone closed the app (OEM kills) ---",
-            "kills told by this section (anchored or left stopped): ${reading.kills.size}; by cause: $counts",
+            "kills told by this section (anchored or left stopped, since the install at ${stamp(reading.installedAt, time)}): ${reading.kills.size}; by cause: $counts",
         ) + reading.kills.take(REPORT_NEWEST).map {
             "kill ${time.format(Date(it.atMillis))} ${it.cause.kind} ${OemKillText.featureOf(it.cause)} importance=${it.importance ?: "?"} forceStopRecord=${it.forceStopRecord}"
         } + listOf(

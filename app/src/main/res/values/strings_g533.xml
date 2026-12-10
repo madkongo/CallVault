@@ -18,5 +18,10 @@
     <string name="oem_kill_notif_text">The phone closed CallVault and it brought itself back. Open CallVault to see how to stop this.</string>
     <string name="oem_kill_unconfirmed">The phone closed CallVault%1$s, and calls can be missed while it is closed. Allow CallVault to run in the background in the phone’s battery settings and lock it in Recents.</string>
     <string name="oem_kill_notif_unconfirmed">The phone closed CallVault. Open CallVault to see how to stop this.</string>
+    <string name="oem_kill_recents_clear_all">“Clear all” in Recents closed CallVault at %1$s%2$s. Calls can be missed until it is back. To stop this, lock CallVault in Recents so “Clear all” skips it (open Recents, hold CallVault’s card, tap the lock).</string>
+    <string name="oem_kill_recents_swipe">Swiping CallVault away in Recents closed it at %1$s%2$s. Calls can be missed until it is back. To stop this, lock CallVault in Recents (open Recents, hold CallVault’s card, tap the lock).</string>
+    <string name="oem_kill_unconfirmed_exempt">The phone closed CallVault%1$s, and calls can be missed while it is closed. CallVault’s battery use is already unrestricted, so this came from the phone’s own manager: lock CallVault in Recents, and allow it to start on its own (Autostart or App launch) if your phone has that setting.</string>
+    <string name="oem_kill_generic_exempt">The phone’s own manager closed CallVault%1$s. CallVault brought itself back, but calls can be missed while it is closed. CallVault’s battery use is already unrestricted, so lock CallVault in Recents, and allow it to start on its own (Autostart or App launch) if your phone has that setting.</string>
+    <string name="oem_kill_notif_recents">Clearing Recents closed CallVault. Open CallVault to see how to keep it from being closed.</string>
     <string name="home_health_call_not_recorded_oem">CallVault had been closed by the phone, so it could not hear the call.</string>
 </resources>

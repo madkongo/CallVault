@@ -19,4 +19,9 @@
     <string name="oem_kill_unconfirmed">أغلق الهاتف CallVault%1$s، وقد تفوتك مكالمات أثناء إغلاقه. اسمح لـ CallVault بالعمل في الخلفية من إعدادات البطارية في الهاتف وثبّته في التطبيقات الأخيرة.</string>
     <string name="oem_kill_notif_unconfirmed">أغلق الهاتف CallVault. افتح CallVault لترى كيف تمنع ذلك.</string>
     <string name="home_health_call_not_recorded_oem">كان الهاتف قد أغلق CallVault فلم يستطع سماع المكالمة.</string>
+    <string name="oem_kill_recents_clear_all">أغلق «مسح الكل» في التطبيقات الأخيرة CallVault في %1$s%2$s. قد تفوتك مكالمات حتى يعود. لمنع ذلك، ثبّت CallVault في التطبيقات الأخيرة حتى يتجاوزه «مسح الكل» (افتح التطبيقات الأخيرة واضغط مطولًا على بطاقة CallVault ثم اضغط على القفل).</string>
+    <string name="oem_kill_recents_swipe">أدى سحب CallVault بعيدًا في التطبيقات الأخيرة إلى إغلاقه في %1$s%2$s. قد تفوتك مكالمات حتى يعود. لمنع ذلك، ثبّت CallVault في التطبيقات الأخيرة (افتح التطبيقات الأخيرة واضغط مطولًا على بطاقة CallVault ثم اضغط على القفل).</string>
+    <string name="oem_kill_unconfirmed_exempt">أغلق الهاتف CallVault%1$s، وقد تفوتك مكالمات أثناء إغلاقه. استخدام CallVault للبطارية غير مقيّد أصلًا، لذا جاء هذا من مدير الهاتف نفسه: ثبّت CallVault في التطبيقات الأخيرة، واسمح له بالبدء تلقائيًا (التشغيل التلقائي أو تشغيل التطبيقات) إن كان هاتفك يوفّر هذا الإعداد.</string>
+    <string name="oem_kill_generic_exempt">أغلق مدير الهاتف نفسه CallVault%1$s. أعاد CallVault تشغيل نفسه، لكن قد تفوتك مكالمات أثناء إغلاقه. استخدام CallVault للبطارية غير مقيّد أصلًا، لذا ثبّت CallVault في التطبيقات الأخيرة، واسمح له بالبدء تلقائيًا (التشغيل التلقائي أو تشغيل التطبيقات) إن كان هاتفك يوفّر هذا الإعداد.</string>
+    <string name="oem_kill_notif_recents">أدى مسح التطبيقات الأخيرة إلى إغلاق CallVault. افتح CallVault لترى كيف تمنع إغلاقه.</string>
 </resources>

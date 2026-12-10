@@ -19,4 +19,9 @@
     <string name="oem_kill_unconfirmed">手機關閉了 CallVault%1$s，在它關閉期間可能會漏接通話。請在手機的電池設定中允許 CallVault 在背景執行，並在最近使用的應用程式中鎖定它。</string>
     <string name="oem_kill_notif_unconfirmed">手機關閉了 CallVault。開啟 CallVault 查看如何避免這種情況。</string>
     <string name="home_health_call_not_recorded_oem">CallVault 當時已被手機關閉，因此沒能聽到這通來電。</string>
+    <string name="oem_kill_recents_clear_all">最近使用的應用程式中的「全部清除」在 %1$s 關閉了 CallVault%2$s。在它回來之前可能會漏接通話。若要避免，請在最近使用的應用程式中鎖定 CallVault，這樣「全部清除」就會略過它（開啟最近使用的應用程式，按住 CallVault 卡片，點一下鎖頭圖示）。</string>
+    <string name="oem_kill_recents_swipe">在最近使用的應用程式中滑掉 CallVault，在 %1$s 關閉了它%2$s。在它回來之前可能會漏接通話。若要避免，請在最近使用的應用程式中鎖定 CallVault（開啟最近使用的應用程式，按住 CallVault 卡片，點一下鎖頭圖示）。</string>
+    <string name="oem_kill_unconfirmed_exempt">手機關閉了 CallVault%1$s，在它關閉期間可能會漏接通話。CallVault 的電池使用已經不受限制，所以這是手機自己的管理程式所為：請在最近使用的應用程式中鎖定 CallVault，如果手機有「自動啟動」或「應用程式啟動」設定，也請允許它自行啟動。</string>
+    <string name="oem_kill_generic_exempt">手機自己的管理程式關閉了 CallVault%1$s。CallVault 已自行重新啟動，但在它關閉期間可能會漏接通話。CallVault 的電池使用已經不受限制，請在最近使用的應用程式中鎖定 CallVault，如果手機有「自動啟動」或「應用程式啟動」設定，也請允許它自行啟動。</string>
+    <string name="oem_kill_notif_recents">清除最近使用的應用程式關閉了 CallVault。開啟 CallVault 看看如何避免它被關閉。</string>
 </resources>
