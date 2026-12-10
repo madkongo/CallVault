@@ -19,4 +19,9 @@
     <string name="oem_kill_unconfirmed">ফোনটি CallVault%1$s বন্ধ করে দিয়েছে, আর এটি বন্ধ থাকাকালে কল মিস হতে পারে। ফোনের ব্যাটারি সেটিংসে CallVault-কে ব্যাকগ্রাউন্ডে চলতে দিন এবং রিসেন্টসে এটিকে লক করুন।</string>
     <string name="oem_kill_notif_unconfirmed">ফোনটি CallVault বন্ধ করে দিয়েছে। কীভাবে এটি ঠেকানো যায় তা দেখতে CallVault খুলুন।</string>
     <string name="home_health_call_not_recorded_oem">ফোন CallVault বন্ধ করে রেখেছিল, তাই এটি কলটি শুনতে পায়নি।</string>
+    <string name="oem_kill_recents_clear_all">সাম্প্রতিক অ্যাপে “সব মুছুন” %1$s-এ CallVault বন্ধ করেছে%2$s। এটি ফিরে না আসা পর্যন্ত কল মিস হতে পারে। এটি থামাতে সাম্প্রতিক অ্যাপে CallVault লক করুন যাতে “সব মুছুন” এটিকে বাদ দেয় (সাম্প্রতিক অ্যাপ খুলুন, CallVault-এর কার্ড চেপে ধরুন, তালায় ট্যাপ করুন)।</string>
+    <string name="oem_kill_recents_swipe">সাম্প্রতিক অ্যাপে CallVault সোয়াইপ করে সরানোয় %1$s-এ এটি বন্ধ হয়েছে%2$s। এটি ফিরে না আসা পর্যন্ত কল মিস হতে পারে। এটি থামাতে সাম্প্রতিক অ্যাপে CallVault লক করুন (সাম্প্রতিক অ্যাপ খুলুন, CallVault-এর কার্ড চেপে ধরুন, তালায় ট্যাপ করুন)।</string>
+    <string name="oem_kill_unconfirmed_exempt">ফোনটি CallVault বন্ধ করে দিয়েছে%1$s, আর এটি বন্ধ থাকাকালে কল মিস হতে পারে। CallVault-এর ব্যাটারি ব্যবহার আগে থেকেই সীমাহীন, তাই এটি ফোনের নিজস্ব ম্যানেজারের কাজ: সাম্প্রতিক অ্যাপে CallVault লক করুন, আর ফোনে সেটিং থাকলে এটিকে নিজে চালু হতে দিন (অটোস্টার্ট বা অ্যাপ লঞ্চ)।</string>
+    <string name="oem_kill_generic_exempt">ফোনের নিজস্ব ম্যানেজার CallVault বন্ধ করেছে%1$s। CallVault নিজেই ফিরে এসেছে, কিন্তু এটি বন্ধ থাকাকালে কল মিস হতে পারে। CallVault-এর ব্যাটারি ব্যবহার আগে থেকেই সীমাহীন, তাই সাম্প্রতিক অ্যাপে CallVault লক করুন, আর ফোনে সেটিং থাকলে এটিকে নিজে চালু হতে দিন (অটোস্টার্ট বা অ্যাপ লঞ্চ)।</string>
+    <string name="oem_kill_notif_recents">সাম্প্রতিক অ্যাপ মুছে ফেলায় CallVault বন্ধ হয়েছে। এটি যাতে বন্ধ না হয় তা দেখতে CallVault খুলুন।</string>
 </resources>

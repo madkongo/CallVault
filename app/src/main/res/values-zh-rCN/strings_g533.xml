@@ -19,4 +19,9 @@
     <string name="oem_kill_unconfirmed">手机关闭了 CallVault%1$s，在它关闭期间可能会漏掉通话。请在手机的电池设置中允许 CallVault 在后台运行，并在最近任务中锁定它。</string>
     <string name="oem_kill_notif_unconfirmed">手机关闭了 CallVault。打开 CallVault 查看如何避免这种情况。</string>
     <string name="home_health_call_not_recorded_oem">CallVault 当时已被手机关闭，因此没能听到这通电话。</string>
+    <string name="oem_kill_recents_clear_all">最近任务中的“全部清除”在 %1$s 关闭了 CallVault%2$s。在它恢复之前可能会漏掉通话。要避免这种情况，请在最近任务中锁定 CallVault，这样“全部清除”就会跳过它（打开最近任务，按住 CallVault 卡片，点按锁图标）。</string>
+    <string name="oem_kill_recents_swipe">在最近任务中划掉 CallVault，在 %1$s 关闭了它%2$s。在它恢复之前可能会漏掉通话。要避免这种情况，请在最近任务中锁定 CallVault（打开最近任务，按住 CallVault 卡片，点按锁图标）。</string>
+    <string name="oem_kill_unconfirmed_exempt">手机关闭了 CallVault%1$s，在它关闭期间可能会漏掉通话。CallVault 的电池使用已不受限制，所以这是手机自己的管理程序所为：请在最近任务中锁定 CallVault，如果手机有“自启动”或“应用启动管理”设置，也请允许它自行启动。</string>
+    <string name="oem_kill_generic_exempt">手机自己的管理程序关闭了 CallVault%1$s。CallVault 已自行恢复，但在它关闭期间可能会漏掉通话。CallVault 的电池使用已不受限制，请在最近任务中锁定 CallVault，如果手机有“自启动”或“应用启动管理”设置，也请允许它自行启动。</string>
+    <string name="oem_kill_notif_recents">清理最近任务关闭了 CallVault。打开 CallVault 查看如何避免它被关闭。</string>
 </resources>
