@@ -380,7 +380,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
     // extract the IAudioRecord + cblk, and DELIVER them to the app. Runs on the binder thread so the
     // synchronous push completes (app is capturing) before this returns true. Fast (create+extract).
     override fun startHandoff(source: String?, sampleRate: Int, channels: Int): Boolean {
-        if (source == null) { AppLogger.e(TAG, "startHandoff: null source"); return false }
+        if (source == null || callWatch.ownsCapture()) { AppLogger.e(TAG, "startHandoff refused: ${if (source == null) "null source" else "a watch session holds the capture"}"); return false }
         AppLogger.i(TAG, "startHandoff source=$source rate=$sampleRate channels=$channels")
         speakerTurnsHold.beginCall() // a handoff call has no daemon turns; the last daemon call's are not its own (review C60)
         // Loaded lazily (not at daemon boot): a user who never enables Resilient recording should

@@ -30,7 +30,12 @@ abstract class CallWatchSlots : IRecorderService.Stub() {
             android.os.Process.myUid() == 0 -> WatchHostMode.ROOT
             else -> WatchHostMode.STANDALONE
         }
-        CallWatchHost(mode, com.baba.callvault.BuildConfig.APPLICATION_ID, AppStartBinderSender::packageManagerForWatch) { runCatching { isRecording() }.getOrDefault(false) }
+        CallWatchHost(
+            mode, com.baba.callvault.BuildConfig.APPLICATION_ID, AppStartBinderSender::packageManagerForWatch,
+            recorderBusy = { runCatching { isRecording() }.getOrDefault(false) },
+            startCapture = { source, codec, bitRate, out, journal -> startForWatch(source, codec, bitRate, out, journal) },
+            stopCapture = { stopForWatch() },
+        )
     }
 
     override fun armCallWatch(spares: Array<ParcelFileDescriptor>?, policy: String?): String = callWatch.arm(spares, policy)

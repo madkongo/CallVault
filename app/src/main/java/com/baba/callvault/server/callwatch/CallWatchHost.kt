@@ -25,8 +25,12 @@ class CallWatchHost(
     private val appPackage: String,
     private val pm: () -> Any,
     private val sdk: Int = android.os.Build.VERSION.SDK_INT,
-    /** The recorder's shared latch is held (any capture: the app's, or later the watch's own). */
+    /** The recorder's shared latch is held (any capture: the app's, or the watch's own). */
     private val recorderBusy: () -> Boolean,
+    /** The recorder's own start (latch claim + startWithFallback); the finish id, or null when the latch was busy or the start refused. */
+    private val startCapture: (source: String, codec: String, bitRate: Int, out: ParcelFileDescriptor, journal: ParcelFileDescriptor) -> Long? = { _, _, _, _, _ -> null },
+    /** The recorder's synchronous capture stop (never the legacy AIDL stop, which refuses a watch session). */
+    private val stopCapture: () -> Unit = {},
 ) : CallWatchPort, CallWatchSignals.Listener {
 
     val log = CallWatchLog(echo = { com.baba.callvault.utils.AppLogger.i(TAG, it) })
@@ -38,16 +42,59 @@ class CallWatchHost(
         override fun mainRunning() = IdleDeathReturn.ProcessList.mainRunning(appPackage)
         override fun recorderBusy() = this@CallWatchHost.recorderBusy()
     }
-    private val core = CallWatch(env, { CallWatchSupport.cell(mode, sdk) }, log)
+    private val spares = CallWatchSpareSet(log)
+    @Volatile private var policyNow: CallWatchPolicy? = null
+    private val capture = object : WatchCapture {
+        override val enabled = true
+        override fun start(sessionId: String, incoming: Boolean?, flags: Set<String>): WatchCapture.Claim {
+            val p = policyNow ?: return WatchCapture.Claim.FAILED
+            val spare = spares.take(sessionId) ?: return WatchCapture.Claim.NO_SPARE
+            if (recorderBusy()) { spares.giveBack(spare); return WatchCapture.Claim.APP_OWNS }
+            val out = runCatching { spare.audio.dup() }.getOrNull()
+            val journal = runCatching { spare.journal.dup() }.getOrNull()
+            val started = if (out != null && journal != null) runCatching { startCapture(p.source, p.codec, p.bitRate, out, journal) }.getOrNull() else null
+            if (started == null) {
+                runCatching { out?.close() }
+                spares.giveBack(spare)
+                return if (recorderBusy()) WatchCapture.Claim.APP_OWNS else WatchCapture.Claim.FAILED
+            }
+            spares.markLive(spare)
+            startTicker()
+            return WatchCapture.Claim.STARTED
+        }
+        override fun stop(sessionId: String, cause: String) {
+            runCatching { stopCapture() }.onFailure { log.add("CW_STOP threw=${it.javaClass.simpleName}") }
+            spares.markEnded(sessionId)
+            PostCallWake.schedule(log) { env.mainRunning() == true }
+        }
+        override fun note(sessionId: String, facts: Map<String, String>) = spares.writeFacts(sessionId, facts)
+    }
+    private val core = CallWatch(env, { CallWatchSupport.cell(mode, sdk) }, log, capture, { spares.nextId() ?: "0" })
+    private val audio by lazy { CarrierSignals() }
+    @Volatile private var ticker: Thread? = null
+
+    /** One thread while a session lives: once a second while ENDING, every [RECORDING_TICK_MS] while it records (backstop and 4 h cap). */
+    private fun startTicker() {
+        if (ticker?.isAlive == true) return
+        ticker = Thread({
+            while (core.liveSession() != null) {
+                runCatching { core.tick(audio.mode(), audio.telecomUp()) }.onFailure { log.add("CW_END tick_threw=${it.javaClass.simpleName}") }
+                runCatching { Thread.sleep(if (core.ending()) CarrierEndRule.POLL_MS else RECORDING_TICK_MS) }
+            }
+        }, "cv-callwatch-tick").apply { isDaemon = true; start() }
+    }
     private val registrar = CallWatchRegistrar({ push, initial -> core.onPush(push, initial) }, log)
     private var lock: LocalServerSocket? = null
 
     @Synchronized
     override fun arm(spares: Array<ParcelFileDescriptor>?, policy: String?): String {
-        val spareCount = (spares?.size ?: 0) / FDS_PER_SPARE
-        // Slice 1 keeps no spare: nothing is captured, so the fds are closed at once.
-        spares?.forEach { runCatching { it.close() } }
-        val p = CallWatchPolicy.parse(policy) ?: return refuse("policy")
+        val p = CallWatchPolicy.parse(policy)
+        if (p == null) {
+            spares?.forEach { runCatching { it.close() } }
+            return refuse("policy")
+        }
+        val spareCount = this.spares.replaceUnused(spares.orEmpty())
+        policyNow = p
         if (!takeLock()) {
             log.add("CW_LOCK busy")
             return CallWatchWire.LOCK_BUSY
@@ -64,7 +111,9 @@ class CallWatchHost(
     @Synchronized
     override fun disarm(why: String?): String {
         val w = (why ?: "app").filter { it.isLetterOrDigit() || it == '_' }.take(16)
+        core.liveSession()?.let { core.stopOwn(it.id, "disarm_$w") }
         core.disarm(w)
+        policyNow = null
         registrar.unregister(w)
         CallWatchSignals.listener = null
         releaseLock()
@@ -73,14 +122,20 @@ class CallWatchHost(
     }
 
     override fun startRecording3(callKey: Long, legacyStart: () -> Long?): String {
-        // §5.4 "App side": the race where a watch session went live between the app's settle and this start.
-        core.liveSession()?.let { return "${CallWatchWire.WATCH_HAS_IT}:${it.id}" }
+        // §5.4 "App side": the race where a watch session went live between the app's settle and this start; an ENDING one is a past
+        // call (§5.5 new-edge rule): the watch ends its own session first, then the app's start runs.
+        core.liveSession()?.let { s ->
+            if (s.state != CallWatchSessions.State.ENDING) return "${CallWatchWire.WATCH_HAS_IT}:${s.id}"
+            core.stopOwn(s.id, "new_edge")
+        }
         val id = legacyStart() ?: return CallWatchWire.BUSY
         core.onAppSession()
         return "${CallWatchWire.STARTED}:$id"
     }
 
     override fun onAppSession() = core.onAppSession()
+
+    override fun ownsCapture(): Boolean = core.liveSession() != null
 
     /**
      * §5.5 (r2 H1): with no live watch session a stop by id is the app's own stop (today's). With one, only its own id stops it; any other
@@ -105,9 +160,9 @@ class CallWatchHost(
 
     override fun noteCallDecision(callKey: Long, decision: String?) = core.noteDecision(AppDecision.parse(decision))
     override fun sessions(): String = CallWatchSessions.encode(core.sessions())
-    override fun adopt(id: String?): Bundle = Bundle().apply { putString(CallWatchWire.KEY_REFUSED, "unknown") }
+    override fun adopt(id: String?): Bundle = spares.adopt(id, live = core.liveSession()?.id, discarded = id != null && core.isDiscarded(id))
     override fun discard(id: String?): String = if (id != null && core.discard(id)) CallWatchWire.STOPPED else CallWatchWire.NOT_RUNNING
-    override fun spares(): String = "v1;ids="
+    override fun spares(): String = spares.listWire()
 
     override fun dump(key: String): String? = when (key) {
         CallWatchDump.KEY -> CallWatchDump.encode(watchState(), registrar.since, registrar.regsField, com.baba.callvault.server.RecorderServiceImpl.RECORDER_API_LEVEL,
@@ -163,6 +218,7 @@ class CallWatchHost(
     companion object {
         private const val TAG = "CV:CallWatch"
         const val FDS_PER_SPARE = 3
+        private const val RECORDING_TICK_MS = 60_000L
         private const val PER_USER_RANGE = 100_000
     }
 }

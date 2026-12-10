@@ -21,7 +21,11 @@ object CallWatchSignals {
         fun onDeathVerdict(verdict: StoppedReturnPolicy.Verdict?)
         fun onAppSign()
         fun onUidObserver(ok: Boolean)
+        fun ownsCapture(): Boolean = false
     }
+
+    /** §5.5 (r2 M8): the app died while a watch session records: the watch ends it; no orphan watch loop, no cut-off wording. */
+    fun watchOwnsCapture(): Boolean = listener?.ownsCapture() == true
 
     @Volatile var listener: Listener? = null
     @Volatile var uidObserverOk: Boolean = false

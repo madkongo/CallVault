@@ -42,6 +42,8 @@ internal object ThreadNames {
         "cv-callwatch-death",
         "cv-callwatch-rereg",
         "cv-callwatch-switch",
+        "cv-callwatch-tick",
+        "cv-callwatch-wake",
         "cv-callapp-live",
         "cv-callapp-silence",
         "cv-cand-audio",

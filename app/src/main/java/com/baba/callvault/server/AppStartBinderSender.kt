@@ -100,6 +100,9 @@ internal object AppStartBinderSender {
     /** The wake strategy of the registered death watch, or null when none is registered (tests and the dump). */
     internal fun watchStrategy(): WakeStrategy? = deathContext?.wake
 
+    /** The watch's post-call wake (§5.5): one wake step with the registered death watch's strategy; false when none is registered. */
+    internal fun wakeAppForWatch(): Boolean = deathContext?.let { wakeApp(it.binder, it.authority, it.apkPath, it.wake) } ?: false
+
     /** One wake step: the standalone host's hand-over, or the Shizuku host's touch. True when the provider answered. */
     internal fun wakeApp(binder: IBinder, authority: String, apkPath: String, wake: WakeStrategy): Boolean =
         when (wake) {
@@ -261,7 +264,8 @@ internal object AppStartBinderSender {
     private fun onAppDied() {
         val ctx = deathContext ?: return
         val now = android.os.SystemClock.elapsedRealtime()
-        val recording = runCatching { ctx.isRecording() }.getOrDefault(false)
+        // §5.5 (r2 M8): a watch session's capture is the watch's own: it ends it on its carrier rule, never the orphan loop.
+        val recording = runCatching { ctx.isRecording() }.getOrDefault(false) && !com.baba.callvault.server.callwatch.CallWatchSignals.watchOwnsCapture()
         val generation: Int
         val mayRestart: Boolean
         synchronized(this) {
@@ -429,7 +433,7 @@ internal object AppStartBinderSender {
     }
 
     /** The audio service, resolved once per watch (no reflection lookups per tick). */
-    private class AudioProbe {
+    internal class AudioProbe {
         private val service: Any? = runCatching {
             val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "audio") as? IBinder
             binder?.let { Class.forName("android.media.IAudioService\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, it) }
@@ -481,7 +485,7 @@ internal object AppStartBinderSender {
     }
 
     /** Telecom's own "a call is up" flag, read through ITelecomService (the shell may read it). */
-    private class TelecomProbe {
+    internal class TelecomProbe {
         private val service: Any? = runCatching {
             val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "telecom") as? IBinder
             binder?.let { Class.forName("com.android.internal.telecom.ITelecomService\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, it) }

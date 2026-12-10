@@ -221,8 +221,9 @@ class CallWatchTest {
     @Test fun `precise IDLE on one registration does not end an episode another registration still reports`() {
         val cap = FakeCapture(); val w = core(cap)
         w.onPush(CallPush("sub1", Edge.PRECISE_INCOMING, 1)); w.onPush(CallPush("sub2", Edge.PRECISE_INCOMING, 2))
-        w.onPush(CallPush("sub1", Edge.PRECISE_IDLE, 1)); assertTrue(w.snapshot().open)
-        w.onPush(CallPush("sub2", Edge.PRECISE_IDLE, 2)); assertFalse(w.snapshot().open)
+        w.onPush(CallPush("sub1", Edge.PRECISE_IDLE, 1)); assertTrue(w.snapshot().open); assertFalse(w.ending())
+        // Both IDLE: the recording session moves to ENDING (§5.5); it stops on the carrier quiet rule (CallWatchEndTest).
+        w.onPush(CallPush("sub2", Edge.PRECISE_IDLE, 2)); assertTrue(w.ending())
     }
 
     @Test fun `the initial callback never starts an episode`() {

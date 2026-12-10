@@ -56,6 +56,8 @@ interface WatchCapture {
     enum class Claim { STARTED, APP_OWNS, LATCH_BUSY, NO_SPARE, FAILED }
     fun start(sessionId: String, incoming: Boolean?, flags: Set<String>): Claim
     fun stop(sessionId: String, cause: String)
+    /** Facts for the session's facts file (§5.6): written at start, IDLE and end; closed words and times only, never a number. */
+    fun note(sessionId: String, facts: Map<String, String>) = Unit
     val enabled: Boolean
 
     object NoCapture : WatchCapture {

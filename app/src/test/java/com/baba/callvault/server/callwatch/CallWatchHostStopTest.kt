@@ -50,9 +50,11 @@ class CallWatchHostStopTest {
         assertEquals(listOf("app_skip"), stops)
     }
 
-    @Test fun `IDLE ends the session, which then waits as ENDED`() {
+    @Test fun `IDLE puts the session in ENDING, and a stop by its own id then leaves it ENDED`() {
         core.onPush(CallPush("sub1", Edge.PRECISE_IDLE, 1))
-        assertEquals(listOf("idle"), stops)
+        assertTrue(stops.isEmpty())
+        assertEquals(listOf(CallWatchSessions.Session("a1", CallWatchSessions.State.ENDING)), core.sessions())
+        assertTrue(core.stopOwn("a1", "new_edge"))
         assertEquals(listOf(CallWatchSessions.Session("a1", CallWatchSessions.State.ENDED)), core.sessions())
     }
 

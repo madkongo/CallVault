@@ -42,7 +42,10 @@ class CallWatch(
         var pendingAnswer = false
         var sawPrecise = false
         var flags: Set<String> = emptySet()
+        var plainIdle = false
         var sessionId: String? = null
+        var lastPushAt = startAt
+        var endRule: CarrierEndRule? = null
         val preciseRegs = mutableSetOf<String>()
         val preciseIdle = mutableSetOf<String>()
     }
@@ -56,6 +59,7 @@ class CallWatch(
     private var lastAppSignAt: Long? = null
     private var episode: Episode? = null
     private var episodes = 0
+    private var voipSeen = false
     private val records = ArrayDeque<CallRecord>()
     private val skips = sortedMapOf<String, Int>()
     /** ENDED sessions waiting for adoption (slice 4), newest last; `discard` marks an app SKIP (§5.4). */
@@ -137,6 +141,13 @@ class CallWatch(
         }
         val edge = push.edge
         var ep = episode
+        ep?.lastPushAt = env.elapsed()
+        // §5.5: a new start edge while the session is ENDING is a new call: the old session stops now, the new call is decided afresh.
+        if (ep != null && ep.endRule != null && edge.isStart) {
+            ep.sessionId?.let { stopOwn(it, "new_edge") }
+            closeEpisode(ep, "new_edge")
+            ep = null
+        }
         if (edge.precise) ep?.preciseRegs?.add(push.reg)
         when {
             edge.isStart && ep == null -> {
@@ -149,6 +160,8 @@ class CallWatch(
             ep == null -> Unit
             edge.isIdle -> onIdle(ep, push)
             else -> {
+                // A non-IDLE push of the same call during ENDING (a hold resumed, call waiting answered): back to RECORDING.
+                if (ep.endRule != null) { ep.endRule = null; log.add("CW_END cancelled=push") }
                 noteEdge(ep, push)
                 laterEdge(ep, edge)
             }
@@ -179,11 +192,60 @@ class CallWatch(
     }
 
     private fun onIdle(ep: Episode, push: CallPush) {
+        if (push.edge == Edge.PLAIN_IDLE) ep.plainIdle = true
         if (push.edge == Edge.PRECISE_IDLE) {
             ep.preciseIdle.add(push.reg)
             if (!ep.preciseIdle.containsAll(ep.preciseRegs)) return
         }
-        endEpisode(ep)
+        val id = ep.sessionId
+        if (id == null) return endEpisode(ep)
+        if (ep.endRule == null) {
+            // §5.5: IDLE puts the session in ENDING; it stops on the carrier quiet rule, never on one read.
+            ep.endRule = CarrierEndRule(env.elapsed(), ep.startAt, CarrierEndRule.Cause.IDLE)
+            capture.note(id, mapOf("idle_at" to env.wall().toString()))
+            log.add("CW_END ending=idle")
+        }
+    }
+
+    /**
+     * Once a second while a session is ENDING, once a minute while it records (backstop and 4 h cap). [audioMode] and [telecomUp] are the
+     * carrier reads (null = unreadable); the episode's own pushed state is the third signal.
+     */
+    @Synchronized
+    fun tick(audioMode: Int?, telecomUp: Boolean?) {
+        val ep = episode ?: return
+        val id = ep.sessionId ?: return
+        val now = env.elapsed()
+        var rule = ep.endRule
+        if (rule == null) {
+            if (now - ep.startAt >= CarrierEndRule.MAX_LEN_MS) return finishSession(ep, id, "max_len", "cap", 0)
+            if (now - ep.lastPushAt < CarrierEndRule.BACKSTOP_MS) return
+            rule = CarrierEndRule(now, ep.startAt, CarrierEndRule.Cause.BACKSTOP).also { ep.endRule = it }
+            log.add("CW_END ending=backstop")
+        }
+        // After a pushed IDLE the episode's own state is "down" (a later non-IDLE push cancels ENDING); after the backstop it is stale.
+        val telephonyUp: Boolean? = if (rule.cause == CarrierEndRule.Cause.IDLE) false else null
+        when (val v = rule.onPoll(CarrierEndRule.Poll(now, telephonyUp, CarrierEndRule.modeUp(audioMode), telecomUp))) {
+            CarrierEndRule.Verdict.Keep -> Unit
+            is CarrierEndRule.Verdict.Stop -> {
+                if (audioMode == 3) voipSeen = true
+                finishSession(ep, id, v.cause, v.confirm, v.quietS, rule.nullsField())
+            }
+        }
+        if (audioMode == 3) voipSeen = true
+    }
+
+    @Synchronized fun ending(): Boolean = episode?.endRule != null
+
+    private fun finishSession(ep: Episode, id: String, cause: String, confirm: String, quietS: Long, nulls: String = "") {
+        log.add("CW_END cause=$cause quiet_s=$quietS confirm=$confirm end_nulls=${nulls.ifEmpty { "none" }} voip_seen=${if (voipSeen) 1 else 0}")
+        stopOwn(id, cause)
+        closeEpisode(ep, cause)
+    }
+
+    private fun closeEpisode(ep: Episode, cause: String) {
+        if (episode === ep) episode = null
+        log.add("CW_END no=${ep.no} closed=${word(cause)}")
     }
 
     /** A capture this episode did not start is the app's: the call is the app's (r4 M4), whichever start path it took. */
@@ -290,6 +352,10 @@ class CallWatch(
             WatchCapture.Claim.STARTED -> {
                 ep.sessionId = id
                 spares = (spares - 1).coerceAtLeast(0)
+                capture.note(id, mapOf(
+                    "start_wall" to ep.startWall.toString(), "dir" to dir(ep.incoming), "sub" to (ep.subId?.toString() ?: "unknown"),
+                    "flags" to ep.flags.joinToString(",").ifEmpty { "none" }, "decision" to (ep.decision?.name ?: "none"), "at" to at,
+                ))
                 log.add("CW_START at=$at decision=$decisionWord flags=${ep.flags.joinToString(",").ifEmpty { "none" }}")
                 settle(ep, "RECORD", Outcome.RECORDED)
             }
@@ -319,7 +385,9 @@ class CallWatch(
 
     /** The live watch session, if any: owner=recorder until it has ENDED (r4 D7, never adopted live). */
     @Synchronized
-    fun liveSession(): CallWatchSessions.Session? = episode?.sessionId?.let { CallWatchSessions.Session(it, CallWatchSessions.State.RECORDING) }
+    fun liveSession(): CallWatchSessions.Session? = episode?.let { ep ->
+        ep.sessionId?.let { CallWatchSessions.Session(it, if (ep.endRule != null) CallWatchSessions.State.ENDING else CallWatchSessions.State.RECORDING) }
+    }
 
     @Synchronized
     fun sessions(): List<CallWatchSessions.Session> = listOfNotNull(liveSession()) + ended
@@ -346,6 +414,7 @@ class CallWatch(
     @Synchronized fun isDiscarded(id: String): Boolean = id in discarded
 
     private fun stopSession(id: String, cause: String) {
+        capture.note(id, mapOf("end_wall" to env.wall().toString(), "end_cause" to word(cause), "discard" to if (id in discarded) "1" else "0"))
         capture.stop(id, cause)
         ended.addLast(CallWatchSessions.Session(id, CallWatchSessions.State.ENDED))
         while (ended.size > MAX_ENDED) ended.removeFirst()
