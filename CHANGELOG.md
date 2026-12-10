@@ -18,6 +18,9 @@ tested on emulators only; the OP9 pass and the real calls are batched for the en
 - **Calls are recorded even when CallVault was closed.** If the phone (or "Clear all", or a force stop) closes CallVault, the recorder now notices calls itself, records them, and hands them to CallVault when it comes back, checked against your recording settings. On by default; Settings → Recording can turn it off. (BabApps #558, reporter 001) <!-- ✅ VERIFIED 2026-12-10 (owner, OP12: carrier call with CallVault closed, recorded and adopted, listened) -->
 - **App calls record again on phones that refuse an append-mode file.** On Samsung's December update (and on the OP12 for the new recorder files), handing the recorder the AAC recovery file failed, so every WhatsApp/Telegram call was lost without a warning. The file is now opened normally; a start that still fails is retried once without it, logged as a transport failure (not "refused"), and the user is warned. (BabApps #561, reporter @leonkonan) <!-- 🧪 VERIFYING: OP12 WhatsApp call in AAC recorded first try (owner 2026-12-10); waits for the Samsung reporter -->
 
+### Added in build 20960 (2026-12-11)
+- **Trash bin.** Deleting a recording or a transcript can now move it to the trash instead of deleting it for good: Undo right away, or restore it from Settings → Trash within the keep time (30 days by default, adjustable or off). "Empty trash" deletes for good, and the trash is emptied early when the phone runs out of space. The Drive copy is deleted only when the trash is emptied. (BabApps #539) <!-- ✅ TESTED BY CLAUDE 2026-12-11 on the OP9 (20960): trash + Undo, restore, empty, bulk, restart, transcript trash/restore. 🧪 VERIFYING for the owner; untested on a phone: delete from the after-call notification, the 24-hour timeout, low space, SD card. -->
+
 ### Highlights
 
 The ten changes on the What's New card (owner-approved selection, 2026-12-03). The detailed entries follow below.
