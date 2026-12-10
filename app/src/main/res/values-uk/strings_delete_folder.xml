@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">CallVault не може прочитати папку, у якій лежить копія на цьому телефоні, тому цю копію не видалено. Запис і його нотатки збережено. Виберіть папку ще раз, і CallVault завершить видалення.</string>
+    <string name="delete_choose_folder">Вибрати папку</string>
+</resources>

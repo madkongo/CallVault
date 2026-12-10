@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">CallVault nie może odczytać folderu z kopią na tym telefonie, więc ta kopia nie została usunięta. Nagranie i jego notatki zachowano. Wybierz folder ponownie, a CallVault dokończy usuwanie.</string>
+    <string name="delete_choose_folder">Wybierz folder</string>
+</resources>
