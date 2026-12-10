@@ -36,6 +36,7 @@ internal object SettingsSearchIndex {
         "VoipAppPicker" to Entry(listOf(R.string.g03c_group_calling_apps, R.string.g03c_group_other_apps, R.string.g03c_mark_calling_app, R.string.g03c_search_apps, R.string.g03c_search_none, R.string.g03c_turn_all_off, R.string.g03c_turn_all_off_confirm, R.string.g03c_turn_all_off_protected, R.string.g03c_turn_all_off_title, R.string.g03c_turn_all_on, R.string.g03c_unmark_calling_app, R.string.g03c_voice_seen, R.string.settings_voip_apps_all, R.string.settings_voip_apps_hint, R.string.settings_voip_apps_label, R.string.settings_voip_apps_loading), listOf("voip", "whatsapp", "telegram", "signal", "apps", "calling app", "treat as calling", "voice audio not recorded")),
         "AutoRecordIncomingRow" to Entry(listOf(R.string.settings_auto_record_incoming), listOf()),
         "AutoRecordOutgoingRow" to Entry(listOf(R.string.settings_auto_record_outgoing), listOf()),
+        "CallWatchRow" to Entry(listOf(R.string.settings_call_watch, R.string.settings_call_watch_description), listOf()),
         "RecordFromAnswerRow" to Entry(listOf(R.string.settings_record_from_answer, R.string.settings_record_from_answer_description), listOf()),
         "VoipAutoStartRow" to Entry(listOf(R.string.settings_voip_auto_start_description, R.string.settings_voip_auto_start_label), listOf("voip", "whatsapp", "telegram", "automatic")),
         "VibrationRow" to Entry(listOf(R.string.settings_vibration_enabled), listOf()),

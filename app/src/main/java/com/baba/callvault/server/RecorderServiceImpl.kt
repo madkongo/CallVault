@@ -177,11 +177,12 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         codec: String?,
         bitRate: Int,
         outFd: ParcelFileDescriptor?
-    ) = startRecordingWith(source, codec, bitRate, outFd, null)
+    ) { startRecordingWith(source, codec, bitRate, outFd, null) }
 
     /** G02-E §2c: [startRecording] with the AAC journal fd. Chosen by the app before the start (never a retry). */
-    override fun startRecording2(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?) =
+    override fun startRecording2(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?) {
         startRecordingWith(source, codec, bitRate, outFd, journalFd)
+    }
 
     /** G02-E §2c: [startVoipRecording] with the AAC journal fd. A false is a real refusal, as from [startVoipRecording]. */
     override fun startVoipRecording2(codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?): Boolean =
@@ -206,7 +207,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         bitRate: Int,
         outFd: ParcelFileDescriptor?,
         journalFd: ParcelFileDescriptor?,
-    ) {
+    ): Long? {
         val journal = journalSink(journalFd)
         interruptIfOverdue() // a previous stop wedged past its budget must not hold this call's start behind it
         // Taken first, so even a start that is refused below leaves no stereo request behind.
@@ -214,13 +215,13 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         if (outFd == null || source == null || codec == null) {
             AppLogger.e(TAG, "startRecording: null arg (source=$source codec=$codec fd=${outFd != null})")
             journal.close()
-            return
+            return null
         }
         // Reject if already recording; only the winner of the CAS proceeds.
         if (!RecordingLatch.claim(captureGate, recordingActive, takeoverState)) {
             AppLogger.w(TAG, "startRecording ignored: already recording")
             journal.close()
-            return
+            return null
         }
         AppStartBinderSender.noteOwnerCall() // only a start that won the latch owns the session (see ClientSignals)
         AppStartBinderSender.noteSessionStarted()
@@ -232,7 +233,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             AppLogger.e(TAG, "startRecording: bad keys source=$source codec=$codec")
             recordingActive.set(false)
             journal.close()
-            return
+            return null
         }
 
         AppLogger.i(TAG, "startRecording source=$source codec=$codec bitRate=$bitRate stereo=$stereo")
@@ -261,6 +262,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
                 recordingActive.set(false)
             }
         }
+        return finishId
     }
 
     override fun stopRecording() {
@@ -657,6 +659,19 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     override fun wdWatchSince(bootId: Int, seq: Long): Array<String>? = RecorderWdWatchHost.since(bootId, seq)
 
     override fun wifiTrust(op: String?, args: Array<String>?): String = wifiTrustOps.handle(op, args, ::busyReason) // BabApps #554
+
+    /** The call watch's slots (design 2026-12-10 §5.9), forwarded to [callWatch]; a host without the watch answers through NotBuilt. */
+    protected open val callWatch: com.baba.callvault.server.callwatch.CallWatchPort = com.baba.callvault.server.callwatch.CallWatchPort.NotBuilt
+    override fun armCallWatch(spares: Array<ParcelFileDescriptor>?, policy: String?): String = callWatch.arm(spares, policy)
+    override fun disarmCallWatch(why: String?): String = callWatch.disarm(why)
+    override fun startRecording3(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?, callKey: Long): String =
+        callWatch.startRecording3(callKey) { startRecordingWith(source, codec, bitRate, outFd, journalFd) }
+    override fun stopRecording2(sessionId: String?): String = callWatch.stopRecording2(sessionId) { stopRecording() }
+    override fun noteCallDecision(callKey: Long, decision: String?) = callWatch.noteCallDecision(callKey, decision)
+    override fun callWatchSession(): String = callWatch.sessions()
+    override fun adoptSession(id: String?): android.os.Bundle = callWatch.adopt(id)
+    override fun discardWatchSession(id: String?): String = callWatch.discard(id)
+    override fun listSpares(): String = callWatch.spares()
 
     override fun allowBatteryUse(): String =
         BatteryAllowListWrite.run(
@@ -1064,9 +1079,10 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
         /**
          * What [recorderApiLevel] answers: 1 = startRecording2 / startVoipRecording2 exist (G02-E §2c); 2 = handoverToInstalled (G04-D2, first+48);
-         * 3 = takeOverCapture exists (G02-D2, BabApps #400, first+49); 4 = switchCallSource exists (G02-D3, BabApps #393, first+50). Assigned together with the AIDL slot (AIDL-SLOTS.md, 2026-12-03).
+         * 3 = takeOverCapture exists (G02-D2, BabApps #400, first+49); 4 = switchCallSource exists (G02-D3, BabApps #393, first+50);
+         * 5 = the nine call-watch slots exist (design 2026-12-10 §5.9, first+53..first+61). Assigned together with the AIDL slot (AIDL-SLOTS.md, 2026-12-03).
          */
-        const val RECORDER_API_LEVEL = 4
+        const val RECORDER_API_LEVEL = 5
 
         private const val TAG = "CV:RecorderServer"
 

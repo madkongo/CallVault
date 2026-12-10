@@ -106,6 +106,16 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 51, IRecorderService.Stub.TRANSACTION_reassertA11yUid)
         // BabApps #554: the trusted-Wi-Fi ops (snapshot, identity, allow, disableProven, guard) share one slot.
         assertEquals(first + 52, IRecorderService.Stub.TRANSACTION_wifiTrust)
+        // Call watch (design 2026-12-10 §5.9, RECORDER_API_LEVEL 5): nine slots, first+53..first+61, in this order.
+        assertEquals(first + 53, IRecorderService.Stub.TRANSACTION_armCallWatch)
+        assertEquals(first + 54, IRecorderService.Stub.TRANSACTION_disarmCallWatch)
+        assertEquals(first + 55, IRecorderService.Stub.TRANSACTION_startRecording3)
+        assertEquals(first + 56, IRecorderService.Stub.TRANSACTION_stopRecording2)
+        assertEquals(first + 57, IRecorderService.Stub.TRANSACTION_noteCallDecision)
+        assertEquals(first + 58, IRecorderService.Stub.TRANSACTION_callWatchSession)
+        assertEquals(first + 59, IRecorderService.Stub.TRANSACTION_adoptSession)
+        assertEquals(first + 60, IRecorderService.Stub.TRANSACTION_discardWatchSession)
+        assertEquals(first + 61, IRecorderService.Stub.TRANSACTION_listSpares)
     }
 
     @Test

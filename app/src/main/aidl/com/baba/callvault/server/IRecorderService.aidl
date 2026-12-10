@@ -8,6 +8,8 @@
 
 package com.baba.callvault.server;
 
+import android.os.Bundle;
+
 /**
  * CallVault Plan 5 — PRODUCTION recorder command channel.
  *
@@ -534,4 +536,42 @@ interface IRecorderService {
      * Slot first+52. Appended last: transaction codes are positional.
      */
     String wifiTrust(String op, in String[] args);
+
+    // ---- Call watch (design 2026-12-10-research-clear-all-return.md §5, r4; RECORDER_API_LEVEL 5, slots first+53..first+61) ----
+    // The app calls none of these while the call-watch kill switch is off (BuildConfig.CALL_WATCH and the beta setting), and none on a
+    // recorder below level 5. A recorder from an older APK lacks them: its onTransact returns false and the proxy reads null / false.
+    // Appended last: transaction codes are positional.
+
+    /**
+     * Arms the watch with [spares] (per spare: audio, journal and facts fds, in that order) and the versioned [policy] (CallWatchPolicy).
+     * Answers `OK`, `LOCK_BUSY` (another recorder host holds the watch lock) or `REFUSED:<why>`. First+53.
+     */
+    String armCallWatch(in ParcelFileDescriptor[] spares, String policy);
+
+    /** Disarms: a live watch session is stopped by its own id, every listener unregistered, the lock closed before the answer. First+54. */
+    String disarmCallWatch(String why);
+
+    /**
+     * [startRecording2] with an answer: `STARTED:<sessionId>`, `BUSY`, or `WATCH_HAS_IT:<sessionId>` when a live watch session holds the
+     * recorder (the app then neither starts nor stops anything; the watch ends its own session). [callKey] names the app's call. First+55.
+     */
+    String startRecording3(String source, String codec, int bitRate, in ParcelFileDescriptor outFd, in ParcelFileDescriptor journalFd, long callKey);
+
+    /** Stops the session named [sessionId] only: `STOPPED`, `NOT_RUNNING` or `REFUSED:<why>`. Blocks like [stopRecording]. First+56. */
+    String stopRecording2(String sessionId);
+
+    /** The app's decision for its call (`RECORDING`, `SKIP`, `OFFER`, `DEFER_ANSWER`), fire-and-forget. First+57. */
+    oneway void noteCallDecision(long callKey, String decision);
+
+    /** The watch sessions this recorder holds, one `v1;` line (CallWatchSessions): live and ended, never a number. First+58. */
+    String callWatchSession();
+
+    /** Hands an ENDED session over (facts + dup'd fds); `refused` set for a live or unknown id. First+59. */
+    Bundle adoptSession(String id);
+
+    /** The app skipped the call a live watch session records: the recorder stops its own session and marks it `discard`. First+60. */
+    String discardWatchSession(String id);
+
+    /** The spare ids this recorder holds or reports, one `v1;` line. First+61. */
+    String listSpares();
 }

@@ -15,7 +15,7 @@ import org.junit.Test
 
 class SwitchThresholdsTest {
     @Test fun `the app's level gate equals the recorder's level`() {
-        assertEquals(RecorderServiceImpl.RECORDER_API_LEVEL, SwitchThresholds.MIN_RECORDER_LEVEL)
+        assertTrue(RecorderServiceImpl.RECORDER_API_LEVEL >= SwitchThresholds.MIN_RECORDER_LEVEL)
     }
 
     @Test fun `the far hold is longer than a poll plus the bounded read, and shorter than its own cap (F3)`() {

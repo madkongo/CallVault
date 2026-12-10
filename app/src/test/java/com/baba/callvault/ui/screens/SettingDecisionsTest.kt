@@ -161,6 +161,9 @@ class SettingDecisionsTest {
         ),
         // G04-E (#124): the third key of the Wireless debugging choice. Advanced and costs call starts (the first seconds, app calls), so the
         // wizard names it in ONE line (strings g04e_wizard_wd_hint, hidden in Shizuku mode) and never makes it a step.
+        // Design 2026-12-10 §5.17 (D8): the call watch's beta switch. Settings-only, shown only when the build flag is on, OFF by default
+        // until the owner's phone test passes; all three modes (the recorder checks its own coverage cell per mode).
+        "call_watch_enabled" to Decision(SettingsOnly("beta behind the build flag, default OFF until the owner's phone test; Settings ▸ Recording")),
         "wd_during_calls" to Decision(
             SettingsOnly("opt-in, advanced, costs call starts: the wizard's connection step points to Settings ▸ Connection in one line; built-in mode only"),
             ModeCapability.WIRELESS_DEBUGGING_CONTROL,
@@ -179,6 +182,8 @@ class SettingDecisionsTest {
         "keep_paired_answer", "keep_paired_original_ms",
         // Names a SIM on this phone by its id; an import could pick a different SIM elsewhere (PR #85 review).
         "transcription_after_call_sim",
+        // Design 2026-12-10 §5.17 (kill switch): a beta for this phone, behind the build flag; never carried to another phone.
+        "call_watch_enabled",
     )
 
     @Test
