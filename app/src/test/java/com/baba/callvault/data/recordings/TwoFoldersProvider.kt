@@ -23,7 +23,7 @@ import android.provider.DocumentsContract
 class TwoFoldersProvider : ContentProvider() {
     override fun onCreate() = true
 
-    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?): Cursor {
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?): Cursor? {
         val cols = projection ?: arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
         val c = MatrixCursor(cols)
         fun row(id: String, name: String) = c.addRow(cols.map { col -> value(col, id, name) }.toTypedArray())
@@ -31,10 +31,16 @@ class TwoFoldersProvider : ContentProvider() {
             childrenQueries++
             val root = DocumentsContract.getDocumentId(uri).substringBefore('/')
             failChildren[root]?.let { throw it() }
+            if (root in goneRoots) return null // DocumentsProvider.query turns the folder's FileNotFoundException into no cursor
             // A document that answers "not found" is not listed either: the fake stays one consistent world (BabApps #557).
             files.filter { it.startsWith("$root/") && it !in notFoundThrows }.forEach { row(it, it.substringAfter('/')) }
         } else {
             val id = DocumentsContract.getDocumentId(uri)
+            val root = id.substringBefore('/')
+            if (root in goneRoots) {
+                if (id == root) return null // the tree document itself: no cursor, as AOSP answers a missing folder
+                throw IllegalArgumentException(goneRootMessage(id)) // enforceTree: the PARENT is the missing file
+            }
             if (id in failQuery) throw IllegalStateException("provider glitch")
             if (id in notFoundThrows) throw java.io.FileNotFoundException("no such document")
             if (id in missingFileIae) throw IllegalArgumentException(missingFileMessage(id))
@@ -106,11 +112,20 @@ class TwoFoldersProvider : ContentProvider() {
         fun missingFileMessage(id: String) =
             "Failed to determine if $id is child of ${id.substringBefore('/')}: java.io.FileNotFoundException: Missing file for $id at /storage/emulated/0/$id"
 
+        /** Roots whose folder was deleted (in a file manager): AOSP's words name the folder, not the file, as the missing one. */
+        val goneRoots = mutableSetOf<String>()
+        var goneRootWords = "Missing file for %s at /storage/emulated/0/%s"
+
+        fun goneRootMessage(id: String): String {
+            val root = id.substringBefore('/')
+            return "Failed to determine if $id is child of $root: java.io.FileNotFoundException: " + goneRootWords.format(root, root)
+        }
+
         fun noRootMessage(id: String) =
             "Failed to determine if $id is child of ${id.substringBefore('/')}: java.io.FileNotFoundException: No root for 1234-5678"
 
         var childrenQueries = 0
         var onDelete: ((String) -> Unit)? = null
-        fun reset() { files.clear(); refuse.clear(); refuseRename.clear(); failQuery.clear(); notFoundThrows.clear(); loadingEmpty.clear(); errorEmpty.clear(); missingFileIae.clear(); noRootIae.clear(); securityQuery.clear(); failChildren.clear(); com.baba.callvault.system.storage.DocumentProbe.networkValidated = { true }; childrenQueries = 0; onDelete = null }
+        fun reset() { files.clear(); refuse.clear(); refuseRename.clear(); failQuery.clear(); notFoundThrows.clear(); loadingEmpty.clear(); errorEmpty.clear(); missingFileIae.clear(); noRootIae.clear(); securityQuery.clear(); failChildren.clear(); goneRoots.clear(); goneRootWords = "Missing file for %s at /storage/emulated/0/%s"; com.baba.callvault.system.storage.DocumentProbe.networkValidated = { true }; childrenQueries = 0; onDelete = null }
     }
 }

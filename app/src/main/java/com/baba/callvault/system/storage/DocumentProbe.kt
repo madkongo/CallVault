@@ -33,6 +33,8 @@ data class DocAnswer(
     val why: DocUnknownWhy = DocUnknownWhy.NONE,
     val missingFileReport: Boolean = false,
     val failure: kotlin.reflect.KClass<out Throwable>? = null,
+    /** Which document the missing-file report names ("Missing file for <id> at …"): the copy, or its FOLDER when that is gone. Never logged. */
+    val missingDocumentId: String? = null,
 )
 
 /** Why a probe answered UNKNOWN; NONE when it did not. */
@@ -97,10 +99,14 @@ object DocumentProbe {
         val why: DocUnknownWhy = DocUnknownWhy.NONE,
         val missingFileReport: Boolean = false,
         val failure: kotlin.reflect.KClass<out Throwable>? = null,
+        val missingDocumentId: String? = null,
     )
 
-    private fun unknown(why: DocUnknownWhy, e: Throwable? = null, missingFileReport: Boolean = false) =
-        RawAnswer(Raw.UNKNOWN, why, missingFileReport, e?.let { it::class })
+    private fun unknown(why: DocUnknownWhy, e: Throwable? = null, missingFileReport: Boolean = false, missingDocumentId: String? = null) =
+        RawAnswer(Raw.UNKNOWN, why, missingFileReport, e?.let { it::class }, missingDocumentId)
+
+    /** AOSP FileSystemProvider's words for the document it could not find: "Missing file for <document id> at <path>". */
+    private val MISSING_FILE_FOR = Regex("Missing file for (\\S+) at ")
 
     private fun isLocalProvider(uri: Uri) = uri.authority == "com.android.externalstorage.documents"
 
@@ -116,7 +122,7 @@ object DocumentProbe {
             Raw.EMPTY ->
                 if (!isLocalProvider(uri) && !runCatching { networkValidated(context) }.getOrDefault(false)) DocAnswer(DocState.UNKNOWN, DocUnknownWhy.OFFLINE_NOT_FOUND)
                 else DocAnswer(DocState.MISSING)
-            Raw.UNKNOWN -> DocAnswer(DocState.UNKNOWN, raw.why, raw.missingFileReport, raw.failure)
+            Raw.UNKNOWN -> DocAnswer(DocState.UNKNOWN, raw.why, raw.missingFileReport, raw.failure, raw.missingDocumentId)
         }
     }
 
@@ -141,7 +147,7 @@ object DocumentProbe {
      * Runs one provider read for [authority] under the probe's bound and per-authority cap (BabApps #528, row 50; reused for the
      * folder listing of BabApps #557). A read that throws, times out or finds the slots full is [Bounded.Failed], never a value.
      */
-    fun <T> bounded(context: Context, authority: String, read: (CancellationSignal) -> T): Bounded<T> {
+    fun <T> bounded(context: Context, authority: String, timeoutMs: Long = queryTimeoutMs, read: (CancellationSignal) -> T): Bounded<T> {
         val mine = slots.computeIfAbsent(authority) { Slots() }
         if (mine.running.incrementAndGet() > MAX_PER_AUTHORITY) {
             mine.running.decrementAndGet()
@@ -163,10 +169,10 @@ object DocumentProbe {
             return Bounded.Failed(DocUnknownWhy.THREW, e)
         }
         return try {
-            Bounded.Value(future.get(queryTimeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS))
+            Bounded.Value(future.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS))
         } catch (e: java.util.concurrent.TimeoutException) {
             signal.cancel()
-            logOnce(context, mine.timedOutLogged, SafeLine.of(DriveLines.DOC_PROBE_TIMED_OUT, Arg.ms(queryTimeoutMs)))
+            logOnce(context, mine.timedOutLogged, SafeLine.of(DriveLines.DOC_PROBE_TIMED_OUT, Arg.ms(timeoutMs)))
             Bounded.Failed(DocUnknownWhy.TIMED_OUT)
         } catch (e: InterruptedException) {
             signal.cancel()
@@ -205,7 +211,8 @@ object DocumentProbe {
     } catch (e: IllegalArgumentException) {
         // Android's own storage provider says "no such file inside this tree" with an IllegalArgumentException (BabApps #557). It stays
         // UNKNOWN here, but is flagged: the delete believes it only next to a folder listing that lacks the name (DeviceCopyCheck).
-        unknown(DocUnknownWhy.THREW, e, com.baba.callvault.data.recordings.DeviceFolderRescan.isMissingFileReport(e))
+        val report = com.baba.callvault.data.recordings.DeviceFolderRescan.isMissingFileReport(e)
+        unknown(DocUnknownWhy.THREW, e, report, if (report) e.message?.let { MISSING_FILE_FOR.find(it)?.groupValues?.get(1) } else null)
     } catch (e: Exception) {
         unknown(DocUnknownWhy.THREW, e)
     }

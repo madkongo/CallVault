@@ -406,8 +406,17 @@ object DeviceFolderRescan {
         }
     }
 
-    /** Only a "file not found" from the document itself counts; any other failure keeps the copy. */
-    private fun isGone(context: Context, uri: Uri): Boolean = try {
+    /**
+     * Only a "file not found" from the document itself counts; any other failure keeps the copy. The open runs under the document
+     * probe's bound (BabApps #557 round 2): a provider that does not answer, or whose slots are all stuck, is "not gone".
+     */
+    private fun isGone(context: Context, uri: Uri): Boolean =
+        when (val r = com.baba.callvault.system.storage.DocumentProbe.bounded(context, uri.authority.orEmpty()) { isGoneUnbounded(context, uri) }) {
+            is com.baba.callvault.system.storage.DocumentProbe.Bounded.Value -> r.value
+            is com.baba.callvault.system.storage.DocumentProbe.Bounded.Failed -> false
+        }
+
+    private fun isGoneUnbounded(context: Context, uri: Uri): Boolean = try {
         context.contentResolver.openFileDescriptor(uri, "r")?.use { false } ?: false
     } catch (e: FileNotFoundException) {
         true

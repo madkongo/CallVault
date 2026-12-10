@@ -23,7 +23,7 @@ import com.baba.callvault.utils.safelog.templates.LibraryLines
 enum class DeviceCopyState { PRESENT, GONE, FOLDER_UNREADABLE, UNKNOWN }
 
 /** What the copy's own folder listing said, for the always-on line. */
-enum class CopyFolderRead { NAME_LISTED, NAME_ABSENT, UNREADABLE, NO_TREE }
+enum class CopyFolderRead { NAME_LISTED, NAME_ABSENT, UNREADABLE, FOLDER_GONE, NO_TREE }
 
 /**
  * Judges device copies the way the folder rescan does (BabApps #557): a copy is GONE only when BOTH
@@ -33,7 +33,10 @@ enum class CopyFolderRead { NAME_LISTED, NAME_ABSENT, UNREADABLE, NO_TREE }
  *    ([DeviceFolderRescan.isMissingFileReport], which never counts "No root for …", the words for an SD card that is not mounted).
  *
  * A folder that cannot be listed (a lost grant, a removed card, a provider error, a timeout) is FOLDER_UNREADABLE, whatever the document
- * said. A listing that still holds the name, or a document that answers neither yes nor no, is UNKNOWN. A copy that is not a tree
+ * said, with one exception (round 2): the FOLDER itself was deleted. That is proven when we still HOLD its persisted grant and the
+ * provider's missing-file report names the folder's own tree document (the copy's report "Missing file for <tree id> at …", or the tree
+ * document's own answer). Then every copy under it is GONE, as 2.5.1 did. A grant we no longer hold, a SecurityException and "No root
+ * for …" (an SD card that is not mounted) never prove it. A listing that still holds the name, or a document that answers neither yes nor no, is UNKNOWN. A copy that is not a tree
  * document has no folder to list and stays UNKNOWN when it does not answer PRESENT.
  *
  * One instance per delete run: each folder is listed at most once (bounded, through [DocumentProbe.bounded]), and every UNKNOWN or
@@ -43,6 +46,9 @@ class DeviceCopyCheck(private val context: Context) {
 
     /** Listings already read in this run, by tree; null value = the folder could not be listed. */
     private val listings = HashMap<String, Set<String>?>()
+
+    /** Whether each tree's folder is proven deleted, by tree; read once per run. */
+    private val goneFolders = HashMap<String, Boolean>()
 
     /** Kept copies by the reason they were kept, for [flush]. */
     private val kept = LinkedHashMap<KeptKey, Int>()
@@ -65,13 +71,14 @@ class DeviceCopyCheck(private val context: Context) {
         val folder = when {
             tree == null || names.isEmpty() -> CopyFolderRead.NO_TREE
             else -> when (val listed = listingOf(tree)) {
-                null -> CopyFolderRead.UNREADABLE
+                null -> if (isFolderGone(tree, answer)) CopyFolderRead.FOLDER_GONE else CopyFolderRead.UNREADABLE
                 else -> if (names.any { it in listed }) CopyFolderRead.NAME_LISTED else CopyFolderRead.NAME_ABSENT
             }
         }
         val fileSaysMissing = answer.state == DocState.MISSING || answer.missingFileReport
         val state = when {
             folder == CopyFolderRead.UNREADABLE -> DeviceCopyState.FOLDER_UNREADABLE
+            folder == CopyFolderRead.FOLDER_GONE && fileSaysMissing -> DeviceCopyState.GONE
             folder == CopyFolderRead.NAME_ABSENT && fileSaysMissing -> DeviceCopyState.GONE
             else -> DeviceCopyState.UNKNOWN
         }
@@ -111,6 +118,28 @@ class DeviceCopyCheck(private val context: Context) {
         }
         listings[key] = listed
         return listed
+    }
+
+    /**
+     * Whether [tree]'s folder itself was deleted (round 2): we still hold its persisted read grant (so a SecurityException cannot be the
+     * cause), and a missing-file report (never "No root for", see [DeviceFolderRescan.isMissingFileReport]) names the tree's own document,
+     * either in the copy's [answer] or in the tree document's own answer. Never throws; any doubt is false.
+     */
+    private fun isFolderGone(tree: Uri, answer: DocAnswer): Boolean = runCatching {
+        val treeId = DocumentsContract.getTreeDocumentId(tree)
+        if (answer.missingFileReport && answer.missingDocumentId == treeId) return@runCatching holdsGrant(tree)
+        val key = treeKey(tree) ?: return@runCatching false
+        goneFolders.getOrPut(key) {
+            holdsGrant(tree) && DocumentProbe.probe(context, DocumentsContract.buildDocumentUriUsingTree(tree, treeId)).let { own ->
+                own.state == DocState.MISSING || (own.missingFileReport && own.missingDocumentId == treeId)
+            }
+        }
+    }.getOrDefault(false)
+
+    /** Whether the app still holds a persisted read grant on [tree] (one binder read, no provider I/O). */
+    private fun holdsGrant(tree: Uri): Boolean {
+        val key = treeKey(tree) ?: return false
+        return context.contentResolver.persistedUriPermissions.any { it.isReadPermission && treeKey(it.uri) == key }
     }
 
     /** A listing that throws (a SecurityException for a lost grant, the provider's error for a missing volume) is unreadable. */

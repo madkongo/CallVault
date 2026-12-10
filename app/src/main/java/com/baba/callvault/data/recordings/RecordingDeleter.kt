@@ -57,6 +57,9 @@ object RecordingDeleter {
     /** A pending delete older than this is dropped, not finished: the user's tap was long ago and the world has moved. */
     private const val PENDING_MAX_AGE_MS = 24L * 60 * 60 * 1000
 
+    /** How long the delete waits for one folder listing: listChildren's own wait for a loading folder plus one query's bound. */
+    private const val LISTING_BOUND_MS = com.baba.callvault.system.storage.CloudCopyPolicy.LIST_LOADING_WAIT_MS + com.baba.callvault.system.storage.DocumentProbe.QUERY_TIMEOUT_MS
+
     enum class CopyKind { DEVICE, DRIVE }
 
     /**
@@ -303,7 +306,12 @@ object RecordingDeleter {
         // Each folder is listed ONCE for the whole batch; the same listings later tell which sidecars to remove (N2-121).
         val listings = mutableListOf<com.baba.callvault.system.storage.DriveCopyProtocol.Listing>()
         for (folder in listOfNotNull(prefs.getRecordingFolderUri(), prefs.getDriveFolderUri())) {
-            val listing = runCatchingSuspend { SafHelper.listChildren(context, folder) }.getOrNull() ?: continue
+            // Bounded (round 2): a hung provider must not hold the delete lock. The bound covers listChildren's own wait for a folder
+            // that is still loading; a timeout is "not listed", so only the same-named extras and sidecars of that folder are skipped.
+            val listing = when (val r = com.baba.callvault.system.storage.DocumentProbe.bounded(context, folder.authority.orEmpty(), LISTING_BOUND_MS) { SafHelper.listChildren(context, folder) }) {
+                is com.baba.callvault.system.storage.DocumentProbe.Bounded.Value -> r.value
+                is com.baba.callvault.system.storage.DocumentProbe.Bounded.Failed -> null
+            } ?: continue
             listings += listing
             if (folder == prefs.getRecordingFolderUri()) check.seed(folder, listing.names) // the device copies' check reuses it
             listing.names.forEachIndexed { i, n -> if (n in wanted) copies.putIfAbsent(keyOf(listing.uris[i]), n to listing.uris[i]) }

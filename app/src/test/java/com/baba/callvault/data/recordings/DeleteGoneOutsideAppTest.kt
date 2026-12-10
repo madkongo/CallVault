@@ -213,6 +213,64 @@ class DeleteGoneOutsideAppTest {
         assertAllKept()
     }
 
+    // ---- round 2: the whole folder was deleted in a file manager
+    private val devTree = "content://$authority/tree/dev".toUri()
+    private val rw = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+
+    private fun holdGrant() = context.contentResolver.takePersistableUriPermission(devTree, rw)
+
+    @After
+    fun releaseGrant() {
+        runCatching { context.contentResolver.releasePersistableUriPermission(devTree, rw) }
+    }
+
+    @Test
+    fun `a deleted folder whose grant we still hold finishes the delete, as 2_5_1 did`() = runBlocking {
+        holdGrant()
+        TwoFoldersProvider.files -= "dev/$a"
+        TwoFoldersProvider.goneRoots += "dev"
+
+        val outcome = RecordingDeleter.deleteRecordings(context, listOf(item()))
+
+        assertTrue("complete: no dialog", outcome.isComplete)
+        assertAllGone()
+    }
+
+    @Test
+    fun `a deleted folder without a held grant stays folder-unreadable`() = runBlocking {
+        TwoFoldersProvider.files -= "dev/$a"
+        TwoFoldersProvider.goneRoots += "dev"
+
+        val outcome = RecordingDeleter.deleteRecordings(context, listOf(item()))
+
+        assertTrue(outcome.survivors.single().folderUnreadable)
+        assertAllKept()
+    }
+
+    @Test
+    fun `a folder whose volume has no root is kept even with a held grant`() = runBlocking {
+        holdGrant()
+        TwoFoldersProvider.files -= "dev/$a"
+        TwoFoldersProvider.goneRoots += "dev"
+        TwoFoldersProvider.goneRootWords = "No root for 1234-5678" // an SD card that is not mounted, worded like the missing folder
+
+        val outcome = RecordingDeleter.deleteRecordings(context, listOf(item()))
+
+        assertFalse(outcome.isComplete)
+        assertAllKept()
+    }
+
+    @Test
+    fun `a pinned this-phone-only delete of a file deleted in a file manager resolves and finishes`() = runBlocking {
+        deletedInFileManager()
+
+        val r = PinnedCopyResolver.resolve(context, a, RecordingDeleter.CopyKind.DEVICE, PinnedCopyResolver.CopyPin(uri("dev", a).toString(), 100L))
+
+        assertEquals(PinnedCopyResolver.Resolution.Resolved(uri("dev", a)), r)
+        assertTrue(RecordingDeleter.deleteCopies(context, listOf(uri("dev", a))).isComplete)
+        assertNull(dao.findByName(a))
+    }
+
     @Test
     fun `refresh forgets a row in another readable folder only with both proofs`() = runBlocking {
         dao.deleteByName(a)

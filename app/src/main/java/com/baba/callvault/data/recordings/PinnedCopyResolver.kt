@@ -69,6 +69,9 @@ object PinnedCopyResolver {
     private suspend fun find(context: Context, name: String, kind: CopyKind, pin: CopyPin): Uri? {
         val uri = Uri.parse(pin.uri)
         val present = bounded { io.state(context, uri) } == DocState.PRESENT
+        // A device copy deleted outside the app (BabApps #557): the pinned URI itself, proven GONE with the deleter's two proofs, so the
+        // delete crosses it off. A copy that merely moved is still listed under its name, is not GONE, and goes to the search below.
+        if (!present && kind == CopyKind.DEVICE && bounded { io.deviceCopyGone(context, uri, name) } == true) return uri
         // An older row with no stored size (review L3): the URI reading PRESENT is the whole identity there is.
         val size = pin.size ?: return uri.takeIf { present }
         if (present && bounded { io.size(context, uri) } == size) return uri
@@ -106,6 +109,9 @@ object PinnedCopyResolver {
         fun size(context: Context, uri: Uri): Long?
         fun list(context: Context, folder: Uri): DriveCopyProtocol.Listing?
         fun contentKey(context: Context, uri: Uri, size: Long, modifiedMs: Long): String?
+
+        /** Whether the device copy at [uri] named [name] is proven GONE ([DeviceCopyCheck]); false (never "gone") by default. */
+        fun deviceCopyGone(context: Context, uri: Uri, name: String): Boolean = false
     }
 
     @androidx.annotation.VisibleForTesting
@@ -122,5 +128,14 @@ object PinnedCopyResolver {
 
         override fun contentKey(context: Context, uri: Uri, size: Long, modifiedMs: Long) =
             FileFingerprint.of(context, uri, size, modifiedMs)?.contentKey()
+
+        override fun deviceCopyGone(context: Context, uri: Uri, name: String): Boolean {
+            val check = DeviceCopyCheck(context)
+            return try {
+                check.judge(uri, name, DocumentProbe.probe(context, uri)) == DeviceCopyState.GONE
+            } finally {
+                check.flush() // a kept copy's reason reaches the always-on log here too
+            }
+        }
     }
 }
