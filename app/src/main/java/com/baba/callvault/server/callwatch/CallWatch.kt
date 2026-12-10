@@ -386,6 +386,7 @@ class CallWatch(
         when (capture.start(id, ep.incoming, ep.flags)) {
             WatchCapture.Claim.STARTED -> {
                 ep.sessionId = id
+                voipSeen = false // fix round 2: per session, never carried into a later call's CW_END
                 spares = (spares - 1).coerceAtLeast(0)
                 capture.note(id, mapOf(
                     "start_wall" to ep.startWall.toString(), "dir" to dir(ep.incoming), "sub" to (ep.subId?.toString() ?: "unknown"),

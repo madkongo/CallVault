@@ -94,4 +94,24 @@ class CallWatchFixRoundTwoTest {
         assertEquals("backstop", stopped.single().second)
         assertNull(facts.getValue("s0")["tail_ms"])
     }
+
+    @Test fun `7b - voip_seen belongs to one session, never to a later one`() {
+        push(Edge.PRECISE_INCOMING); push(Edge.PRECISE_IDLE)
+        ticks(40_000, 0, false, voip = true)
+        push(Edge.PRECISE_INCOMING); push(Edge.PRECISE_IDLE)
+        ticks(40_000, 0, false)
+        val ends = log.snapshot().filter { it.contains("CW_END cause=idle quiet_s") }
+        assertEquals(2, ends.size)
+        assertTrue(ends[0], ends[0].contains("voip_seen=1"))
+        assertTrue(ends[1], ends[1].contains("voip_seen=0"))
+    }
+
+    @Test fun `7b - isInCall is read only after the managed read said no managed call`() {
+        var reads = 0
+        assertFalse(CarrierSignals.voipOf(true) { reads++; true })
+        assertFalse(CarrierSignals.voipOf(null) { reads++; true })
+        assertEquals(0, reads)
+        assertTrue(CarrierSignals.voipOf(false) { reads++; true })
+        assertFalse(CarrierSignals.voipOf(false) { false })
+    }
 }

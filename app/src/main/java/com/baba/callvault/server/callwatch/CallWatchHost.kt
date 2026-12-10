@@ -123,7 +123,8 @@ class CallWatchHost(
         if (ticker?.isAlive == true) return
         ticker = Thread({
             while (core.liveSession() != null) {
-                runCatching { core.tick(audio.mode(), audio.telecomUp(), voipCall = core.ending() && audio.voipCall()) }.onFailure { log.add("CW_END tick_threw=${it.javaClass.simpleName}") }
+                runCatching { audio.read(withVoip = core.ending()).let { r -> core.tick(r.mode, r.telecomUp, voipCall = r.voipCall) } }
+                    .onFailure { log.add("CW_END tick_threw=${it.javaClass.simpleName}") }
                 runCatching { Thread.sleep(if (core.ending()) CarrierEndRule.POLL_MS else RECORDING_TICK_MS) }
             }
             runCatching { afterSessionEnded() }.onFailure { log.add("CW_DISARM deferred_threw=${it.javaClass.simpleName}") }
