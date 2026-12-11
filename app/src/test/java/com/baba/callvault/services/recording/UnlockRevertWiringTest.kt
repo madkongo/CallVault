@@ -113,6 +113,8 @@ class UnlockRevertWiringTest {
 
     @After
     fun tearDown() {
+        made.forEach { (field(it, "wdWatch") as WdWatchThread).stop() }
+        made.clear()
         WdAsking.poster = originalPoster
         FirstUnlock.unlockedCheck = originalCheck
         FirstUnlock.forgetForTest()
@@ -133,7 +135,10 @@ class UnlockRevertWiringTest {
     private val ledger get() = WdLedger.of(app)
     private fun events() = UsbDebuggingEvents.readForReport(app).orEmpty()
 
-    private fun service() = Robolectric.buildService(DaemonKeepAliveService::class.java).get()
+    /** Every service made here: its watch thread is stopped after the test, so nothing it queued runs inside a later test. */
+    private val made = mutableListOf<DaemonKeepAliveService>()
+
+    private fun service() = Robolectric.buildService(DaemonKeepAliveService::class.java).get().also { made += it }
 
     private fun field(o: Any, name: String): Any = o.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(o)
 
@@ -297,7 +302,8 @@ class UnlockRevertWiringTest {
         switchTo(false, s)
         assertEquals("off, UNKNOWN", ledger.lastChange?.evidence)
         assertTrue(events(), events().contains("and nothing explains it, after our one re-apply of this boot; not put back"))
-        (field(s, "wdOffSettler") as Runnable).run()
+        // Taken off the watch thread first, as runReapply does: left queued, a later clock advance would run it a second time.
+        (field(s, "wdOffSettler") as Runnable).let { settler -> (field(s, "wdWatch") as WdWatchThread).removeCallbacks(settler); settler.run() }
         assertEquals(UserWdWish.ASKING, ledger.wish)
         assertEquals(1, onWrites)
     }

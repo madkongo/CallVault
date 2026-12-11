@@ -101,6 +101,8 @@ class WdAttributionWiringTest {
 
     @After
     fun tearDown() {
+        made.forEach { watchOf(it).stop() }
+        made.clear()
         WdAsking.poster = originalPoster
         RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
@@ -119,14 +121,25 @@ class WdAttributionWiringTest {
         const val FOREIGN_TOOL = "v2;adbmgr=none;conn=-@100;cmd=none;proc=foreign;shizuku=changed;focus=pkg:com.some.launcher"
     }
 
-    private fun service() = Robolectric.buildService(DaemonKeepAliveService::class.java).get()
+    /** Every service made here: its watch thread is stopped after the test, so nothing it queued runs inside a later test. */
+    private val made = mutableListOf<DaemonKeepAliveService>()
+
+    private fun service() = Robolectric.buildService(DaemonKeepAliveService::class.java).get().also { made += it }
+
+    private fun watchOf(service: DaemonKeepAliveService) =
+        DaemonKeepAliveService::class.java.getDeclaredField("wdWatch").apply { isAccessible = true }.get(service) as WdWatchThread
 
     private fun handle(service: DaemonKeepAliveService) {
         DaemonKeepAliveService::class.java.getDeclaredMethod("handleWirelessDebuggingChange").apply { isAccessible = true }.invoke(service)
     }
 
+    /**
+     * The settle step the off scheduled, run now and taken off the watch thread first. Left queued, the real watch thread would run it a
+     * second time as soon as a test advances the clock past the 2.5 s window, concurrently with the test's next steps (a CI flake, 2026-12-11).
+     */
     private fun settle(service: DaemonKeepAliveService) {
         val settler = DaemonKeepAliveService::class.java.getDeclaredField("wdOffSettler").apply { isAccessible = true }.get(service) as Runnable
+        watchOf(service).removeCallbacks(settler)
         settler.run()
     }
 
