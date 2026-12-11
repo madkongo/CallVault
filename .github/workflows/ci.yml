@@ -85,6 +85,17 @@ jobs:
         if: github.event_name == 'pull_request'
         run: tools/ci/check-stale-translations.sh "$(git merge-base origin/main HEAD)"
 
+      # Robolectric downloads each SDK's Android jar mid-run with no retry; one failed download failed 19 tests (2026-12-11).
+      # Kept between runs, and on a miss fetched up front with retries and a SHA-512 check.
+      - name: Cache Robolectric's Android jars
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-android-all-${{ hashFiles('tools/ci/prefetch-robolectric-jars.sh') }}
+
+      - name: Robolectric's Android jars are present before the tests
+        run: tools/ci/prefetch-robolectric-jars.sh
+
       - name: Translations, lint, unit tests (with the guards) and debug build
         run: ./gradlew checkTranslations lintDebug testDebugUnitTest assembleDebug --stacktrace
 
