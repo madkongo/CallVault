@@ -17,7 +17,7 @@ import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.utils.safelog.templates.UiLines
-import androidx.lifecycle.viewModelScope
+import com.baba.callvault.testing.ViewModelScopes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -89,7 +89,7 @@ class HomeViewModelListingWiringTest {
 
     @After fun tearDown() {
         prefs.unregisterChangeListener(listener)
-        made.forEach { it.viewModelScope.cancel() }
+        ViewModelScopes.end(made) // joined, not just cancelled, before resetMain
         made.clear()
         prefs.setHomeAppFilter(null)
         ListingFaultProbe.failWhen = null

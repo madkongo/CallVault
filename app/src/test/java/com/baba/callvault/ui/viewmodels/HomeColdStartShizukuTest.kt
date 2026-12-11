@@ -10,7 +10,6 @@ package com.baba.callvault.ui.viewmodels
 
 import android.app.Application
 import android.content.pm.PackageManager
-import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.PrivilegedMode
@@ -27,6 +26,7 @@ import io.mockk.unmockkAll
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import com.baba.callvault.testing.ViewModelScopes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -82,7 +82,7 @@ class HomeColdStartShizukuTest {
 
     @After fun tearDown() {
         collectorScope.cancel()
-        vm?.viewModelScope?.cancel()
+        ViewModelScopes.end(vm) // joined, not just cancelled, before resetMain
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
         unmockkAll()
         ShizukuStatusRead.forgetForTest()

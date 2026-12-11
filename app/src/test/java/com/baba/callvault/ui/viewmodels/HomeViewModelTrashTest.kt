@@ -11,7 +11,6 @@ package com.baba.callvault.ui.viewmodels
 import android.app.Application
 import android.net.Uri
 import androidx.core.net.toUri
-import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.recordings.CatalogSeed
 import com.baba.callvault.data.recordings.RecordingDeleter
@@ -27,9 +26,9 @@ import com.baba.callvault.data.trash.TrashKey
 import com.baba.callvault.data.trash.TrashOutcome
 import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.testing.IsolatedWorkManagerRule
+import com.baba.callvault.testing.ViewModelScopes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
@@ -89,7 +88,7 @@ class HomeViewModelTrashTest {
 
     @After
     fun tearDown() {
-        vm?.viewModelScope?.cancel()
+        ViewModelScopes.end(vm) // joined, not just cancelled: an IO block still running would resume on Main during the next setMain
         TrashDeleteRouter.seams = TrashDeleteRouter.Seams.APP
         Dispatchers.resetMain()
     }
