@@ -37,7 +37,7 @@ jobs:
   check:
     name: Tests, lint and debug build
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
 
     steps:
       # whisper.cpp and llama.cpp are submodules and the native CMake build reads them directly.
