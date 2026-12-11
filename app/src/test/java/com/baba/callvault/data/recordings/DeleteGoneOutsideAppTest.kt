@@ -39,7 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * BabApps #557 (firoz, 2.5.2): a recording deleted in a file manager could not be deleted in the app. Android's storage provider says
+ * BabApps #557 (a tester, 2.5.2): a recording deleted in a file manager could not be deleted in the app. Android's storage provider says
  * "no such file inside this tree" with an IllegalArgumentException, which the probe read as UNKNOWN, so the dialog said "could not be
  * reached" and Retry never worked. Now a device copy is GONE with two proofs (its own folder lists without the name, and the document
  * says it is missing), and a folder that cannot be read is told as such. Nothing is deleted on one proof alone.

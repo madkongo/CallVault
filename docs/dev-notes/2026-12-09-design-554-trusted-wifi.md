@@ -3,20 +3,20 @@
 🧪 DESIGN rev 3 — not built. Reviewed twice on 2026-12-09 (`~/Archive/callvault/code-review-2026-11-18/reports/rv-design-554.md`).
 Round 1 said BUILD WITH CHANGES, and rev 2 applied every finding. Round 2 said BUILD after NEW-HIGH-5 and MEDIUM-7; rev 3 applies those
 and the build notes (MEDIUM-8, MEDIUM-9, LOW-4, LOW-5). §10 maps every finding to its answer; §11 walks the real-life journeys. Target: 2.5.2 (owner chose the full fix, 2026-12-09). Branch to build on: `review-fixes/2.5.2`.
-Report this answers: `~/Archive/callvault/code-review-2026-11-18/reports/report-pratik-2026-12-09.md` (motorola edge 70 fusion, Android 16,
+Report this answers: the #554 tester's report (local archive) (motorola edge 70 fusion, Android 16,
 STANDALONE, "Offline recording (loopback)" on, mostly on mobile data; logs `callvault_debug_report (37).txt` and `(38).txt`).
 
 ## 1. Problem
 
 After a phone restart the `adb tcpip` listener that "Keep recording off Wi-Fi" depends on is gone. Re-arming it needs Wireless debugging (WD)
-on a Wi-Fi network Android trusts. pratik's networks were never trusted, so for three days nothing recorded, and app calls were skipped with
+on a Wi-Fi network Android trusts. The tester's networks were never trusted, so for three days nothing recorded, and app calls were skipped with
 no notice. Four things failed, not one:
 
 1. **Prevention never ran on his phone.** He had "Approve new Wi-Fi networks automatically" on, but every join was skipped with
    `New Wi-Fi: not approving it (ALREADY_ON)`. On this Motorola the WD setting reads 1 even off Wi-Fi (F2), and with WD reading on our
    approver does nothing (F7).
 2. **Even if it had run, it would have trusted nothing.** In built-in mode the approval is *allow-once* unless "WD off when idle" is on
-   (F8). pratik has WD "never turn off", so his approvals would have expired with the network.
+   (F8). The tester has WD "never turn off", so their approvals would have expired with the network.
 3. **The text is wrong.**
    - The settings note says "Any network will do". That is false: only a trusted network works.
    - The off-Wi-Fi notice tells him to turn on "Keep recording off Wi-Fi", which is already on.
@@ -27,7 +27,7 @@ no notice. Four things failed, not one:
 ## 2. Facts (cited)
 
 Markers:
-- **LOG**: pratik's report.
+- **LOG**: the tester's report.
 - **CODE**: `review-fixes/2.5.2` (HEAD 5ef0cebf5).
 - **PLATFORM SOURCE**: AOSP `frameworks/base` `services/core/java/com/android/server/adb/`, at `android-11/14/16.0.0_r1`, `main` and
   `android-17.0.0_r1`, plus `packages/modules/adb`. Fetched 2026-12-09; the reviewer's copies are in the scratchpad `aosp/` folder.
@@ -59,7 +59,7 @@ Markers:
 | F19 | A notification tap target for the WD row exists: `wirelessDebuggingRowPendingIntent`. | CODE `SystemIntentHelpers.kt:163-183` |
 
 Still unknown, each pinned by a check in §8:
-- whether pratik's Motorola really carries F6a's reconnect mode;
+- whether the tester's Motorola really carries F6a's reconnect mode;
 - whether `cmd wifi list-scan-results` and `list-networks` answer the shell on every ROM (A11 especially);
 - whether another phone's hotspot keeps its BSSID across sessions;
 - whether a Wi-Fi 7 MLO link reports the same BSSID in `cmd wifi status` as in `WifiInfo`.
@@ -77,14 +77,14 @@ ones included. Reasons, corrected after review:
   Trusting a network for WD adds a key-gated TLS server, which is narrower than what is already open.
 - **Honest about when WD runs.**
   - On most phones, trust does not switch WD on: CallVault switches it on only to arm the listener after a restart, and releases it.
-  - **On reconnect-mode phones** (F6a: Android 17 with the flag, and probably pratik's Motorola), Android itself starts the WD TLS server
+  - **On reconnect-mode phones** (F6a: Android 17 with the flag, and probably the tester's Motorola), Android itself starts the WD TLS server
     on any trusted network whenever the setting is 1. There a "never turn off" user's WD then runs, and advertises `_adb-tls-connect`, on
     every trusted network, public ones included.
   - On 17, trust is by SSID, so trusting a café's "Free WiFi" trusts every network with that name.
   - The added risk is still small: key-gated, and on networks where the serial is already advertised. S-3 says all of this plainly.
 - **The alternatives are lesser-evil trades** (owner rule).
   - "Only saved networks", "only networks joined N times" or "ask once per network" each leave some restart without recording.
-  - A per-network prompt is exactly what pratik never saw.
+  - A per-network prompt is exactly what the tester never saw.
   - None of them buys security, for the two reasons above.
 - **Trust outlives the feature.** Android keeps the list until "Revoke USB debugging authorizations", which also unpairs CallVault. Turning
   the feature off, turning offline recording off or uninstalling leaves the entries, and the user's own WD stops prompting on those
@@ -92,7 +92,7 @@ ones included. Reasons, corrected after review:
 
 The setting becomes tri-state: `unset`, `on`, `off`.
 - `unset` follows the default: on when standalone and offline recording is on.
-- An explicit `off` stays off. pratik's explicit `on` stays on.
+- An explicit `off` stays off. The tester's explicit `on` stays on.
 - No migration write.
 - Shizuku mode is unchanged.
 
@@ -480,12 +480,12 @@ Real phone:
 - **D-5** (OP9, Claude): R6/R8 on ColorOS with WD on and an untrusted AP. The recorder survives, the network ends trusted, and a reboot there
   records with no prompt.
 - **D-7** (owner, real calls): after D-2 on a real phone, a carrier call and a WhatsApp call record after the restart.
-- **Reconnect mode on the Motorola**: settled only by pratik's next debug report after 2.5.2 (`TW_SNAPSHOT reconnectMode`, `TW_OUTCOME`).
+- **Reconnect mode on the Motorola**: settled only by the tester's next debug report after 2.5.2 (`TW_SNAPSHOT reconnectMode`, `TW_OUTCOME`).
   Stays 🧪 until then.
 
 ## 9. Open questions for the owner
 
-None blocking. The default-on decision and its corrected security reasoning are in §3. Telling pratik about 2.5.2 stays the owner's outward
+None blocking. The default-on decision and its corrected security reasoning are in §3. Telling the tester about 2.5.2 stays the owner's outward
 action.
 
 Needs a BabApps item (out of scope, the same defect in Shizuku mode): port R6 (direct allow when WD reads 1, with read-back) and the R5r sync

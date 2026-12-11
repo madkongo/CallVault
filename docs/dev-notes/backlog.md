@@ -616,7 +616,7 @@ Sources: developer.android.com/developer-verification (+ /guides/faq, /guides/an
 
 ## 🔵 Signing key rotation: replace the "Android Debug" key without breaking updates — requested 2026-11-09, not started (target 2.6)
 
-**Why:** 4pda's admins (via EdmitriX, 2026-11-09) flagged the APK as debug-signed and asked for it to be stated in the
+**Why:** 4pda's admins (via a tester, 2026-11-09) flagged the APK as debug-signed and asked for it to be stated in the
 topic header if it can't be changed. Every release is signed with this Mac's debug keystore
 (`CN=Android Debug`, SHA-256 `c875ffd0…285ea`, [[release-build-signing]]). The APK itself is a non-debuggable
 release build; only the certificate name says "debug". The same key also puts developer verification at risk

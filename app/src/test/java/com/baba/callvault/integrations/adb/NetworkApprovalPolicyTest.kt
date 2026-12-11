@@ -57,7 +57,7 @@ class NetworkApprovalPolicyTest {
 
     @Test
     fun `BabApps 554 - every approval adds the network to Android's list, whatever the idle setting`() {
-        // "This visit only" was gone by the next restart, the very restart off Wi-Fi that #554 is about (Pratik's Motorola).
+        // "This visit only" was gone by the next restart, the very restart off Wi-Fi that #554 is about (a tester's Motorola).
         assertTrue(NetworkApprovalPolicy.ALWAYS_ALLOW)
         val shell = listOf("src/main", "app/src/main").map { java.io.File(it, "java/com/baba/callvault/integrations/adb/AdbShell.kt") }.first { it.isFile }.readText()
         assertFalse("the idle setting no longer decides", shell.contains("NetworkApprovalPolicy.alwaysAllow("))
@@ -71,7 +71,7 @@ class NetworkApprovalPolicyTest {
             Triple(null, true, false) to false,
             Triple(null, false, true) to false, // Shizuku unchanged: off until the user turns it on
             Triple(null, false, false) to false,
-            Triple(true, false, false) to true, // pratik's explicit on stays on, in any mode
+            Triple(true, false, false) to true, // the tester's explicit on stays on, in any mode
             Triple(true, true, false) to true,
             Triple(false, true, true) to false, // an explicit off stays off
         )

@@ -7,7 +7,7 @@ or by source code", not by us.
 
 ## The case
 
-Reporter: Eugene (TG @TJohn7002), Honor BVL-N49, MagicOS 11.0.0.126 / Android 17, standalone, 2.5.2.0-a17-abi-nodbg.
+Reporter: a tester, Honor BVL-N49, MagicOS 11.0.0.126 / Android 17, standalone, 2.5.2.0-a17-abi-nodbg.
 Log: `r1207.txt` (scratchpad i89). Profile: `exempt=yes restricted=no bucket=normal hib=yes`, standby bucket 5 (EXEMPTED).
 
 LOG PROVES:

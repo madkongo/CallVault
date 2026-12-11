@@ -12,7 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** BabApps #523 (matrix 5.2 item 3): AudioFlinger's record-track rows as typed lines, from the row shape in a field log (edmitrix #28). */
+/** BabApps #523 (matrix 5.2 item 3): AudioFlinger's record-track rows as typed lines, from the row shape in a field log (a tester, #28). */
 class FlingerTracksTest {
     private val dump = """
         Output thread 0x1234
