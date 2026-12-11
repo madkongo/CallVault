@@ -55,8 +55,10 @@ int main() {
         close(p[0]); close(p[1]);
     }
     { // full pipe, the reader makes room soon: completes inside the bound, in order
+      // The reader frees more than a page: Linux (and Android) only accept a write into a full pipe once a whole page buffer is
+      // free, so a 64-byte read passed on macOS and failed on GitHub's Linux runner (CI run 48785672485).
         int p[2]; makePipe(p); fill(p[1]); size_t off = 5;
-        std::thread reader([&] { std::this_thread::sleep_for(std::chrono::milliseconds(30)); uint8_t b[64]; (void) !read(p[0], b, sizeof b); });
+        std::thread reader([&] { std::this_thread::sleep_for(std::chrono::milliseconds(30)); uint8_t b[8192]; (void) !read(p[0], b, sizeof b); });
         bool ok = completeFrame(p[1], stage.data(), stage.size(), off, fsz, 1000);
         reader.join();
         CHECK(ok && off == 8, "a reader that frees room lets the frame complete");
