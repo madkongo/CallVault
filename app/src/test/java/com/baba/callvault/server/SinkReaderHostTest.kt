@@ -30,8 +30,10 @@ class SinkReaderHostTest {
         override val channels = 1
         val chunks = LinkedBlockingQueue<ShortArray>()
         val released = AtomicInteger()
+        val reads = AtomicInteger()
         @Volatile var gone = false
         override fun read(buf: ShortArray, off: Int, len: Int): Int {
+            reads.incrementAndGet()
             while (!gone) {
                 val c = chunks.poll(20, TimeUnit.MILLISECONDS) ?: continue
                 System.arraycopy(c, 0, buf, off, minOf(c.size, len)); return minOf(c.size, len)
@@ -48,14 +50,21 @@ class SinkReaderHostTest {
     @Test(timeout = 30_000)
     fun `the host opens the sink, polls the players first, and the slots reach the composite's hold`() {
         val sink = FakeSink()
-        val polls = AtomicInteger()
+        val firstPoll = CountDownLatch(1)
+        val readsAtFirstPoll = AtomicInteger(-1)
         val clock = java.util.concurrent.atomic.AtomicLong(1_000)
         lateinit var composite: CallComposite
-        val host = SinkReaderHost(rate, openSink = { sink }, readUids = { polls.incrementAndGet(); listOf(1000) }, nowMs = { clock.get() })
+        val readUids = {
+            if (readsAtFirstPoll.compareAndSet(-1, sink.reads.get())) firstPoll.countDown()
+            listOf(1000)
+        }
+        val host = SinkReaderHost(rate, openSink = { sink }, readUids = readUids, nowMs = { clock.get() })
         composite = CallComposite(rate, 0, { clock.get() }, host, delayMs = 100, holdFactory = { com.baba.callvault.services.recording.callswitch.FarSinkHold(holdMs = 20, maxHoldMs = 2_000) })
         assertEquals(SwitchCode.OK, composite.openCandidate(carrier, 1))
         assertEquals(SwitchCode.OK, composite.select(FarSrc.SINK, 1))
-        assertTrue("a player read was tried before any slot was read", polls.get() >= 1)
+        // The first poll runs on the reader thread, which may not have reached it yet when select() returns (a slow CI runner): wait for it, then check the order it ran in.
+        assertTrue("the reader polled the players", firstPoll.await(10, TimeUnit.SECONDS))
+        assertEquals("a player read was tried before any slot was read", 0, readsAtFirstPoll.get())
         repeat(30) { sink.chunks.put(slot(7)); clock.addAndGet(20) }
         // The reader hands the slots in on its own thread: give it the time it needs, by waiting for the composite's own count (a latch of work, not a wall-clock assertion).
         var waited = 0
