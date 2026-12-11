@@ -32,6 +32,10 @@ The daemon cannot write to the app's log. `app_debug.log` lives in `context.cach
 uid and unreachable from a shell-uid process under SELinux. Any design that has the daemon write
 directly into the app's file is a non-starter.
 
+> 🧪 VERIFYING, 2026-11-28 (rf/g16d, BabApps #446): the path above is out of date. `app_debug.log` now lives in
+> `noBackupFilesDir` (moved once from `cacheDir` on the first start), because the call-start `allocateBytes` may clear caches.
+> The constraint is unchanged: it is still the app uid's private storage.
+
 ## The approach
 
 **Extend the existing debug-logging toggle to capture the daemon and the system, with no daemon changes

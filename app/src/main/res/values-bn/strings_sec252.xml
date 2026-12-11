@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="after_call_tap_obscured">অন্য একটি অ্যাপ CallVault-এর উপরে দেখাচ্ছে, তাই এই ট্যাপটি উপেক্ষা করা হয়েছে। সেই অ্যাপের উইন্ডো বন্ধ করুন, অথবা বিজ্ঞপ্তি থেকে উত্তর দিন।</string>
+    <string name="hide_recordings_suggest_title">অন্য অ্যাপ থেকে রেকর্ডিং লুকাবেন?</string>
+    <string name="hide_recordings_suggest_text">যে অ্যাপগুলি আপনার গান ও অডিও পড়তে পারে, সেগুলি আপনার কলও পড়তে পারে।</string>
+    <string name="hide_recordings_suggest_turn_on">চালু করুন</string>
+    <string name="hide_recordings_suggest_not_now">এখন নয়</string>
+</resources>

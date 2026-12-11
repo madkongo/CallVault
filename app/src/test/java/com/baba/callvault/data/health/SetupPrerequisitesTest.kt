@@ -86,6 +86,8 @@ class SetupPrerequisitesTest {
         satisfyAllPrerequisites()
         shadowOf(ApplicationProvider.getApplicationContext<Application>())
             .denyPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+        // Wireless debugging is READABLE and off (G08-D: an unreadable switch is no claim; see SetupPrerequisitesWdReadableTest).
+        Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 0)
 
         assertEquals(Prerequisite.SECURE_SETTINGS_GRANT, SetupPrerequisites.missing(context))
     }

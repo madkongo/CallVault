@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-D (rf/g16d) strings, in a group-owned file. -->
+<resources>
+    <plurals name="g16d_usage_about">
+        <item quantity="one">Recordings use about %1$s on this phone (%2$d call).</item>
+        <item quantity="other">Recordings use about %1$s on this phone (%2$d calls).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least">
+        <item quantity="one">Recordings use at least %1$s on this phone (%2$d call, %3$d not measured yet).</item>
+        <item quantity="other">Recordings use at least %1$s on this phone (%2$d calls, %3$d not measured yet).</item>
+    </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">Recordings use about %1$s in the recording folder (%2$d call).</item>
+        <item quantity="other">Recordings use about %1$s in the recording folder (%2$d calls).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">Recordings use at least %1$s in the recording folder (%2$d call, %3$d not measured yet).</item>
+        <item quantity="other">Recordings use at least %1$s in the recording folder (%2$d calls, %3$d not measured yet).</item>
+    </plurals>
+    <string name="g16d_usage_waiting">Plus %1$s waiting in CallVault.</string>
+    <string name="g16d_usage_free_phone">Free on this phone: %1$s</string>
+    <string name="g16d_usage_free_folder">Free where recordings are saved: %1$s</string>
+    <string name="g16d_usage_free_unknown">Free space: unknown</string>
+    <plurals name="g16d_usage_move_progress">
+        <item quantity="one">%d call is still on this phone while CallVault checks its Drive copy.</item>
+        <item quantity="other">%d calls are still on this phone while CallVault checks their Drive copies.</item>
+    </plurals>
+    <string name="g16d_storage_full_stopped_at">Storage full: this call\'s recording stopped at %1$s.</string>
+    <string name="g16d_recording_stopped_writing_at">This call\'s recording stopped writing at %1$s.</string>
+    <string name="g16d_cleanup_title">Tidying up recordings</string>
+</resources>

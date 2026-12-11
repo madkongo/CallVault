@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">ফাইলের সেটিংস আপনার সেটিংসের জায়গা নেয়। যে সেটিংস ফাইলে নেই সেগুলো যেমন আছে তেমনই থাকে। পেয়ারিং, ফোল্ডার ও এই ফোনের নিজস্ব সেটআপ বদলায় না।</string>
+    <string name="g09_import_deleting_heading">এটি রেকর্ডিং মুছে ফেলে এমন সেটিংসও বদলায়:</string>
+    <string name="g09_import_name_keep_local">এই ফোনে রেকর্ডিং রাখুন (দিন)</string>
+    <string name="g09_import_name_keep_drive">Drive-এ রেকর্ডিং রাখুন (দিন)</string>
+    <string name="g09_import_name_space_limit">জায়গার সীমা</string>
+    <string name="g09_import_name_min_length">এর চেয়ে ছোট কল বাদ দিন (সেকেন্ড)</string>
+    <string name="g09_import_pair_line">কলের পরে: রাখুন → জিজ্ঞাসা করুন, আর আমার বেছে নেওয়া সময়ের মধ্যে উত্তর না দিলে মুছুন</string>
+    <string name="g09_import_apply_all">সব ইমপোর্ট করুন</string>
+    <string name="g09_import_apply_without">এগুলো ছাড়া ইমপোর্ট করুন</string>
+    <string name="g09_import_skipped">ফাইলের %1$d টি সেটিং বাদ দেওয়া হয়েছে; এই সংস্করণ সেগুলোর মান ব্যবহার করতে পারে না।</string>
+    <string name="g09_import_changed_meanwhile">এটি খোলা থাকার সময় আপনার সেটিংস বদলে গেছে। কিছুই ইমপোর্ট হয়নি; আবার চেষ্টা করুন।</string>
+    <string name="g09_import_write_failed">ইমপোর্ট করা সেটিংস সংরক্ষণ করা যায়নি; কিছুই বদলায়নি।</string>
+    <string name="g09_transfer_deleting_text">আপনার পুরোনো ফোনে এমন সেটিংসও ছিল যা নিজে থেকে রেকর্ডিং মুছে ফেলে। এই ফোনে ব্যবহার করবেন?</string>
+    <string name="g09_transfer_deleting_use">পুরোনো ফোনেরগুলো ব্যবহার করুন</string>
+    <string name="g09_transfer_deleting_keep">এই ফোনেরগুলো রাখুন</string>
+    <string name="g09_transfer_expired">পুরোনো ফোনের পরিষ্কারের সেটিংস ব্যবহার করা হয়নি। এই ফোনের সেটিংস রাখা হয়েছে; সেটিংসে গিয়ে বদলাতে পারেন।</string>
+    <string name="g09_transfer_deleting_unreadable">পুরোনো ফোনের পরিষ্কারের সেটিংস পড়া যায়নি; এই ফোনের সেটিংস রাখা হয়েছে।</string>
+    <string name="g09_import_unreadable_value">পড়া যায়নি</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">কিছু সেটিং পড়া যায়নি</string>
+    <string name="g09_unreadable_row">%1$s: সংরক্ষিত মান পড়া যায়নি, তাই নিরাপদ মান ব্যবহার হচ্ছে</string>
+    <string name="g09_unreadable_use">সংরক্ষিত মান ব্যবহার করুন</string>
+    <string name="g09_unreadable_keep">নিরাপদ মান রাখুন</string>
+    <string name="g09_unreadable_confirm">এই মান নিরাপদ মানের চেয়ে আগে রেকর্ডিং মুছে ফেলে। ব্যবহার করবেন?</string>
+    <string name="g09_freeze_filter_text">এড়িয়ে যাওয়ার ব্যক্তি বা অ্যাপের তালিকা পড়া যায়নি। কল এখনও রেকর্ড হয়ে এই ফোনে থাকছে। আপনি উত্তর না দেওয়া পর্যন্ত ব্যাকআপ, ট্রান্সক্রিপশন ও স্বয়ংক্রিয় পরিষ্কার বন্ধ থাকবে।</string>
+    <string name="g09_freeze_record_everyone">সবাইকে রেকর্ড করুন</string>
+    <string name="g09_freeze_reviewed_text">এড়িয়ে যাওয়ার তালিকা আবার পড়া যাচ্ছে। এর মধ্যে রেকর্ড হওয়া কল রাখা হয়েছে। নিশ্চিত করলে ব্যাকআপ, ট্রান্সক্রিপশন ও পরিষ্কার আবার শুরু হবে এবং বিরতির আগের কলও ধরবে।</string>
+    <string name="g09_freeze_keep_all">সব রাখুন ও চালু করুন</string>
+    <string name="g09_freeze_corrupt_text">ব্যাকআপ ও পরিষ্কার বন্ধ: পর্যালোচনা ও চালু করতে ট্যাপ করুন</string>
+    <string name="g09_frozen_toast">এড়িয়ে যাওয়ার তালিকা পর্যালোচনা না হওয়া পর্যন্ত বন্ধ। হোম দেখুন।</string>
+    <string name="g09_frozen_question_text">এড়িয়ে যাওয়ার যোগাযোগ তালিকা পড়া যায়নি, তাই ব্যাকআপ ও পরিষ্কার বন্ধ। এই কল রাখবেন, নাকি এখনই মুছবেন?</string>
+    <string name="g09_review_summary">তালিকা পড়া না যাওয়ার সময় %1$dটি কল রেকর্ড হয়েছে। এর মধ্যে %2$dটি এখন আপনার এড়িয়ে যাওয়ার তালিকায় বা যাচাই করা যায়নি।</string>
+    <string name="g09_review_none">তালিকা পড়া না যাওয়ার সময় %1$dটি কল রেকর্ড হয়েছে। কোনোটিই আপনার এড়িয়ে যাওয়ার তালিকায় নেই।</string>
+    <string name="g09_review_button">দেখুন</string>
+    <string name="g09_review_title">দেখার মতো কল</string>
+    <string name="g09_review_done">শেষ, বাকিগুলো রাখুন</string>
+    <string name="g09_review_done_note">বাকিগুলো যথারীতি ব্যাকআপ ও ট্রান্সক্রাইব হবে।</string>
+    <string name="g09_review_done_only">শেষ</string>
+    <string name="g09_review_delete">মুছুন</string>
+    <string name="g09_review_tag_skip">এখন আপনার এড়িয়ে যাওয়ার তালিকায়</string>
+    <string name="g09_review_tag_unsure">যাচাই করা যায়নি</string>
+    <string name="g09_audio_format_unknown">সংরক্ষিত অডিও ফরম্যাট এই সংস্করণ চেনে না, তাই ডিফল্ট ব্যবহার হচ্ছে।</string>
+    <string name="g09_audio_source_unknown">সংরক্ষিত অডিও সোর্স এই সংস্করণ চেনে না, তাই ডিফল্ট ব্যবহার হচ্ছে।</string>
+    <string name="g09_card_write_failed">সংরক্ষণ করা যায়নি; কিছুই বদলায়নি।</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-B (rf/g09-b) strings, in a group-owned file. -->
+<resources>
+    <string name="g09_shorten_title">Delete recordings sooner?</string>
+    <string name="g09_lower_cap_title">Lower the space limit?</string>
+    <string name="g09_unanswered_delete_title">Delete calls you do not answer?</string>
+    <string name="g09_unanswered_delete_message">With \"Ask me\" on and \"Delete it\" chosen, a call you do not answer within the time you chose is deleted from this phone, and from Drive when that copy is still exactly what this phone uploaded. Calls already waiting get the full time from now. This can\'t be undone.</string>
+    <string name="g09_change_confirm">Yes, change</string>
+    <plurals name="g09_retention_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="g09_shorter_delay_title">Delete unanswered calls sooner?</string>
+    <string name="g09_shorter_delay_message">Calls that are already waiting get this shorter time, counted from now. An unanswered call is deleted when that time runs out. This can\'t be undone.</string>
+</resources>

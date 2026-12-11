@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">Συνένωση χωρισμένων κλήσεων</string>
+    <string name="app_call_join_title">Αυτά τα δύο μέρη μοιάζουν με μία κλήση %1$s</string>
+    <string name="app_call_join_text">Μια τηλεφωνική κλήση την έκοψε στα δύο. Να ενωθούν σε μία εγγραφή;</string>
+    <string name="app_call_join_action">Συνένωση</string>
+    <string name="app_call_join_failed">Τα δύο μέρη δεν ενώθηκαν. Δεν άλλαξε τίποτα.</string>
+</resources>

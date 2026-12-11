@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">Los ajustes del archivo sustituyen a los tuyos. Los que no contiene se quedan como están. El emparejamiento, las carpetas y la configuración propia de este teléfono no cambian.</string>
+    <string name="g09_import_deleting_heading">También cambia ajustes que borran grabaciones:</string>
+    <string name="g09_import_name_keep_local">Conservar las grabaciones en este teléfono (días)</string>
+    <string name="g09_import_name_keep_drive">Conservar las grabaciones en Drive (días)</string>
+    <string name="g09_import_name_space_limit">Límite de espacio</string>
+    <string name="g09_import_name_min_length">Omitir llamadas más cortas que (segundos)</string>
+    <string name="g09_import_pair_line">Después de la llamada: conservar → preguntar, y borrar si no respondo en el tiempo que elegí</string>
+    <string name="g09_import_apply_all">Importar todo</string>
+    <string name="g09_import_apply_without">Importar sin estos</string>
+    <string name="g09_import_skipped">Se omitieron %1$d ajuste(s) del archivo; esta versión no puede usar sus valores.</string>
+    <string name="g09_import_changed_meanwhile">Tus ajustes cambiaron mientras esto estaba abierto. No se importó nada; inténtalo de nuevo.</string>
+    <string name="g09_import_write_failed">No se pudieron guardar los ajustes importados; no se cambió nada.</string>
+    <string name="g09_transfer_deleting_text">Tu teléfono anterior también tenía ajustes que borran grabaciones por sí solos. ¿Usarlos en este teléfono?</string>
+    <string name="g09_transfer_deleting_use">Usar los de mi teléfono anterior</string>
+    <string name="g09_transfer_deleting_keep">Mantener los de este teléfono</string>
+    <string name="g09_transfer_expired">No se usaron los ajustes de limpieza de tu teléfono anterior. Se mantienen los de este teléfono; puedes cambiarlos en Ajustes.</string>
+    <string name="g09_transfer_deleting_unreadable">No se pudieron leer los ajustes de limpieza de tu teléfono anterior; se mantienen los de este teléfono.</string>
+    <string name="g09_import_unreadable_value">ilegible</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">Algunos ajustes no se pudieron leer</string>
+    <string name="g09_unreadable_row">%1$s: el valor guardado no se pudo leer, así que se usa un valor seguro</string>
+    <string name="g09_unreadable_use">Usar el valor guardado</string>
+    <string name="g09_unreadable_keep">Mantener el valor seguro</string>
+    <string name="g09_unreadable_confirm">Este valor borra las grabaciones antes que el seguro. ¿Usarlo?</string>
+    <string name="g09_freeze_filter_text">No se pudo leer tu lista de personas o apps que omitir. Las llamadas se siguen grabando y guardando en este teléfono. La copia de seguridad, la transcripción y la limpieza automática quedan en pausa hasta que respondas.</string>
+    <string name="g09_freeze_record_everyone">Grabar a todos</string>
+    <string name="g09_freeze_reviewed_text">Tu lista de omitidos vuelve a leerse. Las llamadas grabadas mientras tanto se conservan. La copia, la transcripción y la limpieza se reanudan al confirmar y cubren también las llamadas anteriores a la pausa.</string>
+    <string name="g09_freeze_keep_all">Conservar todo y reanudar</string>
+    <string name="g09_freeze_corrupt_text">Copias y limpieza en pausa: toca para revisar y reanudar</string>
+    <string name="g09_frozen_toast">En pausa hasta revisar tu lista de omitidos. Ve a Inicio.</string>
+    <string name="g09_frozen_question_text">No se pudo leer tu lista de contactos que omitir, así que la copia y la limpieza están en pausa. ¿Conservar esta llamada o borrarla ahora?</string>
+    <string name="g09_review_summary">Se grabaron %1$d llamadas mientras tu lista no se podía leer. %2$d están ahora en tu lista de omitidos o no se pudieron comprobar.</string>
+    <string name="g09_review_none">Se grabaron %1$d llamadas mientras tu lista no se podía leer. Ninguna está en tu lista de omitidos.</string>
+    <string name="g09_review_button">Revisar</string>
+    <string name="g09_review_title">Llamadas por revisar</string>
+    <string name="g09_review_done">Hecho, conservar el resto</string>
+    <string name="g09_review_done_note">El resto se copia y transcribe como siempre.</string>
+    <string name="g09_review_done_only">Hecho</string>
+    <string name="g09_review_delete">Eliminar</string>
+    <string name="g09_review_tag_skip">Ahora en tu lista de omitidos</string>
+    <string name="g09_review_tag_unsure">No se pudo comprobar</string>
+    <string name="g09_audio_format_unknown">Esta versión no conoce el formato de audio guardado, así que se usa el predeterminado.</string>
+    <string name="g09_audio_source_unknown">Esta versión no conoce la fuente de audio guardada, así que se usa la predeterminada.</string>
+    <string name="g09_card_write_failed">No se pudo guardar; no se cambió nada.</string>
+</resources>

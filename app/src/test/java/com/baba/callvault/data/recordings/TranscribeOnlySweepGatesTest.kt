@@ -15,9 +15,11 @@ import com.baba.callvault.system.health.SyncHealthPolicy
 import com.baba.callvault.system.storage.CloudCopyPolicy
 import com.baba.callvault.system.storage.RetentionPolicy
 import com.baba.callvault.system.storage.StorageCapPolicy
+import com.baba.callvault.testing.IsolatedDbRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,6 +42,11 @@ import org.robolectric.annotation.Config
 // SDK 35 while the app targets 36, same as MergeCandidatesTest beside it.
 @Config(sdk = [35])
 class TranscribeOnlySweepGatesTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
+    private val DEFAULT_TEMPLATE = com.baba.callvault.data.AppPreferences.DefaultsValue.FILE_NAME_TEMPLATE
 
     private val transcribeOnly = ImportedRecording.nameFor(
         importedAtMillis = 1_789_567_810_000L,
@@ -64,8 +71,8 @@ class TranscribeOnlySweepGatesTest {
     @Test
     fun `it is never deleted for being old`() {
         assertFalse(RetentionPolicy.agesOut(transcribeOnly))
-        assertFalse(RetentionPolicy.isEligible(transcribeOnly, startedAtMillis = 1L))
-        assertTrue(RetentionPolicy.isEligible(call, startedAtMillis = 1L))
+        assertFalse(RetentionPolicy.isEligible(transcribeOnly, startedAtMillis = 1L, activeTemplate = DEFAULT_TEMPLATE))
+        assertTrue(RetentionPolicy.isEligible(call, startedAtMillis = 1L, activeTemplate = DEFAULT_TEMPLATE))
     }
 
     @Test

@@ -32,8 +32,11 @@ import java.util.concurrent.locks.ReentrantLock
  *   first finishes within [entryWaitMs], which the caller sizes above its longest bounded hold.
  *
  * Free of Android types so every branch is tested.
+ *
+ * @param stop asked between [SLICE_MS] slices of the entry wait (W3-G06 §2.6, M3): a call whose STOP arrived leaves the wait at once
+ *   and gets [withLockOrElse]'s `onStopped` answer (the busy answer when none is given). Defaults to never: the old timed wait.
  */
-internal class BoundedEntryLock(private val entryWaitMs: Long) {
+internal class BoundedEntryLock(private val entryWaitMs: Long, private val stop: () -> Boolean = { false }) {
 
     /** Exposes the owner's name for the log line; `getOwner` is protected in [ReentrantLock]. */
     private class NamedOwnerLock : ReentrantLock() {
@@ -51,8 +54,12 @@ internal class BoundedEntryLock(private val entryWaitMs: Long) {
      * [onBusy] receives the name of the thread holding the lock at that moment (null if it was released in
      * the meantime), for the log. An interrupt during the wait counts as busy and is re-asserted.
      */
-    fun <T> withLockOrElse(onBusy: (holder: String?) -> T, block: () -> T): T {
-        if (!acquire()) return onBusy(lock.ownerName())
+    fun <T> withLockOrElse(onBusy: (holder: String?) -> T, onStopped: ((holder: String?) -> T)? = null, block: () -> T): T {
+        when (acquire()) {
+            Entry.TAKEN -> Unit
+            Entry.BUSY -> return onBusy(lock.ownerName())
+            Entry.STOPPED -> return (onStopped ?: onBusy)(lock.ownerName())
+        }
         try {
             return block()
         } finally {
@@ -60,13 +67,36 @@ internal class BoundedEntryLock(private val entryWaitMs: Long) {
         }
     }
 
-    private fun acquire(): Boolean {
-        if (lock.tryLock()) return true
-        return try {
-            lock.tryLock(entryWaitMs, TimeUnit.MILLISECONDS)
+    /** Runs [block] only if the lock is free right now; never waits. [onBusy] gets the holder's name. */
+    fun <T> withLockIfFree(onBusy: (holder: String?) -> T, block: () -> T): T {
+        if (!lock.tryLock()) return onBusy(lock.ownerName())
+        try {
+            return block()
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    private enum class Entry { TAKEN, BUSY, STOPPED }
+
+    private fun acquire(): Entry {
+        if (lock.tryLock()) return Entry.TAKEN
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(entryWaitMs)
+        try {
+            var leftMs = entryWaitMs
+            while (leftMs > 0) {
+                if (runCatching { stop() }.getOrDefault(false)) return Entry.STOPPED
+                if (lock.tryLock(minOf(SLICE_MS, leftMs), TimeUnit.MILLISECONDS)) return Entry.TAKEN
+                leftMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
+            }
+            return Entry.BUSY
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
-            false
+            return Entry.BUSY
         }
+    }
+
+    companion object {
+        const val SLICE_MS = 250L
     }
 }

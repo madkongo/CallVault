@@ -41,5 +41,6 @@
     <string name="share_clip_not_set_up">Transkrypcja nie jest jeszcze skonfigurowana. Pobierz model albo dodaj swoją usługę w Ustawieniach.</string>
     <string name="share_clip_transcribe_failed">Tym razem transkrypcja się nie udała. Udostępnić bez tekstu?</string>
     <string name="share_clip_unsupported">Fragment można udostępnić tylko z własnych nagrań CallVault, nie z tego zaimportowanego pliku.</string>
+    <string name="share_clip_unseekable">Z tego nagrania nie można wyciąć fragmentu, ponieważ plik nie podaje jego długości.</string>
     <string name="share_clip_chooser">Udostępnij część nagrania</string>
 </resources>

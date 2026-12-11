@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Search
@@ -39,6 +40,7 @@ import androidx.compose.runtime.setValue
 import com.baba.callvault.R
 import com.baba.callvault.system.copyToClipboard
 import com.baba.callvault.system.openOriginalProjectRepo
+import com.baba.callvault.system.openTelegramGroup
 import com.baba.callvault.ui.common.formatByteSize
 import com.baba.callvault.ui.common.SupportDialog
 import com.baba.callvault.server.RecorderBackend
@@ -60,14 +62,12 @@ import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Save
 
 /**
- * Debug section (always visible). The flow is: turn logging on, reproduce the issue, turn logging
- * off, then share the captured log.
+ * Debug section (always visible). The usual flow is: turn logging on, reproduce the issue, turn
+ * logging off, then share the captured log.
  *
- * - While logging is **on**, we show a red reminder to turn it back off; sharing is intentionally
- *   hidden here so the user isn't sharing a log that is still being written to. The log viewer offers
- *   Share and Save in every state (#71): someone reading the log there wants to send it now.
- * - While logging is **off**, the Share button appears only if a valid (non-empty) log file from a
- *   previous session still exists — there is nothing to share otherwise.
+ * - Share and Save are shown in every state ([BugReportRows]); the report built while logging runs
+ *   holds the log up to that moment.
+ * - While logging is **on**, a red reminder above them says to turn it back off.
  *
  * Logs stay redacted (phone numbers masked). Turning logging on keeps the previous capture (see
  * [SettingsViewModel.setLoggingEnabled]); only Delete starts a fresh log.
@@ -111,52 +111,31 @@ internal fun BugReportSection(
             description     = stringResource(R.string.settings_debug_logging_enabled_description)
         )
 
-        if (isLoggingEnabled) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        val rows = BugReportRows.of(isLoggingEnabled)
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            if (rows.showLoggingOnWarning) {
                 Text(
                     text = stringResource(R.string.settings_bugreport_active_warning),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.error
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(12.dp))
             }
-            // A test switch for the maintainer's device check of #65, shown only while logging is on — the
-            // only time its result can be read — and only honoured then (see isDebugSkipMdnsConnect).
-            val skipMdns = remember(updateTrigger) { preferences.isDebugSkipMdnsConnect() }
-            SettingsToggleRow(
-                icon            = Icons.Filled.Search,
-                label           = stringResource(R.string.settings_debug_skip_mdns),
-                checked         = skipMdns,
-                onCheckedChange = { actions.setSkipMdnsConnectForTest(it) },
-                description     = stringResource(R.string.settings_debug_skip_mdns_description)
-            )
-            // Test switch for #45: exercises the Wi-Fi-call capture switch on a phone without Wi-Fi calling.
-            val forceWifiRoute = remember(updateTrigger) { preferences.isDebugForceWifiRoute() }
-            SettingsToggleRow(
-                icon            = Icons.Filled.Wifi,
-                label           = stringResource(R.string.settings_debug_force_wifi_route),
-                checked         = forceWifiRoute,
-                onCheckedChange = { actions.setForceWifiRouteForTest(it) },
-                description     = stringResource(R.string.settings_debug_force_wifi_route_description)
-            )
-        } else {
-            // Offered whenever logging is off, with no precondition on there being a log: the report
-            // always carries the configuration header, and the setup journal when there is one. The
-            // old gate asked for a log file first, so the maintainer had to switch logging on and off
-            // again just to reach Share — for a report whose useful half needed neither.
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                // In ⓘ mode this is behind the "Help and about" card's ⓘ (see groupExplanationText).
-                if (!LocalSettingsDescriptionsAsInfo.current) {
-                    Text(
-                        text = stringResource(R.string.settings_bugreport_share_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+            // In ⓘ mode this is behind the "Help and about" card's ⓘ (see groupExplanationText).
+            if (rows.showLastSessionHint && !LocalSettingsDescriptionsAsInfo.current) {
+                Text(
+                    text = stringResource(R.string.settings_bugreport_share_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-
-                // Side by side: Share hands the report to another app, Save writes it to a file on the phone.
+            // Offered in every state, with no precondition on there being a log: the report always carries the
+            // configuration header and the always-on sections. See [BugReportRows] for why they are no longer
+            // hidden while logging runs. Side by side: Share hands the report to another app, Save writes it to a
+            // file on the phone.
+            if (rows.showShareAndSave) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -175,9 +154,9 @@ internal fun BugReportSection(
                         modifier = Modifier.weight(1f),
                     )
                 }
-
-                Spacer(modifier = Modifier.height(4.dp))
             }
+
+            Spacer(modifier = Modifier.height(4.dp))
         }
 
         // The log file itself — visible whether or not logging is currently running. Until now the
@@ -345,7 +324,7 @@ private fun DebugLogViewer(onDismiss: () -> Unit, onShare: () -> Unit, onSave: (
                 }
                 // The viewer is where people go looking for "the log", so the way to send it lives here too —
                 // #71's reporter read it here, found no way out and sent screenshots. Same report as the
-                // buttons under Debug logging, and offered while logging is on (they're hidden then).
+                // buttons under Debug logging.
                 HorizontalDivider()
                 Row(
                     modifier = Modifier
@@ -420,6 +399,16 @@ internal fun AboutSection(
             value = stringResource(R.string.settings_support_value),
             supporting = stringResource(R.string.settings_support_supporting),
             onClick = { showSupportDialog = true }
+        )
+
+        SettingsDivider()
+
+        // The project's Telegram group, next to Support (BabApps item 131). Same link as the Home card and pill.
+        NavigationRow(
+            icon = Icons.Filled.Groups,
+            label = stringResource(R.string.home_hub_community_title),
+            value = stringResource(R.string.home_hub_community_body),
+            onClick = { context.openTelegramGroup() }
         )
 
         Row(

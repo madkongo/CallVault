@@ -9,6 +9,7 @@
 package com.baba.callvault.data.recordings
 
 import android.content.Context
+import com.baba.callvault.data.transcripts.CascadeReason
 import android.net.Uri
 import android.provider.ContactsContract
 import androidx.core.net.toUri
@@ -22,13 +23,17 @@ import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.system.diagnostics.CallEndLog
-import com.baba.callvault.system.interop.MetadataSidecar
-import com.baba.callvault.system.interop.TranscriptSidecar
+import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.permissions.PermissionChecks
+import com.baba.callvault.system.storage.DocState
+import com.baba.callvault.system.storage.DocumentProbe
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.FileNameStamp
 import com.baba.callvault.utils.VoicemailLabel
 import com.baba.callvault.transcription.AudioDecoder
+import com.baba.callvault.utils.safelog.SafeLine
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -44,6 +49,9 @@ import java.util.Locale
  * never throws — on any failure it simply returns whatever it could enumerate (possibly empty).
  */
 object RecordingsRepository {
+
+    /** The length to show when one is already known: the file's own stored length first, then the call log's (review N9). */
+    internal fun preferredKnownSeconds(fromCallLog: Long?, stored: Long?): Long? = stored ?: fromCallLog
 
     private const val TAG = "CV:RecordingsRepo"
 
@@ -127,25 +135,23 @@ object RecordingsRepository {
         val driveSizeBytes: Long? = null
     )
 
-    /** Friendly day format used for the Date facet keys (e.g. "Jun 11, 2026"). */
-    private val DAY_KEY_FORMAT = SimpleDateFormat("MMM d, yyyy", Locale.US)
+    /** Friendly day format used for the Date facet keys (e.g. "Jun 11, 2026"). Thread-safe, unlike the SimpleDateFormat it replaces (G11 §3.1). */
+    private val DAY_KEY_FORMAT = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 
     /**
      * Derives a stable day key for a recording, used by the Home "Date" filter facet. Prefers the
-     * date encoded in [RecordingItem.displayDate] (whose shape is "yyyy-MM-dd HH:mm"); when that is
-     * absent or unparsable, falls back to formatting [RecordingItem.lastModified]. The same key is
-     * used both to build the option list and to match the active filter, so they always agree.
+     * date encoded in [RecordingItem.displayDate] (whose shape is "yyyy-MM-dd HH:mm"), read with no zone involved; when that is
+     * absent or unparsable, falls back to formatting [RecordingItem.lastModified] in the phone's CURRENT zone (read per call, so a
+     * file's day follows the zone after the user travels: a deliberate difference from the old class-load zone). The same key is
+     * used both to build the option list and to match the active filter, so they always agree. Safe on any thread.
      */
     fun dayKey(item: RecordingItem): String {
         // displayDate is "yyyy-MM-dd HH:mm" — turn the date part into the friendly day label.
         val raw = item.displayDate?.substringBefore(' ')?.takeIf { it.length == 10 }
         if (raw != null) {
-            runCatching {
-                val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(raw)
-                if (parsed != null) return DAY_KEY_FORMAT.format(parsed)
-            }
+            runCatching { return DAY_KEY_FORMAT.format(java.time.LocalDate.parse(raw)) }
         }
-        return DAY_KEY_FORMAT.format(Date(item.lastModified))
+        return DAY_KEY_FORMAT.format(java.time.Instant.ofEpochMilli(item.lastModified).atZone(java.time.ZoneId.systemDefault()))
     }
 
     /**
@@ -160,14 +166,36 @@ object RecordingsRepository {
      * @param context App context used to access the catalog and resolve contact names.
      * @return The sorted list of recordings (possibly empty); never throws.
      */
-    suspend fun listRecordings(context: Context): List<RecordingItem> = withContext(Dispatchers.IO) {
+    /**
+     * The catalog rows the library shows: every row but the 2.5.1 originals a "(repaired)" copy stands for (G02-E2, design §5c step 6),
+     * as hidden merge parts are left out. Their rows stay in the catalog, so a rescan knows the files. Display-only: a failed read
+     * shows them (logged) rather than hiding real recordings.
+     */
+    internal suspend fun visibleRows(context: Context, rows: List<RecordingEntry>): List<RecordingEntry> {
+        return SupersededOriginals.withoutForDisplay(context, rows) { it.displayName }
+    }
+
+    suspend fun listRecordings(context: Context): List<RecordingItem> = listRecordings(context, ListPassSeams.APP)
+
+    /**
+     * Tests only: the list pass's own length probe (ms) and budget clock, passed per call. A test that counts this pass's probes
+     * needs them here rather than in [durationProbe], which the [DurationBackfillWorker] the pass enqueues also reads: that worker runs
+     * on its own thread and probed the rows left over into the same counter (BabApps #470). [ListPassSeams.APP] is the app's path.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal class ListPassSeams(val probe: ((Context, Uri) -> Long)? = null, val clock: (() -> Long)? = null) {
+        companion object { val APP = ListPassSeams() }
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun listRecordings(context: Context, seams: ListPassSeams): List<RecordingItem> = withContext(Dispatchers.IO) {
         runCatching {
-            // One-time seed for pre-catalog recordings; no-op once any row exists.
-            RecordingCatalog.importIfEmpty(context) { scanFolders(context) }
+            // The seed decision only (G16 §3.3): the walk itself runs in CatalogSeedWorker, never on this path.
+            CatalogSeed.onListLoad(context)
             // Sidecar rows that Drive sync created in earlier versions (BabApps item 6).
             RecordingCatalog.removeStaleSidecarRows(context)
 
-            val items = RecordingCatalog.all(context).mapNotNull { toItem(it) }
+            val items = visibleRows(context, RecordingCatalog.all(context)).mapNotNull { toItem(it) }
 
             // Resolve contact names from the parsed numbers (PhoneLookup only when READ_CONTACTS is
             // granted), caching by number within this call to avoid duplicate queries. Voicemail is
@@ -175,11 +203,16 @@ object RecordingsRepository {
             // "No name" is cached as "" — getOrPut re-runs the lambda for stored nulls.
             val hasContactsPermission = PermissionChecks.hasContactsPermission(context)
             val nameCache = HashMap<String, String>()
+            // Across passes too (R46): a contact change drops the process-level answers, so a resume only
+            // asks the provider about numbers it has not seen since the address book last changed. Only when
+            // changes can be watched; otherwise every pass looks up as before.
+            val watchingContacts = hasContactsPermission && ContactsChanges.ensureRegistered(context)
+            val contactsVersion = ContactsChanges.version.value
 
             // How long each call lasted, from the system call log — one query for the whole list. It
             // cannot account for every recording: an **app call is never in the call log at all**, and
             // neither is one older than the log keeps.
-            val callLog = CallDurationLookup.matchesFor(context, items.mapNotNull { it.startedAtMillis })
+            val callLog = CallLogLength.read(context, CallLogLength.startsToAsk(items.map { it.displayName to it.startedAtMillis }))
             // A merged recording keeps the timestamp of the call it began with, so the system call
             // log answers for that ONE call — 5 minutes for a conversation that is now twenty-five.
             // The log cannot know about merging, so for these the stored length is the only truth.
@@ -188,11 +221,15 @@ object RecordingsRepository {
             }.getOrDefault(emptySet())
 
             var probes = 0
+            // At most 20 probes or 1500 ms per pass (G16 §3.3); the rest goes to DurationBackfillWorker.
+            val budget = DurationBackfill.Budget(seams.clock ?: android.os.SystemClock::elapsedRealtime)
+            var leftForBackfill = 0
             val startedAtNs = System.nanoTime()
 
             items.map { item ->
                 val logged = item.startedAtMillis?.let { callLog[it] }
-                val fromCallLog = if (item.displayName in mergedNames) null else logged?.durationSeconds
+                // The one call-log rule, shared with the backfill (carrier calls only, N2-086).
+                val fromCallLog = CallLogLength.forRow(item.displayName, item.startedAtMillis, callLog, mergedNames)
                 // Fall back to the recording's own container duration. It is not a guess: it is the
                 // length of the audio actually captured, which is the more direct answer for a list of
                 // recordings. Without it every WhatsApp row showed a blank where its length should be,
@@ -212,22 +249,44 @@ object RecordingsRepository {
                 // has an answer. A merged one is the exception, and has to be — see above.
                 //
                 // Only for a device copy: the Drive one would be a network read per row.
+                val known = preferredKnownSeconds(fromCallLog, item.durationSeconds)
+                val localUri = item.localUri
                 val seconds = when {
-                    fromCallLog != null -> fromCallLog
-                    item.durationSeconds != null -> item.durationSeconds
-                    else -> item.localUri?.let { uri ->
+                    // The recording's own stored length (a rescue, an import, a merge, an earlier probe) wins: the call
+                    // log knows only the call it logged, not a file that holds more or less (review N9).
+                    known != null -> known
+                    // The one selection rule, shared with the backfill: only a device copy is read.
+                    localUri == null || !DurationBackfill.needsProbe(item.durationSeconds, fromCallLog, hasLocalCopy = true) -> null
+                    // A file whose length could not be read is not opened again on every pass (R46): it is
+                    // marked by size and modified time and tried again when either changes or after a wait.
+                    DurationBackfill.failedProbes.shouldSkip(
+                        item.displayName, item.sizeBytes, item.lastModified, android.os.SystemClock.elapsedRealtime()
+                    ) -> null
+                    // Over this pass's budget: the backfill worker reads it, in batches, off the list path.
+                    !budget.allows() -> {
+                        leftForBackfill++
+                        null
+                    }
+                    else -> {
+                        budget.spend()
                         probes++
-                        val probeStartedAt = android.os.SystemClock.elapsedRealtime()
-                        val probedMs = AudioDecoder.durationMs(context, uri)
-                        // Logging only: a probe over two seconds is what stalls the one-piece list emit.
-                        CallEndLog.slowRowProbe(
-                            item.displayName, item.sizeBytes, android.os.SystemClock.elapsedRealtime() - probeStartedAt, probedMs
-                        )?.let { CallEndLog.record(context, it) }
-                        val read = probedMs.takeIf { it > 0 }?.let { (it + 500) / 1000 }
-                        // A failed read stays uncached, so a transient failure cannot become a
-                        // permanent wrong answer.
-                        if (read != null) RecordingCatalog.setDuration(context, item.displayName, read)
-                        read
+                        // A failed read stays uncached, so a transient failure cannot become a permanent wrong answer.
+                        DurationBackfill.probeOne(
+                            context, item.displayName, localUri, item.sizeBytes, item.lastModified, android.os.SystemClock.elapsedRealtime(),
+                            probe = { uri ->
+                                val probeStartedAt = android.os.SystemClock.elapsedRealtime()
+                                val probedMs = (seams.probe ?: durationProbe ?: AudioDecoder::durationMs)(context, uri)
+                                // Logging only: a probe over two seconds is what stalls the one-piece list emit.
+                                val slow = CallEndLog.slowRowProbe(
+                                    item.displayName, item.sizeBytes, android.os.SystemClock.elapsedRealtime() - probeStartedAt, probedMs
+                                )
+                                if (slow != null) {
+                                    val slowLine: SafeLine = slow
+                                    CallEndLog.record(context, slowLine)
+                                }
+                                probedMs
+                            },
+                        ) { name, s -> RecordingCatalog.setDuration(context, name, s) }
                     }
                 }
                 val withDuration = (seconds?.let { item.copy(durationSeconds = it) } ?: item).let { row ->
@@ -248,7 +307,9 @@ object RecordingsRepository {
                 if (lookupKey == null) withDuration
                 else {
                     val name = nameCache.getOrPut(lookupKey) {
-                        (if (hasContactsPermission) lookupContactName(context, lookupKey) else null)
+                        (if (!hasContactsPermission) null
+                        else if (watchingContacts) cachedContactName(context, lookupKey, contactsVersion)
+                        else lookupContactName(context, lookupKey))
                             ?: VoicemailLabel.labelOrNull(context, lookupKey)
                             ?: ""
                     }
@@ -258,7 +319,8 @@ object RecordingsRepository {
                 // One line, always, so a "the list is slow" report can be answered with a number
                 // instead of a guess. After the first pass `probes` is 0 and this is the cheap path.
                 val ms = (System.nanoTime() - startedAtNs) / 1_000_000
-                AppLogger.i(TAG, "Listed ${it.size} recordings in ${ms}ms ($probes duration probe(s))")
+                AppLogger.i(TAG, "Listed ${it.size} recordings in ${ms}ms ($probes duration probe(s), $leftForBackfill left for the backfill)")
+                if (leftForBackfill > 0) DurationBackfillWorker.enqueue(context)
             }
         }.getOrElse { e ->
             AppLogger.w(TAG, "Failed to list recordings: ${e.message}")
@@ -303,62 +365,6 @@ object RecordingsRepository {
     }
 
     /**
-     * Enumerates the configured SAF folders into catalog rows for the one-time [RecordingCatalog]
-     * seed. The device folder is CallVault's source of truth for LOCAL and BOTH (it always keeps the
-     * local copy), so in BOTH mode a Drive copy only ANNOTATES a name that also exists locally; a
-     * Drive-ONLY name in BOTH mode is a deleted/orphaned file (e.g. a stale Google Drive listing-cache
-     * "phantom") and is intentionally NOT seeded. In DRIVE mode the local copy is removed after sync,
-     * so Drive is the source of truth and is enumerated directly. No Drive document is ever opened.
-     */
-    private fun scanFolders(context: Context): List<RecordingEntry> {
-        val prefs = AppPreferences(context)
-        val target = prefs.getStorageTarget()
-        val deviceFolder = prefs.getRecordingFolderUri()
-        val driveFolder = prefs.getDriveFolderUri()
-        val byName = LinkedHashMap<String, RecordingEntry>()
-
-        // The device folder is walked for EVERY storage target now; what is taken from it is what
-        // depends on the target. See [seedsFromDevice].
-        if (deviceFolder != null) {
-            for (item in enumerateFolder(context, deviceFolder)) {
-                if (!seedsFromDevice(target, item.displayName)) continue
-                byName.putIfAbsent(
-                    item.displayName,
-                    RecordingEntry(
-                        displayName = item.displayName,
-                        localUri = item.uri.toString(),
-                        localSizeBytes = item.sizeBytes.takeIf { it > 0L },
-                        lastModified = item.lastModified
-                    )
-                )
-            }
-        }
-        if (target == StorageTarget.DRIVE && driveFolder != null) {
-            for (item in enumerateFolder(context, driveFolder)) {
-                byName.putIfAbsent(
-                    item.displayName,
-                    RecordingEntry(
-                        displayName = item.displayName,
-                        driveUri = item.uri.toString(),
-                        driveSizeBytes = item.sizeBytes.takeIf { it > 0L },
-                        lastModified = item.lastModified
-                    )
-                )
-            }
-        }
-        if (target == StorageTarget.BOTH && driveFolder != null) {
-            for (item in enumerateFolder(context, driveFolder)) {
-                val existing = byName[item.displayName] ?: continue
-                byName[item.displayName] = existing.copy(
-                    driveUri = item.uri.toString(),
-                    driveSizeBytes = item.sizeBytes.takeIf { it > 0L }
-                )
-            }
-        }
-        return byName.values.toList()
-    }
-
-    /**
      * Whether a file found in the DEVICE folder belongs in a catalog re-seed.
      *
      * For LOCAL and BOTH the device folder is the source of truth and everything in it counts. For
@@ -374,6 +380,100 @@ object RecordingsRepository {
     internal fun seedsFromDevice(target: StorageTarget, displayName: String): Boolean =
         target != StorageTarget.DRIVE || ImportedRecording.isImported(displayName)
 
+    /** Tests only: the length probe (ms). Null (the real [AudioDecoder.durationMs]) in the app. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile internal var durationProbe: ((Context, Uri) -> Long)? = null
+
+    /** Tests only: the call log read (start time -> match). Null (the real [CallDurationLookup.matchesFor]) in the app. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile internal var callLogOverride: ((Context, List<Long>) -> Map<Long, CallDurationLookup.CallMatch>)? = null
+
+    /**
+     * What the seed walks ([CatalogSeedWorker], G16 §3.3), per [target] (the rules of the old one-time scan, unchanged): the device
+     * folder for every target, taking only imports from it in Drive-only mode ([seedsFromDevice]); in Drive-only mode the Drive folder
+     * as the source of truth; in Both mode the Drive folder only ANNOTATES names found on the device (a Drive-only name there is a
+     * stale-listing phantom). A folder [list] cannot read (null) is an unknown part, and so is the Drive part when [driveAllowed] is false
+     * (no validated network). No Drive document is ever opened.
+     */
+    internal fun seedPlan(
+        target: StorageTarget,
+        deviceFolder: Uri?,
+        driveFolder: Uri?,
+        driveAllowed: Boolean,
+        trash: com.baba.callvault.data.trash.TrashedKeys.Snapshot = com.baba.callvault.data.trash.TrashedKeys.Snapshot.EMPTY,
+        list: (Uri) -> List<RecordingItem>?,
+    ): SeedPlan {
+        val byName = LinkedHashMap<String, RecordingEntry>()
+        val unknown = ArrayList<String>()
+        // #539: a call in the trash (by name, or a document the trash holds) is never seeded back into the library.
+        fun inTrash(item: RecordingItem) = trash.holdsName(item.displayName) || trash.holdsDocument(item.uri)
+        if (deviceFolder != null) {
+            val items = list(deviceFolder)
+            if (items == null) unknown += PART_DEVICE
+            for (item in items.orEmpty()) {
+                if (!seedsFromDevice(target, item.displayName) || inTrash(item)) continue
+                byName.putIfAbsent(
+                    item.displayName,
+                    RecordingEntry(item.displayName, localUri = item.uri.toString(), localSizeBytes = item.sizeBytes.takeIf { it > 0L }, lastModified = item.lastModified, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.FOUND),
+                )
+            }
+        }
+        if (target != StorageTarget.LOCAL && driveFolder != null) {
+            val items = if (driveAllowed) list(driveFolder) else null
+            // No validated network is not a failure of the folder: its own reason, never counted against the tries (round 3).
+            if (items == null) unknown += if (driveAllowed) PART_DRIVE else SeedPlan.DRIVE_OFFLINE
+            for (item in items.orEmpty()) {
+                if (inTrash(item)) continue
+                val size = item.sizeBytes.takeIf { it > 0L }
+                if (target == StorageTarget.DRIVE) {
+                    byName.putIfAbsent(
+                        item.displayName,
+                        RecordingEntry(item.displayName, driveUri = item.uri.toString(), driveSizeBytes = size, lastModified = item.lastModified, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN),
+                    )
+                } else {
+                    val existing = byName[item.displayName] ?: continue
+                    byName[item.displayName] = existing.copy(driveUri = item.uri.toString(), driveSizeBytes = size)
+                }
+            }
+        }
+        return SeedPlan(byName.values.toList(), unknown)
+    }
+
+    /** [seedPlan] for the current settings: one query per folder; the Drive part only on a validated network. */
+    internal suspend fun seedPlan(context: Context): SeedPlan {
+        val prefs = AppPreferences(context)
+        // An unreadable trash is UNKNOWN: nothing is seeded this run, and the seed waits without a counted try (review M9).
+        val trash = com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(context) ?: run {
+            com.baba.callvault.system.storage.TrashStampGate.unknown(context, com.baba.callvault.system.storage.TrashStampGate.Reader.SEED)
+            return SeedPlan(emptyList(), listOf(SeedPlan.TRASH_UNREADABLE))
+        }
+        return seedPlan(
+            target = prefs.getStorageTarget(),
+            deviceFolder = prefs.getRecordingFolderUri(),
+            driveFolder = prefs.getDriveFolderUri(),
+            driveAllowed = com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.system.storage.DocumentProbe.networkValidated(context) }.getOrDefault(false),
+            list = { enumerateFolderOrNull(context, it) },
+            trash = trash,
+        )
+    }
+
+    /**
+     * #539: writes one seed batch, re-checking the trash under the delete lock right before the write (the plan's snapshot is from
+     * the walk's start): a call trashed meanwhile, by name or by a document the trash holds, is left out. Null when the trash cannot
+     * be read: nothing is written (unknown means keep out), and the seed tries again.
+     */
+    internal suspend fun seedBatchUnlessTrashed(context: Context, batch: List<RecordingEntry>): List<String>? =
+        RecordingDeleter.withDeleteLock {
+            val trash = com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(context) ?: run {
+                com.baba.callvault.system.storage.TrashStampGate.unknown(context, com.baba.callvault.system.storage.TrashStampGate.Reader.SEED)
+                return@withDeleteLock null
+            }
+            RecordingCatalog.seedBatch(context, com.baba.callvault.system.storage.TrashStampGate.seedable(context, trash, batch))
+        }
+
+    private const val PART_DEVICE = "device"
+    private const val PART_DRIVE = "drive"
+
     /**
      * Deletes the recording represented by [item] everywhere the app surfaces it: the [item]'s own
      * single-document URI, plus any same-named child in the device folder
@@ -382,41 +482,8 @@ object RecordingsRepository {
      *
      * @return true if at least one underlying file was deleted.
      */
-    suspend fun deleteRecording(context: Context, item: RecordingItem): Boolean = withContext(Dispatchers.IO) {
-        var deletedAny = false
-
-        // 1. Delete the exact file this row points at.
-        runCatching {
-            if (DocumentFile.fromSingleUri(context, item.uri)?.delete() == true) deletedAny = true
-        }.onFailure { e ->
-            AppLogger.w(TAG, "Failed to delete ${item.uri}: ${e.message}")
-        }
-
-        // 2. Delete any same-named copy in the configured folders.
-        val prefs = AppPreferences(context)
-        val folders = listOfNotNull(prefs.getRecordingFolderUri(), prefs.getDriveFolderUri())
-        for (folderUri in folders) {
-            runCatching {
-                val tree = DocumentFile.fromTreeUri(context, folderUri) ?: return@runCatching
-                val transcriptSidecar = TranscriptSidecar.sidecarNameFor(item.displayName)
-                val detailsSidecar = MetadataSidecar.sidecarNameFor(item.displayName)
-                for (doc in tree.listFiles()) {
-                    // The audio copy, the transcript/notes sidecar, AND the .json details file beside it,
-                    // so neither the text nor the details outlive the recording they belong to. The .json
-                    // used to be missed here, orphaning it on delete (issue #49).
-                    if (doc.isFile && (doc.name == item.displayName || doc.name == transcriptSidecar || doc.name == detailsSidecar)) {
-                        if (doc.delete()) deletedAny = true
-                    }
-                }
-            }.onFailure { e ->
-                AppLogger.w(TAG, "Failed to delete copy of ${item.displayName} in $folderUri: ${e.message}")
-            }
-        }
-
-        // Drop the recording from the catalog (all copies are gone) so Home reflects the deletion.
-        RecordingCatalog.removeName(context, item.displayName)
-        deletedAny
-    }
+    suspend fun deleteRecording(context: Context, item: RecordingItem, stillWanted: (() -> Boolean)? = null): Boolean =
+        RecordingDeleter.deleteRecordings(context, listOf(item), stillWanted).deleted
 
     /**
      * Deletes a whole set of recordings as thoroughly as [deleteRecording] does one — every copy in
@@ -430,39 +497,9 @@ object RecordingsRepository {
      * not delete" after a Select-all. The name walk is what [deleteRecording] already leans on, and the
      * reason a single-row delete gets that same row where the bulk path missed it.
      */
-    suspend fun deleteRecordings(context: Context, items: List<RecordingItem>): Unit =
-        withContext(Dispatchers.IO) {
-            if (items.isEmpty()) return@withContext
-
-            // The exact file each row points at — the fast path, and the only one that reaches a copy
-            // sitting outside the configured folders.
-            for (item in items) {
-                runCatching { DocumentFile.fromSingleUri(context, item.uri)?.delete() }
-                    .onFailure { e -> AppLogger.w(TAG, "Failed to delete ${item.uri}: ${e.message}") }
-            }
-
-            // One pass over each folder for the WHOLE set, deleting any audio copy whose name is one
-            // of the selected recordings and the transcript/notes sidecar beside it — so the text does
-            // not outlive the recording. One listing per folder, not one per recording.
-            val names = items.mapTo(HashSet()) { it.displayName }
-            val sidecars = items.mapTo(HashSet()) { TranscriptSidecar.sidecarNameFor(it.displayName) }
-            val prefs = AppPreferences(context)
-            val folders = listOfNotNull(prefs.getRecordingFolderUri(), prefs.getDriveFolderUri())
-            for (folderUri in folders) {
-                runCatching {
-                    val tree = DocumentFile.fromTreeUri(context, folderUri) ?: return@runCatching
-                    for (doc in tree.listFiles()) {
-                        if (doc.isFile && (doc.name in names || doc.name in sidecars)) doc.delete()
-                    }
-                }.onFailure { e ->
-                    AppLogger.w(TAG, "Failed to delete copies in $folderUri: ${e.message}")
-                }
-            }
-
-            // Drop every one from the catalog by name, so Home reflects the deletion even for a row
-            // whose URI delete no-op'd above.
-            for (item in items) RecordingCatalog.removeName(context, item.displayName)
-        }
+    suspend fun deleteRecordings(context: Context, items: List<RecordingItem>) {
+        RecordingDeleter.deleteRecordings(context, items)
+    }
 
     /**
      * Deletes ONLY the single file at [uri] (one physical copy), via
@@ -472,13 +509,22 @@ object RecordingsRepository {
      *
      * @return true if the file was deleted, false otherwise (missing, no permission, or error).
      */
-    suspend fun deleteFile(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
-        val deleted = runCatching {
-            DocumentFile.fromSingleUri(context, uri)?.delete() == true
-        }.getOrElse { e ->
-            AppLogger.w(TAG, "Failed to delete file $uri: ${e.message}")
-            false
-        }
+    suspend fun deleteFile(context: Context, uri: Uri): Boolean =
+        RecordingDeleter.deleteCopies(context, listOf(uri)).deleted
+
+    /**
+     * [deleteFile] without the sidecar cleanup: the recordings whose last copy this took are added to [orphanedNames]
+     * for the caller to pass to [RecordingSidecars.deleteOrphanedFor] once for the whole batch. The retention sweep uses
+     * it, so deleting thousands of copies lists each folder once instead of once per copy.
+     */
+    suspend fun deleteCopy(context: Context, uri: Uri, orphanedNames: MutableCollection<String>): Boolean =
+        deleteCopyFor(context, uri, orphanedNames, CascadeReason.RETENTION_DELETE)
+
+    /** [deleteCopy] for a stated [reason]: the clean-up's is [CascadeReason.RETENTION_DELETE], a user's tap is USER_DELETE. */
+    private suspend fun deleteCopyFor(
+        context: Context, uri: Uri, orphanedNames: MutableCollection<String>, reason: CascadeReason,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val deleted = deleteOne(context, uri, copyOf(context, uri)) == DeleteLog.Outcome.DELETED
         // Clear this copy from the catalog ONLY if the file is actually gone (dropping the row if it was
         // the last copy). Clearing it regardless is what stranded 123 recordings on one device's Drive:
         // the Drive delete failed, the row was dropped anyway, and since the retention sweep only walks
@@ -486,11 +532,64 @@ object RecordingsRepository {
         // the sweep's own docs promised a retry "on the next daily run". Keeping the row is what makes
         // that promise true.
         if (deleted) {
-            RecordingCatalog.removeCopyByUri(context, uri)
+            // Not cancellable: the file is already gone, so the row must follow (C111).
+            withContext(NonCancellable) { RecordingCatalog.removeCopyByUri(context, uri, reason) }?.let { orphanedNames += it }
         } else {
             AppLogger.w(TAG, "Keeping the catalog entry for $uri so the next sweep can retry the delete")
         }
         deleted
+    }
+
+    /** Which copy [uri] is, by the folder it is under; "local" when it cannot be told. */
+    internal fun copyLabelOf(context: Context, uri: Uri): String = copyOf(context, uri)
+
+    private fun copyOf(context: Context, uri: Uri): String {
+        val drive = AppPreferences(context).getDriveFolderUri()?.toString() ?: return DeleteLog.LOCAL
+        return if (uri.toString().startsWith(drive.substringBefore("/document/"))) DeleteLog.DRIVE else DeleteLog.LOCAL
+    }
+
+    /**
+     * Deletes the single document at [uri] and logs the outcome (deleted, refused or threw); never throws.
+     *
+     * With a [check] (the user's delete, its Retry and the pending-delete drain), a DEVICE copy that does not answer PRESENT is judged
+     * with the rescan's two proofs (BabApps #557): ABSENT only when its own folder lists without the name AND the document says it is
+     * missing; FOLDER_UNREADABLE when that folder cannot be listed; UNKNOWN otherwise. [catalogName] is the catalog's name of the copy.
+     * Without a check (the retention sweep, which acts on DELETED only) the answer is the probe's alone, as before.
+     */
+    internal fun deleteOne(context: Context, uri: Uri, copy: String, check: DeviceCopyCheck? = null, catalogName: String? = null): DeleteLog.Outcome {
+        var name: String? = null
+        return try {
+            // The provider is asked directly: DocumentFile.exists() would read any provider error as "gone", and the caller removes
+            // the user's data for a gone copy. An answer that is not a clear yes or no is UNKNOWN and the copy counts as surviving.
+            val doc = DocumentFile.fromSingleUri(context, uri)
+            val answer = DocumentProbe.probe(context, uri)
+            val state = if (check != null && copy == DeleteLog.LOCAL) check.judge(uri, catalogName, answer) else null
+            when {
+                state == DeviceCopyState.GONE -> DeleteLog.Outcome.ABSENT
+                state == DeviceCopyState.FOLDER_UNREADABLE -> DeleteLog.Outcome.FOLDER_UNREADABLE
+                state == DeviceCopyState.UNKNOWN -> DeleteLog.Outcome.UNKNOWN
+                answer.state == DocState.MISSING -> DeleteLog.Outcome.ABSENT
+                answer.state == DocState.UNKNOWN -> DeleteLog.Outcome.UNKNOWN
+                else -> {
+                    name = doc?.name
+                    if (doc != null && doc.delete()) DeleteLog.Outcome.DELETED else DeleteLog.Outcome.REFUSED
+                }
+            }.also { DeleteLog.log(TAG, copy, name, it) }
+        } catch (e: Throwable) {
+            DeleteLog.log(TAG, copy, name, DeleteLog.Outcome.THREW, e.message)
+            DeleteLog.Outcome.THREW
+        }
+    }
+
+    /**
+     * One recording's label for a notification: the file name plus at most one contact lookup (shared with the
+     * transcription prompt), no folder listing (review F5). A failure is logged and the file's own label is used.
+     */
+    fun labelFor(context: Context, displayName: String): String {
+        val contact = runCatching { com.baba.callvault.transcription.ContactNameResolver.nameFor(context, displayName) }
+            .onFailure { AppLogger.w(TAG, "Could not resolve a contact name for a notification: ${it.javaClass.simpleName}: ${it.message}") }
+            .getOrNull()
+        return com.baba.callvault.ui.common.RecordingLabel.fromParts(displayName, contact, parseName(displayName).number)
     }
 
     /**
@@ -499,7 +598,20 @@ object RecordingsRepository {
      * helper is private and not reusable from here). Caller must verify READ_CONTACTS first.
      * Never throws; returns null when there is no match.
      */
-    private fun lookupContactName(context: Context, phoneNumber: String): String? = runCatching {
+    private fun lookupContactName(context: Context, phoneNumber: String): String? =
+        runCatching { lookupContactNameOrThrow(context, phoneNumber) }.getOrNull()
+
+    /** [lookupContactName] across list passes: see [ContactsChanges]. A lookup that throws is logged and not remembered. */
+    private fun cachedContactName(context: Context, phoneNumber: String, contactsVersion: Long): String? =
+        runCatching {
+            contactNames.resolve(phoneNumber, contactsVersion) { lookupContactNameOrThrow(context, phoneNumber) }
+        }.onFailure { e ->
+            AppLogger.w(TAG, "Contact lookup failed, not remembered: ${e.message}")
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
+
+    private val contactNames = ContactNameCache()
+
+    private fun lookupContactNameOrThrow(context: Context, phoneNumber: String): String? = run {
         val lookupUri = Uri.withAppendedPath(
             ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
             Uri.encode(phoneNumber)
@@ -511,54 +623,53 @@ object RecordingsRepository {
                 if (nameIndex != -1) cursor.getString(nameIndex) else null
             } else null
         }
-    }.getOrNull()
-
-    /**
-     * Enumerates one SAF folder, filtering to audio files. Never throws.
-     *
-     * Phantom defense lives in [listRecordings], not here: in BOTH mode a Drive-only name (the shape a
-     * stale Google Drive listing-cache "phantom" takes) is never surfaced because the device folder is
-     * authoritative. We deliberately do NOT open Drive documents to probe them — that makes the Google
-     * Drive app raise its own "synchronization issue" toast. The cheap metadata check below still drops
-     * obviously-dead/zero-byte entries.
-     */
-    internal fun enumerateFolder(context: Context, folderUri: Uri): List<RecordingItem> {
-        val result = mutableListOf<RecordingItem>()
-        runCatching {
-            val tree = DocumentFile.fromTreeUri(context, folderUri)
-            val files = tree?.listFiles() ?: emptyArray()
-            for (doc in files) {
-                if (doc.isFile && isAudio(doc) && isUsable(doc)) {
-                    result.add(toItem(doc))
-                }
-            }
-        }.onFailure { e ->
-            AppLogger.w(TAG, "Failed to enumerate folder $folderUri: ${e.message}")
-        }
-        return result
     }
 
     /**
-     * True if [doc] still exists and is non-empty per its metadata — drops obviously-dead and
-     * zero-byte entries. Best-effort: treats a thrown query as not-usable. (Stale cloud-cache phantoms,
-     * whose metadata can still look valid, are handled structurally in [listRecordings].)
+     * One SAF folder's recordings, in ONE provider query ([SafHelper.listFolder], G16 §3.2, #381), or null when the folder could
+     * not be listed (no cursor, a throw, or still loading): "unknown", never "empty". For callers that must tell the two apart, such
+     * as the retention sweep's "kept for Drive" count (review N3) and the seed. Never throws.
+     *
+     * Phantom defense lives elsewhere: in Both mode a Drive-only name (a stale Google Drive listing's "phantom") is never surfaced,
+     * because the device folder is authoritative. No document is opened here: that makes the Google Drive app raise its own
+     * "synchronization issue" toast. The listing's own columns drop obviously dead or empty entries ([isRecordingEntry]).
      */
-    private fun isUsable(doc: DocumentFile): Boolean = runCatching {
-        doc.exists() && doc.canRead() && doc.length() > 0L
-    }.getOrDefault(false)
+    internal fun enumerateFolderOrNull(context: Context, folderUri: Uri): List<RecordingItem>? {
+        val listing = SafHelper.listFolder(context, folderUri) ?: run {
+            AppLogger.w(TAG, "A folder could not be listed; reporting it as unknown, not empty")
+            return null
+        }
+        return listing.entries.filter(::isRecordingEntry).map(::toItem)
+    }
 
-    /** True if the document looks like a CallVault audio file (by extension or an audio mime type). */
-    private fun isAudio(doc: DocumentFile): Boolean {
-        if (isAudioName(doc.name)) return true
-        return doc.type?.startsWith("audio/") == true
+    /**
+     * [enumerateFolderOrNull] for the callers that keep the old answer: an empty list when the folder could not be listed (logged).
+     * Safe for DeviceFolderRescan, where every missing row still needs its own `isGone` proof.
+     */
+    internal fun enumerateFolder(context: Context, folderUri: Uri): List<RecordingItem> =
+        enumerateFolderOrNull(context, folderUri) ?: run {
+            AppLogger.w(TAG, "A folder could not be listed; walked as empty this time")
+            emptyList()
+        }
+
+    /**
+     * Whether one listing entry is a recording, with today's DocumentFile filter kept row by row (T11): `isFile` and the MIME half of
+     * `canRead` (a MIME type that is neither empty nor a directory); `isAudio` (the extension, else an `audio/` MIME type); `exists`
+     * (it is a row of the listing, the grant allowed the listing); `length() > 0` (an unknown size reads as 0, as COLUMN_SIZE did).
+     * A dot-name or staging name never reaches here ([SafHelper.listFolder] drops it).
+     */
+    internal fun isRecordingEntry(e: SafHelper.FolderListing.Entry): Boolean {
+        val mime = e.mime
+        if (mime.isNullOrEmpty() || mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) return false
+        if (!isAudioName(e.name) && !mime.startsWith("audio/")) return false
+        return (e.size ?: 0L) > 0L
     }
 
     /**
      * Whether [displayName] alone is enough to call a file audio.
      *
-     * Split out from [isAudio] so the extension half can be proved without a [DocumentFile]. It is
-     * the half that matters: the MIME fallback below it depends on a provider reporting a useful
-     * type, and several file managers report `application/octet-stream` for a perfectly good `.mp3`.
+     * The extension half of [isRecordingEntry], provable without a listing. It is the half that matters: the MIME fallback depends
+     * on a provider reporting a useful type, and several file managers report `application/octet-stream` for a perfectly good `.mp3`.
      */
     internal fun isAudioName(displayName: String?): Boolean {
         val name = displayName?.lowercase().orEmpty()
@@ -588,14 +699,13 @@ object RecordingsRepository {
         return s.count { it.isDigit() } >= MIN_NUMBER_DIGITS
     }
 
-    private fun toItem(doc: DocumentFile): RecordingItem {
-        val name = doc.name ?: "recording"
-        val parsed = parseName(name)
+    private fun toItem(e: SafHelper.FolderListing.Entry): RecordingItem {
+        val parsed = parseName(e.name)
         return RecordingItem(
-            uri = doc.uri,
-            displayName = name,
-            sizeBytes = doc.length().coerceAtLeast(0L),
-            lastModified = doc.lastModified().coerceAtLeast(0L),
+            uri = e.uri,
+            displayName = e.name,
+            sizeBytes = (e.size ?: 0L).coerceAtLeast(0L),
+            lastModified = (e.mtime ?: 0L).coerceAtLeast(0L),
             direction = parsed.direction,
             displayDate = parsed.displayDate,
             startedAtMillis = parsed.startedAtMillis,
@@ -680,7 +790,16 @@ object RecordingsRepository {
         // read in the list.
         val voipIndex = parts.indexOfFirst { it == VOIP_TOKEN || it.startsWith(VOIP_APP_PREFIX) }
         if (voipIndex > 0) {
-            val rawDate = parts.subList(0, voipIndex).joinToString("_")
+            // An in/out token right before the marker is the app call's direction (BabApps item 113),
+            // written only when the calling app's notification proved it. Read by position, so it can
+            // never be mistaken for the caller, and absent for every older name.
+            val before = parts.subList(0, voipIndex)
+            val voipDirection = when (before.lastOrNull()) {
+                "in" -> RecordingDirection.INCOMING
+                "out" -> RecordingDirection.OUTGOING
+                else -> null
+            }.takeIf { before.size > 1 }
+            val rawDate = (if (voipDirection != null) before.dropLast(1) else before).joinToString("_")
             val extras = parts.subList(voipIndex + 1, parts.size)
             val marker = parts[voipIndex]
 
@@ -705,7 +824,7 @@ object RecordingsRepository {
                 }?.ifBlank { null }
             }
             return ParsedName(
-                direction = null,
+                direction = voipDirection,
                 displayDate = formatDate(rawDate),
                 startedAtMillis = parseStartedAt(rawDate),
                 number = null,
@@ -714,17 +833,7 @@ object RecordingsRepository {
             )
         }
 
-        val dirIndex = parts.indexOfFirst { it == "in" || it == "out" }
-        if (dirIndex <= 0) return parseByDate(base)
-
-        val direction = when (parts[dirIndex]) {
-            "in" -> RecordingDirection.INCOMING
-            "out" -> RecordingDirection.OUTGOING
-            else -> null
-        }
-        val rawDate = parts.subList(0, dirIndex).joinToString("_")
-        val number = parts.subList(dirIndex + 1, parts.size).joinToString("_").ifBlank { null }
-        return ParsedName(direction, formatDate(rawDate), parseStartedAt(rawDate), number)
+        return CallFileNameParser.parse(base, parts)
     }
 
     /**
@@ -768,39 +877,15 @@ object RecordingsRepository {
         return parts.none { it == "in" || it == "out" }
     }
 
-    /**
-     * The presets with no in/out marker — "Contact · Number · Date" and the four others added in 2.4.5.
-     *
-     * Anchored on the DATE instead, wherever it sits: it is the one token whose shape is fixed. What is
-     * left is the number (whatever passes [looksLikePhoneNumber]) and the contact name (everything else,
-     * underscores and all). Before this, these names read as nothing at all, and the user lost the
-     * direction arrow, merging, search and live name fill-in (field report 2026-10-19). The direction
-     * itself is not in these names; the list recovers it from the call log.
-     */
-    private fun parseByDate(base: String): ParsedName {
-        val match = DATE_TOKEN.find(base) ?: return ParsedName(null, null, null, null)
-        val rawDate = match.value
-        val rest = (base.substring(0, match.range.first) + "_" + base.substring(match.range.last + 1))
-            .split('_').filter { it.isNotBlank() }
-        val numberIndex = rest.indexOfFirst { looksLikePhoneNumber(it) }
-        val number = rest.getOrNull(numberIndex)
-        val name = rest.filterIndexed { i, _ -> i != numberIndex }.joinToString("_").ifBlank { null }
-        return ParsedName(
-            direction = null,
-            displayDate = formatDate(rawDate),
-            startedAtMillis = parseStartedAt(rawDate),
-            number = number,
-            contactName = name,
-        )
-    }
-
     /** "{name}@{number}_{yyyyMMddHHmmss}" — greedy name, so a name holding an '@' splits on the last one. */
     private val COMPACT_DATE = Regex("""\d{14}""")
 
     private val HONOR_NAME = Regex("""(.*)@(\+?\d*)_(\d{14})""")
 
     /** "yyyyMMdd_HHmmss[.SSS][±hhmm]", as RecordingFileNameFormatter writes it — never starting or ending inside a longer run of digits, so a phone number beside it cannot donate its tail. */
-    private val DATE_TOKEN = Regex("""(?<!\d)\d{8}_\d{6}(?:\.\d{3})?(?:[+-]\d{4})?(?!\d)""")
+    internal val DATE_TOKEN = Regex(
+        """(?<!\d)(?:\d{8}_\d{6}(?:\.\d{3})?(?:[+-]\d{4})?|${FileNameStamp.PAIR_PATTERN})(?!\d)"""
+    )
 
     /**
      * Reformats the raw "yyyyMMdd_HHmmss.SSSZ" date token into a friendlier "yyyy-MM-dd HH:mm".
@@ -814,8 +899,8 @@ object RecordingsRepository {
      * carries the offset it was made at, and reading it as local time would shift the call by hours
      * and match it to the wrong call-log entry — or to none.
      */
-    private fun parseStartedAt(rawDate: String): Long? {
-        val token = rawDate.trim().ifBlank { return null }
+    internal fun parseStartedAt(rawDate: String): Long? {
+        val token = rawDate.trim().ifBlank { return null }.let { FileNameStamp.normalize(it) ?: it }
         for (pattern in arrayOf("yyyyMMdd_HHmmss.SSSZ", "yyyyMMdd_HHmmss.SSS", "yyyyMMdd_HHmmss", "yyyyMMddHHmmss")) {
             val parsed = runCatching {
                 SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(token)
@@ -825,7 +910,9 @@ object RecordingsRepository {
         return null
     }
 
-    private fun formatDate(rawDate: String): String? {
+    internal fun formatDate(raw: String): String? {
+        // A {day}/{time} stamp ("2026-11-12_14-35-20") reads as the same two segments once its dashes are gone.
+        val rawDate = FileNameStamp.normalize(raw) ?: raw
         // Expected shape: yyyyMMdd_HHmmss(.SSSZ)?  take the yyyyMMdd and HHmmss segments.
         // The Honor preset's yyyyMMddHHmmss is the same two segments without the '_'.
         val segments = if (COMPACT_DATE.matches(rawDate)) listOf(rawDate.take(8), rawDate.drop(8)) else rawDate.split('_')

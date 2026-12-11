@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls">Csak hívások alatt (csak Wi-Fi)</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls_desc">A vezeték nélküli hibakeresés hívások között ki van kapcsolva. A CallVault bekapcsolja, amikor egy hívás elkezdődik, és utána kikapcsolja. A hívásokat csak az Ön által engedélyezett Wi-Fi hálózatokon rögzíti, és egy telefonhívás első másodpercei kimaradhatnak.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_apps">Az alkalmazáshívások (WhatsApp, Telegram és mások) ebben a módban előfordulhat, hogy nem kerülnek rögzítésre.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_title">Vezeték nélküli hibakeresés csak hívások alatt?</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_confirm">Használom</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_offline">A Wi-Fi nélküli rögzítés ki lesz kapcsolva, mert ahhoz a hibakeresési szolgáltatásnak futnia kell.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_usb">Az USB-hibakeresés be van kapcsolva, így a hibakeresési szolgáltatás amúgy is fut.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_blocked">Ez az Android-verzió nem engedi, hogy az alkalmazások átkapcsolják a vezeték nélküli hibakeresést.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_text">Kész: Wi-Fin rögzíti a hívásokat</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_no_wifi_text">Wi-Fire vár: a hívásokat csak Wi-Fin rögzíti</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_title">A hívás nem lett rögzítve</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_text">Nem lett rögzítve: a „csak hívások alatt” mód Wi-Fit igényel.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_title">Wi-Fi engedélyezése hibakereséshez</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_text">Ez a hívás nem lett rögzítve. A CallVault ezen a hálózaton addig nem tud rögzíteni, amíg nem koppint a „Mindig engedélyez” gombra, amikor az Android rákérdez a vezeték nélküli hibakeresésre.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_title">A CallVault még nem tud rögzíteni</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_text">A CallVault addig nem tud hívásokat rögzíteni, amíg fel nem oldja a telefont.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_title">A hívások nem lettek rögzítve</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wizard_wd_hint">Szeretné kikapcsolva tartani a hibakeresést hívások között? Válassza később: Beállítások ▸ Kapcsolat.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_offline_blocked_by_mode">Nem érhető el, amíg a vezeték nélküli hibakeresés csak hívások alatt van bekapcsolva.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Ennek a Wi-Fi-nek az ellenőrzése a hívásrögzítéshez</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Engedélyezze ezt a Wi-Fi-t: koppintson a „Mindig engedélyez” gombra, amikor az Android rákérdez a vezeték nélküli hibakeresésre</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Ha körülbelül egy hétig nem hív senkit, az Android elfelejtheti a CallVault párosítását. Ekkor a következő hívás nem lesz rögzítve, amíg újra nem párosítja.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">Ez a Wi-Fi nem ellenőrizhető, ezért a hívások itt lehet, hogy nem lesznek rögzítve</string>
+</resources>

@@ -1,0 +1,36 @@
+# G12-B2 (BabApps #484, design W3-G12B2 §6.1 item 2, general H2, F0a r2 security M1): an ALLOW-list. Every bytecode-public
+# method or constructor of the safe-log API that takes any parameter type outside SafeLogWallGuardsTest.Inventory.SAFE
+# (free text, vararg String, Any, a generic, a collection of text ...) is listed here with the golden test class (in
+# test/.../utils/safelog/) that feeds it leak samples. A new door and a stale row both fail; a change here needs review.
+Arg.Companion.recording(java.lang.String)	HelpersGoldenTest
+Arg.Companion.host(java.lang.String)	HelpersGoldenTest
+Arg.Companion.ssid(java.lang.String)	ArgFactoriesTest
+Arg.Companion.key(java.lang.String)	ArgFactoriesTest
+Arg.Companion.pkg(java.lang.String)	ArgFactoriesTest
+Arg.Companion.knownAppOrKey(java.lang.String)	ArgFactoriesTest
+Arg.Companion.mime(java.lang.String)	ArgFactoriesTest
+Arg.Companion.lang(java.lang.String)	ArgFactoriesTest
+Arg.Companion.svcState(java.lang.String)	ArgFactoriesTest
+Arg.Companion.usbFunctions(java.lang.String)	ArgFactoriesTest
+Arg.Companion.uri(java.lang.String)	ArgFactoriesTest
+Arg.Companion.process(java.lang.String,java.lang.String)	ArgFactoriesTest
+Arg.Companion.ourProcess(java.lang.String)	ArgFactoriesTest
+Arg.Companion.apkPath(java.lang.String)	ArgFactoriesTest
+Arg.Companion.skeleton(java.lang.String)	ArgFactoriesTest
+Arg.Companion.cls(com.baba.callvault.utils.safelog.NamedFailureClass)	ArgFactoriesTest
+Arg.Companion.systemLine(java.lang.String,int,java.util.Set)	ArgFactoriesTest
+Arg.Companion.fromWire(com.baba.callvault.utils.safelog.ArgKind,java.lang.String,com.baba.callvault.utils.safelog.WireBudget)	SafeWireTest
+Vocabulary.Companion.fromAsset(byte[])	VocabularyTest
+SafeWire.decode(java.lang.String,boolean)	SafeWireTest
+SafeWire.hasField(java.lang.String)	SafeWireTest
+SafeWire.rewrite(java.lang.String,boolean)	SafeWireTest
+SafeWire.decode(java.lang.String,boolean,com.baba.callvault.utils.safelog.WireBudget)	SafeWireTest
+LogSalt.install(java.lang.String)	ArgFactoriesTest
+Arg.Companion.threadName(java.lang.String)	ArgFactoriesTest
+Arg.Companion.region(java.lang.String)	ArgFactoriesTest
+FailureText.fromWire(java.lang.String,com.baba.callvault.utils.safelog.WireBudget)	SafeWireTest
+FailureText.Facts.<init>(java.lang.String,boolean,java.lang.String,java.lang.String,java.lang.String,java.lang.String,java.lang.Integer)	HelpersGoldenTest
+RecordingName.safeName(java.lang.String)	HelpersGoldenTest
+RecordingName.isOutput(java.lang.String)	HelpersGoldenTest
+HostClass.of(java.lang.String)	HelpersGoldenTest
+Arg.Companion.digest(byte[])	DiagnosisArgsTest

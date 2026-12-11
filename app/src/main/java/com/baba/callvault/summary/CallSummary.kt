@@ -8,6 +8,7 @@
 
 package com.baba.callvault.summary
 
+import com.baba.callvault.data.transcripts.TagName
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -33,8 +34,51 @@ data class CallSummary(
     val keyPoints: List<String>,
     val decisions: List<String>,
     val actionItems: List<String>,
-    val keyFacts: List<String>
+    val keyFacts: List<String>,
+    /**
+     * Tags the model *suggests* for the call (BabApps item 136). Never applied by themselves: the
+     * card shows them as chips and a tap writes one to `recording_tags`. Empty for every summary
+     * written before this key existed, and for the chunks of a long call (only the final pass asks).
+     */
+    val tags: List<String> = emptyList(),
+    /**
+     * Suggestions the user dismissed, kept in the summary document so they survive a re-summarise
+     * without a second table. [com.baba.callvault.summary.SummaryRunner] carries them to the new document.
+     */
+    val dismissedTags: List<String> = emptyList()
 ) {
+
+    /** The same summary with [transform] applied to every piece of text (Chinese script conversion, item 125). */
+    fun mapText(transform: (String) -> String): CallSummary = CallSummary(
+        intent = transform(intent),
+        summary = transform(summary),
+        keyPoints = keyPoints.map(transform),
+        decisions = decisions.map(transform),
+        actionItems = actionItems.map(transform),
+        keyFacts = keyFacts.map(transform),
+        tags = tags.map(transform),
+        dismissedTags = dismissedTags,
+    )
+
+    /**
+     * The suggestions worth showing: not dismissed, and not already on the recording.
+     *
+     * Compared the way [TagName] compares (trimmed, case-insensitive), so "Plumbing" is not offered
+     * to a call already tagged "plumbing", and a dismissed word stays dismissed whatever its case.
+     */
+    fun suggestedTags(existing: Collection<String>): List<String> =
+        tags.filter { tag ->
+            existing.none { TagName.matches(tag, it) } && dismissedTags.none { TagName.matches(tag, it) }
+        }
+
+    /** This summary, with what [previous] (an older summary of the same call) had dismissed kept dismissed. */
+    fun inheritingDismissed(previous: List<String>): CallSummary =
+        previous.fold(copy(dismissedTags = emptyList())) { acc, tag -> acc.withDismissed(tag) }
+
+    /** This summary with [tag] added to the dismissed list (once). */
+    fun withDismissed(tag: String): CallSummary =
+        if (dismissedTags.any { TagName.matches(tag, it) }) this
+        else copy(dismissedTags = dismissedTags + (TagName.canonical(tag) ?: tag))
 
     /**
      * The summary as a JSON document, in the shape [parse] accepts.
@@ -49,6 +93,8 @@ data class CallSummary(
         .put(KEY_DECISIONS, JSONArray(decisions))
         .put(KEY_ACTIONS, JSONArray(actionItems))
         .put(KEY_FACTS, JSONArray(keyFacts))
+        .put(KEY_TAGS, JSONArray(tags))
+        .put(KEY_DISMISSED_TAGS, JSONArray(dismissedTags))
         .toString()
 
     /**
@@ -76,6 +122,14 @@ data class CallSummary(
         private const val KEY_DECISIONS = "decisions"
         private const val KEY_ACTIONS = "actionItems"
         private const val KEY_FACTS = "keyFacts"
+        private const val KEY_TAGS = "tags"
+        private const val KEY_DISMISSED_TAGS = "dismissedTags"
+
+        /** The most suggestions kept, whatever the model wrote. The grammar already allows no more. */
+        const val MAX_TAGS = 3
+
+        /** Longest suggestion kept, in characters; the grammar's own tag rule uses the same figure. */
+        const val MAX_TAG_CHARS = 24
 
         private val REQUIRED = listOf(KEY_INTENT, KEY_SUMMARY, KEY_POINTS, KEY_DECISIONS, KEY_ACTIONS, KEY_FACTS)
 
@@ -112,7 +166,8 @@ data class CallSummary(
                 keyPoints = parts.flatMap { it.keyPoints }.distinct(),
                 decisions = parts.flatMap { it.decisions }.distinct(),
                 actionItems = parts.flatMap { it.actionItems }.distinct(),
-                keyFacts = parts.flatMap { it.keyFacts }.distinct()
+                keyFacts = parts.flatMap { it.keyFacts }.distinct(),
+                tags = parts.flatMap { it.tags }.distinct().take(MAX_TAGS)
             )
         }
 
@@ -144,6 +199,19 @@ data class CallSummary(
             return objectIn(closed)?.let { json -> from(json, REQUIRED_WHEN_CLOSED) }
         }
 
+        /**
+         * Like [parse], but only for a document that arrived whole: a cut-off one is NOT closed by hand.
+         *
+         * The merge pass of a long call uses this. [parse] repairs a truncated document into an
+         * incomplete summary, which then replaced the complete answer the parts could be joined into
+         * ([concatenate]); for the merge, a cut means "fall back to the parts" (review C71). A single
+         * chunk keeps using [parse], where the repaired document is all there is.
+         */
+        fun parseComplete(raw: String): CallSummary? {
+            val text = SummaryText.stripReasoning(raw)
+            return objectIn(text)?.let { json -> from(json, REQUIRED) }
+        }
+
         /** The summary in [json], or null when [required] is not all there or the prose is blank. */
         private fun from(json: JSONObject, required: List<String>): CallSummary? {
             if (required.any { !json.has(it) }) return null
@@ -157,9 +225,23 @@ data class CallSummary(
                 keyPoints = stringsIn(json, KEY_POINTS),
                 decisions = stringsIn(json, KEY_DECISIONS),
                 actionItems = stringsIn(json, KEY_ACTIONS),
-                keyFacts = stringsIn(json, KEY_FACTS)
+                keyFacts = stringsIn(json, KEY_FACTS),
+                tags = cleanTags(stringsIn(json, KEY_TAGS)),
+                dismissedTags = stringsIn(json, KEY_DISMISSED_TAGS)
             )
         }
+
+        /**
+         * Suggestions as they will be shown and stored: through [TagName.canonical] (one spelling
+         * rule for typed and suggested tags), no case-duplicates by [TagName.key] (Turkish İ / ı / i
+         * included, #295),  at most [MAX_TAGS] of
+         * [MAX_TAG_CHARS] characters. Not required by [parse]: a summary without the key is simply
+         * one with nothing to suggest.
+         */
+        private fun cleanTags(raw: List<String>): List<String> =
+            raw.mapNotNull { TagName.canonical(it.take(MAX_TAG_CHARS)) }
+                .distinctBy(TagName::key)
+                .take(MAX_TAGS)
 
         /**
          * The outermost JSON object in [text], or `null`.
@@ -184,6 +266,75 @@ data class CallSummary(
             val array = json.optJSONArray(key) ?: return emptyList()
             return (0 until array.length())
                 .mapNotNull { array.optString(it).trim().ifEmpty { null } }
+                .filterNot(::isJsonFragment)
+        }
+
+        /** The list keys [stringsIn] filters, in the order [from] reads them. */
+        private val LIST_KEYS = listOf(KEY_POINTS, KEY_DECISIONS, KEY_ACTIONS, KEY_FACTS, KEY_TAGS, KEY_DISMISSED_TAGS)
+
+        /**
+         * How many list items in [raw] [isJsonFragment] removes, for the run's log; a count, never
+         * the text. Reads [raw] the way [parse] does, and is 0 when there is no object in it.
+         */
+        internal fun droppedFragmentCount(raw: String): Int {
+            val text = SummaryText.stripReasoning(raw)
+            val json = objectIn(text) ?: SummaryText.closeTruncated(text)?.let(::objectIn) ?: return 0
+            return LIST_KEYS.sumOf { key ->
+                val array = json.optJSONArray(key) ?: return@sumOf 0
+                (0 until array.length()).count { i ->
+                    val item = array.optString(i).trim()
+                    item.isNotEmpty() && isJsonFragment(item)
+                }
+            }
+        }
+
+        private const val KEY_NAMES = "summary|keyPoints|decisions|actionItems|keyFacts|tags|intent"
+
+        /** A `[m:ss]` citation, the shape [SummaryCitations] keeps in the text. Removed before testing. */
+        private val CITATION = Regex("""\[\d{1,2}:\d{1,2}(?::\d{1,2})?]""")
+
+        /** (R1) A quoted key followed by a colon: `"actionItems": [`. */
+        private val QUOTED_KEY_THEN_COLON = Regex("(?i)\"\\s*($KEY_NAMES)\\s*\"\\s*:")
+
+        /** (R2) A key, then a closing quote, bracket or brace, then a colon: `decisions]: [`, `keyFacts":`. */
+        private val KEY_CLOSED_THEN_COLON = Regex("(?i)\\b($KEY_NAMES)\\s*[\"\\]}]+\\s*:")
+
+        /** (R3) A key name followed by a colon and nothing else of substance: `decisions:`. */
+        private val KEY_THEN_NOTHING = Regex("(?i)\\b($KEY_NAMES)\\s*:[\\p{P}\\p{S}\\s]*$")
+
+        /**
+         * (R4) Nothing but key names and JSON punctuation, with at least one quote, bracket, brace or
+         * colon: `[tags`, `"tags"`, `}, "actionItems`. A lone word ("Summary") is a real item.
+         */
+        private val ONLY_KEYS_AND_STRUCTURE = Regex(
+            "(?i)^[\\s\"\\[\\]{}:,]*($KEY_NAMES)([\\s\"\\[\\]{}:,]+($KEY_NAMES))*[\\s\"\\[\\]{}:,]*$"
+        )
+        private val JSON_STRUCTURE = Regex("[\"\\[\\]{}:]")
+
+        /**
+         * (R5) The seam between two JSON members written into one string: a closing bracket or brace,
+         * a comma, and an opening quote before a key, as in `Real point"], "decisions`.
+         */
+        private val MEMBER_SEAM_BEFORE_KEY = Regex("(?i)[\\]}]\\s*,\\s*\"\\s*($KEY_NAMES)\\b")
+
+        /**
+         * An item that is a piece of the JSON's own structure rather than content: only punctuation
+         * and brackets (`],`), or a key name written into the string in key position
+         * (`decisions]: [`, `"actionItems": [`). A sentence that merely mentions a key word stays,
+         * also beside a quote, an apostrophe or a `[m:ss]` citation: "We made two decisions: A and B",
+         * `[1:30] Summary of the quote`, `Both parties' decisions are final` (review C18).
+         *
+         * Only decides; the stored item is never rewritten. Citations are removed from a copy so a
+         * marker's brackets never count as structure, and an apostrophe never counts at all.
+         */
+        internal fun isJsonFragment(item: String): Boolean {
+            if (item.none { it.isLetterOrDigit() }) return true
+            val bare = CITATION.replace(item, " ").trim()
+            return QUOTED_KEY_THEN_COLON.containsMatchIn(bare) ||
+                KEY_CLOSED_THEN_COLON.containsMatchIn(bare) ||
+                KEY_THEN_NOTHING.containsMatchIn(bare) ||
+                (ONLY_KEYS_AND_STRUCTURE.matches(bare) && JSON_STRUCTURE.containsMatchIn(bare)) ||
+                MEMBER_SEAM_BEFORE_KEY.containsMatchIn(bare)
         }
     }
 }

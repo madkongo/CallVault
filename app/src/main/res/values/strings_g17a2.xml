@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-A2 (rf/g17-a2) strings, in a group-owned file: the mobile-data question, the waiting banner and the "downloaded" notice. -->
+<resources>
+    <string name="update_mobile_data_body">This update is %1$s. Download it now on mobile data, or wait and let it download by itself when you\'re on Wi-Fi?</string>
+    <string name="update_mobile_data_body_no_size">This update is a large download. Download it now on mobile data, or wait and let it download by itself when you\'re on Wi-Fi?</string>
+    <string name="home_update_banner_waiting_wifi">Waiting for an unmetered Wi-Fi network.</string>
+    <string name="home_update_banner_waiting_roaming">Waiting for a network that is not roaming.</string>
+    <string name="home_update_banner_use_mobile">Use mobile data</string>
+    <string name="home_update_banner_downloaded">Downloaded. Tap Update to install.</string>
+    <string name="update_notif_downloaded_title">CallVault %1$s is downloaded</string>
+    <string name="update_notif_downloaded_text">Tap to open the app and install it.</string>
+</resources>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="merge_note_heading">Da chamada unida</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="unmerge_keeps_user_data">Estrela, tags e nota ficam com as partes.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_transcribing">Esta gravação está sendo transcrita. Tente novamente quando terminar.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_record_gone">A transcrição e as notas da gravação anterior não estão mais lá.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_has_data">Esta gravação já tem transcrição ou notas próprias, então nada foi anexado.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_drive_copy_failed">A cópia do Drive não pôde ser excluída. A gravação e as notas foram mantidas.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_device_copy_failed">A cópia neste telefone ou no cartão SD não pôde ser excluída. A gravação e as notas foram mantidas.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_retry">Tentar de novo</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="settings_details_file_user_block">Chamadas com estrela ou tags sempre mantêm um pequeno arquivo ao lado para que a estrela sobreviva a uma reinstalação.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_text">Foram encontradas configurações do seu telefone antigo. Usá-las?</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_use">Usar</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_dismiss">Não</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">A limpeza está pausada para proteger suas chamadas favoritas. A pasta do Drive não pode ser lida. Chamadas em espera: %1$d. Reconecte a pasta ou remova-a.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">A limpeza está pausada para proteger suas chamadas favoritas. A pasta de gravações não pode ser lida. Chamadas em espera: %1$d. Escolha a pasta novamente.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Escolher a pasta novamente</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Remover pasta</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Limpeza pausada</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">A limpeza está pausada</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Uma pasta não pode ser lida, então as chamadas favoritas continuam protegidas. Abra o CallVault para reconectá-la.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">Não foi possível excluir a gravação por completo. Parte dela pode ter ficado. O app tenta de novo na próxima vez que iniciar.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">Não foi possível acessar a cópia do Drive. O CallVault terminará de excluí-la quando a pasta puder ser lida.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">Não foi possível acessar a cópia do dispositivo. O CallVault terminará de excluí-la quando a pasta puder ser lida.</string>
+</resources>

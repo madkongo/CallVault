@@ -39,7 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -134,6 +134,15 @@ internal fun ShareClipScreen(
         value = withContext(Dispatchers.IO) { ClipCutter.mimeOf(context, item.uri) }.orEmpty()
     }
 
+    // Whether the file declares its own length. One that does not cannot be sought, so a cut would start at 0:00
+    // whatever was chosen (C122): refused rather than sharing the wrong part. Null while it is being read.
+    val canSeek by produceState<Boolean?>(null, item.uri) {
+        value = withContext(Dispatchers.IO) {
+            // A length that cannot be read is no proof of a seekable file: refused, never cut from 0:00 by mistake.
+            runCatching { AudioDecoder.length(context, item.uri).declared }.getOrDefault(false)
+        }
+    }
+
     // The user's choice, kept apart from the duration: the length is first a guess from the call log and then the
     // container's own figure, and keying the selection on it threw an early edit away (review 2026-11-04).
     var chosen by remember { mutableStateOf<ClipRange?>(null) }
@@ -144,12 +153,12 @@ internal fun ShareClipScreen(
     // The call's own transcript, with who-is-who resolved the way exports do it.
     val transcript by remember(item.displayName) {
         TranscriptRepository.transcript(context, item.displayName)
-    }.collectAsState(initial = TranscriptRepository.TranscriptRead.Unread)
+    }.collectAsStateWithLifecycle(initialValue = TranscriptRepository.TranscriptRead.Unread)
     val callLines by produceState(emptyList<ClipLine>(), transcript) {
         val read = transcript as? TranscriptRepository.TranscriptRead.Read
         val segments = read?.transcript?.segments.orEmpty()
         val names = SpeakerNames(
-            map = SpeakerTurnsRepository.trustedMap(context),
+            map = SpeakerTurnsRepository.mapFor(context, item.displayName),
             you = labels.you,
             contact = RecordingLabel.of(item) ?: item.displayName,
             sideA = labels.sideA,
@@ -225,11 +234,12 @@ internal fun ShareClipScreen(
                 }
                 source == TextSource.PART && !callInProgress -> {
                     work = ClipWork.TranscribingPart
-                    when (val outcome = ClipTranscriber.transcribe(context, clip, cutRange)) {
+                    when (val outcome = ClipTranscriber.transcribe(context, clip, cutRange, item.displayName)) {
                         is ClipTranscriber.Outcome.Done -> share(clip, ClipTranscript.render(outcome.lines))
                         ClipTranscriber.Outcome.Busy -> work = ClipWork.TextProblem(R.string.share_clip_busy)
                         ClipTranscriber.Outcome.NotSetUp -> work = ClipWork.TextProblem(R.string.share_clip_not_set_up)
                         is ClipTranscriber.Outcome.Failed -> work = ClipWork.TextProblem(R.string.share_clip_transcribe_failed)
+                        is ClipTranscriber.Outcome.Interrupted -> work = ClipWork.TextProblem(R.string.share_clip_stopped_for_call)
                     }
                 }
                 else -> {
@@ -272,7 +282,7 @@ internal fun ShareClipScreen(
             ShareBar(
                 lengthMs = range.lengthMs,
                 work = work,
-                enabled = !mime.isNullOrEmpty() && ClipCutter.canClip(mime) && durationMs > 0,
+                enabled = !mime.isNullOrEmpty() && ClipCutter.canClip(mime) && durationMs > 0 && canSeek == true,
                 onShare = { start() },
                 onShareWithoutText = {
                     // Stops a transcription still running, so the clip is not shared a second time when it ends.
@@ -296,6 +306,10 @@ internal fun ShareClipScreen(
         ) {
             if (mime != null && (mime.isNullOrEmpty() || !ClipCutter.canClip(mime))) {
                 CvCard { Text(stringResource(R.string.share_clip_unsupported), style = MaterialTheme.typography.bodyMedium) }
+                return@Column
+            }
+            if (canSeek == false) {
+                CvCard { Text(stringResource(R.string.share_clip_unseekable), style = MaterialTheme.typography.bodyMedium) }
                 return@Column
             }
             CvCard {
@@ -342,6 +356,7 @@ internal fun ShareClipScreen(
                     modifier = Modifier.weight(1f),
                 ) { Text(stringResource(R.string.share_clip_end_here), maxLines = 1) }
             }
+            WaitsForCallLine(isThis && playback.blockedByCall) // a call is on: the preview says why it does not play (BabApps #536)
             Text(
                 stringResource(R.string.share_clip_hint),
                 style = MaterialTheme.typography.bodySmall,

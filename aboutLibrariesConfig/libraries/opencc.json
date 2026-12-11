@@ -1,0 +1,15 @@
+{
+  "uniqueId": "io.github.byvoid.opencc",
+  "developers": [
+    {
+      "name": "Carbo Kuo and contributors",
+      "organisationUrl": "https://github.com/BYVoid"
+    }
+  ],
+  "description": "Simplified-to-Traditional Chinese conversion dictionaries, reduced to app/src/main/resources/zh_hant/zh_hant.tsv (Apache-2.0, notice text in NOTICE.md).",
+  "name": "OpenCC",
+  "website": "https://github.com/BYVoid/OpenCC",
+  "licenses": [
+    "Apache-2.0"
+  ]
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-d2), needs a native-speaker check -->
+    <string name="home_status_handover_wifi_title">Kết nối Wi-Fi để khởi động lại ghi âm</string>
+    <string name="home_status_handover_wifi_suggestion">CallVault đã được cập nhật nhưng không thể khởi động lại trình ghi âm khi không có Wi-Fi. Cuộc gọi sẽ không được ghi cho đến khi bạn kết nối Wi-Fi.</string>
+</resources>

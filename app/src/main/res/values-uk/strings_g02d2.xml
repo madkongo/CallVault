@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G02-D2 (rf/g02-d2, BabApps #400) strings, in a group-owned file: the one end-of-call statement that a recording has a gap (notice and Home card). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_gap_title">У записі є пропуск</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_gap_text">У записі вашого останнього дзвінка є пропуск у %1$d с. Цього фрагмента розмови у файлі немає.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_gap_unchecked_text">У записі вашого останнього дзвінка є пропуск у %1$d с. Цього фрагмента розмови у файлі немає, а решту перевірити не вдалося.</string>
+</resources>

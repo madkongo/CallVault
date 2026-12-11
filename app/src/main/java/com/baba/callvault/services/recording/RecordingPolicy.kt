@@ -8,6 +8,8 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.services.call.AutoRecord
+
 /**
  * What CallVault does when a call starts — the whole decision, in one place and free of Android.
  *
@@ -38,6 +40,13 @@ internal object RecordingPolicy {
         /** Offer to record it — the standby notification with its Record action. */
         OFFER,
 
+        /**
+         * #375: auto-record is on, but one of the user's rules (an ignored contact, a withheld number with
+         * ignore-anonymous, cross-country, record-only-selected) skipped this call. The same standby with Record, on the
+         * quiet channel: no heads-up for a caller the user chose not to record.
+         */
+        OFFER_QUIET,
+
         /** Start recording without asking. */
         RECORD,
     }
@@ -57,11 +66,13 @@ internal object RecordingPolicy {
     /**
      * @param carrierEnabled The master switch. False means phone calls are not CallVault's business.
      * @param autoRecord     Whether the per-direction rules (direction switch, plus the anonymous /
-     *                       cross-country / ignored-contact filters) chose to record **this** call.
+     *                       cross-country / ignored-contact filters) chose to record **this** call, and which rule
+     *                       skipped it when the direction's auto-record is on.
      */
-    fun forCarrierCall(carrierEnabled: Boolean, autoRecord: Boolean): CarrierAction = when {
+    fun forCarrierCall(carrierEnabled: Boolean, autoRecord: AutoRecord): CarrierAction = when {
         !carrierEnabled -> CarrierAction.IGNORE
-        autoRecord -> CarrierAction.RECORD
+        autoRecord.record -> CarrierAction.RECORD
+        autoRecord.ruleSkip != null -> CarrierAction.OFFER_QUIET
         else -> CarrierAction.OFFER
     }
 
@@ -86,7 +97,10 @@ internal object RecordingPolicy {
         carrierEnabled && autoRecordForDirection
 
     /**
-     * Whether the carrier path should stand aside because an app call owns this one.
+     * Whether the audio and Telecom say an app call is up: the WIDE read (it was `standsDownForAppCall` before BabApps #469).
+     *
+     * It is no longer the stand-down rule at a start (that is [appCallAtStart], which also needs a proven receiver). It stays the
+     * gate that keeps a LATE carrier capture off an app call (G06-B §2.8): there, "looks like an app call" is enough to wait.
      *
      * The carrier pipeline is started by the phone-state broadcast, which fires for app calls too —
      * so on One UI a WhatsApp call had it create a second recording, named from the call log (an
@@ -106,18 +120,99 @@ internal object RecordingPolicy {
      * @param modeIsInCommunication the audio mode says an app call, covering the ~230 ms in which
      *                              telephony fires before the app call has been detected.
      */
-    fun standsDownForAppCall(
+    fun appCallLooksActive(
         voipEnabled: Boolean,
         voipRecording: Boolean,
         carrierCallUp: Boolean,
         modeIsInCommunication: Boolean
     ): Boolean = when {
         !voipEnabled -> false
-        // Checked before the carrier question, deliberately: when a phone call arrives during an app
-        // call the app-call capture is stopped by its own path, and this keeps today's handover
-        // rather than starting a second capture on top of one being torn down.
-        voipRecording -> true
+        // A real carrier call is recorded even while an app call is being recorded (review C1). The app-call
+        // recording is ended by its own path when the phone call is answered (VoipCallDetector.abortForCarrierCall,
+        // which runs on the main thread before this service's start is handled); standing down here as well
+        // left the phone call recorded by nobody.
         carrierCallUp -> false
+        voipRecording -> true
         else -> modeIsInCommunication
     }
+
+    /** What the phone-call service does at a START when app-call recording may own the call (BabApps #469). */
+    enum class AppCallAtStart {
+        /** Not an app call by the wide read: record it as a phone call, as before. */
+        CARRIER,
+
+        /** An app call, and the app-call path has PROVABLY taken it (recording, armed, or excluded by the user's rule). */
+        STAND_DOWN,
+
+        /** It looks like an app call, but no app-call recorder has it: hand it over and wait for the proof. Never a carrier capture. */
+        HAND_OFF,
+    }
+
+    /**
+     * The NARROW start-time rule (BabApps #469, DESIGN-CHECKLIST Q34): the phone-call service stands down only when the receiver is
+     * proven. The audio mode alone proved nothing; with no detector running, a WhatsApp call was recorded by nobody.
+     *
+     * @param armPhase what the in-process detector holds for the call up now ([VoipArmState]).
+     */
+    fun standsDownAtStart(
+        voipEnabled: Boolean,
+        voipRecording: Boolean,
+        carrierCallUp: Boolean,
+        armPhase: VoipArmState.Phase,
+    ): Boolean = when {
+        !voipEnabled -> false
+        carrierCallUp -> false
+        voipRecording -> true
+        else -> armPhase != VoipArmState.Phase.IDLE
+    }
+
+    /** Both reads together, for the START: [CARRIER] unless the wide read says an app call; then proven or handed off. */
+    fun appCallAtStart(
+        voipEnabled: Boolean,
+        voipRecording: Boolean,
+        carrierCallUp: Boolean,
+        modeIsInCommunication: Boolean,
+        armPhase: VoipArmState.Phase,
+    ): AppCallAtStart = when {
+        !appCallLooksActive(voipEnabled, voipRecording, carrierCallUp, modeIsInCommunication) -> AppCallAtStart.CARRIER
+        standsDownAtStart(voipEnabled, voipRecording, carrierCallUp, armPhase) -> AppCallAtStart.STAND_DOWN
+        else -> AppCallAtStart.HAND_OFF
+    }
+
+    /**
+     * Review N29: with app-call recording OFF, whether this phone-call start is for a call that looks self-managed
+     * (Meet, Slack, WhatsApp on One UI): Telecom is readable and reports no managed call, yet the audio mode is
+     * the app-call one. Only ever NAMED, in the always-on log; the carrier recording still starts. Standing down
+     * would lose a real carrier call on any phone whose Telecom answers wrongly at the instant of the off-hook,
+     * which cannot be ruled out without testing on many phones. The recording that results is judged by the
+     * silence check (N28), so a silent one is flagged rather than stored as Verified.
+     */
+    fun startsForSelfManagedCall(
+        voipEnabled: Boolean,
+        telecomReadable: Boolean,
+        managedCallUp: Boolean,
+        modeIsInCommunication: Boolean,
+    ): Boolean = !voipEnabled && telecomReadable && !managedCallUp && modeIsInCommunication
+
+    /**
+     * Audit #9 (N29): the end of a phone-call recording that was started for a call named self-managed
+     * ([startsForSelfManagedCall]). The recording always starts (a real carrier call is never lost on a wrong Telecom
+     * answer); when the silence check then says nothing was heard, it is thrown away quietly, with no "silent call"
+     * notice: it was Meet or Slack, not a call to record. Anything heard keeps it. A lost recorder is its own failure
+     * (it has its own message) and is left to that path.
+     */
+    fun discardsSilentSelfManagedCall(
+        selfManagedStart: Boolean,
+        silence: com.baba.callvault.server.CaptureSilence.Verdict,
+        daemonLost: Boolean,
+        carrierRow: SelfManagedCallLogCheck.Row,
+    ): Boolean = isSilentSelfManagedCandidate(selfManagedStart, silence, daemonLost) &&
+        carrierRow == SelfManagedCallLogCheck.Row.ABSENT
+
+    /** The first half of [discardsSilentSelfManagedCall]: what must hold before the call log is even asked. */
+    fun isSilentSelfManagedCandidate(
+        selfManagedStart: Boolean,
+        silence: com.baba.callvault.server.CaptureSilence.Verdict,
+        daemonLost: Boolean,
+    ): Boolean = selfManagedStart && !daemonLost && silence == com.baba.callvault.server.CaptureSilence.Verdict.NOTHING_HEARD
 }

@@ -7,8 +7,13 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+
 package com.baba.callvault.data
 
+import com.baba.callvault.utils.safelog.templates.WdLines
+import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
 import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
@@ -17,12 +22,16 @@ import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioSource
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.SyncScheduleMode
+import com.baba.callvault.data.calls.SimChoice
 import com.baba.callvault.transcription.TranscriptionEstimate
 import com.baba.callvault.transcription.TranscriptionLanguageChoice
 import com.baba.callvault.transcription.cloud.CloudEndpoint
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.ui.navigation.HomeSection
+import com.baba.callvault.data.settings.SettingsImportPlan
+import com.baba.callvault.data.settings.DistributionFreeze
+import com.baba.callvault.data.settings.UnreadableSettings
 import com.baba.callvault.utils.AppLogger
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,6 +45,27 @@ class AppPreferences(context: Context) {
     companion object {
         private const val PREFS_NAME = "callvault_prefs"
 
+        /** The preferences file, for the settings snapshot's change listener (BabApps #431). */
+        const val PREFS_FILE = PREFS_NAME
+
+        /** How many approved access points are remembered; a home mesh has a handful. */
+        private const val MAX_APPROVED_ACCESS_POINTS = 64
+
+        /** How many networks an http OK for the custom server is kept for (W3-G13 §17.6). */
+        private const val MAX_HTTP_CONSENT_NETWORKS = 32
+
+        /** An http OK given while the host resolved PRIVATE, and one given for any address (security r1 MEDIUM-1). */
+        private const val HTTP_OK_PRIVATE = "P|"
+        private const val HTTP_OK_ANY = "A|"
+
+        /**
+         * How long an approval is trusted before the access point is approved again. CallVault cannot see Android's
+         * trusted list, so a network removed from it would otherwise never be approved again.
+         */
+        const val APPROVED_ACCESS_POINT_TTL_MS = 30L * 24 * 60 * 60 * 1000
+
+        private const val APPROVED_AT_SEPARATOR = '@'
+
         /**
          * The settings that may be exported and imported — an explicit ALLOW-list, device-independent
          * user preferences only. It is a positive list on purpose: anything not named here (ADB pairing
@@ -44,10 +74,12 @@ class AppPreferences(context: Context) {
          * not in [Key] at all) is left out, so a new setting is NOT exported until someone decides it is
          * safe to carry to another device. A unit test checks every id here is a real [Key] id.
          */
+        // W3-G13: the recorder trust file `cv_recorder_trust` (install secret, fallback record) is a DIFFERENT prefs file and must never join
+        // this set or any transfer: a secret that travelled to another phone would trust nothing there, and it must reset with the install.
         internal val EXPORTABLE_KEYS: Set<String> = setOf(
             // Recording automation
             "carrier_recording_enabled", "auto_record_incoming", "auto_record_outgoing", "record_from_answer",
-            "after_call_mode", "after_call_ask_style", "after_call_unanswered",
+            "after_call_mode", "after_call_ask_style", "after_call_unanswered", "after_call_unanswered_hours", "after_call_backup_while_waiting", "after_call_ask_on_open",
             // Who to record / ignore
             "ignore_anonymous_incoming", "ignore_cross_country_incoming", "ignore_cross_country_outgoing",
             "ignore_contacts_mode_incoming", "ignore_contacts_mode_outgoing",
@@ -56,11 +88,16 @@ class AppPreferences(context: Context) {
             // Audio + file naming
             "audio_source", "audio_codec", "audio_bitrate", "record_stereo", "file_name_template", "show_sim_label",
             // UI
-            "theme_mode", "dynamic_color", "show_toasts", "vibration_enabled",
-            // Retention / storage policy (not the folder URIs, which are per-device)
-            "retention_linked", "retention_local_days", "retention_drive_days",
+            "theme_mode", "dynamic_color", "show_toasts", "vibration_enabled", "start_page",
+            // Retention / storage policy and the #539 trash (PreferencesTrashSettings) (not the folder URIs, which are per-device)
+            "retention_linked", "retention_local_days", "retention_drive_days", "trash_keep_days", "delete_default",
             "retention_time_hour", "retention_time_minute", "storage_cap_bytes", "min_duration_seconds",
             "write_metadata_file", "write_transcript_sidecar", "hide_recordings", "keep_originals_after_merge",
+            // What goes to Drive (G16 §4.2): the user's choice to back up audio CallVault did not write. Its Drive-only confirmation is
+            // pinned to this phone's folders and is never exported.
+            "backup_other_audio",
+            // G16 §4.1 (#371): back up to Drive only on unmetered Wi-Fi.
+            "drive_wifi_only",
             // Sync schedule
             "sync_schedule_mode", "sync_time_hour", "sync_time_minute", "sync_day_of_week",
             // Transcription + summary policy
@@ -70,11 +107,13 @@ class AppPreferences(context: Context) {
             "summary_confirm_requirements", "summary_language",
             // App (VoIP) calls policy
             "voip_recording_enabled", "voip_auto_start", "voip_excluded_packages",
+            // G02-D3 (#393): "Record Wi-Fi calls with both sides", on by default.
+            "wifi_both_sides",
+            // G03-C: the apps the user marked "Treat as a calling app" (a user choice, exported like the exclusion set).
+            "voip_user_call_apps",
             // Updates
             "update_check_enabled",
         )
-
-        private const val EXPORT_TAG = "CV:SettingsExport"
 
         /** Public key id for the available-update tag, for change-listener comparisons. */
         const val AVAILABLE_UPDATE_TAG_KEY = "available_update_tag"
@@ -226,6 +265,10 @@ class AppPreferences(context: Context) {
         // more than one language.
         const val TRANSCRIPTION_ASK_LANGUAGE = false
 
+        // Every SIM. A default that named a slot would stop transcribing half of someone's calls
+        // on the upgrade that introduced the setting (issue #81).
+        const val TRANSCRIPTION_AFTER_CALL_SIM = "all"
+
         // --- Retention (auto-delete old recordings) ---
         // Delete recordings older than N days. 0 = keep forever (OFF). Applied per copy: device copies
         // use RETENTION_LOCAL_DAYS, Drive copies use RETENTION_DRIVE_DAYS. When RETENTION_LINKED is true
@@ -239,8 +282,12 @@ class AppPreferences(context: Context) {
         const val WRITE_METADATA_FILE = false
         const val SHOW_SIM_LABEL = false
         const val WRITE_TRANSCRIPT_SIDECAR = false
-        // Off. Hiding recordings from every media app is a privacy choice for the user to make.
+        // Off as the read default, so no existing install changes; a NEW install gets ON written at first start (HideRecordingsDefault, E1).
         const val HIDE_RECORDINGS = false
+        // Off (G16 §4.2, #343): a file another app put in the recording folder is not uploaded until the user says so.
+        const val BACKUP_OTHER_AUDIO = false
+        // Off (G16 §4.1): today's behaviour, any network that is not roaming.
+        const val DRIVE_WIFI_ONLY = false
         // Off. Issue #51 asked for it off by default: matching app calls by a notification's name is
         // looser than matching a number, and a wrong match skips a call for good.
         const val VOIP_APPLY_IGNORED_CONTACTS = false
@@ -285,6 +332,9 @@ class AppPreferences(context: Context) {
         // the ring + encodes — so a recording SURVIVES the daemon being killed mid-call.
         const val HANDOFF_PERSIST_ENABLED = false
         const val VOIP_RECORDING_ENABLED = false
+        // True = the loopback capture policy is armed whenever carrier recording is on (Android 14+), so a Wi-Fi call whose far side is missing from the call
+        // source can be recorded with both sides (G02-D3, D3-1). False = the user's opt-out: such a call stays one-sided and is declared so.
+        const val WIFI_BOTH_SIDES = true
         // True = start an app call's recording by itself, which is what VoIP recording has always
         // done. False = detect the call and offer a Record button instead. Only consulted when
         // VOIP_RECORDING_ENABLED is on.
@@ -306,7 +356,9 @@ class AppPreferences(context: Context) {
 
         // --- UI & Appearance ---
         val THEME_MODE = ThemeMode.SYSTEM
-        const val DYNAMIC_COLOR = false // Signal brand colors are the identity; Material You is opt-in
+        // On by default since 2.5.2 (BabApps item 131). Only affects a phone that has no stored choice:
+        // a user who switched it on or off keeps that value. Android 11 and older ignore it (Theme.kt).
+        const val DYNAMIC_COLOR = true
         const val SHOW_TOASTS = true
     }
 
@@ -315,6 +367,8 @@ class AppPreferences(context: Context) {
      * Add new keys here when adding new settings.
      */
     enum class Key(val id: String) {
+        /** What the stuck-microphone heal last failed at, see MicHealProblem.encode. */
+        MIC_HEAL_PROBLEM("mic_heal_problem"),
         // --- Onboarding & Legal ---
         DISCLAIMER_ACCEPTED("disclaimer_accepted"),
         WIZARD_COMPLETED("wizard_completed"),
@@ -356,6 +410,10 @@ class AppPreferences(context: Context) {
         TRANSCRIPTION_MODEL_ID("transcription_model_id"),
         TRANSCRIPTION_LANGUAGE("transcription_language"),
         TRANSCRIPTION_ASK_LANGUAGE("transcription_ask_language"),
+        /** "all", "sub:<id>", "icc:<id>", or a legacy slot. A stored "none" reads as all. See [getTranscriptionAutoSim]. */
+        // Device-only, deliberately NOT in EXPORTABLE_KEYS: the stored sub:/icc: id names a SIM on THIS phone, and an
+        // imported one could silently pick a different SIM on another phone.
+        TRANSCRIPTION_AFTER_CALL_SIM("transcription_after_call_sim"),
         // Where calls are written out (#48). Device-only, deliberately NOT in EXPORTABLE_KEYS: the key
         // they need is not exported, and agreeing to send call audio is this phone owner's decision.
         TRANSCRIPTION_SERVICE("transcription_service"),
@@ -363,11 +421,21 @@ class AppPreferences(context: Context) {
         TRANSCRIPTION_CLOUD_CONSENT("transcription_cloud_consent"),
         TRANSCRIPTION_CUSTOM_BASE_URL("transcription_custom_base_url"),
         TRANSCRIPTION_CUSTOM_MODEL("transcription_custom_model"),
+        // W3-G13 §2.5/§17.6: the user's OK to send over plain http to the custom URL's host, per network (salted keys, never a
+        // BSSID). Device-only, deliberately NOT in EXPORTABLE_KEYS: an OK is about this phone's networks. Void when the host changes.
+        TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST("transcription_custom_http_consent_host"),
+        TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS("transcription_custom_http_consent_networks"),
         PRIVILEGED_MODE("privileged_mode"),
+        /** W3-G05 §14.3: the versionCode of the last Shizuku host this app accepted a binder from. Device-only state, never exported. */
+        SHIZUKU_HOST_VERSION("shizuku_host_version"),
         /** Which switches *CallVault* turned off for the current mode, so a round trip can undo it. */
         MODE_AUTO_DISABLED("mode_auto_disabled"),
         SPEAKER_MAP_OVERRIDE("speaker_map_override"),
+        /** The app-call family's own answer (G10 §6.4, #320): app calls put the user on channel A by construction. */
+        SPEAKER_MAP_OVERRIDE_APP("speaker_map_override_app"),
         SPEAKER_MAP_CONFIRMED("speaker_map_confirmed"),
+        /** The app-call family's own "the user has looked" (review G10-D r1): one answer per family. */
+        SPEAKER_MAP_CONFIRMED_APP("speaker_map_confirmed_app"),
         APP_LOCK_ENABLED("app_lock_enabled"),
         ALLOW_SCREENSHOTS("allow_screenshots"),
 
@@ -377,8 +445,18 @@ class AppPreferences(context: Context) {
         SHOW_SIM_LABEL("show_sim_label"),
         WRITE_TRANSCRIPT_SIDECAR("write_transcript_sidecar"),
         HIDE_RECORDINGS("hide_recordings"),
+        // G16 §4.2: "Also back up other audio in this folder" (exported), its Drive-only confirmation (device-only, pinned to the target
+        // and both folder URIs) and the foreign count of the last backup run with its time (state, refreshed by every sweep).
+        BACKUP_OTHER_AUDIO("backup_other_audio"),
+        // G16 §4.1: "Back up to Drive only on unmetered Wi-Fi" (exported) and the last start of a Drive job under that rule (state).
+        DRIVE_WIFI_ONLY("drive_wifi_only"),
+        UNMETERED_SEEN_AT("drive_unmetered_seen_at"),
+        BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED("backup_other_audio_drive_confirmed"),
+        FOREIGN_AUDIO_COUNT("foreign_audio_count"),
+        FOREIGN_AUDIO_COUNT_AT("foreign_audio_count_at"),
         NOMEDIA_CREATED_BY_US("nomedia_created_by_us"),
         VOIP_EXCLUDED_PACKAGES("voip_excluded_packages"),
+        VOIP_USER_CALL_APPS("voip_user_call_apps"),
         VOIP_APPLY_IGNORED_CONTACTS("voip_apply_ignored_contacts"),
         MIN_DURATION_SECONDS("min_duration_seconds"),
         STORAGE_CAP_BYTES("storage_cap_bytes"),
@@ -389,6 +467,7 @@ class AppPreferences(context: Context) {
 
         // --- ADB ---
         ADB_PAIRED("adb_paired"),
+        ADB_PAIRED_UNPROVEN("adb_paired_unproven"),
         PAIRING_REFUSALS(PAIRING_REFUSALS_KEY),
         LOOPBACK_ADB_PORT("loopback_adb_port"),
         ADB_LAST_CONNECT_PORT("adb_last_connect_port"),
@@ -398,12 +477,16 @@ class AppPreferences(context: Context) {
         // --- In-app updates ---
         UPDATE_CHECK_ENABLED("update_check_enabled"),
         AVAILABLE_UPDATE_TAG("available_update_tag"),
+        AVAILABLE_UPDATE_SIZE("available_update_size"),
         PENDING_UPDATE_TAG("pending_update_tag"),
+        ABANDONED_UPDATE_SESSIONS("abandoned_update_sessions"),
         LAST_NOTIFIED_UPDATE_TAG("last_notified_update_tag"),
+        UPDATE_NOTICE_OWN_ID_ADOPTED("update_notice_own_id_adopted"),
         UPDATE_POPUP_SHOWN_TAG("update_popup_shown_tag"),
         OUTGOING_CALLS_PERMISSION_ASKED("outgoing_calls_permission_asked"),
         LAST_UPDATE_CHECK_MILLIS("last_update_check_millis"),
-        UPDATE_INSTALL_ARMED("update_install_armed"),
+        UPDATE_INSTALL_CONSENT("update_install_consent"),
+        UPDATE_READY_PENDING("update_ready_pending"),
         LAST_SEEN_VERSION_CODE("last_seen_version_code"),
         UPDATE_SUCCESS_BANNER_VERSION("update_success_banner_version"),
         WHATS_NEW_SEEN_VERSION("whats_new_seen_version"),
@@ -416,15 +499,17 @@ class AppPreferences(context: Context) {
         HANDOFF_PERSIST_ENABLED("handoff_persist_enabled"),
         VOIP_RECORDING_ENABLED("voip_recording_enabled"),
         VOIP_AUTO_START("voip_auto_start"),
+        WIFI_BOTH_SIDES("wifi_both_sides"),
         
         // --- Automation ---
         CARRIER_RECORDING_ENABLED("carrier_recording_enabled"),
         AUTO_RECORD_INCOMING("auto_record_incoming"),
         AUTO_RECORD_OUTGOING("auto_record_outgoing"),
         RECORD_FROM_ANSWER("record_from_answer"),
+        CALL_WATCH_ENABLED("call_watch_enabled"), // design 2026-12-10 §5.17: the call watch's switch; device-only (not exported), ON by default (owner 2026-12-10)
         AFTER_CALL_MODE("after_call_mode"),
         AFTER_CALL_ASK_STYLE("after_call_ask_style"),
-        AFTER_CALL_UNANSWERED("after_call_unanswered"),
+        AFTER_CALL_UNANSWERED("after_call_unanswered"), AFTER_CALL_UNANSWERED_HOURS("after_call_unanswered_hours"), AFTER_CALL_BACKUP_WHILE_WAITING("after_call_backup_while_waiting"), AFTER_CALL_ASK_ON_OPEN("after_call_ask_on_open"),
         
         // --- Filters & Contacts ---
         IGNORE_ANONYMOUS_INCOMING("ignore_anonymous_incoming"),
@@ -439,15 +524,25 @@ class AppPreferences(context: Context) {
         
         // --- Developer & Debug ---
         LOGGING_ENABLED("logging_enabled"),
+        // Legacy (BabApps #434): the two flags moved into WdLedger; the keys stay so an old value is still there for its one-time migration.
         WD_ENABLED_BY_US("wd_enabled_by_us"),
         WD_TURNED_OFF_BY_USER("wd_turned_off_by_user"),
         WD_ENFORCED("wd_enforced"),
         WD_AUTO_APPROVE_NETWORK("wd_auto_approve_network"),
+        WD_APPROVED_AP_KEYS("wd_approved_ap_keys"),
+        WD_AP_KEY_SALT("wd_ap_key_salt"),
         WD_NEVER_TURN_OFF("wd_never_turn_off"),
+        // BabApps #124 (G04-E): "Wireless debugging only during calls", the third key of the Wireless debugging choice.
+        WD_DURING_CALLS("wd_during_calls"),
+        // "Stay paired for good?" (device-only, not exported): the answer, and the Android limit value we replaced.
+        KEEP_PAIRED_ANSWER("keep_paired_answer"),
+        KEEP_PAIRED_ORIGINAL_MS("keep_paired_original_ms"),
         LOG_PSEUDONYM_SALT("log_pseudonym_salt"),
         LOGCAT_RING_PREVIOUS_KIB("logcat_ring_previous_kib"),
         DEBUG_ENABLED("debug_enabled"),
         DEBUG_CALLER_NUMBER("debug_caller_number"),
+        // Retired test switches (BabApps item 126): no UI, nothing reads them; only clearRetiredTestSwitches()
+        // names them. Kept so a revert of the removal finds the same keys (docs/dev-notes/rollback/item-126-test-switches.md).
         DEBUG_SKIP_MDNS_CONNECT("debug_skip_mdns_connect"),
         DEBUG_FORCE_WIFI_ROUTE("debug_force_wifi_route"),
         DEVELOPER_MODE_UNLOCKED("developer_mode_unlocked"),
@@ -470,13 +565,30 @@ class AppPreferences(context: Context) {
         // a state with its own meaning — see HomeSection.opening — so there is no DefaultsValue entry.
         LAST_HOME_SECTION("last_home_section"),
 
+        // BabApps item 133: the section the app opens on (a HomeSection key). Absent means the hub.
+        START_PAGE("start_page"),
+
+        // G11-B (#428 part 4): the Home "filter by app" choice, a CallOrigin key. Device-only, deliberately NOT in EXPORTABLE_KEYS:
+        // it names apps installed on THIS phone. Absent means every origin.
+        HOME_APP_FILTER("home_app_filter"),
+
+        // The language chosen in Settings > Language as a BCP-47 tag, mirrored here because below Android 13
+        // AppCompat knows it only after an activity has loaded it (review C143). Absent = follow the phone.
+        // Device-only (not in EXPORTABLE_KEYS): the system, not this copy, is the truth on Android 13+.
+        APP_LANGUAGE_TAG("app_language_tag"),
+
         // Unused since the classic Settings screen was removed (docs/dev-notes/rollback/classic-settings-removal.md):
         // kept so a revert of the classic-screen removal restores users' choice. Device-only (not in EXPORTABLE_KEYS).
         CLASSIC_SETTINGS_SCREEN("classic_settings_screen"),
 
         // The transcript reader's "Follow playback" switch (#27). A remembered view choice, like a sort
         // order: device-only and not a Settings row.
-        TRANSCRIPT_FOLLOW_PLAYBACK("transcript_follow_playback");
+        TRANSCRIPT_FOLLOW_PLAYBACK("transcript_follow_playback"),
+
+        // BabApps item 115: the time of the newest user stop (Active apps -> Stop) already told to the user, by
+        // notification and by Home card. State, not settings: device-only, not exported, no Settings row.
+        STOP_NOTICE_NOTIFIED_AT("stop_notice_notified_at"),
+        STOP_NOTICE_CARD_DISMISSED_AT("stop_notice_card_dismissed_at");
     }
 
     // -------- Nested enums
@@ -504,13 +616,18 @@ class AppPreferences(context: Context) {
             /**
              * Parses a key string back into an enum constant.
              *
-             * @throws IllegalArgumentException if no matching entry is found.
+             * An unknown key reads as [NONE] (record everyone) and is logged: a value written by another
+             * build or an imported file must never crash a call decision (review C84), and the default is
+             * the one that cannot silently skip a call.
+             *
              * @param key The string stored in SharedPreferences.
-             * @return The matching [IgnoreContactsMode], or throws an error if unrecognized.
+             * @return The matching [IgnoreContactsMode], or [NONE] if unrecognized.
              */
-            fun fromKey(key: String?): IgnoreContactsMode {
-                return entries.firstOrNull { it.key == key } ?: throw IllegalArgumentException("Unknown IgnoreContactsMode key: $key")
-            }
+            fun fromKey(key: String?): IgnoreContactsMode =
+                entries.firstOrNull { it.key == key } ?: run {
+                    AppLogger.w("CV:AppPreferences", SafeLine.of(LibraryLines.PREFS_UNKNOWN_IGNORE_MODE, Arg.key(key.orEmpty())).render())
+                    NONE
+                }
         }
     }
 
@@ -525,11 +642,17 @@ class AppPreferences(context: Context) {
             /**
              * Parses a key string back into an enum constant.
              *
-             * @throws IllegalArgumentException if no matching entry is found.
+             * An unknown key reads as [SYSTEM] and is logged: a value written by another build or an
+             * imported file must never crash the app at start (review C84).
+             *
              * @param key The string stored in SharedPreferences.
-             * @return The matching [ThemeMode], or throws an error if unrecognized.
+             * @return The matching [ThemeMode], or [SYSTEM] if unrecognized.
              */
-            fun fromKey(key: String?): ThemeMode = entries.firstOrNull { it.key == key } ?: throw IllegalArgumentException("Unknown ThemeMode key: $key")
+            fun fromKey(key: String?): ThemeMode =
+                entries.firstOrNull { it.key == key } ?: run {
+                    AppLogger.w("CV:AppPreferences", SafeLine.of(LibraryLines.PREFS_UNKNOWN_THEME_MODE, Arg.key(key.orEmpty())).render())
+                    SYSTEM
+                }
         }
     }
 
@@ -567,7 +690,7 @@ class AppPreferences(context: Context) {
     /** What happens to a recording whose after-call question was never answered. */
     enum class AfterCallUnanswered(val key: String) {
         KEEP("keep"),
-        DELETE_AFTER_24H("delete_after_24h");
+        DELETE_AFTER_24H("delete_after_24h"), WAIT("wait"); // WAIT = "Keep asking": only valid while backup of waiting calls is on (AfterCallPolicy.effectiveChoice)
 
         companion object {
             fun fromKey(key: String?): AfterCallUnanswered = entries.firstOrNull { it.key == key } ?: KEEP
@@ -575,6 +698,11 @@ class AppPreferences(context: Context) {
     }
 
     // -------- SharedPreferences instance
+
+    private val appContext: Context = context.applicationContext ?: context
+
+    /** The application context, for the always-on line of a settings import (G12-A2). */
+    internal fun logContext(): Context = appContext
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -592,19 +720,27 @@ class AppPreferences(context: Context) {
 
     // -------- Helpers to simplify reading/writing
 
-    private fun getBoolean(key: Key, default: Boolean = false) = prefs.getBoolean(key.id, default)
+    // The getters meet a value of another type when an old or foreign settings import stored one (2.5.1 wrote whatever a file
+    // declared): SharedPreferences throws on that, and a throw on the call path stops recording. So each getter asks
+    // UnreadableSettings for the unambiguous reading or the value that keeps more (G09-A, design §3.3). No I/O, no log line.
+    private fun getBoolean(key: Key, default: Boolean = false) =
+        try { prefs.getBoolean(key.id, default) } catch (_: ClassCastException) { UnreadableSettings.bool(key.id, prefs.all[key.id], default) }
     private fun setBoolean(key: Key, value: Boolean) = prefs.edit { putBoolean(key.id, value) }
 
-    private fun getString(key: Key, default: String? = null) = prefs.getString(key.id, default)
+    private fun getString(key: Key, default: String? = null) =
+        try { prefs.getString(key.id, default) } catch (_: ClassCastException) { UnreadableSettings.string(key.id, prefs.all[key.id], default) }
     private fun setString(key: Key, value: String?) = prefs.edit { putString(key.id, value) }
 
-    private fun getInt(key: Key, default: Int = 0) = prefs.getInt(key.id, default)
+    private fun getInt(key: Key, default: Int = 0) =
+        try { prefs.getInt(key.id, default) } catch (_: ClassCastException) { UnreadableSettings.int(key.id, prefs.all[key.id], default) }
     private fun setInt(key: Key, value: Int) = prefs.edit { putInt(key.id, value) }
 
-    private fun getLong(key: Key, default: Long = 0L) = prefs.getLong(key.id, default)
+    private fun getLong(key: Key, default: Long = 0L) =
+        try { prefs.getLong(key.id, default) } catch (_: ClassCastException) { UnreadableSettings.long(key.id, prefs.all[key.id], default) }
     private fun setLong(key: Key, value: Long) = prefs.edit { putLong(key.id, value) }
 
-    private fun getStringSet(key: Key, default: Set<String> = emptySet()) = prefs.getStringSet(key.id, default)?.toSet().orEmpty()
+    private fun getStringSet(key: Key, default: Set<String> = emptySet()): Set<String> =
+        try { prefs.getStringSet(key.id, default)?.toSet().orEmpty() } catch (_: ClassCastException) { UnreadableSettings.set(key.id, prefs.all[key.id], default) }
     private fun setStringSet(key: Key, value: Set<String>) = prefs.edit { putStringSet(key.id, value) }
 
     // ==========================================
@@ -639,12 +775,35 @@ class AppPreferences(context: Context) {
     fun isAdbPaired() = getBoolean(Key.ADB_PAIRED, DefaultsValue.ADB_PAIRED)
 
     /** Marks the one-time ADB pairing as completed (set after the first successful connection). */
-    fun setAdbPaired(paired: Boolean) = setBoolean(Key.ADB_PAIRED, paired)
+    fun setAdbPaired(paired: Boolean) {
+        setBoolean(Key.ADB_PAIRED, paired)
+        // A connect that worked proves the pairing: whatever was waiting for that proof is settled (BabApps G04-C).
+        if (paired) setBoolean(Key.ADB_PAIRED_UNPROVEN, false)
+    }
+
+    /** `pair()` returned true but no connect has worked since: the pairing is claimed, not proven. See [com.baba.callvault.integrations.adb.PairingProof]. */
+    fun isAdbPairedUnproven() = getBoolean(Key.ADB_PAIRED_UNPROVEN, false)
+
+    fun setAdbPairedUnproven(unproven: Boolean) = setBoolean(Key.ADB_PAIRED_UNPROVEN, unproven)
 
     /** Wireless-debugging pairing refusals in a row; see [com.baba.callvault.integrations.adb.PairingLoss]. */
     fun getPairingRefusals() = getInt(Key.PAIRING_REFUSALS, 0)
 
     fun setPairingRefusals(refusals: Int) = setInt(Key.PAIRING_REFUSALS, refusals)
+
+    /** The answer to "Stay paired for good?"; see [com.baba.callvault.integrations.adb.KeepPaired]. */
+    fun getKeepPairedAnswer(): com.baba.callvault.integrations.adb.KeepPairedAnswer =
+        com.baba.callvault.integrations.adb.KeepPairedAnswer.entries.firstOrNull { it.name == getString(Key.KEEP_PAIRED_ANSWER) }
+            ?: com.baba.callvault.integrations.adb.KeepPairedAnswer.NOT_ASKED
+
+    fun setKeepPairedAnswer(answer: com.baba.callvault.integrations.adb.KeepPairedAnswer) =
+        setString(Key.KEEP_PAIRED_ANSWER, answer.name)
+
+    /** The pairing time limit CallVault replaced with 0, or null when it never changed it. */
+    fun getKeepPairedOriginalMs(): Long? = getLong(Key.KEEP_PAIRED_ORIGINAL_MS, -1L).takeIf { it >= 0L }
+
+    fun setKeepPairedOriginalMs(ms: Long?) =
+        if (ms == null) prefs.edit { remove(Key.KEEP_PAIRED_ORIGINAL_MS.id) } else setLong(Key.KEEP_PAIRED_ORIGINAL_MS, ms)
 
     /**
      * Returns this install's fixed loopback ADB port for the classic `adb tcpip` listener
@@ -682,6 +841,14 @@ class AppPreferences(context: Context) {
      */
     fun isOfflineRecordingEnabled() = getBoolean(Key.OFFLINE_RECORDING_ENABLED, false)
 
+    /** The stuck-microphone heal's last failure ([com.baba.callvault.services.recording.MicHealProblem.encode]); null when none. */
+    fun getMicHealProblem(): String? = getString(Key.MIC_HEAL_PROBLEM)
+
+    /** Written with commit(): a process kill right after a failed heal must not lose what the user is to be shown. Call off the main thread. */
+    fun setMicHealProblem(value: String?) = prefs.edit(commit = true) {
+        if (value.isNullOrEmpty()) remove(Key.MIC_HEAL_PROBLEM.id) else putString(Key.MIC_HEAL_PROBLEM.id, value)
+    }
+
     /** Sets the offline-recording (loopback) opt-in flag. */
     fun setOfflineRecordingEnabled(enabled: Boolean) = setBoolean(Key.OFFLINE_RECORDING_ENABLED, enabled)
 
@@ -709,15 +876,37 @@ class AppPreferences(context: Context) {
 
     /** Release tag of a known-newer version (drives the Home banner + notification); null = none. */
     fun getAvailableUpdateTag() = getString(Key.AVAILABLE_UPDATE_TAG)
-    fun setAvailableUpdateTag(tag: String?) = setString(Key.AVAILABLE_UPDATE_TAG, tag)
+
+    /** Advertised APK size of that release in bytes; 0 = unknown (a tag written by an older build). Always written together with the tag. */
+    fun getAvailableUpdateSize() = getLong(Key.AVAILABLE_UPDATE_SIZE)
+
+    /** Records the newer release: tag and size in ONE edit, so a reader never sees one without the other (W3-G17 3.2). */
+    fun setAvailableUpdate(tag: String, sizeBytes: Long) = prefs.edit {
+        putString(Key.AVAILABLE_UPDATE_TAG.id, tag)
+        putLong(Key.AVAILABLE_UPDATE_SIZE.id, sizeBytes)
+    }
+
+    /** No newer release is known: clears the tag and the size in one edit. */
+    fun clearAvailableUpdate() = prefs.edit {
+        remove(Key.AVAILABLE_UPDATE_TAG.id)
+        remove(Key.AVAILABLE_UPDATE_SIZE.id)
+    }
 
     /** Tag of an update whose install was fired but not yet confirmed; used to report success/failure. */
     fun getPendingUpdateTag() = getString(Key.PENDING_UPDATE_TAG)
     fun setPendingUpdateTag(tag: String?) = setString(Key.PENDING_UPDATE_TAG, tag)
 
+    /** Comma-separated ids of install sessions we abandoned on purpose, newest last (see UpdateInstaller.abandon). */
+    fun getAbandonedUpdateSessions() = getString(Key.ABANDONED_UPDATE_SESSIONS)
+    fun setAbandonedUpdateSessions(ids: String?) = setString(Key.ABANDONED_UPDATE_SESSIONS, ids)
+
     /** Last tag the "update available" notification was posted for, so one tag notifies only once. */
     fun getLastNotifiedUpdateTag() = getString(Key.LAST_NOTIFIED_UPDATE_TAG)
     fun setLastNotifiedUpdateTag(tag: String?) = setString(Key.LAST_NOTIFIED_UPDATE_TAG, tag)
+
+    /** Set once the "update available" notice has been re-announced under its own id (review C36). */
+    fun isUpdateNoticeOwnIdAdopted() = getBoolean(Key.UPDATE_NOTICE_OWN_ID_ADOPTED, false)
+    fun setUpdateNoticeOwnIdAdopted(done: Boolean) = setBoolean(Key.UPDATE_NOTICE_OWN_ID_ADOPTED, done)
 
     /** The version the update popup was last shown for — so it appears once per version, never nags. */
     fun getUpdatePopupShownTag() = getString(Key.UPDATE_POPUP_SHOWN_TAG)
@@ -732,17 +921,28 @@ class AppPreferences(context: Context) {
     fun setLastUpdateCheckMillis(millis: Long) = setLong(Key.LAST_UPDATE_CHECK_MILLIS, millis)
 
     /**
-     * One-shot consent flag: set true the instant the user taps "Update", consumed (cleared) by the
-     * install worker when it starts. It gates the install so that a WorkManager re-run of an
-     * interrupted install (process death mid-install) does NOT silently reinstall without the user
-     * tapping again — the worker no-ops when this is false and the banner reappears for a fresh tap.
+     * The install consent (W3-G17 14.2): one string `bootCount,tapElapsedMs,tag`, written in ONE edit at the tap that asked for the
+     * install and read and cleared by the install worker when it starts. Format and rule live in
+     * [com.baba.callvault.system.updates.UpdateInstallConsent]; null = no consent.
      */
-    fun isUpdateInstallArmed() = getBoolean(Key.UPDATE_INSTALL_ARMED)
-    fun setUpdateInstallArmed(armed: Boolean) = setBoolean(Key.UPDATE_INSTALL_ARMED, armed)
+    fun getUpdateInstallConsent() = getString(Key.UPDATE_INSTALL_CONSENT)
+    fun setUpdateInstallConsent(encoded: String?) = setString(Key.UPDATE_INSTALL_CONSENT, encoded)
+
+    /** C3: an install was held back by a call; the "Update ready" notice is owed once the call ends. */
+    fun isUpdateReadyPending() = getBoolean(Key.UPDATE_READY_PENDING)
+    fun setUpdateReadyPending(pending: Boolean) = setBoolean(Key.UPDATE_READY_PENDING, pending)
 
     /** The versionCode seen on the previous launch, used to detect that an update just landed. */
     fun getLastSeenVersionCode() = getInt(Key.LAST_SEEN_VERSION_CODE)
     fun setLastSeenVersionCode(code: Int) = setInt(Key.LAST_SEEN_VERSION_CODE, code)
+
+    /** Time of the newest user stop the notification was already posted for (0 = none). */
+    fun getStopNoticeNotifiedAt() = getLong(Key.STOP_NOTICE_NOTIFIED_AT)
+    fun setStopNoticeNotifiedAt(atMillis: Long) = setLong(Key.STOP_NOTICE_NOTIFIED_AT, atMillis)
+
+    /** Time of the newest user stop whose Home card the user closed (0 = none). */
+    fun getStopNoticeCardDismissedAt() = getLong(Key.STOP_NOTICE_CARD_DISMISSED_AT)
+    fun setStopNoticeCardDismissedAt(atMillis: Long) = setLong(Key.STOP_NOTICE_CARD_DISMISSED_AT, atMillis)
 
     /** Version name to show a dismissable "updated successfully" banner for, or null when none. */
     fun getUpdateSuccessBannerVersion() = getString(Key.UPDATE_SUCCESS_BANNER_VERSION)
@@ -793,6 +993,10 @@ class AppPreferences(context: Context) {
     fun isVoipRecordingEnabled() = getBoolean(Key.VOIP_RECORDING_ENABLED, DefaultsValue.VOIP_RECORDING_ENABLED)
     fun setVoipRecordingEnabled(enabled: Boolean) = setBoolean(Key.VOIP_RECORDING_ENABLED, enabled)
 
+    /** "Record Wi-Fi calls with both sides" (G02-D3, D3-1): on by default; off keeps the policy disarmed for carrier calls and a lost far side is declared. */
+    fun isWifiBothSidesEnabled() = getBoolean(Key.WIFI_BOTH_SIDES, DefaultsValue.WIFI_BOTH_SIDES)
+    fun setWifiBothSidesEnabled(enabled: Boolean) = setBoolean(Key.WIFI_BOTH_SIDES, enabled)
+
     /**
      * Whether a detected app call starts recording by itself (true, the long-standing behaviour) or
      * only offers a Record button (false — "Ask me").
@@ -824,8 +1028,52 @@ class AppPreferences(context: Context) {
     /** Gets the storage routing target (Local / Drive / Both). */
     fun getStorageTarget(): StorageTarget = StorageTarget.fromKey(getString(Key.STORAGE_TARGET, DefaultsValue.STORAGE_TARGET) ?: DefaultsValue.STORAGE_TARGET)
 
-    /** Sets the storage routing target. */
-    fun setStorageTarget(target: StorageTarget) = setString(Key.STORAGE_TARGET, target.key)
+    /**
+     * Sets the storage routing target. A changed target drops the "other audio" Drive-only confirmation (G16 §4.2, M9b): a later
+     * switch to Drive-only asks again before any foreign file leaves the phone.
+     */
+    fun setStorageTarget(target: StorageTarget) {
+        if (getStorageTarget() != target) prefs.edit { remove(Key.BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED.id) }
+        setString(Key.STORAGE_TARGET, target.key)
+    }
+
+    /** "Back up to Drive only on unmetered Wi-Fi" (G16 §4.1, #371). Callers re-queue through DriveCopyRequeue after a change. */
+    fun isDriveWifiOnly(): Boolean = getBoolean(Key.DRIVE_WIFI_ONLY, DefaultsValue.DRIVE_WIFI_ONLY)
+
+    fun setDriveWifiOnly(enabled: Boolean) = setBoolean(Key.DRIVE_WIFI_ONLY, enabled)
+
+    /** When a Drive job last started under the Wi-Fi-only rule: WorkManager starts one only once UNMETERED holds, so a start proves it. */
+    fun getUnmeteredSeenAt(): Long = getLong(Key.UNMETERED_SEEN_AT, 0L)
+
+    fun setUnmeteredSeenAt(at: Long) = setLong(Key.UNMETERED_SEEN_AT, at)
+
+    /** "Also back up other audio in this folder" (G16 §4.2). Turning it off also drops its Drive-only confirmation. */
+    fun isBackupOtherAudioEnabled(): Boolean = getBoolean(Key.BACKUP_OTHER_AUDIO, DefaultsValue.BACKUP_OTHER_AUDIO)
+
+    fun setBackupOtherAudioEnabled(enabled: Boolean) {
+        if (!enabled) prefs.edit { remove(Key.BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED.id) }
+        setBoolean(Key.BACKUP_OTHER_AUDIO, enabled)
+    }
+
+    /**
+     * Whether the user confirmed that foreign files may be uploaded AND removed from this phone (checklist 9): true only while the
+     * stored confirmation was given for the current setup, Drive-only with these two folders. Any change of the three reads false.
+     */
+    fun isBackupOtherAudioDriveConfirmed(): Boolean =
+        getStorageTarget() == StorageTarget.DRIVE && getString(Key.BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED) == otherAudioPin()
+
+    fun setBackupOtherAudioDriveConfirmed(confirmed: Boolean) =
+        if (confirmed) setString(Key.BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED, otherAudioPin())
+        else prefs.edit { remove(Key.BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED.id) }
+
+    private fun otherAudioPin(): String = "${getStorageTarget().key}|${getRecordingFolderUri()}|${getDriveFolderUri()}"
+
+    /** How many files CallVault did not write the last backup run met (0 before any), and when. */
+    fun getForeignAudioCount(): Int = getInt(Key.FOREIGN_AUDIO_COUNT, 0)
+
+    fun getForeignAudioCountAt(): Long = getLong(Key.FOREIGN_AUDIO_COUNT_AT, 0L)
+
+    fun setForeignAudioCount(count: Int, at: Long) = prefs.edit { putInt(Key.FOREIGN_AUDIO_COUNT.id, count); putLong(Key.FOREIGN_AUDIO_COUNT_AT.id, at) }
 
     /** Gets the user-selected Google Drive SAF folder URI for routing copies. */
     fun getDriveFolderUri(): Uri? = getString(Key.DRIVE_FOLDER_URI, DefaultsValue.DRIVE_FOLDER_URI)?.toUri()
@@ -841,6 +1089,21 @@ class AppPreferences(context: Context) {
 
     /** Sets when calls are transcribed. */
     fun setTranscriptionMode(mode: TranscriptionMode) = setString(Key.TRANSCRIPTION_MODE, mode.key)
+
+    /** After each call: all SIMs, or one SIM (by subscription id or card id). "all" is the default (issue #81). */
+    fun getTranscriptionAutoSim(): SimChoice =
+        readSimChoice(Key.TRANSCRIPTION_AFTER_CALL_SIM, DefaultsValue.TRANSCRIPTION_AFTER_CALL_SIM)
+
+    fun setTranscriptionAutoSim(choice: SimChoice) =
+        setString(Key.TRANSCRIPTION_AFTER_CALL_SIM, choice.key)
+
+    /** Reads a SIM choice. A stored "none" is rewritten to all, which is what that option became. */
+    private fun readSimChoice(key: Key, default: String?): SimChoice {
+        val raw = getString(key, default)
+        val choice = SimChoice.fromKey(raw)
+        if (raw == "none") setString(key, choice.key)
+        return choice
+    }
 
     /** Gets the hour (0-23, device local time) of the automatic transcription run. */
     fun getTranscriptionHour() = getInt(Key.TRANSCRIPTION_HOUR, DefaultsValue.TRANSCRIPTION_HOUR)
@@ -1041,7 +1304,48 @@ class AppPreferences(context: Context) {
 
     fun getTranscriptionCustomBaseUrl(): String = getString(Key.TRANSCRIPTION_CUSTOM_BASE_URL).orEmpty()
 
-    fun setTranscriptionCustomBaseUrl(url: String) = setString(Key.TRANSCRIPTION_CUSTOM_BASE_URL, url.trim())
+    /** Also voids the http OKs (W3-G13 §2.5) when the new URL's host or port is not the one they were given for (r1 LOW-3). */
+    fun setTranscriptionCustomBaseUrl(url: String) {
+        setString(Key.TRANSCRIPTION_CUSTOM_BASE_URL, url.trim())
+        val consented = getCustomHttpConsentOrigin() ?: return
+        if (com.baba.callvault.system.net.CleartextConsent.originOf(url) != consented) {
+            prefs.edit { remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id).remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id) }
+        }
+    }
+
+    /** The origin (`host:port`) the stored http OKs are for, or null when there are none. An OK stored by host alone never matches. */
+    fun getCustomHttpConsentOrigin(): String? = getString(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST)?.takeIf { it.isNotBlank() }
+
+    /**
+     * The networks (salted keys) the http OK holds on, each with whether the host resolved PRIVATE when it was given (security
+     * r1 MEDIUM-1). Stored as `P|<key>` (private then) or `A|<key>` (any address); an entry in neither form reads as private,
+     * the narrower OK.
+     */
+    fun getCustomHttpConsentNetworks(): Map<String, Boolean> = getStringSet(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS)
+        .associate { entry ->
+            when {
+                entry.startsWith(HTTP_OK_ANY) -> entry.removePrefix(HTTP_OK_ANY) to false
+                entry.startsWith(HTTP_OK_PRIVATE) -> entry.removePrefix(HTTP_OK_PRIVATE) to true
+                else -> entry to true
+            }
+        }
+
+    /**
+     * Stores the user's OK for [origin] (`host:port`) on [networkKey], given while the host was [wasPrivate]. A different origin
+     * replaces the earlier OKs; a second OK on the same network replaces that network's. At most [MAX_HTTP_CONSENT_NETWORKS] networks are
+     * kept (a per-connection `wifi-h:` key would otherwise grow without end); past that the set starts again with this one,
+     * which only means asking again elsewhere.
+     */
+    fun grantCustomHttpConsent(origin: String, networkKey: String, wasPrivate: Boolean) {
+        val sameHost = getCustomHttpConsentOrigin() == origin
+        val before = if (sameHost) getCustomHttpConsentNetworks() - networkKey else emptyMap()
+        val kept = if (before.size >= MAX_HTTP_CONSENT_NETWORKS) emptyMap() else before
+        val after = (kept + (networkKey to wasPrivate)).map { (key, private) -> (if (private) HTTP_OK_PRIVATE else HTTP_OK_ANY) + key }.toSet()
+        prefs.edit {
+            putString(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id, origin)
+            putStringSet(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id, after)
+        }
+    }
 
     fun getTranscriptionCustomModel(): String = getString(Key.TRANSCRIPTION_CUSTOM_MODEL).orEmpty()
 
@@ -1064,6 +1368,12 @@ class AppPreferences(context: Context) {
 
     /** Sets where privileges come from. Changing this tears down one backend and starts the other. */
     fun setPrivilegedMode(mode: PrivilegedMode) = setString(Key.PRIVILEGED_MODE, mode.key)
+
+    /** The versionCode of the last Shizuku host a binder was accepted from; 0 when none was (first run on a build that records it). */
+    fun getShizukuHostVersion(): Int = getInt(Key.SHIZUKU_HOST_VERSION, 0)
+
+    /** Written with `apply()` on each accepted Shizuku delivery: a lost write leaves the old value, which reads as "changed". */
+    fun setShizukuHostVersion(version: Int) = setInt(Key.SHIZUKU_HOST_VERSION, version)
 
     /**
      * Turns off every opt-in [mode] cannot honour, and reports what was turned off.
@@ -1128,7 +1438,8 @@ class AppPreferences(context: Context) {
         gatedSwitches().forEach { gated ->
             // Still impossible in this mode? Keep the record rather than dropping it — an app start in
             // Shizuku mode must be a no-op, not an amnesia.
-            if (gated.id !in marks || !gated.capability.isAvailable(mode, sdk)) return@forEach
+            // Both gates: the one that turned it off, and the one a restore needs ([GatedSwitch.restoreGate]).
+            if (gated.id !in marks || !gated.capability.isAvailable(mode, sdk) || !gated.restoreGate.isAvailable(mode, sdk)) return@forEach
             gated.set(true)
             remaining -= gated.id
             restored += gated.capability
@@ -1150,7 +1461,30 @@ class AppPreferences(context: Context) {
         val capability: ModeCapability,
         val isOn: () -> Boolean,
         val set: (Boolean) -> Unit,
+        /**
+         * What a restore also needs. The same as [capability] unless a mark can come from an older version whose gate was
+         * narrower: 2.5.1 gated the Wi-Fi auto-approve switch on Wireless debugging control, and a mark it wrote must be
+         * restored only where that holds (N2-077). Nothing writes this mark in 2.5.2 (the capability is available everywhere).
+         */
+        val restoreGate: ModeCapability = capability,
     )
+
+    /** Each mode-gated switch's restore gate — read by ModeRestoreGateTest. */
+    internal fun restoreGateCapabilities(): Map<String, ModeCapability> =
+        gatedSwitches().associate { it.id to it.restoreGate }
+
+    /** Whether [id] is marked as turned off by a mode switch (and so is restored by [restoreWhatModeCanDoAgain]). */
+    fun isModeMarked(id: String): Boolean = id in getStringSet(Key.MODE_AUTO_DISABLED)
+
+    /**
+     * Forgets the mark of [id], on the user's own tap on that switch: the user has now decided, so nothing may restore it later.
+     * Leaves every other mark. Writes nothing when there is no such mark, and never writes over an unreadable mark set.
+     */
+    fun forgetModeMark(id: String) {
+        val marks = getStringSet(Key.MODE_AUTO_DISABLED)
+        if (id !in marks) return
+        setStringSet(Key.MODE_AUTO_DISABLED, marks - id)
+    }
 
     /** Each mode-gated switch's id and the capability that gates it — read by SettingDecisionsTest. */
     internal fun gatedSwitchCapabilities(): Map<String, ModeCapability> =
@@ -1182,12 +1516,17 @@ class AppPreferences(context: Context) {
             ::isWdDisableWhenIdle, ::setWdDisableWhenIdle,
         ),
         GatedSwitch(
-            "wd_auto_approve_network", ModeCapability.WIRELESS_DEBUGGING_CONTROL,
+            "wd_auto_approve_network", ModeCapability.WIFI_NETWORK_APPROVAL,
             ::isWifiNetworkAutoApproveEnabled, ::setWifiNetworkAutoApproveEnabled,
+            restoreGate = ModeCapability.WIRELESS_DEBUGGING_CONTROL,
         ),
         GatedSwitch(
             "wd_never_turn_off", ModeCapability.WIRELESS_DEBUGGING_CONTROL,
             ::isWirelessDebuggingNeverTurnOff, ::setWirelessDebuggingNeverTurnOff,
+        ),
+        GatedSwitch(
+            "wd_during_calls", ModeCapability.WIRELESS_DEBUGGING_CONTROL,
+            ::isWirelessDebuggingDuringCalls, ::setWirelessDebuggingDuringCalls,
         ),
     )
 
@@ -1221,6 +1560,15 @@ class AppPreferences(context: Context) {
     fun setSpeakerMapOverride(key: String?) = setString(Key.SPEAKER_MAP_OVERRIDE, key)
 
     /**
+     * The same answer for app calls (G10 §6.4, #320): a Swap acts on the family of the transcript on screen, so correcting
+     * an app call never moves the carrier map, nor the other way round. Since 2.5.2 [getSpeakerMapOverride] is the carrier
+     * family's. Null means nothing has been said, and app calls stay "you on channel A".
+     */
+    fun getSpeakerMapOverrideApp(): String? = getString(Key.SPEAKER_MAP_OVERRIDE_APP, null)
+
+    fun setSpeakerMapOverrideApp(key: String?) = setString(Key.SPEAKER_MAP_OVERRIDE_APP, key)
+
+    /**
      * Whether the user has ever answered the "is this right?" offer.
      *
      * Confirming and correcting both count: either way they have looked, and the transcript stops
@@ -1229,6 +1577,13 @@ class AppPreferences(context: Context) {
     fun getSpeakerMapConfirmed(): Boolean = getBoolean(Key.SPEAKER_MAP_CONFIRMED, false)
 
     fun setSpeakerMapConfirmed(confirmed: Boolean) = setBoolean(Key.SPEAKER_MAP_CONFIRMED, confirmed)
+
+    /** Per call family (#320): [app] reads the app-call family's answer, else the carrier family's (the old key). */
+    fun getSpeakerMapConfirmed(app: Boolean): Boolean =
+        if (app) getBoolean(Key.SPEAKER_MAP_CONFIRMED_APP, false) else getSpeakerMapConfirmed()
+
+    fun setSpeakerMapConfirmed(confirmed: Boolean, app: Boolean) =
+        if (app) setBoolean(Key.SPEAKER_MAP_CONFIRMED_APP, confirmed) else setSpeakerMapConfirmed(confirmed)
 
     // -------- App lock --------
 
@@ -1269,7 +1624,11 @@ class AppPreferences(context: Context) {
     fun getRecordingState(): RecordingState = RecordingState.fromKey(getString(Key.RECORDING_STATE, DefaultsValue.RECORDING_STATE))
 
     /** Sets the master recording switch. */
-    fun setRecordingState(state: RecordingState) = setString(Key.RECORDING_STATE, state.key)
+    fun setRecordingState(state: RecordingState) {
+        setString(Key.RECORDING_STATE, state.key)
+        // N2-019 (G04-E): the locked-boot notice's one flag follows the switch (device-protected, written asynchronously).
+        com.baba.callvault.services.boot.LockedBootMirror.write(appContext, this)
+    }
 
     /** Gets the scheduled sweep hour (0-23) for Daily/Weekly modes. */
     fun getSyncTimeHour() = getInt(Key.SYNC_TIME_HOUR, DefaultsValue.SYNC_TIME_HOUR)
@@ -1307,14 +1666,18 @@ class AppPreferences(context: Context) {
      */
     fun getVoipExcludedPackages() = getStringSet(Key.VOIP_EXCLUDED_PACKAGES)
 
+    /** G03-C: the packages the user marked "Treat as a calling app" (they may start a normal-mode recording or prompt). */
+    fun getVoipUserCallApps() = getStringSet(Key.VOIP_USER_CALL_APPS)
+    fun setVoipUserCallApps(packages: Set<String>) = setStringSet(Key.VOIP_USER_CALL_APPS, packages)
+
     /** Whether the ignored-contacts lists also apply to app calls, by the caller's name or number (#51). */
     fun isVoipApplyIgnoredContactsEnabled() =
         getBoolean(Key.VOIP_APPLY_IGNORED_CONTACTS, DefaultsValue.VOIP_APPLY_IGNORED_CONTACTS)
 
-    fun setVoipApplyIgnoredContactsEnabled(enabled: Boolean) = setBoolean(Key.VOIP_APPLY_IGNORED_CONTACTS, enabled)
+    fun setVoipApplyIgnoredContactsEnabled(enabled: Boolean) { writeFilter(Key.VOIP_APPLY_IGNORED_CONTACTS.id, enabled) }
 
     /** Replaces the set of apps whose calls are not recorded. */
-    fun setVoipExcludedPackages(packages: Set<String>) = setStringSet(Key.VOIP_EXCLUDED_PACKAGES, packages)
+    fun setVoipExcludedPackages(packages: Set<String>) { writeFilter(Key.VOIP_EXCLUDED_PACKAGES.id, packages) }
 
     /** Whether the recordings folder carries a `.nomedia` file, hiding it from media apps. */
     fun isHideRecordingsEnabled() = getBoolean(Key.HIDE_RECORDINGS, DefaultsValue.HIDE_RECORDINGS)
@@ -1419,6 +1782,7 @@ class AppPreferences(context: Context) {
      * dial. Phone calls only: an app call has no answer signal to wait for. See AnswerWait.
      */
     fun isRecordFromAnswerEnabled() = getBoolean(Key.RECORD_FROM_ANSWER, DefaultsValue.RECORD_FROM_ANSWER)
+    fun isCallWatchEnabled() = getBoolean(Key.CALL_WATCH_ENABLED, true); fun setCallWatchEnabled(on: Boolean) = setBoolean(Key.CALL_WATCH_ENABLED, on)
 
     fun setRecordFromAnswerEnabled(enabled: Boolean) = setBoolean(Key.RECORD_FROM_ANSWER, enabled)
 
@@ -1463,35 +1827,35 @@ class AppPreferences(context: Context) {
     fun getIgnoreContactsModeIncoming() = IgnoreContactsMode.fromKey(getString(Key.IGNORE_CONTACTS_MODE_INCOMING, DefaultsValue.IGNORE_CONTACTS_MODE_INCOMING.key))
     
     /** Sets the contacts mode defining which incoming calls are ignored. */
-    fun setIgnoreContactsModeIncoming(mode: IgnoreContactsMode) = setString(Key.IGNORE_CONTACTS_MODE_INCOMING, mode.key)
+    fun setIgnoreContactsModeIncoming(mode: IgnoreContactsMode) { writeFilter(Key.IGNORE_CONTACTS_MODE_INCOMING.id, mode.key) }
 
     /** Gets the contacts mode defining which outgoing calls are ignored. */
     fun getIgnoreContactsModeOutgoing() = IgnoreContactsMode.fromKey(getString(Key.IGNORE_CONTACTS_MODE_OUTGOING, DefaultsValue.IGNORE_CONTACTS_MODE_OUTGOING.key))
     
     /** Sets the contacts mode defining which outgoing calls are ignored. */
-    fun setIgnoreContactsModeOutgoing(mode: IgnoreContactsMode) = setString(Key.IGNORE_CONTACTS_MODE_OUTGOING, mode.key)
+    fun setIgnoreContactsModeOutgoing(mode: IgnoreContactsMode) { writeFilter(Key.IGNORE_CONTACTS_MODE_OUTGOING.id, mode.key) }
 
     /** Gets the set of specific contact numbers to ignore for incoming calls. */
     fun getIgnoredContactsIncoming() = getStringSet(Key.IGNORED_CONTACTS_INCOMING, DefaultsValue.IGNORED_CONTACTS_INCOMING)
     
     /** Sets the set of specific contact numbers to ignore for incoming calls. */
-    fun setIgnoredContactsIncoming(numbers: Set<String>) = setStringSet(Key.IGNORED_CONTACTS_INCOMING, numbers)
+    fun setIgnoredContactsIncoming(numbers: Set<String>) { writeFilter(Key.IGNORED_CONTACTS_INCOMING.id, numbers) }
 
     /** Gets the set of specific contact numbers to ignore for outgoing calls. */
     fun getIgnoredContactsOutgoing() = getStringSet(Key.IGNORED_CONTACTS_OUTGOING, DefaultsValue.IGNORED_CONTACTS_OUTGOING)
     
     /** Sets the set of specific contact numbers to ignore for outgoing calls. */
-    fun setIgnoredContactsOutgoing(numbers: Set<String>) = setStringSet(Key.IGNORED_CONTACTS_OUTGOING, numbers)
+    fun setIgnoredContactsOutgoing(numbers: Set<String>) { writeFilter(Key.IGNORED_CONTACTS_OUTGOING.id, numbers) }
 
     /** Numbers recorded automatically on incoming calls when the mode is [IgnoreContactsMode.ONLY_SELECTED]. */
     fun getRecordOnlyContactsIncoming() = getStringSet(Key.RECORD_ONLY_CONTACTS_INCOMING, DefaultsValue.RECORD_ONLY_CONTACTS_INCOMING)
 
-    fun setRecordOnlyContactsIncoming(numbers: Set<String>) = setStringSet(Key.RECORD_ONLY_CONTACTS_INCOMING, numbers)
+    fun setRecordOnlyContactsIncoming(numbers: Set<String>) { writeFilter(Key.RECORD_ONLY_CONTACTS_INCOMING.id, numbers) }
 
     /** Numbers recorded automatically on outgoing calls when the mode is [IgnoreContactsMode.ONLY_SELECTED]. */
     fun getRecordOnlyContactsOutgoing() = getStringSet(Key.RECORD_ONLY_CONTACTS_OUTGOING, DefaultsValue.RECORD_ONLY_CONTACTS_OUTGOING)
 
-    fun setRecordOnlyContactsOutgoing(numbers: Set<String>) = setStringSet(Key.RECORD_ONLY_CONTACTS_OUTGOING, numbers)
+    fun setRecordOnlyContactsOutgoing(numbers: Set<String>) { writeFilter(Key.RECORD_ONLY_CONTACTS_OUTGOING.id, numbers) }
 
     // -------- Debug --------
 
@@ -1516,42 +1880,88 @@ class AppPreferences(context: Context) {
     fun isLoggingEnabled() = getBoolean(Key.LOGGING_ENABLED, DefaultsValue.LOGGING_ENABLED)
 
     /**
-     * Whether the Wireless debugging switch that is currently on was turned on by CallVault.
+     * Whether the Wireless debugging switch that is currently on was turned on by CallVault: the owner of the current ON in the
+     * [com.baba.callvault.integrations.adb.WdLedger] (BabApps #434). Kept here so the many readers do not change.
      *
-     * Persisted rather than held in memory because the answer has to survive the app being killed:
-     * without it, the first ADB operation after a restart would treat a switch the user flipped as
-     * ours and turn it off — which is the whole of #30.
+     * The ledger is durable because the answer has to survive the app being killed: without it, the first ADB operation
+     * after a restart would treat a switch the user flipped as ours and turn it off, which is the whole of #30.
      */
-    fun wasWirelessDebuggingEnabledByUs() = getBoolean(Key.WD_ENABLED_BY_US, false)
+    fun wasWirelessDebuggingEnabledByUs() = ledger().weOwnCurrentOn
 
-    /** Records who turned Wireless debugging on. See [wasWirelessDebuggingEnabledByUs]. */
-    fun setWirelessDebuggingEnabledByUs(byUs: Boolean) = setBoolean(Key.WD_ENABLED_BY_US, byUs)
+    /** Records who turned Wireless debugging on. True: ours. False: if it was ours it is nobody's now; anyone else's ownership is left as it is. */
+    fun setWirelessDebuggingEnabledByUs(byUs: Boolean) {
+        val l = ledger()
+        if (byUs) l.setOnOwner(com.baba.callvault.integrations.adb.WdActor.OURS)
+        else l.setOnOwnerIf(com.baba.callvault.integrations.adb.WdActor.OURS, null) // one atomic step: never a check, then a write over someone else's answer
+    }
 
     /**
-     * Whether the user switched Wireless debugging off themselves — not Android (Wi-Fi dropped, or a refused
-     * write) and not us. See [com.baba.callvault.integrations.adb.WirelessDebuggingOffCause]. While true, and
-     * unless [isWirelessDebuggingEnforced], CallVault does not switch it back on by itself.
+     * Whether CallVault must not switch Wireless debugging on by itself: the user wants it off, or it was switched off and nothing says
+     * who did it, so the user is being asked ([com.baba.callvault.integrations.adb.UserWdWish.ASKING]). Unless [isWirelessDebuggingEnforced],
+     * CallVault does not switch it back on while this is true. The name is the old one; the answer comes from the ledger.
      */
-    fun wasWirelessDebuggingTurnedOffByUser() = getBoolean(Key.WD_TURNED_OFF_BY_USER, false)
+    fun wasWirelessDebuggingTurnedOffByUser() = ledger().wish.let {
+        it == com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF || it == com.baba.callvault.integrations.adb.UserWdWish.ASKING
+    }
 
-    fun setWirelessDebuggingTurnedOffByUser(byUser: Boolean) = setBoolean(Key.WD_TURNED_OFF_BY_USER, byUser)
+    /** True: the user wants it off. False: nobody is holding it off any more (a wish to have it on is left as it is). */
+    fun setWirelessDebuggingTurnedOffByUser(byUser: Boolean) {
+        val l = ledger()
+        if (byUser) l.setWish(com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF, SafeLine.of(WdLines.WHY_USER_OFF))
+        else {
+            // Each is one atomic step: a wish to have it on, set meanwhile, is never overwritten.
+            l.setWishIf(com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF, com.baba.callvault.integrations.adb.UserWdWish.NONE, SafeLine.of(WdLines.WHY_CLEARED))
+            l.setWishIf(com.baba.callvault.integrations.adb.UserWdWish.ASKING, com.baba.callvault.integrations.adb.UserWdWish.NONE, SafeLine.of(WdLines.WHY_CLEARED))
+        }
+    }
 
-    /**
-     * The opt-in "keep Wireless debugging on for recording" setting. Off by default (decided 2026-09-14): a
-     * switch the user turned off stays off, and the notification says recording is paused.
-     */
+    private fun ledger() = com.baba.callvault.integrations.adb.WdLedger.of(appContext)
+
+    /** "Keep Wireless debugging on for recording": off by default (2026-09-14); a switch the user turned off stays off. */
     fun isWirelessDebuggingEnforced() = getBoolean(Key.WD_ENFORCED, false)
 
     fun setWirelessDebuggingEnforced(enforced: Boolean) = setBoolean(Key.WD_ENFORCED, enforced)
 
-    /**
-     * The opt-in "approve new Wi-Fi networks for Wireless debugging" setting. Off by default (2026-10-21): the
-     * prompt is Android's guard against opening the debugging port on a network the owner did not choose.
-     * See [com.baba.callvault.integrations.adb.NetworkApprovalPolicy].
-     */
-    fun isWifiNetworkAutoApproveEnabled() = getBoolean(Key.WD_AUTO_APPROVE_NETWORK, false)
+    /** "Trust each Wi-Fi you join". BabApps #554: tri-state; unset follows [NetworkApprovalPolicy.effective] (on in standalone with offline recording). */
+    fun isWifiNetworkAutoApproveEnabled() = com.baba.callvault.integrations.adb.NetworkApprovalPolicy.effective(
+        wifiTrustExplicit(), getPrivilegedMode() == PrivilegedMode.STANDALONE, isOfflineRecordingEnabled(),
+    )
+
+    /** The stored choice: null while the user never chose (no migration write, 2.5.1's explicit values kept). */
+    fun wifiTrustExplicit(): Boolean? = if (prefs.contains(Key.WD_AUTO_APPROVE_NETWORK.id)) getBoolean(Key.WD_AUTO_APPROVE_NETWORK, false) else null
 
     fun setWifiNetworkAutoApproveEnabled(enabled: Boolean) = setBoolean(Key.WD_AUTO_APPROVE_NETWORK, enabled)
+
+    /**
+     * Access points the Shizuku-mode approval has added to Android's trusted list (review N15) within the last
+     * [APPROVED_ACCESS_POINT_TTL_MS], as salted one-way keys (`server.BssidPrivacy.key`), never addresses. Internal
+     * state, not a setting; never exported. [nowMs] is wall-clock time.
+     */
+    fun getApprovedAccessPointKeys(nowMs: Long): Set<String> =
+        approvedAccessPoints().filterValues { nowMs - it in 0 until APPROVED_ACCESS_POINT_TTL_MS }.keys
+
+    /** Records [key] as approved at [nowMs]; drops expired ones, and the oldest past [MAX_APPROVED_ACCESS_POINTS]. */
+    fun addApprovedAccessPointKey(key: String, nowMs: Long) {
+        if (key.isBlank()) return
+        val live = approvedAccessPoints().filterValues { nowMs - it in 0 until APPROVED_ACCESS_POINT_TTL_MS } + (key to nowMs)
+        val kept = live.entries.sortedByDescending { it.value }.take(MAX_APPROVED_ACCESS_POINTS)
+        setStringSet(Key.WD_APPROVED_AP_KEYS, kept.map { "${it.key}$APPROVED_AT_SEPARATOR${it.value}" }.toSet())
+    }
+
+    private fun approvedAccessPoints(): Map<String, Long> = getStringSet(Key.WD_APPROVED_AP_KEYS).mapNotNull { entry ->
+        val key = entry.substringBefore(APPROVED_AT_SEPARATOR)
+        val at = entry.substringAfter(APPROVED_AT_SEPARATOR, "").toLongOrNull() ?: return@mapNotNull null
+        key to at
+    }.toMap()
+
+    /** Per-install salt for the access-point keys above. Created on first use; never leaves the phone but to the recorder. */
+    fun getAccessPointKeySalt(): String {
+        getString(Key.WD_AP_KEY_SALT)?.takeIf { it.isNotBlank() }?.let { return it }
+        val bytes = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+        val salt = bytes.joinToString("") { "%02x".format(it) }
+        setString(Key.WD_AP_KEY_SALT, salt)
+        return salt
+    }
 
     /**
      * The opt-in "Never turn Wireless debugging off" setting (#30 follow-up). Off by default: CallVault then
@@ -1562,6 +1972,11 @@ class AppPreferences(context: Context) {
     fun isWirelessDebuggingNeverTurnOff() = getBoolean(Key.WD_NEVER_TURN_OFF, false)
 
     fun setWirelessDebuggingNeverTurnOff(enabled: Boolean) = setBoolean(Key.WD_NEVER_TURN_OFF, enabled)
+
+    /** BabApps #124: Wireless debugging only during calls (opt-in, built-in mode only); off for everyone who never chooses it. */
+    fun isWirelessDebuggingDuringCalls() = getBoolean(Key.WD_DURING_CALLS, false)
+
+    fun setWirelessDebuggingDuringCalls(enabled: Boolean) = setBoolean(Key.WD_DURING_CALLS, enabled)
 
     /** Sets whether logging features are enabled. */
     fun setLoggingEnabled(enabled: Boolean) = setBoolean(Key.LOGGING_ENABLED, enabled)
@@ -1580,6 +1995,9 @@ class AppPreferences(context: Context) {
      * Losing it (uninstall/clear-data) only means new tokens differ from old ones. That is fine: it
      * wipes the log those tokens appeared in at the same time.
      */
+    /** The stored log salt, or null when none exists yet. Never creates one (see [AppLogger.logSaltOf]). */
+    fun peekLogPseudonymSalt(): String? = getString(Key.LOG_PSEUDONYM_SALT)?.takeIf { it.isNotBlank() }
+
     fun getLogPseudonymSalt(): String {
         getString(Key.LOG_PSEUDONYM_SALT)?.takeIf { it.isNotBlank() }?.let { return it }
         val bytes = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
@@ -1595,23 +2013,17 @@ class AppPreferences(context: Context) {
     fun setDebugEnabled(enabled: Boolean) = setBoolean(Key.DEBUG_ENABLED, enabled)
 
     /**
-     * Debug-only test switch (Settings → Debug, shown while log recording is on): skip mDNS and the last good
-     * port, so the next Wireless-debugging connect has to find its port with the loopback search (#65). Lets
-     * the search be checked on a phone whose mDNS works. Not exported; off by default.
+     * Drops the stored values of two maintainer test switches that no longer exist (BabApps item 126):
+     * "skip mDNS when connecting" (#65) and "force Wi-Fi-call capture route" (#45). Nothing reads them any
+     * more; clearing them keeps a phone that had one on from carrying a dead value, and a revert of the
+     * removal starts from off. The key names stay in [Key] for that revert. Safe to call on every start.
      */
-    fun isDebugSkipMdnsConnect() = getBoolean(Key.DEBUG_SKIP_MDNS_CONNECT, false)
-
-    fun setDebugSkipMdnsConnect(enabled: Boolean) = setBoolean(Key.DEBUG_SKIP_MDNS_CONNECT, enabled)
-
-    /**
-     * Debug-only test switch (Settings → Debug, shown while log recording is on): every carrier call
-     * switches to the app-call capture mid-call, as a Wi-Fi call would (#45), so the switch can be
-     * exercised on a phone without Wi-Fi calling. Honoured only while logging is on. Not exported; off
-     * by default.
-     */
-    fun isDebugForceWifiRoute() = getBoolean(Key.DEBUG_FORCE_WIFI_ROUTE, false)
-
-    fun setDebugForceWifiRoute(enabled: Boolean) = setBoolean(Key.DEBUG_FORCE_WIFI_ROUTE, enabled)
+    fun clearRetiredTestSwitches() {
+        prefs.edit {
+            remove(Key.DEBUG_SKIP_MDNS_CONNECT.id)
+            remove(Key.DEBUG_FORCE_WIFI_ROUTE.id)
+        }
+    }
 
     /** Gets the caller number override used for debugging. */
     fun getDebugCallerNumber() = getString(Key.DEBUG_CALLER_NUMBER, DefaultsValue.DEBUG_CALLER_NUMBER) ?: DefaultsValue.DEBUG_CALLER_NUMBER
@@ -1718,6 +2130,30 @@ class AppPreferences(context: Context) {
     /** Remembers the section of Home the user is in, so the next visit can reopen it. */
     fun setLastHomeSection(section: HomeSection) = setString(Key.LAST_HOME_SECTION, section.key)
 
+    /**
+     * The section the user chose as the page the app opens on (BabApps item 133), as a raw key.
+     * Unset means the hub. Raw for the same reason as [getLastHomeSectionKey]: an imported or older
+     * value may name nothing real, and [HomeSection.opening] turns that into the hub.
+     */
+    fun getStartPageKey(): String = getString(Key.START_PAGE) ?: HomeSection.Hub.key
+
+    /** The mirrored app-language tag, or null to follow the phone ([Key.APP_LANGUAGE_TAG]). */
+    fun getAppLanguageTag(): String? = getString(Key.APP_LANGUAGE_TAG)?.takeIf { it.isNotEmpty() }
+
+    /** Mirrors the chosen app language; an empty tag clears it ("follow system"). */
+    fun setAppLanguageTag(tag: String) =
+        if (tag.isEmpty()) prefs.edit().remove(Key.APP_LANGUAGE_TAG.id).apply() else setString(Key.APP_LANGUAGE_TAG, tag)
+
+    /** The remembered Home app filter ([com.baba.callvault.data.recordings.CallOrigin.key]), or null for every origin. */
+    fun getHomeAppFilter(): String? = getString(Key.HOME_APP_FILTER)?.takeIf { it.isNotEmpty() }
+
+    /** Remembers the Home app filter; null clears it. */
+    fun setHomeAppFilter(key: String?) =
+        if (key == null) prefs.edit().remove(Key.HOME_APP_FILTER.id).apply() else setString(Key.HOME_APP_FILTER, key)
+
+    /** Sets the page the app opens on. */
+    fun setStartPage(section: HomeSection) = setString(Key.START_PAGE, section.key)
+
     /** Checks if toast notifications are enabled. */
     fun isShowToastsEnabled() = getBoolean(Key.SHOW_TOASTS, DefaultsValue.SHOW_TOASTS)
 
@@ -1755,43 +2191,92 @@ class AppPreferences(context: Context) {
     }
 
     /**
-     * Applies settings from a JSON string produced by [exportToJson]. Only [EXPORTABLE_KEYS] are applied;
-     * any other key in the file is ignored, so a tampered or old file can never set device-specific state.
+     * Applies every acceptable setting of a JSON string produced by [exportToJson] (G09-A: through [SettingsImportPlan], so each
+     * value is checked against [SettingsSchema] before anything is written). Only [EXPORTABLE_KEYS] are applied; any other key
+     * is ignored, so a tampered or old file can never set device-specific state. The Settings screen asks about the settings
+     * that delete more first and calls [SettingsImportPlan.applyPinned] itself; this is the "import everything" path.
      *
      * @return the number of settings applied, or -1 if the JSON could not be parsed.
      */
-    fun importFromJson(json: String): Int {
-        val settings = runCatching {
-            val root = JSONObject(json)
-            root.optJSONObject("settings") ?: root
-        }.getOrElse {
-            AppLogger.w(EXPORT_TAG, "Could not parse settings import: ${it.message}")
-            return -1
+    fun importFromJson(json: String): Int =
+        when (val outcome = SettingsImportPlan.applyPinned(this, SettingsImportPlan.build(json, currentSettings()), emptySet())) {
+            is SettingsImportPlan.Outcome.Applied -> outcome.count
+            SettingsImportPlan.Outcome.Unreadable -> -1
+            else -> 0
         }
-        val editor = prefs.edit()
-        var applied = 0
-        for (key in settings.keys()) {
-            if (key !in EXPORTABLE_KEYS) continue
-            val entry = settings.optJSONObject(key) ?: continue
-            val ok = runCatching {
-                when (entry.optString("type")) {
-                    "bool" -> editor.putBoolean(key, entry.getBoolean("value"))
-                    "int" -> editor.putInt(key, entry.getInt("value"))
-                    "long" -> editor.putLong(key, entry.getLong("value"))
-                    "string" -> editor.putString(key, entry.getString("value"))
-                    "set" -> {
-                        val arr = entry.getJSONArray("value")
-                        editor.putStringSet(key, (0 until arr.length()).map { arr.getString(it) }.toSet())
-                    }
-                    else -> return@runCatching false
-                }
-                true
-            }.getOrDefault(false)
-            if (ok) applied++
-        }
-        editor.apply()
-        AppLogger.i(EXPORT_TAG, "Imported $applied setting(s).")
-        return applied
+
+    /** The exportable settings as stored now, in the stored type. A snapshot: it does not follow later writes. */
+    fun currentSettings(): Map<String, Any?> = prefs.all.filterKeys { it in EXPORTABLE_KEYS }
+
+    /**
+     * Writes [values] (already checked by [SettingsSchema]) in ONE edit, so either all of them land or none does.
+     * @return false when the write threw; nothing was written then.
+     */
+    fun applySettings(values: Map<String, Any>): Boolean = runCatching {
+        for (key in values.keys) require(key in EXPORTABLE_KEYS) { "not an exported setting" }
+        commitWithFreeze(values)
+    }.isSuccess
+
+    /** The preferences as stored now (every key, stored type). A snapshot: it does not follow later writes. */
+    fun rawValues(): Map<String, Any?> = prefs.all
+
+    /** A filter setter: the filter value and the freeze window go in ONE commit (design 3.5), so either both land or neither. */
+    private fun writeFilter(key: String, value: Any) = commitWithFreeze(mapOf(key to value))
+
+    /** W1: writes [value] under [key] only while the stored value is still [expected] (the caller re-read it on the writing thread). */
+    fun writeBackIfUnchanged(key: String, expected: Any?, value: Any): Boolean {
+        if (prefs.all[key] != expected) return false
+        return applySettings(mapOf(key to value))
     }
+
+    /** Opens the freeze window for filters that were already unreadable when this version was installed (design 3.5). */
+    fun openFreezeWindowAtUpdate(units: Set<String>) {
+        writeFreezeWindow(mapOf(DistributionFreeze.SINCE to lastUpdateMs(), DistributionFreeze.UNITS to units.sorted().joinToString(",")))
+    }
+
+    /**
+     * The card's answer for the freeze window: [values] (a filter written known, or nothing) and the judged window go in ONE
+     * commit, so either both land or neither does. A window never written is opened at the update time (never "ended, no review").
+     */
+    fun answerFreezeWindow(values: Map<String, Any>): Boolean = runCatching {
+        val before = prefs.all
+        val window = LinkedHashMap(DistributionFreeze.reviewedWindow(System.currentTimeMillis()))
+        if (before[DistributionFreeze.SINCE] !is Long) window[DistributionFreeze.SINCE] = lastUpdateMs()
+        commitWithFreeze(values, window)
+    }.isSuccess
+
+    /** "Keep safe value": the key goes, so the reader's own default reads (an exported key only). */
+    fun removeSetting(key: String): Boolean = runCatching {
+        require(key in EXPORTABLE_KEYS) { "not an exported setting" }
+        prefs.edit().remove(key).apply()
+    }.isSuccess
+
+    /** Writes the freeze window keys alone, in one commit (the card's answer, the lift's clear, the per-start opening). */
+    fun writeFreezeWindow(window: Map<String, Any?>) = commitWithFreeze(emptyMap(), window)
+
+    private fun commitWithFreeze(values: Map<String, Any>, extraWindow: Map<String, Any?> = emptyMap()) {
+        val before = prefs.all
+        val window = if (extraWindow.isNotEmpty()) extraWindow
+        else DistributionFreeze.windowAfter(before, values, System.currentTimeMillis(), lastUpdateMs())
+        val editor = prefs.edit()
+        for ((key, value) in values) putTyped(editor, key, value)
+        for ((key, value) in window) if (value == null) editor.remove(key) else putTyped(editor, key, value)
+        editor.apply()
+    }
+
+    private fun putTyped(editor: android.content.SharedPreferences.Editor, key: String, value: Any) {
+        when (value) {
+            is Boolean -> editor.putBoolean(key, value)
+            is Int -> editor.putInt(key, value)
+            is Long -> editor.putLong(key, value)
+            is String -> editor.putString(key, value)
+            is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+            else -> error("unsupported type")
+        }
+    }
+
+    private fun lastUpdateMs(): Long = runCatching {
+        appContext.packageManager.getPackageInfo(appContext.packageName, 0).lastUpdateTime
+    }.getOrDefault(System.currentTimeMillis())
 
 }

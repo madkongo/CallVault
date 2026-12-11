@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
+    <string name="wifi_call_not_recorded">Не удалось записать этот звонок по Wi-Fi: не пришла ни одна из сторон. Сохраняется только то, что было записано, если что-то было.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">Записывать звонки по Wi-Fi с обеих сторон</string>
+    <string name="settings_wifi_both_sides_description">Позволяет CallVault получить вторую сторону звонков по Wi-Fi. Вне записываемых вами звонков ничего не записывается. Если выключено, звонок по Wi-Fi, в котором нет второй стороны, сохраняется только с вашей стороны.</string>
+    <string name="wifi_call_one_sided_setting_off">Этот звонок по Wi-Fi сохранён только с вашей стороны: вторая сторона не пришла, а параметр «Записывать звонки по Wi-Fi с обеих сторон» выключен в настройках.</string>
+</resources>

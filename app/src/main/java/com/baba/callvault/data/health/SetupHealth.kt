@@ -15,10 +15,25 @@ sealed interface SetupHealth {
 
     data class Verified(val atMillis: Long) : SetupHealth
 
+    /** Calls are recorded and finished, but this phone's recording method cannot be checked automatically yet (BabApps #432). */
+    data class RecordedUnchecked(
+        val atMillis: Long,
+        val phoneLevel: Boolean = false,
+        /** The takeover gap this call's file holds, in whole seconds (0 none), and whether the audio after it was never checked (G02-D2, r3 H3). */
+        val gapSeconds: Int = 0,
+        val gapUnchecked: Boolean = false,
+    ) : SetupHealth
+
     /** It worked, but the setup has changed since; the next call will confirm it still does. */
     data object StaleAfterChange : SetupHealth
 
-    data class LastCallFailed(val atMillis: Long, val reason: FailureReason) : SetupHealth
+    data class LastCallFailed(
+        val atMillis: Long,
+        val reason: FailureReason,
+        val callAtMillis: Long? = null,
+        /** For the cut-off reasons: how much audio the saved part holds, in ms; 0 when unknown (BabApps item 104). */
+        val savedMillis: Long = 0L,
+    ) : SetupHealth
 
     /** A call happened that CallVault never saw at all. */
     data class CallNotRecorded(val atMillis: Long, val label: String?) : SetupHealth
@@ -48,6 +63,9 @@ val SetupHealth.isProblem: Boolean
         this is SetupHealth.CallMissedNotReady
 
 object SetupHealthDeriver {
+
+    /** This many recorded calls in a row that could not be measured at all make the card about the phone, not the last call. */
+    const val PHONE_LEVEL_STREAK = 3
 
     /**
      * First match wins, most urgent first: a call that vanished entirely (whether unexplained or
@@ -79,8 +97,18 @@ object SetupHealthDeriver {
 
         val reason = facts.lastFailureReason
         if (reason != null && facts.lastFailureAt > facts.lastVerifiedAt) {
-            return SetupHealth.LastCallFailed(facts.lastFailureAt, reason)
+            return SetupHealth.LastCallFailed(
+                facts.lastFailureAt,
+                reason,
+                facts.lastFailureCallAt.takeIf { it > 0L },
+                facts.lastFailureSavedMillis,
+            )
         }
+        // A finished call that could not be measured is recorded: say so truthfully, until a call that CAN be measured verifies it.
+        if (facts.lastRecordedAt > facts.lastVerifiedAt) return SetupHealth.RecordedUnchecked(
+            facts.lastRecordedAt, phoneLevel = facts.unmeasuredStreak >= PHONE_LEVEL_STREAK,
+            gapSeconds = facts.lastRecordedGapSeconds, gapUnchecked = facts.lastRecordedGapUnchecked,
+        )
         if (facts.lastVerifiedAt <= 0L) return SetupHealth.Unverified
         if (facts.verifiedFingerprint != currentFingerprint) return SetupHealth.StaleAfterChange
         return SetupHealth.Verified(facts.lastVerifiedAt)

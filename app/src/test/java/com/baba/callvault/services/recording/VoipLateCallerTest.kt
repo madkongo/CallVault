@@ -90,25 +90,20 @@ class VoipLateCallerTest {
         assertEquals(listOf(3_000L, 8_000L, 20_000L), VoipLateCaller.RETRY_DELAYS_MS)
     }
 
-    private val off = setOf("com.whatsapp")
-
+    // G03-A (BabApps #450, M5): the label the identity job settled on is the file's app at publish. A later CONFIRMED
+    // app replaces the start's capture-owner label; the old fill-only rule kept a wrong start label for good.
     @Test
-    fun `an app the user records is named straight away, with no second lookup`() {
-        assertEquals(VoipLateCaller.LateAppVerdict.RECORD, VoipLateCaller.verdict("org.telegram.messenger", null, off))
+    fun `the publish label replaces the start label`() {
+        assertEquals("s_voip-Telegram_Bob.ogg", VoipLateCaller.finalName("s_voip-Devyce.ogg", "Telegram", "Bob", null))
     }
 
     @Test
-    fun `a switched-off app named by both lookups is discarded`() {
-        assertEquals(VoipLateCaller.LateAppVerdict.DISCARD, VoipLateCaller.verdict("com.whatsapp", "com.whatsapp", off))
+    fun `a label fills a name that has no app`() {
+        assertEquals("s_voip-Devyce.ogg", VoipLateCaller.finalName("s_voip.ogg", "Devyce", null, null))
     }
 
     @Test
-    fun `a switched-off app that the second lookup does not name keeps recording`() {
-        assertEquals(VoipLateCaller.LateAppVerdict.UNSURE, VoipLateCaller.verdict("com.whatsapp", "org.telegram.messenger", off))
-    }
-
-    @Test
-    fun `a switched-off app that the second lookup cannot find keeps recording`() {
-        assertEquals(VoipLateCaller.LateAppVerdict.UNSURE, VoipLateCaller.verdict("com.whatsapp", null, off))
+    fun `no label keeps the start name as it is`() {
+        assertEquals("s_out_voip-Devyce_Bob.ogg", VoipLateCaller.finalName("s_voip-Devyce.ogg", null, "Bob", "out"))
     }
 }

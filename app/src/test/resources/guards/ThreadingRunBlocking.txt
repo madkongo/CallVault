@@ -1,0 +1,9 @@
+# New runBlocking (blocks its thread; see threading-policy.md).
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+CallVaultApplication.kt 1 # 1 runBlocking (blocks its thread) carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+services/recording/AudioRecordingEngine.kt 1 # 1 runBlocking (blocks its thread) carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+services/recording/VoipRecordingCoordinator.kt 1 # 1 runBlocking (blocks its thread) carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+services/recording/aftercall/AfterCallDecision.kt 1 # 1 runBlocking (blocks its thread) carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+services/recording/callwatch/CallWatchAdoption.kt 1 # BootUnlockJudge.judge is suspend; adoption runs only on its own background thread (cv-callwatch-arm/-adopt/-switch), never on the main thread
+data/trash/TrashFreeSpace.kt 1 # #539 A: RecordingDeleter's stillWanted is a plain () -> Boolean asked under its lock on Dispatchers.IO (+NonCancellable); a one-row Room read, never on the main thread
+services/recording/aftercall/AfterCallDecisionReceiver.kt 1 # #539 B U8: the Undo restore runs on the receiver's own cv-after-call thread under goAsync, never the main thread; applyAction stays synchronous for its callers

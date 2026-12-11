@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-d2), needs a native-speaker check -->
+    <string name="home_status_handover_wifi_title">Połącz się z Wi-Fi, aby wznowić nagrywanie</string>
+    <string name="home_status_handover_wifi_suggestion">CallVault został zaktualizowany, ale bez Wi-Fi nie mógł ponownie uruchomić rejestratora. Rozmowy nie są nagrywane, dopóki nie połączysz się z Wi-Fi.</string>
+</resources>

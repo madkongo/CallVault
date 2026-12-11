@@ -8,16 +8,22 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.ChannelMap
 import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.transcripts.db.CallSummaryEntry
 import com.baba.callvault.data.transcripts.db.SpeakerTurnsEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
 import com.baba.callvault.data.transcripts.db.TranscriptState
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -25,10 +31,13 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 /**
  * The orchestration around whisper: state transitions, checkpointing, and what happens when one
@@ -42,11 +51,14 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35]) // Robolectric 4.14 max; project targets SDK 36
 class TranscriptionRunnerTest {
 
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Before
     fun clearCatalog() = runBlocking {
-        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName) }
+        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
     }
 
     @Test
@@ -169,6 +181,8 @@ class TranscriptionRunnerTest {
         // with no transcript row is exactly what the queue considers pending.
         catalogued("stopped.ogg")
         val runner = TranscriptionRunner(context) { _, _, _, _, _, _, _ ->
+            // A Stop button writes UserStop on the run's token before it cancels the work (G10 §2.5).
+            RunToken.required().interrupt(Interrupt.UserStop)
             throw kotlinx.coroutines.CancellationException("stopped")
         }
 
@@ -210,8 +224,8 @@ class TranscriptionRunnerTest {
             shouldStop = { stopping }
         )
 
-        // Assert
-        assertNull("a stopped recording must not be left marked failed", transcript("interrupted.ogg"))
+        // Assert: a WorkManager stop is a system stop (G10 H5): the row waits QUEUED, resumable, never FAILED.
+        assertEquals("a stopped recording must not be left marked failed", TranscriptState.QUEUED, transcript("interrupted.ogg")!!.transcript.state)
         assertTrue(
             "a stopped recording must be offered again",
             TranscriptionQueue.pending(context).contains("interrupted.ogg")
@@ -227,8 +241,7 @@ class TranscriptionRunnerTest {
         catalogued("aborted.ogg")
         val runner = TranscriptionRunner(
             context,
-            transcriber = { _, _, _, _, _, _, _ -> listOf(TranscriptSegment(0, 1000, "only the first bit")) },
-            wasAborted = { true }
+            transcriber = { _, _, _, _, _, _, _ -> RunToken.required().interrupt(Interrupt.UserStop); listOf(TranscriptSegment(0, 1000, "only the first bit")) },
         )
 
         // Act
@@ -250,8 +263,7 @@ class TranscriptionRunnerTest {
         catalogued("raced.ogg")
         val runner = TranscriptionRunner(
             context,
-            transcriber = { _, _, _, _, _, _, _ -> error("decode stopped") },
-            wasAborted = { true }
+            transcriber = { _, _, _, _, _, _, _ -> RunToken.required().interrupt(Interrupt.UserStop); error("decode stopped") },
         )
 
         // Act — note shouldStop stays false throughout, as it does in the real race.
@@ -411,6 +423,66 @@ class TranscriptionRunnerTest {
     }
 
     @Test
+    fun a_transcript_that_is_one_word_repeated_is_retried_and_a_real_retry_is_stored() = runBlocking {
+        // BabApps item 139: a Hindi call under an English pin came back as "foreign" in every segment.
+        catalogued("looped.ogg")
+        val asked = mutableListOf<DecodeSettings>()
+        val runner = TranscriptionRunner(
+            context,
+            audioDurationMs = { 60_000L },
+            transcriber = { _, _, _, _, _, _, settings ->
+                asked += settings
+                if (settings == DecodeSettings.DEFAULT) listOf(TranscriptSegment(0, 1000, "foreign foreign foreign foreign foreign foreign foreign foreign"))
+                else listOf(TranscriptSegment(0, 1000, "Hello, this is a real sentence."))
+            }
+        )
+
+        runner.runBatch(MODEL_ID, MODEL_PATH, "en", listOf("looped.ogg"))
+
+        assertEquals(TranscriptState.DONE, transcript("looped.ogg")!!.transcript.state)
+        assertEquals(listOf("Hello, this is a real sentence."), transcript("looped.ogg")!!.segments.map { it.text })
+        assertEquals(listOf(DecodeSettings.DEFAULT, WrongScriptRetry.FALLBACKS.first()), asked)
+    }
+
+    @Test
+    fun a_transcript_that_stays_junk_is_not_saved_and_the_run_says_why() = runBlocking {
+        catalogued("foreign.ogg")
+        val told = mutableListOf<TranscriptNotice.Outcome>()
+        var peakAsked = 0
+        val runner = TranscriptionRunner(
+            context,
+            audioDurationMs = { 60_000L },
+            peakLevel = { peakAsked++; 0.0123 },
+            onFinished = { _, outcome -> told += outcome },
+            transcriber = { _, _, _, _, _, _, _ ->
+                listOf(
+                    TranscriptSegment(0, 1000, "foreign foreign foreign foreign foreign foreign foreign"),
+                    TranscriptSegment(29_000, 30_000, "foreign foreign foreign foreign foreign foreign foreign"),
+                )
+            }
+        )
+
+        val finished = runner.runOne(MODEL_ID, MODEL_PATH, "en", "foreign.ogg")
+
+        assertEquals(false, finished)
+        val stored = transcript("foreign.ogg")!!
+        assertEquals(TranscriptState.FAILED, stored.transcript.state)
+        assertTrue("no junk segments may be stored", stored.segments.isEmpty())
+        assertEquals(listOf(TranscriptNotice.Outcome.FailedNoSpeech), told)
+        assertEquals("the peak is read once, for the log line", 1, peakAsked)
+    }
+
+    @Test
+    fun a_short_real_reply_is_never_taken_for_junk() = runBlocking {
+        catalogued("short.ogg")
+        val runner = runnerReturning(listOf(TranscriptSegment(0, 1000, "Yes yes, bye")))
+
+        runner.runBatch(MODEL_ID, MODEL_PATH, "en", listOf("short.ogg"))
+
+        assertEquals(TranscriptState.DONE, transcript("short.ogg")!!.transcript.state)
+    }
+
+    @Test
     fun a_recording_of_unknown_length_in_the_wrong_alphabet_is_not_decoded_again() = runBlocking {
         // The retry is bounded by length; with no length there is no bound, so there is no retry.
         catalogued("undated-english.ogg")
@@ -492,8 +564,7 @@ class TranscriptionRunnerTest {
         catalogued(name)
         val runner = TranscriptionRunner(
             context,
-            transcriber = { _, _, _, _, _, _, _ -> listOf(TranscriptSegment(0, 1000, "only the first bit")) },
-            wasAborted = { true },
+            transcriber = { _, _, _, _, _, _, _ -> RunToken.required().interrupt(Interrupt.UserStop); listOf(TranscriptSegment(0, 1000, "only the first bit")) },
         )
 
         runner.runBatch(MODEL_ID, MODEL_PATH, LANGUAGE, listOf(name))
@@ -556,7 +627,141 @@ class TranscriptionRunnerTest {
         assertEquals(listOf("broken.ogg" to TranscriptNotice.Outcome.Failed), reported)
     }
 
+    @Test
+    fun a_send_waiting_for_the_http_OK_is_stored_with_its_code_and_told_as_such() = runBlocking {
+        // General r1 M1: the OK finds exactly these rows, and the notice says where it is given.
+        catalogued("waits.ogg")
+        val reported = mutableListOf<Pair<String, TranscriptNotice.Outcome>>()
+        val runner = TranscriptionRunner(
+            context,
+            onFinished = { name, outcome -> reported += name to outcome },
+            transcriber = { _, _, _, _, _, _, _ -> throw com.baba.callvault.transcription.cloud.CloudError.httpOkNeeded() },
+        )
+
+        runner.runBatch(MODEL_ID, MODEL_PATH, LANGUAGE, listOf("waits.ogg"))
+
+        assertEquals(listOf("waits.ogg" to TranscriptNotice.Outcome.FailedNeedsHttpOk), reported)
+        assertEquals(TranscriptState.FAILED, transcript("waits.ogg")!!.transcript.state)
+        assertEquals(com.baba.callvault.transcription.cloud.CloudError.HTTP_OK_NEEDED, transcript("waits.ogg")!!.transcript.errorMessage)
+    }
+
     // ---- "Transcribe again" (#72): the old text must survive anything but a successful new run ----
+
+    @Test
+    fun a_junk_transcript_after_a_wrong_script_retry_decodes_each_fallback_once() = runBlocking {
+        // C177: the wrong-script pass and the junk pass walked the same three fallbacks with identical inputs,
+        // up to seven full decodes (each reloading the model) for one recording.
+        catalogued("both.ogg")
+        val asked = mutableListOf<DecodeSettings>()
+        val runner = TranscriptionRunner(
+            context,
+            audioDurationMs = { 60_000L },
+            transcriber = { _, _, _, _, _, _, settings ->
+                asked += settings
+                listOf(TranscriptSegment(0, 1000, "foreign foreign foreign foreign foreign foreign foreign foreign"))
+            }
+        )
+
+        runner.runBatch(MODEL_ID, MODEL_PATH, "he", listOf("both.ogg"))
+
+        assertEquals(
+            "the first decode, then every fallback exactly once",
+            listOf(DecodeSettings.DEFAULT) + WrongScriptRetry.FALLBACKS,
+            asked,
+        )
+        assertEquals(TranscriptState.FAILED, transcript("both.ogg")!!.transcript.state)
+    }
+
+    @Test
+    fun a_junk_fallback_found_by_the_wrong_script_pass_is_not_decoded_again_by_the_junk_pass() = runBlocking {
+        // The first fallback is in the right script but junk; the junk pass must reuse it, not repeat it.
+        catalogued("rescue.ogg")
+        val asked = mutableListOf<DecodeSettings>()
+        val runner = TranscriptionRunner(
+            context,
+            audioDurationMs = { 60_000L },
+            transcriber = { _, _, _, _, _, _, settings ->
+                asked += settings
+                when (settings) {
+                    DecodeSettings.DEFAULT -> listOf(TranscriptSegment(0, 1000, "this is plainly english text"))
+                    WrongScriptRetry.FALLBACKS[0] -> listOf(TranscriptSegment(0, 1000, "שלום ".repeat(10).trim()))
+                    else -> listOf(TranscriptSegment(0, 1000, "שלום עולם זה משפט אמיתי של שיחה"))
+                }
+            }
+        )
+
+        runner.runBatch(MODEL_ID, MODEL_PATH, "he", listOf("rescue.ogg"))
+
+        assertEquals(asked.distinct(), asked)
+        assertEquals(listOf("שלום עולם זה משפט אמיתי של שיחה"), transcript("rescue.ogg")!!.segments.map { it.text })
+    }
+
+    @Test
+    fun a_retried_run_learns_the_speed_of_its_first_decode_only() = runBlocking {
+        // C144: the stored real-time factor included every retry decode, learning the phone as 2-5x slower.
+        catalogued("slow.ogg")
+        var decodes = 0
+        val runner = TranscriptionRunner(
+            context,
+            audioDurationMs = { 60_000L },
+            transcriber = { _, _, _, _, _, _, _ ->
+                decodes++
+                ShadowSystemClock.advanceBy(Duration.ofSeconds(if (decodes == 1) 30L else 60L))
+                listOf(TranscriptSegment(0, 1000, "this is plainly english text"))
+            }
+        )
+
+        runner.runBatch(MODEL_ID, MODEL_PATH, "he", listOf("slow.ogg"))
+
+        assertTrue("the wrong-script retry must have run", decodes > 1)
+        val rtf = com.baba.callvault.data.AppPreferences(context).getTranscriptionRtf(MODEL_ID)!!
+        assertEquals("30 s of work over 60 s of audio", 0.5, rtf, 0.05)
+    }
+
+    @Test
+    fun a_failed_redo_keeps_the_old_summary() = runBlocking {
+        // C73: the summary was deleted when the redo was queued, whatever happened to the run afterwards.
+        queuedRedoOf("sum-fail.ogg", listOf("old"))
+        TranscriptDatabase.get(context).summaryDao().upsert(CallSummaryEntry("sum-fail.ogg", "{}", "m", createdAt = 1L, searchText = "old"))
+        com.baba.callvault.data.transcripts.TranscribeAgainBackup.deleteSummaryWhenDone(context, "sum-fail.ogg")
+        val runner = TranscriptionRunner(context, transcriber = { _, _, _, _, _, _, _ -> error("server unreachable") })
+
+        runner.runBatch(MODEL_ID, MODEL_PATH, LANGUAGE, listOf("sum-fail.ogg"))
+
+        assertNotNull(TranscriptDatabase.get(context).summaryDao().summary("sum-fail.ogg"))
+        assertEquals(listOf("old"), transcript("sum-fail.ogg")!!.segments.map { it.text })
+    }
+
+    @Test
+    fun a_stopped_redo_keeps_the_old_summary() = runBlocking {
+        queuedRedoOf("sum-stop.ogg", listOf("old"))
+        TranscriptDatabase.get(context).summaryDao().upsert(CallSummaryEntry("sum-stop.ogg", "{}", "m", createdAt = 1L, searchText = "old"))
+        com.baba.callvault.data.transcripts.TranscribeAgainBackup.deleteSummaryWhenDone(context, "sum-stop.ogg")
+        val runner = TranscriptionRunner(
+            context,
+            transcriber = { _, _, _, _, _, _, _ -> RunToken.required().interrupt(Interrupt.UserStop); listOf(TranscriptSegment(0, 1, "partial")) },
+        )
+
+        runner.runBatch(MODEL_ID, MODEL_PATH, LANGUAGE, listOf("sum-stop.ogg"))
+
+        assertNotNull(TranscriptDatabase.get(context).summaryDao().summary("sum-stop.ogg"))
+    }
+
+    @Test
+    fun a_successful_redo_with_the_box_ticked_deletes_the_summary_and_a_plain_one_keeps_it() = runBlocking {
+        queuedRedoOf("sum-ok.ogg", listOf("old"))
+        queuedRedoOf("sum-keep.ogg", listOf("old"))
+        val summaries = TranscriptDatabase.get(context).summaryDao()
+        summaries.upsert(CallSummaryEntry("sum-ok.ogg", "{}", "m", createdAt = 1L, searchText = "old"))
+        summaries.upsert(CallSummaryEntry("sum-keep.ogg", "{}", "m", createdAt = 1L, searchText = "old"))
+        com.baba.callvault.data.transcripts.TranscribeAgainBackup.deleteSummaryWhenDone(context, "sum-ok.ogg")
+
+        runnerReturning(listOf(TranscriptSegment(0, 1000, "new")))
+            .runBatch(MODEL_ID, MODEL_PATH, LANGUAGE, listOf("sum-ok.ogg", "sum-keep.ogg"))
+
+        assertNull(summaries.summary("sum-ok.ogg"))
+        assertNotNull(summaries.summary("sum-keep.ogg"))
+    }
 
     /** A finished transcript of [name], then turned into a queued "transcribe again" exactly as the dialog does. */
     private suspend fun queuedRedoOf(name: String, oldWords: List<String>) {
@@ -595,11 +800,10 @@ class TranscriptionRunnerTest {
         val dao = TranscriptDatabase.get(context).transcriptDao()
         val runner = TranscriptionRunner(
             context,
-            transcriber = { _, _, _, _, _, _, _ ->
+            transcriber = { _, _, _, _, _, _, _ -> RunToken.required().interrupt(Interrupt.UserStop);
                 runBlocking { com.baba.callvault.data.transcripts.TranscribeAgainBackup.restore(context, dao, "race.ogg") }
                 error("decode stopped")
             },
-            wasAborted = { true },
         )
 
         runner.runBatch(MODEL_ID, MODEL_PATH, LANGUAGE, listOf("race.ogg"), shouldStop = { false })
@@ -653,6 +857,27 @@ class TranscriptionRunnerTest {
     }
 
     @Test
+    fun says_nothing_about_deleted_audio_while_the_verify_is_still_pending() = runBlocking {
+        // Row 62 (BabApps #528): the catalog does not hold the import yet, so the verify is PENDING and the audio is KEPT (the
+        // app-start settle deletes it later, or not). "Not in the catalog" must not read as "audio deleted".
+        val name = transcribeOnlyName("pending verify")
+        val reported = mutableListOf<Pair<String, TranscriptNotice.Outcome>>()
+        val runner = TranscriptionRunner(
+            context,
+            onFinished = { n, outcome -> reported += n to outcome },
+            transcriber = { _, _, _, _, _, _, _ -> listOf(TranscriptSegment(0, 1000, "שלום")) },
+        )
+        // The run sees a row, but the catalog does not hold it when the verify asks (and when the notice asks): PENDING, audio kept.
+        runner.catalogRow = {
+            Result.success(RecordingEntry(name, localUri = "content://local/$name", localSizeBytes = 100L, lastModified = 10L, origin = RecordingOrigin.IMPORTED))
+        }
+
+        runner.runBatch(MODEL_ID, MODEL_PATH, LANGUAGE, listOf(name))
+
+        assertEquals(listOf(name to TranscriptNotice.Outcome.Stored), reported)
+    }
+
+    @Test
     fun a_shade_that_cannot_be_written_to_does_not_lose_a_transcript() = runBlocking {
         // The reporting is the least important thing that happens on the success path: the words are
         // already stored, and a NotificationManager that throws must not turn a finished
@@ -698,7 +923,7 @@ class TranscriptionRunnerTest {
         TranscriptionRunner(context) { _, _, _, _, _, _, _ -> segments }
 
     private suspend fun catalogued(name: String) {
-        RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L)
+        RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L, origin = RecordingOrigin.RECORDED)
     }
 
     private suspend fun transcript(name: String) =

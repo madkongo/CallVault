@@ -8,16 +8,22 @@
 
 package com.baba.callvault.ui.screens
 
+import com.baba.callvault.system.permissions.GrantObservations
+import com.baba.callvault.system.updates.UpdateDownloadNetwork
+import com.baba.callvault.system.updates.UpdateWait
 import com.baba.callvault.ui.common.CallShareSheet
+import com.baba.callvault.ui.common.MobileDataDownloadDialog
 import com.baba.callvault.data.share.ShareableCalls
 import com.baba.callvault.data.share.ShareableCall
 import com.baba.callvault.data.share.SharePart
 import com.baba.callvault.transcription.cloud.CloudEndpoint
-import com.baba.callvault.transcription.TranscriptionScheduler
+import com.baba.callvault.transcription.TranscriptionStops
 import com.baba.callvault.ui.common.TranscribeAgainDialog
 import com.baba.callvault.data.transcripts.TranscribeAgain
 import com.baba.callvault.transcription.TranscriptionRouting
+import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.system.openDeveloperSettings
+import com.baba.callvault.system.storage.UnstarGuard
 import com.baba.callvault.ui.common.CvPullToRefresh
 import com.baba.callvault.ui.common.bodyFor
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -40,14 +46,19 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Surface
-import com.baba.callvault.integrations.adb.AdbPairingService
 import com.baba.callvault.system.openWirelessDebugging
 import com.baba.callvault.data.merge.MergeCandidates
+import com.baba.callvault.data.merge.MergeFailure
+import com.baba.callvault.data.settings.FreezeTapRequests
+import com.baba.callvault.data.settings.FrozenConsumer
 import com.baba.callvault.data.recordings.AudioImport
+import com.baba.callvault.data.recordings.ContactsChanges
 import com.baba.callvault.data.recordings.DeleteScope
+import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.RecordingSelection
 import com.baba.callvault.system.openKofi
 import com.baba.callvault.system.openTelegramGroup
@@ -68,8 +79,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.baba.callvault.ui.common.ReleaseHighlight
 import com.baba.callvault.ui.common.ReleaseHighlights
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -126,7 +140,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -144,10 +158,13 @@ import com.baba.callvault.ui.common.OfflineDialogMode
 import com.baba.callvault.ui.common.OfflineRecordingDialog
 import com.baba.callvault.data.ChannelMap
 import com.baba.callvault.data.SpeakerNames
+import com.baba.callvault.data.transcripts.CallFamily
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.data.transcripts.LibraryCounts
 import com.baba.callvault.data.transcripts.SummariesPage
 import com.baba.callvault.data.transcripts.LibraryRowActions
+import com.baba.callvault.data.transcripts.LibraryTextDeleter
+import com.baba.callvault.system.interop.TextSidecarRefresh
 import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.data.transcripts.LibraryLabels
 import com.baba.callvault.data.transcripts.TranscriptRepository
@@ -177,6 +194,8 @@ import com.baba.callvault.ui.common.rememberPageSearch
 import com.baba.callvault.ui.common.MergeCallsDialog
 import com.baba.callvault.ui.common.UnMergeDialog
 import com.baba.callvault.ui.common.MergeProgressState
+import com.baba.callvault.data.transcripts.export.ExportParts
+import com.baba.callvault.ui.common.DeleteAction
 import com.baba.callvault.ui.common.DeleteCopiesDialog
 import com.baba.callvault.ui.common.ListPlayback
 import com.baba.callvault.ui.common.ListSeekBar
@@ -185,6 +204,8 @@ import com.baba.callvault.ui.common.TranscriptNeighbours
 import com.baba.callvault.ui.common.rememberSpokenPositionMs
 import androidx.compose.ui.layout.layout
 import com.baba.callvault.ui.common.DeleteRecordingDialog
+import com.baba.callvault.ui.common.TrashAwareDelete
+import com.baba.callvault.ui.common.TrashAwareDeleteCopies
 import com.baba.callvault.ui.common.SeekBar
 import com.baba.callvault.ui.common.TranscriptPresentation
 import com.baba.callvault.ui.common.TranscriptView
@@ -210,7 +231,22 @@ import com.baba.callvault.ui.common.CallOriginBadge
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.filled.Groups
 import com.baba.callvault.R
+import androidx.compose.foundation.layout.FlowRow
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.ContactsContract
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.Call
+import com.baba.callvault.ui.common.AppLogoBadge
+import com.baba.callvault.ui.common.ContactPhotos
+import com.baba.callvault.ui.common.RecordingCardLogic
 import com.baba.callvault.system.health.AppStopHistory
+import com.baba.callvault.data.health.FailureReason
+import com.baba.callvault.system.storage.CutOffRescuePolicy
 import com.baba.callvault.utils.DeviceInfo
 import com.baba.callvault.system.shareTranscriptFile
 import com.baba.callvault.data.transcripts.FavouriteRepository
@@ -221,12 +257,14 @@ import com.baba.callvault.data.transcripts.export.TranscriptExport
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.data.RecordingState
-import com.baba.callvault.data.health.FailureReason
+import com.baba.callvault.data.health.FailedCallWording
+import com.baba.callvault.data.health.OneSidedKind
 import com.baba.callvault.data.health.Prerequisite
 import com.baba.callvault.data.health.SetupHealth
 import com.baba.callvault.data.health.isProblem
 import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.RecordingDirection
+import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingSource
 import com.baba.callvault.ui.common.CvCard
@@ -240,16 +278,21 @@ import com.baba.callvault.ui.common.LibrarySelectionStateSaver
 import com.baba.callvault.ui.navigation.HomeSection
 import com.baba.callvault.ui.navigation.LibrarySelection
 import com.baba.callvault.ui.theme.LocalCvBrand
+import com.baba.callvault.ui.viewmodels.AppFilterOption
+import com.baba.callvault.ui.viewmodels.HomeListing
 import com.baba.callvault.ui.viewmodels.HomeViewModel
 import com.baba.callvault.ui.viewmodels.HomeViewModel.DirectionFilter
 import com.baba.callvault.ui.viewmodels.HomeViewModel.RecordingSort
 import com.baba.callvault.ui.viewmodels.HomeViewModel.SourceFilter
 import com.baba.callvault.ui.viewmodels.RecordingPlaybackController
+import com.baba.callvault.ui.viewmodels.RecordingsEmptyState
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import com.baba.callvault.ui.common.messageRes
+import androidx.compose.ui.platform.LocalResources
 
 /**
  * Home, once onboarding and the setup wizard are complete: **the shell that holds every section**,
@@ -303,19 +346,28 @@ fun HomeScreen(
     section: HomeSection,
     onSelectSection: (HomeSection) -> Unit,
     onOpenSettings: () -> Unit,
+    /** Opens the repair form: the list of what is off, with Required or Optional on each (G08-B). */
+    onOpenRepairForm: () -> Unit = {},
+    /** The Settings page is open over Home: dialogs that are not urgent wait until it closes. */
+    isCoveredBySettings: Boolean = false,
     openRecording: String? = null,
     onOpenRecordingHandled: () -> Unit = {},
     openTranscript: String? = null,
     onOpenTranscriptHandled: () -> Unit = {},
+    /** #539: opens the Trash screen (Recordings ⋮ → Trash). */
+    onOpenTrash: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     // Where the Telegram invite currently lives. Read once and held, so the long-press moves it under
     // the user's finger instead of on the next recomposition that happens to come along.
     val preferences = remember(context) { AppPreferences(context) }
     var communityTucked by rememberSaveable { mutableStateOf(preferences.isCommunityTucked()) }
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // The list, its empty card, the filter options and the "All calls" rows: built off the main thread, read here as plain values (N2-126).
+    val listing by viewModel.listing.collectAsStateWithLifecycle()
 
     /**
      * Every file the app can resolve a name to, including the transcribe-only imports the recordings
@@ -334,7 +386,7 @@ fun HomeScreen(
     // What each recording was last called, for a library row whose recording is not in the list
     // yet — the list is a scan with a contact lookup per file, and for the seconds it takes on a
     // cold start a row titled by its file name reads as a date and time.
-    val libraryLabels by remember { LibraryLabels.observe(context) }.collectAsState(initial = emptyMap())
+    val libraryLabels by remember { LibraryLabels.observe(context) }.collectAsStateWithLifecycle(initialValue = emptyMap())
 
     /**
      * What a library row is called, the same way every list and dialog names the same call.
@@ -356,8 +408,8 @@ fun HomeScreen(
     val librarySpeakerLabels = rememberLibrarySpeakerLabels()
     val libraryExportLabels = rememberExportLabels()
 
-    val playback by viewModel.playback.collectAsState()
-    val isPullRefreshing by viewModel.isPullRefreshing.collectAsState()
+    val playback by viewModel.playback.collectAsStateWithLifecycle()
+    val isPullRefreshing by viewModel.isPullRefreshing.collectAsStateWithLifecycle()
 
     // Two separate flags, not one: the chooser is opened by the user tapping Support, the appeal
     // arrives on its own after a release note. Sharing a flag would let dismissing one suppress the
@@ -374,10 +426,10 @@ fun HomeScreen(
 
     // Transcript state for the rows currently listed — scoped to those names rather than the whole
     // table, because Home lists years of calls and only a handful of icons are ever on screen.
-    val listedNames = uiState.filteredRecordings.map { it.displayName }
+    val listedNames = listing.rows.map { it.displayName }
     val transcriptStatuses by remember(listedNames) {
         TranscriptRepository.statusesFor(context, listedNames)
-    }.collectAsState(initial = emptyMap())
+    }.collectAsStateWithLifecycle(initialValue = emptyMap())
 
     /** Which recording's transcript is open **as a sheet**, over the list or the playback screen. */
     var transcriptFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -442,6 +494,23 @@ fun HomeScreen(
     // hundredth call and opened it came back to the top of the list; hoisted, their place survives
     // both, and a rotation besides (rememberLazyListState is itself saveable).
     val listState = rememberLazyListState()
+    // "All calls" has its own place: it used to share listState with Recordings, so switching view (now a
+    // swipe) while scrolled kept the other list's anchor (review C183).
+    val callsListState = rememberLazyListState()
+    // Back to the top of the recordings list when the USER changes what it shows (search, filters, sort),
+    // not on a background reload, a refresh or a rotation: the key is compared with the one last seen, and a
+    // fresh composition starts from the current key, so only a real change scrolls.
+    val listingKey = listOf(
+        uiState.contactQuery, uiState.sourceFilter, uiState.directionFilter, uiState.dateFilter,
+        uiState.tagFilter, uiState.favouritesOnly, uiState.sortOrder, uiState.appFilter,
+    )
+    val lastListingKey = remember { mutableStateOf(listingKey) }
+    LaunchedEffect(listingKey) {
+        if (listingKey != lastListingKey.value) {
+            lastListingKey.value = listingKey
+            listState.scrollToItem(0)
+        }
+    }
     val hubGridState = rememberLazyGridState()
     val transcriptsListState = rememberLazyListState()
     val summariesListState = rememberLazyListState()
@@ -453,6 +522,8 @@ fun HomeScreen(
     // Leaving them to reset is the honest behaviour until the merge itself outlives the Activity.
     var mergeFor by remember { mutableStateOf<RecordingItem?>(null) }
     var unMergeFor by remember { mutableStateOf<RecordingItem?>(null) }
+    // An unstar the next clean-up would turn into a deletion waits here for the user's answer (BabApps #426).
+    var unstarAsk by remember { mutableStateOf<UnstarGuard.Ask?>(null) }
     var unMergeLabels by remember { mutableStateOf<List<String>>(emptyList()) }
     // Non-null while a merge or un-merge is running or has just finished.
     var mergeProgress by remember { mutableStateOf<MergeProgressState?>(null) }
@@ -473,6 +544,12 @@ fun HomeScreen(
     var showTranscribingSheet by rememberSaveable { mutableStateOf(false) }
 
     val transcriptScope = rememberCoroutineScope()
+    // One question at a time: a tap while a dialog is open is ignored, and an ask that lands while another is open
+    // (two checks racing) is answered "kept starred" and logged, so no star changes without the user's answer.
+    val offerUnstarAsk: (UnstarGuard.Ask) -> Unit = { ask ->
+        if (unstarAsk == null) unstarAsk = ask
+        else transcriptScope.launch { UnstarGuard.keepStarred(context, ask) }
+    }
     val mergeScope = rememberCoroutineScope()
     val listScope = rememberCoroutineScope()
 
@@ -491,18 +568,21 @@ fun HomeScreen(
             calls = calls,
             start = request.start,
             onDismiss = { shareRequest = null },
-            onShare = { ticks ->
+            onShare = { ticks, count ->
                 val picked = calls ?: return@CallShareSheet
                 shareRequest = null
+                // Over the budget only the first N go; the rest stay selected, so "then the rest" is one more tap (N2-106).
+                if (count < picked.size) request.keepSelected(picked.drop(count).map { it.displayName }.toSet())
                 transcriptScope.launch {
-                    shareCalls(context, picked, ticks, request.subject, shareWords, librarySpeakerLabels, libraryExportLabels)
+                    shareCalls(context, picked.take(count), ticks, request.subject, shareWords, librarySpeakerLabels, libraryExportLabels)
                 }
             },
         )
     }
-    val openShare: (List<String>, SharePart, String) -> Unit = { names, start, subject ->
-        if (names.isNotEmpty()) shareRequest = CallShareRequest(names, start, subject)
+    val openShareKeeping: (List<String>, SharePart, String, (Set<String>) -> Unit) -> Unit = { names, start, subject, keepSelected ->
+        if (names.isNotEmpty()) shareRequest = CallShareRequest(names, start, subject, keepSelected)
     }
+    val openShare: (List<String>, SharePart, String) -> Unit = { names, start, subject -> openShareKeeping(names, start, subject) { } }
 
     /** The summary whose delete is awaiting confirmation, raised from a Summaries row's menu. */
     var deleteSummaryFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -527,6 +607,19 @@ fun HomeScreen(
     // so the reading view's own handler (composed later) still outranks both.
     BackHandler(enabled = librarySelection.active) {
         librarySelection = LibrarySelection.EMPTY
+    }
+
+    // A text delete's result (G11-A2 §2.3, L4): shown once, on return too, and only then is the selection cleared, keeping
+    // any row that could not be deleted.
+    val textDeleteResults by LibraryTextDeleter.results.collectAsStateWithLifecycle()
+    LaunchedEffect(textDeleteResults) {
+        // Oldest first; marking it seen re-runs this effect for the next one, so none is lost (review r1 LOW).
+        val result = textDeleteResults.firstOrNull() ?: return@LaunchedEffect
+        librarySelection = librarySelection.withoutNames(result.deleted)
+        // #539: a text TRASH is told by the "Moved to trash · Undo" snackbar; a failure in it is still told here.
+        val toTrash = TextTrashUndo.finished(result)
+        if (!toTrash || result.failed.isNotEmpty()) Toast.makeText(context, textDeleteMessage(context, result), Toast.LENGTH_LONG).show()
+        LibraryTextDeleter.markSeen(result.seq)
     }
 
     /** Raised when transcription is asked for but the model it needs is not installed. */
@@ -584,7 +677,10 @@ fun HomeScreen(
                     // to a page still holding a selection with a delete button over it is the worse
                     // of the two ways to be wrong.
                     librarySelection = LibrarySelection.EMPTY
-                    openShare(picked, page.sharePart, sectionTitle)
+                    val pageSection = section
+                    openShareKeeping(picked, page.sharePart, sectionTitle) { rest ->
+                        librarySelection = LibrarySelection(section = pageSection, names = rest)
+                    }
                 },
                 onDelete = { showLibraryBulkDelete = true },
                 onTranscribeAgain = if (page == LibraryRowActions.Page.Transcripts) {
@@ -608,13 +704,37 @@ fun HomeScreen(
         updatePrompt = tag
         viewModel.markUpdatePopupSeen(tag)
     }
+    unstarAsk?.let { ask ->
+        UnstarDialog(
+            ask = ask,
+            onKeep = {
+                unstarAsk = null
+                transcriptScope.launch { UnstarGuard.keepStarred(context, ask) }
+            },
+            onUnstar = {
+                unstarAsk = null
+                transcriptScope.launch { UnstarGuard.confirmUnstar(context, ask) }
+            },
+        )
+    }
+    DeleteOutcomeDialog(viewModel)
+    uiState.updateAsk?.let { ask ->
+        val sizeContext = LocalContext.current
+        MobileDataDownloadDialog(
+            bodyText = ask.remaining?.let { stringResource(R.string.update_mobile_data_body, android.text.format.Formatter.formatShortFileSize(sizeContext, it)) }
+                ?: stringResource(R.string.update_mobile_data_body_no_size),
+            onWaitForWifi = { viewModel.answerUpdateAsk(UpdateDownloadNetwork.WIFI_ONLY) },
+            onUseMobileData = { viewModel.answerUpdateAsk(UpdateDownloadNetwork.ANY) },
+            onDismiss = { viewModel.answerUpdateAsk(null) }
+        )
+    }
     updatePrompt?.let { tag ->
         AlertDialog(
             onDismissRequest = { updatePrompt = null },
             title = { Text(stringResource(R.string.update_popup_title, tag.removePrefix("v"))) },
             text = { Text(stringResource(R.string.update_popup_text)) },
             confirmButton = {
-                TextButton(onClick = { updatePrompt = null; viewModel.installAvailableUpdate() }) {
+                TextButton(onClick = { updatePrompt = null; viewModel.requestUpdateInstall() }) {
                     Text(stringResource(R.string.update_popup_update_now))
                 }
             },
@@ -739,6 +859,11 @@ fun HomeScreen(
         mutableStateOf<TranscribeRequest?>(null)
     }
 
+    /** The Drive-only call whose download the user is being asked about (G10 §7.5, F2), pinned to what was shown; null when none. */
+    var confirmDriveOnly by rememberSaveable(stateSaver = com.baba.callvault.ui.common.DriveOnlyPinnedSaver) {
+        mutableStateOf<com.baba.callvault.transcription.DriveOnlyTap.Pinned?>(null)
+    }
+
     /** The recording awaiting a "which language?" answer, or null. Only ever set when the user has
      *  turned that ask on; see AppPreferences.getTranscriptionAskLanguage. */
     var askLanguageFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -748,7 +873,9 @@ fun HomeScreen(
      *  it serves a first transcription, a retry and "transcribe again" alike — and the queue skips
      *  FAILED and DONE rows, so leaving the row in place would make the tap do nothing. */
     val enqueueTranscription: (String, String?) -> Unit = { displayName, language ->
-        transcriptScope.launch { TranscriptRepository.retry(context, displayName, language) }
+        // On the process scope (review r1 L1): a rotation between the row reset and the enqueue never leaves a QUEUED row with no work.
+        val app = context.applicationContext
+        com.baba.callvault.data.UserWrites.launchDurable(com.baba.callvault.data.UserWrites.Kind.TRANSCRIBE) { TranscriptRepository.retry(app, displayName, language) }
     }
 
     /**
@@ -805,13 +932,9 @@ fun HomeScreen(
      * dialogs, since asking someone to choose a language for work that cannot start would be a worse
      * kind of nothing-happens than the one it already guards against.
      */
-    val startTranscription: (String) -> Unit = { displayName ->
+    val proceedTranscription: (String) -> Unit = { displayName ->
         val prefs = AppPreferences(context)
-        // No length limit: a long call is transcribed like any other.
-        if (!TranscriptionRouting.canStart(context)) {
-            // A cloud service (#48) never needs the model; only "on this phone" can be missing one.
-            showModelMissing = true
-        } else if (ImportedRecording.isImported(displayName) || prefs.getTranscriptionAskLanguage()) {
+        if (ImportedRecording.isImported(displayName) || prefs.getTranscriptionAskLanguage()) {
             // An import ALWAYS asks, whatever the setting says. The setting means "my calls are in
             // the language I set", and it is true — a phone's calls are mostly in one language. An
             // imported file is the one thing in the library that is nobody's call: a voice note from
@@ -820,6 +943,25 @@ fun HomeScreen(
             askLanguageFor = displayName
         } else {
             continueTranscription(displayName, null)
+        }
+    }
+
+    /** What a Drive-only call is pinned to: its name, Drive URI and size as the list shows them now; null for any other call. */
+    val driveOnlyPinnedOf: (String) -> com.baba.callvault.transcription.DriveOnlyTap.Pinned? = { name ->
+        libraryRecordings.firstOrNull { it.displayName == name }
+            ?.takeIf { it.source == com.baba.callvault.data.recordings.RecordingsRepository.RecordingSource.DRIVE }
+            ?.let { com.baba.callvault.transcription.DriveOnlyTap.pinnedOf(it.displayName, it.localUri?.toString(), it.driveUri?.toString(), it.driveSizeBytes) }
+    }
+
+    val startTranscription: (String) -> Unit = { displayName ->
+        // No length limit: a long call is transcribed like any other.
+        if (!TranscriptionRouting.canStart(context)) {
+            // A cloud service (#48) never needs the model; only "on this phone" can be missing one.
+            showModelMissing = true
+        } else {
+            // Only in Drive: the tap says what it will download first (G10 §7.5), then goes on exactly as any other tap.
+            val pinned = driveOnlyPinnedOf(displayName)
+            if (pinned != null) confirmDriveOnly = pinned else proceedTranscription(displayName)
         }
     }
 
@@ -861,10 +1003,13 @@ fun HomeScreen(
     // closed — except when the list was left for the playing recording's own page, which takes it on.
     val recordingsListShowing = section == HomeSection.Recordings && playbackFor == null && readingFor == null && clipFor == null
     LaunchedEffect(recordingsListShowing) {
-        if (ListPlayback.stopsOnLeavingList(recordingsListShowing, playbackFor) &&
+        if (ListPlayback.stopsOnLeavingList(recordingsListShowing, ListPlayback.openTarget(playbackFor, openWhenListed, com.baba.callvault.services.playback.PlaybackSession.playingRecordingName())) &&
             playback.phase != RecordingPlaybackController.Phase.IDLE
         ) viewModel.stopPlayback()
     }
+
+    // A page's own waveform draw stops when the user leaves that page (not on a rotation: the view model holds the names).
+    LaunchedEffect(playbackFor, clipFor) { viewModel.pageDrawsShowing(setOfNotNull(playbackFor, clipFor)) }
 
     // While a track is playing, tick the player position so the slider tracks playback.
     LaunchedEffect(playback.phase) {
@@ -903,28 +1048,28 @@ fun HomeScreen(
                     value = drawn
                     if (drawn.isEmpty() && !queued) {
                         queued = true
-                        WaveformDrawWorker.enqueue(context, displayName, openItem.uri)
+                        WaveformDrawWorker.enqueuePage(context, displayName, openItem.uri, openItem.sizeBytes, openItem.lastModified)
                     }
                 }
             }
             val note by remember(displayName) {
                 RecordingExtrasRepository.note(context, displayName)
-            }.collectAsState(initial = "")
+            }.collectAsStateWithLifecycle(initialValue = "")
 
             val summaryState by rememberSummaryState(displayName)
 
             val tags by remember(displayName) {
                 TagRepository.tagsFor(context, displayName)
-            }.collectAsState(initial = emptyList())
+            }.collectAsStateWithLifecycle(initialValue = emptyList())
             val knownTags by remember {
                 TagRepository.allTags(context)
-            }.collectAsState(initial = emptyList())
+            }.collectAsStateWithLifecycle(initialValue = emptyList())
             val isFavourite by remember(displayName) {
                 FavouriteRepository.isFavourite(context, displayName)
-            }.collectAsState(initial = false)
+            }.collectAsStateWithLifecycle(initialValue = false)
             val flags by remember(displayName) {
                 FlagRepository.flagsFor(context, displayName)
-            }.collectAsState(initial = emptyList())
+            }.collectAsStateWithLifecycle(initialValue = emptyList())
 
             PlaybackScreen(
                 item = openItem,
@@ -936,43 +1081,40 @@ fun HomeScreen(
                 summaryState = summaryState,
                 peaks = peaks,
                 note = note,
-                onNoteChange = { text ->
-                    transcriptScope.launch {
-                        RecordingExtrasRepository.saveNote(context, displayName, text)
-                    }
-                },
+                onNoteChange = HomeUserWrites.noteSaver(context, displayName, openItem),
                 flags = flags,
                 onPlayFromFlag = { atMs -> viewModel.playFrom(openItem.uri, atMs.toInt()) },
                 onRemoveFlag = { atMs ->
-                    transcriptScope.launch { FlagRepository.remove(context, displayName, atMs) }
+                    HomeUserWrites.tagWrite(context, displayName, openItem) { FlagRepository.remove(it, displayName, atMs) }
                 },
                 isFavourite = isFavourite,
                 onToggleFavourite = {
-                    transcriptScope.launch {
-                        FavouriteRepository.toggle(context, displayName, isFavourite)
-                    }
+                    if (unstarAsk == null) transcriptScope.launch { UnstarGuard.toggle(context, openItem, isFavourite)?.let { offerUnstarAsk(it) } }
                 },
                 tags = tags,
                 knownTags = knownTags.map { it.tag },
                 onAddTag = { text ->
-                    transcriptScope.launch { TagRepository.add(context, displayName, text) }
+                    HomeUserWrites.tagWrite(context, displayName, openItem) { TagRepository.add(it, displayName, text) }
                 },
                 onRemoveTag = { tag ->
-                    transcriptScope.launch { TagRepository.remove(context, displayName, tag) }
+                    HomeUserWrites.tagWrite(context, displayName, openItem) { TagRepository.remove(it, displayName, tag) }
                 },
                 onRenameTag = { tag, newName ->
-                    transcriptScope.launch { TagRepository.rename(context, tag, newName) }
+                    HomeUserWrites.tagWrite(context, null, null) { TagRepository.rename(it, tag, newName) }
                 },
                 onDeleteTagEverywhere = { tag ->
-                    transcriptScope.launch { TagRepository.deleteEverywhere(context, tag) }
+                    HomeUserWrites.tagWrite(context, null, null) { TagRepository.deleteEverywhere(it, tag) }
                 },
-                onSummarise = { SummaryScheduler.runNow(context, displayName) },
-                onStopSummary = { SummaryScheduler.stopNow(context) },
+                onDismissSuggestedTag = { tag ->
+                    HomeUserWrites.tagWrite(context, displayName, openItem) { TagRepository.dismissSuggestion(it, displayName, tag) }
+                },
+                onSummarise = { SummaryScheduler.fromScreen(context, displayName) },
+                onStopSummary = { SummaryScheduler.stopFromScreen(context, displayName) },
                 onBack = closePlayback,
                 onPlay = { viewModel.play(openItem.uri) },
                 onPause = { viewModel.pausePlayback() },
                 onResume = { viewModel.resumePlayback() },
-                onSeek = { viewModel.seekTo(it) },
+                onSeek = { viewModel.seekOrStart(openItem.uri, it) },
                 onSkip = { viewModel.skipPlayback(it) },
                 onCycleSpeed = { viewModel.cyclePlaybackSpeed() },
                 onOpenTranscript = {
@@ -1013,13 +1155,13 @@ fun HomeScreen(
                     // Opened from the list, the shape may never have been drawn; queue it as the page does.
                     if (drawn.isEmpty() && !queued) {
                         queued = true
-                        WaveformDrawWorker.enqueue(context, displayName, clipItem.uri)
+                        WaveformDrawWorker.enqueuePage(context, displayName, clipItem.uri, clipItem.sizeBytes, clipItem.lastModified)
                     }
                 }
             }
             val clipFlags by remember(displayName) {
                 FlagRepository.flagsFor(context, displayName)
-            }.collectAsState(initial = emptyList())
+            }.collectAsStateWithLifecycle(initialValue = emptyList())
             ShareClipScreen(
                 item = clipItem,
                 initialPositionMs = clipFromMs.takeIf { it >= 0 },
@@ -1081,9 +1223,9 @@ fun HomeScreen(
         // app was restarted. Keyed on the section, so every visit to the hub asks again — and the
         // hub is the only thing that asks at all.
         val transcriptsCount by remember(section) { LibraryCounts.transcribed(context) }
-            .collectAsState(initial = 0)
+            .collectAsStateWithLifecycle(initialValue = 0)
         val summariesCount by remember(section) { LibraryCounts.summarised(context) }
-            .collectAsState(initial = 0)
+            .collectAsStateWithLifecycle(initialValue = 0)
 
         HubScreen(
             modifier = modifier,
@@ -1111,20 +1253,47 @@ fun HomeScreen(
                     // When the phone itself refuses the grant (OnePlus/OPPO/realme, Xiaomi), turning Wireless
                     // debugging on cannot restore it — a tester did it twice. Name the phone's own switch instead,
                     // and open Developer options where it lives (backlog #6).
-                    val grantBlockedBy by produceState<ShellGrantGate.OemGate?>(null, uiState.status) {
+                    // The words say "an update removed it" only when an observation tied to the install saw the grant held before this one and not
+                    // held under it (W3-G08 §5.1, #405). Until the off-main read answers, or when it cannot, the sentence is the neutral, true one.
+                    val grantCause by produceState<GrantCause?>(null, uiState.status) {
                         value = if (uiState.status != HomeViewModel.HomeStatus.UPDATE_REGRANT_NEEDED) null else withContext(Dispatchers.IO) {
-                            if (ShellGrantGate.shouldAdvise(AdbShell.shellGrantState(context), AdbShell.hasWriteSecureSettings(context))) {
+                            GrantObservations.observe(context)
+                            val gate = if (ShellGrantGate.shouldAdvise(AdbShell.shellGrantState(context), AdbShell.hasWriteSecureSettings(context))) {
                                 AdbShell.oemGate(context)
                             } else {
                                 null
                             }
+                            GrantCause(gate, GrantObservations.lostByThisUpdate(context))
                         }
                     }
+                    val grantBlockedBy = grantCause?.gate
+                    val grantBody = GrantObservations.body(grantBlockedBy != null, grantCause?.lostByUpdate)
+                    // R5: the same card, amber, when everything is set up but the phone can still stop a call being
+                    // recorded. Only ever in place of "Ready"; a real error or a failed call keeps its own card.
+                    val heroRisk = com.baba.callvault.system.health.RecordingRiskReasons.forHero(
+                        statusIsReady = uiState.status.isReady,
+                        healthIsProblem = uiState.setupHealth.isProblem,
+                        reasons = uiState.riskReasons,
+                    )
+                    if (heroRisk.isNotEmpty()) {
+                        RiskStatusCard(
+                            reasons = heroRisk,
+                            unchecked = uiState.riskUnchecked,
+                            mode = uiState.privilegedMode,
+                            onFix = { com.baba.callvault.system.health.RecordingRiskReasons.launchFix(context, it) },
+                            onSetRecordingState = { viewModel.setRecordingState(it) },
+                        )
+                    } else {
                     HeroStatusCard(
                         status = uiState.status,
                         health = uiState.setupHealth,
                         mode = uiState.privilegedMode,
-                        suggestionOverride = grantBlockedBy?.let { stringResource(bodyFor(it)) },
+                        suggestionOverride = when {
+                            uiState.status != HomeViewModel.HomeStatus.UPDATE_REGRANT_NEEDED -> null
+                            grantBody == GrantObservations.Body.OEM_SWITCH -> grantBlockedBy?.let { stringResource(bodyFor(it)) }
+                            grantBody == GrantObservations.Body.NEUTRAL -> stringResource(R.string.home_status_grant_missing_suggestion)
+                            else -> null
+                        },
                         onAction = when (uiState.status) {
                             HomeViewModel.HomeStatus.UPDATE_REGRANT_NEEDED -> {
                                 if (grantBlockedBy != null) { { context.openDeveloperSettings() } } else { { context.openWirelessDebugging() } }
@@ -1133,14 +1302,74 @@ fun HomeScreen(
                             // debugging's page is where "Pair device with pairing code" lives (issue #43).
                             HomeViewModel.HomeStatus.PAIRING_LOST -> {
                                 {
-                                    AdbPairingService.start(context)
-                                    context.openWirelessDebugging()
+                                    if (com.baba.callvault.integrations.adb.PairAgain.begin(context)) context.openWirelessDebugging()
                                 }
                             }
+                            HomeViewModel.HomeStatus.NEEDS_WIFI -> onOpenSettings // "Keep recording off Wi-Fi" lives in Settings (BabApps item 115)
+                            HomeViewModel.HomeStatus.NEEDS_WIFI_RESTARTED, HomeViewModel.HomeStatus.NEEDS_WIFI_UNTIL -> { { runCatching { com.baba.callvault.services.recording.ReadinessWifiWords.wifiSettingsIntent(context).send() } } } // #554 D1
+                            // The switch the user turned off lives on the system's Wireless debugging page (review C97).
+                            HomeViewModel.HomeStatus.WD_OFF_BY_USER, HomeViewModel.HomeStatus.WD_OFF_BY_USER_USB_ON, HomeViewModel.HomeStatus.WD_OFF_ASKING -> {
+                                { context.openWirelessDebugging() }
+                            }
+                            // Samsung's Auto Blocker screen, where the user turns it off (BabApps #418).
+                            HomeViewModel.HomeStatus.AUTO_BLOCKER, HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE -> {
+                                { com.baba.callvault.system.AutoBlockerSettings.open(context) }
+                            }
+                            // The exemption is asked for on the system's own screen (the same intent setup uses).
+                            HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED, HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> {
+                                {
+                                    // The answer is judged at the next look, so a decline here is never overridden (BabApps #421).
+                                    // Committed on IO BEFORE the screen opens, so the resume pass cannot judge first.
+                                    listScope.launch {
+                                        withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                            runCatching { com.baba.callvault.system.battery.BatteryAllowList.markUserAsked(context) }
+                                        }
+                                        runCatching { context.startActivity(batteryAllowIntent(context)) }
+                                            .onFailure {
+                                                runCatching { context.startActivity(ForegroundStartGuard.appSettingsIntent(context)) }
+                                            }
+                                    }
+                                }
+                            }
+                            // The toggle lives in the system's privacy settings (and quick settings), not in CallVault (BabApps #409).
+                            HomeViewModel.HomeStatus.MIC_OFF -> {
+                                { com.baba.callvault.system.health.MicPrivacy.openPrivacySettings(context) }
+                            }
+                            // The permission is asked for again in the repair form, which lists what is off and marks Required or Optional (N2-020, N2-132).
+                            HomeViewModel.HomeStatus.PHONE_PERMISSION_OFF -> onOpenRepairForm
+                            // The recording folder is chosen in Settings (review C98).
+                            HomeViewModel.HomeStatus.FOLDER_UNAVAILABLE -> onOpenSettings
+                            // G07-B §3.3: each card opens where its fix is; the mode lives in Settings.
+                            HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT -> { { com.baba.callvault.services.recording.ReadinessWifiWords.cardAllow(context) } }; HomeViewModel.HomeStatus.ARMED_NEEDS_ALLOW -> { { context.openWirelessDebugging() } } // #554 S-13
+                            HomeViewModel.HomeStatus.NO_DEBUGGING -> { { context.openDeveloperSettings() } }
+                            HomeViewModel.HomeStatus.SHIZUKU_NO_BIND, HomeViewModel.HomeStatus.SHIZUKU_KILLED -> onOpenSettings
                             else -> null
                         },
                         onSetRecordingState = { viewModel.setRecordingState(it) },
                     )
+                    }
+                    // G12-A2 (N2-088): calls the gap sweep could not check against the settings of their time. A soft line, never a failure
+                    // card; a tap opens Settings, where the debug report is shared.
+                    if (uiState.uncheckedCalls > 0) {
+                        Text(
+                            text = pluralStringResource(R.plurals.home_unchecked_calls, uiState.uncheckedCalls, uiState.uncheckedCalls),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSettings).padding(horizontal = 4.dp, vertical = 8.dp),
+                        )
+                    }
+                    // G08-B: an optional permission taken away after setup, amber, only while the status card above is not red (design W3-G08 §3.2).
+                    if (heroTone(uiState.status) != CvTone.Error) {
+                        uiState.optionalCards.forEach { card ->
+                            OptionalPermissionCard(card, onAllow = onOpenRepairForm, onDontAskAgain = { viewModel.dismissOptionalCard(card.item) })
+                        }
+                    }
+                    if (uiState.waitingCalls > 0) {
+                        WaitingCallsCard(uiState.waitingCalls, uiState.waitingBytes, onOpenSettings)
+                    }
+                    // G02-E §5e: cut-off calls whose repair awaits the user. The card reads its own rows off the main thread and hides when empty.
+                    UnrepairedCallsCard(refreshKey = uiState.waitingCalls to uiState.waitingBytes)
+                    RepairedOriginalsCard(refreshKey = uiState.waitingCalls to uiState.waitingBytes)
                     if (uiState.usbScreenLockRisk) {
                         UsbReliabilityAdvisoryCard(
                             fixing = uiState.usbFixInProgress,
@@ -1148,18 +1377,40 @@ fun HomeScreen(
                             onFix = { viewModel.setUsbChargingOnly() },
                         )
                     }
+                    // G07-D (§5.4, §5.5): repeated force-stops and background kills. Item 115's single-stop card below gives way to the
+                    // force-stop card inside UserStopNotice.cardStopAt, so the two are never shown for the same stops.
+                    ForceStopCard()
+                    OemKillCard(); KillCard()
+                    if (uiState.stoppedByUserAtMillis != null) {
+                        StoppedByUserCard(onDismiss = { viewModel.dismissStoppedByUserCard() })
+                    }
                     uiState.updatedToVersion?.let { version ->
                         UpdatedBannerCard(
                             version = version,
                             onDismiss = { viewModel.dismissUpdatedBanner() }
                         )
                     }
+                    // Settings from an old phone (a device-to-device move): asked once, applied only on a yes (BabApps #431).
+                    TransferCard()
+                    // Settings this version could not read, and paused backups and clean-up while a skip list is unreadable (G09-A).
+                    UnreadableSettingsCard(recordings = uiState.recordings, onDelete = viewModel::deleteRecording)
+                    // A configured folder that cannot be read holds clean-up back for starred calls (BabApps #431 round 4).
+                    FolderPausedCard(); HideRecordingsCard() // the one-time "Hide recordings from other apps?" (E1, existing installs)
+                    // App calls not recorded on purpose: a switched-off app, or a phone that cannot tell the app (G03-A, #433).
+                    SkippedAppCallsCard()
+                    // What the recorder's trust checks refused or held back (W3-G13 §17.3).
+                    TrustNoticesCard()
+                    // The maker's own background steps, only where a probe found the maker's screen (G08-C, #365).
+                    MakerStepsCard()
                     uiState.availableUpdateTag?.let { tag ->
                         UpdateBannerCard(
                             tag = tag,
                             isInstalling = uiState.isUpdateInstalling,
                             progressPercent = uiState.updateProgressPercent,
-                            onUpdate = { viewModel.installAvailableUpdate() }
+                            waiting = uiState.updateWait,
+                            downloaded = uiState.updateDownloaded,
+                            onUseMobileData = viewModel::useMobileDataForUpdate,
+                            onUpdate = { viewModel.requestUpdateInstall() }
                         )
                     }
                 }
@@ -1172,19 +1423,30 @@ fun HomeScreen(
         // guard inside LibraryCounts answers "is there a transcripts database?" when it is called,
         // and a flow remembered before the user's first transcription would answer empty for ever.
         val entries by remember(section) { LibraryCounts.transcripts(context) }
-            .collectAsState(initial = emptyList())
+            .collectAsStateWithLifecycle(initialValue = emptyList())
         // The transcribe-only imports go in as well, so one that nothing else is accounting for —
         // a stopped run, a refusal, a process death before the queue heard about it — is listed
         // here rather than existing on disk and in no list at all. See TranscriptsPage.Groups.waiting.
         // The search line's state lives here with the entries it searches, not in the screen: the
         // page is a branch of this composable and its query has to outlive a rotation the same way.
         val search = rememberPageSearch(TranscriptRepository.PageIndex.TRANSCRIPTS, version = entries)
-        val groups = remember(entries, uiState.transcribeOnly, search.query, search.excerpts) {
-            val all = TranscriptsPage.group(entries, uiState.transcribeOnly.map { it.displayName })
+        // The open "Transcribe again" runs (G10 §7.2): their old words stay readable in Ready. Read off the main thread; null
+        // (unread, and until the first read answers) keeps them in working only.
+        val redoNames by produceState<Set<String>?>(null, entries) {
+            value = com.baba.callvault.data.transcripts.TranscriptRedo.names(context, entries)
+        }
+        val groups = remember(entries, redoNames, uiState.transcribeOnly, search.query, search.excerpts) {
+            val all = TranscriptsPage.group(entries, uiState.transcribeOnly.map { it.displayName }, redoNames = redoNames)
             if (search.isActive) all.matching(search.excerpts.keys) else all
         }
 
+        // Files beside recordings that still hold deleted text after 10 minutes (G11-A2 §2.3): said, while CallVault keeps trying.
+        val staleSidecars by remember(section) { TextSidecarRefresh.staleCount(context) }
+            .collectAsStateWithLifecycle(initialValue = 0)
         TranscriptsScreen(
+            sidecarNotice = staleSidecars.takeIf { it > 0 }?.let {
+                context.resources.getQuantityString(R.plurals.library_text_sidecars_stale_notice, it, it)
+            },
             isRefreshing = isPullRefreshing,
             onRefresh = { viewModel.pullToRefresh() },
             modifier = modifier,
@@ -1219,7 +1481,7 @@ fun HomeScreen(
             onShare = { displayName ->
                 openShare(listOf(displayName), LibraryRowActions.Page.Transcripts.sharePart, libraryTitleOf(displayName))
             },
-            onSave = { displayName, format ->
+            onSave = { displayName, format, includeNote ->
                 transcriptScope.launch {
                     saveLibraryRow(
                         context = context,
@@ -1228,6 +1490,7 @@ fun HomeScreen(
                         format = format,
                         speakers = librarySpeakerLabels,
                         exportLabels = libraryExportLabels,
+                        parts = ExportParts.forTranscriptPage(includeNote),
                     )
                 }
             },
@@ -1253,14 +1516,14 @@ fun HomeScreen(
         // database?" when it is called, and a flow remembered before the user's first summary would
         // answer empty for ever.
         val names by remember(section) { LibraryCounts.summarisedNames(context) }
-            .collectAsState(initial = emptyList())
+            .collectAsStateWithLifecycle(initialValue = emptyList())
         // The queue, for the whole page at once. rememberSummaryState is per-recording: asked on a
         // row it would put one WorkManager observer and two database observers behind every visible
         // line of the list.
         val workManager = remember(context) { WorkManager.getInstance(context) }
         val workInfos by remember(workManager) {
-            workManager.getWorkInfosForUniqueWorkFlow(SummaryScheduler.WORK_NAME)
-        }.collectAsState(initial = emptyList())
+            com.baba.callvault.ui.common.summaryWorkInfos(workManager)
+        }.collectAsStateWithLifecycle(initialValue = emptyList())
         val search = rememberPageSearch(TranscriptRepository.PageIndex.SUMMARIES, version = names)
         val groups = remember(names, workInfos, search.query, search.excerpts) {
             val all = SummariesPage.group(names, SummariesPage.jobsOf(workInfos))
@@ -1307,6 +1570,8 @@ fun HomeScreen(
                         format = format,
                         speakers = librarySpeakerLabels,
                         exportLabels = libraryExportLabels,
+                        // The summary alone, never the transcript, the note or the tags (N2-085).
+                        parts = ExportParts.SUMMARY_ONLY,
                     )
                 }
             },
@@ -1317,7 +1582,7 @@ fun HomeScreen(
             selection = librarySelectionFor(HomeSection.Summaries, LibraryRowActions.Page.Summaries, groups.selectableNames()),
             // No confirmation, like the card's own Stop: stopping is the safe direction, and the
             // abort has to come first because cancelling the worker does not interrupt a generate.
-            onStop = { SummaryScheduler.stopNow(context) },
+            onStop = { SummaryScheduler.stopAllFromScreen(context) },
         )
     }
 
@@ -1345,7 +1610,10 @@ fun HomeScreen(
                 IconButton(
                     enabled = hasPicked,
                     onClick = {
-                        openShare(selectedItems.map { it.displayName }, SharePart.RECORDING, recordingsTitle)
+                        val shared = selectedItems
+                        openShareKeeping(shared.map { it.displayName }, SharePart.RECORDING, recordingsTitle) { rest ->
+                            selection = shared.filter { it.displayName in rest }.map { it.uri }.toSet()
+                        }
                         clearSelection()
                     },
                 ) {
@@ -1370,6 +1638,7 @@ fun HomeScreen(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                RecordingsOverflowMenu(onOpenTrash = onOpenTrash)
             }
         }
     ) { innerPadding ->
@@ -1378,6 +1647,7 @@ fun HomeScreen(
         val recordingRow: @Composable (RecordingItem, String?) -> Unit = { item, originLabel ->
             RecordingRow(
                 originLabel = originLabel,
+                searchReason = listing.reasons[item.displayName],
                 item = item,
                 playback = playback,
                 deleting = item.uri in uiState.deletingUris,
@@ -1411,7 +1681,9 @@ fun HomeScreen(
                 onResume = { viewModel.resumePlayback() },
                 onSeek = { viewModel.seekTo(it) },
                 onDeleteAll = { viewModel.deleteRecording(item) },
+                onTrash = { viewModel.deleteRecording(item, com.baba.callvault.data.trash.DeleteChoice.TRASH) },
                 onDeleteUri = { uri -> viewModel.deleteUri(uri) },
+                onDeletePinned = { viewModel.deletePinnedCopy(item, it) },
                 transcriptStatus = transcriptStatuses[item.displayName] ?: TranscriptStatus.NONE,
                 // Only the recording actually in hand gets the number; every other row that
                 // happens to be queued keeps spinning, because none of them has started.
@@ -1431,7 +1703,7 @@ fun HomeScreen(
                 isFavourite = item.displayName in uiState.favourites,
                 onToggleFavourite = {
                     val starred = item.displayName in uiState.favourites
-                    transcriptScope.launch { FavouriteRepository.toggle(context, item.displayName, starred) }
+                    if (unstarAsk == null) transcriptScope.launch { UnstarGuard.toggle(context, item, starred)?.let { offerUnstarAsk(it) } }
                 },
                 onSharePart = {
                     clipFromMs = -1L
@@ -1451,18 +1723,60 @@ fun HomeScreen(
             )
         }
 
+        // Swipe sideways anywhere on the page to change between "Recordings" and "All calls", in step
+        // with the switch. A child that scrolls sideways (the chip row) consumes its own drags first,
+        // and the rows have no swipe actions of their own, so nothing else competes for the gesture.
+        val swipeLayoutRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val swipeThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(uiState.callsView, selectionMode, swipeLayoutRtl) {
+                    if (selectionMode) return@pointerInput
+                    var total = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { total = 0f },
+                        onDragEnd = {
+                            CallsViewSwipe.target(uiState.callsView, total, swipeThresholdPx, swipeLayoutRtl)
+                                ?.let { viewModel.setCallsView(it) }
+                        },
+                        onDragCancel = { total = 0f },
+                    ) { _, dragAmount -> total += dragAmount }
+                }
+        ) {
+        // Pinned above the list, so typing a name never scrolls out of reach: the search line, then
+        // the "Recordings | All calls" switch (option D, 2026-11-03). The same page shows either the
+        // recordings or every call in the phone's call log, lined up with the recordings made of them.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 20.dp, end = 20.dp,
+                    top = innerPadding.calculateTopPadding() + 8.dp, bottom = 8.dp
+                ),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            SearchLine(
+                query = uiState.contactQuery,
+                onQueryChange = { viewModel.setContactQuery(it) },
+                placeholder = stringResource(R.string.home_search_contacts_hint),
+                suggestions = listing.suggestions,
+            )
+            CallsViewSwitch(callsView = uiState.callsView, onChange = { viewModel.setCallsView(it) })
+        }
         CvPullToRefresh(
             isRefreshing = isPullRefreshing,
             onRefresh = { viewModel.pullToRefresh() },
-            topPadding = innerPadding.calculateTopPadding(),
+            topPadding = 0.dp,
+            modifier = Modifier.weight(1f),
         ) {
             LazyColumn(
-                state = listState,
+                state = if (uiState.callsView) callsListState else listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = 20.dp,
                     end = 20.dp,
-                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    top = 0.dp,
                     bottom = innerPadding.calculateBottomPadding() + 28.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1471,23 +1785,11 @@ fun HomeScreen(
                 // app rather than about this list, the notifications that raise them now route to the
                 // hub, and drawing them in both places would make each of them two things to dismiss.
 
-                val recordings = uiState.filteredRecordings
-
-                // "Recordings | All calls" (option D, 2026-11-03): the same page shows either the recordings or
-                // every call in the phone's call log, lined up with the recordings that were made of them.
-                item { CallsViewSwitch(callsView = uiState.callsView, onChange = { viewModel.setCallsView(it) }) }
+                val recordings = listing.rows
 
                 if (uiState.callsView) {
-                    item {
-                        SearchLine(
-                            query = uiState.contactQuery,
-                            onQueryChange = { viewModel.setContactQuery(it) },
-                            placeholder = stringResource(R.string.home_search_contacts_hint),
-                            suggestions = uiState.contactSuggestions,
-                        )
-                    }
                     item { CallFilterChips(selected = uiState.callFilter, onSelect = { viewModel.setCallFilter(it) }) }
-                    val entries = uiState.callHistory
+                    val entries = listing.callHistory.orEmpty()
                     if (entries.isEmpty()) {
                         if (uiState.callsLoaded) item { EmptyCalls(hasPermission = PermissionChecks.hasCallLogPermission(context)) }
                     } else {
@@ -1508,19 +1810,8 @@ fun HomeScreen(
                     }
                 } else {
 
-                // The search line, first: it is the one control on this page that takes typing, and
-                // what it completes with comes from the list itself, so it is only offered once there
-                // is a list. Typing narrows by contact; the chips below narrow by everything else.
-                if (uiState.recordings.isNotEmpty()) {
-                    item {
-                        SearchLine(
-                            query = uiState.contactQuery,
-                            onQueryChange = { viewModel.setContactQuery(it) },
-                            placeholder = stringResource(R.string.home_search_contacts_hint),
-                            suggestions = uiState.contactSuggestions,
-                        )
-                    }
-                }
+                // The search line is pinned above the list (see the header). Typing narrows by contact;
+                // the chips below narrow by everything else.
 
                 // The count alone. The section header that used to sit beside it said "RECORDINGS"
                 // under a bar that now says the same thing, because this is a section with its own
@@ -1536,16 +1827,19 @@ fun HomeScreen(
                     }
                 }
 
-                // Faceted, non-wrapping filter chips shown once there is anything to filter.
+                // Faceted filter chips on ONE row that scrolls sideways, shown once there is anything to filter.
                 if (uiState.recordings.isNotEmpty()) {
                     item {
                         RecordingFilterBar(
                             sourceFilter = uiState.sourceFilter,
                             directionFilter = uiState.directionFilter,
                             dateFilter = uiState.dateFilter,
-                            availableDates = uiState.availableDates,
+                            availableDates = listing.dates,
                             tagFilter = uiState.tagFilter,
-                            availableTags = uiState.availableTags,
+                            availableTags = listing.tags,
+                            appFilter = uiState.appFilter,
+                            appOptions = listing.appFilters,
+                            onAppFilterChange = { viewModel.setAppFilter(it) },
                             onTagFilterChange = { viewModel.setTagFilter(it) },
                             favouritesOnly = uiState.favouritesOnly,
                             hasFavourites = uiState.favourites.isNotEmpty(),
@@ -1563,7 +1857,24 @@ fun HomeScreen(
                     // Only once the list has actually been read. Before that the list is *unknown*, and
                     // announcing "no recordings yet" to someone with sixty of them — for the half second
                     // it takes to read the folder — is simply wrong.
-                    if (uiState.hasLoaded) item { EmptyRecordings() }
+                    if (listing.basis == HomeListing.Basis.Loaded) item {
+                        when (listing.emptyState) {
+                            RecordingsEmptyState.FINDING -> FindingRecordingsCard()
+                            RecordingsEmptyState.NO_SEARCH_MATCH -> NoMatchesCard(
+                                title = stringResource(R.string.home_search_empty_title, uiState.contactQuery.trim()),
+                                hint = stringResource(R.string.home_search_empty_hint),
+                                actionLabel = stringResource(R.string.home_search_clear),
+                                onAction = { viewModel.setContactQuery("") },
+                            )
+                            RecordingsEmptyState.NO_FILTER_MATCH -> NoMatchesCard(
+                                title = stringResource(R.string.home_filters_empty_title),
+                                hint = null,
+                                actionLabel = stringResource(R.string.home_filters_clear),
+                                onAction = { viewModel.clearFilters() },
+                            )
+                            else -> EmptyRecordings()
+                        }
+                    }
                 } else {
                     // The "Select all" row, pinned above the rows while selecting (hidden otherwise), so
                     // it sits over the ticks it drives and below the filter bar — "all" means the
@@ -1584,20 +1895,21 @@ fun HomeScreen(
                 }
                 } // end of the recordings view
             }
-        }
 
         // Back to the top from anywhere, without flinging. Appears only once scrolling has actually
         // buried the top of the list, so a short library never carries a control it does not need.
         androidx.compose.animation.AnimatedVisibility(
-            visible = listState.firstVisibleItemIndex > 3,
+            visible = (if (uiState.callsView) callsListState else listState).firstVisibleItemIndex > 3,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = innerPadding.calculateTopPadding() + 12.dp)
+                .padding(top = 12.dp)
         ) {
             FilledTonalButton(
-                onClick = { listScope.launch { listState.animateScrollToItem(0) } },
+                onClick = {
+                    listScope.launch { (if (uiState.callsView) callsListState else listState).animateScrollToItem(0) }
+                },
                 // Stated, not defaulted. FilledTonalButton takes secondaryContainer, which in this
                 // scheme is CoralDeep — so the default renders a red button in a teal app. The same
                 // trap has been hit here before; see the M3-defaults note.
@@ -1616,6 +1928,8 @@ fun HomeScreen(
                 Text(stringResource(R.string.home_scroll_to_top))
             }
         }
+        } // end of the pull-to-refresh box
+        } // end of the swipeable page column
         }
     }
 
@@ -1638,10 +1952,33 @@ fun HomeScreen(
     }
 
     if (showBulkDelete) {
-        BulkDeleteDialog(
+        // #539: the trash first. "Move to trash" takes every picked call whole; "Delete permanently" goes on to today's dialog
+        // only when it has the which-copies question, and otherwise deletes as today's "Both copies" did.
+        val picked = selectedItems
+        TrashAwareDelete(
+            title = pluralStringResource(R.plurals.home_bulk_delete_title, picked.size, picked.size),
+            message = "",
+            count = picked.size,
+            onTrash = {
+                showBulkDelete = false
+                viewModel.deleteRecordings(picked, com.baba.callvault.data.trash.DeleteChoice.TRASH)
+                clearSelection()
+            },
+            onPermanent = {
+                if (RecordingSelection.needsScopeChoice(picked)) {
+                    false
+                } else {
+                    showBulkDelete = false
+                    viewModel.deleteRecordings(picked)
+                    clearSelection()
+                    true
+                }
+            },
+            permanentDialog = { dismiss, confirmed -> BulkDeleteDialog(
             items = selectedItems,
             needsScopeChoice = RecordingSelection.needsScopeChoice(selectedItems),
             onConfirm = { scope ->
+                confirmed()
                 showBulkDelete = false
                 // "Both copies" (the default, and the only scope when nothing is held in two places)
                 // deletes by NAME across both folders — as thorough as a single-row delete, so a row
@@ -1654,6 +1991,8 @@ fun HomeScreen(
                 }
                 clearSelection()
             },
+            onDismiss = dismiss,
+        ) },
             onDismiss = { showBulkDelete = false },
         )
     }
@@ -1713,7 +2052,9 @@ fun HomeScreen(
                     if (problem != null) {
                         mergeProgress = null
                         mergeFor = null
-                        Toast.makeText(context, problem, Toast.LENGTH_LONG).show()
+                        // G09-A F2: a merge held by the pause opens the card's dialog; the toast is for when nobody could show it.
+                        val shownAsDialog = problem == MergeFailure.FROZEN && FreezeTapRequests.offer(FrozenConsumer.MERGE)
+                        if (!shownAsDialog) Toast.makeText(context, resources.getString(problem.messageRes()), Toast.LENGTH_LONG).show()
                     } else {
                         mergeProgress = mergeProgress?.copy(current = total, finished = true)
                     }
@@ -1748,7 +2089,7 @@ fun HomeScreen(
                     if (problem != null) {
                         mergeProgress = null
                         unMergeFor = null
-                        Toast.makeText(context, problem, Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, resources.getString(problem.messageRes()), Toast.LENGTH_LONG).show()
                     } else {
                         mergeProgress = mergeProgress?.copy(current = total, finished = true)
                     }
@@ -1779,7 +2120,7 @@ fun HomeScreen(
         // leaves the summary behind.
         val read by remember(displayName) {
             TranscriptRepository.transcript(context, displayName)
-        }.collectAsState(initial = TranscriptRepository.TranscriptRead.Unread)
+        }.collectAsStateWithLifecycle(initialValue = TranscriptRepository.TranscriptRead.Unread)
         val transcript = (read as? TranscriptRepository.TranscriptRead.Read)?.transcript
 
         val row = libraryRecordings.firstOrNull { it.displayName == displayName }
@@ -1788,6 +2129,7 @@ fun HomeScreen(
         // a null row?.uri would call an idle player "this recording".
         val isThisTrack = row != null && playback.activeUri == row.uri
 
+        val noteSavesFailed by com.baba.callvault.data.UserWrites.failedNotes.collectAsStateWithLifecycle()
         val sheetSummary by rememberSummaryState(displayName)
         // forName, not the raw name: this page is the ordinary destination for a transcript whose
         // recording is gone — every finished transcribe-only import is one — and without it the
@@ -1803,7 +2145,7 @@ fun HomeScreen(
         val headerSubtitle = row?.let { r ->
             listOfNotNull(
                 r.number?.takeIf { it.isNotBlank() && r.contactName != null },
-                r.displayDate,
+                com.baba.callvault.ui.common.RecordingWhen.label(context, r),
             ).joinToString(" · ").ifBlank { null }
         }
 
@@ -1812,21 +2154,27 @@ fun HomeScreen(
         // it can be un-learned by deleting the calls that taught it.
         // Bumped by a swap so the names redraw without waiting for the sheet to be reopened.
         var speakerMapNonce by remember(displayName) { mutableIntStateOf(0) }
-        val channelMap by produceState(ChannelMap.UNKNOWN, displayName, speakerMapNonce) {
-            value = SpeakerTurnsRepository.trustedMap(context)
+        // Per call family (#320): an app call's own layout, never the carrier map; a Swap acts on this family only.
+        val speakerFamily by produceState<CallFamily.Family?>(null, displayName) {
+            value = CallFamily.of(context, displayName)
         }
-        val speakersConfirmed = remember(speakerMapNonce) {
-            AppPreferences(context).getSpeakerMapConfirmed()
+        // Resolved once per open (then cached per name): neutral sides until it is known, never a second listing.
+        val channelMap by produceState(ChannelMap.UNKNOWN, displayName, speakerMapNonce, speakerFamily) {
+            value = speakerFamily?.let { SpeakerTurnsRepository.mapFor(context, displayName, it) } ?: ChannelMap.UNKNOWN
+        }
+        // Per family too (review G10-D r1): confirming an app call's sides says nothing about carrier calls.
+        val speakersConfirmed = remember(speakerMapNonce, speakerFamily) {
+            AppPreferences(context).getSpeakerMapConfirmed(app = speakerFamily == CallFamily.Family.APP)
         }
 
         // The note and the tags travel with an export. Read here rather than inside the sheet so
         // the sheet stays a pure rendering of what it is handed, like everything else it shows.
         val sheetNote by remember(displayName) {
             RecordingExtrasRepository.note(context, displayName)
-        }.collectAsState(initial = "")
+        }.collectAsStateWithLifecycle(initialValue = "")
         val sheetTags by remember(displayName) {
             TagRepository.tagsFor(context, displayName)
-        }.collectAsState(initial = emptyList())
+        }.collectAsStateWithLifecycle(initialValue = emptyList())
 
         // Resolved here because onExport runs from a click, outside composition, where
         // stringResource cannot be called. Without this the Markdown export writes its headings in
@@ -1838,7 +2186,7 @@ fun HomeScreen(
             val (before, after) = TranscriptNeighbours.around(readingOrder, displayName)
             fun describe(name: String?): TranscriptNeighbour? = name?.let { n ->
                 val r = libraryRecordings.firstOrNull { it.displayName == n }
-                TranscriptNeighbour(n, RecordingLabel.of(r) ?: RecordingLabel.forName(n), r?.displayDate)
+                TranscriptNeighbour(n, RecordingLabel.of(r) ?: RecordingLabel.forName(n), r?.let { com.baba.callvault.ui.common.RecordingWhen.label(context, it) })
             }
             describe(before) to describe(after)
         }
@@ -1882,16 +2230,19 @@ fun HomeScreen(
             // The same table, the same key and the same export the playback screen writes to — a
             // second door onto one note, not a second note. It is the ONLY door for a transcript
             // whose recording is gone, which has no playback screen to reach.
-            onNoteChange = { text ->
-                transcriptScope.launch {
-                    RecordingExtrasRepository.saveNote(context, displayName, text)
-                }
-            },
+            onNoteChange = HomeUserWrites.noteSaver(context, displayName, row),
+            noteSaveFailed = displayName in noteSavesFailed,
             tags = sheetTags,
             positionMs = if (isThisTrack) playback.positionMs.toLong() else -1L,
-            durationMs = if (isThisTrack) playback.durationMs.toLong() else 0L,
+            // Before play the sheet showed 0:00 / 0:00 for EVERY recording, a healthy 12 s import included
+            // (BabApps item 139): the player's own length only exists once the track is loaded. Until
+            // then the library's stored length, then where the last transcribed line ends, stand in.
+            durationMs = if (isThisTrack && playback.durationMs > 0) playback.durationMs.toLong()
+                else row?.durationSeconds?.let { it * 1000L }?.takeIf { it > 0L }
+                    ?: transcript?.segments?.maxOfOrNull { it.endMs }
+                    ?: 0L,
             isPlaying = isThisTrack && playback.phase == RecordingPlaybackController.Phase.PLAYING,
-            isLoading = isThisTrack && playback.phase == RecordingPlaybackController.Phase.LOADING,
+            isLoading = isThisTrack && playback.phase == RecordingPlaybackController.Phase.LOADING, blockedByCall = isThisTrack && playback.blockedByCall,
             // The catalog row IS the answer, and it is already looked up above for the Uri. A
             // transcript outliving its recording is ordinary — every finished "Transcribe only"
             // import is one — and until this the page drew it the full transport anyway: play, skip,
@@ -1906,27 +2257,32 @@ fun HomeScreen(
             onPlay = { row?.uri?.let { viewModel.play(it) } },
             onPause = { viewModel.pausePlayback() },
             onResume = { viewModel.resumePlayback() },
-            onSeek = { viewModel.seekTo(it) },
+            onSeek = { ms -> row?.uri?.let { viewModel.seekOrStart(it, ms) } },
             onSkip = { viewModel.skipPlayback(it) },
             onCopy = { text -> context.copyToClipboard(displayName, text) },
             onShare = { _ -> openShare(listOf(displayName), SharePart.TRANSCRIPT, libraryTitleOf(displayName)) },
             onExport = { format, document ->
-                val file = TranscriptExportFile.write(
-                    context = context,
-                    fileName = TranscriptExport.fileName(format, displayName),
-                    content = TranscriptExport.render(format, document, exportLabels)
-                )
-                // A failed write is reported rather than passed over: the user tapped a format and
-                // is waiting for a chooser, so silence would read as the tap not registering and
-                // invite them to try again into the same full cache.
-                if (file == null) {
-                    Toast.makeText(
-                        context,
-                        R.string.transcript_export_failed,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    context.shareTranscriptFile(file, format.mimeType)
+                // The write is off the main thread (G11-C, N2-106 L12): it is the same file the Share sheet writes, and the tap waits on a chooser.
+                transcriptScope.launch {
+                    val file = withContext(Dispatchers.IO) {
+                        TranscriptExportFile.write(
+                            context = context,
+                            fileName = TranscriptExport.fileName(format, displayName),
+                            content = TranscriptExport.render(format, document, exportLabels)
+                        )
+                    }
+                    // A failed write is reported rather than passed over: the user tapped a format and
+                    // is waiting for a chooser, so silence would read as the tap not registering and
+                    // invite them to try again into the same full cache.
+                    if (file == null) {
+                        Toast.makeText(
+                            context,
+                            R.string.transcript_export_failed,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        context.shareTranscriptFile(file, format.mimeType)
+                    }
                 }
             },
             onDelete = {
@@ -1958,20 +2314,28 @@ fun HomeScreen(
                 isGuess = !speakersConfirmed
             ),
             onChooseSpeakerMap = { chosen ->
-                val prefs = AppPreferences(context)
-                prefs.setSpeakerMapOverride(chosen.key)
-                prefs.setSpeakerMapConfirmed(true)
-                speakerMapNonce++
+                transcriptScope.launch {
+                    // The family of the transcript on screen (#320), resolved here rather than read from the screen's state,
+                    // so a Swap tapped before it resolved still writes the right family (review G10-D r1, kotlin L5). The old
+                    // key is the carrier family's. An unknown family shows neutral sides, and a Swap of those stores nothing.
+                    val family = CallFamily.of(context, displayName)
+                    if (family == CallFamily.Family.UNKNOWN) return@launch
+                    val prefs = AppPreferences(context)
+                    val app = family == CallFamily.Family.APP
+                    if (app) prefs.setSpeakerMapOverrideApp(chosen.key) else prefs.setSpeakerMapOverride(chosen.key)
+                    prefs.setSpeakerMapConfirmed(true, app = app)
+                    speakerMapNonce++
+                }
             },
             onConfirmSpeakers = {
                 // Confirming stores no mapping: agreeing with what was worked out leaves it free to
                 // improve as more calls are recorded, where pinning it would freeze today's guess.
-                AppPreferences(context).setSpeakerMapConfirmed(true)
+                AppPreferences(context).setSpeakerMapConfirmed(true, app = speakerFamily == CallFamily.Family.APP)
                 speakerMapNonce++
             },
             summaryState = sheetSummary,
-            onSummarise = { SummaryScheduler.runNow(context, displayName) },
-            onStopSummary = { SummaryScheduler.stopNow(context) },
+            onSummarise = { SummaryScheduler.fromScreen(context, displayName) },
+            onStopSummary = { SummaryScheduler.stopFromScreen(context, displayName) },
             onTranscribeAgain = if (row != null) ({ openTranscribeAgain(listOf(displayName)) }) else null,
             // Only a finished transcript opens here, so a queued or running row on this page is a re-run.
             transcribingAgainPercent = transcript?.transcript?.state
@@ -1981,7 +2345,7 @@ fun HomeScreen(
             transcribingAgainOnCloud = transcript?.transcript
                 ?.takeIf { it.state == TranscriptState.RUNNING }
                 ?.modelId?.let { CloudEndpoint.isCloudEngineId(it) } == true,
-            onStopTranscribing = { transcriptScope.launch { TranscriptionScheduler.stopNow(context) } },
+            onStopTranscribing = { TranscriptionStops.fromScreen(context, displayName) },
             callKey = displayName,
             previousCall = neighbours.first,
             nextCall = neighbours.second,
@@ -1999,24 +2363,39 @@ fun HomeScreen(
     }
 
     confirmDeleteFor?.let { displayName ->
-        val row = uiState.recordings.firstOrNull { it.displayName == displayName }
+        // The combined list, not uiState.recordings: a transcribe-only import is deliberately not in the
+        // latter, so Delete on its own playback screen found no row and silently did nothing (review C156).
+        // The delete itself already stops its transcription and removes its rows (TranscriptCascade).
+        val row = libraryRecordings.firstOrNull { it.displayName == displayName }
         if (row == null) {
             confirmDeleteFor = null
         } else {
-            DeleteCopiesDialog(
+            TrashAwareDeleteCopies(
                 item = row,
                 name = RecordingLabel.of(row) ?: RecordingLabel.forName(displayName),
-                onConfirm = { scope ->
+                onTrash = {
+                    confirmDeleteFor = null
+                    playbackFor = null
+                    if (uiState.transcribeOnly.any { it.displayName == displayName }) {
+                        // A "Transcribe only" import is its words: they go to the text trash (T4), restorable as a transcript.
+                        TextTrashUndo.started(
+                            com.baba.callvault.data.trash.DeleteChoice.TRASH,
+                            LibraryTextDeleter.delete(
+                                context, listOf(displayName), LibraryRowActions.Page.Transcripts,
+                                com.baba.callvault.data.trash.DeleteChoice.TRASH,
+                            ),
+                        )
+                    } else {
+                        viewModel.deleteRecording(row, com.baba.callvault.data.trash.DeleteChoice.TRASH)
+                    }
+                },
+                onPermanent = { action ->
                     confirmDeleteFor = null
                     // Leave the screen only once it is settled: the recording is about to stop
                     // existing, and the list is where the result belongs. Cancelling stays put.
                     playbackFor = null
-                    deleteByScope(
-                        item = row,
-                        scope = scope,
-                        onDeleteAll = { viewModel.deleteRecording(row) },
-                        onDeleteUri = { viewModel.deleteUri(it) }
-                    )
+                    deletePinned(action, onDeleteAll = { viewModel.deleteRecording(row) },
+                        onDeletePinned = { viewModel.deletePinnedCopy(row, it) })
                 },
                 onDismiss = { confirmDeleteFor = null }
             )
@@ -2053,6 +2432,33 @@ fun HomeScreen(
                 confirmTranscribe = null
                 enqueueTranscription(displayName, language)
             }
+        )
+    }
+
+    confirmDriveOnly?.let { shown ->
+        val service = remember(shown) { AppPreferences(context).getTranscriptionService() }
+        val customName = stringResource(R.string.transcription_where_custom_service)
+        com.baba.callvault.ui.common.DriveOnlyTranscribeDialog(
+            title = RecordingLabel.forDisplayName(libraryRecordings, shown.name),
+            sizeBytes = shown.sizeBytes,
+            cloudServiceName = if (service.isCloud) (service.preset?.displayName ?: customName) else null,
+            onDismiss = { confirmDriveOnly = null },
+            onConfirm = {
+                // The library may have changed while the dialog was open: the same facts go ahead, new facts ask again.
+                val stillThere = libraryRecordings.any { it.displayName == shown.name }
+                when (val decision = com.baba.callvault.transcription.DriveOnlyTap.decide(shown, driveOnlyPinnedOf(shown.name))) {
+                    com.baba.callvault.transcription.DriveOnlyTap.Decision.Proceed -> {
+                        confirmDriveOnly = null
+                        proceedTranscription(shown.name)
+                    }
+                    is com.baba.callvault.transcription.DriveOnlyTap.Decision.Reask -> confirmDriveOnly = decision.now
+                    com.baba.callvault.transcription.DriveOnlyTap.Decision.NotDriveOnly -> {
+                        confirmDriveOnly = null
+                        // Now on the phone: nothing to download, go on. Gone: nothing to start.
+                        if (stillThere) proceedTranscription(shown.name)
+                    }
+                }
+            },
         )
     }
 
@@ -2118,6 +2524,44 @@ fun HomeScreen(
     // A dialog rather than a toast, because every one of these is something the user has to do
     // differently next time — pick another file, choose a folder — and a toast that appears while
     // they are still looking at the picker's closing animation is a message nobody reads.
+    // "Stay paired for good?" waits until no other Home dialog is open, so it never stacks on the What's new
+    // note, the update prompt, the support appeal or a confirmation. Back / a tap outside is "no answer yet".
+    val otherDialogOpen = updatePrompt != null || showSupport || showSupportAppeal || uiState.showWhatsNew ||
+        showBulkDelete || mergeFor != null || unMergeFor != null || confirmDeleteFor != null ||
+        deleteTranscriptFor != null || deleteSummaryFor != null || showLibraryBulkDelete || showModelMissing ||
+        transcribeAgainFor != null || confirmTranscribe != null || askLanguageFor != null ||
+        uiState.importRefusal != null || shareRequest != null || showTranscribingSheet ||
+        isCoveredBySettings || HomeDialogGate.rowDialogsOpen > 0
+    if (uiState.askKeepPaired && !otherDialogOpen) {
+        LaunchedEffect(Unit) { viewModel.keepPairedShown() }
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissKeepPaired() },
+            title = { Text(stringResource(R.string.keep_paired_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.keep_paired_body))
+                    Text(stringResource(R.string.keep_paired_note), style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.answerStayPaired() }) { Text(stringResource(R.string.keep_paired_accept)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.answerKeepLimit() }) { Text(stringResource(R.string.keep_paired_decline)) }
+            },
+        )
+    }
+    if (uiState.keepPairedFailed && !otherDialogOpen && !uiState.askKeepPaired) {
+        AlertDialog(
+            onDismissRequest = { viewModel.keepPairedFailureSeen() },
+            title = { Text(stringResource(R.string.keep_paired_title)) },
+            text = { Text(stringResource(R.string.keep_paired_setting_failed)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.keepPairedFailureSeen() }) { Text(stringResource(R.string.general_ok)) }
+            },
+        )
+    }
+
     uiState.importRefusal?.let { reason ->
         AlertDialog(
             onDismissRequest = { viewModel.importRefusalSeen() },
@@ -2132,6 +2576,9 @@ fun HomeScreen(
     }
 
     if (showModelMissing) {
+        // Straight to the speech-model group, where the model is chosen and downloaded, rather than the top
+        // of the drawer; the plain panel is only the fallback where there is no router (previews).
+        val openGroup = LocalOpenSettingsGroup.current
         AlertDialog(
             onDismissRequest = { showModelMissing = false },
             title = { Text(stringResource(R.string.transcript_no_model_title)) },
@@ -2139,7 +2586,7 @@ fun HomeScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showModelMissing = false
-                    onOpenSettings()
+                    if (openGroup != null) openGroup(SettingsGroup.TRANSCRIPTION_AND_SUMMARIES) else onOpenSettings()
                 }) {
                     Text(stringResource(R.string.transcript_no_model_open_settings))
                 }
@@ -2155,7 +2602,50 @@ fun HomeScreen(
     deleteTranscriptFor?.let { displayName ->
         val row = libraryRecordings.firstOrNull { it.displayName == displayName }
         val label = RecordingLabel.of(row) ?: RecordingLabel.forName(displayName)
-        DeleteRecordingDialog(
+        // Pinned to this name (G10 §7.2): a redo queued or running for it is cancelled by the delete (LibraryTextDeleter's
+        // TRANSCRIPT cancel), and the dialog says so. Unknown (null, or not read yet) adds nothing.
+        val redoOpen by produceState<Boolean?>(null, displayName) {
+            value = com.baba.callvault.data.transcripts.TranscriptRedo.isOpen(context, displayName)
+        }
+        val redoNote = if (redoOpen == true) "\n\n" + stringResource(R.string.transcript_delete_confirm_redo) else ""
+        val deleteTranscript = { choice: com.baba.callvault.data.trash.DeleteChoice ->
+            TextTrashUndo.started(choice, LibraryTextDeleter.delete(context, listOf(displayName), LibraryRowActions.Page.Transcripts, choice))
+            // Deleted, so there is nothing to go back to — and nothing left on the page that was
+            // showing it, which is still composed underneath this dialog. Leaving it there would
+            // hold a reader on a page whose text is being removed from under them, and leave the
+            // audio playing on a screen that no longer has a reason to exist.
+            reopenTranscriptAfterDelete = null
+            if (readingFor == displayName) {
+                viewModel.stopPlayback()
+                readingFor = null
+            }
+            deleteTranscriptFor = null
+        }
+        // The only record of the call (a finished "Transcribe only" import, a transcript that outlived its recording): a
+        // permanent delete must show today's warning, so layout B's "Delete permanently" goes on to that dialog (review M1).
+        val isOnlyRecord = LibraryRowActions.forTranscript(TranscriptState.DONE, hasAudio = row != null).delete ==
+            LibraryRowActions.DeleteMeaning.TranscriptAndNothingLeft
+        val dismissTranscriptDelete = {
+            deleteTranscriptFor = null
+            transcriptFor = reopenTranscriptAfterDelete
+            reopenTranscriptAfterDelete = null
+        }
+        // #539 (T1, T4): the trash first; today's dialog when the trash is off or "Always delete permanently".
+        TrashAwareDelete(
+            title = stringResource(R.string.transcript_delete_confirm_title),
+            message = label + redoNote,
+            count = 1,
+            onTrash = { deleteTranscript(com.baba.callvault.data.trash.DeleteChoice.TRASH) },
+            onPermanent = {
+                if (isOnlyRecord) {
+                    false
+                } else {
+                    deleteTranscript(com.baba.callvault.data.trash.DeleteChoice.PERMANENT)
+                    true
+                }
+            },
+            onDismiss = dismissTranscriptDelete,
+            permanentDialog = { dismiss, confirmed -> DeleteRecordingDialog(
             name = label,
             title = stringResource(R.string.transcript_delete_confirm_title),
             // Two sentences, because the two cases are not the same act. With the recording still
@@ -2163,38 +2653,35 @@ fun HomeScreen(
             // gone — every finished "Transcribe only" import, and any transcript that outlived its
             // recording — the words ARE the item, and the reassuring half of the usual sentence
             // would be a lie told to somebody about to lose the only record of a conversation.
-            message = when (
-                LibraryRowActions.forTranscript(TranscriptState.DONE, hasAudio = row != null).delete
-            ) {
-                LibraryRowActions.DeleteMeaning.TranscriptAndNothingLeft ->
-                    stringResource(R.string.transcript_delete_confirm_message_text_only, label)
-
-                else -> stringResource(R.string.transcript_delete_confirm_message, label)
-            },
+            message = if (isOnlyRecord) {
+                stringResource(R.string.transcript_delete_confirm_message_text_only, label)
+            } else {
+                stringResource(R.string.transcript_delete_confirm_message, label)
+            } + redoNote,
             onConfirm = {
-                transcriptScope.launch { TranscriptRepository.delete(context, displayName) }
-                // Deleted, so there is nothing to go back to — and nothing left on the page that was
-                // showing it, which is still composed underneath this dialog. Leaving it there would
-                // hold a reader on a page whose text is being removed from under them, and leave the
-                // audio playing on a screen that no longer has a reason to exist.
-                reopenTranscriptAfterDelete = null
-                if (readingFor == displayName) {
-                    viewModel.stopPlayback()
-                    readingFor = null
-                }
-                deleteTranscriptFor = null
+                confirmed()
+                deleteTranscript(com.baba.callvault.data.trash.DeleteChoice.PERMANENT)
             },
-            onDismiss = {
-                deleteTranscriptFor = null
-                transcriptFor = reopenTranscriptAfterDelete
-                reopenTranscriptAfterDelete = null
-            }
+            onDismiss = dismiss,
+        ) },
         )
     }
 
     deleteSummaryFor?.let { displayName ->
         val label = libraryTitleOf(displayName)
-        DeleteRecordingDialog(
+        val deleteSummary = { choice: com.baba.callvault.data.trash.DeleteChoice ->
+            TextTrashUndo.started(choice, LibraryTextDeleter.delete(context, listOf(displayName), LibraryRowActions.Page.Summaries, choice))
+            deleteSummaryFor = null
+        }
+        // #539 (T2): the trash first; today's dialog when the trash is off or "Always delete permanently".
+        TrashAwareDelete(
+            title = stringResource(R.string.library_summary_delete_confirm_title),
+            message = label,
+            count = 1,
+            onTrash = { deleteSummary(com.baba.callvault.data.trash.DeleteChoice.TRASH) },
+            onPermanent = { deleteSummary(com.baba.callvault.data.trash.DeleteChoice.PERMANENT); true },
+            onDismiss = { deleteSummaryFor = null },
+            permanentDialog = { dismiss, confirmed -> DeleteRecordingDialog(
             name = label,
             title = stringResource(R.string.library_summary_delete_confirm_title),
             // Says what survives, which here is everything else: the transcript the summary was
@@ -2203,10 +2690,11 @@ fun HomeScreen(
             // confirmation that implied otherwise would teach the user to distrust the ones that are.
             message = stringResource(R.string.library_summary_delete_confirm_message, label),
             onConfirm = {
-                transcriptScope.launch { TranscriptRepository.deleteSummary(context, displayName) }
-                deleteSummaryFor = null
+                confirmed()
+                deleteSummary(com.baba.callvault.data.trash.DeleteChoice.PERMANENT)
             },
-            onDismiss = { deleteSummaryFor = null },
+            onDismiss = dismiss,
+        ) },
         )
     }
 
@@ -2217,40 +2705,51 @@ fun HomeScreen(
         } else {
             LibraryRowActions.Page.Transcripts
         }
-        LibraryBulkDeleteDialog(
-            page = page,
-            count = picked.size,
-            // Counted here, against the catalog the page itself was drawn from, so the warning is
-            // about the rows actually picked rather than about the page in general. Zero for
-            // Summaries by construction: deleting a summary never touches audio, so whether the
-            // audio is there is not part of what is being agreed to.
-            textOnlyCount = if (page == LibraryRowActions.Page.Summaries) 0 else picked.count { name ->
-                libraryRecordings.none { it.displayName == name }
+        // Counted here, against the catalog the page itself was drawn from, so the warning is about the rows actually picked
+        // rather than about the page in general. Zero for Summaries by construction: deleting a summary never touches audio.
+        val textOnlyCount = if (page == LibraryRowActions.Page.Summaries) 0 else picked.count { name ->
+            libraryRecordings.none { it.displayName == name }
+        }
+        val deleteLibraryTexts = { choice: com.baba.callvault.data.trash.DeleteChoice ->
+            // One at a time, in the order they were listed; each row its own transaction, on the process-level writer so
+            // leaving the screen cannot stop the batch halfway (G11-A2). The TEXT only, never RecordingCatalog.removeName,
+            // which would take the recording's note, tags and stars with it — from a page about words. The selection
+            // is cleared by the result, after the commit, and keeps any row that could not be deleted (§2.3).
+            TextTrashUndo.started(choice, LibraryTextDeleter.delete(context, picked, page, choice))
+            showLibraryBulkDelete = false
+        }
+        // #539 (T3): the trash first; today's dialog when the trash is off or "Always delete permanently".
+        TrashAwareDelete(
+            title = if (page == LibraryRowActions.Page.Summaries) {
+                pluralStringResource(R.plurals.library_bulk_delete_summaries_title, picked.size, picked.size)
+            } else {
+                pluralStringResource(R.plurals.library_bulk_delete_transcripts_title, picked.size, picked.size)
             },
-            onConfirm = {
-                transcriptScope.launch {
-                    // One at a time, in the order they were listed. Each delete is its own
-                    // transaction, so a failure part-way through leaves the ones already removed
-                    // removed rather than rolling back a batch the user has watched disappear.
-                    picked.forEach { name ->
-                        when (page) {
-                            LibraryRowActions.Page.Summaries ->
-                                TranscriptRepository.deleteSummary(context, name)
-
-                            // The TEXT. Never RecordingCatalog.removeName, which runs the cascade
-                            // and would take the recording's note, tags and stars with it — from a
-                            // page about words.
-                            LibraryRowActions.Page.Transcripts ->
-                                TranscriptRepository.delete(context, name)
-                        }
-                    }
+            message = "",
+            count = picked.size,
+            onTrash = { deleteLibraryTexts(com.baba.callvault.data.trash.DeleteChoice.TRASH) },
+            // Some picked rows are the only record of their call: today's dialog says how many before anything goes (review M1).
+            onPermanent = {
+                if (textOnlyCount > 0) {
+                    false
+                } else {
+                    deleteLibraryTexts(com.baba.callvault.data.trash.DeleteChoice.PERMANENT)
+                    true
                 }
-                showLibraryBulkDelete = false
-                librarySelection = LibrarySelection.EMPTY
             },
             // Cancel keeps the selection: somebody who thought better of a delete has not thought
             // better of the forty rows they spent a minute picking.
             onDismiss = { showLibraryBulkDelete = false },
+            permanentDialog = { dismiss, confirmed -> LibraryBulkDeleteDialog(
+            page = page,
+            count = picked.size,
+            textOnlyCount = textOnlyCount,
+            onConfirm = {
+                confirmed()
+                deleteLibraryTexts(com.baba.callvault.data.trash.DeleteChoice.PERMANENT)
+            },
+            onDismiss = dismiss,
+        ) },
         )
     }
 }
@@ -2422,6 +2921,40 @@ private fun UpdatedBannerCard(version: String, onDismiss: () -> Unit) {
 }
 
 /**
+ * Shown once per user stop (Active apps -> Stop, or Force stop): a stopped app hears no calls, and the user who
+ * pressed Stop was told nothing (BabApps item 115). Warning tint, closable; a later stop shows it again.
+ */
+@Composable
+private fun StoppedByUserCard(onDismiss: () -> Unit) {
+    val accent = LocalCvBrand.current.warning
+    val tinted = accent.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface)
+    CvCard(color = tinted, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Filled.StopCircle,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = stringResource(R.string.home_stopped_by_user_text),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.general_close),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/**
  * Gentle advisory shown under the hero card when the Default USB Configuration is a DATA mode — locking
  * the screen mid-call can then stop recording. NOT a red "broken" state (recording works otherwise), so
  * it uses a soft warning tint. Tapping it applies the one-tap fix (set USB to "Charging only"); a spinner
@@ -2487,6 +3020,9 @@ private fun UpdateBannerCard(
     tag: String,
     isInstalling: Boolean,
     progressPercent: Int,
+    waiting: UpdateWait,
+    downloaded: Boolean,
+    onUseMobileData: () -> Unit,
     onUpdate: () -> Unit
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -2494,8 +3030,11 @@ private fun UpdateBannerCard(
     // While installing: a subtitle tracks the phase. Downloading (percent -1..99, -1 = not yet
     // reported) shows the download label; only once the download completes (percent >= 100) does it
     // switch to "Installing…". A determinate bar during download, indeterminate before/after.
+    // A job that has not started says what it waits for (W3-G17 3.4), never "Downloading 0%".
     val subtitle = when {
-        !isInstalling -> stringResource(R.string.home_update_banner_text)
+        !isInstalling -> stringResource(if (downloaded) R.string.home_update_banner_downloaded else R.string.home_update_banner_text)
+        waiting == UpdateWait.WIFI -> stringResource(R.string.home_update_banner_waiting_wifi)
+        waiting == UpdateWait.ROAMING -> stringResource(R.string.home_update_banner_waiting_roaming)
         progressPercent >= 100 -> stringResource(R.string.home_update_banner_installing)
         else -> stringResource(R.string.home_update_banner_downloading, progressPercent.coerceAtLeast(0))
     }
@@ -2520,7 +3059,7 @@ private fun UpdateBannerCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (isInstalling) {
+                if (isInstalling && waiting == UpdateWait.NONE) {
                     Spacer(Modifier.height(6.dp))
                     if (progressPercent in 0..99) {
                         LinearProgressIndicator(
@@ -2533,9 +3072,13 @@ private fun UpdateBannerCard(
                 }
             }
             Spacer(Modifier.width(8.dp))
-            if (isInstalling) {
+            if (isInstalling && waiting == UpdateWait.WIFI) {
+                TextButton(onClick = onUseMobileData) {
+                    Text(stringResource(R.string.home_update_banner_use_mobile))
+                }
+            } else if (isInstalling && waiting == UpdateWait.NONE) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            } else {
+            } else if (!isInstalling) {
                 TextButton(onClick = onUpdate) {
                     Text(stringResource(R.string.home_update_banner_button))
                 }
@@ -2612,6 +3155,53 @@ private fun SupportPill(onClick: () -> Unit) {
     }
 }
 
+/** The hero card's tone for a status. Top level so that the optional-permission cards (amber) can stay out of the way of a red card (design W3-G08 §3.2). */
+internal fun heroTone(status: HomeViewModel.HomeStatus): CvTone {
+    return when (status) {
+        HomeViewModel.HomeStatus.READY -> CvTone.Success
+        HomeViewModel.HomeStatus.NOT_PAIRED -> CvTone.Warning
+        HomeViewModel.HomeStatus.NO_FOLDER -> CvTone.Error
+        // Error: calls are kept inside CallVault, and lost if the app is uninstalled before a folder is chosen.
+        HomeViewModel.HomeStatus.FOLDER_UNAVAILABLE -> CvTone.Error
+        HomeViewModel.HomeStatus.DEV_OPTIONS_OFF -> CvTone.Error
+        HomeViewModel.HomeStatus.UPDATE_REGRANT_NEEDED -> CvTone.Warning
+        // Error: with the pairing gone the recorder cannot be restarted, so the next call can be missed.
+        HomeViewModel.HomeStatus.PAIRING_LOST -> CvTone.Error
+        // Error, not Warning: the recorder is down and the next call will be missed.
+        HomeViewModel.HomeStatus.RECOVERY_STUCK -> CvTone.Error
+        // Error: the recorder is down and cannot start without Wi-Fi, so the next call would be missed.
+        HomeViewModel.HomeStatus.NEEDS_WIFI, HomeViewModel.HomeStatus.NEEDS_WIFI_RESTARTED, HomeViewModel.HomeStatus.NEEDS_WIFI_UNTIL, HomeViewModel.HomeStatus.HANDOVER_NEEDS_WIFI -> CvTone.Error
+        // Error: the recorder is down and nothing can restart it until the switch is back on.
+        HomeViewModel.HomeStatus.WD_OFF_BY_USER, HomeViewModel.HomeStatus.WD_OFF_BY_USER_USB_ON, HomeViewModel.HomeStatus.WD_OFF_ASKING -> CvTone.Error
+        // Error: the recorder is down and Samsung Auto Blocker undoes every attempt to restart it.
+        HomeViewModel.HomeStatus.AUTO_BLOCKER, HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE -> CvTone.Error
+        // Error: the next call will not be recorded until the exemption is granted.
+        HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED -> CvTone.Error
+        // Error: while the toggle is off both sides of every call are silenced.
+        HomeViewModel.HomeStatus.MIC_OFF -> CvTone.Error
+        // Error: CallVault cannot see phone calls until the permission is back (N2-020).
+        HomeViewModel.HomeStatus.PHONE_PERMISSION_OFF -> CvTone.Error
+        // Warning: nothing has failed yet; the next call may not be recorded.
+        HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED, HomeViewModel.HomeStatus.SHIZUKU_NOT_ANSWERING -> CvTone.Warning
+        // Error for the same reason: with Shizuku stopped nothing can record, and it stops on every
+        // reboot — this is the state a Shizuku user will meet most often and must not read as cosmetic.
+        HomeViewModel.HomeStatus.SHIZUKU_NOT_READY -> CvTone.Error
+        // Error: the recorder is down and the next call will be missed (G07-B §3.3).
+        HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT, HomeViewModel.HomeStatus.NO_DEBUGGING, HomeViewModel.HomeStatus.SHIZUKU_NO_BIND,
+        HomeViewModel.HomeStatus.SHIZUKU_KILLED, HomeViewModel.HomeStatus.RECORDER_DOWN -> CvTone.Error
+        // G04-E: a call now would not be recorded (needs the user's tap, or an unreadable network): Error; no Wi-Fi is a Warning, checking is in progress.
+        HomeViewModel.HomeStatus.ARMED_NEEDS_ALLOW, HomeViewModel.HomeStatus.ARMED_NETWORK_UNREADABLE -> CvTone.Error
+        HomeViewModel.HomeStatus.ARMED_NO_WIFI -> CvTone.Warning
+        HomeViewModel.HomeStatus.ARMED_CHECKING -> CvTone.Neutral
+        // The user's own choice, not a problem — a calm, neutral pill.
+        HomeViewModel.HomeStatus.STOPPED -> CvTone.Neutral
+        // Warming up — in progress, neutral while it settles.
+        HomeViewModel.HomeStatus.STARTING -> CvTone.Neutral
+        // A call is being recorded: calm, in progress.
+        HomeViewModel.HomeStatus.RECORDING, HomeViewModel.HomeStatus.RECORDING_PAUSED -> CvTone.Neutral
+    }
+}
+
 /**
  * The flagship hero status banner. READY uses a confident teal-tinted surface with a check;
  * problem states use a warm warning/coral tint with a warning glyph, making the call to action
@@ -2626,11 +3216,16 @@ private fun HeroStatusCard(
     suggestionOverride: String? = null,
     onSetRecordingState: ((RecordingState) -> Unit)? = null,
 ) {
+    // A live recording gets its own red, animated card (design B); everything else is the normal hero.
+    if (status == HomeViewModel.HomeStatus.RECORDING || status == HomeViewModel.HomeStatus.RECORDING_PAUSED) {
+        com.baba.callvault.ui.common.RecordingStatusCard(status, mode, onAction, onSetRecordingState)
+        return
+    }
     val brand = LocalCvBrand.current
     // Off is the user's own choice, not a fault — show it calmly (neutral), never as a warning.
     val isUserOff = status == HomeViewModel.HomeStatus.STOPPED
     // Warming up after a Start: in progress, not a fault — also calm/neutral, never a warning.
-    val isStarting = status == HomeViewModel.HomeStatus.STARTING
+    val isStarting = status == HomeViewModel.HomeStatus.STARTING || status == HomeViewModel.HomeStatus.RECORDING || status == HomeViewModel.HomeStatus.RECORDING_PAUSED
     // A healthy setup that has never been proved still reads as ready; only a real problem flips the card.
     val showsProblem = !isUserOff && !isStarting && (!status.isReady || health.isProblem)
     val accent: Color = when {
@@ -2641,38 +3236,40 @@ private fun HeroStatusCard(
     val icon: ImageVector = when {
         status == HomeViewModel.HomeStatus.STOPPED -> Icons.Filled.StopCircle
         status == HomeViewModel.HomeStatus.STARTING -> Icons.Filled.Sync
+        status == HomeViewModel.HomeStatus.RECORDING -> Icons.Filled.Mic
+        status == HomeViewModel.HomeStatus.RECORDING_PAUSED -> Icons.Filled.Mic
         showsProblem -> Icons.Filled.WarningAmber
         else -> Icons.Filled.CheckCircle
     }
-    val tone = when (status) {
-        HomeViewModel.HomeStatus.READY -> CvTone.Success
-        HomeViewModel.HomeStatus.NOT_PAIRED -> CvTone.Warning
-        HomeViewModel.HomeStatus.NO_FOLDER -> CvTone.Error
-        HomeViewModel.HomeStatus.DEV_OPTIONS_OFF -> CvTone.Error
-        HomeViewModel.HomeStatus.UPDATE_REGRANT_NEEDED -> CvTone.Warning
-        // Error: with the pairing gone the recorder cannot be restarted, so the next call can be missed.
-        HomeViewModel.HomeStatus.PAIRING_LOST -> CvTone.Error
-        // Error, not Warning: the recorder is down and the next call will be missed.
-        HomeViewModel.HomeStatus.RECOVERY_STUCK -> CvTone.Error
-        // Error for the same reason: with Shizuku stopped nothing can record, and it stops on every
-        // reboot — this is the state a Shizuku user will meet most often and must not read as cosmetic.
-        HomeViewModel.HomeStatus.SHIZUKU_NOT_READY -> CvTone.Error
-        // The user's own choice, not a problem — a calm, neutral pill.
-        HomeViewModel.HomeStatus.STOPPED -> CvTone.Neutral
-        // Warming up — in progress, neutral while it settles.
-        HomeViewModel.HomeStatus.STARTING -> CvTone.Neutral
-    }
+    val tone = heroTone(status)
     val pillText = when (status) {
         HomeViewModel.HomeStatus.READY -> stringResource(R.string.home_hero_pill_ready)
         HomeViewModel.HomeStatus.NOT_PAIRED -> stringResource(R.string.home_hero_pill_not_paired)
         HomeViewModel.HomeStatus.NO_FOLDER -> stringResource(R.string.home_hero_pill_no_folder)
+        HomeViewModel.HomeStatus.FOLDER_UNAVAILABLE -> stringResource(R.string.home_hero_pill_folder_gone)
         HomeViewModel.HomeStatus.DEV_OPTIONS_OFF -> stringResource(R.string.home_hero_pill_dev_options_off)
         HomeViewModel.HomeStatus.UPDATE_REGRANT_NEEDED -> stringResource(R.string.home_hero_pill_update_regrant)
         HomeViewModel.HomeStatus.PAIRING_LOST -> stringResource(R.string.home_hero_pill_recovery_stuck)
         HomeViewModel.HomeStatus.RECOVERY_STUCK -> stringResource(R.string.home_hero_pill_recovery_stuck)
+        HomeViewModel.HomeStatus.NEEDS_WIFI, HomeViewModel.HomeStatus.NEEDS_WIFI_RESTARTED, HomeViewModel.HomeStatus.NEEDS_WIFI_UNTIL, HomeViewModel.HomeStatus.HANDOVER_NEEDS_WIFI -> stringResource(R.string.home_hero_pill_recovery_stuck)
+        HomeViewModel.HomeStatus.WD_OFF_BY_USER, HomeViewModel.HomeStatus.WD_OFF_BY_USER_USB_ON, HomeViewModel.HomeStatus.WD_OFF_ASKING -> stringResource(R.string.home_hero_pill_recovery_stuck)
+        HomeViewModel.HomeStatus.AUTO_BLOCKER, HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE -> stringResource(R.string.home_hero_pill_recovery_stuck)
+        HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED -> stringResource(R.string.home_hero_pill_recovery_stuck)
+        HomeViewModel.HomeStatus.MIC_OFF -> stringResource(R.string.home_hero_pill_mic_off)
+        HomeViewModel.HomeStatus.PHONE_PERMISSION_OFF -> stringResource(R.string.home_hero_pill_phone_off)
+        HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> stringResource(R.string.home_hero_pill_battery_setting)
         HomeViewModel.HomeStatus.SHIZUKU_NOT_READY -> stringResource(R.string.home_hero_pill_shizuku)
+        HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT, HomeViewModel.HomeStatus.ARMED_NEEDS_ALLOW -> stringResource(R.string.home_hero_pill_wifi_allow)
+        HomeViewModel.HomeStatus.ARMED_NO_WIFI, HomeViewModel.HomeStatus.ARMED_NETWORK_UNREADABLE, HomeViewModel.HomeStatus.SHIZUKU_NOT_ANSWERING -> stringResource(R.string.home_hero_pill_recorder_down)
+        HomeViewModel.HomeStatus.ARMED_CHECKING -> stringResource(R.string.home_hero_pill_starting)
+        HomeViewModel.HomeStatus.NO_DEBUGGING -> stringResource(R.string.home_hero_pill_no_debugging)
+        HomeViewModel.HomeStatus.SHIZUKU_NO_BIND -> stringResource(R.string.home_hero_pill_shizuku_no_bind)
+        HomeViewModel.HomeStatus.SHIZUKU_KILLED -> stringResource(R.string.home_hero_pill_shizuku_killed)
+        HomeViewModel.HomeStatus.RECORDER_DOWN -> stringResource(R.string.home_hero_pill_recorder_down)
         HomeViewModel.HomeStatus.STOPPED -> stringResource(R.string.home_hero_pill_stopped)
         HomeViewModel.HomeStatus.STARTING -> stringResource(R.string.home_hero_pill_starting)
+        HomeViewModel.HomeStatus.RECORDING -> stringResource(R.string.recording_notification_title)
+        HomeViewModel.HomeStatus.RECORDING_PAUSED -> stringResource(R.string.recording_toast_paused)
     }
 
     // Subtle accent-tinted surface so the banner reads as a confident state, not a stock card.
@@ -2763,6 +3360,12 @@ private fun healthMessage(health: SetupHealth): String {
                 stringResource(R.string.home_health_verified, relativeTime(health.atMillis))
             }
         is SetupHealth.Unverified -> stringResource(R.string.home_health_unverified)
+        // A call with a takeover gap says so on the card, in the app, whatever the notification did (G02-D2, r3 H3); the other unchecked calls keep their line.
+        is SetupHealth.RecordedUnchecked -> when {
+            health.gapSeconds > 0 -> stringResource(if (health.gapUnchecked) R.string.g02d2_gap_unchecked_text else R.string.g02d2_gap_text, health.gapSeconds)
+            health.phoneLevel -> stringResource(R.string.home_health_recorded_unchecked_phone)
+            else -> stringResource(R.string.home_health_recorded_unchecked)
+        }
         is SetupHealth.StaleAfterChange -> stringResource(R.string.home_health_setup_changed)
         is SetupHealth.CallNotRecorded -> {
             val missed = health.label?.let {
@@ -2770,14 +3373,14 @@ private fun healthMessage(health: SetupHealth): String {
             } ?: stringResource(R.string.home_health_call_not_recorded_unnamed, relativeTime(health.atMillis))
             // #71: when Android says the app had been force-stopped, that is the cause, and the user can fix it.
             val context = LocalContext.current
-            val forceStopped = remember(health.atMillis) { AppStopHistory.wasForceStoppedDuring(context, health.atMillis) }
-            if (forceStopped) missed + " " + stringResource(R.string.home_health_call_not_recorded_force_stopped) else missed
+            callMissLine(missed, health.atMillis, context)
         }
         is SetupHealth.CallMissedNotReady -> {
             // Named per prerequisite so the card states the actual, user-owned cause instead of
             // reading as the unexplained CallNotRecorded case above.
             val (named, unnamed) = when (health.prerequisite) {
-                Prerequisite.RECORDING_FOLDER ->
+                // FOLDER_UNAVAILABLE is never recorded as a miss (the call is kept); named like a missing folder if it were.
+                Prerequisite.RECORDING_FOLDER, Prerequisite.FOLDER_UNAVAILABLE ->
                     R.string.home_health_missed_recording_folder to R.string.home_health_missed_recording_folder_unnamed
                 Prerequisite.ADB_PAIRING ->
                     R.string.home_health_missed_adb_pairing to R.string.home_health_missed_adb_pairing_unnamed
@@ -2785,26 +3388,33 @@ private fun healthMessage(health: SetupHealth): String {
                     R.string.home_health_missed_developer_options to R.string.home_health_missed_developer_options_unnamed
                 Prerequisite.SECURE_SETTINGS_GRANT ->
                     R.string.home_health_missed_secure_settings to R.string.home_health_missed_secure_settings_unnamed
-                Prerequisite.SHIZUKU ->
+                Prerequisite.SHIZUKU, Prerequisite.SHIZUKU_NOT_ANSWERING ->
                     R.string.home_health_missed_shizuku to R.string.home_health_missed_shizuku_unnamed
             }
             health.label?.let { stringResource(named, it) } ?: stringResource(unnamed)
         }
-        is SetupHealth.LastCallFailed -> stringResource(
-            when (health.reason) {
-                FailureReason.EMPTY_FILE -> R.string.home_health_failed_empty
-                FailureReason.NO_AUDIO -> R.string.home_health_failed_no_audio
-                FailureReason.DAEMON_DIED -> R.string.home_health_failed_daemon
-                FailureReason.ONE_SIDED ->
-                    when {
-                        !DeviceInfo.isVivo() -> R.string.home_health_failed_one_sided
-                        DeviceInfo.isVivoWithoutInAppRecording() ->
-                            R.string.home_health_failed_one_sided_vivo_overseas
-                        else -> R.string.home_health_failed_one_sided_vivo
-                    }
-                FailureReason.CUT_OFF -> R.string.home_health_failed_cut_off
+        // N16/N16b: a failed call names itself by its time when known, because "your last call" may well be a later
+        // one that recorded fine. The time sits in parentheses so no language glues a suffix to it.
+        is SetupHealth.LastCallFailed -> if (health.reason == FailureReason.CUT_OFF_CRASH) {
+            // CallVault itself crashed: say so, and how much of the call the saved part holds (BabApps item 104).
+            stringResource(
+                R.string.home_health_failed_crashed,
+                if (health.savedMillis > 0L) CutOffRescuePolicy.savedLengthLabel(health.savedMillis) else "?",
+            )
+        } else {
+            val callAt = health.callAtMillis
+            val oneSided = when {
+                !DeviceInfo.isVivo() -> OneSidedKind.PLAIN
+                DeviceInfo.isVivoWithoutInAppRecording() -> OneSidedKind.VIVO_OVERSEAS
+                else -> OneSidedKind.VIVO
             }
-        )
+            val res = FailedCallWording.stringRes(health.reason, callAt != null, oneSided)
+            if (callAt != null) {
+                val flags = DateUtils.FORMAT_SHOW_TIME or
+                    if (DateUtils.isToday(callAt)) 0 else (DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
+                stringResource(res, DateUtils.formatDateTime(LocalContext.current, callAt, flags))
+            } else stringResource(res)
+        }
     }
 }
 
@@ -2834,13 +3444,13 @@ private fun relativeTime(atMillis: Long): String = DateUtils.getRelativeDateTime
 private data class FilterOption<T>(val value: T, val label: String)
 
 /**
- * A wrapping [FlowRow] of compact, content-sized filter chips — one per facet
- * (Source / Direction / Contact / Date). Chips wrap to additional lines so all four are visible
- * without horizontal swiping. Each chip never wraps internally (single line, sized to content) and
+ * One sideways-scrolling row of compact, content-sized filter chips — one per facet
+ * (Sort / Source / Direction / Tag / Date). The row never wraps to a second line, so the list
+ * starts at the same height whatever the language; chips beyond the edge are reached by
+ * scrolling it. Each chip never wraps internally (single line, sized to content) and
  * opens a [DropdownMenu] of that facet's options. The Contact and Date facets are populated
  * dynamically from the currently loaded recordings.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecordingFilterBar(
     sourceFilter: SourceFilter,
@@ -2849,6 +3459,9 @@ private fun RecordingFilterBar(
     availableDates: List<String>,
     tagFilter: String?,
     availableTags: List<String>,
+    appFilter: String?,
+    appOptions: List<AppFilterOption>,
+    onAppFilterChange: (String?) -> Unit,
     onTagFilterChange: (String?) -> Unit,
     favouritesOnly: Boolean,
     hasFavourites: Boolean,
@@ -2903,10 +3516,10 @@ private fun RecordingFilterBar(
     }
     val tagValueLabel = tagFilter ?: allTagsShort
 
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
         // Only once something is starred. Before that the chip would be a control whose every use
         // produces an empty list, sitting at the head of a row people read on every visit.
@@ -2945,6 +3558,17 @@ private fun RecordingFilterBar(
                 options = tagOptions,
                 selected = tagFilter,
                 onSelected = onTagFilterChange
+            )
+        }
+        // Only once at least two kinds of call are present: with one kind the chip could only ever do nothing (G11 §3.4, #428 part 4).
+        if (appOptions.size > 1 || appFilter != null) {
+            val appChoices = appFilterChoices(appOptions, appFilter)
+            FilterChip(
+                text = stringResource(R.string.home_filter_app_chip, appChoices.valueLabel),
+                active = appFilter != null,
+                options = appChoices.options.map { FilterOption(it.key, it.label) },
+                selected = appFilter,
+                onSelected = onAppFilterChange
             )
         }
         FilterChip(
@@ -3081,50 +3705,231 @@ private fun ToggleFilterChip(
  * cloud glyph for DRIVE, and both glyphs for BOTH. Uses a muted/teal tone to stay clean within the row.
  */
 @Composable
-private fun SourceBadge(source: RecordingSource) {
-    val label = when (source) {
-        RecordingSource.LOCAL -> stringResource(R.string.home_source_badge_local)
-        RecordingSource.DRIVE -> stringResource(R.string.home_source_badge_drive)
-        RecordingSource.BOTH -> stringResource(R.string.home_source_badge_both)
-    }
-    val color = when (source) {
-        RecordingSource.LOCAL -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.primary
-    }
-    // Glyphs only, for every source. BOTH already worked this way because its text truncated to
-    // "Dev…"; now that the badge lives in the gutter under the play disc it has 62dp, which a text
-    // label does not fit — and three states drawn the same way are easier to learn than two
-    // conventions. The label survives as the accessible name, so nothing is lost to a screen reader.
+private fun StorageGlyphs(
+    icons: RecordingCardLogic.StorageIcons,
+    label: String,
+    palette: CardPalette,
+) {
+    // Glyphs only, after the name: green phone + cloud = both places, grey phone = this phone only,
+    // blue cloud = Drive only. The label is the accessible name, which says where it is kept.
     Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(color.copy(alpha = 0.12f))
-            // Sized to sit *inside* the play disc's 46dp. At its old padding the pill came to ~59dp,
-            // so centring it under the disc overflowed both edges and read as misaligned rather than
-            // as centred. Two glyphs plus this padding come to ~37dp, which leaves a clear, even
-            // margin either side.
-            .padding(horizontal = 5.dp, vertical = 4.dp)
-            .semantics { contentDescription = label },
+        modifier = Modifier.semantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (source == RecordingSource.LOCAL || source == RecordingSource.BOTH) {
+        icons.phone?.let {
             Icon(
                 imageVector = Icons.Filled.Smartphone,
                 contentDescription = null,
-                tint = color,
+                tint = palette.storageColor(it),
                 modifier = Modifier.size(BADGE_GLYPH_SIZE)
             )
         }
-        if (source == RecordingSource.BOTH) Spacer(Modifier.width(3.dp))
-        if (source == RecordingSource.DRIVE || source == RecordingSource.BOTH) {
+        if (icons.phone != null && icons.cloud != null) Spacer(Modifier.width(3.dp))
+        icons.cloud?.let {
             Icon(
                 imageVector = Icons.Filled.Cloud,
                 contentDescription = null,
-                tint = color,
+                tint = palette.storageColor(it),
                 modifier = Modifier.size(BADGE_GLYPH_SIZE)
             )
         }
     }
+}
+
+/** The card's own colours, picked for contrast on a light or a dark surface. */
+private class CardPalette(private val dark: Boolean, private val neutral: Color) {
+    val green = if (dark) Color(0xFF4ADE80) else Color(0xFF1E8E4A)
+    val blue = if (dark) Color(0xFF6CB8F5) else Color(0xFF1B7AC2)
+    val directionIn = if (dark) Color(0xFF7AB4FF) else Color(0xFF1E64C8)
+    val directionOut = if (dark) Color(0xFFFFB066) else Color(0xFFC25E00)
+    val gold = if (dark) Color(0xFFFFC83D) else Color(0xFFE0A100)
+
+    fun appColor(tone: RecordingCardLogic.AppTone): Color = when (tone) {
+        RecordingCardLogic.AppTone.WHATSAPP -> green
+        RecordingCardLogic.AppTone.TELEGRAM -> blue
+        RecordingCardLogic.AppTone.NEUTRAL -> neutral
+    }
+
+    fun storageColor(tone: RecordingCardLogic.StorageTone): Color = when (tone) {
+        RecordingCardLogic.StorageTone.GREEN -> green
+        RecordingCardLogic.StorageTone.BLUE -> blue
+        RecordingCardLogic.StorageTone.GREY -> neutral
+    }
+}
+
+@Composable
+private fun rememberCardPalette(): CardPalette {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val neutral = MaterialTheme.colorScheme.onSurfaceVariant
+    return remember(dark, neutral) { CardPalette(dark, neutral) }
+}
+
+/** The contact's photo in a circle, or the initial (or a call glyph) on a tinted circle. */
+@Composable
+private fun ContactAvatar(
+    photo: android.graphics.Bitmap?,
+    initial: String?,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    if (photo != null) {
+        Image(
+            bitmap = remember(photo) { photo.asImageBitmap() },
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = modifier
+        )
+    } else {
+        Box(modifier = modifier.background(accent.copy(alpha = 0.15f), CircleShape), contentAlignment = Alignment.Center) {
+            if (initial != null) {
+                Text(
+                    text = initial,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = accent
+                )
+            } else {
+                // An unknown caller has no initial; a glyph is honest about not knowing who this was.
+                Icon(
+                    imageVector = Icons.Filled.Call,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+    }
+}
+
+/** The card for a search or filters that leave nothing, with the one button that undoes them. */
+@Composable
+private fun NoMatchesCard(title: String, hint: String?, actionLabel: String, onAction: () -> Unit) {
+    CvCard(contentPadding = PaddingValues(vertical = 28.dp, horizontal = 24.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(32.dp)
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            if (hint != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            // Colours stated: a default text button is not guaranteed to be on-brand in this theme.
+            TextButton(
+                onClick = onAction,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+            ) { Text(actionLabel) }
+        }
+    }
+}
+
+/**
+ * Opens the contact in the phone's contacts app; for a number nobody has, opens the system "create or
+ * add to a contact" screen with the number filled in. Never throws: a phone with no contacts app does
+ * nothing.
+ */
+private fun openContactOrAdd(context: android.content.Context, contactUri: Uri?, number: String?) {
+    val intent = when {
+        contactUri != null -> Intent(Intent.ACTION_VIEW, contactUri)
+        !number.isNullOrBlank() -> Intent(Intent.ACTION_INSERT_OR_EDIT).apply {
+            type = ContactsContract.Contacts.CONTENT_ITEM_TYPE
+            putExtra(ContactsContract.Intents.Insert.PHONE, number)
+        }
+        else -> return
+    }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        // No contacts app installed: nothing to open.
+    } catch (e: SecurityException) {
+        AppLogger.w("RecordingRow", "Contacts app refused the intent: ${e.message}")
+    }
+}
+
+/** The play pill: "▶ 0:42" filling the card's width; spinner while loading, pause while playing. */
+@Composable
+private fun PlayPill(
+    isActive: Boolean,
+    playback: RecordingPlaybackController.PlaybackState,
+    durationText: String?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val isLoading = isActive && playback.phase == RecordingPlaybackController.Phase.LOADING
+    val isPlaying = isActive && playback.phase == RecordingPlaybackController.Phase.PLAYING
+    val description = stringResource(
+        when {
+            isPlaying -> R.string.home_player_pause
+            isActive && playback.phase == RecordingPlaybackController.Phase.PAUSED -> R.string.home_player_play
+            else -> R.string.home_play_recording
+        }
+    )
+    Row(
+        modifier = modifier
+            .height(ROW_ACTION_SIZE)
+            .clip(RoundedCornerShape(ROW_ACTION_SIZE / 2))
+            // Same tint playing or not: only the glyph changes.
+            .background(primary.copy(alpha = 0.14f))
+            .clickable(enabled = enabled, onClickLabel = description, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = description },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = primary)
+        } else {
+            Icon(
+                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = null,
+                tint = primary,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        if (durationText != null) {
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = durationText,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = primary,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/** "Today 13:41", then the SIM label and the merged-from count when there are any. */
+@Composable
+private fun buildCardMeta(item: RecordingItem, mergedPartCount: Int): String {
+    val parts = buildList {
+        formatWhenCompact(item)?.let { add(it) }
+        item.simLabel?.let { add(it) }
+        if (mergedPartCount > 1) {
+            add(pluralStringResource(R.plurals.merge_row_badge, mergedPartCount, mergedPartCount))
+        }
+    }
+    return parts.joinToString(" · ")
 }
 
 /** Friendly centered empty state shown when there are no recordings yet. */
@@ -3174,39 +3979,36 @@ private fun EmptyRecordings() {
  *  - [DriveCopy]  — only the Drive copy of a BOTH recording.
  */
 /**
- * The star at the end of a row's details line, under the ⋮ button.
- *
- * It must not make the card taller (the maintainer's call on the mockup, 2026-11-09): the details line
- * is one line of small text, and a 40dp button in it pushed the two halves of the card apart. So it
- * keeps the full 40dp touch target but reports no height at all, centred on the details line and
- * overhanging into the gap above and the card's padding below, the same trick the list seek bar uses.
+ * The star at the far right of the card's top row, above the ⋮ button.
  *
  * Tinted explicitly in both states: an un-tinted M3 icon resolves to CoralDeep in this scheme.
  */
 @Composable
-private fun RowStarButton(isFavourite: Boolean, onToggle: () -> Unit) {
-    IconButton(
-        onClick = onToggle,
-        // The layout comes FIRST. After size() it changed nothing: size() then forced the reported
-        // height back up to 40dp, and the card grew by the difference (maintainer, rc1 on the OP9).
-        modifier = Modifier
-            .layout { measurable, constraints ->
-                val button = measurable.measure(constraints.copy(minHeight = 0))
-                layout(button.width, 0) { button.place(0, -button.height / 2) }
-            }
-            .size(ROW_ACTION_SIZE)
-    ) {
+private fun RowStarButton(isFavourite: Boolean, gold: Color, onToggle: () -> Unit) {
+    // Design L: the star is the top-right control of the card, a full-height 44dp button now that
+    // the details line no longer has to stay one line tall. Gold when starred.
+    IconButton(onClick = onToggle, modifier = Modifier.roundOutlined()) {
         Icon(
             imageVector = if (isFavourite) Icons.Filled.Star else Icons.Filled.StarBorder,
             contentDescription = stringResource(
                 if (isFavourite) R.string.playback_unstar else R.string.playback_star
             ),
-            tint = if (isFavourite) MaterialTheme.colorScheme.primary
-                   else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp)
+            tint = if (isFavourite) gold else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp)
         )
     }
 }
+
+/**
+ * A 44dp round button with a 1dp outline in the theme's outline colour (design L): star, transcript
+ * and ⋮ share it. [fill] tints the inside, used for a transcript that is ready.
+ */
+@Composable
+private fun Modifier.roundOutlined(fill: Color = Color.Transparent): Modifier = this
+    .size(ROW_ACTION_SIZE)
+    .background(fill, CircleShape)
+    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+    .clip(CircleShape)
 
 /**
  * The per-row overflow menu: Star, Share, then Delete.
@@ -3231,7 +4033,7 @@ private fun RecordingRowMenu(
     var open by remember { mutableStateOf(false) }
 
     Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.size(ROW_ACTION_SIZE)) {
+        IconButton(onClick = { open = true }, modifier = Modifier.roundOutlined()) {
             Icon(
                 imageVector = Icons.Filled.MoreVert,
                 contentDescription = stringResource(R.string.home_row_menu),
@@ -3303,115 +4105,6 @@ private fun RecordingRowMenu(
     }
 }
 
-/**
- * Confirms a bulk delete, and asks which copies when the answer is not obvious.
- *
- * The scope question only appears when the selection actually holds a recording kept both on the
- * device and in Drive. Asking every time would put a three-way choice in front of an unambiguous
- * delete; never asking would guess, and guessing here destroys files.
- */
-@Composable
-private fun BulkDeleteDialog(
-    items: List<RecordingItem>,
-    needsScopeChoice: Boolean,
-    onConfirm: (DeleteScope) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    // Which copies to remove is ONE choice, so it is one field. Laying the three out as buttons —
-    // whether beside Cancel or stacked down the dialog — turned a single decision into a wall of
-    // actions, and put a destructive option next to the safe one.
-    //
-    // Defaults to both copies, matching what deleting a single row has always done for a recording
-    // held in two places. Nothing is destroyed until Delete is pressed either way.
-    var scope by rememberSaveable(stateSaver = DeleteScopeStateSaver) {
-        mutableStateOf(DeleteScope.BOTH)
-    }
-
-    // Each option carries what it would actually do — "Device only (2 of 3)" — so the consequence
-    // is visible while choosing rather than discovered afterwards from a recording that survived.
-    val options = listOf(
-        DeleteScope.BOTH to R.string.home_bulk_delete_both,
-        DeleteScope.DEVICE to R.string.home_bulk_delete_device_only,
-        DeleteScope.DRIVE to R.string.home_bulk_delete_drive_only,
-    ).map { (s, labelRes) ->
-        OptionItem(
-            key = s.name,
-            label = stringResource(
-                R.string.home_bulk_delete_option_count,
-                stringResource(labelRes),
-                RecordingSelection.affectedCount(items, s),
-                items.size,
-            ),
-        )
-    }
-
-    // Which recordings the chosen scope leaves alone, named where there are few enough to name.
-    val skipped = RecordingSelection.skipped(items, scope)
-    val keptSubject = when {
-        skipped.isEmpty() -> null
-        skipped.size <= MAX_NAMED_SKIPPED ->
-            skipped.joinToString(", ") { RecordingLabel.of(it) ?: it.displayName }
-        else -> pluralStringResource(R.plurals.home_bulk_delete_kept_count, skipped.size, skipped.size)
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(pluralStringResource(R.plurals.home_bulk_delete_title, items.size, items.size)) },
-        text = {
-            Column {
-                Text(
-                    stringResource(
-                        if (needsScopeChoice) R.string.home_bulk_delete_scope_message
-                        else R.string.home_bulk_delete_message
-                    )
-                )
-                if (needsScopeChoice) {
-                    // No spacer: M3DropdownField carries its own vertical padding, and the two
-                    // together left an empty band that made the card taller than its content.
-                    M3DropdownField(
-                        label = stringResource(R.string.home_bulk_delete_scope_label),
-                        selected = options.first { it.key == scope.name },
-                        options = options,
-                        onOptionSelected = { scope = DeleteScope.valueOf(it.key) },
-                    )
-                    // Names what survives. A recording the user selected for deletion and did not
-                    // get is the one outcome they must never have to discover for themselves.
-                    if (keptSubject != null) {
-                        Text(
-                            text = stringResource(
-                                if (scope == DeleteScope.DEVICE) R.string.home_bulk_delete_kept_drive
-                                else R.string.home_bulk_delete_kept_device,
-                                keptSubject,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                    }
-                }
-            }
-        },
-        // Both buttons live in the confirm slot as one centred row. AlertDialog otherwise packs its
-        // two slots into the bottom-right corner, which left the actions hanging off one edge of a
-        // wide card.
-        confirmButton = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.general_cancel)) }
-                Spacer(Modifier.width(8.dp))
-                TextButton(onClick = { onConfirm(scope) }) {
-                    Text(stringResource(R.string.home_delete))
-                }
-            }
-        },
-    )
-}
-
-/** Above this many skipped recordings the dialog says "3 recordings" instead of listing them. */
-private const val MAX_NAMED_SKIPPED = 2
-
 private sealed interface DeleteTarget {
     /**
      * Ask which copies, then delete them. The row's own menu always uses this: whether the question
@@ -3422,38 +4115,6 @@ private sealed interface DeleteTarget {
     data class Single(val uri: Uri) : DeleteTarget
     data class DeviceCopy(val uri: Uri) : DeleteTarget
     data class DriveCopy(val uri: Uri) : DeleteTarget
-}
-
-/**
- * Applies a chosen [DeleteScope] to one recording.
- *
- * Shared by the row's overflow menu and the playback screen so the two cannot drift into deleting
- * different files from the same answer to the same question.
- */
-private fun deleteByScope(
-    item: RecordingItem,
-    scope: DeleteScope,
-    onDeleteAll: () -> Unit,
-    onDeleteUri: (Uri) -> Unit
-) {
-    when {
-        // One copy: delete exactly the file this row stands for, and nothing else.
-        //
-        // NOT the delete-every-same-named-copy path, even though it would usually agree. The card
-        // says this recording is in one place; if the catalogue is stale and a second copy exists
-        // that the row never showed, deleting it would destroy a file the user was not told about.
-        item.source != RecordingSource.BOTH -> onDeleteUri(item.uri)
-
-        // Both copies: the long-standing delete-everything-by-this-name path, unchanged. It is a
-        // superset of the two URIs below, which is what "delete this recording" has always meant.
-        scope == DeleteScope.BOTH -> onDeleteAll()
-
-        // One side of a two-copy recording. Delegated rather than hand-rolled: RecordingSelection
-        // is where the bulk delete works out which files a scope means, it is free of Compose, and
-        // it is under test — the last property being the one that matters when the answer is a
-        // list of files about to be destroyed.
-        else -> RecordingSelection.urisToDelete(listOf(item), scope).forEach(onDeleteUri)
-    }
 }
 
 /**
@@ -3473,6 +4134,7 @@ private fun deleteByScope(
  * @param onDeleteAll Deletes every same-named copy of this recording (delete-both).
  * @param onDeleteUri Deletes a single physical copy at the given Uri.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun RecordingRow(
     onShare: () -> Unit,
@@ -3488,7 +4150,10 @@ private fun RecordingRow(
     onResume: () -> Unit,
     onSeek: (Int) -> Unit,
     onDeleteAll: () -> Unit,
+    /** #539: the whole call to the trash (the dialog's "Move to trash"). */
+    onTrash: () -> Unit,
     onDeleteUri: (Uri) -> Unit,
+    onDeletePinned: (DeleteAction.PinnedCopy) -> Unit,
     transcriptStatus: TranscriptStatus,
     onTranscribe: () -> Unit,
     onOpenTranscript: () -> Unit,
@@ -3503,6 +4168,8 @@ private fun RecordingRow(
     transcriptPercent: Int = 0,
     /** "Phone call" or the app's name, shown first in the subtitle on the "All calls" list; null elsewhere. */
     originLabel: String? = null,
+    /** Why the search line found this row (tag, summary or transcript hit); null when nothing is typed. */
+    searchReason: com.baba.callvault.data.transcripts.RecordingSearch.Why? = null,
     /** Whether this recording is starred; see [com.baba.callvault.data.transcripts.FavouriteRepository]. */
     isFavourite: Boolean = false,
     /** Stars or unstars it from the list (paponopap's request, 2026-11-09); null hides the star. */
@@ -3531,14 +4198,24 @@ private fun RecordingRow(
     // Prefer the contact name, then the parsed number, then the raw file name.
     val primaryLabel = RecordingLabel.of(item) ?: item.displayName
 
+    val deleteDialogOpen = deleteTarget != null
+    androidx.compose.runtime.DisposableEffect(deleteDialogOpen) {
+        if (deleteDialogOpen) HomeDialogGate.rowDialogsOpen++
+        onDispose { if (deleteDialogOpen) HomeDialogGate.rowDialogsOpen-- }
+    }
     deleteTarget?.let { target ->
         if (target is DeleteTarget.Ask) {
-            DeleteCopiesDialog(
+            // #539: the trash first (layout B, or the plain trash confirm, or today's dialog when the trash is off).
+            TrashAwareDeleteCopies(
                 item = item,
                 name = primaryLabel,
-                onConfirm = { scope ->
+                onTrash = {
                     deleteTarget = null
-                    deleteByScope(item, scope, onDeleteAll, onDeleteUri)
+                    onTrash()
+                },
+                onPermanent = { action ->
+                    deleteTarget = null
+                    deletePinned(action, onDeleteAll, onDeletePinned)
                 },
                 onDismiss = { deleteTarget = null }
             )
@@ -3584,6 +4261,71 @@ private fun RecordingRow(
         if (selectionMode) onToggleSelected() else onOpenPlayback()
     }
 
+    // Design L (BabApps item 137). Top row: contact photo, name + storage glyphs, labels, star.
+    // Bottom row: the play pill, transcript, ⋮. ⋮ sits under the star.
+    val context = LocalContext.current
+    val palette = rememberCardPalette()
+    val number = item.number
+    // Cached and off the main thread: ContactPhotos asks the contacts provider at most twice at a
+    // time and remembers every answer, and this effect is cancelled when the row scrolls away.
+    // Keyed on the contacts version too (C149): when the address book changes, a row looks its contact up again.
+    val contactsVersion by ContactsChanges.version.collectAsStateWithLifecycle()
+    // A saved contact's recording often carries only the name: its number is then found from the details file or
+    // the call log (off the main thread, cached), and the name is used only when no number exists.
+    val photoRequest = remember(item.displayName, number, item.contactName, item.localUri, item.startedAtMillis, item.direction) {
+        ContactPhotos.Request(
+            recordingName = item.displayName,
+            number = number,
+            contactName = item.contactName,
+            recording = com.baba.callvault.ui.common.ContactNumberSources.Recording(
+                localUri = item.localUri,
+                startedAt = item.startedAtMillis,
+                incoming = when (item.direction) {
+                    RecordingDirection.INCOMING -> true
+                    RecordingDirection.OUTGOING -> false
+                    else -> null
+                },
+                isPhoneCall = com.baba.callvault.data.recordings.RecordingsRepository.isCarrierCall(item.displayName),
+            ),
+        )
+    }
+    val contact by produceState<ContactPhotos.Info?>(
+        initialValue = ContactPhotos.peek(photoRequest), photoRequest, contactsVersion
+    ) {
+        value = if (number.isNullOrBlank() && item.contactName.isNullOrBlank()) null else ContactPhotos.load(context, photoRequest)
+    }
+    val photoTap = RecordingCardLogic.photoTap(
+        selectionMode = selectionMode,
+        number = number,
+        contactKnown = contact?.contactUri != null || item.contactName != null,
+        hasContactUri = contact?.contactUri != null
+    )
+    val photoDescription = when (photoTap) {
+        RecordingCardLogic.PhotoTap.OPEN_CONTACT -> stringResource(R.string.row_open_contact, primaryLabel)
+        RecordingCardLogic.PhotoTap.ADD_CONTACT -> stringResource(R.string.row_add_contact)
+        else -> null
+    }
+    val phoneLabel = stringResource(R.string.home_call_origin_phone)
+    val appLabel = RecordingCardLogic.appLabel(
+        origin = com.baba.callvault.data.recordings.CallOrigin.of(item),
+        phoneLabel = phoneLabel,
+        fallback = originLabel
+    )
+    val directionMark = RecordingCardLogic.directionMark(item.direction)
+    val storage = RecordingCardLogic.storageIcons(item.source)
+    val storageLabel = stringResource(
+        when (item.source) {
+            RecordingSource.LOCAL -> R.string.row_stored_local
+            RecordingSource.DRIVE -> R.string.row_stored_drive
+            RecordingSource.BOTH -> R.string.row_stored_both
+        }
+    )
+    val errorText = if (isRowActive && playback.phase == RecordingPlaybackController.Phase.ERROR) stringResource(R.string.home_player_error)
+        else if (isRowActive && playback.blockedByCall) stringResource(R.string.playback_waits_for_call) else null // a call is on: Play says why (BabApps #536)
+    val whenText = buildCardMeta(item, mergedPartCount)
+    val discAction = ListPlayback.discAction(isRowActive, playback.phase)
+    val durationText = item.durationSeconds?.let { formatDuration(it) }
+
     CvCard(
         onClick = onCardClick,
         onLongClick = onToggleSelected,
@@ -3591,100 +4333,177 @@ private fun RecordingRow(
         contentPadding = PaddingValues(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // BOTH rows aren't directly playable from the disc; show a non-active disc as an affordance
-            // hint but keep playback state attached to the active sub-copy if one is playing.
-            // The disc opens the recording on every row. On a two-copy row the card tap expands, so
-            // without this there would be no way to reach playback from the row at all.
-            // The badge is drawn OUTSIDE the circular clip, not inside it.
-            //
-            // That clip is here to shape the ripple, and it clips *content* too — so the origin badge,
-            // which is pinned to the disc's corner and deliberately overhangs it, was being sliced along
-            // the circle's edge. It looked like the badge was cut off; the cause was an ancestor two
-            // levels up. Giving the badge an outline made the cut MORE obvious rather than fixing it.
-            Box(contentAlignment = Alignment.Center) {
-                // Plays in the row (a second tap pauses). The rest of the card still opens the page.
-                val discAction = ListPlayback.discAction(isRowActive, playback.phase)
-                Box(
+            // The photo is its own tap target (opens the contact); the rest of the card opens the
+            // recording. The app logo sits on its corner; the direction no longer does.
+            Box(modifier = Modifier.size(CARD_PHOTO_SIZE), contentAlignment = Alignment.Center) {
+                ContactAvatar(
+                    photo = contact?.photo,
+                    initial = RecordingCardLogic.initialOf(item.contactName),
+                    accent = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
+                        .size(CARD_PHOTO_SIZE)
                         .clip(CircleShape)
-                        .clickable(enabled = !selectionMode) {
-                            when (discAction) {
-                                ListPlayback.DiscAction.PLAY -> onPlayUri(item.uri)
-                                ListPlayback.DiscAction.PAUSE -> onPause()
-                                ListPlayback.DiscAction.RESUME -> onResume()
-                                ListPlayback.DiscAction.NONE -> Unit
-                            }
-                        }
-                ) {
-                    PlayDisc(
-                        isActive = isRowActive,
-                        playback = playback
-                    )
+                        .then(
+                            if (photoTap == RecordingCardLogic.PhotoTap.OPEN_CONTACT ||
+                                photoTap == RecordingCardLogic.PhotoTap.ADD_CONTACT
+                            ) {
+                                Modifier
+                                    .clickable { openContactOrAdd(context, contact?.contactUri, number) }
+                                    .semantics { contentDescription = photoDescription.orEmpty() }
+                            } else Modifier
+                        )
+                )
+                if (RecordingCardLogic.showsLogoBadge(item.voipApp)) {
+                    AppLogoBadge(item.voipApp.orEmpty())
                 }
-                CallOriginBadge(item.direction, item.voipApp)
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                // The whole line, to itself. The badge now sits under the play disc, in the gutter the
-                // details line already indents past — space that was simply empty.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = primaryLabel,
                         style = MaterialTheme.typography.titleMedium,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        // fill = false so the title is what ellipsises and the badge keeps its
-                        // width. An import arrives in a list of calls with no number, no direction
-                        // and no contact, so without this word it reads as a call whose details all
-                        // failed to parse — and it also behaves differently: no Drive copy, no
-                        // retention, no eviction, so this phone holds the only copy there is.
+                        // fill = false so the title is what ellipsises and the badges keep their
+                        // width. An import has no number, direction or contact, so without its badge
+                        // it reads as a call whose details all failed to parse — and it differs: no
+                        // Drive copy, no retention, no eviction; this phone holds the only copy.
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     if (item.isImported) {
                         Spacer(Modifier.width(8.dp))
                         ImportedBadge()
                     }
+                    if (storage.any) {
+                        Spacer(Modifier.width(6.dp))
+                        StorageGlyphs(storage, storageLabel, palette)
+                    }
                 }
-
+                Spacer(Modifier.height(2.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Tinted pills (design L): the colour's light tint behind coloured text.
+                    if (appLabel != null) {
+                        val appTint = palette.appColor(RecordingCardLogic.appTone(appLabel))
+                        // Never ellipsized: it is short, and cutting the app's name defeats the label.
+                        Text(
+                            text = appLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = appTint,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .background(appTint.copy(alpha = 0.14f), CircleShape)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    if (directionMark != null) {
+                        val isIn = directionMark == RecordingCardLogic.DirectionMark.IN
+                        val tint = if (isIn) palette.directionIn else palette.directionOut
+                        Row(
+                            modifier = Modifier
+                                .background(tint.copy(alpha = 0.14f), CircleShape)
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (isIn) Icons.AutoMirrored.Filled.CallReceived
+                                              else Icons.AutoMirrored.Filled.CallMade,
+                                contentDescription = null,
+                                tint = tint,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            Text(
+                                text = stringResource(if (isIn) R.string.row_direction_in else R.string.row_direction_out),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = tint,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                    // A file that will not play replaces the time, since there is no seek bar then to
+                    // show anything happened. Never truncated: if the row is too narrow (huge font
+                    // scale) the FlowRow moves the time to a second line instead.
+                    Text(
+                        text = errorText ?: whenText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (errorText != null) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                WaitingAnswerLabel(item.displayName)
+                if (searchReason != null) {
+                    Spacer(Modifier.height(4.dp))
+                    SearchReasonLine(searchReason)
+                }
             }
             Spacer(Modifier.width(4.dp))
-            // No expand chevron: tapping the card already expands a BOTH row, so it was a second
-            // control for an action the whole card performs — and it was spending 48dp of the width
-            // the contact name needed. The copies still appear on tap; the source badge below says
-            // there are two.
-            // Main-row overflow: Share, then Delete. A single icon rather than one per action —
-            // the row is width-bound (the meta line had to move below it for the same reason), and a
-            // BOTH row already spends a slot on its chevron.
-            //
-            // While a delete (and any cloud-copy removal) is in flight, a live spinner takes the
-            // menu button's place — the row then vanishes on the list refresh. No modal.
-            if (selectionMode) {
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Icon(
+            // The star's slot also carries the selection tick and the delete spinner, so the column
+            // never shifts when a mode changes.
+            Box(modifier = Modifier.size(ROW_ACTION_SIZE), contentAlignment = Alignment.Center) {
+                when {
+                    selectionMode -> Icon(
                         imageVector = if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
                         contentDescription = null,
                         tint = if (selected) MaterialTheme.colorScheme.primary
                                else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp)
                     )
+                    deleting -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    onToggleFavourite != null ->
+                        RowStarButton(isFavourite = isFavourite, gold = palette.gold, onToggle = onToggleFavourite)
                 }
-            } else if (deleting) {
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                }
-            } else {
-                // One slot, four meanings: transcribe, in progress, read, retry. Placed before the
-                // overflow menu so the common action is the easier reach.
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Plays in the row (a second tap pauses). The rest of the card still opens the page.
+            PlayPill(
+                isActive = isRowActive,
+                playback = playback,
+                durationText = durationText,
+                enabled = !selectionMode,
+                onClick = {
+                    when (discAction) {
+                        ListPlayback.DiscAction.PLAY -> onPlayUri(item.uri)
+                        ListPlayback.DiscAction.PAUSE -> onPause()
+                        ListPlayback.DiscAction.RESUME -> onResume()
+                        ListPlayback.DiscAction.NONE -> Unit
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
+            if (!selectionMode && !deleting) {
+                // One slot, four meanings: transcribe, in progress, read, retry.
+                Spacer(Modifier.width(8.dp))
                 TranscriptActionButton(
                     status = transcriptStatus,
                     onTranscribe = onTranscribe,
                     onOpen = onOpenTranscript,
                     onRetry = onRetryTranscript,
-                    modifier = Modifier.size(ROW_ACTION_SIZE),
+                    // Ready transcript: the tinted fill.
+                    modifier = Modifier.roundOutlined(
+                        if (transcriptStatus == TranscriptStatus.DONE)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        else Color.Transparent
+                    ),
                     percent = transcriptPercent
                 )
+                Spacer(Modifier.width(8.dp))
                 RecordingRowMenu(
                     // Share the device copy when there is one: it needs no network to read, and for a
                     // BOTH row the two copies are the same audio.
@@ -3700,42 +4519,8 @@ private fun RecordingRow(
                     isFavourite = isFavourite,
                     onToggleFavourite = onToggleFavourite,
                 )
-            }
-        }
-
-        // The meta line sits BELOW the row, not inside its middle column. In the column it had only the
-        // sliver left between the play disc and two icon buttons — about twenty characters — so it
-        // truncated mid-duration ("Yesterday 17:33 · 23…") no matter which fields were dropped. Here it
-        // has the card's full width, indented to line up under the name.
-        // The details line already began at META_INDENT, leaving the space under the play disc empty.
-        // The badge goes there: it costs no height, takes nothing from the name, and sits beside the
-        // disc it describes.
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(modifier = Modifier.width(PLAY_DISC_SIZE), contentAlignment = Alignment.Center) {
-                SourceBadge(source = item.source)
-            }
-            Spacer(Modifier.width(META_INDENT - PLAY_DISC_SIZE))
-            // The details line stays as it is while playing; only a file that will not play replaces
-            // it, since there is no seek bar then to show anything happened.
-            val (metaText, metaColor) = when {
-                isRowActive && playback.phase == RecordingPlaybackController.Phase.ERROR ->
-                    stringResource(R.string.home_player_error) to MaterialTheme.colorScheme.error
-                else -> listOfNotNull(originLabel, buildSubtitle(item, mergedPartCount)).joinToString(" · ") to
-                    MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            Text(
-                text = metaText,
-                style = MaterialTheme.typography.bodySmall,
-                color = metaColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            if (onToggleFavourite != null && !selectionMode && !deleting) {
-                RowStarButton(isFavourite = isFavourite, onToggle = onToggleFavourite)
+            } else {
+                Spacer(Modifier.width(ROW_ACTION_SIZE * 2 + 16.dp))
             }
         }
 
@@ -3945,55 +4730,6 @@ private fun CopySubEntry(
     }
 }
 
-/**
- * Circular teal disc that anchors each row. Shows a small loading spinner while preparing, a pause
- * glyph while the row is the active playing track, and otherwise a play arrow. A tiny direction
- * badge (incoming / outgoing) overlays the bottom-right corner.
- */
-@Composable
-private fun PlayDisc(
-    isActive: Boolean,
-    playback: RecordingPlaybackController.PlaybackState
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    val isLoading = isActive && playback.phase == RecordingPlaybackController.Phase.LOADING
-    val isPlaying = isActive && playback.phase == RecordingPlaybackController.Phase.PLAYING
-
-    Box(contentAlignment = Alignment.Center) {
-        Box(
-            modifier = Modifier
-                .size(PLAY_DISC_SIZE)
-                .clip(CircleShape)
-                // Same tint playing or not: only the glyph changes, so the card looks as it always did.
-                .background(primary.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center
-        ) {
-            when {
-                isLoading -> CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = primary
-                )
-                else -> Icon(
-                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = stringResource(
-                        when {
-                            isPlaying -> R.string.home_player_pause
-                            isActive && playback.phase == RecordingPlaybackController.Phase.PAUSED ->
-                                R.string.home_player_play
-                            else -> R.string.home_play_recording
-                        }
-                    ),
-                    tint = primary,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
-        // A VoIP recording has no direction (there is no call-log entry behind it), so the same corner
-        // slot carries the app it came from instead — the two can never collide.
-    }
-}
-
 /** The inline player controls (loading / error / play-pause + teal seek slider + elapsed/total). */
 @Composable
 private fun InlinePlayer(
@@ -4086,24 +4822,18 @@ private fun InlinePlayer(
  */
 private const val INLINE_PLAYER_ENABLED = false
 
-private val ROW_ACTION_SIZE = 40.dp
+private val ROW_ACTION_SIZE = 44.dp
 
-/**
- * The play disc's diameter, shared with the source badge that sits under it.
- *
- * Centring the badge in the details indent instead put it ~8dp right of the disc's centre — close
- * enough to look like a mistake rather than a choice. Both now measure from the same number.
- */
-private val PLAY_DISC_SIZE = 46.dp
+/** The contact photo on the card (design L). */
+private val CARD_PHOTO_SIZE = 48.dp
 
-/** Badge glyphs, sized so two of them plus padding fit within [PLAY_DISC_SIZE]. */
-private val BADGE_GLYPH_SIZE = 13.dp
+/** The storage glyphs after the name. */
+private val BADGE_GLYPH_SIZE = 15.dp
 
 /** The height the playing row's seek bar adds to its card; its touch strip overhangs this. */
 private val SEEK_BAR_SPACE = 18.dp
 
 
-private val META_INDENT = 62.dp
 
 /**
  * The muted line under the name: when the call happened, how long it ran, how big the file is.
@@ -4167,6 +4897,24 @@ private fun formatWhen(item: RecordingItem): String? {
     return callTimeLabel(millis)
 }
 
+/** The card's short wording: "13:41", "Yesterday 13:41", "14 Nov" (see [RecordingCardLogic.compactWhen]). */
+@Composable
+private fun formatWhenCompact(item: RecordingItem): String? {
+    val millis = item.startedAtMillis
+        ?: item.lastModified.takeIf { item.displayDate == null && it > 0L }
+        ?: return item.displayDate
+    val kind = RecordingCardLogic.dayKind(millis, System.currentTimeMillis())
+    val time = android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(millis))
+    val flags = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or
+        (if (kind == RecordingCardLogic.DayKind.EARLIER_YEAR) DateUtils.FORMAT_SHOW_YEAR else DateUtils.FORMAT_NO_YEAR)
+    return RecordingCardLogic.compactWhen(
+        kind = kind,
+        time = time,
+        yesterday = stringResource(R.string.home_date_yesterday),
+        dateText = DateUtils.formatDateTime(LocalContext.current, millis, flags)
+    )
+}
+
 /** "12:41" for a call under an hour, "1:05:30" beyond it. */
 private fun formatDuration(seconds: Long): String = formatCallDuration(seconds)
 
@@ -4185,5 +4933,70 @@ private fun formatMillis(millis: Int): String {
 }
 
 /** An open Share sheet: which calls, which part the page is about, and what a selection is called. */
-private data class CallShareRequest(val names: List<String>, val start: SharePart, val subject: String)
+private data class CallShareRequest(
+    val names: List<String>,
+    val start: SharePart,
+    val subject: String,
+    /** Puts the calls a "first N" share left out back into the page's selection (the selection is cleared when Share is tapped). */
+    val keepSelected: (Set<String>) -> Unit = {},
+)
 
+
+/** How many per-row dialogs are open (they live in row composables HomeScreen cannot see into). */
+internal object HomeDialogGate {
+    var rowDialogsOpen by androidx.compose.runtime.mutableIntStateOf(0)
+}
+
+/**
+ * The words of a text delete's result (G11-A2 §2.3): "Deleted N", what could not be deleted (it stays selected), and, while
+ * files beside the recordings are still being brought in line, that they are. Only what is true at publish time.
+ */
+internal fun textDeleteMessage(context: android.content.Context, result: LibraryTextDeleter.BatchResult): String {
+    val res = context.resources
+    val parts = buildList {
+        if (result.deleted.isNotEmpty()) add(res.getQuantityString(R.plurals.library_text_deleted_result, result.deleted.size, result.deleted.size))
+        if (result.failed.isNotEmpty()) add(res.getQuantityString(R.plurals.library_text_not_deleted_result, result.failed.size, result.failed.size))
+        if (result.sidecarsPending > 0) add(res.getString(R.string.library_text_sidecars_updating))
+        if (result.deleted.isNotEmpty() && driveKeepsDeletedText(context)) add(res.getString(R.string.library_text_drive_keeps_until_sync))
+    }
+    return parts.joinToString(" ")
+}
+
+/** The intent Home's battery card (NEEDED and ADVISED) opens: "allow unrestricted battery use". The 4741 notice's Allow action uses the same one (G08-B, design §3.2). */
+internal fun batteryAllowIntent(context: android.content.Context): android.content.Intent =
+    com.baba.callvault.services.call.ForegroundStartGuard.bestBatteryIntent(context)
+
+/**
+ * #476: with the text file on and Drive on a daily or weekly sync, the copy of the `.md` in Drive keeps the deleted words until the next
+ * sync. The design accepts the delay; the user is told. False when any setting cannot be read (nothing is claimed about Drive then).
+ */
+internal fun driveKeepsDeletedText(context: android.content.Context): Boolean = runCatching {
+    val prefs = com.baba.callvault.data.AppPreferences(context)
+    prefs.isWriteTranscriptSidecarEnabled() &&
+        prefs.getStorageTarget() != com.baba.callvault.data.StorageTarget.LOCAL &&
+        prefs.getSyncScheduleMode() != com.baba.callvault.data.SyncScheduleMode.IMMEDIATE
+}.getOrDefault(false)
+
+/** What the off-main read of a missing grant found: the phone's own switch to name, and whether an update is known to have removed it. */
+private data class GrantCause(val gate: ShellGrantGate.OemGate?, val lostByUpdate: Boolean)
+
+/** #539: the Recordings top bar's ⋮ menu. Holds "Trash"; the place for the next page-level action. */
+@Composable
+private fun RecordingsOverflowMenu(onOpenTrash: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.home_row_menu),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            TrashMenuItem(onOpen = {
+                open = false
+                onOpenTrash()
+            })
+        }
+    }
+}

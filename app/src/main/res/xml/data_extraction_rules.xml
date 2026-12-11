@@ -8,21 +8,32 @@
   -->
 
 <!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+   CallVault never backs anything up to the cloud: allowBackup="false" alone does not keep an app out of a device-to-device
+   transfer on Android 12+, so the cloud-backup section excludes every domain, and the device-transfer section is an EXPLICIT
+   include list (an include list leaves everything else out).
+
+   What rides a phone move (BabApps #431, F4-4):
+     - transcripts.db (+ its -wal and -shm, which SQLite recovers on first open): the stars, tags, notes, transcripts and
+       summaries, keyed by recording name, which a new phone matches against the recordings in its folder;
+     - files/transfer/: the settings snapshot (the in-app export, exportable settings only), offered once on the new phone.
+
+   What never does, by being left out: files/adbkey (the ADB private key must never leave this phone; a new phone pairs again),
+   recordings.db (its rows point at THIS phone's SAF URIs and grants), shared_prefs (pairing, transport and watchdog state).
+   The Android 11 and older rules (backup_rules.xml) stay all-excluded: that mechanism would send the data to the cloud too.
+   Pattern after JemRec's rules (Apache-2.0).
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <include domain="database" path="transcripts.db" />
+        <include domain="database" path="transcripts.db-wal" />
+        <include domain="database" path="transcripts.db-shm" />
+        <include domain="file" path="transfer/" />
     </device-transfer>
-    -->
 </data-extraction-rules>

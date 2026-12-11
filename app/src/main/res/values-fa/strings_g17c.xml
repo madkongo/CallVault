@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">این نسخهٔ CallVault قدیمی‌تر از داده‌های شماست</string>
+    <string name="newer_data_body">ضبط‌ها و یادداشت‌های شما با CallVault %1$s ذخیره شده‌اند. این نسخه نمی‌تواند آن‌ها را بخواند. چیزی حذف نشده است. برای دیدن دوبارهٔ آن‌ها CallVault %1$s یا جدیدتر را نصب کنید. تماس‌ها همچنان در پوشهٔ شما ضبط می‌شوند.</string>
+    <string name="newer_data_body_no_version">ضبط‌ها و یادداشت‌های شما با نسخهٔ جدیدتری از CallVault ذخیره شده‌اند. این نسخه نمی‌تواند آن‌ها را بخواند. چیزی حذف نشده است. برای دیدن دوبارهٔ آن‌ها نسخهٔ جدیدتر CallVault را نصب کنید. تماس‌ها همچنان در پوشهٔ شما ضبط می‌شوند.</string>
+    <string name="newer_data_releases">باز کردن صفحهٔ نسخه‌ها</string>
+    <string name="newer_data_check">بررسی به‌روزرسانی</string>
+    <string name="newer_data_check_started">در حال بررسی به‌روزرسانی. نسخهٔ جدیدتر، اگر باشد، در صفحهٔ نسخه‌ها هم هست.</string>
+    <string name="newer_data_check_off">بررسی به‌روزرسانی در تنظیمات خاموش است، پس به جای آن صفحهٔ نسخه‌ها باز می‌شود.</string>
+    <string name="newer_data_report">ارسال گزارش</string>
+    <string name="newer_data_notif_title">CallVault نمی‌تواند ضبط‌های شما را نشان دهد</string>
+    <string name="newer_data_notif_text">از داده‌های ذخیره‌شدهٔ شما قدیمی‌تر است. چیزی حذف نشده است. برای دیدن کار لازم ضربه بزنید.</string>
+    <string name="newer_data_set_aside">کنار گذاشتن این داده‌ها و شروع کتابخانهٔ تازه</string>
+    <string name="newer_data_set_aside_title">این داده‌ها کنار گذاشته شوند؟</string>
+    <string name="newer_data_set_aside_body">داده‌هایی که این نسخه نمی‌تواند بخواند با نامی تازه در فضای ذخیره‌سازی CallVault کنار گذاشته می‌شوند. چیزی حذف نمی‌شود. بسته به اینکه کدام بخش جدیدتر است، یادداشت‌ها، ستاره‌ها، برچسب‌ها، رونوشت‌ها، خلاصه‌ها و اطلاعات ادغام شما پنهان می‌شوند. سپس CallVault کتابخانهٔ تازه‌ای شروع می‌کند و ضبط‌های پوشهٔ شما را دوباره فهرست می‌کند.\n\nبرای بازگرداندن آن‌ها CallVaultی را باز کنید که بتواند آن‌ها را بخواند: هنگام شروع، بازگرداندن داده‌ها را پیشنهاد می‌کند. تا آن زمان، تا وقتی فضای ذخیره‌سازی CallVault را پاک نکنید و آن را حذف نکنید، نگه داشته می‌شوند.</string>
+    <string name="newer_data_set_aside_confirm">کنار بگذار</string>
+    <string name="newer_data_set_aside_failed">هنوز نشد داده‌ها را کنار گذاشت. چیزی حذف نشده است. گزارشی بفرستید تا علت را ببینیم.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r2), needs a native-speaker check -->
+    <string name="newer_data_held_title">CallVault پیش از باز کردن کتابخانهٔ شما متوقف شد</string>
+    <string name="newer_data_held_body">CallVault نتوانست کتابخانه‌اش را به‌طور ایمن باز کند، پس فایل‌ها را دقیقاً همان‌طور که هستند رها کرد. چیزی حذف نشده است. دوباره امتحان کنید یا گزارشی بفرستید تا علت را ببینیم.</string>
+    <string name="aside_offer_title">داده‌هایی که قبلاً کنار گذاشته شده‌اند قابل بازگرداندن هستند</string>
+    <string name="aside_offer_body">هنگام بازگرداندن، کتابخانه‌ای که اکنون استفاده می‌شود ابتدا با نامی تازه کنار گذاشته می‌شود، پس چیزی حذف نمی‌شود.</string>
+    <string name="aside_corrupt_title">CallVault کتابخانهٔ تازه‌ای شروع کرد</string>
+    <string name="aside_corrupt_body">Android فایل کتابخانه را آسیب‌دیده گزارش کرد، پس CallVault آن را با نامی تازه کنار گذاشت و فایل تازه‌ای شروع کرد. چیزی حذف نشده است. ضبط‌های پوشهٔ شما دوباره فهرست می‌شوند. اگر این گزارش اشتباه بود، می‌توانید کتابخانهٔ قدیمی را بازگردانید.</string>
+    <string name="aside_corrupt_notif_text">فایل کتابخانه آسیب‌دیده گزارش شد و کنار گذاشته شد. چیزی حذف نشده است. برای اطلاعات بیشتر ضربه بزنید.</string>
+    <string name="aside_bring_back">بازگرداندن داده‌هایی که در %1$s کنار گذاشته شدند</string>
+    <string name="aside_part_recordings">فهرست ضبط‌ها: ادغام‌ها، حذف‌های در انتظار و تعمیرها</string>
+    <string name="aside_part_transcripts">یادداشت‌ها، ستاره‌ها، برچسب‌ها، متن‌ها و خلاصه‌ها</string>
+    <string name="aside_restore_confirm_body">کتابخانه‌ای که اکنون استفاده می‌شود ابتدا با نامی تازه کنار گذاشته می‌شود و داده‌هایی که در %1$s کنار گذاشته شدند جای آن را می‌گیرند. چیزی حذف نمی‌شود و می‌توانید به همین روش دوباره جابه‌جا کنید.</string>
+    <string name="aside_restore_confirm">بازگرداندن</string>
+    <string name="aside_restore_done">داده‌ها بازگشتند.</string>
+    <string name="aside_restore_later">دفعهٔ بعد که CallVault شروع شود، مثلاً پس از راه‌اندازی دوبارهٔ گوشی، بازمی‌گردند. چیزی حذف نشده است.</string>
+    <string name="aside_restore_failed">بازگرداندن داده‌ها ممکن نشد. چیزی حذف نشده است. گزارشی بفرستید تا علت را ببینیم.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">فایل‌های کتابخانه‌اش را همان‌طور که هستند نگه داشت. رونویسی و کپی‌ها در Drive تا حل شدن این مشکل منتظر می‌مانند. چیزی حذف نشد. برای دیدن کاری که باید بکنید ضربه بزنید.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">راه‌اندازی دوبارهٔ CallVault اکنون</string>
+    <string name="aside_restart_body">CallVault بسته می‌شود و خودبه‌خود دوباره باز می‌شود و داده‌ها هنگام شروع برمی‌گردند. این چند ثانیه طول می‌کشد. اگر دوباره باز نشد، خودتان آن را باز کنید.</string>
+    <string name="aside_restart_wait_call">اول تماس را تمام کنید.</string>
+    <string name="aside_restart_wait_recording">یک ضبط هنوز در حال ذخیره یا کپی است. صبر کنید تا تمام شود.</string>
+    <string name="aside_restart_wait_unknown">CallVault الان نمی‌تواند بررسی کند که تماس یا ضبطی در جریان است یا نه، پس دوباره راه‌اندازی نمی‌شود. داده‌ها دفعهٔ بعد که CallVault شروع شود برمی‌گردند.</string>
+    <string name="aside_restart_failed">CallVault نتوانست راه‌اندازی دوباره‌اش را آماده کند، پس به کار ادامه می‌دهد. داده‌ها دفعهٔ بعد که CallVault شروع شود برمی‌گردند.</string>
+</resources>

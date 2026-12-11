@@ -9,15 +9,16 @@
 package com.baba.callvault.transcription.cloud
 
 import android.content.Context
-import android.media.MediaMuxer
 import android.net.Uri
 import com.baba.callvault.server.speakers.OfflineSpeakerLabeller
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.transcription.ChunkDecode
 import com.baba.callvault.transcription.ChunkPlan
+import com.baba.callvault.transcription.PassCheckpoint
+import com.baba.callvault.transcription.RunToken
 import com.baba.callvault.transcription.TranscriptSegment
 import com.baba.callvault.transcription.Transcriber
-import com.baba.callvault.transcription.TranscriptionEngine
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -29,9 +30,9 @@ import kotlinx.coroutines.withContext
  *
  * The recording goes up as it is — its own Ogg/Opus or M4A bytes, in ONE request when it is under
  * [UploadFormat.SINGLE_UPLOAD_MAX_BYTES] and no longer than [UploadFormat.SINGLE_UPLOAD_MAX_DURATION_MS]
- * (a longer call outlasts the 120 s wait for the answer). Longer or larger files, or containers the services do not take, are cut into passes (remuxed,
- * not re-encoded, where possible; WAV otherwise) and joined by [CloudSeam]. Decoding for upload used to
- * cost ~20 s per five-minute pass on the OP9, ten times the network round trip.
+ * (a longer call outlasts the 120 s wait for the answer). Longer or larger files, or containers the services do not take,
+ * are cut into passes (remuxed, not re-encoded, where possible; WAV otherwise) and joined by [CloudSeam]: see
+ * [CloudUploadRun]. Decoding for upload used to cost ~20 s per five-minute pass on the OP9, ten times the network round trip.
  *
  * A stereo recording is still decoded on the phone, alongside the upload, because the speaker labeller
  * reads who spoke from its raw channels; a mono one is not decoded at all.
@@ -39,8 +40,7 @@ import kotlinx.coroutines.withContext
  * None of whisper.cpp's local repairs apply — no VAD, no SpeechGapSnap, no wrong-script retry — those
  * fix artefacts of the on-device decoder, and the runner skips them for a cloud engine id.
  *
- * Stop is shared with the on-device engine: [TranscriptionEngine.requestAbort] sets the flag this reads
- * between passes, so the one Stop button reaches both.
+ * Stop reaches it through the run's own [RunToken], read between and around passes (G10 §2.0).
  */
 class CloudTranscriber(
     private val endpoint: CloudEndpoint,
@@ -59,11 +59,15 @@ class CloudTranscriber(
         language: String?,
         speakers: OfflineSpeakerLabeller?,
     ): List<TranscriptSegment> = withContext(Dispatchers.IO) {
-        // First, so a Stop left over from an earlier run cannot make this one read as stopped.
-        TranscriptionEngine.beginExternalRun()
+        // This run's own token (G10 §2.0): a Stop of another run can never reach it, and none of its own is ever cleared.
+        // Read between and around passes; a cloud run holds no native flag and never takes the heavy-model permit.
+        val token = RunToken.required()
+        val stop: () -> Boolean = { token.isInterrupted }
         // Before anything else: with no key there is nothing to send, and saying so is the answer.
         val key = apiKey?.takeIf { it.isNotBlank() } ?: throw CloudError.notSetUp(endpoint.label)
-        val durationMs = runCatching { AudioDecoder.durationMs(context, uri) }.getOrDefault(0L)
+        // How long it is (the whole-upload check) and whether it can be cut into seekable passes are different
+        // questions (C122): a length worked out by scanning answers the first, only a declared one the second.
+        val length = runCatching { AudioDecoder.length(context, uri) }.getOrDefault(AudioDecoder.Length.UNKNOWN)
         val probe = CloudAudioSource.probe(context, uri)
         progressPercent = 0
         try {
@@ -72,9 +76,23 @@ class CloudTranscriber(
                 // read, so it is not decoded at all; a stereo one is decoded alongside the upload, so
                 // its cost hides behind the network instead of adding to it.
                 val labelling = if (speakers != null && probe.channels >= 2) {
-                    async { decodeForSpeakers(context, uri, durationMs, speakers) }
+                    async { decodeForSpeakers(stop, context, uri, length, speakers) }
                 } else null
-                val segments = upload(context, uri, key, language, durationMs, probe)
+                val run = CloudUploadRun(
+                    endpoint, client, key, language,
+                    audio = UriCloudAudio(context, uri, length, probe),
+                    refusals = refusalsOf(context),
+                    stop = stop,
+                    onProgress = { progressPercent = it },
+                    alwaysOn = { line -> CallEndLog.record(context, line) },
+                    checkpoints = checkpointsFor(context, token, uri, language, length),
+                    mayKeep = { mayKeep(token.interrupt) },
+                    onPass = { index, total ->
+                        token.passIndex = index
+                        token.passCount = total
+                    },
+                )
+                val segments = run.run()
                 labelling?.await()
                 AppLogger.i(TAG, "Produced ${segments.size} segments")
                 segments
@@ -84,110 +102,52 @@ class CloudTranscriber(
         }
     }
 
-    /** The whole recording in one request where it fits, else in passes. */
-    private fun upload(
-        context: Context,
-        uri: Uri,
-        key: String,
-        language: String?,
-        durationMs: Long,
-        probe: CloudAudioSource.Probe,
-    ): List<TranscriptSegment> {
-        if (UploadFormat.sendsWhole(probe.fileName, probe.sizeBytes, durationMs)) {
-            val format = requireNotNull(UploadFormat.forFileName(probe.fileName))
-            // Sizes only — never words, never the key.
-            AppLogger.i(TAG, "Sending the recording whole: ${probe.sizeBytes / BYTES_PER_KB} KB as ${format.contentType}")
-            try {
-                return client.transcribe(endpoint, key, CloudAudioSource.readAll(context, uri), format, language)
-                    .also { progressPercent = PERCENT }
-            } catch (e: CloudError) {
-                // A service that does not take this container (400/415) or this size (413) gets WAV passes.
-                if (e.kind != CloudError.Kind.REJECTED && e.kind != CloudError.Kind.TOO_LARGE) throw e
-                AppLogger.w(TAG, "${endpoint.label} refused the recording as it is (${e.httpStatus}); sending WAV passes")
-                return inPasses(context, uri, key, language, durationMs, remuxAs = null)
-            }
-        }
-        return inPasses(context, uri, key, language, durationMs, remuxAs = UploadFormat.forRemuxedCodec(probe.trackMime))
-    }
-
     /**
-     * Passes of five minutes with a [CloudSeam.CLOUD_OVERLAP_MS] run-up, joined by [CloudSeam]. Each is
-     * remuxed into [remuxAs] when given — no decode — and decoded to WAV otherwise or when refused.
+     * The run's pass checkpoints (G10-C §4.4), one per upload mode; null for a clip (never resumed) or when the recording's
+     * size or mtime cannot be read (no checkpoint is read or written then, H4.5).
      */
-    private fun inPasses(
-        context: Context,
-        uri: Uri,
-        key: String,
-        language: String?,
-        durationMs: Long,
-        remuxAs: UploadFormat.Named?,
-    ): List<TranscriptSegment> {
-        val plan = ChunkPlan.plan(durationMs, overlapMs = CloudSeam.CLOUD_OVERLAP_MS)
-        AppLogger.i(TAG, "Sending ${durationMs / MS_PER_SECOND}s in ${plan.size} pass(es), ${remuxAs?.contentType ?: "audio/wav"}")
-        val passes = mutableListOf<CloudSeam.Pass>()
-        var remux = remuxAs
-        for (index in plan.indices) {
-            if (TranscriptionEngine.wasAborted()) break
-            val chunk = plan[index]
-            val sent = remux?.let { format ->
-                runCatching { sendRemuxed(context, uri, key, language, plan, index, format) }
-                    .onFailure {
-                        if (it is CloudError && it.kind != CloudError.Kind.REJECTED) throw it
-                        AppLogger.w(TAG, "Pass ${index + 1}: remuxed upload failed (${it.javaClass.simpleName}); using WAV")
-                        remux = null
-                    }.getOrNull()
-            } ?: sendDecoded(context, uri, key, language, plan, index)
-            passes += CloudSeam.Pass(chunk.copy(decodeFromMs = sent.first), sent.second)
-            progressPercent = (index + 1) * PERCENT / plan.size
-        }
-        return CloudSeam.join(passes)
+    private fun checkpointsFor(context: Context, token: RunToken, uri: Uri, language: String?, length: AudioDecoder.Length): CloudPassStore? {
+        if (token.kind !in com.baba.callvault.transcription.RunKind.TRANSCRIPTION) return null
+        val plan = if (length.declared) "seekable:${length.seekableMs}:${CloudSeam.CLOUD_OVERLAP_MS}"
+        else "sequential:${ChunkPlan.TARGET_CHUNK_MS}:${CloudSeam.CLOUD_OVERLAP_MS}"
+        val base = PassCheckpoint.cloudBase(context, token.name, uri, endpoint.transcriptionsUrl, endpoint.model, language, plan) ?: return null
+        return CloudPassStore { mode -> PassCheckpoint.open(context, token.name, PassCheckpoint.cloudKey(base, mode), token.id) }
     }
 
-    /** One pass, packets copied: (where it really starts, its segments on the call's timeline). */
-    private fun sendRemuxed(
-        context: Context, uri: Uri, key: String, language: String?,
-        plan: List<ChunkPlan.Chunk>, index: Int, format: UploadFormat.Named,
-    ): Pair<Long, List<TranscriptSegment>> {
-        val chunk = plan[index]
-        val outputFormat = if (format.contentType == "audio/ogg") MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG
-            else MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
-        val toMs = if (plan.size == 1 || chunk.endMs <= 0L) Long.MAX_VALUE else chunk.endMs
-        val cut = CloudAudioSource.remux(context, uri, chunk.decodeFromMs, toMs, outputFormat, context.cacheDir)
-            ?: error("No audio track")
-        if (cut.bytes.isEmpty()) return cut.startMs to emptyList()
-        AppLogger.i(TAG, "Pass ${index + 1}/${plan.size}: uploading ${cut.bytes.size / BYTES_PER_KB} KB from ${cut.startMs} ms")
-        return cut.startMs to shift(client.transcribe(endpoint, key, cut.bytes, format, language), cut.startMs)
-    }
-
-    /** One pass decoded to WAV — the fallback for containers that cannot be remuxed or were refused. */
-    private fun sendDecoded(
-        context: Context, uri: Uri, key: String, language: String?,
-        plan: List<ChunkPlan.Chunk>, index: Int,
-    ): Pair<Long, List<TranscriptSegment>> {
-        val slice = ChunkDecode.decode(context, uri, plan, index, speakers = null) { TranscriptionEngine.wasAborted() }
-        if (slice.audio.isEmpty()) return slice.startMs to emptyList()
-        val wav = WavEncoder.encode(slice.audio)
-        AppLogger.i(TAG, "Pass ${index + 1}/${plan.size}: uploading ${wav.size / BYTES_PER_KB} KB of WAV")
-        return slice.startMs to shift(client.transcribe(endpoint, key, wav, language), slice.startMs)
-    }
+    private fun refusalsOf(context: Context) =
+        ContainerRefusals(context.getSharedPreferences(ContainerRefusals.PREFS_NAME, Context.MODE_PRIVATE))
 
     /** Decodes the recording only to hand its channels to the speaker labeller; the audio is dropped. */
-    private fun decodeForSpeakers(context: Context, uri: Uri, durationMs: Long, speakers: OfflineSpeakerLabeller) {
-        val plan = ChunkPlan.plan(durationMs)
+    private fun decodeForSpeakers(stop: () -> Boolean, context: Context, uri: Uri, length: AudioDecoder.Length, speakers: OfflineSpeakerLabeller) {
+        if (!length.declared) {
+            AudioDecoder.decodeWindows(
+                context, uri,
+                onInterleaved = { pcm, len, channels, rate, startMs ->
+                    runCatching { speakers.accept(pcm, len, channels, rate, startMs) }
+                        .onFailure { AppLogger.w(TAG, "speaker labelling skipped this pass: ${it.message}") }
+                },
+                shouldStop = { stop() },
+            ) { }
+            return
+        }
+        val plan = ChunkPlan.plan(length.seekableMs)
         for (index in plan.indices) {
-            if (TranscriptionEngine.wasAborted()) return
-            ChunkDecode.decode(context, uri, plan, index, speakers) { TranscriptionEngine.wasAborted() }
+            if (stop()) return
+            ChunkDecode.decode(context, uri, plan, index, speakers) { stop() }
         }
     }
 
-    private fun shift(segments: List<TranscriptSegment>, byMs: Long) =
-        segments.map { it.copy(startMs = it.startMs + byMs, endMs = it.endMs + byMs) }
-
     companion object {
+        /**
+         * Whether the passes already uploaded may stay for a resume: while the run is clear, or after a Yield or a SystemStop
+         * (Android or the app asked it to step aside). Never after a Stop or a Delete: the user ended it, and a kept pass is a
+         * stored piece of a call they gave up on.
+         */
+        internal fun mayKeep(interrupt: com.baba.callvault.transcription.Interrupt?): Boolean =
+            interrupt == null || interrupt is com.baba.callvault.transcription.Interrupt.Yield ||
+                interrupt is com.baba.callvault.transcription.Interrupt.SystemStop
+
         private const val TAG = "CV:CloudTranscribe"
-        private const val MS_PER_SECOND = 1000L
-        private const val BYTES_PER_KB = 1024
-        private const val PERCENT = 100
 
         /** How far through the current recording, by finished passes; 0 when idle. Read by the worker. */
         @Volatile

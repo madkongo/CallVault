@@ -51,6 +51,9 @@ class SettingDecisionsTest {
         "after_call_mode" to Decision(Wizard(WizardStep.AUTO_RECORD)),
         "after_call_ask_style" to Decision(Wizard(WizardStep.AUTO_RECORD)), // shown once Ask is on (maintainer, 2026-11-07)
         "after_call_unanswered" to Decision(SettingsOnly("only matters once Ask is on; sensible default")),
+        "after_call_unanswered_hours" to Decision(SettingsOnly("a timing detail with a safe default (24 hours)")),
+        "after_call_backup_while_waiting" to Decision(SettingsOnly("on is the safe default; off is a privacy choice made once Ask is in use")),
+        "after_call_ask_on_open" to Decision(Wizard(WizardStep.AUTO_RECORD)), // under the Ask switch beside "How to ask"
         // Who to record / ignore
         "ignore_anonymous_incoming" to Decision(SettingsOnly("per-person rules need the user to know their callers first")),
         "ignore_cross_country_incoming" to Decision(SettingsOnly("per-person rules")),
@@ -73,7 +76,11 @@ class SettingDecisionsTest {
         "file_name_template" to Decision(Wizard(WizardStep.FILE_NAME)),
         // UI
         "theme_mode" to Decision(SettingsOnly("appearance; visible and changeable any time")),
-        "dynamic_color" to Decision(SettingsOnly("appearance")),
+        // BabApps item 131: ON by default (Material You on Android 12+); a stored choice is kept.
+        "dynamic_color" to Decision(SettingsOnly("appearance; on by default, changeable any time")),
+        // BabApps item 133: which page the app opens on (Hub by default). A viewing preference that a new
+        // user has no opinion on before they have used the app, and the wizard cannot be re-run.
+        "start_page" to Decision(SettingsOnly("viewing preference; the hub default is right until the user has a favourite page; Settings ▸ App")),
         "show_toasts" to Decision(SettingsOnly("appearance")),
         "vibration_enabled" to Decision(SettingsOnly("appearance")),
         // Retention / storage policy
@@ -87,8 +94,16 @@ class SettingDecisionsTest {
         "write_metadata_file" to Decision(SettingsOnly("only for users of BCR-compatible tools")),
         "show_sim_label" to Decision(SettingsOnly("only matters on dual-SIM phones; off by default")),
         "write_transcript_sidecar" to Decision(SettingsOnly("PC-backup users; changeable any time and back-fills")),
-        "hide_recordings" to Decision(SettingsOnly("privacy opt-in; changeable any time and applies at once")),
+        "hide_recordings" to Decision(SettingsOnly("ON for new installs (E1, written at first start, applied when the wizard picks the folder); existing installs keep theirs and get a one-time Home card; changeable any time")),
         "keep_originals_after_merge" to Decision(SettingsOnly("only meaningful once merging is used")),
+        // #539 trash bin: safe defaults (30 days; ask each time), getting them wrong costs no recording, and the first delete
+        // shows the feature (the dialog's trash line names the keep time; Remember my choice sets the second). No mode gate.
+        "trash_keep_days" to Decision(SettingsOnly("#539: safe default 30 days; visible on the first delete; Settings ▸ Cleaning up")),
+        "delete_default" to Decision(SettingsOnly("#539: Ask each time by default; the delete dialog's Remember my choice sets it")),
+        // G16 §4.2 (#343): the row appears only once a backup run met audio CallVault did not write; off keeps a stranger's file private.
+        // G16 §4.1 (#371): for people on metered mobile data; off keeps today's behaviour (any network that is not roaming).
+        "drive_wifi_only" to Decision(SettingsOnly("G16 #371: a data-cost choice next to the upload schedule; off keeps today's behaviour")),
+        "backup_other_audio" to Decision(SettingsOnly("G16 #343: shown only when the folder holds audio CallVault did not write; off is the private default")),
         // Sync schedule
         "sync_schedule_mode" to Decision(Wizard(WizardStep.SCHEDULE)),
         "sync_time_hour" to Decision(Wizard(WizardStep.SCHEDULE)),
@@ -104,12 +119,19 @@ class SettingDecisionsTest {
         "transcription_model_id" to Decision(Wizard(WizardStep.TRANSCRIPTION)),
         "transcription_language" to Decision(Wizard(WizardStep.TRANSCRIPTION)),
         "transcription_ask_language" to Decision(SettingsOnly("for multilingual phones, after the pin is chosen")),
-        "summary_confirm_requirements" to Decision(SettingsOnly("asked at the first summary instead")),
-        "summary_language" to Decision(SettingsOnly("follows the transcription language")),
+        // After each call: all SIMs or one SIM (issue #81, PR #85).
+        "transcription_after_call_sim" to Decision(SettingsOnly("all SIMs or one SIM; all by default, and only for after-each-call")),
+        "summary_confirm_requirements" to Decision(SettingsOnly("asked at the first summary; BabApps item 131: no switch now, the Summaries card's ⓘ popup holds the checkbox")),
+        "summary_language" to Decision(SettingsOnly("BabApps item 135: editable in Settings; default 'Same as the call' needs no choice, and the wizard has no summaries step")),
         // App (VoIP) calls
         "voip_recording_enabled" to Decision(Wizard(WizardStep.AUTO_RECORD), ModeCapability.VOIP_RECORDING),
         "voip_auto_start" to Decision(Wizard(WizardStep.AUTO_RECORD), ModeCapability.VOIP_RECORDING),
         "voip_excluded_packages" to Decision(SettingsOnly("per-app choice, once app calls are on")),
+        // G02-D3 D3-1 (#393): ON by default, so a new user needs no choice; it is an opt-out for a user who does not want the loopback policy armed for
+        // carrier calls (the wizard cannot be re-run, so it is a Settings row). Not a gated switch: the arm checks the capability itself and the row
+        // greys out below Android 14, but nothing is ever auto-switched off by a mode change.
+        "wifi_both_sides" to Decision(SettingsOnly("D3-1: on by default; the Settings ▸ Recording opt-out keeps the policy disarmed for carrier calls")),
+        "voip_user_call_apps" to Decision(SettingsOnly("advanced: only matters after a normal-mode voice pair was seen, and the wizard cannot be re-run; mode-independent")),
         // Updates
         "update_check_enabled" to Decision(Wizard(WizardStep.UPDATES)),
         // Device-only gated switches (not exported), by their GatedSwitch id
@@ -123,14 +145,31 @@ class SettingDecisionsTest {
         "transcription_service" to Decision(SettingsOnly("#48: needs the user's own key, pasted in Settings; never in the wizard")),
         "transcription_cloud_mobile_data" to Decision(SettingsOnly("#48: only shown under a chosen cloud service")),
         "transcription_cloud_consent" to Decision(SettingsOnly("#48: asked by the consent dialog when a service is first chosen")),
+        // W3-G13 §2.5/§17.6: the http OK for the custom server, asked in Settings when an http address needs it; works in both modes.
+        "transcription_custom_http_consent_host" to Decision(SettingsOnly("G13-A: asked by the http dialog of the Custom (advanced) address")),
+        "transcription_custom_http_consent_networks" to Decision(SettingsOnly("G13-A: asked by the http dialog of the Custom (advanced) address")),
         "transcription_custom_base_url" to Decision(SettingsOnly("#48: Custom (advanced) only")),
         "transcription_custom_model" to Decision(SettingsOnly("#48: Custom (advanced) only")),
         "wd_auto_approve_network" to Decision(
-            SettingsOnly("off by default; only matters to people who move between Wi-Fi networks, found next to Keep Wireless debugging on"),
-            ModeCapability.WIRELESS_DEBUGGING_CONTROL,
+            // BabApps #554: no wizard step; the wizard's offline step says it in one sentence (S-14).
+            SettingsOnly("derived default: on with offline recording in standalone; greyed with S-2 while offline recording is off"),
+            ModeCapability.WIFI_NETWORK_APPROVAL,
         ),
+        // Stay paired for good (2026-11-22): device-only. Asked ONCE on Home after setup (the wizard is not
+        // blocked, and the question needs the pairing the wizard has just made), then a switch in Settings.
+        "keep_paired_answer" to Decision(SettingsOnly("asked once by a dialog on Home after onboarding, so no wizard step blocks setup; Settings ▸ Connection ▸ Stay paired for good holds the switch")),
+        "keep_paired_original_ms" to Decision(SettingsOnly("bookkeeping: the Android value the switch restores")),
         "wd_never_turn_off" to Decision(
             SettingsOnly("power-user setting, built-in mode only"),
+            ModeCapability.WIRELESS_DEBUGGING_CONTROL,
+        ),
+        // G04-E (#124): the third key of the Wireless debugging choice. Advanced and costs call starts (the first seconds, app calls), so the
+        // wizard names it in ONE line (strings g04e_wizard_wd_hint, hidden in Shizuku mode) and never makes it a step.
+        // Design 2026-12-10 §5.17 (D8): the call watch's beta switch. Settings-only, shown only when the build flag is on, OFF by default
+        // until the owner's phone test passes; all three modes (the recorder checks its own coverage cell per mode).
+        "call_watch_enabled" to Decision(SettingsOnly("beta behind the build flag, default OFF until the owner's phone test; Settings ▸ Recording")),
+        "wd_during_calls" to Decision(
+            SettingsOnly("opt-in, advanced, costs call starts: the wizard's connection step points to Settings ▸ Connection in one line; built-in mode only"),
             ModeCapability.WIRELESS_DEBUGGING_CONTROL,
         ),
     )
@@ -142,6 +181,13 @@ class SettingDecisionsTest {
     private val deviceOnlySettings = setOf(
         "transcription_service", "transcription_cloud_mobile_data", "transcription_cloud_consent",
         "transcription_custom_base_url", "transcription_custom_model",
+        // The http OK is about this phone's networks (salted keys): never exported (W3-G13 §2.5).
+        "transcription_custom_http_consent_host", "transcription_custom_http_consent_networks",
+        "keep_paired_answer", "keep_paired_original_ms",
+        // Names a SIM on this phone by its id; an import could pick a different SIM elsewhere (PR #85 review).
+        "transcription_after_call_sim",
+        // Design 2026-12-10 §5.17 (kill switch): a beta for this phone, behind the build flag; never carried to another phone.
+        "call_watch_enabled",
     )
 
     @Test
@@ -197,5 +243,22 @@ class SettingDecisionsTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun `every setting that can make the app delete more has a decision row and a deleting rule`() {
+        // G09-B: each of these is asked before it deletes more (DeletingChangeRules). A new one must be added here AND to a Kind.
+        val deleting = mapOf(
+            "retention_local_days" to PendingDeletingChange.Kind.LOCAL,
+            "retention_drive_days" to PendingDeletingChange.Kind.DRIVE,
+            "retention_linked" to PendingDeletingChange.Kind.LINK,
+            "storage_cap_bytes" to PendingDeletingChange.Kind.CAP,
+            "after_call_mode" to PendingDeletingChange.Kind.ASK_PAIR,
+            "after_call_unanswered" to PendingDeletingChange.Kind.ASK_PAIR,
+            "after_call_unanswered_hours" to PendingDeletingChange.Kind.ASK_DELAY,
+        )
+        deleting.keys.forEach { assertTrue("$it has no decision row", it in decisions) }
+        val covered = deleting.values.toSet() + PendingDeletingChange.Kind.LINKED_PERIOD // the linked view's one period sets local and drive
+        assertEquals("a Kind with no setting", PendingDeletingChange.Kind.values().toSet(), covered)
     }
 }

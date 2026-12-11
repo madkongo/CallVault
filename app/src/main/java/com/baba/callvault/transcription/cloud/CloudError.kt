@@ -19,6 +19,13 @@ class CloudError(
     message: String,
     /** The HTTP status when there was one, for the log line. */
     val httpStatus: Int? = null,
+    /**
+     * What the refusal's body said about the format (G10 §5.2), read once by [FormatRefusal] and kept as our own words
+     * only: the body itself is never kept here.
+     */
+    val refusal: FormatRefusal.Verdict = FormatRefusal.NONE,
+    /** How long the refusal's body was (at most [ErrorBody.MAX_BYTES]), for the `cloud container:` line. Never its text. */
+    val bodyBytes: Int = 0,
 ) : Exception(message) {
 
     enum class Kind(val isRetryable: Boolean) {
@@ -43,30 +50,63 @@ class CloudError(
 
     val isRetryable: Boolean get() = kind.isRetryable
 
+    /** Waiting for the user's OK to send over plain http ([httpOkNeeded]). */
+    val isHttpOkNeeded: Boolean get() = message == HTTP_OK_NEEDED
+
+    /**
+     * What a refusal of the request (400 or 415 only) said about the container (G10 §5.2): [FormatRefusal.Reading.FORMAT]
+     * only on a positive reading, NONE for a bare or ambiguous 400. Null for every other error: a 404 or 422 is usually a
+     * model the service does not have, which WAV would not fix (review 2026-11-20, R21).
+     */
+    val containerReading: FormatRefusal.Reading?
+        get() = if (kind == Kind.REJECTED && (httpStatus == HTTP_BAD_REQUEST || httpStatus == HTTP_UNSUPPORTED_MEDIA)) {
+            refusal.reading
+        } else {
+            null
+        }
+
+    /** How long a 429 or 503 asked us to wait (its Retry-After header), when it said. */
+    var retryAfterMs: Long? = null
+        private set
+
+    /** This error carrying the wait the service asked for. */
+    fun withRetryAfter(ms: Long?): CloudError = apply { retryAfterMs = ms }
+
     companion object {
+        private const val HTTP_BAD_REQUEST = 400
+        private const val HTTP_UNSUPPORTED_MEDIA = 415
         private const val HTTP_UNAUTHORIZED = 401
         private const val HTTP_FORBIDDEN = 403
         private const val HTTP_TOO_LARGE = 413
         private const val HTTP_TOO_MANY = 429
         private const val HTTP_SERVER_ERRORS = 500
 
-        /** The error for a non-2xx [status] from [service]. */
-        fun forHttpStatus(status: Int, service: String): CloudError = when {
+        /**
+         * The error for a non-2xx [status] from [service]. [body] (the refusal's own text, bounded by [ErrorBody]) only
+         * feeds [FormatRefusal]; the message stays ours.
+         */
+        fun forHttpStatus(status: Int, service: String, body: String = ""): CloudError {
+            val refusal = FormatRefusal.classify(status, body)
+            val bytes = body.toByteArray(Charsets.UTF_8).size
+            return forHttpStatus(status, service, refusal, bytes)
+        }
+
+        private fun forHttpStatus(status: Int, service: String, refusal: FormatRefusal.Verdict, bodyBytes: Int): CloudError = when {
             status == HTTP_UNAUTHORIZED || status == HTTP_FORBIDDEN -> CloudError(
                 Kind.BAD_KEY,
                 "$service refused the key (HTTP $status). Check it in Settings, Where to transcribe.",
-                status,
+                status, refusal, bodyBytes,
             )
             status == HTTP_TOO_LARGE -> CloudError(
-                Kind.TOO_LARGE, "$service said the audio was too large (HTTP 413).", status,
+                Kind.TOO_LARGE, "$service said the audio was too large (HTTP 413).", status, refusal, bodyBytes,
             )
             status == HTTP_TOO_MANY || status >= HTTP_SERVER_ERRORS -> CloudError(
-                Kind.RETRY_LATER, "$service is busy or unavailable (HTTP $status); will try again.", status,
+                Kind.RETRY_LATER, "$service is busy or unavailable (HTTP $status); will try again.", status, refusal, bodyBytes,
             )
             else -> CloudError(
                 Kind.REJECTED,
                 "$service refused the request (HTTP $status). Check the model name in Settings.",
-                status,
+                status, refusal, bodyBytes,
             )
         }
 
@@ -89,6 +129,37 @@ class CloudError(
             "$service answered without timings, so the words cannot be lined up with the call. " +
                 "Pick a model that returns segments.",
         )
+
+        /**
+         * The service refused the recording's own container AND its WAV (G10 §5.2, r2 H8): the audio itself was refused,
+         * not the format, so a retry cannot help and no refusal mark is set.
+         */
+        fun refusedBothFormats(service: String, status: Int?): CloudError = CloudError(
+            Kind.REJECTED,
+            "$service refused this recording's audio in both its own format and WAV (HTTP ${status ?: HTTP_BAD_REQUEST}).",
+            status,
+        )
+
+        /**
+         * The service refused the recording's own container without saying why, and its first pass as WAV would be over
+         * [UploadFormat.SINGLE_UPLOAD_MAX_BYTES], so WAV was not tried (G10 §5.2).
+         */
+        fun refusedNoWavTried(service: String, status: Int?): CloudError = CloudError(
+            Kind.REJECTED,
+            "$service refused this recording's audio in its own format (HTTP ${status ?: HTTP_BAD_REQUEST}), " +
+                "and it is too large to try as WAV.",
+            status,
+        )
+
+        /**
+         * The stored cause of a send that waits for the user's OK to use plain http (W3-G13 §16.5; general r1 M1): a code, not
+         * words, so the row and the notice say it in the user's language with the place to give it, the re-queue after the OK
+         * finds exactly these recordings, and no host ever reaches the row or a log line.
+         */
+        const val HTTP_OK_NEEDED = "cv:http_ok_needed"
+
+        /** Nothing was sent: plain http to the custom server needs the user's OK on this network first. Not retried. */
+        fun httpOkNeeded(): CloudError = CloudError(Kind.NOT_SET_UP, HTTP_OK_NEEDED)
 
         fun notSetUp(service: String): CloudError = CloudError(
             Kind.NOT_SET_UP,

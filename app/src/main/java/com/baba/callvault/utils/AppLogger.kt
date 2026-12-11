@@ -7,6 +7,7 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+
 package com.baba.callvault.utils
 
 import android.content.Context
@@ -31,6 +32,7 @@ import com.baba.callvault.integrations.scrcpy.ScrcpyConfig
 import java.io.OutputStreamWriter
 import java.io.PrintWriter
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.system.diagnostics.battery.BatteryUseCollector
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.server.RecorderBackend
@@ -61,9 +63,10 @@ object AppLogger {
      * from the same number of lines. Three days is the target for ordinary use, not a guarantee.
      */
     /** Names the always-on part in the in-app viewer, so the two are never confused for each other. */
-    private const val JOURNAL_VIEW_HEADING = "--- Setup journal (always on) ---"
+    private const val JOURNAL_VIEW_HEADING =
+        "--- Setup journal (always on: first run, later setup screens, mode changes) ---"
 
-    private const val MAX_LOG_LINES = 10_000
+    internal const val MAX_LOG_LINES = 10_000
 
     /**
      * Number of lines to retain when the log file is trimmed.
@@ -73,7 +76,7 @@ object AppLogger {
      * barely half a day in it. At 75% the window is ~2.4 to ~3.2 days, and the cost is a trim every
      * ~2,500 lines (about 19 hours) instead of every 500.
      */
-    private const val LINES_TO_KEEP = 7_500
+    internal const val LINES_TO_KEEP = 7_500
 
     /** Coroutine scope dedicated to background log persistence. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -92,6 +95,9 @@ object AppLogger {
 
     /** Reference to the app preferences to check logging enablement dynamically. */
     private var prefs: AppPreferences? = null
+
+    /** The application context from [init], for the always-on files kept outside the log. */
+    private var appContext: Context? = null
 
     /** Pointer to the internal application diagnostic log file. */
     private var logFile: File? = null
@@ -142,16 +148,30 @@ object AppLogger {
     /** Whether the ring is currently collecting. */
     fun isRingEnabled(): Boolean = ringEnabled
 
+    /** Characters one [drainRing] batch may hold: UTF-16 on the wire, so ~300 KB of the binder's 1 MB. */
+    internal const val RING_BATCH_CHARS = 150_000
+
     /**
-     * Takes everything collected so far and empties the ring.
+     * Takes the OLDEST lines collected so far, up to [maxChars] characters, and removes them from the ring; the rest
+     * stays for the next call. Draining rather than copying, so a second export does not repeat what the first
+     * already carried, and the daemon does not hold the lines any longer than it has to.
      *
-     * Draining rather than copying, so a second export does not repeat what the first already carried,
-     * and the daemon does not hold the lines any longer than it has to.
+     * Bounded because the whole ring (4,000 lines) can pass the binder's 1 MB limit, and the ring used to be cleared
+     * before the reply: the call failed and the lines were gone (C138). The app asks again until it gets nothing.
      */
-    fun drainRing(): List<String> = synchronized(ring) {
-        val out = ring.toList()
-        ring.clear()
-        out
+    fun drainRing(maxChars: Int = RING_BATCH_CHARS): List<String> = synchronized(ring) { takeBatch(ring, maxChars) }
+
+    internal fun takeBatch(lines: ArrayDeque<String>, maxChars: Int): List<String> {
+        val out = ArrayList<String>()
+        var used = 0
+        while (lines.isNotEmpty()) {
+            val next = lines.first()
+            if (out.isNotEmpty() && used + next.length > maxChars) break
+            lines.removeFirst()
+            out += if (next.length > maxChars) next.take(maxChars) else next
+            used += minOf(next.length, maxChars)
+        }
+        return out
     }
 
     /**
@@ -164,34 +184,53 @@ object AppLogger {
         get() = true
 
     /**
+     * The app's uncaught-exception handler (installed by [init]); [forward] is the handler it replaced. Internal so a test runs
+     * this exact body without installing a process-wide logger.
+     */
+    internal fun handleUncaught(context: Context, thread: Thread, throwable: Throwable, forward: Thread.UncaughtExceptionHandler?) {
+        // First, and whatever the logging switch says: with logging off this note is the only place the
+        // exception survives — Android's exit record says just "crash". Covers the RemoteServiceException
+        // family too, which Android throws on our main thread and arrives here like any other.
+        com.baba.callvault.system.diagnostics.CrashJournal.record(context, thread, throwable)
+        // The always-on lines still queued (a call's start lines posted from main just before the crash) reach their files
+        // next, bounded (G12-A1, review R2-M4).
+        com.baba.callvault.system.diagnostics.AlwaysOnWriter.flushSync(com.baba.callvault.system.diagnostics.AlwaysOnWriter.CRASH_FLUSH_MS)
+        e(TAG, "Caught an uncaught exception, flushing logs to disk before process death...", throwable)
+        flushSync()
+        // Forward runtime exception to original uncaught handler
+        forward?.uncaughtException(thread, throwable)
+    }
+
+    /**
      * Initializes the logging mechanism for the main application process.
      * Sets up the primary log file, attaches an uncaught exception handler, and launches the persistent IO loop.
      *
      * @param context The application context.
      */
     fun init(context: Context) {
+        appContext = context.applicationContext
         prefs = AppPreferences(context)
-        logFile = File(context.cacheDir, "app_debug.log")
+        // noBackupFilesDir, not cacheDir (G16 §5.2, M7): the call-start allocateBytes may clear every app's cache.
+        logFile = DebugLogFile.location(context)
         // Always on, unlike the file above: the setup that fails on a stranger's phone happens before
         // anyone has been told to switch logging on. See [SetupJournal].
         SetupJournal.init(context)
         // Read (and on a fresh install, generate) the pseudonym salt here rather than on whichever
         // thread happens to log first, so the hot path only ever sees the cached value.
         pseudonymSalt()
+        // BabApps #484: the safe-log salt and vocabulary, installed here and nowhere else (the recorder installs none).
+        com.baba.callvault.system.diagnostics.SafeLogStart.atAppStart(context, scope)
 
         // Store the original default uncaught exception handler to ensure we can forward exceptions after flushing
         // logs
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            e(TAG, "Caught an uncaught exception, flushing logs to disk before process death...", throwable)
-            flushSync()
-            // Forward runtime exception to original uncaught handler
-            defaultHandler?.uncaughtException(thread, throwable)
-        }
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable -> handleUncaught(context, thread, throwable, defaultHandler) }
 
         scope.launch {
             // On initialization, we need to determine how many lines are already in the log file (if it exists)
             fileMutex.withLock {
+                // The first start after the update: the log an earlier version kept in cacheDir comes across, once.
+                DebugLogFile.moveOldOnce(context)
                 lineCount = if (logFile?.exists() == true) logFile!!.readLines().size else 0
                 logWriter = logFile?.let { BufferedWriter(FileWriter(it, true)) }
             }
@@ -208,14 +247,8 @@ object AppLogger {
 
                     if (lineCount >= MAX_LOG_LINES) {
                         logWriter?.close()
-                        logFile?.let { file ->
-                            if (file.exists()) {
-                                val lines = file.readLines()
-                                val keptLines = lines.takeLast(LINES_TO_KEEP)
-                                file.writeText(keptLines.joinToString("\n") + "\n")
-                                lineCount = keptLines.size
-                            }
-                        }
+                        // The same line cap at the new path (G16 §5.2, L4): the file no longer gives way when the phone is full.
+                        logFile?.let { file -> lineCount = DebugLogFile.trim(file, LINES_TO_KEEP) }
                         logWriter = logFile?.let { BufferedWriter(FileWriter(it, true)) }
                     }
                 }
@@ -231,6 +264,7 @@ object AppLogger {
         // "Gone" has to mean gone for the always-on journal as well, not only for the file the user
         // switched on themselves.
         SetupJournal.clear()
+        appContext?.let { com.baba.callvault.system.diagnostics.CrashJournal.clear(it) }
         scope.launch {
             fileMutex.withLock {
                 logWriter?.close()
@@ -329,9 +363,14 @@ object AppLogger {
      * mid-rotation file (the logger's IO coroutine writes under the same lock).
      *
      * @param context Application context.
+     * @param batteryUse the "Battery use" section, given the debug log's entries when logging is on (else null);
+     *   replaceable for tests. Read here, at export time, so it is there with logging off too.
      * @return The report [File], or `null` if no log file exists yet (nothing to share).
      */
-    suspend fun buildShareableReport(context: Context): File? {
+    suspend fun buildShareableReport(
+        context: Context,
+        batteryUse: suspend (List<String>?) -> BatteryUseCollector.Section = { BatteryUseCollector.collect(context, it) },
+    ): File? {
         val source = logFile
         // No precondition at all. The report is worth sharing even with both logs empty, because the
         // configuration header alone answers the first questions of every bug report — mode, transport,
@@ -349,46 +388,96 @@ object AppLogger {
             // another process, and holding the logger's lock across it would stall every thread trying
             // to log while we wait on a process that may be wedged.
             val daemonEntries = drainDaemonDiagnostics()
+            // The app-call list's counts for the settings block (#442): read here, where a suspending read is allowed; never throws.
+            val appList = com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.ui.screens.VoipAppList.countsForReport(context) }.getOrNull()
+
+            // Snapshot the live log under the writer's lock so the copy is consistent. Taken before the battery
+            // read, which counts recorder launches in it.
+            val appEntries = fileMutex.withLock {
+                if (source?.exists() == true) entriesOf(source.readLines()) else emptyList()
+            }
+            // Bounded (BatteryUseCollector.BUDGET_MS) and outside the file lock: a blocking binder or ADB read.
+            val battery = batteryUse(appEntries.takeIf { prefs?.isLoggingEnabled() == true })
 
             report.outputStream().use { out ->
                 val writer = PrintWriter(OutputStreamWriter(out, Charsets.UTF_8))
-                writeReportHeader(writer, context)
+                writeReportHeader(writer, context, appList)
                 if (daemonEntries.isEmpty()) {
                     writer.println("Recorder host lines: none (see the note at the end of this file)")
                 } else {
                     writer.println("Recorder host lines: ${daemonEntries.size}, merged in below by timestamp")
                 }
+                writer.println(com.baba.callvault.system.diagnostics.ReportGaps.line(reportGaps(daemonEntries) + listOfNotNull(battery.gap)))
                 writer.println("===========================================")
+                writer.println()
+
+                // First of the always-on sections: a drain report is read for this, and Settings cannot show it.
+                battery.lines.forEach { writer.println(recleanForReport(it)) }
+                writer.println("===========================================")
+                writer.println()
+
+                // First of the always-on log sections (G12-A1, design §2.1): every call's decision and outcome, in event order (the file's
+                // reader sorts by each line's epoch time, round 2 L5).
+                writeDecisionsSection(writer, context)
+                // The settings history and the clock evidence the gap sweep judged by (G12-A2, design §3.2): always on, and they outlive the decisions file.
+                recleanForReport(com.baba.callvault.system.diagnostics.ReportSettingsHistory.lines(context).joinToString("\n")).let { writer.println(it) }
                 writer.println()
 
                 // The setup journal goes FIRST and unconditionally. It is the only part of this report
                 // that exists on a phone where logging was never switched on — which is every phone
                 // that failed during setup, the case the rest of the report cannot cover.
-                SetupJournal.readForReport()?.let { journal ->
-                    writer.println("--- Setup journal (always on; the first run, kept as it happened) ---")
+                SetupJournal.readForReport()?.let(::recleanForReport)?.let { journal ->
+                    writer.println(
+                        "--- Setup journal (always on: the first run, then each time a setup screen showed while no " +
+                            "recorder was connected, plus every mode change; an older journal is cut to its newest " +
+                            "16 KB when it restarts) ---"
+                    )
                     writer.println(journal.trimEnd())
                     writer.println("===========================================")
                     writer.println()
                 }
 
+                // Always on: every uncaught exception of the app's own processes, logging on or off. Said even
+                // when there are none, so a reader can tell "no crashes" from "this report has no crash section".
+                val crashes = com.baba.callvault.system.diagnostics.CrashJournal.readForReport(context)?.let { RedactorGeneration.cleanEntries(it) } // each entry by its own stamp
+                if (crashes != null) {
+                    writer.println("--- Crashes (always on; newest last) ---")
+                    writer.println(crashes.trimEnd())
+                } else {
+                    writer.println("--- Crashes (always on): none recorded ---")
+                }
+                writer.println("===========================================")
+                writer.println()
+
                 // Always on as well: every time USB debugging went off, and the phone's own log around it.
-                com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context)?.let { events ->
+                com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context)?.let(::recleanForReport)?.let { events ->
                     writer.println("--- USB debugging switched off (always on) ---")
                     writer.println(events.trimEnd())
                     writer.println("===========================================")
                     writer.println()
                 }
 
-                // Snapshot the live log under the writer's lock so the copy is consistent.
-                val appEntries = fileMutex.withLock {
-                    if (source?.exists() == true) entriesOf(source.readLines()) else emptyList()
+                // Always on as well: how many forgotten calls' transcripts and notes are being kept (never deleted).
+                com.baba.callvault.data.recordings.ForgottenRecordings.reportLine(context)?.let { line ->
+                    writer.println("--- Forgotten calls kept ---")
+                    writer.println(recleanForReport(line))
+                    writer.println("===========================================")
+                    writer.println()
+                }
+
+                // Always on as well: every Drive copy with its timings, and the sweep's pace.
+                com.baba.callvault.system.storage.DriveCopyJournal.readForReport(context)?.let(::recleanForReport)?.let { copies ->
+                    writer.println("--- Drive copies (always on) ---")
+                    writer.println(copies.trimEnd())
+                    writer.println("===========================================")
+                    writer.println()
                 }
 
                 // Interleaved rather than appended in a block. The whole point is to read one sequence
                 // across two processes — "the app asked the daemon to stop" and "the daemon released
                 // its AudioRecord" are three lines apart in time and were previously in different files,
                 // one of which did not exist.
-                (appEntries + daemonEntries)
+                (appEntries.map(RedactorGeneration::cleanEntry) + daemonEntries)
                     .sortedBy { it.take(TIMESTAMP_LENGTH) }
                     .forEach { writer.println(it) }
 
@@ -414,8 +503,62 @@ object AppLogger {
     }
 
 
+    /**
+     * What this report lacks, for its "missing" line: the opt-in log when logging is off, and the recorder's lines
+     * when there was no recorder to ask or it had none. The system report adds itself later if it never arrives.
+     */
+    private fun reportGaps(daemonEntries: List<String>): List<String> = buildList {
+        if (prefs?.isLoggingEnabled() != true) add("the app's debug log (debug logging is off; only the always-on sections)")
+        when {
+            runCatching { RecorderConnection.service }.getOrNull() == null -> add("recorder host lines (recorder not connected)")
+            daemonEntries.isEmpty() -> add("recorder host lines (the recorder had none)")
+        }
+    }
+
+    /**
+     * Asks [drainOnce] until it returns nothing, at most [maxRounds] times, and returns every line it handed over.
+     * A call that throws ends the loop but never costs the batches already taken: they are returned and the failure
+     * is logged (C138). Also what "delete the log" uses to empty the recorder's copy.
+     */
+    internal fun drainAll(drainOnce: () -> Array<String>, maxRounds: Int = MAX_DRAIN_ROUNDS): List<String> {
+        val all = ArrayList<String>()
+        try {
+            repeat(maxRounds) {
+                val batch = drainOnce()
+                if (batch.isEmpty()) return all
+                all += batch
+            }
+        } catch (e: Exception) {
+            w(TAG, "Recorder host diagnostics cut short after ${all.size} lines: ${e.message}")
+        }
+        return all
+    }
+
+    /** Upper bound on batches asked of the recorder in one export: 4,000 lines never need more. */
+    internal const val MAX_DRAIN_ROUNDS = 40
+
     /** Length of the "yyyy-MM-dd HH:mm:ss.SSS" prefix every entry starts with, used to sort by time. */
     private const val TIMESTAMP_LENGTH = 23
+
+    /**
+     * The decisions file (G12-A1), or a line saying there is none, so a reader can tell "no decisions" from "no section". A2 adds
+     * the settings history after it (design §3.2).
+     */
+    private fun writeDecisionsSection(writer: PrintWriter, context: Context) {
+        val decisions = com.baba.callvault.system.diagnostics.CallDecisionJournal.readForReport(context)?.let(::recleanForReport)
+        if (decisions != null) {
+            writer.println(DECISIONS_HEADING)
+            writer.println(decisions.trimEnd())
+        } else {
+            writer.println("$DECISIONS_HEADING_NONE no lines yet ---")
+        }
+        writer.println("===========================================")
+        writer.println()
+    }
+
+    internal const val DECISIONS_HEADING = "--- Call decisions and settings changes (always on) ---"
+    private const val DECISIONS_HEADING_NONE = "--- Call decisions and settings changes (always on):"
+
 
     private val ENTRY_START = Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} """)
 
@@ -445,13 +588,15 @@ object AppLogger {
         // system lines are redacted by SystemLogCollector -- but these arrive raw over the binder from
         // a process that does its own logging, and they land in the same report that gets attached to
         // a public issue. One rule for all three sources, applied where they enter the report.
-        RecorderConnection.service?.drainDiagnostics()?.map { redactForReport(it) }.orEmpty()
+        // In batches: the recorder hands over a bounded slice per call (C138), so ask until it has nothing more. An
+        // older recorder returns everything at once and then nothing, which ends the loop the same way.
+        drainAll({ RecorderConnection.service?.drainDiagnostics() ?: emptyArray() }).map(RedactorGeneration::cleanEntry)
     }.onFailure {
         w(TAG, "Could not read the recorder host's diagnostics: ${it.message}")
     }.getOrDefault(emptyList())
 
     /** Writes the common report metadata header (app/device/runtime info) to [writer]. */
-    private fun writeReportHeader(writer: PrintWriter, context: Context) {
+    private fun writeReportHeader(writer: PrintWriter, context: Context, appList: com.baba.callvault.system.diagnostics.ReportSettingsBlock.AppListCounts?) {
         writer.println("=== CallVault AppLogger Export ===")
         writer.println("Generated: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).format(Date())}")
         writer.println("App Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
@@ -469,7 +614,13 @@ object AppLogger {
         writer.println("ROM Incremental: ${Build.VERSION.INCREMENTAL}")
         writer.println("ROM Fingerprint: ${Build.FINGERPRINT}")
         writer.println("Device Country Iso Estimation: ${PhoneNumberManager.getInstance(context).getDeviceCountryIso()}")
-        writeConfiguration(writer, context)
+        // Loads the Traditional Chinese conversion table (BabApps item 125), so the report shows it is readable here.
+        writer.println("Chinese conversion table: ${com.baba.callvault.transcription.ChineseScript.tableSummary()}")
+        com.baba.callvault.system.phone.PhoneProfileReport.linesNow(context).forEach { writer.println(it) }
+        // Before any always-on section is read (and so flushed): what was still queued at export (G12-A1, review R2-M5).
+        writer.println(com.baba.callvault.system.diagnostics.AlwaysOnWriter.headerLine())
+        writer.println(com.baba.callvault.system.diagnostics.AlwaysOnFile.sizesLine(context))
+        writeConfiguration(writer, context, appList)
     }
 
     /**
@@ -487,7 +638,7 @@ object AppLogger {
      * wireless debugging, and under Shizuku neither of those exists and what matters is whether
      * Shizuku is installed, running and permitted.
      */
-    private fun writeConfiguration(writer: PrintWriter, context: Context) {
+    private fun writeConfiguration(writer: PrintWriter, context: Context, appList: com.baba.callvault.system.diagnostics.ReportSettingsBlock.AppListCounts?) {
         val p = runCatching { AppPreferences(context) }.getOrNull()
         if (p == null) {
             writer.println("Configuration: unavailable")
@@ -523,6 +674,12 @@ object AppLogger {
         writer.println("Ignore cross-country in/out: " +
             "${p.yesNo { isIgnoreCrossCountryIncomingEnabled() }}/${p.yesNo { isIgnoreCrossCountryOutgoingEnabled() }}")
         writer.println("Storage target: ${runCatching { p.getStorageTarget().name }.getOrDefault("?")}")
+        // The settings that skip, discard or delete calls (G12-A2, N2-091, #442): switches, words and counts, never a name or a path.
+        com.baba.callvault.system.diagnostics.ReportSettingsBlock.lines(
+            p, context.packageName, appList,
+            runCatching { com.baba.callvault.data.voip.IdentityReadability.streak(context) }.getOrNull(),
+            wdPlan = { AdbShell.wirelessDebuggingPlan(context).name },
+        ).forEach { writer.println(it) }
 
         writer.println("--- Phone power ---")
         // A phone that pauses the app mid-call loses calls on the handoff path (Honor, 2026-11-05).
@@ -533,9 +690,19 @@ object AppLogger {
         // A force-stopped app hears no calls until it is opened again, and our own log just restarts (#71).
         writer.println("--- App stops and starts (Android's record, newest first) ---")
         com.baba.callvault.system.health.AppStopHistory.reportLines(context).forEach { writer.println(it) }
+        // A missing recording channel crashed every app call on a vivo (review N22); a blocked one hides the controls.
+        writer.println("--- Notification channels ---")
+        com.baba.callvault.system.health.NotificationChannelsReport.reportLines(context).forEach { writer.println(it) }
+        // The tombstone of a native crash, kept at start-up (always on), so a crash can be read, not guessed (BabApps item 104).
+        writer.println("--- Native crash traces ---")
+        com.baba.callvault.system.health.CrashTraceStore.reportLines(context).forEach { writer.println(it) }
         writer.println("--- Recorder ---")
+        // The stuck-microphone heal's last unresolved failure (GitHub #92); its steps are in the always-on log as "mic heal:".
+        writer.println("Stuck-microphone heal, last failure: ${runCatching { p.getMicHealProblem() }.getOrNull()?.ifEmpty { null } ?: "none"}")
         writer.println("Binder connected: ${runCatching { RecorderConnection.isConnected }.getOrDefault(false)}")
         writer.println("Host uid: ${runCatching { RecorderConnection.service?.hostUid()?.toString() }.getOrNull() ?: "?"}")
+        // Samsung Auto Blocker turns USB and Wireless debugging off in every mode (BabApps #418): always printed, so a missing line never means "not asked".
+        writer.println(recleanForReport("Samsung Auto Blocker: ${runCatching { com.baba.callvault.integrations.adb.AutoBlocker.reportLine(context) }.getOrElse { "could not be read (${it.javaClass.simpleName}: ${it.message})" }}"))
 
         if (mode?.needsShizuku == true) {
             writer.println("--- Shizuku ---")
@@ -593,6 +760,23 @@ object AppLogger {
         logInternal("D", tag, finalMessage, t)
     }
 
+    /**
+     * What [SetupLog] writes to logcat and the debug log: redacted when redaction is on, written under its own tag like [i] does.
+     * The setup journal is not fed from here (BabApps #484 SJ2 removed the feed, design W3-G12B2 §4.2): [SetupLog] writes it itself
+     * from the typed line. [level] is `V`, `D`, `I`, `W` or `E`.
+     */
+    internal fun debugOnly(level: Char, tag: String, message: String, t: Throwable? = null) {
+        val finalMessage = if (isRedactionEnabled) redact(message) else message
+        when (level) {
+            'V' -> if (t != null) Log.v(tag, finalMessage, t) else Log.v(tag, finalMessage)
+            'D' -> if (t != null) Log.d(tag, finalMessage, t) else Log.d(tag, finalMessage)
+            'W' -> if (t != null) Log.w(tag, finalMessage, t) else Log.w(tag, finalMessage)
+            'E' -> if (t != null) Log.e(tag, finalMessage, t) else Log.e(tag, finalMessage)
+            else -> if (t != null) Log.i(tag, finalMessage, t) else Log.i(tag, finalMessage)
+        }
+        logInternal(level.toString(), tag, finalMessage, t)
+    }
+
     /** Logs an Info level message and optionally its throwable trace. */
     fun i(tag: String, message: String, t: Throwable? = null) {
         val finalMessage = if (isRedactionEnabled) redact(message) else message
@@ -633,14 +817,9 @@ object AppLogger {
         // without this every daemon line would be dropped right here and the export would stay blind
         // to the process that actually owns the microphone.
         val toFile = prefs?.isLoggingEnabled() == true
-        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
-
-        // The setup journal is written whether or not logging is on, so it is fed before the gate
-        // below — which is the whole point of it. It takes only the tags SetupJournalPolicy names,
-        // and the message reaching here is already redacted.
-        SetupJournal.record(tag, "$time [$level] $tag: $message")
 
         if (!toFile && !ringEnabled) return
+        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
 
         // The trace is redacted HERE, not by the callers. They redact only their own message and hand
         // the raw throwable down, so until this line an exception message quoting a recording URI or a
@@ -651,7 +830,7 @@ object AppLogger {
         val trace = t?.let { "\n" + redact(Log.getStackTraceString(it)) }.orEmpty()
         val fullMessage = message + trace
 
-        val formattedLine = "$time [$level] $tag: $fullMessage"
+        val formattedLine = "$time${RedactorGeneration.STAMP} [$level] $tag: $fullMessage"
         if (toFile) channel.trySend(formattedLine)
         if (ringEnabled) {
             synchronized(ring) {
@@ -670,20 +849,46 @@ object AppLogger {
     fun redactForReport(line: String): String = redact(line)
 
     /**
-     * Strips personal data from a line before it is written anywhere. See [LogRedaction] for the rules.
+     * This install's log salt for [SaltedKey.render], READ ONLY from preferences: blank when none exists yet or it cannot
+     * be read, and then no key is produced (`k:?`). It never creates a salt (Kotlin review r2 L2): `:drive` and other
+     * processes have their own preference snapshot, and a salt written there could differ from the main process's. The
+     * main process creates the salt (its own log redaction reads it at start). Never a per-process fallback either.
+     */
+    fun logSaltOf(context: Context): String = runCatching { AppPreferences(context).peekLogPseudonymSalt() }.getOrNull().orEmpty()
+
+    /**
+     * G12-B0 (design §3.8, brief correction 5): the files read into a report were written by older versions too, whose
+     * redactor let ICCIDs, MAC addresses, host names and path tails through. The export cleans them again, line by
+     * line; [Redaction] is idempotent, so a line written by this version comes out unchanged.
+     */
+    private fun recleanForReport(text: String): String = redact(text)
+
+    /**
+     * Strips personal data from a line before it is written anywhere. See [Redaction] for the rules (G12-B0: the same
+     * fail-closed redactor as the always-on files, with this install's salt so contacts read as stable tokens).
      *
      * The rules themselves live in [LogRedaction] so they can be unit tested without Android; all this
      * has to do is find the salt, which is the one part that needs a process and a preference store.
      */
-    private fun redact(msg: String): String = LogRedaction.redact(msg, pseudonymSalt(), namesAroundDate())
+    internal fun redact(msg: String, strict: Boolean = false): String = Redaction.clean(msg, Redaction.Target.EXPORT, pseudonymSalt(), namesAroundDate(), strict)
 
     /**
      * Whether the user's file-name template puts text on both sides of the date, which makes [LogRedaction] hide
      * any text in front of a date. Read per line, so a changed template applies at once; false before [init] and
      * in the daemon process, whose lines are redacted again here when the report is built.
      */
-    private fun namesAroundDate(): Boolean =
-        prefs?.let { runCatching { LogRedaction.namesAroundDate(it.getFileNameTemplate()) }.getOrNull() } ?: false
+    private fun namesAroundDate(): Boolean {
+        val template = prefs?.let { runCatching { it.getFileNameTemplate() }.getOrNull() } ?: return false
+        // One string comparison per line while the template is unchanged; the answer is recomputed when it is not (C165).
+        val cached = templateAnswer
+        if (cached != null && cached.first == template) return cached.second
+        val answer = runCatching { LogRedaction.namesAroundDate(template) }.getOrDefault(false)
+        templateAnswer = template to answer
+        return answer
+    }
+
+    @Volatile
+    private var templateAnswer: Pair<String, Boolean>? = null
 
     /**
      * The stored per-install salt, cached after the first successful read.

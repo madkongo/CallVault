@@ -24,6 +24,7 @@ import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
  */
 object StereoEncoder {
 
+    /** Stereo through the one opener (BabApps #432, #266): clamp, by-name create, retry at the codec's own floored rate. */
     fun open(
         mime: String,
         sampleRate: Int,
@@ -31,25 +32,7 @@ object StereoEncoder {
         monoRate: Int,
         maxInputSize: Int,
         warn: (String) -> Unit,
-    ): MediaCodec {
-        val channels = StereoBitRate.STEREO
-        val first = EncoderLimits.resolveBitRate(mime, StereoBitRate.floorFor(codec, monoRate), sampleRate, channels)
-        val rates = listOf(first, StereoBitRate.floorFor(codec, codec.defaultBitRate)).distinct()
-        var lastFailure: Throwable? = null
-        for (rate in rates) {
-            val c = MediaCodec.createEncoderByType(mime)
-            val configured = runCatching {
-                c.configure(format(mime, sampleRate, channels, rate, maxInputSize), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            }
-            if (configured.isSuccess) {
-                if (rate != first) warn("Stereo encoder refused $first bps; recording at $rate bps")
-                return c
-            }
-            runCatching { c.release() } // a refused configure leaves it unusable
-            lastFailure = configured.exceptionOrNull()
-        }
-        throw IllegalStateException("No stereo $mime encoder would configure at ${rates.joinToString(" or ")} bps", lastFailure)
-    }
+    ): MediaCodec = com.baba.callvault.server.encoder.EncoderOpener.open(mime, sampleRate, StereoBitRate.STEREO, codec, monoRate, maxInputSize, warn)
 
     /** The audio format every CallVault encoder uses: AAC-LC for AAC, the given rate and input size. */
     fun format(mime: String, sampleRate: Int, channels: Int, bitRate: Int, maxInputSize: Int): MediaFormat =

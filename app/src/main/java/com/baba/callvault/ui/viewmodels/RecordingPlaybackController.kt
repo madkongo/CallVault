@@ -9,9 +9,27 @@
 package com.baba.callvault.ui.viewmodels
 
 import android.content.Context
+import android.content.res.AssetFileDescriptor
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.CancellationSignal
+import com.baba.callvault.services.playback.AndroidCallAudioGate
+import com.baba.callvault.services.playback.CallAudioGate
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UiLines
+import java.io.FileNotFoundException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,12 +43,47 @@ import kotlinx.coroutines.flow.update
  * or download before it can play, so we always [MediaPlayer.prepareAsync] with a LOADING state and an
  * [MediaPlayer.OnErrorListener] that surfaces a brief error instead of throwing.
  *
+ * The recording is opened on an IO thread, never the main thread (G11-C §4.3, N2-145): a Drive copy's provider can take minutes to answer,
+ * and `MediaPlayer.setDataSource(Context, Uri)` made that wait on the click's own thread. A separate watchdog gives the open
+ * [OPEN_DEADLINE_MS] and then cancels the provider and shows ERROR, because a coroutine timeout cannot interrupt a blocking provider call.
+ *
  * The caller (HomeViewModel) must call [release] in `onCleared`.
+ *
+ * @param scope where the open, its watchdog and the player's setup run (HomeViewModel's `viewModelScope`, so the main thread).
  */
-class RecordingPlaybackController {
+class RecordingPlaybackController(
+    private val scope: CoroutineScope,
+    private val opener: DescriptorOpener = DescriptorOpener { context, uri, signal -> context.contentResolver.openAssetFileDescriptor(uri, "r", signal) },
+    private val binder: SourceBinder = SourceBinder { player, afd -> PlaybackSource.bind(player, afd) },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val openDeadlineMs: Long = OPEN_DEADLINE_MS,
+    /** Whether [Uri] is a copy in the Drive folder; only asked when an open timed out, for the one log line. */
+    private val isDriveUri: (Uri) -> Boolean = { false },
+    private val note: (Context, SafeLine) -> Unit = { context, line -> CallEndLog.record(context, line) },
+    private val focusFor: (Context) -> PlaybackFocus = { AndroidPlaybackFocus(it) },
+    private val noisyFor: (Context) -> NoisyWatcher = { AndroidNoisyWatcher(it) },
+    /** The audio-mode check that keeps a recording from playing into a call (GitHub #96, BabApps #536). */
+    private val callGateFor: (Context) -> CallAudioGate = { AndroidCallAudioGate(it) },
+) {
 
-    private companion object {
+    /** Opens a recording's bytes; may block for as long as its provider does. A seam for tests. */
+    fun interface DescriptorOpener {
+        fun open(context: Context, uri: Uri, signal: CancellationSignal): AssetFileDescriptor?
+    }
+
+    /** Hands an opened descriptor to a player. A seam for tests; [PlaybackSource.bind] in the app. */
+    fun interface SourceBinder {
+        fun bind(player: MediaPlayer, afd: AssetFileDescriptor)
+    }
+
+    companion object {
         private const val TAG = "CV:PlaybackController"
+
+        /**
+         * How long an open may take: about 20 MB for a 45-minute Opus call over 2 Mbit/s is ~80 s (📐), so 120 s. The user can leave at
+         * any time, which cancels the open.
+         */
+        const val OPEN_DEADLINE_MS = 120_000L
     }
 
     /** Coarse playback phase for the active track. */
@@ -44,13 +97,17 @@ class RecordingPlaybackController {
      * @param positionMs   Current playback position in millis (0 unless playing/paused).
      * @param durationMs   Track duration in millis (0 until prepared / unknown).
      * @param speed        Playback rate; 1f is normal. Survives a seek, not a new track.
+     * @param blockedByCall True when playing was refused or paused because the phone's audio mode says a call is on.
+     * @param seekEpoch    Counts seeks, so the playback notice can republish on a seek and not on every position tick.
      */
     data class PlaybackState(
         val activeUri: Uri? = null,
         val phase: Phase = Phase.IDLE,
         val positionMs: Int = 0,
         val durationMs: Int = 0,
-        val speed: Float = 1f
+        val speed: Float = 1f,
+        val blockedByCall: Boolean = false,
+        val seekEpoch: Int = 0,
     )
 
     private val _state = MutableStateFlow(PlaybackState())
@@ -60,6 +117,22 @@ class RecordingPlaybackController {
 
     private var player: MediaPlayer? = null
 
+    /** Kept so a Play tap in [Phase.ERROR] can load the same track again (review C154). */
+    private var appContext: Context? = null
+
+    /** Counts opens; an open's result counts only while it is still the newest ([play], [stop] and [release] move it on). Main thread only. */
+    private var generation = 0L
+    private var openSignal: CancellationSignal? = null
+    private var watchdog: Job? = null
+
+    private var focus: PlaybackFocus? = null
+    private var noisyWatcher: NoisyWatcher? = null
+    private var callGate: CallAudioGate? = null
+    private var modeListener: AutoCloseable? = null
+
+    /** A seek asked for while [Phase.LOADING]: applied in the prepared callback, never on an unprepared player. */
+    private var pendingSeekMs: Int? = null
+
     /**
      * Starts (or restarts) playback of [uri]. Releases any previously playing track first, then
      * prepares asynchronously and auto-starts on completion. Errors transition to [Phase.ERROR].
@@ -68,26 +141,91 @@ class RecordingPlaybackController {
      * @param uri     The recording's content URI.
      */
     fun play(context: Context, uri: Uri, startAtMs: Int = 0) {
+        val appCtx = context.applicationContext
+        cancelOpen()
         releasePlayer()
+        appContext = appCtx
+        pendingSeekMs = null
         _state.update { PlaybackState(activeUri = uri, phase = Phase.LOADING, speed = it.speed) }
 
+        val mine = ++generation
+        val signal = CancellationSignal()
+        openSignal = signal
+        // The deadline is its own job: it cancels the provider through the signal and shows ERROR whether or not the open ever returns.
+        watchdog = scope.launch {
+            delay(openDeadlineMs)
+            if (mine != generation) return@launch
+            generation++
+            signal.cancel()
+            publishFailure(uri)
+            val drive = try {
+                isDriveUri(uri)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            note(appCtx, SafeLine.of(UiLines.PLAYBACK_OPEN_TIMED_OUT, Arg.flag(drive)))
+        }
+        scope.launch {
+            val afd = try {
+                withContext(ioDispatcher) { opener.open(appCtx, uri, signal) ?: throw FileNotFoundException() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // After a stop, a newer play or the deadline the provider's own cancel lands here as OperationCanceledException: nothing to say.
+                if (mine == generation) {
+                    generation++
+                    watchdog?.cancel()
+                    publishFailure(uri)
+                    note(appCtx, SafeLine.of(UiLines.PLAYBACK_OPEN_FAILED, Arg.cls(e)))
+                }
+                return@launch
+            }
+            // Superseded, stopped or timed out while it was opening: the descriptor arrived too late, so it is closed at once.
+            if (mine != generation) {
+                closeQuietly(afd)
+                return@launch
+            }
+            watchdog?.cancel()
+            startPlayer(uri, startAtMs, afd)
+        }
+    }
+
+    /** Sets up and prepares the player over [afd] (on the main thread), then closes it: MediaPlayer dups what it needs. */
+    private fun startPlayer(uri: Uri, startAtMs: Int, afd: AssetFileDescriptor) {
         runCatching {
             MediaPlayer().apply {
-                setDataSource(context.applicationContext, uri)
+                // Held from the start, so a failure below releases it (the failure handler releases [player]).
+                player = this
+                setAudioAttributes(PLAYBACK_AUDIO_ATTRIBUTES)
+                binder.bind(this, afd)
                 setOnPreparedListener { mp ->
                     val duration = mp.duration.coerceAtLeast(0)
                     // Seek here rather than at the call site: until this callback runs the duration
                     // is unknown, and seekTo clamps against it — so an earlier seek would silently
                     // land at zero instead of at the moment the user asked for.
-                    val start = startAtMs.coerceIn(0, duration)
+                    val start = (pendingSeekMs ?: startAtMs).coerceIn(0, duration)
+                    pendingSeekMs = null
                     if (start > 0) mp.seekTo(start)
+                    if (!callAllowed()) {
+                        // The phone's audio mode says a call is on: never play into it. Prepared and paused, and the user is told.
+                        _state.update { it.copy(phase = Phase.PAUSED, positionMs = start, durationMs = duration, blockedByCall = true) }
+                        return@setOnPreparedListener
+                    }
+                    if (!acquireFocus()) {
+                        // A call or another app holds the audio: stay prepared and paused, the user can resume (GitHub #96).
+                        _state.update { it.copy(phase = Phase.PAUSED, positionMs = start, durationMs = duration) }
+                        return@setOnPreparedListener
+                    }
                     _state.update {
-                        it.copy(phase = Phase.PLAYING, positionMs = start, durationMs = duration)
+                        it.copy(phase = Phase.PLAYING, positionMs = start, durationMs = duration, blockedByCall = false)
                     }
                     mp.start()
                     applySpeed(_state.value.speed)
                 }
                 setOnCompletionListener {
+                    giveUpAudio()
                     _state.update { it.copy(phase = Phase.PAUSED, positionMs = it.durationMs) }
                 }
                 setOnErrorListener { _, what, extra ->
@@ -97,13 +235,31 @@ class RecordingPlaybackController {
                     true // handled — prevents the default crash/reset path.
                 }
                 prepareAsync()
-                player = this
+                watchMode()
             }
         }.onFailure { e ->
             AppLogger.w(TAG, "Failed to start playback for $uri: ${e.message}")
             _state.update { PlaybackState(activeUri = uri, phase = Phase.ERROR) }
             releasePlayer()
         }
+        closeQuietly(afd)
+    }
+
+    private fun publishFailure(uri: Uri) {
+        _state.update { PlaybackState(activeUri = uri, phase = Phase.ERROR, speed = it.speed) }
+    }
+
+    /** Supersedes any open in flight: its descriptor, if one ever arrives, is closed; the provider is asked to stop. */
+    private fun cancelOpen() {
+        generation++
+        watchdog?.cancel()
+        watchdog = null
+        runCatching { openSignal?.cancel() }
+        openSignal = null
+    }
+
+    private fun closeQuietly(afd: AssetFileDescriptor) {
+        runCatching { afd.close() }
     }
 
     /** Pauses the active track if playing. */
@@ -114,33 +270,109 @@ class RecordingPlaybackController {
                 _state.update { s -> s.copy(phase = Phase.PAUSED, positionMs = it.currentPosition) }
             }
         }
+        giveUpAudio()
     }
 
-    /** Resumes a paused track. */
-    fun resume() {
+    /** Asks for focus and starts watching for a noisy route. False when refused (one log line); then nothing is held or watched. */
+    private fun acquireFocus(): Boolean {
+        val ctx = appContext ?: return false
+        val granted = runCatching {
+            val f = focus ?: focusFor(ctx).also { focus = it }
+            f.request(::onFocusChange)
+        }.getOrDefault(false)
+        if (!granted) {
+            note(ctx, SafeLine.of(UiLines.PLAYBACK_FOCUS_REFUSED))
+            return false
+        }
         runCatching {
-            player?.let {
-                it.start()
-                _state.update { s -> s.copy(phase = Phase.PLAYING) }
-                applySpeed(_state.value.speed)
+            val w = noisyWatcher ?: noisyFor(ctx).also { noisyWatcher = it }
+            w.start(::onNoisy)
+        }
+        return true
+    }
+
+    /** Gives focus back and stops the noisy watch. Safe to call when neither is held. */
+    private fun giveUpAudio() {
+        runCatching { focus?.abandon() }
+        runCatching { noisyWatcher?.stop() }
+    }
+
+    private fun onFocusChange(change: Int) {
+        val lost = change == AudioManager.AUDIOFOCUS_LOSS ||
+            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ||
+            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK
+        // Speech: a duck is a pause too. A gain is ignored: the user resumes (GitHub #96).
+        if (!lost || _state.value.phase != Phase.PLAYING) return
+        pause()
+        appContext?.let { note(it, SafeLine.of(UiLines.PLAYBACK_PAUSED_FOCUS_LOST, Arg.count(change))) }
+    }
+
+    private fun onNoisy() {
+        if (_state.value.phase != Phase.PLAYING) return
+        pause()
+        appContext?.let { note(it, SafeLine.of(UiLines.PLAYBACK_PAUSED_NOISY)) }
+    }
+
+    /**
+     * Resumes a paused track. While [Phase.LOADING] it does nothing (the track starts by itself when
+     * prepared; start() on a preparing player is a native error). In [Phase.ERROR] the player is gone,
+     * so it loads the same track again from where it was instead of touching a null player (review C154).
+     */
+    fun resume() {
+        val s = _state.value
+        when (s.phase) {
+            Phase.PLAYING, Phase.PAUSED -> runCatching {
+                player?.let {
+                    // Already playing: nothing to ask. Otherwise a refusal leaves it paused.
+                    if (s.phase == Phase.PAUSED && !callAllowed()) {
+                        _state.update { cur -> cur.copy(blockedByCall = true) }
+                        return@let
+                    }
+                    if (s.phase == Phase.PAUSED && !acquireFocus()) return@let
+                    it.start()
+                    _state.update { cur -> cur.copy(phase = Phase.PLAYING, blockedByCall = false) }
+                    applySpeed(_state.value.speed)
+                }
             }
+            Phase.ERROR -> {
+                val ctx = appContext
+                val uri = s.activeUri
+                if (ctx != null && uri != null) {
+                    AppLogger.i(TAG, "resume in ERROR: loading $uri again from ${s.positionMs} ms")
+                    play(ctx, uri, s.positionMs)
+                }
+            }
+            Phase.LOADING, Phase.IDLE -> Unit
         }
     }
 
-    /** Seeks the active track to [positionMs] (clamped to the known duration). */
+    /**
+     * Seeks the active track to [positionMs] (clamped to the known duration). While [Phase.LOADING] the
+     * seek is held and applied once the track is prepared; in any other unprepared phase it is ignored.
+     */
     fun seekTo(positionMs: Int) {
-        runCatching {
-            player?.let {
-                val clamped = positionMs.coerceIn(0, _state.value.durationMs)
-                it.seekTo(clamped)
-                _state.update { s -> s.copy(positionMs = clamped) }
+        when (_state.value.phase) {
+            Phase.LOADING -> {
+                val wanted = positionMs.coerceAtLeast(0)
+                pendingSeekMs = wanted
+                _state.update { s -> s.copy(positionMs = wanted) }
             }
+            Phase.PLAYING, Phase.PAUSED -> runCatching {
+                player?.let {
+                    val clamped = positionMs.coerceIn(0, _state.value.durationMs)
+                    it.seekTo(clamped)
+                    _state.update { s -> s.copy(positionMs = clamped, seekEpoch = s.seekEpoch + 1) }
+                }
+            }
+            Phase.ERROR, Phase.IDLE -> Unit
         }
     }
 
     /** Moves [PlaybackControls.SKIP_MS] in either direction, clamped inside the recording. */
     fun skip(deltaMs: Int) {
         val state = _state.value
+        // The duration is unknown until prepared, so a skip before then has nothing to be clamped against.
+        if (state.phase != Phase.PLAYING && state.phase != Phase.PAUSED) return
         seekTo(PlaybackControls.skipTo(state.positionMs, deltaMs, state.durationMs))
     }
 
@@ -174,20 +406,94 @@ class RecordingPlaybackController {
         }
     }
 
+    /** The player's own position right now, or null when there is no prepared player. The notice reads this: the UI ticker stops in the background. */
+    fun livePositionMs(): Int? = runCatching { player?.currentPosition }.getOrNull()
+
+    /**
+     * Whether the audio mode allows playing now (one line in the always-on log when it does not). An unreadable mode is
+     * refused. Main thread only.
+     */
+    private fun callAllowed(): Boolean {
+        val ctx = appContext ?: return false
+        val gate = callGate ?: callGateFor(ctx).also { callGate = it }
+        val mode = gate.mode()
+        if (gateOpen(gate, mode)) return true
+        note(ctx, SafeLine.of(UiLines.PLAYBACK_REFUSED_IN_CALL, Arg.status(mode)))
+        return false
+    }
+
+    /**
+     * Re-reads the audio mode and drops "waits for the call" when it is back to normal. Android 11 has no mode listener, so
+     * the app calls this when it comes to the screen; later versions also get it from the listener.
+     */
+    fun recheckCallGate() {
+        val ctx = appContext ?: return
+        if (!_state.value.blockedByCall) return
+        val gate = callGate ?: callGateFor(ctx).also { callGate = it }
+        if (gateOpen(gate, gate.mode())) _state.update { it.copy(blockedByCall = false) }
+    }
+
+    /** Pauses a playing track when the audio mode leaves normal, and clears the "waits" state when it returns (API 31+). */
+    private fun watchMode() {
+        val ctx = appContext ?: return
+        runCatching { modeListener?.close() }
+        modeListener = runCatching {
+            val gate = callGate ?: callGateFor(ctx).also { callGate = it }
+            gate.listen { mode -> onModeChanged(ctx, mode) }
+        }.getOrNull()
+    }
+
+    /** The mode allows playing and no other call (a normal-mode VoIP call, a carrier call) is live (review R2-M2). */
+    private fun gateOpen(gate: CallAudioGate, mode: Int): Boolean = CallAudioGate.allows(mode) && !gate.otherCallLive()
+
+    private fun onModeChanged(ctx: Context, mode: Int) {
+        // The one NORMAL event arrives while the recorder or telephony may still report the call, so the mode alone clears
+        // the wait and Play is offered again; the Play tap re-runs the full gate (mode, carrier, tracked VoIP call).
+        if (CallAudioGate.allows(mode)) {
+            if (_state.value.blockedByCall) _state.update { it.copy(blockedByCall = false) }
+            return
+        }
+        if (_state.value.phase == Phase.PLAYING) {
+            pause()
+            note(ctx, SafeLine.of(UiLines.PLAYBACK_PAUSED_MODE, Arg.status(mode)))
+        }
+        if (_state.value.phase == Phase.PAUSED || _state.value.phase == Phase.LOADING) _state.update { it.copy(blockedByCall = true) }
+    }
+
     /** Stops playback and resets to idle. */
     fun stop() {
+        cancelOpen()
         releasePlayer()
         _state.update { PlaybackState() }
     }
 
     /** Releases the underlying player. Call from `onCleared`. */
     fun release() {
+        cancelOpen()
         releasePlayer()
         _state.update { PlaybackState() }
     }
 
     private fun releasePlayer() {
+        runCatching { modeListener?.close() }
+        modeListener = null
+        giveUpAudio()
         runCatching { player?.release() }
         player = null
+    }
+}
+
+/**
+ * How an opened recording is handed to a [MediaPlayer]: the same two ways `MediaPlayer.setDataSource(Context, Uri)` itself chooses
+ * between (AOSP `attemptDataSource`), so opening the descriptor ourselves changes nothing about what plays.
+ */
+object PlaybackSource {
+
+    /** A descriptor that knows its length is given to the player with its range; one that does not ([AssetFileDescriptor.UNKNOWN_LENGTH]) goes whole. */
+    fun usesRange(declaredLength: Long): Boolean = declaredLength >= 0L
+
+    fun bind(player: MediaPlayer, afd: AssetFileDescriptor) {
+        if (usesRange(afd.declaredLength)) player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.declaredLength)
+        else player.setDataSource(afd.fileDescriptor)
     }
 }

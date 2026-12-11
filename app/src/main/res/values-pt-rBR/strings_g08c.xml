@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-C (rf/g08-c) strings, in a group-owned file: the maker's background steps in a permanent Settings row and a Home tip (#365, N2-021). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_title">Manter o CallVault em execução em segundo plano</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_open_app_info">Abrir informações do app</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_open_screen">Abrir %1$s</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oneplus">Na página de informações do app, toque em “Bateria” e escolha “Permitir atividade em segundo plano” (Sem restrições) — necessário para a gravação continuar em segundo plano no OnePlus/OxygenOS.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_xiaomi">Na página de informações do app, abra “Economia de bateria” e escolha “Sem restrições”. Ative também “Início automático” para o CallVault (app Segurança › Permissões › Início automático) para que ele possa iniciar em segundo plano. Mais: dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_samsung">Na página de informações do app, toque em “Bateria” e escolha “Sem restrições”. Remova também o CallVault de “Apps em suspensão” e “Apps em suspensão profunda” (Configurações › Bateria › Limites de uso em segundo plano). Mais: dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_huawei_honor">Abra Configurações › Apps › Início de apps, encontre o CallVault, mude para “Gerenciar manualmente” e permita Início automático, Início secundário e Execução em segundo plano. Não abra as Opções do desenvolvedor enquanto faz isso. Mais: dontkillmyapp.com/huawei</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_vivo">Na página de informações do app, toque em “Bateria” e escolha “Permitir atividade em segundo plano” (ou “Sem restrição”). Permita o CallVault também em “Início automático” e “Alto consumo em segundo plano”. Mais: dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oppo_realme">Na página de informações do app, toque em “Uso da bateria” e escolha “Permitir atividade em segundo plano”; ative também “Permitir início automático”. Mais: dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_other">Na página de informações do app, abra a configuração de bateria e escolha “Sem restrições” ou “Permitir atividade em segundo plano”. Se o celular tiver “Início automático” ou “Apps em suspensão”, permita o CallVault lá também. Mais: dontkillmyapp.com</string>
+</resources>

@@ -276,9 +276,12 @@
     <string name="home_delete_scope_option_size">%1$s (%2$s)</string>
     <string name="home_filter_favourites_chip">Με αστέρι</string>
     <string name="home_health_failed_cut_off">Η τελευταία σας κλήση διακόπηκε όταν το τηλέφωνο έκλεισε το CallVault — το μέρος που καταγράφηκε πριν από αυτό αποθηκεύτηκε.</string>
+    <string name="home_health_failed_cut_off_at">Η κλήση σας (%1$s) διακόπηκε όταν το τηλέφωνο έκλεισε το CallVault — το μέρος που καταγράφηκε πριν από αυτό αποθηκεύτηκε.</string>
     <string name="home_health_missed_shizuku">Το %1$s δεν καταγράφηκε — το Shizuku δεν εκτελούνταν</string>
     <string name="home_health_missed_shizuku_unnamed">Μια κλήση δεν καταγράφηκε — το Shizuku δεν εκτελούνταν</string>
     <string name="home_hero_pill_recovery_stuck">Δεν γίνεται εγγραφή</string>
+    <string name="home_hero_pill_mic_off">Δεν γίνεται εγγραφή</string>
+    <string name="carrier_call_silent_mic_off">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Η πρόσβαση στο μικρόφωνο είναι απενεργοποιημένη στις γρήγορες ρυθμίσεις, επομένως το μικρόφωνο είναι κλειστό για τις εφαρμογές και το CallVault δεν μπορεί να καταγράψει τη φωνή σας. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
     <string name="home_hero_pill_shizuku">Το Shizuku σταμάτησε</string>
     <string name="home_hero_pill_starting">Εκκίνηση…</string>
     <string name="home_hero_pill_stopped">Διακόπηκε</string>
@@ -375,11 +378,16 @@
     <string name="note_saved">Αποθηκεύτηκε</string>
     <string name="note_saving">Αποθήκευση…</string>
     <string name="notif_cut_off_saved_text">Το τηλέφωνό σας έκλεισε το CallVault κατά τη διάρκεια μιας κλήσης. Ό,τι καταγράφηκε πριν από αυτό αποθηκεύτηκε ως %1$s.</string>
+    <string name="notif_call_saved_after_restart_title">Η κλήση αποθηκεύτηκε μετά την επανεκκίνηση του CallVault</string>
+    <string name="notif_call_saved_after_restart_text">Το CallVault έκλεισε κατά τη διάρκεια μιας κλήσης, αλλά η εγγραφή συνεχίστηκε και αποθήκευσε ολόκληρη την κλήση ως %1$s.</string>
+    <string name="notif_call_saved_after_restart_ran_on_text">Το CallVault έκλεισε κατά τη διάρκεια μιας κλήσης, αλλά η εγγραφή συνεχίστηκε και αποθήκευσε ολόκληρη την κλήση ως %1$s. Συνέχισε να καταγράφει για %2$d δευτ. μετά το τέλος της κλήσης.</string>
     <string name="notif_cut_off_saved_title">Μια κλήση διακόπηκε</string>
     <string name="notif_health_channel">Προβλήματα που σας χρειάζονται</string>
-    <string name="notif_health_recorder_text">Οι κλήσεις δεν θα καταγράφονται μέχρι αυτό το τηλέφωνο να συνδεθεί σε δίκτυο Wi-Fi μία φορά. Οποιοδήποτε δίκτυο αρκεί και δεν χρειάζεται internet — λίγα δευτερόλεπτα είναι αρκετά, και μετά συνεχίζει να λειτουργεί ακόμα και εκτός Wi-Fi.</string>
     <string name="notif_health_recorder_text_shizuku">Οι κλήσεις δεν θα καταγράφονται μέχρι το Shizuku να εκτελείται ξανά. Μια επανεκκίνηση το σταματά, οπότε πρέπει να ξεκινά μία φορά αφού επανεκκινήσει το τηλέφωνο.</string>
-    <string name="notif_health_recorder_title">Το CallVault δεν μπορεί να κάνει εγγραφή αυτή τη στιγμή</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_title">Οι κλήσεις δεν καταγράφονται</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_generic_text">Το CallVault δεν μπόρεσε να επαναφέρει τον καταγραφέα. Ανοίξτε την εφαρμογή για να δείτε τον λόγο και τι να κάνετε.</string>
     <string name="notif_health_shizuku_restart_failed_text">Το CallVault χρειάστηκε να επανεκκινήσει την υπηρεσία εντοπισμού σφαλμάτων του Android, και αυτό σταματά το Shizuku. Προσπάθησε να ξεκινήσει το Shizuku ξανά και δεν μπόρεσε — ανοίξτε το Shizuku και ξεκινήστε το μόνοι σας.</string>
     <string name="notif_health_shizuku_restart_failed_title">Το Shizuku σταμάτησε</string>
     <string name="notif_health_shizuku_restarted_text">Το CallVault χρειάστηκε να επανεκκινήσει την υπηρεσία εντοπισμού σφαλμάτων του Android, που σταματά το Shizuku, οπότε ξεκίνησε το Shizuku ξανά για εσάς. Δεν υπάρχει τίποτα να κάνετε.</string>
@@ -387,6 +395,12 @@
     <string name="notif_health_shizuku_stopped_text">Το CallVault χρειάστηκε να επανεκκινήσει την υπηρεσία εντοπισμού σφαλμάτων του Android, και αυτό σταματά το Shizuku. Ανοίξτε το Shizuku και ξεκινήστε το ξανά αν το χρησιμοποιείτε με άλλες εφαρμογές.</string>
     <string name="notif_health_shizuku_stopped_title">Το Shizuku σταμάτησε</string>
     <string name="notif_health_sync_text">Η αντιγραφή στο Google Drive σταμάτησε πριν από λίγο καιρό. Τίποτα δεν χάθηκε — οι εγγραφές είναι ακόμα σε αυτό το τηλέφωνο — αλλά δεν δημιουργείται αντίγραφο ασφαλείας τους. Ανοίξτε το CallVault για να ελέγξετε τις ρυθμίσεις αποθήκευσής σας.</string>
+    <string name="notif_drive_backup_title">Το αντίγραφο ασφαλείας στο Drive δεν λειτουργεί</string>
+    <string name="notif_drive_backup_text">Το αντίγραφο ασφαλείας στο Drive δεν λειτουργεί: %1$s. Οι εγγραφές σας είναι ασφαλείς σε αυτό το τηλέφωνο. Το CallVault θα δοκιμάσει ξανά την επόμενη προγραμματισμένη ώρα.</string>
+    <string name="notif_drive_backup_reason_no_answer">το Google Drive δεν απαντά</string>
+    <string name="notif_drive_backup_reason_folder">ο φάκελος του Drive δεν μπορεί να διαβαστεί</string>
+    <string name="notif_drive_backup_reason_error">ένα σφάλμα το σταμάτησε (%1$s)</string>
+    <string name="notif_drive_backup_reason_copies">το Google Drive δεν δέχεται αντίγραφα</string>
     <string name="notif_health_sync_title">Οι εγγραφές δεν φτάνουν στο Drive</string>
     <string name="notif_info_channel">Ειδοποιήσεις CallVault</string>
     <string name="notif_readiness_pairing_lost_text">Το Android ξέχασε τη σύζευξη του CallVault, οπότε οι κλήσεις δεν μπορούν να καταγραφούν. Ανοίξτε το CallVault και πατήστε την κάρτα κατάστασης για να κάνετε σύζευξη ξανά.</string>
@@ -402,15 +416,17 @@
     <string name="oem_gate_open_dev_options">Άνοιγμα Επιλογών προγραμματιστή</string>
     <string name="oem_gate_title">Το τηλέφωνό σας μπλοκάρει αυτό το βήμα</string>
     <string name="offline_recording_warning_continue">Συνέχεια ούτως ή άλλως</string>
-    <string name="offline_recording_warning_message">Αυτό ανοίγει μια τοπική θύρα εντοπισμού σφαλμάτων στο τηλέφωνό σας ώστε οι κλήσεις να μπορούν να καταγράφονται χωρίς Wi-Fi. Προστατεύεται από το κλειδί της συσκευής σας, αλλά είναι ένας μικρός συμβιβασμός ασφάλειας. Ενεργοποιήστε το μόνο αν χρειάζεται να καταγράφετε κλήσεις χωρίς Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="offline_recording_warning_message">Αυτό ανοίγει μια θύρα εντοπισμού σφαλμάτων στο τηλέφωνό σας ώστε οι κλήσεις να καταγράφονται χωρίς Wi-Fi. Η θύρα είναι ανοιχτή σε κάθε δίκτυο στο οποίο συνδέεται το τηλέφωνο μέχρι να επανεκκινηθεί. Μόνο το κλειδί εντοπισμού σφαλμάτων του τηλεφώνου σας αφήνει κάτι να μπει, αλλά είναι ένας μικρός συμβιβασμός ασφαλείας. Ενεργοποιήστε το μόνο αν χρειάζεται να καταγράφετε κλήσεις χωρίς Wi-Fi.</string>
     <string name="offline_recording_warning_shizuku">Το Shizuku εκτελείται. Η ενεργοποίηση αυτού επανεκκινεί την υπηρεσία εντοπισμού σφαλμάτων του Android, που σταματά το Shizuku — το CallVault θα το ξεκινήσει ξανά αμέσως μετά, και θα σας ενημερώσει αν δεν μπορεί.</string>
+    <string name="offline_recording_warning_shizuku_root">Το Shizuku εκτελείται ως root. Η ενεργοποίηση αυτού επανεκκινεί την υπηρεσία εντοπισμού σφαλμάτων του Android, αλλά ένα Shizuku με root συνεχίζει να εκτελείται, οπότε δεν αλλάζει τίποτα γι\' αυτό.</string>
+    <string name="offline_recording_warning_shizuku_unknown">Το Shizuku εκτελείται. Η ενεργοποίηση αυτού επανεκκινεί την υπηρεσία εντοπισμού σφαλμάτων του Android, κάτι που μπορεί να σταματήσει το Shizuku. Το CallVault θα ελέγξει αμέσως μετά και θα σας ενημερώσει αν χρειάζεται να ξεκινήσει ξανά το Shizuku.</string>
     <string name="offline_recording_warning_title">Ενεργοποίηση εγγραφής εκτός σύνδεσης;</string>
     <string name="permission_adb_description">Απαιτείται για τη ρύθμιση και την εκκίνηση της εγγραφής, και λειτουργεί μόνο σε Wi-Fi. Κάντε σύζευξη μία φορά μέσω της ειδοποίησης και μετά συνδέεται αυτόματα.</string>
     <string name="permission_adb_not_connected">Μη συνδεδεμένο — πατήστε για ρύθμιση</string>
     <string name="permission_adb_setup">Εξουσιοδότηση</string>
     <string name="permission_battery_description">Κρατά την εφαρμογή ενεργή όταν χρειάζεται και επιτρέπει την παράκαμψη πιθανών περιορισμών εκκίνησης στο παρασκήνιο. Σε ορισμένα τηλέφωνα (π.χ. OnePlus/OxygenOS) ορίστε επίσης τη λειτουργία μπαταρίας αυτής της εφαρμογής σε \"Να επιτρέπεται η δραστηριότητα στο παρασκήνιο\".</string>
     <string name="permission_battery_label">Βελτιστοποίηση μπαταρίας</string>
-    <string name="permission_battery_oem_hint">Η εξαίρεση μπαταρίας ορίστηκε. Τώρα σε αυτή τη σελίδα πληροφοριών εφαρμογής, πατήστε \"Μπαταρία\" και μετά επιλέξτε \"Να επιτρέπεται η δραστηριότητα στο παρασκήνιο\" (Χωρίς περιορισμούς) — απαιτείται ώστε η εγγραφή να επιβιώνει στο παρασκήνιο σε OnePlus/OxygenOS.</string>
     <string name="permission_call_log_description">Απαιτείται ώστε να λαμβάνουμε τον πλήρη αριθμό τηλεφώνου στα συμβάντα κατάστασης τηλεφώνου.</string>
     <string name="permission_call_log_label">Ιστορικό κλήσεων</string>
     <string name="permission_contacts_description">Χρησιμοποιούνται για το φιλτράρισμα γνωστών επαφών στους κανόνες παράβλεψης.</string>
@@ -437,7 +453,13 @@
     <string name="permissions_title">Ρύθμιση δικαιωμάτων</string>
     <string name="placeholder_contact_name_desc">Το όνομα της επαφής, αν είναι διαθέσιμο</string>
     <string name="placeholder_cross_country_desc">Υποδεικνύει αν η κλήση είναι διεθνής (true/false)</string>
+    <string name="settings_file_name_date_help">Στην ημερομηνία, τα 3 ψηφία μετά την τελεία είναι χιλιοστά του δευτερολέπτου, ώστε δύο ηχογραφήσεις να μην έχουν ποτέ το ίδιο όνομα, και το τμήμα +/- στο τέλος είναι η ζώνη ώρας του τηλεφώνου.</string>
     <string name="placeholder_date_desc">Η τρέχουσα ημερομηνία και ώρα</string>
+    <string name="placeholder_day_desc">Η ημέρα, π.χ. 20261112</string>
+    <string name="placeholder_day_dashed_desc">Η ημέρα με παύλες, π.χ. 2026-11-12</string>
+    <string name="placeholder_time_desc">Η ώρα, π.χ. 143520</string>
+    <string name="placeholder_time_dashed_desc">Η ώρα με παύλες, π.χ. 14-35-20</string>
+    <string name="settings_file_name_error_day_time">Χρησιμοποιήστε μαζί τα {day} και {time}, πρώτα την ημέρα, με _, -, κενό ή T ανάμεσά τους (π.χ. {day}_{time}), ή χρησιμοποιήστε το {date}.</string>
     <string name="placeholder_direction_desc">Η κατεύθυνση της κλήσης (εισερχόμενη/εξερχόμενη)</string>
     <string name="placeholder_phone_number_desc">Ο αριθμός τηλεφώνου</string>
     <string name="playback_marked_moments">Σημειωμένες στιγμές</string>
@@ -454,19 +476,23 @@
     <string name="playback_tags_manage_explain">Η μετονομασία αλλάζει αυτή την ετικέτα σε κάθε εγγραφή που την έχει. Η μετονομασία της σε μια ετικέτα που υπάρχει ήδη συγχωνεύει τις δύο.</string>
     <string name="playback_tags_manage_title">Ετικέτα</string>
     <string name="playback_tags_remove">Αφαίρεση ετικέτας</string>
+    <string name="playback_tags_suggested">Προτεινόμενες ετικέτες</string>
+    <string name="playback_tags_suggested_dismiss">Απόρριψη πρότασης</string>
     <string name="playback_tags_rename">Μετονομασία</string>
     <string name="playback_tags_title">Ετικέτες</string>
     <string name="playback_title">Εγγραφή</string>
     <string name="playback_unstar">Αφαίρεση αστεριού</string>
     <string name="recording_error_capture_never_started">Η εγγραφή δεν ξεκίνησε — δοκιμάστε διαφορετική μορφή ήχου στις Ρυθμίσεις</string>
     <string name="recording_error_daemon_died">Ο δαίμονας εγγραφής σταμάτησε — αυτή η κλήση ΔΕΝ καταγράφεται. Ελέγξτε ότι οι Επιλογές προγραμματιστή και ο ασύρματος εντοπισμός σφαλμάτων είναι ενεργοποιημένα.</string>
+    <string name="recording_error_late_finish_failed">Η εγγραφή αυτής της κλήσης δεν μπόρεσε να ολοκληρωθεί. Ο ακατέργαστος ήχος διατηρείται.</string>
+    <string name="recording_error_handoff_ended">Η εγγραφή αυτής της κλήσης σταμάτησε νωρίς και το υπόλοιπο δεν καταγράφεται. Το τμήμα που καταγράφηκε ως τώρα διατηρείται.</string>
     <string name="recording_error_drive_copy_failed">Μια εγγραφή δεν μπόρεσε να αντιγραφεί στον φάκελό σας στο cloud. Εξακολουθεί να είναι αποθηκευμένη σε αυτή τη συσκευή — ελέγξτε τον φάκελο στις Ρυθμίσεις.</string>
     <string name="recording_error_empty_file">Η εγγραφή είναι κενή — δεν καταγράφηκε ήχος επειδή ο δαίμονας εγγραφής δεν εκτελούνταν. Ελέγξτε ότι οι Επιλογές προγραμματιστή και ο ασύρματος εντοπισμός σφαλμάτων είναι ενεργοποιημένα.</string>
     <string name="recording_error_empty_file_shizuku">Η εγγραφή είναι κενή — δεν καταγράφηκε ήχος. Ανοίξτε το Shizuku και ελέγξτε ότι εξακολουθεί να εκτελείται· σταματά κάθε φορά που επανεκκινεί το τηλέφωνο.</string>
     <string name="recording_error_file_creation">Αποτυχία δημιουργίας αρχείου εγγραφής. Ελέγξτε τα δικαιώματα αποθηκευτικού χώρου ή/και επιλέξτε έναν νέο φάκελο εγγραφών στις ρυθμίσεις της εφαρμογής.</string>
     <string name="recording_error_folder_missing">Ο επιλεγμένος φάκελος εξόδου λείπει, δεν είναι έγκυρος, ή δεν έχουμε δικαίωμα εγγραφής σε αυτόν. Επιλέξτε έναν στις ρυθμίσεις της εφαρμογής.</string>
     <string name="recording_error_server_missing">Το δυαδικό αρχείο Scrcpy-server λείπει ή ο έλεγχος ασφαλείας SHA256 απέτυχε. Αυτό δεν θα έπρεπε να συμβαίνει, παρακαλούμε αναφέρετέ το.</string>
-    <string name="recording_error_start_failed">Αποτυχία έναρξης της εγγραφής. Παρουσιάστηκε σφάλμα κατά την κλήση της μεθόδου binder του ShellService.</string>
+    <string name="recording_error_start_failed">Αυτή η κλήση δεν ηχογραφείται. Ο καταγραφέας δεν εκτελείται και το CallVault δεν μπόρεσε να επικοινωνήσει μαζί του. Ανοίξτε το CallVault για να τον επαναφέρετε.</string>
     <string name="recording_error_title">Σφάλμα εγγραφής</string>
     <string name="recording_flag_added">Σημειώθηκε στιγμή (%1$d)</string>
     <string name="recording_notification_cross_country_tip">🌐Διεθνής</string>
@@ -538,8 +564,6 @@
     <string name="settings_debug_log_file">Αρχείο καταγραφής</string>
     <string name="settings_debug_log_view_hint">Πατήστε για να διαβάσετε τις πιο πρόσφατες καταχωρήσεις.</string>
     <string name="settings_debug_log_wrap">Αναδίπλωση γραμμών</string>
-    <string name="settings_debug_skip_mdns">Παράλειψη mDNS κατά τη σύνδεση (δοκιμή αναζήτησης θύρας)</string>
-    <string name="settings_debug_skip_mdns_description">Για δοκιμή. Η επόμενη σύνδεση ασύρματου εντοπισμού σφαλμάτων αγνοεί το mDNS και την τελευταία γνωστή θύρα και βρίσκει τη θύρα ψάχνοντας στις τοπικές θύρες του τηλεφώνου. Λειτουργεί μόνο όσο η καταγραφή αρχείου είναι ενεργή.</string>
     <string name="settings_debug_logging_enabled">Ενεργοποίηση καταγραφής συμβάντων</string>
     <string name="settings_debug_logging_enabled_description">Για να αναφέρετε ένα σφάλμα, ενεργοποιήστε το, αναπαραγάγετε το πρόβλημα, μετά απενεργοποιήστε το και μοιραστείτε τα αρχεία καταγραφής.</string>
     <string name="settings_drive_folder_desc">Επιλέξτε έναν φάκελο (στην εφαρμογή Google Drive) για την αντιγραφή των εγγραφών.</string>
@@ -580,6 +604,10 @@
     <string name="settings_group_save_and_sync">Αποθήκευση και συγχρονισμός</string>
     <string name="settings_group_sound_and_names">Ήχος και ονόματα αρχείων</string>
     <string name="settings_group_when_to_transcribe">Πότε γίνεται απομαγνητοφώνηση</string>
+    <string name="settings_group_transcription_and_summaries">Απομαγνητοφώνηση και περιλήψεις</string>
+    <string name="summary_language_label">Γλώσσα περιλήψεων</string>
+    <string name="summary_language_same_as_call">Ίδια με την κλήση</string>
+    <string name="summary_language_hint">Οι περιλήψεις γράφονται στη γλώσσα της κλήσης, εκτός αν επιλέξετε άλλη εδώ.</string>
     <string name="settings_handoff_persist_description">Διατήρηση μιας εγγραφής σε εξέλιξη ακόμα κι αν ο βοηθός παρασκηνίου τερματιστεί στη μέση της κλήσης (π.χ. όταν κλειδώνετε την οθόνη).</string>
     <string name="settings_handoff_persist_label">Συνέχιση εγγραφής αν σταματήσει ο βοηθός</string>
     <string name="settings_hide_recordings_desc">Κρατήστε τις ηχογραφήσεις εκτός προγραμμάτων αναπαραγωγής μουσικής, συλλογών και άλλων εφαρμογών πολυμέσων</string>
@@ -627,7 +655,7 @@
     <string name="settings_needs_newer_android">Χρειάζεται Android %1$s ή νεότερο — αυτό το τηλέφωνο εκτελεί Android %2$s.</string>
     <string name="settings_offline_recording_desc">Ρυθμίστε το μία φορά μέσω Wi-Fi και ξανά μετά από επανεκκίνηση· στη συνέχεια οι κλήσεις καταγράφονται με δεδομένα κινητής ή χωρίς δίκτυο. Χρειάζεται ενεργό εντοπισμό σφαλμάτων USB.</string>
     <string name="settings_offline_recording_label">Συνέχιση εγγραφής χωρίς Wi-Fi</string>
-    <string name="settings_offline_recording_reboot_note">Μετά από μια επανεκκίνηση αυτό σταματά να λειτουργεί μέχρι το τηλέφωνο να συνδεθεί σε δίκτυο Wi-Fi μία φορά. Οποιοδήποτε δίκτυο αρκεί και δεν χρειάζεται internet — λίγα δευτερόλεπτα είναι αρκετά. Το CallVault θα σας ειδοποιήσει όταν αυτό χρειάζεται.</string>
+    <string name="settings_offline_recording_reboot_note">Μετά την επανεκκίνηση του τηλεφώνου, αυτό λειτουργεί ξανά μόνο όταν το τηλέφωνο βρίσκεται σε δίκτυο Wi-Fi όπου το Android επιτρέπει τον ασύρματο εντοπισμό σφαλμάτων. Δεν χρειάζεται internet. Το CallVault προσθέτει σε αυτή τη λίστα κάθε Wi-Fi στο οποίο συνδέεστε όσο εκτελείται, ώστε τα συνηθισμένα σας δίκτυα να είναι έτοιμα. Το CallVault σάς ειδοποιεί αν χρειάζεται να κάνετε κάτι.</string>
     <string name="settings_pair_again_hint">Χρησιμοποιήστε το αν το Android ξέχασε τη σύζευξη του CallVault. Οι εγγραφές και οι ρυθμίσεις σας μένουν όπως είναι. Η ενεργοποίηση της ρύθμισης «Συνέχιση εγγραφής χωρίς Wi-Fi» εμποδίζει τη λήξη της σύζευξης.</string>
     <string name="settings_pair_again_label">Σύζευξη ξανά</string>
     <string name="settings_pair_again_value">Σύζευξη του CallVault με τον ασύρματο εντοπισμό σφαλμάτων</string>
@@ -686,6 +714,8 @@
     <string name="settings_support_value">Κεράστε μου έναν καφέ</string>
     <string name="settings_tap_to_select_folder">Πατήστε για επιλογή φακέλου...</string>
     <string name="settings_theme_mode">Λειτουργία θέματος</string>
+    <string name="settings_start_page">Η εφαρμογή ανοίγει στο</string>
+    <string name="settings_start_page_hub">Κέντρο (αρχική)</string>
     <string name="settings_theme_mode_dark">Σκοτεινό</string>
     <string name="settings_theme_mode_light">Φωτεινό</string>
     <string name="settings_theme_mode_system">Προεπιλογή συστήματος</string>
@@ -723,19 +753,21 @@
     <string name="settings_voip_ignore_contacts_label">Παράλειψη αγνοημένων επαφών στις κλήσεις εφαρμογών</string>
     <string name="settings_voip_recording_description">Εγγραφή και κλήσεων που γίνονται σε εφαρμογές όπως WhatsApp, Signal και Telegram. Ορισμένες εφαρμογές εμποδίζουν την εγγραφή, και αυτό δεν μπορεί να γίνει γνωστό μέχρι να είναι σε εξέλιξη μια κλήση.</string>
     <string name="settings_voip_recording_label">Εγγραφή κλήσεων εφαρμογών</string>
-    <string name="settings_wd_auto_approve_description">Όταν το τηλέφωνο συνδέεται σε δίκτυο Wi-Fi, το CallVault απαντά μόνο του στην ερώτηση του Android «Να επιτρέπεται ο ασύρματος εντοπισμός σφαλμάτων σε αυτό το δίκτυο;», ώστε η εγγραφή να μην περιμένει το πάτημά σας. Λειτουργεί όσο τρέχει η εγγραφή. Μόνο συσκευές που έχουν ήδη συζευχθεί με αυτό το τηλέφωνο μπορούν να συνδεθούν.</string>
+    <string name="settings_wd_auto_approve_description">Προσθέτει κάθε δίκτυο Wi-Fi στο οποίο συνδέεται το τηλέφωνο στη λίστα του Android με τα δίκτυα όπου επιτρέπεται ο ασύρματος εντοπισμός σφαλμάτων, ώστε η εγγραφή να ξεκινά ξανά μόνη της μετά από επανεκκίνηση. Μόνο συσκευές που έχουν ήδη συζευχθεί με αυτό το τηλέφωνο μπορούν να συνδεθούν. Σε ορισμένα τηλέφωνα, το Android τότε εκτελεί μόνο του τον ασύρματο εντοπισμό σφαλμάτων σε αυτά τα δίκτυα όσο είναι ενεργοποιημένος και θεωρεί επιτρεπόμενο οποιοδήποτε δίκτυο με το ίδιο όνομα. Το Android κρατά τη λίστα μέχρι να χρησιμοποιήσετε το «Ανάκληση εξουσιοδοτήσεων εντοπισμού σφαλμάτων USB» στις «Επιλογές για προγραμματιστές», το οποίο καταργεί και τη σύζευξη του CallVault.</string>
+    <string name="settings_wd_auto_approve_description_shizuku">Όταν το τηλέφωνο συνδέεται σε δίκτυο Wi-Fi ενώ τρέχει η εγγραφή, το CallVault το προσθέτει στα αξιόπιστα δίκτυα του Android για ασύρματο εντοπισμό σφαλμάτων, ώστε μετά από επανεκκίνηση το Shizuku να ξεκινά εκεί χωρίς το Android να ρωτά «Να επιτρέπεται ο ασύρματος εντοπισμός σφαλμάτων σε αυτό το δίκτυο;». Αν ο ασύρματος εντοπισμός σφαλμάτων ήταν απενεργοποιημένος, απενεργοποιείται ξανά. Μόνο συσκευές που έχουν ήδη συζευχθεί με αυτό το τηλέφωνο μπορούν να συνδεθούν.</string>
     <string name="settings_wd_mode_label">Ασύρματος εντοπισμός σφαλμάτων</string>
     <string name="settings_wd_mode_when_needed">Μόνο όταν χρειάζεται</string>
     <string name="settings_wd_mode_keep_on">Να μένει ενεργός</string>
     <string name="settings_wd_mode_keep_on_always">Να μένει ενεργός, ακόμη κι αν τον απενεργοποιήσω</string>
-    <string name="settings_wd_mode_when_needed_desc">Το CallVault τον ενεργοποιεί για την εγγραφή και τον απενεργοποιεί ξανά όταν δεν χρειάζεται. Αν τον απενεργοποιήσετε, μένει ανενεργός.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">Ενεργό όσο το χρειάζεται ο καταγραφέας του CallVault, ανενεργό όταν ο εντοπισμός σφαλμάτων USB μπορεί να τον κρατά σε λειτουργία.</string>
     <string name="settings_wd_mode_keep_on_desc">Το CallVault δεν τον απενεργοποιεί ποτέ, οπότε η θύρα εντοπισμού σφαλμάτων μένει ανοιχτή στο Wi-Fi σας. Αν τον απενεργοποιήσετε, μένει ανενεργός.</string>
     <string name="settings_wd_mode_keep_on_always_desc">Το CallVault δεν τον απενεργοποιεί ποτέ και τον ενεργοποιεί ξανά αν τον απενεργοποιήσετε, ώστε οι κλήσεις να συνεχίζουν να εγγράφονται. Η θύρα εντοπισμού σφαλμάτων μένει ανοιχτή στο Wi-Fi σας.</string>
     <string name="settings_wd_never_off_label">Ποτέ απενεργοποίηση του ασύρματου εντοπισμού σφαλμάτων</string>
     <string name="settings_wd_never_off_description">Το CallVault δεν θα απενεργοποιεί τον ασύρματο εντοπισμό σφαλμάτων, οπότε η θύρα εντοπισμού σφαλμάτων μένει ανοιχτή στο δίκτυο Wi-Fi σας. Το CallVault μπορεί ακόμη να τον ενεργοποιεί όταν τον χρειάζεται η εγγραφή. Μόνο στην ενσωματωμένη λειτουργία.</string>
     <string name="settings_wd_left_on_by_setting">Ο ασύρματος εντοπισμός σφαλμάτων είναι ενεργός. Το CallVault τον αφήνει ενεργό λόγω αυτής της ρύθμισης.</string>
     <string name="settings_wd_left_on_by_user">Ο ασύρματος εντοπισμός σφαλμάτων είναι ενεργός. Τον ενεργοποιήσατε εσείς, οπότε το CallVault τον αφήνει ενεργό.</string>
-    <string name="settings_wd_auto_approve_label">Αυτόματη έγκριση νέων δικτύων Wi-Fi</string>
+    <string name="settings_wd_auto_approve_label">Εμπιστοσύνη σε κάθε Wi-Fi που συνδέεστε</string>
     <string name="settings_wd_disable_when_idle">Απενεργοποίηση ασύρματου εντοπισμού σφαλμάτων σε αδράνεια</string>
     <string name="settings_wd_disable_when_idle_description">Απενεργοποίηση του ασύρματου εντοπισμού σφαλμάτων μόλις συνδεθεί η υπηρεσία εγγραφής· ενεργοποιείται ξανά για λίγο μόνο όταν χρειάζεται.</string>
     <string name="settings_wd_enforce_description">Αν απενεργοποιήσετε τον ασύρματο εντοπισμό σφαλμάτων ενώ τίποτα άλλο δεν επιτρέπει την πρόσβαση στο CallVault, τον ενεργοποιεί ξανά ώστε οι κλήσεις να συνεχίσουν να καταγράφονται. Όταν αυτό είναι ανενεργό, ο διακόπτης σας μένει ανενεργός και η ειδοποίηση λέει ότι η εγγραφή είναι σε παύση.</string>
@@ -802,13 +834,19 @@
     <string name="summary_requirements_toggle_description">Εμφάνιση του κόστους του συντάκτη περιλήψεων πριν τη λήψη του</string>
     <string name="support_appeal_body">Συντηρώ το CallVault στον ελεύθερο χρόνο μου. Ξεκίνησε ως fork του ShizuCallRecorder του kitsumed και έχει μεγαλώσει πολύ από τότε. Δωρεάν, ανοιχτού κώδικα, χωρίς διαφημίσεις, χωρίς παρακολούθηση. Αν σας είναι χρήσιμο, μια μικρή φιλοδώρηση με βοηθά να συνεχίζω. Ευχαριστώ! 🙏</string>
     <string name="support_appeal_title">Ένα φιλοδώρημα για το CallVault ☕</string>
+    <string name="support_crypto_warning">Στείλτε USDT μόνο μέσω του δικτύου TON. Οποιοδήποτε άλλο δίκτυο (TRC20, ERC20…) χάνει τα χρήματα.</string>
+    <string name="support_opens_in_browser">Ανοίγει στο πρόγραμμα περιήγησης</string>
+    <string name="support_copy_wallet_address">Αντιγραφή διεύθυνσης πορτοφολιού</string>
+    <string name="support_crypto_copy">Αντιγραφή διεύθυνσης</string>
+    <string name="support_crypto_copied">Η διεύθυνση αντιγράφηκε</string>
     <string name="support_donate">Δωρεά</string>
     <string name="support_not_now">Όχι τώρα</string>
     <string name="tile_recording_on">Εγγραφή ενεργή</string>
     <string name="tile_recording_stopped">Διακόπηκε</string>
     <string name="transcribe_confirm_dont_ask">Να μην ερωτηθώ ξανά</string>
     <string name="transcribe_long_call_line">Αυτή η κλήση διαρκεί %1$s. Σε αυτό το τηλέφωνο, η απομαγνητοφώνηση διαρκεί περίπου %2$s φορές τη διάρκειά της — δηλαδή περίπου %3$s.</string>
-    <string name="transcribe_confirm_message">Η απομαγνητοφώνηση του %1$s κρατά το τηλέφωνό σας απασχολημένο και χρησιμοποιεί αισθητή μπαταρία. Μπορείτε να τη σταματήσετε ανά πάσα στιγμή.\n\nΑυτή η ερώτηση μπορεί να ενεργοποιηθεί ξανά στην ενότητα Απομαγνητοφώνηση στις Ρυθμίσεις.</string>
+    <string name="summary_card_blocked_model_action">Λήψη του εργαλείου σύνοψης</string>
+    <string name="transcribe_confirm_message">Η απομαγνητοφώνηση αυτής της κλήσης κρατά το τηλέφωνό σας απασχολημένο και χρησιμοποιεί αισθητή μπαταρία. Μπορείτε να τη σταματήσετε ανά πάσα στιγμή.\n\nΑυτή η ερώτηση μπορεί να ενεργοποιηθεί ξανά στην ενότητα Απομαγνητοφώνηση στις Ρυθμίσεις.</string>
     <string name="transcribe_confirm_title">Αυτό θα διαρκέσει περίπου %1$s</string>
     <string name="transcribe_confirm_title_first_run">Η πρώτη μπορεί να διαρκέσει λίγο</string>
     <string name="transcribe_confirm_title_unknown">Απομαγνητοφώνηση αυτής της κλήσης;</string>
@@ -920,10 +958,13 @@
     <string name="transcription_language_persian">Περσικά</string>
     <string name="transcription_language_urdu">Ούρντου</string>
     <string name="transcription_language_bengali">Βεγγαλικά</string>
+    <string name="transcription_language_hindi">Χίντι</string>
+    <string name="transcription_language_cantonese">Καντονέζικα (粵語)</string>
     <string name="transcription_language_polish">Πολωνικά</string>
     <string name="transcription_language_portuguese">Πορτογαλικά</string>
     <string name="transcription_language_russian">Ρωσικά</string>
     <string name="transcription_language_spanish">Ισπανικά</string>
+    <string name="transcription_language_turkish">Τουρκικά</string>
     <string name="transcription_language_ukrainian">Ουκρανικά</string>
     <string name="transcription_language_vietnamese">Βιετναμέζικα</string>
     <string name="transcription_minute_label">Λεπτό</string>
@@ -975,7 +1016,11 @@
     <string name="voip_missed_label">Κλήση εφαρμογής</string>
     <string name="voip_missed_no_folder">Μια κλήση εφαρμογής δεν καταγράφηκε — ο φάκελος εγγραφών λείπει ή δεν είναι δυνατή η εγγραφή σε αυτόν. Επιλέξτε τον ξανά στις Ρυθμίσεις.</string>
     <string name="voip_missed_not_ready">Μια κλήση εφαρμογής δεν καταγράφηκε — το CallVault δεν ήταν έτοιμο εγκαίρως. Αυτό μπορεί να συμβεί για λίγη ώρα αφού τελειώσει μια τηλεφωνική κλήση. Η επόμενη κλήση θα πρέπει να καταγραφεί κανονικά.</string>
+    <string name="voip_missed_capture_failed">Μια κλήση εφαρμογής δεν καταγράφηκε — η εγγραφή δεν μπόρεσε να ανοίξει τον ήχο της κλήσης σε αυτό το τηλέφωνο. Αν συμβεί ξανά, μοιραστείτε μια αναφορά εντοπισμού σφαλμάτων από τις Ρυθμίσεις.</string>
     <string name="voip_one_sided_warning">Καταγράφηκε μόνο η δική σας πλευρά αυτής της κλήσης εφαρμογής — η άλλη εφαρμογή δεν επιτρέπει την καταγραφή του ήχου της κλήσης της.</string>
+    <string name="voip_recorder_died_warning">Το πρόγραμμα εγγραφής έκλεισε κατά τη διάρκεια αυτής της κλήσης εφαρμογής, οπότε η εγγραφή σταμάτησε νωρίς. Το τμήμα που έχει ηχογραφηθεί διατηρείται.</string>
+    <string name="voip_mic_yielded_warning">Αυτή η κλήση εφαρμογής δεν μπορούσε να ηχογραφηθεί χωρίς να σας κάνει σίγαση, γι\' αυτό η ηχογράφηση σταμάτησε. Ο ήχος που έχει αποθηκευτεί μέχρι τώρα διατηρείται.</string>
+    <string name="voip_mic_sharing_ignored_warning">Αυτό το τηλέφωνο δεν επέτρεψε στο CallVault να μοιραστεί το μικρόφωνο με την εφαρμογή κλήσης, για αυτό η εγγραφή σταμάτησε ώστε να ακούγεστε. Ο ήχος που έχει αποθηκευτεί μέχρι τώρα διατηρείται.</string>
     <string name="voip_one_sided_warning_vivo">Καταγράφηκε μόνο η δική σας πλευρά αυτής της κλήσης εφαρμογής. Σε vivo, ανοίξτε την εφαρμογή Recorder → Εγγραφή κλήσεων εντός εφαρμογής και ενεργοποιήστε την (με Αυτόματη έναρξη εγγραφής) για να καταγράφεται και το άλλο άτομο.</string>
     <string name="voip_one_sided_warning_vivo_overseas">Καταγράφηκε μόνο η δική σας πλευρά αυτής της κλήσης εφαρμογής. Αυτό το τηλέφωνο vivo εμποδίζει τις εφαρμογές να καταγράφουν το άλλο άτομο σε κλήσεις εφαρμογών, και η εφαρμογή Recorder του δεν έχει επιλογή για να το επιτρέψει. Οι κανονικές τηλεφωνικές κλήσεις εξακολουθούν να καταγράφονται και από τις δύο πλευρές.</string>
     <string name="voip_prompt_text">Πατήστε Εγγραφή για να καταγράψετε αυτή την κλήση.</string>
@@ -1065,8 +1110,329 @@
     <string name="transcribe_again_waiting">Αναμονή για νέα απομαγνητοφώνηση…</string>
     <string name="wifi_call_switch_failed">Αυτή μοιάζει με κλήση μέσω Wi-Fi, αλλά η εγγραφή που καταγράφει και τις δύο πλευρές δεν ξεκίνησε. Καταγράφεται με τον συνηθισμένο τρόπο, που ίσως χάσει τον άλλο συνομιλητή.</string>
     <string name="wifi_call_one_sided">Καταγράφηκε μόνο η δική σας πλευρά αυτής της κλήσης Wi-Fi. Αν συμβαίνει συχνά, ορίστε τις κλήσεις Wi-Fi να προτιμούν το δίκτυο κινητής στις ρυθμίσεις της εφαρμογής Τηλέφωνο.</string>
-    <string name="settings_debug_force_wifi_route">Επιβολή διαδρομής εγγραφής κλήσεων Wi-Fi</string>
-    <string name="settings_debug_force_wifi_route_description">Για δοκιμή. Κάθε τηλεφωνική κλήση αλλάζει στη διάρκειά της στην εγγραφή κλήσεων εφαρμογών, όπως θα έκανε μια κλήση Wi-Fi. Σε τηλέφωνο χωρίς κλήσεις Wi-Fi η άλλη πλευρά θα λείπει και πρέπει να εμφανιστεί σφάλμα. Απαιτεί ενεργή εγγραφή κλήσεων εφαρμογών. Λειτουργεί μόνο όσο είναι ενεργή η καταγραφή αρχείου.</string>
     <string name="wifi_call_switch_aborted">Η εγγραφή αυτής της κλήσης Wi-Fi σταμάτησε νωρίς: η εγγραφή δεν μπόρεσε να αλλάξει με ασφάλεια. Το τμήμα που καταγράφηκε ως τώρα διατηρείται.</string>
     <string name="wifi_call_far_unknown">Αυτή η κλήση Wi-Fi καταγράφηκε, αλλά το CallVault δεν μπόρεσε να ελέγξει αν υπάρχει η άλλη πλευρά. Ακούστε την εγγραφή.</string>
+    <string name="general_show_more">Περισσότερα</string>
+    <string name="general_show_less">Λιγότερα</string>
+    <string name="summary_card_state_expanded">Ανεπτυγμένο</string>
+    <string name="summary_card_state_collapsed">Συμπτυγμένο</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">Παλιά ηχογράφηση κρατήθηκε στο τηλέφωνο: το Drive δεν την έχει αντιγράψει ακόμη (%1$d)</item>
+        <item quantity="other">Παλιές ηχογραφήσεις κρατήθηκαν στο τηλέφωνο: το Drive δεν τις έχει αντιγράψει ακόμη (%1$d)</item>
+    </plurals>
+    <string name="notif_retention_waiting_for_drive_text">Οι ρυθμίσεις καθαρισμού θα τις διέγραφαν από αυτό το τηλέφωνο, αλλά το Google Drive δεν έχει ακόμη επιβεβαιωμένο αντίγραφο, γι\' αυτό μένουν εδώ. Ανοίξτε το CallVault για να ελέγξετε τις ρυθμίσεις του Drive.</string>
+    <!-- batch B10 -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="retention_link_confirm_message">Η σύνδεση των περιόδων ορίζει το Google Drive στην ίδια περίοδο με αυτή τη συσκευή. Οι εγγραφές στο Drive που είναι παλαιότερες θα διαγραφούν οριστικά από το Drive και το αντίγραφο στο Drive μπορεί να είναι το μοναδικό. Αυτό δεν μπορεί να αναιρεθεί.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="carrier_call_silent">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε. Αν συνεχίζει να συμβαίνει σε κλήσεις που συνδέθηκαν, πείτε μας το μοντέλο του τηλεφώνου σας.</string>
+    <string name="carrier_call_silent_other_app">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Ίσως κάποια άλλη εφαρμογή χρησιμοποιούσε το μικρόφωνο σε αυτή την κλήση, όπως φιλτράρισμα κλήσεων, βοηθός κλήσεων ή φωνητικός βοηθός. Απενεργοποιήστε τα για τις κλήσεις και δοκιμάστε ξανά. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
+    <string name="carrier_call_silent_bluetooth">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Ο ήχος μπορεί να πήγε σε συσκευή Bluetooth, την οποία τα τηλέφωνα συχνά δεν μπορούν να καταγράψουν. Δοκιμάστε αντί γι’ αυτό το ακουστικό ή το ηχείο. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
+    <string name="carrier_call_part_silent">Αυτή η κλήση σίγασε και δεν επανήλθε: το τέλος δεν έχει ήχο. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">Η δική σας πλευρά αυτής της κλήσης είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο το άλλο άτομο.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">Η δική σας πλευρά είναι σιωπηλή επειδή η πρόσβαση στο μικρόφωνο ήταν απενεργοποιημένη στις γρήγορες ρυθμίσεις.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Η μία από τις δύο πλευρές αυτής της κλήσης είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο μία φωνή.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">Η πλευρά του άλλου ατόμου είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο η δική σας πλευρά.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">Ένα μέρος αυτής της κλήσης είναι σιωπηλό επειδή η πρόσβαση στο μικρόφωνο ήταν απενεργοποιημένη στις γρήγορες ρυθμίσεις.</string>
+    <!-- batch B4: English fallback, pending translation -->
+    <string name="offline_failed_recording">Αυτή τη στιγμή καταγράφεται μια κλήση. Η ενεργοποίηση αυτής της επιλογής επανεκκινεί την υπηρεσία εντοπισμού σφαλμάτων του Android και θα τερμάτιζε την κλήση. Δοκιμάστε ξανά μετά την κλήση.</string>
+    <string name="offline_left_open_recording">Αυτή τη στιγμή καταγράφεται μια κλήση, γι\' αυτό η σύνδεση εκτός Wi-Fi παραμένει ανοιχτή μέχρι να τελειώσει η κλήση. Στη συνέχεια το CallVault την κλείνει αυτόματα. Όλα τα υπόλοιπα έχουν απενεργοποιηθεί.</string>
+    <!-- batch B22: English fallback, pending translation -->
+    <!-- batch B26: English fallback, pending translation -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_notification_recording">Αυτή η κλήση καταγράφεται</string>
+    <!-- batch B30 (pending translation: English fallback) -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_cut_off_saved_text_public">Ανοίξτε το CallVault για να δείτε τι αποθηκεύτηκε.</string>
+    <!-- R5 home risk card + notice (pending translation: English fallback) -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_card_title">Έτοιμο, αλλά σε κίνδυνο</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_pill">Σε κίνδυνο</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_battery">Οι περιορισμοί μπαταρίας είναι ενεργοί</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_restricted">Το Android όρισε το CallVault σε «Περιορισμένο»</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_hibernation">Το Android μπορεί να θέσει σε παύση το CallVault όταν δεν χρησιμοποιείται</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_notifications">Οι ειδοποιήσεις είναι απενεργοποιημένες</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_battery">Οι περιορισμοί μπαταρίας είναι ενεργοί, οπότε το Android μπορεί να σταματήσει το CallVault στο παρασκήνιο.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_restricted">Το Android όρισε το CallVault σε «Περιορισμένο», οπότε δεν μπορεί να τρέχει στο παρασκήνιο.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_hibernation">Το Android μπορεί να θέσει σε παύση το CallVault αν δεν το ανοίξετε για λίγο.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_notifications">Οι ειδοποιήσεις είναι απενεργοποιημένες, οπότε το CallVault δεν μπορεί να σας ενημερώσει για προβλήματα.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_battery">Να επιτρέπεται η χρήση μπαταρίας χωρίς περιορισμούς</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_restricted">Άνοιγμα ρυθμίσεων εφαρμογής</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_hibernation">Να μην τίθεται σε παύση το CallVault</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_notifications">Ενεργοποίηση ειδοποιήσεων</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_one">1 ακόμη: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_many">%1$d ακόμη: %2$s και άλλα</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_show">Εμφάνιση</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_hide">Απόκρυψη</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_title">Οι κλήσεις μπορεί να μην καταγράφονται</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_action">Διόρθωση</string>
+    <!-- op9 fixes (pending translation: English fallback) -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_by_user_usb_on_text">Απενεργοποιήσατε τον ασύρματο εντοπισμό σφαλμάτων και τίποτα άλλο δεν επιτρέπει στο CallVault να επανεκκινήσει τον καταγραφέα. Ενεργοποιήστε ξανά τον ασύρματο εντοπισμό σφαλμάτων ή ενεργοποιήστε το «Συνέχιση εγγραφής χωρίς Wi-Fi» στις ρυθμίσεις του CallVault.</string>
+    <!-- emu fixes -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_none_text">Δεν έχει μείνει χώρος. Η εγγραφή κλήσεων μπορεί να σταματήσει. Ελευθερώστε χώρο.</string>
+    <!-- update tap -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_title">Η ενημέρωση είναι έτοιμη: v%1$s, πατήστε για άνοιγμα και εγκατάσταση</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_text">Η κλήση σας τελείωσε. Πατήστε για να ανοίξετε το CallVault και να εγκαταστήσετε.</string>
+    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
+    <string name="transcription_sim_all">Όλες οι SIM</string>
+    <string name="transcription_sim_info">Μετά από κάθε κλήση, μεταγραφή όλων των SIM ή μίας SIM. Τα υπόλοιπα μεταγράφονται από τη λίστα. Δεν διαγράφει εγγραφές.</string>
+    <string name="transcription_sim_label">Αυτόματη μεταγραφή</string>
+    <string name="sim_choice_unavailable">Αποθηκευμένη SIM (δεν είναι σε αυτό το τηλέφωνο)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">Το μικρόφωνο χρησιμοποιείται από άλλη διεργασία</string>
+    <string name="risk_line_mic_held">Η ένδειξη μικροφώνου είναι αναμμένη επειδή μια άλλη διεργασία σε αυτό το τηλέφωνο χρησιμοποιεί το μικρόφωνο, όχι το CallVault. Αν σταματήσει αυτή η διεργασία, η ένδειξη σβήνει.</string>
+    <string name="risk_short_mic_restart">Δεν ήταν δυνατό να σβήσει η ένδειξη μικροφώνου</string>
+    <string name="risk_line_mic_restart">Η ένδειξη μικροφώνου είναι ακόμη αναμμένη. Ο καταγραφέας του CallVault προσπάθησε να επανεκκινηθεί για να τη σβήσει, αλλά δεν τα κατάφερε. Συνεχίζει να λειτουργεί και ο έλεγχος θα επαναληφθεί.</string>
+    <string name="risk_fix_mic_check">Έλεγχος ξανά</string>
+    <string name="notif_mic_held_title">Μια άλλη διεργασία χρησιμοποιεί το μικρόφωνο</string>
+    <string name="notif_mic_held_text">Η ένδειξη μικροφώνου είναι αναμμένη και η αιτία δεν είναι το CallVault: μια άλλη διεργασία σε αυτό το τηλέφωνο χρησιμοποιεί το μικρόφωνο. Αν σταματήσει, η ένδειξη σβήνει.</string>
+    <string name="notif_wd_off_ask_title">Η ασύρματη αποσφαλμάτωση απενεργοποιήθηκε</string>
+    <string name="notif_wd_off_ask_text">Το κάνατε εσείς; Όσο είναι απενεργοποιημένη, οι κλήσεις ίσως δεν καταγράφονται.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">Το CallVault δεν μπορεί να καταλάβει ποιος το απενεργοποίησε, γι\' αυτό δεν άλλαξε τίποτα. Αν δεν ήσασταν εσείς, ενεργοποιήστε το ξανά από εδώ, αλλιώς οι κλήσεις ίσως να μην καταγράφονται μετά την επόμενη επανεκκίνηση.</string>
+    <string name="notif_wd_off_ask_yes">Ναι, να μείνει απενεργοποιημένη</string>
+    <string name="notif_wd_off_ask_no">Όχι, ενεργοποίησέ την ξανά</string>
+    <string name="risk_short_mic_own">Η καταγραφή της κλήσης εξακολουθεί να τρέχει</string>
+    <string name="risk_line_mic_own">Η ένδειξη μικροφώνου είναι αναμμένη επειδή η καταγραφή κλήσης του CallVault εξακολουθεί να τρέχει μετά την κλήση. Ο έλεγχος θα επαναληφθεί ή πατήστε Έλεγχος ξανά.</string>
+    <string name="home_health_failed_crashed">Το CallVault σταμάτησε κατά την τελευταία σας κλήση. Το μέρος που καταγράφηκε πριν από αυτό (%1$s) αποθηκεύτηκε.</string>
+    <string name="notif_cut_off_crashed_text">Το CallVault σταμάτησε κατά τη διάρκεια μιας κλήσης. Το μέρος που καταγράφηκε πριν από αυτό (%1$s) αποθηκεύτηκε ως %2$s.</string>
+    <string name="notif_wd_blocked_info_title">Το Android ελέγχει πλέον την ασύρματη αποσφαλμάτωση</string>
+    <string name="notif_wd_blocked_info_text">Αυτή η έκδοση του Android δεν επιτρέπει πια στις εφαρμογές να ενεργοποιούν ή να απενεργοποιούν την ασύρματη αποσφαλμάτωση. Το CallVault την αφήνει ενεργή όσο τη χρειάζεται. Αν απενεργοποιηθεί κάποτε, θα πρέπει να την ενεργοποιήσετε εσείς.</string>
+    <string name="notif_wd_needed_title">Ενεργοποιήστε την ασύρματη αποσφαλμάτωση</string>
+    <string name="notif_wd_needed_text">Η εγγραφή είναι σε παύση. Αυτή η έκδοση του Android δεν επιτρέπει πια στο CallVault να ενεργοποιεί την ασύρματη αποσφαλμάτωση. Πατήστε για να ανοίξετε τη ρύθμιση και να την ενεργοποιήσετε.</string>
+    <string name="notif_wd_check_title">Ελέγξτε την ασύρματη αποσφαλμάτωση</string>
+    <string name="notif_wd_check_text">Η εγγραφή είναι σε παύση. Αυτή η έκδοση του Android δεν επιτρέπει πια στο CallVault να ελέγχει ή να ενεργοποιεί την ασύρματη αποσφαλμάτωση. Πατήστε για να ανοίξετε τη ρύθμιση και να βεβαιωθείτε ότι είναι ενεργή.</string>
+    <string name="notif_wd_cycle_title">Απενεργοποιήστε και ενεργοποιήστε ξανά την ασύρματη αποσφαλμάτωση</string>
+    <string name="notif_wd_cycle_text">Η εγγραφή έχει κολλήσει. Αυτή η έκδοση του Android δεν επιτρέπει πια στο CallVault να την επανεκκινήσει. Πατήστε για να ανοίξετε τη ρύθμιση, απενεργοποιήστε την και ενεργοποιήστε την ξανά.</string>
+    <string name="notif_autoblocker_title">Το Samsung Auto Blocker είναι ενεργό</string>
+    <string name="notif_autoblocker_maybe_title">Το Samsung Auto Blocker ίσως μπλοκάρει το CallVault</string>
+    <string name="notif_autoblocker_text">Το Samsung Auto Blocker είναι ενεργό. Απενεργοποιεί την αποσφαλμάτωση USB και την ασύρματη αποσφαλμάτωση, που το CallVault χρειάζεται για να καταγράφει κλήσεις. Απενεργοποιήστε το από Ρυθμίσεις › Ασφάλεια και απόρρητο › Auto Blocker. Στα νεότερα Samsung ενεργοποιείται ξανά μόνο του μετά από 30 λεπτά, εκτός αν απενεργοποιηθεί και το «Αυτόματη ενεργοποίηση». Αν μετά η ασύρματη αποσφαλμάτωση μείνει ανενεργή, ενεργοποιήστε την από τις Επιλογές προγραμματιστή.</string>
+    <string name="notif_autoblocker_maybe_text">Το CallVault δεν μπορεί να κρατήσει ενεργές την αποσφαλμάτωση USB και την ασύρματη αποσφαλμάτωση. Αυτό το Samsung έχει Auto Blocker, που ίσως τις απενεργοποιεί. Ελέγξτε Ρυθμίσεις › Ασφάλεια και απόρρητο › Auto Blocker και απενεργοποιήστε το. Αν το «Αυτόματη ενεργοποίηση» είναι ενεργό, απενεργοποιήστε και αυτό, αλλιώς ενεργοποιείται ξανά μόνο του μετά από 30 λεπτά. Αν μετά η ασύρματη αποσφαλμάτωση μείνει ανενεργή, ενεργοποιήστε την από τις Επιλογές προγραμματιστή.</string>
+    <string name="notif_autoblocker_action">Άνοιγμα του Auto Blocker</string>
+    <string name="settings_usb_debugging_call">Δεν άλλαξε: υπάρχει κλήση σε εξέλιξη. Δοκιμάστε ξανά μετά την κλήση.</string>
+    <string name="settings_usb_debugging_unknown">Δεν ήταν δυνατή η επιβεβαίωση της αλλαγής. Ελέγξτε την αποσφαλμάτωση USB στις επιλογές προγραμματιστή.</string>
+    <string name="unstar_title">Αφαίρεση αστεριού από αυτή την εγγραφή;</string>
+    <string name="unstar_body_unknown">Το CallVault δεν μπόρεσε να ελέγξει αν ο αυτόματος καθαρισμός θα διέγραφε αυτή την εγγραφή. Αν ναι, θα διαγραφεί στον επόμενο ημερήσιο καθαρισμό (περίπου %1$s). Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
+    <string name="unstar_body_ask">Ο αυτόματος καθαρισμός είναι ενεργός. Η κλήση αυτή φτάνει τις ρυθμίσεις καθαρισμού σας (%1$s) μέσα στην επόμενη εβδομάδα (ο επόμενος καθαρισμός περίπου %2$s), οπότε μετά την αφαίρεση του αστεριού μπορεί να διαγραφεί %3$s. Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">σήμερα στις %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">αύριο στις %1$s</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Η κλήση αυτή είναι %1$d ημέρα παλιά.</item>
+        <item quantity="other">Η κλήση αυτή είναι %1$d ημέρες παλιά.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">διατήρηση στο τηλέφωνο: %1$d ημέρα</item>
+        <item quantity="other">διατήρηση στο τηλέφωνο: %1$d ημέρες</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">διατήρηση στο Drive: %1$d ημέρα</item>
+        <item quantity="other">διατήρηση στο Drive: %1$d ημέρες</item>
+    </plurals>
+    <string name="unstar_past_cap">κοντά ή πάνω από το όριο μεγέθους</string>
+    <string name="unstar_age_today">Η κλήση αυτή είναι από σήμερα.</string>
+    <string name="unstar_only_copy">Αυτό μπορεί να είναι το μοναδικό αντίγραφο.</string>
+    <string name="unstar_join_two">%1$s και %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s και %3$s</string>
+    <string name="unstar_from_phone">από αυτό το τηλέφωνο</string>
+    <string name="unstar_from_drive">από το Google Drive</string>
+    <string name="unstar_from_both">από αυτό το τηλέφωνο και από το Google Drive</string>
+    <string name="unstar_keep">Να μείνει το αστέρι</string>
+    <string name="unstar_confirm">Αφαίρεση αστεριού</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">Δεν ηχογραφήθηκε: η ηχογράφηση για το %1$s είναι απενεργοποιημένη</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">Ενεργοποίηση</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">Να μείνει απενεργοποιημένο</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">Σε αυτό το τηλέφωνο το CallVault δεν μπορεί να καταλάβει σε ποια εφαρμογή ανήκει μια κλήση, οπότε οι κλήσεις εφαρμογών ηχογραφούνται ακόμη και για εφαρμογές που απενεργοποίησες.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">Αυτή η κλήση ξεκίνησε πριν είναι έτοιμη η ηχογράφηση, οπότε δεν μπορεί να ηχογραφηθεί. Η επόμενη κλήση θα ηχογραφηθεί.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">Αποθηκεύτηκε μια κλήση που κόπηκε όταν έκλεισε το CallVault (επιδιορθωμένη).</string>
+    <string name="recording_error_repair_failed">Μια κλήση που κόπηκε όταν έκλεισε το CallVault δεν επιδιορθώθηκε. Το ακατέργαστο αρχείο κρατήθηκε· δείτε την Αρχική.</string>
+    <string name="recording_repaired_unverified">Μια κομμένη κλήση επιδιορθώθηκε μόνο από τον ήχο· ελέγξτε την. Το ακατέργαστο αρχείο κρατήθηκε.</string>
+    <string name="recording_repaired_partial">Μια κομμένη κλήση επιδιορθώθηκε, αλλά ένα μέρος δεν διαβάστηκε. Το ακατέργαστο αρχείο κρατήθηκε.</string>
+    <string name="unrepaired_card_title">Κομμένες κλήσεις για έλεγχο</string>
+    <string name="unrepaired_row_failed">Η %1$s δεν επιδιορθώθηκε. Το ακατέργαστο αρχείο κρατήθηκε.</string>
+    <string name="unrepaired_row_unverified">Η %1$s επιδιορθώθηκε μόνο από τον ήχο. Ακούστε την· το ακατέργαστο αρχείο κρατιέται ως τότε.</string>
+    <string name="unrepaired_row_partial">Η %1$s επιδιορθώθηκε, αλλά ένα μέρος δεν διαβάστηκε. Το ακατέργαστο αρχείο κρατήθηκε.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: το ακατέργαστο αρχείο αποθηκεύτηκε στον φάκελο ως «(μη αναπαραγώγιμο)». Το ιδιωτικό αντίγραφο κρατήθηκε.</string>
+    <string name="unrepaired_action_save_raw">Αποθήκευση του ακατέργαστου αρχείου ούτως ή άλλως</string>
+    <string name="unrepaired_action_retry">Δοκιμή ξανά</string>
+    <string name="unrepaired_action_sounds_right">Ακούγεται σωστά</string>
+    <string name="unrepaired_save_raw_body">Τα περισσότερα προγράμματα δεν μπορούν να το ανοίξουν· εργαλεία όπως το untrunc ίσως. Το CallVault κρατά δικό του αντίγραφο.</string>
+    <string name="unrepaired_sounds_right_body">Διαγράφεται το ιδιωτικό ακατέργαστο αρχείο. Η επιδιορθωμένη ηχογράφηση μένει.</string>
+    <string name="unrepaired_kept_storage">Οι ημιτελείς ηχογραφήσεις που κρατούνται εδώ πιάνουν %1$s. Ελέγξτε τες παρακάτω.</string>
+    <string name="playback_notice_channel">Αναπαραγωγή ηχογραφήσεων</string>
+    <string name="playback_notice_title_private">Ηχογράφηση κλήσης</string>
+    <string name="playback_notice_state_playing">Αναπαραγωγή</string>
+    <string name="playback_notice_state_paused">Σε παύση</string>
+    <string name="playback_waits_for_call">Η αναπαραγωγή περιμένει να τελειώσει η κλήση</string>
+    <string name="settings_call_watch">Ηχογράφηση κλήσεων ενώ το CallVault είναι κλειστό (beta)</string>
+    <string name="settings_call_watch_description">Αν το τηλέφωνο κλείσει το CallVault, η εγγραφή τηλεφωνικών κλήσεων συνεχίζεται. Ελέγχονται με βάση τους κανόνες σας και αποθηκεύονται όταν ανοίξει ξανά το CallVault.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Κάδος</string>
+    <string name="trash_menu_item">Κάδος</string>
+    <string name="trash_empty_action">Άδειασμα κάδου</string>
+    <string name="trash_empty_state">Ο κάδος είναι άδειος.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Οι κλήσεις εδώ διαγράφονται οριστικά %1$d ημέρα μετά τη διαγραφή τους.</item>
+        <item quantity="other">Οι κλήσεις εδώ διαγράφονται οριστικά %1$d ημέρες μετά τη διαγραφή τους.</item>
+    </plurals>
+    <string name="trash_header_off">Ο κάδος είναι απενεργοποιημένος, οπότε οι νέες διαγραφές είναι οριστικές. Ό,τι υπάρχει εδώ κρατά τον χρόνο που του δόθηκε.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d στοιχείο · %2$s σε αυτό το τηλέφωνο</item>
+        <item quantity="other">%1$d στοιχεία · %2$s σε αυτό το τηλέφωνο</item>
+    </plurals>
+    <string name="trash_header_drive_note">Τα αντίγραφα στο Drive παραμένουν στον φάκελο Drive σας μέχρι να διαγραφούν οριστικά.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Οριστική διαγραφή σε %1$d ημέρα</item>
+        <item quantity="other">Οριστική διαγραφή σε %1$d ημέρες</item>
+    </plurals>
+    <string name="trash_group_due">Οριστική διαγραφή στον επόμενο καθαρισμό</string>
+    <string name="trash_row_restore">Επαναφορά</string>
+    <string name="trash_row_delete_forever">Οριστική διαγραφή</string>
+    <string name="trash_row_kind_transcript">Μόνο απομαγνητοφώνηση</string>
+    <string name="trash_row_kind_summary">Μόνο σύνοψη</string>
+    <string name="trash_row_deleted_on">Διαγράφηκε: %1$s</string>
+    <string name="trash_row_waiting_drive">Αναμονή για το Drive: διατηρείται μέχρι να απαντήσει</string>
+    <string name="trash_row_folder_unreachable">Δεν είναι δυνατή η πρόσβαση στον παλιό φάκελο</string>
+    <string name="trash_row_busy">Σε επεξεργασία</string>
+    <string name="trash_row_selected">Επιλέχθηκε</string>
+    <string name="trash_empty_confirm_title">Άδειασμα του κάδου;</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d στοιχείο (%2$s σε αυτό το τηλέφωνο) θα διαγραφεί οριστικά, μαζί με την απομαγνητοφώνηση, τη σύνοψη και τις σημειώσεις του. Αυτό δεν αναιρείται.</item>
+        <item quantity="other">%1$d στοιχεία (%2$s σε αυτό το τηλέφωνο) θα διαγραφούν οριστικά, μαζί με τις απομαγνητοφωνήσεις, τις συνόψεις και τις σημειώσεις τους. Αυτό δεν αναιρείται.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">Οριστική διαγραφή %1$d στοιχείου;</item>
+        <item quantity="other">Οριστική διαγραφή %1$d στοιχείων;</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">Θα διαγραφεί οριστικά, μαζί με την απομαγνητοφώνηση, τη σύνοψη και τις σημειώσεις. Αυτό δεν αναιρείται.</item>
+        <item quantity="other">Θα διαγραφούν οριστικά, μαζί με τις απομαγνητοφωνήσεις, τις συνόψεις και τις σημειώσεις τους. Αυτό δεν αναιρείται.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">Θα διαγραφεί οριστικά. Αυτό δεν αναιρείται.</item>
+        <item quantity="other">Θα διαγραφούν οριστικά. Αυτό δεν αναιρείται.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d στοιχείο (%2$s σε αυτό το τηλέφωνο) θα διαγραφεί οριστικά. Αυτό δεν αναιρείται.</item>
+        <item quantity="other">%1$d στοιχεία (%2$s σε αυτό το τηλέφωνο) θα διαγραφούν οριστικά. Αυτό δεν αναιρείται.</item>
+    </plurals>
+    <string name="trash_load_failed">Δεν ήταν δυνατή η ανάγνωση του κάδου. Δοκιμάστε ξανά αργότερα.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d στοιχείο μετακινήθηκε στον κάδο</item>
+        <item quantity="other">%1$d στοιχεία μετακινήθηκαν στον κάδο</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">%1$d επαναφέρθηκε</item>
+        <item quantity="other">%1$d επαναφέρθηκαν</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Έγινε επαναφορά. Το αντίγραφο στο Drive αφαιρέθηκε εκτός CallVault.</string>
+    <string name="trash_restore_name_taken">Υπάρχει ήδη ηχογράφηση με αυτό το όνομα στη βιβλιοθήκη σας. Δεν μετακινήθηκε τίποτα.</string>
+    <string name="trash_restore_newer_text">Αυτή η κλήση έχει νεότερη απομαγνητοφώνηση ή σύνοψη. Δεν άλλαξε τίποτα· μπορείτε να διαγράψετε οριστικά αυτήν που είναι στον κάδο.</string>
+    <string name="trash_restore_folder_unreachable">Δεν είναι δυνατή η πρόσβαση στον παλιό φάκελο ηχογραφήσεων. Δεν άλλαξε τίποτα.</string>
+    <string name="trash_restore_unknown">Ο χώρος αποθήκευσης δεν απάντησε. Δεν άλλαξε τίποτα· δοκιμάστε ξανά αργότερα.</string>
+    <string name="trash_not_in_trash">Δεν βρίσκεται πια στον κάδο.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">%1$d διαγράφηκε οριστικά</item>
+        <item quantity="other">%1$d διαγράφηκαν οριστικά</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Διαγράφηκε από το CallVault. Το αρχείο μένει στον παλιό φάκελο, στον οποίο το CallVault δεν έχει πλέον πρόσβαση.</string>
+    <string name="trash_kept_drive_changed">Το αντίγραφο στο Drive άλλαξε εκτός CallVault, γι\' αυτό διατηρήθηκε και επέστρεψε στη βιβλιοθήκη σας.</string>
+    <string name="trash_kept_unknown">Το Drive δεν απάντησε, γι\' αυτό διατηρήθηκε. Θα γίνει νέα προσπάθεια αργότερα.</string>
+    <string name="trash_kept_folder_unreachable">Δεν είναι δυνατή η πρόσβαση στον παλιό φάκελο, γι\' αυτό διατηρήθηκε.</string>
+    <string name="trash_kept_busy">Κάτι άλλο το επεξεργάζεται. Δοκιμάστε ξανά σε λίγο.</string>
+    <string name="trash_kept_failed">Δεν ήταν δυνατή η διαγραφή. Δεν άλλαξε τίποτα· δοκιμάστε ξανά.</string>
+    <string name="trash_action_failed">Δεν λειτούργησε. Δεν άλλαξε τίποτα.</string>
+    <string name="trash_choice_move">Μετακίνηση στον κάδο</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">Διατηρείται %1$d ημέρα. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
+        <item quantity="other">Διατηρείται %1$d ημέρες. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Οριστική διαγραφή</string>
+    <string name="trash_choice_permanent_desc">Χάνεται αμέσως. Δεν μπορεί να επαναφερθεί.</string>
+    <string name="trash_choice_remember">Να θυμάσαι την επιλογή μου</string>
+    <string name="trash_choice_footnote">Μπορείτε να το αλλάξετε στις Ρυθμίσεις, στην ενότητα «Καθαρισμός».</string>
+    <string name="trash_confirm_title">Μετακίνηση στον κάδο;</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">Ο κάδος το κρατά για %1$d ημέρα. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
+        <item quantity="other">Ο κάδος το κρατά για %1$d ημέρες. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
+    </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">Διατηρούνται %1$d ημέρα. Μπορείτε να τα επαναφέρετε μέχρι τότε.</item>
+        <item quantity="other">Διατηρούνται %1$d ημέρες. Μπορείτε να τα επαναφέρετε μέχρι τότε.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">Ο κάδος τα κρατά για %1$d ημέρα. Μπορείτε να τα επαναφέρετε μέχρι τότε.</item>
+        <item quantity="other">Ο κάδος τα κρατά για %1$d ημέρες. Μπορείτε να τα επαναφέρετε μέχρι τότε.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Τα αρχεία του διαγράφηκαν. Τα υπόλοιπα αφαιρούνται στο παρασκήνιο.</string>
+    <string name="trash_restore_files_gone">Τα αρχεία της ηχογράφησης δεν υπάρχουν πια, οπότε δεν υπάρχει κάτι να επαναφερθεί. Παραμένει στον κάδο.</string>
+    <string name="trash_action_partial">Η ενέργεια σταμάτησε στη μέση. Ορισμένα στοιχεία ίσως έχουν ήδη ολοκληρωθεί· η λίστα δείχνει τι απομένει.</string>
+    <string name="trash_snack_moved_one">Μετακινήθηκε στον κάδο</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d κλήση μετακινήθηκε στον κάδο</item>
+        <item quantity="other">%1$d κλήσεις μετακινήθηκαν στον κάδο</item>
+    </plurals>
+    <string name="trash_snack_undo">Αναίρεση</string>
+    <string name="trash_settings_row_label">Κάδος</string>
+    <string name="trash_settings_row_empty">Άδειος</string>
+    <string name="trash_keep_label">Διατήρηση διαγραμμένων κλήσεων στον κάδο για</string>
+    <string name="trash_keep_off">Ανενεργό (οι διαγραφές είναι οριστικές)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d ημέρα</item>
+        <item quantity="other">%1$d ημέρες</item>
+    </plurals>
+    <string name="trash_keep_desc">Μετά διαγράφονται οριστικά. Με το «Ανενεργό», κάθε διαγραφή είναι οριστική, όπως πριν. Ο καθαρισμός ανά ηλικία και το όριο αποθήκευσης δεν χρησιμοποιούν ποτέ τον κάδο.</string>
+    <string name="trash_delete_default_label">Όταν διαγράφω</string>
+    <string name="trash_delete_default_ask">Ερώτηση κάθε φορά</string>
+    <string name="trash_delete_default_trash">Πάντα μετακίνηση στον κάδο</string>
+    <string name="trash_delete_default_permanent">Πάντα οριστική διαγραφή</string>
+    <string name="trash_delete_default_off_note">Ο κάδος είναι απενεργοποιημένος, οπότε κάθε διαγραφή είναι οριστική.</string>
+    <string name="trash_keep_shorten_title">Μείωση του χρόνου του κάδου;</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d στοιχείο στον κάδο είναι παλαιότερο και θα διαγραφεί οριστικά τώρα, μαζί με την απομαγνητοφώνηση και τις σημειώσεις του.</item>
+        <item quantity="other">%1$d στοιχεία στον κάδο είναι παλαιότερα και θα διαγραφούν οριστικά τώρα, μαζί με τις απομαγνητοφωνήσεις και τις σημειώσεις τους.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">Διαγραφή %1$d και αλλαγή</item>
+        <item quantity="other">Διαγραφή %1$d και αλλαγή</item>
+    </plurals>
+    <string name="trash_freed_space_notification">Αποδεσμεύτηκαν %1$s με το άδειασμα του παλιού κάδου</string>
+    <string name="aftercall_moved_to_trash">Μετακινήθηκε στον κάδο</string>
+    <string name="aftercall_moved_to_trash_text">Η ηχογράφηση είναι στον κάδο. Πατήστε Αναίρεση για να την επαναφέρετε.</string>
+    <string name="trash_undo_failed">Δεν ήταν δυνατή η επαναφορά. Είναι ακόμα στον κάδο.</string>
 </resources>

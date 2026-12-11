@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-A2 (rf/g17-a2) strings, in a group-owned file: the mobile-data question, the waiting banner and the "downloaded" notice. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g17-a2), needs a native-speaker check -->
+    <string name="update_mobile_data_body">এই আপডেটটি %1$s। এখনই মোবাইল ডেটায় ডাউনলোড করবেন, নাকি Wi-Fi পেলে নিজে থেকে ডাউনলোড হওয়ার জন্য অপেক্ষা করবেন?</string>
+    <string name="update_mobile_data_body_no_size">এই আপডেটটি বড় ডাউনলোড। এখনই মোবাইল ডেটায় ডাউনলোড করবেন, নাকি Wi-Fi পেলে নিজে থেকে ডাউনলোড হওয়ার জন্য অপেক্ষা করবেন?</string>
+    <string name="home_update_banner_waiting_wifi">সীমাহীন Wi-Fi নেটওয়ার্কের জন্য অপেক্ষা করা হচ্ছে।</string>
+    <string name="home_update_banner_waiting_roaming">রোমিং নয় এমন নেটওয়ার্কের জন্য অপেক্ষা করা হচ্ছে।</string>
+    <string name="home_update_banner_use_mobile">মোবাইল ডেটা ব্যবহার করুন</string>
+    <string name="home_update_banner_downloaded">ডাউনলোড হয়েছে। ইনস্টল করতে আপডেটে ট্যাপ করুন।</string>
+    <string name="update_notif_downloaded_title">CallVault %1$s ডাউনলোড হয়েছে</string>
+    <string name="update_notif_downloaded_text">অ্যাপ খুলে ইনস্টল করতে ট্যাপ করুন।</string>
+</resources>

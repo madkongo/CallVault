@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">ফোন রিস্টার্ট হওয়ার পর এটি আবার কাজ করে শুধু তখনই, যখন ফোনটি এমন কোনো Wi-Fi নেটওয়ার্কে থাকে যেখানে Android ওয়্যারলেস ডিবাগিংয়ের অনুমতি দেয়। Android প্রথমবার \"এই নেটওয়ার্কে ওয়্যারলেস ডিবাগিংয়ের অনুমতি দেবেন?\" জিজ্ঞেস করলে \"এই নেটওয়ার্কে সবসময় অনুমতি দিন\" টিক দিন। CallVault যাতে এটি আপনার হয়ে করে দেয়, তার জন্য \"যে Wi-Fi-তে যুক্ত হন তাতেই বিশ্বাস করুন\" চালু করুন।</string>
+    <string name="settings_wd_auto_approve_off_note">আগে যোগ হওয়া নেটওয়ার্কগুলো Android-এর তালিকায় থেকে যায়। শুধু \"ডেভেলপার বিকল্প\"-এর \"USB ডিবাগিং অনুমোদন প্রত্যাহার করুন\" সেগুলো সরায়, এবং এতে CallVault-এর পেয়ারিংও বাতিল হয়।</string>
+    <string name="readiness_restart_title">রিস্টার্টের পর থেকে রেকর্ডিং বন্ধ</string>
+    <string name="readiness_restart_text">Wi-Fi ছাড়া রেকর্ডিং রিস্টার্টের পর আবার সেট আপ করতে হয়। আগে ব্যবহার করেছেন এমন একটি Wi-Fi নেটওয়ার্কে যুক্ত হন। ইন্টারনেট লাগবে না।</string>
+    <string name="readiness_until_wifi_title">Wi-Fi না পাওয়া পর্যন্ত রেকর্ডিং বন্ধ</string>
+    <string name="readiness_until_wifi_text">রেকর্ডার থেমে গেছে এবং শুধু Wi-Fi-তে আবার শুরু হতে পারে। আগে ব্যবহার করেছেন এমন একটি Wi-Fi নেটওয়ার্কে যুক্ত হন। ইন্টারনেট লাগবে না।</string>
+    <string name="readiness_wifi_card_body">কল রেকর্ড হচ্ছে না। ১. আগে ব্যবহার করেছেন এমন একটি Wi-Fi নেটওয়ার্কে যুক্ত হন। অন্য ফোনের হটস্পটও চলবে; এই ফোনের নিজের হটস্পট চলবে না। ২. Android \"এই নেটওয়ার্কে ওয়্যারলেস ডিবাগিংয়ের অনুমতি দেবেন?\" জিজ্ঞেস করলে \"এই নেটওয়ার্কে সবসময় অনুমতি দিন\" টিক দিন এবং \"অনুমতি দিন\" ট্যাপ করুন। রেকর্ডিং এক মিনিটের মধ্যে নিজে থেকেই আবার শুরু হবে।</string>
+    <string name="readiness_action_wifi_settings">Wi-Fi সেটিংস</string>
+    <string name="recording_error_start_failed_no_wifi">এই কলটি রেকর্ড হচ্ছে না। রেকর্ডার থেমে আছে এবং শুধু Wi-Fi-তে আবার শুরু হতে পারে।</string>
+    <string name="recording_error_start_failed_allow_wifi">এই কলটি রেকর্ড হচ্ছে না। Android এই Wi-Fi-তে ওয়্যারলেস ডিবাগিংয়ের অনুমতি দেয়নি। CallVault-এর নোটিফিকেশনে \"এই Wi-Fi-র অনুমতি দিন\" ট্যাপ করুন।</string>
+    <string name="outage_app_calls_missed">মিস হওয়া অ্যাপ কল: %1$d, সর্বশেষটি %2$s-এ।</string>
+    <string name="outage_app_call_missed_text">%1$s-এর একটি অ্যাপ কল রেকর্ড হয়নি, কারণ রেকর্ডার থেমে আছে। %2$s</string>
+    <string name="readiness_allow_wifi_title">রেকর্ডিং শুরু করতে এই Wi-Fi-র অনুমতি দিন</string>
+    <string name="readiness_allow_wifi_text">Android এই Wi-Fi-তে ওয়্যারলেস ডিবাগিংয়ের অনুমতি দেয়নি, তাই রেকর্ডার শুরু হতে পারছে না। \"এই Wi-Fi-র অনুমতি দিন\" ট্যাপ করুন, তারপর \"এই নেটওয়ার্কে সবসময় অনুমতি দিন\" টিক দিন এবং \"অনুমতি দিন\" ট্যাপ করুন।</string>
+    <string name="readiness_action_allow_wifi">এই Wi-Fi-র অনুমতি দিন</string>
+    <string name="readiness_action_open_wireless_debugging">ওয়্যারলেস ডিবাগিং খুলুন</string>
+    <string name="readiness_allow_wifi_card_body">কল রেকর্ড হচ্ছে না। ১. \"এই Wi-Fi-র অনুমতি দিন\" ট্যাপ করুন। ২. Android \"এই নেটওয়ার্কে ওয়্যারলেস ডিবাগিংয়ের অনুমতি দেবেন?\" জিজ্ঞেস করবে: \"এই নেটওয়ার্কে সবসময় অনুমতি দিন\" টিক দিন এবং \"অনুমতি দিন\" ট্যাপ করুন। Android জিজ্ঞেস না করলে \"ওয়্যারলেস ডিবাগিং খুলুন\" ট্যাপ করে চালু করুন; একই প্রশ্ন আসবে। এটি কম্পিউটারের RSA কী দেখানো \"USB ডিবাগিংয়ের অনুমতি দেবেন?\" প্রশ্ন নয়: ওটিতে শুধু নিজের কম্পিউটারের জন্যই অনুমতি দিন।</string>
+    <string name="onboarding_offline_trust_sentence">রিস্টার্টের পর CallVault চলার সময় এই ফোন যে Wi-Fi-তে যুক্ত হয়েছে, তার যেকোনোটিতে এটি আবার শুরু হয়।</string>
+    <string name="outage_calls_may_have_been_missed">রেকর্ডার থেমে থাকার সময় কিছু কল মিস হয়ে থাকতে পারে।</string>
+</resources>

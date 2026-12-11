@@ -14,6 +14,7 @@
     <string name="notif_pairing_success_text">Беспроводная отладка подключена. Нажмите, чтобы завершить настройку CallVault.</string>
     <string name="notif_pairing_success_title">Подключено ✓</string>
     <string name="notif_pairing_waiting_wd_text">Включите беспроводную отладку, чтобы начать подключение.</string>
+    <string name="notif_pairing_waiting_wd_text_path">Откройте Беспроводную отладку → Подключить устройство по коду подключения</string>
     <string name="notif_pairing_waiting_wd_title">Ожидание беспроводной отладки…</string>
     <string name="notif_pairing_working_text">Настройка CallVault. Это займёт несколько секунд.</string>
     <string name="notif_pairing_working_title">Подключение…</string>
@@ -42,8 +43,13 @@
     <string name="notif_readiness_no_debugging_text">Отладка по USB и отладка по Wi-Fi выключены. Включите одну из них в параметрах разработчика.</string>
     <string name="notif_readiness_needs_wifi_text">Отладка по USB выключена, а Wi-Fi нет. Подключитесь к Wi-Fi или включите отладку по USB.</string>
     <string name="notif_readiness_stuck_text">Рекордер не может запуститься. Откройте CallVault, чтобы узнать причину.</string>
+    <string name="notif_readiness_mic_off_text">Доступ к микрофону отключён в быстрых настройках, поэтому микрофон выключен для приложений, и CallVault не может записать ваш голос.</string>
+    <string name="home_status_mic_off_title">Доступ к микрофону отключён</string>
+    <string name="home_status_mic_off_suggestion">Доступ к микрофону отключён в быстрых настройках, поэтому микрофон выключен для приложений, и CallVault не может записать ваш голос. Включите его снова.</string>
     <string name="notif_readiness_needs_wifi_restart_text">Рекордер остановился, и для перезапуска нужен Wi-Fi. Чтобы этого избежать, включите «Записывать без Wi-Fi», пока вы подключены к Wi-Fi.</string>
     <string name="notif_readiness_wd_off_by_user_text">Вы выключили отладку по Wi-Fi, и у CallVault нет другого способа перезапустить рекордер. Включите её снова или включите отладку по USB.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">Отладка по Wi-Fi была выключена, и CallVault не смог определить, кем, поэтому не стал ничего менять. Если это были не вы, включите её снова; если вы — ответьте на уведомление.</string>
     <string name="notif_readiness_offline_paused_text">Запись без Wi-Fi приостановлена: для неё нужна отладка по USB. Звонки через Wi-Fi по-прежнему записываются.</string>
     <string name="notif_action_turn_wd_on">Включить отладку по Wi-Fi</string>
     <string name="notif_action_turn_usb_on">Включить отладку по USB</string>
@@ -56,7 +62,28 @@
     <string name="transcript_notice_ready_many_text">Нажмите, чтобы прочитать их.</string>
     <string name="transcript_notice_failed_title">Расшифровка не завершилась</string>
     <string name="transcript_notice_failed_text">%1$s. Нажмите, чтобы повторить.</string>
+    <string name="transcript_notice_failed_nospeech_text">%1$s. Не удалось расшифровать: возможно, неверно выбран язык, или аудио пустое.</string>
     <string name="transcript_notice_failed_many_title">Незавершённых расшифровок: %1$d</string>
     <string name="transcript_notice_failed_many_text">Нажмите, чтобы посмотреть их.</string>
     <string name="transcript_notice_failed_kept_text">%1$s. Предыдущая расшифровка сохранена.</string>
+    <string name="home_status_needs_wifi_title">Для записи нужен Wi-Fi</string>
+    <string name="home_status_needs_wifi_suggestion">Рекордер остановлен и не может запуститься без Wi-Fi, поэтому звонки не записываются. Подключитесь к Wi-Fi или включите в настройках «Записывать без Wi-Fi».</string>
+    <string name="notif_stopped_by_user_title">Вы остановили CallVault</string>
+    <string name="notif_stopped_by_user_text">Пока приложение было остановлено, звонки не записывались. CallVault снова открыт и записывает новые звонки.</string>
+    <string name="home_stopped_by_user_text">Вы остановили CallVault — пока приложение было остановлено, звонки не записывались.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">Разрешить работу без ограничений батареи</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">В этой конфигурации Android позволяет CallVault начать запись звонка в фоне, только если у него есть работа без ограничений батареи. Нажмите и выберите «Разрешить». На некоторых телефонах настройка называется «Без ограничений» или «Не оптимизировать».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">Этот звонок не записан, потому что Android не дал CallVault запустить запись в фоне. Нажмите, чтобы открыть настройку, и выберите «Разрешить CallVault работу без ограничений батареи».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">Звонок не записан</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">Разрешить работу без ограничений батареи</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">Без работы без ограничений батареи Android может не дать CallVault запустить запись, когда поступает звонок. Нажмите и выберите «Разрешить». На некоторых телефонах настройка называется «Без ограничений» или «Не оптимизировать».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">Нужна настройка батареи</string>
+    <string name="notif_readiness_wifi_allow_text">Wi-Fi подключён, но запись не работает. Нажмите «Разрешить», если Android спросит о беспроводной отладке в этой сети.</string>
 </resources>

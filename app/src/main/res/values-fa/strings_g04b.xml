@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_title">Samsung Auto Blocker ممکن است ضبط را متوقف کند</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_text">تماس‌ها اکنون هنوز ضبط می‌شوند. Samsung Auto Blocker روشن است یا طوری تنظیم شده که خودش دوباره روشن شود («روشن شدن خودکار»، ۳۰ دقیقه بعد از خاموش شدن). وقتی عمل کند، اشکال‌زدایی USB و اشکال‌زدایی بی‌سیم را خاموش می‌کند و تماس‌ها ضبط نمی‌شوند. Auto Blocker را باز کنید و هم Auto Blocker و هم «روشن شدن خودکار» را خاموش کنید.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android سرویس اشکال‌زدایی خود (adbd) را متوقف کرد و فقط Wi-Fi می‌تواند آن را دوباره راه بیندازد. برای ضبط دوباره تماس‌ها به Wi-Fi وصل شوید.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b r3), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_down_text">CallVault نمی‌تواند تشخیص دهد چه کسی آن را خاموش کرده است، بنابراین چیزی را تغییر نداد. تا وقتی اشکال‌زدایی بی‌سیم دوباره روشن نشود، تماس‌ها ضبط نمی‌شوند. اگر شما نبودید، آن را از اینجا دوباره روشن کنید.</string>
+</resources>

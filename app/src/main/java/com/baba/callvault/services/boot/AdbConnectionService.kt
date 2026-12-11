@@ -21,8 +21,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.baba.callvault.R
+import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.server.RecorderBackend
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import com.baba.callvault.system.health.SilentFailureNotifier
 
 /**
@@ -56,7 +61,7 @@ class AdbConnectionService : Service() {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
             )
         }.onFailure {
-            AppLogger.e(TAG, "startForeground failed", it)
+            SetupLog.e(SetupTag.ADB_CONNECTION_SERVICE, SafeLine.of(SetupLines.BOOT_SVC_FOREGROUND_FAILED), it)
             getSystemService(NotificationManager::class.java)
                 .notify(NOTIF_ID, buildNotification(getString(R.string.notif_startup_preparing)))
         }
@@ -66,19 +71,22 @@ class AdbConnectionService : Service() {
             // ensureServerRunning (transiently) enables Wireless debugging, launches the daemon, waits
             // for its binder, then turns WD back OFF — it internally ensures the ADB connection, so no
             // separate ensureConnected is needed.
-            val started = runCatching { RecorderBackend.ensureRunning(applicationContext) }
-                .getOrDefault(false)
-            AppLogger.i(TAG, "Boot: recorder daemon connected=$started")
+            // G04-E (#124): "only during calls" starts the recorder with a call, never at boot (its enable would be refused by the mode's gate anyway).
+            val started = !com.baba.callvault.integrations.adb.DuringCallsWd.isActive(applicationContext) &&
+                runCatching { RecorderBackend.ensureRunning(applicationContext) }.getOrDefault(false)
+            SetupLog.i(SetupTag.ADB_CONNECTION_SERVICE, SafeLine.of(SetupLines.BOOT_SVC_CONNECTED, Arg.flag(started)))
 
-            // The one place this failure is genuinely invisible. Off Wi-Fi after a reboot the ADB
-            // listener cannot be re-armed, so `started` is false and, until now, the entire user-facing
-            // consequence was this log line — the next thing that happened was a call not being
-            // recorded. Warned here and nowhere else: with the app open the status card already says
-            // it, and two mouths saying the same thing is how a warning becomes noise.
+            // The one place this failure is genuinely invisible. Off Wi-Fi after a reboot the ADB listener cannot be re-armed, so `started` is false and, until
+            // now, the entire user-facing consequence was this log line: the next thing that happened was a call not being recorded. Warned here and nowhere
+            // else: with the app open the status card already says it, and two mouths saying the same thing is how a warning becomes noise.
+            // BabApps #538: this run is one of several a normal start-up needs (Wi-Fi joining, Shizuku starting), so the alert is asked of the per-boot start-up
+            // window (SilentFailureNotifier.warnRecorderDownNow): held while start-up may still fix it, told once for its cause if it really failed. It replaces the
+            // 90 s Wi-Fi-only hold, which was kept in memory and lost with the process.
             if (started) {
                 SilentFailureNotifier.clearRecorderUnavailable(applicationContext)
+                runCatching { StartupNotices.onRecorderReady(applicationContext, StartupNotices.ReadySource.BOOT_SERVICE) }
             } else {
-                SilentFailureNotifier.warnRecorderUnavailable(applicationContext)
+                SilentFailureNotifier.warnRecorderDownNow(applicationContext, com.baba.callvault.services.recording.DownSource.BOOT)
             }
             // Boot is the reliable moment for this. A phone that has not been opened in months is
             // exactly the case worth catching, and it still reboots.
@@ -91,6 +99,9 @@ class AdbConnectionService : Service() {
         return START_NOT_STICKY
     }
 
+    /** Its notification text follows the app's language, not only the phone's (BabApps item 123). */
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(LocalizedContext.of(newBase))
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun buildNotification(text: String): Notification =
@@ -100,9 +111,8 @@ class AdbConnectionService : Service() {
             .build()
 
     companion object {
-        private const val TAG = "CV:AdbConnectionService"
         private const val CHANNEL_ID = "adb_boot"
-        private const val NOTIF_ID = 4713
+        internal const val NOTIF_ID = 4713
 
         fun start(context: Context) {
             val intent = Intent(context, AdbConnectionService::class.java)

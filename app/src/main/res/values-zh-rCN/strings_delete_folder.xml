@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">CallVault 无法读取存放此手机上副本的文件夹，因此该副本未被删除。录音及其备注已保留。请重新选择该文件夹，CallVault 将完成删除。</string>
+    <string name="delete_choose_folder">选择文件夹</string>
+</resources>

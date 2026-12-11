@@ -27,6 +27,7 @@
 
 #include "llama.h"
 #include "ggml.h"
+#include "jni_utf8.h"
 
 #define TAG "CV:llamacv"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  TAG, __VA_ARGS__)
@@ -93,6 +94,13 @@ Java_com_baba_callvault_summary_LlamaNative_requestAbort(JNIEnv * /* env */, job
     g_abort.store(true, std::memory_order_relaxed);
 }
 
+// Clears the flag. Called only by Kotlin, when a summary run takes the model, under that handover's
+// lock (EngineRuns, N2-118). generate no longer clears it, so a Stop between two chunks is not lost.
+extern "C" JNIEXPORT void JNICALL
+Java_com_baba_callvault_summary_LlamaNative_resetAbort(JNIEnv * /* env */, jobject /* this */) {
+    g_abort.store(false, std::memory_order_relaxed);
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_baba_callvault_summary_LlamaNative_initContext(JNIEnv *env, jobject /* this */, jstring path,
                                                         jstring lib_dir) {
@@ -101,6 +109,7 @@ Java_com_baba_callvault_summary_LlamaNative_initContext(JNIEnv *env, jobject /* 
     env->ReleaseStringUTFChars(lib_dir, c_dir);
 
     const char *c_path = env->GetStringUTFChars(path, nullptr);
+    if (c_path == nullptr) return 0;
     llama_model_params params = llama_model_default_params();
     // CPU only. A phone's GPU/NPU is not reliably reachable from an app process, and the point of
     // this spike is what an ordinary device can do without one.
@@ -128,6 +137,7 @@ Java_com_baba_callvault_summary_LlamaNative_countTokens(JNIEnv *env, jobject /* 
     const llama_vocab *vocab = llama_model_get_vocab(model);
 
     const char *c_text = env->GetStringUTFChars(text, nullptr);
+    if (c_text == nullptr) return -1;   // out of memory: a pending exception, nothing to release
     const int n = -llama_tokenize(vocab, c_text, (int32_t) strlen(c_text), nullptr, 0, true, true);
     env->ReleaseStringUTFChars(text, c_text);
     return n;
@@ -168,14 +178,17 @@ Java_com_baba_callvault_summary_LlamaNative_generate(
         jstring grammar) {
 
     if (ptr == 0) return env->NewStringUTF("");
+    // A run already told to stop generates nothing, before any JNI string is acquired (r2, N2-118).
+    if (g_abort.load(std::memory_order_relaxed)) return env->NewStringUTF("");
 
-    // Cleared here, not on abort: a stale flag left by a previous run must never kill this one.
-    g_abort.store(false, std::memory_order_relaxed);
+    // NOT cleared here (N2-118): the run that owns the model resets it once, at its handover, so a Stop
+    // that landed between two chunks still ends the next one.
 
     auto *model = reinterpret_cast<llama_model *>(ptr);
     const llama_vocab *vocab = llama_model_get_vocab(model);
 
     const char *c_prompt = env->GetStringUTFChars(prompt, nullptr);
+    if (c_prompt == nullptr) return env->NewStringUTF("");
 
     // Wrap the prompt in the model's own chat template.
     //
@@ -193,6 +206,10 @@ Java_com_baba_callvault_summary_LlamaNative_generate(
                 llama_chat_apply_template(tmpl, &msg, 1, true, buf.data(), (int32_t) buf.size());
         if (written > 0 && written <= (int32_t) buf.size()) {
             templated.assign(buf.data(), written);
+        } else {
+            // Not an error to llama.cpp, but it means this run uses the bare prompt: say so, because the
+            // pinned llama.cpp does not recognise Gemma 4's template (C125, parked until measured).
+            LOGW("chat template not applied (%d); using the bare prompt", written);
         }
     }
     if (templated.empty()) templated = c_prompt;
@@ -314,5 +331,7 @@ Java_com_baba_callvault_summary_LlamaNative_generate(
     llama_sampler_free(sampler);
     llama_free(ctx);
 
-    return env->NewStringUTF(out.c_str());
+    // Never NewStringUTF the raw bytes: the token loop can stop mid-character, and an invalid
+    // sequence aborts the process (C47).
+    return env->NewStringUTF(to_modified_utf8(out.c_str()).c_str());
 }

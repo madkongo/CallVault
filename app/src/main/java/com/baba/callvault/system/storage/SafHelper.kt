@@ -10,12 +10,22 @@
 package com.baba.callvault.system.storage
 
 import android.content.Context
+import android.database.ContentObserver
+import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
 
@@ -53,6 +63,8 @@ object SafHelper {
      * @param folderUri   The chosen folder, carried so the destination can be created at the end.
      * @param fileName    The name the published file will take.
      * @param mimeType    The MIME type the published file will take.
+     * @param waiting     The folder was not usable, so the recording is kept in CallVault's own storage
+     *                    ([WaitingRecordings]) and [folderUri] is null: it is saved into a folder later (review N5).
      */
     data class SafResult(
         val uri: Uri?,
@@ -62,7 +74,24 @@ object SafHelper {
         val folderUri: Uri? = null,
         val fileName: String? = null,
         val mimeType: String? = null,
+        val waiting: Boolean = false,
+        /**
+         * The AAC sample journal (G02-E §2b), append-only, preamble written; null for Opus, a merge, or when it could not be made (the
+         * recording goes on without it). Whoever starts the writer passes it on and closes this copy.
+         */
+        val journalFd: ParcelFileDescriptor? = null,
     )
+
+    /** The note beside a staged file: where it is going and when it began, so a rescue (or a stuck-mic hand-over) can name and mark it. */
+    internal fun writeStagingNote(
+        tempFile: File, folderUri: String, fileName: String, mimeType: String, nowMs: Long = System.currentTimeMillis(),
+        startedElapsedMs: Long? = null, bootCount: Int? = null,
+    ): Boolean =
+        StagingNote.writeAtomically(
+            StagingNote.fileFor(tempFile),
+            StagingNote(folderUri, fileName, mimeType, nowMs, startedElapsedMs = startedElapsedMs, bootCount = bootCount).encode(),
+            durable = false, // the call-start path: no fsync (G16 review H2)
+        )
 
     /**
      * Creates a new audio file inside the user-chosen SAF folder and returns a **seekable read-write**
@@ -111,12 +140,15 @@ object SafHelper {
             .getOrElse { e -> AppLogger.e(TAG, "Failed to create staging temp file", e); return null }
         // Where this recording is going, beside it, so a call cut off by the app being killed can still be
         // saved under its own name (CutOffRescueWorker). Best effort: without it the rescue uses a generic name.
+        var journalElapsed = com.baba.callvault.system.storage.repair.CaptureClock.elapsedMs()
         if (recoverable) {
-            runCatching {
-                StagingNote.fileFor(tempFile).writeText(
-                    StagingNote(folderUri.toString(), fileName, mimeType, System.currentTimeMillis()).encode(),
-                )
-            }.onFailure { AppLogger.w(TAG, "Could not write the staging note for ${tempFile.name}: ${it.message}") }
+            // The elapsed start and boot (G02-E §3c.3): taken here, before any audio, so it is the earliest possible start.
+            val elapsed = journalElapsed
+            val boot = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount()
+            runCatching { check(writeStagingNote(tempFile, folderUri.toString(), fileName, mimeType, startedElapsedMs = elapsed, bootCount = boot)) { "write failed" } }
+                .onFailure { AppLogger.w(TAG, "Could not write the staging note for ${tempFile.name}: ${it.message}") }
+            // Its fsync after capture start, on NoteSync's thread: nothing here waits on a disk flush (G16 H2).
+            NoteSync.later(StagingNote.fileFor(tempFile), NoteSync.START_DELAY_MS)
         }
         val tempFd = runCatching {
             ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE)
@@ -126,6 +158,7 @@ object SafHelper {
             return null
         }
         AppLogger.i(TAG, "Staging recording to ${tempFile.name} → will publish into $folderUri at finalize")
+        val journalFd = if (recoverable) com.baba.callvault.media.journal.JournalFiles.open(context, tempFile, mimeType, elapsed = journalElapsed) else null
         return SafResult(
             uri = null,
             descriptor = tempFd,
@@ -134,6 +167,7 @@ object SafHelper {
             folderUri = folderUri,
             fileName = fileName,
             mimeType = mimeType,
+            journalFd = journalFd,
         )
     }
 
@@ -152,15 +186,27 @@ object SafHelper {
     fun stagingDirOrNull(context: Context): File? =
         File(context.filesDir, STAGING_DIR_NAME).takeIf { it.isDirectory }
 
+    /** A merge's staged file: never published by the rescue, always a copy of parts still in the library (C4). */
+    fun isMergeStaging(file: File): Boolean =
+        file.isFile && file.name.startsWith(NON_RECOVERABLE_TEMP_PREFIX) && file.name.endsWith(STAGING_TEMP_SUFFIX)
+
     /** A call recording's staged file (not a merge, not a note). */
     fun isStagedRecording(file: File): Boolean =
-        file.isFile && file.name.startsWith(STAGING_TEMP_PREFIX) && file.name.endsWith(STAGING_TEMP_SUFFIX)
+        file.isFile && file.name.startsWith(STAGING_TEMP_PREFIX) && file.name.endsWith(STAGING_TEMP_SUFFIX) &&
+            !StagingNote.isStrayNoteTemp(file)
 
     /**
      * Creates the destination file and writes [srcFile] into it, once there is a finished recording.
      *
      * Deliberately the *last* step. Until this runs, the user's folder contains nothing at all for this
      * call — which is what makes a half-uploaded or empty recording impossible rather than unlikely.
+     *
+     * Since G16 §2.4 (#346) the bytes go into a hidden `.<base>.cvpart.<ext>` with the real mime first and are renamed once
+     * complete ([SafPublish], [StagedPublish]); every caller says who it is ([caller], for the staging register) and whether its
+     * path may fsync inline ([durable]: workers only). A first attempt never adopts an existing document; only a [resume] token
+     * may, on size and content key. Returns only the URI: the callers keep the name and mime they asked for, as before (a provider
+     * that numbers a clash renames the document, and the engine/VRC catalogue under their asked name exactly as they did with the
+     * direct create; the waiting publisher, which needs the provider's name, calls [SafPublish.publish] for its [StagedPublish.Result]).
      *
      * @return the new document's URI, or null if the file could not be created or written. On failure
      *   the caller keeps the staged file rather than deleting it: an unpublished recording on internal
@@ -172,23 +218,22 @@ object SafHelper {
         fileName: String,
         mimeType: String,
         srcFile: File,
-    ): Uri? {
-        val directory = DocumentFile.fromTreeUri(context, folderUri) ?: run {
-            AppLogger.e(TAG, "Cannot resolve $folderUri to publish '$fileName'")
-            return null
-        }
-        val newFile = directory.createFile(mimeType, fileName) ?: run {
-            AppLogger.e(TAG, "Could not create '$fileName' in $folderUri")
-            return null
-        }
-        if (!writeStagedFileToUri(context, srcFile, newFile.uri)) {
-            // Remove the empty document we just made, or the folder is left holding exactly the 0-byte
-            // file this change exists to prevent.
-            runCatching { newFile.delete() }
-            return null
-        }
-        return newFile.uri
-    }
+        caller: StagingRegister.Caller,
+        durable: Boolean,
+        resume: PublishToken? = null,
+        mergeInputs: List<String> = emptyList(),
+        onCreated: (PublishToken) -> Unit = {},
+        onRenamed: (PublishToken) -> Unit = {},
+        /** The rescue and the waiting publisher stop for a call; a call-end publish never does (round 2). */
+        shouldStop: () -> Boolean = { false },
+        keyFailures: Int = 0,
+        onKeyUnknown: () -> Unit = {},
+    ): Uri? = SafPublish.publish(
+        context, folderUri, fileName, mimeType, srcFile, caller, durable, resume, mergeInputs, onCreated, onRenamed, shouldStop,
+        keyFailures = keyFailures, onKeyUnknown = onKeyUnknown,
+    )
+        ?.let { Uri.parse(it.uri) }
+        .also { if (it == null) AppLogger.e(TAG, "Could not publish a staged recording into the folder; the private copy is kept") }
 
     /**
      * Streams a finished staged recording ([srcFile]) into the already-created SAF file at [destUri]
@@ -303,48 +348,150 @@ object SafHelper {
         destFolderUri: Uri,
         displayName: String,
         mimeType: String,
-        sourceSize: Long
+        sourceSize: Long,
+        timings: CopyTimings = CopyTimings(),
+        known: KnownDest? = null,
     ): CopyResult {
-        val dir = DocumentFile.fromTreeUri(context, destFolderUri)
+        val dir = timings.time("resolve") { DocumentFile.fromTreeUri(context, destFolderUri) }
             ?: return CopyResult.Failed("destination folder could not be resolved")
-        if (!dir.canWrite()) return CopyResult.Failed("destination folder is not writable")
+        // A caller that has just listed the folder (the sweep) has already proved it writable.
+        if (known == null && !timings.time("canWrite") { dir.canWrite() }) {
+            return CopyResult.Failed("destination folder is not writable")
+        }
 
-        val existing = runCatching { dir.findFile(displayName) }.getOrNull()
+        // `findFile` lists the whole folder and then asks the provider for every child's name, one query
+        // each: on a Drive folder of a thousand files that is a thousand round trips, twice per copy, and
+        // it grows with every file copied. A caller that already holds the listing says so instead.
+        val existing = if (known != null) {
+            known.existingUri?.let { DocumentFile.fromSingleUri(context, it) }
+        } else {
+            timings.time("findFile") { runCatching { dir.findFile(displayName) }.getOrNull() }
+        }
+        // An empty leftover to swap for the new copy once that is whole (C50); never deleted before then.
+        var replacingEmpty: DocumentFile? = null
+        var emptyRemoved = false
         if (existing != null) {
-            val existingSize = runCatching { existing.length() }.getOrDefault(-1L)
+            val existingSize = if (known != null) known.existingSize
+            else runCatching { existing.length() }.getOrDefault(-1L)
             when (CloudCopyPolicy.verdict(existingSize, sourceSize)) {
-                ExistingCopyVerdict.COMPLETE -> return CopyResult.AlreadyPresent(existing.uri)
+                ExistingCopyVerdict.COMPLETE -> {
+                    if (existingSize != 0L || sourceSize <= 0L) return CopyResult.AlreadyPresent(existing.uri)
+                    // Reports 0 bytes: unsettled at first (Q47), an empty leftover once it is old enough (C50).
+                    val modifiedMs = runCatching { existing.lastModified() }.getOrDefault(0L)
+                    if (!EmptyDriveCopyPolicy.isStaleEmpty(existingSize, sourceSize, modifiedMs, System.currentTimeMillis())) {
+                        RescueLog.drive(
+                            context,
+                            SafeLine.of(
+                                RescueLines.SAF_ZERO_BYTES, Arg.recording(displayName),
+                                Arg.line(
+                                    if (modifiedMs > 0L) SafeLine.of(RescueLines.SAF_AGE_MIN, Arg.count(((System.currentTimeMillis() - modifiedMs) / 60_000L).toInt()))
+                                    else SafeLine.of(RescueLines.SAF_AGE_UNKNOWN),
+                                ),
+                            ),
+                        )
+                        return CopyResult.AlreadyPresent(existing.uri)
+                    }
+                    RescueLog.drive(context, SafeLine.of(RescueLines.SAF_ZERO_OVER_DAY, Arg.recording(displayName)))
+                    replacingEmpty = existing
+                }
                 ExistingCopyVerdict.PARTIAL -> {
-                    AppLogger.w(TAG, "Replacing a truncated '$displayName' ($existingSize of $sourceSize bytes)")
+                    AppLogger.w(TAG, "Replacing a truncated ${CallEndLog.safeName(displayName)} ($existingSize of $sourceSize bytes)")
                     if (runCatching { existing.delete() }.getOrDefault(false).not()) {
-                        return CopyResult.Failed("the truncated '$displayName' could not be removed")
+                        return CopyResult.Failed("the truncated copy ${CallEndLog.safeName(displayName)} could not be removed")
                     }
                 }
             }
         }
 
-        // A leftover from an attempt that was killed mid-stream; it holds no value, only bytes.
-        runCatching { dir.findFile(CloudCopyPolicy.stagingNameFor(displayName))?.delete() }
-
-        val staged = dir.createFile(mimeType, CloudCopyPolicy.stagingNameFor(displayName))
-            ?: return CopyResult.Failed("staging document for '$displayName' could not be created")
-        // Renaming is how the copy is published. A provider that cannot rename (rare) gets the plain
-        // write instead — the size check above still heals a truncated result on the following attempt.
-        if (!supportsRename(context, staged.uri)) {
-            runCatching { staged.delete() }
-            AppLogger.i(TAG, "Destination provider cannot rename; writing '$displayName' directly")
-            return streamInto(context, srcUri, dir, displayName, mimeType)
+        // A whole staged copy left by a failed publish (after an empty document was replaced) is published as it is.
+        if (existing == null) {
+            val leftover = if (known != null) known.stagingUri?.let { DocumentFile.fromSingleUri(context, it) }
+            else runCatching { dir.findFile(CloudCopyPolicy.stagingNameFor(displayName)) }.getOrNull()
+            val leftoverSize = leftover?.let { runCatching { it.length() }.getOrDefault(-1L) } ?: -1L
+            if (leftover != null && EmptyDriveCopyPolicy.canPublishLeftover(leftoverSize, sourceSize, finalNameExists = false)) {
+                val renamed = runCatching { DocumentsContract.renameDocument(context.contentResolver, leftover.uri, displayName) }
+                if (renamed.isSuccess) {
+                    RescueLog.drive(context, SafeLine.of(RescueLines.SAF_STAGED_PUBLISHED, Arg.recording(displayName)))
+                    return CopyResult.Copied(renamed.getOrNull() ?: leftover.uri, leftoverSize)
+                }
+                RescueLog.drive(
+                    context,
+                    SafeLine.of(
+                        RescueLines.SAF_STAGED_FAILED_AGAIN, Arg.recording(displayName),
+                        renamed.exceptionOrNull()?.let { Arg.failure(it) } ?: Arg.line(SafeLine.of(RescueLines.SAF_WORD_NULL)),
+                    ),
+                )
+            }
         }
 
-        val bytes = streamBytes(context, srcUri, staged.uri)
-            ?: return CopyResult.Failed("streaming '$displayName' into the staging document failed")
+        // A leftover from an attempt that was killed mid-stream; it holds no value, only bytes.
+        if (known != null) {
+            known.stagingUri?.let { stale ->
+                timings.time("deleteStaging") { runCatching { DocumentFile.fromSingleUri(context, stale)?.delete() } }
+            }
+        } else {
+            timings.time("findStaging") {
+                runCatching { dir.findFile(CloudCopyPolicy.stagingNameFor(displayName))?.delete() }
+            }
+        }
+
+        val staged = timings.time("create") { dir.createFile(mimeType, CloudCopyPolicy.stagingNameFor(displayName)) }
+            ?: return CopyResult.Failed("staging document for ${CallEndLog.safeName(displayName)} could not be created")
+        // Renaming is how the copy is published. A provider that cannot rename (rare) gets the plain
+        // write instead — the size check above still heals a truncated result on the following attempt.
+        // Asked once per provider: the answer is the same for every document it serves.
+        if (!timings.time("renameCheck") { supportsRenameCached(context, staged.uri) }) {
+            runCatching { staged.delete() }
+            if (replacingEmpty != null) {
+                // Without rename the swap cannot be made safely; the empty document stays as it was.
+                RescueLog.drive(context, SafeLine.of(RescueLines.SAF_NO_RENAME, Arg.recording(displayName)))
+                return CopyResult.AlreadyPresent(replacingEmpty.uri)
+            }
+            AppLogger.i(TAG, "Destination provider cannot rename; writing ${CallEndLog.safeName(displayName)} directly")
+            return streamInto(context, srcUri, dir, displayName, mimeType, timings)
+        }
+
+        val bytes = streamBytes(context, srcUri, staged.uri, timings)
+            ?: return CopyResult.Failed("streaming ${CallEndLog.safeName(displayName)} into the staging document failed")
                 .also { runCatching { staged.delete() } }
 
-        val published = runCatching {
-            DocumentsContract.renameDocument(context.contentResolver, staged.uri, displayName)
+        if (replacingEmpty != null) {
+            val oldSizeNow = runCatching { replacingEmpty.length() }.getOrDefault(-1L)
+            when (EmptyDriveCopyPolicy.swapDecision(oldSizeNow, bytes, sourceSize)) {
+                EmptyDriveCopyPolicy.Swap.KEEP_EXISTING -> {
+                    runCatching { staged.delete() }
+                    RescueLog.drive(context, SafeLine.of(RescueLines.SAF_FILLED_MEANWHILE, Arg.recording(displayName), Arg.bytes(oldSizeNow)))
+                    return CopyResult.AlreadyPresent(replacingEmpty.uri)
+                }
+                EmptyDriveCopyPolicy.Swap.DISCARD_STAGED -> {
+                    runCatching { staged.delete() }
+                    return CopyResult.Failed("the new copy of ${CallEndLog.safeName(displayName)} was $bytes of $sourceSize bytes; the empty document was left in place")
+                }
+                EmptyDriveCopyPolicy.Swap.PUBLISH -> {
+                    // The new copy is whole, so what goes is an empty document.
+                    if (!runCatching { replacingEmpty.delete() }.getOrDefault(false)) {
+                        runCatching { staged.delete() }
+                        return CopyResult.Failed("the empty ${CallEndLog.safeName(displayName)} could not be removed to publish the new copy")
+                    }
+                    emptyRemoved = true
+                    RescueLog.drive(context, SafeLine.of(RescueLines.SAF_EMPTY_REMOVED, Arg.recording(displayName), Arg.bytes(bytes)))
+                }
+            }
+        }
+
+        val published = timings.time("rename") {
+            runCatching {
+                DocumentsContract.renameDocument(context.contentResolver, staged.uri, displayName)
+            }
         }.getOrElse { e ->
+            if (emptyRemoved) {
+                // The empty document is gone and this staged one is the only whole copy in Drive: it stays, and the next
+                // attempt publishes it (EmptyDriveCopyPolicy.canPublishLeftover) instead of uploading again.
+                RescueLog.drive(context, SafeLine.of(RescueLines.SAF_PUBLISH_FAILED, Arg.recording(displayName), Arg.failure(e)))
+                return CopyResult.Failed("publishing ${CallEndLog.safeName(displayName)} failed, the staged copy was kept: ${CallEndLog.failureClass(e)}")
+            }
             runCatching { staged.delete() }
-            return CopyResult.Failed("publishing '$displayName' failed: ${e.message}")
+            return CopyResult.Failed("publishing ${CallEndLog.safeName(displayName)} failed: ${CallEndLog.failureClass(e)}")
         }
         // renameDocument returns null when the document keeps its URI — the rename still happened.
         return CopyResult.Copied(published ?: staged.uri, bytes)
@@ -356,27 +503,280 @@ object SafHelper {
         srcUri: Uri,
         dir: DocumentFile,
         displayName: String,
-        mimeType: String
+        mimeType: String,
+        timings: CopyTimings,
     ): CopyResult {
-        val dest = dir.createFile(mimeType, displayName)
-            ?: return CopyResult.Failed("'$displayName' could not be created")
-        val bytes = streamBytes(context, srcUri, dest.uri)
-            ?: return CopyResult.Failed("streaming '$displayName' failed")
+        val dest = timings.time("create") { dir.createFile(mimeType, displayName) }
+            ?: return CopyResult.Failed("${CallEndLog.safeName(displayName)} could not be created")
+        val bytes = streamBytes(context, srcUri, dest.uri, timings)
+            ?: return CopyResult.Failed("streaming ${CallEndLog.safeName(displayName)} failed")
                 .also { runCatching { dest.delete() } }
         return CopyResult.Copied(dest.uri, bytes)
     }
 
     /** Streams [srcUri] into [destUri] write-only. Returns the byte count, or null if anything failed. */
-    private fun streamBytes(context: Context, srcUri: Uri, destUri: Uri): Long? = runCatching {
-        context.contentResolver.openInputStream(srcUri)?.use { input ->
-            context.contentResolver.openOutputStream(destUri, "w")?.use { output ->
-                input.copyTo(output)
+    private fun streamBytes(context: Context, srcUri: Uri, destUri: Uri, timings: CopyTimings): Long? = runCatching {
+        // Each step timed on its own: `close` is where a cloud provider takes the file for real, so the
+        // minutes a Drive copy can cost may hide there rather than in the byte copy.
+        val input = timings.time("openSource") { context.contentResolver.openInputStream(srcUri) }
+        input?.use {
+            val output = timings.time("openDest") { context.contentResolver.openOutputStream(destUri, "w") }
+            output?.let { out ->
+                val n = try {
+                    timings.time("copy") { input.copyTo(out) }
+                } catch (e: Throwable) {
+                    runCatching { out.close() }
+                    throw e
+                }
+                timings.time("close") { out.close() }
+                n
             }
         }
     }.getOrElse { e ->
-        AppLogger.w(TAG, "Copy stream failed: ${e.message}")
+        AppLogger.w(TAG, "Copy stream failed: ${e.javaClass.simpleName}")
         null
     }
+
+    /** Providers (by authority) already seen to support renaming; only a yes is remembered. */
+    private val renameSupported = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun supportsRenameCached(context: Context, uri: Uri): Boolean {
+        val authority = uri.authority ?: return supportsRename(context, uri)
+        if (authority in renameSupported) return true
+        return supportsRename(context, uri).also { if (it) renameSupported += authority }
+    }
+
+    /**
+     * What a caller that has already listed the destination folder knows about this one file: the
+     * document that carries its final name (and its length), and a leftover staging document. Lets
+     * [copyFileToFolder] skip its own folder searches.
+     */
+    class KnownDest(val existingUri: Uri?, val existingSize: Long, val stagingUri: Uri?)
+
+    /**
+     * Lists [folderUri] in ONE provider query: name, document id and length of every child.
+     *
+     * `DocumentFile.listFiles()` followed by `name` and `length()` on each child is one query per child
+     * per property — thousands of round trips on a big Drive folder, each one a chance for the provider to
+     * stall. Returns null when the folder cannot be read at all (an empty folder is an empty listing).
+     */
+    fun listChildren(context: Context, folderUri: Uri): DriveCopyProtocol.Listing? =
+        listChildrenWithReason(context, folderUri).first
+
+    /**
+     * [listChildren] that also says WHY it returned nothing: the exception's type and message, "the provider
+     * returned no cursor", or that the provider was still loading the folder.
+     *
+     * A cloud provider answers a folder it is still fetching with a partial cursor flagged
+     * [DocumentsContract.EXTRA_LOADING]. Taken as the folder's contents, every name missing from it looked absent
+     * and was uploaded again as a second document (review C29). While the flag is set this reads again on the
+     * provider's change notification on that cursor or every [CloudCopyPolicy.LIST_LOADING_POLL_MS], whichever
+     * comes first (a notification sent before the observer was registered, or a provider with no notification
+     * URI, then costs seconds, not the whole wait), within [loadingWaitMs]; a folder still loading after that is
+     * a failed listing with its reason, never a partial one.
+     */
+    fun listChildrenWithReason(
+        context: Context,
+        folderUri: Uri,
+        loadingWaitMs: Long = CloudCopyPolicy.LIST_LOADING_WAIT_MS,
+        /** The elapsed clock of the loading wait; a test passes a running one (Robolectric pauses SystemClock). */
+        now: () -> Long = SystemClock::elapsedRealtime,
+    ): Pair<DriveCopyProtocol.Listing?, String?> = runCatching {
+        val treeId = DocumentsContract.getTreeDocumentId(folderUri)
+        val docId = runCatching { DocumentsContract.getDocumentId(folderUri) }.getOrDefault(treeId)
+        // walk-filter: the Drive copier finds its own `x.cvpart.<ext>` leftovers in this listing (DriveCopyHandler:186), so it is NOT
+        // filtered here. Its other readers (RecordingSidecars, RecordingDeleter) look up exact sidecar names, which a hidden or staging
+        // name never is, so none of them can take one for a recording.
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folderUri, docId)
+        listUntilLoaded(loadingWaitMs, now) { readChildren(context, folderUri, children) }
+    }.getOrElse { e ->
+        AppLogger.w(TAG, "Could not list $folderUri: ${e.message}")
+        null to CallEndLog.failureClass(e)
+    }
+
+    /**
+     * One folder, in ONE provider query (G16 §3.2, #381): every child's name, URI, size, modified time and MIME type, from
+     * [listChildrenWithReason] (its loading wait included). Null when the folder could not be read: no cursor, a throw, or still
+     * loading after [loadingWaitMs]. Null is "unknown", never "empty"; an empty folder is an empty listing.
+     *
+     * A name for which [RecordingNames.isNeverARecording] is true (a dot-name, a publish's `.cvpart` staging name) is dropped HERE,
+     * so no walk built on this can take one for a recording (r3 N3).
+     */
+    fun listFolder(context: Context, folder: Uri, loadingWaitMs: Long = CloudCopyPolicy.LIST_LOADING_WAIT_MS): FolderListing? =
+        listFolderWithReason(context, folder, loadingWaitMs).first
+
+    /** [listFolder] with the reason when the folder could not be read (a caller that logs it always-on). */
+    fun listFolderWithReason(context: Context, folder: Uri, loadingWaitMs: Long = CloudCopyPolicy.LIST_LOADING_WAIT_MS): Pair<FolderListing?, String?> {
+        val (listing, why) = listChildrenWithReason(context, folder, loadingWaitMs)
+        if (listing == null) {
+            AppLogger.w(TAG, "A folder could not be listed: ${why ?: "no reason given"}")
+            return null to why
+        }
+        val entries = listing.names.indices.mapNotNull { i ->
+            val name = listing.names[i]
+            if (RecordingNames.isNeverARecording(name)) return@mapNotNull null
+            FolderListing.Entry(
+                name = name,
+                uri = listing.uris[i],
+                size = listing.sizes[i].takeIf { it >= 0L },
+                mtime = listing.lastModified.getOrNull(i)?.takeIf { it >= 0L },
+                mime = listing.mimes.getOrNull(i),
+            )
+        }
+        return FolderListing(entries) to null
+    }
+
+    /** What [listFolder] read: one [Entry] per child, in the provider's order. */
+    class FolderListing(val entries: List<Entry>) {
+        /** One child. [size] and [mtime] are null when the provider did not say; [mime] is null when it gave none. */
+        data class Entry(val name: String, val uri: Uri, val size: Long?, val mtime: Long?, val mime: String?)
+    }
+
+    /** How a listing's reason starts when the provider was still loading the folder at the end of the wait (G16 T3: no listing). */
+    const val STILL_LOADING = "the provider was still loading the folder"
+
+    /**
+     * One read of a folder's children: the rows, whether the provider says it is still loading them, a way to
+     * wait (up to a limit) for the provider's next change notification, and the cursor's close.
+     */
+    internal class ChildrenRead(
+        val listing: DriveCopyProtocol.Listing,
+        val loading: Boolean,
+        val awaitChange: (Long) -> Unit,
+        val close: () -> Unit,
+    )
+
+    /**
+     * Reads with [read] until the provider stops saying it is loading, waiting in between for its change
+     * notification or [pollMs], whichever comes first, for at most [waitMs] in all. Null with the reason when [read] gets no cursor or the folder is
+     * still loading at the end.
+     */
+    internal fun listUntilLoaded(
+        waitMs: Long,
+        now: () -> Long,
+        pollMs: Long = CloudCopyPolicy.LIST_LOADING_POLL_MS,
+        read: () -> ChildrenRead?,
+    ): Pair<DriveCopyProtocol.Listing?, String?> {
+        val deadline = now() + waitMs
+        var reads = 0
+        while (true) {
+            val r = read() ?: return null to "the provider returned no cursor for the folder's children"
+            reads++
+            try {
+                if (!r.loading) {
+                    if (reads > 1) AppLogger.i(TAG, "Folder listing complete after $reads reads (the provider was loading it)")
+                    return r.listing to null
+                }
+                val left = deadline - now()
+                if (left <= 0) {
+                    val why = "$STILL_LOADING after ${waitMs}ms ($reads reads, " +
+                        "${r.listing.names.size} entries so far); a partial listing is not used"
+                    AppLogger.w(TAG, why)
+                    return null to why
+                }
+                r.awaitChange(minOf(left, pollMs))
+            } finally {
+                r.close()
+            }
+        }
+    }
+
+    private fun readChildren(context: Context, folderUri: Uri, children: Uri): ChildrenRead? {
+        val c = context.contentResolver.query(
+            children,
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_SIZE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+            ),
+            null, null, null,
+        ) ?: return null
+        try {
+            val names = ArrayList<String>()
+            val uris = ArrayList<Uri>()
+            val sizes = ArrayList<Long>()
+            val modified = ArrayList<Long>()
+            val mimes = ArrayList<String?>()
+            // By name, not position: a provider (or a test cursor) may answer fewer columns than were asked for.
+            val modifiedAt = c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+            val mimeAt = c.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            while (c.moveToNext()) {
+                val name = c.getString(1) ?: continue
+                names += name
+                uris += DocumentsContract.buildDocumentUriUsingTree(folderUri, c.getString(0))
+                sizes += if (c.isNull(2)) -1L else c.getLong(2)
+                modified += if (modifiedAt < 0 || c.isNull(modifiedAt)) -1L else c.getLong(modifiedAt)
+                mimes += if (mimeAt < 0 || c.isNull(mimeAt)) null else c.getString(mimeAt)
+            }
+            val loading = isLoading(c)
+            // Registered before the wait, on the cursor itself: the provider notifies whatever URI it set on it.
+            val changed = CountDownLatch(1)
+            if (loading) {
+                c.registerContentObserver(object : ContentObserver(null) {
+                    override fun onChange(selfChange: Boolean) = changed.countDown()
+                })
+            }
+            return ChildrenRead(
+                DriveCopyProtocol.Listing(names, uris, sizes, modified, mimes), loading,
+                awaitChange = { left -> changed.await(left, TimeUnit.MILLISECONDS) },
+                close = { c.close() },
+            )
+        } catch (t: Throwable) {
+            c.close()
+            throw t
+        }
+    }
+
+    /** True when the provider flagged [c] as a partial answer it is still filling ([DocumentsContract.EXTRA_LOADING]). */
+    internal fun isLoading(c: Cursor): Boolean = c.extras?.getBoolean(DocumentsContract.EXTRA_LOADING, false) == true
+
+    /** Why a folder is not usable: one of four fixed sentences (as their words), or the failure the check itself threw. */
+    private sealed interface FolderProblem {
+        class Words(val word: DriveLines) : FolderProblem
+        class Failed(val failure: Throwable) : FolderProblem
+    }
+
+    private fun folderProblemOf(context: Context, folderUri: Uri?): FolderProblem? = runCatching<FolderProblem?> {
+        if (folderUri == null) return@runCatching FolderProblem.Words(DriveLines.FOLDER_PROBLEM_NONE)
+        val directory = DocumentFile.fromTreeUri(context, folderUri)
+            ?: return@runCatching FolderProblem.Words(DriveLines.FOLDER_PROBLEM_NO_DOCUMENT)
+        if (!directory.exists()) return@runCatching FolderProblem.Words(DriveLines.FOLDER_PROBLEM_MISSING)
+        if (!directory.canWrite()) return@runCatching FolderProblem.Words(DriveLines.FOLDER_PROBLEM_NOT_WRITABLE)
+        null
+    }.getOrElse { FolderProblem.Failed(it) }
+
+    /**
+     * Why [folderUri] is not a usable destination, or null when it is. The same test as [isFolderValid],
+     * split so the log says WHICH part failed (no document, does not exist, not writable) and any exception.
+     * The text form, for callers that show or compare it; an always-on line takes [folderProblemLine].
+     */
+    fun folderProblem(context: Context, folderUri: Uri?): String? = when (val p = folderProblemOf(context, folderUri)) {
+        null -> null
+        is FolderProblem.Words -> SafeLine.of(p.word).render()
+        is FolderProblem.Failed -> CallEndLog.failureClass(p.failure)
+    }
+
+    /**
+     * [folderProblem] as a typed line for the always-on log (BabApps #484 S2 r2 M1): the four sentences are our closed words and a
+     * failure is [Arg.failure] (class, errno or our frame), never text of ours put through a skeleton. Null when the folder is usable.
+     */
+    fun folderProblemLine(context: Context, folderUri: Uri?): SafeLine? = when (val p = folderProblemOf(context, folderUri)) {
+        null -> null
+        is FolderProblem.Words -> SafeLine.of(p.word)
+        is FolderProblem.Failed -> SafeLine.of(RescueLines.WAITING_WHY_PROBLEM, Arg.failure(p.failure))
+    }
+
+    /**
+     * The byte length the provider reports for the document at [uri], or -1 when it will not say. Used to
+     * verify a Drive copy before the device copy is deleted: one query, no folder search.
+     */
+    fun documentSize(context: Context, uri: Uri): Long = runCatching {
+        context.contentResolver.query(
+            uri, arrayOf(DocumentsContract.Document.COLUMN_SIZE), null, null, null,
+        )?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L } ?: -1L
+    }.getOrDefault(-1L)
 
     /** True when the document at [uri] can be renamed — the mechanism the atomic publish relies on. */
     private fun supportsRename(context: Context, uri: Uri): Boolean = runCatching {

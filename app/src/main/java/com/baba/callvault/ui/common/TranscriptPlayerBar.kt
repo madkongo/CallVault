@@ -31,8 +31,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
+import com.baba.callvault.ui.screens.WaitsForCallLine
 import com.baba.callvault.ui.viewmodels.PlaybackControls
 
 /**
@@ -57,6 +59,8 @@ fun TranscriptPlayerBar(
     durationMs: Long,
     isPlaying: Boolean,
     isLoading: Boolean,
+    /** A call blocks playback: the line says why (BabApps #536). */
+    blockedByCall: Boolean = false,
     onPlay: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -140,11 +144,13 @@ fun TranscriptPlayerBar(
             // clocks do not mirror. Forcing LTR keeps "1:12 / 13:40" the right way round in Hebrew.
             Text(
                 text = "${TranscriptTimestamp.format(position)} / ${TranscriptTimestamp.format(durationMs)}",
-                style = MaterialTheme.typography.labelSmall,
+                // The direction is set on the text, not only said in the comment above (N2-146): without it Arabic and Hebrew put the total first.
+                style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterEnd)
             )
         }
+        WaitsForCallLine(blockedByCall)
     }
 }
 

@@ -8,7 +8,11 @@
 
 package com.baba.callvault.ui.screens
 
+import com.baba.callvault.system.ShareFile
 import com.baba.callvault.system.shareCallFiles
+import com.baba.callvault.data.share.ShareBudget
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.baba.callvault.data.share.SharePart
 import com.baba.callvault.data.share.ShareableCall
 import com.baba.callvault.data.share.CallSharePlan
@@ -22,9 +26,11 @@ import com.baba.callvault.R
 import com.baba.callvault.data.SpeakerNames
 import com.baba.callvault.data.transcripts.LibraryRowActions
 import com.baba.callvault.data.transcripts.LibraryText
+import com.baba.callvault.data.transcripts.CallFamily
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.data.transcripts.export.BulkTextShare
 import com.baba.callvault.data.transcripts.export.ExportLabels
+import com.baba.callvault.data.transcripts.export.ExportParts
 import com.baba.callvault.data.transcripts.export.TranscriptExport
 import com.baba.callvault.data.transcripts.export.TranscriptExportFile
 import com.baba.callvault.data.transcripts.export.TranscriptFormat
@@ -69,10 +75,14 @@ internal fun rememberLibrarySpeakerLabels(): LibrarySpeakerLabels = LibrarySpeak
  */
 private suspend fun speakerNamesFor(
     context: Context,
+    displayName: String,
     title: String,
     labels: LibrarySpeakerLabels,
+    /** One per share or save batch: at most one folder listing between all its calls (review G10-D r1). */
+    families: CallFamily.Resolver = CallFamily.Resolver(context),
 ): SpeakerNames = SpeakerNames(
-    map = SpeakerTurnsRepository.trustedMap(context),
+    // Per call family (#320): an app call's channels are never read through the carrier map.
+    map = SpeakerTurnsRepository.mapFor(context, displayName, families.of(displayName)),
     you = labels.you,
     contact = title,
     sideA = labels.sideA,
@@ -93,23 +103,27 @@ internal suspend fun saveLibraryRow(
     format: TranscriptFormat,
     speakers: LibrarySpeakerLabels,
     exportLabels: ExportLabels,
+    parts: ExportParts,
 ) {
     val document = LibraryText.exportDocument(
         context = context,
         displayName = displayName,
         title = title,
-        speakerNames = speakerNamesFor(context, title, speakers),
+        speakerNames = speakerNamesFor(context, displayName, title, speakers),
+        parts = parts,
     )
     if (document == null) {
         reportNothingToShare(context)
         return
     }
 
-    val file = TranscriptExportFile.write(
-        context = context,
-        fileName = TranscriptExport.fileName(format, displayName),
-        content = TranscriptExport.render(format, document, exportLabels),
-    )
+    val file = withContext(Dispatchers.IO) {
+        TranscriptExportFile.write(
+            context = context,
+            fileName = TranscriptExport.fileName(format, displayName),
+            content = TranscriptExport.render(format, document, exportLabels),
+        )
+    }
     // Reported rather than passed over, for the reason the reading view's export gives: the user
     // tapped a format and is waiting for a chooser, so silence reads as the tap not registering and
     // invites them to try again into the same full cache.
@@ -155,9 +169,10 @@ internal suspend fun shareCalls(
     speakers: LibrarySpeakerLabels,
     exportLabels: ExportLabels,
 ) {
+    val families = CallFamily.Resolver(context)
     suspend fun transcriptOf(call: ShareableCall): String? =
         if (SharePart.TRANSCRIPT in ticks && call.hasTranscript) {
-            LibraryText.transcriptText(context, call.displayName, speakerNamesFor(context, call.title, speakers))
+            LibraryText.transcriptText(context, call.displayName, speakerNamesFor(context, call.displayName, call.title, speakers, families))
         } else null
 
     suspend fun summaryOf(call: ShareableCall): String? =
@@ -181,31 +196,37 @@ internal suspend fun shareCalls(
             context.sharePlainText(title, text)
             return
         }
-        val file = TranscriptExportFile.write(context, "$title.${TranscriptFormat.TXT.extension}", text)
+        val file = withContext(Dispatchers.IO) { TranscriptExportFile.write(context, "$title.${TranscriptFormat.TXT.extension}", text) }
         if (file == null) reportExportFailed(context) else context.shareTranscriptFile(file, TranscriptFormat.TXT.mimeType)
         return
     }
 
     // Files: each call's audio, then its text files named after it, so they stay together in the chat or folder.
     val texts = mutableListOf<Pair<String, String>>()
-    val order = mutableListOf<Any>() // a Uri for audio, an index into texts for a text file
+    val order = mutableListOf<Any>() // a ShareFile for audio, an index into texts for a text file
     for (call in calls) {
-        call.audioUri?.let { order += it.toUri() }
+        call.audioUri?.let { order += ShareFile(it.toUri(), ShareBudget.typeOfName(call.displayName)) }
         transcriptOf(call)?.let { order += texts.size; texts += CallSharePlan.textFileName(call.displayName, words.transcriptFile) to it }
         summaryOf(call)?.let { order += texts.size; texts += CallSharePlan.textFileName(call.displayName, words.summaryFile) to it }
     }
-    val files = if (texts.isEmpty()) emptyList() else TranscriptExportFile.writeAll(context, texts)
-    if (files == null) {
+    // Written off the main thread (N2-106): a hundred calls' texts are a hundred files, and the tap is waiting on the chooser.
+    val shareFiles = withContext(Dispatchers.IO) {
+        val files = if (texts.isEmpty()) emptyList() else TranscriptExportFile.writeAll(context, texts) ?: return@withContext null
+        val authority = "${context.packageName}.fileprovider"
+        order.map {
+            if (it is Int) ShareFile(FileProvider.getUriForFile(context, authority, files[it]), ShareBudget.typeOfName(files[it].name))
+            else it as ShareFile
+        }
+    }
+    if (shareFiles == null) {
         reportExportFailed(context)
         return
     }
-    val authority = "${context.packageName}.fileprovider"
-    val uris = order.map { if (it is Int) FileProvider.getUriForFile(context, authority, files[it]) else it as android.net.Uri }
-    if (uris.isEmpty()) {
+    if (shareFiles.isEmpty()) {
         reportNothingToShare(context)
         return
     }
-    context.shareCallFiles(uris, title)
+    context.shareCallFiles(shareFiles, title)
 }
 
 /** The part a library page is about, which its Share starts with ticked. */

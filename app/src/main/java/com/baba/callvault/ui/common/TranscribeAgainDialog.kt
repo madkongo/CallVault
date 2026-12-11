@@ -61,8 +61,23 @@ fun TranscribeAgainDialog(
     onDismiss: () -> Unit,
     onConfirm: (language: String, service: TranscriptionService, deleteSummary: Boolean) -> Unit,
 ) {
-    var language by remember(languageSetting) { mutableStateOf(TranscriptionLabels.preselectedLanguageKey(languageSetting)) }
+    // The stored model id (G10 §7.3, #306): what decodes an on-device run. Read off the main thread (r2 G-L4); until it answers
+    // the list is the default model's, and the pick is checked again when it does.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val modelId by androidx.compose.runtime.produceState<String?>(null, context) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.baba.callvault.data.AppPreferences(context).getTranscriptionModelId()
+        }
+    }
     var service by remember(services) { mutableStateOf(services.first()) }
+    var language by remember(languageSetting, services) {
+        mutableStateOf(
+            TranscribeAgainLanguage.forService(TranscriptionLabels.preselectedLanguageKey(languageSetting), languageSetting, services.first(), modelId),
+        )
+    }
+    androidx.compose.runtime.LaunchedEffect(modelId) {
+        language = TranscribeAgainLanguage.forService(language, languageSetting, service, modelId)
+    }
     var deleteSummary by remember(hasSummary) { mutableStateOf(hasSummary) }
 
     AlertDialog(
@@ -78,10 +93,13 @@ fun TranscribeAgainDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(bottom = 12.dp),
                 )
+                // Keyed on the chosen engine: the list is what THAT engine can decode, not what the setting's engine can.
                 TranscriptionLanguagePicker(
                     label = stringResource(R.string.transcription_language_label),
                     selectedKey = language,
                     onSelected = { language = it },
+                    modelId = modelId,
+                    isCloud = service.isCloud,
                 )
                 if (services.size > 1) {
                     Text(
@@ -93,7 +111,11 @@ fun TranscribeAgainDialog(
                         services.forEach { option ->
                             FilterChip(
                                 selected = option == service,
-                                onClick = { service = option },
+                                onClick = {
+                                    service = option
+                                    // A pick the new engine cannot decode moves now, so the field and the confirm agree.
+                                    language = TranscribeAgainLanguage.forService(language, languageSetting, option, modelId)
+                                },
                                 label = { Text(serviceName(option)) },
                                 // Stated, not left to Material's default, which renders coral in this theme.
                                 colors = FilterChipDefaults.filterChipColors(
@@ -146,4 +168,24 @@ private fun serviceName(service: TranscriptionService): String = when (service) 
     TranscriptionService.ON_DEVICE -> stringResource(R.string.transcription_where_on_device)
     TranscriptionService.CUSTOM -> stringResource(R.string.transcription_where_custom)
     else -> service.preset?.displayName ?: service.key
+}
+
+/** The language the Transcribe-again picker holds for the chosen engine (G10 §7.3, #306). */
+internal object TranscribeAgainLanguage {
+    /**
+     * [current] (an encoded key) when [service] can decode it with [modelId]; else the [setting]'s language when that is
+     * offered; else Detect automatically. Offered is computed without keeping the current pick visible, so an undecodable
+     * pick is never kept just because it is selected.
+     */
+    fun forService(current: String, setting: String?, service: TranscriptionService, modelId: String?): String {
+        val offered = com.baba.callvault.transcription.model.TranscriptionModelOffer
+            .languagesOffered(TranscriptionLabels.LANGUAGE_OPTIONS, modelId, selectedLanguage = null, isCloud = service.isCloud)
+            .mapTo(HashSet()) { com.baba.callvault.transcription.TranscriptionLanguageChoice.encode(it) }
+        val settingKey = com.baba.callvault.transcription.TranscriptionLanguageChoice.encode(setting)
+        return when {
+            current in offered -> current
+            settingKey in offered -> settingKey
+            else -> TranscriptionLabels.AUTO_DETECT_KEY
+        }
+    }
 }

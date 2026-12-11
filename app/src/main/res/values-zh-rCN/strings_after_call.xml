@@ -13,4 +13,21 @@
     <string name="after_call_undo">撤消</string>
     <string name="after_call_popup_title">保留这段录音？</string>
     <string name="after_call_popup_call">通话</string>
+    <string name="after_call_auto_keep_after">如果你没有回答，会在这个问题首次显示后 %1$s 保留。</string>
+    <string name="after_call_auto_delete_after">如果你没有回答，会在这个问题首次显示后 %1$s 删除。</string>
+    <string name="after_call_not_backed_up">在你决定之前不会备份。</string>
+    <string name="after_call_waiting_keep_all">全部保留</string>
+    <string name="after_call_waiting_delete_all">全部删除</string>
+    <string name="after_call_waiting_later">稍后</string>
+    <string name="after_call_waiting_undo_all">全部撤消</string>
+    <string name="after_call_waiting_delete_all_message">它们会从本手机和 Drive 删除。</string>
+    <string name="after_call_waiting_deleted_row">录音已删除</string>
+    <string name="after_call_already_deleted_by_timeout">这段通话在时限到达时已被删除。</string>
+    <string name="after_call_undo_too_late">来不及撤消：这段通话正在删除中。</string>
+    <string name="waiting_answer_label">等待你的回答</string>
+    <string name="waiting_answer_label_not_backed_up">等待你的回答 · 在你决定之前不会备份</string>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">要删除 %1$d 段录音吗？</item>
+        <item quantity="other">要删除 %1$d 段录音吗？</item>
+    </plurals>
 </resources>

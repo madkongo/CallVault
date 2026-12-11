@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-B (rf/g08-b) strings, in a group-owned file: the optional-permission Home card and the repair form. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log">Arama kaydı izni kapalı, bu yüzden CallVault numaraları göremez ve cevapsız aramaları fark edemez.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log_rules">Arama kaydı izni kapalı, bu yüzden CallVault numaraları göremez ve cevapsız aramaları fark edemez. Numaraya göre kurallarınız uygulanmıyor, bu yüzden bu aramalar kaydediliyor.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts">Kişiler izni kapalı, bu yüzden aramalarda isim yerine numara görünür.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts_skip">Kişiler izni kapalı, bu yüzden aramalarda isim yerine numara görünür. Atlamayı seçtiğiniz kişiler kaydediliyor.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_allow">İzin ver</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_dont_ask">Bir daha sorma</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_title">Yeniden gerekli</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_line">CallVault bu izinlerle kuruldu ve bazıları şimdi kapalı. Kayıtlarınız korunuyor.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_done">Bitti</string>
+</resources>

@@ -1,0 +1,8 @@
+# G-8: an interpolated value in a command string passed to a shell entry point, not wrapped in ShellArg.quote().
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+integrations/adb/AdbSettingsWriter.kt 2 # key and value passed DebuggingSettingWrite.refusal() (an allow-list of the debugging settings and their values) just before; SHELL_SAME and SHELL_DONE are constants
+integrations/adb/ShizukuRestarter.kt 2 # starter is a path built from the installed Shizuku package's ApplicationInfo or `pm path` output and manager a package name from PackageManager (package names cannot hold shell characters); the starter is single-quoted by hand
+integrations/adb/UsbDefaultConfig.kt 1 # mode.svcArg is an enum constant of the USB mode, never user or app text
+integrations/scrcpy/ScrcpyLauncher.kt 2 # SERVER_MAIN_CLASS_NEEDLE and SERVER_MAIN_CLASS are constants; serverPath is ScrcpyConfig.getServerPath (our own files dir); args come from ScrcpyConfig.buildServerArgs (numbers and enum names)
+server/WirelessDebuggingApproval.kt 1 # an argument array handed to execute(), so no shell parses it; packageName comes from our own BatteryAllowListWrite
+system/updates/UpdateInstaller.kt 1 # size is a Long and pkg is context.packageName (our own); grant is built from pkg

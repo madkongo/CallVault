@@ -12,6 +12,7 @@ package com.baba.callvault.ui.screens
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -53,7 +54,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +77,6 @@ import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.integrations.adb.DeveloperOptions
 import com.baba.callvault.onboarding.OnboardingStatus
-import com.baba.callvault.server.ModeSwitchResult
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.server.ShizukuStatus
@@ -88,17 +87,17 @@ import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.ui.common.CvCard
 import com.baba.callvault.ui.common.CvHero
 import com.baba.callvault.ui.common.CvPrimaryButton
+import com.baba.callvault.ui.common.CvSecondaryButton
 import com.baba.callvault.ui.common.CvSectionHeader
 import com.baba.callvault.ui.common.CvStatusPill
 import com.baba.callvault.ui.common.CvTone
-import com.baba.callvault.ui.common.ModeSwitchDialog
+import com.baba.callvault.ui.common.ModeSwitchHost
 import com.baba.callvault.ui.common.OemGateNotice
 import com.baba.callvault.ui.theme.CallVaultTheme
 import com.baba.callvault.ui.theme.LocalCvBrand
 import com.baba.callvault.ui.viewmodels.PermissionsViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.compose.ui.platform.LocalResources
 
 /**
  * Stateful wrapper that connects [PermissionsViewModel] to [PermissionsContent].
@@ -118,18 +117,25 @@ fun PermissionsScreen(
     status: OnboardingStatus.Status,
     onPermissionGranted: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Leaves the repair form (back, or "Done"); null when the router itself put the user here, so there is nowhere to go back to. */
+    onLeaveRepair: (() -> Unit)? = null,
     viewModel: PermissionsViewModel = viewModel()
 ) {
 
     val activityContext = LocalContext.current
+    val resources = LocalResources.current
 
     // Permission launchers must live inside a composable - the system dialog can only be
     // triggered from a composable context.  We pass these into the ViewModel as lambdas so
     // the ViewModel never needs to import Compose or hold a UI reference.
+    // The permission the last request asked for, so a denial can be told from a block (T10).
+    var requestedPermission by remember { mutableStateOf<String?>(null) }
+    val repair = PermissionsRepairRows.isRepair(status)
     val permissionRequestLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { result ->
         // false = permission denied or permanently blocked by the OS.
-        // In the blocked case we open App Info so the user can grant it manually.
-        if (!result) {
+        // In the blocked case we open App Info so the user can grant it manually. On the repair form a FIRST denial stays on the screen
+        // (Android will still show the prompt once more); App info opens only when it is blocked for good, or when that cannot be read (N2-132, T10).
+        if (PermissionDenialPolicy.opensAppInfoAfterResult(result, repair) { rationaleFor(activityContext, requestedPermission) }) {
             activityContext.openAppSettings()
         }
         onPermissionGranted()
@@ -138,7 +144,7 @@ fun PermissionsScreen(
         if (uri != null && SafHelper.isCloudFolder(uri)) {
             // Reject a cloud folder (Google Drive, …) as the capture destination — it breaks live
             // recording. Don't advance onboarding, so the user picks on-device storage instead.
-            Toast.makeText(activityContext, activityContext.getString(R.string.folder_cloud_rejected), Toast.LENGTH_LONG).show()
+            Toast.makeText(activityContext, resources.getString(R.string.folder_cloud_rejected), Toast.LENGTH_LONG).show()
             return@rememberLauncherForActivityResult
         }
         if (uri != null) {
@@ -149,24 +155,23 @@ fun PermissionsScreen(
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             )
             AppPreferences(activityContext).setRecordingFolderUri(uri)
+            // Calls kept while the folder was not usable are saved into it (review N5).
+            com.baba.callvault.system.storage.FolderProtection.onFolderChosen(activityContext)
+            AppPreferences(activityContext).setNomediaCreatedByUs(false)
+            com.baba.callvault.system.storage.HideRecordings.applyAsync(activityContext)
         }
         onPermissionGranted()
     }
     // Battery-optimization exemption opens a system screen; using StartActivityForResult brings the
     // user back to CallVault when they're done so the UI refreshes (vs. a fire-and-forget startActivity).
+    val batteryScope = androidx.compose.runtime.rememberCoroutineScope()
     val batteryExemptionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        // The Doze modal grants the standard battery-optimization exemption (what `batteryExempted`
-        // detects). On OEMs like OxygenOS that is NOT enough — the per-app battery mode stays
-        // "Intelligent/Smart", which still throttles the background daemon — and no public API can set
-        // it to "Allow background activity / Unrestricted". So guide the user to App Info (where OnePlus
-        // exposes that mode) with a one-time hint. Best-effort; harmless if the OEM lacks the setting.
-        //
-        // Open App Info FIRST, THEN refresh the onboarding state: this way the step advancing happens
-        // hidden BEHIND the App Info page, so the user lands on App Info (not on a wizard step that
-        // visibly jumped ahead before the settings page appeared).
-        runCatching {
-            Toast.makeText(activityContext, R.string.permission_battery_oem_hint, Toast.LENGTH_LONG).show()
-            activityContext.openAppSettings()
+        // The Doze modal grants the standard battery-optimization exemption (what `batteryExempted` detects). The maker's own
+        // steps (OnePlus "Allow background activity" and its kin) are no longer a Toast and a jump to App info here (G08-C, #365):
+        // they live in a permanent Settings row and, where a probe finds the maker's screen, a Home tip.
+        // The user's own answer, remembered so the recorder never overrides a decline (BabApps #421). Off Main: it commits.
+        batteryScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.baba.callvault.system.battery.BatteryAllowList.noteSetupResult(activityContext)
         }
         onPermissionGranted()
     }
@@ -180,7 +185,7 @@ fun PermissionsScreen(
             viewModel.onGrantAccess(
                 status = status,
                 onPermissionGranted = onPermissionGranted,
-                requestRuntimePermission = { permission -> permissionRequestLauncher.launch(permission) },
+                requestRuntimePermission = { permission -> requestedPermission = permission; permissionRequestLauncher.launch(permission) },
                 launchFolderPicker = { folderPickerLauncher.launch(null) },
                 onRequestBatteryExemption = {
                     batteryExemptionLauncher.launch(
@@ -192,7 +197,22 @@ fun PermissionsScreen(
         },
         modifier = modifier,
         onStatusChanged = onPermissionGranted,
+        onDone = onLeaveRepair,
     )
+    // Back leaves the repair form, to Home (N2-132).
+    if (onLeaveRepair != null) BackHandler { onLeaveRepair() }
+}
+
+/** `shouldShowRequestPermissionRationale` after an answer; null when it cannot be read (no Activity, a throw): the caller then opens App info. */
+private fun rationaleFor(context: android.content.Context, permission: String?): Boolean? {
+    if (permission == null) return null
+    val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+        .filterIsInstance<android.app.Activity>().firstOrNull() ?: return null
+    return try {
+        androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
+    } catch (e: RuntimeException) {
+        null
+    }
 }
 
 /**
@@ -219,8 +239,17 @@ fun PermissionsContent(
     onGrantAccessButtonClick: () -> Unit,
     modifier: Modifier = Modifier,
     onStatusChanged: () -> Unit = {},
+    /** After setup, "Done" leaves the repair form once nothing required is off; null where there is nothing to go back to. */
+    onDone: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    // After setup the form lists only what is off, each marked Required or Optional (N2-132, design W3-G08 §3.4).
+    val repair = PermissionsRepairRows.isRepair(status)
+    val repairRows = remember(status) { PermissionsRepairRows.rows(status) }
+    fun listed(item: RepairItem) = !repair || repairRows.any { it.item == item }
+    @Composable
+    fun optionalPill(item: RepairItem): String? =
+        if (repair && repairRows.any { it.item == item && !it.required }) stringResource(R.string.general_optional) else null
 
     // Developer Options + Wireless Debugging are device/global states (not part of OnboardingStatus).
     // Read both here so the ADB card AND the bottom CTA can react to them, and re-evaluate on every
@@ -233,7 +262,9 @@ fun PermissionsContent(
     // Re-read after any change to the backend choice; Shizuku's server can also stop on its own.
     var backendRefresh by remember { mutableIntStateOf(0) }
     val privilegedMode = remember(backendRefresh) { AppPreferences(context).getPrivilegedMode() }
-    val shizukuStatus = remember(backendRefresh) { RecorderBackend.shizukuStatus(context) }
+    // Off the main thread (BabApps #505); null while it is being read or when the server does not answer: the offer card waits.
+    val shizukuReading by com.baba.callvault.ui.common.rememberShizukuStatusReading(backendRefresh)
+    val shizukuStatus = (shizukuReading as? com.baba.callvault.server.ShizukuStatusReading.Known)?.status
 
     // The Shizuku fork is a question, and a question has to be answerable. Standalone is already the
     // mode for anyone who has not chosen otherwise, and RecorderBackend.switchTo returns early when the
@@ -246,17 +277,9 @@ fun PermissionsContent(
     // thread. Same shape as Settings' PrivilegedModeSubSection now: off the main thread, behind the
     // uninterruptible dialog, through completeSwitch, which is the one place that decides a switch is
     // actually finished (a live binder is not the finish line; VoIP arming lands after it).
-    var switching by remember { mutableStateOf<PrivilegedMode?>(null) }
-    var switchResult by remember { mutableStateOf<ModeSwitchResult?>(null) }
-    val scope = rememberCoroutineScope()
-
+    // Owned by the process (W3-G05 §2.1, N2-039), so a rotation keeps the dialog and cannot start an overlapping switch.
     fun startSwitch(target: PrivilegedMode) {
-        switching = target
-        switchResult = null
-        scope.launch {
-            switchResult = withContext(Dispatchers.IO) { RecorderBackend.completeSwitch(context, target) }
-            backendRefresh++
-        }
+        com.baba.callvault.server.ModeSwitchRunner.request(context, target)
     }
 
     OnShizukuPermissionAnswer { backendRefresh++ }
@@ -305,7 +328,8 @@ fun PermissionsContent(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    item {
+                    if (repair) item { PermissionsRepairHeader() }
+                    else item {
                         Text(
                             text = stringResource(R.string.permissions_ui_eyebrow).uppercase(),
                             style = MaterialTheme.typography.labelSmall,
@@ -329,19 +353,21 @@ fun PermissionsContent(
 
                     // Notifications FIRST: ADB pairing is driven entirely through a notification, so
                     // notifications must be granted before ADB pairing — the card order mirrors that.
-                    item {
+                    if (listed(RepairItem.NOTIFICATIONS)) item {
                         PermissionRow(
                             icon = Icons.Default.Notifications,
                             label = stringResource(R.string.permission_notifications_label),
                             explanation = stringResource(R.string.permission_notifications_description),
-                            granted = status.notificationsGranted
+                            granted = status.notificationsGranted,
+                            pillText = optionalPill(RepairItem.NOTIFICATIONS),
+                            pillTone = if (optionalPill(RepairItem.NOTIFICATIONS) != null) CvTone.Neutral else null,
                         )
                     }
 
                     // Offered ONLY to someone who already runs Shizuku. For everyone else this card does
                     // not exist and setup is exactly what it always was — CallVault must never read as an
                     // instruction to install a second app.
-                    if (shizukuStatus != ShizukuStatus.NOT_INSTALLED && !shizukuOfferDeclined) {
+                    if (shizukuStatus != null && shizukuStatus != ShizukuStatus.NOT_INSTALLED && !shizukuOfferDeclined && listed(RepairItem.TRANSPORT)) {
                         item {
                             ShizukuOfferCard(
                                 status = shizukuStatus,
@@ -366,7 +392,7 @@ fun PermissionsContent(
                     // description + hint + Developer Options status/shortcut) so the long content reads well.
                     // Skipped entirely in Shizuku mode: there is nothing to pair, and a card demanding
                     // pairing would be asking for setup the user has just been told they can skip.
-                    if (privilegedMode != PrivilegedMode.SHIZUKU) {
+                    if (privilegedMode != PrivilegedMode.SHIZUKU && listed(RepairItem.TRANSPORT)) {
                         item {
                             AdbPermissionCard(
                                 adbConnected = status.adbConnected,
@@ -380,43 +406,51 @@ fun PermissionsContent(
                     // Remaining runtime permissions, in the original fixed order. Built inside an item so
                     // each stringResource call runs in composable context.
                     // Recording-folder selection moved out of onboarding into the in-app settings wizard.
-                    item {
+                    if (listed(RepairItem.CONTACTS)) item {
                         PermissionRow(
                             icon = Icons.Default.RecentActors,
                             label = stringResource(R.string.permission_contacts_label),
                             explanation = stringResource(R.string.permission_contacts_description),
-                            granted = status.contactsGranted
+                            granted = status.contactsGranted,
+                            pillText = optionalPill(RepairItem.CONTACTS),
+                            pillTone = if (optionalPill(RepairItem.CONTACTS) != null) CvTone.Neutral else null,
                         )
                     }
-                    item {
+                    if (listed(RepairItem.PHONE)) item {
                         PermissionRow(
                             icon = Icons.Default.Phone,
                             label = stringResource(R.string.permission_phone_state_label),
                             explanation = stringResource(R.string.permission_phone_state_description),
-                            granted = status.phoneStateGranted
+                            granted = status.phoneStateGranted,
+                            pillText = optionalPill(RepairItem.PHONE),
+                            pillTone = if (optionalPill(RepairItem.PHONE) != null) CvTone.Neutral else null,
                         )
                     }
-                    item {
+                    if (listed(RepairItem.CALL_LOG)) item {
                         PermissionRow(
                             icon = Icons.Default.History,
                             label = stringResource(R.string.permission_call_log_label),
                             explanation = stringResource(R.string.permission_call_log_description),
-                            granted = status.callLogGranted
+                            granted = status.callLogGranted,
+                            pillText = optionalPill(RepairItem.CALL_LOG),
+                            pillTone = if (optionalPill(RepairItem.CALL_LOG) != null) CvTone.Neutral else null,
                         )
                     }
-                    item {
+                    if (listed(RepairItem.BATTERY)) item {
                         PermissionRow(
                             icon = Icons.Default.BatteryStd,
                             label = stringResource(R.string.permission_battery_label),
                             explanation = stringResource(R.string.permission_battery_description),
-                            granted = status.batteryExempted
+                            granted = status.batteryExempted,
+                            pillText = optionalPill(RepairItem.BATTERY),
+                            pillTone = if (optionalPill(RepairItem.BATTERY) != null) CvTone.Neutral else null,
                         )
                     }
                     // Recommended, not required: with USB debugging on, CallVault can switch Wireless
                     // debugging off — `adbd` needs one of the two, and this is the one that opens no
                     // network port. Shown as "Recommended" rather than "Required" so nobody is misled
                     // into thinking recording depends on it.
-                    item {
+                    if (!repair) item {
                         // Tri-state, and this card is OUTSIDE the Shizuku mode gate, so it is one of only two
                         // places the redaction reaches a Shizuku user. A phone that will not say is shown as
                         // granted rather than as a standing "Recommended" nag: on a redacting build the nag
@@ -435,7 +469,7 @@ fun PermissionsContent(
                     // Optional, and only for the keep-or-delete pop-up (maintainer, 2026-11-07): offered here so a
                     // new user meets every permission CallVault can ask for in one place, and can decide. Tapping
                     // explains it first, then opens Android's page; the pill follows the real state on return.
-                    item {
+                    if (!repair) item {
                         val popUp = rememberPopUpPermissionRequest()
                         PermissionRow(
                             icon = Icons.Default.PictureInPicture,
@@ -450,7 +484,7 @@ fun PermissionsContent(
                     // The same choice as in Settings: may CallVault switch Wireless debugging back on after the
                     // user turned it off? Asked here too, because it decides how the app treats a switch the
                     // user is about to be told to flip.
-                    item {
+                    if (!repair) item {
                         CvCard(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
                             WirelessDebuggingEnforceToggle()
                         }
@@ -494,32 +528,31 @@ fun PermissionsContent(
                         .padding(horizontal = 24.dp)
                         .padding(top = 8.dp, bottom = 16.dp)
                 ) {
+                    // After setup the big button reads Done (and leaves) only when nothing at all is listed; with an optional item off it still asks for it
+                    // (the amber card's Allow lands here). A second Done lets the user leave while only optional items remain (N2-132).
+                    val repairDone = repair && onDone != null && PermissionsRepairRows.primaryIsDone(status)
                     CvPrimaryButton(
-                        text = adbStepLabel ?: when {
+                        text = if (repairDone) stringResource(R.string.permissions_repair_done) else adbStepLabel ?: when {
                             status.isComplete()  -> stringResource(R.string.general_continue)
                             !status.adbConnected -> stringResource(R.string.permission_adb_setup)
                             else                 -> stringResource(R.string.permissions_grant_access)
                         },
-                        onClick = adbStepAction ?: onGrantAccessButtonClick
+                        onClick = if (repairDone) onDone!! else adbStepAction ?: onGrantAccessButtonClick
                     )
+                    if (repair && onDone != null && PermissionsRepairRows.showsLeaveButton(status)) {
+                        Spacer(Modifier.height(8.dp))
+                        CvSecondaryButton(text = stringResource(R.string.permissions_repair_done), onClick = onDone)
+                    }
                 }
 
                 // Owns its own window, so it sits at the end of the layout without taking part in it.
-                switching?.let { target ->
-                    ModeSwitchDialog(
-                        target = target,
-                        result = switchResult,
-                        onDismiss = {
-                            switching = null
-                            switchResult = null
-                            backendRefresh++
-                            // [status] is the router's snapshot and is only re-read on a grant or a resume.
-                            // A switch to Shizuku settles the ADB step, so without this the bottom button
-                            // kept saying "Pair" (and opening Developer options) until the user left.
-                            onStatusChanged()
-                        },
-                    )
-                }
+                ModeSwitchHost(onSettled = {
+                    backendRefresh++
+                    // [status] is the router's snapshot and is only re-read on a grant or a resume.
+                    // A switch to Shizuku settles the ADB step, so without this the bottom button
+                    // kept saying "Pair" (and opening Developer options) until the user left.
+                    onStatusChanged()
+                })
             }
         }
     }
@@ -738,7 +771,6 @@ private fun PermissionsScreenPreview() {
                 phoneStateGranted        = false,
                 callLogGranted           = false,
                 batteryExempted          = false,
-                storageSelected          = false,
                 adbConnected             = false,
                 wizardCompleted          = false
             ),

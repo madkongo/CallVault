@@ -21,6 +21,7 @@ import com.baba.callvault.data.SyncScheduleMode
 import com.baba.callvault.ui.common.SyncScheduleLabels
 import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.integrations.adb.KeepPaired
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
 import com.baba.callvault.summary.SummaryModel
 import com.baba.callvault.transcription.model.ModelRepository
@@ -71,10 +72,15 @@ internal fun groupSummaryText(
         )
     }
     SettingsGroup.CONNECTION -> connectionSummaryText(preferences, updateTrigger, expanded)
-    SettingsGroup.MODEL_AND_LANGUAGE -> {
+    SettingsGroup.TRANSCRIPTION_AND_SUMMARIES -> {
+        val context = LocalContext.current
         val modelId = remember(updateTrigger) { preferences.getTranscriptionModelId() }
         val model = TranscriptionModel.fromId(modelId) ?: TranscriptionModel.DEFAULT
         val service = remember(updateTrigger) { preferences.getTranscriptionService() }
+        val mode = remember(updateTrigger) { preferences.getTranscriptionMode() }
+        val installed = remember(updateTrigger, expanded) {
+            ModelRepository.isInstalled(context, SummaryModel.DEFAULT)
+        }
         joinSummary(
             listOf(
                 // A cloud service (#48) names itself; on this phone, the model does.
@@ -84,22 +90,8 @@ internal fun groupSummaryText(
                     else -> service.preset?.displayName.orEmpty()
                 },
                 sharedLanguageLabel(preferences, updateTrigger),
-            )
-        )
-    }
-    SettingsGroup.WHEN_TO_TRANSCRIBE -> {
-        val mode = remember(updateTrigger) { preferences.getTranscriptionMode() }
-        stringResource(TranscriptionLabels.titleOf(mode))
-    }
-    SettingsGroup.SUMMARIES -> {
-        val context = LocalContext.current
-        val installed = remember(updateTrigger, expanded) {
-            ModelRepository.isInstalled(context, SummaryModel.DEFAULT)
-        }
-        joinSummary(
-            listOf(
+                stringResource(TranscriptionLabels.titleOf(mode)),
                 stringResource(if (installed) R.string.summary_model_installed else R.string.settings_summary_not_downloaded),
-                sharedLanguageLabel(preferences, updateTrigger),
             )
         )
     }
@@ -197,7 +189,7 @@ private fun callsToSkipSummaryText(preferences: AppPreferences, updateTrigger: I
                 preferences.getIgnoreContactsModeIncoming() != AppPreferences.IgnoreContactsMode.NONE,
                 preferences.getIgnoreContactsModeOutgoing() != AppPreferences.IgnoreContactsMode.NONE,
                 ignoreAnonymous,
-                ignoreAnonymous && preferences.isIgnoreCrossCountryIncomingEnabled(),
+                preferences.isIgnoreCrossCountryIncomingEnabled(),
                 preferences.isIgnoreCrossCountryOutgoingEnabled(),
                 preferences.isVoipRecordingEnabled() && preferences.isVoipApplyIgnoredContactsEnabled(),
                 preferences.getMinDurationSeconds() > 0,
@@ -219,15 +211,23 @@ private fun connectionSummaryText(preferences: AppPreferences, updateTrigger: In
     val handoffSupported = capabilityAvailable(ModeCapability.RESILIENT_RECORDING)
     val offlineSupported = capabilityAvailable(ModeCapability.OFFLINE_RECORDING)
     val wdControlSupported = capabilityAvailable(ModeCapability.WIRELESS_DEBUGGING_CONTROL)
-    val count = remember(updateTrigger, expanded, usesEmbeddedAdb, handoffSupported, offlineSupported, wdControlSupported) {
+    val wifiApprovalSupported = capabilityAvailable(ModeCapability.WIFI_NETWORK_APPROVAL)
+    val count = remember(
+        updateTrigger, expanded, usesEmbeddedAdb, handoffSupported, offlineSupported, wdControlSupported, wifiApprovalSupported,
+    ) {
         countSummary(
             listOf(
                 SwitchSummaryInput(preferences.isHandoffPersistEnabled(), handoffSupported),
                 SwitchSummaryInput(preferences.isOfflineRecordingEnabled(), offlineSupported),
                 SwitchSummaryInput(AdbShell.isUsbDebuggingEnabled(context), usesEmbeddedAdb),
                 SwitchSummaryInput(preferences.isWirelessDebuggingEnforced(), usesEmbeddedAdb),
-                SwitchSummaryInput(preferences.isWifiNetworkAutoApproveEnabled(), wdControlSupported),
+                SwitchSummaryInput(preferences.isWifiNetworkAutoApproveEnabled(), wifiApprovalSupported),
                 SwitchSummaryInput(preferences.isWirelessDebuggingNeverTurnOff(), wdControlSupported),
+                keepPairedSummaryInput(
+                    isOn = KeepPaired.isOn(KeepPaired.systemLimit(context)),
+                    usesEmbeddedAdb = usesEmbeddedAdb,
+                    isSetByCallVault = KeepPaired.canRestore(KeepPaired.memory(context)),
+                ),
             )
         )
     }
@@ -244,11 +244,6 @@ private fun connectionSummaryText(preferences: AppPreferences, updateTrigger: In
 internal fun groupExplanationText(group: SettingsGroup, preferences: AppPreferences, updateTrigger: Int): String? =
     when (group) {
         SettingsGroup.CLEANING_UP -> stringResource(R.string.retention_description)
-        SettingsGroup.WHEN_TO_TRANSCRIBE -> {
-            val mode = remember(updateTrigger) { preferences.getTranscriptionMode() }
-            stringResource(transcriptionModeNoteRes(mode))
-        }
-        SettingsGroup.SUMMARIES -> summaryModelExplanation()
         SettingsGroup.HELP_AND_ABOUT -> stringResource(R.string.settings_bugreport_share_hint)
         else -> null
     }

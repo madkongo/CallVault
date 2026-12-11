@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
+    <string name="wifi_call_not_recorded">Không thể ghi cuộc gọi Wi-Fi này: không nhận được âm thanh của bên nào. Chỉ phần đã thu được, nếu có, mới được lưu.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">Ghi âm cuộc gọi Wi-Fi cả hai phía</string>
+    <string name="settings_wifi_both_sides_description">Cho phép CallVault nghe được phía bên kia của cuộc gọi Wi-Fi. Không ghi âm gì ngoài các cuộc gọi bạn ghi. Khi tắt, cuộc gọi Wi-Fi thiếu phía bên kia sẽ chỉ được lưu phía của bạn.</string>
+    <string name="wifi_call_one_sided_setting_off">Cuộc gọi Wi-Fi này chỉ được lưu phía của bạn: phía bên kia không đến được, và “Ghi âm cuộc gọi Wi-Fi cả hai phía” đang tắt trong Cài đặt.</string>
+</resources>

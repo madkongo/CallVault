@@ -32,6 +32,8 @@ class BcrMetadataTest {
         speakerTurns: String? = "0:A;1200:+;3400:-",
         nearChannel: String? = "B",
         simSlot: Int? = null,
+        appVersionCode: Int? = null,
+        appVersionName: String? = null,
     ) = BcrMetadata.Input(
         timestampUnixMs = 1689817988931L,
         packageName = "com.android.phone",
@@ -49,7 +51,31 @@ class BcrMetadataTest {
         speakerTurns = speakerTurns,
         nearChannel = nearChannel,
         simSlot = simSlot,
+        appVersionCode = appVersionCode,
+        appVersionName = appVersionName,
     )
+
+    @Test
+    fun `the app version is written when given and an explicit null otherwise (N42)`() {
+        val given = JSONObject(BcrMetadata.build(input(appVersionCode = 20610, appVersionName = "2.5.1")))
+        assertEquals(20610, given.getInt("app_version_code"))
+        assertEquals("2.5.1", given.getString("app_version_name"))
+        val unknown = JSONObject(BcrMetadata.build(input()))
+        assertTrue(unknown.has("app_version_code") && unknown.isNull("app_version_code"))
+        assertTrue(unknown.has("app_version_name") && unknown.isNull("app_version_name"))
+    }
+
+    @Test
+    fun `the E164 number is written only for a number already in international form (N42)`() {
+        fun e164(number: String?) = JSONObject(BcrMetadata.build(input(phoneNumber = number)))
+            .getJSONArray("calls").getJSONObject(0).let { if (it.isNull("phone_number_e164")) null else it.getString("phone_number_e164") }
+        assertEquals("+11234567890", e164("+11234567890"))
+        assertEquals(null, e164("0501234567"))
+        assertEquals(null, e164("*123"))
+        assertEquals(null, e164(null))
+        assertTrue(JSONObject(BcrMetadata.build(input(phoneNumber = "0501234567")))
+            .getJSONArray("calls").getJSONObject(0).has("phone_number_e164"))
+    }
 
     @Test
     fun `the SIM slot is written when known and an explicit null otherwise`() {
@@ -145,7 +171,7 @@ class BcrMetadataTest {
         // turns and the near-side mapping the app already measured, under its own namespaced key.
         val callvault = JSONObject(BcrMetadata.build(input())).getJSONObject("callvault")
 
-        assertEquals(1, callvault.getInt("version"))
+        assertEquals(2, callvault.getInt("version"))
         assertEquals("0:A;1200:+;3400:-", callvault.getString("speaker_turns"))
         assertEquals("B", callvault.getString("near_channel"))
     }
@@ -167,7 +193,7 @@ class BcrMetadataTest {
 
         assertTrue("speaker_turns should be absent when there are none", !callvault.has("speaker_turns"))
         // The block still exists and still names its version.
-        assertEquals(1, callvault.getInt("version"))
+        assertEquals(2, callvault.getInt("version"))
     }
 
     @Test
@@ -192,5 +218,43 @@ class BcrMetadataTest {
         assertEquals(1689817988931L, json.getLong("timestamp_unix_ms"))
         assertTrue(json.getJSONObject("output").has("format"))
         assertTrue(json.getJSONObject("output").has("recording"))
+    }
+
+    // ---- G02-D2 round 2, H3: callvault.gaps[] ----
+
+    @Test
+    fun `a recording with takeover gaps lists each as start and length in ms under callvault`() {
+        val json = JSONObject(BcrMetadata.build(input().copy(gaps = listOf(com.baba.callvault.data.health.CapturedGap(61_500L, 2_400L), com.baba.callvault.data.health.CapturedGap(120_000L, 80L)))))
+        val gaps = json.getJSONObject("callvault").getJSONArray("gaps")
+        assertEquals(2, gaps.length())
+        assertEquals(61_500L, gaps.getJSONObject(0).getLong("start_ms"))
+        assertEquals(2_400L, gaps.getJSONObject(0).getLong("length_ms"))
+        assertEquals(120_000L, gaps.getJSONObject(1).getLong("start_ms"))
+        assertEquals(80L, gaps.getJSONObject(1).getLong("length_ms"))
+    }
+
+    @Test
+    fun `a recording without a gap has no gaps key at all - its presence says a hole`() {
+        val callvault = JSONObject(BcrMetadata.build(input())).getJSONObject("callvault")
+        assertTrue(!callvault.has("gaps"))
+    }
+
+    // ---- G02-D3 (#393): callvault.sources[] ----
+
+    @Test
+    fun `a call that changed source lists each span under callvault sources`() {
+        val spans = listOf(
+            com.baba.callvault.services.recording.callswitch.SourceSpan(0, 60_000, com.baba.callvault.services.recording.callswitch.SideSource.VC_CH0, com.baba.callvault.services.recording.callswitch.SideSource.VC_CH1, com.baba.callvault.services.recording.callswitch.NearBasis.MAP),
+            com.baba.callvault.services.recording.callswitch.SourceSpan(60_000, 90_000, com.baba.callvault.services.recording.callswitch.SideSource.VC_CH0, com.baba.callvault.services.recording.callswitch.SideSource.SINK, com.baba.callvault.services.recording.callswitch.NearBasis.MAP),
+        )
+        val arr = JSONObject(BcrMetadata.build(input().copy(sources = spans))).getJSONObject("callvault").getJSONArray("sources")
+        assertEquals(2, arr.length())
+        assertEquals("SINK", arr.getJSONObject(1).getString("far"))
+        assertEquals(60_000L, arr.getJSONObject(1).getLong("from_ms"))
+    }
+
+    @Test
+    fun `a call that never changed source has no sources key at all`() {
+        assertTrue(!JSONObject(BcrMetadata.build(input())).getJSONObject("callvault").has("sources"))
     }
 }

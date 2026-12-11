@@ -61,6 +61,14 @@ object ListPlayback {
     fun stopsOnLeavingList(listShowing: Boolean, openRecording: String?): Boolean =
         !listShowing && openRecording == null
 
+    /**
+     * The recording the app is on its way to, for [stopsOnLeavingList]: the open page, else a pending open, but a pending open
+     * counts only when it is the recording that is playing (the playback notice's tap). A pending open of another recording
+     * (the share target's Open) stops the playing one, as a tap on another card does (BabApps #536).
+     */
+    fun openTarget(playbackFor: String?, pendingOpen: String?, playingName: String?): String? =
+        playbackFor ?: pendingOpen?.takeIf { it == playingName }
+
     /** Opening one recording's page while another plays stops the other: nothing on screen would own it. */
     fun stopsOnOpening(isRowActive: Boolean): Boolean = !isRowActive
 }

@@ -49,6 +49,8 @@ class RewarmGate(
     // FIRST attempt — the daemon would then never warm until the throttle window happened to pass.
     private var hasAttempted = false
     private var lastAttemptAtMs = 0L
+    private var priorHasAttempted = false
+    private var priorLastAttemptAtMs = 0L
 
     /**
      * Claims the right to start a relaunch, returning false if the caller should stand down.
@@ -61,6 +63,8 @@ class RewarmGate(
     fun tryEnter(now: Long, force: Boolean): Boolean {
         if (inFlight && now - startedAtMs < stuckAfterMs) return false
         if (!force && hasAttempted && now - lastAttemptAtMs < throttleMs) return false
+        priorHasAttempted = hasAttempted
+        priorLastAttemptAtMs = lastAttemptAtMs
         inFlight = true
         startedAtMs = now
         hasAttempted = true
@@ -73,4 +77,20 @@ class RewarmGate(
     fun leave() {
         inFlight = false
     }
+
+    /**
+     * Gives back an attempt that never really began (Shizuku was not ready): the in-flight mark and the throttle clock go back as they were.
+     * [claimedAt] is the `now` this worker passed to [tryEnter]: when a later claim has superseded it (the stuck window passed), this old
+     * worker's give-back is not its claim any more and changes nothing.
+     */
+    @Synchronized
+    fun leaveUnused(claimedAt: Long) {
+        if (claimedAt != startedAtMs) return
+        inFlight = false
+        hasAttempted = priorHasAttempted
+        lastAttemptAtMs = priorLastAttemptAtMs
+    }
+
+    /** Runs one claimed attempt and always leaves the gate, even when [block] throws (an exception must not park recovery until the gate expires). */
+    fun <T> leavingAfter(block: () -> T): T = try { block() } finally { leave() }
 }

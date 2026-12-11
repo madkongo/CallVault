@@ -10,7 +10,7 @@ package com.baba.callvault.server
 
 /**
  * Names who asked for a recorder bring-up, from the stack of the call: the first frame that is not the bring-up
- * machinery itself, as `Class.method` (BabApps #95). Cheap, and only used when a bring-up is requested.
+ * machinery itself, as a [BringUpCaller] (BabApps #95, #484). Cheap, and only used when a bring-up is requested.
  */
 object RecorderCaller {
 
@@ -26,8 +26,8 @@ object RecorderCaller {
         "java.util.concurrent.",
     )
 
-    fun of(frames: Array<StackTraceElement>): String {
-        val frame = frames.firstOrNull { f -> PLUMBING.none { f.className.startsWith(it) } } ?: return "unknown"
-        return frame.className.substringAfterLast('.') + "." + frame.methodName
+    fun of(frames: Array<StackTraceElement>): BringUpCaller {
+        val frame = frames.firstOrNull { f -> PLUMBING.none { f.className.startsWith(it) } } ?: return BringUpCaller.UNKNOWN
+        return BringUpCaller.ofClass(frame.className)
     }
 }

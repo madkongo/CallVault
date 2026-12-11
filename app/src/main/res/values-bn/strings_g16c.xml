@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">এই ফোল্ডারের অন্যান্য অডিওরও ব্যাকআপ নিন</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">এখানে %d টি ফাইল CallVault রেকর্ড করেনি। এটিরও Drive-এ ব্যাকআপ নিতে চালু করুন।</item>
+        <item quantity="other">এখানে %d টি ফাইল CallVault রেকর্ড করেনি। সেগুলোরও Drive-এ ব্যাকআপ নিতে চালু করুন।</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">এখানে %d টি ফাইল CallVault রেকর্ড করেনি। এটি Drive-এ আপলোড করে এই ফোন থেকে সরাতে চালু করুন।</item>
+        <item quantity="other">এখানে %d টি ফাইল CallVault রেকর্ড করেনি। সেগুলো Drive-এ আপলোড করে এই ফোন থেকে সরাতে চালু করুন।</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">এই ফাইলগুলো Drive-এ আপলোড করা হবে, তারপর এই ফোন থেকে মুছে ফেলা হবে। চালিয়ে যাবেন?</string>
+    <string name="settings_other_audio_confirm_ok">আপলোড করে সরান</string>
+    <string name="settings_other_audio_needs_confirm">এই ফোন থেকে সরাতে নিশ্চিত করুন</string>
+    <string name="drive_marked_deleted_title">Drive থেকে মুছে ফেলা কল</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d টি কল Drive থেকে মুছে ফেলা হয়েছে, তাই CallVault এটি আর আপলোড করবে না। এটি এখনও এই ফোনে আছে। সেটিংস → সেভ ও সিঙ্ক → আবার আপলোড করুন।</item>
+        <item quantity="other">%d টি কল Drive থেকে মুছে ফেলা হয়েছে, তাই CallVault সেগুলো আর আপলোড করবে না। সেগুলো এখনও এই ফোনে আছে। সেটিংস → সেভ ও সিঙ্ক → আবার আপলোড করুন।</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">Drive থেকে মুছে ফেলা %d টি কল আর আপলোড হয় না।</item>
+        <item quantity="other">Drive থেকে মুছে ফেলা %d টি কল আর আপলোড হয় না।</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">আবার আপলোড করুন</string>
+    <string name="settings_drive_upload_again_scheduled">পরের নির্ধারিত ব্যাকআপে আপলোড হবে।</string>
+    <string name="settings_drive_wifi_only_label">শুধু আনমিটারড Wi-Fi-তে Drive-এ ব্যাকআপ নিন</string>
+    <string name="settings_drive_wifi_only_desc">আনমিটারড Wi-Fi-তে না আসা পর্যন্ত কলগুলো ফোনে অপেক্ষা করে। যে কপি চলছে সেটি শেষ হবে। ফোনের হটস্পট মোবাইল ডেটা হিসেবে গণ্য হতে পারে।</string>
+    <string name="drive_waiting_wifi_title">Wi-Fi-এর অপেক্ষায়</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Drive ব্যাকআপ আনমিটারড Wi-Fi-এর অপেক্ষায়: %d টি কল</item>
+        <item quantity="other">Drive ব্যাকআপ আনমিটারড Wi-Fi-এর অপেক্ষায়: %d টি কল</item>
+    </plurals>
+    <string name="drive_checking_copies">Drive-এর কপি যাচাই করা হচ্ছে</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">পুরোনো রেকর্ডিং ফোনে রাখা হয়েছে: Drive কপি নিশ্চিত করা যায়নি (%d)</item>
+        <item quantity="other">পুরোনো রেকর্ডিং ফোনে রাখা হয়েছে: Drive কপি নিশ্চিত করা যায়নি (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">আপনার পরিষ্কারের সেটিংস এগুলো এই ফোন থেকে সরাত। CallVault Google Drive-এ এগুলোর কপি যাচাই করেছে কিন্তু নিশ্চিত করতে পারেনি, তাই এগুলো এখানে থাকছে। পরে আবার যাচাই করবে; সেটিংস বদলানোর দরকার নেই।</string>
+</resources>

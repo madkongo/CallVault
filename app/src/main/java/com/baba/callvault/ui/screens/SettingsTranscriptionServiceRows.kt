@@ -8,6 +8,7 @@
 
 package com.baba.callvault.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,11 +43,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,8 +66,12 @@ import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.transcription.cloud.CloudEndpoint
+import com.baba.callvault.transcription.cloud.CloudKeySaver
 import com.baba.callvault.transcription.cloud.CloudKeyStore
 import com.baba.callvault.transcription.cloud.CloudTranscriptionClient
+import com.baba.callvault.system.net.CleartextConsent
+import com.baba.callvault.system.net.CustomServerNet
+import com.baba.callvault.transcription.HttpOkRequeue
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.ui.theme.LocalCvBrand
 import com.baba.callvault.ui.viewmodels.SettingsActions
@@ -86,6 +94,11 @@ internal fun TranscriptionServiceRows(preferences: AppPreferences, updateTrigger
     val service = remember(updateTrigger) { preferences.getTranscriptionService() }
     val mobileData = remember(updateTrigger) { preferences.getTranscriptionCloudMobileData() }
     var pendingConsent by remember { mutableStateOf<TranscriptionService?>(null) }
+
+    // The http OK notice's request (general r1 M1) is taken here once Settings shows these rows.
+    // The custom server's rows act on it (CloudServiceDetails); with another service chosen there is no question to open.
+    val httpOkWanted by HttpOkQuestion.wanted.collectAsStateWithLifecycle()
+    LaunchedEffect(httpOkWanted, service) { if (httpOkWanted && service != TranscriptionService.CUSTOM) HttpOkQuestion.take() }
 
     SettingsSubHeader(stringResource(R.string.transcription_where_title))
     Column(Modifier.selectableGroup()) {
@@ -191,7 +204,8 @@ private enum class TestState { RUNNING, WORKS, BAD_KEY, NO_TIMINGS, UNREACHABLE,
  * The open cloud row: (Custom: address and model,) the key, Test, and where to get a key.
  *
  * The key is saved as it is typed — a moment after the last keystroke, off the main thread, sealed by
- * the Keystore — so there is no Save button to forget. It is never logged.
+ * the Keystore — so there is no Save button to forget. Closing the page sooner saves it at once
+ * ([CloudKeySaver.flush]). It is never logged.
  */
 @Composable
 private fun CloudServiceDetails(service: TranscriptionService, preferences: AppPreferences) {
@@ -199,28 +213,109 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
     val scope = rememberCoroutineScope()
     val keyStore = remember(service) { CloudKeyStore(context) }
     var key by remember(service) { mutableStateOf<String?>(null) }
-    var savedKey by remember(service) { mutableStateOf<String?>(null) }
+    // Saves outside this page's lifetime, and flushes what is unsaved when the row leaves (review C27).
+    val keySaver = remember { CloudKeySaver.shared(context) }
+    DisposableEffect(service) { onDispose { keySaver.flush() } }
     var keyVisible by remember(service) { mutableStateOf(false) }
     var baseUrl by remember(service) { mutableStateOf(preferences.getTranscriptionCustomBaseUrl()) }
     var model by remember(service) { mutableStateOf(preferences.getTranscriptionCustomModel()) }
     var test by remember(service) { mutableStateOf<TestState?>(null) }
     val label = serviceLabel(service)
+    // W3-G13 §2.5/§17.6: an http address that needs the user's OK before anything is sent (the warning row), and the open
+    // question (the dialog), pinned to the host and network it was asked for.
+    var httpWaiting by rememberSaveable(service) { mutableStateOf<HttpConsentAsk?>(null) }
+    var httpAsk by rememberSaveable(service) { mutableStateOf<HttpConsentAsk?>(null) }
+
+    // The "waiting for your OK" notice was tapped (general r1 M3): ask at once, or, when this network already has the OK,
+    // queue the waiting recordings again at once. Read off the main thread (a bounded name lookup).
+    val httpOkWanted by HttpOkQuestion.wanted.collectAsStateWithLifecycle()
+    LaunchedEffect(service, httpOkWanted) {
+        if (!httpOkWanted || service != TranscriptionService.CUSTOM || !HttpOkQuestion.take()) return@LaunchedEffect
+        val status = withContext(Dispatchers.IO) { CustomServerNet.status(context, baseUrl) }
+        when (HttpOkQuestion.onTap(status)) {
+            HttpOkQuestion.OnTap.ASK -> httpAsk = HttpConsentAsk.of(status as CleartextConsent.Status.Ask, forTest = false)
+            HttpOkQuestion.OnTap.QUEUE_AGAIN -> withContext(Dispatchers.IO) { HttpOkRequeue.afterOk(context) }
+            HttpOkQuestion.OnTap.NOTHING -> {
+                AppLogger.i(TAG, "The http OK notice was tapped, but the address cannot be sent to")
+                HttpOkQuestion.reasonRes(status)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    // What the address needs, read off the main thread (a bounded name lookup) a moment after the last keystroke.
+    LaunchedEffect(service, baseUrl) {
+        if (service != TranscriptionService.CUSTOM || CloudEndpoint.validCustomBaseUrl(baseUrl) == null) {
+            httpWaiting = null
+            return@LaunchedEffect
+        }
+        delay(HTTP_STATUS_DEBOUNCE_MS)
+        val status = withContext(Dispatchers.IO) { CustomServerNet.status(context, baseUrl) }
+        httpWaiting = (status as? CleartextConsent.Status.Ask)?.let { HttpConsentAsk.of(it, forTest = false) }
+    }
+
+    /** Runs the Test, after the http question when the address needs one. [pinnedOrigin]: a one-off "Send anyway". */
+    fun startTest(endpoint: CloudEndpoint, typed: String, askFirst: Boolean, pinnedOrigin: String?) {
+        test = TestState.RUNNING
+        scope.launch {
+            if (askFirst && service == TranscriptionService.CUSTOM) {
+                val status = withContext(Dispatchers.IO) { CustomServerNet.status(context, endpoint.baseUrl) }
+                if (status is CleartextConsent.Status.Ask) {
+                    test = null
+                    httpAsk = HttpConsentAsk.of(status, forTest = true)
+                    return@launch
+                }
+            }
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching { keyStore.set(service, typed) }
+                // Never a crash from a button: anything unexpected reads as "refused".
+                runCatching { CloudTranscriptionClient.forEndpoint(context, endpoint, pinnedOrigin).test(endpoint, typed) }
+                    .onFailure { AppLogger.w(TAG, "Key test failed (${it.javaClass.simpleName})") }
+                    .getOrDefault(CloudTranscriptionClient.TestOutcome.REFUSED)
+            }
+            test = outcome.toTestState()
+        }
+    }
+
+    httpAsk?.let { ask ->
+        HttpConsentDialog(
+            ask = ask,
+            onSend = {
+                httpAsk = null
+                scope.launch {
+                    // The OK is kept only for a network that can be told apart; otherwise it covers this one Test.
+                    // A kept OK also queues again the recordings that waited for it (general r1 M1), once each.
+                    ask.networkKey?.let { key ->
+                        withContext(Dispatchers.IO) {
+                            preferences.grantCustomHttpConsent(ask.origin, key, ask.isPrivate)
+                            HttpOkRequeue.afterOk(context)
+                        }
+                    }
+                    // No key to keep it under (general r2 M1): one waiting recording is sent now, on a one-run token that
+                    // is never stored; a failure ends FAILED with its own cause and the notice says so.
+                    if (ask.networkKey == null && !ask.forTest) {
+                        withContext(Dispatchers.IO) { HttpOkRequeue.oneNow(context, ask.origin, ask.isPrivate) }
+                    }
+                    httpWaiting = null
+                    val endpoint = CloudEndpoint.resolve(service, baseUrl, model)
+                    if (ask.forTest && endpoint != null && CloudConsent.originIs(endpoint, ask.origin)) {
+                        startTest(endpoint, key.orEmpty(), askFirst = false, pinnedOrigin = ask.origin.takeIf { ask.networkKey == null })
+                    }
+                }
+            },
+            // Cancel sends nothing.
+            onCancel = {
+                httpAsk = null
+                if (ask.forTest) test = null
+            },
+        )
+    }
 
     // Read once, off the main thread: decrypting goes through the Keystore.
     LaunchedEffect(service) {
-        val stored = withContext(Dispatchers.IO) { keyStore.get(service).orEmpty() }
-        savedKey = stored
-        key = stored
-    }
-    LaunchedEffect(service, key) {
-        val typed = key ?: return@LaunchedEffect
-        if (typed == savedKey) return@LaunchedEffect
-        delay(KEY_SAVE_DELAY_MS)
-        withContext(Dispatchers.IO) {
-            runCatching { keyStore.set(service, typed) }
-                .onSuccess { savedKey = typed }
-                .onFailure { AppLogger.w(TAG, "Could not save the key (${it.javaClass.simpleName})") }
-        }
+        // Through the saver: a key the previous page (before a rotation) is still saving wins over the
+        // store, and a load that lands after typing began leaves the typing alone.
+        val stored = keySaver.load(service)
+        key = CloudKeySaver.fieldAfterLoad(current = key, loaded = stored)
     }
 
     Column(
@@ -247,6 +342,7 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
                 colors = fieldColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
+            httpWaiting?.let { HttpConsentWarning(it, onOpen = { httpAsk = it }) }
             OutlinedTextField(
                 value = model,
                 onValueChange = {
@@ -265,6 +361,7 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
         OutlinedTextField(
             value = key.orEmpty(),
             onValueChange = {
+                if (it != key) keySaver.typed(service, it)
                 key = it
                 test = null
             },
@@ -305,16 +402,7 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
                         else -> TestState.RUNNING
                     }
                     if (test != TestState.RUNNING || endpoint == null) return@Button
-                    scope.launch {
-                        val outcome = withContext(Dispatchers.IO) {
-                            runCatching { keyStore.set(service, typed) }
-                            // Never a crash from a button: anything unexpected reads as "refused".
-                            runCatching { CloudTranscriptionClient().test(endpoint, typed) }
-                                .onFailure { AppLogger.w(TAG, "Key test failed (${it.javaClass.simpleName})") }
-                                .getOrDefault(CloudTranscriptionClient.TestOutcome.REFUSED)
-                        }
-                        test = outcome.toTestState()
-                    }
+                    startTest(endpoint, typed, askFirst = true, pinnedOrigin = null)
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -425,5 +513,12 @@ private fun CloudConsentDialog(serviceName: String, onConfirm: () -> Unit, onDis
 
 private const val TAG = "CV:CloudSettings"
 
+/** How long after the last keystroke the http address is classified (a name lookup, bounded to 2 s). */
+private const val HTTP_STATUS_DEBOUNCE_MS = 600L
+
+/** The http question is answered only for the address it was asked about (checklist Q9). */
+private object CloudConsent {
+    fun originIs(endpoint: CloudEndpoint, origin: String): Boolean = CleartextConsent.originOf(endpoint.baseUrl) == origin
+}
+
 /** How long after the last keystroke the key is sealed and saved. */
-private const val KEY_SAVE_DELAY_MS = 400L

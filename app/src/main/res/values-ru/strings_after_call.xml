@@ -13,4 +13,23 @@
     <string name="after_call_undo">Отменить</string>
     <string name="after_call_popup_title">Сохранить эту запись?</string>
     <string name="after_call_popup_call">Звонок</string>
+    <string name="after_call_auto_keep_after">Если вы не ответите, запись будет сохранена через %1$s после первого показа этого вопроса.</string>
+    <string name="after_call_auto_delete_after">Если вы не ответите, запись будет удалена через %1$s после первого показа этого вопроса.</string>
+    <string name="after_call_not_backed_up">Резервной копии не будет, пока вы не решите.</string>
+    <string name="after_call_waiting_keep_all">Сохранить все</string>
+    <string name="after_call_waiting_delete_all">Удалить все</string>
+    <string name="after_call_waiting_later">Позже</string>
+    <string name="after_call_waiting_undo_all">Отменить все</string>
+    <string name="after_call_waiting_delete_all_message">Они удаляются с этого телефона и из Drive.</string>
+    <string name="after_call_waiting_deleted_row">Запись удалена</string>
+    <string name="after_call_already_deleted_by_timeout">Этот звонок уже был удалён, когда истекло его время.</string>
+    <string name="after_call_undo_too_late">Слишком поздно отменять: этот звонок удаляется.</string>
+    <string name="waiting_answer_label">Ждёт вашего ответа</string>
+    <string name="waiting_answer_label_not_backed_up">Ждёт вашего ответа · резервной копии не будет, пока вы не решите</string>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">Удалить %1$d запись?</item>
+        <item quantity="few">Удалить %1$d записи?</item>
+        <item quantity="many">Удалить %1$d записей?</item>
+        <item quantity="other">Удалить %1$d записи?</item>
+    </plurals>
 </resources>

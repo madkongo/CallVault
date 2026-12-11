@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">Scegli almeno due chiamate diverse da unire.</string>
+    <string name="merge_failed_missing">Una di queste chiamate non è più sul telefono né su Drive.</string>
+    <string name="merge_failed_drive">Non è stato possibile scaricare una chiamata da Drive. Controlla la connessione e riprova.</string>
+    <string name="merge_failed_no_folder">Non è impostata nessuna cartella delle registrazioni. Scegline una nelle Impostazioni.</string>
+    <string name="merge_failed_save">La chiamata unita non è stata salvata nella tua cartella, quindi non è cambiato nulla.</string>
+    <string name="merge_failed_format">Queste chiamate sono state registrate in formati diversi, quindi non si possono unire.</string>
+    <string name="merge_failed_channels">In una chiamata ogni lato aveva un canale proprio e nell’altra no, quindi non si possono unire.</string>
+    <string name="merge_failed_join">Non è stato possibile unire le chiamate, quindi non è cambiato nulla.</string>
+    <string name="merge_failed_unmerge">Non è stato possibile separare la registrazione, quindi non è cambiato nulla.</string>
+    <string name="merge_failed_unmerge_partial">Non è stato possibile separare la registrazione. La chiamata unita è conservata, ma nella tua cartella potrebbe restare una chiamata ripristinata in parte.</string>
+</resources>

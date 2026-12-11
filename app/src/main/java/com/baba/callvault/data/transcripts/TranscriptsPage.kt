@@ -28,9 +28,10 @@ object TranscriptsPage {
      * @param failed   The last attempt did not finish. Kept visible rather than dropped: the
      *                 scheduler deliberately never retries a FAILED row, so a transcription that
      *                 died is invisible for ever unless something says so.
-     * @param ready    Finished, and therefore readable. **This group alone is what the hub counts**,
-     *                 and it holds every DONE row without exception, so the card's number and the
-     *                 page's list are the same set rather than two that happen to agree.
+     * @param ready    Readable: every DONE row without exception, plus an open "Transcribe again"
+     *                 (QUEUED or RUNNING, its old words kept, G10 §7.2), which is also in [working].
+     *                 **Its DONE rows are what the hub counts** ([readyCount]), so the card's number
+     *                 and the page's header are the same set rather than two that happen to agree.
      */
     data class Groups(
         val working: List<TranscriptEntry>,
@@ -50,6 +51,12 @@ object TranscriptsPage {
          */
         val waiting: List<String> = emptyList(),
     ) {
+        /**
+         * The Ready header's number: DONE rows only, exactly [com.baba.callvault.data.transcripts.LibraryCounts.transcribed], the
+         * hub card's count. A redo row in [ready] is also in [working] and is not counted twice (G10-F r2, K-M1).
+         */
+        val readyCount: Int get() = ready.count { it.state == TranscriptState.DONE }
+
         /** Nothing at all to show — the page's empty state, not merely "nothing readable". */
         val isEmpty: Boolean
             get() = working.isEmpty() && failed.isEmpty() && ready.isEmpty() && waiting.isEmpty()
@@ -59,7 +66,8 @@ object TranscriptsPage {
          * that render a selection toggle — a working, failed or waiting row has no selectable line — so
          * select-all can never pick something the user could not pick by hand.
          */
-        fun selectableNames(): Set<String> = ready.mapTo(mutableSetOf()) { it.displayName }
+        fun selectableNames(): Set<String> =
+            ready.filter { it.state == TranscriptState.DONE }.mapTo(mutableSetOf()) { it.displayName }
 
         /**
          * The groups as the search line shows them: only the readable transcripts named in [names],
@@ -97,19 +105,27 @@ object TranscriptsPage {
      *   what is left is [Groups.waiting], which exists so that such a file is never in no list at
      *   all. Empty for a library that has never had one, which is every library until someone shares
      *   a voice note.
+     * @param redoNames the names with a "Transcribe again" open ([TranscribeAgainBackup], G10 §7.2): a QUEUED or RUNNING row
+     *   among them is in working AND in ready, because its old words are still there and readable. Null = the backup could
+     *   not be read: working only (unknown never shows a row as readable). Select-all never picks one (its words are being
+     *   replaced), see [Groups.selectableNames].
      */
     fun group(
         entries: List<TranscriptEntry>,
         transcribeOnly: List<String> = emptyList(),
+        redoNames: Set<String>? = emptySet(),
     ): Groups {
         val accounted = entries.mapTo(HashSet()) { it.displayName }
+        val redo = redoNames.orEmpty()
         return Groups(
-            working = entries.filter {
-                it.state == TranscriptState.QUEUED || it.state == TranscriptState.RUNNING
-            },
+            working = entries.filter { isWorking(it) },
             failed = entries.filter { it.state == TranscriptState.FAILED },
-            ready = entries.filter { it.state == TranscriptState.DONE },
+            ready = entries.filter { it.state == TranscriptState.DONE || (isWorking(it) && it.displayName in redo) },
             waiting = transcribeOnly.filterNot { it in accounted },
         )
     }
+
+    /** Queued or running: what the queue is about to produce, or is producing. */
+    fun isWorking(entry: TranscriptEntry): Boolean =
+        entry.state == TranscriptState.QUEUED || entry.state == TranscriptState.RUNNING
 }

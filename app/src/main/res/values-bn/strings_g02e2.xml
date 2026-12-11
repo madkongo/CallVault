@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">CallVault বন্ধ হওয়ার সময় এই রেকর্ডিংটি কেটে গেছে, তাই এটি খোলে না।</string>
+    <string name="repair_it_action">মেরামত করুন</string>
+    <string name="repair_it_queued">মেরামতের সারিতে রাখা হয়েছে। মেরামত করা কপি মূলটির পাশে সংরক্ষিত হয়; হোম দেখুন।</string>
+    <string name="original_row_unverified">%1$s শুধু অডিও থেকে মেরামত করে %2$s নামে সংরক্ষণ করা হয়েছে, এর তারা, ট্যাগ, নোট ও ট্রান্সক্রিপ্টসহ। দয়া করে শুনে দেখুন। আপনি মুছে না ফেলা পর্যন্ত মূলটি রাখা থাকে।</string>
+    <string name="original_row_partial">%1$s %2$s নামে মেরামত করা হয়েছে, কিন্তু এর কিছু অংশ পড়া যায়নি। আপনি মুছে না ফেলা পর্যন্ত মূলটি রাখা থাকে।</string>
+    <string name="original_row_confirmed">%1$s: মেরামত করা কপি %2$s ঠিক শোনাচ্ছে। চালানো যায় না এমন মূলটি এখনও ফোল্ডারে আছে।</string>
+    <string name="original_row_failed">%1$s মেরামত করা যায়নি। মূলটি যেমন আছে তেমনই রাখা হয়েছে।</string>
+    <string name="original_row_kept_both">%1$s মেরামত করা হয়েছে, কিন্তু মেরামত করা কপিতে আগে থেকেই নিজস্ব নোট ছিল, তাই তারা, ট্যাগ, নোট ও ট্রান্সক্রিপ্ট মূলটিতেই রয়ে গেছে। দুটি ফাইলই রাখা হয়েছে।</string>
+    <string name="original_action_delete">চালানো যায় না এমন মূলটি মুছুন</string>
+    <string name="original_delete_body">এটি শুধু চালানো যায় না এমন মূল ফাইলটি মুছে দেয়, এই ফোনে ও Drive-এ। মেরামত করা রেকর্ডিং তার তারা, ট্যাগ, নোট ও ট্রান্সক্রিপ্ট রাখে।</string>
+    <string name="original_sounds_right_body">মেরামত করা রেকর্ডিং থাকবে। এরপর আপনি চালানো যায় না এমন মূলটি মুছতে পারেন।</string>
+</resources>

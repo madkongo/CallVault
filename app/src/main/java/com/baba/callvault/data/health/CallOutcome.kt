@@ -8,61 +8,75 @@
 
 package com.baba.callvault.data.health
 
-/** What a finished call proved. */
+/**
+ * What a finished call proved. Only [com.baba.callvault.services.recording.verdict.CallVerdict.judge] makes one: nothing on
+ * any capture path writes an outcome by hand (BabApps #432).
+ */
 sealed interface CallOutcome {
+    /** The file was finished cleanly, its levels were measured, and the call is known to have connected (or sound was heard). */
     data object Verified : CallOutcome
-    data class Failed(val reason: FailureReason) : CallOutcome
-}
 
-object CallOutcomes {
+    data class Failed(val reason: FailureReason, val detail: String? = null) : CallOutcome
 
     /**
-     * Judges a finished call from what the recording path already knows.
-     *
-     * @param sizeBytes     bytes actually captured (the trusted count, not a cloud provider's length).
-     * @param daemonDied    true when the recorder was lost mid-call; it outranks the empty file it caused,
-     *                      because "the recorder stopped" is the actionable message.
-     * @param farPartyHeard true/false where observable, null where the capture path cannot tell — which
-     *                      must not be read as silence. Carrier capture passes null until the follow-on
-     *                      plan adds PCM peak detection.
+     * The call never connected (rang out, was rejected, a stub). Not a failure of the recorder and not a verification:
+     * no notice, and the health card changes only by having seen the call.
      */
-    fun of(sizeBytes: Long, daemonDied: Boolean, farPartyHeard: Boolean?): CallOutcome = when {
-        daemonDied -> CallOutcome.Failed(FailureReason.DAEMON_DIED)
-        sizeBytes <= 0L -> CallOutcome.Failed(FailureReason.EMPTY_FILE)
-        // Before "was the far party heard", because a file with no audio in it at all is a bigger
-        // problem than which side is on it — and "only your side was recorded" would send the user
-        // to entirely the wrong fix.
-        sizeBytes < MIN_PLAUSIBLE_BYTES -> CallOutcome.Failed(FailureReason.NO_AUDIO)
-        farPartyHeard == false -> CallOutcome.Failed(FailureReason.ONE_SIDED)
-        else -> CallOutcome.Verified
-    }
+    data object NotConnected : CallOutcome
 
     /**
-     * Below this, a file is a container header and not a recording.
-     *
-     * `sizeBytes > 0` was the entire test, and it let seven files of **exactly 98 bytes** through as
-     * successful recordings on the maintainer's phone in August 2026 — a bare header with no audio
-     * samples. Reporting success there is worse than reporting nothing: the user only finds out when
-     * they go looking for a call that mattered, and the research pass of 2026-08-27 found ~86 accounts
-     * of exactly that, including court evidence and medical calls.
-     *
-     * 1 KiB is chosen to sit *below* the smallest real recording rather than near the failures: one
-     * second at 8 kbps, the lowest bitrate CallVault offers, is about 1000 bytes of audio before the
-     * container is counted. A sub-second call could in principle land under it, but such a file holds
-     * nothing usable either, so the label is still honest.
-     *
-     * This catches a file with no samples. It does **not** catch a full-length file of silence — that
-     * needs a PCM peak check on the capture path, which is the same follow-on that would let carrier
-     * capture answer `farPartyHeard` instead of passing null.
+     * Nothing proves the call recorded well and nothing proves it did not (the file was not known to be finished, the levels
+     * were not measured, or the connection could not be read). Never Verified, never an alarm: the card keeps its last
+     * "verified" date, and the reason goes to the always-on log.
      */
-    private const val MIN_PLAUSIBLE_BYTES = 1_024L
+    data class Unverified(val reason: UnverifiedReason) : CallOutcome
 }
 
-/** Persists [outcome] and remembers that this call was observed at all. */
-fun SetupHealthStore.record(outcome: CallOutcome, atMillis: Long, label: String?, fingerprint: String) {
+/** Why a call is [CallOutcome.Unverified]. */
+enum class UnverifiedReason {
+    /** The recorder did not say the container was finished (an older recorder, or an unknown path). */
+    FINISH_UNKNOWN,
+
+    /** The container was still being written when the call ended. */
+    FINISH_UNFINALISED,
+
+    /** The capture measured no levels (scrcpy path, an older recorder, or a cut-off levels line). */
+    NOT_MEASURED,
+
+    /** Whether the call connected could not be read, and nothing was heard to show it did. */
+    CONNECTION_UNKNOWN,
+
+    /** The call ended in a long stretch of exact zeros and whether it was on hold could not be read. */
+    HOLD_UNKNOWN,
+
+    /** A takeover resumed the recording after a gap: part of the call is not in the file (G02-D2, #400, r2 H3). Recorded, never verified, never an alarm. */
+    GAP_RESUMED,
+
+    /** The level record was cut at its size cap, so the cut part was not measured (never read as silence or as sound). */
+    TRUNCATED,
+
+    /** The capture's read or encode thread died with an exception (BabApps #185, C38): the file holds only what came before, so it is never verified. */
+    CAPTURE_FAULT,
+}
+
+/**
+ * Persists [outcome] and remembers that this call was observed at all. Only a verified call or a failure changes the health
+ * card: [CallOutcome.NotConnected] and [CallOutcome.Unverified] leave it as it was, so an unknown call neither confirms the
+ * set-up nor raises an alarm.
+ */
+fun SetupHealthStore.record(outcome: CallOutcome, atMillis: Long, label: String?, fingerprint: String, callAt: Long? = null, gapSeconds: Int = 0, gapUnchecked: Boolean = false) {
     observeCall(atMillis)
     when (outcome) {
         is CallOutcome.Verified -> recordVerified(atMillis, fingerprint)
-        is CallOutcome.Failed -> recordFailure(atMillis, outcome.reason, label)
+        is CallOutcome.Failed -> recordFailure(atMillis, outcome.reason, label, callAt)
+        // Finished and of real size but not checked: recorded, not verified, and it clears no failure. Every other unknown leaves the card as it was.
+        is CallOutcome.Unverified -> when (outcome.reason) {
+            // A gap is stated in the app, on the card, whatever the notification did (r3 H3), whichever of these verdicts the gapped file got (r4).
+            UnverifiedReason.NOT_MEASURED -> recordRecorded(atMillis, unmeasurable = true, gapSeconds = gapSeconds, gapUnchecked = gapUnchecked)
+            UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED, UnverifiedReason.GAP_RESUMED ->
+                recordRecorded(atMillis, unmeasurable = false, gapSeconds = gapSeconds, gapUnchecked = gapUnchecked)
+            else -> Unit
+        }
+        is CallOutcome.NotConnected -> Unit
     }
 }

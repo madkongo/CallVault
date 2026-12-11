@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-D (rf/g16d) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16d), needs a native-speaker check -->
+    <plurals name="g16d_usage_about">
+        <item quantity="one">錄音在此手機上約佔用 %1$s（%2$d 通通話）。</item>
+        <item quantity="other">錄音在此手機上約佔用 %1$s（%2$d 通通話）。</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least">
+        <item quantity="one">錄音在此手機上至少佔用 %1$s（%2$d 通通話，%3$d 通尚未測量）。</item>
+        <item quantity="other">錄音在此手機上至少佔用 %1$s（%2$d 通通話，%3$d 通尚未測量）。</item>
+    </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">錄音在錄音資料夾中約佔用 %1$s（%2$d 通通話）。</item>
+        <item quantity="other">錄音在錄音資料夾中約佔用 %1$s（%2$d 通通話）。</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">錄音在錄音資料夾中至少佔用 %1$s（%2$d 通通話，%3$d 通尚未測量）。</item>
+        <item quantity="other">錄音在錄音資料夾中至少佔用 %1$s（%2$d 通通話，%3$d 通尚未測量）。</item>
+    </plurals>
+    <string name="g16d_usage_waiting">另有 %1$s 在 CallVault 中等待。</string>
+    <string name="g16d_usage_free_phone">此手機可用空間：%1$s</string>
+    <string name="g16d_usage_free_folder">錄音儲存位置的可用空間：%1$s</string>
+    <string name="g16d_usage_free_unknown">可用空間：未知</string>
+    <plurals name="g16d_usage_move_progress">
+        <item quantity="one">CallVault 檢查 Drive 副本期間，仍有 %d 通通話保留在此手機上。</item>
+        <item quantity="other">CallVault 檢查 Drive 副本期間，仍有 %d 通通話保留在此手機上。</item>
+    </plurals>
+    <string name="g16d_storage_full_stopped_at">儲存空間已滿：此通話的錄音在 %1$s 處停止。</string>
+    <string name="g16d_recording_stopped_writing_at">此通話的錄音在 %1$s 處停止寫入。</string>
+    <string name="g16d_cleanup_title">正在整理錄音</string>
+</resources>

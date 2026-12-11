@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-B (rf/g11-b) strings, in a group-owned file. -->
+<resources>
+    <string name="home_filter_app_chip">App: %1$s</string>
+    <string name="home_filter_app_other">Other apps</string>
+</resources>

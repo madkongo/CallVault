@@ -94,4 +94,11 @@ class TranscriptionPromptTest {
         // Not measured either way, so not changed: there is no pinned language to compare against.
         assertEquals("Feroza.", TranscriptionPrompt.build(contactName = "Feroza", language = null))
     }
+
+
+    @Test
+    fun `pinned Cantonese gets no initial prompt, it made the wording Mandarin`() {
+        assertEquals(null, TranscriptionPrompt.build(contactName = null, language = "yue"))
+        assertEquals("陳大文.", TranscriptionPrompt.build(contactName = "陳大文", language = "yue"))
+    }
 }

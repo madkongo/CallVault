@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G10-F (rf/g10f) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_title">Supprimer le modèle vocal (%1$d Mo) ?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_body">Les transcriptions automatiques s’arrêtent jusqu’à ce qu’il soit de nouveau téléchargé.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_confirm">Supprimer</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_connection">En attente d’une connexion</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_server">Erreur du serveur, nouvel essai</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_lost">Connexion perdue, nouvel essai</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_pending">En attente du téléchargement</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">La nouvelle transcription est annulée.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_failed_drive_only">Uniquement dans Drive, donc impossible à transcrire sur ce téléphone pour l’instant.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_model_drive">La transcription ne peut pas s’exécuter : le modèle vocal n’est pas sur ce téléphone. Les appels déplacés entre-temps vers Drive uniquement ne sont pas transcrits automatiquement.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_cloud_drive">La transcription ne peut pas s’exécuter : le service cloud n’est pas configuré. Les appels déplacés entre-temps vers Drive uniquement ne sont pas transcrits automatiquement.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_wifi_drive">La transcription ne peut pas encore s’exécuter : le téléchargement du modèle vocal attend le Wi-Fi. Les appels déplacés entre-temps vers Drive uniquement ne sont pas transcrits automatiquement.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_retry_drive">La transcription ne peut pas encore s’exécuter : le téléchargement du modèle vocal échoue sans cesse et est relancé. Les appels déplacés entre-temps vers Drive uniquement ne sont pas transcrits automatiquement.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">La nouvelle transcription de %1$s a échoué, et la transcription précédente n’a pas pu être rétablie. Vous pouvez la relancer depuis Transcriptions.</string>
+</resources>

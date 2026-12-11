@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">Chọn chế độ này và tắt gỡ lỗi USB</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">Bạn có thể tắt trong Cài đặt ▸ Kết nối ▸ Gỡ lỗi USB.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">Bạn có thể tắt gỡ lỗi USB tại đây sau khi tắt ghi âm ngoài Wi‑Fi.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault không thể làm mới ghép nối</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android sẽ quên ghép nối vào khoảng %1$s, và cuộc gọi sẽ không được ghi cho đến khi bạn ghép nối lại. Chạm để chọn giữ ghép nối vĩnh viễn.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android có thể quên ghép nối vào khoảng %1$s, và cuộc gọi sẽ không được ghi cho đến khi bạn ghép nối lại. Không xác nhận được lần làm mới gần nhất của CallVault. Nhấn để chọn giữ ghép nối vĩnh viễn.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_skipped_text">Android có thể quên ghép nối vào khoảng %1$s, và cuộc gọi sẽ không được ghi cho đến khi bạn ghép nối lại. CallVault hiện không thể làm mới ghép nối. Nhấn để chọn giữ ghép nối vĩnh viễn.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_undated_text">Android có thể quên ghép nối của CallVault trong vòng một tuần, và cuộc gọi sẽ không được ghi cho đến khi bạn ghép nối lại. CallVault hiện không thể làm mới ghép nối. Nhấn để chọn giữ ghép nối vĩnh viễn.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android quên ghép nối của CallVault khoảng một tuần sau lần kết nối đầy đủ cuối cùng. «Giữ ghép nối vĩnh viễn» giữ mọi máy tính đã ghép nối ở trạng thái tin cậy, như cài đặt hiện có.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Chọn chế độ này, rồi hỏi tôi về việc giữ ghép nối</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault để mở một cổng gỡ lỗi</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Một kết nối ngắn do CallVault mở vẫn chưa đóng được, và CallVault vẫn đang thử lại. Để chắc chắn đóng nó, hãy khởi động lại điện thoại. Tắt gỡ lỗi không dây có thể chưa đủ khi gỡ lỗi USB đang bật.</string>
+</resources>

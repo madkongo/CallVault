@@ -14,6 +14,7 @@
     <string name="notif_pairing_success_text">Đã ghép nối Gỡ lỗi không dây. Nhấn để hoàn tất thiết lập CallVault.</string>
     <string name="notif_pairing_success_title">Đã ghép nối ✓</string>
     <string name="notif_pairing_waiting_wd_text">Bật Gỡ lỗi không dây để bắt đầu ghép nối.</string>
+    <string name="notif_pairing_waiting_wd_text_path">Mở Gỡ lỗi không dây → Ghép nối thiết bị bằng mã ghép nối</string>
     <string name="notif_pairing_waiting_wd_title">Đang chờ Gỡ lỗi không dây…</string>
     <string name="notif_pairing_working_text">Đang thiết lập CallVault. Quá trình này mất vài giây.</string>
     <string name="notif_pairing_working_title">Đang ghép nối…</string>
@@ -42,8 +43,13 @@
     <string name="notif_readiness_no_debugging_text">Cả gỡ lỗi USB và gỡ lỗi không dây đều đang tắt. Hãy bật lại một trong hai trong Tùy chọn cho nhà phát triển.</string>
     <string name="notif_readiness_needs_wifi_text">Gỡ lỗi USB đang tắt và không có Wi-Fi. Hãy kết nối Wi-Fi hoặc bật gỡ lỗi USB.</string>
     <string name="notif_readiness_stuck_text">Trình ghi âm liên tục không khởi động được. Mở CallVault để xem lý do.</string>
+    <string name="notif_readiness_mic_off_text">Quyền truy cập micrô đang tắt trong cài đặt nhanh, nên micrô bị tắt đối với các ứng dụng và CallVault không thể ghi giọng nói của bạn.</string>
+    <string name="home_status_mic_off_title">Quyền truy cập micrô đang tắt</string>
+    <string name="home_status_mic_off_suggestion">Quyền truy cập micrô đang tắt trong cài đặt nhanh, nên micrô bị tắt đối với các ứng dụng và CallVault không thể ghi giọng nói của bạn. Hãy bật lại.</string>
     <string name="notif_readiness_needs_wifi_restart_text">Trình ghi âm đã dừng và cần Wi-Fi để khởi động lại. Hãy bật “Vẫn ghi âm khi không có Wi-Fi” khi đang dùng Wi-Fi để tránh tình trạng này.</string>
     <string name="notif_readiness_wd_off_by_user_text">Bạn đã tắt gỡ lỗi không dây và CallVault không còn cách nào khác để khởi động lại trình ghi âm. Hãy bật lại hoặc bật gỡ lỗi USB.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">Gỡ lỗi không dây đã bị tắt và CallVault không biết ai đã làm vậy nên không đụng vào. Nếu không phải bạn, hãy bật lại; nếu là bạn, hãy trả lời thông báo.</string>
     <string name="notif_readiness_offline_paused_text">Ghi âm không cần Wi-Fi đang tạm dừng: cần bật gỡ lỗi USB. Cuộc gọi khi có Wi-Fi vẫn được ghi.</string>
     <string name="notif_action_turn_wd_on">Bật gỡ lỗi không dây</string>
     <string name="notif_action_turn_usb_on">Bật gỡ lỗi USB</string>
@@ -56,7 +62,28 @@
     <string name="transcript_notice_ready_many_text">Chạm để đọc.</string>
     <string name="transcript_notice_failed_title">Việc chép lời chưa hoàn tất</string>
     <string name="transcript_notice_failed_text">%1$s. Chạm để thử lại.</string>
+    <string name="transcript_notice_failed_nospeech_text">%1$s. Không chép lời được: có thể cài đặt ngôn ngữ chưa đúng, hoặc âm thanh trống.</string>
     <string name="transcript_notice_failed_many_title">Lượt chép lời chưa hoàn tất: %1$d</string>
     <string name="transcript_notice_failed_many_text">Chạm để xem.</string>
     <string name="transcript_notice_failed_kept_text">%1$s. Bản chép lời trước đó được giữ lại.</string>
+    <string name="home_status_needs_wifi_title">Cần Wi-Fi để ghi âm</string>
+    <string name="home_status_needs_wifi_suggestion">Trình ghi âm đã dừng và không thể khởi động nếu không có Wi-Fi, nên các cuộc gọi không được ghi. Hãy kết nối Wi-Fi hoặc bật “Vẫn ghi âm khi không có Wi-Fi” trong Cài đặt.</string>
+    <string name="notif_stopped_by_user_title">Bạn đã dừng CallVault</string>
+    <string name="notif_stopped_by_user_text">Các cuộc gọi không được ghi âm khi ứng dụng bị dừng. CallVault đã mở lại và sẽ ghi âm các cuộc gọi mới.</string>
+    <string name="home_stopped_by_user_text">Bạn đã dừng CallVault — các cuộc gọi không được ghi âm khi ứng dụng bị dừng.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">Cho phép dùng pin không hạn chế</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">Với thiết lập này, Android chỉ cho CallVault bắt đầu ghi âm cuộc gọi trong nền khi nó được dùng pin không hạn chế. Chạm, rồi chọn “Cho phép”. Trên một số điện thoại, cài đặt này có tên “Không hạn chế” hoặc “Không tối ưu hóa”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">Cuộc gọi này không được ghi âm vì Android đã chặn CallVault khởi động trình ghi âm trong nền. Chạm để mở cài đặt, rồi chọn “Cho phép CallVault dùng pin không hạn chế”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">Cuộc gọi không được ghi âm</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">Cho phép dùng pin không hạn chế</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">Nếu không dùng pin không hạn chế, Android có thể ngăn CallVault khởi động trình ghi âm khi có cuộc gọi đến. Chạm, rồi chọn “Cho phép”. Trên một số điện thoại, cài đặt này có tên “Không hạn chế” hoặc “Không tối ưu hóa”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">Cần chỉnh cài đặt pin</string>
+    <string name="notif_readiness_wifi_allow_text">Wi-Fi đã kết nối nhưng trình ghi âm đang dừng. Nhấn Cho phép nếu Android hỏi về gỡ lỗi không dây trên mạng này.</string>
 </resources>

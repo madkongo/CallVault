@@ -10,18 +10,18 @@
 package com.baba.callvault
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.runtime.rememberCoroutineScope
 import com.baba.callvault.ui.common.SettingsSidebar
+import androidx.compose.runtime.CompositionLocalProvider
+import com.baba.callvault.ui.screens.HttpOkQuestion
+import com.baba.callvault.ui.screens.LocalOpenSettingsGroup
+import com.baba.callvault.ui.screens.SettingsGroup
 import com.baba.callvault.ui.screens.SettingsGroups
 import com.baba.callvault.ui.screens.SettingsScope
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,9 +40,19 @@ import com.baba.callvault.ui.navigation.NotificationDestination
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.ui.common.SetupScreenWithReportLink
 import com.baba.callvault.ui.screens.DisclaimerScreen
+import com.baba.callvault.ui.screens.FreezeDialogHost
 import com.baba.callvault.ui.screens.HomeScreen
 import com.baba.callvault.ui.screens.PermissionsScreen
 import com.baba.callvault.ui.screens.SettingsScreen
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import com.baba.callvault.ui.screens.TrashUndoSnackbar
+import com.baba.callvault.ui.screens.TrashScreen
+import com.baba.callvault.ui.screens.LocalOpenTrash
 import com.baba.callvault.ui.screens.WizardScreen
 import com.baba.callvault.ui.theme.CallVaultTheme
 import com.baba.callvault.ui.viewmodels.AppNavigationViewModel
@@ -94,21 +104,21 @@ fun AppNavigationScreen(
      * Every time the flow emits a new [OnboardingStatus.Status] value, Compose triggers a
      * refresh (recompose) so [resolveScreen] picks the correct destination.
      */
-    val onboardingStatus by appNavViewModel.onboardingStatus.collectAsState()
+    val onboardingStatus by appNavViewModel.onboardingStatus.collectAsStateWithLifecycle()
 
     /**
      * [collectAsState] bridges the [AppNavigationViewModel.manualScreen] `StateFlow` to Compose.
      * When non-null (and onboarding has resolved to Home), it overrides the resolved screen so the
      * user can step into Settings — there is no Jetpack NavHost, so this is the manual nav mechanism.
      */
-    val manualScreen by appNavViewModel.manualScreen.collectAsState()
+    val manualScreen by appNavViewModel.manualScreen.collectAsStateWithLifecycle()
 
     /**
      * [collectAsState] bridges the [SettingsViewModel.updateTrigger] `StateFlow` to Compose.
      * Reading allow us to trigger a refresh (recompose) whenever the user changes a setting that requires a
      * major UI update (e.g. theme change) that can only be updated here in the AppNavigationScreen.
      */
-    val settingsViewModelUpdateTrigger by settingsViewModel.updateTrigger.collectAsState() // reading .value here is required so it trigger a recomposition as soon as it changes.
+    val settingsViewModelUpdateTrigger by settingsViewModel.updateTrigger.collectAsStateWithLifecycle() // reading .value here is required so it trigger a recomposition as soon as it changes.
 
     // AppPreferences is used to read preferences directly.
     val preferences = settingsViewModel.preferences
@@ -150,7 +160,10 @@ fun AppNavigationScreen(
     // Read once per visit rather than on every recomposition: this is a SharedPreferences read, and
     // the answer cannot change underneath us — only [goToSection] writes it, and it updates the state
     // below in the same breath.
-    val storedSectionKey = remember { preferences.getLastHomeSectionKey() }
+    //
+    // What opens is the start page the user chose in Settings (BabApps item 133), the hub unless
+    // they picked another. The last section used is still written, but no longer decides this.
+    val storedSectionKey = remember { preferences.getStartPageKey() }
 
     // Null until the user (or a notification) has actually navigated. Until then the section is
     // derived from what was stored, every composition, which is what makes "reopen where you were"
@@ -179,6 +192,8 @@ fun AppNavigationScreen(
         if (notificationDestination == NotificationDestination.None) return@LaunchedEffect
         val target = HomeSection.forNotification(resolvedScreen, notificationDestination)
         if (target != null) goToSection(target)
+        // The http OK notice (W3-G13 §16.5): Settings opens at the custom server, below.
+        if (target != null && notificationDestination == NotificationDestination.HttpOk) HttpOkQuestion.request()
         AppLogger.d(
             "CV:Nav",
             "Opened from the ${notificationDestination.key} notification; showing $screenState" +
@@ -221,7 +236,7 @@ fun AppNavigationScreen(
 
             // Every setup screen carries the pinned "Send a report" link, so a setup that never finishes
             // can still be reported (BabApps item 92: a tester stuck at pairing could not reach Settings).
-            AppScreen.Disclaimer -> SetupScreenWithReportLink {
+            AppScreen.Disclaimer -> SetupScreenWithReportLink("Disclaimer") {
                 DisclaimerScreen(
                     onContinue = {
                         preferences.setDisclaimerAccepted(true)
@@ -230,14 +245,16 @@ fun AppNavigationScreen(
                 )
             }
 
-            AppScreen.Permissions -> SetupScreenWithReportLink {
+            AppScreen.Permissions -> SetupScreenWithReportLink("Permissions") {
                 PermissionsScreen(
                     status              = onboardingStatus,
-                    onPermissionGranted = { appNavViewModel.refresh() }
+                    onPermissionGranted = { appNavViewModel.refresh() },
+                    // Opened from Home, the repair form can be left (back, or Done); put there by the router (the pairing is lost), it cannot.
+                    onLeaveRepair       = if (manualScreen == AppScreen.Permissions) ({ appNavViewModel.navigateBack() }) else null,
                 )
             }
 
-            AppScreen.Wizard -> SetupScreenWithReportLink {
+            AppScreen.Wizard -> SetupScreenWithReportLink("Wizard") {
                 WizardScreen(
                     // The wizard persists everything + flips the wizardCompleted flag on Finish; refreshing
                     // the onboarding status here advances the router from Wizard to Home.
@@ -249,8 +266,11 @@ fun AppNavigationScreen(
             // closing is instant and nothing behind is rebuilt. SettingsSidebar owns back, the scrim
             // tap and the swipe; the gear only has to open it.
             AppScreen.Home -> {
-                val scope = rememberCoroutineScope()
-                val drawerState = rememberDrawerState(DrawerValue.Closed)
+                // Whether the Settings page is showing. It is a full page over Home (BabApps item 135).
+                var settingsOpen by rememberSaveable { mutableStateOf(false) }
+                // #539: whether the Trash screen is showing. Like Settings, a page OVER Home, not a destination: Home stays composed,
+                // so its lifecycle observer, its saved state (selection, open recording) and the Settings page under it all survive.
+                var trashOpen by rememberSaveable { mutableStateOf(false) }
 
                 // Held here rather than defaulted inside HomeScreen so the resume observer below and
                 // the list are demonstrably the same instance. `viewModel()` resolves against the
@@ -270,11 +290,20 @@ fun AppNavigationScreen(
                 // building HomeViewModel there would start a full recordings pass behind the wizard.
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) homeViewModel.refresh()
+                        if (event == Lifecycle.Event.ON_START) homeViewModel.setUiVisible(true)
+                        if (event == Lifecycle.Event.ON_STOP) homeViewModel.setUiVisible(false)
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            homeViewModel.onHomeVisible()
+                            homeViewModel.refresh()
+                        }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
+
+                // Back from Settings or another section: Home is in view again, so a stale folder answer is
+                // looked at (a preference read when it is fresh). OnePlus 9 Pro, 2026-11-20.
+                LaunchedEffect(settingsOpen, trashOpen, section) { if (!settingsOpen && !trashOpen) homeViewModel.onHomeVisible() }
 
                 // Back from a section returns to the hub. From the hub, nothing is registered at all
                 // and the gesture leaves the app — swallowing it there would make CallVault the one
@@ -292,31 +321,66 @@ fun AppNavigationScreen(
                 // without the pages themselves knowing about it. Only the new Settings screen uses it.
                 var settingsScope by rememberSaveable { mutableStateOf(SettingsScope.ALL) }
 
+                // A shortcut asked for one group ("No speech model yet", the summary card): the key of the
+                // group to open and scroll to, cleared once Settings has done it.
+                var settingsGroupRequest by rememberSaveable { mutableStateOf<String?>(null) }
+                val openSettingsGroup: (SettingsGroup) -> Unit = { group ->
+                    settingsScope = SettingsGroups.pageOf(group)
+                    settingsGroupRequest = group.key
+                    settingsOpen = true
+                }
+
+                // The http OK notice asked for the custom server's question: Settings opens at its group (general r1 M1).
+                val httpOkWanted by HttpOkQuestion.wanted.collectAsStateWithLifecycle()
+                LaunchedEffect(httpOkWanted) { if (httpOkWanted) openSettingsGroup(SettingsGroup.TRANSCRIPTION_AND_SUMMARIES) }
+
+                // A tap on Share, Transcribe, Summarise or Join while the backups are paused opens the Home card's question here (G09-A F2).
+                val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
+                FreezeDialogHost(recordings = homeState.recordings, onDelete = homeViewModel::deleteRecording)
+
+                val openTrash: () -> Unit = { trashOpen = true }
+                CompositionLocalProvider(LocalOpenSettingsGroup provides openSettingsGroup, LocalOpenTrash provides openTrash) {
+                Box(Modifier.fillMaxSize()) {
+                // Under the Trash page, Home and Settings are hidden from TalkBack (they are covered, not gone).
+                Box(if (trashOpen) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
                 SettingsSidebar(
-                    drawerState = drawerState,
-                    onClose = { scope.launch { drawerState.close() } },
+                    open = settingsOpen,
+                    onClose = { settingsOpen = false },
                     settings = {
                         SettingsScreen(
                             viewModel = settingsViewModel,
-                            onBack = { scope.launch { drawerState.close() } },
+                            onBack = { settingsOpen = false },
                             settingsScope = settingsScope,
                             onScopeChange = { settingsScope = it },
+                            openGroupRequest = SettingsGroup.fromKey(settingsGroupRequest),
+                            onOpenGroupHandled = { settingsGroupRequest = null },
                         )
                     },
                 ) {
                     HomeScreen(
                         section = section,
+                        isCoveredBySettings = settingsOpen || trashOpen,
                         onSelectSection = goToSection,
+                        onOpenRepairForm = { appNavViewModel.navigateTo(AppScreen.Permissions) },
                         onOpenSettings = {
                             settingsScope = SettingsGroups.scopeFor(section)
-                            scope.launch { drawerState.open() }
+                            settingsOpen = true
                         },
                         openRecording = openRecording,
                         onOpenRecordingHandled = onOpenRecordingHandled,
                         openTranscript = openTranscript,
                         onOpenTranscriptHandled = onOpenTranscriptHandled,
+                        onOpenTrash = openTrash,
                         viewModel = homeViewModel
                     )
+                }
+                }
+                // #539: "Moved to trash · Undo" after a trash from Home, over whichever section is showing.
+                if (!settingsOpen && !trashOpen) TrashUndoSnackbar(homeViewModel, Modifier.align(Alignment.BottomCenter))
+                // #539: the Trash page over everything; back returns to what it was opened from (Home, or Settings).
+                // A Surface: it draws the background and takes every touch, so nothing underneath can be tapped through it.
+                if (trashOpen) Surface(Modifier.fillMaxSize()) { TrashScreen(onBack = { trashOpen = false }) }
+                }
                 }
             }
 
@@ -342,9 +406,9 @@ fun AppNavigationScreen(
  *
  * The logic is intentionally linear:
  *  1. Disclaimer first — the user must accept before anything else is shown.
- *  2. Permissions next — every required permission must be granted.
+ *  2. Permissions next — every permission granted (first setup), or the transport paired (after setup: the repair form).
  *  3. Wizard next — the one-time setup wizard must be completed.
- *  4. Home last — the default landing screen once everything is set up.
+ *  4. Home last — the default landing screen. After setup a revoked permission never locks the user out of it (N2-075).
  *
  * Settings is intentionally NOT produced here; it is reached only via manual navigation
  * (see [AppNavigationViewModel.navigateTo]).
@@ -356,11 +420,11 @@ fun AppNavigationScreen(
  * @param status The latest snapshot emitted by [AppNavigationViewModel.onboardingStatus].
  * @return The [AppScreen] that matches the user's current setup progress.
  */
-private fun resolveScreen(status: OnboardingStatus.Status): AppScreen {
-    return when {
-        !status.disclaimerAccepted -> AppScreen.Disclaimer
-        !status.isComplete()       -> AppScreen.Permissions
-        !status.wizardCompleted    -> AppScreen.Wizard
-        else                       -> AppScreen.Home
+internal fun resolveScreen(status: OnboardingStatus.Status): AppScreen {
+    return when (status.route()) {
+        OnboardingStatus.Route.DISCLAIMER -> AppScreen.Disclaimer
+        OnboardingStatus.Route.PERMISSIONS -> AppScreen.Permissions
+        OnboardingStatus.Route.WIZARD -> AppScreen.Wizard
+        OnboardingStatus.Route.HOME -> AppScreen.Home
     }
 }

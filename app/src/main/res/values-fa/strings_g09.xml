@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">تنظیمات موجود در فایل جایگزین تنظیمات شما می‌شود. تنظیماتی که در فایل نیست همان‌طور می‌ماند. جفت‌سازی، پوشه‌ها و راه‌اندازی خود این گوشی تغییر نمی‌کند.</string>
+    <string name="g09_import_deleting_heading">همچنین تنظیماتی را که ضبط‌ها را حذف می‌کنند تغییر می‌دهد:</string>
+    <string name="g09_import_name_keep_local">نگه‌داشتن ضبط‌ها در این گوشی (روز)</string>
+    <string name="g09_import_name_keep_drive">نگه‌داشتن ضبط‌ها در Drive (روز)</string>
+    <string name="g09_import_name_space_limit">محدودیت فضا</string>
+    <string name="g09_import_name_min_length">رد کردن تماس‌های کوتاه‌تر از (ثانیه)</string>
+    <string name="g09_import_pair_line">بعد از تماس: نگه‌داشتن → پرسیدن، و حذف اگر ظرف زمانی که انتخاب کرده‌ام پاسخ ندهم</string>
+    <string name="g09_import_apply_all">وارد کردن همه</string>
+    <string name="g09_import_apply_without">وارد کردن بدون این‌ها</string>
+    <string name="g09_import_skipped">%1$d تنظیم در فایل رد شد؛ این نسخه نمی‌تواند از مقدار آن‌ها استفاده کند.</string>
+    <string name="g09_import_changed_meanwhile">تنظیمات شما در حالی که این پنجره باز بود تغییر کرد. چیزی وارد نشد؛ دوباره تلاش کنید.</string>
+    <string name="g09_import_write_failed">تنظیمات واردشده ذخیره نشد؛ چیزی تغییر نکرد.</string>
+    <string name="g09_transfer_deleting_text">گوشی قبلی شما تنظیماتی هم داشت که ضبط‌ها را خودکار حذف می‌کنند. در این گوشی استفاده شوند؟</string>
+    <string name="g09_transfer_deleting_use">استفاده از تنظیمات گوشی قبلی</string>
+    <string name="g09_transfer_deleting_keep">نگه‌داشتن تنظیمات این گوشی</string>
+    <string name="g09_transfer_expired">تنظیمات پاک‌سازی گوشی قبلی استفاده نشد. تنظیمات این گوشی حفظ شد؛ می‌توانید آن‌ها را در تنظیمات تغییر دهید.</string>
+    <string name="g09_transfer_deleting_unreadable">تنظیمات پاک‌سازی گوشی قبلی خوانده نشد؛ تنظیمات این گوشی حفظ شد.</string>
+    <string name="g09_import_unreadable_value">ناخوانا</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">برخی تنظیمات خوانده نشد</string>
+    <string name="g09_unreadable_row">%1$s: مقدار ذخیره‌شده خوانده نشد، پس مقدار ایمن استفاده می‌شود</string>
+    <string name="g09_unreadable_use">استفاده از مقدار ذخیره‌شده</string>
+    <string name="g09_unreadable_keep">نگه داشتن مقدار ایمن</string>
+    <string name="g09_unreadable_confirm">این مقدار ضبط‌ها را زودتر از مقدار ایمن حذف می‌کند. استفاده شود؟</string>
+    <string name="g09_freeze_filter_text">فهرست افراد یا برنامه‌هایی که باید نادیده گرفته شوند خوانده نشد. تماس‌ها همچنان ضبط و روی این گوشی نگه داشته می‌شوند. پشتیبان‌گیری، رونویسی و پاک‌سازی خودکار تا پاسخ شما متوقف است.</string>
+    <string name="g09_freeze_record_everyone">ضبط همه</string>
+    <string name="g09_freeze_reviewed_text">فهرست نادیده‌گرفتن دوباره خوانده می‌شود. تماس‌هایی که در این مدت ضبط شدند نگه داشته می‌شوند. پشتیبان‌گیری، رونویسی و پاک‌سازی پس از تأیید ادامه می‌یابد و تماس‌های پیش از توقف را هم دربرمی‌گیرد.</string>
+    <string name="g09_freeze_keep_all">نگه داشتن همه و ادامه</string>
+    <string name="g09_freeze_corrupt_text">پشتیبان‌گیری و پاک‌سازی متوقف است: برای بررسی و ادامه لمس کنید</string>
+    <string name="g09_frozen_toast">تا بررسی فهرست نادیده‌گرفتن متوقف است. صفحه اصلی را ببینید.</string>
+    <string name="g09_frozen_question_text">فهرست مخاطبان برای نادیده‌گرفتن خوانده نشد، پس پشتیبان‌گیری و پاک‌سازی متوقف است. این تماس نگه داشته شود یا اکنون حذف شود؟</string>
+    <string name="g09_review_summary">%1$d تماس در زمانی ضبط شد که فهرست شما خوانده نمی‌شد. %2$d تای آن‌ها اکنون در فهرست نادیده‌گرفتن است یا بررسی نشد.</string>
+    <string name="g09_review_none">%1$d تماس در زمانی ضبط شد که فهرست شما خوانده نمی‌شد. هیچ‌کدام در فهرست نادیده‌گرفتن نیست.</string>
+    <string name="g09_review_button">بررسی</string>
+    <string name="g09_review_title">تماس‌های قابل بررسی</string>
+    <string name="g09_review_done">انجام شد، بقیه نگه داشته شود</string>
+    <string name="g09_review_done_note">بقیه مثل همیشه پشتیبان‌گیری و رونویسی می‌شوند.</string>
+    <string name="g09_review_done_only">انجام شد</string>
+    <string name="g09_review_delete">حذف</string>
+    <string name="g09_review_tag_skip">اکنون در فهرست نادیده‌گرفتن</string>
+    <string name="g09_review_tag_unsure">قابل بررسی نبود</string>
+    <string name="g09_audio_format_unknown">این نسخه قالب صدای ذخیره‌شده را نمی‌شناسد، پس پیش‌فرض استفاده می‌شود.</string>
+    <string name="g09_audio_source_unknown">این نسخه منبع صدای ذخیره‌شده را نمی‌شناسد، پس پیش‌فرض استفاده می‌شود.</string>
+    <string name="g09_card_write_failed">ذخیره نشد؛ چیزی تغییر نکرد.</string>
+</resources>

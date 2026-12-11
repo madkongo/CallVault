@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G03-D (rf/g03-d) strings, in a group-owned file. -->
+<resources>
+    <string name="g03d_during_calls_app_calls_note">App calls (WhatsApp, Telegram and others) may not be recorded in this mode.</string>
+</resources>

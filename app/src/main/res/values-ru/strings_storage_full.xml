@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Full phone during calls: review R2. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_title">Память телефона почти заполнена</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_text">Осталось всего %1$d МБ. Запись звонков может прерваться, когда место кончится. Освободите место.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_title">Память телефона заполнена</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_not_recorded_text">На телефоне не осталось места, поэтому новые звонки сохранить нельзя. Освободите место.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_empty_text">Запись пуста, потому что память телефона заполнена. Освободите место, и звонки снова будут записываться.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_cut_short_text">Память телефона почти заполнена. Если этот звонок звучит обрезанным, освободите место.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="waiting_calls_storage_full_text">Память телефона заполнена, поэтому эти звонки пока хранятся внутри CallVault. Освободите место, и они сохранятся в вашу папку. Если удалить CallVault, они пропадут.</string>
+</resources>

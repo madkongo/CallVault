@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G03-C (rf/g03-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g03-c), needs a native-speaker check -->
+    <string name="g03c_voip_user_call_apps_label">কলিং অ্যাপ হিসেবে গণ্য অ্যাপ</string>
+    <string name="g03c_search_apps">অ্যাপ খুঁজুন</string>
+    <string name="g03c_search_none">আপনার অনুসন্ধানের সঙ্গে কোনো অ্যাপ মেলে না</string>
+    <string name="g03c_group_calling_apps">কলিং অ্যাপ</string>
+    <string name="g03c_group_other_apps">মাইক্রোফোন ব্যবহার করতে পারে এমন অন্য অ্যাপ</string>
+    <string name="g03c_turn_all_on">সব চালু করুন</string>
+    <string name="g03c_turn_all_off">সব বন্ধ করুন</string>
+    <string name="g03c_turn_all_off_title">এই অ্যাপগুলো বন্ধ করবেন?</string>
+    <string name="g03c_turn_all_off_confirm">বন্ধ করুন</string>
+    <string name="g03c_turn_all_off_protected">এগুলো চালু থাকবে, কারণ এই ফোনে কলের জন্য ব্যবহৃত হয়েছে বা কলের জন্য নিবন্ধিত: %1$s। একটি একটি করে বন্ধ করুন।</string>
+    <string name="g03c_mark_calling_app">কলিং অ্যাপ হিসেবে গণ্য করুন</string>
+    <string name="g03c_unmark_calling_app">কলিং অ্যাপ হিসেবে গণ্য করা বন্ধ করুন</string>
+    <string name="g03c_voice_seen">ভয়েস অডিও দেখা গেছে, কল হিসেবে রেকর্ড হয়নি · %1$s</string>
+</resources>

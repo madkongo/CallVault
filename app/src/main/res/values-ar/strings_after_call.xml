@@ -13,4 +13,25 @@
     <string name="after_call_undo">تراجع</string>
     <string name="after_call_popup_title">هل تحتفظ بهذا التسجيل؟</string>
     <string name="after_call_popup_call">مكالمة</string>
+    <string name="after_call_auto_keep_after">إذا لم تجب، يُحتفظ به بعد %1$s من أول مرة ظهر فيها هذا السؤال.</string>
+    <string name="after_call_auto_delete_after">إذا لم تجب، يُحذف بعد %1$s من أول مرة ظهر فيها هذا السؤال.</string>
+    <string name="after_call_not_backed_up">لا يُنسخ احتياطيًا إلى أن تقرر.</string>
+    <string name="after_call_waiting_keep_all">احتفاظ بالكل</string>
+    <string name="after_call_waiting_delete_all">حذف الكل</string>
+    <string name="after_call_waiting_later">لاحقًا</string>
+    <string name="after_call_waiting_undo_all">تراجع عن الكل</string>
+    <string name="after_call_waiting_delete_all_message">تُحذف من هذا الهاتف ومن Drive.</string>
+    <string name="after_call_waiting_deleted_row">تم حذف التسجيل</string>
+    <string name="after_call_already_deleted_by_timeout">حُذفت هذه المكالمة بالفعل عند انتهاء مهلتها.</string>
+    <string name="after_call_undo_too_late">فات أوان التراجع: هذه المكالمة قيد الحذف.</string>
+    <string name="waiting_answer_label">في انتظار إجابتك</string>
+    <string name="waiting_answer_label_not_backed_up">في انتظار إجابتك · لا تُنسخ احتياطيًا إلى أن تقرر</string>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="zero">حذف %1$d تسجيل؟</item>
+        <item quantity="one">حذف تسجيل واحد؟</item>
+        <item quantity="two">حذف تسجيلين؟</item>
+        <item quantity="few">حذف %1$d تسجيلات؟</item>
+        <item quantity="many">حذف %1$d تسجيلًا؟</item>
+        <item quantity="other">حذف %1$d تسجيل؟</item>
+    </plurals>
 </resources>

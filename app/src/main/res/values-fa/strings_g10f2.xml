@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g10-f2), needs a native-speaker check -->
+    <string name="transcript_failed_drive_download">دانلود تماس از Drive ممکن نشد</string>
+    <string name="drive_only_transcribe_title">از Drive رونویسی شود؟</string>
+    <string name="drive_only_transcribe_message">این تماس فقط در Drive است. رونویسی آن را برای این اجرا دانلود می‌کند (%1$s) و بعد از آن فایل دانلودشده را حذف می‌کند.</string>
+    <string name="drive_only_transcribe_message_unknown_size">این تماس فقط در Drive است. رونویسی آن را برای این اجرا دانلود می‌کند و بعد از آن فایل دانلودشده را حذف می‌کند.</string>
+    <string name="drive_only_transcribe_cloud">سپس به %1$s ارسال می‌شود.</string>
+</resources>

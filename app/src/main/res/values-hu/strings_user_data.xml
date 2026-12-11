@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="merge_note_heading">Az egyesített hívásból</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="unmerge_keeps_user_data">A csillag, a címkék és a jegyzet a részeknél marad.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_transcribing">Ezt a felvételt éppen átírja a rendszer. Próbáld újra, ha végzett.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_record_gone">A korábbi felvétel átirata és jegyzetei már nincsenek meg.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_has_data">Ennek a felvételnek már van saját átirata vagy jegyzete, ezért semmi sem lett csatolva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_drive_copy_failed">A Drive-másolatot nem sikerült törölni. A felvétel és a jegyzetei megmaradtak.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_device_copy_failed">A telefonon vagy az SD-kártyán lévő másolatot nem sikerült törölni. A felvétel és a jegyzetei megmaradtak.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_retry">Újra</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="settings_details_file_user_block">A csillagozott vagy címkézett hívások mellett mindig marad egy kis fájl, hogy a csillag túlélje az újratelepítést.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_text">Megtaláltuk a régi telefonod beállításait. Használod őket?</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_use">Használom</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_dismiss">Nem</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">A tisztítás szünetel, hogy megvédje a csillagozott hívásait. A Drive-mappa nem olvasható. Várakozó hívások: %1$d. Csatlakoztassa újra a mappát, vagy távolítsa el.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">A tisztítás szünetel, hogy megvédje a csillagozott hívásait. A felvételek mappája nem olvasható. Várakozó hívások: %1$d. Válassza ki újra a mappát.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Mappa újraválasztása</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Mappa eltávolítása</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Tisztítás szünetel</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">A tisztítás szünetel</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Egy mappa nem olvasható, ezért a csillagozott hívások védve maradnak. Nyissa meg a CallVaultot az újracsatlakoztatáshoz.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">A felvételt nem sikerült teljesen törölni. Egy része megmaradhatott. Az alkalmazás a következő indításkor újra megpróbálja.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">A Drive-másolat nem érhető el. A CallVault befejezi a törlést, amint a mappa olvashatóvá válik.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">Az eszközön lévő másolat nem érhető el. A CallVault befejezi a törlést, amint a mappa olvashatóvá válik.</string>
+</resources>

@@ -60,12 +60,12 @@ class WirelessDebuggingNeverTurnOffTest {
     }
 
     @Test
-    fun `with the setting off, the decision matches mayRelease in every case`() {
+    fun `with the setting off, we switch off exactly what is ours and not the only transport`() {
         plans.forEach { plan ->
             owners.forEach { ours ->
                 val switchesOff = WirelessDebuggingPolicy.releaseDecision(plan, ours, neverTurnOff = false) ==
                     WirelessDebuggingRelease.SWITCH_OFF
-                assertEquals("$plan ours=$ours", WirelessDebuggingPolicy.mayRelease(plan, ours), switchesOff)
+                assertEquals("$plan ours=$ours", ours && plan != WirelessDebuggingPlan.KEEP_ONLY_TRANSPORT, switchesOff)
             }
         }
     }

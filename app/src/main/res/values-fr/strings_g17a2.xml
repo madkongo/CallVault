@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-A2 (rf/g17-a2) strings, in a group-owned file: the mobile-data question, the waiting banner and the "downloaded" notice. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g17-a2), needs a native-speaker check -->
+    <string name="update_mobile_data_body">Cette mise à jour fait %1$s. La télécharger maintenant avec les données mobiles, ou attendre qu\'elle se télécharge toute seule en Wi-Fi ?</string>
+    <string name="update_mobile_data_body_no_size">Cette mise à jour est un gros téléchargement. La télécharger maintenant avec les données mobiles, ou attendre qu\'elle se télécharge toute seule en Wi-Fi ?</string>
+    <string name="home_update_banner_waiting_wifi">En attente d\'un réseau Wi-Fi non limité.</string>
+    <string name="home_update_banner_waiting_roaming">En attente d\'un réseau sans itinérance.</string>
+    <string name="home_update_banner_use_mobile">Utiliser les données mobiles</string>
+    <string name="home_update_banner_downloaded">Téléchargée. Touchez Mettre à jour pour l\'installer.</string>
+    <string name="update_notif_downloaded_title">CallVault %1$s est téléchargée</string>
+    <string name="update_notif_downloaded_text">Touchez pour ouvrir l\'appli et l\'installer.</string>
+</resources>

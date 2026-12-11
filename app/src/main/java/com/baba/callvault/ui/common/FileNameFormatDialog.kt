@@ -26,14 +26,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -67,24 +68,28 @@ fun FileNameFormatDialog(
     onDismiss: () -> Unit
 ) {
     val startsCustom = !CustomFileNameTemplate.isPreset(initialFormat)
-    var selectedKey by remember {
+    // Saveable (N2-139): a rotation or a theme change keeps the choice and what was typed.
+    var selectedKey by rememberSaveable {
         mutableStateOf(if (startsCustom) CUSTOM_KEY else presetForTemplateOrFirst(initialFormat).template)
     }
     // Opening Custom from a preset starts from that preset, so there is something to edit.
-    var customText by remember { mutableStateOf(initialFormat) }
+    var customText by rememberSaveable { mutableStateOf(initialFormat) }
     val isCustom = selectedKey == CUSTOM_KEY
     val template = if (isCustom) customText.trim() else selectedKey
     val problem = if (isCustom) CustomFileNameTemplate.problemOf(customText) else null
 
     // Each option shows the friendly preset label as primary text and a resolved example as the
     // secondary/preview line — never the raw "{token}" template.
+    // The preview is rebuilt only when its template (or the phone's zone) changes, not on every recomposition.
+    val zoneId = java.util.TimeZone.getDefault().id
+    val presetExamples = remember(zoneId) { FILE_NAME_TEMPLATE_PRESETS.associate { it.template to fileNameTemplateExample(it.template) } }
     val options = FILE_NAME_TEMPLATE_PRESETS.map {
         OptionItem(
             key = it.template,
             label = stringResource(it.labelRes),
             description = stringResource(
                 R.string.settings_file_name_template_example,
-                fileNameTemplateExample(it.template)
+                presetExamples.getValue(it.template)
             )
         )
     } + OptionItem(
@@ -92,6 +97,8 @@ fun FileNameFormatDialog(
         label = stringResource(R.string.settings_file_name_preset_custom),
         description = stringResource(R.string.settings_file_name_custom_desc),
     )
+
+    val example = remember(template, zoneId) { fileNameTemplateExample(template) }
 
     AlertDialog(
         title = { Text(stringResource(R.string.settings_file_name_template)) },
@@ -116,11 +123,19 @@ fun FileNameFormatDialog(
                     Text(
                         text = stringResource(
                             R.string.settings_file_name_template_example,
-                            fileNameTemplateExample(template)
+                            example
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    // What the .850 and the +0000 in the preview mean (BabApps #464).
+                    if (template.contains(RecordingFileNameFormatter.FileNamePlaceholder.DATE.tag)) {
+                        Text(
+                            text = stringResource(R.string.settings_file_name_date_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 if (template == HONOR_DIALER_TEMPLATE) HonorDialerHint()
@@ -129,13 +144,8 @@ fun FileNameFormatDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    )
-                ) {
+                // Cancel is the plain, safe choice, as in ConfirmDialog (N2-140).
+                TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.general_cancel))
                 }
                 Button(onClick = { onConfirm(template) }, enabled = problem == null) {
@@ -190,6 +200,7 @@ private fun appendTag(text: String, tag: String): String {
 private fun problemText(problem: CustomFileNameTemplate.Problem, text: String): String = when (problem) {
     CustomFileNameTemplate.Problem.EMPTY -> stringResource(R.string.settings_file_name_error_empty)
     CustomFileNameTemplate.Problem.NEEDS_DATE -> stringResource(R.string.settings_file_name_error_needs_date)
+    CustomFileNameTemplate.Problem.DAY_AND_TIME -> stringResource(R.string.settings_file_name_error_day_time)
     CustomFileNameTemplate.Problem.BAD_CHARACTER -> stringResource(R.string.settings_file_name_error_bad_character)
     CustomFileNameTemplate.Problem.UNKNOWN_TAG -> stringResource(
         R.string.settings_file_name_error_unknown_tag,

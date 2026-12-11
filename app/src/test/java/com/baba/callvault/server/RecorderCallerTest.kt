@@ -15,11 +15,11 @@ class RecorderCallerTest {
             frame("com.baba.callvault.services.recording.AudioRecordingEngine", "startHandoffPipeline"),
             frame("com.baba.callvault.services.recording.RecordingForegroundService", "onStartCommand"),
         )
-        assertEquals("AudioRecordingEngine.startHandoffPipeline", RecorderCaller.of(frames))
+        assertEquals(BringUpCaller.AUDIO_RECORDING_ENGINE, RecorderCaller.of(frames))
     }
 
     @Test
     fun says_unknown_when_nothing_else_is_on_the_stack() {
-        assertEquals("unknown", RecorderCaller.of(arrayOf(frame("java.lang.Thread", "run"))))
+        assertEquals(BringUpCaller.UNKNOWN, RecorderCaller.of(arrayOf(frame("java.lang.Thread", "run"))))
     }
 }

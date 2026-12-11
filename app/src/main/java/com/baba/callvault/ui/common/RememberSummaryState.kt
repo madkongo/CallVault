@@ -8,6 +8,7 @@
 
 package com.baba.callvault.ui.common
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
@@ -15,15 +16,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.baba.callvault.data.transcripts.db.CallSummaryEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.summary.CallSummary
 import com.baba.callvault.summary.SummaryModel
 import com.baba.callvault.summary.SummaryBlocker
 import com.baba.callvault.summary.SummaryQueue
 import com.baba.callvault.summary.SummaryScheduler
+import com.baba.callvault.summary.SummaryWorker
+import com.baba.callvault.transcription.HeavyModelPermit
+import com.baba.callvault.transcription.TranscriptionControl
+import com.baba.callvault.transcription.model.ModelDownloadWorker
 import com.baba.callvault.transcription.model.ModelRepository
+import com.baba.callvault.transcription.model.ModelTransferWorker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /**
@@ -81,55 +92,97 @@ fun rememberSummaryState(displayName: String): State<SummaryCardState> {
         initialValue = SummaryCardState.Blocked(SummaryBlocker.NO_TRANSCRIPT),
         workManager, displayName
     ) {
-        val db = TranscriptDatabase.get(appContext)
+        summaryCardStates(appContext, workManager, displayName).collect { value = it }
+    }
+}
 
-        // The transcript is in here too, and it is the fix for a real complaint: with a recording open,
-        // finishing its transcription left the summary card still saying there was nothing to summarise
-        // until you went back to the list and came in again.
+/**
+ * Every summary request's work infos: the per-recording requests by their common tag, and the 2.5.1 shared chain (G10
+ * §6.1, §3.10), as one list.
+ */
+fun summaryWorkInfos(workManager: WorkManager): Flow<List<WorkInfo>> = combine(
+    workManager.getWorkInfosByTagFlow(SummaryScheduler.TAG_ALL),
+    workManager.getWorkInfosForUniqueWorkFlow(SummaryScheduler.LEGACY_WORK_NAME),
+) { tagged, legacy -> (tagged + legacy).distinctBy { it.id } }
+
+/**
+ * The card's state for [displayName], re-judged whenever any of its inputs changes (N2-082):
+ * - the stored summary and the transcript (the database);
+ * - the recording's summary work, found by its name tag under this name or any older name forwarding to it (§6.1, L8);
+ * - the heavy-model permit's holder, so "a transcription is using the cores" clears the moment it ends (§6.2);
+ * - the summariser model's download and import work, so "download the summariser" clears the moment it lands (§6.2).
+ */
+internal fun summaryCardStates(context: Context, workManager: WorkManager, displayName: String): Flow<SummaryCardState> = flow {
+    val db = TranscriptDatabase.get(context)
+    val tags = withContext(Dispatchers.IO) {
+        TranscriptionControl.resolvedNames(context, listOf(displayName)).mapTo(mutableSetOf(), SummaryScheduler::tagFor)
+    }
+    val modelWork = combine(
+        workManager.getWorkInfosForUniqueWorkFlow(ModelDownloadWorker.workNameFor(SummaryModel.DEFAULT)),
+        workManager.getWorkInfosForUniqueWorkFlow(ModelTransferWorker.importWorkName(SummaryModel.DEFAULT)),
+    ) { download, import -> (download + import).map { it.state } }
+
+    // The transcript is in here too, and it is the fix for a real complaint: with a recording open,
+    // finishing its transcription left the summary card still saying there was nothing to summarise
+    // until you went back to the list and came in again.
+    //
+    // The card's "no transcript yet" answer comes from a one-shot read inside the collector, so it
+    // is only ever recomputed when this flow emits — and the flow watched the SUMMARY row and the
+    // summary's work info, neither of which changes when a TRANSCRIPT is written. Observing the
+    // transcript as well means the card re-evaluates the moment one lands. The permit holder and the
+    // model's work are in it for the same reason (N2-082).
+    val inputs = combine(
+        db.summaryDao().observe(displayName),
+        db.transcriptDao().observe(displayName),
+        summaryWorkInfos(workManager),
+        HeavyModelPermit.holder,
+        modelWork,
+    ) { stored, _, infos, _, _ ->
+        // Only the job for *this* recording counts — the queue is shared, so a summary running
+        // for a different call must not make this one look busy.
         //
-        // The card's "no transcript yet" answer comes from a one-shot read inside the collector, so it
-        // is only ever recomputed when this flow emits — and the flow watched the SUMMARY row and the
-        // summary's work info, neither of which changes when a TRANSCRIPT is written. Observing the
-        // transcript as well means the card re-evaluates the moment one lands.
-        combine(
-            db.summaryDao().observe(displayName),
-            db.transcriptDao().observe(displayName),
-            workManager.getWorkInfosForUniqueWorkFlow(SummaryScheduler.WORK_NAME)
-        ) { stored, _, infos ->
-            // Only the job for *this* recording counts — the queue is shared, so a summary running
-            // for a different call must not make this one look busy.
-            //
-            // Matched by tag, not by progress. Progress is cleared the moment a worker finishes, so
-            // matching on it meant a job stopped being recognised exactly when its result mattered:
-            // the card reverted to offering a summary it had just spent two minutes writing.
-            val tag = SummaryScheduler.tagFor(displayName)
-            val mine = pickInteresting(infos.filter { tag in it.tags })
-            stored to mine
-        }.collect { (stored, info) ->
-            val running = isPending(info?.state)
+        // Matched by tag, not by progress. Progress is cleared the moment a worker finishes, so
+        // matching on it meant a job stopped being recognised exactly when its result mattered:
+        // the card reverted to offering a summary it had just spent two minutes writing.
+        val mine = pickInteresting(infos.filter { info -> info.tags.any { it in tags } })
+        stored to mine
+    }
+    emitAll(inputs.map { (stored, info) -> cardStateFor(context, displayName, stored, info) })
+}
 
-            value = when {
-                running -> SummaryCardState.Running(
-                    SummaryScheduler.percentOf(info!!.progress) ?: 0
-                )
+/** Failures the card does not show as "failed": the user acts on the blocker (a download) or simply summarises again. */
+private fun isRetryableEnd(info: WorkInfo): Boolean {
+    val error = info.outputData.getString(SummaryWorker.KEY_ERROR)
+    val reason = info.outputData.getString(SummaryWorker.KEY_REASON)
+    return error == SummaryWorker.ERROR_MODEL_MISSING ||
+        (error == SummaryWorker.ERROR_NO_SUMMARY && reason != null)
+}
 
-                stored != null -> {
-                    val parsed = withContext(Dispatchers.Default) { CallSummary.parse(stored.document) }
-                    // A row that will not parse is not a summary. Offering to write another is more
-                    // use than rendering a card with nothing in it.
-                    parsed?.let { SummaryCardState.Ready(it) } ?: SummaryCardState.Offered
-                }
+private suspend fun cardStateFor(
+    context: Context,
+    displayName: String,
+    stored: CallSummaryEntry?,
+    info: WorkInfo?,
+): SummaryCardState {
+    val running = isPending(info?.state)
+    return when {
+        running -> SummaryCardState.Running(SummaryScheduler.percentOf(info!!.progress) ?: 0)
 
-                info?.state == WorkInfo.State.FAILED -> SummaryCardState.Failed
+        stored != null -> {
+            val parsed = withContext(Dispatchers.Default) { CallSummary.parse(stored.document) }
+            // A row that will not parse is not a summary. Offering to write another is more
+            // use than rendering a card with nothing in it.
+            parsed?.let { SummaryCardState.Ready(it) } ?: SummaryCardState.Offered
+        }
 
-                else -> {
-                    val installed = withContext(Dispatchers.IO) {
-                        ModelRepository.isInstalled(appContext, SummaryModel.DEFAULT)
-                    }
-                    val blocker = SummaryQueue.blockerFor(appContext, displayName, installed)
-                    if (blocker == null) SummaryCardState.Offered else SummaryCardState.Blocked(blocker)
-                }
+        info?.state == WorkInfo.State.FAILED && !isRetryableEnd(info) -> SummaryCardState.Failed
+
+        else -> {
+            val installed = withContext(Dispatchers.IO) {
+                ModelRepository.isInstalled(context, SummaryModel.DEFAULT)
             }
+            val blocker = SummaryQueue.blockerFor(context, displayName, installed)
+            if (blocker == null) SummaryCardState.Offered else SummaryCardState.Blocked(blocker)
         }
     }
 }

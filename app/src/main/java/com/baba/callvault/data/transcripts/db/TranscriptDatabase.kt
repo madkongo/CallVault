@@ -15,13 +15,15 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.baba.callvault.data.GuardedOpenHelperFactory
+import com.baba.callvault.data.SchemaGuard
 
 /**
  * Transcripts, deliberately in their **own** database rather than in
  * [com.baba.callvault.data.recordings.db.RecordingDatabase].
  *
- * That database uses `fallbackToDestructiveMigration(dropAllTables = true)`, which is right for it
- * and fatal for us. The recordings catalog is a derived cache: it can be re-seeded from the SAF
+ * That database used a destructive fallback until G17-C (N2-047) removed it, which was tolerable for
+ * it and fatal for us. The recordings catalog is a derived cache: it can be re-seeded from the SAF
  * folders, so dropping it on a schema bump costs nothing. A transcript is the opposite — it costs
  * minutes of device CPU and cannot be regenerated from anything cheaper than the audio it came from,
  * at the same cost again. Sharing that database would mean the next unrelated schema change silently
@@ -48,12 +50,21 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RecordingTagEntry::class,
         RecordingFavouriteEntry::class,
         RecordingFlagEntry::class,
-        RecordingLabelEntry::class
+        RecordingLabelEntry::class,
+        RecordingUserSyncEntry::class,
+        ReconcileFolderCheck::class,
+        FolderHealthEntry::class,
+        VerifyPendingEntry::class,
+        TextDeleteStampEntry::class,
+        SidecarDirtyEntry::class,
+        UserDeletedTextEntry::class,
+        TrashEntry::class,
+        TrashTextEntry::class
     ],
-    version = 9,
+    version = 16,
     exportSchema = true
 )
-@TypeConverters(TranscriptStateConverter::class)
+@TypeConverters(TranscriptStateConverter::class, TextKindConverter::class, TrashConverters::class)
 abstract class TranscriptDatabase : RoomDatabase() {
 
     abstract fun transcriptDao(): TranscriptDao
@@ -71,6 +82,18 @@ abstract class TranscriptDatabase : RoomDatabase() {
     abstract fun flagDao(): RecordingFlagDao
 
     abstract fun labelDao(): RecordingLabelDao
+
+    abstract fun rekeyDao(): RecordingRekeyDao
+
+    abstract fun userSyncDao(): RecordingUserSyncDao
+
+    abstract fun folderStateDao(): FolderStateDao
+
+    abstract fun verifyPendingDao(): VerifyPendingDao
+
+    abstract fun textDeleteDao(): TextDeleteDao
+
+    abstract fun trashDao(): TrashDao
 
     companion object {
 
@@ -293,26 +316,152 @@ abstract class TranscriptDatabase : RoomDatabase() {
         }
 
         /**
+         * v9 → v10: the user-data ledger (BabApps #431). Additive: no existing row is touched. The backfill that fills
+         * it (UserSidecarBackfill) runs after the upgrade, from the stars and tags already in this database.
+         */
+        internal val MIGRATION_9_10_SQL = listOf(
+            "CREATE TABLE IF NOT EXISTS `recording_user_sync` (" +
+                "`displayName` TEXT NOT NULL, " +
+                "`contentKey` TEXT, " +
+                "`rev` INTEGER NOT NULL, " +
+                "`sidecarRev` INTEGER NOT NULL, " +
+                "`lastError` TEXT, " +
+                "`updatedMs` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`displayName`))"
+        )
+
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_9_10_SQL.forEach(db::execSQL)
+        }
+
+        /**
+         * v10 → v11 (BabApps #431 round 2): an explicit unstar intent and a persisted "not reconciled yet" flag on the ledger.
+         * Additive columns with a default; no existing row changes meaning. NO DOWNGRADE below v10 exists (see RollbackFloorTest).
+         */
+        internal val MIGRATION_10_11_SQL = listOf(
+            "ALTER TABLE `recording_user_sync` ADD COLUMN `unstarIntent` INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE `recording_user_sync` ADD COLUMN `needsReconcile` INTEGER NOT NULL DEFAULT 0"
+        )
+
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_10_11_SQL.forEach(db::execSQL)
+        }
+
+        /**
+         * v11 → v12 (BabApps #431 round 3): the other writers' blocks already adopted, on the ledger. An additive column with a
+         * default; no existing row changes meaning. NO DOWNGRADE below v12 exists (see RollbackFloorTest).
+         */
+        internal val MIGRATION_11_12_SQL = listOf(
+            "ALTER TABLE `recording_user_sync` ADD COLUMN `adoptedBlocks` TEXT NOT NULL DEFAULT ''"
+        )
+
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_11_12_SQL.forEach(db::execSQL)
+        }
+
+        /**
+         * v12 → v13 (BabApps #431 round 4): which folders a queued call has been checked in, how reachable each folder is, and the
+         * revision of the user's last unstar. Two new tables and one additive column with a default; nothing existing changes meaning.
+         */
+        internal val MIGRATION_12_13_SQL = listOf(
+            "ALTER TABLE `recording_user_sync` ADD COLUMN `unstarredRev` INTEGER NOT NULL DEFAULT 0",
+            "CREATE TABLE IF NOT EXISTS `reconcile_folder_checks` (`displayName` TEXT NOT NULL, `folderUri` TEXT NOT NULL, PRIMARY KEY(`displayName`, `folderUri`))",
+            "CREATE TABLE IF NOT EXISTS `folder_health` (`folderUri` TEXT NOT NULL, `firstFailureMs` INTEGER NOT NULL, `lastAttemptMs` INTEGER NOT NULL, `countedAttempts` INTEGER NOT NULL, `lastCountedMs` INTEGER NOT NULL, `persistentCause` INTEGER NOT NULL, `notifiedFirstFailureMs` INTEGER NOT NULL, PRIMARY KEY(`folderUri`))"
+        )
+
+        private val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_12_13_SQL.forEach(db::execSQL)
+        }
+
+        /**
+         * The schema version in the `@Database` annotation above, as a constant other code can read once per process
+         * (G10 §2.7: `DeleteStamps` answers None below G11-A2's v15). A test holds the two equal.
+         */
+        const val SCHEMA_VERSION = 16
+
+        /**
+         * v13 → v14 (G10-A, #190): `verify_pending`, a finished transcript whose recording could not be confirmed present
+         * when it was stored. One new table; nothing existing changes. v15 is reserved for G11-A2's tables.
+         */
+        internal val MIGRATION_13_14_SQL = listOf(
+            "CREATE TABLE IF NOT EXISTS `verify_pending` (`displayName` TEXT NOT NULL, `runId` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `requestSeq` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `runId`))"
+        )
+
+        private val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_13_14_SQL.forEach(db::execSQL)
+        }
+
+        /**
+         * v14 -> v15 (G11-A2, BabApps #441, N2-108): `text_delete_stamps` (a per-(name, kind) delete stamp whose AUTOINCREMENT id a
+         * run compares with the sequence read when it was requested), `sidecar_dirty` (a `.md` that may still hold deleted text) and
+         * `user_deleted_text` (#475: the lasting mark that keeps automatic runs off a transcript the user deleted). All in ONE
+         * step. The SQL is copied from the exported schema 15, index name included, so Room's validation passes (L1); a test holds
+         * it equal. Three new tables; nothing existing changes. NO DOWNGRADE below v15 exists (RollbackFloorTest).
+         */
+        internal val MIGRATION_14_15_SQL = listOf(
+            "CREATE TABLE IF NOT EXISTS `text_delete_stamps` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_text_delete_stamps_displayName_kind` ON `text_delete_stamps` (`displayName`, `kind`)",
+            "CREATE TABLE IF NOT EXISTS `sidecar_dirty` (`displayName` TEXT NOT NULL, `since` INTEGER NOT NULL, `attempts` INTEGER NOT NULL, PRIMARY KEY(`displayName`))",
+            "CREATE TABLE IF NOT EXISTS `user_deleted_text` (`displayName` TEXT NOT NULL, `deletedAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`))"
+        )
+
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_14_15_SQL.forEach(db::execSQL)
+        }
+
+        /**
+         * v15 -> v16 (BabApps #539, the trash bin): `trash_entries` (one row per trashed recording or text, with its crash-journal
+         * state) and `trash_text` (the rows a transcript or summary delete moved out). Two new tables; nothing existing changes. The
+         * SQL is copied from the exported schema 16; a test holds it equal. NO DOWNGRADE below v16 exists (RollbackFloorTest).
+         */
+        internal val MIGRATION_15_16_SQL = listOf(
+            "CREATE TABLE IF NOT EXISTS `trash_entries` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `state` TEXT NOT NULL, `hidesName` INTEGER NOT NULL, `trashedAt` INTEGER NOT NULL, `keepDays` INTEGER NOT NULL, `localPlacement` TEXT NOT NULL, `origLocalUri` TEXT, `localParentUri` TEXT, `trashLocalUri` TEXT, `localSize` INTEGER, `localModified` INTEGER, `driveUri` TEXT, `driveSize` INTEGER, `driveModified` INTEGER, `sidecarUris` TEXT NOT NULL, `catalogJson` TEXT, `label` TEXT, `appKey` TEXT, `durationMs` INTEGER, `bytes` INTEGER NOT NULL, `lastTryAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`, `trashedAt`))",
+            "CREATE TABLE IF NOT EXISTS `trash_text` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `payload` TEXT NOT NULL, `trashedAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`, `trashedAt`))"
+        )
+
+        private val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_15_16_SQL.forEach(db::execSQL)
+        }
+
+        /**
          * Every migration, in one place, used by both [get] and the migration test.
          *
          * One list rather than two so a migration that is written but never registered cannot
          * happen — that mistake would look exactly like a correct build until an upgrading user
          * opened the app, and this database has no destructive fallback to catch them.
          */
-        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
 
         @Volatile
         private var INSTANCE: TranscriptDatabase? = null
 
-        fun get(context: Context): TranscriptDatabase =
-            INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    TranscriptDatabase::class.java,
-                    DB_NAME
-                ).addMigrations(*MIGRATIONS)
-                    .build().also { INSTANCE = it } // no destructive fallback — see the class KDoc
+        /** The process-wide instance. A file written by a newer CallVault is refused before Room is built (G17-C, [SchemaGuard]). */
+        fun get(context: Context): TranscriptDatabase {
+            SchemaGuard.requireUsable(context, SchemaGuard.Db.TRANSCRIPTS)
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: build(context, DB_NAME).also { INSTANCE = it }
             }
+        }
+
+        /** [get], or null when the file is refused (newer than this build, or held; the guard has already logged it). For callers that skip. */
+        fun getOrNull(context: Context): TranscriptDatabase? =
+            if (SchemaGuard.isRefused(context, SchemaGuard.Db.TRANSCRIPTS)) null else get(context)
+
+        /**
+         * Runs [block] only while this process has no instance (so no connection) of this database, holding the lock `get()` builds
+         * one under: nothing can open the files while [block] moves them (G17-C restore). Null when an instance exists.
+         */
+        internal fun <T> whileClosed(block: () -> T): T? = synchronized(this) { if (INSTANCE != null) null else block() }
+
+        /**
+         * The one builder configuration, so a test opens a file exactly as the app does. No destructive fallback (class KDoc), and the
+         * open-time downgrade backstop ([GuardedOpenHelperFactory], G17-C).
+         */
+        internal fun build(context: Context, fileName: String): TranscriptDatabase =
+            Room.databaseBuilder(context.applicationContext, TranscriptDatabase::class.java, fileName)
+                .addMigrations(*MIGRATIONS)
+                .openHelperFactory(GuardedOpenHelperFactory(context, SchemaGuard.Db.TRANSCRIPTS))
+                .build()
 
         /**
          * Whether a transcripts database has ever been created.

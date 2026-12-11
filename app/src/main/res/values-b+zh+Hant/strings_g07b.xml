@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-B (rf/g07b) strings, in a group-owned file: what failed in Shizuku mode, said on every recorder-down surface. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_permission_text">Shizuku 正在執行，但 CallVault 已不再擁有它的權限。請開啟 Shizuku 並允許 CallVault。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_bind_text">Shizuku 正在執行，但它在這支手機上無法啟動 CallVault 的錄音器。請在 CallVault 的設定中切換到內建模式，或重新啟動 Shizuku。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_killed_text">Shizuku 正在執行，但這支手機一直停止 CallVault 的錄音器。請允許 Shizuku 在背景執行（電池與自動啟動設定），或在 CallVault 的設定中切換到內建模式。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_wifi_allow">請點「允許」</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_no_debugging">偵錯已關閉</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_no_bind">錄音器無法啟動</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_killed">錄音器一直停止</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_recorder_down">未在錄音</string>
+</resources>

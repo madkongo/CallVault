@@ -19,6 +19,7 @@ import androidx.lifecycle.AndroidViewModel
 import com.baba.callvault.BuildConfig
 import com.baba.callvault.services.debug.DebugNotificationHelper
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.ui.navigation.HomeSection
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
@@ -37,6 +38,9 @@ import com.baba.callvault.system.interop.TranscriptSidecarBackfillWorker
 import com.baba.callvault.system.storage.RetentionScheduler
 import com.baba.callvault.system.storage.SyncScheduler
 import com.baba.callvault.system.updates.UpdateScheduler
+import com.baba.callvault.data.settings.SettingsImportPlan
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -72,13 +76,10 @@ interface SettingsActions {
     fun setAudioBitRate(bitRate: Int)
     fun setThemeMode(mode: AppPreferences.ThemeMode)
     fun setDynamicColorEnabled(enabled: Boolean)
+    fun setStartPage(section: HomeSection)
     fun setShowToastsEnabled(enabled: Boolean)
     fun setAppLanguage(languageCode: String)
     fun setLoggingEnabled(enabled: Boolean)
-    /** Debug test switch for #65: the next Wireless-debugging connect skips mDNS and searches loopback ports. */
-    fun setSkipMdnsConnectForTest(enabled: Boolean)
-    /** Debug test switch for #45: carrier calls switch to the app-call capture mid-call. */
-    fun setForceWifiRouteForTest(enabled: Boolean)
     fun getAppVersion(): String
     fun setFileNameTemplate(template: String)
     fun setStorageTarget(target: StorageTarget)
@@ -87,12 +88,27 @@ interface SettingsActions {
     fun setMinDurationSeconds(seconds: Int)
 
     fun setWriteMetadataFileEnabled(enabled: Boolean)
+
+    /** "Also back up other audio" (G16 §4.2); [confirmDrive]: the user accepted upload-and-remove for this Drive-only setup. */
+    fun setBackupOtherAudio(enabled: Boolean, confirmDrive: Boolean)
+
+    /** "Back up to Drive only on unmetered Wi-Fi" (G16 §4.1); the queued copies are rebuilt under the new rule, off the main thread. */
+    fun setDriveWifiOnly(enabled: Boolean)
+
+    /** "Upload again" (G16 §4.4), for exactly the rows the row's [snapshot] counted. */
+    fun uploadAgain(snapshot: com.baba.callvault.system.storage.DriveUploadAgain.Snapshot)
     fun setShowSimLabelEnabled(enabled: Boolean)
     fun setRecordStereoEnabled(enabled: Boolean)
     fun setHideRecordingsEnabled(enabled: Boolean)
     fun setWriteTranscriptSidecarEnabled(enabled: Boolean)
     fun exportSettingsJson(): String
     fun importSettings(json: String): Int
+
+    /** What the settings file [json] would do, worked out off the main thread. Nothing is written (G09-A). */
+    suspend fun buildImportPlan(json: String): SettingsImportPlan
+
+    /** Applies [plan] without [skipKeys]. Call it on `Dispatchers.Main.immediate`, the thread the rows write on. */
+    fun applyImportPlan(plan: SettingsImportPlan, skipKeys: Set<String>): SettingsImportPlan.Outcome
 
     fun setStorageCapBytes(bytes: Long)
 
@@ -235,6 +251,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
      */
     override fun setCarrierRecording(enabled: Boolean) {
         preferences.setCarrierRecordingEnabled(enabled)
+        // D3-1: carrier recording is one of the two things that make the loopback policy wanted.
+        com.baba.callvault.services.recording.VoipToggleEffects.resync(appContext)
         refresh()
     }
 
@@ -276,8 +294,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
      */
     override fun setIgnoreAnonymousIncoming(enabled: Boolean) {
         preferences.setIgnoreAnonymousIncomingEnabled(enabled)
-        // When we disable anonymous ignore, we automatically disable cross country ignore because both a related. Anonymous call may as well be cross-country.
-        if (!enabled) preferences.setIgnoreCrossCountryIncomingEnabled(false)
+        // The international-calls switch is its own switch (#79): the call path reads it alone, so nothing is switched off here.
         refresh()
     }
 
@@ -364,8 +381,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
      */
     override fun setStorageTarget(target: StorageTarget) {
         preferences.setStorageTarget(target)
-        // The schedule depends on the target too: switching to Drive with a daily/weekly schedule set no
-        // sweep until the next app start or call, and switching to the phone only left one queued (OP9, 2026-11-03).
+        // The schedule depends on the target too: Drive with a daily/weekly schedule set no sweep until the next start, the phone left one queued (OP9, 2026-11-03).
         SyncScheduler.apply(appContext)
         refresh()
     }
@@ -400,6 +416,25 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         refresh()
     }
 
+    override fun uploadAgain(snapshot: com.baba.callvault.system.storage.DriveUploadAgain.Snapshot) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.baba.callvault.system.storage.DriveUploadAgain.run(appContext, snapshot)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { refresh() }
+        }
+    }
+
+    override fun setDriveWifiOnly(enabled: Boolean) {
+        preferences.setDriveWifiOnly(enabled)
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { com.baba.callvault.system.storage.DriveCopyRequeue.applyNetwork(appContext) }
+        refresh()
+    }
+
+    override fun setBackupOtherAudio(enabled: Boolean, confirmDrive: Boolean) {
+        preferences.setBackupOtherAudioEnabled(enabled)
+        if (enabled && confirmDrive) preferences.setBackupOtherAudioDriveConfirmed(true)
+        refresh()
+    }
+
     /** Saves whether each phone call shows which SIM it used. */
     override fun setShowSimLabelEnabled(enabled: Boolean) {
         preferences.setShowSimLabelEnabled(enabled)
@@ -421,11 +456,27 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     override fun exportSettingsJson(): String = preferences.exportToJson()
 
-    override fun importSettings(json: String): Int {
-        val applied = preferences.importFromJson(json)
-        if (applied >= 0) refresh()
-        return applied
+    override suspend fun buildImportPlan(json: String): SettingsImportPlan =
+        withContext(Dispatchers.IO) { SettingsImportPlan.build(json, preferences.currentSettings()) }
+
+    override fun applyImportPlan(plan: SettingsImportPlan, skipKeys: Set<String>): SettingsImportPlan.Outcome {
+        val before = SettingsReconcile.ImportBefore.read(preferences)
+        val outcome = SettingsImportPlan.applyPinned(preferences, plan, skipKeys)
+        if (outcome is SettingsImportPlan.Outcome.Applied) {
+            refresh()
+            // Preferences alone change nothing that is already running: replay what each changed toggle does (reviews C96, C19; #243).
+            if (outcome.count > 0) SettingsReconcile.afterImport(before, SettingsReconcile.effectsFor(getApplication()))
+        }
+        return outcome
     }
+
+    /** Imports everything the file holds that this version can read, with no question (the dialog path asks first). */
+    override fun importSettings(json: String): Int =
+        when (val outcome = applyImportPlan(SettingsImportPlan.build(json, preferences.currentSettings()), emptySet())) {
+            is SettingsImportPlan.Outcome.Applied -> outcome.count
+            SettingsImportPlan.Outcome.Unreadable -> -1
+            else -> 0
+        }
 
     /**
      * Saves the shortest recording worth keeping (seconds; 0 = keep every recording).
@@ -580,6 +631,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     override fun setTranscriptionCloudMobileData(allowed: Boolean) {
         preferences.setTranscriptionCloudMobileData(allowed)
         TranscriptionScheduler.apply(appContext)
+        // Cloud runs held back for want of mobile data start now instead of on a back-off up to 5 h long (audit #16).
+        viewModelScope.launch { TranscriptionScheduler.releaseParked(appContext) }
         refresh()
     }
 
@@ -683,12 +736,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** Turn the daily update check on or off (also schedules/cancels the periodic worker). */
     override fun setUpdateCheckEnabled(enabled: Boolean) {
         preferences.setUpdateCheckEnabled(enabled)
-        if (!enabled) preferences.setAvailableUpdateTag(null)
+        if (!enabled) preferences.clearAvailableUpdate()
         UpdateScheduler.apply(appContext)
         refresh()
     }
 
     // -------- Visual settings
+
+    /** Saves the page the app opens on (BabApps item 133). */
+    override fun setStartPage(section: HomeSection) {
+        preferences.setStartPage(section)
+        refresh()
+    }
 
     /** Saves the app theme.
      *
@@ -728,20 +787,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             LocaleListCompat.forLanguageTags(languageCode)
         }
         AppCompatDelegate.setApplicationLocales(localeList)
+        // Also kept in our own preferences: below Android 13 AppCompat tells notifications and workers nothing
+        // until an activity has loaded it (review C143).
+        preferences.setAppLanguageTag(languageCode)
         refresh()
     }
 
     // -------- Debug settings
-
-    override fun setSkipMdnsConnectForTest(enabled: Boolean) {
-        preferences.setDebugSkipMdnsConnect(enabled)
-        refresh()
-    }
-
-    override fun setForceWifiRouteForTest(enabled: Boolean) {
-        preferences.setDebugForceWifiRoute(enabled)
-        refresh()
-    }
 
     /**
      * Turns diagnostic logging on or off. Neither direction deletes anything: only the Delete button does.

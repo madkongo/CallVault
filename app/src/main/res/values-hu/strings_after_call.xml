@@ -13,4 +13,21 @@
     <string name="after_call_undo">Visszavonás</string>
     <string name="after_call_popup_title">Megtartod ezt a felvételt?</string>
     <string name="after_call_popup_call">Hívás</string>
+    <string name="after_call_auto_keep_after">Ha nem válaszolsz, a kérdés első megjelenése után %1$s megmarad.</string>
+    <string name="after_call_auto_delete_after">Ha nem válaszolsz, a kérdés első megjelenése után %1$s törlődik.</string>
+    <string name="after_call_not_backed_up">Amíg nem döntesz, nem készül róla biztonsági mentés.</string>
+    <string name="after_call_waiting_keep_all">Összes megtartása</string>
+    <string name="after_call_waiting_delete_all">Összes törlése</string>
+    <string name="after_call_waiting_later">Később</string>
+    <string name="after_call_waiting_undo_all">Összes visszavonása</string>
+    <string name="after_call_waiting_delete_all_message">Töröljük őket erről a telefonról és a Drive-ról is.</string>
+    <string name="after_call_waiting_deleted_row">Felvétel törölve</string>
+    <string name="after_call_already_deleted_by_timeout">Ez a hívás már törlődött, amikor lejárt az ideje.</string>
+    <string name="after_call_undo_too_late">Már késő a visszavonáshoz: ez a hívás éppen törlődik.</string>
+    <string name="waiting_answer_label">Válaszodra vár</string>
+    <string name="waiting_answer_label_not_backed_up">Válaszodra vár · amíg nem döntesz, nem készül róla biztonsági mentés</string>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">Törlöd a(z) %1$d felvételt?</item>
+        <item quantity="other">Törlöd a(z) %1$d felvételt?</item>
+    </plurals>
 </resources>

@@ -14,12 +14,15 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
 import com.baba.callvault.data.transcripts.db.TranscriptSegmentEntry
 import com.baba.callvault.data.transcripts.db.TranscriptState
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,6 +39,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SummaryRunnerTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private lateinit var context: Context
 
@@ -158,6 +164,54 @@ class SummaryRunnerTest {
     }
 
     @Test
+    fun `a merge that ran out of tokens falls back to the joined parts instead of a repaired fragment`() = runBlocking {
+        // C71: a cut-off merge used to be closed by hand into an incomplete summary, which then
+        // replaced the complete one the parts could be joined into.
+        giveTranscript(words = List(4) { "x".repeat(SummaryChunking.DEFAULT_MAX_CHARS / 2) })
+        val truncatedMerge =
+            """{"intent":"Cut merge","summary":"Only the start of the merge.","keyPoints":["Half a point""""
+        val model = FakeModel { if (isMerge(it)) truncatedMerge else json("part") }
+
+        val summary = runner(model).run(CALL, MODEL_ID, PATH, "en", now = 1L)
+
+        assertEquals("the parts' own intent, not the cut merge's", "part", summary?.intent)
+        assertEquals("part", CallSummary.parse(TranscriptDatabase.get(context).summaryDao().summary(CALL)!!.document)?.intent)
+    }
+
+    @Test
+    fun `a recording deleted while it was being summarised gets no summary`() = runBlocking {
+        // C53: the run takes minutes and nothing stopped the result being stored for a call that is gone.
+        giveTranscript(words = listOf("hello there"))
+        val model = FakeModel {
+            runBlocking { TranscriptDatabase.get(context).transcriptDao().deleteFor(CALL) }
+            json("orphan")
+        }
+
+        val summary = runner(model).run(CALL, MODEL_ID, PATH, "en", now = 1L)
+
+        assertNull(summary)
+        assertNull(TranscriptDatabase.get(context).summaryDao().summary(CALL))
+    }
+
+    @Test
+    fun `a transcript redone while it was being summarised does not get the old words' summary`() = runBlocking {
+        giveTranscript(words = listOf("hello there"))
+        val model = FakeModel {
+            runBlocking {
+                TranscriptDatabase.get(context).transcriptDao().upsertTranscript(
+                    TranscriptEntry(CALL, TranscriptState.QUEUED, MODEL_ID, "en", 99L, null)
+                )
+            }
+            json("stale")
+        }
+
+        val summary = runner(model).run(CALL, MODEL_ID, PATH, "en", now = 1L)
+
+        assertNull(summary)
+        assertNull(TranscriptDatabase.get(context).summaryDao().summary(CALL))
+    }
+
+    @Test
     fun `every pass is constrained by the grammar`() = runBlocking {
         // The grammar is the only thing making malformed JSON impossible. A pass that forgot it
         // would still usually work, which is exactly why it needs a test rather than vigilance.
@@ -167,7 +221,56 @@ class SummaryRunnerTest {
         runner(model).run(CALL, MODEL_ID, PATH, "en", now = 1L)
 
         assertTrue(model.grammars.isNotEmpty())
-        assertTrue("a pass ran unconstrained", model.grammars.all { it == SummaryGrammar.JSON })
+        assertTrue(
+            "a pass ran unconstrained",
+            model.grammars.all { it == SummaryGrammar.JSON || it == SummaryGrammar.JSON_WITH_TAGS }
+        )
+    }
+
+    // ---- suggested tags (BabApps item 136) ----
+
+    @Test
+    fun `a short call asks for tags in its one pass`() = runBlocking {
+        giveTranscript(words = listOf("hello there"))
+        val model = FakeModel(json("x"))
+
+        runner(model).run(CALL, MODEL_ID, PATH, "en", now = 1L)
+
+        assertEquals(listOf(SummaryGrammar.JSON_WITH_TAGS), model.grammars)
+        assertTrue(model.prompts.single().contains("\"tags\""))
+    }
+
+    @Test
+    fun `a long call asks for tags only in the merge, not in the chunks`() = runBlocking {
+        giveTranscript(words = List(4) { "x".repeat(SummaryChunking.DEFAULT_MAX_CHARS / 2) })
+        val model = FakeModel { if (isMerge(it)) json("whole") else json("part") }
+
+        runner(model).run(CALL, MODEL_ID, PATH, "en", now = 1L)
+
+        val chunkIndexes = model.prompts.indices.filter { !isMerge(model.prompts[it]) }
+        assertTrue(chunkIndexes.size >= 2)
+        chunkIndexes.forEach {
+            assertFalse("a chunk prompt asked for tags", model.prompts[it].contains("\"tags\""))
+            assertEquals(SummaryGrammar.JSON, model.grammars[it])
+        }
+        assertTrue(model.prompts.last().contains("\"tags\""))
+        assertEquals(SummaryGrammar.JSON_WITH_TAGS, model.grammars.last())
+    }
+
+    @Test
+    fun `the model's tags are stored with the summary, and a dismissed one does not come back after a redo`() = runBlocking {
+        giveTranscript(words = listOf("hello"))
+        val withTags = """{"intent":"a","summary":"s","keyPoints":[],"decisions":[],"actionItems":[],"keyFacts":[],"tags":["Plumbing","Boiler"]}"""
+        runner(FakeModel(withTags)).run(CALL, MODEL_ID, PATH, "en", now = 1L)
+        val first = CallSummary.parse(TranscriptDatabase.get(context).summaryDao().summary(CALL)!!.document)!!
+        assertEquals(listOf("Plumbing", "Boiler"), first.tags)
+
+        // The user dismisses "boiler" (different case on purpose), then writes the summary again.
+        com.baba.callvault.data.transcripts.TagRepository.dismissSuggestion(context, CALL, "boiler")
+        runner(FakeModel(withTags)).run(CALL, MODEL_ID, PATH, "en", now = 2L)
+
+        val second = CallSummary.parse(TranscriptDatabase.get(context).summaryDao().summary(CALL)!!.document)!!
+        assertEquals(listOf("Plumbing"), second.suggestedTags(emptyList()))
     }
 
     @Test
@@ -197,6 +300,43 @@ class SummaryRunnerTest {
     }
 
     // ---- helpers ----
+
+    // R45 (BabApps #382): the name comes from the same resolver as the transcription path, never from listing the whole library.
+    @Test
+    fun `the contact name is resolved for the one recording and the library is not listed`() = runBlocking {
+        val asked = mutableListOf<String>()
+        SummaryRunner.contactNameLookup = { _, displayName -> asked += displayName; "Dana Levi" }
+        try {
+            assertEquals("Dana Levi", runner(FakeModel(json("x"))).contactNameFor(CALL))
+            assertEquals(listOf(CALL), asked)
+            val source = java.io.File("src/main/java/com/baba/callvault/summary/SummaryRunner.kt").readText()
+            assertFalse("the summary must not list the library for a name", source.contains("listRecordings"))
+        } finally {
+            SummaryRunner.resetForTest()
+        }
+    }
+
+    @Test
+    fun `an unknown caller is the other person`() = runBlocking {
+        SummaryRunner.contactNameLookup = { _, _ -> null }
+        try {
+            assertEquals("the other person", runner(FakeModel(json("x"))).contactNameFor(CALL))
+            SummaryRunner.contactNameLookup = { _, _ -> "  " }
+            assertEquals("the other person", runner(FakeModel(json("x"))).contactNameFor(CALL))
+        } finally {
+            SummaryRunner.resetForTest()
+        }
+    }
+
+    @Test
+    fun `a lookup that throws is the other person and the summary goes on`() = runBlocking {
+        SummaryRunner.contactNameLookup = { _, _ -> throw SecurityException("contacts revoked") }
+        try {
+            assertEquals("the other person", runner(FakeModel(json("x"))).contactNameFor(CALL))
+        } finally {
+            SummaryRunner.resetForTest()
+        }
+    }
 
     private fun runner(model: FakeModel) = SummaryRunner(context, model, wasAborted = { false })
 

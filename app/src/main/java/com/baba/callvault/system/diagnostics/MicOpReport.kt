@@ -31,6 +31,8 @@ package com.baba.callvault.system.diagnostics
  */
 object MicOpReport {
 
+    private const val OUR_PACKAGE = com.baba.callvault.BuildConfig.APPLICATION_ID
+
     /** Android's own uid for the shell user; every privileged capture of ours is attributed to it. */
     const val SHELL_UID = "2000"
 
@@ -52,9 +54,13 @@ object MicOpReport {
     data class HeldOp(val uid: String, val pack: String, val op: String, val startedAt: String) {
         val isShell: Boolean get() = uid == SHELL_UID
 
-        override fun toString(): String =
-            "uid=$uid pack=$pack op=$op running since $startedAt" +
-                if (isShell) "   <-- $SHELL_HOLDER" else ""
+        override fun toString(): String = describe(RecorderUid.SHELL)
+
+        /** One evidence line, attributed by [recorder] (§3.6). */
+        fun describe(recorder: RecorderUid): String =
+            // G12-B (design §3.9): pack named only when ours, android, com.android.shell or a known calling app.
+            "uid=$uid pack=${ReportPackages.shown(pack, uid, OUR_PACKAGE)} op=$op running since $startedAt" +
+                if (MicAttribution.isPrivileged(uid)) "   <-- ${MicAttribution.label(uid, recorder, SHELL_HOLDER)}" else ""
     }
 
     /**
@@ -72,17 +78,36 @@ object MicOpReport {
             .filter { it.startsWith("shell ") || it.startsWith("shell\t") }.toList()
         return buildString {
             appendLine(head)
-            if (shell.isEmpty()) appendLine("None.") else shell.take(MAX_SHELL_PROCS).forEach { appendLine("    $it") }
+            if (shell.isEmpty()) appendLine("None.") else shell.take(MAX_SHELL_PROCS).forEach { appendLine("    ${RecorderProcessReport.shownProcess(it)}") }
             if (shell.size > MAX_SHELL_PROCS) appendLine("    … ${shell.size - MAX_SHELL_PROCS} more")
         }.trimEnd()
     }
 
     private const val MAX_SHELL_PROCS = 40
 
-    private val UID = Regex("""^\s*Uid (\d+):""")
+    private val UID = Regex("""^\s*Uid ([^\s:]+):""")
     private val PACKAGE = Regex("""^\s*Package (\S+):""")
     private val OP = Regex("""^\s*([A-Z_]+) \(""")
     private val RUNNING = Regex("""^\s*Running start at:\s*(\S+)""")
+
+    private val ANY_UID_LINE = Regex("""^\s*Uid [^\s:]+:""", RegexOption.MULTILINE)
+
+    private val DUMP_HEADER = Regex("""^\s*Current AppOps Service state:""", RegexOption.MULTILINE)
+
+    /**
+     * True when [text] is an appops dump: it has the `Current AppOps Service state:` header, or at least one `Uid <n>:` block.
+     * A valid `--op` dump of an op nobody has used prints the header and NO Uid block (measured on an OP9): that is a real
+     * "nothing held". Error text ("Error: Unknown operation string", "Unknown option"), usage and blank are not dumps.
+     */
+    fun looksLikeAppOpsDump(text: String?): Boolean =
+        !text.isNullOrBlank() && (DUMP_HEADER.containsMatchIn(text) || ANY_UID_LINE.containsMatchIn(text))
+
+    /**
+     * [heldMicOps], or null (UNKNOWN) when [dumpsysAppops] is not an appops dump at all (null, blank, "Unknown option", an error).
+     * An empty list means a real dump with no running mic op; never confuse the two.
+     */
+    fun heldMicOpsOrNull(dumpsysAppops: String?): List<HeldOp>? =
+        if (looksLikeAppOpsDump(dumpsysAppops)) heldMicOps(dumpsysAppops!!) else null
 
     /**
      * Every microphone op currently running, in dump order.
@@ -110,36 +135,35 @@ object MicOpReport {
         return held
     }
 
-    /** The section as it appears in the report: a verdict first, then the evidence. */
-    fun render(dumpsysAppops: String?): String {
-        if (dumpsysAppops.isNullOrBlank()) {
+    /**
+     * The section as it appears in the report: a verdict first, then the evidence. [recorder] is who CallVault's recorder
+     * runs as (§3.6); "another app" is said only for an op of a uid that is neither root nor the shell user.
+     */
+    fun render(dumpsysAppops: String?, recorder: RecorderUid = RecorderUid.SHELL, readsCallMic: Boolean = true): String {
+        if (!looksLikeAppOpsDump(dumpsysAppops)) {
             return "--- Microphone app-op (what the green dot actually follows) ---\n" +
                 "Could not read `dumpsys appops` — section unavailable."
         }
-        val held = heldMicOps(dumpsysAppops)
-        val shell = held.filter { it.isShell }
+        val held = heldMicOpsOrNull(dumpsysAppops).orEmpty()
         return buildString {
             appendLine("--- Microphone app-op (what the green dot actually follows) ---")
-            when {
-                held.isEmpty() ->
-                    appendLine(
-                        "No microphone app-op is running. Nothing on this phone is holding the " +
-                            "microphone right now, so the green dot should be off."
-                    )
-                shell.isNotEmpty() ->
-                    appendLine(
-                        "MICROPHONE HELD: ${held.size} running mic app-op(s), ${shell.size} of them " +
-                            "as uid $SHELL_UID (shell) — $SHELL_HOLDER. A running op carries no pid, so " +
-                            "this cannot say which; see the shell-user process list below. A mic app-op is " +
-                            "what puts the green microphone dot on screen."
-                    )
-                else ->
-                    appendLine(
-                        "MICROPHONE HELD: ${held.size} running mic app-op(s), none belonging to " +
-                            "the shell user (uid $SHELL_UID). Another app is holding the microphone."
-                    )
+            if (held.isEmpty()) {
+                appendLine(
+                    "No microphone app-op is running among those read here (" +
+                        (if (readsCallMic) "RECORD_AUDIO and PHONE_CALL_MICROPHONE" else "RECORD_AUDIO only; PHONE_CALL_MICROPHONE could not be read") +
+                        "), so the green dot should be off unless another microphone op (hotword or sound-trigger) holds it."
+                )
+            } else {
+                val anyPrivileged = held.any { MicAttribution.isPrivileged(it.uid) }
+                appendLine(
+                    "MICROPHONE HELD: ${held.size} running mic app-op(s); " +
+                        RecordActivityReport.verdict(held.map { it.uid }, recorder, SHELL_HOLDER) +
+                        (if (anyPrivileged) " A running op carries no pid, so this cannot say which process; see the " +
+                            "shell-user process list below." else "") +
+                        " A mic app-op is what puts the green microphone dot on screen."
+                )
             }
-            held.forEach { appendLine("    $it") }
+            held.forEach { appendLine("    ${it.describe(recorder)}") }
         }
     }
 }

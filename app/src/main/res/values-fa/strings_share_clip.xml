@@ -41,5 +41,6 @@
     <string name="share_clip_not_set_up">رونویسی هنوز راه‌اندازی نشده است. یک مدل بارگیری کنید یا سرویس خود را در تنظیمات اضافه کنید.</string>
     <string name="share_clip_transcribe_failed">رونویسی این بار انجام نشد. بدون متن به اشتراک گذاشته شود؟</string>
     <string name="share_clip_unsupported">فقط از فایل‌های ضبط‌شده خودِ CallVault می‌توان بخشی را به اشتراک گذاشت، نه از این فایل واردشده.</string>
+    <string name="share_clip_unseekable">نمی‌توان بخشی از این ضبط را برید، چون فایل مدت آن را مشخص نکرده است.</string>
     <string name="share_clip_chooser">اشتراک‌گذاری بخشی از فایل ضبط‌شده</string>
 </resources>

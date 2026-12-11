@@ -96,9 +96,30 @@ object RecordActivityReport {
         /** True when this source could not have been paired regardless of whether it leaked. */
         val isUnpairable: Boolean get() = source in UNPAIRABLE_SOURCES
 
-        override fun toString(): String =
-            "[$kind] riid=$riid uid=$uid session=$session src=$source pack=$pack" +
-                if (isShell) "   <-- CallVault's privileged capture" else ""
+        override fun toString(): String = describe(RecorderUid.SHELL)
+
+        /** One evidence line, attributed by [recorder] (§3.6). */
+        fun describe(recorder: RecorderUid): String =
+            // G12-B (design §3.9): riid, uid, session, src and pack only; pack named only when ours or known.
+            "[$kind] riid=$riid uid=$uid session=$session src=$source pack=${ReportPackages.shown(pack, uid, OUR_PACKAGE)}" +
+                if (MicAttribution.isPrivileged(uid)) "   <-- ${MicAttribution.label(uid, recorder, OURS_LABEL)}" else ""
+    }
+
+    /**
+     * The verdict over the open entries' [uids]: the recorder's own uid first, then a privileged uid that is not the
+     * recorder's or is unknown, and "another app" only when every open entry is neither root nor the shell user.
+     */
+    internal fun verdict(uids: List<String>, recorder: RecorderUid, ourLabel: String): String {
+        val recorders = uids.count { MicAttribution.isRecorders(it, recorder) }
+        val privileged = uids.filter { MicAttribution.isPrivileged(it) && !MicAttribution.isRecorders(it, recorder) }
+        return when {
+            recorders > 0 -> "$recorders of them as ${MicAttribution.recorderWords(recorder)}: " +
+                MicAttribution.label(recorder.uid.toString(), recorder, ourLabel) + "."
+            privileged.isNotEmpty() -> privileged.groupingBy { it }.eachCount().entries.joinToString("; ") { (uid, n) ->
+                "$n as uid $uid: ${MicAttribution.label(uid, recorder, ourLabel)}"
+            } + "."
+            else -> "none as uid 0 or 2000, so none is CallVault's recorder. Another app is holding the microphone."
+        }
     }
 
     /** Everything parsed out of the dump, so the caller can report coverage as well as findings. */
@@ -139,31 +160,54 @@ object RecordActivityReport {
     /** Entries Android structurally cannot pair. Shown for completeness; never evidence of a leak. */
     fun unpairableEntries(dumpsysAudio: String): List<OpenCapture> = scan(dumpsysAudio).unpairable
 
-    /** The section as it appears in the report: a verdict first, then the evidence. */
-    fun render(dumpsysAudio: String?): String {
+    private const val OUR_PACKAGE = com.baba.callvault.BuildConfig.APPLICATION_ID
+
+    /** How many of the newest events the report prints (BabApps #523); the ring holds [RING_CAPACITY]. */
+    const val HISTORY_MAX = 40
+
+    private val HISTORY_EVENT = Regex(
+        """(\d\d-\d\d \d\d:\d\d:\d\d):(\d{3}) rec (start|update|stop) riid:(\d{1,10}) uid:(\d{1,10}) session:\d{1,10} src:(\w{1,40})( not silenced| silenced)? pack:(\S+)""",
+    )
+
+    /**
+     * The ring's events as Android logged them, oldest first, at most [HISTORY_MAX] of the newest (BabApps #523, matrix 5.2 item 2): time, kind,
+     * riid, uid, audio source, silenced state and who. This is what shows WHEN a call app moved from VOICE_COMMUNICATION to MIC or was silenced.
+     * The package is named only when [ReportPackages] allows it; any other app is `another app (uid n)`. Nothing here is a number or a name of a person.
+     */
+    fun history(dumpsysAudio: String): List<String> = historyAll(dumpsysAudio).takeLast(HISTORY_MAX)
+
+    private val ANY_EVENT = Regex("""\brec (?:start|update|stop|release) riid:""")
+
+    /** Events in the dump the history could not read (an unknown layout, no package): said in the section, never silent. */
+    fun historySkipped(dumpsysAudio: String): Int = (ANY_EVENT.findAll(dumpsysAudio).count() - HISTORY_EVENT.findAll(dumpsysAudio).count()).coerceAtLeast(0)
+
+    private fun historyAll(dumpsysAudio: String): List<String> = HISTORY_EVENT.findAll(dumpsysAudio).map { m ->
+        val (day, ms, kind, riid, uid, src, sil, pack) = m.destructured
+        val silenced = sil.trim().ifEmpty { "silence unknown" }
+        "$day.$ms $kind riid=$riid uid=$uid src=$src $silenced pack=${ReportPackages.shown(pack, uid, OUR_PACKAGE)}"
+    }.toList()
+
+    /** What a shell-uid capture is called when the recorder runs as the shell user. */
+    const val OURS_LABEL = "CallVault's privileged capture"
+
+    /**
+     * The section as it appears in the report: a verdict first, then the evidence. [recorder] is who CallVault's recorder
+     * runs as (§3.6): a capture of uid 0 or 2000 is attributed by it, and "another app" is said only for any other uid.
+     */
+    fun render(dumpsysAudio: String?, recorder: RecorderUid = RecorderUid.SHELL): String {
         if (dumpsysAudio.isNullOrBlank()) {
             return "Microphone activity: could not read `dumpsys audio` — section unavailable."
         }
         val scan = scan(dumpsysAudio)
-        val shell = scan.open.filter { it.isShell }
         return buildString {
             appendLine("--- Microphone activity (from Android, not from CallVault) ---")
             appendLine("Read ${scan.totalEvents} recording event(s) from the ${RING_CAPACITY}-entry ring log.")
-            when {
-                scan.open.isEmpty() ->
-                    appendLine("No capture was left open. Every pairable recording that started also stopped.")
-                shell.isNotEmpty() ->
-                    appendLine(
-                        "STILL OPEN: ${scan.open.size} capture(s), ${shell.size} of them running as uid " +
-                            "$SHELL_UID (shell) — that is CallVault's privileged capture."
-                    )
-                else ->
-                    appendLine(
-                        "STILL OPEN: ${scan.open.size} capture(s), none belonging to CallVault " +
-                            "(uid $SHELL_UID). Another app is holding the microphone."
-                    )
+            if (scan.open.isEmpty()) {
+                appendLine("No capture was left open. Every pairable recording that started also stopped.")
+            } else {
+                appendLine("STILL OPEN: ${scan.open.size} capture(s); " + verdict(scan.open.map { it.uid }, recorder, OURS_LABEL))
             }
-            scan.open.forEach { appendLine("    $it") }
+            scan.open.forEach { appendLine("    ${it.describe(recorder)}") }
 
             if (scan.unpairable.isNotEmpty()) {
                 appendLine()
@@ -172,8 +216,18 @@ object RecordActivityReport {
                         "are NOT a leak: these sources never emit a `rec stop`, so they always look " +
                         "open. Listed only so this section is not mistaken for a parse failure."
                 )
-                scan.unpairable.forEach { appendLine("    $it") }
+                scan.unpairable.forEach { appendLine("    ${it.describe(recorder)}") }
             }
+
+            val all = historyAll(dumpsysAudio)
+            if (all.isNotEmpty()) {
+                appendLine()
+                appendLine("Recent recording events (Android's own log, oldest first; src is the audio source, e.g. VOICE_COMMUNICATION or MIC):")
+                if (all.size > HISTORY_MAX) appendLine("    (${all.size - HISTORY_MAX} older event(s) left out)")
+                all.takeLast(HISTORY_MAX).forEach { appendLine("    $it") }
+            }
+            val skipped = historySkipped(dumpsysAudio)
+            if (skipped > 0) appendLine("    ($skipped recording event(s) in the log could not be read into this list: unknown layout or no package)")
 
             if (scan.ringSaturated) {
                 appendLine()

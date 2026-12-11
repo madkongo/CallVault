@@ -35,6 +35,7 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CancellationException
+import com.baba.callvault.utils.workerStopReason
 
 /**
  * Imports a model file the user already has, or backs an installed one up, through a storage URI the
@@ -86,7 +87,13 @@ class ModelTransferWorker(
         runCatching { setForeground(getForegroundInfo()) }
             .onFailure { AppLogger.w(TAG, "Could not run the ${model.id} transfer in the foreground: ${it.message}") }
         when (inputData.getString(KEY_OP)) {
-            OP_IMPORT -> importModel(model, uri)
+            OP_IMPORT -> importModel(model, uri).also {
+                // A restored model resolves MODEL_MISSING exactly like a finished download (G10-B r2b): the run that
+                // waited for it starts now, not after its back-off.
+                if (ModelRepository.isInstalled(applicationContext, model)) {
+                    com.baba.callvault.transcription.TranscriptionKick.request(applicationContext, com.baba.callvault.transcription.TranscriptionKick.Reason.MODEL_READY)
+                }
+            }
             OP_BACKUP -> backupModel(model, uri)
             else -> {
                 AppLogger.e(TAG, "Transfer of ${model.id} started with no known op")
@@ -257,10 +264,10 @@ class ModelTransferWorker(
      * partial backup document is left for that run to overwrite. A cancel (by the user, or a replacing
      * request) is never re-run. Says nothing about the grant: see [shouldReleaseGrant].
      */
-    private fun willRunAgain(): Boolean = isStopped && stopReason != WorkInfo.STOP_REASON_CANCELLED_BY_APP
+    private fun willRunAgain(): Boolean = willRunAgain(isStopped, workerStopReason())
 
     private fun stopReasonName(): String =
-        if (stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP) "cancelled" else "reason $stopReason"
+        if (workerStopReason() == WorkInfo.STOP_REASON_CANCELLED_BY_APP) "cancelled" else "reason ${workerStopReason()}"
 
     private fun fail(op: String, model: DownloadableModel, error: String, startedAt: Long, cause: Throwable? = null): Result {
         log(op, model, "failed $error${cause?.let { " (${it.javaClass.simpleName})" } ?: ""}", 0L, startedAt)
@@ -312,6 +319,10 @@ class ModelTransferWorker(
          */
         private val cancelledImports: MutableSet<String> = ConcurrentHashMap.newKeySet()
         private val cancelledBackups: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /** A stop that WorkManager will start again from zero: stopped, and not a cancel (a cancel is never re-run). */
+        internal fun willRunAgain(isStopped: Boolean, stopReason: Int): Boolean =
+            isStopped && stopReason != WorkInfo.STOP_REASON_CANCELLED_BY_APP
 
         /**
          * Whether a run that has just ended releases its URI grant: true when it ended on its own

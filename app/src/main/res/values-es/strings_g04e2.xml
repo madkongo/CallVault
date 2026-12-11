@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">Elegir este modo y desactivar la depuración USB</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">Puede desactivarla en Ajustes ▸ Conexión ▸ Depuración USB.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">Podrá desactivar la depuración USB aquí cuando la grabación fuera del Wi‑Fi esté desactivada.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault no puede renovar el emparejamiento</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android olvidará el emparejamiento hacia el %1$s y las llamadas no se grabarán hasta que vuelva a emparejar. Toque para elegir mantenerlo siempre.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android podría olvidar el emparejamiento hacia el %1$s, y las llamadas no se grabarán hasta que vuelvas a emparejar. No se pudo confirmar la última renovación de CallVault. Toca para elegir seguir emparejado de forma permanente.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_skipped_text">Android podría olvidar el emparejamiento hacia el %1$s, y las llamadas no se grabarán hasta que vuelvas a emparejar. CallVault no puede renovarlo ahora mismo. Toca para elegir seguir emparejado de forma permanente.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_undated_text">Android podría olvidar el emparejamiento de CallVault en menos de una semana, y las llamadas no se grabarán hasta que vuelvas a emparejar. CallVault no puede renovarlo ahora mismo. Toca para elegir seguir emparejado de forma permanente.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android olvida el emparejamiento de CallVault una semana después de su última conexión completa. «Mantener emparejado» conserva de confianza cada ordenador emparejado, como el ajuste existente.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Elegir este modo y preguntarme por mantener el emparejamiento</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault dejó abierto un puerto de depuración</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Una conexión breve que abrió CallVault aún no se ha podido cerrar, y CallVault sigue intentándolo. Para cerrarla con seguridad, reinicia el teléfono. Desactivar la depuración inalámbrica puede no bastar mientras la depuración USB esté activada.</string>
+</resources>

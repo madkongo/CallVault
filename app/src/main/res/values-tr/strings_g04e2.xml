@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">Bu modu seç ve USB hata ayıklamayı kapat</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">Bunu Ayarlar ▸ Bağlantı ▸ USB hata ayıklama bölümünden kapatabilirsiniz.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">Wi‑Fi dışı kaydı kapattıktan sonra USB hata ayıklamayı buradan kapatabilirsiniz.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault eşleşmesini yenileyemiyor</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android eşleşmeyi yaklaşık %1$s tarihinde unutacak ve yeniden eşleşene kadar aramalar kaydedilmeyecek. Kalıcı eşleşmeyi seçmek için dokunun.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android eşleştirmeyi yaklaşık %1$s tarihinde unutabilir ve siz yeniden eşleştirene kadar aramalar kaydedilmez. CallVault\'un son yenilemesi doğrulanamadı. Kalıcı olarak eşleşik kalmayı seçmek için dokunun.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_skipped_text">Android eşleştirmeyi yaklaşık %1$s tarihinde unutabilir ve siz yeniden eşleştirene kadar aramalar kaydedilmez. CallVault şu anda eşleştirmeyi yenileyemiyor. Kalıcı olarak eşleşik kalmayı seçmek için dokunun.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_undated_text">Android, CallVault eşleştirmesini bir hafta içinde unutabilir ve siz yeniden eşleştirene kadar aramalar kaydedilmez. CallVault şu anda eşleştirmeyi yenileyemiyor. Kalıcı olarak eşleşik kalmayı seçmek için dokunun.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android, son tam bağlantıdan yaklaşık bir hafta sonra CallVault eşleşmesini unutur. «Eşleşmiş kal» her eşleşmiş bilgisayarı, mevcut ayar gibi güvenilir tutar.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Bu modu seç, sonra eşleşmiş kalmayı bana sor</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault bir hata ayıklama bağlantı noktasını açık bıraktı</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">CallVault\'un açtığı kısa bir bağlantı henüz kapatılamadı ve CallVault denemeye devam ediyor. Kesin olarak kapatmak için telefonu yeniden başlatın. USB hata ayıklama açıkken kablosuz hata ayıklamayı kapatmak yeterli olmayabilir.</string>
+</resources>

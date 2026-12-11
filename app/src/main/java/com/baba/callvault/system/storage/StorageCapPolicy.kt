@@ -8,6 +8,10 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.StorageTarget
+import com.baba.callvault.data.recordings.ImportedRecording
+import com.baba.callvault.data.recordings.db.RecordingEntry
+
 /**
  * Which recordings to delete to bring the on-device library back under a size cap.
  *
@@ -36,14 +40,45 @@ object StorageCapPolicy {
      * @param isFavourite  Starred by the user, and therefore never deleted by this policy.
      * @param isImported   A file the user brought in rather than a call; never deleted by this
      *                     policy. See [selectForEviction] rule 3 for why.
+     * @param isOnlyCopy   A call whose Drive copy is not proven yet (review C7), so the device copy is the only
+     *                     one; never deleted by this policy, for the same reason as an import.
+     * @param isForeign    Catalogued, but not a file CallVault wrote (review C10); never deleted by this policy.
      */
     data class Candidate(
         val displayName: String,
         val sizeBytes: Long,
         val lastModified: Long,
         val isFavourite: Boolean,
-        val isImported: Boolean = false
+        val isImported: Boolean = false,
+        val isOnlyCopy: Boolean = false,
+        val isForeign: Boolean = false,
     )
+
+    /**
+     * The cap's candidate for a catalogue [entry], or null when the cap cannot act on it (no device copy, or a size
+     * never measured: a recording is never deleted on the strength of a size we do not have).
+     *
+     * The ONE place the sweep and the unstar check (BabApps #426) build candidates, so they cannot drift apart.
+     */
+    fun candidateFor(
+        entry: RecordingEntry, isFavourite: Boolean, target: StorageTarget, template: String, mergedNames: Set<String>,
+    ): Candidate? {
+        if (entry.localUri == null) return null
+        val size = entry.localSizeBytes ?: return null
+        return Candidate(
+            displayName = entry.displayName,
+            sizeBytes = size,
+            lastModified = entry.lastModified,
+            isFavourite = isFavourite,
+            // For a call the cap deletes the device copy and the Drive copy survives. An import has no Drive copy by
+            // design, so the same delete would destroy the only copy of something the user handed us, plus its transcript.
+            isImported = ImportedRecording.isImported(entry.displayName),
+            // Counted toward the total, never evicted: until Drive holds it, this is the only copy (C7).
+            isOnlyCopy = !RetentionPolicy.deviceCopyMayGo(target, entry),
+            // Counted, never evicted: catalogued is not authored (review C10).
+            isForeign = !RetentionPolicy.isOursToSweep(entry, template, mergedNames),
+        )
+    }
 
     /**
      * The names to delete, oldest first, to get the total at or under [capBytes].
@@ -82,7 +117,7 @@ object StorageCapPolicy {
         // Oldest first; ties broken by name so the same library always yields the same decision —
         // a sweep that deleted a different recording on each run would be untestable and unexplainable.
         val order = candidates
-            .filterNot { it.isFavourite || it.isImported }
+            .filterNot { it.isFavourite || it.isImported || it.isOnlyCopy || it.isForeign }
             .filter { it.sizeBytes > 0L }
             .sortedWith(compareBy({ it.lastModified }, { it.displayName }))
 

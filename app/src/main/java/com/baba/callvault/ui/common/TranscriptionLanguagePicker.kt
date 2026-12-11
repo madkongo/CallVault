@@ -66,7 +66,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.baba.callvault.R
+import androidx.compose.ui.platform.LocalContext
+import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.transcription.TranscriptionLanguageChoice
+import com.baba.callvault.transcription.cloud.TranscriptionService
+import com.baba.callvault.transcription.model.TranscriptionModelOffer
 
 /** How many rows to leave above the selected one when the list opens scrolled to it. */
 private const val ROWS_ABOVE_SELECTED = 2
@@ -88,6 +92,9 @@ private val DIALOG_MAX_HEIGHT = 560.dp
  * @param label the field's label, e.g. "Language".
  * @param selectedKey the encoded choice ([TranscriptionLanguageChoice.encode]), auto-detect included.
  * @param onSelected given the encoded key of the row picked.
+ * @param modelId the on-device model whose vocabulary filters the list; null reads the stored choice afresh on
+ *   every composition (it used to be read once, so the list kept the model it was first drawn with, review C159).
+ * @param isCloud whether a cloud service transcribes, in which case nothing is hidden; null reads the stored service.
  */
 @Composable
 fun TranscriptionLanguagePicker(
@@ -95,15 +102,68 @@ fun TranscriptionLanguagePicker(
     selectedKey: String,
     onSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
+    modelId: String? = null,
+    isCloud: Boolean? = null,
 ) {
+    // Cantonese is hidden while the small model is selected: small cannot decode it (BabApps item 117) - but
+    // only for on-device runs; the cloud service decodes it (review C159).
+    val context = LocalContext.current
+    val prefs = remember(context) { AppPreferences(context) }
+    val effectiveModelId = modelId ?: prefs.getTranscriptionModelId()
+    val effectiveIsCloud = isCloud ?: (prefs.getTranscriptionService() != TranscriptionService.ON_DEVICE)
     val items = LanguageSearch.itemsFor(
         TranscriptionLabels.sortLanguageOptions(
-            TranscriptionLabels.LANGUAGE_OPTIONS.map { code ->
+            TranscriptionModelOffer.languagesOffered(
+                TranscriptionLabels.LANGUAGE_OPTIONS,
+                effectiveModelId,
+                selectedKey.takeIf { it != TranscriptionLanguageChoice.AUTO },
+                effectiveIsCloud,
+            ).map { code ->
                 TranscriptionLanguageChoice.encode(code) to stringResource(TranscriptionLabels.languageOf(code))
             }
         )
     )
     // Never null in practice: callers pass a key out of this same list, and an unknown one shows auto.
+    val selected = items.firstOrNull { it.key == selectedKey } ?: items.first()
+    var open by rememberSaveable { mutableStateOf(false) }
+
+    LanguageField(label = label, value = selected.label, onClick = { open = true }, modifier = modifier)
+
+    if (open) {
+        LanguagePickerDialog(
+            title = label,
+            items = items,
+            selectedKey = selected.key,
+            onPick = { key ->
+                open = false
+                onSelected(key)
+            },
+            onDismiss = { open = false },
+        )
+    }
+}
+
+/**
+ * The summary-language picker (BabApps item 135): "Same as the call (default)" first, then the same languages as
+ * the transcription picker, A-Z by shown name, with the same type-to-find box.
+ *
+ * @param selectedKey [com.baba.callvault.summary.SummaryLanguage.choiceKeyOf] of the stored language.
+ * @param onSelected given the key picked; [com.baba.callvault.summary.SummaryLanguage.languageOfChoiceKey] turns it into the value to store.
+ */
+@Composable
+fun SummaryLanguagePicker(
+    label: String,
+    selectedKey: String,
+    onSelected: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val sameLabel = stringResource(R.string.summary_language_same_as_call)
+    val languages = TranscriptionLabels.sortLanguageOptions(
+        TranscriptionLanguageChoice.SUPPORTED.map { code -> code to stringResource(TranscriptionLabels.languageOf(code)) }
+    )
+    val items = LanguageSearch.itemsFor(
+        listOf(com.baba.callvault.summary.SummaryLanguage.SAME_AS_CALL_KEY to sameLabel) + languages
+    )
     val selected = items.firstOrNull { it.key == selectedKey } ?: items.first()
     var open by rememberSaveable { mutableStateOf(false) }
 

@@ -8,11 +8,13 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -20,6 +22,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,6 +36,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class SidecarRowsTest {
 
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val audio = "20261110_101010.000+0200_in_[C:abcd].ogg"
     private val md = "20261110_101010.000+0200_in_[C:abcd].md"
@@ -44,23 +50,23 @@ class SidecarRowsTest {
 
     @Test
     fun `drive sync does not create a row for a sidecar`() = runBlocking {
-        RecordingCatalog.markDrive(context, md, "content://drive/md".toUri(), 10L, deleteLocalAfter = false)
-        RecordingCatalog.markDrive(context, json, "content://drive/json".toUri(), 10L, deleteLocalAfter = false)
+        RecordingCatalog.markDrive(context, md, "content://drive/md".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
+        RecordingCatalog.markDrive(context, json, "content://drive/json".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         assertNull(dao.findByName(md))
         assertNull(dao.findByName(json))
     }
 
     @Test
     fun `drive sync still creates and stamps a row for audio`() = runBlocking {
-        RecordingCatalog.markDrive(context, audio, "content://drive/a".toUri(), 10L, deleteLocalAfter = false, lastModified = 5L)
+        RecordingCatalog.markDrive(context, audio, "content://drive/a".toUri(), 10L, deleteLocalAfter = false, lastModified = 5L, origin = RecordingOrigin.DRIVE_SEEN)
         assertEquals("content://drive/a", dao.findByName(audio)?.driveUri)
     }
 
     @Test
     fun `stale sidecar rows are removed and recordings are kept`() = runBlocking {
-        dao.upsert(RecordingEntry(md, driveUri = "content://drive/md"))
-        dao.upsert(RecordingEntry(json, driveUri = "content://drive/json"))
-        dao.upsert(RecordingEntry(audio, localUri = "content://local/a"))
+        dao.upsert(RecordingEntry(md, driveUri = "content://drive/md", origin = RecordingOrigin.RECORDED))
+        dao.upsert(RecordingEntry(json, driveUri = "content://drive/json", origin = RecordingOrigin.RECORDED))
+        dao.upsert(RecordingEntry(audio, localUri = "content://local/a", origin = RecordingOrigin.RECORDED))
 
         assertEquals(2, RecordingCatalog.removeStaleSidecarRows(context))
 
@@ -84,8 +90,8 @@ class SidecarRowsTest {
     fun `a recording with an extension not on the audio list still gets its Drive stamp`() = runBlocking {
         val odd = "20261110_101010.000+0200_in_[C:abcd].xyz"
         try {
-            RecordingCatalog.recordLocal(context, odd, "content://local/odd".toUri(), 10L, 5L)
-            RecordingCatalog.markDrive(context, odd, "content://drive/odd".toUri(), 10L, deleteLocalAfter = false)
+            RecordingCatalog.recordLocal(context, odd, "content://local/odd".toUri(), 10L, 5L, origin = RecordingOrigin.RECORDED)
+            RecordingCatalog.markDrive(context, odd, "content://drive/odd".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
             assertEquals("content://drive/odd", dao.findByName(odd)?.driveUri)
             // and the cleanup leaves it alone
             assertEquals(0, RecordingCatalog.removeStaleSidecarRows(context))
@@ -98,7 +104,7 @@ class SidecarRowsTest {
     @Test
     fun `cleanup also finds upper-case sidecar extensions`() = runBlocking {
         val upper = "20261110_101010.000+0200_in_[C:abcd].MD"
-        dao.upsert(RecordingEntry(upper, driveUri = "content://drive/up"))
+        dao.upsert(RecordingEntry(upper, driveUri = "content://drive/up", origin = RecordingOrigin.RECORDED))
         assertEquals(1, RecordingCatalog.removeStaleSidecarRows(context))
         assertNull(dao.findByName(upper))
     }

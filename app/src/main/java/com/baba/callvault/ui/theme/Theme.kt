@@ -38,14 +38,23 @@ data class CvBrandColors(
     val info: Color,
     val accent: Color,
     val highlight: Color,
+    /** The live-recording red: dot, bars. Stated outright; never an M3 default (they render coral here). */
+    val recording: Color,
+    /** The recording card's tinted background. */
+    val recordingContainer: Color,
+    /** The recording card's subtitle. */
+    val onRecordingMuted: Color,
 )
 
 val LocalCvBrand = staticCompositionLocalOf {
-    CvBrandColors(success = Success, warning = Warning, info = Sky, accent = Teal, highlight = Coral)
+    CvBrandColors(success = Success, warning = Warning, info = Sky, accent = Teal, highlight = Coral, recording = RecordingRed, recordingContainer = RecordingRedContainer, onRecordingMuted = RecordingRedMuted)
 }
 
-private val DarkColors = darkColorScheme(
+// inversePrimary is stated (review of #539 on the OP9): it colours a snackbar's action ("Undo"), and the M3 default is purple. On the
+// inverse (light) surface of the dark theme the deeper teal reads; on the dark inverse surface of the light theme the bright one does.
+internal val DarkColors = darkColorScheme(
     primary = Teal,
+    inversePrimary = TealOnLight,
     onPrimary = Color(0xFF00322C),
     primaryContainer = TealDeep,
     onPrimaryContainer = TealBright,
@@ -77,8 +86,9 @@ private val DarkColors = darkColorScheme(
     scrim = Color(0xCC050912),
 )
 
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
     primary = TealOnLight,
+    inversePrimary = Teal,
     onPrimary = White,
     primaryContainer = TealCtrLight,
     onPrimaryContainer = Color(0xFF00322C),
@@ -107,8 +117,8 @@ private val LightColors = lightColorScheme(
     onErrorContainer = Color(0xFF410005),
 )
 
-private val DarkBrand = CvBrandColors(success = Success, warning = Warning, info = Sky, accent = Teal, highlight = Coral)
-private val LightBrand = CvBrandColors(success = SuccessOnLight, warning = WarningOnLight, info = Color(0xFF0C6E9E), accent = TealOnLight, highlight = CoralOnLight)
+private val DarkBrand = CvBrandColors(success = Success, warning = Warning, info = Sky, accent = Teal, highlight = Coral, recording = RecordingRed, recordingContainer = RecordingRedContainer, onRecordingMuted = RecordingRedMuted)
+private val LightBrand = CvBrandColors(success = SuccessOnLight, warning = WarningOnLight, info = Color(0xFF0C6E9E), accent = TealOnLight, highlight = CoralOnLight, recording = RecordingRedOnLight, recordingContainer = RecordingRedContainerLight, onRecordingMuted = RecordingRedMutedLight)
 
 @Composable
 fun CallVaultTheme(

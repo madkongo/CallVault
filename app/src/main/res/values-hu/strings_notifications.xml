@@ -14,6 +14,7 @@
     <string name="notif_pairing_success_text">A Vezeték nélküli hibakeresés párosítva. Koppintson a CallVault beállításának befejezéséhez.</string>
     <string name="notif_pairing_success_title">Párosítva ✓</string>
     <string name="notif_pairing_waiting_wd_text">Kapcsolja be a Vezeték nélküli hibakeresést a párosítás megkezdéséhez.</string>
+    <string name="notif_pairing_waiting_wd_text_path">Nyissa meg a Vezeték nélküli hibakeresést → Eszköz párosítása párosítókóddal</string>
     <string name="notif_pairing_waiting_wd_title">Várakozás a Vezeték nélküli hibakeresésre…</string>
     <string name="notif_pairing_working_text">A CallVault beállítása folyamatban. Ez néhány másodpercet vesz igénybe.</string>
     <string name="notif_pairing_working_title">Párosítás…</string>
@@ -42,8 +43,13 @@
     <string name="notif_readiness_no_debugging_text">Az USB-hibakeresés és a vezeték nélküli hibakeresés is ki van kapcsolva. Kapcsold vissza az egyiket a Fejlesztői beállításokban.</string>
     <string name="notif_readiness_needs_wifi_text">Az USB-hibakeresés ki van kapcsolva, és nincs Wi-Fi. Csatlakozz Wi-Fi-hez, vagy kapcsold be az USB-hibakeresést.</string>
     <string name="notif_readiness_stuck_text">A rögzítő nem tud elindulni. Nyisd meg a CallVaultot az okért.</string>
+    <string name="notif_readiness_mic_off_text">A mikrofonhozzáférés ki van kapcsolva a gyorsbeállításokban, ezért a mikrofon ki van kapcsolva az alkalmazások számára, és a CallVault nem tudja rögzíteni a hangját.</string>
+    <string name="home_status_mic_off_title">A mikrofonhozzáférés ki van kapcsolva</string>
+    <string name="home_status_mic_off_suggestion">A mikrofonhozzáférés ki van kapcsolva a gyorsbeállításokban, ezért a mikrofon ki van kapcsolva az alkalmazások számára, és a CallVault nem tudja rögzíteni a hangját. Kapcsolja vissza.</string>
     <string name="notif_readiness_needs_wifi_restart_text">A rögzítő leállt, és Wi-Fi kell az újraindításához. Ennek elkerüléséhez kapcsold be a „Rögzítés Wi-Fi nélkül is” beállítást, amíg Wi-Fi-n vagy.</string>
     <string name="notif_readiness_wd_off_by_user_text">Kikapcsoltad a vezeték nélküli hibakeresést, és a CallVault máshogy nem tudja újraindítani a rögzítőt. Kapcsold vissza, vagy kapcsold be az USB-hibakeresést.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">A vezeték nélküli hibakeresést kikapcsolták, és a CallVault nem tudta megállapítani, ki tette, ezért nem nyúlt hozzá. Ha nem te voltál, kapcsold vissza; ha te voltál, válaszolj az értesítésre.</string>
     <string name="notif_readiness_offline_paused_text">A Wi-Fi nélküli rögzítés szünetel: USB-hibakeresés kell hozzá. A Wi-Fi-n folytatott hívások rögzítése folytatódik.</string>
     <string name="notif_action_turn_wd_on">Vezeték nélküli hibakeresés bekapcsolása</string>
     <string name="notif_action_turn_usb_on">USB-hibakeresés bekapcsolása</string>
@@ -56,7 +62,28 @@
     <string name="transcript_notice_ready_many_text">Koppints az elolvasásukhoz.</string>
     <string name="transcript_notice_failed_title">Az átírás nem fejeződött be</string>
     <string name="transcript_notice_failed_text">%1$s. Koppints az újrapróbálkozáshoz.</string>
+    <string name="transcript_notice_failed_nospeech_text">%1$s. Az átírás nem sikerült: lehet, hogy rossz a nyelvbeállítás, vagy üres a hang.</string>
     <string name="transcript_notice_failed_many_title">Be nem fejeződött átírások: %1$d</string>
     <string name="transcript_notice_failed_many_text">Koppints a megtekintésükhöz.</string>
     <string name="transcript_notice_failed_kept_text">%1$s. Az előző átirat megmaradt.</string>
+    <string name="home_status_needs_wifi_title">A rögzítéshez Wi-Fi kell</string>
+    <string name="home_status_needs_wifi_suggestion">A rögzítő leállt, és Wi-Fi nélkül nem tud elindulni, ezért a hívások nem kerülnek rögzítésre. Csatlakozz Wi-Fi-hez, vagy kapcsold be a Beállításokban a „Rögzítés Wi-Fi nélkül is” opciót.</string>
+    <string name="notif_stopped_by_user_title">Leállítottad a CallVaultot</string>
+    <string name="notif_stopped_by_user_text">A leállítás alatt a hívások nem lettek rögzítve. A CallVault újra meg van nyitva, és rögzíti az új hívásokat.</string>
+    <string name="home_stopped_by_user_text">Leállítottad a CallVaultot – a leállítás alatt a hívások nem lettek rögzítve.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">Korlátlan akkumulátorhasználat engedélyezése</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">Ebben a beállításban az Android csak akkor engedi a CallVaultnak a hívás háttérben történő rögzítésének megkezdését, ha korlátlan akkumulátorhasználata van. Koppints, majd válaszd az „Engedélyezés” lehetőséget. Egyes telefonokon a beállítás neve „Korlátlan” vagy „Ne optimalizáld”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">Ez a hívás nem lett rögzítve, mert az Android megakadályozta, hogy a CallVault a háttérben elindítsa a rögzítőt. Koppints a beállítás megnyitásához, majd válaszd a „CallVault korlátlan akkumulátorhasználatának engedélyezése” lehetőséget.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">A hívás nem lett rögzítve</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">Korlátlan akkumulátorhasználat engedélyezése</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">Korlátlan akkumulátorhasználat nélkül az Android megakadályozhatja, hogy a CallVault elindítsa a rögzítőt, amikor hívás érkezik. Koppints, majd válaszd az „Engedélyezés” lehetőséget. Egyes telefonokon a beállítás neve „Korlátlan” vagy „Ne optimalizáld”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">Akkumulátor-beállítás szükséges</string>
+    <string name="notif_readiness_wifi_allow_text">A Wi-Fi csatlakoztatva van, de a felvevő nem fut. Koppints az Engedélyezés gombra, ha az Android rákérdez a vezeték nélküli hibakeresésre ezen a hálózaton.</string>
 </resources>

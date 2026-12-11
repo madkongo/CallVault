@@ -39,7 +39,8 @@
     <string name="transcription_warning_message">تستغرق معالجة المكالمة وقتًا مقاربًا لمدتها الفعلية وتستخدم أنوية المعالج بكثافة، مما قد يرفع حرارة الهاتف ويزيد استهلاك البطارية.
 
 يمكنك إيقاف المعالجة في أي وقت عبر النقر على الشارة المجاورة للعنوان.</string>
-    <string name="transcribe_confirm_message">يؤدي تحويل %1$s إلى نص إلى إشغال هاتفك واستهلاك ملحوظ للبطارية. يمكنك إيقافه في أي وقت.
+    <string name="summary_card_blocked_model_action">تنزيل أداة التلخيص</string>
+    <string name="transcribe_confirm_message">يؤدي تحويل هذه المكالمة إلى نص إلى إشغال هاتفك واستهلاك ملحوظ للبطارية. يمكنك إيقافه في أي وقت.
 
 يمكن إعادة تشغيل هذا السؤال ضمن "التفريغ الصوتي" في الإعدادات.</string>
     <plurals name="settings_voip_apps_some">
@@ -163,9 +164,12 @@
     <string name="home_delete_scope_option_size">%1$s (%2$s)</string>
     <string name="home_filter_favourites_chip">المفضلة</string>
     <string name="home_health_failed_cut_off">قُطِعت مكالمتك الأخيرة عندما أغلق الهاتف CallVault؛ تم حفظ الجزء الذي سُجِّل قبل ذلك.</string>
+    <string name="home_health_failed_cut_off_at">قُطِعت مكالمتك (%1$s) عندما أغلق الهاتف CallVault؛ تم حفظ الجزء الذي سُجِّل قبل ذلك.</string>
     <string name="home_health_missed_shizuku">%1$s لم يتم تسجيلها: لم يكن Shizuku قيد التشغيل</string>
     <string name="home_health_missed_shizuku_unnamed">لم يتم تسجيل مكالمة: لم يكن Shizuku قيد التشغيل</string>
     <string name="home_hero_pill_recovery_stuck">لا يتم التسجيل</string>
+    <string name="home_hero_pill_mic_off">لا يتم التسجيل</string>
+    <string name="carrier_call_silent_mic_off">لم يُسجَّل أي صوت في هذه المكالمة. الوصول إلى الميكروفون متوقف في الإعدادات السريعة، لذا فالميكروفون مغلق للتطبيقات ولا يستطيع CallVault تسجيل صوتك. تم الاحتفاظ بالملف في حال أردت التحقق منه.</string>
     <string name="home_hero_pill_shizuku">Shizuku توقف</string>
     <string name="home_hero_pill_starting">جارٍ التشغيل…</string>
     <string name="home_hero_pill_stopped">متوقّف</string>
@@ -258,11 +262,16 @@
     <string name="note_saved">تم الحفظ</string>
     <string name="note_saving">جارٍ الحفظ…</string>
     <string name="notif_cut_off_saved_text">أغلق هاتفك CallVault أثناء مكالمة. تم حفظ ما سُجِّل قبل ذلك باسم %1$s.</string>
+    <string name="notif_call_saved_after_restart_title">حُفظت المكالمة بعد إعادة تشغيل CallVault</string>
+    <string name="notif_call_saved_after_restart_text">أُغلق CallVault أثناء مكالمة، لكن المسجّل واصل العمل وحفظ المكالمة كاملة باسم %1$s.</string>
+    <string name="notif_call_saved_after_restart_ran_on_text">أُغلق CallVault أثناء مكالمة، لكن المسجّل واصل العمل وحفظ المكالمة كاملة باسم %1$s. وظل يسجّل لمدة %2$d ثانية بعد انتهاء المكالمة.</string>
     <string name="notif_cut_off_saved_title">قُطِعت مكالمة</string>
     <string name="notif_health_channel">مشكلات تحتاج إليك</string>
-    <string name="notif_health_recorder_text">لن يتم تسجيل المكالمات حتى يتصل هذا الهاتف بشبكة Wi-Fi مرة واحدة. ستفي أي شبكة بالغرض ولا تحتاج إلى إنترنت؛ بضع ثوانٍ تكفي، ثم يستمر في العمل حتى بدون Wi-Fi.</string>
     <string name="notif_health_recorder_text_shizuku">لن يتم تسجيل المكالمات حتى يعمل Shizuku مرة أخرى. تؤدي إعادة التشغيل إلى إيقافه، لذا يجب تشغيله مرة واحدة بعد إعادة تشغيل الهاتف.</string>
-    <string name="notif_health_recorder_title">لا يمكن لـ CallVault التسجيل حاليًا</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_title">لا يتم تسجيل المكالمات</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_generic_text">تعذّر على CallVault إعادة تشغيل المسجّل. افتح التطبيق لمعرفة السبب وما يجب فعله.</string>
     <string name="notif_health_shizuku_restart_failed_text">اضطر CallVault إلى إعادة تشغيل خدمة تصحيح أخطاء Android، وهذا يوقف Shizuku. حاول بدء Shizuku مرة أخرى ولم يتمكن؛ افتح Shizuku وشغّله بنفسك.</string>
     <string name="notif_health_shizuku_restart_failed_title">تم إيقاف Shizuku</string>
     <string name="notif_health_shizuku_restarted_text">اضطر CallVault إلى إعادة تشغيل خدمة تصحيح أخطاء Android، مما يوقف Shizuku، لذا فقد بدأ Shizuku مرة أخرى لك. لا يوجد شيء تفعله.</string>
@@ -270,6 +279,12 @@
     <string name="notif_health_shizuku_stopped_text">اضطر CallVault إلى إعادة تشغيل خدمة تصحيح أخطاء Android، وهذا يوقف Shizuku. افتح Shizuku وشغّله مرة أخرى إذا كنت تستخدمه مع تطبيقات أخرى.</string>
     <string name="notif_health_shizuku_stopped_title">تم إيقاف Shizuku</string>
     <string name="notif_health_sync_text">توقف النسخ إلى Google Drive منذ بعض الوقت. لم يُفقد أي شيء؛ التسجيلات لا تزال على هذا الهاتف؛ ولكنها ليست مدعومة. افتح CallVault للتحقق من إعدادات التخزين الخاصة بك.</string>
+    <string name="notif_drive_backup_title">النسخ الاحتياطي إلى Drive لا يعمل</string>
+    <string name="notif_drive_backup_text">النسخ الاحتياطي إلى Drive لا يعمل: %1$s. تسجيلاتك آمنة على هذا الهاتف. سيحاول CallVault مرة أخرى في الموعد المجدول التالي.</string>
+    <string name="notif_drive_backup_reason_no_answer">Google Drive لا يستجيب</string>
+    <string name="notif_drive_backup_reason_folder">لا يمكن قراءة مجلد Drive</string>
+    <string name="notif_drive_backup_reason_error">أوقفه خطأ (%1$s)</string>
+    <string name="notif_drive_backup_reason_copies">لا يقبل Google Drive النسخ</string>
     <string name="notif_health_sync_title">التسجيلات لا تصل إلى Drive</string>
     <string name="notif_info_channel">إشعارات CallVault</string>
     <string name="notif_readiness_pairing_lost_text">نسي Android اقتران CallVault، لذا لا يمكن تسجيل المكالمات. افتح CallVault وانقر على بطاقة الحالة لإعادة الاقتران.</string>
@@ -285,15 +300,17 @@
     <string name="oem_gate_open_dev_options">فتح خيارات المطور</string>
     <string name="oem_gate_title">يمنع هاتفك هذه الخطوة</string>
     <string name="offline_recording_warning_continue">متابعة على أي حال</string>
-    <string name="offline_recording_warning_message">يؤدي هذا إلى فتح منفذ تصحيح أخطاء محلي على هاتفك بحيث يمكن تسجيل المكالمات بدون Wi-Fi. إنه محمي بمفتاح جهازك، ولكنه يمثل تضحية أمنية صغيرة. قم بتمكينه فقط إذا كنت بحاجة إلى تسجيل المكالمات بدون Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="offline_recording_warning_message">يفتح هذا منفذ تصحيح أخطاء على هاتفك حتى تُسجَّل المكالمات دون Wi-Fi. يبقى المنفذ مفتوحًا على كل شبكة ينضم إليها الهاتف حتى تتم إعادة تشغيله. لا يسمح بالدخول إلا مفتاح تصحيح الأخطاء الخاص بهاتفك، لكنه تنازل أمني صغير. فعّله فقط إذا احتجت إلى تسجيل المكالمات دون Wi-Fi.</string>
     <string name="offline_recording_warning_shizuku">Shizuku قيد التشغيل. يؤدي تشغيل هذا إلى إعادة تشغيل خدمة تصحيح أخطاء Android، مما يوقف Shizuku؛ سيبدأ CallVault تشغيله مرة أخرى مباشرة بعد ذلك، وسيخبرك إذا لم يتمكن.</string>
+    <string name="offline_recording_warning_shizuku_root">يعمل Shizuku بصلاحيات الجذر. يؤدي تشغيل هذا إلى إعادة تشغيل خدمة تصحيح أخطاء Android، لكن Shizuku الذي يعمل بالجذر يبقى قيد التشغيل، فلن يتغير شيء بالنسبة له.</string>
+    <string name="offline_recording_warning_shizuku_unknown">Shizuku قيد التشغيل. يؤدي تشغيل هذا إلى إعادة تشغيل خدمة تصحيح أخطاء Android، وقد يوقف ذلك Shizuku. سيتحقق CallVault مباشرة بعد ذلك ويخبرك إذا كان Shizuku يحتاج إلى بدء تشغيله مرة أخرى.</string>
     <string name="offline_recording_warning_title">تمكين التسجيل بدون إنترنت بالإنترنت؟</string>
     <string name="permission_adb_description">مطلوب لإعداد وبدء المسجل، ويعمل فقط على Wi-Fi. قم بالاقتران مرة واحدة عبر الإشعار، ثم يتصل تلقائيًا.</string>
     <string name="permission_adb_not_connected">غير متصل: انقر للإعداد</string>
     <string name="permission_adb_setup">تخويل</string>
     <string name="permission_battery_description">يضمن بقاء التطبيق قيد التشغيل عند الحاجة وتجاوز قيود قتل التطبيقات في الخلفية. على هواتف OnePlus و OxygenOS، يرجى ضبط وضع البطارية على "السماح بالنشاط في الخلفية (غير مقيد)".</string>
     <string name="permission_battery_label">تحسين استهلاك البطارية</string>
-    <string name="permission_battery_oem_hint">تم تعيين إعفاء البطارية. الآن في صفحة معلومات التطبيق هذه، انقر على "البطارية"، ثم اختر "السماح بالنشاط في الخلفية" (غير مقيد)؛ مطلوب لكي يستمر التسجيل في الخلفية على OnePlus/OxygenOS.</string>
     <string name="permission_call_log_description">مطلوب للحصول على رقم الهاتف الدقيق غير المشفر عند وقوع أحداث المكالمات.</string>
     <string name="permission_call_log_label">سجل المكالمات</string>
     <string name="permission_contacts_description">يستخدم لتصفية جهات الاتصال المعروفة لقواعد التجاهل.</string>
@@ -320,7 +337,13 @@
     <string name="permissions_title">إعداد الأذونات</string>
     <string name="placeholder_contact_name_desc">اسم جهة الاتصال، إذا كان متاحًا</string>
     <string name="placeholder_cross_country_desc">يشير إلى ما إذا كانت المكالمة عابرة للبلدان (صحيح/خطأ)</string>
+    <string name="settings_file_name_date_help">في التاريخ، الأرقام الثلاثة بعد النقطة هي أجزاء من الثانية، تُحفظ كي لا يتشارك تسجيلان الاسم نفسه، والجزء الأخير الذي يبدأ بـ +/- هو المنطقة الزمنية للهاتف.</string>
     <string name="placeholder_date_desc">التاريخ والوقت الحاليين</string>
+    <string name="placeholder_day_desc">اليوم، مثل 20261112</string>
+    <string name="placeholder_day_dashed_desc">اليوم مع الشرطات، مثل 2026-11-12</string>
+    <string name="placeholder_time_desc">الوقت، مثل 143520</string>
+    <string name="placeholder_time_dashed_desc">الوقت مع الشرطات، مثل 14-35-20</string>
+    <string name="settings_file_name_error_day_time">استخدم {day} و{time} معًا، اليوم أولًا، وبينهما _ أو - أو مسافة أو T (مثل {day}_{time})، أو استخدم {date}.</string>
     <string name="placeholder_direction_desc">اتجاه المكالمة (واردة/صادرة)</string>
     <string name="placeholder_phone_number_desc">رقم الهاتف</string>
     <string name="playback_marked_moments">لحظات مميزة</string>
@@ -337,19 +360,23 @@
     <string name="playback_tags_manage_explain">تغيير الاسم يغير هذه العلامة في كل تسجيل يحتوي عليها. تغيير اسمها إلى علامة موجودة بالفعل يدمج الاثنتين.</string>
     <string name="playback_tags_manage_title">علامة</string>
     <string name="playback_tags_remove">إزالة العلامة</string>
+    <string name="playback_tags_suggested">العلامات المقترحة</string>
+    <string name="playback_tags_suggested_dismiss">تجاهل الاقتراح</string>
     <string name="playback_tags_rename">إعادة تسمية</string>
     <string name="playback_tags_title">العلامات</string>
     <string name="playback_title">التسجيل</string>
     <string name="playback_unstar">إزالة النجمة</string>
     <string name="recording_error_capture_never_started">لم يبدأ التسجيل؛ حاول تنسيق صوت مختلف في الإعدادات</string>
     <string name="recording_error_daemon_died">توقف ديمون التسجيل في الخلفية: لم يتم تسجيل هذه المكالمة. تحقق من استمرار تفعيل خيارات المطور وتصحيح الأخطاء اللاسلكي.</string>
+    <string name="recording_error_late_finish_failed">تعذّر إنهاء تسجيل هذه المكالمة. حُفظ الصوت الخام.</string>
+    <string name="recording_error_handoff_ended">توقف تسجيل هذه المكالمة مبكرًا، ولا يتم تسجيل بقيتها. حُفظ الجزء الذي سُجّل حتى الآن.</string>
     <string name="recording_error_drive_copy_failed">تعذر نسخ تسجيل إلى مجلدك السحابي. لا يزال محفوظًا على هذا الجهاز. تحقق من المجلد في الإعدادات.</string>
     <string name="recording_error_empty_file">التسجيل فارغ: لم يتم التقاط الصوت لأن ديمون التسجيل الخلفي لم يكن قيد التشغيل. تحقق من تفعيل خيارات المطور وتصحيح الأخطاء اللاسلكي.</string>
     <string name="recording_error_empty_file_shizuku">التسجيل فارغ: لم يتم التقاط أي صوت. افتح Shizuku وتحقق من أنه لا يزال يعمل؛ يتوقف كلما أعيد تشغيل الهاتف.</string>
     <string name="recording_error_file_creation">فشل في إنشاء ملف التسجيل. يرجى التحقق من أذونات التخزين و/أو تحديد مجلد تسجيلات جديد في إعدادات التطبيق.</string>
     <string name="recording_error_folder_missing">مجلد الإخراج المحدد مفقود، أو غير صالح، أو ليس لدينا إذن للكتابة فيه. حدد واحدًا في إعدادات التطبيق.</string>
     <string name="recording_error_server_missing">ملف scrcpy-server الثنائي مفقود أو فشل التحقق الأمني SHA256. لا ينبغي أن يحدث هذا، يرجى الإبلاغ عنه.</string>
-    <string name="recording_error_start_failed">فشل في بدء التسجيل. حدث خطأ عند استدعاء طريقة ربط ShellService.</string>
+    <string name="recording_error_start_failed">هذه المكالمة لا تُسجَّل. المسجّل غير قيد التشغيل ولم يتمكن CallVault من الوصول إليه. افتح CallVault لإعادة تشغيله.</string>
     <string name="recording_error_title">خطأ في التسجيل</string>
     <string name="recording_flag_added">تم تحديد اللحظة (%1$d)</string>
     <string name="recording_notification_cross_country_tip">🌐عبر البلاد</string>
@@ -421,8 +448,6 @@
     <string name="settings_debug_log_file">ملف السجل</string>
     <string name="settings_debug_log_view_hint">انقر لقراءة أحدث الإدخالات.</string>
     <string name="settings_debug_log_wrap">طي الأسطر</string>
-    <string name="settings_debug_skip_mdns">تخطي mDNS عند الاتصال (اختبار البحث عن المنفذ)</string>
-    <string name="settings_debug_skip_mdns_description">للاختبار. يتجاهل اتصال تصحيح الأخطاء اللاسلكي التالي mDNS وآخر منفذ معروف، ويعثر على المنفذ بالبحث في المنافذ المحلية لهذا الهاتف. يعمل فقط أثناء تشغيل تسجيل السجل.</string>
     <string name="settings_debug_logging_enabled">تفعيل السجلات</string>
     <string name="settings_debug_logging_enabled_description">للإبلاغ عن خطأ، قم بتمكين هذا، أعد إنتاج المشكلة، ثم قم بإيقاف تشغيله وشارك السجلات.</string>
     <string name="settings_drive_folder_desc">اختر مجلدًا (في تطبيق Google Drive) لنسخ التسجيلات إليه.</string>
@@ -463,6 +488,10 @@
     <string name="settings_group_save_and_sync">الحفظ والمزامنة</string>
     <string name="settings_group_sound_and_names">الصوت وأسماء الملفات</string>
     <string name="settings_group_when_to_transcribe">توقيت بدء التفريغ الصوتي</string>
+    <string name="settings_group_transcription_and_summaries">التفريغ الصوتي والملخصات</string>
+    <string name="summary_language_label">لغة الملخصات</string>
+    <string name="summary_language_same_as_call">مثل لغة المكالمة</string>
+    <string name="summary_language_hint">تُكتب الملخصات بلغة المكالمة، ما لم تختر لغة أخرى هنا.</string>
     <string name="settings_handoff_persist_description">استمر في التسجيل حتى لو تم قتل المساعد في الخلفية أثناء المكالمة (على سبيل المثال، عند قفل الشاشة).</string>
     <string name="settings_handoff_persist_label">مواصلة التسجيل إذا توقف المساعد</string>
     <string name="settings_hide_recordings_desc">إبقاء تسجيلاتك خارج مشغلات الموسيقى والمعارض وتطبيقات الوسائط الأخرى</string>
@@ -514,7 +543,7 @@
     <string name="settings_needs_newer_android">يتطلب Android %1$s أو أحدث؛ يعمل هذا الهاتف بنظام Android %2$s.</string>
     <string name="settings_offline_recording_desc">اضبطه عبر Wi-Fi مرة واحدة، ثم مرة أخرى بعد إعادة التشغيل؛ بعد ذلك تُسجَّل المكالمات عبر بيانات الجوال أو بدون أي شبكة. يحتاج إلى تشغيل تصحيح أخطاء USB.</string>
     <string name="settings_offline_recording_label">مواصلة التسجيل بدون Wi-Fi</string>
-    <string name="settings_offline_recording_reboot_note">بعد إعادة التشغيل، يتوقف هذا عن العمل حتى يتصل الهاتف بشبكة Wi-Fi مرة واحدة. ستفي أي شبكة بالغرض ولا تحتاج إلى إنترنت؛ بضع ثوانٍ تكفي. سيخبرك CallVault عندما يكون ذلك ضروريًا.</string>
+    <string name="settings_offline_recording_reboot_note">بعد إعادة تشغيل الهاتف، لا يعمل هذا مجددًا إلا عندما يكون الهاتف على شبكة Wi-Fi يسمح فيها Android بالتصحيح اللاسلكي. لا حاجة إلى إنترنت. يضيف CallVault كل شبكة Wi-Fi تتصل بها إلى تلك القائمة أثناء تشغيله، فتكون شبكاتك المعتادة جاهزة. سيخبرك CallVault إذا كان عليك فعل شيء.</string>
     <string name="settings_pair_again_hint">استخدم هذا إذا نسي Android اقتران CallVault. تبقى تسجيلاتك وإعداداتك كما هي. يؤدي تشغيل «مواصلة التسجيل بدون Wi-Fi» إلى منع انتهاء صلاحية الاقتران.</string>
     <string name="settings_pair_again_label">إعادة الاقتران</string>
     <string name="settings_pair_again_value">إقران CallVault عبر تصحيح الأخطاء اللاسلكي</string>
@@ -573,6 +602,8 @@
     <string name="settings_support_value">اشترِ لي قهوة</string>
     <string name="settings_tap_to_select_folder">انقر لتحديد المجلد...</string>
     <string name="settings_theme_mode">وضع الثيم</string>
+    <string name="settings_start_page">فتح التطبيق على</string>
+    <string name="settings_start_page_hub">المركز (الرئيسية)</string>
     <string name="settings_theme_mode_dark">داكن</string>
     <string name="settings_theme_mode_light">فاتح</string>
     <string name="settings_theme_mode_system">افتراضي النظام</string>
@@ -610,19 +641,21 @@
     <string name="settings_voip_ignore_contacts_label">تخطي جهات الاتصال المتجاهَلة في مكالمات التطبيقات</string>
     <string name="settings_voip_recording_description">أيضًا تسجيل المكالمات التي تتم في تطبيقات مثل WhatsApp وSignal وTelegram؛ كلا الجانبين من المحادثة، وليس صوتك فقط. تظهر التسجيلات التطبيق الذي تم إجراء المكالمة فيه، واسم جهة الاتصال عندما يوفره التطبيق. بعض التطبيقات تمنع التسجيل، ولا يمكن معرفة ذلك إلا بعد بدء المكالمة.</string>
     <string name="settings_voip_recording_label">تسجيل مكالمات التطبيقات</string>
-    <string name="settings_wd_auto_approve_description">عندما يتصل الهاتف بشبكة Wi-Fi، يجيب CallVault بنفسه على سؤال Android \"السماح بتصحيح الأخطاء اللاسلكي على هذه الشبكة؟\"، فلا ينتظر التسجيل نقرتك. يعمل ما دام المسجّل قيد التشغيل. لا يمكن أن تتصل إلا الأجهزة المقترنة مسبقًا بهذا الهاتف.</string>
+    <string name="settings_wd_auto_approve_description">يضيف كل شبكة Wi-Fi يتصل بها الهاتف إلى قائمة Android للشبكات التي يُسمح فيها بالتصحيح اللاسلكي، فيبدأ التسجيل من جديد من تلقاء نفسه بعد إعادة التشغيل. لا يمكن أن تتصل إلا الأجهزة المقترنة مسبقًا بهذا الهاتف. في بعض الهواتف يشغّل Android التصحيح اللاسلكي بنفسه على هذه الشبكات ما دام مفعّلًا، ويعدّ أي شبكة بالاسم نفسه مسموحًا بها. يحتفظ Android بالقائمة إلى أن تستخدم «إلغاء عمليات تفويض تصحيح أخطاء USB» في «خيارات المطوّرين»، وهذا يلغي أيضًا اقتران CallVault.</string>
+    <string name="settings_wd_auto_approve_description_shizuku">عندما يتصل الهاتف بشبكة Wi-Fi أثناء تشغيل المسجّل، يضيفها CallVault إلى الشبكات الموثوقة في Android لتصحيح الأخطاء اللاسلكي، فيستطيع Shizuku أن يبدأ عليها بعد إعادة التشغيل دون أن يسأل Android \"السماح بتصحيح الأخطاء اللاسلكي على هذه الشبكة؟\". ثم يُعاد إيقاف تصحيح الأخطاء اللاسلكي إن كان متوقفًا. لا يمكن أن تتصل إلا الأجهزة المقترنة مسبقًا بهذا الهاتف.</string>
     <string name="settings_wd_mode_label">تصحيح الأخطاء اللاسلكي</string>
     <string name="settings_wd_mode_when_needed">عند الحاجة فقط</string>
     <string name="settings_wd_mode_keep_on">إبقاؤه قيد التشغيل</string>
     <string name="settings_wd_mode_keep_on_always">إبقاؤه قيد التشغيل حتى لو أوقفته</string>
-    <string name="settings_wd_mode_when_needed_desc">يشغّله CallVault للتسجيل ويوقفه مجددًا عند عدم الحاجة إليه. إذا أوقفته بنفسك، يبقى متوقفًا.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">يعمل ما دام مسجّل CallVault يحتاجه، ويتوقف عندما يستطيع تصحيح USB إبقاءه قيد التشغيل.</string>
     <string name="settings_wd_mode_keep_on_desc">لا يوقفه CallVault أبدًا، لذا يبقى منفذ تصحيح الأخطاء مفتوحًا على شبكة Wi-Fi. إذا أوقفته بنفسك، يبقى متوقفًا.</string>
     <string name="settings_wd_mode_keep_on_always_desc">لا يوقفه CallVault أبدًا ويعيد تشغيله إذا أوقفته، لكي يستمر تسجيل المكالمات. يبقى منفذ تصحيح الأخطاء مفتوحًا على شبكة Wi-Fi.</string>
     <string name="settings_wd_never_off_label">عدم إيقاف تصحيح الأخطاء اللاسلكي أبدًا</string>
     <string name="settings_wd_never_off_description">لن يوقف CallVault تصحيح الأخطاء اللاسلكي، لذا يبقى منفذ تصحيح الأخطاء مفتوحًا على شبكة Wi-Fi لديك. قد يشغّله CallVault مع ذلك عندما يحتاج إليه المسجّل. في الوضع المدمج فقط.</string>
     <string name="settings_wd_left_on_by_setting">تصحيح الأخطاء اللاسلكي قيد التشغيل. يتركه CallVault قيد التشغيل بسبب هذا الإعداد.</string>
     <string name="settings_wd_left_on_by_user">تصحيح الأخطاء اللاسلكي قيد التشغيل. أنت شغّلته، لذا يتركه CallVault قيد التشغيل.</string>
-    <string name="settings_wd_auto_approve_label">الموافقة تلقائيًا على شبكات Wi-Fi الجديدة</string>
+    <string name="settings_wd_auto_approve_label">الوثوق بكل شبكة Wi-Fi تتصل بها</string>
     <string name="settings_wd_disable_when_idle">إيقاف تصحيح الأخطاء اللاسلكي عند خمول التطبيق</string>
     <string name="settings_wd_disable_when_idle_description">تعطيل تصحيح الأخطاء اللاسلكي فور اتصال خدمة المسجل، وإعادة تفعيله لحظيًا فقط عند الحاجة.</string>
     <string name="settings_wd_enforce_description">إذا قمت بإيقاف تصحيح الأخطاء اللاسلكي دون توفر وسيلة اتصال بديلة، سيقوم CallVault بإعادة تفعيله لضمان استمرار تسجيل المكالمات.</string>
@@ -689,6 +722,11 @@
     <string name="summary_requirements_toggle_description">إظهار تكلفة نموذج التلخيص قبل تنزيلها</string>
     <string name="support_appeal_body">أعتني بـ CallVault في وقت فراغي. بدأ كنسخة متفرعة (fork) من ShizuCallRecorder من تطوير kitsumed، وقد نما كثيرًا منذ ذلك الحين. مجاني ومفتوح المصدر وبدون إعلانات وبدون تتبع. إذا كان مفيدًا لك، فإن إكرامية صغيرة تساعدني على الاستمرار. شكرًا! 🙏</string>
     <string name="support_appeal_title">إكرامية لـ CallVault ☕</string>
+    <string name="support_crypto_warning">أرسل USDT عبر شبكة TON فقط. أي شبكة أخرى (TRC20 أو ERC20…) تُفقدك المبلغ.</string>
+    <string name="support_opens_in_browser">يُفتح في المتصفح</string>
+    <string name="support_copy_wallet_address">انسخ عنوان المحفظة</string>
+    <string name="support_crypto_copy">نسخ العنوان</string>
+    <string name="support_crypto_copied">تم نسخ العنوان</string>
     <string name="support_donate">تبرّع</string>
     <string name="support_not_now">ليس الآن</string>
     <string name="tile_recording_on">التسجيل مُفعّل</string>
@@ -806,10 +844,13 @@
     <string name="transcription_language_persian">الفارسية</string>
     <string name="transcription_language_urdu">الأردية</string>
     <string name="transcription_language_bengali">البنغالية</string>
+    <string name="transcription_language_hindi">الهندية</string>
+    <string name="transcription_language_cantonese">الكانتونية (粵語)</string>
     <string name="transcription_language_polish">البولندية</string>
     <string name="transcription_language_portuguese">البرتغالية</string>
     <string name="transcription_language_russian">الروسية</string>
     <string name="transcription_language_spanish">الإسبانية</string>
+    <string name="transcription_language_turkish">التركية</string>
     <string name="transcription_language_ukrainian">الأوكرانية</string>
     <string name="transcription_language_vietnamese">الفيتنامية</string>
     <string name="transcription_minute_label">دقيقة</string>
@@ -860,7 +901,11 @@
     <string name="voip_missed_label">مكالمة تطبيق</string>
     <string name="voip_missed_no_folder">لم يتم تسجيل مكالمة تطبيق: مجلد التسجيلاتات مفقود أو لا يمكن الكتابة فيه. اختره مرة أخرى في الإعدادات.</string>
     <string name="voip_missed_not_ready">لم يتم تسجيل مكالمة تطبيق: لم يكن CallVault جاهزًا في الوقت المناسب. يمكن أن يحدث هذا لفترة قصيرة بعد انتهاء المكالمة الهاتفية. يجب أن تسجل المكالمة التالية بشكل طبيعي.</string>
+    <string name="voip_missed_capture_failed">لم يتم تسجيل مكالمة تطبيق: تعذّر على المسجّل فتح صوت المكالمة على هذا الهاتف. إذا تكرر ذلك، يُرجى مشاركة تقرير تصحيح الأخطاء من الإعدادات.</string>
     <string name="voip_one_sided_warning">تم تسجيل جانبك فقط من مكالمة التطبيق هذه؛ التطبيق الآخر لا يسمح بالتقاط صوت المكالمة.</string>
+    <string name="voip_recorder_died_warning">تم إغلاق المسجّل أثناء مكالمة التطبيق تلك، فتوقف التسجيل مبكرًا. الجزء المسجّل حتى الآن محفوظ.</string>
+    <string name="voip_mic_yielded_warning">لم يكن ممكنًا تسجيل مكالمة التطبيق هذه دون كتم صوتك، لذلك توقّف التسجيل. يتم الاحتفاظ بالصوت المحفوظ حتى الآن.</string>
+    <string name="voip_mic_sharing_ignored_warning">لم يسمح هذا الهاتف لـ CallVault بمشاركة الميكروفون مع تطبيق المكالمة، لذلك توقّف التسجيل كي يبقى صوتك مسموعًا. يتم الاحتفاظ بالصوت المحفوظ حتى الآن.</string>
     <string name="voip_one_sided_warning_vivo">تم تسجيل جانبك فقط من مكالمة التطبيق تلك. على هواتف vivo، افتح تطبيق المسجّل ▸ «In-app call recording» وشغّله (مع «Auto-start recording») لتسجيل الطرف الآخر أيضًا.</string>
     <string name="voip_one_sided_warning_vivo_overseas">تم تسجيل جانبك فقط من مكالمة التطبيق تلك. يمنع هاتف vivo هذا التطبيقات من تسجيل الطرف الآخر في مكالمات التطبيقات، ولا يحتوي تطبيق المسجّل فيه على خيار للسماح بذلك. المكالمات الهاتفية العادية لا تزال تُسجَّل من الجانبين.</string>
     <string name="voip_prompt_text">انقر على "تسجيل" لتسجيل هذه المكالمة.</string>
@@ -949,8 +994,421 @@
     <string name="transcribe_again_waiting">في انتظار إعادة التفريغ…</string>
     <string name="wifi_call_switch_failed">يبدو أن هذه مكالمة عبر Wi-Fi، لكن تعذّر بدء التسجيل الذي يلتقط الطرفين. يجري تسجيلها بالطريقة المعتادة، وقد لا يُسمع فيها الطرف الآخر.</string>
     <string name="wifi_call_one_sided">سُجّل جانبك فقط من مكالمة Wi-Fi هذه. إذا تكرر ذلك، اضبط الاتصال عبر Wi-Fi على تفضيل شبكة الجوال في إعدادات تطبيق الهاتف.</string>
-    <string name="settings_debug_force_wifi_route">فرض مسار تسجيل مكالمات Wi-Fi</string>
-    <string name="settings_debug_force_wifi_route_description">للاختبار. تنتقل كل مكالمة هاتفية أثناءها إلى تسجيل مكالمات التطبيقات، كما تفعل مكالمة Wi-Fi. على هاتف بلا اتصال عبر Wi-Fi سيغيب الطرف الآخر ويجب أن يظهر خطأ. يتطلب تفعيل تسجيل مكالمات التطبيقات. يعمل فقط أثناء تسجيل السجل.</string>
     <string name="wifi_call_switch_aborted">توقف تسجيل مكالمة Wi-Fi هذه مبكرًا: تعذّر تبديل طريقة التسجيل بأمان. حُفظ الجزء الذي سُجّل حتى الآن.</string>
     <string name="wifi_call_far_unknown">سُجّلت مكالمة Wi-Fi هذه، لكن تعذّر على CallVault التحقق من وجود صوت الطرف الآخر فيها. يُرجى الاستماع إلى التسجيل.</string>
+    <string name="general_show_more">المزيد</string>
+    <string name="general_show_less">أقل</string>
+    <string name="summary_card_state_expanded">موسّع</string>
+    <string name="summary_card_state_collapsed">مطوي</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="zero">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
+        <item quantity="one">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
+        <item quantity="two">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
+        <item quantity="few">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
+        <item quantity="many">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
+        <item quantity="other">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
+    </plurals>
+    <string name="notif_retention_waiting_for_drive_text">كانت إعدادات التنظيف ستحذف هذه التسجيلات من الهاتف، لكن Google Drive لا يملك نسخة مؤكدة منها بعد، لذا تبقى هنا. افتح CallVault لتتحقق من إعدادات Drive.</string>
+    <!-- batch B10 -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="retention_link_confirm_message">ربط الفترتين يضبط Google Drive على الفترة نفسها المضبوطة على هذا الجهاز. ستُحذف نهائيًا من Drive التسجيلات الأقدم من ذلك، وقد تكون نسخة Drive هي النسخة الوحيدة. لا يمكن التراجع عن هذا.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="carrier_call_silent">لم يُلتقط أي صوت في هذه المكالمة. تم الاحتفاظ بالملف في حال أردت فحصه. إذا تكرر ذلك في مكالمات تم الاتصال بها، فأخبرنا بطراز هاتفك.</string>
+    <string name="carrier_call_silent_other_app">لم يُسجَّل أي صوت في هذه المكالمة. ربما استخدم تطبيق آخر الميكروفون أثناء هذه المكالمة، مثل فرز المكالمات أو مساعد المكالمات أو المساعد الصوتي. أوقفها للمكالمات وحاول مرة أخرى. تم الاحتفاظ بالملف في حال أردت التحقق منه.</string>
+    <string name="carrier_call_silent_bluetooth">لم يُسجَّل أي صوت في هذه المكالمة. ربما ذهب الصوت إلى جهاز بلوتوث، وغالبًا لا تستطيع الهواتف تسجيله. جرّب سماعة الأذن أو مكبّر الصوت بدلًا من ذلك. تم الاحتفاظ بالملف في حال أردت التحقق منه.</string>
+    <string name="carrier_call_part_silent">صمتت هذه المكالمة ولم يعد الصوت: نهايتها بلا صوت. تم الاحتفاظ بالملف في حال أردت التحقق منه.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">صوتك في هذه المكالمة صامت طوال المكالمة. تم تسجيل الطرف الآخر فقط.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">صوتك صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">أحد طرفَي هذه المكالمة صامت طوال المكالمة. تم تسجيل صوت واحد فقط.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">صوت الطرف الآخر صامت طوال المكالمة. تم تسجيل صوتك فقط.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">جزء من هذه المكالمة صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة.</string>
+    <!-- batch B4: English fallback, pending translation -->
+    <string name="offline_failed_recording">تُسجَّل مكالمة الآن. تشغيل هذا الخيار يعيد تشغيل خدمة التصحيح في Android وسيُنهي المكالمة. حاول مرة أخرى بعد انتهاء المكالمة.</string>
+    <string name="offline_left_open_recording">يجري تسجيل مكالمة الآن، لذا يبقى اتصال التسجيل خارج شبكة Wi-Fi مفتوحًا حتى تنتهي المكالمة. بعد ذلك يغلقه CallVault تلقائيًا. كل ما عدا ذلك تم إيقافه.</string>
+    <!-- batch B22: English fallback, pending translation -->
+    <!-- batch B26: English fallback, pending translation -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_notification_recording">يجري تسجيل هذه المكالمة</string>
+    <!-- batch B30 (pending translation: English fallback) -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_cut_off_saved_text_public">افتح CallVault لترى ما تم حفظه.</string>
+    <!-- R5 home risk card + notice (pending translation: English fallback) -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_card_title">جاهز، لكنه في خطر</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_pill">في خطر</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_battery">قيود البطارية مفعّلة</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_restricted">ضبط Android تطبيق CallVault على «مقيّد»</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_hibernation">قد يوقف Android تطبيق CallVault مؤقتًا عند عدم استخدامه</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_notifications">الإشعارات متوقفة</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_battery">قيود البطارية مفعّلة، لذا قد يوقف Android تطبيق CallVault في الخلفية.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_restricted">ضبط Android تطبيق CallVault على «مقيّد»، لذا لا يمكنه العمل في الخلفية.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_hibernation">قد يوقف Android تطبيق CallVault مؤقتًا إذا لم تفتحه لفترة.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_notifications">الإشعارات متوقفة، لذا لا يستطيع CallVault إبلاغك بالمشكلات.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_battery">السماح باستخدام البطارية دون قيود</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_restricted">فتح إعدادات التطبيق</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_hibernation">إيقاف إيقاف CallVault مؤقتًا</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_notifications">تشغيل الإشعارات</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_one">واحد آخر: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_many">%1$d أخرى: %2$s وغيرها</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_show">إظهار</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_hide">إخفاء</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_title">قد لا تُسجَّل المكالمات</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_action">إصلاح</string>
+    <!-- op9 fixes (pending translation: English fallback) -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_by_user_usb_on_text">أوقفتَ تصحيح الأخطاء اللاسلكي، ولا يوجد ما يتيح لـ CallVault إعادة تشغيل المسجّل. أعد تشغيل تصحيح الأخطاء اللاسلكي، أو فعّل «مواصلة التسجيل بدون Wi-Fi» في إعدادات CallVault.</string>
+    <!-- emu fixes -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_none_text">لا توجد مساحة متبقية. قد يتوقف تسجيل المكالمات. أخلِ بعض المساحة.</string>
+    <!-- update tap -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_title">التحديث جاهز: v%1$s، اضغط للفتح والتثبيت</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_text">انتهت مكالمتك. اضغط لفتح CallVault والتثبيت.</string>
+    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
+    <string name="transcription_sim_all">كل شرائح SIM</string>
+    <string name="transcription_sim_info">بعد كل مكالمة، انسخ كل الشرائح أو شريحة واحدة. يمكن نسخ الباقي من القائمة. لا يُحذف أي تسجيل.</string>
+    <string name="transcription_sim_label">نسخ تلقائي</string>
+    <string name="sim_choice_unavailable">الشريحة المحفوظة (ليست في هذا الهاتف)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">الميكروفون مستخدم من عملية أخرى</string>
+    <string name="risk_line_mic_held">مؤشر الميكروفون قيد التشغيل لأن عملية أخرى على هذا الهاتف تستخدم الميكروفون وليس CallVault. إيقاف تلك العملية يطفئه.</string>
+    <string name="risk_short_mic_restart">تعذّر إطفاء مؤشر الميكروفون</string>
+    <string name="risk_line_mic_restart">مؤشر الميكروفون ما زال قيد التشغيل. حاول مسجّل CallVault إعادة تشغيل نفسه لإطفائه ولم ينجح. ما زال يعمل وسيُعاد الفحص.</string>
+    <string name="risk_fix_mic_check">تحقق مرة أخرى</string>
+    <string name="notif_mic_held_title">عملية أخرى تستخدم الميكروفون</string>
+    <string name="notif_mic_held_text">مؤشر الميكروفون قيد التشغيل وليس السبب CallVault: عملية أخرى على هذا الهاتف تستخدم الميكروفون. إيقافها يطفئ المؤشر.</string>
+    <string name="notif_wd_off_ask_title">تم إيقاف التصحيح اللاسلكي</string>
+    <string name="notif_wd_off_ask_text">هل أوقفته أنت؟ قد لا تُسجَّل المكالمات ما دام متوقفًا.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">لا يستطيع CallVault معرفة من أوقفه، لذلك لم يغيّر شيئًا. إن لم تكن أنت، فأعد تشغيله من هنا، وإلا فقد لا تُسجَّل المكالمات بعد إعادة التشغيل التالية.</string>
+    <string name="notif_wd_off_ask_yes">نعم، أبقِه متوقفًا</string>
+    <string name="notif_wd_off_ask_no">لا، أعد تشغيله</string>
+    <string name="risk_short_mic_own">التقاط المكالمة ما زال يعمل</string>
+    <string name="risk_line_mic_own">مؤشر الميكروفون قيد التشغيل لأن التقاط المكالمة في CallVault ما زال يعمل بعد المكالمة. سيُعاد الفحص أو اضغط تحقق مرة أخرى.</string>
+    <string name="home_health_failed_crashed">توقف CallVault أثناء مكالمتك الأخيرة. تم حفظ الجزء المسجَّل قبل ذلك (%1$s).</string>
+    <string name="notif_cut_off_crashed_text">توقف CallVault أثناء مكالمة. تم حفظ الجزء المسجَّل قبل ذلك (%1$s) باسم %2$s.</string>
+    <string name="notif_wd_blocked_info_title">أصبح أندرويد يتحكم في التصحيح اللاسلكي</string>
+    <string name="notif_wd_blocked_info_text">لم يعد هذا الإصدار من أندرويد يسمح للتطبيقات بتشغيل التصحيح اللاسلكي أو إيقافه. يتركه CallVault قيد التشغيل طالما يحتاج إليه. وإذا تم إيقافه يوماً ما، فعليك تشغيله بنفسك.</string>
+    <string name="notif_wd_needed_title">شغّل التصحيح اللاسلكي</string>
+    <string name="notif_wd_needed_text">التسجيل متوقف مؤقتاً. لم يعد هذا الإصدار من أندرويد يسمح لـ CallVault بتشغيل التصحيح اللاسلكي. اضغط لفتح الإعداد ثم شغّله.</string>
+    <string name="notif_wd_check_title">تحقّق من التصحيح اللاسلكي</string>
+    <string name="notif_wd_check_text">التسجيل متوقف مؤقتاً. لم يعد هذا الإصدار من أندرويد يسمح لـ CallVault بفحص التصحيح اللاسلكي أو تشغيله. اضغط لفتح الإعداد والتأكد من أنه قيد التشغيل.</string>
+    <string name="notif_wd_cycle_title">أوقف التصحيح اللاسلكي ثم شغّله مجدداً</string>
+    <string name="notif_wd_cycle_text">التسجيل عالق. لم يعد هذا الإصدار من أندرويد يسمح لـ CallVault بإعادة تشغيله. اضغط لفتح الإعداد وأوقفه ثم شغّله مجدداً.</string>
+    <string name="notif_autoblocker_title">ميزة Samsung Auto Blocker قيد التشغيل</string>
+    <string name="notif_autoblocker_maybe_title">ربما تحظر ميزة Samsung Auto Blocker تطبيق CallVault</string>
+    <string name="notif_autoblocker_text">ميزة Samsung Auto Blocker قيد التشغيل. وهي توقف تصحيح USB والتصحيح اللاسلكي اللذين يحتاج إليهما CallVault لتسجيل المكالمات. أوقفها من الإعدادات › الأمان والخصوصية › Auto Blocker. في هواتف Samsung الأحدث تعمل من تلقاء نفسها مجدداً بعد 30 دقيقة ما لم يكن «التشغيل التلقائي» متوقفاً أيضاً. وبعد ذلك، إذا بقي التصحيح اللاسلكي متوقفاً، فشغّله من خيارات المطور.</string>
+    <string name="notif_autoblocker_maybe_text">لا يستطيع CallVault إبقاء تصحيح USB والتصحيح اللاسلكي قيد التشغيل. يحتوي هاتف Samsung هذا على Auto Blocker وربما يوقفهما. تحقق من الإعدادات › الأمان والخصوصية › Auto Blocker وأوقفه. إذا كان «التشغيل التلقائي» قيد التشغيل فأوقفه أيضاً وإلا فسيعمل من تلقاء نفسه بعد 30 دقيقة. وبعد ذلك، إذا بقي التصحيح اللاسلكي متوقفاً، فشغّله من خيارات المطور.</string>
+    <string name="notif_autoblocker_action">فتح Auto Blocker</string>
+    <string name="settings_usb_debugging_call">لم يتم التغيير: توجد مكالمة جارية. حاول مرة أخرى بعد انتهائها.</string>
+    <string name="settings_usb_debugging_unknown">تعذّر تأكيد التغيير. تحقّق من تصحيح USB في خيارات المطور.</string>
+    <string name="unstar_title">إلغاء تمييز هذا التسجيل بنجمة؟</string>
+    <string name="unstar_body_unknown">تعذّر على CallVault التحقق مما إذا كان التنظيف التلقائي سيحذف هذا التسجيل. إذا كان سيحذفه، فسيُحذف عند التنظيف اليومي التالي (نحو %1$s). التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
+    <string name="unstar_body_ask">التنظيف التلقائي مفعّل. تبلغ هذه المكالمة إعدادات التنظيف لديك (%1$s) خلال الأسبوع القادم (أقرب تنظيف نحو %2$s)، لذا بعد إزالة النجمة يمكن حذفها %3$s. التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">اليوم الساعة %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">غدًا الساعة %1$s</string>
+    <plurals name="unstar_age">
+        <item quantity="zero">عمر هذه المكالمة: %1$d يوم.</item>
+        <item quantity="one">عمر هذه المكالمة: %1$d يوم.</item>
+        <item quantity="two">عمر هذه المكالمة: يومان.</item>
+        <item quantity="few">عمر هذه المكالمة: %1$d أيام.</item>
+        <item quantity="many">عمر هذه المكالمة: %1$d يومًا.</item>
+        <item quantity="other">عمر هذه المكالمة: %1$d يوم.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="zero">مدة الاحتفاظ على الهاتف: %1$d يوم</item>
+        <item quantity="one">مدة الاحتفاظ على الهاتف: %1$d يوم</item>
+        <item quantity="two">مدة الاحتفاظ على الهاتف: يومان</item>
+        <item quantity="few">مدة الاحتفاظ على الهاتف: %1$d أيام</item>
+        <item quantity="many">مدة الاحتفاظ على الهاتف: %1$d يومًا</item>
+        <item quantity="other">مدة الاحتفاظ على الهاتف: %1$d يوم</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="zero">مدة الاحتفاظ في Drive: %1$d يوم</item>
+        <item quantity="one">مدة الاحتفاظ في Drive: %1$d يوم</item>
+        <item quantity="two">مدة الاحتفاظ في Drive: يومان</item>
+        <item quantity="few">مدة الاحتفاظ في Drive: %1$d أيام</item>
+        <item quantity="many">مدة الاحتفاظ في Drive: %1$d يومًا</item>
+        <item quantity="other">مدة الاحتفاظ في Drive: %1$d يوم</item>
+    </plurals>
+    <string name="unstar_past_cap">قريب من حد الحجم أو فوقه</string>
+    <string name="unstar_age_today">هذه المكالمة من اليوم.</string>
+    <string name="unstar_only_copy">قد تكون هذه هي النسخة الوحيدة.</string>
+    <string name="unstar_join_two">%1$s و%2$s</string>
+    <string name="unstar_join_three">%1$s و%2$s و%3$s</string>
+    <string name="unstar_from_phone">من هذا الهاتف</string>
+    <string name="unstar_from_drive">من Google Drive</string>
+    <string name="unstar_from_both">من هذا الهاتف ومن Google Drive</string>
+    <string name="unstar_keep">إبقاء النجمة</string>
+    <string name="unstar_confirm">إزالة النجمة</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">لم يُسجَّل: التسجيل متوقف لتطبيق %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">تشغيل</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">إبقاؤه متوقفًا</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">على هذا الهاتف لا يستطيع CallVault معرفة التطبيق الذي تعود إليه المكالمة، لذلك تُسجَّل مكالمات التطبيقات حتى للتطبيقات التي أوقفتها.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">بدأت هذه المكالمة قبل أن يكون التسجيل جاهزًا، لذلك لا يمكن تسجيلها. ستُسجَّل المكالمة التالية.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">تم حفظ مكالمة انقطعت عند إغلاق CallVault (بعد إصلاحها).</string>
+    <string name="recording_error_repair_failed">تعذّر إصلاح مكالمة انقطعت عند إغلاق CallVault. تم الاحتفاظ بالملف الخام؛ راجع الشاشة الرئيسية.</string>
+    <string name="recording_repaired_unverified">تم إصلاح مكالمة مقطوعة من الصوت وحده؛ يُرجى التحقق منها. تم الاحتفاظ بالملف الخام.</string>
+    <string name="recording_repaired_partial">تم إصلاح مكالمة مقطوعة، لكن تعذّرت قراءة جزء منها. تم الاحتفاظ بالملف الخام.</string>
+    <string name="unrepaired_card_title">مكالمات مقطوعة للتحقق منها</string>
+    <string name="unrepaired_row_failed">تعذّر إصلاح %1$s. تم الاحتفاظ بالملف الخام.</string>
+    <string name="unrepaired_row_unverified">تم إصلاح %1$s من الصوت وحده. يُرجى الاستماع إليها؛ يبقى الملف الخام حتى تفعل.</string>
+    <string name="unrepaired_row_partial">تم إصلاح %1$s، لكن تعذّرت قراءة جزء منها. تم الاحتفاظ بالملف الخام.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: تم حفظ الملف الخام في المجلد باسم «(غير قابل للتشغيل)». تم الاحتفاظ بالنسخة الخاصة.</string>
+    <string name="unrepaired_action_save_raw">حفظ الملف الخام على أي حال</string>
+    <string name="unrepaired_action_retry">إعادة المحاولة</string>
+    <string name="unrepaired_action_sounds_right">يبدو صحيحًا</string>
+    <string name="unrepaired_save_raw_body">لا تستطيع معظم المشغلات فتحه؛ قد تفتحه أدوات مثل untrunc. يحتفظ CallVault بنسخته الخاصة.</string>
+    <string name="unrepaired_sounds_right_body">سيؤدي هذا إلى حذف الملف الخام الخاص. يبقى التسجيل المُصلَح.</string>
+    <string name="unrepaired_kept_storage">تشغل التسجيلات غير المكتملة المحفوظة هنا %1$s. راجعها أدناه.</string>
+    <string name="playback_notice_channel">تشغيل التسجيلات</string>
+    <string name="playback_notice_title_private">تسجيل مكالمة</string>
+    <string name="playback_notice_state_playing">قيد التشغيل</string>
+    <string name="playback_notice_state_paused">متوقف مؤقتًا</string>
+    <string name="playback_waits_for_call">ينتظر التشغيل حتى تنتهي المكالمة</string>
+    <string name="settings_call_watch">تسجيل المكالمات أثناء إغلاق CallVault (تجريبي)</string>
+    <string name="settings_call_watch_description">إذا أغلق الهاتف CallVault، يواصل المسجّل تسجيل المكالمات الهاتفية. تُفحص وفق قواعدك وتُحفظ عند فتح CallVault مرة أخرى.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">سلة المحذوفات</string>
+    <string name="trash_menu_item">سلة المحذوفات</string>
+    <string name="trash_empty_action">إفراغ سلة المحذوفات</string>
+    <string name="trash_empty_state">سلة المحذوفات فارغة.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="zero">تُحذف المكالمات هنا نهائيًا بعد %1$d يوم من حذفها.</item>
+        <item quantity="one">تُحذف المكالمات هنا نهائيًا بعد %1$d يوم من حذفها.</item>
+        <item quantity="two">تُحذف المكالمات هنا نهائيًا بعد %1$d يومان من حذفها.</item>
+        <item quantity="few">تُحذف المكالمات هنا نهائيًا بعد %1$d أيام من حذفها.</item>
+        <item quantity="many">تُحذف المكالمات هنا نهائيًا بعد %1$d يومًا من حذفها.</item>
+        <item quantity="other">تُحذف المكالمات هنا نهائيًا بعد %1$d يوم من حذفها.</item>
+    </plurals>
+    <string name="trash_header_off">سلة المحذوفات متوقفة، لذا فإن عمليات الحذف الجديدة نهائية. ما هو هنا يحتفظ بالمدة التي مُنحت له.</string>
+    <plurals name="trash_totals">
+        <item quantity="zero">%1$d عنصر · %2$s على هذا الهاتف</item>
+        <item quantity="one">%1$d عنصر · %2$s على هذا الهاتف</item>
+        <item quantity="two">%1$d عنصران · %2$s على هذا الهاتف</item>
+        <item quantity="few">%1$d عناصر · %2$s على هذا الهاتف</item>
+        <item quantity="many">%1$d عنصرًا · %2$s على هذا الهاتف</item>
+        <item quantity="other">%1$d عنصر · %2$s على هذا الهاتف</item>
+    </plurals>
+    <string name="trash_header_drive_note">تبقى نسخ Drive في مجلد Drive الخاص بك إلى أن تُحذف نهائيًا.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="zero">يُحذف نهائيًا بعد %1$d يوم</item>
+        <item quantity="one">يُحذف نهائيًا بعد %1$d يوم</item>
+        <item quantity="two">يُحذف نهائيًا بعد %1$d يومان</item>
+        <item quantity="few">يُحذف نهائيًا بعد %1$d أيام</item>
+        <item quantity="many">يُحذف نهائيًا بعد %1$d يومًا</item>
+        <item quantity="other">يُحذف نهائيًا بعد %1$d يوم</item>
+    </plurals>
+    <string name="trash_group_due">يُحذف نهائيًا عند التنظيف التالي</string>
+    <string name="trash_row_restore">استعادة</string>
+    <string name="trash_row_delete_forever">حذف نهائي</string>
+    <string name="trash_row_kind_transcript">النص المفرغ فقط</string>
+    <string name="trash_row_kind_summary">الملخص فقط</string>
+    <string name="trash_row_deleted_on">حُذف: %1$s</string>
+    <string name="trash_row_waiting_drive">بانتظار Drive: يُحتفظ به إلى أن يستجيب</string>
+    <string name="trash_row_folder_unreachable">يتعذر الوصول إلى المجلد القديم</string>
+    <string name="trash_row_busy">قيد المعالجة</string>
+    <string name="trash_row_selected">محدد</string>
+    <string name="trash_empty_confirm_title">إفراغ سلة المحذوفات؟</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="zero">سيُحذف %1$d عنصر (%2$s على هذا الهاتف) نهائيًا مع نصوصه المفرغة وملخصاته وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="one">سيُحذف %1$d عنصر (%2$s على هذا الهاتف) نهائيًا مع نصوصه المفرغة وملخصاته وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="two">سيُحذف %1$d عنصران (%2$s على هذا الهاتف) نهائيًا مع نصوصه المفرغة وملخصاته وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="few">سيُحذف %1$d عناصر (%2$s على هذا الهاتف) نهائيًا مع نصوصه المفرغة وملخصاته وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="many">سيُحذف %1$d عنصرًا (%2$s على هذا الهاتف) نهائيًا مع نصوصه المفرغة وملخصاته وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="other">سيُحذف %1$d عنصر (%2$s على هذا الهاتف) نهائيًا مع نصوصه المفرغة وملخصاته وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="zero">حذف %1$d عنصر نهائيًا؟</item>
+        <item quantity="one">حذف %1$d عنصر نهائيًا؟</item>
+        <item quantity="two">حذف %1$d عنصران نهائيًا؟</item>
+        <item quantity="few">حذف %1$d عناصر نهائيًا؟</item>
+        <item quantity="many">حذف %1$d عنصرًا نهائيًا؟</item>
+        <item quantity="other">حذف %1$d عنصر نهائيًا؟</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="zero">ستُحذف نهائيًا مع نصوصها المفرغة وملخصاتها وملاحظاتها. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="one">سيُحذف نهائيًا مع نصه المفرغ وملخصه وملاحظاته. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="two">ستُحذف نهائيًا مع نصوصها المفرغة وملخصاتها وملاحظاتها. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="few">ستُحذف نهائيًا مع نصوصها المفرغة وملخصاتها وملاحظاتها. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="many">ستُحذف نهائيًا مع نصوصها المفرغة وملخصاتها وملاحظاتها. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="other">ستُحذف نهائيًا مع نصوصها المفرغة وملخصاتها وملاحظاتها. لا يمكن التراجع عن ذلك.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="zero">ستُحذف نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="one">سيُحذف نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="two">ستُحذف نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="few">ستُحذف نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="many">ستُحذف نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="other">ستُحذف نهائيًا. لا يمكن التراجع عن ذلك.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="zero">سيُحذف %1$d عنصر (%2$s على هذا الهاتف) نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="one">سيُحذف %1$d عنصر (%2$s على هذا الهاتف) نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="two">سيُحذف %1$d عنصران (%2$s على هذا الهاتف) نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="few">سيُحذف %1$d عناصر (%2$s على هذا الهاتف) نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="many">سيُحذف %1$d عنصرًا (%2$s على هذا الهاتف) نهائيًا. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="other">سيُحذف %1$d عنصر (%2$s على هذا الهاتف) نهائيًا. لا يمكن التراجع عن ذلك.</item>
+    </plurals>
+    <string name="trash_load_failed">تعذرت قراءة سلة المحذوفات. حاول لاحقًا.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="zero">نُقل %1$d عنصر إلى سلة المحذوفات</item>
+        <item quantity="one">نُقل %1$d عنصر إلى سلة المحذوفات</item>
+        <item quantity="two">نُقل %1$d عنصران إلى سلة المحذوفات</item>
+        <item quantity="few">نُقل %1$d عناصر إلى سلة المحذوفات</item>
+        <item quantity="many">نُقل %1$d عنصرًا إلى سلة المحذوفات</item>
+        <item quantity="other">نُقل %1$d عنصر إلى سلة المحذوفات</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="zero">تمت استعادة %1$d عنصر</item>
+        <item quantity="one">تمت استعادة %1$d عنصر</item>
+        <item quantity="two">تمت استعادة %1$d عنصران</item>
+        <item quantity="few">تمت استعادة %1$d عناصر</item>
+        <item quantity="many">تمت استعادة %1$d عنصرًا</item>
+        <item quantity="other">تمت استعادة %1$d عنصر</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">تمت الاستعادة. أُزيلت نسخة Drive خارج CallVault.</string>
+    <string name="trash_restore_name_taken">يوجد تسجيل بهذا الاسم في مكتبتك بالفعل. لم يُنقل شيء.</string>
+    <string name="trash_restore_newer_text">لهذه المكالمة نص مفرغ أو ملخص أحدث. لم يتغير شيء؛ يمكنك حذف الموجود في سلة المحذوفات نهائيًا.</string>
+    <string name="trash_restore_folder_unreachable">يتعذر الوصول إلى مجلد التسجيلات القديم. لم يتغير شيء.</string>
+    <string name="trash_restore_unknown">لم يستجب التخزين. لم يتغير شيء؛ حاول لاحقًا.</string>
+    <string name="trash_not_in_trash">لم يعد في سلة المحذوفات.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="zero">تم حذف %1$d عنصر نهائيًا</item>
+        <item quantity="one">تم حذف %1$d عنصر نهائيًا</item>
+        <item quantity="two">تم حذف %1$d عنصران نهائيًا</item>
+        <item quantity="few">تم حذف %1$d عناصر نهائيًا</item>
+        <item quantity="many">تم حذف %1$d عنصرًا نهائيًا</item>
+        <item quantity="other">تم حذف %1$d عنصر نهائيًا</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">حُذف من CallVault. يبقى الملف في المجلد القديم الذي لم يعد CallVault قادرًا على الوصول إليه.</string>
+    <string name="trash_kept_drive_changed">تغيّرت نسخة Drive خارج CallVault، لذا أُبقيت وأُعيدت إلى مكتبتك.</string>
+    <string name="trash_kept_unknown">لم يستجب Drive، لذا أُبقي العنصر. ستُعاد المحاولة لاحقًا.</string>
+    <string name="trash_kept_folder_unreachable">يتعذر الوصول إلى المجلد القديم، لذا أُبقي العنصر.</string>
+    <string name="trash_kept_busy">هناك عملية أخرى تعمل عليه. حاول مرة أخرى بعد قليل.</string>
+    <string name="trash_kept_failed">تعذر الحذف. لم يتغير شيء؛ حاول مرة أخرى.</string>
+    <string name="trash_action_failed">لم تنجح العملية. لم يتغير شيء.</string>
+    <string name="trash_choice_move">نقل إلى سلة المحذوفات</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="zero">يُحتفظ به %1$d يوم. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="one">يُحتفظ به %1$d يوم. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="two">يُحتفظ به %1$d يومان. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="few">يُحتفظ به %1$d أيام. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="many">يُحتفظ به %1$d يومًا. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="other">يُحتفظ به %1$d يوم. يمكنك استعادته حتى ذلك الحين.</item>
+    </plurals>
+    <string name="trash_choice_permanent">حذف نهائي</string>
+    <string name="trash_choice_permanent_desc">يُحذف فورًا. لا يمكن استعادته.</string>
+    <string name="trash_choice_remember">تذكّر اختياري</string>
+    <string name="trash_choice_footnote">يمكنك تغيير هذا من الإعدادات، تحت «التنظيف».</string>
+    <string name="trash_confirm_title">نقل إلى سلة المحذوفات؟</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="zero">تحتفظ به سلة المحذوفات لمدة %1$d يوم. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="one">تحتفظ به سلة المحذوفات لمدة %1$d يوم. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="two">تحتفظ به سلة المحذوفات لمدة %1$d يومان. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="few">تحتفظ به سلة المحذوفات لمدة %1$d أيام. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="many">تحتفظ به سلة المحذوفات لمدة %1$d يومًا. يمكنك استعادته حتى ذلك الحين.</item>
+        <item quantity="other">تحتفظ به سلة المحذوفات لمدة %1$d يوم. يمكنك استعادته حتى ذلك الحين.</item>
+    </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="zero">يُحتفظ بها %1$d يوم. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="one">يُحتفظ بها %1$d يوم. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="two">يُحتفظ بها %1$d يومان. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="few">يُحتفظ بها %1$d أيام. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="many">يُحتفظ بها %1$d يومًا. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="other">يُحتفظ بها %1$d يوم. يمكنك استعادتها حتى ذلك الحين.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="zero">تحتفظ بها سلة المحذوفات لمدة %1$d يوم. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="one">تحتفظ بها سلة المحذوفات لمدة %1$d يوم. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="two">تحتفظ بها سلة المحذوفات لمدة %1$d يومان. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="few">تحتفظ بها سلة المحذوفات لمدة %1$d أيام. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="many">تحتفظ بها سلة المحذوفات لمدة %1$d يومًا. يمكنك استعادتها حتى ذلك الحين.</item>
+        <item quantity="other">تحتفظ بها سلة المحذوفات لمدة %1$d يوم. يمكنك استعادتها حتى ذلك الحين.</item>
+    </plurals>
+    <string name="trash_kept_finishing">حُذفت ملفاته. يُزال الباقي في الخلفية.</string>
+    <string name="trash_restore_files_gone">ملفات التسجيل لم تعد موجودة، فلا يوجد ما يُستعاد. يبقى في سلة المحذوفات.</string>
+    <string name="trash_action_partial">توقف ذلك في منتصفه. ربما اكتمل بعض العناصر؛ تُظهر القائمة ما تبقى.</string>
+    <string name="trash_snack_moved_one">نُقل إلى سلة المحذوفات</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="zero">نُقلت %1$d مكالمة إلى سلة المحذوفات</item>
+        <item quantity="one">نُقلت %1$d مكالمة إلى سلة المحذوفات</item>
+        <item quantity="two">نُقلت %1$d مكالمتان إلى سلة المحذوفات</item>
+        <item quantity="few">نُقلت %1$d مكالمات إلى سلة المحذوفات</item>
+        <item quantity="many">نُقلت %1$d مكالمة إلى سلة المحذوفات</item>
+        <item quantity="other">نُقلت %1$d مكالمة إلى سلة المحذوفات</item>
+    </plurals>
+    <string name="trash_snack_undo">تراجع</string>
+    <string name="trash_settings_row_label">سلة المحذوفات</string>
+    <string name="trash_settings_row_empty">فارغة</string>
+    <string name="trash_keep_label">الاحتفاظ بالمكالمات المحذوفة في سلة المحذوفات لمدة</string>
+    <string name="trash_keep_off">متوقف (عمليات الحذف نهائية)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="zero">%1$d يوم</item>
+        <item quantity="one">%1$d يوم</item>
+        <item quantity="two">%1$d يومان</item>
+        <item quantity="few">%1$d أيام</item>
+        <item quantity="many">%1$d يومًا</item>
+        <item quantity="other">%1$d يوم</item>
+    </plurals>
+    <string name="trash_keep_desc">بعد ذلك تُحذف نهائيًا. مع «متوقف»، يكون كل حذف نهائيًا كما كان من قبل. التنظيف حسب العمر وحد التخزين لا يستخدمان سلة المحذوفات أبدًا.</string>
+    <string name="trash_delete_default_label">عند الحذف</string>
+    <string name="trash_delete_default_ask">السؤال في كل مرة</string>
+    <string name="trash_delete_default_trash">النقل دائمًا إلى سلة المحذوفات</string>
+    <string name="trash_delete_default_permanent">الحذف نهائيًا دائمًا</string>
+    <string name="trash_delete_default_off_note">سلة المحذوفات متوقفة، لذا فإن كل حذف نهائي.</string>
+    <string name="trash_keep_shorten_title">تقصير مدة سلة المحذوفات؟</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="zero">%1$d عنصر في سلة المحذوفات أقدم من ذلك وسيُحذف نهائيًا الآن مع نصوصه المفرغة وملاحظاته.</item>
+        <item quantity="one">%1$d عنصر في سلة المحذوفات أقدم من ذلك وسيُحذف نهائيًا الآن مع نصوصه المفرغة وملاحظاته.</item>
+        <item quantity="two">%1$d عنصران في سلة المحذوفات أقدم من ذلك وسيُحذف نهائيًا الآن مع نصوصه المفرغة وملاحظاته.</item>
+        <item quantity="few">%1$d عناصر في سلة المحذوفات أقدم من ذلك وسيُحذف نهائيًا الآن مع نصوصه المفرغة وملاحظاته.</item>
+        <item quantity="many">%1$d عنصرًا في سلة المحذوفات أقدم من ذلك وسيُحذف نهائيًا الآن مع نصوصه المفرغة وملاحظاته.</item>
+        <item quantity="other">%1$d عنصر في سلة المحذوفات أقدم من ذلك وسيُحذف نهائيًا الآن مع نصوصه المفرغة وملاحظاته.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="zero">حذف %1$d وتغيير</item>
+        <item quantity="one">حذف %1$d وتغيير</item>
+        <item quantity="two">حذف %1$d وتغيير</item>
+        <item quantity="few">حذف %1$d وتغيير</item>
+        <item quantity="many">حذف %1$d وتغيير</item>
+        <item quantity="other">حذف %1$d وتغيير</item>
+    </plurals>
+    <string name="trash_freed_space_notification">تم تحرير %1$s بإفراغ سلة المحذوفات القديمة</string>
+    <string name="aftercall_moved_to_trash">نُقل إلى سلة المحذوفات</string>
+    <string name="aftercall_moved_to_trash_text">التسجيل في سلة المحذوفات. اضغط «تراجع» لاسترجاعه.</string>
+    <string name="trash_undo_failed">تعذر استرجاعه. ما زال في سلة المحذوفات.</string>
 </resources>

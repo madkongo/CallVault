@@ -1,0 +1,9 @@
+package com.baba.callvault.x
+
+object Sj1Snapshot {
+    fun format(f: Facts): SafeLine =
+        SafeLine.of(SetupLines.SNAPSHOT, Arg.code(f.wifi), Arg.code(f.android), Arg.code(f.mode))
+
+    fun pairingDevice(): SafeLine =
+        SafeLine.of(SetupLines.PAIRING_DEVICE, Arg.count(Build.VERSION.SDK_INT))
+}

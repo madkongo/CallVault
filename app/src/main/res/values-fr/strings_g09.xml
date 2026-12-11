@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">Les réglages du fichier remplacent les vôtres. Ceux qu\'il ne contient pas restent inchangés. L\'appairage, les dossiers et la configuration propre à ce téléphone ne sont pas modifiés.</string>
+    <string name="g09_import_deleting_heading">Il modifie aussi des réglages qui suppriment des enregistrements :</string>
+    <string name="g09_import_name_keep_local">Conserver les enregistrements sur ce téléphone (jours)</string>
+    <string name="g09_import_name_keep_drive">Conserver les enregistrements dans Drive (jours)</string>
+    <string name="g09_import_name_space_limit">Limite d\'espace</string>
+    <string name="g09_import_name_min_length">Ignorer les appels plus courts que (secondes)</string>
+    <string name="g09_import_pair_line">Après l’appel : conserver → demander, et supprimer si je ne réponds pas dans le délai que j’ai choisi</string>
+    <string name="g09_import_apply_all">Tout importer</string>
+    <string name="g09_import_apply_without">Importer sans ceux-ci</string>
+    <string name="g09_import_skipped">%1$d réglage(s) du fichier ont été ignorés ; cette version ne peut pas utiliser leurs valeurs.</string>
+    <string name="g09_import_changed_meanwhile">Vos réglages ont changé pendant que cette fenêtre était ouverte. Rien n\'a été importé ; réessayez.</string>
+    <string name="g09_import_write_failed">Impossible d\'enregistrer les réglages importés ; rien n\'a été modifié.</string>
+    <string name="g09_transfer_deleting_text">Votre ancien téléphone avait aussi des réglages qui suppriment des enregistrements automatiquement. Les utiliser sur ce téléphone ?</string>
+    <string name="g09_transfer_deleting_use">Utiliser ceux de mon ancien téléphone</string>
+    <string name="g09_transfer_deleting_keep">Garder ceux de ce téléphone</string>
+    <string name="g09_transfer_expired">Les réglages de nettoyage de votre ancien téléphone n\'ont pas été utilisés. Ceux de ce téléphone sont conservés ; vous pouvez les modifier dans Réglages.</string>
+    <string name="g09_transfer_deleting_unreadable">Les réglages de nettoyage de votre ancien téléphone n\'ont pas pu être lus ; ceux de ce téléphone sont conservés.</string>
+    <string name="g09_import_unreadable_value">illisible</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">Certains réglages n\'ont pas pu être lus</string>
+    <string name="g09_unreadable_row">%1$s : la valeur enregistrée est illisible, une valeur sûre est utilisée</string>
+    <string name="g09_unreadable_use">Utiliser la valeur enregistrée</string>
+    <string name="g09_unreadable_keep">Garder la valeur sûre</string>
+    <string name="g09_unreadable_confirm">Cette valeur supprime les enregistrements plus tôt que la valeur sûre. L\'utiliser ?</string>
+    <string name="g09_freeze_filter_text">Votre liste de personnes ou d\'applications à ignorer est illisible. Les appels sont toujours enregistrés et conservés sur ce téléphone. La sauvegarde, la transcription et le nettoyage automatique sont suspendus jusqu\'à votre réponse.</string>
+    <string name="g09_freeze_record_everyone">Enregistrer tout le monde</string>
+    <string name="g09_freeze_reviewed_text">Votre liste d\'exclusion est de nouveau lisible. Les appels enregistrés entre-temps sont conservés. La sauvegarde, la transcription et le nettoyage reprennent après votre confirmation et couvrent aussi les appels d\'avant la pause.</string>
+    <string name="g09_freeze_keep_all">Tout garder et reprendre</string>
+    <string name="g09_freeze_corrupt_text">Sauvegardes et nettoyage suspendus : touchez pour vérifier et reprendre</string>
+    <string name="g09_frozen_toast">Suspendu jusqu\'à la vérification de votre liste d\'exclusion. Voir Accueil.</string>
+    <string name="g09_frozen_question_text">Votre liste de contacts à ignorer est illisible, donc la sauvegarde et le nettoyage sont suspendus. Garder cet appel ou le supprimer maintenant ?</string>
+    <string name="g09_review_summary">%1$d appels ont été enregistrés pendant que votre liste était illisible. %2$d d\'entre eux figurent maintenant sur votre liste d\'exclusion ou n\'ont pas pu être vérifiés.</string>
+    <string name="g09_review_none">%1$d appels ont été enregistrés pendant que votre liste était illisible. Aucun ne figure sur votre liste d\'exclusion.</string>
+    <string name="g09_review_button">Vérifier</string>
+    <string name="g09_review_title">Appels à examiner</string>
+    <string name="g09_review_done">Terminé, garder le reste</string>
+    <string name="g09_review_done_note">Le reste est sauvegardé et transcrit comme d\'habitude.</string>
+    <string name="g09_review_done_only">Terminé</string>
+    <string name="g09_review_delete">Supprimer</string>
+    <string name="g09_review_tag_skip">Sur votre liste d\'exclusion maintenant</string>
+    <string name="g09_review_tag_unsure">Non vérifiable</string>
+    <string name="g09_audio_format_unknown">Le format audio enregistré est inconnu de cette version ; la valeur par défaut est utilisée.</string>
+    <string name="g09_audio_source_unknown">La source audio enregistrée est inconnue de cette version ; la valeur par défaut est utilisée.</string>
+    <string name="g09_card_write_failed">Enregistrement impossible ; rien n\'a été modifié.</string>
+</resources>

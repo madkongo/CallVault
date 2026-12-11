@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">از سایر فایل‌های صوتی این پوشه هم پشتیبان بگیر</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d فایل اینجا با CallVault ضبط نشده است. برای پشتیبان‌گیری از آن در Drive روشن کنید.</item>
+        <item quantity="other">%d فایل اینجا با CallVault ضبط نشده‌اند. برای پشتیبان‌گیری از آن‌ها در Drive روشن کنید.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d فایل اینجا با CallVault ضبط نشده است. برای بارگذاری در Drive و حذف از این گوشی روشن کنید.</item>
+        <item quantity="other">%d فایل اینجا با CallVault ضبط نشده‌اند. برای بارگذاری در Drive و حذف از این گوشی روشن کنید.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">این فایل‌ها در Drive بارگذاری و سپس از این گوشی حذف می‌شوند. ادامه می‌دهید؟</string>
+    <string name="settings_other_audio_confirm_ok">بارگذاری و حذف</string>
+    <string name="settings_other_audio_needs_confirm">برای حذف آن‌ها از این گوشی تأیید کنید</string>
+    <string name="drive_marked_deleted_title">تماس‌های حذف‌شده از Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d تماس از Drive حذف شد، بنابراین CallVault آن را دوباره بارگذاری نمی‌کند. هنوز روی این گوشی است. تنظیمات ← ذخیره و همگام‌سازی ← بارگذاری دوباره.</item>
+        <item quantity="other">%d تماس از Drive حذف شدند، بنابراین CallVault آن‌ها را دوباره بارگذاری نمی‌کند. هنوز روی این گوشی هستند. تنظیمات ← ذخیره و همگام‌سازی ← بارگذاری دوباره.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d تماس حذف‌شده از Drive دوباره بارگذاری نمی‌شود.</item>
+        <item quantity="other">%d تماس حذف‌شده از Drive دوباره بارگذاری نمی‌شوند.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">بارگذاری دوباره</string>
+    <string name="settings_drive_upload_again_scheduled">در پشتیبان‌گیری زمان‌بندی‌شده بعدی بارگذاری می‌شود.</string>
+    <string name="settings_drive_wifi_only_label">پشتیبان‌گیری در Drive فقط با Wi-Fi بدون محدودیت حجم</string>
+    <string name="settings_drive_wifi_only_desc">تماس‌ها روی گوشی منتظر می‌مانند تا به Wi-Fi بدون محدودیت حجم وصل شوید. کپی در حال انجام تمام می‌شود. هات‌اسپات گوشی ممکن است داده تلفن همراه حساب شود.</string>
+    <string name="drive_waiting_wifi_title">در انتظار Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">پشتیبان‌گیری Drive منتظر Wi-Fi بدون محدودیت حجم است: %d تماس</item>
+        <item quantity="other">پشتیبان‌گیری Drive منتظر Wi-Fi بدون محدودیت حجم است: %d تماس</item>
+    </plurals>
+    <string name="drive_checking_copies">در حال بررسی نسخه‌های Drive</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">ضبط‌های قدیمی روی گوشی ماند: نسخه Drive تأیید نشد (%d)</item>
+        <item quantity="other">ضبط‌های قدیمی روی گوشی ماند: نسخه Drive تأیید نشد (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">تنظیمات پاک‌سازی این‌ها را از این گوشی حذف می‌کرد. CallVault نسخه‌های آن‌ها را در Google Drive بررسی کرد و نتوانست تأییدشان کند، پس همین‌جا می‌مانند. بعداً دوباره بررسی می‌کند؛ نیازی به تغییر تنظیمات نیست.</string>
+</resources>

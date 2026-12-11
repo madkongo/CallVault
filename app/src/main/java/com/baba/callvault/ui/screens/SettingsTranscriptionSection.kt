@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -27,7 +28,9 @@ import com.baba.callvault.transcription.model.ModelRepository
 import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.transcription.model.TranscriptionModelOffer
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.baba.callvault.transcription.TranscriptionLanguageChoice
+import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.ui.common.TranscriptionLabels
 import com.baba.callvault.ui.common.TranscriptionLanguagePicker
 import com.baba.callvault.ui.common.TranscriptionTimeDialog
@@ -53,6 +56,12 @@ internal fun TranscriptionScheduleRows(preferences: AppPreferences, updateTrigge
     var showTimePicker by remember { mutableStateOf(false) }
 
     TranscriptionModeField(mode = mode, onModeChange = { actions.setTranscriptionMode(it) })
+
+    // Dual-SIM only, and only for "after each call": a one-SIM phone has nothing to choose, and
+    // the nightly sweep is not a per-call rule (issue #81). Hidden entirely until both are true.
+    if (mode == TranscriptionMode.AFTER_EACH_CALL) {
+        TranscriptionSimChoices(preferences, updateTrigger)
+    }
 
     // Only the scheduled sweep has a run time and a backlog size to choose. Per-call has neither:
     // it runs when a call ends, and only ever on that one call.
@@ -130,17 +139,18 @@ internal fun TranscriptionModelChoiceRow(preferences: AppPreferences, updateTrig
 internal fun TranscriptionLanguageRows(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
     val language = remember(updateTrigger) { preferences.getTranscriptionLanguage() }
     val askLanguage = remember(updateTrigger) { preferences.getTranscriptionAskLanguage() }
+    // Keyed to the same trigger as the rest, so the list follows a model or service change made on this page
+    // (review C159; it used to keep the model it was first drawn with).
+    val modelId = remember(updateTrigger) { preferences.getTranscriptionModelId() }
+    val isCloud = remember(updateTrigger) { preferences.getTranscriptionService() != TranscriptionService.ON_DEVICE }
 
     TranscriptionLanguageField(
         language = language,
-        onLanguageChange = { chosen ->
-            // Clears the summary's own override as well as setting the transcription language.
-            // The override used to be a second, separate setting; anyone who set it before this
-            // merge would otherwise keep summarising in that old language for ever, with nothing
-            // on screen to say so.
-            preferences.setSummaryLanguage(null)
-            actions.setTranscriptionLanguage(chosen)
-        }
+        modelId = modelId,
+        isCloud = isCloud,
+        // No longer clears the summary language (BabApps item 135): that is its own setting now, so changing
+        // the language to listen for must not undo a fixed summary language the user chose.
+        onLanguageChange = { chosen -> actions.setTranscriptionLanguage(chosen) }
     )
 
     SettingsToggleRow(
@@ -195,8 +205,31 @@ internal fun TranscriptionModelDownloadRows(preferences: AppPreferences, updateT
 @Composable
 internal fun TranscriptionModeNote(preferences: AppPreferences, updateTrigger: Int) {
     val mode = remember(updateTrigger) { preferences.getTranscriptionMode() }
-    // In ⓘ mode this is behind the "When to transcribe" card's ⓘ (see groupExplanationText).
-    ExplanationParagraph(stringResource(transcriptionModeNoteRes(mode)))
+    // Always drawn (BabApps item 135): the merged "Transcription and summaries" card's one ⓘ opens the summary
+    // requirements, so the mode note can no longer sit behind it as it did on the old "When to transcribe" card.
+    androidx.compose.material3.Text(
+        text = stringResource(transcriptionModeNoteRes(mode)),
+        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+    // G10-F r2 (G-M1): automatic transcription that cannot run no longer keeps calls on the phone, so the user is told here,
+    // where the mode is chosen. The engine check reads a file and the key store: off the main thread.
+    // Live (r3, R2-M1): read again when the model's download or import work changes and when the screen resumes, so a model that
+    // finishes installing, or a key set up elsewhere, clears it without leaving the screen.
+    val context = LocalContext.current
+    val resumes = remember { kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { resumes.tryEmit(Unit) }
+    val warning by remember(updateTrigger, mode) { TranscriptionCannotRunNote.flow(context, resumes) }
+        .collectAsStateWithLifecycle(initialValue = null)
+    warning?.let {
+        androidx.compose.material3.Text(
+            text = stringResource(it),
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+    }
 }
 
 /** What the chosen transcription mode means in practice. */
@@ -344,6 +377,8 @@ internal fun TranscriptionModeField(
 internal fun TranscriptionLanguageField(
     language: String?,
     onLanguageChange: (String?) -> Unit,
+    modelId: String? = null,
+    isCloud: Boolean? = null,
 ) {
     DropdownRow {
         // The shared picker: sorted by translated name, with type-to-find (see TranscriptionLanguagePicker).
@@ -352,10 +387,31 @@ internal fun TranscriptionLanguageField(
             selectedKey = TranscriptionLanguageChoice.encode(language),
             onSelected = { key ->
                 onLanguageChange(key.takeIf { k -> k != TranscriptionLabels.AUTO_DETECT_KEY })
-            }
+            },
+            modelId = modelId,
+            isCloud = isCloud,
         )
         if (language == null) {
             HintText(stringResource(R.string.transcription_language_auto_hint))
         }
+    }
+}
+
+/**
+ * The warning under the mode note (G10-F r2, G-M1), or null: only when transcription would run on its own, it cannot ([blocker]),
+ * and calls move to Drive only ([target] DRIVE), which then go without a transcript.
+ */
+internal fun transcriptionCannotRunNoteRes(
+    blocker: com.baba.callvault.transcription.TranscriptionCanRun.Blocker?,
+    target: com.baba.callvault.data.StorageTarget,
+    mode: TranscriptionMode,
+): Int? {
+    if (mode == TranscriptionMode.MANUAL || target != com.baba.callvault.data.StorageTarget.DRIVE) return null
+    return when (blocker) {
+        null -> null
+        com.baba.callvault.transcription.TranscriptionCanRun.Blocker.MODEL_MISSING -> R.string.transcription_cannot_run_model_drive
+        com.baba.callvault.transcription.TranscriptionCanRun.Blocker.CLOUD_NOT_SET_UP -> R.string.transcription_cannot_run_cloud_drive
+        com.baba.callvault.transcription.TranscriptionCanRun.Blocker.MODEL_DOWNLOAD_WAITING_FOR_WIFI -> R.string.transcription_cannot_run_download_wifi_drive
+        com.baba.callvault.transcription.TranscriptionCanRun.Blocker.MODEL_DOWNLOAD_RETRYING -> R.string.transcription_cannot_run_download_retry_drive
     }
 }

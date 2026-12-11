@@ -13,8 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,13 +51,14 @@ import com.baba.callvault.R
 import com.baba.callvault.data.calls.CallHistory
 import com.baba.callvault.data.calls.CallKind
 import com.baba.callvault.data.calls.PhoneCall
-import com.baba.callvault.data.recordings.RecordingsRepository
+import com.baba.callvault.data.recordings.CallOrigin
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.ui.common.CvCard
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.platform.LocalConfiguration
 
 /** "Recordings | All calls" at the top of the Recordings page (option D, chosen by the maintainer 2026-11-03). */
 @Composable
@@ -82,8 +83,24 @@ internal fun CallsViewSwitch(callsView: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
+/** Which view a sideways swipe on the Recordings page moves to, in step with [CallsViewSwitch]. */
+internal object CallsViewSwipe {
+    /**
+     * @param callsView true while "All calls" is showing.
+     * @param dragX total horizontal travel of the finger in px (negative = towards the left).
+     * @param thresholdPx how far counts as a swipe rather than a slip.
+     * @param rtl the layout reads right to left, which puts "Recordings" on the right, so the
+     *   directions swap.
+     * @return the view to show, or null to stay where it is (too short, or already at that end).
+     */
+    fun target(callsView: Boolean, dragX: Float, thresholdPx: Float, rtl: Boolean): Boolean? {
+        if (kotlin.math.abs(dragX) < thresholdPx) return null
+        val towardsEnd = if (rtl) dragX > 0 else dragX < 0   // finger moves towards the second tab
+        return if (towardsEnd && !callsView) true else if (!towardsEnd && callsView) false else null
+    }
+}
+
 /** All / Recorded / Not recorded / Missed: one tap each, like the starred toggle on the recordings list. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CallFilterChips(selected: CallHistory.Filter, onSelect: (CallHistory.Filter) -> Unit) {
     val options = listOf(
@@ -92,11 +109,11 @@ internal fun CallFilterChips(selected: CallHistory.Filter, onSelect: (CallHistor
         CallHistory.Filter.NOT_RECORDED to R.string.home_calls_filter_not_recorded,
         CallHistory.Filter.MISSED to R.string.home_calls_filter_missed,
     )
-    // Wraps rather than clips: "Nicht aufgezeichnet" does not fit beside three other chips.
-    FlowRow(
+    // One row that scrolls sideways, like the recordings chips: a long label ("Nicht aufgezeichnet")
+    // pushes the last chip past the edge instead of opening a second line.
+    Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
     ) {
         options.forEach { (filter, label) ->
             val on = filter == selected
@@ -121,10 +138,11 @@ internal fun CallFilterChips(selected: CallHistory.Filter, onSelect: (CallHistor
 
 /** How a recorded call was recorded, for the start of its subtitle: "Phone call", or the app's name. */
 @Composable
-internal fun originLabelOf(item: RecordingItem): String = when {
-    item.voipApp != null -> item.voipApp
-    RecordingsRepository.isCarrierCall(item.displayName) -> stringResource(R.string.home_call_origin_phone)
-    else -> stringResource(R.string.voip_missed_label)
+internal fun originLabelOf(item: RecordingItem): String = when (val origin = CallOrigin.of(item)) {
+    is CallOrigin.App -> origin.label
+    CallOrigin.Phone -> stringResource(R.string.home_call_origin_phone)
+    CallOrigin.UnnamedApp -> stringResource(R.string.voip_missed_label)
+    CallOrigin.Imported -> stringResource(R.string.home_row_imported)
 }
 
 /** A call in the log that CallVault did not record: answered but not recorded, missed, or declined. */
@@ -182,7 +200,8 @@ internal fun EmptyCalls(hasPermission: Boolean) {
 /** "Today 14:30", "Yesterday 09:15", or "29/07/26 14:30" — the same wording as the recordings list. */
 @Composable
 internal fun callTimeLabel(millis: Long): String {
-    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(millis))
+    val locale = LocalConfiguration.current.locales[0]
+    val time = SimpleDateFormat("HH:mm", locale).format(Date(millis))
     val day = Calendar.getInstance().apply { timeInMillis = millis }
     val today = Calendar.getInstance()
     val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
@@ -191,7 +210,7 @@ internal fun callTimeLabel(millis: Long): String {
     return when {
         sameDay(day, today) -> "${stringResource(R.string.home_date_today)} $time"
         sameDay(day, yesterday) -> "${stringResource(R.string.home_date_yesterday)} $time"
-        else -> SimpleDateFormat("dd/MM/yy HH:mm", Locale.getDefault()).format(Date(millis))
+        else -> SimpleDateFormat("dd/MM/yy HH:mm", locale).format(Date(millis))
     }
 }
 

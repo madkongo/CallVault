@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">نسخ الملفات الصوتية الأخرى في هذا المجلد احتياطيًا أيضًا</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="zero">لا توجد ملفات هنا لم يسجلها CallVault (%d). شغِّل الخيار لنسخها احتياطيًا إلى Drive أيضًا.</item>
+        <item quantity="one">ملف واحد هنا (%d) لم يسجله CallVault. شغِّل الخيار لنسخه احتياطيًا إلى Drive أيضًا.</item>
+        <item quantity="two">ملفان هنا (%d) لم يسجلهما CallVault. شغِّل الخيار لنسخهما احتياطيًا إلى Drive أيضًا.</item>
+        <item quantity="few">%d ملفات هنا لم يسجلها CallVault. شغِّل الخيار لنسخها احتياطيًا إلى Drive أيضًا.</item>
+        <item quantity="many">%d ملفًا هنا لم يسجلها CallVault. شغِّل الخيار لنسخها احتياطيًا إلى Drive أيضًا.</item>
+        <item quantity="other">%d ملف هنا لم يسجلها CallVault. شغِّل الخيار لنسخها احتياطيًا إلى Drive أيضًا.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="zero">لا توجد ملفات هنا لم يسجلها CallVault (%d). شغِّل الخيار لرفعها إلى Drive وحذفها من هذا الهاتف.</item>
+        <item quantity="one">ملف واحد هنا (%d) لم يسجله CallVault. شغِّل الخيار لرفعه إلى Drive وحذفه من هذا الهاتف.</item>
+        <item quantity="two">ملفان هنا (%d) لم يسجلهما CallVault. شغِّل الخيار لرفعهما إلى Drive وحذفهما من هذا الهاتف.</item>
+        <item quantity="few">%d ملفات هنا لم يسجلها CallVault. شغِّل الخيار لرفعها إلى Drive وحذفها من هذا الهاتف.</item>
+        <item quantity="many">%d ملفًا هنا لم يسجلها CallVault. شغِّل الخيار لرفعها إلى Drive وحذفها من هذا الهاتف.</item>
+        <item quantity="other">%d ملف هنا لم يسجلها CallVault. شغِّل الخيار لرفعها إلى Drive وحذفها من هذا الهاتف.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">سيتم رفع هذه الملفات إلى Drive ثم حذفها من هذا الهاتف. هل تريد المتابعة؟</string>
+    <string name="settings_other_audio_confirm_ok">رفع وحذف</string>
+    <string name="settings_other_audio_needs_confirm">أكِّد لحذفها من هذا الهاتف</string>
+    <string name="drive_marked_deleted_title">مكالمات محذوفة من Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="zero">لم تُحذف مكالمات من Drive (%d).</item>
+        <item quantity="one">حُذفت مكالمة واحدة (%d) من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← الحفظ والمزامنة ← رفع مجددًا.</item>
+        <item quantity="two">حُذفت مكالمتان (%d) من Drive، لذا لن يرفعهما CallVault مجددًا. ما زالتا على هذا الهاتف. الإعدادات ← الحفظ والمزامنة ← رفع مجددًا.</item>
+        <item quantity="few">حُذفت %d مكالمات من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← الحفظ والمزامنة ← رفع مجددًا.</item>
+        <item quantity="many">حُذفت %d مكالمة من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← الحفظ والمزامنة ← رفع مجددًا.</item>
+        <item quantity="other">حُذفت %d مكالمة من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← الحفظ والمزامنة ← رفع مجددًا.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="zero">لا توجد مكالمات محذوفة من Drive (%d).</item>
+        <item quantity="one">مكالمة واحدة (%d) محذوفة من Drive لا تُرفع مجددًا.</item>
+        <item quantity="two">مكالمتان (%d) محذوفتان من Drive لا تُرفعان مجددًا.</item>
+        <item quantity="few">%d مكالمات محذوفة من Drive لا تُرفع مجددًا.</item>
+        <item quantity="many">%d مكالمة محذوفة من Drive لا تُرفع مجددًا.</item>
+        <item quantity="other">%d مكالمة محذوفة من Drive لا تُرفع مجددًا.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">رفع مجددًا</string>
+    <string name="settings_drive_upload_again_scheduled">سيُرفع عند النسخ الاحتياطي المجدول التالي.</string>
+    <string name="settings_drive_wifi_only_label">النسخ الاحتياطي إلى Drive عبر شبكة Wi-Fi غير محدودة فقط</string>
+    <string name="settings_drive_wifi_only_desc">تنتظر المكالمات على الهاتف حتى تتصل بشبكة Wi-Fi غير محدودة. أي نسخ جارٍ يكتمل. قد تُحتسب نقطة اتصال الهاتف كبيانات جوال.</string>
+    <string name="drive_waiting_wifi_title">في انتظار Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="zero">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمة</item>
+        <item quantity="one">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمة</item>
+        <item quantity="two">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمة</item>
+        <item quantity="few">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمات</item>
+        <item quantity="many">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمة</item>
+        <item quantity="other">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمة</item>
+    </plurals>
+    <string name="drive_checking_copies">جارٍ التحقق من نسخ Drive</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="zero">تسجيلات قديمة تبقى على الهاتف: تعذّر تأكيد نسخها في Drive (%d)</item>
+        <item quantity="one">تسجيلات قديمة تبقى على الهاتف: تعذّر تأكيد نسخها في Drive (%d)</item>
+        <item quantity="two">تسجيلات قديمة تبقى على الهاتف: تعذّر تأكيد نسخها في Drive (%d)</item>
+        <item quantity="few">تسجيلات قديمة تبقى على الهاتف: تعذّر تأكيد نسخها في Drive (%d)</item>
+        <item quantity="many">تسجيلات قديمة تبقى على الهاتف: تعذّر تأكيد نسخها في Drive (%d)</item>
+        <item quantity="other">تسجيلات قديمة تبقى على الهاتف: تعذّر تأكيد نسخها في Drive (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">ستحذف إعدادات التنظيف هذه التسجيلات من الهاتف. تحقّق CallVault من نسخها في Google Drive ولم يستطع تأكيدها، لذا تبقى هنا. سيتحقق مجددًا لاحقًا؛ لا حاجة لتغيير إعداداتك.</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-B (rf/g08-b) strings, in a group-owned file: the optional-permission Home card and the repair form. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log">Η άδεια Αρχείο κλήσεων είναι απενεργοποιημένη, οπότε το CallVault δεν βλέπει τους αριθμούς ούτε εντοπίζει αναπάντητες κλήσεις.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log_rules">Η άδεια Αρχείο κλήσεων είναι απενεργοποιημένη, οπότε το CallVault δεν βλέπει τους αριθμούς ούτε εντοπίζει αναπάντητες κλήσεις. Οι κανόνες σας ανά αριθμό δεν εφαρμόζονται, γι’ αυτό οι κλήσεις αυτές ηχογραφούνται.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts">Η άδεια Επαφές είναι απενεργοποιημένη, οπότε οι κλήσεις εμφανίζουν αριθμούς αντί για ονόματα.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts_skip">Η άδεια Επαφές είναι απενεργοποιημένη, οπότε οι κλήσεις εμφανίζουν αριθμούς αντί για ονόματα. Οι επαφές που επιλέξατε να παραλείπονται ηχογραφούνται.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_allow">Να επιτρέπεται</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_dont_ask">Να μην ερωτηθώ ξανά</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_title">Χρειάζονται ξανά</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_line">Το CallVault ρυθμίστηκε με αυτές τις άδειες και κάποιες είναι τώρα απενεργοποιημένες. Οι ηχογραφήσεις σας διατηρούνται.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_done">Τέλος</string>
+</resources>

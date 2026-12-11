@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-D (rf/g16d) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16d), needs a native-speaker check -->
+    <plurals name="g16d_usage_about">
+        <item quantity="one">As gravações ocupam cerca de %1$s neste telefone (%2$d chamada).</item>
+        <item quantity="other">As gravações ocupam cerca de %1$s neste telefone (%2$d chamadas).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least">
+        <item quantity="one">As gravações ocupam pelo menos %1$s neste telefone (%2$d chamada, %3$d ainda não medida).</item>
+        <item quantity="other">As gravações ocupam pelo menos %1$s neste telefone (%2$d chamadas, %3$d ainda não medidas).</item>
+    </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">As gravações ocupam cerca de %1$s na pasta de gravações (%2$d chamada).</item>
+        <item quantity="other">As gravações ocupam cerca de %1$s na pasta de gravações (%2$d chamadas).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">As gravações ocupam pelo menos %1$s na pasta de gravações (%2$d chamada, %3$d ainda não medida).</item>
+        <item quantity="other">As gravações ocupam pelo menos %1$s na pasta de gravações (%2$d chamadas, %3$d ainda não medidas).</item>
+    </plurals>
+    <string name="g16d_usage_waiting">Mais %1$s aguardando no CallVault.</string>
+    <string name="g16d_usage_free_phone">Livre neste telefone: %1$s</string>
+    <string name="g16d_usage_free_folder">Livre onde as gravações são salvas: %1$s</string>
+    <string name="g16d_usage_free_unknown">Espaço livre: desconhecido</string>
+    <plurals name="g16d_usage_move_progress">
+        <item quantity="one">%d chamada ainda está neste telefone enquanto o CallVault verifica a cópia no Drive.</item>
+        <item quantity="other">%d chamadas ainda estão neste telefone enquanto o CallVault verifica as cópias no Drive.</item>
+    </plurals>
+    <string name="g16d_storage_full_stopped_at">Armazenamento cheio: a gravação desta chamada parou em %1$s.</string>
+    <string name="g16d_recording_stopped_writing_at">A gravação desta chamada parou de ser gravada em %1$s.</string>
+    <string name="g16d_cleanup_title">Organizando as gravações</string>
+</resources>

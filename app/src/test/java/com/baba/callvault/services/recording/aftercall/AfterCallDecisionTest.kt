@@ -8,6 +8,9 @@
 
 package com.baba.callvault.services.recording.aftercall
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.Manifest
 import android.app.Application
 import android.app.NotificationChannel
@@ -20,11 +23,12 @@ import androidx.work.Configuration
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.AppPreferences.AfterCallAskStyle
 import com.baba.callvault.data.AppPreferences.AfterCallMode
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -33,6 +37,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -45,17 +50,27 @@ import org.robolectric.shadows.ShadowSettings
 @Config(sdk = [35])
 class AfterCallDecisionTest {
 
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val name = "20261106_101500_in_0501234567.ogg"
-    private val uri = "content://test/tree/doc/$name".toUri()
+    private val uri = "content://test/tree/doc/document/$name".toUri()
     private val prefs = AppPreferences(context)
     private var popUps = 0
     private var realOpener: (Context) -> Unit = {}
 
     @Before
     fun setUp() = runBlocking {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+        // #539: these pin today's delete; the trash's own routes are AfterCallTrashTest's.
+        com.baba.callvault.data.trash.TrashDeleteRouter.seams = com.baba.callvault.data.trash.TrashDeleteRouter.Seams(settings = { com.baba.callvault.data.trash.RouteFakeSettings.OFF })
+        // The delete asks the provider directly; one that answers "no such document" means gone (an unknown authority is UNKNOWN, kept).
+        com.baba.callvault.data.recordings.TwoFoldersProvider.reset()
+        org.robolectric.Robolectric.setupContentProvider(com.baba.callvault.data.recordings.TwoFoldersProvider::class.java, "test")
+        workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
@@ -65,11 +80,12 @@ class AfterCallDecisionTest {
         // Asking is on unless a test says otherwise: startup keeps every waiting recording when it is off.
         prefs.setAfterCallMode(AfterCallMode.ASK)
         AfterCallDecisions.pendingNames(context).forEach { AfterCallDecisions.release(context, it) }
-        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName) }
+        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
     }
 
     @After
     fun tearDown() {
+        com.baba.callvault.data.trash.TrashDeleteRouter.seams = com.baba.callvault.data.trash.TrashDeleteRouter.Seams.APP
         AfterCallDecision.popUpOpener = realOpener
         prefs.setAfterCallMode(AfterCallMode.KEEP)
         prefs.setAfterCallAskStyle(AfterCallAskStyle.NOTIFICATION)
@@ -172,13 +188,70 @@ class AfterCallDecisionTest {
 
     @Test
     fun `the real delete removes the catalog row and ends the wait`() = runBlocking {
-        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L)
+        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.setDeleteRequested(context, name, requested = true) // as delete() does before its worker runs
 
         AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)
 
         assertNull(AfterCallDecisions.peek(context, name))
         assertTrue(RecordingCatalog.all(context).none { it.displayName == name })
+    }
+
+    @Test
+    fun `a refused delete leaves the recording held for a retry`() = runBlocking {
+        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
+        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.setDeleteRequested(context, name, requested = true) // as delete() does before its worker runs
+        val realDeleter = AfterCallDecision.recordingDeleter
+        val realExists = AfterCallDecision.fileStillExists
+        AfterCallDecision.recordingDeleter = { _, _, _ -> com.baba.callvault.data.trash.TrashDeleteRouter.Explicit(false) }
+        AfterCallDecision.fileStillExists = { _, _ -> true }
+        try {
+            val deleted = AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)
+
+            assertFalse(deleted)
+            assertNotNull("still held, so nothing re-adopts or uploads the file", AfterCallDecisions.peek(context, name))
+        } finally {
+            AfterCallDecision.recordingDeleter = realDeleter
+            AfterCallDecision.fileStillExists = realExists
+        }
+    }
+
+    @Test
+    fun `a delete that dies before finishing does not end the wait`() = runBlocking {
+        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.setDeleteRequested(context, name, requested = true) // as delete() does before its worker runs
+        val realDeleter = AfterCallDecision.recordingDeleter
+        val realExists = AfterCallDecision.fileStillExists
+        AfterCallDecision.recordingDeleter = { _, _, _ -> error("process died") }
+        AfterCallDecision.fileStillExists = { _, _ -> true }
+        try {
+            AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)
+
+            assertNotNull(AfterCallDecisions.peek(context, name))
+        } finally {
+            AfterCallDecision.recordingDeleter = realDeleter
+            AfterCallDecision.fileStillExists = realExists
+        }
+    }
+
+    @Test
+    fun `a file already gone by hand still ends the wait`() = runBlocking {
+        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.setDeleteRequested(context, name, requested = true) // as delete() does before its worker runs
+        val realDeleter = AfterCallDecision.recordingDeleter
+        val realExists = AfterCallDecision.fileStillExists
+        AfterCallDecision.recordingDeleter = { _, _, _ -> com.baba.callvault.data.trash.TrashDeleteRouter.Explicit(false) }
+        AfterCallDecision.fileStillExists = { _, _ -> false }
+        try {
+            AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)
+
+            assertNull(AfterCallDecisions.peek(context, name))
+        } finally {
+            AfterCallDecision.recordingDeleter = realDeleter
+            AfterCallDecision.fileStillExists = realExists
+        }
     }
 
     @Test
@@ -214,6 +287,19 @@ class AfterCallDecisionTest {
         AfterCallDecision.dismissed(context, name)
 
         assertTrue(AfterCallDecisions.peek(context, name)!!.dismissed)
+    }
+
+    @Test
+    fun `a posted question counts as shown, one that could not be posted does not (C104)`() {
+        val held = AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)!!
+        shadowOf(context as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        AfterCallDecision.ask(context, name)
+        assertEquals("no permission: nothing was displayed", 0L, AfterCallDecisions.peek(context, name)?.shownAt)
+
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        AfterCallDecision.ask(context, held.displayName)
+
+        assertTrue("the question went up", (AfterCallDecisions.peek(context, name)?.shownAt ?: 0L) > 0L)
     }
 
     @Test

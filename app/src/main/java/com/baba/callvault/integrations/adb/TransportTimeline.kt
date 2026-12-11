@@ -8,8 +8,13 @@
 
 package com.baba.callvault.integrations.adb
 
+import android.app.ActivityManager
 import android.app.KeyguardManager
+import android.app.usage.UsageStatsManager
 import android.content.Context
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 import android.os.PowerManager
 
 /**
@@ -26,18 +31,91 @@ object TransportTimeline {
 
     @Volatile private var last: String? = null
 
+    /** Everything one line says. Plain values so the wording and the change rule are testable without a phone. */
+    data class Facts(
+        val recorderAlive: Boolean,
+        val adbd: SafeLine,
+        val usb: String,
+        val usbShell: String,
+        val wirelessDebugging: Boolean,
+        val wifi: String,
+        val offlinePortArmed: Boolean,
+        val screen: String,
+        val locked: Boolean,
+        val chargeOnlyAdb: String,
+        /** Battery Saver or an OEM extreme saver (review R52). */
+        val powerSave: Boolean,
+        /** On the battery-optimisation whitelist (review R5). */
+        val batteryExempt: Boolean,
+        /** "Restricted" background use (review R5). */
+        val backgroundRestricted: Boolean,
+        /** App standby bucket is RESTRICTED (review R5). */
+        val bucketRestricted: Boolean,
+        /** `sys.usb.config` as the app can read it, or `(unreadable)`. */
+        val usbConfig: SafeLine = SafeLine.of(AdbLines.UNREADABLE),
+        /** `sys.usb.state` as the app can read it, or `(unreadable)`. */
+        val usbState: SafeLine = SafeLine.of(AdbLines.UNREADABLE),
+    )
+
     /** Writes the current state if it differs from the last one written. [why] says what prompted the look. */
-    fun snapshot(context: Context, recorderAlive: Boolean, why: String) {
-        val state = stateOf(context, recorderAlive)
-        if (state == last) return
-        last = state
-        UsbDebuggingEvents.record(context, "state ($why): $state")
+    fun snapshot(context: Context, recorderAlive: Boolean, why: SafeLine) {
+        val facts = factsOf(context, recorderAlive)
+        val key = changeKey(facts)
+        if (key == last) return
+        last = key
+        UsbDebuggingEvents.record(context, SafeLine.of(AdbLines.TIMELINE_SNAPSHOT, Arg.line(why), Arg.line(render(facts))))
     }
 
-    /** A one-off event: a death, a relaunch and its outcome, a decision not to try. */
-    fun event(context: Context, text: String) = UsbDebuggingEvents.record(context, "event: $text")
+    /**
+     * What the phone says about the transport at the moment the recorder died (GH #89): `init.svc.adbd`,
+     * `sys.usb.config` and `sys.usb.state`, each "(unreadable)" when an app cannot read it (the readers say so themselves).
+     */
+    fun deathLine(adbd: SafeLine, usbConfig: SafeLine, usbState: SafeLine, label: SafeLine = SafeLine.of(AdbLines.DEATH_LABEL_DIED)): SafeLine =
+        SafeLine.of(AdbLines.DEATH_LINE, Arg.line(label), Arg.line(adbd), Arg.line(usbConfig), Arg.line(usbState))
 
-    private fun stateOf(context: Context, alive: Boolean): String {
+    /** Writes [deathLine] from the live properties. Reads three properties; cheap. */
+    fun recorderDied(context: Context, label: SafeLine = SafeLine.of(AdbLines.DEATH_LABEL_DIED)) {
+        val died: SafeLine = deathLine(
+            label = label,
+            // The enum plus the raw string: "restarting", "" and an unreadable property all fold into UNKNOWN.
+            adbd = AdbShell.adbdDescribedForReport(),
+            usbConfig = AdbShell.systemPropertyForReport("sys.usb.config"),
+            usbState = AdbShell.systemPropertyForReport("sys.usb.state"),
+        )
+        event(context, died)
+    }
+
+    /** [event] for a [SafeLine]: `event: <line>`, the same bytes as the String form. */
+    fun event(context: Context, line: SafeLine) = UsbDebuggingEvents.record(context, SafeLine.of(AdbLines.EVENT, Arg.line(line)))
+
+    /**
+     * What decides whether a new line is written. The screen is left out (review R51): each lock or unlock used to add
+     * about six lines and pushed older history out of the 128 KB file in a day or two. Screen changes still have their
+     * own event line, and the line that IS written carries the screen as it was then.
+     */
+    internal fun changeKey(f: Facts): String = render(f.copy(screen = "", locked = false)).render()
+
+    /** The state line as a typed line: every part is a closed word, a flag, an enum of ours or a nested typed line. */
+    internal fun render(f: Facts): SafeLine {
+        val screen = if (f.screen.isEmpty()) AdbWords.word(AdbLines.WORD_EMPTY)
+        else Arg.line(SafeLine.of(AdbLines.TIMELINE_SCREEN, AdbWords.screen(f.screen), AdbWords.word(if (f.locked) AdbLines.TIMELINE_LOCKED else AdbLines.WORD_EMPTY)))
+        return SafeLine.of(
+            AdbLines.TIMELINE_STATE,
+            AdbWords.word(if (f.recorderAlive) AdbLines.WORD_ALIVE else AdbLines.WORD_DOWN),
+            Arg.line(f.adbd),
+            AdbWords.named<UsbDebuggingState>(f.usb), AdbWords.shellRead(f.usbShell),
+            AdbWords.onOff(f.wirelessDebugging), AdbWords.named<WifiState>(f.wifi),
+            AdbWords.word(if (f.offlinePortArmed) AdbLines.WORD_ARMED else AdbLines.WORD_NONE), screen,
+            AdbWords.chargingAdb(f.chargeOnlyAdb),
+            AdbWords.word(if (f.powerSave) AdbLines.WORD_ON_CAPS else AdbLines.WORD_OFF),
+            AdbWords.word(if (f.batteryExempt) AdbLines.WORD_EXEMPT else AdbLines.WORD_ON_CAPS),
+            AdbWords.word(if (f.backgroundRestricted) AdbLines.WORD_YES else AdbLines.WORD_NO),
+            AdbWords.word(if (f.bucketRestricted) AdbLines.WORD_RESTRICTED else AdbLines.WORD_OK),
+            Arg.line(f.usbConfig), Arg.line(f.usbState),
+        )
+    }
+
+    private fun factsOf(context: Context, alive: Boolean): Facts {
         val power = runCatching { context.getSystemService(PowerManager::class.java) }.getOrNull()
         val keyguard = runCatching { context.getSystemService(KeyguardManager::class.java) }.getOrNull()
         val screen = when (runCatching { power?.isInteractive }.getOrNull()) {
@@ -45,21 +123,28 @@ object TransportTimeline {
             false -> "off"
             null -> "?"
         }
-        val locked = runCatching { keyguard?.isKeyguardLocked }.getOrNull()
-        val usbShell = when (UsbDebuggingShellRead.current()) {
-            true -> "on"
-            false -> "off"
-            null -> "?"
-        }
-        return buildString {
-            append("recorder=").append(if (alive) "alive" else "DOWN")
-            append(" adbd=").append(AdbShell.adbdState())
-            append(" usb=").append(AdbShell.usbDebuggingState(context)).append("(shell:").append(usbShell).append(')')
-            append(" wd=").append(if (AdbShell.isWirelessDebuggingEnabled(context)) "on" else "off")
-            append(" wifi=").append(WifiState.of(context))
-            append(" offlinePort=").append(if (runCatching { AdbShell.isLoopbackArmed(context) }.getOrDefault(false)) "armed" else "none")
-            append(" screen=").append(screen).append(if (locked == true) "+locked" else "")
-            append(" chargeOnlyAdb=").append(UsbOffSnapshot.chargingAdb(context) ?: "absent")
-        }
+        return Facts(
+            recorderAlive = alive,
+            adbd = AdbShell.adbdDescribedForReport(),
+            usb = AdbShell.usbDebuggingState(context).toString(),
+            usbShell = UsbDebuggingShellRead.describe(recorderAlive = alive),
+            wirelessDebugging = AdbShell.isWirelessDebuggingEnabled(context),
+            wifi = WifiState.of(context).toString(),
+            offlinePortArmed = runCatching { AdbShell.isLoopbackArmed(context) }.getOrDefault(false),
+            screen = screen,
+            locked = runCatching { keyguard?.isKeyguardLocked }.getOrNull() == true,
+            chargeOnlyAdb = (UsbOffSnapshot.chargingAdb(context) ?: "absent").toString(),
+            powerSave = runCatching { power?.isPowerSaveMode }.getOrNull() == true,
+            // A failed read must not look like a loss: assume fine, since this only feeds a log line.
+            batteryExempt = runCatching { power?.isIgnoringBatteryOptimizations(context.packageName) }.getOrNull() != false,
+            backgroundRestricted = runCatching {
+                context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted
+            }.getOrNull() == true,
+            bucketRestricted = runCatching {
+                context.getSystemService(UsageStatsManager::class.java)?.appStandbyBucket
+            }.getOrNull() == UsageStatsManager.STANDBY_BUCKET_RESTRICTED,
+            usbConfig = AdbShell.systemPropertyForReport("sys.usb.config"),
+            usbState = AdbShell.systemPropertyForReport("sys.usb.state"),
+        )
     }
 }

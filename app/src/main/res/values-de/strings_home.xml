@@ -5,7 +5,7 @@
     <string name="home_date_yesterday">Gestern</string>
     <string name="home_health_call_not_recorded">Ein Anruf wurde nicht aufgezeichnet — %1$s, %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">Ein Anruf wurde nicht aufgezeichnet — %1$s.</string>
-    <string name="home_health_call_not_recorded_force_stopped">CallVault war zwangsweise beendet worden – vom Telefon oder einer anderen App – und konnte den Anruf daher nicht bemerken. Prüfe, dass die Akku-Einstellungen deines Telefons CallVault nicht in den Ruhezustand versetzen.</string>
+    <string name="home_health_call_not_recorded_force_stopped">CallVault war beendet worden – von dir (Aktive Apps oder Beenden erzwingen), vom Telefon oder einer anderen App – und konnte den Anruf daher nicht bemerken. Prüfe, dass die Akku-Einstellungen deines Telefons CallVault nicht in den Ruhezustand versetzen.</string>
     <string name="home_health_failed_daemon">Die Aufnahme wurde während Ihres letzten Anrufs beendet.</string>
     <string name="home_health_failed_empty">Ihr letzter Anruf ergab eine leere Aufnahme (0 Bytes).</string>
     <string name="home_health_failed_no_audio">Ihr letzter Anruf wurde gespeichert, enthält aber keine Audiodaten.</string>
@@ -22,6 +22,10 @@
     <string name="home_health_missed_secure_settings_unnamed">Ein Anruf wurde nicht aufgezeichnet — CallVault hatte die Berechtigung verloren, die Aufnahme zu starten.</string>
     <string name="home_health_setup_changed">Die Einrichtung hat sich seit Ihrem letzten Anruf geändert — Ihr nächster Anruf bestätigt, ob sie weiterhin funktioniert.</string>
     <string name="home_health_unverified">Ihr nächster Anruf bestätigt, dass die Aufnahme funktioniert.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">Ihr letzter Anruf wurde aufgezeichnet, ließ sich aber nicht automatisch prüfen.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Anrufe werden aufgezeichnet. Die Aufnahmemethode dieses Telefons lässt sich noch nicht automatisch prüfen.</string>
     <string name="home_health_verified">Zuletzt bestätigt %1$s.</string>
     <string name="home_health_verified_just_now">Gerade eben bestätigt.</string>
     <string name="home_hero_pill_dev_options_off">Aufnahme nicht möglich</string>
@@ -130,6 +134,20 @@
     <string name="merge_note_will_keep">Die anderen Anrufe bleiben ebenfalls auf dem Telefon.</string>
     <string name="home_scroll_to_top">Nach oben</string>
     <string name="home_whatsnew_full_notes">Vollständige Versionshinweise</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Neues Aussehen, und klare Auskunft, wenn ein Anruf nicht aufgenommen wurde</string>
+    <string-array name="whatsnew_252_items">
+        <item>Neues Aussehen – Aufnahmekarten mit dem Foto des Kontakts und einem Pfeil für ein- oder ausgehend, Suche oben, Wischen zwischen den Tabs, eine Live-Karte während eines Anrufs, eine wählbare Startseite und standardmäßig Systemfarben (Einstellungen ▸ App)</item>
+        <item>Eine Suche – findet einen Anruf über Namen, Nummer, Tags, Zusammenfassung oder das Gesagte, beste Treffer zuerst</item>
+        <item>Mehr Sprachen – CallVault auf Türkisch und in traditionellem Chinesisch (danke an junyou1998) und Transkription auf Türkisch, Kantonesisch und Hindi</item>
+        <item>Abgebrochene Anrufe – wird CallVault mitten im Anruf geschlossen und lässt sich die Datei nicht öffnen, versucht CallVault sie zu reparieren und behält das Original, bis du es löschst</item>
+        <item>Du erfährst, wenn ein Anruf nicht aufgenommen wurde – ein klarer Hinweis, wenn der Rekorder nicht läuft, jeder fehlgeschlagene Anruf im Hub mit seinem wahrscheinlichen Grund und eine Karte „Bereit, aber gefährdet“</item>
+        <item>Deine Daten bleiben – Zusammenführen, Trennen und Umbenennen behalten Stern, Notizen, Tags und Transkript eines Anrufs; CallVault fragt, bevor ein Stern entfernt wird oder eine kürzere Aufräumfrist etwas löscht; eine ältere CallVault-Version über einer neueren lässt deine Bibliothek in Ruhe</item>
+        <item>Transkription und Zusammenfassungen – die automatische Transkription wartet während eines Anrufs, wenn das Handy heiß ist oder der Energiesparmodus an ist, und lässt sich auf eine SIM beschränken; Anrufe, die nur in Drive liegen, lassen sich transkribieren; Zusammenfassungen können bis zu drei Tags vorschlagen</item>
+        <item>Drahtloses Debugging – CallVault kann verhindern, dass Android die Kopplung nach 7 Tagen vergisst, sagt dir, wenn Samsung Auto Blocker oder Android 17 das drahtlose Debugging blockiert und was zu tippen ist, und versucht nach einem Neustart den Rekorder zurückzuholen, sobald WLAN verbunden ist</item>
+        <item>App- und WLAN-Anrufe – wähle, welche Apps als Anruf-Apps zählen; LINE-Anrufe werden auf Handys aufgenommen, auf denen LINE nie in den Anrufmodus wechselt; ab Android 14 versucht CallVault auf mehr Handys, nicht nur Samsung, die fehlende Gegenseite eines WLAN-Anrufs aufzunehmen (Einstellungen ▸ Aufnahme)</item>
+        <item>Mobile Daten und Roaming – die Drive-Sicherung kann auf ungemessenes WLAN warten, ein Update über mobile Daten nennt seine Größe und fragt zuerst, und Drive, Updates, Downloads und Cloud-Transkription warten, solange du im Roaming bist</item>
+    </string-array>
     <string name="whatsnew_251_title">Längere Aufbewahrung, Stereo-Aufnahme und Samsung WLAN-Anrufe</string>
     <string-array name="whatsnew_251_items">
         <item>Automatisches Löschen kann Aufnahmen jetzt 60, 90 oder 120 Tage behalten</item>
@@ -215,7 +233,7 @@
         <item>Behoben — keine falsche Meldung „Ein Anruf wurde abgeschnitten“ mehr</item>
     </string-array>
     <string name="whatsnew_244_title">Zuverlässigeres Aufnehmen, einfaches Neu-Koppeln und Update-Hinweise</string>
-    <string name="whatsnew_244_where">Einstellungen ▸ Zuverlässigkeit ▸ Erneut koppeln</string>
+    <string name="whatsnew_244_where">Einstellungen ▸ Verbindung ▸ Erneut koppeln</string>
     <string-array name="whatsnew_244_items">
         <item>Neu — Schließt dein Handy CallVault während eines Anrufs, wird der bis dahin aufgenommene Teil gespeichert und du wirst informiert</item>
         <item>Neu — In den Einstellungen erneut koppeln, wenn die Rekorder-Verbindung verloren geht, ohne Neuinstallation</item>
@@ -366,4 +384,41 @@
     <string name="share_import_kept_body">Sie ist in deinen Aufnahmen. Du kannst das Transkript jederzeit von dort aus starten.</string>
     <string name="share_import_kept_only_body">Sie wartet unter Transkripte. Starte sie dort, wann du willst, oder lösche sie an derselben Stelle.</string>
     <string name="share_import_no_model">Es ist noch kein Transkriptionsmodell installiert, daher kann CallVault das nicht lesen. Die Audiodatei wurde gespeichert — installiere in den Einstellungen ein Modell und starte sie dann unter Transkripte.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">Bei Ihrem letzten Anruf wurde kein Ton aufgenommen. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_daemon_at">Die Aufnahme wurde während Ihres Anrufs (%1$s) beendet.</string>
+    <string name="home_health_failed_empty_at">Ihr Anruf (%1$s) ergab eine leere Aufnahme (0 Bytes).</string>
+    <string name="home_health_failed_no_audio_at">Ihr Anruf (%1$s) wurde gespeichert, enthält aber keine Audiodaten.</string>
+    <string name="home_health_failed_no_sound_at">Bei Ihrem Anruf (%1$s) wurde kein Ton aufgenommen. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_no_sound_other_app">Bei Ihrem letzten Anruf wurde kein Ton aufgenommen. Möglicherweise hat eine andere App währenddessen das Mikrofon verwendet (Anrufscreening, ein Anrufassistent oder ein Sprachassistent). Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_no_sound_other_app_at">Bei Ihrem Anruf (%1$s) wurde kein Ton aufgenommen. Möglicherweise hat eine andere App währenddessen das Mikrofon verwendet (Anrufscreening, ein Anrufassistent oder ein Sprachassistent). Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_no_sound_mic_off">Bei Ihrem letzten Anruf wurde kein Ton aufgenommen. Der Mikrofonzugriff ist in den Schnelleinstellungen ausgeschaltet, daher ist das Mikrofon für Apps abgeschaltet. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">Bei Ihrem Anruf (%1$s) wurde kein Ton aufgenommen. Der Mikrofonzugriff ist in den Schnelleinstellungen ausgeschaltet, daher ist das Mikrofon für Apps abgeschaltet. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_no_sound_bluetooth">Bei Ihrem letzten Anruf wurde kein Ton aufgenommen. Der Ton ging möglicherweise an ein Bluetooth-Gerät, das Telefone oft nicht aufnehmen können. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">Bei Ihrem Anruf (%1$s) wurde kein Ton aufgenommen. Der Ton ging möglicherweise an ein Bluetooth-Gerät, das Telefone oft nicht aufnehmen können. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_part_silent">Ihr letzter Anruf wurde still und blieb es: Das Ende hat keinen Ton. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_part_silent_at">Ihr Anruf (%1$s) wurde still und blieb es: Das Ende hat keinen Ton. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Ihre Seite Ihres letzten Anrufs ist den ganzen Anruf über still. Nur die andere Person wurde aufgenommen. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Ihre Seite Ihres Anrufs (%1$s) ist den ganzen Anruf über still. Nur die andere Person wurde aufgenommen. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Ihre Seite Ihres Anrufs (%1$s) ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Ihre Seite Ihres letzten Anrufs ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">Die Seite der anderen Person Ihres Anrufs (%1$s) ist den ganzen Anruf über still. Nur Ihre Seite wurde aufgenommen. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Eine der beiden Seiten Ihres letzten Anrufs ist den ganzen Anruf über still. Es wurde nur eine Stimme aufgenommen. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">Eine der beiden Seiten Ihres Anrufs (%1$s) ist den ganzen Anruf über still. Es wurde nur eine Stimme aufgenommen. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Die Seite der anderen Person Ihres letzten Anrufs ist den ganzen Anruf über still. Nur Ihre Seite wurde aufgenommen. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Ein Teil Ihres letzten Anrufs ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Ein Teil Ihres Anrufs (%1$s) ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_one_sided_at">Bei Ihrem App-Anruf (%1$s) wurde nur Ihre Seite aufgezeichnet.</string>
+    <string name="home_health_failed_one_sided_vivo_at">Bei Ihrem App-Anruf (%1$s) wurde nur Ihre Seite aufgezeichnet. Auf vivo: App „Recorder“ öffnen → In-App-Anrufaufnahme einschalten (samt automatischem Aufnahmestart).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">Bei Ihrem App-Anruf (%1$s) wurde nur Ihre Seite aufgezeichnet. Dieses vivo-Telefon hindert Apps daran, die andere Person bei App-Anrufen aufzunehmen, und bietet keine Option, das zu erlauben. Normale Telefonanrufe werden beidseitig aufgenommen.</string>
 </resources>

@@ -1,0 +1,3 @@
+# Wait with no deadline (see docs/dev-notes/unbounded-waits-policy.md).
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+server/SingleFlight.kt 1 # joinTimeoutMs == null waits for the run; no caller passes a deadline yet (C133)

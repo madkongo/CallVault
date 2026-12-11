@@ -34,6 +34,28 @@ class LogRedactionTest {
     // -------- The contact field
 
     @Test
+    fun `a sidecar md name loses the contact name`() {
+        val redacted = redact("Delete local sidecar .md '20260825_130207.420+0300_out_John Doe.md': deleted")
+        assertFalse(redacted, redacted.contains("John"))
+        assertFalse(redacted, redacted.contains("Doe"))
+        assertTrue(redacted, redacted.contains("20260825_130207.420+0300_out_[C:"))
+    }
+
+    @Test
+    fun `a sidecar json name loses the contact name`() {
+        val redacted = redact("Delete Drive sidecar .json '20260825_130207.420+0300_in_John Doe.json': refused")
+        assertFalse(redacted, redacted.contains("John"))
+        assertFalse(redacted, redacted.contains("Doe"))
+    }
+
+    @Test
+    fun `a sidecar name whose contact is a number loses the number`() {
+        val redacted = redact("Delete local sidecar .md '20260825_130207.420+0300_in_0501234567.md': deleted")
+        assertFalse(redacted, redacted.contains("0501234567"))
+    }
+
+
+    @Test
     fun `a latin contact name is replaced by a token and the rest of the filename survives`() {
         val line = "Transcribed 20260825_130207.420+0300_out_Priya Raman.ogg (14 segment(s))"
 
@@ -323,6 +345,52 @@ class LogRedactionTest {
         assertEquals("Number: [PHONE_REDACTED]", redact("Number: 0544557278"))
     }
 
+    // N12: a number named by its key (initialDelayMs=3600000) or carrying a short unit (4096000B) is a measurement.
+
+    @Test
+    fun `numbers after a measurement key are kept`() {
+        for (line in listOf(
+            "SyncScheduler enqueued initialDelayMs=3600000",
+            "size=12345678 name x", "bytes=1234567", "elapsed=1234567", "pid=1234567", "version=2050200",
+            "uid: 1234567", "timeoutMs=1200000", "durationMs=9876543", "frameCount=4685000", "length=1234567",
+        )) assertEquals(line, redact(line))
+    }
+
+    @Test
+    fun `numbers with an attached B or s unit are kept`() {
+        assertEquals("copy 4096000B total", redact("copy 4096000B total"))
+        assertEquals("took 1234567s", redact("took 1234567s"))
+    }
+
+    @Test
+    fun `a real number is still redacted next to key-like words`() {
+        assertEquals("number=[PHONE_REDACTED]", redact("number=0544557278"))
+        assertEquals("phone: [PHONE_REDACTED]", redact("phone: 0544557278"))
+        assertEquals("from=[PHONE_REDACTED] size=1234567", redact("from=+972544557278 size=1234567"))
+        assertEquals("Called [PHONE_REDACTED] then", redact("Called +972 54-455-7278 then"))
+        assertEquals("[PHONE_REDACTED] sent", redact("0544557278 sent"))
+    }
+
+    @Test
+    fun `a key that merely ends in a measurement word is still redacted`() {
+        assertEquals("account=[PHONE_REDACTED]", redact("account=0544557278"))
+        assertEquals("phoneAccount=[PHONE_REDACTED]", redact("phoneAccount=0544557278"))
+        assertEquals("discount: [PHONE_REDACTED]", redact("discount: 0544557278"))
+        assertEquals("terms=[PHONE_REDACTED]", redact("terms=0544557278"))
+    }
+
+    @Test
+    fun `camelCase and snake_case measurement keys are kept`() {
+        for (line in listOf("frameCount=4685000", "frame_count=4685000", "retryDelayMs=3600000", "delay_ms=3600000", "SIZE=1234567"))
+            assertEquals(line, redact(line))
+    }
+
+    @Test
+    fun `a number that only starts with a measurement word is still redacted`() {
+        assertEquals("sizeable=[PHONE_REDACTED]", redact("sizeable=0544557278"))
+        assertEquals("caller_size_of=[PHONE_REDACTED]", redact("caller_size_of=0544557278"))
+    }
+
     // -------- Names that come BEFORE the date (the contact-first presets added in 2.4.5)
     //
     // "{contact_name}_{phone_number}_{date}" and its siblings put the person first. The rule used to
@@ -569,4 +637,99 @@ class LogRedactionTest {
     }
 
     private val phone = "+972541234567"
+
+    // ---- E-mail addresses (review of rf/logs-capture-gaps): the crash journal, ANR traces and the Drive copier's
+    // exceptions can quote the Google account, and they now reach every report whether logging is on or not.
+
+    @Test
+    fun `an e-mail address is redacted wherever it sits in a line`() {
+        val lines = listOf(
+            "GoogleAuthException: account someone.name+tag@gmail.com needs consent",
+            "Drive: upload failed for user=first_last@example.co.il (403)",
+            "mailto:Someone@Example.org",
+        )
+        for (line in lines) {
+            val out = redact(line)
+            assertFalse("leaked: $out", out.contains("@"))
+            assertTrue(out, out.contains("[EMAIL_REDACTED]"))
+        }
+    }
+
+    @Test
+    fun `redacting an e-mail address twice changes nothing`() {
+        val once = redact("account a.b@gmail.com")
+        assertEquals(once, redact(once))
+    }
+
+    @Test
+    fun `things with an at-sign that are not addresses are left alone`() {
+        val lines = listOf(
+            "java.lang.Object@1a2b3c4d",
+            "android.os.BinderProxy@9f00",
+        )
+        for (line in lines) assertEquals(line, redact(line))
+    }
+
+    // C165: the pre-filter let through every line holding an underscore or a dot, so most lines ran both name regexes.
+
+    @Test
+    fun `a line that cannot hold a recording name skips the name regexes`() {
+        listOf(
+            "CV:Foo_bar state changed -> IDLE",
+            "Version 2.5.2 started",
+            "retry_count=3 at host.example.net",
+            "no punctuation at all",
+        ).forEach { assertFalse(it, LogRedaction.mayContainRecordingName(it)) }
+    }
+
+    @Test
+    fun `a line with a recording extension in any case still reaches the name regexes`() {
+        listOf(
+            "Mom 2026-11-12 14-35-20.ogg",
+            "Mom 20261112T143520.OGG",
+            "content://x/document/primary%3ARec%2F20260816_120000.000%2B0300_in_John%20Doe.m4a",
+            "20260816_120000.000+0300_in_Mom.Opus",
+            "@0501234567_20261112143520.mp3",
+        ).forEach { assertTrue(it, LogRedaction.mayContainRecordingName(it)) }
+    }
+
+    @Test
+    fun `names are still redacted after the tighter pre-filter`() {
+        val salt = "s"
+        listOf(
+            "playing Mom 2026-11-12 14-35-20.ogg now",
+            "playing Mom 20261112T143520.OGG now",
+            "file 20260816_120000.000+0300_in_John Doe.ogg gone",
+        ).forEach { line ->
+            val out = LogRedaction.redact(line, salt)
+            assertFalse(out, out.contains("Mom") || out.contains("John"))
+        }
+    }
+
+    @Test
+    fun `namesAroundDate answers the same for every template shape`() {
+        assertTrue(LogRedaction.namesAroundDate("{contact_name} {date} {direction}"))
+        assertTrue(LogRedaction.namesAroundDate("{contact} {day}_{time} x"))
+        assertFalse(LogRedaction.namesAroundDate("{date}_{contact}"))
+        assertFalse(LogRedaction.namesAroundDate("{contact}_{date}"))
+        assertFalse(LogRedaction.namesAroundDate("no date here"))
+        assertFalse(LogRedaction.namesAroundDate(""))
+    }
+
+    // -------- Audio dump columns (BabApps #523)
+
+    @Test
+    fun `an audio record row keeps its Source and Server columns after the sample rate`() {
+        val row = "no  30327    7070/   2000  221729   30779  I  0x000 0x00000001  48000      1 00000000   9600      0   n       new"
+        assertTrue(redact(row), redact(row).contains("48000      1 00000000   9600"))
+        val voice = row.replace("      1 00000000", "      7 00000000")
+        assertTrue(redact(voice), redact(voice).contains("48000      7 00000000   9600"))
+    }
+
+    @Test
+    fun `a phone number right after a sample rate is still redacted`() {
+        assertFalse(redact("rate 48000 then 0544557278 called").contains("0544557278"))
+        assertFalse(redact("rate 48000      0544557278 called").contains("0544557278"))
+        assertFalse(redact("rate 48000      +972544557278 end").contains("972544557278"))
+    }
 }

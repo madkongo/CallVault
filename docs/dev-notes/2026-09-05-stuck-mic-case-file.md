@@ -389,3 +389,40 @@ if his offline-recording loopback is armed. If it is not, the log says `NO_WAY_B
 The shared status notification held too: CallVault's notification entries stayed at Android's autogroup summary, the
 debug-logging notice and id 4720 throughout, and afterwards only the keep-alive held 4720 ("Ready to record calls").
 This clears the **no-regression** half only; the heal itself still waits on a stuck dot from the tester.
+
+## 2026-11-23 — 🧪 VERIFYING: clear the mic AND keep the recorder up (GitHub #92, branch rf/stuckmic)
+
+Owner decision: a stuck microphone must be cleared and the recorder must stay up. Leaving the dot, and ending the recorder
+with no way back, are both unacceptable. The heal no longer ends the recorder first. Built, unit-tested, **not yet run on a
+device**: what the coordinator must settle is listed at the end.
+
+Order ([MicOpHealPolicy.nextStep], run by [MicOpHealRunner]; a call re-checked before every step):
+1. **Release in place** (`releaseStrayCaptures`, any recorder, nothing ended). The recorder keeps a strong-reference registry
+   of every AudioRecord it opens (`HostAudioRecord.open`, `VoipAudioPolicy.createSink`; the self-test goes through both, so
+   its records are covered too) and a force-killable list of scrcpy children. Refuses while recording. Returns a one-line
+   report (session ids, what the audio service listed before and after). The cause is read from it: our capture still
+   live / our own pid untracked / nothing of ours (the CBLK_INVALID orphan) / another shell pid (reported with its pid, no
+   further step) / unreadable (treated like the orphan).
+2. Still stuck, **standalone**: **self-respawn, no ADB**. The recorder starts its successor with the launcher's pattern
+   (`setsid sh -c 'CLASSPATH="$1" exec app_process / …RecorderServer "$1" "$2" "$3"'`, values as positional arguments) with a
+   one-time nonce. The successor delivers its binder with the nonce; the provider then calls `killStaleRecorders()` on it
+   BEFORE `onBinderReceived` (the VoIP policy is armed only after the old recorder is gone), and refuses a successor that
+   arrives while the old one records. The old binder's death during the swap does not fire the keep-alive's relaunch
+   (`SuccessorArrival.swapping`). The app refuses to ask when its apk differs from the recorder's. No successor within 10 s:
+   the old recorder keeps running and the heal says so. Works with Wireless debugging off.
+3. **Shizuku**: unchanged replace-and-rebind path, after step 1.
+4. Destroy + keep-alive only when the recorder has no respawn call (an older daemon) AND the keep-alive could relaunch it.
+5. Nothing worked: a specific message (`MicOpHealPolicy.userMessage`) naming the cause; the check stays pending for the causes
+   waiting can change. Wireless debugging is never switched on by the heal.
+
+Every branch writes to the always-on log (`CallEndLog.record`, prefix `mic heal:`), with the report, session ids, pids, nonce,
+successor arrival time and the op before/after. The recorder's own AppLogger lines do not reach a report with debug logging
+off, so the report crosses the binder and is logged app-side.
+
+Debug-build-only hooks (`app/src/debug`, absent from release): `am broadcast -a com.baba.callvault.debug.LEAK_CAPTURE`,
+`…RUN_HEAL`, `…FORCE_RESPAWN` with `-n <package>/com.baba.callvault.debug.StuckMicDebugReceiver`.
+
+Not verified on a device: (a) that a started AudioRecord we hold really is what the dot comes from and release clears it,
+(b) that the successor starts under `setsid` from a shell-uid app_process child on every OEM, (c) the ~10 s arrival time,
+(d) that the orphan op ends with the old process on a CBLK_INVALID case, (e) whether `getClientPid` exists on the audio
+configuration (without it other-shell holders show no pid), (f) the user-facing message has no screen yet (see report).

@@ -320,7 +320,7 @@ private fun LazyListScope.summaryRows(
                         menu = menu,
                         formats = LibraryRowActions.formatsFor(LibraryRowActions.Page.Summaries),
                         onShare = { onShare(displayName) },
-                        onSave = { format -> onSave(displayName, format) },
+                        onSave = { format, _ -> onSave(displayName, format) },
                         onDelete = { onDelete(displayName) },
                     )
                 }
@@ -352,7 +352,7 @@ private fun SummaryRow(
     excerpt: PageSearch.Excerpt? = null,
 ) = LibraryNameRow(
     title = libraryRowTitle(item, cached, displayName),
-    subtitle = libraryRowSubtitle(item, cached),
+    subtitle = libraryRowSubtitle(androidx.compose.ui.platform.LocalContext.current, item, cached),
     // A missing row is the audio being gone, which is what the badge says first: it changes what the
     // row can do. Where the audio IS there, "imported" is read from the NAME rather than from the
     // row, because saying nothing would make an import read as a call whose details all failed to

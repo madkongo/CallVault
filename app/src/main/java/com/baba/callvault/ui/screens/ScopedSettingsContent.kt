@@ -25,8 +25,6 @@ import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.PhoneDisabled
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Summarize
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
@@ -78,6 +76,8 @@ fun ScopedSettingsContent(
     onImportSettings: () -> Unit,
     scope: SettingsScope,
     onScopeChange: (SettingsScope) -> Unit,
+    openGroupRequest: SettingsGroup? = null,
+    onOpenGroupHandled: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showLicensesDialog by remember { mutableStateOf(false) }
@@ -112,16 +112,24 @@ fun ScopedSettingsContent(
         scrollRequest++
     }
 
+    // A shortcut from outside Settings ("No speech model yet", the summary card) asks for one group: open it,
+    // scroll to it, and say it is done so the request does not fire again on the next opening. The router
+    // has already set the scope to the page that holds the group.
+    LaunchedEffect(openGroupRequest) {
+        if (openGroupRequest != null) {
+            setOpenGroup(scope, openGroupRequest)
+            scrollRequest++
+            onOpenGroupHandled()
+        }
+    }
+
     val showsModeRow = scope == SettingsScope.RECORDINGS || scope == SettingsScope.ALL
     val listState = rememberLazyListState()
     // Also on a scope change: the panel stays composed between openings, so without this a page's settings
     // could open scrolled to wherever the previous page's were left.
     LaunchedEffect(scope, scrollRequest) {
         val groupIndex = openGroup?.let { groups.indexOf(it) }?.takeIf { it >= 0 }
-        // Items above the groups: the mode row, where shown.
-        val itemsAbove = if (showsModeRow) 1 else 0
-        val index = if (groupIndex == null) 0 else groupIndex + itemsAbove
-        listState.animateScrollToItem(index)
+        listState.animateScrollToItem(settingsScrollIndex(groupIndex, showsModeRow))
     }
 
     val callbacks = GroupBodyCallbacks(
@@ -134,11 +142,6 @@ fun ScopedSettingsContent(
         onExportSettings = onExportSettings,
         onImportSettings = onImportSettings,
         onShowLicenses = { showLicensesDialog = true },
-        // Transcripts and summaries share ONE language on purpose; Summaries only links to it.
-        onChangeLanguage = {
-            val target = if (scope == SettingsScope.ALL) SettingsScope.ALL else SettingsScope.TRANSCRIPTS
-            jumpTo(target, SettingsGroup.MODEL_AND_LANGUAGE)
-        },
     )
 
     CvScaffold(
@@ -167,6 +170,10 @@ fun ScopedSettingsContent(
                 )
             }
             if (searchRows != null) {
+                // The mode row is drawn above the groups, so a match on it shows first (N2-081).
+                if (SettingsSearchIndex.MODE_ROW in searchRows) {
+                    item(key = "mode-hit") { PrivilegedModeSubSection(onModeChanged = { actions.refreshSettings() }) }
+                }
                 settingsSearchResults(searchRows, searchQuery, preferences, updateTrigger, actions, callbacks)
                 return@LazyColumn
             }
@@ -182,11 +189,17 @@ fun ScopedSettingsContent(
             }
             items(groups, key = { it.key }) { group ->
                 val expanded = openGroup == group
+                // The card's ⓘ (it holds the summaries now) opens the requirements popup (BabApps item 131).
+                var showRequirements by remember { mutableStateOf(false) }
+                if (showRequirements) {
+                    SummaryRequirementsInfoDialog(preferences, actions) { showRequirements = false }
+                }
                 SettingsGroupCard(
                     icon = iconOf(group),
                     title = stringResource(titleOf(group)),
                     summary = groupSummaryText(group, preferences, updateTrigger, expanded, actions),
                     explanation = groupExplanationText(group, preferences, updateTrigger),
+                    onInfoClick = if (group == SettingsGroup.TRANSCRIPTION_AND_SUMMARIES) ({ showRequirements = true }) else null,
                     expanded = expanded,
                     onToggle = { setOpenGroup(scope, if (expanded) null else group) },
                 ) {
@@ -195,9 +208,13 @@ fun ScopedSettingsContent(
             }
             item(key = "footer") {
                 Column {
+                    // Does what it says: builds the report and opens the share sheet, behind the "Preparing debug
+                    // report…" dialog. It used to only jump to Help and about — on that page, where the user already
+                    // was, and with logging on that section had no Share button, so three taps did nothing visible
+                    // (owner report 2026-11-20, OP9).
                     SettingsFooterLink(
                         text = stringResource(R.string.settings_link_share_debug_report),
-                        onClick = { jumpTo(SettingsScope.ALL, SettingsGroup.HELP_AND_ABOUT) },
+                        onClick = onShareLogs,
                     )
                     if (scope != SettingsScope.ALL) {
                         SettingsFooterLink(
@@ -223,16 +240,14 @@ private fun titleOf(scope: SettingsScope): Int = when (scope) {
     SettingsScope.ALL -> R.string.general_settings
 }
 
-private fun titleOf(group: SettingsGroup): Int = when (group) {
+internal fun titleOf(group: SettingsGroup): Int = when (group) {
     SettingsGroup.CALLS_TO_RECORD -> R.string.settings_group_calls_to_record
     SettingsGroup.CALLS_TO_SKIP -> R.string.settings_group_calls_to_skip
     SettingsGroup.SOUND_AND_NAMES -> R.string.settings_group_sound_and_names
     SettingsGroup.SAVE_AND_SYNC -> R.string.settings_group_save_and_sync
     SettingsGroup.CLEANING_UP -> R.string.settings_group_cleaning_up
     SettingsGroup.CONNECTION -> R.string.settings_group_connection
-    SettingsGroup.MODEL_AND_LANGUAGE -> R.string.settings_group_model_and_language
-    SettingsGroup.WHEN_TO_TRANSCRIBE -> R.string.settings_group_when_to_transcribe
-    SettingsGroup.SUMMARIES -> R.string.home_summaries_title
+    SettingsGroup.TRANSCRIPTION_AND_SUMMARIES -> R.string.settings_group_transcription_and_summaries
     SettingsGroup.APP -> R.string.settings_group_app
     SettingsGroup.HELP_AND_ABOUT -> R.string.settings_group_help_and_about
 }
@@ -244,16 +259,14 @@ private fun iconOf(group: SettingsGroup): ImageVector = when (group) {
     SettingsGroup.SAVE_AND_SYNC -> Icons.Filled.Folder
     SettingsGroup.CLEANING_UP -> Icons.Filled.CleaningServices
     SettingsGroup.CONNECTION -> Icons.Filled.Cable
-    SettingsGroup.MODEL_AND_LANGUAGE -> Icons.Filled.Translate
-    SettingsGroup.WHEN_TO_TRANSCRIBE -> Icons.Filled.Schedule
-    SettingsGroup.SUMMARIES -> Icons.Filled.Summarize
+    SettingsGroup.TRANSCRIPTION_AND_SUMMARIES -> Icons.Filled.Translate
     SettingsGroup.APP -> Icons.Filled.Tune
     SettingsGroup.HELP_AND_ABOUT -> Icons.AutoMirrored.Filled.HelpOutline
 }
 
 /**
  * The search view: every group of all Settings with a matching row, opened and narrowed to those rows; then the
- * groups with none, dimmed. The mode row and the footer links step aside while a search is on.
+ * groups with none, dimmed. The footer links step aside while a search is on; the mode row shows first when it matches.
  */
 private fun androidx.compose.foundation.lazy.LazyListScope.settingsSearchResults(
     rows: Set<String>,
@@ -265,7 +278,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsSearchResults
 ) {
     val all = SettingsGroups.forScope(SettingsScope.ALL)
     val (hits, misses) = all.partition { g -> SettingsGroups.rowsOf(g).any { it in rows } }
-    if (hits.isEmpty()) {
+    if (hits.isEmpty() && SettingsSearchIndex.MODE_ROW !in rows) {
         item(key = "search-none") {
             androidx.compose.material3.Text(
                 text = stringResource(R.string.settings_search_none, query.trim()),
@@ -302,4 +315,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsSearchResults
             ) {}
         }
     }
+}
+
+/**
+ * Lazy-list index of the settings group at [groupIndex]: the search line is item 0, the mode row (where shown)
+ * follows, then the groups. Null means the top. The search line was once left out, so a jump landed one item high.
+ */
+internal fun settingsScrollIndex(groupIndex: Int?, showsModeRow: Boolean): Int {
+    if (groupIndex == null) return 0
+    val itemsAbove = 1 + (if (showsModeRow) 1 else 0)
+    return groupIndex + itemsAbove
 }

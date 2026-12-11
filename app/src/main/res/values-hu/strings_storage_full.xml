@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Full phone during calls: review R2. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_title">A telefon tárhelye majdnem betelt</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_text">Már csak %1$d MB maradt. A hívások rögzítése leállhat, ha elfogy a hely. Szabadíts fel helyet.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_title">A telefon tárhelye megtelt</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_not_recorded_text">Nincs több hely a telefonon, ezért az új hívások nem őrizhetők meg. Szabadíts fel helyet.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_empty_text">A felvétel üres, mert a telefon tárhelye megtelt. Szabadíts fel helyet, és a hívások újra rögzítésre kerülnek.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_cut_short_text">A telefon tárhelye majdnem betelt. Ha ez a hívás megszakadtnak hangzik, szabadíts fel helyet.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="waiting_calls_storage_full_text">A telefon tárhelye megtelt, ezért ezek a hívások egyelőre a CallVaultban maradnak. Szabadíts fel helyet, és elmentjük őket a mappádba. Elvesznek, ha eltávolítod a CallVaultot.</string>
+</resources>

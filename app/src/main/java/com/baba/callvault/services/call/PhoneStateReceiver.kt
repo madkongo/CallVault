@@ -12,8 +12,13 @@ package com.baba.callvault.services.call
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.telephony.TelephonyManager
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SessionLines
 
 /**
  * PhoneStateReceiver is a [BroadcastReceiver] that listens for phone call state changes INTENTS.
@@ -39,6 +44,20 @@ class PhoneStateReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "CV:PhoneStateReceiver"
+
+        /** The broadcast's state as a word of ours; [state] is one [callState] answered (never foreign text). */
+        private fun stateWord(state: Int): SessionLines = when (state) {
+            TelephonyManager.CALL_STATE_RINGING -> SessionLines.STATE_RINGING
+            TelephonyManager.CALL_STATE_OFFHOOK -> SessionLines.STATE_OFFHOOK
+            else -> SessionLines.STATE_IDLE
+        }
+
+        private fun callState(extra: String): Int? = when (extra) {
+            TelephonyManager.EXTRA_STATE_RINGING -> TelephonyManager.CALL_STATE_RINGING
+            TelephonyManager.EXTRA_STATE_OFFHOOK -> TelephonyManager.CALL_STATE_OFFHOOK
+            TelephonyManager.EXTRA_STATE_IDLE -> TelephonyManager.CALL_STATE_IDLE
+            else -> null
+        }
     }
 
     /**
@@ -51,7 +70,12 @@ class PhoneStateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
         // EXTRA_STATE is one of "IDLE", "RINGING", or "OFFHOOK".
-        val state = intent.getStringExtra(TelephonyManager.EXTRA_STATE) ?: throw IllegalArgumentException("Missing EXTRA_STATE in phone state change intent. How is this possible??")
+        // Security review 2.5.2, L3: a ROM that sends the broadcast without its state used to throw here, which ends the whole process
+        // and a recording in progress with it. Unknown state changes nothing: the recording goes on, and the always-on log says so.
+        val state = intent.getStringExtra(TelephonyManager.EXTRA_STATE) ?: run {
+            CallEndLog.record(context, SafeLine.of(SessionLines.STATE_EXTRA_MISSING))
+            return
+        }
 
         // EXTRA_INCOMING_NUMBER is set for both incoming and outgoing calls (I know the naming is confusing), but there is a nuance.
         // See this class KDoc comment "Double Broadcast" for more information on this. The first broadcast is always null.
@@ -64,8 +88,22 @@ class PhoneStateReceiver : BroadcastReceiver() {
         // authoritative call-state source. The PHONE_STATE broadcast can be delivered seconds late on a
         // freshly-booted system (after the call has already ended), which would otherwise spawn a stale
         // session for a call that's over. So while the live listener is active, defer to it.
+        //
+        // The broadcast's NUMBER is still wanted: the listener has none (#265). It is handed on only with proof that it
+        // belongs to the call the listener is following (BroadcastEpisodes: episode counters, phase, no waiting call,
+        // age); the state itself is still ignored. Counting goes on for every broadcast, number or not.
         if (CallMonitorService.isListening) {
-            AppLogger.v(TAG, "CallMonitorService active; deferring to the live listener (broadcast ignored)")
+            AppLogger.v(TAG, "CallMonitorService active; deferring to the live listener (broadcast state ignored)")
+            val stateInt = callState(state) ?: return
+            when (val verdict = BroadcastEpisodes.process.onBroadcast(stateInt, number, SystemClock.elapsedRealtime())) {
+                is BroadcastEpisodes.Verdict.Attach -> {
+                    CallEndLog.record(context, SafeLine.of(SessionLines.BROADCAST_PROVEN, Arg.line(SafeLine.of(stateWord(stateInt)))))
+                    CallSessionManager.getInstance(context).handlePhoneState(state, verdict.number, numberProven = true)
+                }
+                is BroadcastEpisodes.Verdict.Ignore -> verdict.failedCheck?.let {
+                    CallEndLog.record(context, SafeLine.of(SessionLines.BROADCAST_NOT_PROVEN, Arg.line(SafeLine.of(it.line))))
+                }
+            }
             return
         }
 

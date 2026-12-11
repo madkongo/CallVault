@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">После перезагрузки телефона это снова работает, только когда телефон находится в сети Wi-Fi, где Android разрешает отладку по Wi-Fi. Когда Android в первый раз спросит «Разрешить отладку по Wi-Fi в этой сети?», отметьте «Всегда разрешать в этой сети». Включите «Доверять каждой сети Wi-Fi, к которой вы подключаетесь», чтобы CallVault сделал это за вас.</string>
+    <string name="settings_wd_auto_approve_off_note">Уже добавленные сети остаются в списке Android. Удаляет их только пункт «Отозвать доступ для USB-отладки» в разделе «Для разработчиков», и он также разрывает сопряжение с CallVault.</string>
+    <string name="readiness_restart_title">Запись выключена после перезагрузки</string>
+    <string name="readiness_restart_text">Запись без Wi-Fi нужно настроить заново после перезагрузки. Подключитесь к сети Wi-Fi, которой вы уже пользовались. Интернет не нужен.</string>
+    <string name="readiness_until_wifi_title">Запись выключена до подключения к Wi-Fi</string>
+    <string name="readiness_until_wifi_text">Рекордер остановился и может снова запуститься только по Wi-Fi. Подключитесь к сети Wi-Fi, которой вы уже пользовались. Интернет не нужен.</string>
+    <string name="readiness_wifi_card_body">Звонки не записываются. 1. Подключитесь к сети Wi-Fi, которой вы уже пользовались. Точка доступа другого телефона тоже подойдёт; точка доступа этого телефона — нет. 2. Если Android спросит «Разрешить отладку по Wi-Fi в этой сети?», отметьте «Всегда разрешать в этой сети» и нажмите «Разрешить». Запись снова запустится сама в течение минуты.</string>
+    <string name="readiness_action_wifi_settings">Настройки Wi-Fi</string>
+    <string name="recording_error_start_failed_no_wifi">Этот звонок не записывается. Рекордер остановлен и может снова запуститься только по Wi-Fi.</string>
+    <string name="recording_error_start_failed_allow_wifi">Этот звонок не записывается. Android не разрешил отладку по Wi-Fi в этой сети. Нажмите «Разрешить эту сеть Wi-Fi» в уведомлении CallVault.</string>
+    <string name="outage_app_calls_missed">Пропущено звонков в приложениях: %1$d, последний в %2$s.</string>
+    <string name="outage_app_call_missed_text">Звонок в приложении в %1$s не записан, потому что рекордер остановлен. %2$s</string>
+    <string name="readiness_allow_wifi_title">Разрешите эту сеть Wi-Fi, чтобы начать запись</string>
+    <string name="readiness_allow_wifi_text">Android не разрешил отладку по Wi-Fi в этой сети, поэтому рекордер не может запуститься. Нажмите «Разрешить эту сеть Wi-Fi», затем отметьте «Всегда разрешать в этой сети» и нажмите «Разрешить».</string>
+    <string name="readiness_action_allow_wifi">Разрешить эту сеть Wi-Fi</string>
+    <string name="readiness_action_open_wireless_debugging">Открыть отладку по Wi-Fi</string>
+    <string name="readiness_allow_wifi_card_body">Звонки не записываются. 1. Нажмите «Разрешить эту сеть Wi-Fi». 2. Android спросит «Разрешить отладку по Wi-Fi в этой сети?»: отметьте «Всегда разрешать в этой сети» и нажмите «Разрешить». Если Android не спрашивает, нажмите «Открыть отладку по Wi-Fi» и включите её; появится тот же вопрос. Это не вопрос «Разрешить отладку по USB?», в котором показан RSA-ключ компьютера: разрешайте его только для собственного компьютера.</string>
+    <string name="onboarding_offline_trust_sentence">После перезагрузки запись снова запускается в любой сети Wi-Fi, к которой этот телефон подключался, пока работал CallVault.</string>
+    <string name="outage_calls_may_have_been_missed">Звонки могли быть пропущены, пока рекордер был остановлен.</string>
+</resources>

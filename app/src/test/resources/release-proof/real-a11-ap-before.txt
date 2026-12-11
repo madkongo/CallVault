@@ -1,0 +1,175 @@
+    - Profiles:
+        Profile 0:
+            - format: AUDIO_FORMAT_PCM_16_BIT
+            - sampling rates:48000
+            - channel masks:0x0003
+    - flags: 0x0000 (AUDIO_OUTPUT_FLAG_NONE)
+    - Supported devices:
+      Device 1:
+      - tag name: Remote Submix Out
+      - type: AUDIO_DEVICE_OUT_REMOTE_SUBMIX                  
+      - supported encapsulation modes: 0      - supported encapsulation metadata types: 0      - address: 0                               
+
+    - maxOpenCount: 1 - curOpenCount: 0
+    - maxActiveCount: 1 - curActiveCount: 0
+  - inputs:
+    input 0:
+    - name: r_submix input
+    - Profiles:
+        Profile 0:
+            - format: AUDIO_FORMAT_PCM_16_BIT
+            - sampling rates:48000
+            - channel masks:0x000c
+    - flags: 0x0000 (AUDIO_INPUT_FLAG_NONE)
+    - Supported devices:
+      Device 1:
+      - id: 14
+      - tag name: Remote Submix In
+      - type: AUDIO_DEVICE_IN_REMOTE_SUBMIX                   
+      - supported encapsulation modes: 0      - supported encapsulation metadata types: 0      - address: 0                               
+
+    - maxOpenCount: 1 - curOpenCount: 0
+    - maxActiveCount: 1 - curActiveCount: 0
+  - Declared devices:
+    Device 1:
+    - tag name: Remote Submix Out
+    - type: AUDIO_DEVICE_OUT_REMOTE_SUBMIX                  
+    - supported encapsulation modes: 0    - supported encapsulation metadata types: 0    - address: 0                               
+    - Profiles:
+        Profile 0:
+            - format: AUDIO_FORMAT_PCM_16_BIT
+            - sampling rates:48000
+            - channel masks:0x0003
+    Device 2:
+    - id: 14
+    - tag name: Remote Submix In
+    - type: AUDIO_DEVICE_IN_REMOTE_SUBMIX                   
+    - supported encapsulation modes: 0    - supported encapsulation metadata types: 0    - address: 0                               
+    - Profiles:
+        Profile 0:
+            - format: AUDIO_FORMAT_PCM_16_BIT
+            - sampling rates:48000
+            - channel masks:0x000c
+
+  Audio Routes (2):
+  - Route 1:
+    - Type: Mix
+    - Sink: Remote Submix Out
+    - Sources: 
+        r_submix output 
+
+  - Route 2:
+    - Type: Mix
+    - Sink: r_submix input
+    - Sources: 
+        Remote Submix In 
+
+
+Outputs dump:
+- Output 13 dump:
+ Latency: 11
+ Flags 00000002
+ ID: 1
+ Sampling rate: 44100
+ Format: 00000001
+ Channels: 00000003
+ Devices: {type:0x2,@:}
+ Global active count: 0
+ Product Strategy id: 20    - ActivityCount: 0, StopTime: 180023848210, 
+ Volume Activities id: 1    - ActivityCount: 0, StopTime: 0, , Volume: nan, MuteCount: 00
+ Volume Activities id: 2    - ActivityCount: 0, StopTime: 0, , Volume: nan, MuteCount: 00
+ Volume Activities id: 3    - ActivityCount: 0, StopTime: 0, , Volume: nan, MuteCount: 00
+ Volume Activities id: 5    - ActivityCount: 0, StopTime: 0, , Volume: nan, MuteCount: 00
+ Volume Activities id: 6    - ActivityCount: 0, StopTime: 0, , Volume: nan, MuteCount: 00
+ Volume Activities id: 7    - ActivityCount: 0, StopTime: 0, , Volume: nan, MuteCount: 00
+ Volume Activities id: 8    - ActivityCount: 0, StopTime: 0, , Volume: nan, MuteCount: 00
+ Volume Activities id: 9    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 10    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 11    - ActivityCount: 0, StopTime: 0, , Volume: nan, MuteCount: 00
+ Volume Activities id: 12    - ActivityCount: 0, StopTime: 180023848210, , Volume: -11.118, MuteCount: 00
+ Volume Activities id: 13    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 01
+ Volume Activities id: 14    - ActivityCount: 0, StopTime: 0, , Volume: nan, MuteCount: 00
+ Volume Activities id: 23    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ AudioTrack Clients:
+  Client 1:
+  - Port Id: 15 Session Id: 9 UID: 1000
+  - Format: 00000001 Sampling rate: 48000 Channels: 00000003
+  - Attributes: { Content type: AUDIO_CONTENT_TYPE_SONIFICATION Usage: AUDIO_USAGE_ASSISTANCE_SONIFICATION Source: AUDIO_SOURCE_DEFAULT Flags: 0xc00 Tags:  }
+  - Preferred Device Id: 00000000
+  - State: Inactive
+  - Stream: 1 flags: 00000004
+  - Refcount: 0
+  - DAP Primary Mix: 0x0
+  - DAP Secondary Outputs:
+
+- Output 21 dump:
+ Latency: 1
+ Flags 00000000
+ ID: 4
+ Sampling rate: 44100
+ Format: 00000001
+ Channels: 00000003
+ Devices: {type:0x10000,@:}
+ Global active count: 0
+ Volume Activities id: 1    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 2    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 3    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 5    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 6    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 7    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 8    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 9    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 10    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 11    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 12    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 13    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 01
+ Volume Activities id: 14    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ Volume Activities id: 23    - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+ AudioTrack Clients:
+
+
+Inputs dump:
+
+Total Effects CPU: 0.000000 MIPS, Total Effects memory: 0 KB, Max memory used: 0 KB
+Effects:
+
+Audio Patches:
+  Patch 1: owner uid 1041, handle  3, af handle 12
+    [src  1] Mix ID 1 I/O handle 13
+    [sink 1] Device ID 2 AUDIO_DEVICE_OUT_SPEAKER
+  Patch 2: owner uid 1041, handle  6, af handle 20
+    [src  1] Mix ID 4 I/O handle 21
+    [sink 1] Device ID 5 AUDIO_DEVICE_OUT_TELEPHONY_TX
+
+Audio Policy Mix:
+
+Audio sources:
+ AllowedCapturePolicies:
+
+Policy Engine dump:
+  Product Strategies dump:
+    -STRATEGY_PHONE (id: 15)
+      Selected Device: {type:AUDIO_DEVICE_OUT_SPEAKER, @:}
+       Group: 14 stream: AUDIO_STREAM_VOICE_CALL
+        Attributes: { Content type: AUDIO_CONTENT_TYPE_UNKNOWN Usage: AUDIO_USAGE_VOICE_COMMUNICATION Source: AUDIO_SOURCE_DEFAULT Flags: 0x0 Tags:  }
+       Group: 4 stream: AUDIO_STREAM_BLUETOOTH_SCO
+        Attributes: { Content type: AUDIO_CONTENT_TYPE_UNKNOWN Usage: AUDIO_USAGE_UNKNOWN Source: AUDIO_SOURCE_DEFAULT Flags: 0x4 Tags:  }
+
+    -STRATEGY_SONIFICATION (id: 16)
+      Selected Device: {type:AUDIO_DEVICE_OUT_SPEAKER, @:}
+       Group: 11 stream: AUDIO_STREAM_RING
+        Attributes: { Content type: AUDIO_CONTENT_TYPE_UNKNOWN Usage: AUDIO_USAGE_NOTIFICATION_TELEPHONY_RINGTONE Source: AUDIO_SOURCE_DEFAULT Flags: 0x0 Tags:  }
+       Group: 2 stream: AUDIO_STREAM_ALARM
+        Attributes: { Content type: AUDIO_CONTENT_TYPE_UNKNOWN Usage: AUDIO_USAGE_ALARM Source: AUDIO_SOURCE_DEFAULT Flags: 0x0 Tags:  }
+
+    -STRATEGY_ENFORCED_AUDIBLE (id: 17)
+      Selected Device: {type:AUDIO_DEVICE_OUT_SPEAKER, @:}
+       Group: 6 stream: AUDIO_STREAM_ENFORCED_AUDIBLE
+        Attributes: { Content type: AUDIO_CONTENT_TYPE_UNKNOWN Usage: AUDIO_USAGE_UNKNOWN Source: AUDIO_SOURCE_DEFAULT Flags: 0x1 Tags:  }
+
+    -STRATEGY_ACCESSIBILITY (id: 18)
+      Selected Device: {type:AUDIO_DEVICE_OUT_SPEAKER, @:}
+       Group: 1 stream: AUDIO_STREAM_ACCESSIBILITY
+        Attributes: { Content type: AUDIO_CONTENT_TYPE_UNKNOWN Usage: AUDIO_USAGE_ASSISTANCE_ACCESSIBILITY Source: AUDIO_SOURCE_DEFAULT Flags: 0x0 Tags:  }
+
+    -STRATEGY_SONIFICATION_RESPECTFUL (id: 19)

@@ -8,11 +8,20 @@
 
 package com.baba.callvault.data.merge
 
+import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.R
+import com.baba.callvault.data.transcripts.CascadeReason
+import com.baba.callvault.data.userdata.CarryPlan
+import com.baba.callvault.data.userdata.CarrySide
+import com.baba.callvault.data.userdata.UserDataCarrier
+import com.baba.callvault.system.LocalizedContext
+import com.baba.callvault.data.recordings.RecordingSidecars
 import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
@@ -21,6 +30,8 @@ import com.baba.callvault.system.storage.StorageRouter
 import com.baba.callvault.utils.AppLogger
 import java.io.File
 import java.io.FileInputStream
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * Turns several calls into one recording, and takes one back apart.
@@ -51,14 +62,25 @@ object MergeService {
         data class Merged(val mergedName: String, val partCount: Int) : Outcome
 
         /** The calls cannot be joined as they are, with a reason fit to show someone. */
-        data class Refused(val reason: String) : Outcome
+        data class Refused(val failure: MergeFailure, val reason: String = failure.log) : Outcome
 
         /** [restored] calls are back, and the merged recording is gone. */
         data class UnMerged(val restored: Int) : Outcome
 
         /** Something went wrong; nothing was deleted. */
-        data class Failed(val reason: String) : Outcome
+        data class Failed(val failure: MergeFailure, val reason: String = failure.log) : Outcome
     }
+
+    /** How long a merge waits for earlier note and tag saves before it refuses with [MergeFailure.BUSY] (G11-A). */
+    private const val NOTES_BARRIER_MS = 10_000L
+
+    /**
+     * Waits until every note and tag save queued before this point has landed (G11-A, #268 M5), bounded. A merge moves
+     * notes between names; a queued save under an old name landing after the move would bring a note back. On the bound
+     * nothing starts: BUSY, "try again in a moment". A timeout is UNKNOWN, never "settled".
+     */
+    private suspend fun notesSettled(context: Context): Boolean =
+        kotlinx.coroutines.withTimeoutOrNull(NOTES_BARRIER_MS) { com.baba.callvault.data.UserWrites.barrier(context).await() } != null
 
     /**
      * Joins [primaryName] and [thenNames] into one recording, in exactly that order.
@@ -75,14 +97,17 @@ object MergeService {
         /** Called as the merge moves between phases (download → merge → clean up), for the progress dialog. */
         onPhase: (MergePhase) -> Unit = {},
     ): Outcome {
-        if (thenNames.isEmpty()) return Outcome.Refused("A merge needs at least two calls")
+        if (thenNames.isEmpty()) return Outcome.Refused(MergeFailure.NEEDS_TWO)
+        // G09-A F2: a merge routes and deletes parts, which wait while the distribution is frozen.
+        if (FreezeGate.holds(context, FrozenConsumer.MERGE)) return Outcome.Refused(MergeFailure.FROZEN)
 
         val names = listOf(primaryName) + thenNames
-        if (names.size != names.toSet().size) return Outcome.Refused("The same call was chosen twice")
+        if (names.size != names.toSet().size) return Outcome.Refused(MergeFailure.DUPLICATE_PART)
+        if (!notesSettled(context)) return Outcome.Refused(MergeFailure.BUSY)
 
         val db = RecordingDatabase.get(context)
         val entries = names.map { name ->
-            db.recordingDao().findByName(name) ?: return Outcome.Failed("$name is not in the catalog")
+            db.recordingDao().findByName(name) ?: return Outcome.Failed(MergeFailure.NOT_AVAILABLE, "$name is not in the catalog")
         }
 
         // Temp copies of any Drive-only parts, pulled down so the frame-copy join (which reads local
@@ -97,27 +122,27 @@ object MergeService {
             val sources = entries.map { entry ->
                 entry.localUri?.let(Uri::parse) ?: run {
                     val driveUri = entry.driveUri?.let(Uri::parse)
-                        ?: return Outcome.Refused("${entry.displayName} is not on the phone or in Drive")
+                        ?: return Outcome.Refused(MergeFailure.NOT_AVAILABLE, "${entry.displayName} is not on the phone or in Drive")
                     val temp = downloadToCache(context, driveUri, entry.displayName)
-                        ?: return Outcome.Failed("Couldn't download ${entry.displayName} from Drive — check your connection")
+                        ?: return Outcome.Failed(MergeFailure.DRIVE_DOWNLOAD_FAILED, "Couldn't download ${entry.displayName} from Drive")
                     tempFiles += temp
                     Uri.fromFile(temp)
                 }
             }
 
             val folderUri = AppPreferences(context).getRecordingFolderUri()
-                ?: return Outcome.Failed("No recordings folder is set")
+                ?: return Outcome.Failed(MergeFailure.FOLDER_MISSING)
             val extension = primaryName.substringAfterLast('.', "m4a")
             val mime = mimeFor(extension)
 
             // 1. Join into app-private staging. Nothing of the user's is touched yet.
             onPhase(MergePhase.MERGING)
             val staged = SafHelper.createAudioFile(context, folderUri, primaryName, mime, recoverable = false)
-                ?: return Outcome.Failed("Could not open the recordings folder for writing")
+                ?: return Outcome.Failed(MergeFailure.SAVE_FAILED, "Could not open the recordings folder for writing")
             val stagingFile = staged.stagingFile
                 ?: run {
                     runCatching { staged.descriptor.close() }
-                    return Outcome.Failed("Expected a staged file to verify before deleting anything")
+                    return Outcome.Failed(MergeFailure.SAVE_FAILED, "Expected a staged file to verify before deleting anything")
                 }
 
             val boundaries = try {
@@ -126,11 +151,11 @@ object MergeService {
                 }
             } catch (e: MergeFormat.Incompatible) {
                 cleanUp(staged.descriptor, stagingFile)
-                return Outcome.Refused(e.message ?: "These calls were not recorded the same way")
+                return Outcome.Refused(e.failure, e.message ?: e.failure.log)
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Joining failed", e)
                 cleanUp(staged.descriptor, stagingFile)
-                return Outcome.Failed(e.message ?: "The recordings could not be joined")
+                return Outcome.Failed(MergeFailure.JOIN_FAILED, e.message ?: MergeFailure.JOIN_FAILED.log)
             }
             runCatching { staged.descriptor.close() }
 
@@ -141,58 +166,125 @@ object MergeService {
             }.getOrElse { e ->
                 AppLogger.e(TAG, "Could not re-open the merged file to verify it", e)
                 stagingFile.delete()
-                return Outcome.Failed("The merged recording could not be read back")
+                return Outcome.Failed(MergeFailure.READ_BACK_FAILED)
             }
             if (actual != expected) {
                 AppLogger.e(TAG, "Verification failed: expected $expected frames, read $actual. Nothing deleted.")
                 stagingFile.delete()
-                return Outcome.Failed("The merged recording was incomplete, so nothing was changed")
+                return Outcome.Failed(MergeFailure.INCOMPLETE, "The merged recording was incomplete, so nothing was changed")
             }
 
             // 3. Flatten the manifest. A part that was itself merged contributes its own parts, never
             //    itself, so un-merge is always one level and partName always names an original call.
             val manifest = flatten(context, entries, boundaries)
 
-            // 4. Only now is it safe to remove what the user had. removeEverywhere drops both the local
-            //    and the Drive copy of each consumed part — a Drive-only part's Drive original is
-            //    replaced by the merged file, same as a local merge replaces the local originals.
-            val keepOriginals = AppPreferences(context).isKeepOriginalsAfterMerge()
-            if (!keepOriginals) entries.forEach { removeEverywhere(context, it) }
-
-            // 5. Publish. With the originals gone the primary's name is free again, which is what makes
-            //    the merged recording read as that conversation continued rather than as a new one.
-            val mergedName = freeName(context, primaryName)
-            val published = SafHelper.publishStagedRecording(context, folderUri, mergedName, mime, stagingFile)
-                ?: return Outcome.Failed("The merged recording could not be saved to your folder")
-            stagingFile.delete()
-
-            val size = SafHelper.fileSize(context, published)
-            RecordingCatalog.recordLocal(
-                context, mergedName, published, size,
-                entries.first().lastModified.takeIf { it > 0 } ?: System.currentTimeMillis()
-            )
-            RecordingCatalog.setDuration(context, mergedName, boundaries.sumOf { it.durationUs } / 1_000_000L)
-            // Same reason as on the way back: the merged recording is a new file, and the parts' Drive
-            // copies were just deleted, so without this a library kept in Drive loses the conversation.
-            StorageRouter.route(context, published, mergedName, mime)
-            val stamped = manifest.map { it.copy(mergedName = mergedName) }
-            db.mergePartDao().insertAll(stamped)
-            MergeMetadata.onMerge(context, mergedName, stamped)
-
-            // 6. The merge is done; clean up the downloads as a visible step before reporting success.
-            if (tempFiles.isNotEmpty()) {
-                onPhase(MergePhase.DELETING_TEMP)
-                tempFiles.forEach { runCatching { it.delete() } }
-                tempFiles.clear()
+            // Steps 4-7 cannot be cancelled half-way (C92): the Activity that started this merge can be rebuilt by
+            // a notification tap, and a cancel after the originals started to go would leave parts deleted but not
+            // retired, or the merged call never sent to Drive. Everything before this point is still cancellable and
+            // has touched nothing of the user's.
+            return withContext(NonCancellable) {
+                finish(context, db, primaryName, names, folderUri, mime, stagingFile, boundaries, entries, manifest, actual, tempFiles, onPhase)
             }
-            onPhase(MergePhase.COMPLETED)
-
-            AppLogger.i(TAG, "Merged ${names.size} calls into $mergedName (${manifest.size} parts, $actual frames)")
-            return Outcome.Merged(mergedName, manifest.size)
         } finally {
             // Anything still here means we left on an error path — never keep orphaned downloads.
             tempFiles.forEach { runCatching { it.delete() } }
         }
+    }
+
+    /** Steps 4-7 of [merge]: publish and prove the merged file, catalogue it, then retire the originals. */
+    private suspend fun finish(
+        context: Context,
+        db: RecordingDatabase,
+        primaryName: String,
+        names: List<String>,
+        folderUri: Uri,
+        mime: String,
+        stagingFile: File,
+        boundaries: List<AudioConcat.PartBoundary>,
+        entries: List<RecordingEntry>,
+        manifest: List<MergePartEntry>,
+        actual: Int,
+        tempFiles: MutableList<File>,
+        onPhase: (MergePhase) -> Unit,
+    ): Outcome {
+        // 4. Publish into the user's folder and PROVE it is there before anything of theirs goes: the
+        //    published document must read back at exactly the staged size. Until then the originals
+        //    are untouched, so a failed or short publish costs nothing but this merge (review C4).
+        val mergedName = freeName(context, primaryName)
+        val stagedSize = stagingFile.length()
+        val published = SafHelper.publishStagedRecording(
+            context, folderUri, mergedName, mime, stagingFile, com.baba.callvault.system.storage.StagingRegister.Caller.MERGE, durable = false, mergeInputs = names,
+        ) // G16 r4: in the staging register with its inputs; a merge never adopts and has no resume
+        if (published == null) {
+            AppLogger.e(TAG, "Publishing $mergedName failed; the originals are kept and the staged merge discarded")
+            stagingFile.delete()
+            return Outcome.Failed(MergeFailure.SAVE_FAILED, "The merged recording could not be saved to your folder")
+        }
+        val size = SafHelper.fileSize(context, published)
+        if (stagedSize <= 0L || size != stagedSize) {
+            AppLogger.e(TAG, "Published $mergedName reads back as $size bytes, staged $stagedSize; originals kept, published copy removed")
+            SafHelper.deleteDocument(DocumentFile.fromSingleUri(context, published), mergedName)
+            stagingFile.delete()
+            return Outcome.Failed(MergeFailure.SAVE_FAILED, "The merged recording could not be saved to your folder")
+        }
+        stagingFile.delete()
+
+        // 5. Catalog the merged recording with its manifest and metadata, still before any delete:
+        //    the metadata is copied from the parts, so it has to be read while they exist.
+        RecordingCatalog.recordLocal(
+            context, mergedName, published, size,
+            entries.first().lastModified.takeIf { it > 0 } ?: System.currentTimeMillis(), com.baba.callvault.data.recordings.db.RecordingOrigin.MERGED,
+        )
+        RecordingCatalog.setDuration(context, mergedName, boundaries.sumOf { it.durationUs } / 1_000_000L)
+        val stamped = manifest.map { it.copy(mergedName = mergedName) }
+        db.mergePartDao().insertAll(stamped)
+        val partsCarried = MergeMetadata.onMerge(context, mergedName, stamped)
+        // A merged INPUT (a call that was itself a merge) has marks of its own that its original parts never held: the
+        // star, tags and note the user put on it, and a transcript made of the merged file. Carry them BEFORE it is retired
+        // (N2-002, BabApps #431); if that fails the inputs are kept, never retired over data that did not arrive.
+        val inputsCarried = carryMergedInputs(context, db, entries, boundaries, mergedName)
+
+        // 6. Only now is it safe to remove what the user had. removeEverywhere drops both the local
+        //    and the Drive copy of each consumed part — a Drive-only part's Drive original is
+        //    replaced by the merged file, same as a local merge replaces the local originals.
+        val keepOriginals = AppPreferences(context).isKeepOriginalsAfterMerge()
+        if (!keepOriginals && inputsCarried && partsCarried) {
+            // Only here are files really consumed: a refused, failed or keep-originals merge never cuts a playing recording (BabApps #536).
+            PlaybackStopHook.beforeConsuming(context, entries.map { it.displayName })
+            entries.forEach { retireMergedInput(context, it) }
+        }
+        else if (!keepOriginals) AppLogger.w(TAG, "The inputs' data was not carried; the inputs are kept this time")
+
+        // Same reason as on the way back: the merged recording is a new file, and the parts' Drive
+        // copies were just deleted, so without this a library kept in Drive loses the conversation.
+        StorageRouter.route(context, published, mergedName, mime)
+
+        // 7. The merge is done; clean up the downloads as a visible step before reporting success.
+        if (tempFiles.isNotEmpty()) {
+            onPhase(MergePhase.DELETING_TEMP)
+            tempFiles.forEach { runCatching { it.delete() } }
+            tempFiles.clear()
+        }
+        onPhase(MergePhase.COMPLETED)
+
+        AppLogger.i(TAG, "Merged ${names.size} calls into $mergedName (${manifest.size} parts, $actual frames)")
+        return Outcome.Merged(mergedName, manifest.size)
+    }
+
+    /** Carries each merged input's own user data onto [mergedName]. True when there was nothing to carry or it all arrived. */
+    private suspend fun carryMergedInputs(
+        context: Context,
+        db: RecordingDatabase,
+        entries: List<RecordingEntry>,
+        boundaries: List<AudioConcat.PartBoundary>,
+        mergedName: String,
+    ): Boolean {
+        val sides = entries.mapIndexedNotNull { i, entry ->
+            if (db.mergePartDao().partsOf(entry.displayName).isEmpty()) null
+            else CarrySide(entry.displayName, boundaries[i].startTimeUs / 1000, boundaries[i].durationUs / 1000)
+        }
+        if (sides.isEmpty()) return true
+        return UserDataCarrier.carry(context, from = sides, to = listOf(CarrySide(mergedName)), plan = CarryPlan.MERGE)
     }
 
     /**
@@ -204,13 +296,8 @@ object MergeService {
         val dir = File(context.cacheDir, "merge-temp").apply { mkdirs() }
         // Unique per attempt so two merges of the same call cannot collide on the cache file.
         val temp = File(dir, "${System.nanoTime()}-$displayName")
-        context.contentResolver.openInputStream(driveUri)?.use { input ->
-            temp.outputStream().use { output -> input.copyTo(output) }
-        } ?: return null
-        if (temp.length() <= 0L) {
-            temp.delete()
-            return null
-        }
+        // The copy itself lives in DriveTempCopy since G10-F2 (the transcription tap uses it too); the merge keeps its own folder.
+        if (!com.baba.callvault.data.recordings.DriveTempCopy.fetch(context, driveUri, temp)) return null
         temp
     }.getOrElse { e ->
         AppLogger.w(TAG, "Could not download '$displayName' from Drive for merge: ${e.message}")
@@ -231,25 +318,38 @@ object MergeService {
         onPartProgress: (Int, Boolean) -> Unit = { _, _ -> },
     ): Outcome {
         val db = RecordingDatabase.get(context)
-        val parts = db.mergePartDao().partsOf(mergedName)
-        if (parts.isEmpty()) return Outcome.Refused("This recording was not made by merging")
+        val allParts = db.mergePartDao().partsOf(mergedName)
+        if (allParts.isEmpty()) return Outcome.Refused(MergeFailure.NOT_A_MERGE)
+        if (!notesSettled(context)) return Outcome.Refused(MergeFailure.BUSY)
 
         val entry = db.recordingDao().findByName(mergedName)
-            ?: return Outcome.Failed("$mergedName is not in the catalog")
+            ?: return Outcome.Failed(MergeFailure.NOT_AVAILABLE, "$mergedName is not in the catalog")
         val source = entry.localUri?.let(Uri::parse)
-            ?: return Outcome.Refused("The merged recording must be on the phone to take apart")
+            ?: return Outcome.Refused(MergeFailure.MERGED_NOT_ON_PHONE)
         val folderUri = AppPreferences(context).getRecordingFolderUri()
-            ?: return Outcome.Failed("No recordings folder is set")
+            ?: return Outcome.Failed(MergeFailure.FOLDER_MISSING)
 
-        // 1. Cut into staging, so a failure leaves the merged recording untouched.
-        val staging = File(context.cacheDir, "unmerge").apply { deleteRecursively(); mkdirs() }
+        // 0. A part whose original is still here (merged with "keep originals") is not restored again: publishing
+        //    it would create a "name (1)" duplicate and re-point the original's row at it (C62). Only a part whose
+        //    original opens and holds exactly the frames the merge took from it is reused; any doubt restores it.
+        val reusedIndexes = allParts.indices.filter { originalStillMatches(context, allParts[it]) }.toSet()
+        val parts = allParts.filterIndexed { i, _ -> i !in reusedIndexes }
+        val indexInAll = allParts.indices.filter { it !in reusedIndexes }
+        if (reusedIndexes.isNotEmpty()) {
+            AppLogger.i(TAG, "Un-merging $mergedName: ${reusedIndexes.size} original(s) still present are kept, ${parts.size} restored")
+            reusedIndexes.forEach { onPartProgress(it, true) }
+        }
+
+        // 1. Cut into staging, so a failure leaves the merged recording untouched. filesDir, not cacheDir:
+        //    Android may clear a cache under storage pressure, mid-publish.
+        val staging = File(context.filesDir, "unmerge").apply { deleteRecursively(); mkdirs() }
         val targets = parts.map { File(staging, it.partName) }
         val cuts = parts.map { AudioSplit.Cut(it.frameStart, it.frameCount, it.encoderDelayUs, it.encoderPaddingUs) }
         val ok = runCatching {
             context.contentResolver.openFileDescriptor(source, "r")!!.use { pfd ->
                 val outs = targets.map { java.io.RandomAccessFile(it, "rw").apply { setLength(0) } }
                 try {
-                    AudioSplit.split(pfd.fileDescriptor, cuts, outs.map { it.fd }) { onPartProgress(it, false) }
+                    if (parts.isNotEmpty()) AudioSplit.split(pfd.fileDescriptor, cuts, outs.map { it.fd }) { onPartProgress(indexInAll[it], false) }
                 } finally {
                     outs.forEach { runCatching { it.close() } }
                 }
@@ -257,7 +357,7 @@ object MergeService {
         }.onFailure { AppLogger.e(TAG, "Splitting failed; the merged recording is untouched", it) }.isSuccess
         if (!ok) {
             staging.deleteRecursively()
-            return Outcome.Failed("The recording could not be taken apart, so nothing was changed")
+            return Outcome.Failed(MergeFailure.UNMERGE_FAILED)
         }
 
         // 2. VERIFY every part before removing the merged file.
@@ -266,38 +366,169 @@ object MergeService {
             if (frames != part.frameCount) {
                 AppLogger.e(TAG, "${part.partName}: expected ${part.frameCount} frames, got $frames. Nothing deleted.")
                 staging.deleteRecursively()
-                return Outcome.Failed("A recovered call was incomplete, so nothing was changed")
+                return Outcome.Failed(MergeFailure.UNMERGE_PART_INCOMPLETE)
             }
         }
 
-        // 3. Safe to remove the merged recording and publish the parts under their own names.
-        removeEverywhere(context, entry)
+        // 3. Publish every part and read each back at its staged size, while the merged recording is
+        //    still there. Any part that does not make it undoes the ones that did, and the merged call,
+        //    its manifest and its metadata stay exactly as they were (review C6).
         val mime = mimeFor(mergedName.substringAfterLast('.', "m4a"))
-        var restored = 0
+        val published = mutableListOf<Uri>()
         parts.forEachIndexed { i, part ->
-            val uri = SafHelper.publishStagedRecording(context, folderUri, part.partName, mime, targets[i])
+            val uri = publishVerified(context, folderUri, part.partName, mime, targets[i])
             if (uri == null) {
-                AppLogger.e(TAG, "Could not restore ${part.partName}")
-                return@forEachIndexed
+                AppLogger.e(TAG, "Could not restore ${part.partName}; undoing ${published.size} restored part(s), $mergedName kept")
+                val undone = removePublished(context, published, parts)
+                staging.deleteRecursively()
+                return unMergeFailure("A call could not be restored to your folder", undone, MergeFailure.RESTORE_FAILED, MergeFailure.RESTORE_FAILED_PARTIAL)
             }
-            restored++
-            RecordingCatalog.recordLocal(
-                context, part.partName, uri, SafHelper.fileSize(context, uri), part.originalLastModified
-            )
+            published += uri
+            onPartProgress(indexInAll[i], true)
+        }
+
+        // 4. Catalogue every part before the merged recording may go: until a part has its row it is a hidden part,
+        //    and deleting the merged call would take its kept data with it (N2). A row write that fails undoes the
+        //    rows and files of this un-merge and keeps the merged call, as a failed publish does.
+        val rowFailure = catalogueParts(context, parts, published)
+        if (rowFailure != null) {
+            AppLogger.e(TAG, "Could not catalogue ${rowFailure.part}; undoing this un-merge, $mergedName kept: ${rowFailure.reason}")
+            val undone = removePublished(context, published, parts) && rowFailure.rowsUndone
+            staging.deleteRecursively()
+            return unMergeFailure("A call could not be restored to your library", undone, MergeFailure.CATALOGUE_FAILED, MergeFailure.CATALOGUE_FAILED_PARTIAL)
+        }
+        parts.forEachIndexed { i, part ->
+            val uri = published[i]
             RecordingCatalog.setDuration(context, part.partName, part.durationUs / 1_000_000L)
             // A restored call is a new file, so it needs sending wherever recordings go — otherwise
             // a part that lived in Drive before the merge comes back device-only, and the copy the
             // user actually relies on is silently missing. Routed rather than copied directly, so it
             // follows the current target and schedule instead of replaying an old state.
             StorageRouter.route(context, uri, part.partName, mime)
-            onPartProgress(i, true)
         }
+        // The merged call's own star, tags, note, transcript, marks and summary are the user's too: they go to the parts BEFORE the
+        // merged call is removed (N2-001, BabApps #431). If they cannot, the merged call stays.
+        val carried = UserDataCarrier.carry(
+            context,
+            from = listOf(CarrySide(mergedName)),
+            to = allParts.map { CarrySide(it.partName, it.startTimeUs / 1000, it.durationUs / 1000) },
+            plan = CarryPlan.UNMERGE,
+            noteHeading = LocalizedContext.of(context).getString(R.string.merge_note_heading),
+        )
+        if (!carried) {
+            AppLogger.e(TAG, "Could not carry the merged call's star, tags and note onto its parts; $mergedName kept")
+            staging.deleteRecursively()
+            return Outcome.Failed(MergeFailure.CATALOGUE_FAILED_PARTIAL, "The merged call's star, tags and note could not be moved to its calls, so it was kept")
+        }
+        // The merged file goes now: a playing merged recording is stopped first, never left on a deleted file (BabApps #536).
+        PlaybackStopHook.beforeConsuming(context, listOf(mergedName))
+        removeEverywhere(context, entry)
         db.mergePartDao().deleteParts(mergedName)
         MergeMetadata.onUnMerge(context, mergedName)
         staging.deleteRecursively()
 
-        AppLogger.i(TAG, "Un-merged $mergedName back into $restored calls")
-        return Outcome.UnMerged(restored)
+        AppLogger.i(TAG, "Un-merged $mergedName back into ${allParts.size} calls")
+        return Outcome.UnMerged(allParts.size)
+    }
+
+    /**
+     * True when [part]'s original is still catalogued on the phone, opens, and has exactly the frames the merge
+     * took from it, so un-merge can leave it be. Any failure to prove that returns false (the part is restored).
+     */
+    private suspend fun originalStillMatches(context: Context, part: MergePartEntry): Boolean {
+        val row = runCatching { RecordingDatabase.get(context).recordingDao().findByName(part.partName) }.getOrNull()
+        val uri = row?.localUri?.let(Uri::parse) ?: return false
+        val frames = runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { MergeFormat.frameCount(it.fileDescriptor) }
+        }.getOrNull()
+        return frames != null && frames == part.frameCount
+    }
+
+    /** Why [catalogueParts] stopped, and whether it managed to put every row it had changed back. */
+    private data class RowFailure(val part: String, val reason: String, val rowsUndone: Boolean)
+
+    /**
+     * The message for a failed un-merge. "Nothing was changed" only when the undo really succeeded; otherwise it
+     * says the merged call is kept but a restored copy may be left over, so the user is not told something false.
+     */
+    private fun unMergeFailure(what: String, undone: Boolean, whole: MergeFailure, partial: MergeFailure): Outcome.Failed =
+        if (undone) Outcome.Failed(whole, "$what, so nothing was changed")
+        else Outcome.Failed(partial, "$what. The merged call is kept, but a partly restored call may be left in your folder")
+
+    /** Removes the parts published so far; true when every one is gone (each refusal is logged). */
+    private fun removePublished(context: Context, published: List<Uri>, parts: List<MergePartEntry>): Boolean {
+        var all = true
+        published.forEachIndexed { j, done ->
+            if (!SafHelper.deleteDocument(DocumentFile.fromSingleUri(context, done), parts[j].partName)) {
+                AppLogger.e(TAG, "Undoing the un-merge: ${parts[j].partName} could not be removed again")
+                all = false
+            }
+        }
+        return all
+    }
+
+    /**
+     * Writes each part's catalog row for its [published] copy. On the first failure, puts back every row it had
+     * changed (a part catalogued before keeps its earlier row; a hidden part loses only its new row, never its kept
+     * data) and returns why; null when every row was written.
+     */
+    private suspend fun catalogueParts(
+        context: Context,
+        parts: List<MergePartEntry>,
+        published: List<Uri>,
+    ): RowFailure? {
+        val dao = RecordingDatabase.get(context).recordingDao()
+        val before = mutableListOf<Pair<String, RecordingEntry?>>()
+        for ((i, part) in parts.withIndex()) {
+            val previous = runCatching { dao.findByName(part.partName) }.getOrElse { e ->
+                return RowFailure(part.partName, e.message ?: e.javaClass.simpleName, undoRows(context, before))
+            }
+            before += part.partName to previous
+            val uri = published[i]
+            val failure = RecordingCatalog.recordLocalReporting(
+                context, part.partName, uri, SafHelper.fileSize(context, uri), part.originalLastModified, com.baba.callvault.data.recordings.db.RecordingOrigin.MERGED,
+            )
+            if (failure != null) {
+                return RowFailure(part.partName, failure.message ?: failure.javaClass.simpleName, undoRows(context, before))
+            }
+        }
+        return null
+    }
+
+    /**
+     * Puts the rows [catalogueParts] changed back as they were, without touching any part's kept data. True when
+     * every one was put back.
+     */
+    private suspend fun undoRows(context: Context, before: List<Pair<String, RecordingEntry?>>): Boolean {
+        val dao = RecordingDatabase.get(context).recordingDao()
+        var all = true
+        before.forEach { (name, previous) ->
+            runCatching {
+                if (previous != null) dao.upsert(previous)
+                else dao.deleteByName(name) // forgetName's own write, but one that reports a failure
+            }.onFailure {
+                all = false
+                AppLogger.e(TAG, "Could not undo the row for $name after a failed un-merge: ${it.message}")
+            }
+        }
+        return all
+    }
+
+    /**
+     * Publishes [staged] as [name] and returns its URI only when the published document reads back at the
+     * staged size; otherwise removes whatever was published, logs why, and returns null.
+     */
+    private fun publishVerified(context: Context, folderUri: Uri, name: String, mime: String, staged: File): Uri? {
+        val stagedSize = staged.length()
+        val uri = SafHelper.publishStagedRecording(context, folderUri, name, mime, staged, com.baba.callvault.system.storage.StagingRegister.Caller.MERGE, durable = false) ?: run {
+            AppLogger.e(TAG, "Publishing $name failed")
+            return null
+        }
+        val size = SafHelper.fileSize(context, uri)
+        if (stagedSize > 0L && size == stagedSize) return uri
+        AppLogger.e(TAG, "Published $name reads back as $size bytes, staged $stagedSize; removing it")
+        SafHelper.deleteDocument(DocumentFile.fromSingleUri(context, uri), name)
+        return null
     }
 
     /** Runs [block] with every source open, closing them all whatever happens. */
@@ -331,13 +562,43 @@ object MergeService {
         return MergeManifest.flatten(inputs, boundaries)
     }
 
-    /** Deletes every copy of a recording and drops its catalog row. */
-    private suspend fun removeEverywhere(context: Context, entry: RecordingEntry) {
+    /**
+     * Takes a merged input out of the library once the merged recording holds it (owner decision N2, option A).
+     *
+     * Its audio goes, and its catalog row, but NOT its sidecars, transcript, notes, tags, star, marks, speaker turns or
+     * summary: those stay, hidden by [HiddenMergeParts], so un-merge gives them back. An input that was itself a
+     * merge is different: un-merge returns its originals (whose data the new manifest now holds), never it, so its
+     * old manifest is dropped first and then its own copied data goes with it.
+     */
+    private suspend fun retireMergedInput(context: Context, entry: RecordingEntry) {
+        // Only the audio: its .md and .json stay beside it, like the rest of its kept data, because the .json is
+        // written only when a call is recorded and could never be made again for un-merge. They go when the last
+        // merged call holding this part is deleted for good (see HiddenMergeParts).
+        deleteFiles(context, entry)
+        // Its audio is gone, so a transcription checkpoint of it can never be resumed (G10-C §4.4); its kept transcript is not this.
+        com.baba.callvault.transcription.PassCheckpoint.deleteFor(context, listOf(entry.displayName))
+        val dao = RecordingDatabase.get(context).mergePartDao()
+        if (dao.partsOf(entry.displayName).isNotEmpty()) {
+            dao.deleteParts(entry.displayName)
+            RecordingCatalog.removeName(context, entry.displayName, CascadeReason.MERGE_RETIRE_AFTER_CARRY)
+            // Nothing will ever restore this merged input itself, so its own sidecars go with its data.
+            RecordingSidecars.deleteFor(context, listOf(entry.displayName))
+        } else {
+            RecordingCatalog.forgetName(context, entry.displayName)
+        }
+    }
+
+    private fun deleteFiles(context: Context, entry: RecordingEntry) {
         listOfNotNull(entry.localUri, entry.driveUri).forEach { raw ->
             val uri = Uri.parse(raw)
             SafHelper.deleteDocument(DocumentFile.fromSingleUri(context, uri), entry.displayName)
         }
-        RecordingCatalog.removeName(context, entry.displayName)
+    }
+
+    /** Deletes every copy of a recording and drops its catalog row. */
+    private suspend fun removeEverywhere(context: Context, entry: RecordingEntry) {
+        deleteFiles(context, entry)
+        RecordingCatalog.removeName(context, entry.displayName, CascadeReason.MERGE_RETIRE_AFTER_CARRY)
     }
 
     /**

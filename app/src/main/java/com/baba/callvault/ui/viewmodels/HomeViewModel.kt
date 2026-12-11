@@ -8,6 +8,13 @@
 
 package com.baba.callvault.ui.viewmodels
 
+import com.baba.callvault.data.trash.DeleteChoice
+import com.baba.callvault.data.trash.TrashDeleteRouter
+import com.baba.callvault.data.trash.TrashUndo
+import com.baba.callvault.services.playback.PlaybackSession
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.templates.UiLines
+import com.baba.callvault.utils.safelog.Arg
 import android.app.Application
 import android.net.Uri
 import android.os.SystemClock
@@ -16,19 +23,28 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.baba.callvault.R
+import com.baba.callvault.services.recording.SharedStatusNotice
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import android.os.Build
+import com.baba.callvault.system.permissions.PermissionChecks
+import com.baba.callvault.services.call.CallMonitorService
+import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.data.recordings.DeviceFolderRescan
-import com.baba.callvault.data.recordings.DriveCatalogRepair
+import com.baba.callvault.data.recordings.DrivePresenceWorker
 import com.baba.callvault.data.calls.CallHistory
 import com.baba.callvault.data.calls.PhoneCall
 import com.baba.callvault.data.calls.PhoneCallReader
 import com.baba.callvault.data.calls.SimLabels
+import com.baba.callvault.integrations.adb.KeepPaired
 import com.baba.callvault.integrations.adb.PairingLoss
+import com.baba.callvault.integrations.adb.PairingProof
 import com.baba.callvault.data.transcripts.FavouriteRepository
 import com.baba.callvault.data.transcripts.LibraryLabels
+import com.baba.callvault.data.transcripts.RecordingSearch
 import com.baba.callvault.data.transcripts.TagRepository
+import com.baba.callvault.data.transcripts.TranscriptRepository
 import com.baba.callvault.data.PrivilegedMode
-import com.baba.callvault.data.health.CallGapDetector
 import com.baba.callvault.data.health.CallLogReader
 import com.baba.callvault.data.health.SetupFingerprint
 import com.baba.callvault.data.health.SetupHealth
@@ -36,16 +52,22 @@ import com.baba.callvault.data.health.SetupHealthDeriver
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.services.recording.DaemonKeepAliveService
+import com.baba.callvault.onboarding.SetupItemsOff
+import com.baba.callvault.services.recording.ReadinessNotice
+import com.baba.callvault.system.health.MicPrivacy
+import com.baba.callvault.services.recording.ReadinessNoticeText
 import com.baba.callvault.services.recording.RecordingSwitch
-import com.baba.callvault.services.recording.RecordingPolicy
 import com.baba.callvault.data.health.Prerequisite
 import com.baba.callvault.data.health.SetupPrerequisites
+import com.baba.callvault.system.storage.RecordingFolderCheck
+import com.baba.callvault.system.storage.WaitingRecordings
 import com.baba.callvault.data.recordings.AudioImport
 import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.RecordingDirection
-import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.data.merge.MergeCandidates
 import com.baba.callvault.data.merge.MergePhase
 import com.baba.callvault.data.merge.MergeService
@@ -59,26 +81,40 @@ import com.baba.callvault.integrations.adb.UsbDefaultConfig
 import com.baba.callvault.integrations.adb.UsbDefaultMode
 import com.baba.callvault.integrations.adb.UsbSetResult
 import com.baba.callvault.system.updates.UpdateInstallWorker
+import com.baba.callvault.system.updates.UpdateBannerState
+import com.baba.callvault.system.updates.UpdateDownloadNetwork
+import com.baba.callvault.system.updates.UpdateManager
 import com.baba.callvault.system.updates.UpdateScheduler
+import com.baba.callvault.system.updates.UpdateTap
+import com.baba.callvault.system.updates.UpdateWait
 import androidx.work.WorkManager
+import com.baba.callvault.data.waveform.RecordingExtrasRepository
 import com.baba.callvault.data.waveform.WaveformDrawWorker
 import com.baba.callvault.transcription.TranscriptionEngine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.baba.callvault.data.merge.MergeFailure
 
 /**
  * The "Brain" of the [com.baba.callvault.ui.screens.HomeScreen].
@@ -98,8 +134,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext = application.applicationContext
     private val preferences = AppPreferences(appContext)
 
-    /** Inline-player controller; its state is exposed directly to the UI. */
-    val playbackController = RecordingPlaybackController()
+    /**
+     * Inline-player controller; its state is exposed directly to the UI. It belongs to the process, not to this ViewModel
+     * ([PlaybackSession], GitHub #96): pressing Home or leaving the screen no longer decides whether audio goes on.
+     */
+    val playbackController = PlaybackSession.controller
 
     /**
      * The best-effort app health status surfaced in the Home status card. The order of [HomeStatus]
@@ -115,13 +154,85 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val isReady: Boolean = false
     ) {
         NO_FOLDER(R.string.home_status_no_folder_title, R.string.home_status_no_folder_suggestion),
+        /**
+         * A folder is set but measured as gone (review C98): deleted, its access revoked, its SD card removed. Calls
+         * are kept inside CallVault meanwhile (review N5). Tapping opens Settings, where the folder is chosen.
+         */
+        FOLDER_UNAVAILABLE(R.string.recording_folder_gone_title, R.string.home_status_folder_gone_suggestion),
         NOT_PAIRED(R.string.home_status_not_paired_title, R.string.home_status_not_paired_suggestion),
         DEV_OPTIONS_OFF(R.string.home_status_dev_options_off_title, R.string.home_status_dev_options_off_suggestion),
         /** Android forgot CallVault's Wireless-debugging pairing (issue #43); tapping the card pairs again. */
         PAIRING_LOST(R.string.home_status_pairing_lost_title, R.string.home_status_pairing_lost_suggestion),
         UPDATE_REGRANT_NEEDED(R.string.home_status_update_regrant_title, R.string.home_status_update_regrant_suggestion),
         SHIZUKU_NOT_READY(R.string.home_status_shizuku_title, R.string.home_status_shizuku_suggestion),
+        /** Shizuku did not answer in time (BabApps #505): unknown, so no "stopped" and no "start it"; a warning, not an error. */
+        SHIZUKU_NOT_ANSWERING(R.string.home_status_shizuku_title, R.string.g505_shizuku_not_answering),
+        /**
+         * The recorder is down, there is no Wi-Fi and "Keep recording off Wi-Fi" is off, so nothing can start
+         * it (BabApps item 115). Named causes outrank the generic [RECOVERY_STUCK]. Tapping opens Settings.
+         */
+        NEEDS_WIFI(R.string.home_status_needs_wifi_title, R.string.home_status_needs_wifi_suggestion),
+        NEEDS_WIFI_RESTARTED(R.string.readiness_restart_title, R.string.readiness_wifi_card_body), NEEDS_WIFI_UNTIL(R.string.readiness_until_wifi_title, R.string.readiness_wifi_card_body), // #554 S-6/S-7: offline on, so never "turn on Keep recording off Wi-Fi"
+        /**
+         * An update left the old recorder running and the hand-over to the new one gave up or is unsupported by it (W5 G04-D2 §2.12): without
+         * Wi-Fi nothing else can restart it, so calls are not recorded until Wi-Fi is on. Cleared as soon as a recorder is held.
+         */
+        HANDOVER_NEEDS_WIFI(R.string.home_status_handover_wifi_title, R.string.home_status_handover_wifi_suggestion),
+        /**
+         * The recorder is down because the user switched Wireless debugging off and nothing else can restart it
+         * (review C97). Same words as the notification, so the card and the notification say one thing.
+         */
+        WD_OFF_BY_USER(R.string.notif_readiness_down_title, R.string.notif_readiness_wd_off_by_user_text),
+        /** [WD_OFF_BY_USER] while nothing proves who switched it off (BabApps #434): the words ask, they do not say "you turned it off". */
+        WD_OFF_ASKING(R.string.notif_readiness_down_title, R.string.notif_readiness_wd_off_asking_text),
+        /** [WD_OFF_BY_USER] while USB debugging is already on: the advice must not be "turn on USB debugging". */
+        WD_OFF_BY_USER_USB_ON(R.string.notif_readiness_down_title, R.string.notif_readiness_wd_off_by_user_usb_on_text),
+        /**
+         * Samsung Auto Blocker is turning USB and Wireless debugging off, so nothing can record (BabApps #418). Same words as
+         * the notification; tapping opens Samsung's Auto Blocker screen.
+         */
+        AUTO_BLOCKER(R.string.notif_autoblocker_title, R.string.notif_autoblocker_text),
+        /** [AUTO_BLOCKER] where the key could not be read: worded as what CallVault sees, not as a fact. */
+        AUTO_BLOCKER_MAYBE(R.string.notif_autoblocker_maybe_title, R.string.notif_autoblocker_maybe_text),
+        /** The quick-settings Microphone access toggle is off: the microphone is switched off for apps (BabApps #409). */
+        MIC_OFF(R.string.home_status_mic_off_title, R.string.home_status_mic_off_suggestion),
+        /**
+         * The Phone permission was taken away after setup, with phone-call recording on and recording ACTIVE (N2-020, G08-A1): CallVault cannot see
+         * phone calls. Red. The words are the notification's own ([ReadinessNoticeText]), so 4720 and this card say one sentence.
+         */
+        PHONE_PERMISSION_OFF(
+            ReadinessNoticeText.title(ReadinessNotice.PHONE_PERMISSION_OFF),
+            ReadinessNoticeText.text(ReadinessNotice.PHONE_PERMISSION_OFF),
+        ),
+        /**
+         * Android refused to start the recording service for a call (review N26): the phone is not exempt from battery
+         * optimisation and nothing else lets the app start it from the background. Tapping asks for the exemption.
+         */
+        BATTERY_EXEMPTION_NEEDED(R.string.home_status_battery_title, R.string.home_status_battery_suggestion),
+        /** Before any call has failed: nothing keeps the app allowed to start the recorder from the background (Q53). A warning, not an error. */
+        BATTERY_EXEMPTION_ADVISED(R.string.home_status_battery_title, R.string.home_status_battery_advised_suggestion),
         RECOVERY_STUCK(R.string.home_status_recovery_stuck_title, R.string.home_status_recovery_stuck_suggestion),
+        /** The notice's "tap Allow" cause (#244), in the notification's words; tapping opens Wireless debugging. */
+        WIFI_ALLOW_PROMPT(R.string.readiness_allow_wifi_title, R.string.readiness_allow_wifi_card_body),
+        /** Both debugging switches off and no grant to turn one on (#244); tapping opens Developer options. */
+        NO_DEBUGGING(R.string.notif_readiness_down_title, R.string.notif_readiness_no_debugging_text),
+        /** Shizuku runs but never started the recorder (N2-073, G07-B §3.2); tapping opens Settings (the mode). */
+        SHIZUKU_NO_BIND(R.string.notif_readiness_down_title, R.string.notif_readiness_shizuku_no_bind_text),
+        /** Shizuku runs but the phone keeps stopping the recorder (N2-073); tapping opens Settings (the mode). */
+        SHIZUKU_KILLED(R.string.notif_readiness_down_title, R.string.notif_readiness_shizuku_killed_text),
+        /**
+         * G04-E (#124), "only during calls", between calls with no Wi-Fi: a call now is NOT recorded (nothing can arm off Wi-Fi). Never Ready.
+         * The notification's own words; Warning-style card, nothing for the user to fix but join Wi-Fi.
+         */
+        ARMED_NO_WIFI(R.string.notif_readiness_down_title, R.string.g04e_notif_armed_no_wifi_text),
+        /** G04-E: this Wi-Fi is being judged (the probe runs with no call up), so a call right now is not armed yet. Neutral, like STARTING. */
+        ARMED_CHECKING(R.string.notif_readiness_starting_title, R.string.g04e_notif_armed_checking_text),
+        /** G04-E: this Wi-Fi refused Wireless debugging, so a call here is not recorded until "Always allow"; tapping opens Wireless debugging. */
+        ARMED_NEEDS_ALLOW(R.string.notif_readiness_down_title, R.string.g04e_notif_armed_allow_text),
+        /** G04-E: this Wi-Fi's identity cannot be read, so it can never be judged and a call here may not be recorded. */
+        ARMED_NETWORK_UNREADABLE(R.string.notif_readiness_down_title, R.string.g04e_notif_armed_unreadable_text),
+        /** No named cause, but the recorder-down alert is up (#244): the alert's own generic words, never Ready. */
+        RECORDER_DOWN(R.string.notif_health_down_title, R.string.notif_health_down_generic_text),
         /** The user turned recording off (master switch). Daemon is torn down until they turn it back on. */
         STOPPED(R.string.home_status_stopped_title, R.string.home_status_stopped_suggestion),
         /**
@@ -130,6 +241,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
          * so this never flashes for the common case. Reuses the keep-alive notification's own wording.
          */
         STARTING(R.string.notif_readiness_starting_title, R.string.notif_readiness_starting_text),
+        /**
+         * A call is being recorded right now (UI-1): Home used to keep saying "Ready to record". Reuses the recording
+         * notification's own wording. Shown only while the engine (or the app-call recorder) really is recording, so
+         * a recorder that is down or any other warning is never hidden behind it.
+         */
+        RECORDING(R.string.recording_notification_title, R.string.recording_notification_recording),
+        /** The same call, paused: "Recording paused." / "Paused. Nothing is being saved right now." (existing strings). */
+        RECORDING_PAUSED(R.string.recording_toast_paused, R.string.voip_recording_paused),
         READY(R.string.home_status_ready_title, R.string.home_status_ready_suggestion, isReady = true)
     }
 
@@ -190,6 +309,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      */
     data class HomeUiState(
         val status: HomeStatus = HomeStatus.READY,
+        /** Calls kept inside CallVault while the recording folder was not usable, and their size (review N5). */
+        val waitingCalls: Int = 0,
+        val waitingBytes: Long = 0L,
         val recordings: List<RecordingItem> = emptyList(),
         /**
          * The transcribe-only imports on the device, newest-first, kept OUT of [recordings].
@@ -214,6 +336,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val tagFilter: String? = null,
         /** True when the list is narrowed to starred recordings only. */
         val favouritesOnly: Boolean = false,
+        /** The [com.baba.callvault.data.recordings.CallOrigin.key] the list is narrowed to (G11-B, #428 part 4), or null for every origin. */
+        val appFilter: String? = null,
         /** How the filtered list is ordered; see [RecordingSort]. */
         val sortOrder: RecordingSort = RecordingSort.NEWEST,
         /** True while the Recordings page shows "All calls" (the call log lined up with recordings). */
@@ -240,6 +364,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
          * state, exactly like the contact and date facets beside it.
          */
         val tagsByRecording: Map<String, Set<String>> = emptyMap(),
+        /**
+         * What the summary and transcript indexes found for [contactQuery], by display name; empty
+         * for a blank query. Filled a moment after typing (see [setContactQuery]), so the list
+         * first narrows by name and tag and then gains the content hits.
+         */
+        val contentHits: Map<String, RecordingSearch.ContentHit> = emptyMap(),
         /** Release tag of a known-newer version (drives the update banner), or null. */
         val availableUpdateTag: String? = null,
         /**
@@ -249,6 +379,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
          * lifecycle event ever fires on the way back.
          */
         val privilegedMode: PrivilegedMode = PrivilegedMode.STANDALONE,
+        /** True while the one-time "Stay paired for good?" question is open (see [KeepPaired]). */
+        val askKeepPaired: Boolean = false,
+        /** True after "Stay paired" could not be applied; shown to the user once. */
+        val keepPairedFailed: Boolean = false,
         /** True while the banner's Update action is downloading/dispatching the install. */
         val isUpdateInstalling: Boolean = false,
         /**
@@ -259,12 +393,26 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val updatePopupTag: String? = null,
         /** Download percentage (0-100) while installing, or -1 before the download reports. */
         val updateProgressPercent: Int = -1,
+        /** What the queued install job waits for (W3-G17 3.4), so the banner says it instead of "Downloading 0%". */
+        val updateWait: UpdateWait = UpdateWait.NONE,
+        /** True when the whole APK is already in the cache: the banner says "Downloaded" and one tap installs. */
+        val updateDownloaded: Boolean = false,
+        /** The mobile-data question while it is open, or null. Held here so it survives a rotation. */
+        val updateAsk: UpdateTap.Ask? = null,
         /** Version name to show a dismissable "updated successfully" banner for, or null. */
         val updatedToVersion: String? = null,
+        /** Time of a user stop (Active apps -> Stop) the Home card is still telling about, or null (BabApps item 115). */
+        val stoppedByUserAtMillis: Long? = null,
         /** True when the post-update release note is due (shown once per version). */
         val showWhatsNew: Boolean = false,
         /** True when the USB default is a data mode → locking the screen mid-call can stop recording. */
         val usbScreenLockRisk: Boolean = false,
+        /** What the phone can do to stop calls being recorded, in priority order (R5); shown on the status card only when it would say ready. */
+        val riskReasons: List<com.baba.callvault.system.health.RiskReason> = emptyList(),
+        /** Reasons in [riskReasons] that were posted and could not be re-read just now (G12-A3). */
+        val riskUnchecked: Set<com.baba.callvault.system.health.RiskReason> = emptySet(),
+        /** The amber cards for a Call log or Contacts permission taken away after setup, not yet dismissed (G08-B, N2-075). */
+        val optionalCards: List<com.baba.callvault.onboarding.OptionalPermissionCards.Card> = emptyList(),
         /** True while the one-tap "set USB to Charging only" fix is running. */
         val usbFixInProgress: Boolean = false,
         /** The one-tap USB fix was declined because a recording is live — see [setUsbChargingOnly]. */
@@ -273,6 +421,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val deletingUris: Set<Uri> = emptySet(),
         /** What real calls have proved about this setup — drives the status card's second line. */
         val setupHealth: SetupHealth = SetupHealth.Unverified,
+        /** How many unobserved calls the gap sweep could not check (ambiguous, before its history, or waiting on a read); 0 shows nothing (G12-A2). */
+        val uncheckedCalls: Int = 0,
         /** True while a chosen file is being copied into the recordings folder and checked. */
         val isImporting: Boolean = false,
         /**
@@ -287,152 +437,93 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val importRefusal: AudioImport.Reason? = null,
     ) {
         /**
-         * The names the search line offers to complete [contactQuery] with: the contacts that have
-         * recordings and contain what was typed, A→Z, at most [MAX_CONTACT_SUGGESTIONS]. Nothing for
-         * an empty query, and nothing once the query IS a name — the list is already there.
-         *
-         * Deliberately from the recordings and not from the phone's contact book: a name with no
-         * recording behind it would complete to an empty list. And names only, not the number or
-         * file name a nameless recording is listed under — seen on the OP9, the menu was a column
-         * of `20260730_175604…voip-WhatsApp.ogg`. Typing still finds those; they are not offered.
-         *
-         * A name is whatever the row is titled with that is not a phone number: the recorder writes
-         * the caller's NAME into the file where it has no number (`…_out_פרוזה.ogg` on the OP9), so
-         * it arrives in [RecordingItem.number] with no contact behind it, and is a name all the same.
+         * Whether any chip filter (not the search line) is narrowing the list. The list itself, its empty card, the dates and tags on offer,
+         * the suggestions and the "All calls" rows are no longer derived here on read: [HomeListing] builds them off the main thread.
          */
-        val contactSuggestions: List<String>
-            get() {
-                val typed = contactQuery.trim()
-                if (typed.isEmpty()) return emptyList()
-                val names = recordings.mapNotNull { suggestionName(it) }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-                val matching = names.filter { it.contains(typed, ignoreCase = true) }
-                if (matching.size == 1 && matching[0].equals(typed, ignoreCase = true)) return emptyList()
-                return matching.take(MAX_CONTACT_SUGGESTIONS)
-            }
-
-        /** What [item] is titled with when that is a name: the contact, else a number slot holding a name. */
-        private fun suggestionName(item: RecordingItem): String? =
-            item.contactName ?: item.number?.takeUnless { it.isBlank() || isPhoneNumber(it) }
-
-        /** Digits with the punctuation a dialler accepts and nothing else. */
-        private fun isPhoneNumber(text: String): Boolean =
-            text.all { it.isDigit() || it in "+-() .*#" }
-
-        /** Whether [item]'s contact key contains what is typed; every recording for nothing typed. */
-        private fun matchesContact(item: RecordingItem): Boolean {
-            val typed = contactQuery.trim()
-            return typed.isEmpty() || contactKey(item).contains(typed, ignoreCase = true)
-        }
-
-        /**
-         * The distinct day keys present in [recordings], newest day first. Derived via
-         * [RecordingsRepository.dayKey]; ordering follows the recordings' newest-first order
-         * (first occurrence wins), so the most recent day appears at the top.
-         */
-        val availableDates: List<String>
-            get() = recordings.map { RecordingsRepository.dayKey(it) }.distinct()
-
-        /**
-         * Every tag in use, most-used first then alphabetically.
-         *
-         * Ordered by use because the filter row is read constantly and a tag applied to one call
-         * years ago should not sit in front of the one applied to forty.
-         *
-         * Deliberately derived from every assignment rather than only from the *listed* recordings:
-         * narrowing the offered tags as other facets narrow the list would make a tag vanish from
-         * the row at the moment somebody went looking for it.
-         */
-        val availableTags: List<String>
-            get() = tagsByRecording.values.flatten()
-                .groupingBy { it }.eachCount()
-                .entries
-                .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }
-                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.key })
-                .map { it.key }
-
-        /**
-         * The recordings to render: [recordings] narrowed by all facets (AND), then ordered by
-         * [sortOrder]. Derived on read so it always reflects the current filters and sort without a
-         * repo reload. NEWEST preserves the repository's own newest-first order rather than re-sorting
-         * it, so the default path is unchanged.
-         */
-        /**
-         * The "All calls" rows: the call log lined up with [recordings], narrowed by [callFilter] and the
-         * search line (name, number or cached name). Derived on read, like [filteredRecordings].
-         */
-        val callHistory: List<CallHistory.Entry>
-            get() {
-                val all = CallHistory.build(
-                    phoneCalls, recordings,
-                    startOf = { it.startedAtMillis },
-                    isPhoneCall = { RecordingsRepository.isCarrierCall(it.displayName) },
-                )
-                val q = contactQuery.trim().lowercase()
-                return CallHistory.filter(all, callFilter).filter { entry ->
-                    if (q.isEmpty()) return@filter true
-                    val words = when (entry) {
-                        is CallHistory.Entry.NotRecorded -> listOfNotNull(entry.call.cachedName, entry.call.number)
-                        is CallHistory.Entry.Recorded<*> -> (entry.recording as? RecordingItem).let {
-                            listOfNotNull(it?.contactName, it?.number, it?.voipApp, entry.call?.cachedName)
-                        }
-                    }
-                    words.any { it.lowercase().contains(q) }
-                }
-            }
-
-        val filteredRecordings: List<RecordingItem>
-            get() {
-                val filtered = recordings.filter { item ->
-                    matchesSource(item) &&
-                        matchesDirection(item) &&
-                        matchesContact(item) &&
-                        (dateFilter == null || RecordingsRepository.dayKey(item) == dateFilter) &&
-                        (tagFilter == null || tagsByRecording[item.displayName]?.contains(tagFilter) == true) &&
-                        (!favouritesOnly || item.displayName in favourites)
-                }
-                return when (sortOrder) {
-                    RecordingSort.NEWEST -> filtered
-                    RecordingSort.OLDEST -> filtered.sortedBy { it.startedAtMillis ?: it.lastModified }
-                    RecordingSort.NAME ->
-                        filtered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { sortName(it) })
-                    // Unknown length (null) sorts last, not as zero.
-                    RecordingSort.LONGEST ->
-                        filtered.sortedByDescending { it.durationSeconds ?: -1L }
-                }
-            }
-
-        /** What a NAME sort orders by: the contact, else the number/name slot, else the file name. */
-        private fun sortName(item: RecordingItem): String =
-            item.contactName ?: item.number?.takeUnless { it.isBlank() } ?: item.displayName
-
-        private fun matchesSource(item: RecordingItem): Boolean = when (sourceFilter) {
-            SourceFilter.ALL -> true
-            SourceFilter.LOCAL ->
-                item.source == RecordingSource.LOCAL || item.source == RecordingSource.BOTH
-            SourceFilter.DRIVE ->
-                item.source == RecordingSource.DRIVE || item.source == RecordingSource.BOTH
-        }
-
-        private fun matchesDirection(item: RecordingItem): Boolean = when (directionFilter) {
-            DirectionFilter.ALL -> true
-            DirectionFilter.INCOMING -> item.direction == RecordingDirection.INCOMING
-            DirectionFilter.OUTGOING -> item.direction == RecordingDirection.OUTGOING
-        }
-
-        companion object {
-            /** How many names the search line offers at once; more is a list to scroll, not a completion. */
-            const val MAX_CONTACT_SUGGESTIONS = 8
-
-            /** The single display key used for a recording's contact facet (name, else number, else file). */
-            fun contactKey(item: RecordingItem): String =
-                item.contactName ?: item.number ?: item.displayName
-        }
+        val hasActiveFilters: Boolean
+            get() = sourceFilter != SourceFilter.ALL || directionFilter != DirectionFilter.ALL ||
+                dateFilter != null || tagFilter != null || favouritesOnly || appFilter != null
     }
 
-    private val _uiState = MutableStateFlow(HomeUiState())
+    // Shizuku mode starts on the neutral STARTING, never on READY: nothing has been checked yet (BabApps #505 r3).
+    private val _uiState = MutableStateFlow(HomeUiState(status = if (AppPreferences(appContext).getPrivilegedMode().needsShizuku) HomeStatus.STARTING else HomeStatus.READY))
 
     /** Observable Home UI state (status + recordings). */
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    /** The per-recording keys of the last list, published whole and swapped whole (G11 §3.1); only [listing]'s builds touch it. */
+    private val keysCache = RecordingKeysCache()
+
+    /** The recordings whose page (or "Share a part") draws their waveform now. Held here, so a rotation does not look like leaving. */
+    private var pageDrawNames: Set<String> = emptySet()
+
+    /**
+     * Home's list, empty card, filter options and "All calls" rows as one immutable value, derived off the main thread (N2-126).
+     * [HomeListing.LOADING] until the first build, so the first, most expensive build never shows "no recordings yet". A newer
+     * input cancels the build in flight ([mapLatest]), which stops within one chunk of rows.
+     */
+    @Volatile private var lastListing: HomeListing = HomeListing.LOADING
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val listing: StateFlow<HomeListing> = combine(_uiState, com.baba.callvault.data.recordings.CatalogSeed.seeding) { state, seeding ->
+        ListingInputs.of(state, seeding, com.baba.callvault.utils.NumberDataWarmup.cachedRegion())
+    }
+        .distinctUntilChanged()
+        .mapLatest { inputs ->
+            HomeListing.buildKeeping(lastListing, note = { line -> CallEndLog.record(appContext, line) }) {
+                withContext(Dispatchers.Default) { buildListing(inputs) }
+            }.also { lastListing = it }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, HomeListing.LOADING)
+
+    /** Off the main thread. The number library is touched only when the line holds a number, so a name search never builds it. */
+    private suspend fun buildListing(inputs: ListingInputs): HomeListing {
+        ListingFaultProbe.check(inputs)
+        val util = if (com.baba.callvault.data.search.NumberSearch.isNumberQuery(inputs.contactQuery.trim())) {
+            com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.utils.PhoneNumberManager.getInstance(appContext).phoneUtil }.getOrNull()
+        } else null
+        return HomeListing.build(
+            inputs = inputs,
+            keys = keysCache.keysFor(inputs.recordings),
+            search = com.baba.callvault.data.search.NumberSearch.contextFor(util, inputs.region),
+            note = { line -> CallEndLog.record(appContext, line) },
+        )
+    }
+
+    /** The remembered app filter, read once on IO (G11 §3.4); the first list pass waits for it so the filter is there with the first list. */
+    private val rememberedAppFilter = viewModelScope.async(Dispatchers.IO) { com.baba.callvault.utils.runCatchingSuspend { preferences.getHomeAppFilter() }.getOrNull() }
+    private var rememberedAppFilterApplied = false
+
+    /**
+     * A Loaded, settled listing that reports a date or an app that no longer exists clears that filter, so the user is never stuck on an
+     * empty, un-clearable list (the check used to run per recording on the main thread). Only the exact filter reported is cleared: a
+     * newer choice made meanwhile stays.
+     */
+    private fun observeListingFilters() {
+        viewModelScope.launch {
+            listing.collect { built ->
+                built.invalidDateFilter?.let { bad -> _uiState.update { if (it.dateFilter == bad) it.copy(dateFilter = null) else it } }
+                built.invalidAppFilter?.let { bad ->
+                    var cleared = false
+                    _uiState.update { if (it.appFilter == bad) { cleared = true; it.copy(appFilter = null) } else it }
+                    if (cleared) {
+                        withContext(Dispatchers.IO) {
+                            com.baba.callvault.utils.runCatchingSuspend { preferences.setHomeAppFilter(null) }
+                            CallEndLog.record(appContext, SafeLine.of(UiLines.HOME_APP_FILTER_CLEARED))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * What the last delete could not remove (a copy the provider refused), or null when it was complete (N2-064, BabApps
+     * #431). The recording, its transcript, notes and star are kept while a copy survives; the screen says which copy and
+     * offers Retry.
+     */
+    private val _deleteOutcome = MutableStateFlow<RecordingDeleter.DeleteOutcome?>(null)
+    val deleteOutcome: StateFlow<RecordingDeleter.DeleteOutcome?> = _deleteOutcome.asStateFlow()
 
     /** Convenience pass-through of the inline player's state for the UI. */
     val playback: StateFlow<RecordingPlaybackController.PlaybackState> = playbackController.state
@@ -449,6 +540,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == AppPreferences.AVAILABLE_UPDATE_TAG_KEY) {
                 _uiState.update { it.copy(availableUpdateTag = preferences.getAvailableUpdateTag(), updatePopupTag = updatePopupTag()) }
+                viewModelScope.launch { val downloaded = readUpdateDownloaded(); _uiState.update { it.copy(updateDownloaded = downloaded) } }
             }
             if (key == AppPreferences.PRIVILEGED_MODE_KEY) {
                 _uiState.update { it.copy(privilegedMode = preferences.getPrivilegedMode()) }
@@ -457,20 +549,84 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // screen — so without this the "Pairing expired" card waited for the next resume to appear, and
             // stayed up after a successful re-pair (seen on the OP9, 2026-09-29).
             if (key == AppPreferences.PAIRING_REFUSALS_KEY) {
-                _uiState.update { it.copy(status = computeStatus()) }
+                viewModelScope.launch { recomputeStatus() }
             }
         }
 
+    // Declared above init on purpose: Kotlin runs property initializers and init blocks in text order, so a
+    // property declared below init is re-initialised after init has already used it (refresh() sets
+    // watchingCatalog and listJob from init). The C24 Wi-Fi flow crashed Home this way (2026-11-19).
+    /** The last uri whose playback ERROR we handled, so we prune it at most once per failure. */
+    private var lastHandledErrorUri: Uri? = null
+    /**
+     * The list reload. Guarded because [refresh] runs on every
+     * ON_RESUME, so opening the app, leaving it and coming back used to stack several full passes over
+     * the whole library, each competing with the others for the same disk and the same media codecs.
+     * A pass already running is left to finish — it is reading the same rows this call would.
+     */
+    private var listJob: Job? = null
+    private var listReloadPending = false
+    private val quietReloadGate = QuietReloadGate()
+    private var watchingCatalog = false
+    private val _isPullRefreshing = MutableStateFlow(false)
+    /** N26: the proactive battery-exemption ask is written to the always-on log once per process. */
+    @Volatile private var batteryAskLogged = false
+
+    /** True while a pull-to-refresh is running, for the indicator at the top of the page. */
+    val isPullRefreshing: StateFlow<Boolean> = _isPullRefreshing.asStateFlow()
+    private var contentSearchJob: Job? = null
+
+    /**
+     * [SystemClock.elapsedRealtime] when recording was last turned on, or 0 if it was turned off. Drives
+     * the grace-gated [HomeStatus.STARTING]: the card only admits a warm-up once it has run past the grace.
+     */
+    @Volatile private var recordingTurnedOnAt: Long = 0L
+    /** Numbers each status recompute as it starts; only the newest publishes (an older, slower result is dropped). */
+    private val statusTicket = java.util.concurrent.atomic.AtomicLong()
+    @Volatile private var statusEvidence = false
+    /** The stop-card reload and its dismissal are one race: a dismissal invalidates a reload that is still reading (G07-D). */
+    private val stopCardLatest = LatestOnly<Long?> { at -> _uiState.update { it.copy(stoppedByUserAtMillis = at) } }
+
+    private val trashDeletes = HomeTrashDeletes()
+    val trashSnack: StateFlow<TrashSnack?> = trashDeletes.snack
+
     init {
+        viewModelScope.launch(Dispatchers.IO) { PairingProof.cancelPairingNotice(appContext) } // a pairing result has no use once Home is open (N2-130)
         detectJustUpdated()
         refresh()
         observeInstallWork()
         observePlaybackErrors()
         observeTags()
         observeFavourites()
+        observeListingFilters()
         preferences.registerChangeListener(prefsListener)
         observeRecoveryState()
+        observeReadiness()
         healthListener = SetupHealthStore(appContext).registerCardListener { reloadHealthQuietly() }
+    }
+
+    /**
+     * Review C24: "Needs Wi-Fi to record" is decided from whether the recorder is connected and whether there is
+     * Wi-Fi, and both change while Home is open. Recomputed on either, not only on the next resume.
+     * [WifiChanges] registers only while collected here and unregisters with [viewModelScope].
+     * The stored recording-folder answer too, whatever stored it (review C98, OnePlus 9 Pro 2026-11-20): a re-check
+     * that confirms the folder gone turns Home red, and one that finds it usable again turns it green, at once.
+     */
+    private fun observeReadiness() {
+        val wifiChanges = WifiChanges.of(appContext.getSystemService(android.net.ConnectivityManager::class.java))
+        // A 4716 alert left by an earlier process sets the down state again (G07-B r2 L2); off main, the flow recomputes.
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.baba.callvault.services.recording.RecorderDownState.seedFromActiveNotifications(appContext) // never throws: the read is guarded inside
+        }
+        viewModelScope.launch {
+            ReadinessRecompute.triggers(
+                RecorderConnection.connected, wifiChanges, RecordingFolderCheck.changes, SharedStatusNotice.liveFlow,
+                downAlert = com.baba.callvault.services.recording.RecorderDownState.alertedFlow,
+            ).collect {
+                // Off the main thread: the checks read Shizuku's binder (BabApps #505: a stopped server froze the app here).
+                recomputeStatus()
+            }
+        }
     }
 
     /**
@@ -495,14 +651,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun observeRecoveryState() {
         viewModelScope.launch {
-            DaemonKeepAliveService.stuckRecovery.stuckState.drop(1).collect {
-                _uiState.update { state -> state.copy(status = computeStatus()) }
+            kotlinx.coroutines.flow.merge(
+                DaemonKeepAliveService.stuckRecovery.stuckState.drop(1),
+                DaemonKeepAliveService.shizukuRecovery.stuckState.drop(1),
+            ).collect {
+                recomputeStatus()
             }
         }
     }
-
-    /** The last uri whose playback ERROR we handled, so we prune it at most once per failure. */
-    private var lastHandledErrorUri: Uri? = null
 
     /**
      * When a recording fails to play, verify the file still exists; if it was deleted OUTSIDE the app
@@ -573,12 +729,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun pruneIfMissing(uri: Uri) {
         viewModelScope.launch {
-            val missing = withContext(Dispatchers.IO) {
-                runCatching { DocumentFile.fromSingleUri(appContext, uri)?.exists() == false }.getOrDefault(false)
-            }
+            // Two proofs, never "exists() said false": that is also its answer for a lost folder grant, a removed
+            // SD card or an offline Drive copy, and forgetting the row deletes its transcript, notes and star (C5).
+            val missing = DeviceFolderRescan.isProvenMissingDeviceCopy(appContext, uri)
             if (missing) {
-                AppLogger.i("CV:HomeViewModel", "Recording gone (deleted outside the app); pruning stale entry: $uri")
-                withContext(Dispatchers.IO) { RecordingCatalog.removeCopyByUri(appContext, uri) }
+                // Through the rescan, not a plain forget: the file may only have been renamed in a file manager, and the
+                // rescan re-links a renamed call with its transcript and notes before it forgets anything (C100).
+                AppLogger.i("CV:HomeViewModel", SafeLine.of(UiLines.HOME_RECORDING_GONE).render())
+                DeviceFolderRescan.run(appContext)
                 refresh()
             }
         }
@@ -624,6 +782,100 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Opens the one-time "Stay paired for good?" question when [KeepPaired.shouldAsk] says so. Never while it is open. */
+    private fun evaluateKeepPairedAsk() {
+        if (_uiState.value.askKeepPaired) return
+        viewModelScope.launch {
+            val ask = withContext(Dispatchers.IO) { runCatching { KeepPaired.shouldAsk(appContext) }.getOrDefault(false) }
+            if (ask) _uiState.update { it.copy(askKeepPaired = true) }
+        }
+    }
+
+    /** The dialog is on screen now (it may have waited for another dialog to close). */
+    fun keepPairedShown() {
+        KeepPaired.logAsked()
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                KeepPaired.clearOfferRequest(appContext)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.baba.callvault.utils.AppLogger.w("CV:Home", "The Stay-paired request could not be cleared (${e.javaClass.simpleName})")
+            }
+        }
+    }
+
+    /** Back or a tap outside: no answer, so the question is asked again, but not before the next app start. */
+    fun dismissKeepPaired() {
+        _uiState.update { it.copy(askKeepPaired = false) }
+        KeepPaired.logDismissedWithoutAnswer()
+    }
+
+    fun keepPairedFailureSeen() = _uiState.update { it.copy(keepPairedFailed = false) }
+
+    /** "Stay paired": switches Android's 7-day pairing limit off, after remembering its value. */
+    fun answerStayPaired() {
+        _uiState.update { it.copy(askKeepPaired = false) }
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                KeepPaired.stayPaired(KeepPaired.systemLimit(appContext), KeepPaired.memory(appContext))
+            }
+            val failed = outcome != KeepPaired.Outcome.DONE && outcome != KeepPaired.Outcome.ALREADY_OFF
+            if (failed) _uiState.update { it.copy(keepPairedFailed = true) }
+        }
+    }
+
+    /** "Keep the limit": remembers the answer and never asks again. */
+    fun answerKeepLimit() {
+        _uiState.update { it.copy(askKeepPaired = false) }
+        KeepPaired.keepLimit(KeepPaired.memory(appContext))
+    }
+
+    /**
+     * Looks at the optional permissions again (G08-B, design W3-G08 §3.3). Off the main thread: the permission reads and the dismissal store's
+     * commit. Whatever cannot be read shows no card.
+     */
+    private fun reloadOptionalCards() {
+        viewModelScope.launch {
+            val cards = withContext(Dispatchers.IO) {
+                try {
+                    com.baba.callvault.onboarding.OptionalPermissionCards.cards(appContext)
+                } catch (e: RuntimeException) {
+                    com.baba.callvault.onboarding.SetupItemsOff.tellDismissalsUnreadable(appContext, e)
+                    emptyList()
+                }
+            }
+            _uiState.update { it.copy(optionalCards = cards) }
+        }
+    }
+
+    /**
+     * The "you stopped CallVault" card (item 115). Off the main thread: it reads the system's exit history over binder,
+     * looks packages up and loads the exit-event prefs (G07-D repair r1). The card shows once the read is back.
+     */
+    private fun reloadStoppedByUserCard() {
+        viewModelScope.launch {
+            val token = stopCardLatest.start()
+            val at = withContext(Dispatchers.IO) { com.baba.callvault.system.health.UserStopNotice.cardStopAt(appContext) }
+            stopCardLatest.finish(token, at)
+        }
+    }
+
+    /** "Don't ask again" on an optional card: stored per item, and the card goes at once. A failed write shows it again at the next look. */
+    fun dismissOptionalCard(item: com.baba.callvault.onboarding.SetupItem) {
+        _uiState.update { state -> state.copy(optionalCards = state.optionalCards.filterNot { it.item == item }) }
+        viewModelScope.launch(Dispatchers.IO) {
+            com.baba.callvault.onboarding.OptionalPermissionCards.dismiss(appContext, item)
+        }
+    }
+
+    /** Closes the "you stopped CallVault" card for this stop; a later stop shows it again. */
+    fun dismissStoppedByUserCard() {
+        stopCardLatest.start() // a reload that began before this dismissal must not bring the card back
+        _uiState.value.stoppedByUserAtMillis?.let { preferences.setStopNoticeCardDismissedAt(it) }
+        _uiState.update { it.copy(stoppedByUserAtMillis = null) }
+    }
+
     /** Dismisses the "updated successfully" banner (clears its persisted state). */
     fun dismissUpdatedBanner() {
         preferences.setUpdateSuccessBannerVersion(null)
@@ -653,21 +905,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * Recomputes the [HomeStatus] (synchronous, cheap) and reloads the recordings list off the main
      * thread. Safe to call on first composition and on every ON_RESUME.
      */
-    /**
-     * The list reload. Guarded because [refresh] runs on every
-     * ON_RESUME, so opening the app, leaving it and coming back used to stack several full passes over
-     * the whole library, each competing with the others for the same disk and the same media codecs.
-     * A pass already running is left to finish — it is reading the same rows this call would.
-     */
-    private var listJob: Job? = null
-    private var listReloadPending = false
-    private var watchingCatalog = false
-
-    /**
-     * [SystemClock.elapsedRealtime] when recording was last turned on, or 0 if it was turned off. Drives
-     * the grace-gated [HomeStatus.STARTING]: the card only admits a warm-up once it has run past the grace.
-     */
-    @Volatile private var recordingTurnedOnAt: Long = 0L
 
     /**
      * Re-reads the list when something else changes the catalog.
@@ -687,6 +924,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 .distinctUntilChanged()
                 .drop(1) // the first emission is the state the current pass already rendered
                 .debounce(CATALOG_SETTLE_MS)
+                // A Drive sweep stamps a row per copied file, each a second or more apart, so the quiet gap
+                // above never opens and the whole library (3000+ rows, 0.2-1.2 s each) was re-listed after
+                // almost every file. At most one re-list per interval; the last change still lands.
+                .sample(CATALOG_RELOAD_MIN_INTERVAL_MS)
                 .collect { reloadListQuietly() }
         }
     }
@@ -758,7 +999,31 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * The quick-settings Microphone access toggle (BabApps #409), asked through the recorder's shell off the main thread when
+     * Home is shown; the card re-derives only when the answer changed. Cached for [MIC_TOGGLE_MAX_AGE_MS] so a resume
+     * storm does not spawn a shell read each time.
+     */
+    private fun refreshMicToggle() {
+        viewModelScope.launch {
+            val changed = withContext(Dispatchers.IO) {
+                val before = MicPrivacy.isBlocked()
+                runCatching { MicPrivacy.refreshIfStale(appContext, "Home shown", MIC_TOGGLE_MAX_AGE_MS) }
+                    .onFailure { AppLogger.w(TAG, SafeLine.of(UiLines.HOME_MIC_TOGGLE_READ_FAILED, Arg.failure(it)).render()) }
+                before != MicPrivacy.isBlocked()
+            }
+            if (changed) { recomputeStatus() }
+        }
+    }
+
+    /** Told by the screen when the app comes to the front or leaves it; see [QuietReloadGate]. */
+    fun setUiVisible(visible: Boolean) = quietReloadGate.setUiVisible(visible)
+
     private fun reloadListQuietly() {
+        if (!quietReloadGate.mayReloadQuietly()) {
+            if (quietReloadGate.shouldLogSkip()) AppLogger.d(TAG, SafeLine.of(UiLines.HOME_QUIET_RELOAD_SKIPPED).render())
+            return
+        }
         if (listJob?.isActive == true) {
             listReloadPending = true
             return
@@ -772,7 +1037,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             watchCatalog()
         }
         val updatedTo = preferences.getUpdateSuccessBannerVersion()
-        val status = computeStatus()
+        // Shizuku mode needs Shizuku's binder, never asked on main: the last EXACT status stays (STARTING until there is one) and the list pass
+        // below waits for an exact recompute; no READY is painted or swept on a guess (BabApps #505 r3).
+        val status = if (preferences.getPrivilegedMode().needsShizuku) _uiState.value.status.takeIf { statusEvidence } ?: HomeStatus.STARTING else computeStatus()
+        refreshMicToggle()
+        val riskCard = com.baba.callvault.system.health.HomeRisk.refresh(appContext)
         _uiState.update {
             it.copy(
                 status = status,
@@ -784,9 +1053,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 // Shown only after an update, and only once for a given version.
                 showWhatsNew = pendingWhatsNew(updatedTo),
                 // Advisory when the USB default is a data mode (cheap cached read; never blocks/forces ADB).
-                usbScreenLockRisk = UsbDefaultConfig.isScreenLockRisk(appContext)
+                usbScreenLockRisk = UsbDefaultConfig.isScreenLockRisk(appContext),
+                riskReasons = riskCard.reasons,
+                riskUnchecked = riskCard.unchecked,
             )
         }
+        // On main the status above came from the last worker reading (Shizuku's is never asked here); the exact one follows from a worker.
+        if (preferences.getPrivilegedMode().needsShizuku) viewModelScope.launch { recomputeStatus() }
+        evaluateKeepPairedAsk()
+        reloadOptionalCards()
+        reloadStoppedByUserCard()
         // An install-over can drop WRITE_SECURE_SETTINGS while the daemon stays warm (recording still
         // works). Whenever the grant is missing, silently try to restore it over any transport that's
         // already up (WD still on / loopback armed) — no user action, no adbd churn — so a later daemon
@@ -794,7 +1070,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         if (SetupPrerequisites.shouldHealGrant(AdbShell.hasWriteSecureSettings(appContext), preferences.getPrivilegedMode())) {
             viewModelScope.launch {
                 val healed = withContext(Dispatchers.IO) { AdbShell.tryHealWriteSecureSettings(appContext) }
-                if (healed) _uiState.update { it.copy(status = computeStatus()) }
+                if (healed) { recomputeStatus() }
             }
         }
         // Coalesce rather than skip. refresh() is also how a delete gets the row off the screen, so
@@ -807,32 +1083,28 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         startListPass(status)
     }
 
-    private val _isPullRefreshing = MutableStateFlow(false)
-    private var driveCheckJob: kotlinx.coroutines.Deferred<*>? = null
-
-    /** True while a pull-to-refresh is running, for the indicator at the top of the page. */
-    val isPullRefreshing: StateFlow<Boolean> = _isPullRefreshing.asStateFlow()
-
     /**
      * Pull-to-refresh: everything [refresh] does, plus looking at the folders themselves.
      *
      * The list reads the catalog, so files added or deleted outside CallVault never showed (see
-     * [DeviceFolderRescan]); the Drive check that normally runs every few hours runs now. Bounded, because the
-     * Drive part goes over the network and the indicator must not spin for good on a slow connection.
+     * [DeviceFolderRescan]). The Drive presence pass that a list load enqueues every few hours is enqueued now, as its own worker
+     * (G16 §3.1): nothing here waits for it, and the catalog watch puts its result on screen.
      */
     fun pullToRefresh() {
         if (_isPullRefreshing.value) return
         _isPullRefreshing.value = true
         viewModelScope.launch {
             try {
-                // Its own job: its file calls block and a timeout cannot interrupt them. If it outlasts the wait it
-                // finishes in the background, and the catalog watch puts its result on screen.
-                // One at a time: a check still running from an earlier pull is waited on, not doubled.
-                val driveCheck = driveCheckJob?.takeIf { it.isActive }
-                    ?: async(Dispatchers.IO) { runCatching { DriveCatalogRepair.forgetDeleted(appContext) } }
-                        .also { driveCheckJob = it }
+                // The Drive presence pass, now, in its own worker (unique, KEEP: a pass already queued is not doubled).
+                withContext(Dispatchers.IO) {
+                    DrivePresenceWorker.enqueueNow(appContext)
+                    // A seed that gave up or waits for its hourly floor is started again: the user asked to look (G16-B r2, M1).
+                    com.baba.callvault.data.recordings.CatalogSeed.onPull(appContext)
+                }
+                // The recording folder too, now even when its answer is bad (review C98): the list pass below may be
+                // coalesced into one already running, which would skip this look.
+                lookAtFolderIfStale(SafeLine.of(RescueLines.FOLDER_TRIGGER_PULL))
                 withContext(Dispatchers.IO) { DeviceFolderRescan.run(appContext) }
-                withTimeoutOrNull(PULL_DRIVE_CHECK_MAX_MS) { driveCheck.await() }
                 refresh()
                 listJob?.join()
             } finally {
@@ -841,12 +1113,41 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Home came into view (back to the front, or back from Settings or a section): look at the recording folder if
+     * the stored answer is stale. OnePlus 9 Pro, 2026-11-20: an open Home brought back did not look again. Going back
+     * to Home inside the app resumes nothing, so only a list pass ever looked, and on a resume the look waited behind
+     * any list pass already running; this needs neither.
+     */
+    fun onHomeVisible() = lookAtFolderIfStale()
+
+    private fun lookAtFolderIfStale(trigger: SafeLine = SafeLine.of(RescueLines.FOLDER_TRIGGER_HOME)) {
+        HomeFolderLook.onVisible(appContext, trigger) {
+            viewModelScope.launch { recomputeStatus() }
+        }
+    }
+
     private fun startListPass(status: HomeStatus) {
         listJob = viewModelScope.launch {
-            val health = withContext(Dispatchers.IO) { sweepSetupHealth(status.isReady) }
-            _uiState.update { it.copy(setupHealth = health) }
-            // A recording deleted in Drive itself stays listed until something notices; this does, every few hours.
-            withContext(Dispatchers.IO) { DriveCatalogRepair.forgetDeletedIfDue(appContext) }
+            // Look at the recording folder itself (review C98), without holding the list up (review 2026-11-20): the
+            // status above came from the stored answer; a stale one is measured on the check's own thread and the
+            // status is re-read when it is done.
+            lookAtFolderIfStale()
+            // In Shizuku mode the sweep's isReady comes only from an exact recompute (a guessed READY would not move the window forward).
+            val current = if (preferences.getPrivilegedMode().needsShizuku) recomputeStatus() else status
+            val (waiting, waitingBytes) = withContext(Dispatchers.IO) {
+                // Call-watch recordings held until they can be judged (review H6) are counted too, so none waits unseen.
+                (WaitingRecordings.count(appContext) + com.baba.callvault.services.recording.callwatch.CallWatchAdoption.heldCount(appContext)) to
+                    WaitingRecordings.totalBytes(appContext)
+            }
+            _uiState.update { it.copy(waitingCalls = waiting, waitingBytes = waitingBytes) }
+            val health = withContext(Dispatchers.IO) { sweepSetupHealth(current.isReady) }
+            // The calls the sweep could not check (G12-A2): a soft line, never a failure card.
+            val unchecked = withContext(Dispatchers.IO) { com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.data.health.UncheckedCalls.of(appContext).count(System.currentTimeMillis()) }.getOrDefault(0) }
+            _uiState.update { it.copy(setupHealth = health, uncheckedCalls = unchecked) }
+            // A recording deleted in Drive itself stays listed until something notices: the presence pass does, as its own worker
+            // enqueued here every few hours, never run on this path (G16 §3.1).
+            withContext(Dispatchers.IO) { DrivePresenceWorker.enqueueIfDue(appContext) }
             val listed = withContext(Dispatchers.IO) { RecordingsRepository.listRecordings(appContext) }
             // Split once, here, from the name alone. The name is the only place the kind lives, so a
             // catalog re-seed cannot lose it and no row anywhere has to carry a flag that could be
@@ -854,19 +1155,20 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // of the dozen places that read the list.
             val (recordings, transcribeOnly) =
                 listed.partition { !ImportedRecording.isTranscribeOnly(it.displayName) }
+            val remembered = rememberedAppFilter.await()
             _uiState.update { state ->
-                // Drop a date selection that no longer exists in the reloaded set so the user can
-                // never get stuck on an empty, un-clearable filter. The contact query is typed text
-                // and clears with its own × button, so it stays.
-                val days = recordings.map { RecordingsRepository.dayKey(it) }.toSet()
+                // A date or an app that no longer exists is cleared by the listing's own check, off the main thread
+                // ([observeListingFilters]), so the user is never stuck on an empty, un-clearable filter. The contact query is
+                // typed text and clears with its own x button, so it stays.
                 state.copy(
                     recordings = recordings,
                     transcribeOnly = transcribeOnly,
                     isLoading = false,
                     hasLoaded = true,
-                    dateFilter = state.dateFilter?.takeIf { it in days }
+                    appFilter = if (rememberedAppFilterApplied) state.appFilter else state.appFilter ?: remembered,
                 )
             }
+            rememberedAppFilterApplied = true
             if (_uiState.value.callsView) loadCalls()
             precomputeWaveforms(recordings)
             // What each recording is called, for the library pages to title a row before this list
@@ -875,7 +1177,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // Exactly one catch-up pass, whatever number of refreshes arrived while this one ran.
             if (listReloadPending) {
                 listReloadPending = false
-                startListPass(computeStatus())
+                // Hidden meanwhile: the resume refresh does this pass for a user who can see it.
+                if (quietReloadGate.mayReloadQuietly()) startListPass(statusOffMain())
             }
         }
     }
@@ -898,9 +1201,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         // minutes to draw (issue #63). The queue runs one at a time, waits out calls and
         // transcriptions, and skips anything already drawn, so queueing again on every resume is
         // cheap. Long calls are no longer skipped: the queue is what makes drawing them affordable.
-        recordings
-            .take(WAVEFORM_PRECOMPUTE_LIMIT)
-            .forEach { WaveformDrawWorker.enqueue(appContext, it.displayName, it.uri) }
+        // Only the ones with no cached shape (R40): every pass used to append all of them, so a phone
+        // whose draws were waiting grew its queue by that many jobs on every Home visit.
+        val newest = recordings.take(WAVEFORM_PRECOMPUTE_LIMIT)
+        viewModelScope.launch(Dispatchers.IO) {
+            newest
+                .filterNot { RecordingExtrasRepository.hasWaveform(appContext, it.displayName) }
+                .forEach { WaveformDrawWorker.enqueue(appContext, it.displayName, it.uri) }
+        }
     }
 
     /**
@@ -922,12 +1230,34 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(updatePopupTag = null) }
     }
 
-    fun installAvailableUpdate() {
+    /**
+     * The Update tap (W3-G17 3.2): starts the job on the right network, or opens the mobile-data question. Never starts while a
+     * job is unfinished (its banner shows the wait and "Use mobile data" instead).
+     */
+    fun requestUpdateInstall() {
         if (_uiState.value.isUpdateInstalling) return
-        // Arm the one-shot consent flag so the worker runs for THIS tap only; an interrupted re-run
-        // won't silently reinstall (it no-ops and the banner reappears for a fresh tap).
-        preferences.setUpdateInstallArmed(true)
-        UpdateScheduler.enqueueInstallNow(appContext)
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) { UpdateTap.request(appContext) }
+            if (outcome is UpdateTap.Outcome.NeedsAnswer) _uiState.update { it.copy(updateAsk = outcome.ask) }
+        }
+    }
+
+    /** The answer to the mobile-data question; [network] null closes it without starting anything. */
+    fun answerUpdateAsk(network: UpdateDownloadNetwork?) {
+        val ask = _uiState.value.updateAsk ?: return
+        _uiState.update { it.copy(updateAsk = null) }
+        viewModelScope.launch { withContext(Dispatchers.IO) { UpdateTap.answer(appContext, ask, network) } }
+    }
+
+    /** "Use mobile data" on the waiting banner. */
+    fun useMobileDataForUpdate() {
+        viewModelScope.launch { withContext(Dispatchers.IO) { UpdateTap.useMobileData(appContext) } }
+    }
+
+    /** Whether the whole APK of the advertised release is already cached, read off the main thread. */
+    private suspend fun readUpdateDownloaded(): Boolean = withContext(Dispatchers.IO) {
+        val tag = preferences.getAvailableUpdateTag() ?: return@withContext false
+        UpdateManager.bytesStillToFetch(appContext, tag, preferences.getAvailableUpdateSize()) == 0L
     }
 
     /** Mirrors the install job's RUNNING/ENQUEUED state into [HomeUiState.isUpdateInstalling]. */
@@ -938,10 +1268,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 .collect { infos ->
                     val running = infos.firstOrNull { info -> !info.state.isFinished }
                     val percent = running?.progress?.getInt(UpdateInstallWorker.KEY_PROGRESS, -1) ?: -1
+                    val downloaded = readUpdateDownloaded()
                     _uiState.update {
                         it.copy(
-                            isUpdateInstalling = running != null,
+                            isUpdateInstalling = UpdateInstallWorker.isBannerBusy(infos.map { it.state }),
                             updateProgressPercent = percent,
+                            updateWait = UpdateBannerState.wait(infos),
+                            updateDownloaded = downloaded,
                             availableUpdateTag = preferences.getAvailableUpdateTag(),
                             updatePopupTag = updatePopupTag()
                         )
@@ -1003,7 +1336,42 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Sets what the search line holds; empty for "all contacts". */
     fun setContactQuery(query: String) {
-        _uiState.update { it.copy(contactQuery = query) }
+        _uiState.update { it.copy(contactQuery = query, contentHits = if (query.isBlank()) emptyMap() else it.contentHits) }
+        contentSearchJob?.cancel()
+        if (query.isBlank()) return
+        // The summary and transcript indexes, one pause after the last keystroke rather than one
+        // query per key. Name and tag matches show at once; these join when the indexes answer.
+        contentSearchJob = viewModelScope.launch {
+            delay(CONTENT_SEARCH_DEBOUNCE_MS)
+            val hits = withContext(Dispatchers.IO) { TranscriptRepository.searchContent(appContext, query) }
+            _uiState.update { if (it.contactQuery == query) it.copy(contentHits = hits) else it }
+        }
+    }
+
+    /** Turns every chip filter off (source, direction, date, tag, starred, app); the search line is left alone. */
+    fun clearFilters() {
+        _uiState.update {
+            it.copy(
+                sourceFilter = SourceFilter.ALL,
+                directionFilter = DirectionFilter.ALL,
+                dateFilter = null,
+                tagFilter = null,
+                favouritesOnly = false,
+                appFilter = null,
+            )
+        }
+        rememberAppFilter(null)
+    }
+
+    /** Narrows the list to one origin ([com.baba.callvault.data.recordings.CallOrigin.key]) or, with null, to every origin; remembered on this phone. */
+    fun setAppFilter(key: String?) {
+        _uiState.update { it.copy(appFilter = key) }
+        rememberAppFilter(key)
+    }
+
+    /** `apply()` on an IO thread: the user's own choice, never written by a build. */
+    private fun rememberAppFilter(key: String?) {
+        viewModelScope.launch(Dispatchers.IO) { com.baba.callvault.utils.runCatchingSuspend { preferences.setHomeAppFilter(key) } }
     }
 
     /** Selects a specific day key to filter to, or null for "all dates". */
@@ -1045,6 +1413,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * All checks are synchronous, cheap reads (AppPreferences + one Settings.Global int); none
      * launch the daemon or do I/O.
      */
+    /** [computeStatus] on a worker: its checks read Shizuku's binder (BabApps #505), which must never be waited on from the main thread. */
+    private suspend fun statusOffMain(): HomeStatus = withContext(Dispatchers.IO) { computeStatus() }
+
+    /** Recomputes the status off main and publishes it, unless a newer recompute began meanwhile (BabApps #505: concurrent IO results must not land out of order). */
+    private suspend fun recomputeStatus(): HomeStatus {
+        val ticket = statusTicket.incrementAndGet()
+        val status = statusOffMain()
+        statusEvidence = true
+        if (ticket == statusTicket.get()) _uiState.update { it.copy(status = status) }
+        return status
+    }
+
     private fun computeStatus(): HomeStatus {
         // The master switch is the user's explicit intent and outranks everything else: when they have
         // turned recording off, say so plainly (and don't record) rather than showing a setup state they
@@ -1053,6 +1433,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             RecordingState.STOPPED -> return HomeStatus.STOPPED
             RecordingState.ACTIVE -> Unit
         }
+        // A call is being recorded: that is the truth to show, whatever the setup checks below would say.
+        statusForLive(SharedStatusNotice.live, RecorderConnection.isConnected)?.let { return it }
         // Just turned on and still warming up past the grace: say "Starting up…" honestly rather than
         // claiming Ready. A fast warm-up (~1s) never crosses STARTING_GRACE_MS, so this never flashes for
         // the common case; capped at STARTING_MAX_MS so a long-settled daemon that later drops is left to
@@ -1068,85 +1450,70 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         // Built-in mode only — Shizuku users never pair with CallVault. See [PairingLoss].
         val pairingDependent = base == HomeStatus.READY || base == HomeStatus.RECOVERY_STUCK ||
             base == HomeStatus.UPDATE_REGRANT_NEEDED
-        return if (pairingDependent && !AppPreferences(appContext).getPrivilegedMode().needsShizuku &&
-            PairingLoss.isLost(appContext)
-        ) HomeStatus.PAIRING_LOST else base
+        // A recorder that is connected outranks a lost-pairing count: the pairing it came through works (G04-C, #399).
+        return withPairingLoss(
+            base = base,
+            pairingDependent = pairingDependent,
+            recorderConnected = RecorderConnection.isConnected,
+            shizukuMode = AppPreferences(appContext).getPrivilegedMode().needsShizuku,
+            pairingLost = { PairingLoss.isLost(appContext) },
+        )
     }
 
     private fun baseStatus(): HomeStatus = when (SetupPrerequisites.missing(appContext)) {
         Prerequisite.RECORDING_FOLDER -> HomeStatus.NO_FOLDER
+        Prerequisite.FOLDER_UNAVAILABLE -> HomeStatus.FOLDER_UNAVAILABLE
         Prerequisite.ADB_PAIRING -> HomeStatus.NOT_PAIRED
         Prerequisite.DEVELOPER_OPTIONS -> HomeStatus.DEV_OPTIONS_OFF
         Prerequisite.SECURE_SETTINGS_GRANT -> HomeStatus.UPDATE_REGRANT_NEEDED
         // Shizuku has to be started again after every reboot, so this is the one a Shizuku user
         // will actually see — and it is fixable by them, in one tap, once they know.
         Prerequisite.SHIZUKU -> HomeStatus.SHIZUKU_NOT_READY
+        Prerequisite.SHIZUKU_NOT_ANSWERING -> HomeStatus.SHIZUKU_NOT_ANSWERING
         // Everything is configured, so the only remaining question is whether the recorder can actually
         // be brought up. Gated on the recovery streak rather than on the daemon simply being down —
         // an idle daemon is the normal, healthy state and must never turn the card red.
-        null -> if (DaemonKeepAliveService.isRecoveryStuck) HomeStatus.RECOVERY_STUCK else HomeStatus.READY
-    }
-
-    /**
-     * Reconciles the call log against the calls CallVault observed, then derives what the card says.
-     * IO-bound (a content-provider query), so callers must be off the main thread. Best-effort
-     * throughout: anything unreadable yields Unverified rather than an invented failure.
-     *
-     * The newest gap this pass found is persisted via [SetupHealthStore.recordGap] BEFORE deriving,
-     * and derive() reads a fresh copy of the facts afterwards. Deriving straight from the gap this pass
-     * happened to find (and never persisting it) was the bug: the watermark advance a few lines above
-     * moves past that same entry, so the very next resume's sweep no longer finds it, and a warning
-     * that was never written down has nothing to survive on.
-     *
-     * [isReady] is [HomeStatus.isReady] from the status this same [refresh] call just computed. It is
-     * threaded into [SetupHealthStore.observationWindowStart] on EVERY sweep (not only while ready):
-     * a not-ready reading restarts the window forward so a call CallVault genuinely could not have
-     * recorded is never later judged as a failure once the setup is fixed and status returns to READY.
-     * While ready, an already-established window start is left alone — that is what keeps a daemon
-     * that dies mid-call, despite the status card reading READY, still caught as a gap.
-     */
-    private fun sweepSetupHealth(isReady: Boolean): SetupHealth = runCatching {
-        val store = SetupHealthStore(appContext)
-        val facts = store.read()
-        val windowStart = store.observationWindowStart(isReady, System.currentTimeMillis())
-        // The master recording switch: a paused/stopped user expects nothing recorded, so no phone
-        // call that happened then is a gap to raise on the card (a tester's 3-state switch).
-        val expectsRecording = preferences.getRecordingState().isRecordingAllowed
-        val result = CallGapDetector.sweep(
-            entries = CallLogReader.entriesSince(appContext, facts.sweepWatermark),
-            observedCallEnds = facts.observedCallEnds,
-            // Both are ANDed with the carrier master switch: the sweep's question is "did the user
-            // expect this call recorded?", and in app-calls-only mode the answer is no for every
-            // phone call, whatever the per-direction switches were left at. Without this, turning
-            // phone recording off would fill the status card with gaps for calls deliberately
-            // ignored. The master On/Off switch is the same situation at a higher level — the user turned
-            // recording off on purpose — so a call that happened then is not a gap to report.
-            // [expectsRecording] carries that: false unless the switch is ACTIVE.
-            autoRecordIncoming = expectsRecording && RecordingPolicy.expectsCarrierRecording(
-                carrierEnabled = preferences.isCarrierRecordingEnabled(),
-                autoRecordForDirection = preferences.isAutoRecordIncomingEnabled(),
-            ),
-            autoRecordOutgoing = expectsRecording && RecordingPolicy.expectsCarrierRecording(
-                carrierEnabled = preferences.isCarrierRecordingEnabled(),
-                autoRecordForDirection = preferences.isAutoRecordOutgoingEnabled(),
-            ),
-            watermark = facts.sweepWatermark,
-            ringCapacity = SetupHealthStore.RING_SIZE,
-            windowStart = windowStart
+        null -> pickConfiguredStatus(
+            recorderDown = { recorderDownHomeStatus(appContext, preferences) },
+            battery = ::batteryExemptionStatus,
+            recoveryStuck = { DaemonKeepAliveService.isRecoveryStuck(shizukuMode = AppPreferences(appContext).getPrivilegedMode().needsShizuku) },
+            handoverTold = { if (com.baba.callvault.server.SideloadHandoverWiring.needsWifiNotice()) HomeStatus.HANDOVER_NEEDS_WIFI else null },
+            micOff = { if (MicPrivacy.isBlocked()) HomeStatus.MIC_OFF else null },
+            // Same reader as 4720 (G08-A1): a proven lost Phone permission while recording is ACTIVE; unknown shows nothing.
+            phoneOff = { if (SetupItemsOff.required(appContext) == true) HomeStatus.PHONE_PERMISSION_OFF else null },
         )
-        if (result.newWatermark != facts.sweepWatermark) store.setSweepWatermark(result.newWatermark)
-        result.gaps.maxByOrNull { it.startedAt }?.let { store.recordGap(it.startedAt, it.label) }
-        SetupHealthDeriver.derive(store.read(), SetupFingerprint.of(preferences))
-    }.getOrElse { e ->
-        AppLogger.w(TAG, "Setup-health sweep failed (${e.message}); claiming nothing")
-        SetupHealth.Unverified
     }
 
     /**
-     * Deletes [item] from disk (and any same-named copy in the other configured folder) off the main
-     * thread, then reloads the recordings list. If [item] is the track currently loaded in the inline
-     * player, playback is stopped first.
+     * N26 / Q53: Error only after Android really refused a call start and the exemption is still off (behaviour
+     * measured); a Warning when nothing keeping the app allowed to start the recorder is running right now.
      */
+    private fun batteryExemptionStatus(): HomeStatus? = runCatching {
+        val exempt = PermissionChecks.hasBatteryExemption(appContext)
+        if (ForegroundStartGuard.shouldWarnAboutBattery(ForegroundStartGuard.refusedAt(appContext), exempt)) {
+            return@runCatching HomeStatus.BATTERY_EXEMPTION_NEEDED
+        }
+        val advised = ForegroundStartGuard.setupNeedsBatteryExemption(
+            keepAliveRunning = DaemonKeepAliveService.isRunning || CallMonitorService.isListening,
+            recordingAllowed = AppPreferences(appContext).getRecordingState().isRecordingAllowed,
+            batteryExempt = exempt,
+            sdkInt = Build.VERSION.SDK_INT,
+        )
+        val processAge = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
+        if (!advised || !ForegroundStartGuard.hasSettled(processAge, ForegroundStartGuard.keepAliveStartRefused)) {
+            return@runCatching null
+        }
+        if (!batteryAskLogged) {
+            batteryAskLogged = true
+            val advice: SafeLine = ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT)
+            UsbDebuggingEvents.record(appContext, advice)
+        }
+        HomeStatus.BATTERY_EXEMPTION_ADVISED
+    }.getOrNull()
+
+    /** Reconciles the call log and derives the card's second line; the work and its notes live in [sweepHomeSetupHealth] (moved out of this file, C182). IO-bound: off the main thread. */
+    private fun sweepSetupHealth(isReady: Boolean): SetupHealth = sweepHomeSetupHealth(appContext, preferences, isReady)
+
     // ---- Merging ------------------------------------------------------------------------------
 
     /**
@@ -1156,7 +1523,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * the parts it consumed, so a row offered here by mistake is audio the user does not get back.
      */
     fun mergeCandidates(primary: RecordingItem): List<RecordingItem> =
-        MergeCandidates.of(primary, _uiState.value.recordings)
+        MergeCandidates.of(
+            primary,
+            _uiState.value.recordings,
+            // The voicemail label in the phone's language, which the file-name formatter writes for voicemail.
+            setOf(appContext.getString(R.string.voicemail_contact_label)),
+        )
 
     /**
      * How many calls each merged recording holds, as one query.
@@ -1188,7 +1560,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         others: List<String>,
         onPartProgress: (Int) -> Unit = {},
         onPhase: (MergePhase) -> Unit = {},
-        onDone: (String?) -> Unit,
+        onDone: (MergeFailure?) -> Unit,
     ) {
         viewModelScope.launch {
             val outcome = withContext(Dispatchers.IO) {
@@ -1204,14 +1576,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             refresh()
-            onDone(
-                when (outcome) {
-                    is MergeService.Outcome.Merged -> null
-                    is MergeService.Outcome.Refused -> outcome.reason
-                    is MergeService.Outcome.Failed -> outcome.reason
-                    is MergeService.Outcome.UnMerged -> null
-                }
-            )
+            onDone(outcome.failureOrNull())
         }
     }
 
@@ -1219,7 +1584,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun unMerge(
         mergedName: String,
         onPartProgress: (Int, Boolean) -> Unit = { _, _ -> },
-        onDone: (String?) -> Unit,
+        onDone: (MergeFailure?) -> Unit,
     ) {
         viewModelScope.launch {
             val outcome = withContext(Dispatchers.IO) {
@@ -1229,107 +1594,142 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             refresh()
-            onDone(
-                when (outcome) {
-                    is MergeService.Outcome.UnMerged -> null
-                    is MergeService.Outcome.Refused -> outcome.reason
-                    is MergeService.Outcome.Failed -> outcome.reason
-                    is MergeService.Outcome.Merged -> null
-                }
-            )
+            onDone(outcome.failureOrNull())
         }
     }
 
-    fun deleteRecording(item: RecordingItem) {
-        // Stop the inline player if ANY of this item's copies (primary, device, or Drive) is loaded,
-        // since delete removes every same-named copy across the configured folders.
-        val active = playback.value.activeUri
-        if (active == item.uri || active == item.localUri || active == item.driveUri) {
-            playbackController.stop()
-        }
-        _uiState.update { it.copy(deletingUris = it.deletingUris + item.uri) }
+    fun dismissDeleteOutcome() {
+        _deleteOutcome.value = null
+    }
+
+    /** Tries the copies that survived again, each with the choice its first tap made (#539 U6: a trash retry moves, a delete deletes). */
+    fun retryDelete() {
+        val left = _deleteOutcome.value?.survivors?.map { it.uri } ?: return
+        _deleteOutcome.value = null
+        _uiState.update { it.copy(deletingUris = it.deletingUris + left) }
+        viewModelScope.launch { retryCopies(left) }
+    }
+
+    private suspend fun retryCopies(uris: List<Uri>) {
+        val (trash, permanent) = trashDeletes.takeRetry(uris, withContext(Dispatchers.IO) { TrashDeleteRouter.unknownRetryChoice(appContext) })
+        if (permanent.isNotEmpty()) finishDelete(RecordingDeleter.deleteCopies(appContext, permanent), permanent.toSet())
+        if (trash.isNotEmpty()) finishDelete(trashDeletes.outcomeOf(TrashDeleteRouter.retry(appContext, trash, DeleteChoice.TRASH), isRetry = true), trash.toSet())
+    }
+
+    /** "Choose folder" in the delete dialog (BabApps #557): re-grants a folder a device copy was kept for; the work is [regrantDeleteFolderWork]. */
+    fun regrantDeleteFolder(picked: Uri) {
+        val kept = _deleteOutcome.value?.survivors.orEmpty()
+        _deleteOutcome.value = null
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { RecordingsRepository.deleteRecording(appContext, item) }
-            refresh()
-            _uiState.update { it.copy(deletingUris = it.deletingUris - item.uri) }
+            val left = regrantDeleteFolderWork(appContext, picked, kept)
+            if (left.isEmpty()) refresh() else {
+                _uiState.update { it.copy(deletingUris = it.deletingUris + left) }
+                retryCopies(left)
+            }
         }
     }
+
+    /** Shows what survived (if anything), reloads the list and clears the rows' spinners. */
+    private suspend fun finishDelete(outcome: RecordingDeleter.DeleteOutcome, uris: Set<Uri>) {
+        // Merged with a dialog still open: a second delete must not hide the first one's surviving copies.
+        _deleteOutcome.update { earlier -> (if (outcome.isComplete) earlier else outcome.mergedWith(earlier)) }
+        refresh()
+        _uiState.update { it.copy(deletingUris = it.deletingUris - uris) }
+    }
+
+    /** The last trash this screen made, for the "Moved to trash · Undo" snackbar (part C shows it). Null: nothing to show. */
+    data class TrashSnack(val names: List<String>, val markedInPlace: Int)
+
+    /** U1/U2 with the dialog's answer (or the setting's, when the dialog did not ask). */
+    fun deleteRecording(item: RecordingItem, choice: DeleteChoice) = deleteRecordings(listOf(item), choice)
+
+    /** U3 with the dialog's answer. One snackbar for the batch. */
+    fun deleteRecordings(items: List<RecordingItem>, choice: DeleteChoice) =
+        startWholeDelete(items) { finishRouted(TrashDeleteRouter.deleteWhole(appContext, items, choice), it) }
+
+    /** The snackbar's Undo: restores [names] (RECORDING entries) now. What could not be restored stays in the trash (logged). */
+    fun undoTrash(names: List<String>) {
+        if (names.isEmpty()) return
+        trashDeletes.clearSnack()
+        val (keys, unmatched) = trashDeletes.undoKeysFor(names)
+        viewModelScope.launch { withContext(Dispatchers.IO) { TrashUndo.restoreAndTell(appContext, keys, unmatched) }; refresh() }
+    }
+
+    private suspend fun finishRouted(routed: TrashDeleteRouter.Routed, uris: Set<Uri>) = finishDelete(trashDeletes.outcomeOf(routed), uris)
+
+    fun dismissTrashSnack() = trashDeletes.clearSnack()
+
+    fun deleteRecording(item: RecordingItem) = deleteRecordings(listOf(item))
 
     /**
-     * Deletes ONLY the single file at [uri] (one physical copy — e.g. just the Device or just the
-     * Drive copy of a BOTH recording) off the main thread, then reloads the list. If that exact
-     * [uri] is the track currently loaded in the inline player, playback is stopped first.
+     * Deletes ONLY the single file at [uri] (one physical copy, e.g. just the Device or just the Drive copy of a BOTH
+     * recording), then reloads the list. If that exact [uri] is the track loaded in the inline player, playback is stopped first.
      */
-    fun deleteUri(uri: Uri) {
-        if (playback.value.activeUri == uri) playbackController.stop()
-        _uiState.update { it.copy(deletingUris = it.deletingUris + uri) }
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { RecordingsRepository.deleteFile(appContext, uri) }
-            refresh()
-            _uiState.update { it.copy(deletingUris = it.deletingUris - uri) }
-        }
-    }
+    fun deleteUri(uri: Uri) = deleteUris(listOf(uri))
 
     /**
-     * Deletes every file in [uris] — a bulk delete from a multi-selection — then reloads the list
-     * once at the end rather than after each file.
-     *
-     * The whole set is marked as deleting up front so every affected row shows its spinner together;
-     * refreshing per file would make the list jump under the user's finger while the rest run.
+     * Deletes every file in [uris] (a bulk delete from a multi-selection) and reloads the list once at the end. The whole
+     * set is marked as deleting up front so every row shows its spinner together.
      */
     fun deleteUris(uris: List<Uri>) {
         if (uris.isEmpty()) return
-        if (playback.value.activeUri in uris) playbackController.stop()
+        if (playback.value.activeUri in uris) PlaybackSession.stop(PlaybackSession.StopReason.USER)
         _uiState.update { it.copy(deletingUris = it.deletingUris + uris) }
+        viewModelScope.launch { finishDelete(RecordingDeleter.deleteCopies(appContext, uris), uris.toSet()) }
+    }
+
+    /**
+     * "This phone only" / "Drive only" on a two-copy recording (G11-A, N2-026): the pinned copy is found first, and only
+     * that file is deleted; when it cannot be found exactly once, nothing is deleted and the user is told.
+     */
+    fun deletePinnedCopy(item: RecordingItem, action: com.baba.callvault.ui.common.DeleteAction.PinnedCopy) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                uris.forEach { RecordingsRepository.deleteFile(appContext, it) }
+            when (val r = com.baba.callvault.data.recordings.PinnedCopyResolver.resolve(appContext, item.displayName, action.kind, action.pin)) {
+                is com.baba.callvault.data.recordings.PinnedCopyResolver.Resolution.Resolved -> deleteUris(listOf(r.uri))
+                com.baba.callvault.data.recordings.PinnedCopyResolver.Resolution.Unknown ->
+                    com.baba.callvault.data.UserWrites.tell(appContext, com.baba.callvault.R.string.delete_copy_not_found)
             }
-            refresh()
-            _uiState.update { it.copy(deletingUris = it.deletingUris - uris.toSet()) }
         }
     }
 
     /**
-     * Deletes a whole multi-selection thoroughly — every copy of each recording, matched by name,
-     * plus sidecars — the way a single-row delete does, but batched. This is the "delete both copies"
-     * bulk path; the per-URI [deleteUris] is kept for a narrowed Device-only / Drive-only bulk delete.
-     *
-     * It is here, rather than reusing [deleteUris], because that path missed a recording whose stored
-     * URI no longer resolves: its file delete quietly failed and the row stayed. The name-based delete
-     * gets it, which is why a single-row delete always could.
+     * Deletes a whole multi-selection thoroughly (every copy of each recording, matched by name, plus sidecars), batched:
+     * the "delete both copies" bulk path. The per-URI [deleteUris] stays for a narrowed Device-only / Drive-only bulk delete.
      */
-    fun deleteRecordings(items: List<RecordingItem>) {
+    fun deleteRecordings(items: List<RecordingItem>) =
+        startWholeDelete(items) { finishDelete(RecordingDeleter.deleteRecordings(appContext, items), it) }
+
+    /** Stops the player on any copy of [items], marks them deleting, runs [act]: not cancellable, journalled first (#258, #539 F1). */
+    private fun startWholeDelete(items: List<RecordingItem>, act: suspend (Set<Uri>) -> Unit) {
         if (items.isEmpty()) return
         val uris = items.map { it.uri }
-        // Stop the inline player if it is on any copy of anything being removed.
         val active = playback.value.activeUri
         if (active != null && items.any { active == it.uri || active == it.localUri || active == it.driveUri }) {
-            playbackController.stop()
+            PlaybackSession.stop(PlaybackSession.StopReason.USER)
         }
         _uiState.update { it.copy(deletingUris = it.deletingUris + uris) }
-        viewModelScope.launch {
-            RecordingsRepository.deleteRecordings(appContext, items)
-            refresh()
-            _uiState.update { it.copy(deletingUris = it.deletingUris - uris.toSet()) }
-        }
+        viewModelScope.launch { act(uris.toSet()) }
     }
 
     /** Starts inline playback of [item]'s primary copy. */
-    fun play(item: RecordingItem) = playbackController.play(appContext, item.uri)
+    fun play(item: RecordingItem) = PlaybackSession.play(appContext, item.displayName, item.uri)
+
+    /** The catalogued name of the recording whose copy is at [uri], or null (the notice then shows no name). */
+    private fun nameOf(uri: Uri): String? =
+        _uiState.value.recordings.firstOrNull { it.uri == uri || it.localUri == uri || it.driveUri == uri }?.displayName
 
     /**
      * Starts inline playback of a specific [uri]. Used by a BOTH item's expanded section so the
      * device and Drive copies are individually playable; playback state is keyed by this Uri so the
      * correct sub-entry highlights as active.
      */
-    fun play(uri: Uri) = playbackController.play(appContext, uri)
+    fun play(uri: Uri) = PlaybackSession.play(appContext, nameOf(uri), uri)
 
     /** Pauses the inline player. */
     fun pausePlayback() = playbackController.pause()
 
     /** Resumes the inline player. */
-    fun resumePlayback() = playbackController.resume()
+    fun resumePlayback() = PlaybackSession.resume(appContext)
 
     /** Seeks the inline player to [positionMs]. */
     fun seekTo(positionMs: Int) = playbackController.seekTo(positionMs)
@@ -1348,14 +1748,35 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 // Then play. Tapping a line asks to *hear* it, not to move a cursor — and a seek
                 // that left a paused player paused read as the tap having done nothing at all.
                 // Harmless while already playing: start() on a started MediaPlayer is a no-op.
-                playbackController.resume()
+                PlaybackSession.resume(appContext)
             }
-            PlaybackJump.LOAD_THEN_SEEK -> playbackController.play(appContext, uri, positionMs)
+            PlaybackJump.LOAD_THEN_SEEK -> PlaybackSession.play(appContext, nameOf(uri), uri, positionMs)
         }
     }
 
+    /**
+     * A tap on the waveform: moves the loaded track, or starts [uri] at [positionMs] when it is not loaded (N2-136). See
+     * [PlaybackControls.seekOrStart].
+     */
+    fun seekOrStart(uri: Uri, positionMs: Int) {
+        when (PlaybackControls.seekOrStart(playback.value, uri)) {
+            PlaybackControls.SeekPlan.SEEK_LOADED -> playbackController.seekTo(positionMs)
+            PlaybackControls.SeekPlan.START_THERE -> PlaybackSession.play(appContext, nameOf(uri), uri, positionMs)
+        }
+    }
+
+    /**
+     * Tells which recordings' pages are showing. A name that was showing and no longer is has been left: its page draw is cancelled
+     * (G11-C §4.1), so opening another recording never waits for a decode nobody is looking at.
+     */
+    fun pageDrawsShowing(names: Set<String>) {
+        val left = pageDrawNames - names
+        pageDrawNames = names
+        left.forEach { WaveformDrawWorker.cancelPage(appContext, it) }
+    }
+
     /** Stops playback and unloads the track. Used when leaving the screen that started it. */
-    fun stopPlayback() = playbackController.stop()
+    fun stopPlayback() = PlaybackSession.stop(PlaybackSession.StopReason.USER)
 
     /** Moves playback by [deltaMs], clamped inside the recording. */
     fun skipPlayback(deltaMs: Int) = playbackController.skip(deltaMs)
@@ -1372,15 +1793,100 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         preferences.unregisterChangeListener(prefsListener)
         healthListener?.let { SetupHealthStore(appContext).unregisterCardListener(it) }
-        playbackController.release()
+        // The player is the process's ([PlaybackSession]); the ViewModel ending is not a reason to stop it (GitHub #96).
         super.onCleared()
     }
 
     companion object {
+        /**
+         * The one mapping from the notification's notice to what the Home card says while the recorder is down
+         * (review C97): every named cause the keep-alive treats as unrecoverable. Null when the notice is not
+         * one of those (ready, starting, or a cause the card already shows another way).
+         */
+        /**
+         * First problem wins; each source is read exactly once. Reading one twice (once to test, once to use)
+         * let a recorder that connected in between turn the second read into null and crash Home.
+         */
+        internal fun pickConfiguredStatus(
+            recorderDown: () -> HomeStatus?,
+            battery: () -> HomeStatus?,
+            recoveryStuck: () -> Boolean,
+            micOff: () -> HomeStatus? = { null },
+            phoneOff: () -> HomeStatus? = { null },
+            handoverTold: () -> HomeStatus? = { null },
+        ): HomeStatus =
+            // The hand-over's own notice names the update as the cause only when Wi-Fi IS the blocker (r2 M4): never on a Wi-Fi phone right after the
+            // update, and never above a named cause (Wireless debugging off by the user, pairing lost, ...), whose own card says what to do.
+            (recorderDown().let { down -> if ((down == HomeStatus.NEEDS_WIFI || down == HomeStatus.NEEDS_WIFI_RESTARTED || down == HomeStatus.NEEDS_WIFI_UNTIL) && handoverTold() != null) HomeStatus.HANDOVER_NEEDS_WIFI else down }) ?: micOff() ?: phoneOff() ?: battery() ?: if (recoveryStuck()) HomeStatus.RECOVERY_STUCK else HomeStatus.READY
+
+        /**
+         * The card for a live recording (UI-1), or null when none is running and the normal checks decide. Only while the
+         * recorder is connected: a recorder that died mid-call must show as down, not as recording.
+         */
+        internal fun statusForLive(live: SharedStatusNotice.Live, recorderConnected: Boolean): HomeStatus? = when {
+            !recorderConnected -> null
+            else -> statusForLiveState(live)
+        }
+
+        private fun statusForLiveState(live: SharedStatusNotice.Live): HomeStatus? = when (live) {
+            SharedStatusNotice.Live.NONE -> null
+            SharedStatusNotice.Live.RECORDING -> HomeStatus.RECORDING
+            SharedStatusNotice.Live.PAUSED -> HomeStatus.RECORDING_PAUSED
+        }
+
+        internal fun statusForNotice(
+            notice: ReadinessNotice,
+            usbDebuggingOn: Boolean = false,
+            autoBlockerInferred: Boolean = false,
+            askingWho: Boolean = false,
+            recorderDownAlerted: Boolean = false, restartWords: com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords = com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords.TODAY,
+        ): HomeStatus? = when (notice) {
+            // #554 R2-M1: all three off-Wi-Fi notices; with offline recording on, never the card that says to turn it on.
+            ReadinessNotice.NEEDS_WIFI_TO_RESTART, ReadinessNotice.NEEDS_WIFI, ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED -> needsWifiStatus(restartWords)
+            ReadinessNotice.AUTO_BLOCKER -> if (autoBlockerInferred) HomeStatus.AUTO_BLOCKER_MAYBE else HomeStatus.AUTO_BLOCKER
+            ReadinessNotice.WD_OFF_BY_USER ->
+                if (askingWho) HomeStatus.WD_OFF_ASKING else if (usbDebuggingOn) HomeStatus.WD_OFF_BY_USER_USB_ON else HomeStatus.WD_OFF_BY_USER
+            // G07-B §3.3: the card says what the notification says.
+            ReadinessNotice.WIFI_UP_ALLOW_PROMPT -> HomeStatus.WIFI_ALLOW_PROMPT
+            ReadinessNotice.NO_DEBUGGING -> HomeStatus.NO_DEBUGGING
+            // G04-E: every armed state where the next call would NOT be recorded names itself, in the notification's words; never Ready.
+            ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI -> HomeStatus.ARMED_NO_WIFI
+            ReadinessNotice.ARMED_CHECKING -> HomeStatus.ARMED_CHECKING
+            ReadinessNotice.ARMED_NEEDS_ALLOW -> HomeStatus.ARMED_NEEDS_ALLOW
+            ReadinessNotice.ARMED_NETWORK_UNREADABLE -> HomeStatus.ARMED_NETWORK_UNREADABLE
+            // The same card SetupPrerequisites already shows for these, so the two can never disagree.
+            ReadinessNotice.SHIZUKU_NOT_RUNNING, ReadinessNotice.SHIZUKU_NO_PERMISSION -> HomeStatus.SHIZUKU_NOT_READY
+            ReadinessNotice.SHIZUKU_NO_BIND -> HomeStatus.SHIZUKU_NO_BIND
+            ReadinessNotice.SHIZUKU_KILLED -> HomeStatus.SHIZUKU_KILLED
+            // The streak decides (recoveryStuck() -> RECOVERY_STUCK).
+            ReadinessNotice.STUCK -> null
+            // Before the R1 alert an idle relaunch must not flash red; after it, never Ready under "Calls are not being recorded".
+            ReadinessNotice.STARTING -> if (recorderDownAlerted) HomeStatus.RECORDER_DOWN else null
+            // computeStatus shows PAIRING_LOST itself; the ready notices only occur while connected.
+            ReadinessNotice.PAIRING_LOST, ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF,
+            // G04-E (#124): the recorder is down on purpose between calls. Armed on a trusted network, the next call IS recorded: ready, no card.
+            ReadinessNotice.ARMED_FOR_CALLS,
+            ReadinessNotice.PHONE_PERMISSION_OFF -> null
+        }
+
+        /**
+         * PAIRING_LOST over [base] only for a pairing-dependent status, in built-in mode, with no recorder connected (G04-C, #399, N2-102):
+         * a connected recorder proves the pairing works. [pairingLost] is read last, so it is never read when an earlier input rules it out.
+         */
+        internal fun withPairingLoss(
+            base: HomeStatus,
+            pairingDependent: Boolean,
+            recorderConnected: Boolean,
+            shizukuMode: Boolean,
+            pairingLost: () -> Boolean,
+        ): HomeStatus =
+            if (pairingDependent && !recorderConnected && !shizukuMode && pairingLost()) HomeStatus.PAIRING_LOST else base
+
         /** How many call-log entries "All calls" reads: plenty for scrolling back weeks, bounded for a big log. */
         private const val CALL_HISTORY_LIMIT = 500
         /** How long the catalog must stop changing before the list is re-read. */
         private const val CATALOG_SETTLE_MS = 400L
+        private const val CATALOG_RELOAD_MIN_INTERVAL_MS = 5_000L
 
         /** After turning recording on, how long the recorder may warm up before the card admits "Starting up…". */
         private const val STARTING_GRACE_MS = 3_000L
@@ -1388,10 +1894,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         private const val STARTING_MAX_MS = 60_000L
         /** How often to re-check the recorder's connection while it warms up. */
         private const val STARTING_POLL_MS = 500L
-        /** The longest a pull-to-refresh waits on the Drive check before showing the list anyway. */
-        private const val PULL_DRIVE_CHECK_MAX_MS = 15_000L
 
         private const val TAG = "CV:HomeViewModel"
+
+        /** A microphone-toggle reading younger than this is reused when Home is shown. */
+        private const val MIC_TOGGLE_MAX_AGE_MS = 20_000L
+
+        /** Typing is bursty: one content search per pause, the figure the other pages use. */
+        private const val CONTENT_SEARCH_DEBOUNCE_MS = 250L
 
         /**
          * How many recordings the background draw pass covers per reload.

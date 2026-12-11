@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-B (rf/g07b) strings, in a group-owned file: what failed in Shizuku mode, said on every recorder-down surface. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_permission_text">Shizuku è in esecuzione, ma CallVault non ha più il suo permesso. Apri Shizuku e consenti CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_bind_text">Shizuku è in esecuzione, ma su questo telefono non avvia il registratore di CallVault. Passa alla modalità integrata nelle impostazioni di CallVault oppure riavvia Shizuku.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_killed_text">Shizuku è in esecuzione, ma questo telefono continua a fermare il registratore di CallVault. Consenti a Shizuku di funzionare in background (impostazioni di batteria e avvio automatico) oppure passa alla modalità integrata nelle impostazioni di CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_wifi_allow">Tocca Consenti</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_no_debugging">Debug disattivato</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_no_bind">Il registratore non si avvia</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_killed">Il registratore continua a fermarsi</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_recorder_down">Non registra</string>
+</resources>

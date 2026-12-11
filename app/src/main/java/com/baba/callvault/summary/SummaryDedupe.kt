@@ -27,20 +27,18 @@ import com.baba.callvault.ui.common.TranscriptTimestamp
 object SummaryDedupe {
 
     /**
-     * How much of an item's wording must be shared before it is the same point.
-     *
-     * High, because the error that matters runs the other way. A summary that repeats itself is
-     * untidy; one missing a decision is wrong, and the user has no way to know it is missing.
-     */
-    private const val SAME_POINT_RATIO = 0.8
-
-    /**
      * Below this many words, only an exact match counts.
      *
      * Short items share words trivially: "Pay now" and "Pay later" are half identical by words and
      * mean opposite things.
      */
     private const val MINIMUM_WORDS_FOR_FUZZY = 4
+
+    /** A typo is forgiven only inside a word at least this long: shorter words one edit apart are other words (hire/fire). */
+    private const val MIN_TYPO_WORD_CHARS = 6
+
+    /** Exactly one edit (insert, delete or substitute one letter): the measured mis-transcription is one letter. */
+    private const val MAX_TYPO_EDITS = 1
 
     /** The summary with repeated points removed, keeping the first wording of each. */
     fun apply(summary: CallSummary): CallSummary {
@@ -78,7 +76,8 @@ object SummaryDedupe {
     }
 
     /**
-     * The comparable words of an item: no timestamp, no punctuation, no case.
+     * The comparable words of an item: no timestamp, no punctuation, as written (case is compared ignoring it, but a
+     * capital is kept so a name can be told from a word).
      *
      * The stamp is stripped because two items differing only by their marker are the same point
      * cited twice, not two points.
@@ -86,19 +85,66 @@ object SummaryDedupe {
     private fun wordsOf(item: String): List<String> {
         val withoutStamp = TranscriptTimestamp.parseLeading(item)?.text ?: item
         return withoutStamp
-            .lowercase()
             .split(Regex("[^\\p{L}\\p{N}]+"))
             .filter { it.isNotBlank() }
     }
 
-    /** Do these two items say the same thing? */
+    /**
+     * Do these two items say the same thing? Conservative on purpose (G10 §6.3, N2-052, review round 1): a summary that
+     * repeats itself is untidy, one that drops a different point is wrong, and nobody can see what was dropped.
+     *
+     * | Difference between the word lists (case ignored) | Same point? |
+     * |---|---|
+     * | identical | yes |
+     * | either has < 4 words and they differ | no |
+     * | the same words but ONE, and that one is a single edit inside a word of >= 6 letters (a one-letter typo) | yes, unless the differing word is a negation, a date or number word, a digit, a pronoun, or capitalised (a name) |
+     * | anything else (another word, an added word, two differences) | no |
+     */
     private fun isSamePoint(a: List<String>, b: List<String>): Boolean {
-        if (a == b) return true
+        if (a.size != b.size) return false
+        val differing = a.indices.filter { !a[it].equals(b[it], ignoreCase = true) }
+        if (differing.isEmpty()) return true
         // Short items are compared strictly — see MINIMUM_WORDS_FOR_FUZZY.
-        if (a.size < MINIMUM_WORDS_FOR_FUZZY || b.size < MINIMUM_WORDS_FOR_FUZZY) return false
+        if (a.size < MINIMUM_WORDS_FOR_FUZZY || differing.size != 1) return false
+        val x = a[differing.single()]
+        val y = b[differing.single()]
+        if (isMeaningful(x) || isMeaningful(y)) return false
+        if (minOf(x.length, y.length) < MIN_TYPO_WORD_CHARS) return false
+        return editDistance(x.lowercase(), y.lowercase()) <= MAX_TYPO_EDITS
+    }
 
-        val shared = a.toSet().intersect(b.toSet()).size
-        // Against the shorter item, so a longer restatement of a point still counts as repeating it.
-        return shared.toDouble() / minOf(a.size, b.size) >= SAME_POINT_RATIO
+    /**
+     * A word whose change changes the claim: a digit, a negation, a date or number word, a pronoun, or a capitalised
+     * Latin word (likely a name: Dan / Ben).
+     */
+    private fun isMeaningful(token: String): Boolean {
+        val lower = token.lowercase()
+        return token.any(Char::isDigit) ||
+            NegationWords.isNegation(lower) ||
+            DateNumberWords.isDateOrNumber(lower) ||
+            DateNumberWords.isPronoun(lower) ||
+            isCapitalisedLatin(token)
+    }
+
+    private fun isCapitalisedLatin(token: String): Boolean {
+        val first = token.first()
+        return first.isUpperCase() && Character.UnicodeScript.of(first.code) == Character.UnicodeScript.LATIN
+    }
+
+    /** Levenshtein distance, two rows. Items are a sentence long, so this is a few hundred steps per pair. */
+    private fun editDistance(x: String, y: String): Int {
+        var previous = IntArray(y.length + 1) { it }
+        var current = IntArray(y.length + 1)
+        for (i in 1..x.length) {
+            current[0] = i
+            for (j in 1..y.length) {
+                val cost = if (x[i - 1] == y[j - 1]) 0 else 1
+                current[j] = minOf(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+            }
+            val swap = previous
+            previous = current
+            current = swap
+        }
+        return previous[y.length]
     }
 }

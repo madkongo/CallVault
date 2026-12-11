@@ -1,16 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Auto-completed translations. Do not hand-edit placeholders (%1$s etc.). -->
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="home_selected_count">
         <item quantity="one">Wybrano: %1$d</item>
+        <item quantity="few">Wybrano: %1$d</item>
+        <item quantity="many">Wybrano: %1$d</item>
         <item quantity="other">Wybrano: %1$d</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="home_bulk_delete_title">
         <item quantity="one">Usunąć nagrania (%1$d)?</item>
+        <item quantity="few">Usunąć nagrania (%1$d)?</item>
+        <item quantity="many">Usunąć nagrania (%1$d)?</item>
         <item quantity="other">Usunąć nagrania (%1$d)?</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="home_bulk_delete_kept_count">
         <item quantity="one">nagrania: %1$d</item>
+        <item quantity="few">nagrania: %1$d</item>
+        <item quantity="many">nagrania: %1$d</item>
         <item quantity="other">nagrania: %1$d</item>
     </plurals>
 
@@ -21,16 +30,25 @@
         <item quantity="many">%1$d aplikacji nie będzie nagrywanych</item>
         <item quantity="other">%1$d aplikacji nie będzie nagrywanych</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="library_bulk_delete_transcripts_title">
         <item quantity="one">Usunąć transkrypcje (%1$d)?</item>
+        <item quantity="few">Usunąć transkrypcje (%1$d)?</item>
+        <item quantity="many">Usunąć transkrypcje (%1$d)?</item>
         <item quantity="other">Usunąć transkrypcje (%1$d)?</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="library_bulk_delete_summaries_title">
         <item quantity="one">Usunąć podsumowania (%1$d)?</item>
+        <item quantity="few">Usunąć podsumowania (%1$d)?</item>
+        <item quantity="many">Usunąć podsumowania (%1$d)?</item>
         <item quantity="other">Usunąć podsumowania (%1$d)?</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="library_bulk_delete_text_only_warning">
         <item quantity="one">Za częścią z nich (%1$d) nie ma nagrania — tam tekst to wszystko, co zostało. Tego nie da się cofnąć.</item>
+        <item quantity="few">Za częścią z nich (%1$d) nie ma nagrania — tam tekst to wszystko, co zostało. Tego nie da się cofnąć.</item>
+        <item quantity="many">Za częścią z nich (%1$d) nie ma nagrania — tam tekst to wszystko, co zostało. Tego nie da się cofnąć.</item>
         <item quantity="other">Za częścią z nich (%1$d) nie ma nagrania — tam tekst to wszystko, co zostało. Tego nie da się cofnąć.</item>
     </plurals>
 
@@ -89,7 +107,8 @@
     <string name="general_pause">Pauza</string>
     <string name="general_recommended">Zalecane</string>
     <string name="general_record">Nagrywaj</string>
-    <string name="general_reset">Reset</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="general_reset">Resetuj</string>
     <string name="general_resume">Wznów</string>
     <string name="general_settings">Ustawienia</string>
     <string name="general_stop">Zatrzymaj</string>
@@ -124,9 +143,12 @@
     <string name="home_delete_scope_option_size">%1$s (%2$s)</string>
     <string name="home_filter_favourites_chip">Oznaczone</string>
     <string name="home_health_failed_cut_off">Twoje ostatnie połączenie zostało przerwane, gdy telefon zamknął CallVault — nagrana do tego momentu część została zapisana.</string>
+    <string name="home_health_failed_cut_off_at">Twoje połączenie (%1$s) zostało przerwane, gdy telefon zamknął CallVault — nagrana do tego momentu część została zapisana.</string>
     <string name="home_health_missed_shizuku">%1$s nie zostało nagrane — Shizuku nie działało</string>
     <string name="home_health_missed_shizuku_unnamed">Połączenie nie zostało nagrane — Shizuku nie działało</string>
     <string name="home_hero_pill_recovery_stuck">Nie nagrywa</string>
+    <string name="home_hero_pill_mic_off">Nie nagrywa</string>
+    <string name="carrier_call_silent_mic_off">Podczas tej rozmowy nie nagrano dźwięku. Dostęp do mikrofonu jest wyłączony w szybkich ustawieniach, więc mikrofon jest wyłączony dla aplikacji, a CallVault nie może nagrać Twojego głosu. Plik został zachowany, gdybyś chciał go sprawdzić.</string>
     <string name="home_hero_pill_shizuku">Shizuku zatrzymane</string>
     <string name="home_hero_pill_starting">Uruchamianie…</string>
     <string name="home_hero_pill_stopped">Zatrzymane</string>
@@ -223,11 +245,16 @@
     <string name="note_saved">Zapisano</string>
     <string name="note_saving">Zapisywanie…</string>
     <string name="notif_cut_off_saved_text">Telefon zamknął CallVault podczas połączenia. To, co nagrano do tego momentu, zapisano jako %1$s.</string>
+    <string name="notif_call_saved_after_restart_title">Połączenie zapisane po ponownym uruchomieniu CallVault</string>
+    <string name="notif_call_saved_after_restart_text">CallVault został zamknięty podczas połączenia, ale nagrywanie trwało dalej i zapisało całe połączenie jako %1$s.</string>
+    <string name="notif_call_saved_after_restart_ran_on_text">CallVault został zamknięty podczas połączenia, ale nagrywanie trwało dalej i zapisało całe połączenie jako %1$s. Nagrywało jeszcze przez %2$d s po zakończeniu połączenia.</string>
     <string name="notif_cut_off_saved_title">Połączenie zostało przerwane</string>
     <string name="notif_health_channel">Problemy wymagające uwagi</string>
-    <string name="notif_health_recorder_text">Połączenia nie będą nagrywane, dopóki telefon raz nie połączy się z siecią Wi-Fi. Wystarczy dowolna sieć i nie jest potrzebny internet — kilka sekund wystarczy, potem działa dalej także poza Wi-Fi.</string>
     <string name="notif_health_recorder_text_shizuku">Połączenia nie będą nagrywane, dopóki Shizuku znów nie działa. Restart je zatrzymuje, więc po ponownym uruchomieniu telefonu trzeba je raz włączyć.</string>
-    <string name="notif_health_recorder_title">CallVault nie może teraz nagrywać</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_title">Rozmowy nie są nagrywane</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_generic_text">CallVault nie zdołał ponownie uruchomić rejestratora. Otwórz aplikację, aby zobaczyć powód i co zrobić.</string>
     <string name="notif_health_shizuku_restart_failed_text">CallVault musiał ponownie uruchomić usługę debugowania Androida, a to zatrzymuje Shizuku. Próba ponownego uruchomienia Shizuku się nie powiodła — otwórz Shizuku i uruchom je samodzielnie.</string>
     <string name="notif_health_shizuku_restart_failed_title">Shizuku zostało zatrzymane</string>
     <string name="notif_health_shizuku_restarted_text">CallVault musiał ponownie uruchomić usługę debugowania Androida, co zatrzymuje Shizuku, więc uruchomił Shizuku ponownie za Ciebie. Nic nie musisz robić.</string>
@@ -235,6 +262,12 @@
     <string name="notif_health_shizuku_stopped_text">CallVault musiał ponownie uruchomić usługę debugowania Androida, a to zatrzymuje Shizuku. Otwórz Shizuku i uruchom je ponownie, jeśli korzystasz z niego w innych aplikacjach.</string>
     <string name="notif_health_shizuku_stopped_title">Shizuku zostało zatrzymane</string>
     <string name="notif_health_sync_text">Kopiowanie na Dysk Google zatrzymało się jakiś czas temu. Nic nie zginęło — nagrania nadal są w tym telefonie — ale nie mają kopii zapasowej. Otwórz CallVault i sprawdź ustawienia pamięci.</string>
+    <string name="notif_drive_backup_title">Kopia zapasowa na Dysku nie działa</string>
+    <string name="notif_drive_backup_text">Kopia zapasowa na Dysku nie działa: %1$s. Twoje nagrania są bezpieczne w tym telefonie. CallVault spróbuje ponownie o następnej zaplanowanej godzinie.</string>
+    <string name="notif_drive_backup_reason_no_answer">Dysk Google nie odpowiada</string>
+    <string name="notif_drive_backup_reason_folder">nie można odczytać folderu na Dysku</string>
+    <string name="notif_drive_backup_reason_error">zatrzymał ją błąd (%1$s)</string>
+    <string name="notif_drive_backup_reason_copies">Dysk Google nie przyjmuje kopii</string>
     <string name="notif_health_sync_title">Nagrania nie trafiają na Dysk</string>
     <string name="notif_info_channel">Powiadomienia CallVault</string>
     <string name="notif_readiness_pairing_lost_text">Android zapomniał parowanie CallVault, więc nie można nagrywać połączeń. Otwórz CallVault i dotknij karty stanu, aby sparować ponownie.</string>
@@ -250,15 +283,17 @@
     <string name="oem_gate_open_dev_options">Otwórz opcje programisty</string>
     <string name="oem_gate_title">Telefon blokuje ten krok</string>
     <string name="offline_recording_warning_continue">Kontynuuj mimo to</string>
-    <string name="offline_recording_warning_message">Spowoduje to otwarcie lokalnego portu debugowania w telefonie, aby połączenia mogły być nagrywane bez Wi-Fi. Jest on chroniony kluczem urządzenia, ale stanowi niewielki kompromis w zakresie bezpieczeństwa. Włącz tę opcję tylko wtedy, gdy musisz nagrywać połączenia bez Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="offline_recording_warning_message">Otwiera to port debugowania w telefonie, aby rozmowy mogły być nagrywane bez Wi-Fi. Port jest otwarty w każdej sieci, do której telefon się dołączy, aż do ponownego uruchomienia. Cokolwiek wpuszcza tylko klucz debugowania telefonu, ale to niewielki kompromis w zakresie bezpieczeństwa. Włączaj tylko wtedy, gdy musisz nagrywać rozmowy bez Wi-Fi.</string>
     <string name="offline_recording_warning_shizuku">Shizuku jest uruchomione. Włączenie tej opcji ponownie uruchomi usługę debugowania Androida, co zatrzyma Shizuku — CallVault uruchomi je zaraz potem i powiadomi Cię, jeśli mu się nie uda.</string>
+    <string name="offline_recording_warning_shizuku_root">Shizuku działa jako root. Włączenie tej opcji ponownie uruchomi usługę debugowania Androida, ale Shizuku z uprawnieniami root działa dalej, więc dla niego nic się nie zmieni.</string>
+    <string name="offline_recording_warning_shizuku_unknown">Shizuku jest uruchomione. Włączenie tej opcji ponownie uruchomi usługę debugowania Androida, co może zatrzymać Shizuku. CallVault sprawdzi to zaraz potem i powiadomi Cię, jeśli Shizuku trzeba będzie uruchomić ponownie.</string>
     <string name="offline_recording_warning_title">Włączyć nagrywanie offline?</string>
     <string name="permission_adb_description">Wymagane do skonfigurowania i uruchomienia rejestratora; działa tylko przez Wi-Fi. Sparuj raz przez powiadomienie, potem łączy się automatycznie.</string>
     <string name="permission_adb_not_connected">Brak połączenia — dotknij, aby skonfigurować</string>
     <string name="permission_adb_setup">Autoryzuj</string>
     <string name="permission_battery_description">Utrzymuje aplikację w stanie aktywności, gdy jest to konieczne, i pozwala ominąć ewentualne ograniczenia dotyczące uruchamiania w tle.</string>
     <string name="permission_battery_label">Optymalizacja Baterii</string>
-    <string name="permission_battery_oem_hint">Wyjątek baterii ustawiony. Teraz na tej stronie informacji o aplikacji dotknij „Bateria”, a następnie wybierz „Zezwól na działanie w tle” (Bez ograniczeń) — wymagane, aby nagrywanie działało w tle na OnePlus/OxygenOS.</string>
     <string name="permission_call_log_description">Jest to wymagane, abyśmy otrzymywali nieocenzurowany numer telefonu w zdarzeniach dotyczących stanu telefonu.</string>
     <string name="permission_call_log_label">Lista połączeń</string>
     <string name="permission_contacts_description">Używane do filtrowania znanych kontaktów pod kątem reguł ignorowania.</string>
@@ -285,7 +320,13 @@
     <string name="permissions_title">Konfiguracja Uprawnień</string>
     <string name="placeholder_contact_name_desc">Nazwa kontaktu, jeśli jest dostępna</string>
     <string name="placeholder_cross_country_desc">Wskazuje, czy połączenie jest międzynarodowe (prawda/fałsz)</string>
+    <string name="settings_file_name_date_help">W dacie 3 cyfry po kropce to milisekundy, dzięki którym dwa nagrania nigdy nie mają tej samej nazwy, a część +/- na końcu to strefa czasowa telefonu.</string>
     <string name="placeholder_date_desc">Aktualna data i godzina</string>
+    <string name="placeholder_day_desc">Dzień, np. 20261112</string>
+    <string name="placeholder_day_dashed_desc">Dzień z myślnikami, np. 2026-11-12</string>
+    <string name="placeholder_time_desc">Godzina, np. 143520</string>
+    <string name="placeholder_time_dashed_desc">Godzina z myślnikami, np. 14-35-20</string>
+    <string name="settings_file_name_error_day_time">Użyj {day} i {time} razem, najpierw dzień, a między nimi _, -, spacja lub T (np. {day}_{time}), albo użyj {date}.</string>
     <string name="placeholder_direction_desc">Kierunek połączenia (przychodzące/wychodzące)</string>
     <string name="placeholder_phone_number_desc">Numer telefonu</string>
     <string name="playback_marked_moments">Oznaczone momenty</string>
@@ -302,19 +343,23 @@
     <string name="playback_tags_manage_explain">Zmiana nazwy zmienia ten tag we wszystkich nagraniach, które go mają. Zmiana na istniejący tag scala oba.</string>
     <string name="playback_tags_manage_title">Tag</string>
     <string name="playback_tags_remove">Usuń tag</string>
+    <string name="playback_tags_suggested">Sugerowane tagi</string>
+    <string name="playback_tags_suggested_dismiss">Odrzuć sugestię</string>
     <string name="playback_tags_rename">Zmień nazwę</string>
     <string name="playback_tags_title">Tagi</string>
     <string name="playback_title">Nagranie</string>
     <string name="playback_unstar">Usuń gwiazdkę</string>
     <string name="recording_error_capture_never_started">Nagrywanie nie ruszyło — wypróbuj inny format dźwięku w Ustawieniach</string>
     <string name="recording_error_daemon_died">Demon nagrywania zatrzymał się — to połączenie NIE jest nagrywane. Sprawdź, czy opcje programistyczne i debugowanie bezprzewodowe są włączone.</string>
+    <string name="recording_error_late_finish_failed">Nie udało się zakończyć nagrywania tej rozmowy. Surowe nagranie zostało zachowane.</string>
+    <string name="recording_error_handoff_ended">Nagrywanie tej rozmowy zatrzymało się wcześniej, a jej dalsza część nie jest nagrywana. Nagrana dotąd część zostaje zachowana.</string>
     <string name="recording_error_drive_copy_failed">Nie udało się skopiować nagrania do twojego folderu w chmurze. Nadal jest zapisane na tym urządzeniu — sprawdź folder w Ustawieniach.</string>
     <string name="recording_error_empty_file">Nagranie jest puste — nie przechwycono dźwięku, ponieważ demon nagrywania nie był uruchomiony. Sprawdź, czy opcje programistyczne i debugowanie bezprzewodowe są włączone.</string>
     <string name="recording_error_empty_file_shizuku">Nagranie jest puste — nie przechwycono dźwięku. Otwórz Shizuku i sprawdź, czy nadal działa; zatrzymuje się przy każdym restarcie telefonu.</string>
     <string name="recording_error_file_creation">Nie udało się utworzyć pliku nagrania. Sprawdź uprawnienia do dostępu do pamięci i/lub wybierz nowy folder na nagrania w ustawieniach aplikacji.</string>
     <string name="recording_error_folder_missing">Wybrany folder wyjściowy nie istnieje, jest nieprawidłowy lub nie mamy uprawnień do zapisu w nim. Wybierz folder w ustawieniach aplikacji.</string>
     <string name="recording_error_server_missing">Brakuje pliku wykonywalnego serwera Scrcpy lub nie powiodła się kontrola bezpieczeństwa SHA256. Nie powinno tak być, prosimy o zgłoszenie tego problemu.</string>
-    <string name="recording_error_start_failed">Nie udało się rozpocząć nagrywania. Wystąpił błąd podczas wywoływania metody wiązania ShellService.</string>
+    <string name="recording_error_start_failed">Ta rozmowa nie jest nagrywana. Rejestrator nie działa, a CallVault nie mógł się z nim połączyć. Otwórz CallVault, aby go uruchomić.</string>
     <string name="recording_error_title">Błąd nagrywania</string>
     <string name="recording_flag_added">Oznaczono moment (%1$d)</string>
     <string name="recording_notification_cross_country_tip">🌐 Międzynarodowe</string>
@@ -358,7 +403,8 @@
     <string name="settings_app_lock_description">Wymagaj blokady ekranu przed pokazaniem nagrań i transkrypcji. Ukrywa je też na zrzutach ekranu i w przełączniku aplikacji.</string>
     <string name="settings_app_lock_title">Wymagaj odblokowania</string>
     <string name="settings_app_lock_unavailable">Ustaw blokadę ekranu w telefonie, aby z tego skorzystać.</string>
-    <string name="settings_audio_bitrate">Audio bit rate</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="settings_audio_bitrate">Przepływność audio</string>
     <string name="settings_audio_bitrate_recommendation">Jeśli napotkasz trudności, wypróbuj AAC – jest to standard szeroko obsługiwany przez producentów sprzętu.</string>
     <string name="settings_audio_codec">Kodek dźwięku</string>
     <string name="settings_audio_source">Źródło dźwięku</string>
@@ -386,8 +432,6 @@
     <string name="settings_debug_log_file">Plik dziennika</string>
     <string name="settings_debug_log_view_hint">Dotknij, aby przeczytać najnowsze wpisy.</string>
     <string name="settings_debug_log_wrap">Zawijaj wiersze</string>
-    <string name="settings_debug_skip_mdns">Pomiń mDNS przy łączeniu (test wyszukiwania portu)</string>
-    <string name="settings_debug_skip_mdns_description">Do testów. Następne połączenie debugowania bezprzewodowego pomija mDNS i ostatni znany port, a port znajduje, przeszukując lokalne porty tego telefonu. Działa tylko, gdy zapisywanie logów jest włączone.</string>
     <string name="settings_debug_logging_enabled">Włącz logowanie</string>
     <string name="settings_debug_logging_enabled_description">Aby zgłosić błąd, włącz tę opcję, uruchom ponownie aplikację i spróbuj odtworzyć problem.</string>
     <string name="settings_drive_folder_desc">Wybierz folder (w aplikacji Google Drive), do którego będą kopiowane nagrania.</string>
@@ -428,6 +472,10 @@
     <string name="settings_group_save_and_sync">Zapis i synchronizacja</string>
     <string name="settings_group_sound_and_names">Dźwięk i nazwy plików</string>
     <string name="settings_group_when_to_transcribe">Kiedy transkrybować</string>
+    <string name="settings_group_transcription_and_summaries">Transkrypcja i podsumowania</string>
+    <string name="summary_language_label">Język podsumowań</string>
+    <string name="summary_language_same_as_call">Jak w rozmowie</string>
+    <string name="summary_language_hint">Podsumowania powstają w języku rozmowy, chyba że wybierzesz tutaj inny.</string>
     <string name="settings_handoff_persist_description">Kontynuuje nagrywanie nawet wtedy, gdy pomocniczy proces w tle zostanie zamknięty w trakcie połączenia (np. po zablokowaniu ekranu).</string>
     <string name="settings_handoff_persist_label">Nagrywaj dalej, gdy proces w tle się zatrzyma</string>
     <string name="settings_hide_recordings_desc">Nie pokazuj nagrań w odtwarzaczach muzyki, galeriach i innych aplikacjach multimedialnych</string>
@@ -477,7 +525,7 @@
     <string name="settings_needs_newer_android">Wymaga Androida %1$s lub nowszego — ten telefon ma Androida %2$s.</string>
     <string name="settings_offline_recording_desc">Skonfiguruj raz przez Wi-Fi i ponownie po restarcie; potem połączenia nagrywają się na danych komórkowych lub bez sieci. Wymaga włączonego debugowania USB.</string>
     <string name="settings_offline_recording_label">Nagrywaj także bez Wi-Fi</string>
-    <string name="settings_offline_recording_reboot_note">Po ponownym uruchomieniu przestaje to działać, dopóki telefon raz nie połączy się z siecią Wi-Fi. Wystarczy dowolna sieć i nie trzeba internetu — kilka sekund wystarczy. CallVault powiadomi, gdy będzie to potrzebne.</string>
+    <string name="settings_offline_recording_reboot_note">Po ponownym uruchomieniu telefonu to działa znowu dopiero wtedy, gdy telefon jest w sieci Wi-Fi, w której Android zezwala na debugowanie bezprzewodowe. Internet nie jest potrzebny. CallVault dodaje do tej listy każdą sieć Wi-Fi, z którą się łączysz, gdy działa, więc Twoje zwykłe sieci są gotowe. CallVault powiadomi Cię, jeśli trzeba coś zrobić.</string>
     <string name="settings_pair_again_hint">Użyj, jeśli Android zapomniał parowanie CallVault. Nagrania i ustawienia pozostaną bez zmian. Włączenie opcji „Nagrywaj także bez Wi-Fi” zapobiega wygaśnięciu parowania.</string>
     <string name="settings_pair_again_label">Sparuj ponownie</string>
     <string name="settings_pair_again_value">Sparuj CallVault z debugowaniem bezprzewodowym</string>
@@ -536,6 +584,8 @@
     <string name="settings_support_value">Postaw mi kawę</string>
     <string name="settings_tap_to_select_folder">Dotknij, aby wybrać folder...</string>
     <string name="settings_theme_mode">Ustawienia motywu</string>
+    <string name="settings_start_page">Aplikacja otwiera się na</string>
+    <string name="settings_start_page_hub">Hub (ekran główny)</string>
     <string name="settings_theme_mode_dark">Ciemny</string>
     <string name="settings_theme_mode_light">Jasny</string>
     <string name="settings_theme_mode_system">Domyślne systemu</string>
@@ -573,19 +623,21 @@
     <string name="settings_voip_ignore_contacts_label">Pomijaj ignorowane kontakty w połączeniach w aplikacjach</string>
     <string name="settings_voip_recording_description">Nagrywa także rozmowy prowadzone w aplikacjach takich jak WhatsApp, Signal i Telegram. Niektóre aplikacje blokują nagrywanie, a dowiesz się o tym dopiero w trakcie rozmowy.</string>
     <string name="settings_voip_recording_label">Nagrywaj połączenia w aplikacjach</string>
-    <string name="settings_wd_auto_approve_description">Gdy telefon łączy się z siecią Wi-Fi, CallVault sam odpowiada na pytanie Androida „Zezwolić na debugowanie bezprzewodowe w tej sieci?”, więc nagrywanie nie czeka na Twoje dotknięcie. Działa, gdy rejestrator jest uruchomiony. Połączyć mogą się tylko urządzenia już sparowane z tym telefonem.</string>
+    <string name="settings_wd_auto_approve_description">Dodaje każdą sieć Wi-Fi, z którą łączy się telefon, do listy sieci Androida, w których debugowanie bezprzewodowe jest dozwolone, dzięki czemu nagrywanie po ponownym uruchomieniu rusza samo. Połączyć mogą się tylko urządzenia już sparowane z tym telefonem. Na niektórych telefonach Android uruchamia wtedy debugowanie bezprzewodowe samodzielnie w tych sieciach, dopóki jest włączone, i traktuje każdą sieć o tej samej nazwie jako dozwoloną. Android zachowuje listę, dopóki nie użyjesz opcji „Cofnij uprawnienia do debugowania USB” w „Opcje programisty”, co także rozparowuje CallVault.</string>
+    <string name="settings_wd_auto_approve_description_shizuku">Gdy telefon łączy się z siecią Wi-Fi, a rejestrator jest uruchomiony, CallVault dodaje ją do zaufanych sieci Androida dla debugowania bezprzewodowego, więc po ponownym uruchomieniu Shizuku może tam wystartować bez pytania Androida „Zezwolić na debugowanie bezprzewodowe w tej sieci?”. Jeśli debugowanie bezprzewodowe było wyłączone, zostaje potem ponownie wyłączone. Połączyć mogą się tylko urządzenia już sparowane z tym telefonem.</string>
     <string name="settings_wd_mode_label">Debugowanie bezprzewodowe</string>
     <string name="settings_wd_mode_when_needed">Tylko gdy potrzebne</string>
     <string name="settings_wd_mode_keep_on">Pozostaw włączone</string>
     <string name="settings_wd_mode_keep_on_always">Pozostaw włączone, nawet jeśli je wyłączę</string>
-    <string name="settings_wd_mode_when_needed_desc">CallVault włącza je do nagrywania i wyłącza ponownie, gdy nie jest potrzebne. Jeśli je wyłączysz, pozostanie wyłączone.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">Włączone, dopóki rejestrator CallVault go potrzebuje, wyłączone, gdy debugowanie USB może go utrzymać.</string>
     <string name="settings_wd_mode_keep_on_desc">CallVault nigdy go nie wyłącza, więc port debugowania pozostaje otwarty w Twojej sieci Wi-Fi. Jeśli je wyłączysz, pozostanie wyłączone.</string>
     <string name="settings_wd_mode_keep_on_always_desc">CallVault nigdy go nie wyłącza i włącza je ponownie, jeśli je wyłączysz, aby połączenia nadal były nagrywane. Port debugowania pozostaje otwarty w Twojej sieci Wi-Fi.</string>
     <string name="settings_wd_never_off_label">Nigdy nie wyłączaj debugowania bezprzewodowego</string>
     <string name="settings_wd_never_off_description">CallVault nie wyłączy debugowania bezprzewodowego, więc port debugowania pozostaje otwarty w Twojej sieci Wi-Fi. CallVault może je jednak włączyć, gdy potrzebuje go rejestrator. Tylko w trybie wbudowanym.</string>
     <string name="settings_wd_left_on_by_setting">Debugowanie bezprzewodowe jest włączone. CallVault zostawia je włączone z powodu tego ustawienia.</string>
     <string name="settings_wd_left_on_by_user">Debugowanie bezprzewodowe jest włączone. Zostało włączone przez Ciebie, więc CallVault zostawia je włączone.</string>
-    <string name="settings_wd_auto_approve_label">Automatycznie zatwierdzaj nowe sieci Wi-Fi</string>
+    <string name="settings_wd_auto_approve_label">Ufaj każdej sieci Wi-Fi, do której się łączysz</string>
     <string name="settings_wd_disable_when_idle">Wyłączaj Debugowanie bezprzewodowe w stanie bezczynności</string>
     <string name="settings_wd_disable_when_idle_description">Wyłączaj Debugowanie bezprzewodowe po połączeniu usługi nagrywania; włączane na krótko tylko w razie potrzeby.</string>
     <string name="settings_wd_enforce_description">Jeśli wyłączysz debugowanie bezprzewodowe, gdy CallVault nie ma innego dostępu, włączy je ponownie, aby połączenia dalej były nagrywane. Gdy ta opcja jest wyłączona, Twój przełącznik pozostaje wyłączony, a powiadomienie informuje, że nagrywanie jest wstrzymane.</string>
@@ -652,13 +704,19 @@
     <string name="summary_requirements_toggle_description">Pokaż, czego wymaga moduł podsumowań, przed pobraniem</string>
     <string name="support_appeal_body">Rozwijam CallVault po godzinach. Aplikacja powstała jako fork ShizuCallRecorder autorstwa kitsumed i od tego czasu bardzo się rozrosła. Za darmo, otwartoźródłowo, bez reklam i śledzenia. Jeśli Ci się przydaje, drobne wsparcie pomaga mi działać dalej. Dzięki! 🙏</string>
     <string name="support_appeal_title">Napiwek dla CallVault ☕</string>
+    <string name="support_crypto_warning">Wysyłaj USDT tylko w sieci TON. Każda inna sieć (TRC20, ERC20…) oznacza utratę pieniędzy.</string>
+    <string name="support_opens_in_browser">Otwiera się w przeglądarce</string>
+    <string name="support_copy_wallet_address">Skopiuj adres portfela</string>
+    <string name="support_crypto_copy">Kopiuj adres</string>
+    <string name="support_crypto_copied">Adres skopiowany</string>
     <string name="support_donate">Wesprzyj</string>
     <string name="support_not_now">Nie teraz</string>
     <string name="tile_recording_on">Nagrywanie włączone</string>
     <string name="tile_recording_stopped">Zatrzymane</string>
     <string name="transcribe_confirm_dont_ask">Nie pytaj ponownie</string>
     <string name="transcribe_long_call_line">To połączenie trwa %1$s. Na tym telefonie transkrypcja trwa około %2$s× tyle co rozmowa — czyli około %3$s.</string>
-    <string name="transcribe_confirm_message">Transkrypcja %1$s zajmuje telefon i zauważalnie zużywa baterię. Możesz przerwać w dowolnej chwili.\n\nTo pytanie można włączyć ponownie w sekcji Transkrypcja w Ustawieniach.</string>
+    <string name="summary_card_blocked_model_action">Pobierz model streszczeń</string>
+    <string name="transcribe_confirm_message">Transkrypcja tej rozmowy zajmuje telefon i zauważalnie zużywa baterię. Możesz przerwać w dowolnej chwili.\n\nTo pytanie można włączyć ponownie w sekcji Transkrypcja w Ustawieniach.</string>
     <string name="transcribe_confirm_title">Zajmie to około %1$s</string>
     <string name="transcribe_confirm_title_first_run">Pierwsze przetwarzanie może chwilę potrwać</string>
     <string name="transcribe_confirm_title_unknown">Przepisać tę rozmowę?</string>
@@ -770,10 +828,13 @@
     <string name="transcription_language_persian">Perski</string>
     <string name="transcription_language_urdu">Urdu</string>
     <string name="transcription_language_bengali">Bengalski</string>
+    <string name="transcription_language_hindi">Hindi</string>
+    <string name="transcription_language_cantonese">Kantoński (粵語)</string>
     <string name="transcription_language_polish">Polski</string>
     <string name="transcription_language_portuguese">Portugalski</string>
     <string name="transcription_language_russian">Rosyjski</string>
     <string name="transcription_language_spanish">Hiszpański</string>
+    <string name="transcription_language_turkish">Turecki</string>
     <string name="transcription_language_ukrainian">Ukraiński</string>
     <string name="transcription_language_vietnamese">Wietnamski</string>
     <string name="transcription_minute_label">Minuta</string>
@@ -825,7 +886,11 @@
     <string name="voip_missed_label">Połączenie w aplikacji</string>
     <string name="voip_missed_no_folder">Połączenie w aplikacji nie zostało nagrane — brakuje folderu nagrań lub nie można w nim zapisywać. Wybierz go ponownie w Ustawieniach.</string>
     <string name="voip_missed_not_ready">Połączenie w aplikacji nie zostało nagrane — CallVault nie był gotowy na czas. Może się to zdarzyć przez chwilę po zakończeniu rozmowy telefonicznej. Następne powinno nagrać się normalnie.</string>
+    <string name="voip_missed_capture_failed">Połączenie w aplikacji nie zostało nagrane — rejestrator nie mógł otworzyć dźwięku rozmowy na tym telefonie. Jeśli to się powtórzy, udostępnij raport debugowania z Ustawień.</string>
     <string name="voip_one_sided_warning">Z tej rozmowy nagrano tylko twoją stronę — druga aplikacja nie pozwala na przechwytywanie dźwięku swoich połączeń.</string>
+    <string name="voip_recorder_died_warning">Rejestrator został zamknięty podczas tej rozmowy w aplikacji, więc nagrywanie zakończyło się wcześniej. Dotychczas nagrana część została zachowana.</string>
+    <string name="voip_mic_yielded_warning">Tej rozmowy w aplikacji nie dało się nagrać bez wyciszenia Ciebie, dlatego nagrywanie zostało zatrzymane. Dotychczas zapisany dźwięk został zachowany.</string>
+    <string name="voip_mic_sharing_ignored_warning">Ten telefon nie pozwolił CallVault udostępnić mikrofonu aplikacji do rozmów, więc nagrywanie zatrzymano, aby rozmówca nadal Cię słyszał. Dotychczas zapisany dźwięk został zachowany.</string>
     <string name="voip_one_sided_warning_vivo">Z tej rozmowy przez aplikację nagrano tylko Twoją stronę. Na vivo otwórz aplikację Dyktafon → Nagrywanie rozmów w aplikacjach i włącz je (wraz z automatycznym startem), aby nagrywać także drugą osobę.</string>
     <string name="voip_one_sided_warning_vivo_overseas">Z tej rozmowy przez aplikację nagrano tylko Twoją stronę. Ten telefon vivo blokuje aplikacjom nagrywanie drugiej osoby w rozmowach przez aplikacje, a jego aplikacja Dyktafon nie ma opcji, by na to zezwolić. Zwykłe rozmowy telefoniczne nadal są nagrywane z obu stron.</string>
     <string name="voip_prompt_text">Dotknij Nagrywaj, aby nagrać to połączenie.</string>
@@ -915,8 +980,375 @@
     <string name="transcribe_again_waiting">Oczekiwanie na ponowną transkrypcję…</string>
     <string name="wifi_call_switch_failed">To wygląda na połączenie przez Wi-Fi, ale nie udało się uruchomić nagrywania obu stron. Jest nagrywane w zwykły sposób, który może pominąć rozmówcę.</string>
     <string name="wifi_call_one_sided">Z tego połączenia przez Wi-Fi nagrano tylko Twoją stronę. Jeśli to się powtarza, w ustawieniach aplikacji Telefon ustaw połączenia przez Wi-Fi tak, by preferowały sieć komórkową.</string>
-    <string name="settings_debug_force_wifi_route">Wymuś ścieżkę nagrywania połączeń Wi-Fi</string>
-    <string name="settings_debug_force_wifi_route_description">Do testów. Każde połączenie telefoniczne w trakcie przełącza się na nagrywanie połączeń z aplikacji, tak jak zrobiłoby to połączenie przez Wi-Fi. Na telefonie bez połączeń przez Wi-Fi zabraknie drugiej strony i powinien pojawić się błąd. Wymaga włączonego nagrywania połączeń z aplikacji. Działa tylko przy włączonym zapisie dziennika.</string>
     <string name="wifi_call_switch_aborted">Nagrywanie tego połączenia przez Wi-Fi zatrzymało się wcześniej: nie udało się bezpiecznie przełączyć nagrywania. Nagrana dotąd część zostaje zachowana.</string>
     <string name="wifi_call_far_unknown">To połączenie przez Wi-Fi zostało nagrane, ale CallVault nie mógł sprawdzić, czy jest na nim druga strona. Odsłuchaj nagranie.</string>
+    <string name="general_show_more">Więcej</string>
+    <string name="general_show_less">Mniej</string>
+    <string name="summary_card_state_expanded">Rozwinięte</string>
+    <string name="summary_card_state_collapsed">Zwinięte</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">Stare nagranie zostaje na telefonie: Drive jeszcze go nie zapisał (%1$d)</item>
+        <item quantity="few">Stare nagrania zostają na telefonie: Drive jeszcze ich nie zapisał (%1$d)</item>
+        <item quantity="many">Stare nagrania zostają na telefonie: Drive jeszcze ich nie zapisał (%1$d)</item>
+        <item quantity="other">Stare nagrania zostają na telefonie: Drive jeszcze ich nie zapisał (%1$d)</item>
+    </plurals>
+    <string name="notif_retention_waiting_for_drive_text">Ustawienia czyszczenia usunęłyby je z tego telefonu, ale Google Drive nie ma jeszcze ich potwierdzonej kopii, więc zostają tutaj. Otwórz CallVault, aby sprawdzić ustawienia Drive.</string>
+    <!-- batch B10 -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="retention_link_confirm_message">Powiązanie okresów ustawia Dysk Google na ten sam okres co to urządzenie. Nagrania na Dysku starsze niż ten okres zostaną trwale usunięte z Dysku, a kopia na Dysku może być jedyną kopią. Tego nie można cofnąć.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="carrier_call_silent">W tej rozmowie nie zarejestrowano dźwięku. Plik został zachowany, gdybyś chciał go sprawdzić. Jeśli to się powtarza przy połączonych rozmowach, podaj nam model telefonu.</string>
+    <string name="carrier_call_silent_other_app">Podczas tej rozmowy nie nagrano dźwięku. Mikrofonu mogła podczas tej rozmowy używać inna aplikacja, np. filtrowanie połączeń, asystent połączeń lub asystent głosowy. Wyłącz je dla rozmów i spróbuj ponownie. Plik został zachowany, gdybyś chciał go sprawdzić.</string>
+    <string name="carrier_call_silent_bluetooth">Podczas tej rozmowy nie nagrano dźwięku. Dźwięk mógł trafić do urządzenia Bluetooth, którego telefony często nie potrafią nagrywać. Spróbuj zamiast tego użyć słuchawki lub głośnika. Plik został zachowany, gdybyś chciał go sprawdzić.</string>
+    <string name="carrier_call_part_silent">Ta rozmowa ucichła i dźwięk nie wrócił: końcówka nie ma dźwięku. Plik został zachowany, gdybyś chciał go sprawdzić.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">Twoja strona tej rozmowy jest cicha przez całą rozmowę. Nagrano tylko drugą osobę.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">Twoja strona jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Jedna z dwóch stron tej rozmowy jest cicha przez całą rozmowę. Nagrano tylko jeden głos.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">Strona drugiej osoby jest cicha przez całą rozmowę. Nagrano tylko Twoją stronę.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">Część tej rozmowy jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach.</string>
+    <!-- batch B4: English fallback, pending translation -->
+    <string name="offline_failed_recording">Trwa właśnie nagrywanie rozmowy. Włączenie tej opcji uruchomi ponownie usługę debugowania Androida i przerwałoby rozmowę. Spróbuj ponownie po zakończeniu rozmowy.</string>
+    <string name="offline_left_open_recording">Trwa nagrywanie rozmowy, więc połączenie bez Wi-Fi pozostaje otwarte do końca rozmowy. Potem CallVault zamknie je samodzielnie. Wszystko inne jest wyłączone.</string>
+    <!-- batch B22: English fallback, pending translation -->
+    <!-- batch B26: English fallback, pending translation -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_notification_recording">Ta rozmowa jest nagrywana</string>
+    <!-- batch B30 (pending translation: English fallback) -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_cut_off_saved_text_public">Otwórz CallVault, aby zobaczyć, co zapisano.</string>
+    <!-- R5 home risk card + notice (pending translation: English fallback) -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_card_title">Gotowe, ale zagrożone</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_pill">Zagrożone</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_battery">Ograniczenia baterii są włączone</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_restricted">Android ustawił CallVault jako „Ograniczona”</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_hibernation">Android może wstrzymać nieużywany CallVault</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_notifications">Powiadomienia są wyłączone</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_battery">Ograniczenia baterii są włączone, więc Android może zatrzymać CallVault w tle.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_restricted">Android ustawił CallVault jako „Ograniczona”, więc nie może działać w tle.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_hibernation">Android może wstrzymać CallVault, jeśli przez jakiś czas go nie otwierasz.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_notifications">Powiadomienia są wyłączone, więc CallVault nie może informować o problemach.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_battery">Zezwól na użycie baterii bez ograniczeń</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_restricted">Otwórz ustawienia aplikacji</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_hibernation">Przestań wstrzymywać CallVault</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_notifications">Włącz powiadomienia</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_one">Jeszcze 1: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_many">Jeszcze %1$d: %2$s i inne</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_show">Pokaż</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_hide">Ukryj</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_title">Rozmowy mogą nie być nagrywane</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_action">Napraw</string>
+    <!-- op9 fixes (pending translation: English fallback) -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_by_user_usb_on_text">Wyłączyłeś debugowanie bezprzewodowe i nic innego nie pozwala CallVault ponownie uruchomić rejestratora. Włącz debugowanie bezprzewodowe z powrotem albo włącz „Nagrywaj także bez Wi-Fi” w ustawieniach CallVault.</string>
+    <!-- emu fixes -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_none_text">Brak miejsca. Nagrywanie rozmów może się zatrzymać. Zwolnij miejsce.</string>
+    <!-- update tap -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_title">Aktualizacja gotowa: v%1$s, dotknij, aby otworzyć i zainstalować</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_text">Rozmowa się skończyła. Dotknij, aby otworzyć CallVault i zainstalować.</string>
+    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
+    <string name="transcription_sim_all">Wszystkie SIM</string>
+    <string name="transcription_sim_info">Po każdej rozmowie transkrybuj wszystkie SIM albo jedną SIM. Resztę można transkrybować z listy. Nagrania nie są usuwane.</string>
+    <string name="transcription_sim_label">Transkrybuj automatycznie</string>
+    <string name="sim_choice_unavailable">Zapisana SIM (nie ma jej w tym telefonie)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">Mikrofon jest używany przez inny proces</string>
+    <string name="risk_line_mic_held">Wskaźnik mikrofonu świeci, bo mikrofon używa inny proces na tym telefonie, a nie CallVault. Zatrzymanie tego procesu go wyłączy.</string>
+    <string name="risk_short_mic_restart">Nie udało się wyłączyć wskaźnika mikrofonu</string>
+    <string name="risk_line_mic_restart">Wskaźnik mikrofonu nadal świeci. Rejestrator CallVault próbował uruchomić się ponownie, aby go wyłączyć, ale się nie udało. Nadal działa, a sprawdzenie zostanie powtórzone.</string>
+    <string name="risk_fix_mic_check">Sprawdź ponownie</string>
+    <string name="notif_mic_held_title">Inny proces używa mikrofonu</string>
+    <string name="notif_mic_held_text">Wskaźnik mikrofonu świeci i nie jest to wina CallVault: mikrofon używa inny proces na tym telefonie. Zatrzymanie go wyłączy wskaźnik.</string>
+    <string name="notif_wd_off_ask_title">Debugowanie bezprzewodowe zostało wyłączone</string>
+    <string name="notif_wd_off_ask_text">Czy to ty? Gdy jest wyłączone, rozmowy mogą nie być nagrywane.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">CallVault nie wie, kto to wyłączył, więc niczego nie zmienił. Jeśli to nie Ty, włącz to ponownie tutaj, w przeciwnym razie rozmowy mogą nie być nagrywane po następnym restarcie.</string>
+    <string name="notif_wd_off_ask_yes">Tak, zostaw wyłączone</string>
+    <string name="notif_wd_off_ask_no">Nie, włącz ponownie</string>
+    <string name="risk_short_mic_own">Przechwytywanie rozmowy nadal działa</string>
+    <string name="risk_line_mic_own">Wskaźnik mikrofonu świeci, bo przechwytywanie rozmowy CallVault nadal działa po rozmowie. Sprawdzenie zostanie powtórzone, albo stuknij Sprawdź ponownie.</string>
+    <string name="home_health_failed_crashed">CallVault zatrzymał się podczas Twojego ostatniego połączenia. Nagrana do tego momentu część (%1$s) została zapisana.</string>
+    <string name="notif_cut_off_crashed_text">CallVault zatrzymał się podczas połączenia. Nagraną do tego momentu część (%1$s) zapisano jako %2$s.</string>
+    <string name="notif_wd_blocked_info_title">Android sam kontroluje teraz debugowanie bezprzewodowe</string>
+    <string name="notif_wd_blocked_info_text">Ta wersja Androida nie pozwala już aplikacjom włączać ani wyłączać debugowania bezprzewodowego. CallVault zostawia je włączone, dopóki go potrzebuje. Jeśli kiedyś zostanie wyłączone, trzeba je włączyć samodzielnie.</string>
+    <string name="notif_wd_needed_title">Włącz debugowanie bezprzewodowe</string>
+    <string name="notif_wd_needed_text">Nagrywanie jest wstrzymane. Ta wersja Androida nie pozwala już CallVault włączać debugowania bezprzewodowego. Dotknij, aby otworzyć ustawienie i je włączyć.</string>
+    <string name="notif_wd_check_title">Sprawdź debugowanie bezprzewodowe</string>
+    <string name="notif_wd_check_text">Nagrywanie jest wstrzymane. Ta wersja Androida nie pozwala już CallVault sprawdzać ani włączać debugowania bezprzewodowego. Dotknij, aby otworzyć ustawienie i upewnić się, że jest włączone.</string>
+    <string name="notif_wd_cycle_title">Wyłącz i ponownie włącz debugowanie bezprzewodowe</string>
+    <string name="notif_wd_cycle_text">Nagrywanie utknęło. Ta wersja Androida nie pozwala już CallVault go uruchomić ponownie. Dotknij, aby otworzyć ustawienie, wyłączyć je i włączyć ponownie.</string>
+    <string name="notif_autoblocker_title">Samsung Auto Blocker jest włączony</string>
+    <string name="notif_autoblocker_maybe_title">Samsung Auto Blocker może blokować CallVault</string>
+    <string name="notif_autoblocker_text">Samsung Auto Blocker jest włączony. Wyłącza debugowanie USB i debugowanie bezprzewodowe, których CallVault potrzebuje do nagrywania rozmów. Wyłącz go w Ustawienia › Bezpieczeństwo i prywatność › Auto Blocker. W nowszych telefonach Samsung włącza się sam po 30 minutach, chyba że wyłączysz też „Włączaj automatycznie”. Jeśli potem debugowanie bezprzewodowe pozostanie wyłączone, włącz je w Opcjach programisty.</string>
+    <string name="notif_autoblocker_maybe_text">CallVault nie może utrzymać włączonego debugowania USB i debugowania bezprzewodowego. Ten telefon Samsung ma Auto Blocker, który może je wyłączać. Sprawdź Ustawienia › Bezpieczeństwo i prywatność › Auto Blocker i wyłącz go. Jeśli „Włączaj automatycznie” jest włączone, wyłącz też to, bo inaczej włączy się sam po 30 minutach. Jeśli potem debugowanie bezprzewodowe pozostanie wyłączone, włącz je w Opcjach programisty.</string>
+    <string name="notif_autoblocker_action">Otwórz Auto Blocker</string>
+    <string name="settings_usb_debugging_call">Bez zmian: trwa rozmowa. Spróbuj ponownie po rozmowie.</string>
+    <string name="settings_usb_debugging_unknown">Nie udało się potwierdzić zmiany. Sprawdź debugowanie USB w opcjach programisty.</string>
+    <string name="unstar_title">Usunąć gwiazdkę z tego nagrania?</string>
+    <string name="unstar_body_unknown">CallVault nie mógł sprawdzić, czy automatyczne czyszczenie usunęłoby to nagranie. Jeśli tak, zostanie usunięte przy następnym codziennym czyszczeniu (około %1$s). Nagrania z gwiazdką nigdy nie są usuwane.</string>
+    <string name="unstar_body_ask">Automatyczne czyszczenie jest włączone. To połączenie osiągnie ustawienia czyszczenia (%1$s) w ciągu najbliższego tygodnia (następne czyszczenie około %2$s), więc po usunięciu gwiazdki może zostać usunięte %3$s. Nagrania z gwiazdką nigdy nie są usuwane.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">dziś o %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">jutro o %1$s</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Wiek tego połączenia: %1$d dzień.</item>
+        <item quantity="few">Wiek tego połączenia: %1$d dni.</item>
+        <item quantity="many">Wiek tego połączenia: %1$d dni.</item>
+        <item quantity="other">Wiek tego połączenia: %1$d dnia.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">przechowywanie na telefonie: %1$d dzień</item>
+        <item quantity="few">przechowywanie na telefonie: %1$d dni</item>
+        <item quantity="many">przechowywanie na telefonie: %1$d dni</item>
+        <item quantity="other">przechowywanie na telefonie: %1$d dnia</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">przechowywanie na Drive: %1$d dzień</item>
+        <item quantity="few">przechowywanie na Drive: %1$d dni</item>
+        <item quantity="many">przechowywanie na Drive: %1$d dni</item>
+        <item quantity="other">przechowywanie na Drive: %1$d dnia</item>
+    </plurals>
+    <string name="unstar_past_cap">blisko limitu rozmiaru lub powyżej niego</string>
+    <string name="unstar_age_today">To połączenie jest z dzisiaj.</string>
+    <string name="unstar_only_copy">To może być jedyna kopia.</string>
+    <string name="unstar_join_two">%1$s i %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s i %3$s</string>
+    <string name="unstar_from_phone">z tego telefonu</string>
+    <string name="unstar_from_drive">z Google Drive</string>
+    <string name="unstar_from_both">z tego telefonu i z Google Drive</string>
+    <string name="unstar_keep">Zostaw gwiazdkę</string>
+    <string name="unstar_confirm">Usuń gwiazdkę</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">Nie nagrano: nagrywanie dla %1$s jest wyłączone</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">Włącz</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">Pozostaw wyłączone</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">Na tym telefonie CallVault nie może ustalić, do której aplikacji należy połączenie, więc połączenia w aplikacjach są nagrywane także dla aplikacji, które wyłączyłeś.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">To połączenie zaczęło się, zanim nagrywanie było gotowe, więc nie można go nagrać. Następne połączenie zostanie nagrane.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">Zapisano połączenie przerwane przy zamknięciu CallVault (naprawione).</string>
+    <string name="recording_error_repair_failed">Nie udało się naprawić połączenia przerwanego przy zamknięciu CallVault. Surowy plik zachowano; zobacz ekran główny.</string>
+    <string name="recording_repaired_unverified">Przerwane połączenie naprawiono tylko na podstawie dźwięku; sprawdź je. Surowy plik zachowano.</string>
+    <string name="recording_repaired_partial">Przerwane połączenie naprawiono, ale części nie dało się odczytać. Surowy plik zachowano.</string>
+    <string name="unrepaired_card_title">Przerwane połączenia do sprawdzenia</string>
+    <string name="unrepaired_row_failed">Nie udało się naprawić %1$s. Surowy plik zachowano.</string>
+    <string name="unrepaired_row_unverified">%1$s naprawiono tylko na podstawie dźwięku. Odsłuchaj je; surowy plik zostaje do tego czasu.</string>
+    <string name="unrepaired_row_partial">%1$s naprawiono, ale części nie dało się odczytać. Surowy plik zachowano.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: surowy plik zapisano w folderze jako „(nie do odtworzenia)”. Prywatna kopia zostaje.</string>
+    <string name="unrepaired_action_save_raw">Mimo to zapisz surowy plik</string>
+    <string name="unrepaired_action_retry">Spróbuj ponownie</string>
+    <string name="unrepaired_action_sounds_right">Brzmi dobrze</string>
+    <string name="unrepaired_save_raw_body">Większość odtwarzaczy go nie otworzy; narzędzia takie jak untrunc mogą. CallVault zachowuje własną kopię.</string>
+    <string name="unrepaired_sounds_right_body">To usuwa prywatny surowy plik. Naprawione nagranie zostaje.</string>
+    <string name="unrepaired_kept_storage">Przechowywane tu niedokończone nagrania zajmują %1$s. Sprawdź je poniżej.</string>
+    <string name="playback_notice_channel">Odtwarzanie nagrań</string>
+    <string name="playback_notice_title_private">Nagranie rozmowy</string>
+    <string name="playback_notice_state_playing">Odtwarzanie</string>
+    <string name="playback_notice_state_paused">Wstrzymano</string>
+    <string name="playback_waits_for_call">Odtwarzanie czeka na koniec rozmowy</string>
+    <string name="settings_call_watch">Nagrywaj połączenia, gdy CallVault jest zamknięty (beta)</string>
+    <string name="settings_call_watch_description">Jeśli telefon zamknie CallVault, rejestrator nadal nagrywa połączenia telefoniczne. Są sprawdzane według Twoich reguł i zapisywane, gdy CallVault zostanie ponownie otwarty.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Kosz</string>
+    <string name="trash_menu_item">Kosz</string>
+    <string name="trash_empty_action">Opróżnij kosz</string>
+    <string name="trash_empty_state">W koszu nic nie ma.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Rozmowy tutaj są usuwane na stałe %1$d dzień po skasowaniu.</item>
+        <item quantity="few">Rozmowy tutaj są usuwane na stałe %1$d dni po skasowaniu.</item>
+        <item quantity="many">Rozmowy tutaj są usuwane na stałe %1$d dni po skasowaniu.</item>
+        <item quantity="other">Rozmowy tutaj są usuwane na stałe %1$d dnia po skasowaniu.</item>
+    </plurals>
+    <string name="trash_header_off">Kosz jest wyłączony, więc nowe usunięcia są trwałe. To, co tu jest, zachowuje przyznany czas.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d element · %2$s na tym telefonie</item>
+        <item quantity="few">%1$d elementy · %2$s na tym telefonie</item>
+        <item quantity="many">%1$d elementów · %2$s na tym telefonie</item>
+        <item quantity="other">%1$d elementu · %2$s na tym telefonie</item>
+    </plurals>
+    <string name="trash_header_drive_note">Kopie na Drive pozostają w Twoim folderze Drive, dopóki nie zostaną usunięte na stałe.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Trwałe usunięcie za %1$d dzień</item>
+        <item quantity="few">Trwałe usunięcie za %1$d dni</item>
+        <item quantity="many">Trwałe usunięcie za %1$d dni</item>
+        <item quantity="other">Trwałe usunięcie za %1$d dnia</item>
+    </plurals>
+    <string name="trash_group_due">Trwałe usunięcie przy następnym czyszczeniu</string>
+    <string name="trash_row_restore">Przywróć</string>
+    <string name="trash_row_delete_forever">Usuń na stałe</string>
+    <string name="trash_row_kind_transcript">Tylko transkrypcja</string>
+    <string name="trash_row_kind_summary">Tylko podsumowanie</string>
+    <string name="trash_row_deleted_on">Usunięto: %1$s</string>
+    <string name="trash_row_waiting_drive">Czekanie na Drive: zachowane, dopóki nie odpowie</string>
+    <string name="trash_row_folder_unreachable">Nie można dotrzeć do starego folderu</string>
+    <string name="trash_row_busy">W trakcie przetwarzania</string>
+    <string name="trash_row_selected">Zaznaczono</string>
+    <string name="trash_empty_confirm_title">Opróżnić kosz?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d element (%2$s na tym telefonie) zostanie usunięty na stałe wraz z transkrypcją, podsumowaniem i notatkami. Tego nie można cofnąć.</item>
+        <item quantity="few">%1$d elementy (%2$s na tym telefonie) zostaną usunięte na stałe wraz z transkrypcjami, podsumowaniami i notatkami. Tego nie można cofnąć.</item>
+        <item quantity="many">%1$d elementów (%2$s na tym telefonie) zostanie usuniętych na stałe wraz z transkrypcjami, podsumowaniami i notatkami. Tego nie można cofnąć.</item>
+        <item quantity="other">%1$d elementu (%2$s na tym telefonie) zostanie usuniętych na stałe wraz z transkrypcjami, podsumowaniami i notatkami. Tego nie można cofnąć.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">Usunąć na stałe %1$d element?</item>
+        <item quantity="few">Usunąć na stałe %1$d elementy?</item>
+        <item quantity="many">Usunąć na stałe %1$d elementów?</item>
+        <item quantity="other">Usunąć na stałe %1$d elementu?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message">
+        <item quantity="one">Zostanie usunięty na stałe wraz z transkrypcją, podsumowaniem i notatkami. Tego nie można cofnąć.</item>
+        <item quantity="few">Zostaną usunięte na stałe wraz z transkrypcjami, podsumowaniami i notatkami. Tego nie można cofnąć.</item>
+        <item quantity="many">Zostaną usunięte na stałe wraz z transkrypcjami, podsumowaniami i notatkami. Tego nie można cofnąć.</item>
+        <item quantity="other">Zostaną usunięte na stałe wraz z transkrypcjami, podsumowaniami i notatkami. Tego nie można cofnąć.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain">
+        <item quantity="one">Zostanie usunięty na stałe. Tego nie można cofnąć.</item>
+        <item quantity="few">Zostaną usunięte na stałe. Tego nie można cofnąć.</item>
+        <item quantity="many">Zostaną usunięte na stałe. Tego nie można cofnąć.</item>
+        <item quantity="other">Zostaną usunięte na stałe. Tego nie można cofnąć.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d element (%2$s na tym telefonie) zostanie usunięty na stałe. Tego nie można cofnąć.</item>
+        <item quantity="few">%1$d elementy (%2$s na tym telefonie) zostaną usunięte na stałe. Tego nie można cofnąć.</item>
+        <item quantity="many">%1$d elementów (%2$s na tym telefonie) zostanie usuniętych na stałe. Tego nie można cofnąć.</item>
+        <item quantity="other">%1$d elementu (%2$s na tym telefonie) zostanie usuniętych na stałe. Tego nie można cofnąć.</item>
+    </plurals>
+    <string name="trash_load_failed">Nie udało się odczytać kosza. Spróbuj ponownie później.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d element przeniesiono do kosza</item>
+        <item quantity="few">%1$d elementy przeniesiono do kosza</item>
+        <item quantity="many">%1$d elementów przeniesiono do kosza</item>
+        <item quantity="other">%1$d elementu przeniesiono do kosza</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">Przywrócono: %1$d</item>
+        <item quantity="few">Przywrócono: %1$d</item>
+        <item quantity="many">Przywrócono: %1$d</item>
+        <item quantity="other">Przywrócono: %1$d</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Przywrócono. Kopia na Drive została usunięta poza CallVault.</string>
+    <string name="trash_restore_name_taken">Nagranie o tej nazwie jest już w Twojej bibliotece. Nic nie zostało przeniesione.</string>
+    <string name="trash_restore_newer_text">Ta rozmowa ma nowszą transkrypcję lub podsumowanie. Nic nie zmieniono; możesz usunąć na stałe ten element z kosza.</string>
+    <string name="trash_restore_folder_unreachable">Nie można dotrzeć do starego folderu nagrań. Nic nie zmieniono.</string>
+    <string name="trash_restore_unknown">Pamięć nie odpowiedziała. Nic nie zmieniono; spróbuj ponownie później.</string>
+    <string name="trash_not_in_trash">Nie ma go już w koszu.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">Usunięto na stałe: %1$d</item>
+        <item quantity="few">Usunięto na stałe: %1$d</item>
+        <item quantity="many">Usunięto na stałe: %1$d</item>
+        <item quantity="other">Usunięto na stałe: %1$d</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Usunięto z CallVault. Plik pozostaje w starym folderze, do którego CallVault nie ma już dostępu.</string>
+    <string name="trash_kept_drive_changed">Kopia na Drive zmieniła się poza CallVault, więc została zachowana i wróciła do Twojej biblioteki.</string>
+    <string name="trash_kept_unknown">Drive nie odpowiedział, więc element zachowano. Zostanie to ponowione później.</string>
+    <string name="trash_kept_folder_unreachable">Nie można dotrzeć do starego folderu, więc element zachowano.</string>
+    <string name="trash_kept_busy">Coś innego właśnie to przetwarza. Spróbuj za chwilę.</string>
+    <string name="trash_kept_failed">Nie udało się usunąć. Nic nie zmieniono; spróbuj ponownie.</string>
+    <string name="trash_action_failed">To nie zadziałało. Nic nie zmieniono.</string>
+    <string name="trash_choice_move">Przenieś do kosza</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">Przechowywane %1$d dzień. Do tego czasu możesz to przywrócić.</item>
+        <item quantity="few">Przechowywane %1$d dni. Do tego czasu możesz to przywrócić.</item>
+        <item quantity="many">Przechowywane %1$d dni. Do tego czasu możesz to przywrócić.</item>
+        <item quantity="other">Przechowywane %1$d dnia. Do tego czasu możesz to przywrócić.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Usuń na stałe</string>
+    <string name="trash_choice_permanent_desc">Znika od razu. Nie można tego przywrócić.</string>
+    <string name="trash_choice_remember">Zapamiętaj mój wybór</string>
+    <string name="trash_choice_footnote">Możesz to zmienić w Ustawieniach, w sekcji „Porządkowanie”.</string>
+    <string name="trash_confirm_title">Przenieść do kosza?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">Kosz przechowuje to przez %1$d dzień. Do tego czasu możesz to przywrócić.</item>
+        <item quantity="few">Kosz przechowuje to przez %1$d dni. Do tego czasu możesz to przywrócić.</item>
+        <item quantity="many">Kosz przechowuje to przez %1$d dni. Do tego czasu możesz to przywrócić.</item>
+        <item quantity="other">Kosz przechowuje to przez %1$d dnia. Do tego czasu możesz to przywrócić.</item>
+    </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">Przechowywane %1$d dzień. Do tego czasu możesz je przywrócić.</item>
+        <item quantity="few">Przechowywane %1$d dni. Do tego czasu możesz je przywrócić.</item>
+        <item quantity="many">Przechowywane %1$d dni. Do tego czasu możesz je przywrócić.</item>
+        <item quantity="other">Przechowywane %1$d dnia. Do tego czasu możesz je przywrócić.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">Kosz przechowuje je przez %1$d dzień. Do tego czasu możesz je przywrócić.</item>
+        <item quantity="few">Kosz przechowuje je przez %1$d dni. Do tego czasu możesz je przywrócić.</item>
+        <item quantity="many">Kosz przechowuje je przez %1$d dni. Do tego czasu możesz je przywrócić.</item>
+        <item quantity="other">Kosz przechowuje je przez %1$d dnia. Do tego czasu możesz je przywrócić.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Jego pliki zostały usunięte. Reszta jest usuwana w tle.</string>
+    <string name="trash_restore_files_gone">Pliki nagrania już nie istnieją, więc nie ma czego przywrócić. Zostaje w koszu.</string>
+    <string name="trash_action_partial">Działanie zatrzymało się w połowie. Niektóre elementy mogą być już gotowe; lista pokazuje, co zostało.</string>
+    <string name="trash_snack_moved_one">Przeniesiono do kosza</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d rozmowę przeniesiono do kosza</item>
+        <item quantity="few">%1$d rozmowy przeniesiono do kosza</item>
+        <item quantity="many">%1$d rozmów przeniesiono do kosza</item>
+        <item quantity="other">%1$d rozmowy przeniesiono do kosza</item>
+    </plurals>
+    <string name="trash_snack_undo">Cofnij</string>
+    <string name="trash_settings_row_label">Kosz</string>
+    <string name="trash_settings_row_empty">Pusty</string>
+    <string name="trash_keep_label">Przechowuj usunięte rozmowy w koszu przez</string>
+    <string name="trash_keep_off">Wyłączone (usunięcia są trwałe)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d dzień</item>
+        <item quantity="few">%1$d dni</item>
+        <item quantity="many">%1$d dni</item>
+        <item quantity="other">%1$d dnia</item>
+    </plurals>
+    <string name="trash_keep_desc">Potem są usuwane na stałe. Przy ustawieniu „Wyłączone” każde usunięcie jest trwałe, jak dotąd. Czyszczenie według wieku i limit miejsca nigdy nie korzystają z kosza.</string>
+    <string name="trash_delete_default_label">Gdy usuwam</string>
+    <string name="trash_delete_default_ask">Pytaj za każdym razem</string>
+    <string name="trash_delete_default_trash">Zawsze przenoś do kosza</string>
+    <string name="trash_delete_default_permanent">Zawsze usuwaj na stałe</string>
+    <string name="trash_delete_default_off_note">Kosz jest wyłączony, więc każde usunięcie jest trwałe.</string>
+    <string name="trash_keep_shorten_title">Skrócić czas w koszu?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d element w koszu jest starszy i zostanie teraz usunięty na stałe wraz z transkrypcją i notatkami.</item>
+        <item quantity="few">%1$d elementy w koszu są starsze i zostaną teraz usunięte na stałe wraz z transkrypcjami i notatkami.</item>
+        <item quantity="many">%1$d elementów w koszu jest starszych i zostanie teraz usuniętych na stałe wraz z transkrypcjami i notatkami.</item>
+        <item quantity="other">%1$d elementu w koszu jest starszych i zostanie teraz usuniętych na stałe wraz z transkrypcjami i notatkami.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">Usuń (%1$d) i zmień</item>
+        <item quantity="few">Usuń (%1$d) i zmień</item>
+        <item quantity="many">Usuń (%1$d) i zmień</item>
+        <item quantity="other">Usuń (%1$d) i zmień</item>
+    </plurals>
+    <string name="trash_freed_space_notification">Zwolniono %1$s po opróżnieniu starego kosza</string>
+    <string name="aftercall_moved_to_trash">Przeniesiono do kosza</string>
+    <string name="aftercall_moved_to_trash_text">Nagranie jest w koszu. Dotknij Cofnij, aby je przywrócić.</string>
+    <string name="trash_undo_failed">Nie udało się go przywrócić. Nadal jest w koszu.</string>
 </resources>

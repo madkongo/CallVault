@@ -8,15 +8,20 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.recordings.db.RecordingDatabase
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,19 +38,22 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class MarkDriveNonCancellableTest {
 
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val name = "20261103_101010.000+0200_in_[C:abcd].ogg"
 
     @After
-    fun tearDown() = runBlocking { RecordingCatalog.removeName(context, name) }
+    fun tearDown() = runBlocking { RecordingCatalog.removeName(context, name, CascadeReason.USER_DELETE) }
 
     @Test
     fun `a job that is being stopped still records the Drive copy`() = runBlocking {
-        RecordingCatalog.recordLocal(context, name, "content://local/1".toUri(), 10L, 0L)
+        RecordingCatalog.recordLocal(context, name, "content://local/1".toUri(), 10L, 0L, origin = RecordingOrigin.RECORDED)
 
         launch {
             cancel() // the worker is stopped just as the copy finished
-            RecordingCatalog.markDrive(context, name, "content://drive/1".toUri(), 10L, deleteLocalAfter = false)
+            RecordingCatalog.markDrive(context, name, "content://drive/1".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         }.join()
 
         val row = RecordingDatabase.get(context).recordingDao().findByName(name)

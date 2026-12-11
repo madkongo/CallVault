@@ -14,6 +14,7 @@
     <string name="notif_pairing_searching_text">ফোনের “পেয়ারিং কোড দিয়ে ডিভাইস পেয়ার করুন” (Pair device with pairing code) ডায়ালগটি খুলুন।</string>
     <string name="notif_pairing_waiting_wd_title">ওয়্যারলেস ডিবাগিংয়ের অপেক্ষায়…</string>
     <string name="notif_pairing_waiting_wd_text">পেয়ারিং শুরু করতে ওয়্যারলেস ডিবাগিং (Wireless debugging) চালু করুন।</string>
+    <string name="notif_pairing_waiting_wd_text_path">ওয়্যারলেস ডিবাগিং খুলুন → পেয়ারিং কোড দিয়ে ডিভাইস পেয়ার করুন</string>
     <string name="notif_pairing_found_title">পেয়ারিং সার্ভিস পাওয়া গেছে</string>
     <string name="notif_pairing_found_text">6 সংখ্যার পেয়ারিং কোডটি দিন।</string>
     <string name="notif_pairing_working_title">পেয়ার হচ্ছে…</string>
@@ -43,8 +44,13 @@
     <string name="notif_readiness_no_debugging_text">USB ডিবাগিং (USB debugging) ও ওয়্যারলেস ডিবাগিং (Wireless debugging) দুটোই বন্ধ। ডেভেলপার অপশন (Developer options)-এ যেকোনো একটি আবার চালু করুন।</string>
     <string name="notif_readiness_needs_wifi_text">USB ডিবাগিং (USB debugging) বন্ধ এবং Wi-Fi নেই। Wi-Fi-তে সংযোগ করুন, বা USB ডিবাগিং চালু করুন।</string>
     <string name="notif_readiness_stuck_text">রেকর্ডার বারবার চালু হতে ব্যর্থ হচ্ছে। কারণ দেখতে CallVault খুলুন।</string>
+    <string name="notif_readiness_mic_off_text">কুইক সেটিংসে মাইক্রোফোন অ্যাক্সেস বন্ধ, তাই অ্যাপগুলোর জন্য মাইক্রোফোন বন্ধ আছে এবং CallVault আপনার কণ্ঠ রেকর্ড করতে পারে না।</string>
+    <string name="home_status_mic_off_title">মাইক্রোফোন অ্যাক্সেস বন্ধ</string>
+    <string name="home_status_mic_off_suggestion">কুইক সেটিংসে মাইক্রোফোন অ্যাক্সেস বন্ধ, তাই অ্যাপগুলোর জন্য মাইক্রোফোন বন্ধ আছে এবং CallVault আপনার কণ্ঠ রেকর্ড করতে পারে না। এটি আবার চালু করুন।</string>
     <string name="notif_readiness_needs_wifi_restart_text">রেকর্ডার থেমে গেছে, আবার চালু হতে Wi-Fi লাগবে। Wi-Fi-তে থাকা অবস্থায় “Wi-Fi ছাড়াও রেকর্ডিং চালু রাখুন” চালু করলে এটি এড়ানো যায়।</string>
     <string name="notif_readiness_wd_off_by_user_text">আপনি ওয়্যারলেস ডিবাগিং (Wireless debugging) বন্ধ করেছেন, আর CallVault-এর রেকর্ডার আবার চালু করার অন্য কোনো উপায় নেই। এটি আবার চালু করুন, বা USB ডিবাগিং (USB debugging) চালু করুন।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">ওয়্যারলেস ডিবাগিং বন্ধ হয়েছে এবং কে করেছে তা CallVault বুঝতে পারেনি, তাই কিছু বদলায়নি। আপনি না করে থাকলে আবার চালু করুন; করে থাকলে বিজ্ঞপ্তিতে উত্তর দিন।</string>
     <string name="notif_readiness_offline_paused_text">Wi-Fi ছাড়া রেকর্ডিং থেমে আছে: এর জন্য USB ডিবাগিং (USB debugging) লাগে। Wi-Fi-তে থাকা কল এখনো রেকর্ড হয়।</string>
     <string name="notif_action_turn_wd_on">ওয়্যারলেস ডিবাগিং চালু করুন</string>
     <string name="notif_action_turn_usb_on">USB ডিবাগিং চালু করুন</string>
@@ -56,7 +62,28 @@
     <string name="transcript_notice_ready_many_text">পড়তে ট্যাপ করুন।</string>
     <string name="transcript_notice_failed_title">ট্রান্সক্রিপশন শেষ হয়নি</string>
     <string name="transcript_notice_failed_text">%1$s। আবার চেষ্টা করতে ট্যাপ করুন।</string>
+    <string name="transcript_notice_failed_nospeech_text">%1$s। ট্রান্সক্রাইব করা যায়নি: ভাষার সেটিং ভুল হতে পারে, অথবা অডিও ফাঁকা।</string>
     <string name="transcript_notice_failed_many_title">যে ট্রান্সক্রিপশন শেষ হয়নি: %1$d</string>
     <string name="transcript_notice_failed_many_text">দেখতে ট্যাপ করুন।</string>
     <string name="transcript_notice_failed_kept_text">%1$s। আগের ট্রান্সক্রিপ্ট রাখা হয়েছে।</string>
+    <string name="home_status_needs_wifi_title">রেকর্ড করতে Wi-Fi লাগবে</string>
+    <string name="home_status_needs_wifi_suggestion">রেকর্ডার থেমে আছে এবং Wi-Fi ছাড়া চালু হতে পারছে না, তাই কল রেকর্ড হচ্ছে না। Wi-Fi-তে সংযোগ করুন, অথবা সেটিংসে “Wi-Fi ছাড়াও রেকর্ডিং চালু রাখুন” চালু করুন।</string>
+    <string name="notif_stopped_by_user_title">আপনি CallVault বন্ধ করেছেন</string>
+    <string name="notif_stopped_by_user_text">বন্ধ থাকা অবস্থায় কল রেকর্ড হয়নি। CallVault এখন আবার চালু আছে এবং নতুন কল রেকর্ড করবে।</string>
+    <string name="home_stopped_by_user_text">আপনি CallVault বন্ধ করেছেন — বন্ধ থাকা অবস্থায় কল রেকর্ড হয়নি।</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">সীমাহীন ব্যাটারি ব্যবহারের অনুমতি দিন</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">এই সেটআপে Android শুধু তখনই CallVault-কে ব্যাকগ্রাউন্ডে কল রেকর্ড শুরু করতে দেয় যখন তার সীমাহীন ব্যাটারি ব্যবহার থাকে। চাপুন, তারপর “অনুমতি দিন” বেছে নিন। কিছু ফোনে সেটিংটির নাম “সীমাহীন” বা “অপ্টিমাইজ করবেন না”।</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">এই কলটি রেকর্ড হয়নি, কারণ Android CallVault-কে ব্যাকগ্রাউন্ডে রেকর্ডার চালু করতে বাধা দিয়েছে। সেটিং খুলতে চাপুন, তারপর “CallVault-কে সীমাহীন ব্যাটারি ব্যবহারের অনুমতি দিন” বেছে নিন।</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">কল রেকর্ড হয়নি</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">সীমাহীন ব্যাটারি ব্যবহারের অনুমতি দিন</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">সীমাহীন ব্যাটারি ব্যবহার ছাড়া কল এলে Android CallVault-কে রেকর্ডার চালু করতে বাধা দিতে পারে। চাপুন, তারপর “অনুমতি দিন” বেছে নিন। কিছু ফোনে সেটিংটির নাম “সীমাহীন” বা “অপ্টিমাইজ করবেন না”।</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">ব্যাটারি সেটিং দরকার</string>
+    <string name="notif_readiness_wifi_allow_text">Wi-Fi সংযুক্ত, কিন্তু রেকর্ডার বন্ধ। এই নেটওয়ার্কে ওয়্যারলেস ডিবাগিং নিয়ে Android জিজ্ঞেস করলে “অনুমতি দিন” চাপুন।</string>
 </resources>

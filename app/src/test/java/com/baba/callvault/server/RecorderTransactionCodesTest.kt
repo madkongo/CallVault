@@ -64,6 +64,58 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 28, IRecorderService.Stub.TRANSACTION_setEncodeStereo)
         // Appended for BabApps item 103 (skip uids that are not calling apps).
         assertEquals(first + 29, IRecorderService.Stub.TRANSACTION_voipCallAppUidSkipping)
+        // Appended for the app-call in/out badge (BabApps item 113).
+        assertEquals(first + 30, IRecorderService.Stub.TRANSACTION_voipCallFacts)
+        assertEquals(first + 31, IRecorderService.Stub.TRANSACTION_notificationListenerAccess)
+        // Appended for review N15 (Shizuku mode approves joined access points).
+        assertEquals(first + 32, IRecorderService.Stub.TRANSACTION_approveWifiNetworkKeepingSwitch)
+        // Appended for review N15 (the recorder watches Wi-Fi joins itself).
+        assertEquals(first + 33, IRecorderService.Stub.TRANSACTION_armWifiJoinWatch)
+        assertEquals(first + 34, IRecorderService.Stub.TRANSACTION_drainWifiJoinEvents)
+        // Appended for clearing a stuck microphone in place (GitHub #92).
+        assertEquals(first + 35, IRecorderService.Stub.TRANSACTION_releaseStrayCaptures)
+        assertEquals(first + 36, IRecorderService.Stub.TRANSACTION_respawnSuccessor)
+        // Appended for BabApps #407 (the shell writes the adb_* settings Android 17 QPR3 closes to apps).
+        assertEquals(first + 37, IRecorderService.Stub.TRANSACTION_setDebuggingSetting)
+        // Appended for BabApps #421 (the shell puts CallVault on the battery allow-list).
+        assertEquals(first + 38, IRecorderService.Stub.TRANSACTION_allowBatteryUse)
+        // #416: the live exact-zero run the app polls to gate the hold probe.
+        assertEquals(first + 39, IRecorderService.Stub.TRANSACTION_liveZeroRunMs)
+        // #432: the any-channel run that gates the Microphone access read.
+        assertEquals(first + 40, IRecorderService.Stub.TRANSACTION_liveAnyChannelZeroRunMs)
+        // #432 round 2: both runs in one transaction.
+        assertEquals(first + 41, IRecorderService.Stub.TRANSACTION_liveZeroRunsMs)
+        // G03-A (BabApps #433, #450): every identity source in one read.
+        assertEquals(first + 42, IRecorderService.Stub.TRANSACTION_voipCallCandidates)
+        // G02-E (BabApps #432): the two journal starts, then the probe that gates them, appended last of all. The probe must stay
+        // after both starts: a recorder that lacks it (older APK, or a G02-E test daemon whose codes were one lower) answers 0.
+        assertEquals(first + 43, IRecorderService.Stub.TRANSACTION_startRecording2)
+        assertEquals(first + 44, IRecorderService.Stub.TRANSACTION_startVoipRecording2)
+        assertEquals(first + 45, IRecorderService.Stub.TRANSACTION_recorderApiLevel)
+        // BabApps #434: the evidence probes around a change of Wireless debugging.
+        assertEquals(first + 46, IRecorderService.Stub.TRANSACTION_wdEvidence)
+        assertEquals(first + 47, IRecorderService.Stub.TRANSACTION_wdWatchSince)
+        // G04-D2: the sideload hand-over to the installed APK (slot first+48, AIDL-SLOTS.md). On this branch the method is a declared slot holder
+        // (the same declaration G04-D2 adds), so that takeOverCapture lands where the coordinator put it.
+        assertEquals(first + 48, IRecorderService.Stub.TRANSACTION_handoverToInstalled)
+        // G02-D2 (BabApps #400): the recorder takeover, first+49 with recorder API level 3 (AIDL-SLOTS.md, 2026-12-03: G04-D2 merges first).
+        assertEquals(first + 49, IRecorderService.Stub.TRANSACTION_takeOverCapture)
+        // G02-D3 (BabApps #393): the call-source switch, first+50 with recorder API level 4 (AIDL-SLOTS.md, 2026-12-03).
+        assertEquals(first + 50, IRecorderService.Stub.TRANSACTION_switchCallSource)
+        // BabApps #522: the app tells the recorder the accessibility settings changed during an app call (first+51, no API level change).
+        assertEquals(first + 51, IRecorderService.Stub.TRANSACTION_reassertA11yUid)
+        // BabApps #554: the trusted-Wi-Fi ops (snapshot, identity, allow, disableProven, guard) share one slot.
+        assertEquals(first + 52, IRecorderService.Stub.TRANSACTION_wifiTrust)
+        // Call watch (design 2026-12-10 §5.9, RECORDER_API_LEVEL 5): nine slots, first+53..first+61, in this order.
+        assertEquals(first + 53, IRecorderService.Stub.TRANSACTION_armCallWatch)
+        assertEquals(first + 54, IRecorderService.Stub.TRANSACTION_disarmCallWatch)
+        assertEquals(first + 55, IRecorderService.Stub.TRANSACTION_startRecording3)
+        assertEquals(first + 56, IRecorderService.Stub.TRANSACTION_stopRecording2)
+        assertEquals(first + 57, IRecorderService.Stub.TRANSACTION_noteCallDecision)
+        assertEquals(first + 58, IRecorderService.Stub.TRANSACTION_callWatchSession)
+        assertEquals(first + 59, IRecorderService.Stub.TRANSACTION_adoptSession)
+        assertEquals(first + 60, IRecorderService.Stub.TRANSACTION_discardWatchSession)
+        assertEquals(first + 61, IRecorderService.Stub.TRANSACTION_listSpares)
     }
 
     @Test

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G10-F (rf/g10f) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_title">مدل گفتار حذف شود (%1$d مگابایت)؟</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_body">رونویسی‌های خودکار تا دانلود دوباره متوقف می‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_confirm">حذف</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_connection">در انتظار اتصال</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_server">خطای سرور، تلاش دوباره</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_lost">اتصال قطع شد، تلاش دوباره</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_pending">در انتظار دانلود</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">رونویسی جدید لغو می‌شود.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_failed_drive_only">فقط در Drive است، پس هنوز نمی‌توان آن را روی این گوشی رونویسی کرد.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_model_drive">رونویسی اجرا نمی‌شود: مدل گفتار روی این گوشی نیست. تماس‌هایی که در این مدت فقط به Drive منتقل شوند به‌طور خودکار رونویسی نمی‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_cloud_drive">رونویسی اجرا نمی‌شود: سرویس ابری تنظیم نشده است. تماس‌هایی که در این مدت فقط به Drive منتقل شوند به‌طور خودکار رونویسی نمی‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_wifi_drive">رونویسی هنوز اجرا نمی‌شود: دانلود مدل گفتار منتظر Wi-Fi است. تماس‌هایی که در این مدت فقط به Drive منتقل شوند به‌طور خودکار رونویسی نمی‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_retry_drive">رونویسی هنوز اجرا نمی‌شود: دانلود مدل گفتار مدام ناموفق است و دوباره امتحان می‌شود. تماس‌هایی که در این مدت فقط به Drive منتقل شوند به‌طور خودکار رونویسی نمی‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">رونویسی دوبارهٔ %1$s ناموفق بود و رونویسی قبلی بازگردانده نشد. می‌توانید آن را از بخش رونویسی‌ها دوباره رونویسی کنید.</string>
+</resources>

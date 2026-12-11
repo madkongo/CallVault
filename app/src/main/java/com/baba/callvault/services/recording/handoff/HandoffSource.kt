@@ -43,7 +43,16 @@ object HandoffSource {
      * The daemon's own reference to the delivered track. Held so the native track cannot be torn down
      * between creation and the app taking its own ref; released by [releaseHeld] at call end.
      */
-    @Volatile private var heldRecord: AudioRecord? = null
+    private val heldRecordRef = java.util.concurrent.atomic.AtomicReference<AudioRecord?>(null)
+    private var heldRecord: AudioRecord?
+        get() = heldRecordRef.get()
+        set(value) { heldRecordRef.set(value) }
+
+    /**
+     * Told the audio session id of every record a delivery opened (G02-D2, design §3.3): the recorder's takeover state keeps them, so
+     * the release proof knows which inputs must be gone. Set once by the recorder; null in the app process.
+     */
+    @Volatile var onSessionOpened: ((Int) -> Unit)? = null
 
     /** Ledger id for [heldRecord], so the open and the release name the same capture. */
     @Volatile private var heldAuditId: Int = 0
@@ -132,6 +141,9 @@ object HandoffSource {
             }
         } else AppLogger.i(T, "deliver: handing the track over STOPPED — the app will start it (Track A)")
         heldRecord = record
+        runCatching { onSessionOpened?.invoke(record.audioSessionId) }
+        generation++
+        heldSinceMs = android.os.SystemClock.elapsedRealtime()
         heldAuditId = CaptureAudit.opened("handoff held record (source=$sourceCliKey, ch=$channelCount, rate=$rate)")
 
         // The native android::AudioRecord* lives in an obfuscation-proof-but-unnamed long field; pick the
@@ -143,7 +155,12 @@ object HandoffSource {
         if (arPtr == null) { AppLogger.w(T, "deliver: no native AudioRecord ptr"); return@runCatching false }
 
         val binder = AudioHandoffNative.nativeExtractBinder(arPtr)
-            ?: run { AppLogger.w(T, "deliver: extractBinder null"); return@runCatching false }
+            ?: run {
+                AppLogger.w(T, "deliver: extractBinder null")
+                // N2-055: said where the app's capture health reads it; the call records direct (the engine's fallback).
+                runCatching { com.baba.callvault.server.CaptureRecoveryLog.current.note("handoff refused", "the capture's binder could not be read or failed the libbinder check; this call records direct") }
+                return@runCatching false
+            }
 
         heldBinder = binder
 
@@ -158,7 +175,7 @@ object HandoffSource {
         }.getOrNull()
         AppLogger.i(T, "deliver: extracted IAudioRecord ping=${runCatching { binder.pingBinder() }.getOrNull()} cblkFd=${cblkPfd?.fd} — delivering to app")
 
-        val ok = try {
+        val reply = try {
             BinderDelivery.deliverHandoffToApp(binder, authority, cblkPfd, frameCount, rate, channelCount)
         } finally {
             // The app received its own copy of the fd with the (synchronous) delivery. Ours is a dup made
@@ -169,17 +186,43 @@ object HandoffSource {
             runCatching { cblkPfd?.close() }
                 .onFailure { AppLogger.w(T, "deliver: could not close the host's copy of the cblk fd: ${it.message}") }
         }
-        AppLogger.i(T, "deliver: BinderDelivery.deliverHandoffToApp ok=$ok")
-        ok
+        AppLogger.i(T, "deliver: BinderDelivery.deliverHandoffToApp reply=$reply")
+        afterReply(reply)
     }.onFailure { AppLogger.e(T, "deliverToApp failed: ${it.message}", it) }.getOrDefault(false)
+
+    /**
+     * Counts every record taken as held, written only under the recorder's capture gate (where a delivery runs). The stray release
+     * compares it between its two checks: a delivery in between is a new call's capture, which must not be released.
+     */
+    @Volatile var generation: Long = 0L
+        private set
+
+    internal fun setHeldRecordForTest(record: AudioRecord?) { heldRecord = record }
+
+    /** True while the daemon holds a handoff record (a call's capture, or one armed ahead of it). */
+    fun isHolding(): Boolean = heldRecord != null
+
+    /** When [heldRecord] was set, for the log. */
+    @Volatile private var heldSinceMs: Long = 0L
+
+    /**
+     * Releases the held record when there is one and says what was released and for how long it had been held; null when
+     * none was held. For the stuck-microphone heal, which runs only with no call and no recording (GitHub #92).
+     */
+    fun releaseHeldDescribed(nowMs: Long = android.os.SystemClock.elapsedRealtime()): String? {
+        if (heldRecord == null) return null
+        val age = if (heldSinceMs > 0) "${(nowMs - heldSinceMs) / 1000} s" else "an unknown time"
+        releaseHeld()
+        return "held handoff record (held for $age)"
+    }
 
     /**
      * Releases the daemon's own reference to the handed-off track. The app owns the capture after a
      * successful handoff, so this only frees the daemon's now-redundant hold. Idempotent.
      */
-    fun releaseHeld() {
-        val rec = heldRecord ?: return
-        heldRecord = null
+    fun releaseHeld(collectNow: Boolean = false) {
+        // An atomic take-once (G02-D2, r3 §1a): a stop and a takeover can reach this together, and only one may release the record.
+        val rec = heldRecordRef.getAndSet(null) ?: return
         val id = heldAuditId
         heldAuditId = 0
 
@@ -198,12 +241,43 @@ object HandoffSource {
         // gc + finalization pass must never delay it), then log whether the proxy really went.
         val weak = heldBinder?.let { java.lang.ref.WeakReference(it) }
         heldBinder = null
-        if (weak != null) {
+        if (weak != null && collectNow) {
+            // A takeover proves the input gone right after this returns (G02-D2 fix): the collection is finished first, on this thread.
+            logHostCollection(collector(weak))
+        } else if (weak != null) {
             Thread {
-                val freed = ProxyCollector.collect(weak)
-                if (freed) AppLogger.i(T, "releaseHeld: host proxy freed")
-                else AppLogger.w(T, "releaseHeld: host proxy still reachable after gc — the input may stay open")
+                val freed = collector(weak)
+                logHostCollection(freed)
             }.apply { isDaemon = true; name = "cv-handoff-host-release" }.start()
+        }
+    }
+
+    /** Test seam: how the host proxy is collected. */
+    @Volatile internal var collector: (java.lang.ref.WeakReference<*>) -> Boolean = { ProxyCollector.collect(it) }
+
+    private fun logHostCollection(freed: Boolean) {
+        if (freed) AppLogger.i(T, "releaseHeld: host proxy freed")
+        else AppLogger.w(T, "releaseHeld: host proxy still reachable after gc — the input may stay open")
+    }
+
+    internal fun setHeldBinderForTest(binder: android.os.IBinder?) { heldBinder = binder }
+
+    /**
+     * Sweep M4: the app REFUSED the capture (it had no pending target, it was a duplicate, a rejected re-arm, an encoder that would
+     * not open). Nobody drains it, so the microphone is let go now instead of staying held until a heal. An unknown reply (none
+     * reached us) keeps today's hold: the app may be draining it. Returns whether the app has the capture.
+     */
+    internal fun afterReply(reply: BinderDelivery.HandoffReply): Boolean = when (reply) {
+        BinderDelivery.HandoffReply.ACCEPTED -> true
+        BinderDelivery.HandoffReply.UNKNOWN -> false
+        BinderDelivery.HandoffReply.REFUSED -> {
+            val released = releaseHeldDescribed()
+            com.baba.callvault.server.CaptureRecoveryLog.current.note(
+                "handoff refused by the app",
+                "the app did not take the capture; ${released ?: "no held record"} released at once so the microphone is not held (M4)",
+            )
+            AppLogger.w(T, "deliver: the app refused the handoff; released ${released ?: "nothing (none held)"}")
+            false
         }
     }
 

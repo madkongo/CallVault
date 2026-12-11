@@ -45,14 +45,14 @@ enum class SettingsGroup(val key: String) {
     /** The removed classic Experimental ▸ Resilience rows, in the order of [ConnectionRows]. */
     CONNECTION("group_connection"),
 
-    /** Where to transcribe (#48), speech model (with its download), the shared language, ask each time. */
-    MODEL_AND_LANGUAGE("group_model_and_language"),
-
-    /** Transcription mode, run time, calls per run, only while charging, ask before transcribing. */
-    WHEN_TO_TRANSCRIBE("group_when_to_transcribe"),
-
-    /** The summary rows, plus the shared language shown read-only (never a second picker). */
-    SUMMARIES("group_summaries"),
+    /**
+     * Transcription and summaries in one card (BabApps item 135), with three sub-headers: the speech model and
+     * language (where to transcribe (#48), the model and its download, the language, ask each time), when to
+     * transcribe (mode, run time, calls per run, only while charging, ask before transcribing), and the
+     * summaries (the summary model and the editable summary language). It replaces the three cards
+     * `group_model_and_language`, `group_when_to_transcribe` and `group_summaries`; no preference key changed.
+     */
+    TRANSCRIPTION_AND_SUMMARIES("group_transcription_and_summaries"),
 
     /** The app itself: language, look, toasts, app lock, screenshots, updates, settings backup. */
     APP("group_app"),
@@ -64,6 +64,13 @@ enum class SettingsGroup(val key: String) {
         fun fromKey(key: String?): SettingsGroup? = entries.firstOrNull { it.key == key }
     }
 }
+
+/**
+ * Opens the Settings panel with one group already open and scrolled to, or null where there is no panel
+ * (previews, tests). Provided by the router; a composition local so the dialogs and cards that need it do
+ * not each have to be handed a callback through every screen between them and the router.
+ */
+val LocalOpenSettingsGroup = androidx.compose.runtime.staticCompositionLocalOf<((SettingsGroup) -> Unit)?> { null }
 
 /** The one table that says which groups each scope shows, in what order, and what each group holds. */
 object SettingsGroups {
@@ -77,12 +84,13 @@ object SettingsGroups {
         SettingsGroup.CONNECTION,
     )
 
-    private val TRANSCRIPTS = listOf(SettingsGroup.MODEL_AND_LANGUAGE, SettingsGroup.WHEN_TO_TRANSCRIBE)
+    private val TRANSCRIPTS = listOf(SettingsGroup.TRANSCRIPTION_AND_SUMMARIES)
 
-    private val SUMMARIES = listOf(SettingsGroup.SUMMARIES)
+    /** The Summaries page shows the same one card as Transcripts: they are one section now (item 135). */
+    private val SUMMARIES = TRANSCRIPTS
 
     /** Every setting, nothing lost: each page's groups, then the app-wide ones. */
-    private val ALL = RECORDINGS + TRANSCRIPTS + SUMMARIES + listOf(
+    private val ALL = RECORDINGS + TRANSCRIPTS + listOf(
         SettingsGroup.APP,
         SettingsGroup.HELP_AND_ABOUT,
     )
@@ -92,6 +100,16 @@ object SettingsGroups {
         SettingsScope.TRANSCRIPTS -> TRANSCRIPTS
         SettingsScope.SUMMARIES -> SUMMARIES
         SettingsScope.ALL -> ALL
+    }
+
+    /**
+     * The page whose Settings holds [group], for a shortcut that opens Settings straight at one group (the
+     * "No speech model yet" dialog, the summary card). Never [SettingsScope.ALL]: that one is the hub's.
+     */
+    fun pageOf(group: SettingsGroup): SettingsScope = when (group) {
+        in RECORDINGS -> SettingsScope.RECORDINGS
+        in TRANSCRIPTS -> SettingsScope.TRANSCRIPTS
+        else -> SettingsScope.ALL
     }
 
     /** The scope Settings opens in from each page's settings icon. The main screen shows everything. */
@@ -109,8 +127,8 @@ object SettingsGroups {
     fun rowsOf(group: SettingsGroup): List<String> = when (group) {
         SettingsGroup.CALLS_TO_RECORD -> listOf(
             "CarrierRecordingRow", "VoipRecordingSwitch", "VoipAppPicker",
-            "AutoRecordIncomingRow", "AutoRecordOutgoingRow", "RecordFromAnswerRow", "VoipAutoStartRow",
-            "VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallUnansweredRow",
+            "AutoRecordIncomingRow", "AutoRecordOutgoingRow", "WifiBothSidesRow", "CallWatchRow", "RecordFromAnswerRow", "VoipAutoStartRow",
+            "VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallBackupRow", "AfterCallUnansweredRow", "AfterCallDelayRow", "AfterCallOnOpenRow",
         )
         SettingsGroup.CALLS_TO_SKIP -> listOf(
             "IgnoreContactsIncomingRow", "IgnoreContactsOutgoingRow", "IgnoreAnonymousIncomingRow",
@@ -119,19 +137,17 @@ object SettingsGroups {
         )
         SettingsGroup.SOUND_AND_NAMES -> listOf("AudioSection", "FileNameTemplateRow", "SimLabelRow")
         SettingsGroup.SAVE_AND_SYNC -> listOf(
-            "StorageTargetRow", "RecordingFolderRow", "DriveFolderRow", "UploadScheduleSubSection",
+            "StorageTargetRow", "RecordingFolderRow", "DriveFolderRow", "UploadScheduleSubSection", "WifiOnlyRow", "OtherAudioRow", "UploadAgainRow",
             "HideRecordingsRow", "MetadataFileRow", "TranscriptSidecarRow",
         )
-        SettingsGroup.CLEANING_UP -> listOf("RetentionPolicyRows", "MergeSubSection")
+        SettingsGroup.CLEANING_UP -> listOf("TrashSettingsRows", "RetentionPolicyRows", "MergeSubSection")
         SettingsGroup.CONNECTION -> listOf("ConnectionRows")
-        SettingsGroup.MODEL_AND_LANGUAGE -> listOf(
+        SettingsGroup.TRANSCRIPTION_AND_SUMMARIES -> listOf(
             "TranscriptionServiceRows", "TranscriptionModelChoiceRow", "TranscriptionModelDownloadRows",
             "TranscriptionLanguageRows",
-        )
-        SettingsGroup.WHEN_TO_TRANSCRIBE -> listOf(
             "TranscriptionScheduleRows", "TranscriptionConfirmRow", "TranscriptionModeNote",
+            "SummaryLanguageRow", "SummarySettingsRows",
         )
-        SettingsGroup.SUMMARIES -> listOf("SummarySettingsRows")
         SettingsGroup.APP -> listOf("AppearanceRows", "PrivacySubSection", "UpdatesSubSection", "ExportImportRow")
         SettingsGroup.HELP_AND_ABOUT -> listOf("BugReportSection", "AboutSection")
     }
@@ -142,9 +158,10 @@ object SettingsGroups {
      */
     fun settingKeysOf(group: SettingsGroup): List<String> = when (group) {
         SettingsGroup.CALLS_TO_RECORD -> listOf(
-            "carrier_recording_enabled", "voip_recording_enabled", "voip_recording", "voip_excluded_packages",
+            "carrier_recording_enabled", "voip_recording_enabled", "voip_recording", "voip_excluded_packages", "voip_user_call_apps", "wifi_both_sides",
             "auto_record_incoming", "auto_record_outgoing", "record_from_answer", "voip_auto_start",
-            "vibration_enabled", "after_call_mode", "after_call_ask_style", "after_call_unanswered",
+            "vibration_enabled", "after_call_mode", "after_call_ask_style", "after_call_backup_while_waiting", "after_call_unanswered",
+            "after_call_unanswered_hours", "after_call_ask_on_open",
         )
         SettingsGroup.CALLS_TO_SKIP -> listOf(
             "ignore_contacts_mode_incoming", "ignore_contacts_mode_outgoing",
@@ -157,33 +174,34 @@ object SettingsGroups {
         SettingsGroup.SAVE_AND_SYNC -> listOf(
             "storage_target", "recording_folder_uri", "drive_folder_uri",
             "sync_schedule_mode", "sync_time_hour", "sync_time_minute", "sync_day_of_week",
-            "hide_recordings", "write_metadata_file", "write_transcript_sidecar",
+            "hide_recordings", "write_metadata_file", "write_transcript_sidecar", "backup_other_audio", "drive_wifi_only",
         )
         SettingsGroup.CLEANING_UP -> listOf(
             "retention_linked", "retention_local_days", "retention_drive_days",
             "retention_time_hour", "retention_time_minute", "storage_cap_bytes", "keep_originals_after_merge",
+            "trash_keep_days", "delete_default",
         )
         SettingsGroup.CONNECTION -> listOf(
-            "handoff_persist", "offline_recording", "wd_enforced", "wd_auto_approve_network", "wd_never_turn_off",
+            "handoff_persist", "offline_recording", "wd_enforced", "wd_auto_approve_network", "wd_never_turn_off", "wd_during_calls",
+            "keep_paired_answer", "keep_paired_original_ms",
         )
-        SettingsGroup.MODEL_AND_LANGUAGE -> listOf(
+        SettingsGroup.TRANSCRIPTION_AND_SUMMARIES -> listOf(
             "transcription_service", "transcription_cloud_mobile_data", "transcription_custom_base_url",
             "transcription_custom_model", "transcription_model_id", "transcription_language",
             "transcription_ask_language",
-        )
-        SettingsGroup.WHEN_TO_TRANSCRIBE -> listOf(
             "transcription_mode", "transcription_hour", "transcription_minute",
             "transcription_requires_charging", "transcription_batch_limit", "transcription_confirm_before_run",
+            "transcription_after_call_sim",
+            "summary_confirm_requirements", "summary_language",
         )
-        SettingsGroup.SUMMARIES -> listOf("summary_confirm_requirements")
-        SettingsGroup.APP -> listOf("theme_mode", "dynamic_color", "show_toasts", "update_check_enabled")
+        SettingsGroup.APP -> listOf("theme_mode", "dynamic_color", "show_toasts", "start_page", "update_check_enabled")
         SettingsGroup.HELP_AND_ABOUT -> listOf("logging_enabled")
     }
 }
 
 /** The rows of "Save and sync", in screen order. */
 enum class SaveAndSyncRow {
-    STORAGE_TARGET, RECORDING_FOLDER, DRIVE_FOLDER, UPLOAD_SCHEDULE, HIDE_RECORDINGS, METADATA_FILE, TRANSCRIPT_SIDECAR,
+    STORAGE_TARGET, RECORDING_FOLDER, DRIVE_FOLDER, UPLOAD_SCHEDULE, WIFI_ONLY, OTHER_AUDIO, UPLOAD_AGAIN, HIDE_RECORDINGS, METADATA_FILE, TRANSCRIPT_SIDECAR,
 }
 
 /**
@@ -197,7 +215,7 @@ object SaveAndSyncRows {
 
     fun visibleRows(target: StorageTarget): List<SaveAndSyncRow> = SaveAndSyncRow.entries.filter { row ->
         when (row) {
-            SaveAndSyncRow.DRIVE_FOLDER, SaveAndSyncRow.UPLOAD_SCHEDULE -> uploads(target)
+            SaveAndSyncRow.DRIVE_FOLDER, SaveAndSyncRow.UPLOAD_SCHEDULE, SaveAndSyncRow.WIFI_ONLY, SaveAndSyncRow.OTHER_AUDIO, SaveAndSyncRow.UPLOAD_AGAIN -> uploads(target)
             else -> true
         }
     }

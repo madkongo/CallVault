@@ -3,6 +3,566 @@
 All notable changes to CallVault are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/), and this project uses semantic-ish versioning.
 
+## [Unreleased]
+
+## [2.5.2] — 2026-12-11
+
+<!-- The release step sets the date. Everything in 2.5.2 is 🧪 VERIFYING: almost every review batch since 2026-11-26 was
+tested on emulators only; the OP9 pass and the real calls are batched for the end (OWNER-ASKS A3, A5). -->
+
+### Latest additions and fixes
+- **Contact photos now show on recording cards.** Recordings named by the contact alone had no number, so their photo was never looked up; the card now finds the number from the call details or the call log. <!-- ✅ VERIFIED 2026-12-10 (owner, OP12) -->
+- **Deleting a recording you already removed in a file manager works again.** It no longer says "the device copy could not be reached"; a folder CallVault can't open now offers "Choose folder". (BabApps #557) <!-- ✅ VERIFIED 2026-12-10 (owner, OP12) -->
+- **"Your phone has closed CallVault" tells the real cause.** After "Clear all" in recent apps it says so and asks you to lock CallVault there, gives no battery advice when the battery is already unrestricted, and ignores closes from before the update. (BabApps #558) <!-- ✅ VERIFIED 2026-12-10 (owner, OP12) -->
+
+- **Calls are recorded even when CallVault was closed.** If the phone (or "Clear all", or a force stop) closes CallVault, the recorder now notices calls itself, records them, and hands them to CallVault when it comes back, checked against your recording settings. On by default; Settings → Recording can turn it off. (BabApps #558, reporter 001) <!-- ✅ VERIFIED 2026-12-10 (owner, OP12: carrier call with CallVault closed, recorded and adopted, listened) -->
+- **App calls record again on phones that refuse an append-mode file.** On Samsung's December update (and on the OP12 for the new recorder files), handing the recorder the AAC recovery file failed, so every WhatsApp/Telegram call was lost without a warning. The file is now opened normally; a start that still fails is retried once without it, logged as a transport failure (not "refused"), and the user is warned. (BabApps #561, reporter @leonkonan) <!-- 🧪 VERIFYING: OP12 WhatsApp call in AAC recorded first try (owner 2026-12-10); waits for the Samsung reporter -->
+
+- **Trash bin.** Deleting a recording or a transcript can now move it to the trash instead of deleting it for good: Undo right away, or restore it from Settings → Trash within the keep time (30 days by default, adjustable or off). "Empty trash" deletes for good, and the trash is emptied early when the phone runs out of space. The Drive copy is deleted only when the trash is emptied. (BabApps #539) <!-- ✅ VERIFIED 2026-12-11 (owner, OP12, 20960): after-call notification Delete went straight to the trash, Restore brought it back; on a second real call, Delete then Undo kept the recording. ✅ TESTED BY CLAUDE 2026-12-11 on the OP9: in-app trash + Undo, restore, empty, bulk, restart, transcript trash/restore. Untested on a phone: the 24-hour timeout, low space, SD card. -->
+
+### Highlights
+
+The ten changes on the What's New card (owner-approved selection, 2026-12-03). The detailed entries follow below.
+
+- **A fresh look.** New recording cards with the contact's photo and an in/out arrow, search on top, filters on one row,
+  swipe between tabs, Transcribe and Summarise as icons in the player, a live card on the Hub while a call is recording,
+  a choice of start page (Settings ▸ App ▸ "Open the app on"), system colours on by default (Settings ▸ App ▸ "Use system
+  colours"), and a tidier Settings. The "Show requirements" switch is now an ⓘ on the Summaries card.
+  <!-- 🧪 VERIFYING (BabApps 128-131, 133, 135, 137, 113): look through Hub, Recordings and a recording on a phone. -->
+- **One search finds a call by name, number, tags, summary or what was said.** Best matches first, and a number is found
+  in either form (with or without the country code) and in Arabic-Indic, Persian or Bengali digits.
+  <!-- 🧪 VERIFYING (BabApps 134, C149, N2-107, N2-138, #313): unit-tested; search a few calls on a phone. -->
+- **Turkish and Traditional Chinese, plus Cantonese and Hindi transcription.** CallVault's screens are in Turkish and
+  Traditional Chinese (thanks to junyou1998); calls can be transcribed in Turkish, Cantonese and Hindi; Chinese
+  transcripts come out in Traditional characters on Hong Kong and Taiwan phones.
+  <!-- 🧪 VERIFYING (BabApps 117, 120, 125, 127, 139, PR #91): Hindi is checked with a text-to-speech sample only, and
+  Cantonese has had no native-speaker check. They can be chosen; their quality is not claimed. -->
+- **A call cut off when CallVault was closed: CallVault tries to repair it.** If the file will not open, CallVault repairs
+  it by itself or when you tap "Repair it", keeps the original until you delete it, and says on the Hub what it saved
+  ("Cut-off calls to check"). Rescued calls get their Drive copy and transcription.
+  <!-- 🧪 VERIFYING (G02-E, G02-E2, BabApps #432, C46, #193, N2-028): emulator and unit tests; a repair that can only use
+  the audio says "please check it". -->
+- **You are told when a call is not recorded, and why.** One "Calls are not being recorded" alert per outage; each failed
+  call is named on the Hub by its time with the likely reason (microphone access off, audio sent to Bluetooth, another
+  app using the microphone, one side silent); a "Ready, but at risk" card lists what may stop the next call; calls missed
+  before the first unlock after a restart are counted and told (Android still does not let CallVault record them);
+  force-stops, a lost Phone permission and a switched-off alert channel are told too.
+  <!-- 🧪 VERIFYING (R1, C36, #360, N28, N44, #388, #416, N38, #409, N16b, R5, R29, #374, G07-C, N2-019, G07-D, G08-A1,
+  N2-020, G12-C): emulator gates; needs the OP9 pass. -->
+- **Your stars, notes, tags and transcripts are kept, and nothing is deleted without asking.** Merging, un-merging and
+  renaming a call (even in a file manager) keep its star, notes, tags and transcript; CallVault asks before unstarring
+  ("Unstar this recording?") and before a shorter clean-up period deletes anything ("Delete recordings sooner?"); an
+  older CallVault installed over a newer one leaves your library alone ("This CallVault is older than your data")
+  instead of wiping it.
+  <!-- 🧪 VERIFYING (G01, rf/datafix, G09-B, N2-023, N2-024, G17-C, N2-047, BabApps #447, G11-A, G11-A2). The 2.5.2
+  database versions have no downgrade path (pinned by a guard test); never hand a build older than 2.5.2 to a 2.5.2 user. -->
+- **Transcription and summaries are steadier.** Automatic transcription waits while you are on a call, while the phone
+  is hot or while Battery Saver is on and the phone is not charging; it can be limited to calls on one SIM; a call kept
+  only in Drive can be transcribed (a temporary copy is downloaded); a summary can suggest up to three tags; cloud passes
+  resume without repeating or dropping speech at the seams; the speech model is not deleted by one tap.
+  <!-- 🧪 VERIFYING (G10-C, R10, R37, R38, #369, #377, #378, G10-F2, C69, #216, PR #85, #109, BabApps 136, C168, C172,
+  N2-117). Not "low battery": the code waits for Battery Saver and heat. -->
+- **Wireless debugging: fewer surprises in the built-in mode.** CallVault can stop Android forgetting its pairing after
+  7 days ("Stay paired for good?"); CallVault tells you when Samsung Auto Blocker or Android 17 blocks Wireless
+  debugging, and what to tap; when Wireless debugging is switched off it asks whether that was you instead of guessing;
+  after a restart away from Wi-Fi it tries to bring the recorder back by itself when Wi-Fi joins.
+  <!-- 🧪 VERIFYING (keep-pairing, rf/autoblocker, #418, N2-068, N2-113, #407, #92, C115, rf/a17transport, #143, #115,
+  C99, #246, #408, N2-037, N2-038, G04-A..D). The Auto Blocker and Pixel 8 builds have not been confirmed by their
+  reporters: "tells you", never "fixed". -->
+- **App calls and Wi-Fi calls.** A list in Settings ▸ Recording lets you mark any app as a calling app (or switch one off);
+  LINE calls are recorded on phones where LINE never enters call mode; an app call shows one notification; muting and
+  unmuting yourself during an app call keeps both sides of the call and of the recording. On Android 14 and newer, when the other side of a
+  Wi-Fi call does not come through, CallVault now tries to record it from the call's sound on any phone, not only
+  Samsung. With "Keep recording if the helper stops" on, or wherever that cannot act, 2.5.1's Samsung route runs as
+  before. It can be turned off
+  in Settings ▸ Recording ▸ "Record Wi-Fi calls with both sides"; turned off, such a call is saved with your side only
+  and says so.
+  <!-- 🧪 VERIFYING (G03-C, N2-067, #428, BabApps 108, BabApps 123, rf/mute, rf/quietretake, N30, #390, G03-B, N2-009, #192;
+  Wi-Fi calls: #393, G02-D3 rounds 1-6, switch ON by the owner's decision of 2026-12-04, -PwifiCallSwitch=false builds it
+  off). The Wi-Fi-call switch is unit- and emulator-tested only; whether the far party hears you on a named non-Samsung
+  phone (OWNER-ASKS A1/A7) is not yet checked on a real Wi-Fi call. -->
+- **Mobile data and roaming are respected.** Drive backup can wait for unmetered Wi-Fi ("Back up to Drive only on
+  unmetered Wi-Fi"); an update on mobile data says its size and asks first; Drive, updates, model downloads and cloud
+  transcription wait while you are roaming.
+  <!-- 🧪 VERIFYING (R20, #371, G17-A2, #370, R19, R25, G16-C, G16-D). Owed: the G17-A2 U6 run on cv-a14 (Wi-Fi off with
+  cellular, Wait / Use mobile data, roaming banner). -->
+
+### Also in 2.5.2 (CHANGELOG only, not on the card)
+
+- **App-call mic diagnostics read the real phone (BabApps #523b).** The debug report's AudioFlinger track lines now read the OnePlus 12's row layout (they said "no rows"), a call's track look gives one result (no late line plus rows), the guard's "capture list unreadable" line names the call app's uid, why the read failed and how many readings were lost, and a call's diagnostics are no longer written twice in the debug log. Log text only; recording is unchanged.
+  <!-- 🧪 VERIFYING (#523b): fixture tests from the OnePlus 12 dump; check a real app call with the debug log on. -->
+- **No false "can't record" notices while the phone starts up.** After a restart CallVault gives itself a few minutes to come
+  up before it says calls are not being recorded, the notification reads "starting up" meanwhile, and one notice tells the
+  cause if it really failed (at once when nothing at start-up can fix it). The lock-screen "can't record yet" notice is
+  shown only while the phone is locked, and "ready" clears the start-up warnings.
+  <!-- 🧪 VERIFYING (BabApps #538): unit- and Robolectric-tested; the 120 s and 3 min limits are 📐 CALCULATED from one OnePlus 12
+  boot. To settle it: restart the OnePlus 12 twice (unlock at once; leave it locked for 2 min) and report what the shade shows. -->
+- **Wireless debugging only during calls (Wi-Fi only).** A new choice for the built-in mode: Wireless debugging stays off
+  between calls, and CallVault turns it on when a call starts and off after. Calls are recorded only on Wi-Fi networks
+  you allowed, the first seconds of a phone call may be missed, and app calls (WhatsApp, Telegram and others) may not be
+  recorded in this mode. Its pairing refresh and the "Turn off USB debugging" button are described below.
+  <!-- 🧪 VERIFYING (#124, G04-E, G04-E2): emulator only; the app-call check D-H7 has not run. Owner 2026-12-03: it goes on
+  the What's New card only if D-H7 passes before release. -->
+- **Shizuku mode no longer freezes or crashes when Shizuku stops answering.** Leaving Shizuku mode while Shizuku hangs no
+  longer crashes CallVault; Settings and the Hub read Shizuku's state off the main thread and show "Checking Shizuku…" or
+  "Shizuku is not answering. You can still switch back to CallVault's own mode." instead of freezing; a silent Shizuku is never
+  counted as "stopped" or as the cause of a missed call.
+  <!-- 🧪 VERIFYING (BabApps #505, #506): reproduced and fixed on an emulator; not seen on the reporters' phones. -->
+  <!-- Removed from the notes 2026-12-07 (owner): the #400 recorder takeover was refused on the OnePlus 12 (PROOF
+  STILL_LISTED, test B2 with handoff_end_for_good) — it fails safely, as 2.5.1 did, but it is not claimed. -->
+- **A call that never connected leaves no empty file behind.** A kept call that holds only a few bytes of header and no
+  audio (an outgoing call to a number that never rang through) is removed when it is saved, the same way a cut-off one
+  already was, and the log says how small it was.
+  <!-- 🧪 VERIFYING (BabApps #334): unit-tested; on a phone, call an invalid number while the folder is unavailable and check
+  that no empty recording appears. -->
+- **A recording whose capture broke is no longer marked as checked and fine.** If the part of CallVault that reads or
+  saves the audio stopped with an error, the call is never counted as "Verified"; it stays unchecked.
+  <!-- 🧪 VERIFYING (BabApps #185): unit-tested; needs the debug capture fault on an emulator or phone to see it end to end. -->
+- **Phone storage.** An early "Phone storage is almost full" warning, "Phone storage is full" explained, and "Recordings use
+  about N on this phone" in Settings.
+  <!-- 🧪 VERIFYING (R2, #361, G16-D). -->
+- **Privacy and security.** A plain-http transcription server asks first ("Send calls without encryption?"); a recorder
+  that CallVault did not start is blocked and told; CallVault's data is kept out of cloud backup.
+  <!-- 🧪 VERIFYING (G13, G13-A, G13-C, R32, C87, N2-152). -->
+- **More languages for alerts.** Alerts that were still in English are translated in all 17 languages (machine
+  translations, marked for a native-speaker check).
+  <!-- 🧪 VERIFYING (N2-095, W0/#444). -->
+- **Ask mode decides for you after a time you choose (BabApps #548 / #468, GitHub #94).** In Settings ▸ Recording ▸ "When a
+  call ends" ▸ "Ask me: keep or delete", "If I don't answer" is Keep it, Delete it or Keep asking, and "Decide after" is 1 hour,
+  6 hours, 24 hours, 3 days or 7 days. "Also ask when I open CallVault" opens a full screen of the calls still waiting, in
+  the app's colours, each time you come into the app: search by name or number, filter (All, Incoming, Outgoing, No contact),
+  sort (newest, oldest, longest, shortest), tick calls, and Keep or Delete the ticked or the shown calls; Later hides it until
+  you next come in. "Delete all shown" and "Select all shown" leave out starred, marked, tagged, noted and transcribed calls;
+  deleting one you ticked by hand always asks first. A Delete there reads "Recording deleted" with Undo and is final after 10
+  seconds or when the list closes, and survives turning the phone.
+  "Back up waiting calls right away" (on by default) sends a waiting call to Drive at once; a timeout Delete removes the Drive
+  copy too, but only if it is still the file this phone uploaded, and a call you starred, tagged, noted or transcribed is always
+  kept. Keep asking needs backup on; turning backup off asks first. Choosing a shorter time asks "Delete unanswered calls sooner?".
+  A Keep or Undo that comes too late is told so ("This call was already deleted when its time ran out." / "Too late to undo:
+  this call is being deleted.").
+  <!-- 🧪 VERIFYING (BabApps #548, #468, GitHub #94): unit-tested only. To settle it: on the OnePlus 12 make a real call in Ask mode
+  with backup on and check the Drive copy appears at call end; let a Delete timeout pass and check the Drive copy goes; edit the
+  Drive copy first and check it stays; open the app and check the waiting list; with backup off check the call stays phone-only. -->
+- **Playback notification with controls on the lock screen (GitHub #96, BabApps #536).** While a recording plays, CallVault
+  shows "Playing" / "Paused" with Play, Pause and Stop in the notification and the lock-screen media card, and headset buttons
+  work; the lock screen shows "Call recording" instead of the name. Playback never starts during a call: the notice says
+  "Playback waits until the call is over" and Play comes back by itself when the call ends. A paused notice closes itself after
+  10 minutes with CallVault off screen, and the player in the app keeps its place; Play in the app brings the notice back. With
+  the app lock on, Play is offered only while CallVault is open and unlocked, and no Play is offered on a locked phone.
+  <!-- 🧪 VERIFYING (BabApps #536, GitHub #96): JVM tests and the cv-a16 emulator only. To settle it on the OnePlus 12: Play, go
+  Home, Pause, swipe the player away and check it ends after 10 minutes; lock the phone and check there is no Play, unlock and
+  check it is back; also Play, Pause, then lock: the lock-screen card must show no Play (owner's OP12 test 2026-12-09 found
+  Play there; fixed in rf/fix-96-lock, emulator only); press Play during a call and check the notice stays with "waits", then
+  Play after hang-up. Not guaranteed:
+  a visible Stop on every maker's media panel (OxygenOS 14 shows none; check OxygenOS 16). -->
+- **After a restart away from Wi-Fi, recording comes back in the built-in mode (BabApps #554).** With "Keep recording off
+  Wi-Fi" on, CallVault now adds each Wi-Fi network the phone joins to Android's list of networks where wireless debugging is
+  allowed (Settings ▸ "Trust each Wi-Fi you join", on unless you switched it off), so after a restart the recorder starts by
+  itself on any of them, with no prompt. The note that said "Any network will do" is corrected; when the recorder cannot start,
+  the Home card and the call notice say why (no Wi-Fi yet, or this Wi-Fi is not allowed) with "Allow this Wi-Fi" and "Open
+  Wireless debugging" buttons; app calls missed while the recorder is down are told once per outage. If Android switches
+  wireless debugging on by itself while a network is being added, CallVault switches it back off.
+  <!-- 🧪 VERIFYING (BabApps #554, reporter pratik, Motorola edge 70 fusion): JVM tests and shell-level checks on cv-a16/cv-a17.
+  Only a real phone proves it: restart the phone away from Wi-Fi, join a Wi-Fi it joined before, and check the next call
+  records with no prompt; on Android 17 the hidden-server check (NEW-HIGH-5) needs a real Android 17 phone. Shizuku mode has
+  the same gap: BabApps #555. -->
+- **Settings dropdowns look like menus.** A dropdown opens as a rounded card with a shadow; the chosen option is a coloured
+  pill with a check, and each option shows its description. The "Voice call" description typo ("a phone calls") is fixed.
+  <!-- 🧪 VERIFYING (rf/feat-dropdown): cv-a16 screenshots only; open Settings ▸ Audio source on the OnePlus 12. -->
+- **Less load on the phone during calls, and fewer freezes (BabApps #543 / GitHub #97, #325, #545).** CallVault no longer asks
+  Android for its full list of every app's microphone permission, which could freeze some phones for about 4 seconds; it asks
+  only about the microphone. Detecting a Wi-Fi or app call, naming the caller, and checking who else is recording now ask
+  Android's heavy system reports far less often, and only
+  fall back to the full report when the quick answer is unavailable. Detection and recording work the same.
+  <!-- 🧪 VERIFYING (BabApps #543, #325, #545 S1-S3, GitHub #97): unit- and guard-tested; nothing counted on a phone. To settle it:
+  make one WhatsApp and one carrier call on the OnePlus 12 and check the phone does not stutter and both sides are recorded.
+  Not done, by design: the 2-per-second call-state check (H2, M1) is unchanged. -->
+- **Custom file names keep contact and number, and the preview shows the real date (BabApps #464).** A name template with
+  {direction} before or after the date now keeps the contact and the number; an empty contact or number no longer leaves a
+  stray "_" or "-" (only for templates with the full {date}); the preview under the template shows the real form, with the
+  milliseconds and the phone's time zone, and a line explains them.
+  <!-- 🧪 VERIFYING (BabApps #464): unit-tested; the help line is in every app language. To settle it: set a custom
+  template, record a call with and without a contact name, and check the file name and the list. -->
+- **Security fixes (BabApps #546).** With the app lock on, the after-call question shows no name or number before you unlock;
+  a locked phone no longer starts playback from the lock screen or a headset (Pause and Stop still work); Delete, Keep and Keep all
+  ignore a tap made while another app's window covers the button, and say why; new installs hide recordings from other apps
+  by default, and existing installs keep their setting and see a one-time "Hide recordings from other apps?" card; stray boot
+  and phone-state signals can no longer end a recording or run the boot steps twice.
+  <!-- 🧪 VERIFYING (BabApps #546): JVM tests, lint and a debug build only. To settle it on the OnePlus 12: app lock on, end a call
+  in Ask mode and check the card and notification say "Call" only; lock with a recording paused and press Play on the lock
+  screen and a headset; with a screen-filter app on, tap Delete in the pop-up (toast, nothing deleted); with a picture-in-picture
+  window up, Delete still works; a fresh install shows the hidden-recordings marker, an install-over shows the card once. -->
+
+
+### Added
+
+- **"Only during calls" keeps its pairing.** Android forgets CallVault's Wireless-debugging pairing about a week after its last
+  full connection, and a Wi-Fi-only connection does not count. For a user of "Wireless debugging only during calls" who did not
+  choose "Stay paired for good", CallVault now makes one short full connection about a day before that, on a trusted Wi-Fi only,
+  and reads Android's own record to check that it counted. It is not tried again once two tries in a row changed nothing, and a
+  listener a try could not close is closed at the next trusted join.
+  <!-- 🧪 VERIFYING (BabApps #496), emulator proof only. 🧪 UNTESTED ON A PHONE: whether a loopback full connection moves our key's
+  "last connection" on a phone with USB-debugging authorisation on (the emulator's adbd runs with authentication off), and the
+  recorder-death rate on `tcpip:` and `usb:` on real phones. Check on a rooted phone with the 7-day timeout ON, or on any phone:
+  `adb shell dumpsys adb` before and after a try shows our key's lastConnection. Also not built yet: the "Android forgets the
+  pairing around <date>" notice and the dialog's own "Stay paired" offer; the existing Home question still asks. -->
+- **[Turn off USB debugging] in the "only during calls" choice.** When CallVault itself turned USB debugging on (never when you
+  did), the choice dialog offers to turn it off with the mode, so the debugging service really is down between calls. In this
+  mode a USB debugging you turned off is no longer switched back on, and no recorder restart is started for it between calls.
+  <!-- 🧪 VERIFYING (BabApps #497): choose the mode with USB debugging on that CallVault enabled; the button turns it off and the
+  service stays down between calls; a call still records. Not tested on a phone. -->
+- **Suggested tags on a call's summary.** When a call is summarised, the summary card now offers up to three tags as
+  chips under the Tags box, in the summary language. Tap one to add it as a normal tag (searchable, and merged with a
+  tag you already wrote the same way); tap its × to dismiss it, and it stays dismissed when the summary is written
+  again. Nothing is ever added by itself, and calls summarised before this have no suggestions until they are
+  summarised again. Long calls ask for tags only in the final merge step.
+  <!-- 🧪 VERIFYING (BabApps item 136): summarise a short call and a longer one on a phone, check that the chips look
+  sensible, accept one (it appears in Tags and in search), dismiss one, re-summarise, and check it does not return.
+  Tag quality is only checked on ten test calls on a computer (23 of 28 tags useful); it needs the owner's check and
+  then a native speaker of a target language, and stays 🧪. The regression set on the final prompt has not been run. -->
+- **Two more ways to support CallVault, and a clearer Support dialog.** The Support dialog now lists Ko-fi, PayPal,
+  Buy Me a Coffee and USDT (TON) as four rows (no Donate menu any more). USDT opens a page with the wallet address in
+  full, a Copy address button and a warning that only the TON network works; Back returns to the list.
+  <!-- 🧪 VERIFYING: tap Support: four rows; "USDT (TON)" shows the address and Copy address puts exactly
+  UQBmQTlgwFi09QZAnwgyDFv_6OL9qqXVt-JZDxcD2adqIiJ- on the clipboard; Back returns to the list. -->
+- **Hindi can now be picked as the transcription language.** It is in Settings, in the per-call language question and
+  in the summary language list, and a phone set to Hindi pins it by default. Before, a Hindi call could only be
+  transcribed under another language.
+  <!-- 🧪 VERIFYING (BabApps item 139, not shipped): checked on one phone with a text-to-speech sample (real Devanagari
+  text, pinned Hindi, cloud and on-phone). Quality on real Hindi calls still needs a native Hindi speaker. -->
+- **Developer builds: opt-in flags that shrink the native build output.** `-PagentNativeNoDebugInfo=true` builds the
+  native code without debug info (about 90% less build output); `-PagentAbi=<abi>[,<abi>]` picks the ABIs (default and
+  releases stay arm64-v8a only). Both are refused with a release build unless `-PagentAbiAllowRelease=true`, and mark
+  the version name `-nodbg` / `-abi`. Nothing changes in the app or in release builds.
+  <!-- 🧪 VERIFYING (BabApps item 141, not shipped): the default ABI list is guarded by a unit test, and a release-signed
+  flagged build ran one transcription and one summary on the OP9. Settled by the next release build still having
+  arm64-v8a only and no suffix in its version name. -->
+
+
+### Fixed
+
+- **Small notice, wording and background fixes (item-7 batch B3).** The "Calls may not be recorded" notice drops a reason the Home card
+  has already dropped, at once, instead of keeping it up to a day (row 158). The "Unstar this recording?" dialog says "today" or
+  "tomorrow" correctly after midnight while it is open (row 54). The model row's "Waiting for Wi-Fi" note follows a Wi-Fi drop while
+  the screen is shown (row 125). Empty answers from Android within a minute of each other no longer wipe the remembered app language (row 55). A summary finds
+  the caller's name from that one recording, not by listing the whole library (BabApps #382, R45). A Summarise tap skipped because an
+  older name is still waiting no longer resets the failure count (row 118). A cloud error reply that stalls is cut off at its 5 s limit by closing the connection
+  (row 104). Repeated phone-number data refreshes queue once (row 39). The unused `WirelessDebuggingPolicy.mayRelease` is gone
+  (C181, BabApps #328).
+  <!-- 🧪 VERIFYING (158, 54, 125, 55, R45/#382, 118, 104, 39, C181/#328): unit tests only; no phone or emulator run. Needs a look at the
+  unstar dialog across midnight and the model screen's Wi-Fi note on a phone. -->
+- **Clean-up and Drive backup are safer with your stars and with slow storage.** A call you starred in only one of the two folders (the phone or Drive) is now kept in both: clean-up no longer deletes the copy in the other folder, and when it cannot read the other folder's marks it keeps the copy and says so in the log. When you delete one copy of a call and the phone refuses it while the other copy cannot be reached, the next start only retries the one it could not reach. A folder or Drive that does not answer is now waited for a few seconds and then treated as "unknown", so nothing is deleted on a guess. A "transcribe only" import no longer says its audio was deleted while CallVault has not yet confirmed the recording and is still keeping the file. A catalog scan that was waiting for a network stops waiting when you switch to phone-only storage. The Drive backup reads the recordings folder once instead of file by file, and stops (deleting nothing) when it cannot read it. (BabApps #528 rows 27, 49, 50, 62, 93; #381) 🧪 VERIFYING: unit-tested only; nothing here has been seen on a phone.
+- **When the phone closes CallVault, it now comes back by itself and tells you.** Honor's power manager (SmartClean, PowerGenie), the
+  cleaners on Xiaomi and vivo, and some memory kills close CallVault's app while its service runs. On Honor the phone also leaves the app
+  "stopped", which CallVault used to read as your own Force stop: it stayed down for hours (6 h and 16 h seen), calls were missed, and
+  it said "You stopped CallVault". The recorder now tells the phone's closing from your Force stop, brings the app back about 30
+  seconds later without opening anything (at most 6 times in 24 hours, and it tells you when that is used up), keeps respecting a real
+  Force stop, and the first time it happens CallVault shows a card and one notification naming the phone's feature and where to switch it
+  off. When the day's returns are used up the recorder posts a notice itself, so you are told even though CallVault is closed. (BabApps #533) 🧪 VERIFYING: unit-tested only; the return itself is unmeasured on an Honor phone.
+- **Muting yourself during an app call no longer costs your side.** On some phones WhatsApp re-opens its microphone in
+  a different mode after a mute, and then either your side of the recording went silent or the other person stopped
+  hearing you. CallVault now asks Android to let its recorder share the microphone with the call app for the length of
+  the call (no root, no new permission; removed at hang-up, other apps' entries untouched), checks every few seconds
+  that it is still allowed, and takes your side back after a silence. If a phone ignores that, CallVault stops the
+  recording so you stay audible, keeps what was saved, and says so. (BabApps #522) ✅ VERIFIED 2026-12-07 by the owner
+  on a OnePlus 12 (WhatsApp mute calls and a Telegram call, both phones' recordings checked); other phones unconfirmed.
+- **A bug report now shows what the call app did with the microphone.** For an app call (WhatsApp, Telegram and so on)
+  the always-on log says, with the time into the call, when the call app's microphone started, changed mode (voice-call
+  mode or plain mic) or was silenced by Android, which of the phone's microphones CallVault's own capture is using and
+  when that changed, whether CallVault's recorder is allowed to share the microphone, and, when CallVault cannot tell
+  which app is the call app, every other app that is capturing. The debug report's microphone section also lists the
+  last recording events Android itself logged (time, source, silenced or not). At your first mute of a call and at the end of it, the log also lists which recording tracks Android had silenced. Package names and audio sources only,
+  never a phone number or a contact name. Nothing about how calls are recorded changes. (BabApps #523)
+  <!-- 🧪 VERIFYING (BabApps #523): unit-tested only; make an app call and read the always-on log and the debug report. -->
+- **The recording buzz now tells Android what it is for, so it is not dropped.** The start, pause, resume and end buzz
+  and the error buzz now carry an explicit vibration type, so Android no longer treats them as unknown and drops them,
+  and they still respect Do Not Disturb, a muted notification channel and CallVault's own vibration switch. Thanks to
+  @Anomaloid, whose pull request (#95) found the cause. (BabApps #394)
+- **After a restart away from Wi-Fi, the recorder now tries to come back by itself once Wi-Fi joins.** On a Pixel 8
+  (Android 17) the recorder stayed down for hours after a restart even though Wi-Fi came back and a call was lost.
+  When Wi-Fi joins and the recorder is still down, CallVault now switches Wireless debugging off and on once (never if
+  you turned it off yourself, never during a call, and not again on a network where Android already refused it),
+  keeps looking for the connect port where a cut-short search stopped instead of giving up, waits longer between
+  tries while Wireless debugging offers nothing, and, if it is still stuck, the status notification says: "Wi-Fi is
+  connected but the recorder is down. Tap Allow if Android asks about wireless debugging on this network." The debug report now records each Wi-Fi join with the
+  recorder down, the toggle, the port search and the waiting, with logging off too.
+  <!-- 🧪 VERIFYING (BabApps item 143): a test build for the Pixel 8 reporter. Settle it by restarting the phone away
+  from Wi-Fi, joining Wi-Fi, and checking the recorder comes back (or the notice appears) and the debug report shows the
+  "Wi-Fi joined while the recorder is down" lines. Why Wireless debugging publishes no service on that Wi-Fi is not proven;
+  the new lines are meant to show it. Not tried on a Pixel or Android 17. -->
+- **Calls keep their transcript and notes when the file is renamed or forgotten; split app calls and renamed files are
+  offered, never changed by themselves.** A recording renamed in a file manager is recognised by a fingerprint of its
+  bytes and keeps its transcript, notes, star and tags. When a refresh forgets a call, its transcript, summary, notes and
+  tags are kept under a key of their own (never deleted, never given to a new file of the same name); a new file that
+  looks like it gets a quiet "attach its transcript and notes?" offer, and nothing moves until you tap Attach. A WhatsApp
+  (or other app) call cut in two by a phone call gets a quiet "join these two parts?" offer; nothing is merged without
+  your tap. A 0-byte Drive copy that is still empty after a day is replaced by a whole copy. "Delete if I don't answer"
+  never deletes a call whose question was never shown. A cloud transcription held back for mobile data starts when the
+  switch is turned on. Long recordings that declare no length are transcribed in streamed windows.
+  <!-- 🧪 VERIFYING (rf/datafix): not confirmed on a phone. Rename a call in a file manager and pull to refresh; answer a
+  phone call during a WhatsApp call and tap Join; delete a call in a file manager and re-create a file of the same name.
+  NOTE: the Recordings database is now version 4 (fingerprint column). An older APK installed over a newer one cannot
+  open it and rebuilds the catalog destructively (Room's fallback), which loses the merge manifests (un-merge) and the
+  fingerprints; transcripts and notes live in another database and are not touched. Do not downgrade over a build that
+  has merged calls. -->
+
+- **Resilient recording: a mid-call rebuild that comes back with another channel count or sample rate no longer garbles the
+  rest of the call.** The rebuilt capture is converted to the first capture's shape (mono is doubled, stereo averaged, the
+  rate resampled), so the call stays in one file at the right speed. Before, the rest of the call played at double or half speed.
+  <!-- 🧪 VERIFYING (review C117): unit-tested converter, resampler and non-blocking pipe writer; never run on a phone with a forced route change. -->
+- **Resilient recording: more than three route changes in a long call no longer end the recording.** The rebuild budget
+  now counts quick failures in a row, not rebuilds over the whole call (a capture that ran 30 s or more gives them back),
+  and the capture pipe is closed once, not twice.
+  <!-- 🧪 VERIFYING (review C116): pure decision unit-tested; the native drain was not changed and was not run on a phone. -->
+- **Resilient recording: a recording whose encoder is slow to finish is no longer published without its end.** If the
+  encoder is still writing when the call ends, the call end does not wait; the file is finished in the background (up to
+  60 s) while the app stays up with a quiet "Saving…" notice, then saved with the usual name, after-call question and
+  routing. If the encoder never finishes and the file does not open, the call counts as failed with a specific notice
+  (all 17 languages) and the raw audio is kept, never deleted. A hang-up that drops the capture is no longer reported as
+  "stopped early".
+  <!-- 🧪 VERIFYING (review C110): unit-tested; the slow-encoder case was not reproduced on a phone. -->
+- **Resilient recording that ends early mid-call is no longer shown as recording or counted Verified, and a normal
+  hang-up is not mistaken for one.** The notification and the call's outcome say it stopped early (new message in all 17
+  languages), and the call is counted as a failed recording, not a verified one.
+  <!-- 🧪 VERIFYING (review C33 engine half): unit-tested hand-over and the hang-up race; not seen on a phone. -->
+- **Summaries no longer show stray fragments such as "decisions]: [" as a bullet.** A small model could write a piece
+  of the summary's own structure into a list (seen in Persian). Such items are now dropped when the summary is read;
+  ordinary sentences that mention "decisions" stay.
+  <!-- 🧪 VERIFYING (BabApps item 144): covered by unit tests and one re-summarised call on a phone (unchanged); settle
+  it by summarising a few Persian/Hebrew calls and checking no bracket-only or key-name bullets appear. -->
+- **A call whose transcript is only "foreign foreign…" is no longer saved as a finished transcript, and the transcript
+  page no longer shows 0:00 / 0:00 before you press play.** When whisper cannot read the audio (wrong language, or
+  silence) it can fill the call with one repeated word. CallVault now tries the other decoding settings first; if the
+  result is still one repeated word or only tags such as [Music], nothing is saved, the call shows as not transcribed and
+  a notification says the language setting may be wrong or the audio is empty. The line in the debug log names the
+  language, model, length, loudest level and the repeated word. The transcript page now shows the call's length before
+  play, and a recording whose file declares no length gets one read from its contents.
+  <!-- 🧪 VERIFYING (BabApps item 139, not shipped): the guard is covered by unit tests only; it did not fire on the test
+  phone because clean speech decodes fine under any pin. Open a transcript before pressing play: the right-hand time
+  should be the call's length. A real junk transcript (wrong language on a noisy call) would settle the guard. -->
+- **A big backlog now copies to Google Drive at a sensible pace, and Drive having a bad moment no longer takes
+  CallVault down with it.** On a phone with thousands of recordings waiting, "Copying recordings to Drive" managed about
+  ten files an hour, "Stop for now" could take 20 minutes, and Android closed CallVault fifteen times in six days each
+  time Google Drive's own process died. The copy now runs in a process of its own, so only that part is closed when
+  Drive dies; it no longer re-reads the whole Drive folder for every file; a file that gets no answer from Drive for a few
+  minutes is left for the next run and the copy moves on; and "Stop for now" stops within a few seconds. Every copy
+  now writes a line (size, time per step, result, files per minute) to the debug report, even with logging off. If the
+  copier process cannot read the Drive folder, the run now copies in the app itself instead of giving up; a failed
+  start is retried within minutes (never hours); changing the upload time or schedule starts it fresh; a recording
+  is deleted from the phone (Drive-only mode) only after Drive reports a file of the same size; and every failure,
+  with its reason, is written to the debug report. A Drive folder with well over a thousand files no longer makes the
+  copier wait three minutes for a reply that cannot arrive: the list now travels in a file, a reply that is too big
+  fails at once with its size, a copier that failed today is not asked again until tomorrow, and a copy Drive reports
+  as 0 bytes is counted as unverified and checked again next time. The library no longer re-reads itself after every
+  copied file.
+  <!-- 🧪 VERIFYING: with a few hundred recordings waiting for Drive, start a copy and read Settings ▸ Debug ▸ report,
+  "Drive copies (always on)": files per minute should be far above ten. Press "Stop for now" mid-copy: it should stop in
+  seconds. Kill Google Drive (Settings ▸ Apps ▸ Drive ▸ Force stop) during a copy: CallVault stays open and the copy goes
+  on with the next file. With a Drive folder of 1400+ entries the log should show "list reply read: N entries … (through
+  a file)" and no three-minute wait. Not yet seen on the Honor phone that reported it. -->
+
+- **The Drive upload now runs at the time you chose, however often the app restarts.** Every app start, finished call
+  or Settings change used to re-set the daily/weekly upload and could move it: on a test phone it ran three minutes
+  early, and a later re-set showed a day away. Now, when the schedule itself has not changed, the waiting upload is left
+  exactly as it is; it is set up again only when you change the time, day, schedule or where recordings go (or if it was
+  lost). Every decision is written to the debug report ("scheduler: signature unchanged → KEEP, next run in N min" or
+  "signature changed … → re-enqueued"), even with logging off.
+  <!-- 🧪 VERIFYING (BabApps item 138, not shipped): set a daily upload about 10 minutes ahead, restart the app and open
+  Settings a few times: Settings ▸ Debug ▸ report, "Drive copies (always on)" keeps saying "KEEP, next run in N min" with
+  N falling by one a minute, and the upload starts at the chosen minute, not before. Change the time: one "re-enqueued" line. -->
+
+### Added
+
+- **Choose the page the app opens on.** Settings ▸ App ▸ "Open the app on": Hub (the default), Recordings, Transcripts
+  or Summaries. The app always opens there; Back from that page still goes to the Hub, where the status card is one tap
+  away. Note: the app no longer reopens the section you were last in; with the default (Hub) it always opens on the Hub.
+  Tapping a notification, or "Open" after importing audio, still goes where it says.
+  <!-- 🧪 VERIFYING (BabApps item 133, not shipped): pick Transcripts in Settings ▸ App, close the app from Recents and
+  open it again: it opens on Transcripts; Back goes to the Hub. Repeat for Recordings and Summaries; pick Hub and it opens on the Hub. -->
+- **Settings: Transcription and summaries in one section, an editable summary language, and Settings as a full page.**
+  "Model and language", "When to transcribe" and "Summaries" are now one card, "Transcription and summaries", with the
+  three as sub-headings. The summary language is a setting of its own: "Same as the call (default)" or one fixed
+  language, and changing the transcription language no longer touches it. Settings opens as a whole page that slides
+  in, instead of the narrower side panel.
+  <!-- 🧪 VERIFYING (BabApps item 135, not shipped): open Settings from the gear: it fills the screen, back closes it.
+  On the Transcripts and Summaries pages there is one card with three sub-headings. Pick Summary language ▸ English on a
+  Hebrew call and summarise: the summary is in English; "Same as the call" gives Hebrew. -->
+- **A new recording card, with the contact's photo.** Each call shows the contact's photo (or their initial on a
+  coloured circle), with the app's logo on its corner for WhatsApp/Telegram calls. Tapping the photo opens the contact
+  in your contacts app, or offers "Add contact" for a number you have not saved. The name is followed by small icons
+  for where the call is kept (green phone + cloud = both, grey phone = this phone, blue cloud = Drive). Under it:
+  the app, a blue "In" / orange "Out" label, and the time. The play button is now a wide pill with the call length;
+  the star is at the top right and the ⋮ menu is under it, next to the transcript button. The same card is used on
+  "All calls". The file size is no longer shown on the card (design L has no room for it).
+  <!-- 🧪 VERIFYING (BabApps item 137, not shipped): open the Recordings list and All calls: a saved contact shows their
+  photo and tapping it opens that contact; an unsaved number offers Add contact; long-press still selects and the
+  photo then toggles the selection; play/pause in the pill, transcript button, star and ⋮ all work. -->
+
+- **The recordings list: search on top, filters on one row, swipe between tabs.** The search field now sits above
+  "Recordings | All calls", stays in place while the list scrolls, and is there on both views (before, it was hidden until
+  there was a recording). The filter chips (sort, source, direction, tag, date, and Recorded/Missed on All calls) stay on
+  one line and scroll sideways instead of wrapping onto several. Swiping left or right anywhere on the page switches
+  between Recordings and All calls, in step with the switch (reversed on right-to-left languages; off while picking
+  recordings).
+  <!-- 🧪 VERIFYING (BabApps item 129, not shipped): open the Recordings page, type a name and scroll the list: the
+  search stays on top. Swipe left/right: the tab follows. Scroll the chip row sideways: it must not change the tab. -->
+
+- **A recording's screen: Transcribe and Summarise are icons in the player box, and long notes and summaries start
+  folded.** The two icons sit at either end of the skip-back / skip-forward row (they keep their states: working,
+  open, try again); the transcript icon is no longer in the header card with the star, share and delete. A finished
+  summary shows its title and first three lines with "More" (the summary icon opens it too), and a long note shows
+  three lines with "More"; a tap opens the editor, and a note you are typing in never folds under you.
+  <!-- 🧪 VERIFYING (BabApps item 130, not shipped): built, not yet seen on a phone. Open a recording with a
+  transcript and a summary, and one with a long note: both icons should be in the player box, the summary and the
+  long note folded. Tap More / the summary icon to open them; start a transcription and a summary and check the
+  progress rings; check a Hebrew/Arabic note and summary. -->
+
+- **One search on the Recordings page now finds a call by its name, tags, summary or what was said.** Type a word and the
+  list shows the calls that match by contact, number or file name first, then by tag, then by summary, then by
+  transcript; each call appears once. A call found by a tag, summary or transcript shows a small line under its name
+  with the tag or the words around the match (the match in bold). The last word you type matches as a start of a
+  word. The Transcripts and Summaries pages keep their own searches. When a search finds nothing, the list now says
+  No matches for "…" with a hint and a Clear search button, instead of "No recordings yet"; filters that leave nothing say
+  "No recordings match these filters" with Clear filters.
+  <!-- 🧪 VERIFYING (BabApps item 134, not shipped): built, not yet seen on a phone. On a phone with tagged,
+  summarised and transcribed calls, search a contact name (no extra line), a tag (tag line), a word only in a summary
+  and a word only in a transcript; check the order and that a call is not listed twice. -->
+- **The day and the time can be used on their own in a custom file name.** Four new tags: `{day}` (20261112),
+  `{day-}` (2026-11-12), `{time}` (143520) and `{time-}` (14-35-20), for example `{day-}_{time-}_{contact_name}` gives
+  `2026-11-12_14-35-20_Dana.ogg`. `{date}` is unchanged, so no existing name changes. A custom name needs `{date}`, or a
+  `{day}` followed by a `{time}` with one `_`, `-`, space or `T` between them, day first; a day or a time alone is
+  refused with a message, because the list, merging and logs could not find the call's time again. The time always
+  carries seconds, so two calls only share a name when they start in the same second. App calls keep their own name
+  (#82).
+  <!-- 🧪 VERIFYING (BabApps item 114, not shipped): Settings ▸ file name ▸ Custom, type `{day-}_{time-}_{contact_name}`;
+  the example shows 2026-06-11_14-30-52_John Doe. Record a call: the file should carry that date and time, the list
+  should show the right date and, for a saved call, the contact. Tried once on the OnePlus 9 Pro (Shizuku, one incoming
+  call, 2026-11-16): file name, list row, rescan and old `{date}` rows all read right. Not yet tried on an outgoing
+  call, an app call, a merge, or by anyone else. -->
+- **WhatsApp and Telegram calls now show an in or out arrow.** The list and the playback screen show it beside the
+  app's icon, the file name gets `_in_` or `_out_` before `_voip`, and the details file says `in` or `out`. Incoming is
+  known because CallVault now hears the app's "incoming call" notification while it rings (it reads only that a call
+  is ringing, never a name or number; it is switched on by itself while app-call recording is on). Outgoing is
+  claimed only when that was heard to be silent and the app's own call notification says it was dialling. Any other
+  app, or a call where nothing is certain, stays unmarked as before.
+  <!-- 🧪 VERIFYING (BabApps item 113, not shipped): tried on the OnePlus 9 Pro (Shizuku), 2026-11-17, quick
+  answers (ring 1-3 s): WhatsApp out and in, Telegram out and in each got the right arrow in the list and the right
+  file name; nothing was wrongly marked in any round. Seen only once or twice per case. Not tried: Signal,
+  Messenger, LINE, Viber, a declined or missed call followed by an outgoing one, standalone mode, the .json on a
+  phone (the setting was off), other phones and ROMs. What would settle it: a week of real calls on the OnePlus 12
+  with no wrong arrow. Adds an always-on listener entry under the phone's notification access.
+  2026-11-17: the maintainer used build 20633 on his OnePlus 12 (standalone mode) with real calls: "the arrows look
+  good". Notification access approved by him. -->
+
+- **Cantonese (粵語) can now be chosen as the transcription language, for calls that mix Cantonese and English.** It
+  works with the two large-v3-turbo models and with cloud transcription. It is hidden while the small model is
+  selected, because small has no Cantonese; a call already set to Cantonese on small fails with a message that says
+  to pick a turbo model. The transcript is stored in Traditional (Hong Kong) characters: the engine often answers in
+  Simplified, so the text is converted afterwards, for Cantonese only. Summaries are written in Traditional Chinese
+  characters. Cantonese is added in all 15 languages of the app.
+  <!-- 🧪 VERIFYING (BabApps item 117, not shipped): the wiring is unit-tested only. Accuracy on real Cantonese with
+  English words is unmeasured (OpenAI documents turbo as weaker on Cantonese); it needs a native Cantonese speaker
+  to transcribe a real mixed call with a turbo model and judge it. Whether Groq and OpenRouter accept "yue" is not
+  tried live. -->
+- **CallVault's screens in Traditional Chinese (繁體中文), contributed by junyou1998 (PR #91).** Phones set to
+  Traditional Chinese (Taiwan, Hong Kong or Macau) now get Traditional characters, in Taiwan wording, instead of
+  Simplified Chinese or English, and 繁體中文 appears in Settings ▸ Language. Transcription pins Chinese for these
+  phones. This replaces the machine-converted Hong Kong and Taiwan screens built earlier for this release.
+  <!-- 🧪 VERIFYING (BabApps item 120 + PR #91, not shipped): the contributor's text is human-written; about 140
+  strings added after the PR were translated by Claude in the same style and need the contributor's proofread. A
+  Hong Kong reader should say whether Taiwan wording is acceptable there. -->
+- **Chinese transcripts and summaries are written in Traditional characters on Hong Kong and Taiwan phones, and the
+  conversion is now complete.** When transcription is pinned to Chinese and the app or the phone is set to
+  Traditional Chinese (Hong Kong, Macau, Taiwan or plain Traditional), the transcript and the summary are converted to
+  Traditional with the Hong Kong or Taiwan character forms; a phone set to Simplified Chinese is never converted.
+  Cantonese used a hand-made table of about 250 lines that left rarer characters Simplified; it now uses OpenCC's full
+  character and word lists (about 2,800 characters and 9,700 words, 280 KB in the app before compression), so a
+  character with two Traditional forms follows the word (头发 → 頭髮, 发生 → 發生). Taiwan gets the character forms
+  only, not OpenCC's Taiwan word swaps. The six file-name and Cantonese strings that were missing in the Hong Kong and
+  Taiwan screens are added, so the translation check passes again.
+  <!-- 🧪 VERIFYING (BabApps item 125, not shipped): unit-tested only. To settle it: set the app to 繁體中文（香港）,
+  pin transcription to Chinese, transcribe a Mandarin call: the text should come out Traditional and the summary too.
+  A native Hong Kong or Taiwan reader should judge the wording; the conversion data (OpenCC, Apache-2.0) is credited
+  in NOTICE.md. -->
+- **Turkish.** CallVault's screens are translated into Turkish (Türkçe), and Turkish can be chosen as the transcription
+  language; summaries are asked for in Turkish. It shows in Settings ▸ Language and in Android's per-app language
+  list. A phone set to Turkish now starts with Turkish pinned for transcription instead of auto-detect, like the other
+  supported languages. (#84)
+  <!-- 🧪 VERIFYING (BabApps item 127, not shipped): unit-tested only; the emulator could not be started, so the
+  Turkish screens and the Settings ▸ Language picker have not been seen yet (set the phone or the app to Türkçe and
+  look). The translation is machine-written and needs a native Turkish reader to skim it. Turkish transcription and
+  summary quality is unmeasured (the app has not been run on a real Turkish call); a Turkish speaker should
+  transcribe and summarise one before this counts as working. -->
+
+- **Settings: Telegram group beside Support, system colours on by default, and "Show requirements" is now an ⓘ.**
+  Settings ▸ Help and about ▸ About has a "Telegram group" row under "Support development". "Use system colours" is on
+  for anyone who never set it (Android 12 and newer); a choice already made is kept. The "Show requirements" switch in
+  the Summaries settings is gone: the ⓘ on the Summaries card opens the same requirements popup, whose "Don't show
+  this again" box still controls whether it appears before the download (untick it there to bring the popup back).
+  <!-- 🧪 VERIFYING (BabApps item 131, not shipped): unit-tested and compiled only; the phone check is part of the
+  combined build with items 128-130. To settle it: About shows the Telegram row and it opens the group; a fresh
+  install (or a phone that never touched the colour switch) follows the wallpaper colours; Summaries card ⓘ opens the
+  popup with "Got it" and the checkbox; tick it, start a summary download and see no popup; untick it via ⓘ and see
+  the popup again. -->
+
+### Fixed
+
+- **"Transcribe this call?" no longer repeats the contact's name, and the missing-model prompts take you to the
+  right place.** The question now reads "Transcribing this call keeps your phone busy…" in every language. When no
+  speech model is downloaded, "Open settings" opens Settings already on the speech-model card instead of at the
+  top; and a summary blocked for lack of the summariser now has a "Download the summariser" button that opens the
+  summary card in Settings.
+  <!-- 🧪 VERIFYING (BabApps item 128, not shipped): on a phone with no speech model, tap Transcribe, then "Open
+  settings": the model card should be open and in view. On a recording with a transcript but no summariser, the
+  summary card should show the button and it should land on the summariser download. Not yet checked in the
+  right-to-left languages by a reader. -->
+- **An app call (WhatsApp, Telegram, LINE…) now shows one CallVault notification, and notifications follow the app's
+  language.** During an app call two notices sat side by side, "Recording a LINE call" with Pause / Mark / Stop and
+  "Recording VoIP call", and on a phone whose app language differed from the system language some were English next to
+  Chinese ones. Now there is one notice with Pause / Mark / Stop, as on a normal call, and "Ready to record calls"
+  returns afterwards. Every notification CallVault posts takes its text from the language chosen in Settings.
+  <!-- 🧪 VERIFYING (BabApps item 123, not shipped): unit-tested, and tried on the OnePlus 9 Pro with the app set to
+  Chinese. To settle it: make a WhatsApp call with recording on; the shade should show one CallVault notice, in the
+  app's language. -->
+
+- **Home no longer says "Ready to record" when the recorder is stopped and there is no Wi-Fi.** On a Pixel 8 with
+  mobile data only and "Keep recording off Wi-Fi" off, the recorder could not restart after the app was stopped, a
+  call was missed, and Home still read "Ready". Home now shows "Needs Wi-Fi to record" and says to connect to Wi-Fi or
+  turn on "Keep recording off Wi-Fi"; tapping the card opens Settings. Nothing changes while the recorder is running or
+  Wi-Fi is up.
+  <!-- 🧪 VERIFYING (BabApps item 115, not shipped): with the recorder stopped (force-stop the app), Wi-Fi off and
+  "Keep recording off Wi-Fi" off, Home should show "Needs Wi-Fi to record"; turning Wi-Fi back on should return it
+  to Ready. -->
+
+- **A call after you stop CallVault (Active apps → Stop) is no longer lost when there is no Wi-Fi, and you are told
+  about the stop.** The recorder keeps running after a Stop, but the next call woke the app, which killed that
+  recorder and tried to start a new one over ADB, which cannot work away from Wi-Fi. The running recorder now hands
+  itself to the app when it starts, so it is reused. When you next open the app after a Stop or Force stop, a
+  notification and a Home card say "You stopped CallVault — calls weren't recorded while it was stopped", once per
+  stop. The "call was not recorded" line now names your own Stop too, instead of only "the phone or another app".
+  <!-- 🧪 VERIFYING (BabApps item 115, not shipped): shown on the emulator only (same recorder reused after Stop and
+  after Force stop, no ADB launch, notification posted). To settle it on a phone: stop CallVault from Active apps with
+  Wi-Fi off and "Keep recording off Wi-Fi" off, then make a call; it should record. -->
+
+- **LINE calls are now recorded on phones where LINE never switches the phone into call mode.** On a POCO F8 Ultra
+  (HyperOS 3) a LINE call left no recording and no notification, because CallVault only starts an app call when the
+  phone enters call mode and LINE does not. CallVault now also starts when LINE has a call-voice player and a
+  call-voice recording running together for 2 seconds, and stops when both are gone. Only LINE is allowed to start
+  this way; every other app starts exactly as before (#80).
+  <!-- 🧪 VERIFYING (test build 2.5.1.1-line1, not shipped): make a LINE call on the POCO F8 Ultra; a recording should
+  appear with both voices. Capturing in call mode NORMAL is unproven on that phone. If it still fails, the debug
+  report now holds "normal-mode voice audio" lines (the "USB debugging switched off (always on)" section) that say who
+  owned the audio and whether LINE matched, and "normal-mode app call capture health" with the first-second peaks. -->
+
+- **Two leftover test switches are gone from Settings ▸ Help and about.** With debug logging on, that page showed
+  "Skip mDNS when connecting" and "Force Wi-Fi-call capture route". They were maintainer tests, and the second one
+  could make ordinary phone calls switch to the app-call capture and lose the other side. Both rows are removed, and
+  a phone that had one switched on is reset to normal the first time the new version starts. Nothing else changes:
+  connecting and Wi-Fi-call recording behave exactly as they did with both switches off (#45, #65).
+  <!-- 🧪 VERIFYING (BabApps item 126, not shipped): Settings ▸ Help and about with debug logging on should show only
+  the logging switch and the bug-report buttons. Settings search for "mDNS" should find nothing. Unit tests and the
+  translation check pass; not yet looked at on a phone. -->
+
 ## [2.5.1] — 2026-11-15
 
 ### Added
@@ -17,7 +577,10 @@ All notable changes to CallVault are documented here. The format is based on
 - **"Having trouble? Send a report" on every setup screen.** The welcome notice, the permissions step and each wizard
   step now carry a link at the bottom, always in view, that sends the same debug and system report as Settings ▸ Debug.
   Until now a setup that never finished could not be reported at all (#40). Pairing now writes each step, with timings
-  and what the phone says about Wireless debugging, to the setup journal that is kept from the first launch. It also
+  and what the phone says about Wireless debugging, to the setup journal that is kept from the first launch (and that
+  starts writing again whenever the welcome notice, the permissions step or the wizard shows with no recorder
+  connected, even if an earlier setup had ended it; it also notes the mode, the Wireless debugging reading, Wi-Fi,
+  the ROM build and Shizuku's state on each of those screens, and every mode change and what triggered it). It also
   keeps listening for the pairing service while waiting, so a phone that hides the Wireless debugging switch from apps
   (Android 17 betas) can carry on instead of waiting for nothing.
   <!-- 🧪 VERIFYING: on a fresh install, open the app and check the link under the welcome notice, the permissions
@@ -89,6 +652,15 @@ All notable changes to CallVault are documented here. The format is based on
   its name. The short files before a real call are a separate matter and not changed here.
   <!-- 🧪 VERIFYING: needs a call in AyuGram (a tester's S25 Ultra, Android 17): the file should carry the contact's name
   instead of "Telegram call". Unit-tested only; the Nekogram package name is not checked on a device. (BabApps item 107) -->
+- **A call is no longer cut short when the phone takes the recording away several times in a row, and the notice says
+  who stopped.** On a OnePlus with Android 16 the phone cancelled the capture four times in one second right after
+  answering; CallVault gave up after three tries and then crashed, losing the rest of the call. It now waits a moment
+  between tries, allows five, starts counting again after 10 seconds of good recording, and lets go of the last dead
+  capture properly before it stops. When CallVault itself crashed, the notice and the status card now say "CallVault
+  stopped during a call" (not "your phone closed CallVault") and show how long the saved part is. The debug report
+  also keeps the crash trace and logs where the call audio was routed at each cancellation.
+  <!-- 🧪 VERIFYING: test build 2.5.1-cutoff1, needs a real call on the OnePlus CPH2653 (Android 16) that used to lose
+  the call: it should record to the end, or at least not crash. Emulator and unit tests only so far. (BabApps item 104) -->
 - **An app-call recording is no longer named after the battery ("Charging (59 m until full)").** On some phones the
   system's own screen (System UI) was taken for the app on the call, and its charging notification became the
   contact's name. CallVault now ignores system components that are not calling apps and looks for the real one.

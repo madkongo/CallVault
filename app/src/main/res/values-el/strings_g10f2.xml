@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g10-f2), needs a native-speaker check -->
+    <string name="transcript_failed_drive_download">Δεν ήταν δυνατή η λήψη της κλήσης από το Drive</string>
+    <string name="drive_only_transcribe_title">Μεταγραφή από το Drive;</string>
+    <string name="drive_only_transcribe_message">Αυτή η κλήση υπάρχει μόνο στο Drive. Η μεταγραφή τη λαμβάνει (%1$s) για αυτή την εκτέλεση και αφαιρεί τη λήψη μετά.</string>
+    <string name="drive_only_transcribe_message_unknown_size">Αυτή η κλήση υπάρχει μόνο στο Drive. Η μεταγραφή τη λαμβάνει για αυτή την εκτέλεση και αφαιρεί τη λήψη μετά.</string>
+    <string name="drive_only_transcribe_cloud">Στη συνέχεια αποστέλλεται στο %1$s.</string>
+</resources>

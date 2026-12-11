@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">Po ponownym uruchomieniu telefonu to działa znowu dopiero wtedy, gdy telefon jest w sieci Wi-Fi, w której Android zezwala na debugowanie bezprzewodowe. Gdy Android zapyta po raz pierwszy „Zezwolić na debugowanie bezprzewodowe w tej sieci?”, zaznacz „Zawsze zezwalaj w tej sieci”. Włącz „Ufaj każdej sieci Wi-Fi, do której się łączysz”, aby CallVault zrobił to za Ciebie.</string>
+    <string name="settings_wd_auto_approve_off_note">Sieci już dodane pozostają na liście Androida. Usunie je tylko opcja „Cofnij uprawnienia do debugowania USB” w „Opcje programisty”, która także rozparuje CallVault.</string>
+    <string name="readiness_restart_title">Nagrywanie jest wyłączone od restartu</string>
+    <string name="readiness_restart_text">Nagrywanie bez Wi-Fi trzeba skonfigurować ponownie po restarcie. Połącz się z siecią Wi-Fi, której już używałeś. Internet nie jest potrzebny.</string>
+    <string name="readiness_until_wifi_title">Nagrywanie jest wyłączone do czasu połączenia z Wi-Fi</string>
+    <string name="readiness_until_wifi_text">Rejestrator się zatrzymał i może ruszyć ponownie tylko przez Wi-Fi. Połącz się z siecią Wi-Fi, której już używałeś. Internet nie jest potrzebny.</string>
+    <string name="readiness_wifi_card_body">Rozmowy nie są nagrywane. 1. Połącz się z siecią Wi-Fi, której już używałeś. Hotspot innego telefonu też działa; hotspot tego telefonu nie. 2. Jeśli Android zapyta „Zezwolić na debugowanie bezprzewodowe w tej sieci?”, zaznacz „Zawsze zezwalaj w tej sieci” i dotknij „Zezwól”. Nagrywanie ruszy ponownie samo w ciągu minuty.</string>
+    <string name="readiness_action_wifi_settings">Ustawienia Wi-Fi</string>
+    <string name="recording_error_start_failed_no_wifi">Ta rozmowa nie jest nagrywana. Rejestrator jest zatrzymany i może ruszyć ponownie tylko przez Wi-Fi.</string>
+    <string name="recording_error_start_failed_allow_wifi">Ta rozmowa nie jest nagrywana. Android nie zezwolił na debugowanie bezprzewodowe w tej sieci Wi-Fi. Dotknij „Zezwól na tę sieć Wi-Fi” w powiadomieniu CallVault.</string>
+    <string name="outage_app_calls_missed">Nieodebrane rozmowy z aplikacji: %1$d, ostatnia o %2$s.</string>
+    <string name="outage_app_call_missed_text">Rozmowa z aplikacji o %1$s nie została nagrana, ponieważ rejestrator jest zatrzymany. %2$s</string>
+    <string name="readiness_allow_wifi_title">Zezwól na tę sieć Wi-Fi, aby rozpocząć nagrywanie</string>
+    <string name="readiness_allow_wifi_text">Android nie zezwolił na debugowanie bezprzewodowe w tej sieci Wi-Fi, więc rejestrator nie może ruszyć. Dotknij „Zezwól na tę sieć Wi-Fi”, potem zaznacz „Zawsze zezwalaj w tej sieci” i dotknij „Zezwól”.</string>
+    <string name="readiness_action_allow_wifi">Zezwól na tę sieć Wi-Fi</string>
+    <string name="readiness_action_open_wireless_debugging">Otwórz debugowanie bezprzewodowe</string>
+    <string name="readiness_allow_wifi_card_body">Rozmowy nie są nagrywane. 1. Dotknij „Zezwól na tę sieć Wi-Fi”. 2. Android pyta „Zezwolić na debugowanie bezprzewodowe w tej sieci?”: zaznacz „Zawsze zezwalaj w tej sieci” i dotknij „Zezwól”. Jeśli Android nie zapyta, dotknij „Otwórz debugowanie bezprzewodowe” i włącz je; pojawi się to samo pytanie. To nie jest pytanie „Zezwolić na debugowanie USB?”, które pokazuje klucz RSA komputera: zezwalaj na nie tylko dla własnego komputera.</string>
+    <string name="onboarding_offline_trust_sentence">Po restarcie rusza ponownie w każdej sieci Wi-Fi, z którą ten telefon połączył się, gdy CallVault działał.</string>
+    <string name="outage_calls_may_have_been_missed">Rozmowy mogły zostać pominięte, gdy rejestrator był zatrzymany.</string>
+</resources>

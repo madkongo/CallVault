@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Full phone during calls: review R2. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_title">Pamięć telefonu jest prawie pełna</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_text">Zostało tylko %1$d MB. Nagrywanie rozmów może się zatrzymać, gdy miejsce się skończy. Zwolnij miejsce.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_title">Pamięć telefonu jest pełna</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_not_recorded_text">W telefonie nie ma już miejsca, więc nowych rozmów nie można zachować. Zwolnij miejsce.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_empty_text">Nagranie jest puste, bo pamięć telefonu jest pełna. Zwolnij miejsce, a rozmowy znów będą nagrywane.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_cut_short_text">Pamięć telefonu jest prawie pełna. Jeśli ta rozmowa brzmi na ucięta, zwolnij miejsce.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="waiting_calls_storage_full_text">Pamięć telefonu jest pełna, więc te rozmowy na razie zostają w CallVault. Zwolnij miejsce, a zostaną zapisane w Twoim folderze. Przepadną, jeśli odinstalujesz CallVault.</string>
+</resources>

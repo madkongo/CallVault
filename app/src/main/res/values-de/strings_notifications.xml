@@ -14,6 +14,7 @@
     <string name="notif_pairing_success_text">Drahtloses Debugging gekoppelt. Tippen Sie, um die Einrichtung von CallVault abzuschließen.</string>
     <string name="notif_pairing_success_title">Gekoppelt ✓</string>
     <string name="notif_pairing_waiting_wd_text">Aktivieren Sie Drahtloses Debugging, um die Kopplung zu starten.</string>
+    <string name="notif_pairing_waiting_wd_text_path">Öffnen Sie Drahtloses Debugging → Gerät mit Kopplungscode koppeln</string>
     <string name="notif_pairing_waiting_wd_title">Warten auf Drahtloses Debugging…</string>
     <string name="notif_pairing_working_text">CallVault wird eingerichtet. Dies dauert einige Sekunden.</string>
     <string name="notif_pairing_working_title">Kopplung läuft…</string>
@@ -42,8 +43,13 @@
     <string name="notif_readiness_no_debugging_text">USB-Debugging und WLAN-Debugging sind beide aus. Schalte eines davon in den Entwickleroptionen wieder ein.</string>
     <string name="notif_readiness_needs_wifi_text">USB-Debugging ist aus und es gibt kein WLAN. Verbinde dich mit einem WLAN oder schalte USB-Debugging ein.</string>
     <string name="notif_readiness_stuck_text">Der Rekorder startet wiederholt nicht. Öffne CallVault, um den Grund zu sehen.</string>
+    <string name="notif_readiness_mic_off_text">Der Mikrofonzugriff ist in den Schnelleinstellungen ausgeschaltet, daher ist das Mikrofon für Apps abgeschaltet und CallVault kann Ihre Stimme nicht aufnehmen.</string>
+    <string name="home_status_mic_off_title">Mikrofonzugriff ist aus</string>
+    <string name="home_status_mic_off_suggestion">Der Mikrofonzugriff ist in den Schnelleinstellungen ausgeschaltet, daher ist das Mikrofon für Apps abgeschaltet und CallVault kann Ihre Stimme nicht aufnehmen. Schalten Sie ihn wieder ein.</string>
     <string name="notif_readiness_needs_wifi_restart_text">Der Rekorder wurde beendet und braucht WLAN, um neu zu starten. Schalte „Ohne WLAN weiter aufnehmen“ ein, während du im WLAN bist, um das zu vermeiden.</string>
     <string name="notif_readiness_wd_off_by_user_text">Du hast WLAN-Debugging ausgeschaltet, und CallVault kann den Rekorder sonst nicht neu starten. Schalte es wieder ein oder schalte USB-Debugging ein.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">Das drahtlose Debugging wurde ausgeschaltet, und CallVault konnte nicht erkennen, wer es war, und hat es deshalb nicht angefasst. Falls du es nicht warst, schalte es wieder ein; falls doch, beantworte die Benachrichtigung.</string>
     <string name="notif_readiness_offline_paused_text">Die Aufnahme ohne WLAN ist pausiert: Sie benötigt USB-Debugging. Anrufe im WLAN werden weiter aufgenommen.</string>
     <string name="notif_action_turn_wd_on">WLAN-Debugging einschalten</string>
     <string name="notif_action_turn_usb_on">USB-Debugging einschalten</string>
@@ -56,7 +62,28 @@
     <string name="transcript_notice_ready_many_text">Zum Lesen tippen.</string>
     <string name="transcript_notice_failed_title">Transkription nicht fertig geworden</string>
     <string name="transcript_notice_failed_text">%1$s. Zum erneuten Versuch tippen.</string>
+    <string name="transcript_notice_failed_nospeech_text">%1$s. Transkription nicht möglich: Die Spracheinstellung ist vielleicht falsch, oder die Aufnahme ist leer.</string>
     <string name="transcript_notice_failed_many_title">Nicht fertig gewordene Transkriptionen: %1$d</string>
     <string name="transcript_notice_failed_many_text">Zum Ansehen tippen.</string>
     <string name="transcript_notice_failed_kept_text">%1$s. Das bisherige Transkript wurde behalten.</string>
+    <string name="home_status_needs_wifi_title">Zum Aufnehmen wird WLAN benötigt</string>
+    <string name="home_status_needs_wifi_suggestion">Der Rekorder ist angehalten und kann ohne WLAN nicht starten, daher werden Anrufe nicht aufgenommen. Verbinde dich mit einem WLAN oder schalte in den Einstellungen „Ohne WLAN weiter aufnehmen“ ein.</string>
+    <string name="notif_stopped_by_user_title">Du hast CallVault gestoppt</string>
+    <string name="notif_stopped_by_user_text">Solange die App gestoppt war, wurden Anrufe nicht aufgenommen. CallVault ist wieder geöffnet und nimmt neue Anrufe auf.</string>
+    <string name="home_stopped_by_user_text">Du hast CallVault gestoppt – solange die App gestoppt war, wurden Anrufe nicht aufgenommen.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">Uneingeschränkte Akkunutzung erlauben</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">In dieser Konfiguration erlaubt Android CallVault nur dann, eine Aufnahme im Hintergrund zu starten, wenn die Akkunutzung uneingeschränkt ist. Tippen Sie und wählen Sie „Zulassen“. Auf manchen Telefonen heißt die Einstellung „Uneingeschränkt“ oder „Nicht optimieren“.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">Dieser Anruf wurde nicht aufgenommen, weil Android CallVault daran gehindert hat, den Recorder im Hintergrund zu starten. Tippen Sie, um die Einstellung zu öffnen, und wählen Sie „CallVault uneingeschränkte Akkunutzung erlauben“.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">Anruf nicht aufgenommen</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">Uneingeschränkte Akkunutzung erlauben</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">Ohne uneingeschränkte Akkunutzung kann Android verhindern, dass CallVault den Recorder startet, wenn ein Anruf eingeht. Tippen Sie und wählen Sie „Zulassen“. Auf manchen Telefonen heißt die Einstellung „Uneingeschränkt“ oder „Nicht optimieren“.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">Akku-Einstellung nötig</string>
+    <string name="notif_readiness_wifi_allow_text">Das WLAN ist verbunden, aber der Rekorder ist aus. Tippe auf „Zulassen“, wenn Android in diesem Netzwerk nach dem drahtlosen Debugging fragt.</string>
 </resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_channel_group_name">التسجيل</string>
+    <string name="recording_channel_service_name">خدمة التسجيل</string>
+    <string name="recording_channel_error_name">أخطاء التسجيل</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g03b), needs a native-speaker check -->
+    <string name="recording_channel_quiet_name">مكالمات لم تُسجَّل بسبب قواعدك</string>
+</resources>

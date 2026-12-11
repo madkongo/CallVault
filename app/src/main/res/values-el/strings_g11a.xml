@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A (rf/g11a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="note_save_failed_retrying">Η σημείωσή σας δεν αποθηκεύτηκε. Το CallVault θα συνεχίσει να προσπαθεί.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="merge_failed_busy">Οι σημειώσεις αποθηκεύονται ακόμη. Δοκιμάστε ξανά σε λίγο.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="library_text_file_kept">Το κείμενο διαγράφηκε, αλλά το αρχείο δίπλα στην εγγραφή δεν ενημερώθηκε και ίσως το περιέχει ακόμη.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_device_title">Διαγραφή του αντιγράφου σε αυτό το τηλέφωνο;</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_drive_title">Διαγραφή του αντιγράφου στο Drive;</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copies_changed">Τα αντίγραφα αυτής της εγγραφής άλλαξαν όσο ήταν ανοιχτό αυτό. Επιλέξτε ξανά.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copy_not_found">Αυτό το αντίγραφο δεν βρέθηκε, οπότε δεν διαγράφηκε τίποτα.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="export_include_note_and_tags">Να συμπεριληφθούν η σημείωση και οι ετικέτες μου</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="note_not_saved_retrying">Δεν αποθηκεύτηκε ακόμη. Το CallVault θα συνεχίσει να προσπαθεί.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="offline_toggle_result_unknown">Το CallVault δεν μπόρεσε να επιβεβαιώσει αν ολοκληρώθηκε. Ελέγξτε τον διακόπτη και δοκιμάστε ξανά.</string>
+</resources>

@@ -1,3 +1,4 @@
+import java.time.Duration
 /*
  * CallVault: FOSS call recording, self-contained over embedded ADB
  *  Copyright (C) 2026-present kitsumed (Med)
@@ -125,14 +126,87 @@ val extractLibphonenumberMetadata = tasks.register<ExtractMetadataTask>("extract
 // Android refuses to install a lower versionCode over a higher one, and uninstalling to get around
 // that would destroy the device's ADB pairing — so a versionCode that goes backwards is not a
 // cosmetic mistake, it strands that device on the old build.
-val ciVersionCode = providers.gradleProperty("versionCode").map { it.toIntOrNull() }.orElse(20610)
-val ciVersionName = providers.gradleProperty("versionName").orElse("2.5.1")
+// A -PversionCode that is not a positive integer stops the build: `-PversionCode=2O680` (letter O) used to parse as null
+// and silently build the default 20610 (N2-120).
+val ciVersionCode = providers.gradleProperty("versionCode").map { raw ->
+    raw.toIntOrNull()?.takeIf { it > 0 }
+        ?: throw GradleException("-PversionCode must be a positive integer, got '$raw'")
+}.orElse(20890)
+
+val ciVersionName = providers.gradleProperty("versionName").orElse("2.5.2")
+
+// Any release build needs a versionCode that no OTHER build has used (tools/ci/versioncode-highest-issued.txt, "<code> <versionName>" of
+// the highest code ever built, from the BabApps build ledger): above it, or equal to it with the very same versionName (a real
+// rebuild of that release candidate). An equal code with another name would put two different APKs on one code. The release bump
+// raises only the default code above; both tools/ci/ files are raised after publishing (docs/dev-notes/release-version-codes.md).
+val highestIssued: Pair<Int, String>? = rootProject.file("tools/ci/versioncode-highest-issued.txt")
+    .takeIf { it.isFile }?.readText()?.trim()?.split(Regex("\\s+"), limit = 2)
+    ?.let { parts -> parts[0].toIntOrNull()?.let { it to parts.getOrElse(1) { "" } } }
+val releaseArtifactTask = Regex("""(?i)(^|:)(assemble|bundle|package)\w*release\w*$""")
+if (gradle.startParameter.taskNames.any { releaseArtifactTask.containsMatchIn(it) } && highestIssued != null) {
+    val (issuedCode, issuedName) = highestIssued
+    val code = ciVersionCode.get()
+    val name = ciVersionName.get()
+    if (code < issuedCode || (code == issuedCode && name != issuedName)) {
+        throw GradleException(
+            "A release build needs a versionCode above the highest ever built ($issuedCode $issuedName, tools/ci/versioncode-highest-issued.txt), " +
+                "or that same code with the same versionName; got $code $name. Bump the default or pass -PversionCode."
+        )
+    }
+}
 val ciBuildNumber = providers.gradleProperty("ciBuildNumber").orElse("Local")
+
+// The ABI set every shipped build carries. AgentAbiDefaultTest pins this through BuildConfig.NATIVE_ABIS.
+val defaultNativeAbis = listOf("arm64-v8a")
+
+// -PagentAbi=<abi>[,<abi>] is for AGENT TEST BUILDS ONLY: it limits the ndk abiFilters (and with them
+// the whisper.cpp / llama.cpp CMake builds) to the listed ABIs, e.g. arm64-v8a for a phone, plus x86_64
+// when the emulator is used. With no property the build is exactly the default above. A release, or
+// any build that goes to a reporter, must never use it: a release-producing task refuses it unless
+// -PagentAbiAllowRelease=true is also given (needed for release-signed OP9 test builds), and the
+// versionName gets an "-abi" suffix whenever it is on.
+val agentAbiRequested: List<String>? = providers.gradleProperty("agentAbi").orNull
+    ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
+val supportedAgentAbis = setOf("arm64-v8a", "x86_64")
+if (agentAbiRequested != null) {
+    if (agentAbiRequested.isEmpty() || !supportedAgentAbis.containsAll(agentAbiRequested)) {
+        throw GradleException("-PagentAbi must list one or more of $supportedAgentAbis, got $agentAbiRequested")
+    }
+    if (isReleaseBuildRequested && providers.gradleProperty("agentAbiAllowRelease").orNull != "true") {
+        throw GradleException(
+            "-PagentAbi is for agent test builds only and is refused with a release (release-signed) build. " +
+                "Add -PagentAbiAllowRelease=true only for a release-signed phone test build that will not be published."
+        )
+    }
+}
+val nativeAbis: List<String> = agentAbiRequested?.distinct() ?: defaultNativeAbis
+
+// -PagentNativeNoDebugInfo=true compiles the native code with -g0. Measured on a debug build, debug info
+// was ~90% of the native build output (app/.cxx 635 MB -> 45 MB). Same rules as -PagentAbi: refused with
+// a release build unless -PagentAbiAllowRelease=true, and named in the versionName ("-nodbg").
+// (A single ggml CPU variant was measured too: the seven variants are only ~90 MB of .cxx, so it is not
+// worth changing which kernels run in a test build.)
+val agentNoDebugInfo = providers.gradleProperty("agentNativeNoDebugInfo").orNull == "true"
+if (agentNoDebugInfo && isReleaseBuildRequested &&
+    providers.gradleProperty("agentAbiAllowRelease").orNull != "true"
+) {
+    throw GradleException(
+        "-PagentNativeNoDebugInfo is for agent test builds only and is refused with a release " +
+            "(release-signed) build. Add -PagentAbiAllowRelease=true only for a release-signed phone " +
+            "test build that will not be published."
+    )
+}
+val agentSuffix = (if (agentAbiRequested != null) "-abi" else "") +
+    (if (agentNoDebugInfo) "-nodbg" else "")
+val agentFlagsActive = agentSuffix.isNotEmpty()
 
 // -PisolateTestApp builds the debug variant under its own applicationId so instrumented tests can be
 // run on a device that is already carrying a working release build. Off by default: it must not
 // change the ordinary `installDebug` loop, which deliberately reinstalls over the top.
 val isolateTestApp = providers.gradleProperty("isolateTestApp").isPresent
+
+// Resolves mockk's dependency tree so the test JVMs can load its ByteBuddy agent statically (see the test fork settings).
+val mockkAgent by configurations.creating
 
 android {
     namespace = "com.baba.callvault"
@@ -146,11 +220,16 @@ android {
         minSdk = 30
         targetSdk = 36
         versionCode = ciVersionCode.get()
-        versionName = ciVersionName.get()
+        versionName = ciVersionName.get() + agentSuffix
 
         // arm64 only. Every device this app can run on (minSdk 30, and the ADB-over-binder daemon it
-        // depends on) is arm64, and shipping one ABI keeps the APK small.
-        ndk { abiFilters += "arm64-v8a" }
+        // depends on) is arm64, and shipping one ABI keeps the APK small. Only -PagentAbi changes it
+        // (see defaultNativeAbis above).
+        ndk { abiFilters += nativeAbis }
+        buildConfigField("String", "NATIVE_ABIS", "\"${nativeAbis.joinToString(",")}\"")
+        buildConfigField("boolean", "AGENT_ABI_ACTIVE", agentFlagsActive.toString())
+        // The exact versionName suffix of an agent build ("", "-abi", "-nodbg" or "-abi-nodbg").
+        buildConfigField("String", "AGENT_SUFFIX", "\"$agentSuffix\"")
 
         // Instrumented tests. Added with on-device transcription: the JNI bridge to whisper.cpp
         // cannot be verified by a JVM unit test, and a wrong language parameter or a mismatched
@@ -168,7 +247,11 @@ android {
         // This flag makes the NDK toolchain add -Wl,-z,max-page-size=16384 to every library we build
         // (whisper, llama, ggml and its CPU variants, audiohandoff). NDK 28+ does this by default.
         externalNativeBuild {
-            cmake { arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON" }
+            cmake {
+                arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+                // Agent-only (see agentNoDebugInfo above); absent in every default build.
+                if (agentNoDebugInfo) arguments += "-DCALLVAULT_AGENT_NO_DEBUG_INFO=ON"
+            }
         }
 
         buildConfigField("String", "CI_BUILD_NUMBER", "\"${ciBuildNumber.get()}\"")
@@ -181,7 +264,22 @@ android {
     // (cert c875ffd0…), preserved here so `assembleRelease` produces a NON-debuggable APK that
     // existing installs can still update over in place. Guard/back this file up — losing it means
     // no more in-place updates for existing users, ever.
-    val localReleaseKeystore = rootProject.file("signing/callvault-signing.keystore")
+    // The file is found in this checkout, else at the path in the Gradle property callvaultSigningKeystore (set in
+    // ~/.gradle/gradle.properties, so worktrees find the one key). Its password is never in the repo: the env
+    // CALLVAULT_SIGNING_PASSWORD, else the macOS Keychain item "callvault-signing" (account "callvault").
+    // Security review 2026-12-08 (BabApps #546): the key had the default "android" password and was also the Mac's
+    // shared debug key; it is now separate and every CallVault build (debug and release) signs with it.
+    val localReleaseKeystore = rootProject.file("signing/callvault-signing.keystore").takeIf { it.exists() }
+        ?: (project.findProperty("callvaultSigningKeystore") as String?)?.let { file(it) }?.takeIf { it.exists() }
+        ?: rootProject.file("signing/callvault-signing.keystore")
+    val localSigningPassword: String? = System.getenv("CALLVAULT_SIGNING_PASSWORD")?.takeIf { it.isNotEmpty() }
+        ?: runCatching {
+            providers.exec {
+                commandLine("security", "find-generic-password", "-s", "callvault-signing", "-a", "callvault", "-w")
+                isIgnoreExitValue = true
+            }.standardOutput.asText.get().trim().takeIf { it.isNotEmpty() }
+        }.getOrNull()
+    val localSigningReady = localReleaseKeystore.exists() && localSigningPassword != null
 
     signingConfigs {
         // Signing config for CI environments. Only demand the keystore env when a release build is
@@ -206,11 +304,11 @@ android {
         // Local release signing (maintainer machine). Same key/creds as the app's historical debug
         // keystore (default alias/password), so the cert matches every prior release.
         create("local-release") {
-            if (localReleaseKeystore.exists()) {
+            if (localSigningReady) {
                 storeFile = localReleaseKeystore
-                storePassword = "android"
+                storePassword = localSigningPassword
                 keyAlias = "androiddebugkey"
-                keyPassword = "android"
+                keyPassword = localSigningPassword
                 // v1 (JAR) + v2, so the APK installs on file managers/installers that look for the
                 // old-style certificate and survives re-processing in transit. See the CI config above.
                 enableV1Signing = true
@@ -227,6 +325,13 @@ android {
             // for the whole daemon class graph plus on-device verification.
             isMinifyEnabled = false
             isShrinkResources = false
+            // #393 enable gate (D3-6): the Wi-Fi-call far-side switch is ON. The owner decided 2026-12-04 that it ships ON in the
+            // 2.5.2 Telegram build. -PwifiCallSwitch=false still builds it OFF (then 2.5.1's Samsung route is used exactly as
+            // before). See CallSwitchEnable.
+            buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") != "false").toString())
+            // Call watch kill switch (design 2026-12-10 §5.17, D8): OFF in release until the owner's phone test passes; -PcallWatch=true builds it in
+            // (the beta setting, itself OFF by default, then decides).
+            buildConfigField("boolean", "CALL_WATCH", (project.findProperty("callWatch") != "false").toString())
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -238,10 +343,10 @@ android {
                     println("Configuring release build for CI environment. Official release signing keys will be used.")
                     signingConfig = signingConfigs.getByName("ci-release")
                 }
-                localReleaseKeystore.exists() -> {
+                localSigningReady -> {
                     signingConfig = signingConfigs.getByName("local-release")
                 }
-                else -> println("No release keystore found (signing/callvault-signing.keystore); release APK will be unsigned.")
+                else -> println("No release keystore or its password (Keychain item callvault-signing); release APK will be unsigned.")
             }
         }
 
@@ -260,6 +365,16 @@ android {
         // everywhere. Plain `installDebug` is likewise unaffected, so the normal
         // reinstall-over-the-top dev loop still works.
         debug {
+            // #393 enable gate: ON, as in release (owner decision 2026-12-04, ships ON in the 2.5.2 Telegram build);
+            // -PwifiCallSwitch=false builds it OFF.
+            buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") != "false").toString())
+            // Call watch (design 2026-12-10 §5.17): built in for debug/test builds; the beta setting (OFF by default) decides. -PcallWatch=false builds it out.
+            buildConfigField("boolean", "CALL_WATCH", (project.findProperty("callWatch") != "false").toString())
+            // Debug builds keep the app's own certificate (installs over every existing CallVault stay possible). Without the
+            // key or its password they fall back to the Mac's debug key, a DIFFERENT certificate: such an APK can never be
+            // installed over CallVault (install-over fails, and uninstalling is never allowed), so say so loudly.
+            if (localSigningReady) signingConfig = signingConfigs.getByName("local-release")
+            else println("WARNING: CallVault signing key or its password not found; this debug APK will NOT install over an existing CallVault.")
             if (isolateTestApp) {
                 applicationIdSuffix = ".instrtest"
                 // Two installs cannot share a ContentProvider authority. Only the isolated build
@@ -309,6 +424,12 @@ android {
     androidResources {
         generateLocaleConfig = true
     }
+    // F-Droid's scanner rejects the Play dependency-metadata block AGP adds to the APK/AAB signing
+    // block by default. Build metadata only; no code or signing change (N43).
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -316,11 +437,49 @@ android {
             // Some tests read source files (ModeAwareUiTest scans the UI for a cached privileged mode).
             // Declared as inputs so a source-only change re-runs them instead of being "up to date".
             all {
+                // Owner-approved 2026-11-26: parallel test JVMs, and; 2026-11-30 (owner OK) three instead of four: four at 1.5 GB each
+                // pushed the 16 GB Mac deep into swap when two runs overlapped. Override with -PcvTestForks=N.
+                //
+                // a hard cap so that a hung test fails in minutes instead of holding the shared build lock for 30.
+                it.maxParallelForks = (project.findProperty("cvTestForks") as String?)?.toInt() ?: 3
+                // A fresh test JVM after every 150 test classes (BabApps #470): a static, WorkManager or Room row one class leaves
+                // behind can reach at most the later classes of the same batch, never the rest of the run. The isolation rules and
+                // TestIsolationGuardTest prevent the known leaks; this bounds the unknown ones. 0 turns it off.
+                it.forkEvery = (project.findProperty("cvTestForkEvery") as String?)?.toLong() ?: 150L
+                it.timeout.set(Duration.ofMinutes(15))
                 it.inputs.dir("src/main/java/com/baba/callvault/ui")
+                // The guard tests scan the whole main source tree, the notice and licence files and the lint exceptions
+                // (BabApps #402): a change to any of them must re-run the tests instead of being skipped as up to date.
+                it.inputs.dir("src/main/java").withPropertyName("guardMainSources")
+                it.inputs.file("../NOTICE.md").withPropertyName("guardNotice")
+                it.inputs.file("lint.xml").withPropertyName("guardLintConfig")
+                it.inputs.dir("../aboutLibrariesConfig/libraries").withPropertyName("guardLicenceJson")
+                it.inputs.dir("src/test/resources/guards").withPropertyName("guardBaselines")
                 // conscrypt-android on the test classpath has no Linux host library, so Robolectric's default
                 // Conscrypt install failed 472 tests on GitHub's ubuntu runners (found by the frce552-collab fork,
                 // 2026-11-08). macOS passes either way. No test needs Conscrypt.
                 it.systemProperty("robolectric.conscryptMode", "OFF")
+                // See UserSidecarBackfill.scheduleNow: no stray background drain between tests that share a JVM.
+                it.systemProperty("cv.noBackfillNow", "true")
+                // A test JVM that runs out of heap must die at once with a dump, not spin at 100% CPU in the garbage collector until the
+                // timeout (BabApps #431 round 4). Whether heap exhaustion caused the earlier hangs is UNPROVEN; this makes the next one show.
+                it.maxHeapSize = "1536m"
+                it.doFirst { layout.buildDirectory.dir("test-heapdumps").get().asFile.mkdirs() } // the JVM does not create the dump directory
+                // mockk's inline mocking self-attaches the ByteBuddy agent at the first mock: it spawns an external process and a
+                // temp attach file, which failed under load ("Could not self-attach to current VM using external process", dozens of
+                // tests, passes on re-run). Loading the agent statically at fork start removes the attach step (it is also what JDK 21+
+                // wants). The jar comes from mockk's own resolved dependencies, so it is always the version mockk was built against.
+                val testTask = it
+                val agentFiles = mockkAgent
+                it.doFirst {
+                    val agentJar = agentFiles.files.single { f -> f.name.startsWith("byte-buddy-agent-") }
+                    testTask.jvmArgs("-javaagent:${agentJar.absolutePath}")
+                }
+                it.jvmArgs(
+                    "-XX:+HeapDumpOnOutOfMemoryError",
+                    "-XX:HeapDumpPath=${layout.buildDirectory.get().asFile}/test-heapdumps",
+                    "-XX:+ExitOnOutOfMemoryError",
+                )
             }
         }
     }
@@ -330,6 +489,27 @@ android {
         // "first page stays English" class of regressions where new strings ship untranslated.
         warningsAsErrors = false
         error += setOf("MissingTranslation", "ExtraTranslation")
+        // Lint is a gate (BabApps #444): abortOnError stays at its default, and every exception is a reasoned,
+        // path-scoped <ignore> in lint.xml (no lint-baseline.xml, which would drop the reasons).
+        lintConfig = file("lint.xml")
+    }
+}
+
+// Guard baselines (app/src/test/resources/guards/*.txt, BabApps #402). Fixers never lower a count by hand: the wave
+// merger runs `./gradlew tightenGuardBaselines` once after each wave, which re-runs the guard tests in tighten mode and
+// rewrites every count down to the current hit count (a count is never raised, a file with no hits is dropped).
+val tightenGuardsRequested = gradle.startParameter.taskNames.any { it.endsWith("tightenGuardBaselines") }
+tasks.register("tightenGuardBaselines") {
+    group = "verification"
+    description = "Rewrites every guard baseline count down to the current hit count."
+    dependsOn("testDebugUnitTest")
+}
+tasks.withType<Test>().configureEach {
+    val mode = if (tightenGuardsRequested) "tighten" else providers.gradleProperty("guardsMode").orNull
+    if (mode != null) systemProperty("guards.mode", mode)
+    if (tightenGuardsRequested) {
+        filter.includeTestsMatching("*GuardTest")
+        outputs.upToDateWhen { false }
     }
 }
 
@@ -365,6 +545,14 @@ ksp {
 android.sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
 
 androidComponents {
+    // C169: the typed-task-name guard above cannot see aggregate tasks (assemble, build, bundle) or
+    // abbreviations (assembleR). Decide on the variant instead: an agent-flag build has no release
+    // variant at all, unless -PagentAbiAllowRelease=true. Flagless builds are untouched.
+    beforeVariants(selector().withBuildType("release")) { builder ->
+        if (agentFlagsActive && providers.gradleProperty("agentAbiAllowRelease").orNull != "true") {
+            builder.enable = false
+        }
+    }
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(
             downloadScrcpyServer,
@@ -458,6 +646,8 @@ dependencies {
     // bcprov is already a runtime transitive dep of libadb-android; we need it at compile time too
     // so SpikeAdbManager can use X509V3CertificateGenerator for self-signed cert generation.
     compileOnly("org.bouncycastle:bcprov-jdk15to18:1.81")
+    // The call watch names the hidden android.telephony.PreciseCallState in a listener method (design 2026-12-10 §5.3); never packaged.
+    compileOnly(project(":hiddenstubs"))
     // Required by libadb-android for ADB TLS pairing: its SslUtils prefers the bundled
     // Conscrypt (org.conscrypt.OpenSSLProvider) for TLSv1.3 + exportKeyingMaterial. Without it,
     // pairing falls back to the platform Conscrypt and fails on Android 14+/OEM builds with
@@ -467,8 +657,11 @@ dependencies {
     // Test harness
     testImplementation("junit:junit:4.13.2")
     testImplementation("io.mockk:mockk:1.13.13")
+    mockkAgent("io.mockk:mockk:1.13.13")
     testImplementation("org.robolectric:robolectric:4.14")
     testImplementation("androidx.test:core:1.6.1")
+    // Compose UI tests on Robolectric (BOM-managed version, no bump): M3DropdownFieldTest.
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     // Lets tests exercise code that enqueues work. Without it WorkManager throws "not initialized"
     // the moment a test touches a scheduler, which would otherwise push that code out of test reach.
     testImplementation("androidx.work:work-testing:2.10.0")

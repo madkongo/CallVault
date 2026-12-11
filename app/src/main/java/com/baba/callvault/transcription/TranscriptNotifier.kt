@@ -19,8 +19,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.baba.callvault.MainActivity
 import com.baba.callvault.R
+import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.system.permissions.PermissionChecks
+import com.baba.callvault.ui.common.HttpOkPlace
 import com.baba.callvault.ui.common.RecordingLabel
 import com.baba.callvault.ui.navigation.NotificationDestination
 import com.baba.callvault.ui.navigation.OpenTranscriptRequest
@@ -69,8 +71,14 @@ object TranscriptNotifier {
      * id would mean the last thing to happen erased the other — most likely a success quietly erasing
      * the failure, which is the half that needs acting on.
      */
-    private const val ID_READY = 4721
-    private const val ID_FAILED = 4722
+    internal const val ID_READY = 4721
+    internal const val ID_FAILED = 4722
+
+    /**
+     * A third, for the recordings waiting for the user's OK to send over plain http (W3-G13 §16.5; general r1 M1): different
+     * news with a different tap (Settings, not the retry list), so it never merges into, or is erased by, [ID_FAILED].
+     */
+    internal const val ID_HTTP_OK = 4749
 
     /**
      * Where the merge state is kept: on the notification itself.
@@ -95,15 +103,48 @@ object TranscriptNotifier {
         // Resolved before anything is posted, and best-effort: a folder that cannot be listed is not
         // a reason to swallow the one message telling the user their transcript is ready.
         val label = runCatching {
-            RecordingLabel.forDisplayName(RecordingsRepository.listRecordings(context), displayName)
-        }.getOrElse { RecordingLabel.forName(displayName) }
+            RecordingsRepository.labelFor(context, displayName)
+        }.getOrElse {
+            AppLogger.w(TAG, "Could not name the recording for the notification (${it.javaClass.simpleName}: ${it.message}); using its file label")
+            RecordingLabel.forName(displayName)
+        }
 
         when (outcome) {
             TranscriptNotice.Outcome.Stored -> stored(context, displayName, label, false)
             TranscriptNotice.Outcome.StoredAndAudioDeleted -> stored(context, displayName, label, true)
             TranscriptNotice.Outcome.Failed -> failed(context, displayName, label)
             TranscriptNotice.Outcome.FailedPreviousKept -> failed(context, displayName, label, previousKept = true)
+            TranscriptNotice.Outcome.FailedPreviousNotRestored -> failed(context, displayName, label, previousLost = true)
+            TranscriptNotice.Outcome.FailedNoSpeech -> failed(context, displayName, label, noSpeech = true)
+            TranscriptNotice.Outcome.FailedNeedsHttpOk -> httpOkNeeded(context, displayName, label)
         }
+    }
+
+    /**
+     * Nothing was sent: the custom server's address is plain http and this network has no OK yet. Says where the OK is given;
+     * the tap opens Settings there ([NotificationDestination.HttpOk]), and the OK queues these recordings again.
+     */
+    private fun httpOkNeeded(context: Context, displayName: String, label: String) {
+        val shade = TranscriptNotice.after(read(context, ID_HTTP_OK), displayName)
+        val words = LocalizedContext.of(context)
+        val place = HttpOkPlace.path(words::getString)
+        post(
+            context = context,
+            id = ID_HTTP_OK,
+            destination = NotificationDestination.HttpOk,
+            openTranscript = null,
+            shade = shade,
+            title = if (shade.displayName == null) words.getString(R.string.g13a_http_ok_many_title, shade.count)
+            else words.getString(R.string.g13a_http_ok_title),
+            text = if (shade.displayName == null) words.getString(R.string.g13a_http_ok_many_text, place)
+            else words.getString(R.string.g13a_http_ok_text, label, place),
+        )
+    }
+
+    /** The OK was given and the waiting recordings are queued again: the notice has nothing left to ask. */
+    fun clearHttpOkNeeded(context: Context) {
+        runCatching { NotificationManagerCompat.from(context).cancel(ID_HTTP_OK) }
+            .onFailure { AppLogger.w(TAG, "Could not clear the http OK notice (${it.javaClass.simpleName})") }
     }
 
     /**
@@ -126,21 +167,29 @@ object TranscriptNotifier {
             openTranscript = one,
             shade = shade,
             title = if (one == null) {
-                context.getString(R.string.transcript_notice_ready_many_title, shade.count)
+                LocalizedContext.of(context).getString(R.string.transcript_notice_ready_many_title, shade.count)
             } else {
-                context.getString(R.string.transcript_notice_ready_title)
+                LocalizedContext.of(context).getString(R.string.transcript_notice_ready_title)
             },
             text = when {
-                one == null -> context.getString(R.string.transcript_notice_ready_many_text)
+                one == null -> LocalizedContext.of(context).getString(R.string.transcript_notice_ready_many_text)
                 shade.audioDeleted ->
-                    context.getString(R.string.transcript_notice_ready_deleted_text, label)
+                    LocalizedContext.of(context).getString(R.string.transcript_notice_ready_deleted_text, label)
                 else -> label
             },
         )
     }
 
     /** A transcription ended in failure. The page it opens is the one with the retry on it. */
-    private fun failed(context: Context, displayName: String, label: String, previousKept: Boolean = false) {
+    private fun failed(
+        context: Context,
+        displayName: String,
+        label: String,
+        previousKept: Boolean = false,
+        noSpeech: Boolean = false,
+        /** A redo failed and its earlier transcript could not be put back (G10-F r4): never told as kept. */
+        previousLost: Boolean = false,
+    ) {
         val shade = TranscriptNotice.after(read(context, ID_FAILED), displayName)
         val one = shade.displayName
 
@@ -153,17 +202,22 @@ object TranscriptNotifier {
             openTranscript = null,
             shade = shade,
             title = if (one == null) {
-                context.getString(R.string.transcript_notice_failed_many_title, shade.count)
+                LocalizedContext.of(context).getString(R.string.transcript_notice_failed_many_title, shade.count)
             } else {
-                context.getString(R.string.transcript_notice_failed_title)
+                LocalizedContext.of(context).getString(R.string.transcript_notice_failed_title)
             },
             text = if (one == null) {
-                context.getString(R.string.transcript_notice_failed_many_text)
+                LocalizedContext.of(context).getString(R.string.transcript_notice_failed_many_text)
+            } else if (previousLost) {
+                LocalizedContext.of(context).getString(R.string.transcript_notice_failed_not_restored_text, label)
             } else if (previousKept) {
                 // "Tap to try again" would be wrong: nothing is waiting to be retried, the old text is back.
-                context.getString(R.string.transcript_notice_failed_kept_text, label)
+                LocalizedContext.of(context).getString(R.string.transcript_notice_failed_kept_text, label)
+            } else if (noSpeech) {
+                // Names the two things worth checking, which "tap to try again" would send them past.
+                LocalizedContext.of(context).getString(R.string.transcript_notice_failed_nospeech_text, label)
             } else {
-                context.getString(R.string.transcript_notice_failed_text, label)
+                LocalizedContext.of(context).getString(R.string.transcript_notice_failed_text, label)
             },
         )
     }
@@ -258,7 +312,7 @@ object TranscriptNotifier {
     private fun ensureChannel(context: Context) {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            context.getString(R.string.transcript_notice_channel),
+            LocalizedContext.of(context).getString(R.string.transcript_notice_channel),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
             setShowBadge(false)

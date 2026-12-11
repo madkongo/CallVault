@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G13-C (rf/g13-c) strings, in a group-owned file: what Home tells about the recorder's trust checks (W3-G13 §17.3). -->
+<resources>
+    <string name="g13c_blocked_recorder_notice">A recorder that CallVault did not start tried to connect and was blocked.</string>
+    <string name="g13c_key_channel_failed_row">The recorder started without its start key, because ADB on this phone did not pass it. Recording works; CallVault accepts only the recorder it just started.</string>
+    <string name="g13c_identity_timeout_notice">The recorder could not confirm this app in time, so the recording did not start.</string>
+    <string name="g13c_recorder_refused_caller">CallVault\'s recorder did not recognise this app. Turn recording off and on to restart it.</string>
+</resources>

@@ -34,6 +34,10 @@ interface MergePartDao {
     @Query("SELECT mergedName FROM merge_parts WHERE partName = :partName LIMIT 1")
     suspend fun mergedNameContaining(partName: String): String?
 
+    /** Every call listed as a part of any merged recording (hidden or kept as an original). */
+    @Query("SELECT DISTINCT partName FROM merge_parts")
+    suspend fun allPartNames(): List<String>
+
     /** Every merged recording that currently has a manifest. */
     @Query("SELECT DISTINCT mergedName FROM merge_parts")
     suspend fun allMergedNames(): List<String>
@@ -45,7 +49,39 @@ interface MergePartDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(parts: List<MergePartEntry>)
 
+    /**
+     * Parts kept inside a merged recording with no catalog row of their own: their transcript, notes, tags and
+     * star are kept for un-merge but must show nowhere while merged (owner decision N2).
+     */
+    @Query("SELECT DISTINCT partName FROM merge_parts WHERE partName NOT IN (SELECT displayName FROM recordings)")
+    suspend fun hiddenPartNames(): List<String>
+
+    /** [hiddenPartNames], live: Room re-runs it when either table changes. */
+    @Query("SELECT DISTINCT partName FROM merge_parts WHERE partName NOT IN (SELECT displayName FROM recordings)")
+    fun observeHiddenPartNames(): kotlinx.coroutines.flow.Flow<List<String>>
+
+    /**
+     * The parts of [mergedName] that deleting it must take with it: no catalog row of their own, and listed by no
+     * OTHER surviving merged recording's manifest. In a chain (M1 = A+B, then M2 = M1+C keeping originals) M2's
+     * manifest lists A and B too, but M1 still needs them (review N2).
+     */
+    @Query(
+        "SELECT DISTINCT partName FROM merge_parts WHERE mergedName = :mergedName " +
+            "AND partName NOT IN (SELECT displayName FROM recordings) " +
+            "AND partName NOT IN (SELECT p.partName FROM merge_parts AS p WHERE p.mergedName != :mergedName " +
+            "AND p.mergedName IN (SELECT displayName FROM recordings))"
+    )
+    suspend fun hiddenPartsOf(mergedName: String): List<String>
+
     /** Drops the manifest — the second half of an un-merge, once the parts are back on disk. */
     @Query("DELETE FROM merge_parts WHERE mergedName = :mergedName")
     suspend fun deleteParts(mergedName: String)
+
+    /** A merged recording renamed outside the app keeps its un-merge manifest under the new name (C100). */
+    @Query("UPDATE merge_parts SET mergedName = :to WHERE mergedName = :from")
+    suspend fun renameMerged(from: String, to: String)
+
+    /** A part renamed outside the app stays in its merged recording's manifest under the new name (C100). */
+    @Query("UPDATE merge_parts SET partName = :to WHERE partName = :from")
+    suspend fun renamePart(from: String, to: String)
 }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A2 (rf/g11a2) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_deleted_result">
+        <item quantity="one">%d szöveg törölve.</item>
+        <item quantity="other">%d szöveg törölve.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_not_deleted_result">
+        <item quantity="one">%d szöveget nem sikerült törölni, kijelölve marad.</item>
+        <item quantity="other">%d szöveget nem sikerült törölni, kijelölve marad.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <string name="library_text_sidecars_updating">A felvételek melletti fájlok frissítése…</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_sidecars_stale_notice">
+        <item quantity="one">%d felvétel melletti fájl még törölt szöveget tartalmaz. A CallVault tovább próbálkozik.</item>
+        <item quantity="other">%d felvétel melletti fájl még törölt szöveget tartalmaz. A CallVault tovább próbálkozik.</item>
+    </plurals>
+</resources>

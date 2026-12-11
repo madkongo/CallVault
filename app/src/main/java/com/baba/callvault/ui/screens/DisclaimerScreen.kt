@@ -45,17 +45,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.LinkInteractionListener
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
@@ -211,63 +203,6 @@ fun DisclaimerScreen(onContinue: () -> Unit, modifier: Modifier = Modifier) {
             )
         }
     }
-}
-
-
-/**
- * Renders [fullText] with inline clickable hyperlinks.
- *
- * Each entry in [links] maps a keyword substring to a URL. When the keyword is found in
- * [fullText], it is styled and tapping it opens the URL via [LocalUriHandler].
- *
- * @param fullText The complete plain-text string to display.
- * @param links    A map of keyword → URL pairs (e.g. `"Wiki" to "https://…"`).
- * @param modifier Optional layout modifier for the [Text] composable.
- */
-@Composable
-fun HyperlinkText(
-    fullText: String,
-    links: Map<String, String>,
-    modifier: Modifier = Modifier
-) {
-    val uriHandler = LocalUriHandler.current
-
-    // Build a LinkInteractionListener that opens the URL stored in the Clickable tag.
-    val listener = LinkInteractionListener { link ->
-        if (link is LinkAnnotation.Clickable) {
-            uriHandler.openUri(link.tag)
-        }
-    }
-
-    val annotatedText = buildAnnotatedString {
-        append(fullText)
-
-        links.forEach { (keyword, url) ->
-            val startIndex = fullText.indexOf(keyword)
-            if (startIndex != -1) {
-                val endIndex = startIndex + keyword.length
-
-                // addLink attaches a Clickable annotation over the keyword range.
-                addLink(
-                    clickable = LinkAnnotation.Clickable(
-                        tag = url,
-                        styles = TextLinkStyles(
-                            style = SpanStyle(
-                                textDecoration = TextDecoration.Underline,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        ),
-                        linkInteractionListener = listener
-                    ),
-                    start = startIndex,
-                    end = endIndex
-                )
-            }
-        }
-    }
-
-    Text(text = annotatedText, style = MaterialTheme.typography.bodyMedium, modifier = modifier)
 }
 
 @Preview(showBackground = true)

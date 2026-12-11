@@ -11,11 +11,11 @@ package com.baba.callvault.data.transcripts
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.ChannelMap
+import com.baba.callvault.services.recording.verdict.ChannelMapCache
 import com.baba.callvault.data.FirstSpeakerHeuristic
 import com.baba.callvault.data.ChannelMapCorroboration
 import com.baba.callvault.data.transcripts.db.SpeakerTurnsEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
-import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.speakers.SpeakerTurn
 import com.baba.callvault.server.speakers.SpeakerTurnCodec
 import com.baba.callvault.utils.AppLogger
@@ -39,34 +39,22 @@ object SpeakerTurnsRepository {
     private const val OBSERVATION_WINDOW = 5
 
     /**
-     * Reads the turns for the call that just ended and stores them against [displayName].
+     * Stores the speaker [turns] of the call that just ended against [displayName].
+     *
+     * The turns are the call's own, taken at its stop (BabApps N2-050): from the app's handoff encoder, or read from the recorder
+     * the call started on. Nothing is asked of the recorder here, because a recorder that has since begun the next call would
+     * answer with that call's turns.
      *
      * @param outgoing whether the user placed the call. Only an outgoing call has a ringback phase,
      *   so only an outgoing call's observation is allowed to teach the channel mapping. The daemon
      *   does not know this; the app does.
      */
-    suspend fun collectAfterCall(context: Context, displayName: String, outgoing: Boolean) {
-        // The app's own capture is asked FIRST, and taken whether or not a daemon is reachable.
-        // With resilient recording on, the stereo frames pass through the app's HandoffEncoder and
-        // the daemon holds no session to ask — so a daemon-only lookup found nothing on every call
-        // this phone ever made. Consumed here, so it can never be attached to a later recording.
-        val fromHandoff = CapturedSpeakerTurns.takeIfPresent()
-
-        val service = RecorderConnection.service
-        if (service == null && fromHandoff.isBlank()) {
-            AppLogger.i(TAG, "No daemon to ask for speaker turns; the recording is unaffected")
-            return
-        }
-
-        // Separately guarded: a warm daemon from an older build has neither method, and the two were
-        // added together but may not stay that way.
-        val fromDaemon = service?.let { runCatching { it.speakerTurns().orEmpty() }.getOrElse { "" } }.orEmpty()
-        val turns = fromHandoff.ifBlank { fromDaemon }
+    suspend fun collectAfterCall(context: Context, displayName: String, turns: String, outgoing: Boolean) {
         if (turns.isBlank()) {
             AppLogger.i(TAG, "No speaker turns for this recording (mono capture, or an older daemon)")
             return
         }
-        AppLogger.i(TAG, "Speaker turns came from the ${if (fromHandoff.isNotBlank()) "handoff" else "daemon"} capture")
+        AppLogger.i(TAG, "Speaker turns came from this call's own capture")
 
         // A convention, because both measurements are closed on this hardware: no ringback reaches
         // the capture, and a second VOICE_DOWNLINK capture beside the call costs the recording its
@@ -154,13 +142,34 @@ object SpeakerTurnsRepository {
             .getOrDefault(false)
     }
 
+    /**
+     * The map to label [displayName]'s transcript with, by its call family (G10 §6.4, #320): the display, summary and share
+     * sites use this; the call path keeps [trustedMap] and `NearChannel`.
+     * - app family ([CallFamily]): the user's app-family answer if given, else [ChannelMap.B_IS_FAR] (user on channel A, by
+     *   construction of the app-call capture);
+     * - carrier family: [trustedMap], as before.
+     */
+    suspend fun mapFor(
+        context: Context,
+        displayName: String,
+        /** Already resolved by the caller (a screen computes it once, a batch through one [CallFamily.Resolver]). */
+        family: CallFamily.Family? = null,
+    ): ChannelMap = when (family ?: CallFamily.of(context, displayName)) {
+        CallFamily.Family.APP ->
+            ChannelMap.fromKey(AppPreferences(context).getSpeakerMapOverrideApp()).takeUnless { it == ChannelMap.UNKNOWN }
+                ?: ChannelMap.B_IS_FAR
+        CallFamily.Family.CARRIER -> trustedMap(context)
+        // Not known: neutral labels, never a guess a summary would then store (review G10-D r1, kotlin L6).
+        CallFamily.Family.UNKNOWN -> ChannelMap.UNKNOWN
+    }
+
     suspend fun trustedMap(context: Context): ChannelMap {
         // Being told beats working it out. The user can see the transcript and knows which words are
         // theirs; nothing the app derives should be able to argue with that.
         val override = ChannelMap.fromKey(AppPreferences(context).getSpeakerMapOverride())
         if (override != ChannelMap.UNKNOWN) return override
 
-        if (!TranscriptDatabase.exists(context)) return ChannelMap.UNKNOWN
+        if (!TranscriptDatabase.exists(context)) return ChannelMap.UNKNOWN.also { ChannelMapCache.write(context, it) }
         return runCatching {
             val dao = TranscriptDatabase.get(context).speakerTurnsDao()
             val observations = dao.recentOutgoing(OBSERVATION_WINDOW).map {
@@ -168,6 +177,8 @@ object SpeakerTurnsRepository {
             }
             ChannelMapCorroboration.trusted(observations)
         }.getOrDefault(ChannelMap.UNKNOWN)
+            // What the end of the next call reads without the database (the verdict names a side only when this is known).
+            .also { ChannelMapCache.write(context, it) }
     }
 
     /** The stored turns for [displayName], or an empty string. */

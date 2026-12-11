@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgotten_attach_channel">Renamed recordings</string>
+    <string name="forgotten_attach_title">This looks like your renamed recording</string>
+    <string name="forgotten_attach_text">Attach its transcript and notes to the renamed file?</string>
+    <string name="forgotten_attach_action">Attach</string>
+    <string name="forgotten_attach_card">A transcript from a renamed recording may belong here.</string>
+    <string name="forgotten_attach_decline">No</string>
+</resources>

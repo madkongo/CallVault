@@ -15,6 +15,7 @@
     <string name="notif_pairing_success_text">تم إقران تصحيح الأخطاء اللاسلكي بنجاح. انقر لإكمال إعداد CallVault.</string>
     <string name="notif_pairing_success_title">تم الاقتران بنجاح ✓</string>
     <string name="notif_pairing_waiting_wd_text">يرجى تشغيل تصحيح الأخطاء اللاسلكي لبدء الاقتران.</string>
+    <string name="notif_pairing_waiting_wd_text_path">افتح تصحيح الأخطاء اللاسلكي ← الاقتران بالجهاز باستخدام رمز الاقتران</string>
     <string name="notif_pairing_waiting_wd_title">بانتظار تصحيح الأخطاء اللاسلكي…</string>
     <string name="notif_pairing_working_text">جارٍ إعداد CallVault، سيستغرق ذلك بضع ثوانٍ.</string>
     <string name="notif_pairing_working_title">جارٍ الاقتران…</string>
@@ -30,7 +31,12 @@
     <string name="notif_readiness_starting_text">جارٍ ربط المسجل؛ لن يتم تسجيل المكالمات حتى تكتمل هذه العملية.</string>
     <string name="notif_readiness_starting_title">جارٍ بدء تشغيل مسجل المكالمات…</string>
     <string name="notif_readiness_stuck_text">يتعذر بدء تشغيل المسجل باستمرار. افتح CallVault لمعرفة السبب.</string>
+    <string name="notif_readiness_mic_off_text">الوصول إلى الميكروفون متوقف في الإعدادات السريعة، لذا فالميكروفون مغلق للتطبيقات ولا يستطيع CallVault تسجيل صوتك.</string>
+    <string name="home_status_mic_off_title">الوصول إلى الميكروفون متوقف</string>
+    <string name="home_status_mic_off_suggestion">الوصول إلى الميكروفون متوقف في الإعدادات السريعة، لذا فالميكروفون مغلق للتطبيقات ولا يستطيع CallVault تسجيل صوتك. أعد تشغيله.</string>
     <string name="notif_readiness_wd_off_by_user_text">قمت بإيقاف تصحيح الأخطاء اللاسلكي، ولا توجد وسيلة أخرى لإعادة تشغيل المسجل. أعد تشغيله أو فعّل تصحيح أخطاء USB.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">تم إيقاف التصحيح اللاسلكي ولم يستطع CallVault معرفة من فعل ذلك، لذلك تركه كما هو. إن لم تكن أنت، فأعد تشغيله؛ وإن كنت أنت، فأجب عن الإشعار.</string>
     <string name="notif_startup_channel">بدء التشغيل</string>
     <string name="notif_startup_preparing">جارٍ تجهيز مسجل المكالمات…</string>
     <string name="notif_usb_check_unavailable">إذا لم تكتمل العملية، اضبط خيار «USB عند إلغاء قفل الشاشة» على «الشحن فقط» في إعدادات CallVault؛ ففي بعض الهواتف يمنع وضع نقل البيانات عبر USB اتصال المسجل.</string>
@@ -39,6 +45,7 @@
     <string name="transcript_notice_failed_many_text">انقر للاطلاع عليها.</string>
     <string name="transcript_notice_failed_many_title">عمليات تفريغ لم تكتمل: %1$d</string>
     <string name="transcript_notice_failed_text">%1$s. انقر للمحاولة مجددًا.</string>
+    <string name="transcript_notice_failed_nospeech_text">%1$s. تعذّر التفريغ: قد يكون إعداد اللغة خاطئًا أو التسجيل فارغًا.</string>
     <string name="transcript_notice_failed_title">لم يكتمل التفريغ الصوتي</string>
     <string name="transcript_notice_ready_deleted_text">%1$s؛ تم حذف التسجيل الصوتي بناءً على طلبك.</string>
     <string name="transcript_notice_ready_many_text">انقر لقراءتها.</string>
@@ -53,4 +60,24 @@
     <string name="update_notif_failure_title">فشل التحديث</string>
     <string name="update_notif_failure_verify_text">فشل التحديث الذي تم تنزيله في فحص الأمان وتم حذفه. انقر للحصول عليه من GitHub.</string>
     <string name="update_notif_installing_title">جارٍ تثبيت التحديث…</string><string name="update_notif_success_title">تم تثبيت التحديث بنجاح</string><string name="update_notif_success_text">أصبح CallVault الآن بالإصدار %1$s.</string>    <string name="transcript_notice_failed_kept_text">%1$s. تم الاحتفاظ بالنص السابق.</string>
+    <string name="home_status_needs_wifi_title">يلزم Wi-Fi للتسجيل</string>
+    <string name="home_status_needs_wifi_suggestion">توقف المسجل ولا يمكن تشغيله بدون Wi-Fi، لذلك لا تُسجَّل المكالمات. اتصل بشبكة Wi-Fi أو فعّل «مواصلة التسجيل بدون Wi-Fi» في الإعدادات.</string>
+    <string name="notif_stopped_by_user_title">لقد أوقفت CallVault</string>
+    <string name="notif_stopped_by_user_text">لم تُسجَّل المكالمات أثناء إيقافه. CallVault مفتوح الآن ويسجّل المكالمات الجديدة.</string>
+    <string name="home_stopped_by_user_text">لقد أوقفت CallVault — لم تُسجَّل المكالمات أثناء إيقافه.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">السماح باستخدام البطارية دون قيود</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">في هذا الإعداد، لا يسمح Android لتطبيق CallVault ببدء تسجيل مكالمة في الخلفية إلا إذا كان لديه استخدام بطارية بلا قيود. اضغط ثم اختر «السماح». في بعض الهواتف يُسمى الإعداد «غير مقيّد» أو «عدم التحسين».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">لم تُسجَّل هذه المكالمة لأن Android منع CallVault من تشغيل المسجّل في الخلفية. اضغط لفتح الإعداد ثم اختر «السماح لـ CallVault باستخدام البطارية دون قيود».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">لم تُسجَّل المكالمة</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">السماح باستخدام البطارية دون قيود</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">دون استخدام البطارية بلا قيود، قد يمنع Android تطبيق CallVault من تشغيل المسجّل عند ورود مكالمة. اضغط ثم اختر «السماح». في بعض الهواتف يُسمى الإعداد «غير مقيّد» أو «عدم التحسين».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">مطلوب إعداد للبطارية</string>
+    <string name="notif_readiness_wifi_allow_text">Wi-Fi متصل لكن المسجّل متوقف. اضغط «السماح» إذا سألك Android عن التصحيح اللاسلكي على هذه الشبكة.</string>
 </resources>

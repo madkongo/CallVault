@@ -56,12 +56,28 @@ class NetworkApprovalPolicyTest {
     }
 
     @Test
-    fun `approves this visit only, unless CallVault switches Wireless debugging off between uses`() {
-        // Left on (the default), an approval for this visit is enough: a later restart of the recorder finds
-        // it on. Switched off between uses, a once-only approval would be gone by the next restart, and the
-        // prompt would come back; only adding the network to Android's list helps there.
-        assertFalse(NetworkApprovalPolicy.alwaysAllow(disableWhenIdle = false))
-        assertTrue(NetworkApprovalPolicy.alwaysAllow(disableWhenIdle = true))
+    fun `BabApps 554 - every approval adds the network to Android's list, whatever the idle setting`() {
+        // "This visit only" was gone by the next restart, the very restart off Wi-Fi that #554 is about (Pratik's Motorola).
+        assertTrue(NetworkApprovalPolicy.ALWAYS_ALLOW)
+        val shell = listOf("src/main", "app/src/main").map { java.io.File(it, "java/com/baba/callvault/integrations/adb/AdbShell.kt") }.first { it.isFile }.readText()
+        assertFalse("the idle setting no longer decides", shell.contains("NetworkApprovalPolicy.alwaysAllow("))
+    }
+
+    @Test
+    fun `BabApps 554 - the tri-state truth table - unset follows standalone with offline recording, a choice is kept`() {
+        // explicit, standalone, offline -> effective
+        val table = listOf(
+            Triple(null, true, true) to true,
+            Triple(null, true, false) to false,
+            Triple(null, false, true) to false, // Shizuku unchanged: off until the user turns it on
+            Triple(null, false, false) to false,
+            Triple(true, false, false) to true, // pratik's explicit on stays on, in any mode
+            Triple(true, true, false) to true,
+            Triple(false, true, true) to false, // an explicit off stays off
+        )
+        for ((input, want) in table) {
+            assertEquals(input.toString(), want, NetworkApprovalPolicy.effective(input.first, input.second, input.third))
+        }
     }
 
     @Test
@@ -70,5 +86,30 @@ class NetworkApprovalPolicyTest {
         assertFalse(NetworkApprovalPolicy.approved("NO_WIFI_IDENTITY"))
         assertFalse(NetworkApprovalPolicy.approved(null))
         assertEquals(false, NetworkApprovalPolicy.approved("approved"))
+    }
+
+    // ---- Shizuku mode (review N15) ----
+
+    private fun inShizukuMode(settingOn: Boolean = true, shizukuMode: Boolean = true, recorderAlive: Boolean = true) =
+        NetworkApprovalPolicy.decideInShizukuMode(settingOn, shizukuMode, recorderAlive)
+
+    @Test
+    fun `Shizuku mode asks the recorder when the setting is on and the recorder is alive`() {
+        assertEquals(ShizukuNetworkApproval.ASK_RECORDER, inShizukuMode())
+    }
+
+    @Test
+    fun `Shizuku mode never asks without the opt-in`() {
+        assertEquals(ShizukuNetworkApproval.SETTING_OFF, inShizukuMode(settingOn = false))
+    }
+
+    @Test
+    fun `the Shizuku path is for Shizuku mode only - built-in mode keeps its own`() {
+        assertEquals(ShizukuNetworkApproval.NOT_SHIZUKU_MODE, inShizukuMode(shizukuMode = false))
+    }
+
+    @Test
+    fun `Shizuku mode does nothing without a live recorder, and says so`() {
+        assertEquals(ShizukuNetworkApproval.RECORDER_DOWN, inShizukuMode(recorderAlive = false))
     }
 }

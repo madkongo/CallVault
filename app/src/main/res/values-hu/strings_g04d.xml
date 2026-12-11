@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-D (rf/g04-d) strings, in a group-owned file: a call that is up or ringing refuses the off-Wi-Fi switch (N2-011); an update held off Wi-Fi (#116). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g04-d), needs a native-speaker check -->
+    <string name="offline_failed_call">Éppen hívás folyik vagy cseng a telefon. Ennek bekapcsolása újraindítja az Android hibakeresési szolgáltatását, és megszakíthatja a hívást. Próbálja újra a hívás után.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g04-d), needs a native-speaker check -->
+    <string name="update_notif_held_off_wifi_text">Telepítse, amikor Wi-Fi-n van, különben a hívások nem lesznek rögzítve, amíg nem csatlakozik. Koppintson újra a Frissítésre az azonnali telepítéshez.</string>
+</resources>

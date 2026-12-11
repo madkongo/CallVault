@@ -71,7 +71,8 @@ fun ListSeekBar(
     formatTime: (Int) -> String,
     modifier: Modifier = Modifier,
 ) {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Media progress runs left to right in every language (Material bidi guidance, N2-137): the bar no longer mirrors.
+    val rtl = false
     var widthPx by remember { mutableIntStateOf(0) }
     var dragMs by remember { mutableStateOf<Int?>(null) }
     // The gesture blocks are installed once; these keep them reading the current values.

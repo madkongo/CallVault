@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G03-C (rf/g03-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g03-c), needs a native-speaker check -->
+    <string name="g03c_voip_user_call_apps_label">Ứng dụng được coi là ứng dụng gọi</string>
+    <string name="g03c_search_apps">Tìm ứng dụng</string>
+    <string name="g03c_search_none">Không có ứng dụng nào khớp với tìm kiếm</string>
+    <string name="g03c_group_calling_apps">Ứng dụng gọi</string>
+    <string name="g03c_group_other_apps">Các ứng dụng khác có thể dùng micrô</string>
+    <string name="g03c_turn_all_on">Bật tất cả</string>
+    <string name="g03c_turn_all_off">Tắt tất cả</string>
+    <string name="g03c_turn_all_off_title">Tắt các ứng dụng này?</string>
+    <string name="g03c_turn_all_off_confirm">Tắt</string>
+    <string name="g03c_turn_all_off_protected">Các ứng dụng này vẫn bật vì đã được dùng cho cuộc gọi trên điện thoại này hoặc đã đăng ký cho cuộc gọi: %1$s. Hãy tắt từng cái một.</string>
+    <string name="g03c_mark_calling_app">Coi là ứng dụng gọi</string>
+    <string name="g03c_unmark_calling_app">Ngừng coi là ứng dụng gọi</string>
+    <string name="g03c_voice_seen">Đã thấy âm thanh giọng nói, không ghi âm như cuộc gọi · %1$s</string>
+</resources>

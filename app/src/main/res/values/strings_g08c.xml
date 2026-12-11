@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-C (rf/g08-c) strings, in a group-owned file: the maker's background steps in a permanent Settings row and a Home tip (#365, N2-021). -->
+<resources>
+    <string name="maker_steps_title">Keep CallVault running in the background</string>
+    <string name="maker_steps_open_app_info">Open App info</string>
+    <string name="maker_steps_open_screen">Open %1$s</string>
+    <string name="maker_steps_oneplus">On the App info page, tap \"Battery\", then choose \"Allow background activity\" (Unrestricted) — required so recording survives in the background on OnePlus/OxygenOS.</string>
+    <string name="maker_steps_xiaomi">On the App info page, open \"Battery saver\" and choose \"No restrictions\". Also turn on \"Autostart\" for CallVault (Security app > Permissions > Autostart) so it can start in the background. More: dontkillmyapp.com/xiaomi</string>
+    <string name="maker_steps_samsung">On the App info page, tap \"Battery\" and choose \"Unrestricted\". Also remove CallVault from \"Sleeping apps\" and \"Deep sleeping apps\" (Settings > Battery > Background usage limits). More: dontkillmyapp.com/samsung</string>
+    <string name="maker_steps_huawei_honor">Open Settings > Apps > App launch, find CallVault, switch it to \"Manage manually\" and allow Auto-launch, Secondary launch and Run in background. Do not open Developer options while doing this. More: dontkillmyapp.com/huawei</string>
+    <string name="maker_steps_vivo">On the App info page, tap \"Battery\" and choose \"Allow background activity\" (or \"No restriction\"). Also allow CallVault under \"Autostart\" and \"High background power consumption\". More: dontkillmyapp.com/vivo</string>
+    <string name="maker_steps_oppo_realme">On the App info page, tap \"Battery usage\" and choose \"Allow background activity\", then also turn on \"Allow auto launch\". More: dontkillmyapp.com/oppo</string>
+    <string name="maker_steps_other">On the App info page, open the battery setting and choose \"Unrestricted\" or \"Allow background activity\". If your phone has \"Autostart\" or \"Sleeping apps\", allow CallVault there too. More: dontkillmyapp.com</string>
+</resources>

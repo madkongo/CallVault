@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">Ce CallVault est plus ancien que vos données</string>
+    <string name="newer_data_body">Vos enregistrements et notes ont été enregistrés par CallVault %1$s. Cette version ne peut pas les lire. Rien n\'a été supprimé. Installez CallVault %1$s ou plus récent pour les retrouver. Les appels sont toujours enregistrés dans votre dossier.</string>
+    <string name="newer_data_body_no_version">Vos enregistrements et notes ont été enregistrés par un CallVault plus récent. Cette version ne peut pas les lire. Rien n\'a été supprimé. Installez le CallVault plus récent pour les retrouver. Les appels sont toujours enregistrés dans votre dossier.</string>
+    <string name="newer_data_releases">Ouvrir la page des versions</string>
+    <string name="newer_data_check">Rechercher des mises à jour</string>
+    <string name="newer_data_check_started">Recherche de mises à jour. Une version plus récente, s\'il y en a une, est aussi sur la page des versions.</string>
+    <string name="newer_data_check_off">La recherche de mises à jour est désactivée dans les Paramètres ; la page des versions s\'ouvre à la place.</string>
+    <string name="newer_data_report">Envoyer un rapport</string>
+    <string name="newer_data_notif_title">CallVault ne peut pas afficher vos enregistrements</string>
+    <string name="newer_data_notif_text">Il est plus ancien que vos données enregistrées. Rien n\'a été supprimé. Touchez pour savoir quoi faire.</string>
+    <string name="newer_data_set_aside">Mettre ces données de côté et commencer une nouvelle bibliothèque</string>
+    <string name="newer_data_set_aside_title">Mettre ces données de côté ?</string>
+    <string name="newer_data_set_aside_body">Les données que cette version ne peut pas lire sont mises de côté sous un nouveau nom dans le stockage de CallVault. Rien n\'est supprimé. Selon la partie plus récente, cela masque vos notes, étoiles, étiquettes, transcriptions, résumés et données de fusion. CallVault commence ensuite une nouvelle bibliothèque et liste à nouveau les enregistrements de votre dossier.\n\nPour les récupérer, ouvrez un CallVault capable de les lire : au démarrage, il propose de les ramener. D\'ici là, elles sont conservées tant que vous n\'effacez pas le stockage de CallVault et ne le désinstallez pas.</string>
+    <string name="newer_data_set_aside_confirm">Les mettre de côté</string>
+    <string name="newer_data_set_aside_failed">Les données n\'ont pas encore pu être mises de côté. Rien n\'a été supprimé. Envoyez un rapport pour que nous voyions pourquoi.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r2), needs a native-speaker check -->
+    <string name="newer_data_held_title">CallVault s\'est arrêté avant d\'ouvrir votre bibliothèque</string>
+    <string name="newer_data_held_body">CallVault n\'a pas pu ouvrir sa bibliothèque en toute sécurité, il a donc laissé les fichiers exactement tels quels. Rien n\'a été supprimé. Réessayez, ou envoyez un rapport pour que nous voyions pourquoi.</string>
+    <string name="aside_offer_title">Des données mises de côté peuvent être récupérées</string>
+    <string name="aside_offer_body">Pour les récupérer, la bibliothèque utilisée maintenant est d\'abord mise de côté sous un nouveau nom : rien n\'est supprimé.</string>
+    <string name="aside_corrupt_title">CallVault a commencé une nouvelle bibliothèque</string>
+    <string name="aside_corrupt_body">Android a signalé le fichier de la bibliothèque comme endommagé. CallVault l\'a donc mis de côté sous un nouveau nom et en a commencé une nouvelle. Rien n\'a été supprimé. Les enregistrements de votre dossier sont de nouveau listés. Si le signalement était faux, vous pouvez récupérer l\'ancienne bibliothèque.</string>
+    <string name="aside_corrupt_notif_text">Le fichier de la bibliothèque a été signalé comme endommagé et mis de côté. Rien n\'a été supprimé. Touchez pour en savoir plus.</string>
+    <string name="aside_bring_back">Récupérer les données mises de côté le %1$s</string>
+    <string name="aside_part_recordings">Liste des enregistrements : fusions, suppressions en attente et réparations</string>
+    <string name="aside_part_transcripts">Notes, étoiles, étiquettes, transcriptions et résumés</string>
+    <string name="aside_restore_confirm_body">La bibliothèque utilisée maintenant est d\'abord mise de côté sous un nouveau nom, et les données mises de côté le %1$s prennent sa place. Rien n\'est supprimé, et vous pouvez revenir en arrière de la même façon.</string>
+    <string name="aside_restore_confirm">Récupérer</string>
+    <string name="aside_restore_done">Les données sont de retour.</string>
+    <string name="aside_restore_later">Elles reviendront au prochain démarrage de CallVault, par exemple après le redémarrage du téléphone. Rien n\'a été supprimé.</string>
+    <string name="aside_restore_failed">Les données n\'ont pas pu être récupérées. Rien n\'a été supprimé. Envoyez un rapport pour que nous voyions pourquoi.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Il a laissé les fichiers de sa bibliothèque tels quels. La transcription et les copies vers Drive attendent que ce soit résolu. Rien n\'a été supprimé. Touchez pour voir quoi faire.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">Redémarrer CallVault maintenant</string>
+    <string name="aside_restart_body">CallVault se ferme et se rouvre tout seul, et les données reviennent au démarrage. Cela prend quelques secondes. S\'il ne se rouvre pas, ouvrez-le vous-même.</string>
+    <string name="aside_restart_wait_call">Terminez d\'abord l\'appel.</string>
+    <string name="aside_restart_wait_recording">Un enregistrement est encore en cours d\'enregistrement ou de copie. Attendez qu\'il soit terminé.</string>
+    <string name="aside_restart_wait_unknown">CallVault ne peut pas vérifier pour l\'instant s\'il y a un appel ou un enregistrement, il ne redémarre donc pas. Les données reviennent au prochain démarrage de CallVault.</string>
+    <string name="aside_restart_failed">CallVault n\'a pas pu préparer son redémarrage, il continue donc de fonctionner. Les données reviennent au prochain démarrage de CallVault.</string>
+</resources>

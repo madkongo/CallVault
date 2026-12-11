@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">اختر هذا الوضع وأوقف تصحيح USB</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">يمكنك إيقافه من الإعدادات ◂ الاتصال ◂ تصحيح USB.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">يمكنك إيقاف تصحيح USB من هنا بعد إيقاف التسجيل خارج شبكة Wi‑Fi.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">لا يستطيع CallVault تجديد الاقتران</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">سيمحو Android الاقتران نحو %1$s، ولن تُسجَّل المكالمات حتى تقترن من جديد. اضغط لاختيار البقاء مقترنًا دائمًا.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">قد ينسى Android الإقران نحو %1$s، ولن تُسجَّل المكالمات حتى تعيد الإقران. تعذّر تأكيد آخر تجديد أجراه CallVault. اضغط لاختيار البقاء مقترنًا بشكل دائم.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_skipped_text">قد ينسى Android الإقران نحو %1$s، ولن تُسجَّل المكالمات حتى تعيد الإقران. لا يستطيع CallVault تجديده الآن. اضغط لاختيار البقاء مقترنًا بشكل دائم.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_undated_text">قد ينسى Android إقران CallVault خلال أسبوع، ولن تُسجَّل المكالمات حتى تعيد الإقران. لا يستطيع CallVault تجديده الآن. اضغط لاختيار البقاء مقترنًا بشكل دائم.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">يمحو Android اقتران CallVault بعد نحو أسبوع من آخر اتصال كامل. «البقاء مقترنًا دائمًا» يُبقي كل حاسوب مقترن موثوقًا، مثل الإعداد الحالي.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">اختر هذا الوضع، ثم اسألني عن البقاء مقترنًا</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">تركت CallVault منفذ تصحيح مفتوحًا</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">لم يتم بعد إغلاق اتصال قصير فتحه CallVault، ويواصل CallVault المحاولة. للتأكد من إغلاقه أعد تشغيل الهاتف. قد لا يكفي إيقاف تصحيح الأخطاء اللاسلكي ما دام تصحيح أخطاء USB مفعّلًا.</string>
+</resources>

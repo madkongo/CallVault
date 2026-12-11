@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-B (rf/g07b) strings, in a group-owned file: what failed in Shizuku mode, said on every recorder-down surface. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_permission_text">Shizuku در حال اجراست اما CallVault دیگر مجوز آن را ندارد. Shizuku را باز کنید و به CallVault اجازه دهید.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_bind_text">Shizuku در حال اجراست، اما ضبط‌کنندهٔ CallVault را روی این گوشی اجرا نمی‌کند. در تنظیمات CallVault به حالت داخلی بروید، یا Shizuku را دوباره راه‌اندازی کنید.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_killed_text">Shizuku در حال اجراست، اما این گوشی مدام ضبط‌کنندهٔ CallVault را متوقف می‌کند. اجازه دهید Shizuku در پس‌زمینه اجرا شود (تنظیمات باتری و اجرای خودکار)، یا در تنظیمات CallVault به حالت داخلی بروید.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_wifi_allow">روی اجازه بزنید</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_no_debugging">اشکال‌زدایی خاموش است</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_no_bind">ضبط‌کننده اجرا نمی‌شود</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_killed">ضبط‌کننده مدام متوقف می‌شود</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_recorder_down">ضبط نمی‌شود</string>
+</resources>

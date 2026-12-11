@@ -49,6 +49,12 @@ enum class WirelessDebuggingRelease(
 
     /** It is adbd's only transport; the notification already says so. */
     KEEP_ONLY_TRANSPORT(false),
+
+    /**
+     * This build of Android refuses the app's own write (Android 17 QPR3 Beta 3+), so once the switch is off nothing
+     * could put it back when the recorder is gone. Not shown as a Settings hint: the info notice says so, once (BabApps #407).
+     */
+    KEEP_CANNOT_RESTORE(false),
 }
 
 object WirelessDebuggingPolicy {
@@ -81,7 +87,8 @@ object WirelessDebuggingPolicy {
         plan == WirelessDebuggingPlan.KEEP_ONLY_TRANSPORT
 
     /**
-     * Whether CallVault may switch Wireless debugging off — which needs the switch to be **ours**.
+     * The one decision [AdbShell.releaseWirelessDebugging] acts on. Ownership: CallVault may switch Wireless debugging off only when
+     * the switch is **ours**.
      *
      * "Wireless debugging only while it is needed" was applied to the setting rather than to our own
      * use of it, so a switch the user flipped for their own reasons was taken away as soon as any ADB
@@ -91,24 +98,24 @@ object WirelessDebuggingPolicy {
      *
      * So ownership decides, and the transport rule still overrides it: dropping `adbd`'s last transport
      * kills the daemon whoever turned the switch on.
-     */
-    fun mayRelease(plan: WirelessDebuggingPlan, weEnabledIt: Boolean): Boolean =
-        weEnabledIt && !mustKeepWirelessDebugging(plan)
-
-    /**
-     * The one decision [AdbShell.releaseWirelessDebugging] acts on.
      *
      * [neverTurnOff] is the user's "Never turn Wireless debugging off" setting (#30 follow-up): with it on,
-     * nothing is switched off, whoever turned it on. With it off, this is [mayRelease] as before.
+     * nothing is switched off, whoever turned it on. With it off, we switch it off only when it is ours and the transport rule allows it.
+     *
+     * [cannotRestore] (BabApps #407): this build refuses the app's own write and no second way back is armed, so a switch
+     * we would turn off could not be turned on again once the recorder is gone. It is the last reason to keep it on, after
+     * the ones above: a switch that is not ours is left alone first, whatever the build.
      */
     fun releaseDecision(
         plan: WirelessDebuggingPlan,
         weEnabledIt: Boolean,
         neverTurnOff: Boolean,
+        cannotRestore: Boolean = false,
     ): WirelessDebuggingRelease = when {
         neverTurnOff -> WirelessDebuggingRelease.LEAVE_SETTING_ON
         !weEnabledIt -> WirelessDebuggingRelease.LEAVE_USERS_SWITCH
         mustKeepWirelessDebugging(plan) -> WirelessDebuggingRelease.KEEP_ONLY_TRANSPORT
+        cannotRestore -> WirelessDebuggingRelease.KEEP_CANNOT_RESTORE
         else -> WirelessDebuggingRelease.SWITCH_OFF
     }
 }

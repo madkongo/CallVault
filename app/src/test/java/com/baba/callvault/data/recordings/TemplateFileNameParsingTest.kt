@@ -104,7 +104,8 @@ class TemplateFileNameParsingTest {
         assertEquals("0541234567", withNumber.number)
         val withContact = parse("${date}_out_Dana Levi.ogg")
         assertEquals(RecordingDirection.OUTGOING, withContact.direction)
-        assertEquals("Dana Levi", withContact.number)
+        assertEquals("Dana Levi", withContact.contactName)
+        assertNull(withContact.number)
     }
 
     @Test

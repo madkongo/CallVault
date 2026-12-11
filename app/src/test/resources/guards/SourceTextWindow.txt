@@ -1,0 +1,13 @@
+# BabApps #470: a test reads production source as text and looks at a fixed number of characters after a marker.
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+guards/CancellationSwallowGuardTest.kt 1 # the scanner looks 400 characters past a catch for a rethrow; a heuristic over every main file, not a check of one function (BabApps #470: existing on 2026-11-27)
+integrations/adb/AdbdEarlyCheckTest.kt 2 # 4500-character windows over requestEarlyAdbdCheck; existing on 2026-11-27, to be moved to brace matching by the group that next touches it
+integrations/adb/CallStartAdbPolicyTest.kt 1 # a 900-character window over the call-start engine; existing on 2026-11-27, to be moved to brace matching
+integrations/adb/LinkChangeAttributionTest.kt 2 # 2500- and 6000-character windows over the link-change handler and settle run(); existing on 2026-11-27, to be moved to brace matching
+integrations/adb/PendingDisarmTest.kt 1 # a 1500-character window over the released branch; existing on 2026-11-27 (the tick check itself is brace-matched since ab87be7ed)
+integrations/adb/RefusalCaptureTest.kt 4 # 700- to 1500-character windows over the AdbConnectionService receiver code; existing on 2026-11-27, to be moved to brace matching
+integrations/adb/StoppedAdbdWaitsTest.kt 2 # 1500-character windows after a marker; existing on 2026-11-27, to be moved to brace matching
+services/recording/SettleVerdictWiringTest.kt 1 # an 8000-character window after a marker; existing on 2026-11-27, to be moved to brace matching
+system/diagnostics/CallEndLogTest.kt 1 # a 1500-character window after a catch; existing on 2026-11-27, to be moved to brace matching
+system/storage/NoteAtomicWriteTest.kt 1 # 400 characters after each write call, cut at the first blank line; existing on 2026-11-27
+utils/RedactionCostTest.kt 1 # not a source window: take(200) cuts a sample log line; the file reads sources elsewhere, so the guard sees it

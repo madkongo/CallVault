@@ -180,7 +180,7 @@ internal fun SummaryRows(
     }
 
     Column {
-        // In ⓘ mode both notes are behind the Summaries card's ⓘ (see summaryModelExplanation).
+        // In ⓘ mode both notes are in the requirements popup behind the Summaries card's ⓘ.
         ExplanationParagraph(summaryRequirementsText(model))
 
         when (val current = state) {
@@ -209,8 +209,8 @@ internal fun SummaryRows(
 
             // Queued and 0% look identical on a bar and mean different things, so waiting says so
             // in words and shows an indeterminate bar rather than an empty one.
-            ModelDownloadState.Waiting -> ModelDownloadingRow(
-                label = stringResource(R.string.summary_model_waiting),
+            is ModelDownloadState.Waiting -> ModelDownloadingRow(
+                label = stringResource(summaryWaitingLabelOf(current.why)),
                 percent = null,
                 onCancel = { onCancel(model) }
             )
@@ -271,10 +271,13 @@ internal fun summaryRequirementsText(model: SummaryModel = SummaryModel.DEFAULT)
     model.peakMemoryBytes.toGigabytes()
 )
 
-/** The costs, a blank line, then the licence: the Summaries card's ⓘ on the new Settings screen. */
-@Composable
-internal fun summaryModelExplanation(): String =
-    joinExplanations(summaryRequirementsText(), stringResource(R.string.summary_model_licence)).orEmpty()
-
 /** Bytes as gigabytes, for copy that talks in the units a person would. */
 private fun Long.toGigabytes(): Float = this / 1_000_000_000f
+
+/**
+ * The summariser's waiting row (G10-F r2, G-L3): its own "Waiting for Wi-Fi" only for the Wi-Fi reason, and the speech model's
+ * plain words ([waitingLabelOf]) for every other one: they name the download, not the model.
+ */
+@androidx.annotation.StringRes
+internal fun summaryWaitingLabelOf(why: com.baba.callvault.ui.common.ModelDownloadState.WaitWhy): Int =
+    if (why == com.baba.callvault.ui.common.ModelDownloadState.WaitWhy.WIFI) R.string.summary_model_waiting else waitingLabelOf(why)

@@ -23,6 +23,10 @@ interface RecordingNoteDao {
     @Upsert
     suspend fun upsertNote(entry: RecordingNoteEntry)
 
+    /** One recording's note. Used when a merge joins the parts' notes together. */
+    @Query("SELECT * FROM recording_notes WHERE displayName = :displayName")
+    suspend fun note(displayName: String): RecordingNoteEntry?
+
     /**
      * Removes a note.
      *
@@ -30,10 +34,6 @@ interface RecordingNoteDao {
      * a note, and keeping the row would make "this call has a note" true for every recording the user
      * has ever opened and typed into by accident.
      */
-    /** One recording's note. Used when a merge joins the parts' notes together. */
-    @Query("SELECT * FROM recording_notes WHERE displayName = :displayName")
-    suspend fun note(displayName: String): RecordingNoteEntry?
-
     @Query("DELETE FROM recording_notes WHERE displayName = :displayName")
     suspend fun deleteNote(displayName: String)
 
@@ -53,8 +53,16 @@ interface RecordingNoteDao {
     )
     suspend fun searchNotes(query: String): List<TranscriptSearchHit>
 
+    /** Which of [names] have a cached waveform (G16 §4.3 M2: T4 keeps a recent device copy whose shape is not cached yet). */
+    @Query("SELECT displayName FROM recording_waveforms WHERE displayName IN (:names)")
+    suspend fun waveformNames(names: List<String>): List<String>
+
     @Query("SELECT peaks FROM recording_waveforms WHERE displayName = :displayName")
     suspend fun waveform(displayName: String): String?
+
+    /** When the row was written; for a failed-draw marker (empty peaks) this is when the draw failed (R39). */
+    @Query("SELECT updatedAt FROM recording_waveforms WHERE displayName = :displayName")
+    suspend fun waveformUpdatedAt(displayName: String): Long?
 
     /** [waveform], as it changes: lets an open recording show its bars the moment a background draw saves them. */
     @Query("SELECT peaks FROM recording_waveforms WHERE displayName = :displayName")

@@ -9,6 +9,7 @@
 package com.baba.callvault.server
 
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.ShellArg
 
 /**
  * Best-effort "who was on the call?" for naming a VoIP recording.
@@ -32,7 +33,12 @@ internal object VoipCallerName {
 
     private const val TAG = "CV:VoipName"
 
-    private const val DUMP_TIMEOUT_MS = 1_500L
+    /**
+     * How long one dump may take. 1.5 s was the intent, but the old read never honoured it, so a slow healthy phone
+     * (the whole-dump fallback is megabytes) always got its answer eventually; a bound that bites at 1.5 s would turn
+     * those into "no notification". 30 s: pure wedge protection, close to the old unbounded read; a cut dump is never parsed.
+     */
+    private const val DUMP_TIMEOUT_MS = 30_000L
     private const val MAX_NAME_LENGTH = 40
 
     /** Characters unsafe or annoying in a filename, plus anything non-printable. */
@@ -57,7 +63,7 @@ internal object VoipCallerName {
         // One record at a time through `cmd notification get`, unredacted and a few KB each, rather
         // than the whole multi-megabyte dump under a timeout. The dump stays as the fallback for a
         // ROM whose shell command answers differently.
-        val dump = readPackageRecords(packageName) ?: readNotificationDump() ?: return null
+        val dump = (readDump(packageName) as? DumpRead.Text)?.text ?: return null
         extractFromDump(dump, packageName)
     }.onFailure { AppLogger.d(TAG, "Caller lookup failed: ${it.message}") }.getOrNull()
 
@@ -66,7 +72,22 @@ internal object VoipCallerName {
      * "does not say" cases are kept apart: a notification that is not there yet may still come (they
      * post a moment after the audio), one that is there without a timer never will.
      */
-    enum class AnswerState { ANSWERED, RINGING, NO_TIMER, NO_NOTIFICATION }
+    enum class AnswerState {
+        ANSWERED, RINGING, NO_TIMER, NO_NOTIFICATION,
+
+        /** The notice could not be read at all (the list command is unavailable AND the whole dump failed): never "no notification". */
+        UNKNOWN,
+        ;
+
+        /** The binder int for this state ([RecorderServiceImpl.VOIP_ANSWERED] and the rest). */
+        fun binderCode(): Int = when (this) {
+            ANSWERED -> RecorderServiceImpl.VOIP_ANSWERED
+            RINGING -> RecorderServiceImpl.VOIP_RINGING
+            NO_TIMER -> RecorderServiceImpl.VOIP_NO_TIMER
+            NO_NOTIFICATION -> RecorderServiceImpl.VOIP_NO_NOTIFICATION
+            UNKNOWN -> RecorderServiceImpl.VOIP_UNKNOWN
+        }
+    }
 
     /**
      * Whether [packageName]'s call is answered, read from the call timer on its notification.
@@ -77,14 +98,22 @@ internal object VoipCallerName {
      * is read instead of the text, which belongs to the app and the locale. Blocking, like [resolve].
      */
     fun answerState(packageName: String): AnswerState = runCatching {
-        val dump = readPackageRecords(packageName) ?: readNotificationDump() ?: return AnswerState.NO_NOTIFICATION
-        extractAnswerState(dump, packageName)
-    }.onFailure { AppLogger.d(TAG, "Answer lookup failed: ${it.message}") }.getOrDefault(AnswerState.NO_NOTIFICATION)
+        when (val read = readDump(packageName)) {
+            DumpRead.NoKey -> AnswerState.NO_NOTIFICATION
+            DumpRead.Unknown -> AnswerState.UNKNOWN
+            is DumpRead.Text -> extractAnswerState(read.text, packageName)
+        }
+    }.onFailure { AppLogger.d(TAG, "Answer lookup failed: ${it.message}") }.getOrDefault(AnswerState.UNKNOWN)
 
     /**
-     * [AnswerState] from [packageName]'s first ongoing record that carries the timer flag;
-     * [AnswerState.NO_TIMER] when its ongoing records have none, [AnswerState.NO_NOTIFICATION] when
-     * it has no ongoing record at all.
+     * [AnswerState] from [packageName]'s ongoing record that is marked as a call (category=call, a CallStyle type
+     * or an incoming flag) and carries the timer flag; [AnswerState.NO_TIMER] when it has ongoing records but none
+     * of them is such a record, [AnswerState.NO_NOTIFICATION] when it has no ongoing record at all.
+     *
+     * Only the call's own record is read (review C49 and its rework): NotificationCompat writes
+     * `showChronometer=false` on every notification it builds, so an ongoing backup or upload notice of the same
+     * app read as RINGING, and the hold then deleted an answered short call as unanswered. An app whose call notice
+     * carries no call marker (Telegram) reads NO_TIMER: the hold releases at once, never inferred from another notice.
      */
     internal fun extractAnswerState(dump: String, packageName: String): AnswerState {
         if (packageName.isBlank()) return AnswerState.NO_NOTIFICATION
@@ -93,10 +122,69 @@ internal object VoipCallerName {
             if (!record.contains("pkg=$packageName ")) continue
             if (!isOngoing(record)) continue
             ongoingSeen = true
+            if (!isMarkedAsCall(record)) continue
             val running = CHRONOMETER_REGEX.find(record)?.groupValues?.get(1) ?: continue
-            return if (running == "true") AnswerState.ANSWERED else AnswerState.RINGING
+            return answerFrom(running)
         }
         return if (ongoingSeen) AnswerState.NO_TIMER else AnswerState.NO_NOTIFICATION
+    }
+
+    private fun answerFrom(running: String): AnswerState =
+        if (running == "true") AnswerState.ANSWERED else AnswerState.RINGING
+
+    /** The record says it is a call: the call category, a CallStyle type, or the app's own incoming flag. */
+    private fun isMarkedAsCall(record: String): Boolean =
+        CATEGORY_REGEX.find(record)?.groupValues?.get(1) == "call" ||
+            CALL_TYPE_REGEX.containsMatchIn(record) || INCOMING_FLAG_REGEX.containsMatchIn(record)
+
+    private val CATEGORY_REGEX = Regex("""\bcategory=(\w+)""")
+    private val ACTIONS_REGEX = Regex("""\bactions=(\d+)""")
+    private val CALL_TYPE_REGEX = Regex("""android\.callType=(?:Integer \()?(\d+)""")
+    private val INCOMING_FLAG_REGEX = Regex("""IS_INCOMING_CALL=(?:Boolean \()?(true|false)""")
+
+    /**
+     * The structure of [packageName]'s call notification (no text), for the in/out badge (BabApps
+     * item 113); null when it has none. Blocking, like [resolve].
+     */
+    fun callFacts(packageName: String): VoipCallFacts? = runCatching {
+        val dump = (readDump(packageName) as? DumpRead.Text)?.text ?: return null
+        extractFacts(dump, packageName)
+    }.onFailure { AppLogger.d(TAG, "Call facts lookup failed: ${it.message}") }.getOrNull()
+
+    /**
+     * Facts of [packageName]'s call-like record: one that carries a CallStyle type, the call category, an
+     * incoming flag, or is ongoing with a call timer flag. An ongoing one first (review C30): an older missed-call
+     * notice of the app (not ongoing, call category, two actions) read as the incoming marker of the call placed
+     * now. A chat notification of the same app is none of those. Telegram's ongoing call sets none of them and so
+     * reads null.
+     */
+    internal fun extractFacts(dump: String, packageName: String): VoipCallFacts? {
+        if (packageName.isBlank()) return null
+        val all = callLikeFacts(dump, packageName)
+        return all.firstOrNull { it.ongoing } ?: all.firstOrNull()
+    }
+
+    private fun callLikeFacts(dump: String, packageName: String): List<VoipCallFacts> {
+        val found = ArrayList<VoipCallFacts>()
+        for (record in dump.split("NotificationRecord(")) {
+            if (!record.contains("pkg=$packageName ")) continue
+            val category = CATEGORY_REGEX.find(record)?.groupValues?.get(1)
+            val callType = CALL_TYPE_REGEX.find(record)?.groupValues?.get(1)?.toIntOrNull()
+            val incomingFlag = INCOMING_FLAG_REGEX.find(record)?.groupValues?.get(1)?.toBooleanStrictOrNull()
+            val chrono = CHRONOMETER_REGEX.find(record)?.groupValues?.get(1)?.toBooleanStrictOrNull()
+            val ongoing = isOngoing(record)
+            val callLike = category == "call" || callType != null || incomingFlag != null || (ongoing && chrono != null)
+            if (!callLike) continue
+            found += VoipCallFacts(
+                category = category,
+                actionCount = ACTIONS_REGEX.find(record)?.groupValues?.get(1)?.toIntOrNull() ?: 0,
+                callType = callType,
+                showChronometer = chrono,
+                ongoing = ongoing,
+                incomingFlag = incomingFlag,
+            )
+        }
+        return found
     }
 
     /**
@@ -187,33 +275,93 @@ internal object VoipCallerName {
 
     private val GENERIC_PACKAGE_PARTS = setOf("com", "org", "net", "android", "messenger", "app", "mobile")
 
+    /** What `cmd notification list` + `get` said for one package. */
+    internal sealed interface PackageRead {
+        /** The package's records, each from `cmd notification get`. */
+        class Records(val text: String) : PackageRead
+        /** The list command ran and holds no key for the package: no notification yet. Final, no dump can differ (#545 H1). */
+        object NoKey : PackageRead
+        /** The list command failed, or every `get` for a listed key failed: unknown, the whole dump may still answer. */
+        object Unavailable : PackageRead
+    }
+
+    /** What a reader gets: text to parse, a definite "no notification yet", or "could not read". */
+    internal sealed interface DumpRead {
+        class Text(val text: String) : DumpRead
+        object NoKey : DumpRead
+        object Unknown : DumpRead
+    }
+
     /**
-     * [packageName]'s notification records, each from `cmd notification get <key>`, joined; null when
-     * the list command is unavailable or lists nothing for the package — the caller then falls back to
-     * the whole dump, which answers the same question more slowly.
+     * While `cmd notification list` is unavailable (a ROM without it), the whole `dumpsys notification --noredact` is the only source. It runs at most once
+     * per [DUMP_THROTTLE_MS]; reads in between reuse the last result (a failed dump included: unknown, never "no notification"). One cache serves the
+     * answer, name and direction readers, so none of them starves another. An answer is at most one throttle window late; where the list works the dump never runs.
      */
-    private fun readPackageRecords(packageName: String): String? {
-        val list = shell("cmd notification list") ?: return null
+    private const val DUMP_THROTTLE_MS = 2_000L
+    private class CachedDump(val atMs: Long, val text: String?)
+    private val dumpLock = Any()
+    private var cachedDump: CachedDump? = null
+    internal var clockMs: () -> Long = { android.os.SystemClock.elapsedRealtime() }
+    internal var runShell: (String) -> String? = { shell(it) }
+    internal var readNotificationDump: () -> String? = { shell("dumpsys notification --noredact") }
+
+    /** Forget the cached dump: at the start of a call, and by tests. */
+    fun resetFallbackBudget() = synchronized(dumpLock) { cachedDump = null }
+
+    /** Test hook: swaps the three shell reads and the clock, and forgets the cache. */
+    @androidx.annotation.VisibleForTesting
+    internal fun installForTest(clock: () -> Long, shell: (String) -> String?, dump: () -> String?) {
+        clockMs = clock; runShell = shell; readNotificationDump = dump; resetFallbackBudget()
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun restoreProduction() {
+        clockMs = { android.os.SystemClock.elapsedRealtime() }
+        runShell = { shell(it) }
+        readNotificationDump = { shell("dumpsys notification --noredact") }
+        resetFallbackBudget()
+    }
+
+    private fun readDump(packageName: String): DumpRead = when (val r = readPackageRecords(packageName)) {
+        is PackageRead.Records -> DumpRead.Text(r.text)
+        PackageRead.NoKey -> DumpRead.NoKey
+        PackageRead.Unavailable -> throttledDump()?.let { DumpRead.Text(it) } ?: DumpRead.Unknown
+    }
+
+    private fun throttledDump(): String? = synchronized(dumpLock) {
+        val now = clockMs()
+        val cached = cachedDump
+        if (cached != null && now - cached.atMs in 0 until DUMP_THROTTLE_MS) return cached.text
+        val text = readNotificationDump()
+        cachedDump = CachedDump(clockMs(), text) // stamped after the dump returns, so a slow dump is not re-run at once
+        text
+    }
+
+    /**
+     * `cmd notification list` prints one `user|pkg|id|tag|uid` key per line; an EMPTY list (no notification at all) is valid and means "no key".
+     * The command's exit status is appended (`rc=N`) so empty output is told apart from a failure: a non-zero status, a missing status, or a
+     * line that is not a key (usage or error text) is unavailable.
+     */
+    internal fun parseList(output: String?): String? {
+        val lines = output?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() } ?: return null
+        if (lines.lastOrNull() != "rc=0") return null
+        val keys = lines.dropLast(1)
+        return if (keys.all { k -> k.split('|').let { it.size >= 5 && it[0].toIntOrNull() != null } }) keys.joinToString("\n") else null
+    }
+
+    internal fun readPackageRecords(packageName: String): PackageRead {
+        val list = parseList(runShell(LIST_COMMAND)) ?: return PackageRead.Unavailable
         val keys = keysFor(list, packageName)
-        if (keys.isEmpty()) return null
-        return keys.mapNotNull { key -> shell("cmd notification get '${key.replace("'", "")}'") }
+        if (keys.isEmpty()) return PackageRead.NoKey
+        val text = keys.mapNotNull { key -> runShell("cmd notification get ${ShellArg.quote(key)}") }
             .joinToString("\n")
-            .takeIf { it.isNotBlank() }
+        return if (text.isBlank()) PackageRead.Unavailable else PackageRead.Records(text)
     }
 
-    private fun readNotificationDump(): String? = shell("dumpsys notification --noredact")
+    internal const val LIST_COMMAND = "cmd notification list 2>&1; echo rc=$?"
 
-    private fun shell(command: String): String? {
+    internal fun shell(command: String, shellPath: String = SHELL, timeoutMs: Long = DUMP_TIMEOUT_MS): String? =
         // Absolute path — see VoipAppIdentity. resolve() already returns null on any failure, so a
-        // missing shell costs the caller name and nothing else.
-        val proc = ProcessBuilder(SHELL, "-c", command)
-            .redirectErrorStream(true).start()
-        return try {
-            val text = proc.inputStream.bufferedReader().readText()
-            if (!proc.waitFor(DUMP_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) proc.destroy()
-            text.takeIf { it.isNotBlank() }
-        } finally {
-            runCatching { proc.destroy() }
-        }
-    }
+        // missing shell costs the caller name and nothing else. Bounded for real (C67).
+        BoundedProcess.runText(arrayOf(shellPath, "-c", command), timeoutMs, TAG)
 }

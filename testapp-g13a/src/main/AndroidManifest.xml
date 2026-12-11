@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+ CallVault: FOSS call recording, self-contained over embedded ADB
+  Copyright (C) 2026-present The CallVault Authors
+  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+  The full license text is available in the LICENSE file at the root of this project.
+  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+-->
+<!-- G13-A test app (debug only, never shipped): another app calling CallVault's guarded edges (PIN-3, PIN-3b, PIN-7). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- PIN-7: a read permission CallVault does not hold, guarding this app's own audio provider. -->
+    <permission
+        android:name="com.baba.callvault.testapp.g13a.permission.READ_AUDIO"
+        android:protectionLevel="signature" />
+
+    <!-- API 30+ package visibility: without this CallVault's provider is invisible, and A1's hammer gets IllegalArgumentException (vacuous) instead of SecurityException. -->
+    <queries>
+        <package android:name="com.baba.callvault" />
+    </queries>
+
+    <application android:label="G13A (CallVault test)" android:allowBackup="false">
+        <!-- Started by adb with an extra "action"; see G13aActivity for the commands. -->
+        <activity
+            android:name="com.baba.callvault.testapp.g13a.G13aActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- PIN-7: one second of silence as a WAV, readable only with the permission above or a URI grant. -->
+        <provider
+            android:name="com.baba.callvault.testapp.g13a.SilenceProvider"
+            android:authorities="com.baba.callvault.testapp.g13a.audio"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:readPermission="com.baba.callvault.testapp.g13a.permission.READ_AUDIO" />
+    </application>
+</manifest>

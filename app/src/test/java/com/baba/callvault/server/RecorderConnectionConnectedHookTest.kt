@@ -28,7 +28,7 @@ class RecorderConnectionConnectedHookTest {
     @After
     fun tearDown() {
         RecorderConnection.onConnected = null
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
     @Test

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">Ez a felvétel megszakadt, amikor a CallVault bezárult, ezért nem nyílik meg.</string>
+    <string name="repair_it_action">Javítás</string>
+    <string name="repair_it_queued">Javításra vár. A javított másolat az eredeti mellé kerül; lásd a Kezdőlapot.</string>
+    <string name="original_row_unverified">A(z) %1$s csak a hangból lett javítva, és %2$s néven mentve, a csillagával, címkéivel, jegyzeteivel és átiratával. Kérjük, hallgassa meg. Az eredeti megmarad, amíg nem törli.</string>
+    <string name="original_row_partial">A(z) %1$s %2$s néven lett javítva, de egy része nem volt olvasható. Az eredeti megmarad, amíg nem törli.</string>
+    <string name="original_row_confirmed">%1$s: a javított másolat (%2$s) jól szól. A lejátszhatatlan eredeti még a mappában van.</string>
+    <string name="original_row_failed">A(z) %1$s nem javítható. Az eredeti változatlanul megmarad.</string>
+    <string name="original_row_kept_both">A(z) %1$s javítva lett, de a javított másolatnak már voltak saját jegyzetei, így a csillag, a címkék, a jegyzetek és az átirat az eredetinél maradt. Mindkét fájl megmarad.</string>
+    <string name="original_action_delete">A lejátszhatatlan eredeti törlése</string>
+    <string name="original_delete_body">Ez csak a lejátszhatatlan eredeti fájlt törli ezen a telefonon és a Drive-on. A javított felvétel megtartja a csillagát, címkéit, jegyzeteit és átiratát.</string>
+    <string name="original_sounds_right_body">A javított felvétel megmarad. Utána törölheti a lejátszhatatlan eredetit.</string>
+</resources>

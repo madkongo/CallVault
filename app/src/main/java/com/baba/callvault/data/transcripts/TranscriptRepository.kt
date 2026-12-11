@@ -8,18 +8,23 @@
 
 package com.baba.callvault.data.transcripts
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 import android.content.Context
+import com.baba.callvault.data.merge.HiddenMergeParts
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
 import com.baba.callvault.data.transcripts.db.TranscriptSearchHit
 import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.data.transcripts.db.TranscriptWithSegments
 import com.baba.callvault.summary.CallSummary
+import com.baba.callvault.system.interop.TranscriptSidecar
 import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import com.baba.callvault.utils.runCatchingSuspend
 
 /**
  * What a recording row shows about its transcript.
@@ -49,8 +54,8 @@ enum class TranscriptStatus {
 /**
  * The transcript side of the recordings list: what each row shows, and the actions it offers.
  *
- * Reads are scoped to the names asked for, because Home lists years of calls and observing the whole
- * table to draw a handful of icons would re-read everything on every change.
+ * The status read observes the transcripts table's states once and maps them against the names asked for in
+ * memory: a query that binds every listed name breaks on a library over 999 recordings on Android 11 (C52).
  */
 object TranscriptRepository {
 
@@ -72,7 +77,8 @@ object TranscriptRepository {
         // Until then the statuses follow the database once it appears: the first transcription creates it, and
         // its row has to show as queued without the app being reopened.
         return onceTranscriptsExist(context, displayNames.associateWith { TranscriptStatus.NONE }) { db ->
-            db.transcriptDao().observeAll(displayNames).map { rows ->
+            // Not scoped to displayNames in SQL: a thousand bound names break Android 11's SQLite (C52).
+            db.transcriptDao().observeStates().map { rows ->
                 val stored = rows.associate { it.displayName to TranscriptStatus.of(it.state) }
                 displayNames.associateWith { stored[it] ?: TranscriptStatus.NONE }
             }
@@ -107,8 +113,9 @@ object TranscriptRepository {
      * [language] is a per-recording pick (see
      * [com.baba.callvault.transcription.TranscriptionLanguageChoice]); null uses the setting.
      */
-    fun transcribeNow(context: Context, displayName: String, language: String? = null) {
-        TranscriptionScheduler.runNow(context, displayName, language = language, userRequested = true)
+    suspend fun transcribeNow(context: Context, displayName: String, language: String? = null) {
+        // The delete sequence is read now, at the request (G11-A2, #441): a text delete made after this tap still wins.
+        TranscriptionScheduler.requestNow(context, displayName, language = language, userRequested = true)
     }
 
     /**
@@ -127,7 +134,14 @@ object TranscriptRepository {
      *
      * [language] is the language picked for this recording alone, null meaning "use the setting".
      */
-    suspend fun retry(context: Context, displayName: String, language: String? = null) {
+    suspend fun retry(context: Context, displayName: String, language: String? = null) = withContext(NonCancellable) {
+        // NonCancellable (review r1 LOW): the row reset, the sequence read and the enqueue are one step; a caller cancelled
+        // between them would leave a QUEUED row with no work.
+        // A text delete tapped just before this one commits first, so this request reads a sequence at or above its stamp and is
+        // not blocked as "deleted after request" (review r1 LOW).
+        LibraryTextDeleter.awaitInFlight(context)
+        // The user's own Transcribe: automatic runs may take this recording again (#475).
+        UserDeletedText.clearOnUserRequest(context, displayName)
         resetForRun(context, displayName)
         transcribeNow(context, displayName, language)
     }
@@ -145,30 +159,12 @@ object TranscriptRepository {
                 updatedAt = System.currentTimeMillis()
             )
         )
+        // The old words are gone; a run that then fails must not leave them in the .md (C112).
+        TranscriptSidecar.refresh(context, displayName)
     }
 
-    /** Removes a transcript, leaving the recording. Someone may want the audio but not the text. */
-    suspend fun delete(context: Context, displayName: String) {
-        TranscribeAgainBackup.clear(context, displayName)
-        dao(context).deleteFor(displayName)
-    }
-
-    /**
-     * Removes a summary, leaving the transcript it was written from and the recording.
-     *
-     * The narrowest of the three deletes, and deliberately not [TranscriptCascade]: that one clears
-     * the transcript, the note, the tags and the stars as well, which is right when the recording
-     * itself goes and catastrophic when the user only meant to throw away a summary they disagreed
-     * with. The summary can be written again from the reading view afterwards.
-     *
-     * Guarded on the database existing, like every other read in this area: there is no summary to
-     * remove on a phone that has never transcribed, and materialising `transcripts.db` to find that
-     * out is the mistake [LibraryCounts] exists to prevent.
-     */
-    suspend fun deleteSummary(context: Context, displayName: String) {
-        if (!TranscriptDatabase.exists(context)) return
-        TranscriptDatabase.get(context).summaryDao().deleteFor(displayName)
-    }
+    // Text deletes (the transcript or the summary of a recording) go through LibraryTextDeleter (G11-A2, #441): one
+    // transaction with the delete stamps and the sidecar mark, never a bare row delete that a late run could write back.
 
     /**
      * Full-text search across every transcript, **summary and note**.
@@ -187,17 +183,18 @@ object TranscriptRepository {
      * transcript results down with it, since transcripts are what search has always returned.
      */
     suspend fun search(context: Context, query: String): List<TranscriptSearchHit> {
-        val prepared = quoteForFts(query)
+        val prepared = PageSearch.matchExpressions(query, prefixLast = false)
         if (prepared.isEmpty()) return emptyList()
         if (!TranscriptDatabase.exists(context)) return emptyList()
 
         backfillSummarySearchText(context)
 
         val db = TranscriptDatabase.get(context)
-        val segments = attempt("transcripts") { db.transcriptDao().search(prepared) }
-        val summaries = attempt("summaries") { db.summaryDao().search(prepared) }
-        val notes = attempt("notes") { db.noteDao().searchNotes(prepared) }
-        return mergeHits(segments, summaries, notes)
+        val segments = searchForms("transcripts", prepared) { db.transcriptDao().search(it) }
+        val summaries = searchForms("summaries", prepared) { db.summaryDao().search(it) }
+        val notes = searchForms("notes", prepared) { db.noteDao().searchNotes(it) }
+        val hidden = HiddenMergeParts.now(context)
+        return mergeHits(segments, summaries, notes).filterNot { it.displayName in hidden }
     }
 
     /** Which page's index a [searchPage] call reads. */
@@ -212,23 +209,69 @@ object TranscriptRepository {
      * per-index `runCatching` — because the crash they exist for does not care which page asked.
      */
     suspend fun searchPage(context: Context, index: PageIndex, query: String): Map<String, PageSearch.Excerpt> {
-        val prepared = PageSearch.matchExpression(query, prefixLast = true)
+        val prepared = PageSearch.matchExpressions(query, prefixLast = true)
         if (prepared.isEmpty()) return emptyMap()
         if (!TranscriptDatabase.exists(context)) return emptyMap()
 
         val db = TranscriptDatabase.get(context)
         val hits = when (index) {
-            PageIndex.TRANSCRIPTS -> attempt("transcripts") { db.transcriptDao().search(prepared) }
+            PageIndex.TRANSCRIPTS -> searchForms("transcripts", prepared) { db.transcriptDao().search(it) }
             PageIndex.SUMMARIES -> {
                 backfillSummarySearchText(context)
-                attempt("summaries") { db.summaryDao().search(prepared) }
+                searchForms("summaries", prepared) { db.summaryDao().search(it) }
             }
         }
+        val hidden = HiddenMergeParts.now(context)
         return buildMap {
-            hits.forEach { hit ->
+            hits.filterNot { it.displayName in hidden }.forEach { hit ->
                 PageSearch.excerpt(hit.snippet, query)?.let { putIfAbsent(hit.displayName, it) }
             }
         }
+    }
+
+    /**
+     * What the summary and transcript indexes find for the Recordings page's one search line: for
+     * each recording, an excerpt from its summary and/or its transcript.
+     *
+     * Two indexed `MATCH` queries and nothing else — no row of either table is read unless the index
+     * matched it, so a library of thousands costs what its matches cost, not what its size does.
+     * Same guards as [searchPage]: the quoting (the last word a prefix, for someone still typing),
+     * the missing-database answer, and one `runCatching` per index so a failing one still leaves the other.
+     */
+    suspend fun searchContent(context: Context, query: String): Map<String, RecordingSearch.ContentHit> {
+        if (PageSearch.matchExpression(query, prefixLast = true).isEmpty()) return emptyMap()
+        if (!TranscriptDatabase.exists(context)) return emptyMap()
+        backfillSummarySearchText(context)
+        val hidden = HiddenMergeParts.now(context)
+        return searchContent(TranscriptDatabase.get(context), query).filterKeys { it !in hidden }
+    }
+
+    /** [searchContent] over an open database; separate so a test can run it on an in-memory one. */
+    internal suspend fun searchContent(db: TranscriptDatabase, query: String): Map<String, RecordingSearch.ContentHit> {
+        val prepared = PageSearch.matchExpressions(query, prefixLast = true)
+        if (prepared.isEmpty()) return emptyMap()
+        val summaries = searchForms("summaries", prepared) { db.summaryDao().search(it) }
+            .mapNotNull { hit -> PageSearch.excerpt(hit.snippet, query)?.let { hit.displayName to it } }
+            .toMap()
+        val transcripts = searchForms("transcripts", prepared) { db.transcriptDao().search(it) }
+            .mapNotNull { hit -> PageSearch.excerpt(hit.snippet, query)?.let { hit.displayName to it } }
+            .toMap()
+        return (summaries.keys + transcripts.keys).associateWith {
+            RecordingSearch.ContentHit(summary = summaries[it], transcript = transcripts[it])
+        }
+    }
+
+    /**
+     * The rows of one index for each way of writing the query ([PageSearch.matchExpressions]) as one list: a recording once, at its
+     * earliest match, in the order it first appeared. Pure so the merge is testable without a database.
+     */
+    internal fun mergeForms(perForm: List<List<TranscriptSearchHit>>): List<TranscriptSearchHit> {
+        val best = LinkedHashMap<String, TranscriptSearchHit>()
+        perForm.flatten().forEach { hit ->
+            val kept = best[hit.displayName]
+            if (kept == null || hit.startMs < kept.startMs) best[hit.displayName] = hit
+        }
+        return best.values.toList()
     }
 
     /**
@@ -261,7 +304,7 @@ object TranscriptRepository {
      * is not the place to discover it.
      */
     private suspend fun backfillSummarySearchText(context: Context) {
-        runCatching {
+        runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).summaryDao()
             val pending = dao.needingSearchText()
             if (pending.isEmpty()) return
@@ -278,21 +321,25 @@ object TranscriptRepository {
         }.onFailure { AppLogger.w(TAG, "Summary search backfill failed: ${it.message}") }
     }
 
-    private inline fun attempt(
-        what: String,
-        block: () -> List<TranscriptSearchHit>
-    ): List<TranscriptSearchHit> = runCatching(block).getOrElse {
-        // Never let a search term take the screen down; report nothing found for this index.
-        AppLogger.w(TAG, "Search over $what failed: ${it.message}")
-        emptyList()
-    }
-
     /**
-     * Turns free text into a safe FTS MATCH expression.
-     *
-     * Each whitespace-separated word becomes a quoted phrase, with embedded quotes doubled per SQLite's
-     * escaping rule. That treats the input as words to find rather than as operators, which is what
-     * someone typing into a search box means.
+     * One index searched for every way of writing the query ([PageSearch.matchExpressions]), each form as a MATCH of its own: a form
+     * that fails (a syntax error from an odd character, say) is logged and the other forms' rows are still returned; a search term
+     * never takes the screen down. A cancellation is not a failure and always propagates. The rows are merged by [mergeForms].
      */
-    private fun quoteForFts(query: String): String = PageSearch.matchExpression(query, prefixLast = false)
+    internal suspend fun searchForms(
+        what: String,
+        expressions: List<String>,
+        run: suspend (String) -> List<TranscriptSearchHit>,
+    ): List<TranscriptSearchHit> = mergeForms(
+        expressions.map { expression ->
+            try {
+                run(expression)
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.w(TAG, "Search over $what failed for one form: ${e.message}")
+                emptyList()
+            }
+        }
+    )
 }

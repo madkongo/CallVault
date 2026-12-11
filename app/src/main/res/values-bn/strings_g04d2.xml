@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-d2), needs a native-speaker check -->
+    <string name="home_status_handover_wifi_title">রেকর্ডিং আবার চালু করতে Wi-Fi-এ সংযুক্ত হোন</string>
+    <string name="home_status_handover_wifi_suggestion">CallVault আপডেট হয়েছে, কিন্তু Wi-Fi ছাড়া এর রেকর্ডার আবার চালু করতে পারেনি। Wi-Fi-এ সংযুক্ত না হওয়া পর্যন্ত কল রেকর্ড হবে না।</string>
+</resources>

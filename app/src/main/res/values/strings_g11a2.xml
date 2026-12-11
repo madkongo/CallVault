@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A2 (rf/g11a2) strings, in a group-owned file. -->
+<resources>
+    <plurals name="library_text_deleted_result">
+        <item quantity="one">Deleted %d text.</item>
+        <item quantity="other">Deleted %d texts.</item>
+    </plurals>
+    <plurals name="library_text_not_deleted_result">
+        <item quantity="one">%d couldn\'t be deleted and stays selected.</item>
+        <item quantity="other">%d couldn\'t be deleted and stay selected.</item>
+    </plurals>
+    <string name="library_text_sidecars_updating">Updating the files beside the recordings…</string>
+    <plurals name="library_text_sidecars_stale_notice">
+        <item quantity="one">The file beside %d recording still holds deleted text. CallVault keeps trying.</item>
+        <item quantity="other">Files beside %d recordings still hold deleted text. CallVault keeps trying.</item>
+    </plurals>
+</resources>

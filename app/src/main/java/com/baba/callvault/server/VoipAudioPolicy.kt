@@ -50,6 +50,10 @@ internal object VoipAudioPolicy {
     @Volatile private var policy: Any? = null
     @Volatile private var mix: Any? = null
 
+    /** G03 §5.1: the call-voice players live when the policy registered (read just before it); null = unknown. */
+    private val armState = LateStartCheck.ArmState()
+    val armSnapshot: Set<Int>? get() = armState.snapshot
+
     /** True while a policy is registered and a sink can be created. */
     val isArmed: Boolean get() = policy != null
 
@@ -116,11 +120,13 @@ internal object VoipAudioPolicy {
             // The static registration needs no AudioManager instance, and therefore no Context.
             val register = Class.forName("android.media.AudioManager")
                 .getDeclaredMethod("registerAudioPolicyStatic", policyCls).apply { isAccessible = true }
-            val rc = register.invoke(null, builtPolicy) as Int
-            if (rc != 0) {
-                AppLogger.w(TAG, "registerAudioPolicy rejected (rc=$rc) — CAPTURE_VOICE_COMMUNICATION_OUTPUT missing?")
-                return@runCatching false
-            }
+            // M8: the snapshot is read BEFORE the registration, so a track created while it registers is never in it.
+            val registered = armState.arm(readPlayers = { VcPlayerIds.read(activeOnly = VcPlayerIds.ARM_SNAPSHOT_ACTIVE_ONLY) }, register = {
+                val rc = register.invoke(null, builtPolicy) as Int
+                if (rc != 0) AppLogger.w(TAG, "registerAudioPolicy rejected (rc=$rc) — CAPTURE_VOICE_COMMUNICATION_OUTPUT missing?")
+                rc == 0
+            })
+            if (!registered) return@runCatching false
             policy = builtPolicy
             mix = builtMix
             AppLogger.i(TAG, "VoIP capture policy armed (loopback-render, ${SAMPLE_RATE}Hz)")
@@ -134,6 +140,7 @@ internal object VoipAudioPolicy {
         val p = policy ?: return
         policy = null
         mix = null
+        armState.disarmed()
         runCatching {
             Class.forName("android.media.AudioManager")
                 .getDeclaredMethod("unregisterAudioPolicyAsyncStatic", Class.forName("android.media.audiopolicy.AudioPolicy"))
@@ -151,41 +158,39 @@ internal object VoipAudioPolicy {
     fun createSink(): AudioRecord? {
         val p = policy ?: run { AppLogger.w(TAG, "createSink with no armed policy"); return null }
         val m = mix ?: return null
-        val normal = runCatching {
-            val policyCls = Class.forName("android.media.audiopolicy.AudioPolicy")
-            val mixCls = Class.forName("android.media.audiopolicy.AudioMix")
-            policyCls.getMethod("createAudioRecordSink", mixCls).invoke(p, m) as AudioRecord?
-        }
-        val ar = normal.getOrElse { error ->
-            if (!VendorConstructorCrash.matches(error)) {
-                AppLogger.e(TAG, "createSink failed: ${error.message}", error)
-                return null
-            }
-            // vivo's AudioRecord constructor dereferences a Context the recorder host does not have. Build
-            // the very same sink without running that constructor (scrcpy's fix for the identical crash).
-            AppLogger.w(TAG, "createSink: the ROM's AudioRecord constructor crashed without a Context " +
-                "(${VendorConstructorCrash.rootCause(error).message}); building the sink without it")
-            createSinkBypassingConstructor(m) ?: return null
-        }
+        // vivo's AudioRecord constructor dereferences a Context the recorder host does not have. Only on that crash is
+        // the same sink built another way (HostAudioRecord.buildWithRecovery: the constructor-free rebuild, then a
+        // shell Application — review N21); every other phone runs createAudioRecordSink exactly as before.
+        val ar = HostAudioRecord.buildWithRecovery(
+            "VoIP far-party sink",
+            build = {
+                val policyCls = Class.forName("android.media.audiopolicy.AudioPolicy")
+                val mixCls = Class.forName("android.media.audiopolicy.AudioMix")
+                policyCls.getMethod("createAudioRecordSink", mixCls).invoke(p, m) as AudioRecord?
+            },
+            bypass = { createSinkBypassingConstructor(m) },
+            repair = ShellApplication::installForProcessUid,
+            onOtherFailure = { error -> AppLogger.e(TAG, "createSink failed: ${error.message}", error) },
+        )
         if (ar == null || ar.state != AudioRecord.STATE_INITIALIZED) {
             AppLogger.w(TAG, "VoIP sink did not initialise (state=${ar?.state})")
             runCatching { ar?.release() }
             return null
         }
-        return ar
+        return AudioRecordHandle.track("VoIP far-party sink", ar)
     }
 
     /**
      * What `AudioPolicy.createAudioRecordSink` builds — REMOTE_SUBMIX preset, the mix's address tag, fixed
      * volume, the mix's format as an IN mask, a stereo-sized minimum buffer — created through
-     * [BypassedAudioRecord] instead of the public constructor. Null (logged) if that fails too.
+     * [BypassedAudioRecord] instead of the public constructor. Throws if that fails too (logged by the caller).
      */
-    private fun createSinkBypassingConstructor(m: Any): AudioRecord? = runCatching {
+    private fun createSinkBypassingConstructor(m: Any): AudioRecord {
         val registration = m.javaClass.getMethod("getRegistration").invoke(m) as String
         val format = m.javaClass.getMethod("getFormat").invoke(m) as AudioFormat
         val inMask = AudioFormat::class.java.getMethod("inChannelMaskFromOutChannelMask", Int::class.javaPrimitiveType)
             .invoke(null, format.channelMask) as Int
-        BypassedAudioRecord.create(
+        return BypassedAudioRecord.create(
             capturePreset = MediaRecorder.AudioSource.REMOTE_SUBMIX,
             tags = listOf("addr=$registration", "fixedVolume"),
             sampleRate = format.sampleRate,
@@ -193,6 +198,6 @@ internal object VoipAudioPolicy {
             channelCount = format.channelCount,
             encoding = format.encoding,
             bufferSizeInBytes = AudioRecord.getMinBufferSize(format.sampleRate, AudioFormat.CHANNEL_IN_STEREO, format.encoding),
-        ).also { AppLogger.i(TAG, "VoIP sink built without the vendor constructor (state=${it.state})") }
-    }.onFailure { AppLogger.e(TAG, "createSink without the vendor constructor failed too: ${it.message}", it) }.getOrNull()
+        )
+    }
 }

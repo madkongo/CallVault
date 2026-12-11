@@ -30,7 +30,9 @@ replacing the first build's on/off switch). Mono default; all three capture path
 (2026-11-08). **Still to settle:** set Channels back to Mono and make one call — the file must be mono.
 Headphone listening: parked by the maintainer.
 
-## 🔵 Resilient recording: a mid-call rebuild in another shape garbles the rest of the call — found 2026-11-08 (#74 work), not started
+## 🧪 VERIFYING (2026-11-23, review C117) Resilient recording: a mid-call rebuild in another shape garbled the rest of the call — found 2026-11-08 (#74 work)
+
+**Built on rf/c63:** a rebuilt capture with another channel count is converted to the first capture's count (`PcmChannelRelay`), not stopped. Unit-tested; never run on a phone with a forced route change. Original note:
 
 `HandoffReceiver.superviseDrain` rebuilds a torn-down capture and drains it into the SAME pipe and encoder, but never
 checks the replacement's channel count / sample rate. Stereo capture rebuilt as mono (e.g. after a Bluetooth switch)
@@ -1250,7 +1252,7 @@ Asked for by mirror176 in #30 (2026-09-10). Agreed by the maintainer 2026-09-11,
 issue.
 
 **What 2.3.0 already does:** CallVault only turns Wireless debugging off if CallVault turned it on
-(`WirelessDebuggingPolicy.mayRelease`, pref `wd_enabled_by_us`). A switch the user flips is left alone.
+(`WirelessDebuggingPolicy.releaseDecision`, pref `wd_enabled_by_us`). A switch the user flips is left alone.
 
 **The ask:**
 

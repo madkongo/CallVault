@@ -5,7 +5,7 @@
     <string name="home_date_yesterday">Tegnap</string>
     <string name="home_health_call_not_recorded">Egy hívás nem lett rögzítve — %1$s, %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">Egy hívás nem lett rögzítve — %1$s.</string>
-    <string name="home_health_call_not_recorded_force_stopped">A CallVaultot kényszerítve leállította a telefon vagy egy másik alkalmazás, ezért nem észlelhette a hívást. Ellenőrizd, hogy a telefon akkumulátor-beállításai ne altassák el a CallVaultot.</string>
+    <string name="home_health_call_not_recorded_force_stopped">A CallVaultot leállította valaki – te (Aktív alkalmazások vagy Kényszerített leállítás), a telefon vagy egy másik alkalmazás –, ezért nem észlelhette a hívást. Ellenőrizd, hogy a telefon akkumulátor-beállításai ne altassák el a CallVaultot.</string>
     <string name="home_health_failed_daemon">A rögzítés leállt az utolsó hívása közben.</string>
     <string name="home_health_failed_empty">Az utolsó hívása üres felvételt eredményezett (0 bájt).</string>
     <string name="home_health_failed_no_audio">A legutóbbi hívás mentve lett, de nem tartalmaz hangot.</string>
@@ -22,6 +22,10 @@
     <string name="home_health_missed_secure_settings_unnamed">Egy hívás nem lett rögzítve — a CallVault elvesztette a rögzítés elindításához szükséges engedélyt.</string>
     <string name="home_health_setup_changed">A beállítás megváltozott az utolsó hívása óta — a következő hívás megerősíti, hogy továbbra is működik-e.</string>
     <string name="home_health_unverified">A következő hívása megerősíti, hogy a rögzítés működik.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">Az utolsó hívásod rögzítve lett, de automatikusan nem volt ellenőrizhető.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">A hívások rögzítése megtörténik. Ennek a telefonnak a rögzítési módja még nem ellenőrizhető automatikusan.</string>
     <string name="home_health_verified">Utoljára megerősítve: %1$s.</string>
     <string name="home_health_verified_just_now">Épp most megerősítve.</string>
     <string name="home_hero_pill_dev_options_off">A rögzítés nem működik</string>
@@ -130,6 +134,20 @@
     <string name="merge_note_will_keep">A többi hívás is a telefonon marad.</string>
     <string name="home_scroll_to_top">Az elejére</string>
     <string name="home_whatsnew_full_notes">Teljes kiadási jegyzék</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Új megjelenés, és egyértelmű jelzés, ha egy hívás nem lett rögzítve</string>
+    <string-array name="whatsnew_252_items">
+        <item>Új megjelenés – felvételkártyák a névjegy fotójával és bejövő/kimenő nyíllal, keresés felül, lapozás a lapok között, élő kártya hívás közben, választható kezdőlap és alapból rendszerszínek (Beállítások ▸ Alkalmazás)</item>
+        <item>Egy keresés – név, szám, címkék, összefoglaló vagy az elhangzottak alapján megtalálja a hívást, a legjobb találatok elöl</item>
+        <item>Több nyelv – CallVault törökül és hagyományos kínaiul (köszönet junyou1998-nak), átírás törökül, kantoniul és hindiül</item>
+        <item>Megszakadt hívások – ha a CallVault hívás közben bezárul és a fájl nem nyílik meg, a CallVault megpróbálja kijavítani, és megtartja az eredetit, amíg ki nem törlöd</item>
+        <item>Megtudod, ha egy hívás nem lett rögzítve – egy egyértelmű figyelmeztetés, ha a rögzítő leállt, minden sikertelen hívás a Központban a valószínű okával, és egy „Kész, de veszélyben” kártya</item>
+        <item>Az adataid megmaradnak – az egyesítés, a szétválasztás és az átnevezés megtartja a hívás csillagát, jegyzeteit, címkéit és átiratát; a CallVault rákérdez, mielőtt levenne egy csillagot, vagy mielőtt egy rövidebb törlési idő bármit törölne; egy újabbra telepített régebbi CallVault békén hagyja a könyvtáradat</item>
+        <item>Átírás és összefoglalók – az automatikus átírás vár hívás közben, ha a telefon forró, vagy be van kapcsolva az Energiatakarékos mód, és egy SIM-re korlátozható; a csak Drive-on lévő hívások is átírhatók; az összefoglalók legfeljebb három címkét javasolhatnak</item>
+        <item>Vezeték nélküli hibakeresés – a CallVault megakadályozhatja, hogy az Android 7 nap után elfelejtse a párosítást, szól, ha a Samsung Auto Blocker vagy az Android 17 blokkolja a vezeték nélküli hibakeresést, és megmondja, mire koppints, újraindítás után pedig megpróbálja visszahozni a rögzítőt, amikor csatlakozik a Wi-Fi</item>
+        <item>Alkalmazás- és Wi-Fi-hívások – válaszd ki, mely alkalmazások számítanak hívóalkalmazásnak; a LINE-hívások rögzülnek azokon a telefonokon is, ahol a LINE sosem lép hívás módba; Android 14-től a CallVault több telefonon, nem csak Samsungon, megpróbálja rögzíteni egy Wi-Fi-hívás hiányzó másik oldalát (Beállítások ▸ Felvétel)</item>
+        <item>Mobiladat és roaming – a Drive-mentés várhat nem forgalomkorlátos Wi-Fi-re, a mobiladaton érkező frissítés megmondja a méretét és előbb rákérdez, a Drive, a frissítések, a letöltések és a felhős átírás pedig várnak, amíg roamingolsz</item>
+    </string-array>
     <string name="whatsnew_251_title">Hosszabb megőrzés, sztereó felvétel és Samsung Wi-Fi-hívás</string>
     <string-array name="whatsnew_251_items">
         <item>Az automatikus törlés mostantól 60, 90 vagy 120 napig is megőrizheti a felvételeket</item>
@@ -215,7 +233,7 @@
         <item>Javítva — nincs több téves „Egy hívás megszakadt“ értesítés</item>
     </string-array>
     <string name="whatsnew_244_title">Megbízhatóbb rögzítés, egyszerű újrapárosítás és frissítési értesítések</string>
-    <string name="whatsnew_244_where">Beállítások ▸ Megbízhatóság ▸ Újrapárosítás</string>
+    <string name="whatsnew_244_where">Beállítások ▸ Kapcsolat ▸ Újrapárosítás</string>
     <string-array name="whatsnew_244_items">
         <item>Új — Ha a telefon hívás közben bezárja a CallVaultot, az addig rögzített rész elmentődik, és értesítést kapsz</item>
         <item>Új — Párosíts újra a Beállításokból, ha megszakad a kapcsolat a rögzítővel, újratelepítés nélkül</item>
@@ -366,4 +384,41 @@
     <string name="share_import_kept_body">Ott van a felvételeid között. Az átírást bármikor elindíthatod onnan.</string>
     <string name="share_import_kept_only_body">Az Átiratok alatt vár. Onnan indíthatod bármikor, vagy ugyanott törölheted.</string>
     <string name="share_import_no_model">Még nincs telepítve átíró modell, így a CallVault nem tudja elolvasni. A hangfájl elmentve — telepíts egy modellt a Beállításokban, majd indítsd el az Átiratok alól.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">Az utolsó hívásodnál nem rögzült hang. A fájlt megőriztük.</string>
+    <string name="home_health_failed_daemon_at">A rögzítés leállt a hívásod (%1$s) közben.</string>
+    <string name="home_health_failed_empty_at">A hívásod (%1$s) üres felvételt eredményezett (0 bájt).</string>
+    <string name="home_health_failed_no_audio_at">A hívásod (%1$s) mentve lett, de nem tartalmaz hangot.</string>
+    <string name="home_health_failed_no_sound_at">A hívásodban (%1$s) nem rögzült hang. A fájl megmaradt.</string>
+    <string name="home_health_failed_no_sound_other_app">Az utolsó hívásban nem rögzült hang. Lehet, hogy a hívás alatt egy másik alkalmazás használta a mikrofont (hívásszűrés, hívási asszisztens vagy hangasszisztens). A fájl megmaradt.</string>
+    <string name="home_health_failed_no_sound_other_app_at">A hívásban (%1$s) nem rögzült hang. Lehet, hogy a hívás alatt egy másik alkalmazás használta a mikrofont (hívásszűrés, hívási asszisztens vagy hangasszisztens). A fájl megmaradt.</string>
+    <string name="home_health_failed_no_sound_mic_off">Az utolsó hívásban nem rögzült hang. A mikrofonhozzáférés ki van kapcsolva a gyorsbeállításokban, ezért a mikrofon ki van kapcsolva az alkalmazások számára. A fájl megmaradt.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">A hívásban (%1$s) nem rögzült hang. A mikrofonhozzáférés ki van kapcsolva a gyorsbeállításokban, ezért a mikrofon ki van kapcsolva az alkalmazások számára. A fájl megmaradt.</string>
+    <string name="home_health_failed_no_sound_bluetooth">Az utolsó hívásban nem rögzült hang. A hang lehet, hogy egy Bluetooth-eszközre ment, amelyet a telefonok gyakran nem tudnak rögzíteni. A fájl megmaradt.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">A hívásban (%1$s) nem rögzült hang. A hang lehet, hogy egy Bluetooth-eszközre ment, amelyet a telefonok gyakran nem tudnak rögzíteni. A fájl megmaradt.</string>
+    <string name="home_health_failed_part_silent">Az utolsó hívás elnémult, és nem tért vissza a hang: a vége hang nélküli. A fájl megmaradt.</string>
+    <string name="home_health_failed_part_silent_at">A hívás (%1$s) elnémult, és nem tért vissza a hang: a vége hang nélküli. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Az utolsó hívásodban a te oldalad az egész hívás alatt néma. Csak a másik személy került rögzítésre. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">A hívásodban (%1$s) a te oldalad az egész hívás alatt néma. Csak a másik személy került rögzítésre. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">A hívásodban (%1$s) a te oldalad néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Az utolsó hívásodban a te oldalad néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">A hívásodban (%1$s) a másik személy oldala az egész hívás alatt néma. Csak a te oldalad került rögzítésre. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Az utolsó hívásod két oldala közül az egyik az egész hívás alatt néma. Csak egy hang került rögzítésre. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">A hívásod (%1$s) két oldala közül az egyik az egész hívás alatt néma. Csak egy hang került rögzítésre. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Az utolsó hívásodban a másik személy oldala az egész hívás alatt néma. Csak a te oldalad került rögzítésre. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Az utolsó hívás egy része néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">A hívás (%1$s) egy része néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban. A fájl megmaradt.</string>
+    <string name="home_health_failed_one_sided_at">Az alkalmazáshívásodból (%1$s) csak a te oldalad lett rögzítve.</string>
+    <string name="home_health_failed_one_sided_vivo_at">Az alkalmazáshívásodból (%1$s) csak a te oldalad lett rögzítve. vivo készüléken: nyissa meg a Hangrögzítő alkalmazást → Alkalmazáson belüli hívásrögzítés, és kapcsolja be (az automatikus indítással együtt).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">Az alkalmazáshívásodból (%1$s) csak a te oldalad lett rögzítve. Ez a vivo telefon megakadályozza, hogy az alkalmazások rögzítsék a másik felet az alkalmazáson keresztüli hívásokban, és nincs ezt engedélyező beállítás. A normál telefonhívások mindkét oldalon rögzítésre kerülnek.</string>
 </resources>

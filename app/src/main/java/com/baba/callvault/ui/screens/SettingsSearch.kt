@@ -51,10 +51,17 @@ internal object SettingsSearch {
         val english = context.createConfigurationContext(
             Configuration(context.resources.configuration).apply { setLocale(Locale.ENGLISH) }
         )
-        return SettingsSearchIndex.rows.mapValues { (_, entry) ->
+        // A group's own title finds the group's rows ("cleaning" shows what is under "Cleaning up").
+        val titlesOfRow = HashMap<String, MutableList<String>>()
+        for (group in SettingsGroup.entries) {
+            val id = titleOf(group)
+            val titles = listOfNotNull(runCatching { context.getString(id) }.getOrNull(), runCatching { english.getString(id) }.getOrNull())
+            SettingsGroups.rowsOf(group).forEach { titlesOfRow.getOrPut(it) { mutableListOf() } += titles }
+        }
+        return SettingsSearchIndex.rows.mapValues { (name, entry) ->
             val parts = entry.strings.flatMap { id ->
                 listOfNotNull(runCatching { context.getString(id) }.getOrNull(), runCatching { english.getString(id) }.getOrNull())
-            } + entry.words
+            } + entry.words + titlesOfRow[name].orEmpty()
             normalize(parts.joinToString(" \u0000 "))
         }
     }

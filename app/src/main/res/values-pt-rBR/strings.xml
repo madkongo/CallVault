@@ -125,9 +125,12 @@
     <string name="home_delete_scope_option_size">%1$s (%2$s)</string>
     <string name="home_filter_favourites_chip">Marcadas</string>
     <string name="home_health_failed_cut_off">Sua última chamada foi interrompida quando o telefone fechou o CallVault — a parte gravada até ali foi salva.</string>
+    <string name="home_health_failed_cut_off_at">Sua chamada (%1$s) foi interrompida quando o telefone fechou o CallVault — a parte gravada até ali foi salva.</string>
     <string name="home_health_missed_shizuku">%1$s não foi gravada — o Shizuku não estava em execução</string>
     <string name="home_health_missed_shizuku_unnamed">Uma chamada não foi gravada — o Shizuku não estava em execução</string>
     <string name="home_hero_pill_recovery_stuck">Sem gravar</string>
+    <string name="home_hero_pill_mic_off">Sem gravar</string>
+    <string name="carrier_call_silent_mic_off">Nenhum som foi captado nesta chamada. O acesso ao microfone está desativado nas configurações rápidas, então o microfone está desligado para os apps e o CallVault não consegue gravar sua voz. O arquivo foi mantido caso você queira conferir.</string>
     <string name="home_hero_pill_shizuku">Shizuku parado</string>
     <string name="home_hero_pill_starting">Iniciando…</string>
     <string name="home_hero_pill_stopped">Interrompido</string>
@@ -224,11 +227,16 @@
     <string name="note_saved">Salvo</string>
     <string name="note_saving">Salvando…</string>
     <string name="notif_cut_off_saved_text">Seu telefone fechou o CallVault durante uma chamada. O que foi gravado até ali foi salvo como %1$s.</string>
+    <string name="notif_call_saved_after_restart_title">Chamada salva após o CallVault reiniciar</string>
+    <string name="notif_call_saved_after_restart_text">O CallVault foi fechado durante uma chamada, mas a gravação continuou e salvou a chamada inteira como %1$s.</string>
+    <string name="notif_call_saved_after_restart_ran_on_text">O CallVault foi fechado durante uma chamada, mas a gravação continuou e salvou a chamada inteira como %1$s. Ela continuou gravando por %2$d s depois que a chamada terminou.</string>
     <string name="notif_cut_off_saved_title">Uma chamada foi interrompida</string>
     <string name="notif_health_channel">Problemas que precisam de você</string>
-    <string name="notif_health_recorder_text">As chamadas não serão gravadas até este telefone entrar uma vez em uma rede Wi-Fi. Qualquer rede serve e não precisa de internet — alguns segundos bastam, e depois continua funcionando mesmo fora do Wi-Fi.</string>
     <string name="notif_health_recorder_text_shizuku">As chamadas não serão gravadas até o Shizuku voltar a rodar. Reiniciar o desliga, então ele precisa ser iniciado uma vez depois que o telefone reinicia.</string>
-    <string name="notif_health_recorder_title">O CallVault não consegue gravar agora</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_title">As chamadas não estão sendo gravadas</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_generic_text">O CallVault não conseguiu reativar o gravador. Abra o app para ver o motivo e o que fazer.</string>
     <string name="notif_health_shizuku_restart_failed_text">O CallVault precisou reiniciar o serviço de depuração do Android, e isso interrompe o Shizuku. Ele tentou iniciar o Shizuku de novo e não conseguiu — abra o Shizuku e inicie-o você mesmo.</string>
     <string name="notif_health_shizuku_restart_failed_title">O Shizuku foi interrompido</string>
     <string name="notif_health_shizuku_restarted_text">O CallVault precisou reiniciar o serviço de depuração do Android, o que interrompe o Shizuku, então ele iniciou o Shizuku de novo para você. Não é preciso fazer nada.</string>
@@ -236,6 +244,12 @@
     <string name="notif_health_shizuku_stopped_text">O CallVault precisou reiniciar o serviço de depuração do Android, e isso interrompe o Shizuku. Abra o Shizuku e inicie-o novamente se você o usa com outros aplicativos.</string>
     <string name="notif_health_shizuku_stopped_title">O Shizuku foi interrompido</string>
     <string name="notif_health_sync_text">A cópia para o Google Drive parou há algum tempo. Nada foi perdido — as gravações ainda estão neste telefone — mas não têm backup. Abra o CallVault e confira as configurações de armazenamento.</string>
+    <string name="notif_drive_backup_title">O backup no Drive não está funcionando</string>
+    <string name="notif_drive_backup_text">O backup no Drive não está funcionando: %1$s. Suas gravações estão seguras neste telefone. O CallVault tentará de novo no próximo horário programado.</string>
+    <string name="notif_drive_backup_reason_no_answer">o Google Drive não está respondendo</string>
+    <string name="notif_drive_backup_reason_folder">a pasta do Drive não pode ser lida</string>
+    <string name="notif_drive_backup_reason_error">um erro o interrompeu (%1$s)</string>
+    <string name="notif_drive_backup_reason_copies">o Google Drive não está aceitando cópias</string>
     <string name="notif_health_sync_title">As gravações não estão chegando ao Drive</string>
     <string name="notif_info_channel">Avisos do CallVault</string>
     <string name="notif_readiness_pairing_lost_text">O Android esqueceu o pareamento do CallVault, então as chamadas não podem ser gravadas. Abra o CallVault e toque no cartão de status para parear de novo.</string>
@@ -251,15 +265,17 @@
     <string name="oem_gate_open_dev_options">Abrir opções do desenvolvedor</string>
     <string name="oem_gate_title">Seu telefone está bloqueando esta etapa</string>
     <string name="offline_recording_warning_continue">Continuar mesmo assim</string>
-    <string name="offline_recording_warning_message">Isto abre uma porta local de depuração no seu celular para que as chamadas sejam gravadas sem Wi-Fi. Ela é protegida pela chave do seu dispositivo, mas é uma pequena concessão de segurança. Ative apenas se você precisar gravar chamadas sem Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="offline_recording_warning_message">Isso abre uma porta de depuração no seu celular para que as chamadas sejam gravadas sem Wi-Fi. A porta fica aberta em todas as redes a que o celular se conectar até ele reiniciar. Só a chave de depuração do seu celular deixa algo entrar, mas é uma pequena troca de segurança. Ative somente se precisar gravar chamadas sem Wi-Fi.</string>
     <string name="offline_recording_warning_shizuku">O Shizuku está em execução. Ativar isto reinicia o serviço de depuração do Android, o que interrompe o Shizuku — o CallVault vai iniciá-lo de novo logo em seguida e avisar se não conseguir.</string>
+    <string name="offline_recording_warning_shizuku_root">O Shizuku está em execução como root. Ativar isto reinicia o serviço de depuração do Android, mas um Shizuku com root continua em execução, então nada muda para ele.</string>
+    <string name="offline_recording_warning_shizuku_unknown">O Shizuku está em execução. Ativar isto reinicia o serviço de depuração do Android, o que pode interromper o Shizuku. O CallVault vai verificar logo em seguida e avisar se o Shizuku precisar ser iniciado de novo.</string>
     <string name="offline_recording_warning_title">Ativar a gravação offline?</string>
     <string name="permission_adb_description">Necessário para configurar e iniciar o gravador, e só funciona no Wi-Fi. Pareie uma vez pela notificação e depois ele conecta automaticamente.</string>
     <string name="permission_adb_not_connected">Não conectado — toque para configurar</string>
     <string name="permission_adb_setup">Autorizar</string>
     <string name="permission_battery_description">Mantém o app ativo quando ele precisa e permite contornar possíveis limitações de inicialização em segundo plano. Em alguns celulares (por exemplo, OnePlus/OxygenOS), defina também o modo de bateria deste app como \"Permitir atividade em segundo plano\".</string>
     <string name="permission_battery_label">Otimização de bateria</string>
-    <string name="permission_battery_oem_hint">Isenção de bateria definida. Agora, nesta página de informações do app, toque em \"Bateria\" e escolha \"Permitir atividade em segundo plano\" (Sem restrições) — necessário para a gravação sobreviver em segundo plano em aparelhos OnePlus/OxygenOS.</string>
     <string name="permission_call_log_description">Necessária para recebermos o número de telefone sem máscara nos eventos de estado da chamada.</string>
     <string name="permission_call_log_label">Registro de chamadas</string>
     <string name="permission_contacts_description">Usada para filtrar contatos conhecidos nas regras de exclusão.</string>
@@ -286,7 +302,13 @@
     <string name="permissions_title">Configuração de permissões</string>
     <string name="placeholder_contact_name_desc">O nome do contato, se disponível</string>
     <string name="placeholder_cross_country_desc">Indica se a chamada é internacional (true/false)</string>
+    <string name="settings_file_name_date_help">Na data, os 3 dígitos após o ponto são milissegundos, para que duas gravações nunca tenham o mesmo nome, e a parte +/- no final é o fuso horário do telefone.</string>
     <string name="placeholder_date_desc">A data e a hora atuais</string>
+    <string name="placeholder_day_desc">O dia, como 20261112</string>
+    <string name="placeholder_day_dashed_desc">O dia com hifens, como 2026-11-12</string>
+    <string name="placeholder_time_desc">A hora, como 143520</string>
+    <string name="placeholder_time_dashed_desc">A hora com hifens, como 14-35-20</string>
+    <string name="settings_file_name_error_day_time">Use {day} e {time} juntos, primeiro o dia, com _, -, um espaço ou T entre eles (por exemplo {day}_{time}), ou use {date}.</string>
     <string name="placeholder_direction_desc">O sentido da chamada (recebida/efetuada)</string>
     <string name="placeholder_phone_number_desc">O número de telefone</string>
     <string name="playback_marked_moments">Momentos marcados</string>
@@ -303,19 +325,23 @@
     <string name="playback_tags_manage_explain">Renomear altera esta etiqueta em todas as gravações que a têm. Renomeá-la para uma etiqueta existente mescla as duas.</string>
     <string name="playback_tags_manage_title">Etiqueta</string>
     <string name="playback_tags_remove">Remover etiqueta</string>
+    <string name="playback_tags_suggested">Etiquetas sugeridas</string>
+    <string name="playback_tags_suggested_dismiss">Dispensar sugestão</string>
     <string name="playback_tags_rename">Renomear</string>
     <string name="playback_tags_title">Etiquetas</string>
     <string name="playback_title">Gravação</string>
     <string name="playback_unstar">Remover marcação</string>
     <string name="recording_error_capture_never_started">A gravação não começou — tente outro formato de áudio nas Configurações</string>
     <string name="recording_error_daemon_died">O serviço de gravação parou — esta chamada NÃO está sendo gravada. Verifique se as Opções do desenvolvedor e a Depuração sem fio estão ativadas.</string>
+    <string name="recording_error_late_finish_failed">Não foi possível concluir a gravação desta chamada. O áudio bruto foi mantido.</string>
+    <string name="recording_error_handoff_ended">A gravação desta chamada parou antes da hora e o restante não está sendo gravado. A parte gravada até agora foi mantida.</string>
     <string name="recording_error_drive_copy_failed">Não foi possível copiar uma gravação para a sua pasta na nuvem. Ela continua salva neste dispositivo — confira a pasta nas Configurações.</string>
     <string name="recording_error_empty_file">A gravação está vazia — nenhum áudio foi capturado porque o serviço de gravação não estava em execução. Verifique se as Opções do desenvolvedor e a Depuração sem fio estão ativadas.</string>
     <string name="recording_error_empty_file_shizuku">A gravação está vazia — nenhum áudio foi capturado. Abra o Shizuku e verifique se ainda está em execução; ele para sempre que o telefone reinicia.</string>
     <string name="recording_error_file_creation">Falha ao criar o arquivo de gravação. Verifique as permissões de armazenamento e/ou escolha uma nova pasta de gravação nas configurações do app.</string>
     <string name="recording_error_folder_missing">A pasta de destino escolhida está ausente, é inválida ou não temos permissão para gravar nela. Escolha uma nas configurações do app.</string>
     <string name="recording_error_server_missing">O binário do scrcpy-server está ausente ou falhou na verificação de segurança SHA256. Isso não deveria acontecer; por favor, relate o problema.</string>
-    <string name="recording_error_start_failed">Falha ao iniciar a gravação. Ocorreu um erro ao chamar o método binder do ShellService.</string>
+    <string name="recording_error_start_failed">Esta chamada não está sendo gravada. O gravador não está em execução e o CallVault não conseguiu alcançá-lo. Abra o CallVault para reativá-lo.</string>
     <string name="recording_error_title">Erro de gravação</string>
     <string name="recording_flag_added">Momento marcado (%1$d)</string>
     <string name="recording_notification_cross_country_tip">🌐Internacional</string>
@@ -387,8 +413,6 @@
     <string name="settings_debug_log_file">Arquivo de log</string>
     <string name="settings_debug_log_view_hint">Toque para ler as entradas mais recentes.</string>
     <string name="settings_debug_log_wrap">Quebrar linhas</string>
-    <string name="settings_debug_skip_mdns">Pular mDNS ao conectar (testar a busca de porta)</string>
-    <string name="settings_debug_skip_mdns_description">Para testes. A próxima conexão de depuração por Wi-Fi ignora o mDNS e a última porta conhecida, e encontra a porta procurando nas portas locais deste telefone. Só funciona enquanto a gravação de log está ativada.</string>
     <string name="settings_debug_logging_enabled">Ativar logs</string>
     <string name="settings_debug_logging_enabled_description">Para relatar um problema, ative esta opção, reproduza o problema, desative-a e compartilhe os registros.</string>
     <string name="settings_drive_folder_desc">Escolha uma pasta (no app do Google Drive) para onde copiar as gravações.</string>
@@ -429,6 +453,10 @@
     <string name="settings_group_save_and_sync">Salvar e sincronizar</string>
     <string name="settings_group_sound_and_names">Som e nomes de arquivo</string>
     <string name="settings_group_when_to_transcribe">Quando transcrever</string>
+    <string name="settings_group_transcription_and_summaries">Transcrição e resumos</string>
+    <string name="summary_language_label">Idioma dos resumos</string>
+    <string name="summary_language_same_as_call">Igual à chamada</string>
+    <string name="summary_language_hint">Os resumos são escritos no idioma da chamada, a menos que você escolha outro aqui.</string>
     <string name="settings_handoff_persist_description">Mantém uma gravação em andamento mesmo se o serviço auxiliar for encerrado no meio da chamada (por exemplo, ao bloquear a tela).</string>
     <string name="settings_handoff_persist_label">Continuar gravando se o serviço auxiliar parar</string>
     <string name="settings_hide_recordings_desc">Mantenha suas gravações fora de players de música, galerias e outros apps de mídia</string>
@@ -476,7 +504,7 @@
     <string name="settings_needs_newer_android">Requer Android %1$s ou mais recente — este telefone usa Android %2$s.</string>
     <string name="settings_offline_recording_desc">Configure uma vez pelo Wi-Fi e de novo após reiniciar; depois disso, as chamadas são gravadas com dados móveis ou sem rede. Precisa da depuração USB ativada.</string>
     <string name="settings_offline_recording_label">Continuar gravando sem Wi-Fi</string>
-    <string name="settings_offline_recording_reboot_note">Depois de reiniciar, isso para de funcionar até o telefone entrar uma vez em uma rede Wi-Fi. Qualquer rede serve e não precisa de internet — alguns segundos bastam. O CallVault avisa quando for necessário.</string>
+    <string name="settings_offline_recording_reboot_note">Depois que o telefone reinicia, isso só volta a funcionar quando o telefone está em uma rede Wi-Fi em que o Android permite a depuração por Wi-Fi. Não precisa de internet. O CallVault adiciona a essa lista cada Wi-Fi em que você entra enquanto ele está em execução, para que suas redes habituais fiquem prontas. O CallVault avisa se você precisar fazer algo.</string>
     <string name="settings_pair_again_hint">Use se o Android esqueceu o pareamento do CallVault. Suas gravações e configurações continuam como estão. Ativar “Continuar gravando sem Wi-Fi” impede que o pareamento expire.</string>
     <string name="settings_pair_again_label">Parear de novo</string>
     <string name="settings_pair_again_value">Parear o CallVault com a depuração por Wi-Fi</string>
@@ -535,6 +563,8 @@
     <string name="settings_support_value">Pague um café</string>
     <string name="settings_tap_to_select_folder">Toque para escolher a pasta...</string>
     <string name="settings_theme_mode">Modo do tema</string>
+    <string name="settings_start_page">Abrir o app em</string>
+    <string name="settings_start_page_hub">Hub (início)</string>
     <string name="settings_theme_mode_dark">Escuro</string>
     <string name="settings_theme_mode_light">Claro</string>
     <string name="settings_theme_mode_system">Padrão do sistema</string>
@@ -572,19 +602,21 @@
     <string name="settings_voip_ignore_contacts_label">Aplicar contatos ignorados às chamadas de apps</string>
     <string name="settings_voip_recording_description">Grave também as chamadas feitas em apps como WhatsApp, Signal e Telegram. Alguns apps bloqueiam a gravação, e isso não tem como ser sabido antes de a chamada começar.</string>
     <string name="settings_voip_recording_label">Gravar chamadas de apps</string>
-    <string name="settings_wd_auto_approve_description">Quando o telefone se conecta a uma rede Wi-Fi, o CallVault responde sozinho à pergunta do Android \"Permitir a depuração por Wi-Fi nesta rede?\", para a gravação não esperar seu toque. Funciona enquanto o gravador está em execução. Só dispositivos já pareados com este telefone podem se conectar.</string>
+    <string name="settings_wd_auto_approve_description">Adiciona cada rede Wi-Fi em que o telefone entra à lista de redes do Android em que a depuração por Wi-Fi é permitida, para que a gravação volte sozinha depois de uma reinicialização. Só dispositivos já pareados com este telefone podem se conectar. Em alguns telefones, o Android passa a executar a depuração por Wi-Fi sozinho nessas redes enquanto ela estiver ativada e trata qualquer rede com o mesmo nome como permitida. O Android mantém a lista até você usar \"Revogar autorizações de depuração USB\" em \"Opções do desenvolvedor\", o que também desfaz o pareamento do CallVault.</string>
+    <string name="settings_wd_auto_approve_description_shizuku">Quando o telefone se conecta a uma rede Wi-Fi com o gravador em execução, o CallVault a adiciona às redes confiáveis do Android para depuração por Wi-Fi, para que depois de reiniciar o Shizuku possa iniciar nela sem o Android perguntar \"Permitir a depuração por Wi-Fi nesta rede?\". Se a depuração por Wi-Fi estava desativada, ela é desativada de novo em seguida. Só dispositivos já pareados com este telefone podem se conectar.</string>
     <string name="settings_wd_mode_label">Depuração por Wi-Fi</string>
     <string name="settings_wd_mode_when_needed">Só quando necessário</string>
     <string name="settings_wd_mode_keep_on">Manter ativada</string>
     <string name="settings_wd_mode_keep_on_always">Manter ativada, mesmo se eu desativar</string>
-    <string name="settings_wd_mode_when_needed_desc">O CallVault a ativa para gravar e a desativa de novo quando não é necessária. Se você desativar, ela continua desativada.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">Ativada enquanto o gravador do CallVault precisar, desativada quando a depuração USB puder mantê-lo funcionando.</string>
     <string name="settings_wd_mode_keep_on_desc">O CallVault nunca a desativa, então a porta de depuração fica aberta no seu Wi-Fi. Se você desativar, ela continua desativada.</string>
     <string name="settings_wd_mode_keep_on_always_desc">O CallVault nunca a desativa e a reativa se você desativar, para que as chamadas continuem sendo gravadas. A porta de depuração fica aberta no seu Wi-Fi.</string>
     <string name="settings_wd_never_off_label">Nunca desativar a depuração por Wi-Fi</string>
     <string name="settings_wd_never_off_description">O CallVault não vai desativar a depuração por Wi-Fi, então a porta de depuração fica aberta na sua rede Wi-Fi. O CallVault ainda pode ativá-la quando o gravador precisar. Só no modo integrado.</string>
     <string name="settings_wd_left_on_by_setting">A depuração por Wi-Fi está ativada. O CallVault a mantém ativada por causa desta configuração.</string>
     <string name="settings_wd_left_on_by_user">A depuração por Wi-Fi está ativada. Você a ativou, então o CallVault a mantém ativada.</string>
-    <string name="settings_wd_auto_approve_label">Aprovar novas redes Wi-Fi automaticamente</string>
+    <string name="settings_wd_auto_approve_label">Confiar em cada Wi-Fi em que você entrar</string>
     <string name="settings_wd_disable_when_idle">Desligar a Depuração sem fio quando ocioso</string>
     <string name="settings_wd_disable_when_idle_description">Desativa a Depuração sem fio assim que o serviço de gravação estiver conectado; ela é reativada por pouco tempo, apenas quando necessário.</string>
     <string name="settings_wd_enforce_description">Se você desativar a depuração por Wi-Fi quando o CallVault não tiver outro acesso, ele a ativa de novo para as chamadas continuarem sendo gravadas. Com esta opção desativada, seu interruptor fica desligado e a notificação avisa que a gravação está pausada.</string>
@@ -651,13 +683,19 @@
     <string name="summary_requirements_toggle_description">Mostrar o que o resumidor custa antes de baixá-lo</string>
     <string name="support_appeal_body">Eu mantenho o CallVault no meu tempo livre. Ele começou como um fork do ShizuCallRecorder, de kitsumed, e cresceu muito desde então. Grátis, código aberto, sem anúncios nem rastreamento. Se ele te é útil, uma pequena contribuição me ajuda a continuar. Obrigado! 🙏</string>
     <string name="support_appeal_title">Uma gorjeta para o CallVault ☕</string>
+    <string name="support_crypto_warning">Envie USDT somente pela rede TON. Qualquer outra rede (TRC20, ERC20…) faz o dinheiro ser perdido.</string>
+    <string name="support_opens_in_browser">Abre no navegador</string>
+    <string name="support_copy_wallet_address">Copiar o endereço da carteira</string>
+    <string name="support_crypto_copy">Copiar endereço</string>
+    <string name="support_crypto_copied">Endereço copiado</string>
     <string name="support_donate">Doar</string>
     <string name="support_not_now">Agora não</string>
     <string name="tile_recording_on">Gravação ativada</string>
     <string name="tile_recording_stopped">Interrompido</string>
     <string name="transcribe_confirm_dont_ask">Não perguntar de novo</string>
     <string name="transcribe_long_call_line">Esta chamada tem %1$s. Neste telefone, a transcrição leva cerca de %2$s vezes a duração da chamada — cerca de %3$s.</string>
-    <string name="transcribe_confirm_message">Transcrever %1$s mantém o telefone ocupado e consome bateria de forma perceptível. Você pode parar quando quiser.\n\nEsta pergunta pode ser reativada em Transcrição, nas Configurações.</string>
+    <string name="summary_card_blocked_model_action">Baixar o resumidor</string>
+    <string name="transcribe_confirm_message">Transcrever esta chamada mantém o telefone ocupado e consome bateria de forma perceptível. Você pode parar quando quiser.\n\nEsta pergunta pode ser reativada em Transcrição, nas Configurações.</string>
     <string name="transcribe_confirm_title">Isso vai levar cerca de %1$s</string>
     <string name="transcribe_confirm_title_first_run">A primeira vez pode demorar um pouco</string>
     <string name="transcribe_confirm_title_unknown">Transcrever esta chamada?</string>
@@ -769,10 +807,13 @@
     <string name="transcription_language_persian">Persa</string>
     <string name="transcription_language_urdu">Urdu</string>
     <string name="transcription_language_bengali">Bengali</string>
+    <string name="transcription_language_hindi">Hindi</string>
+    <string name="transcription_language_cantonese">Cantonês (粵語)</string>
     <string name="transcription_language_polish">Polonês</string>
     <string name="transcription_language_portuguese">Português</string>
     <string name="transcription_language_russian">Russo</string>
     <string name="transcription_language_spanish">Espanhol</string>
+    <string name="transcription_language_turkish">Turco</string>
     <string name="transcription_language_ukrainian">Ucraniano</string>
     <string name="transcription_language_vietnamese">Vietnamita</string>
     <string name="transcription_minute_label">Minuto</string>
@@ -824,7 +865,11 @@
     <string name="voip_missed_label">Chamada de aplicativo</string>
     <string name="voip_missed_no_folder">Uma chamada de aplicativo não foi gravada — a pasta de gravações está ausente ou não pode ser gravada. Escolha-a novamente nas Configurações.</string>
     <string name="voip_missed_not_ready">Uma chamada de aplicativo não foi gravada — o CallVault não estava pronto a tempo. Isso pode acontecer por um breve período após o fim de uma ligação. A próxima deve gravar normalmente.</string>
+    <string name="voip_missed_capture_failed">Uma chamada de aplicativo não foi gravada — o gravador não conseguiu abrir o áudio da chamada neste telefone. Se acontecer de novo, compartilhe um relatório de depuração nas Configurações.</string>
     <string name="voip_one_sided_warning">Só o seu lado dessa chamada de app foi gravado — o outro app não permite que o áudio da chamada dele seja capturado.</string>
+    <string name="voip_recorder_died_warning">O gravador foi encerrado durante essa chamada de app, então a gravação parou antes da hora. A parte gravada até então foi mantida.</string>
+    <string name="voip_mic_yielded_warning">Não foi possível gravar esta chamada de aplicativo sem silenciar você, então a gravação parou. O áudio salvo até agora foi mantido.</string>
+    <string name="voip_mic_sharing_ignored_warning">Este celular não permitiu que o CallVault compartilhasse o microfone com o app da chamada, então a gravação foi interrompida para que você continue sendo ouvido. O áudio salvo até agora foi mantido.</string>
     <string name="voip_one_sided_warning_vivo">Somente o seu lado dessa chamada por app foi gravado. No vivo, abra o app Gravador → Gravação de chamadas em apps e ative-a (com Início automático) para gravar também a outra pessoa.</string>
     <string name="voip_one_sided_warning_vivo_overseas">Somente o seu lado dessa chamada por app foi gravado. Este celular vivo impede que apps gravem a outra pessoa em chamadas por app, e o app Gravador dele não tem nenhuma opção para permitir isso. Chamadas telefônicas normais continuam sendo gravadas dos dois lados.</string>
     <string name="voip_prompt_text">Toque em Gravar para gravar esta chamada.</string>
@@ -914,8 +959,352 @@
     <string name="transcribe_again_waiting">Aguardando para transcrever de novo…</string>
     <string name="wifi_call_switch_failed">Esta parece uma chamada por Wi-Fi, mas a captura que grava os dois lados não pôde começar. Ela está sendo gravada do jeito normal, que pode deixar de fora a outra pessoa.</string>
     <string name="wifi_call_one_sided">Só o seu lado desta chamada por Wi-Fi foi gravado. Se continuar acontecendo, configure as chamadas por Wi-Fi para preferir a rede móvel nas configurações do app Telefone.</string>
-    <string name="settings_debug_force_wifi_route">Forçar a captura de chamadas por Wi-Fi</string>
-    <string name="settings_debug_force_wifi_route_description">Para testes. Cada chamada telefônica muda durante a chamada para a captura de chamadas de apps, como faria uma chamada por Wi-Fi. Em um telefone sem chamadas por Wi-Fi o outro lado vai faltar e deve aparecer um erro. Requer a gravação de chamadas de apps ativada. Só funciona com o registro de log ativado.</string>
     <string name="wifi_call_switch_aborted">A gravação desta chamada por Wi-Fi parou antes da hora: não foi possível trocar a captura com segurança. A parte gravada até agora foi mantida.</string>
     <string name="wifi_call_far_unknown">Esta chamada por Wi-Fi foi gravada, mas o CallVault não conseguiu verificar se o outro lado está nela. Ouça a gravação.</string>
+    <string name="general_show_more">Mais</string>
+    <string name="general_show_less">Menos</string>
+    <string name="summary_card_state_expanded">Expandido</string>
+    <string name="summary_card_state_collapsed">Recolhido</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">Gravação antiga mantida no celular: o Drive ainda não fez backup dela (%1$d)</item>
+        <item quantity="many">Gravações antigas mantidas no celular: o Drive ainda não fez backup delas (%1$d)</item>
+        <item quantity="other">Gravações antigas mantidas no celular: o Drive ainda não fez backup delas (%1$d)</item>
+    </plurals>
+    <string name="notif_retention_waiting_for_drive_text">Sua limpeza automática as apagaria deste celular, mas o Google Drive ainda não tem uma cópia confirmada, então elas ficam aqui. Abra o CallVault para verificar as configurações do Drive.</string>
+    <!-- batch B10 -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="retention_link_confirm_message">Vincular os períodos define o Google Drive com o mesmo período deste dispositivo. As gravações no Drive mais antigas que isso serão apagadas do Drive de forma permanente, e a cópia no Drive pode ser a única. Isso não pode ser desfeito.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="carrier_call_silent">Nenhum som foi captado nesta chamada. O arquivo foi mantido caso você queira verificá-lo. Se isso continuar acontecendo em chamadas que completaram, informe o modelo do seu celular.</string>
+    <string name="carrier_call_silent_other_app">Nenhum som foi captado nesta chamada. Outro app pode ter usado o microfone durante esta chamada, como triagem de chamadas, assistente de chamadas ou assistente de voz. Desative-os para chamadas e tente de novo. O arquivo foi mantido caso você queira conferir.</string>
+    <string name="carrier_call_silent_bluetooth">Nenhum som foi captado nesta chamada. O áudio pode ter ido para um dispositivo Bluetooth, que os celulares muitas vezes não conseguem gravar. Tente usar o fone de ouvido do aparelho ou o alto-falante. O arquivo foi mantido caso você queira conferir.</string>
+    <string name="carrier_call_part_silent">Esta chamada ficou muda e não voltou: o final não tem som. O arquivo foi mantido caso você queira conferir.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">Seu lado desta chamada está em silêncio durante toda a chamada. Só a outra pessoa foi gravada.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">Seu lado está em silêncio porque o acesso ao microfone estava desativado nas configurações rápidas.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Um dos dois lados desta chamada está em silêncio durante toda a chamada. Apenas uma voz foi gravada.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">O lado da outra pessoa está em silêncio durante toda a chamada. Só o seu lado foi gravado.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">Parte desta chamada está em silêncio porque o acesso ao microfone estava desativado nas configurações rápidas.</string>
+    <!-- batch B4: English fallback, pending translation -->
+    <string name="offline_failed_recording">Uma chamada está sendo gravada agora. Ativar isto reinicia o serviço de depuração do Android e encerraria a chamada. Tente novamente depois da chamada.</string>
+    <string name="offline_left_open_recording">Uma chamada está sendo gravada, então a conexão fora do Wi-Fi continua aberta até a chamada terminar. Depois, o CallVault a fecha sozinho. Todo o resto está desativado.</string>
+    <!-- batch B22: English fallback, pending translation -->
+    <!-- batch B26: English fallback, pending translation -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_notification_recording">Esta chamada está sendo gravada</string>
+    <!-- batch B30 (pending translation: English fallback) -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_cut_off_saved_text_public">Abra o CallVault para ver o que foi salvo.</string>
+    <!-- R5 home risk card + notice (pending translation: English fallback) -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_card_title">Pronto, mas em risco</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_pill">Em risco</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_battery">Há limites de bateria ativos</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_restricted">O Android definiu o CallVault como “Restrito”</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_hibernation">O Android pode pausar o CallVault quando não usado</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_notifications">As notificações estão desativadas</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_battery">Há limites de bateria ativos, então o Android pode parar o CallVault em segundo plano.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_restricted">O Android definiu o CallVault como “Restrito”, então ele não pode rodar em segundo plano.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_hibernation">O Android pode pausar o CallVault se você não o abrir por um tempo.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_notifications">As notificações estão desativadas, então o CallVault não pode avisar sobre problemas.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_battery">Permitir uso da bateria sem restrições</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_restricted">Abrir configurações do app</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_hibernation">Parar de pausar o CallVault</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_notifications">Ativar as notificações</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_one">Mais 1: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_many">Mais %1$d: %2$s e outros</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_show">Mostrar</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_hide">Ocultar</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_title">As chamadas podem não ser gravadas</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_action">Corrigir</string>
+    <!-- op9 fixes (pending translation: English fallback) -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_by_user_usb_on_text">Você desativou a Depuração por Wi-Fi e nada mais permite ao CallVault reiniciar o gravador. Ative a Depuração por Wi-Fi de novo ou ative “Continuar gravando sem Wi-Fi” nas configurações do CallVault.</string>
+    <!-- emu fixes -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_none_text">Não há mais espaço. As chamadas podem parar de ser gravadas. Libere espaço.</string>
+    <!-- update tap -->
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_title">Atualização pronta: v%1$s, toque para abrir e instalar</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_text">Sua chamada terminou. Toque para abrir o CallVault e instalar.</string>
+    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
+    <string name="transcription_sim_all">Todos os SIMs</string>
+    <string name="transcription_sim_info">Após cada chamada, transcrever todos os SIMs ou um SIM. O resto pode ser transcrito na lista. Isso nunca apaga uma gravação.</string>
+    <string name="transcription_sim_label">Transcrever automaticamente</string>
+    <string name="sim_choice_unavailable">SIM salvo (não está neste telefone)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">O microfone está em uso por outro processo</string>
+    <string name="risk_line_mic_held">O indicador do microfone está ligado porque outro processo deste telefone está usando o microfone, não o CallVault. Parar esse processo o desliga.</string>
+    <string name="risk_short_mic_restart">Não foi possível desligar o indicador do microfone</string>
+    <string name="risk_line_mic_restart">O indicador do microfone continua ligado. O gravador do CallVault tentou reiniciar para desligá-lo e não conseguiu. Ele continua funcionando e a verificação será repetida.</string>
+    <string name="risk_fix_mic_check">Verificar novamente</string>
+    <string name="notif_mic_held_title">Outro processo está usando o microfone</string>
+    <string name="notif_mic_held_text">O indicador do microfone está ligado e o CallVault não é a causa: outro processo deste telefone usa o microfone. Pará-lo desliga o indicador.</string>
+    <string name="notif_wd_off_ask_title">A depuração sem fio foi desativada</string>
+    <string name="notif_wd_off_ask_text">Foi você? Enquanto estiver desativada, as chamadas podem não ser gravadas.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">O CallVault não consegue saber quem o desativou, então não mudou nada. Se não foi você, ative-o novamente aqui; caso contrário, as chamadas podem não ser gravadas após a próxima reinicialização.</string>
+    <string name="notif_wd_off_ask_yes">Sim, manter desativada</string>
+    <string name="notif_wd_off_ask_no">Não, ativar de novo</string>
+    <string name="risk_short_mic_own">A captura da chamada ainda está ativa</string>
+    <string name="risk_line_mic_own">O indicador do microfone está ligado porque a captura de chamada do CallVault ainda está ativa depois da chamada. A verificação será repetida, ou toque em Verificar novamente.</string>
+    <string name="home_health_failed_crashed">O CallVault parou durante sua última chamada. A parte gravada até ali (%1$s) foi salva.</string>
+    <string name="notif_cut_off_crashed_text">O CallVault parou durante uma chamada. A parte gravada até ali (%1$s) foi salva como %2$s.</string>
+    <string name="notif_wd_blocked_info_title">O Android agora controla a depuração sem fio</string>
+    <string name="notif_wd_blocked_info_text">Esta versão do Android não permite mais que aplicativos ativem ou desativem a depuração sem fio. O CallVault a mantém ativada enquanto precisa dela. Se ela for desativada algum dia, você precisará ativá-la por conta própria.</string>
+    <string name="notif_wd_needed_title">Ative a depuração sem fio</string>
+    <string name="notif_wd_needed_text">A gravação está pausada. Esta versão do Android não permite mais que o CallVault ative a depuração sem fio. Toque para abrir a configuração e ativá-la.</string>
+    <string name="notif_wd_check_title">Verifique a depuração sem fio</string>
+    <string name="notif_wd_check_text">A gravação está pausada. Esta versão do Android não permite mais que o CallVault verifique ou ative a depuração sem fio. Toque para abrir a configuração e conferir se está ativada.</string>
+    <string name="notif_wd_cycle_title">Desative e ative novamente a depuração sem fio</string>
+    <string name="notif_wd_cycle_text">A gravação travou. Esta versão do Android não permite mais que o CallVault a reinicie. Toque para abrir a configuração, desative-a e ative-a novamente.</string>
+    <string name="notif_autoblocker_title">O Samsung Auto Blocker está ativado</string>
+    <string name="notif_autoblocker_maybe_title">O Samsung Auto Blocker pode estar bloqueando o CallVault</string>
+    <string name="notif_autoblocker_text">O Samsung Auto Blocker está ativado. Ele desativa a depuração USB e a depuração sem fio, que o CallVault precisa para gravar chamadas. Desative-o em Configurações › Segurança e privacidade › Auto Blocker. Em celulares Samsung mais novos, ele se reativa sozinho após 30 minutos, a menos que \"Ativar automaticamente\" também esteja desativado. Depois, se a depuração sem fio continuar desativada, ative-a nas Opções do desenvolvedor.</string>
+    <string name="notif_autoblocker_maybe_text">O CallVault não consegue manter a depuração USB e a depuração sem fio ativadas. Este celular Samsung tem o Auto Blocker, que pode estar desativando essas opções. Confira Configurações › Segurança e privacidade › Auto Blocker e desative-o. Se \"Ativar automaticamente\" estiver ativado, desative também, ou ele se reativa sozinho após 30 minutos. Depois, se a depuração sem fio continuar desativada, ative-a nas Opções do desenvolvedor.</string>
+    <string name="notif_autoblocker_action">Abrir o Auto Blocker</string>
+    <string name="settings_usb_debugging_call">Nada foi alterado: há uma chamada em andamento. Tente de novo depois dela.</string>
+    <string name="settings_usb_debugging_unknown">Não foi possível confirmar a alteração. Confira a depuração USB nas opções do desenvolvedor.</string>
+    <string name="unstar_title">Remover a estrela desta gravação?</string>
+    <string name="unstar_body_unknown">O CallVault não conseguiu verificar se a limpeza automática apagaria esta gravação. Se apagasse, ela seria apagada na próxima limpeza diária (por volta de %1$s). Gravações com estrela nunca são apagadas.</string>
+    <string name="unstar_body_ask">A limpeza automática está ativada. Esta chamada atinge as suas configurações de limpeza (%1$s) na próxima semana (próxima limpeza por volta de %2$s); sem a estrela, ela pode ser apagada %3$s. Gravações com estrela nunca são apagadas.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">hoje às %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">amanhã às %1$s</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Esta chamada tem %1$d dia.</item>
+        <item quantity="many">Esta chamada tem %1$d dias.</item>
+        <item quantity="other">Esta chamada tem %1$d dias.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">retenção no telefone: %1$d dia</item>
+        <item quantity="many">retenção no telefone: %1$d dias</item>
+        <item quantity="other">retenção no telefone: %1$d dias</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">retenção no Drive: %1$d dia</item>
+        <item quantity="many">retenção no Drive: %1$d dias</item>
+        <item quantity="other">retenção no Drive: %1$d dias</item>
+    </plurals>
+    <string name="unstar_past_cap">perto ou acima do limite de tamanho</string>
+    <string name="unstar_age_today">Esta chamada é de hoje.</string>
+    <string name="unstar_only_copy">Esta pode ser a única cópia.</string>
+    <string name="unstar_join_two">%1$s e %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s e %3$s</string>
+    <string name="unstar_from_phone">deste telefone</string>
+    <string name="unstar_from_drive">do Google Drive</string>
+    <string name="unstar_from_both">deste telefone e do Google Drive</string>
+    <string name="unstar_keep">Manter a estrela</string>
+    <string name="unstar_confirm">Remover estrela</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">Não gravada: a gravação está desativada para %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">Ativar</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">Manter desativado</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">Neste telefone o CallVault não consegue saber a qual app uma chamada pertence, então as chamadas de apps são gravadas mesmo nos apps que você desativou.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">Esta chamada começou antes de a gravação estar pronta, por isso não pode ser gravada. A próxima chamada será gravada.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">Uma chamada cortada quando o CallVault foi fechado foi salva (reparada).</string>
+    <string name="recording_error_repair_failed">Não foi possível reparar uma chamada cortada quando o CallVault foi fechado. O arquivo bruto foi mantido; veja o Início.</string>
+    <string name="recording_repaired_unverified">Uma chamada cortada foi reparada só a partir do áudio; confira. O arquivo bruto foi mantido.</string>
+    <string name="recording_repaired_partial">Uma chamada cortada foi reparada, mas parte dela não pôde ser lida. O arquivo bruto foi mantido.</string>
+    <string name="unrepaired_card_title">Chamadas cortadas para conferir</string>
+    <string name="unrepaired_row_failed">Não foi possível reparar %1$s. O arquivo bruto foi mantido.</string>
+    <string name="unrepaired_row_unverified">%1$s foi reparada só a partir do áudio. Ouça-a; o arquivo bruto fica guardado até lá.</string>
+    <string name="unrepaired_row_partial">%1$s foi reparada, mas parte dela não pôde ser lida. O arquivo bruto foi mantido.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: o arquivo bruto foi salvo na pasta como “(não reproduzível)”. A cópia privada foi mantida.</string>
+    <string name="unrepaired_action_save_raw">Salvar o arquivo bruto mesmo assim</string>
+    <string name="unrepaired_action_retry">Tentar de novo</string>
+    <string name="unrepaired_action_sounds_right">Está certo</string>
+    <string name="unrepaired_save_raw_body">A maioria dos players não abre esse arquivo; ferramentas como o untrunc talvez abram. O CallVault mantém a própria cópia.</string>
+    <string name="unrepaired_sounds_right_body">Isso exclui o arquivo bruto privado. A gravação reparada continua.</string>
+    <string name="unrepaired_kept_storage">As gravações inacabadas guardadas aqui ocupam %1$s. Confira-as abaixo.</string>
+    <string name="playback_notice_channel">Reprodução de gravações</string>
+    <string name="playback_notice_title_private">Gravação de chamada</string>
+    <string name="playback_notice_state_playing">Reproduzindo</string>
+    <string name="playback_notice_state_paused">Pausado</string>
+    <string name="playback_waits_for_call">A reprodução espera a chamada terminar</string>
+    <string name="settings_call_watch">Gravar chamadas enquanto o CallVault está fechado (beta)</string>
+    <string name="settings_call_watch_description">Se o telefone fechar o CallVault, o gravador continua gravando as chamadas telefônicas. Elas são verificadas pelas suas regras e salvas quando o CallVault abrir de novo.</string>
+    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
+    <string name="trash_title">Lixeira</string>
+    <string name="trash_menu_item">Lixeira</string>
+    <string name="trash_empty_action">Esvaziar lixeira</string>
+    <string name="trash_empty_state">Não há nada na lixeira.</string>
+    <plurals name="trash_header_keep">
+        <item quantity="one">As chamadas aqui são excluídas permanentemente %1$d dia depois de apagadas.</item>
+        <item quantity="many">As chamadas aqui são excluídas permanentemente %1$d dias depois de apagadas.</item>
+        <item quantity="other">As chamadas aqui são excluídas permanentemente %1$d dias depois de apagadas.</item>
+    </plurals>
+    <string name="trash_header_off">A lixeira está desativada, então novas exclusões são permanentes. O que está aqui mantém o prazo que recebeu.</string>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d item · %2$s neste telefone</item>
+        <item quantity="many">%1$d itens · %2$s neste telefone</item>
+        <item quantity="other">%1$d itens · %2$s neste telefone</item>
+    </plurals>
+    <string name="trash_header_drive_note">As cópias do Drive ficam na sua pasta do Drive até serem excluídas permanentemente.</string>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Exclusão permanente em %1$d dia</item>
+        <item quantity="many">Exclusão permanente em %1$d dias</item>
+        <item quantity="other">Exclusão permanente em %1$d dias</item>
+    </plurals>
+    <string name="trash_group_due">Exclusão permanente na próxima limpeza</string>
+    <string name="trash_row_restore">Restaurar</string>
+    <string name="trash_row_delete_forever">Excluir permanentemente</string>
+    <string name="trash_row_kind_transcript">Somente transcrição</string>
+    <string name="trash_row_kind_summary">Somente resumo</string>
+    <string name="trash_row_deleted_on">Excluído em %1$s</string>
+    <string name="trash_row_waiting_drive">Aguardando o Drive: mantido até ele responder</string>
+    <string name="trash_row_folder_unreachable">Não foi possível acessar a pasta antiga</string>
+    <string name="trash_row_busy">Em andamento</string>
+    <string name="trash_row_selected">Selecionado</string>
+    <string name="trash_empty_confirm_title">Esvaziar a lixeira?</string>
+    <plurals name="trash_empty_confirm_message">
+        <item quantity="one">%1$d item (%2$s neste telefone) será excluído permanentemente, com transcrição, resumo e anotações. Isso não pode ser desfeito.</item>
+        <item quantity="many">%1$d itens (%2$s neste telefone) serão excluídos permanentemente, com transcrições, resumos e anotações. Isso não pode ser desfeito.</item>
+        <item quantity="other">%1$d itens (%2$s neste telefone) serão excluídos permanentemente, com transcrições, resumos e anotações. Isso não pode ser desfeito.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_title">
+        <item quantity="one">Excluir %1$d item permanentemente?</item>
+        <item quantity="many">Excluir %1$d itens permanentemente?</item>
+        <item quantity="other">Excluir %1$d itens permanentemente?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Ele será excluído permanentemente, com transcrição, resumo e anotações. Isso não pode ser desfeito.</item>
+        <item quantity="many">Eles serão excluídos permanentemente, com transcrições, resumos e anotações. Isso não pode ser desfeito.</item>
+        <item quantity="other">Eles serão excluídos permanentemente, com transcrições, resumos e anotações. Isso não pode ser desfeito.</item>
+    </plurals>
+    <plurals name="trash_delete_forever_confirm_message_plain" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Ele será excluído permanentemente. Isso não pode ser desfeito.</item>
+        <item quantity="many">Eles serão excluídos permanentemente. Isso não pode ser desfeito.</item>
+        <item quantity="other">Eles serão excluídos permanentemente. Isso não pode ser desfeito.</item>
+    </plurals>
+    <plurals name="trash_empty_confirm_message_plain">
+        <item quantity="one">%1$d item (%2$s neste telefone) será excluído permanentemente. Isso não pode ser desfeito.</item>
+        <item quantity="many">%1$d itens (%2$s neste telefone) serão excluídos permanentemente. Isso não pode ser desfeito.</item>
+        <item quantity="other">%1$d itens (%2$s neste telefone) serão excluídos permanentemente. Isso não pode ser desfeito.</item>
+    </plurals>
+    <string name="trash_load_failed">Não foi possível ler a lixeira. Tente novamente mais tarde.</string>
+    <plurals name="trash_snack_moved_texts">
+        <item quantity="one">%1$d item movido para a lixeira</item>
+        <item quantity="many">%1$d itens movidos para a lixeira</item>
+        <item quantity="other">%1$d itens movidos para a lixeira</item>
+    </plurals>
+    <plurals name="trash_restored">
+        <item quantity="one">%1$d restaurado</item>
+        <item quantity="many">%1$d restaurados</item>
+        <item quantity="other">%1$d restaurados</item>
+    </plurals>
+    <string name="trash_restore_drive_gone">Restaurado. A cópia do Drive foi removida fora do CallVault.</string>
+    <string name="trash_restore_name_taken">Já existe uma gravação com este nome na sua biblioteca. Nada foi movido.</string>
+    <string name="trash_restore_newer_text">Esta chamada tem uma transcrição ou um resumo mais recente. Nada foi alterado; você pode excluir permanentemente o que está na lixeira.</string>
+    <string name="trash_restore_folder_unreachable">Não foi possível acessar a pasta de gravações antiga. Nada foi alterado.</string>
+    <string name="trash_restore_unknown">O armazenamento não respondeu. Nada foi alterado; tente novamente mais tarde.</string>
+    <string name="trash_not_in_trash">Não está mais na lixeira.</string>
+    <plurals name="trash_deleted_forever">
+        <item quantity="one">%1$d excluído permanentemente</item>
+        <item quantity="many">%1$d excluídos permanentemente</item>
+        <item quantity="other">%1$d excluídos permanentemente</item>
+    </plurals>
+    <string name="trash_deleted_file_stays_old_folder">Excluído do CallVault. O arquivo continua na pasta antiga, que o CallVault não consegue mais acessar.</string>
+    <string name="trash_kept_drive_changed">A cópia do Drive mudou fora do CallVault, então foi mantida e devolvida à sua biblioteca.</string>
+    <string name="trash_kept_unknown">O Drive não respondeu, então foi mantido. Será tentado de novo mais tarde.</string>
+    <string name="trash_kept_folder_unreachable">Não foi possível acessar a pasta antiga, então foi mantido.</string>
+    <string name="trash_kept_busy">Outra coisa está trabalhando nisso. Tente novamente em instantes.</string>
+    <string name="trash_kept_failed">Não foi possível excluir. Nada foi alterado; tente novamente.</string>
+    <string name="trash_action_failed">Isso não funcionou. Nada foi alterado.</string>
+    <string name="trash_choice_move">Mover para a lixeira</string>
+    <plurals name="trash_choice_move_desc">
+        <item quantity="one">Mantido por %1$d dia. Você pode restaurar até lá.</item>
+        <item quantity="many">Mantido por %1$d dias. Você pode restaurar até lá.</item>
+        <item quantity="other">Mantido por %1$d dias. Você pode restaurar até lá.</item>
+    </plurals>
+    <string name="trash_choice_permanent">Excluir permanentemente</string>
+    <string name="trash_choice_permanent_desc">Some agora. Não pode ser restaurado.</string>
+    <string name="trash_choice_remember">Lembrar minha escolha</string>
+    <string name="trash_choice_footnote">Você pode mudar isso em Configurações, em \"Limpeza\".</string>
+    <string name="trash_confirm_title">Mover para a lixeira?</string>
+    <plurals name="trash_confirm_message">
+        <item quantity="one">A lixeira mantém por %1$d dia. Você pode restaurar até lá.</item>
+        <item quantity="many">A lixeira mantém por %1$d dias. Você pode restaurar até lá.</item>
+        <item quantity="other">A lixeira mantém por %1$d dias. Você pode restaurar até lá.</item>
+    </plurals>
+    <plurals name="trash_choice_move_desc_many">
+        <item quantity="one">Mantidos por %1$d dia. Você pode restaurá-los até lá.</item>
+        <item quantity="many">Mantidos por %1$d dias. Você pode restaurá-los até lá.</item>
+        <item quantity="other">Mantidos por %1$d dias. Você pode restaurá-los até lá.</item>
+    </plurals>
+    <plurals name="trash_confirm_message_many">
+        <item quantity="one">A lixeira os mantém por %1$d dia. Você pode restaurá-los até lá.</item>
+        <item quantity="many">A lixeira os mantém por %1$d dias. Você pode restaurá-los até lá.</item>
+        <item quantity="other">A lixeira os mantém por %1$d dias. Você pode restaurá-los até lá.</item>
+    </plurals>
+    <string name="trash_kept_finishing">Os arquivos foram excluídos. O restante é removido em segundo plano.</string>
+    <string name="trash_restore_files_gone">Os arquivos da gravação não existem mais, então não há nada para restaurar. Ele continua na lixeira.</string>
+    <string name="trash_action_partial">A ação parou no meio. Alguns itens talvez já estejam prontos; a lista mostra o que resta.</string>
+    <string name="trash_snack_moved_one">Movido para a lixeira</string>
+    <plurals name="trash_snack_moved_many">
+        <item quantity="one">%1$d chamada movida para a lixeira</item>
+        <item quantity="many">%1$d chamadas movidas para a lixeira</item>
+        <item quantity="other">%1$d chamadas movidas para a lixeira</item>
+    </plurals>
+    <string name="trash_snack_undo">Desfazer</string>
+    <string name="trash_settings_row_label">Lixeira</string>
+    <string name="trash_settings_row_empty">Vazia</string>
+    <string name="trash_keep_label">Manter chamadas excluídas na lixeira por</string>
+    <string name="trash_keep_off">Desativado (exclusões são permanentes)</string>
+    <plurals name="trash_keep_days">
+        <item quantity="one">%1$d dia</item>
+        <item quantity="many">%1$d dias</item>
+        <item quantity="other">%1$d dias</item>
+    </plurals>
+    <string name="trash_keep_desc">Depois elas são excluídas permanentemente. Com \"Desativado\", toda exclusão é permanente, como antes. A limpeza por idade e o limite de armazenamento nunca usam a lixeira.</string>
+    <string name="trash_delete_default_label">Ao excluir</string>
+    <string name="trash_delete_default_ask">Perguntar sempre</string>
+    <string name="trash_delete_default_trash">Sempre mover para a lixeira</string>
+    <string name="trash_delete_default_permanent">Sempre excluir permanentemente</string>
+    <string name="trash_delete_default_off_note">A lixeira está desativada, então toda exclusão é permanente.</string>
+    <string name="trash_keep_shorten_title">Reduzir o tempo da lixeira?</string>
+    <plurals name="trash_keep_shorten_message">
+        <item quantity="one">%1$d item na lixeira é mais antigo e será excluído permanentemente agora, com transcrição e anotações.</item>
+        <item quantity="many">%1$d itens na lixeira são mais antigos e serão excluídos permanentemente agora, com transcrições e anotações.</item>
+        <item quantity="other">%1$d itens na lixeira são mais antigos e serão excluídos permanentemente agora, com transcrições e anotações.</item>
+    </plurals>
+    <plurals name="trash_keep_shorten_confirm">
+        <item quantity="one">Excluir %1$d e alterar</item>
+        <item quantity="many">Excluir %1$d e alterar</item>
+        <item quantity="other">Excluir %1$d e alterar</item>
+    </plurals>
+    <string name="trash_freed_space_notification">%1$s liberados ao esvaziar a lixeira antiga</string>
+    <string name="aftercall_moved_to_trash">Movido para a lixeira</string>
+    <string name="aftercall_moved_to_trash_text">A gravação está na lixeira. Toque em Desfazer para trazê-la de volta.</string>
+    <string name="trash_undo_failed">Não foi possível trazer de volta. Ainda está na lixeira.</string>
 </resources>

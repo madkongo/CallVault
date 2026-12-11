@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">选择此模式并关闭 USB 调试</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">您可以在“设置 ▸ 连接 ▸ USB 调试”中关闭它。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">关闭“离开 Wi‑Fi 录音”后，即可在此关闭 USB 调试。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault 无法刷新配对</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android 大约在 %1$s 忘记配对，之后在重新配对前不会录制通话。点按即可选择永久保持配对。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android 可能会在大约 %1$s 忘记配对，在重新配对之前不会录制通话。无法确认 CallVault 最近一次刷新是否成功。点按以选择永久保持配对。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_skipped_text">Android 可能会在大约 %1$s 忘记配对，在重新配对之前不会录制通话。CallVault 目前无法刷新配对。点按以选择永久保持配对。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_undated_text">Android 可能会在一周内忘记 CallVault 的配对，在重新配对之前不会录制通话。CallVault 目前无法刷新配对。点按以选择永久保持配对。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android 会在最后一次完整连接约一周后忘记 CallVault 的配对。“永久保持配对”会让每台已配对的电脑保持受信任，与现有设置相同。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">选择此模式，然后询问我是否保持配对</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault 遗留了一个打开的调试端口</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">CallVault 打开的一个短连接暂时无法关闭，CallVault 会继续尝试。要确保关闭，请重启手机。USB 调试开启时，仅关闭无线调试可能不够。</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G13-A (rf/g13a) strings, in a group-owned file: plain http to the custom server needs an OK per network (N2-151), refused redirects, and the share-import refusal (N2-152). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_title">Envoyer les appels sans chiffrement ?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body">Les appels et votre clé partent vers %1$s en http non chiffré. Toute personne sur le chemin réseau peut lire ce qui est envoyé. Utilisez https, sauf si ce serveur est sur votre propre réseau ou VPN.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body_private">Les appels et votre clé partent vers %1$s sur ce réseau en http non chiffré. Toute personne sur ce réseau peut lire ce qui est envoyé. Sur un autre réseau, la même adresse peut être un autre appareil : CallVault redemandera là-bas.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_once">CallVault ne peut pas distinguer ce réseau des autres, il ne peut donc pas retenir votre accord. Il ne vaut que pour cet envoi, et CallVault redemandera la prochaine fois.</string>
+    <string name="g13a_http_notice_refused">Impossible d\'envoyer vers cette adresse en http. Utilisez une adresse https ou une adresse de votre propre réseau.</string>
+    <string name="g13a_http_notice_unresolved">Le nom du serveur n\'a pas pu être résolu, donc rien n\'a été envoyé. Vérifiez l\'adresse et le réseau.</string>
+    <string name="g13a_http_consent_send_anyway">Envoyer quand même</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_cause">En attente de votre accord pour envoyer à %1$s sans chiffrement</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_other_address">Le serveur de transcription a redirigé l\'appel vers une autre adresse, CallVault ne l\'a donc pas envoyé.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_unencrypted_or_looping">Le serveur a tenté de déplacer le transfert vers une adresse non chiffrée ou en boucle, CallVault s\'est donc arrêté.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="share_import_not_another_apps_file">CallVault ne peut importer qu\'un fichier qu\'une autre app partage avec lui.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">La transcription attend votre accord</string>
+    <string name="g13a_http_ok_many_title">Transcriptions en attente de votre accord : %1$d</string>
+    <string name="g13a_http_ok_text">%1$s : envoyé à votre serveur uniquement avec votre accord, car son adresse utilise http sans chiffrement. Touchez pour le donner dans %2$s.</string>
+    <string name="g13a_http_ok_many_text">Ces appels sont envoyés à votre serveur uniquement avec votre accord, car son adresse utilise http sans chiffrement. Touchez pour le donner dans %1$s.</string>
+    <string name="g13a_http_ok_row">En attente de votre accord pour l’envoyer sans chiffrement : %1$s</string>
+</resources>

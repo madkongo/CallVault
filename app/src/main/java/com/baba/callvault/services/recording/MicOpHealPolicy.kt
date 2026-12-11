@@ -8,6 +8,11 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.services.recording.MicOpHealPolicy.FailureKind
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MicHealLines as M
+
 /**
  * When [MicOpAutoHeal] may replace the recorder daemon to clear a stuck microphone indicator.
  *
@@ -28,7 +33,7 @@ object MicOpHealPolicy {
     const val COOLDOWN_MS: Long = 10 * 60_000L
 
     enum class Decision {
-        /** Replace the daemon. */
+        /** Try to clear it; see [nextStep] for the order. */
         HEAL,
 
         /** The indicator is not stuck. */
@@ -40,47 +45,116 @@ object MicOpHealPolicy {
         /** Healed recently; see [COOLDOWN_MS]. */
         COOLING_DOWN,
 
-        /** No way to relaunch the daemon if it is ended, so the next call would not record. The dot is the lesser harm. */
-        NO_WAY_BACK,
+        /**
+         * No microphone op is running, but a capture is still registered with the recorder (or its handoff record is held), or
+         * the app still holds a handoff proxy, and nothing is recording. The op was stopped and the record never released: other
+         * apps record silence until it is. Only the in-place release runs (BabApps #414); nothing is ended unless it fails.
+         */
+        RELEASE_STRAY,
+
+    }
+
+    /** The things the heal can do, in the order [nextStep] tries them. */
+    enum class Step {
+        /** Ask the recorder to stop and release every capture it opened; nothing is ended, no way back needed. */
+        RELEASE_IN_PLACE,
+
+        /** Standalone: the recorder starts its own successor with no ADB; the old one is cleared when it arrives. */
+        SELF_RESPAWN,
+
+        /** Shizuku mode: retire the Shizuku-hosted recorder and start a fresh one. */
+        SHIZUKU_REPLACE,
+
+        /** Nothing more can be tried: say why. */
+        GIVE_UP,
     }
 
     /**
-     * A heal that was refused only for lack of a way back stays pending: the way back can appear later (Wi-Fi joins,
-     * Wireless debugging goes on, the screen comes on) and the dot is still there. Any other decision settles the check.
-     * Before this the check ran once, 8 s after the call, and a phone with no Wi-Fi then kept the stuck dot for good
-     * (Pixel 8, Android 17).
+     * What to try next. Releasing in place always goes first, since it ends nothing. If the op survives it:
+     *  - another process of the recorder's uid holds it (standalone): ending ours cannot help, give up and say so;
+     *  - Shizuku mode: the existing replace path, when Shizuku runs;
+     *  - standalone: the recorder respawns itself (no ADB). A recorder that cannot (an older build without the call) is
+     *    left running: the old end-it-and-let-the-keep-alive-relaunch fallback is gone, since a relaunch may switch
+     *    Wireless debugging on, and an old recorder is replaced by the update path anyway.
+     * Each step is tried once.
      */
-    fun staysPending(decision: Decision): Boolean = decision == Decision.NO_WAY_BACK
+    fun nextStep(
+        shizuku: Boolean,
+        tried: Set<Step>,
+        cause: com.baba.callvault.server.StuckCause?,
+        respawnAvailable: Boolean,
+        canRelaunch: Boolean,
+    ): Step = when {
+        Step.RELEASE_IN_PLACE !in tried -> Step.RELEASE_IN_PLACE
+        shizuku -> if (Step.SHIZUKU_REPLACE !in tried && canRelaunch) Step.SHIZUKU_REPLACE else Step.GIVE_UP
+        cause == com.baba.callvault.server.StuckCause.OTHER_SHELL -> Step.GIVE_UP
+        respawnAvailable -> if (Step.SELF_RESPAWN !in tried) Step.SELF_RESPAWN else Step.GIVE_UP
+        else -> Step.GIVE_UP
+    }
+
+    /** Why the heal stopped without clearing the indicator; each has its own sentence ([HealWhy]). */
+    enum class FailureKind { OTHER_SHELL_PROCESS, SUCCESSOR_DID_NOT_START, SHIZUKU_NOT_RUNNING, STILL_HELD_AFTER_REPLACE, MIC_OP_UNREADABLE, RECORDER_BUSY, RESPAWN_BACKING_OFF, OLD_RECORDER, OWN_CAPTURE_RUNNING, STRAYS_REMAIN }
+
+    /**
+     * Whether a failed heal is looked at again when Wi-Fi joins, Wireless debugging goes on or the screen comes on. Not
+     * when another process holds the microphone: nothing we do or wait for changes that.
+     */
+    fun staysPending(kind: FailureKind): Boolean =
+        kind != FailureKind.OTHER_SHELL_PROCESS && kind != FailureKind.STILL_HELD_AFTER_REPLACE &&
+            kind != FailureKind.RESPAWN_BACKING_OFF && kind != FailureKind.OLD_RECORDER
+
+    /** The least time between two trigger-driven re-runs of a check that failed on a leftover capture ([FailureKind.STRAYS_REMAIN]). */
+    const val STRAY_RERUN_FLOOR_MS: Long = 15 * 60_000L
 
     /** Which events re-run a pending check. */
     enum class Trigger { WIFI_JOINED, WIRELESS_DEBUGGING_ON, SCREEN_ON }
 
-    /** The pending check, and nothing else: set when a heal was refused for [Decision.NO_WAY_BACK], taken by the next trigger. */
+    /** The pending check, and nothing else: set when a heal failed for a reason waiting can change ([staysPending]), taken by the next trigger. */
     class Pending {
-        @Volatile private var what: String? = null
+        @Volatile private var what: CheckAfter? = null
 
-        fun set(what: String) { this.what = what }
+        /** When a leftover-capture check last failed; null for any other pending check. See [STRAY_RERUN_FLOOR_MS]. */
+        @Volatile private var strayAtMs: Long? = null
 
-        fun clear() { what = null }
+        fun set(what: CheckAfter, strayAtMs: Long? = null) { this.what = what; this.strayAtMs = strayAtMs }
+
+        fun clear() { what = null; strayAtMs = null }
 
         val isPending: Boolean get() = what != null
 
         /** Takes the pending check for a re-run, or null when none is waiting. Taking it clears it; the re-run sets it again if still refused. */
         @Synchronized
-        fun take(): String? = what.also { what = null }
+        fun take(nowMs: Long = Long.MAX_VALUE): CheckAfter? {
+            val waiting = what ?: return null
+            // A leftover capture that could not be released is looked at again from a trigger at most every 15 min (a call end
+            // always re-runs it, not through here), so a screen that keeps coming on does not retry it each time.
+            strayAtMs?.let { if (nowMs - it < STRAY_RERUN_FLOOR_MS) return null }
+            what = null; strayAtMs = null
+            return waiting
+        }
     }
 
+    /**
+     * [shellMicOpsHeld] is the running RECORD_AUDIO ops of the recorder's uid. [strayCapturesHeld] and [appProxyHeld] are the
+     * other ways a capture stays held (BabApps #414): the recorder's own registry and held handoff record, and the app's
+     * handoff proxy. With no op, any of them means a leak that the in-place release can free ([Decision.RELEASE_STRAY]); the
+     * replacement cooldown does not apply to it, since releasing ends nothing.
+     */
     fun decide(
         shellMicOpsHeld: Int,
         callOrRecordingActive: Boolean,
-        canRelaunch: Boolean,
         lastHealAtMs: Long?,
         nowMs: Long,
+        strayCapturesHeld: Int = 0,
+        appProxyHeld: Boolean = false,
     ): Decision = when {
-        shellMicOpsHeld <= 0 -> Decision.NOTHING_HELD
+        shellMicOpsHeld <= 0 -> when {
+            strayCapturesHeld <= 0 && !appProxyHeld -> Decision.NOTHING_HELD
+            callOrRecordingActive -> Decision.CALL_ACTIVE
+            else -> Decision.RELEASE_STRAY
+        }
         callOrRecordingActive -> Decision.CALL_ACTIVE
         lastHealAtMs != null && nowMs - lastHealAtMs < COOLDOWN_MS -> Decision.COOLING_DOWN
-        !canRelaunch -> Decision.NO_WAY_BACK
         else -> Decision.HEAL
     }
 
@@ -91,30 +165,26 @@ object MicOpHealPolicy {
      * clear the microphone after some calls.
      */
     fun canRelaunchShizuku(shizukuReady: Boolean): Boolean = shizukuReady
+}
 
-    /**
-     * Whether the keep-alive could bring the daemon back if it were ended now.
-     *
-     * An endpoint is what [DaemonRecoveryPolicy] counts as one — Wireless debugging, or an armed loopback port while
-     * `adbd` is up — plus the WRITE_SECURE_SETTINGS grant, which lets the recovery switch Wireless debugging back on as
-     * long as there is Wi-Fi for it. The network rule is the keep-alive's own: off Wi-Fi it relaunches only when offline
-     * recording is on.
-     */
-    fun canRelaunch(
-        wdEnabled: Boolean,
-        usbDebuggingEnabled: Boolean,
-        loopbackArmed: Boolean,
-        hasWriteSecureSettings: Boolean,
-        offlineEnabled: Boolean,
-        wifiConnected: Boolean,
-        tcpPortOpen: Boolean = false,
-    ): Boolean {
-        val adbdRunning = wdEnabled || usbDebuggingEnabled
-        // tcpPortOpen: adbd already answers on a loopback tcp port (the ROM's own listener). The connect path takes it
-        // with no Wi-Fi and no Wireless debugging (seen on a Pixel 8: "Connected over adbd's already-open tcp port").
-        val endpoint = wdEnabled || (loopbackArmed && adbdRunning) || (hasWriteSecureSettings && wifiConnected) || tcpPortOpen
-        // An already-open loopback port needs no network at all, so it also satisfies the network rule.
-        val network = offlineEnabled || wifiConnected || tcpPortOpen
-        return endpoint && network
-    }
+/**
+ * Why a heal stopped: the [kind] and its one typed [detail]. The sentence for each kind is a template (the old `userMessage` strings,
+ * each with its `$detail` as the one `{}`), so a new kind does not compile until it has one.
+ */
+class HealWhy(val kind: FailureKind, val detail: Arg) {
+    fun line(): SafeLine = SafeLine.of(
+        when (kind) {
+            FailureKind.OTHER_SHELL_PROCESS -> M.FM_OTHER_SHELL
+            FailureKind.SUCCESSOR_DID_NOT_START -> M.FM_SUCCESSOR
+            FailureKind.SHIZUKU_NOT_RUNNING -> M.FM_SHIZUKU
+            FailureKind.STILL_HELD_AFTER_REPLACE -> M.FM_STILL_HELD
+            FailureKind.MIC_OP_UNREADABLE -> M.FM_UNREADABLE
+            FailureKind.RECORDER_BUSY -> M.FM_BUSY
+            FailureKind.RESPAWN_BACKING_OFF -> M.FM_BACKING_OFF
+            FailureKind.OLD_RECORDER -> M.FM_OLD_RECORDER
+            FailureKind.OWN_CAPTURE_RUNNING -> M.FM_OWN_CAPTURE
+            FailureKind.STRAYS_REMAIN -> M.FM_STRAYS
+        },
+        detail,
+    )
 }

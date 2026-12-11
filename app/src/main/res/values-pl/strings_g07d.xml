@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_force_stop_text">
+        <item quantity="one">CallVault został wymuszenie zatrzymany w ciągu ostatnich 24 godzin (%1$d×), więc rozmowy nie były nagrywane, dopóki nie otworzysz aplikacji. Jeśli to nie ty, CallVault może zatrzymywać inna aplikacja.</item>
+        <item quantity="few">CallVault został wymuszenie zatrzymany w ciągu ostatnich 24 godzin (%1$d×), więc rozmowy nie były nagrywane, dopóki nie otworzysz aplikacji. Jeśli to nie ty, CallVault może zatrzymywać inna aplikacja.</item>
+        <item quantity="many">CallVault został wymuszenie zatrzymany w ciągu ostatnich 24 godzin (%1$d×), więc rozmowy nie były nagrywane, dopóki nie otworzysz aplikacji. Jeśli to nie ty, CallVault może zatrzymywać inna aplikacja.</item>
+        <item quantity="other">CallVault został wymuszenie zatrzymany w ciągu ostatnich 24 godzin (%1$d×), więc rozmowy nie były nagrywane, dopóki nie otworzysz aplikacji. Jeśli to nie ty, CallVault może zatrzymywać inna aplikacja.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_named">%1$s jest zainstalowana i może zatrzymywać aplikacje: dodaj CallVault do jej wyjątków.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_many">Zainstalowano aplikacje, które mogą zatrzymywać inne aplikacje: sprawdź ich wyjątki.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_kill_text">
+        <item quantity="one">Telefon zatrzymał CallVault w tle dzisiaj (%1$d×; powód: %2$s). Gdy aplikacja jest zatrzymana, rozmowy mogą zostać pominięte. Zezwól CallVault na działanie w tle w ustawieniach baterii lub autostartu telefonu.</item>
+        <item quantity="few">Telefon zatrzymał CallVault w tle dzisiaj (%1$d×; powód: %2$s). Gdy aplikacja jest zatrzymana, rozmowy mogą zostać pominięte. Zezwól CallVault na działanie w tle w ustawieniach baterii lub autostartu telefonu.</item>
+        <item quantity="many">Telefon zatrzymał CallVault w tle dzisiaj (%1$d×; powód: %2$s). Gdy aplikacja jest zatrzymana, rozmowy mogą zostać pominięte. Zezwól CallVault na działanie w tle w ustawieniach baterii lub autostartu telefonu.</item>
+        <item quantity="other">Telefon zatrzymał CallVault w tle dzisiaj (%1$d×; powód: %2$s). Gdy aplikacja jest zatrzymana, rozmowy mogą zostać pominięte. Zezwól CallVault na działanie w tle w ustawieniach baterii lub autostartu telefonu.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_low_memory">mała ilość pamięci</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_battery">menedżer baterii telefonu</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_resources">nadmierne użycie zasobów</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_several">kilka powodów</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="keepalive_down_text_killed">Telefon kilka razy zatrzymał dzisiaj CallVault w tle, a jego usługa w tle nie działa. Dotknij „Uruchom ponownie teraz”. Aby temu zapobiec, zezwól CallVault na działanie w tle w ustawieniach baterii lub autostartu telefonu.</string>
+</resources>

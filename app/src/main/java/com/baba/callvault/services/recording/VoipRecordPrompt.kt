@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.baba.callvault.R
+import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.utils.AppLogger
 
 /**
@@ -35,7 +36,7 @@ object VoipRecordPrompt {
     private const val TAG = "CV:VoipPrompt"
 
     /** Distinct from the recording service (1) and error (2) notifications. */
-    private const val NOTIFICATION_ID = 3
+    internal const val NOTIFICATION_ID = 3
 
     private const val REQUEST_CODE = 3001
 
@@ -46,7 +47,8 @@ object VoipRecordPrompt {
      *                 wording when the app could not be identified, which happens when the calling app
      *                 is not allowed to post notifications.
      */
-    fun show(context: Context, appLabel: String?) {
+    fun show(base: Context, appLabel: String?) {
+        val context = LocalizedContext.of(base)
         val intent = Intent(context, DaemonKeepAliveService::class.java).apply {
             action = DaemonKeepAliveService.ACTION_VOIP_RECORD_NOW
         }
@@ -60,6 +62,8 @@ object VoipRecordPrompt {
             if (appLabel.isNullOrBlank()) context.getString(R.string.voip_prompt_text)
             else context.getString(R.string.voip_prompt_text_named, appLabel)
 
+        // Without its channel (phone-call recording never ran) this prompt was silently dropped (review N22).
+        RecordingNotificationHelper.ensureChannels(context)
         val notification = NotificationCompat.Builder(context, RecordingNotificationHelper.CHANNEL_ID_SERVICE)
             .setSmallIcon(R.drawable.ic_mic)
             .setContentTitle(context.getString(R.string.voip_prompt_title))

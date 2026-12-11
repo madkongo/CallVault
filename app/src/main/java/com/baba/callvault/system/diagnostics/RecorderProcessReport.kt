@@ -8,6 +8,8 @@
 
 package com.baba.callvault.system.diagnostics
 
+import com.baba.callvault.server.RecorderProcessFilter
+
 /**
  * How many privileged recorder processes are alive, from `ps`.
  *
@@ -25,16 +27,6 @@ package com.baba.callvault.system.diagnostics
  */
 object RecorderProcessReport {
 
-    /**
-     * Command lines that belong to a **privileged** recorder.
-     *
-     * `app_process` is the marker because that is how every privileged host is launched — our daemon,
-     * a scrcpy server, a Shizuku user service — and the app's own process does not use it. Matching
-     * "callvault" instead was tried first and counted the app itself, which reported two recorders on
-     * a perfectly healthy phone: the exact false alarm this section exists to avoid raising.
-     */
-    private val RECORDER_MARKERS = listOf("app_process")
-
     /** One live process, as `ps` reported it. */
     data class Proc(val user: String, val pid: String, val args: String)
 
@@ -47,13 +39,74 @@ object RecorderProcessReport {
     fun parse(psOutput: String): List<Proc> =
         psOutput.lineSequence()
             .map { it.trim() }
-            .filter { line -> RECORDER_MARKERS.any { it in line.lowercase() } }
             .mapNotNull { line ->
                 val parts = line.split(Regex("\\s+"), limit = 3)
                 if (parts.size < 3) null else Proc(parts[0], parts[1], parts[2])
             }
-            .filterNot { it.args.contains("grep", ignoreCase = true) }
+            .filter { isRecorderArgs(it.args) }
             .toList()
+
+    /**
+     * A recorder host is judged by its argv[0] (what `ps` prints first in ARGS), through the same
+     * [RecorderProcessFilter] the daemon's own clearing step uses (its SHAPE only: the report prints, it never kills; whose it is
+     * is [shownName]'s call, by [RecorderProcessFilter.classify]): `app_process` (our daemon, a scrcpy
+     * server) or `<package>:recorder` (the Shizuku-hosted one, BabApps #417: the old `app_process`
+     * substring match never saw it, so every Shizuku user read "None running"). The app's own process
+     * (`com.baba.callvault`), a launcher shell and a grep that merely mention these are not hosts.
+     */
+    private fun isRecorderArgs(args: String): Boolean {
+        val argv0 = args.trim().substringBefore(' ')
+        return argv0.isNotEmpty() && RecorderProcessFilter.looksLikeRecorder(argv0)
+    }
+
+    private const val OUR_PACKAGE = com.baba.callvault.BuildConfig.APPLICATION_ID
+
+    /**
+     * Command base names the report may print (G12-B, design §3.9): a WHOLE base name from this list, else `[other]`.
+     * Arguments never: they carry other tools' paths and options.
+     */
+    private val KNOWN_NAMES = setOf(
+        "app_process", "app_process64", "adbd", "shizuku_server", "sh", "logcat", "dumpsys", "system_server",
+        OUR_PACKAGE, "$OUR_PACKAGE:recorder", "$OUR_PACKAGE:drive",
+    )
+
+    /** The scrcpy server's fixed main class (RecorderSession launches it as our recorder's capture child). */
+    private const val SCRCPY_MAIN_CLASS = "com.genymobile.scrcpy.Server"
+
+    /** How CallVault runs scrcpy (ScrcpyConfig.buildServerArgs): audio only, no video, no control. */
+    private val SCRCPY_AUDIO_ONLY = listOf("video=false", "audio=true", "control=false")
+
+    /**
+     * [args]' command as the report shows it: its base name when it is in the known list, `[other]` otherwise. An
+     * `app_process` is CallVault's when its arguments name our package (the recorder), or when it is the scrcpy server
+     * run the way our recorder runs it (audio only, no video, no control) under the shell or root user, the uids our
+     * recorder runs as: RecorderSession's capture child, which a leftover keeps holding the microphone with. Any other
+     * `app_process` is not CallVault's. Arguments are tested, never printed.
+     */
+    fun shownName(args: String, user: String? = null, recorderRunning: Boolean? = null): String {
+        val argv = args.trim().split(' ').filter { it.isNotEmpty() }
+        val base = argv.firstOrNull()?.substringAfterLast('/') ?: return "[other]"
+        if (base !in KNOWN_NAMES) return "[other]"
+        // Our process names given as a path are a copy or a decoy, never our recorder (the real one's name is not a path).
+        if (!base.startsWith("app_process")) return if (base.startsWith(OUR_PACKAGE) && argv[0].contains('/')) "$base (started from a path, not CallVault's)" else base
+        val rest = argv.drop(1)
+        // W3-G13 §4.1: ours by the same rule the clearing step uses (exact name, or the daemon class not run from another install).
+        if (RecorderProcessFilter.classify(argv.joinToString("\u0000"), OUR_PACKAGE) == RecorderProcessFilter.Class.OURS) return "$base (CallVault's recorder)"
+        val privileged = user == null || user == "shell" || user == "root" || user == "2000" || user == "0"
+        if (SCRCPY_MAIN_CLASS in rest && SCRCPY_AUDIO_ONLY.all { it in rest } && privileged) {
+            // Round 3: told by its arguments (the jar path is not visible), so said as such; with no recorder of ours
+            // running beside it, it is most likely our leftover, still holding the microphone.
+            return if (recorderRunning == false) "$base (likely CallVault's: an audio-only scrcpy while CallVault's recorder is not running)"
+            else "$base (CallVault's recorder's scrcpy capture, by its arguments)"
+        }
+        return "$base (not CallVault's)"
+    }
+
+    /** One `ps -A -o USER,PID,ARGS` line as USER, PID and [shownName]; a line of another shape is `[other]`. */
+    fun shownProcess(line: String): String {
+        val parts = line.trim().split(Regex("\\s+"), limit = 3)
+        return if (parts.size < 3) "[other]" else "${parts[0]} ${parts[1]} ${shownName(parts[2], parts[0])}"
+    }
 
     /** The section as it appears in the report: the count is the finding, the list is the evidence. */
     fun render(psOutput: String?): String {
@@ -72,7 +125,8 @@ object RecorderProcessReport {
                         "nothing in CallVault's own logs can see inside it."
                 )
             }
-            procs.forEach { appendLine("    ${it.user} ${it.pid} ${it.args}") }
+            val recorderRunning = procs.any { p -> p.args.split(' ').drop(1).any { it.startsWith(OUR_PACKAGE) } || p.args.trim().substringBefore(' ').endsWith(":recorder") }
+            procs.forEach { appendLine("    ${it.user} ${it.pid} ${shownName(it.args, it.user, recorderRunning)}") }
         }
     }
 }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g10-f2), needs a native-speaker check -->
+    <string name="transcript_failed_drive_download">Не удалось скачать звонок из Drive</string>
+    <string name="drive_only_transcribe_title">Расшифровать из Drive?</string>
+    <string name="drive_only_transcribe_message">Этот звонок есть только в Drive. Для расшифровки он будет скачан (%1$s) на время этого запуска, после чего загрузка будет удалена.</string>
+    <string name="drive_only_transcribe_message_unknown_size">Этот звонок есть только в Drive. Для расшифровки он будет скачан на время этого запуска, после чего загрузка будет удалена.</string>
+    <string name="drive_only_transcribe_cloud">Затем он отправляется в %1$s.</string>
+</resources>

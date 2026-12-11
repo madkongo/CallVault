@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-D (rf/g08-d) strings, in a group-owned file: the honest cause of a lost grant and the ring-listener row (#405, N2-076). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="home_status_grant_missing_suggestion">CallVault 缺少重新启动录音所需的一项权限。目前可能仍可使用——点按这里，然后开启一次无线调试即可恢复。无需重新安装。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="voip_ring_left_off_label">应用通话检测已关闭</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="voip_ring_left_off_value">你已关闭 CallVault 的通知访问权限，因此无法通过来电铃声检测应用通话。点按即可重新允许。</string>
+</resources>

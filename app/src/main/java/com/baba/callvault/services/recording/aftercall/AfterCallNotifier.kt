@@ -18,8 +18,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.baba.callvault.MainActivity
 import com.baba.callvault.R
+import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UiLines
 
 /**
  * The after-call question in the shade: "Call with Dana recorded · 4:07 — Keep it, or delete it now?", and
@@ -30,6 +34,16 @@ import com.baba.callvault.utils.AppLogger
  * 24-hour check decides, and startup does not post it again.
  */
 internal object AfterCallNotifier {
+
+    /** Whether the app lock is on; a seam for tests. */
+    @androidx.annotation.VisibleForTesting
+    internal var isAppLockOn: (Context) -> Boolean = { com.baba.callvault.system.AppLock.isEnabled(it) }
+
+    /** Whether the question must name nobody: the app lock is on, or could not be read (treated as on), with one always-on line. */
+    internal fun hideWho(context: Context): Boolean = runCatching { isAppLockOn(context) }.getOrElse {
+        runCatching { com.baba.callvault.system.diagnostics.CallEndLog.record(context, SafeLine.of(UiLines.AFTERCALL_LOCK_READ_FAILED, Arg.cls(it))) }
+        true
+    }
 
     private const val TAG = "CV:AfterCall"
     const val CHANNEL_ID = "after_call_question"
@@ -56,26 +70,67 @@ internal object AfterCallNotifier {
     }.getOrDefault(false)
 
     /** Posts (or re-posts) the keep-or-delete question for [held]. Blocking: reads the duration. */
-    fun postQuestion(context: Context, held: AfterCallDecisions.Held) {
+    fun postQuestion(base: Context, held: AfterCallDecisions.Held) = prepareQuestion(base, held)()
+
+    /**
+     * Does the slow part of [postQuestion] (the duration read, the text) now and returns the quick notify, so a
+     * caller can run only that under [AfterCallDecisions.postIfStillWaiting]'s lock.
+     */
+    fun prepareQuestion(base: Context, held: AfterCallDecisions.Held): () -> Unit {
+        val context = LocalizedContext.of(base)
         val name = held.displayName
-        val title = AfterCallText.notificationTitle(context, name, AfterCallText.durationOf(context, held))
+        // With the app lock on, the shade (outside the app, before any unlock) names nobody (security review 2.5.2, E9).
+        val title = AfterCallText.notificationTitle(context, name, AfterCallText.durationOf(context, held), hideWho = hideWho(context))
         val builder = base(context, held)
             .setContentTitle(title)
-            .setContentText(context.getString(R.string.after_call_question_text))
+            .setContentText(AfterCallText.questionText(context))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(listOfNotNull(AfterCallText.questionText(context), AfterCallText.detailLines(context, held)).joinToString("\n")))
             .addAction(0, context.getString(R.string.after_call_keep), receiverIntent(context, AfterCallDecisionReceiver.ACTION_KEEP, held))
-            .addAction(0, context.getString(R.string.after_call_delete), receiverIntent(context, AfterCallDecisionReceiver.ACTION_DELETE, held))
+            // Delete asks for the unlock first on Android 12+ (C77); the receiver refuses it on a locked phone anyway.
+            .addAction(
+                NotificationCompat.Action.Builder(
+                    0,
+                    context.getString(R.string.after_call_delete),
+                    receiverIntent(context, AfterCallDecisionReceiver.ACTION_DELETE, held),
+                ).setAuthenticationRequired(true).build(),
+            )
             // A swipe is "not now": recorded so startup does not keep putting the question back.
             .setDeleteIntent(receiverIntent(context, AfterCallDecisionReceiver.ACTION_DISMISSED, held))
+        return {
+            // Shown means the phone could display it: permission, notifications and our channel all on, and the post
+            // went through. The delete-if-unanswered rule counts its 24 hours from here (C104).
+            if (notify(context, held.notificationId, builder) && canAsk(context)) {
+                AfterCallDecisions.markShown(context, held.displayName)
+            }
+        }
+    }
+
+    /**
+     * Replaces the question with "Recording deleted" (or, when the Delete goes to the trash, "Moved to trash", #539 U8) and its Undo,
+     * for the length of the Undo window. That Undo cancels the delete before it runs.
+     */
+    fun postDeleted(base: Context, held: AfterCallDecisions.Held, movedToTrash: Boolean = false) {
+        val context = LocalizedContext.of(base)
+        val builder = base(context, held)
+            .setContentTitle(context.getString(if (movedToTrash) R.string.aftercall_moved_to_trash else R.string.after_call_deleted_title))
+            .setContentText(context.getString(if (movedToTrash) R.string.aftercall_moved_to_trash_text else R.string.after_call_deleted_text))
+            .setTimeoutAfter(DELETED_NOTICE_TIMEOUT_MS)
+            .addAction(0, context.getString(R.string.after_call_undo), receiverIntent(context, AfterCallDecisionReceiver.ACTION_UNDO, held))
         notify(context, held.notificationId, builder)
     }
 
-    /** Replaces the question with "Recording deleted" and its Undo, for the length of the Undo window. */
-    fun postDeleted(context: Context, held: AfterCallDecisions.Held) {
+    /**
+     * #539 U8 after the act: the same "Moved to trash" notice, whose Undo now restores exactly [keys] (the entries this Delete
+     * created, trashedAt included), never another trash of the same name.
+     */
+    fun postMovedToTrash(base: Context, held: AfterCallDecisions.Held, keys: List<com.baba.callvault.data.trash.TrashKey>) {
+        val context = LocalizedContext.of(base)
+        val undo = AfterCallDecisionReceiver.undoTrashIntent(context, held.displayName, held.notificationId, keys)
         val builder = base(context, held)
-            .setContentTitle(context.getString(R.string.after_call_deleted_title))
-            .setContentText(context.getString(R.string.after_call_deleted_text))
+            .setContentTitle(context.getString(R.string.aftercall_moved_to_trash))
+            .setContentText(context.getString(R.string.aftercall_moved_to_trash_text))
             .setTimeoutAfter(DELETED_NOTICE_TIMEOUT_MS)
-            .addAction(0, context.getString(R.string.after_call_undo), receiverIntent(context, AfterCallDecisionReceiver.ACTION_UNDO, held))
+            .addAction(0, context.getString(R.string.after_call_undo), undo)
         notify(context, held.notificationId, builder)
     }
 
@@ -113,13 +168,14 @@ internal object AfterCallNotifier {
     private fun groupOf(held: AfterCallDecisions.Held): String = "$GROUP_PREFIX${held.notificationId}"
 
     @SuppressLint("MissingPermission") // Checked just above: hasNotificationPermission.
-    private fun notify(context: Context, notificationId: Int, builder: NotificationCompat.Builder) {
+    private fun notify(context: Context, notificationId: Int, builder: NotificationCompat.Builder): Boolean {
         if (!PermissionChecks.hasNotificationPermission(context)) {
             AppLogger.i(TAG, "No notification permission; the after-call question was not shown")
-            return
+            return false
         }
-        runCatching { NotificationManagerCompat.from(context).notify(notificationId, builder.build()) }
+        return runCatching { NotificationManagerCompat.from(context).notify(notificationId, builder.build()) }
             .onFailure { AppLogger.w(TAG, "Could not post the after-call notification: ${it.message}") }
+            .isSuccess
     }
 
     /**

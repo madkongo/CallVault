@@ -9,6 +9,7 @@
 package com.baba.callvault.server
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,15 +30,30 @@ class DiagnosticDumpsTest {
     @Test
     fun `each known dump maps to a command`() {
         listOf(
-            "logcat_size", "logcat_grow", "logcat_dump", "dumpsys_audio", "appops_mic", "appops_all", "processes",
+            "logcat_size", "logcat_grow", "logcat_dump", "dumpsys_audio", "appops_mic", "processes",
             "processes_times", "logcat_grow_host",
-            "setting_adb_enabled", "setting_dev_options", "call_state", "audio_latency",
+            "setting_adb_enabled", "setting_adb_wifi_enabled", "setting_dev_options", "call_state", "audio_latency",
             "voip_policy", "voip_players", "voip_tracks", "voip_audio_log", "vivo_audio_props",
-            "audio_record_state",
+            "audio_record_state", "voip_owners", "logcat_lifecycle", "logcat_ours", "battery_stats",
+            "setting_rampart_blocked_adb_cmd", "setting_rampart_main_switch", "setting_rampart_auto_enabled",
+            "sensor_privacy", "audio_recording_clients",
         )
             .forEach { key ->
                 assertTrue("$key must be runnable", DiagnosticDumps.commandFor(key, null) != null)
             }
+    }
+
+    @Test
+    fun `battery stats is a fixed dumpsys with no shell, no argument and never the destructive --checkin`() {
+        // `--checkin` is the "real checkin": it hands out the system's SAVED previous-cycle stats and then deletes
+        // that file (BatteryStatsService.dumpUnmonitored). `-c` plus our own package is the same CSV with no side
+        // effect, and the package argument is what drops the multi-megabyte history from the answer.
+        val command = DiagnosticDumps.commandFor("battery_stats", "10234; id")!!.toList()
+        assertEquals(
+            listOf("/system/bin/dumpsys", "batterystats", "-c", com.baba.callvault.BuildConfig.APPLICATION_ID),
+            command,
+        )
+        assertTrue(command.none { it == "--checkin" || it == "--reset" || it == "/system/bin/sh" })
     }
 
     @Test
@@ -102,7 +118,7 @@ class DiagnosticDumpsTest {
         val direct = DiagnosticDumps.commandFor("dumpsys_audio", null)!!
         assertEquals("/system/bin/dumpsys", direct.first())
 
-        val piped = DiagnosticDumps.commandFor("appops_mic", null)!!
+        val piped = DiagnosticDumps.commandFor("logcat_lifecycle", null)!!
         assertEquals("/system/bin/sh", piped.first())
     }
 
@@ -110,7 +126,7 @@ class DiagnosticDumpsTest {
     fun `every command is an absolute path`() {
         // A relative name is resolved against PATH, which is not ours to trust in a privileged
         // process. Flagged by CodeQL on this codebase before.
-        listOf("logcat_size", "logcat_grow", "logcat_dump", "dumpsys_audio", "appops_mic", "appops_all", "processes")
+        listOf("logcat_size", "logcat_grow", "logcat_dump", "dumpsys_audio", "appops_mic", "processes")
             .forEach { key ->
                 val command = DiagnosticDumps.commandFor(key, null)!!
                 assertTrue("$key must exec an absolute path, got ${command.first()}", command.first().startsWith("/"))
@@ -122,7 +138,7 @@ class DiagnosticDumpsTest {
         // These exist because Android 17 lies to the app process about these two settings and the daemon
         // is uid 2000, which the platform exempts. The value of the seam is entirely in it being a
         // *fixed* read: the key names the setting, so nothing crossing the binder can choose one.
-        listOf("setting_adb_enabled" to "adb_enabled", "setting_dev_options" to "development_settings_enabled")
+        listOf("setting_adb_enabled" to "adb_enabled", "setting_adb_wifi_enabled" to "adb_wifi_enabled", "setting_dev_options" to "development_settings_enabled")
             .forEach { (key, name) ->
                 val command = DiagnosticDumps.commandFor(key, null)!!
                 assertTrue("$key must read, never write", command.contains("get") && !command.contains("put"))
@@ -133,6 +149,21 @@ class DiagnosticDumpsTest {
     }
 
     @Test
+    fun `the Auto Blocker reads are read-only secure-namespace gets, fixed, and take no caller input`() {
+        listOf(
+            "setting_rampart_blocked_adb_cmd" to "rampart_blocked_adb_cmd",
+            "setting_rampart_main_switch" to "rampart_main_switch_enabled",
+            "setting_rampart_auto_enabled" to "rampart_auto_enabled_switch_enabled",
+        ).forEach { (key, name) ->
+            val command = DiagnosticDumps.commandFor(key, null)!!
+            assertTrue("$key must read, never write", command.contains("get") && !command.contains("put"))
+            assertTrue("$key reads the secure namespace", command.contains("secure") && !command.contains("global"))
+            assertTrue("$key must name its own setting", command.contains(name))
+            assertTrue("$key must ignore any argument", DiagnosticDumps.commandFor(key, "put secure x 1")!!.contentEquals(command))
+        }
+    }
+
+    @Test
     fun `the call state read is the precise foreground state, fixed, and takes no caller input`() {
         // "Start when they answer" needs DIALING/ALERTING vs ACTIVE, which sits behind a signature
         // permission for the app but is in the telephony registry's dump for the shell. The key names
@@ -140,7 +171,7 @@ class DiagnosticDumpsTest {
         val command = DiagnosticDumps.commandFor("call_state", null)!!
         val line = command.joinToString(" ")
         assertTrue("must read the telephony registry", line.contains("dumpsys telephony.registry"))
-        assertTrue("must select the foreground call state", line.contains("mForegroundCallState"))
+        assertTrue("must select the foreground, background and ringing call states", Regex("m\\(Foreground\\|Background\\|Ringing\\)CallState").containsMatchIn(line))
         assertTrue("must ignore any argument", DiagnosticDumps.commandFor("call_state", "; id")!!.contentEquals(command))
     }
 
@@ -149,11 +180,55 @@ class DiagnosticDumpsTest {
         // vivo, 2026-09-28: the far party of an app call was silent with the sink open. These three answer
         // where the call's audio went. Fixed commands, no caller input; each is cut short on the device so a
         // multi-megabyte dump never crosses the binder.
-        listOf("voip_policy", "voip_players", "voip_tracks", "voip_audio_log", "vivo_audio_props").forEach { key ->
+        listOf("voip_policy", "voip_players", "voip_tracks", "voip_audio_log", "vivo_audio_props", "voip_owners").forEach { key ->
             val cmd = DiagnosticDumps.commandFor(key, "ignored; rm -rf /")!!.joinToString(" ")
             assertTrue("$key must be capped: $cmd", cmd.contains("head -n") || cmd.contains("tail -n"))
             assertTrue("$key must not carry the argument: $cmd", !cmd.contains("rm -rf"))
         }
     }
-}
 
+    @Test
+    fun `the lifecycle slice reads the crash and events buffers, bounded, with no caller input`() {
+        // The crash buffer and Android's event log (am_crash, am_kill, am_proc_died) say why we died even on a phone
+        // whose system log is quiet. Bounded on the device so it stays far below the binder's 1 MB limit.
+        val command = DiagnosticDumps.commandFor("logcat_lifecycle", "ignored; rm -rf /")!!
+        val script = command.joinToString(" ")
+        assertEquals("/system/bin/sh", command.first())
+        assertTrue(script.contains("-b crash"))
+        assertTrue(script.contains("-b events"))
+        assertTrue(script.contains("tail -n"))
+        assertTrue("the argument must never reach the shell", !script.contains("rm -rf"))
+    }
+
+    @Test
+    fun `the cut log runs only with a valid identity, and the identity never reaches a shell`() {
+        // The command is fixed: logcat itself, no shell. The argument is parsed in-process as digits.
+        val command = DiagnosticDumps.commandFor("logcat_ours", "10024")!!
+        assertEquals("/system/bin/logcat", command.first())
+        assertTrue(command.none { it.contains("10024") })
+        assertNull(DiagnosticDumps.run("logcat_ours", "10024; rm -rf /"))
+        assertNull(DiagnosticDumps.run("logcat_ours", null))
+    }
+
+    @Test
+    fun `the lifecycle slice is cut in-process, so its argument is ignored and it is refused nothing`() {
+        // Bounded by characters in the recorder (S1); still a fixed script with no caller input.
+        val script = DiagnosticDumps.commandFor("logcat_lifecycle", null)!!.joinToString(" ")
+        assertTrue(script.contains("-b crash"))
+        assertTrue(DiagnosticDumps.LIFECYCLE_MAX_CHARS <= 250_000)
+    }
+
+    @Test
+    fun `sensor privacy is one fixed read-only dumpsys with no argument (BabApps 409)`() {
+        val cmd = DiagnosticDumps.commandFor("sensor_privacy", "; rm -rf /")!!.joinToString(" ")
+        assertTrue(cmd, cmd.contains("dumpsys sensor_privacy"))
+        assertFalse(cmd, cmd.contains("rm -rf"))
+    }
+
+    @Test
+    fun `the recording clients dump greps the monitor lines and does not cut the dump first (BabApps 410)`() {
+        val cmd = DiagnosticDumps.commandFor("audio_recording_clients", "x")!!.joinToString(" ")
+        assertTrue(cmd, cmd.contains("grep -E 'rec (start|update|stop) riid:'"))
+        assertFalse(cmd, cmd.contains("head -n"))
+    }
+}

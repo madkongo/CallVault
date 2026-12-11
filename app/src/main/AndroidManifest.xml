@@ -12,6 +12,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- BabApps #496: the pairing refresh holds a partial wakelock of at most 60 s while its alarm runs (WorkManager merges the same permission). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Optional: only meaningful when the user has chosen Shizuku mode. Absent Shizuku, this
          permission simply never gets granted and nothing in the app asks for it. -->
@@ -44,6 +46,11 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" tools:ignore="SmsAndCallLogPolicy" />
     <!-- Optional: the number as dialled, before a call redirection app (e.g. Google Voice) swaps in a proxy number. -->
     <uses-permission android:name="android.permission.PROCESS_OUTGOING_CALLS" tools:ignore="SmsAndCallLogPolicy" />
+    <!-- The phone-call permissions above imply that the device has telephony hardware, so a device with none (a Chromebook, a
+         tablet) would be filtered out of installing. Declaring the feature with required="false" says it is used when present and
+         not needed, which keeps those devices installable (lint PermissionImpliesUnsupportedChromeOsHardware). On a phone nothing
+         changes: every phone has telephony. BabApps #444. -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- Recording Foreground Job -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:ignore="ForegroundServicesPolicy" />
@@ -51,6 +58,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Android 11+ Onwards () -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Playing a recording while the app is in the background (GitHub #96, BabApps #536): a mediaPlayback service shows the notice. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <!--
       Package visibility (Android 11+). Without this an app sees almost no other packages, so the VoIP
@@ -67,6 +76,45 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- G02-D3 (#393, F4): the packages that serve the phone's own IMS (Wi-Fi calling). Without this entry Android 11+ hides them, the carrier
+             uid set misses an IMS package that runs under an app uid, and its far player would be read as another app's. Grants no access to their data. -->
+        <intent>
+            <action android:name="android.telephony.ims.ImsService" />
+        </intent>
+        <!-- G03-C: apps that declare a Telecom ConnectionService (WhatsApp, Telegram, Meet) are calling apps even with no launcher
+             entry; the per-app list and the normal-mode judge find them by this, never by brand. Grants no access to their data. -->
+        <intent>
+            <action android:name="android.telecom.ConnectionService" />
+        </intent>
+        <!-- R5 fix buttons check these screens exist with resolveActivity; without the entries Android 11+
+             hides them and every fix falls back to the app settings page. -->
+        <intent>
+            <action android:name="android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+            <data android:scheme="package" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.AUTO_REVOKE_PERMISSIONS" />
+            <data android:scheme="package" />
+        </intent>
+    </queries>
+
+    <!-- G08-C (#365): the phone maker's own background / autostart screens, probed by explicit component in
+         system/phone/MakerBackgroundScreens (a test holds this list and that enum together). Package visibility only; no access to their data. -->
+    <queries>
+        <package android:name="com.miui.securitycenter" />
+        <package android:name="com.huawei.systemmanager" />
+        <package android:name="com.hihonor.systemmanager" />
+        <package android:name="com.coloros.safecenter" />
+        <package android:name="com.oppo.safe" />
+        <package android:name="com.vivo.permissionmanager" />
+        <package android:name="com.iqoo.secure" />
+        <package android:name="com.samsung.android.lool" />
+        <package android:name="com.oneplus.security" />
+        <package android:name="com.asus.mobilemanager" />
+        <package android:name="com.evenwell.powersaving.g3" />
+        <package android:name="com.letv.android.letvsafe" />
+        <package android:name="com.htc.pitroad" />
+        <package android:name="com.itel.autobootmanager" />
     </queries>
 
     <!-- Stock Shizuku and most forks ship this applicationId; without the entry Android 11+ filters
@@ -74,9 +122,19 @@
          is detected, though: a fork's stealth mode reinstalls Shizuku under a random package name and
          Sui installs no app at all, so ShizukuBackend resolves it from the permission it declares. -->
     <queries>
+        <!-- Who answers the developer-settings screen (BabApps #434): the packages whose window in front of the user means "the user is flipping the switch". Found by the intent, not by brand. -->
+        <intent>
+            <action android:name="android.settings.APPLICATION_DEVELOPMENT_SETTINGS" />
+        </intent>
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- Samsung's Auto Blocker (BabApps #418): found by this package, not by brand, so it must be visible on Android 11+. -->
+        <package android:name="com.samsung.android.rampart" />
     </queries>
 
+    <!-- usesCleartextTraffic="true" (below) is for #67: the user's own transcription server over http on a LAN or VPN, a
+         host known only at run time, which Network Security Config cannot name. It opens cleartext to the WHOLE process
+         (WebView and libraries too). Our own requests are narrowed in code (W3-G13 §2.5): system/net/HttpsOnly opens every
+         connection, https only, http only to loopback or to the custom server with the user's OK for that network. -->
     <application
         android:name=".CallVaultApplication"
         android:allowBackup="false"
@@ -176,6 +234,43 @@
             </intent-filter>
         </activity>
 
+        <!-- "Restart now" hand-over (G17-C r4): no UI, its own process, never in recents. It starts MainActivity while the app is
+             still visible and then ends the old process; CallVaultApplication starts nothing in this process. -->
+        <activity
+            android:name=".data.RestartActivity"
+            android:process=":restart"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- API 30 lock-screen step (W3-G13 §2.1, N2-027): the notification's Stop, Pause and Resume open this, which asks the
+             system for the unlock and only then sends the action. No UI, not exported, its own task, never in recents. It stays
+             alive while the unlock screen covers it (no noHistory), and finishes in each callback. -->
+        <activity
+            android:name=".services.recording.UnlockThenActActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!--
+            The playback notice (GitHub #96, BabApps #536). Same process as the recorder on purpose: the player and the merge hook
+            live there. Not exported, no intent filter, never a MediaBrowserService, so nothing about a call lingers in Quick
+            Settings after Stop. stopWithTask=false: swiping CallVault from recents reaches onTaskRemoved, which stops playback.
+        -->
+        <service
+            android:name=".services.playback.PlaybackNoticeService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <receiver
+            android:name=".services.playback.PlaybackActionReceiver"
+            android:exported="false" />
+
         <!-- Foreground service that drives ADB wireless pairing via a notification -->
         <service
             android:name=".integrations.adb.AdbPairingService"
@@ -185,6 +280,13 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="ADB wireless-debugging pairing." />
         </service>
+
+        <!-- Does the Google Drive copy in a process of its own: when Drive's process dies, Android kills the
+             processes holding a connection to it, and that must be this one, not the app. -->
+        <service
+            android:name=".system.storage.DriveCopyService"
+            android:process=":drive"
+            android:exported="false" />
 
         <!-- Support different languages on Android 11 and 12 https://developer.android.com/guide/topics/resources/app-languages#api-implementation:~:text=Support%20Android%2012%20and%20lower -->
         <service
@@ -222,6 +324,14 @@
                 android:value="Call recording: captures audio during phone calls." />
         </service>
 
+        <!-- G02-E (BabApps #432): logs wall-clock changes for the cut-off repair's length reading; never touches a recording. -->
+        <receiver
+            android:name=".system.storage.repair.TimeChangedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".services.call.PhoneStateReceiver"
             android:enabled="true"
@@ -243,6 +353,37 @@
 
         <!-- Re-anchors the daily retention sweep to local time on a time-zone/clock change (travel). -->
         <!-- The readiness notification's "Turn USB debugging on" button. Internal only. -->
+        <!-- G07-A #362: the keep-alive backup alarm (an explicit, non-wakeup AlarmManager broadcast). Not exported. -->
+        <receiver
+            android:name=".services.recording.KeepAliveBackupReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- BabApps #538: the start-up window's end alarm (a killed process still tells). Not exported. -->
+        <receiver
+            android:name=".services.boot.StartupWindowAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- BabApps #496: the pairing refresh's wake-up alarm. Internal only; it hands a wakelock to the worker. -->
+        <receiver
+            android:name=".integrations.adb.PairingAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- BabApps #496: plans the pairing refresh's alarm again after a reboot, a clock or time-zone change and an app update. Private: system broadcasts only. -->
+        <receiver
+            android:name=".integrations.adb.PairingReplanReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".services.recording.UsbDebuggingActionReceiver"
             android:enabled="true"
@@ -262,6 +403,12 @@
         <!-- Keep / Delete / Undo on the after-call question. Internal only. -->
         <receiver
             android:name=".services.recording.aftercall.AfterCallDecisionReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- Join on the "these two parts look like one call" notification. Internal only. -->
+        <receiver
+            android:name=".data.merge.AppCallJoinReceiver"
             android:enabled="true"
             android:exported="false" />
 
@@ -285,6 +432,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- In-app updater: the "tap to finish the update" notice lands here; asks the call gate, then shows the system install dialog. -->
+        <activity
+            android:name=".system.updates.UpdateConfirmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- In-app updater: reports "updated successfully" after this app was replaced. -->
         <receiver
             android:name=".system.updates.UpdatePackageReplacedReceiver"
@@ -296,6 +451,29 @@
         </receiver>
 
         <!-- Boot receiver: re-enables Wireless debugging and reconnects ADB after reboot -->
+        <!-- G12-C: the swipe of a folded not-recorded notice; only its own delete intent reaches it. -->
+        <receiver
+            android:name=".services.recording.NoticeSwipeReceiver"
+            android:exported="false" />
+
+        <!-- N2-019 r4: the swipe of the missed-before-unlock notice; only its own delete intent reaches it. -->
+        <receiver
+            android:name=".services.boot.MissedNoticeSwipeReceiver"
+            android:exported="false" />
+
+        <!-- N2-019 (G04-E): before the first unlock after a restart, one quiet notice that CallVault cannot record yet. Own process
+             (the application class starts nothing of the app there) and no credential-encrypted storage: one device-protected flag only. -->
+        <receiver
+            android:name=".services.boot.LockedBootNotice"
+            android:directBootAware="true"
+            android:process=":lockedboot"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".services.boot.BootReceiver"
             android:enabled="true"
@@ -310,7 +488,10 @@
              daemon's IBinder. exported=true is REQUIRED so the non-app shell-uid daemon
              (RecorderServer) can call("sendBinder", ...) — this mirrors Shizuku's ShizukuProvider,
              which is likewise exported so the privileged server can deliver its binder. The provider
-             is a pure binder-delivery channel; no app data is exposed. -->
+             is a pure binder-delivery channel; no app data is exposed. W3-G13 §2.4 (N2-094): guarded
+             like Shizuku's by INTERACT_ACROSS_USERS_FULL (a platform signature permission, nothing to
+             declare): the shell daemon holds it, root bypasses it, our own uid always passes, and any
+             other app gets a SecurityException before our process is started. -->
         <!-- Shizuku's client-side provider: how the Shizuku API receives its binder in our process.
              Ours (below) is the mirror image of it for our own daemon. -->
         <provider
@@ -325,7 +506,8 @@
             android:name=".server.RecorderBinderProvider"
             android:authorities="${recorderAuthority}"
             android:enabled="true"
-            android:exported="true" />
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
 
         <!-- FileProvider used to share the diagnostic log report via the system share-sheet
@@ -339,6 +521,19 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- G17-C: WorkManager is initialised on demand with CallVaultApplication's configuration (its worker factory skips the
+             database workers while a database is newer than this build), so WorkManager's own startup initializer is removed. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
         </provider>
 
         <!-- Foreground service used by BootReceiver to reconnect ADB off the main thread -->
@@ -398,6 +593,20 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="On-device transcription and summarisation of the user's own call recordings, and copying a speech or summary model file the user picked into or out of the app." />
+        </service>
+
+        <!-- Hears an app's incoming-call notification while it rings, so an app call can be marked
+             incoming (BabApps item 113). Reads only the call structure of the notification, keeps
+             nothing but "this app was ringing" in memory, and is switched on through
+             WRITE_SECURE_SETTINGS (see VoipRingListenerAccess), not by a screen the user must visit. -->
+        <service
+            android:name=".services.recording.VoipRingListenerService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
 
     </application>

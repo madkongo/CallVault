@@ -25,6 +25,8 @@
 #include <csignal>
 #include <cerrno>
 #include <vector>
+#include <mutex>
+#include "segment_flush.h"
 
 #define TAG "CV:AudioHandoff"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -100,10 +102,73 @@ static void *manualResolve(const char *suffix, const char *fullPath, const char 
 }
 
 // Guarded pointer reads (scanning object memory for candidate pointers can't crash).
-static sigjmp_buf g_hf;
-static void hfHandler(int) { siglongjmp(g_hf, 1); }
+//
+// BabApps #432 (N2-055): the jump buffer and the "probing now" flag are per thread, and the handlers are swapped under one
+// lock. A fault on a thread that is NOT probing is not ours: the previous handlers are put back and the handler returns, so
+// the faulting instruction runs again under them (the normal crash, with its normal report), instead of jumping onto this
+// thread's stack.
+static thread_local sigjmp_buf g_hf;
+static thread_local volatile bool g_inProbe = false;
+static std::mutex g_probeLock;
+static struct sigaction g_oldSegv{}, g_oldBus{};
+static void hfHandler(int sig) {
+    if (g_inProbe) siglongjmp(g_hf, 1);
+    sigaction(sig, sig == SIGSEGV ? &g_oldSegv : &g_oldBus, nullptr);
+}
 static bool hfPlaus(void *p) { uintptr_t v = (uintptr_t) p; return (v & 7) == 0 && (v & 0x00FFFFFFFFFFFFFFull) >= 0x10000; }
-static bool hfRead(void *a, void **o) { if (!hfPlaus(a)) return false; if (sigsetjmp(g_hf, 1)) return false; *o = *reinterpret_cast<void **>(a); return true; }
+static bool hfRead(void *a, void **o) {
+    if (!hfPlaus(a)) return false;
+    if (sigsetjmp(g_hf, 1)) { g_inProbe = false; return false; }
+    g_inProbe = true;
+    *o = *reinterpret_cast<void **>(a);
+    g_inProbe = false;
+    return true;
+}
+// Installs the guard handlers for one probe and puts the previous ones back on every exit (RAII), under one lock.
+struct ProbeGuard {
+    std::lock_guard<std::mutex> lock{g_probeLock};
+    ProbeGuard() {
+        struct sigaction sa{}; sa.sa_handler = hfHandler; sigemptyset(&sa.sa_mask);
+        sigaction(SIGSEGV, &sa, &g_oldSegv); sigaction(SIGBUS, &sa, &g_oldBus);
+    }
+    ~ProbeGuard() { sigaction(SIGSEGV, &g_oldSegv, nullptr); sigaction(SIGBUS, &g_oldBus, nullptr); }
+};
+
+// True when [addr] lies inside a mapping of a library whose path ends in [suffix]; with [exec], only an r-x mapping counts.
+static bool inLibMapping(uintptr_t addr, const char *suffix, bool exec) {
+    FILE *f = fopen("/proc/self/maps", "r");
+    if (!f) return false;
+    char line[512];
+    size_t sl = strlen(suffix);
+    bool found = false;
+    while (!found && fgets(line, sizeof(line), f)) {
+        uintptr_t start = 0, end = 0; char perms[5] = {0};
+        if (sscanf(line, "%lx-%lx %4s", (unsigned long *) &start, (unsigned long *) &end, perms) != 3) continue;
+        if (addr < start || addr >= end) continue;
+        char *path = strchr(line, '/');
+        if (!path) break;
+        size_t pl = strlen(path);
+        if (pl && path[pl - 1] == '\n') path[--pl] = 0;
+        if (pl < sl || strcmp(path + pl - sl, suffix) != 0) break;
+        found = !exec || (perms[0] == 'r' && perms[2] == 'x');
+        break;
+    }
+    fclose(f);
+    return found;
+}
+
+// N2-055: a candidate BpBinder is wrapped (which calls into it) only when its vtable pointer lies in libbinder.so (vtables
+// live in its read-only data, so any libbinder mapping) AND the vtable's first slot points into libbinder's code (r-x). A
+// plausible pointer to something else, on a vendor build where AudioRecord is laid out differently, is refused here.
+static bool vtableInLibbinder(void *bp) {
+    void *vptr = nullptr, *slot0 = nullptr;
+    {
+        ProbeGuard g;
+        if (!hfRead(bp, &vptr) || !hfPlaus(vptr) || !hfRead(vptr, &slot0)) return false;
+    }
+    return inLibMapping(reinterpret_cast<uintptr_t>(vptr), "libbinder.so", false) &&
+           inLibMapping(reinterpret_cast<uintptr_t>(slot0), "libbinder.so", true);
+}
 
 // javaObjectForIBinder(JNIEnv*, const sp<IBinder>&) -> jobject (Java BinderProxy), manually resolved.
 typedef jobject (*JavaObjForIBinderFn)(JNIEnv *, const void *);
@@ -113,13 +178,11 @@ static JavaObjForIBinderFn g_javaObjForIBinder = nullptr;
 // (plausible object with a plausible vptr). Used to pick the right long field from the Java AudioRecord.
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeValidateArPtr(JNIEnv *, jclass, jlong ptr) {
-    struct sigaction sa{}, o1{}, o2{}; sa.sa_handler = hfHandler; sigemptyset(&sa.sa_mask);
-    sigaction(SIGSEGV, &sa, &o1); sigaction(SIGBUS, &sa, &o2);
+    ProbeGuard g;
     void *ar = reinterpret_cast<void *>(ptr), *bpAR = nullptr, *bp = nullptr, *vptr = nullptr;
     bool ok = hfRead(reinterpret_cast<uint8_t *>(ar) + 0x190, &bpAR) && hfPlaus(bpAR) &&
               hfRead(reinterpret_cast<uint8_t *>(bpAR) + 0x10, &bp) && hfPlaus(bp) &&
               hfRead(bp, &vptr) && hfPlaus(vptr);
-    sigaction(SIGSEGV, &o1, nullptr); sigaction(SIGBUS, &o2, nullptr);
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -135,13 +198,15 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeExtr
     }
     if (!g_javaObjForIBinder) { LOGI("extractBinder: javaObjectForIBinder unresolved"); return nullptr; }
 
-    struct sigaction sa{}, o1{}, o2{}; sa.sa_handler = hfHandler; sigemptyset(&sa.sa_mask);
-    sigaction(SIGSEGV, &sa, &o1); sigaction(SIGBUS, &sa, &o2);
     void *ar = reinterpret_cast<void *>(ptr), *bpAR = nullptr, *bp = nullptr;
-    bool ok = hfRead(reinterpret_cast<uint8_t *>(ar) + 0x190, &bpAR) && hfPlaus(bpAR) &&
-              hfRead(reinterpret_cast<uint8_t *>(bpAR) + 0x10, &bp) && hfPlaus(bp);
-    sigaction(SIGSEGV, &o1, nullptr); sigaction(SIGBUS, &o2, nullptr);
+    bool ok;
+    {
+        ProbeGuard g;
+        ok = hfRead(reinterpret_cast<uint8_t *>(ar) + 0x190, &bpAR) && hfPlaus(bpAR) &&
+             hfRead(reinterpret_cast<uint8_t *>(bpAR) + 0x10, &bp) && hfPlaus(bp);
+    }
     if (!ok) { LOGI("extractBinder: couldn't read BpBinder at ar+0x190/+0x10"); return nullptr; }
+    if (!vtableInLibbinder(bp)) { LOGI("extractBinder: candidate %p is not a libbinder object; handoff refused", bp); return nullptr; }
 
     const void *spRef = bp;   // sp<IBinder> = { IBinder* }
     jobject jb = g_javaObjForIBinder(env, &spRef);
@@ -220,12 +285,23 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeFind
 #define DRAIN_EXIT_MMAP_FAILED  3   // could not map the control block at all
 #define DRAIN_EXIT_MAX_SECONDS  4   // ran to the safety cap without a stop signal
 #define DRAIN_EXIT_PIPE_BROKEN  5   // the encoder went away; nothing is reading what we write
+#define DRAIN_EXIT_STAGE_FULL   6   // the reader is alive but stopped reading: the stage hit its cap (BabApps #432, N2-031)
+#define DRAIN_EXIT_SEGMENT_END  7   // the app asked to END THIS SEGMENT ONLY (G02-D3 K1): read no more, flush, leave the pipe open for the composite takeover
+#define DRAIN_EXIT_SEGMENT_CLOSED 8 // a SEGMENT_END whose flush left half a frame in the pipe that could not be completed: the pipe was CLOSED here, nothing may be written into it (r5 K-H1)
+
+// The final flush at a stop waits for the reader at most this long (BabApps #432, N2-030/#257): past it, or as soon as the
+// app sets the abandon flag (the stop buffer's second int), the rest of the stage is given up and the pipe is closed here,
+// by its one owner. The app never closes this descriptor while this function may still be writing to it.
+#define FINAL_FLUSH_MAX_MS      3000
+// A SEGMENT_END flush is shorter (G02-D3 design §4.3): the call goes on, so the app must not wait 3 s for a stalled reader. What is still staged at the bound is dropped
+// and counted (statsOut[5]); the K1 gap is measured from the last frame READ (statsOut[6]), so the mark stays exact.
+#define SEGMENT_FLUSH_MAX_MS    1000
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrainToPipe(
         JNIEnv *env, jclass, jint fd, jint size, jint frameCount, jint dataOff, jint frameSize,
         jint guardFrames, jint writeFd, jobject stopFlag, jint maxSeconds, jboolean keepPipeOpen,
-        jobject statsOut) {
+        jobject statsOut, jint stageCapBytes) {
     // statsOut: a direct ByteBuffer of four int64s the caller reads back afterwards —
     // {bytesStreamed, droppedFrames, overrunEvents, elapsedMs}. Everything below is also LOGI'd, but
     // logcat is a 256 KiB ring that rotates within minutes and a user exports a report long after the
@@ -239,6 +315,14 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
     if (base == MAP_FAILED) { LOGI("drainToPipe: mmap FAILED"); if (!keepPipeOpen) close(writeFd); return DRAIN_EXIT_MMAP_FAILED; }
     int exitReason = DRAIN_EXIT_MAX_SECONDS;   // overwritten by whichever break fires below
     auto *stop = static_cast<volatile int32_t *>(env->GetDirectBufferAddress(stopFlag));
+    // stop[1], when the buffer has room for it, is "abandon the final flush" (set by a stop whose encoder is late).
+    volatile int32_t *abandonFlush = (stop != nullptr && env->GetDirectBufferCapacity(stopFlag) >= 8) ? stop + 1 : nullptr;
+    // stop[2], when the buffer has room for it (12 bytes), is "end this segment only": no frames are read after it is seen, the stage is flushed within SEGMENT_FLUSH_MAX_MS
+    // and the write fd is NEVER closed here (G02-D3 §4.3: the pipe belongs to the takeover that follows).
+    volatile int32_t *segmentEnd = (stop != nullptr && env->GetDirectBufferCapacity(stopFlag) >= 12) ? stop + 2 : nullptr;
+    int64_t lastReadBoottimeNs = 0;   // CLOCK_BOOTTIME of the last ring read that took frames: the K1 gap starts here
+    // The stage never holds more than this (N2-031): a reader that is alive but stuck must not grow native memory for hours.
+    const size_t stageCap = stageCapBytes > 0 ? static_cast<size_t>(stageCapBytes) : static_cast<size_t>(1) << 30;
     auto *w = reinterpret_cast<volatile uint32_t *>(base);
     auto *frontPtr = reinterpret_cast<volatile uint32_t *>(w + 46); // mFront
     auto *rearPtr = reinterpret_cast<volatile uint32_t *>(w + 47);  // mRear
@@ -267,13 +351,28 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
     // hours of that is gigabytes of native heap and eventually a process abort, all while the app still
     // believed it was recording. Now it ends the drain and says why.
     bool pipeBroken = false;
+    bool flushAbandoned = false;
+    struct timespec flushStart{};
+    int64_t flushMaxMs = FINAL_FLUSH_MAX_MS;
+    auto flushMs = [&]() -> int64_t {
+        struct timespec now{};
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        return (now.tv_sec - flushStart.tv_sec) * 1000LL + (now.tv_nsec - flushStart.tv_nsec) / 1000000LL;
+    };
     auto pumpPipe = [&](bool finalFlush) {
+        if (finalFlush) clock_gettime(CLOCK_MONOTONIC, &flushStart);
         while (drainOff < stage.size()) {
             ssize_t n = write(writeFd, stage.data() + drainOff, stage.size() - drainOff);
             if (n > 0) { drainOff += static_cast<size_t>(n); }
             else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
                 if (!finalFlush) return;          // pipe full — keep it staged, retry next cycle
-                usleep(2000); continue;           // final flush: wait for the reader to catch up
+                // Final flush: wait for the reader, but bounded, and never past the app's abandon flag.
+                if ((abandonFlush && __atomic_load_n(abandonFlush, __ATOMIC_ACQUIRE) != 0) || flushMs() >= flushMaxMs) {
+                    LOGI("drainToPipe: final flush abandoned after %lldms with %zu bytes unwritten", (long long) flushMs(), stage.size() - drainOff);
+                    flushAbandoned = true;
+                    return;
+                }
+                usleep(2000); continue;
             } else {
                 LOGI("drainToPipe: pipe write failed (errno=%d) — the reader is gone", errno);
                 pipeBroken = true;
@@ -325,6 +424,8 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
     for (long i = 0; i < maxCycles; i++) {
         if (pipeBroken) { exitReason = DRAIN_EXIT_PIPE_BROKEN; break; }
         if (stop && __atomic_load_n(stop, __ATOMIC_ACQUIRE) != 0) { LOGI("drainToPipe: stop requested at t=%lldms", (long long) elapsedMs()); exitReason = DRAIN_EXIT_STOPPED; break; }
+        // A real stop wins over a segment end (checked first); a segment end reads nothing more and leaves the ring where it is.
+        if (segmentEnd && __atomic_load_n(segmentEnd, __ATOMIC_ACQUIRE) != 0) { LOGI("drainToPipe: segment end requested at t=%lldms", (long long) elapsedMs()); exitReason = DRAIN_EXIT_SEGMENT_END; flushMaxMs = SEGMENT_FLUSH_MAX_MS; break; }
         uint32_t rear = __atomic_load_n(rearPtr, __ATOMIC_ACQUIRE);  // acquire: data reads see server's release
 
         // Definitive: AudioFlinger has torn the track down (input preempted at maxOpenCount, route
@@ -361,11 +462,18 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
                 stage.insert(stage.end(), r2, r2 + static_cast<size_t>(rem) * fsz);
             }
             totalBytes += static_cast<long>(avail) * fsz;
+            struct timespec bt{}; clock_gettime(CLOCK_BOOTTIME, &bt);
+            lastReadBoottimeNs = static_cast<int64_t>(bt.tv_sec) * 1000000000LL + bt.tv_nsec;
         }
         lastFront = safeRear;
         __atomic_store_n(frontPtr, safeRear, __ATOMIC_RELEASE); // advance mFront NOW (before any pipe I/O)
         pumpPipe(false);                          // best-effort non-blocking drain
-        if (drainOff > (1u << 20)) { stage.erase(stage.begin(), stage.begin() + drainOff); drainOff = 0; }
+        if (stage.size() - drainOff > stageCap) {
+            LOGI("drainToPipe: STAGE FULL (%zu bytes waiting, the reader stopped reading) — recording ends here", stage.size() - drainOff);
+            exitReason = DRAIN_EXIT_STAGE_FULL;
+            break;
+        }
+        if (drainOff > (1u << 20)) trimWrittenFrames(stage, drainOff, static_cast<size_t>(fsz)); // whole frames only: drainOff may be mid-frame (r6 H1b)
         if ((i + 1) % cyclesPerSec == 0) {
             LOGI("drainToPipe t=%2ds rear=%u (+%u) bytes=%ld staged=%zu", tick, rear, rear - prevRear, totalBytes, stage.size() - drainOff);
             prevRear = rear; tick++;
@@ -373,13 +481,23 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
         usleep(CYCLE_US);
     }
     pumpPipe(true);                           // flush remaining stage (blocking-ish) before EOF
+    // A SEGMENT_END keeps the pipe open for the composite takeover, so the stream it carries must end on a whole frame (r5, Kotlin review H1): an abandoned flush may have left half a frame in
+    // it. The frame is finished with its real bytes (bounded); if that cannot be done the pipe is closed and the exit says so, so nothing is ever written after half a frame.
+    bool fdClosedHere = false;
+    if (exitReason == DRAIN_EXIT_SEGMENT_END && !completeFrame(writeFd, stage.data(), stage.size(), drainOff, static_cast<size_t>(fsz), SEGMENT_FLUSH_MAX_MS)) {
+        LOGI("drainToPipe: segment end left half a frame in the pipe and could not complete it — the pipe is closed here (%zu bytes unwritten)", stage.size() - drainOff);
+        close(writeFd);
+        fdClosedHere = true;
+        exitReason = DRAIN_EXIT_SEGMENT_CLOSED;
+    }
     // Close only when this really is the end. A resumable exit leaves the pipe open so the next drain
     // writes into the same stream and the encoder never notices the seam.
     const bool resumable = (exitReason != DRAIN_EXIT_STOPPED);
-    if (!(keepPipeOpen && resumable)) close(writeFd);   // EOF -> reader finalises the container
+    // A SEGMENT_END never closes the fd, whatever keepPipeOpen says: the recording goes on in the same pipe (the composite takeover writes into it).
+    if (!fdClosedHere && exitReason != DRAIN_EXIT_SEGMENT_END && !(keepPipeOpen && resumable)) close(writeFd);   // EOF -> reader finalises the container
     munmap(base, size);
-    LOGI("drainToPipe: done, %ld PCM bytes streamed (exit=%d, dropped=%lld frames in %d overruns, %lldms)",
-         totalBytes, exitReason, (long long) droppedFrames, overrunEvents, (long long) elapsedMs());
+    LOGI("drainToPipe: done, %ld PCM bytes streamed (exit=%d, dropped=%lld frames in %d overruns, %lldms, flushAbandoned=%d)",
+         totalBytes, exitReason, (long long) droppedFrames, overrunEvents, (long long) elapsedMs(), flushAbandoned ? 1 : 0);
     if (statsOut != nullptr) {
         auto *s = static_cast<int64_t *>(env->GetDirectBufferAddress(statsOut));
         if (s != nullptr && env->GetDirectBufferCapacity(statsOut) >= 32) {
@@ -387,6 +505,14 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
             s[1] = droppedFrames;
             s[2] = (int64_t) overrunEvents;
             s[3] = elapsedMs();
+            // BabApps #432 round 2 (B1-3): the tail dropped by an abandoned final flush reaches Kotlin, not only logcat.
+            if (env->GetDirectBufferCapacity(statsOut) >= 48) {
+                s[4] = flushAbandoned ? 1 : 0;
+                // Unwritten bytes whether the flush was abandoned or ended on a broken pipe (round 3, L3).
+                s[5] = (int64_t) (stage.size() - drainOff);
+            }
+            // G02-D3: the BOOTTIME of the last frame read (0 when none was), for the K1 gap.
+            if (env->GetDirectBufferCapacity(statsOut) >= 56) s[6] = lastReadBoottimeNs;
         }
     }
     return exitReason;

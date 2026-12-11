@@ -10,7 +10,9 @@ package com.baba.callvault.ui.viewmodels
 
 import android.net.Uri
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
+import com.baba.callvault.testing.IsolatedDbRule
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,6 +28,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class HomeContactSearchTest {
 
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val recordings = listOf(
         item("1.m4a", contactName = "Dana Cohen"),
         item("2.m4a", contactName = "דנה לוי"),
@@ -37,42 +42,98 @@ class HomeContactSearchTest {
     fun `an empty query leaves the list alone`() {
         val state = HomeViewModel.HomeUiState(recordings = recordings, contactQuery = "")
 
-        assertEquals(recordings, state.filteredRecordings)
+        assertEquals(recordings, listingOf(state).rows)
     }
 
     @Test
     fun `typing narrows the list to contacts whose name contains it, in any case`() {
         val state = HomeViewModel.HomeUiState(recordings = recordings, contactQuery = "dan")
 
-        assertEquals(listOf("1.m4a", "4.m4a"), state.filteredRecordings.map { it.displayName })
+        assertEquals(listOf("1.m4a", "4.m4a"), listingOf(state).rows.map { it.displayName })
     }
 
     @Test
     fun `hebrew is matched as typed`() {
         val state = HomeViewModel.HomeUiState(recordings = recordings, contactQuery = "דנה")
 
-        assertEquals(listOf("2.m4a"), state.filteredRecordings.map { it.displayName })
+        assertEquals(listOf("2.m4a"), listingOf(state).rows.map { it.displayName })
     }
 
     @Test
     fun `a recording with no contact is found by its number`() {
         val state = HomeViewModel.HomeUiState(recordings = recordings, contactQuery = "50123")
 
-        assertEquals(listOf("3.m4a"), state.filteredRecordings.map { it.displayName })
+        assertEquals(listOf("3.m4a"), listingOf(state).rows.map { it.displayName })
+    }
+
+    @Test
+    fun `a recording with a contact name is still found by its number`() {
+        val named = listOf(item("5.m4a", contactName = "SecondTester", number = "0540000201"), item("6.m4a", contactName = "Other", number = "0541111111"))
+
+        val state = HomeViewModel.HomeUiState(recordings = named, contactQuery = "0540000201")
+
+        assertEquals(listOf("5.m4a"), listingOf(state).rows.map { it.displayName })
+    }
+
+    @Test
+    fun `a typed number with spaces or dashes finds the stored number`() {
+        val named = listOf(item("5.m4a", contactName = "SecondTester", number = "0540000201"))
+
+        val state = HomeViewModel.HomeUiState(recordings = named, contactQuery = "054-000 0201")
+
+        assertEquals(listOf("5.m4a"), listingOf(state).rows.map { it.displayName })
+    }
+
+    @Test
+    fun `a number typed in Persian or Arabic-Indic digits finds the stored ASCII number`() {
+        val named = listOf(item("5.m4a", contactName = "SecondTester", number = "0540000201"), item("6.m4a", contactName = "Other", number = "0541111111"))
+
+        val persian = HomeViewModel.HomeUiState(recordings = named, contactQuery = "\u06F0\u06F5\u06F4\u06F0\u06F0\u06F0\u06F0")
+        val arabicIndic = HomeViewModel.HomeUiState(recordings = named, contactQuery = "\u0660\u0665\u0664 \u0660\u0660\u0660")
+
+        assertEquals(listOf("5.m4a"), listingOf(persian).rows.map { it.displayName })
+        assertEquals(listOf("5.m4a"), listingOf(arabicIndic).rows.map { it.displayName })
+    }
+
+    @Test
+    fun `a stored number in Persian digits is found by ASCII digits typed`() {
+        val named = listOf(item("5.m4a", contactName = "SecondTester", number = "\u06F0\u06F5\u06F4\u06F0\u06F0\u06F0\u06F0\u06F2\u06F0\u06F1"))
+
+        val state = HomeViewModel.HomeUiState(recordings = named, contactQuery = "0540000")
+
+        assertEquals(listOf("5.m4a"), listingOf(state).rows.map { it.displayName })
+    }
+
+    @Test
+    fun `a Persian number typed finds the same Persian number stored`() {
+        val named = listOf(item("5.m4a", contactName = "SecondTester", number = "\u06F0\u06F5\u06F4\u06F0\u06F0\u06F0\u06F0\u06F2\u06F0\u06F1"))
+
+        val state = HomeViewModel.HomeUiState(recordings = named, contactQuery = "\u06F0\u06F5\u06F4\u06F0\u06F0")
+
+        assertEquals(listOf("5.m4a"), listingOf(state).rows.map { it.displayName })
+    }
+
+    @Test
+    fun `punctuation alone does not match every number`() {
+        val named = listOf(item("5.m4a", contactName = "SecondTester", number = "0540000201"))
+
+        val state = HomeViewModel.HomeUiState(recordings = named, contactQuery = "()")
+
+        assertEquals(emptyList<String>(), listingOf(state).rows.map { it.displayName })
     }
 
     @Test
     fun `spaces around the query do not count`() {
         val state = HomeViewModel.HomeUiState(recordings = recordings, contactQuery = "  Daniel ")
 
-        assertEquals(listOf("4.m4a"), state.filteredRecordings.map { it.displayName })
+        assertEquals(listOf("4.m4a"), listingOf(state).rows.map { it.displayName })
     }
 
     @Test
     fun `the completions are the contacts with recordings that match, A to Z`() {
         val state = HomeViewModel.HomeUiState(recordings = recordings, contactQuery = "d")
 
-        assertEquals(listOf("Dana Cohen", "Daniel"), state.contactSuggestions)
+        assertEquals(listOf("Dana Cohen", "Daniel"), listingOf(state).suggestions)
     }
 
     @Test
@@ -81,8 +142,8 @@ class HomeContactSearchTest {
         // Typing finds it either way; a completion menu of file names is not what "contact" means.
         val mixed = recordings + item("5.m4a", contactName = null, number = null)
 
-        assertEquals(emptyList<String>(), HomeViewModel.HomeUiState(recordings = mixed, contactQuery = "5").contactSuggestions)
-        assertEquals(emptyList<String>(), HomeViewModel.HomeUiState(recordings = mixed, contactQuery = "972").contactSuggestions)
+        assertEquals(emptyList<String>(), listingOf(HomeViewModel.HomeUiState(recordings = mixed, contactQuery = "5")).suggestions)
+        assertEquals(emptyList<String>(), listingOf(HomeViewModel.HomeUiState(recordings = mixed, contactQuery = "972")).suggestions)
     }
 
     @Test
@@ -92,13 +153,13 @@ class HomeContactSearchTest {
         // nothing. The row is titled with it, the filter matched 44 rows on it — and no menu offered it.
         val namedInNumberSlot = listOf(item("6.m4a", contactName = null, number = "פרוזה"))
 
-        assertEquals(listOf("פרוזה"), HomeViewModel.HomeUiState(recordings = namedInNumberSlot, contactQuery = "פ").contactSuggestions)
+        assertEquals(listOf("פרוזה"), listingOf(HomeViewModel.HomeUiState(recordings = namedInNumberSlot, contactQuery = "פ")).suggestions)
     }
 
     @Test
     fun `nothing is offered for an empty query or one already completed`() {
-        assertEquals(emptyList<String>(), HomeViewModel.HomeUiState(recordings = recordings, contactQuery = "").contactSuggestions)
-        assertEquals(emptyList<String>(), HomeViewModel.HomeUiState(recordings = recordings, contactQuery = "Daniel").contactSuggestions)
+        assertEquals(emptyList<String>(), listingOf(HomeViewModel.HomeUiState(recordings = recordings, contactQuery = "")).suggestions)
+        assertEquals(emptyList<String>(), listingOf(HomeViewModel.HomeUiState(recordings = recordings, contactQuery = "Daniel")).suggestions)
     }
 
     @Test
@@ -106,7 +167,7 @@ class HomeContactSearchTest {
         val many = (1..20).map { item("$it.m4a", contactName = "Contact $it") }
         val state = HomeViewModel.HomeUiState(recordings = many, contactQuery = "contact")
 
-        assertEquals(HomeViewModel.HomeUiState.MAX_CONTACT_SUGGESTIONS, state.contactSuggestions.size)
+        assertEquals(HomeListing.MAX_CONTACT_SUGGESTIONS, listingOf(state).suggestions.size)
     }
 
     @Test
@@ -118,7 +179,7 @@ class HomeContactSearchTest {
             favourites = setOf("4.m4a"),
         )
 
-        assertEquals(listOf("4.m4a"), state.filteredRecordings.map { it.displayName })
+        assertEquals(listOf("4.m4a"), listingOf(state).rows.map { it.displayName })
     }
 
     private fun item(name: String, contactName: String?, number: String? = null) = RecordingItem(

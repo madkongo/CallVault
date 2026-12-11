@@ -14,6 +14,7 @@
     <string name="notif_pairing_success_text">Débogage sans fil associé. Appuyez pour terminer la configuration de CallVault.</string>
     <string name="notif_pairing_success_title">Associé ✓</string>
     <string name="notif_pairing_waiting_wd_text">Activez le débogage sans fil pour démarrer l\'association.</string>
+    <string name="notif_pairing_waiting_wd_text_path">Ouvrez Débogage sans fil → Associer l\'appareil avec un code d\'association</string>
     <string name="notif_pairing_waiting_wd_title">En attente du débogage sans fil…</string>
     <string name="notif_pairing_working_text">Configuration de CallVault. Cela prend quelques secondes.</string>
     <string name="notif_pairing_working_title">Association en cours…</string>
@@ -42,8 +43,13 @@
     <string name="notif_readiness_no_debugging_text">Le débogage USB et le débogage sans fil sont tous deux désactivés. Réactivez-en un dans les Options pour les développeurs.</string>
     <string name="notif_readiness_needs_wifi_text">Le débogage USB est désactivé et il n\'y a pas de Wi-Fi. Connectez-vous au Wi-Fi ou activez le débogage USB.</string>
     <string name="notif_readiness_stuck_text">L\'enregistreur n\'arrive pas à démarrer. Ouvrez CallVault pour en voir la raison.</string>
+    <string name="notif_readiness_mic_off_text">L’accès au microphone est désactivé dans les réglages rapides ; le microphone est donc coupé pour les applications et CallVault ne peut pas enregistrer votre voix.</string>
+    <string name="home_status_mic_off_title">L’accès au microphone est désactivé</string>
+    <string name="home_status_mic_off_suggestion">L’accès au microphone est désactivé dans les réglages rapides ; le microphone est donc coupé pour les applications et CallVault ne peut pas enregistrer votre voix. Réactivez-le.</string>
     <string name="notif_readiness_needs_wifi_restart_text">L\'enregistreur s\'est arrêté et a besoin du Wi-Fi pour redémarrer. Activez « Continuer à enregistrer sans Wi-Fi » lorsque vous êtes en Wi-Fi pour l\'éviter.</string>
     <string name="notif_readiness_wd_off_by_user_text">Vous avez désactivé le débogage sans fil, et CallVault n\'a aucun autre moyen de redémarrer l\'enregistreur. Réactivez-le, ou activez le débogage USB.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">Le débogage sans fil a été désactivé et CallVault n\'a pas pu savoir par qui, il n\'y a donc pas touché. Si ce n\'était pas vous, réactivez-le ; si c\'était vous, répondez à la notification.</string>
     <string name="notif_readiness_offline_paused_text">L\'enregistrement hors Wi-Fi est en pause : il nécessite le débogage USB. Les appels en Wi-Fi sont toujours enregistrés.</string>
     <string name="notif_action_turn_wd_on">Activer le débogage sans fil</string>
     <string name="notif_action_turn_usb_on">Activer le débogage USB</string>
@@ -56,7 +62,28 @@
     <string name="transcript_notice_ready_many_text">Appuyez pour les lire.</string>
     <string name="transcript_notice_failed_title">La transcription n\'a pas abouti</string>
     <string name="transcript_notice_failed_text">%1$s. Appuyez pour réessayer.</string>
+    <string name="transcript_notice_failed_nospeech_text">%1$s. Transcription impossible : la langue choisie est peut-être incorrecte, ou l\'audio est vide.</string>
     <string name="transcript_notice_failed_many_title">Transcriptions non abouties : %1$d</string>
     <string name="transcript_notice_failed_many_text">Appuyez pour les voir.</string>
     <string name="transcript_notice_failed_kept_text">%1$s. La transcription précédente a été conservée.</string>
+    <string name="home_status_needs_wifi_title">Le Wi-Fi est nécessaire pour enregistrer</string>
+    <string name="home_status_needs_wifi_suggestion">L’enregistreur est arrêté et ne peut pas démarrer sans Wi-Fi, donc les appels ne sont pas enregistrés. Connectez-vous au Wi-Fi ou activez « Continuer à enregistrer sans Wi-Fi » dans les réglages.</string>
+    <string name="notif_stopped_by_user_title">Vous avez arrêté CallVault</string>
+    <string name="notif_stopped_by_user_text">Les appels n’ont pas été enregistrés pendant l’arrêt. CallVault est de nouveau ouvert et enregistre les nouveaux appels.</string>
+    <string name="home_stopped_by_user_text">Vous avez arrêté CallVault : les appels n’ont pas été enregistrés pendant l’arrêt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">Autoriser l’utilisation illimitée de la batterie</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">Dans cette configuration, Android ne laisse CallVault commencer à enregistrer un appel en arrière-plan que s’il a l’utilisation illimitée de la batterie. Touchez, puis choisissez « Autoriser ». Sur certains téléphones, le réglage s’appelle « Sans restriction » ou « Ne pas optimiser ».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">Cet appel n’a pas été enregistré, car Android a empêché CallVault de lancer l’enregistreur en arrière-plan. Touchez pour ouvrir le réglage, puis choisissez « Autoriser CallVault à utiliser la batterie sans restriction ».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">Appel non enregistré</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">Autoriser l’utilisation illimitée de la batterie</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">Sans utilisation illimitée de la batterie, Android peut empêcher CallVault de lancer l’enregistreur quand un appel arrive. Touchez, puis choisissez « Autoriser ». Sur certains téléphones, le réglage s’appelle « Sans restriction » ou « Ne pas optimiser ».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">Réglage de batterie nécessaire</string>
+    <string name="notif_readiness_wifi_allow_text">Le Wi-Fi est connecté mais l’enregistreur est arrêté. Appuyez sur Autoriser si Android vous interroge sur le débogage sans fil sur ce réseau.</string>
 </resources>

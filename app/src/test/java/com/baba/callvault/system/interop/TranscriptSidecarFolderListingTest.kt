@@ -8,30 +8,26 @@
 
 package com.baba.callvault.system.interop
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.content.Context
-import android.net.Uri
 import androidx.core.net.toUri
-import androidx.documentfile.provider.DocumentFile
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
-import io.mockk.verify
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.io.ByteArrayOutputStream
 
 /**
  * The sidecar backfill lists the recording folder once, however many recordings it writes for
@@ -42,59 +38,52 @@ import java.io.ByteArrayOutputStream
 @Config(sdk = [35])
 class TranscriptSidecarFolderListingTest {
 
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val folderUri: Uri = "content://tree/folder".toUri()
+    private val folderUri: android.net.Uri = "content://tree/folder".toUri()
     private val names = (1..5).map { "call_$it.ogg" }
+
+    private val files = FakeSidecarFiles()
+    private val original = TranscriptSidecar.files
 
     @Before
     fun setUp() = runBlocking {
+        TranscriptSidecar.files = files
         names.forEach {
-            RecordingCatalog.recordLocal(context, it, "content://local/$it".toUri(), 10L, 1L)
+            RecordingCatalog.recordLocal(context, it, "content://local/$it".toUri(), 10L, 1L, origin = RecordingOrigin.RECORDED)
             RecordingExtrasRepository.saveNote(context, it, "note for $it")
         }
         AppPreferences(context).setRecordingFolderUri(folderUri)
         AppPreferences(context).setWriteTranscriptSidecarEnabled(true)
-        mockkStatic(DocumentFile::class)
     }
 
     @After
     fun tearDown() = runBlocking {
-        unmockkStatic(DocumentFile::class)
         AppPreferences(context).setWriteTranscriptSidecarEnabled(false)
-        names.forEach { RecordingCatalog.removeName(context, it) }
+        names.forEach { RecordingCatalog.removeName(context, it, CascadeReason.USER_DELETE) }
+        TranscriptSidecar.files = original
     }
 
     @Test
-    fun `backfill lists the folder once and never calls findFile`() = runBlocking {
-        val existing = mockk<DocumentFile>(relaxed = true)
-        every { existing.name } returns "call_1.md"
-        val folder = mockk<DocumentFile>(relaxed = true)
-        every { folder.listFiles() } returns arrayOf(existing)
-        every { folder.findFile(any()) } throws AssertionError("findFile lists the whole folder")
-        every { folder.createFile(any(), any()) } answers {
-            val name = secondArg<String>()
-            val doc = mockk<DocumentFile>(relaxed = true)
-            val uri = "content://tree/folder/$name".toUri()
-            every { doc.uri } returns uri
-            shadowOf(context.contentResolver).registerOutputStream(uri, ByteArrayOutputStream())
-            doc
-        }
-        every { DocumentFile.fromTreeUri(any(), any()) } returns folder
+    fun `backfill lists the folder once and replaces an existing file in place`() = runBlocking {
+        files.put(folderUri, "call_1.md", "stale")
+        files.listings = 0
+        files.creates = 0
 
-        TranscriptSidecar.backfillAll(context)
+        assertTrue(TranscriptSidecar.backfillAll(context))
 
-        verify(exactly = 1) { folder.listFiles() }
-        verify(exactly = 0) { folder.findFile(any()) }
-        // The stale call_1.md was replaced; the others were created: one write per recording.
-        verify(exactly = 1) { existing.delete() }
-        verify(exactly = names.size) { folder.createFile(any(), any()) }
+        assertEquals(1, files.listings)
+        // The stale call_1.md was overwritten in place; the others were created: one file per recording, no duplicates.
+        assertEquals(names.size - 1, files.creates)
+        assertTrue(files.textOf(folderUri, "call_1.md")!!.contains("note for call_1.ogg"))
     }
 
     @Test
     fun `the index finds, replaces and forgets files by name`() {
-        val a = mockk<DocumentFile>()
-        every { a.name } returns "a.md"
-        val index = TranscriptSidecar.FolderIndex(mockk(), listOf(a))
+        val a = "content://tree/folder/a.md".toUri()
+        val index = TranscriptSidecar.FolderIndex(folderUri, mapOf("a.md" to a))
         assertTrue(index.contains("a.md"))
         assertEquals(a, index.remove("a.md"))
         assertEquals(null, index.remove("a.md"))

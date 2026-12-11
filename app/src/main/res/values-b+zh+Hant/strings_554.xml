@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">手機重新啟動後，只有當手機連上 Android 允許無線偵錯的 Wi-Fi 網路時，這項功能才會再次生效。Android 第一次詢問 「要在這個網路上允許無線偵錯嗎？」 時，請勾選 「一律允許在這個網路上使用」。開啟 「信任你加入的每個 Wi-Fi」，就能由 CallVault 替你完成。</string>
+    <string name="settings_wd_auto_approve_off_note">已加入的網路會保留在 Android 的清單中。只有在「開發人員選項」中使用 「撤銷 USB 偵錯授權」 才能移除，這也會取消 CallVault 的配對。</string>
+    <string name="readiness_restart_title">重新啟動後錄音已關閉</string>
+    <string name="readiness_restart_text">重新啟動後，無 Wi-Fi 錄音需要重新設定。請連上你以前用過的 Wi-Fi 網路。不需要網際網路。</string>
+    <string name="readiness_until_wifi_title">連上 Wi-Fi 前錄音已關閉</string>
+    <string name="readiness_until_wifi_text">錄音程式已停止，只能透過 Wi-Fi 重新啟動。請連上你以前用過的 Wi-Fi 網路。不需要網際網路。</string>
+    <string name="readiness_wifi_card_body">通話沒有被錄音。1. 連上你以前用過的 Wi-Fi 網路。其他手機的無線基地台也可以；這支手機自己的無線基地台不行。2. 如果 Android 詢問 「要在這個網路上允許無線偵錯嗎？」，請勾選 「一律允許在這個網路上使用」 並輕觸「允許」。錄音會在一分鐘內自動恢復。</string>
+    <string name="readiness_action_wifi_settings">Wi-Fi 設定</string>
+    <string name="recording_error_start_failed_no_wifi">這通通話沒有被錄音。錄音程式已停止，只能透過 Wi-Fi 重新啟動。</string>
+    <string name="recording_error_start_failed_allow_wifi">這通通話沒有被錄音。Android 尚未允許在這個 Wi-Fi 上使用無線偵錯。請輕觸 CallVault 通知中的「允許這個 Wi-Fi」。</string>
+    <string name="outage_app_calls_missed">錯過的應用程式通話：%1$d 通，最近一通在 %2$s。</string>
+    <string name="outage_app_call_missed_text">%1$s 的一通應用程式通話沒有被錄音，因為錄音程式已停止。%2$s</string>
+    <string name="readiness_allow_wifi_title">允許這個 Wi-Fi 以開始錄音</string>
+    <string name="readiness_allow_wifi_text">Android 尚未允許在這個 Wi-Fi 上使用無線偵錯，因此錄音程式無法啟動。請輕觸「允許這個 Wi-Fi」，然後勾選 「一律允許在這個網路上使用」 並輕觸「允許」。</string>
+    <string name="readiness_action_allow_wifi">允許這個 Wi-Fi</string>
+    <string name="readiness_action_open_wireless_debugging">開啟無線偵錯</string>
+    <string name="readiness_allow_wifi_card_body">通話沒有被錄音。1. 輕觸「允許這個 Wi-Fi」。2. Android 會詢問 「要在這個網路上允許無線偵錯嗎？」：請勾選 「一律允許在這個網路上使用」 並輕觸「允許」。如果 Android 沒有詢問，請輕觸「開啟無線偵錯」並將其開啟；同樣的問題會出現。這不是會顯示電腦 RSA 金鑰的 「要允許 USB 偵錯嗎？」 問題：只有對你自己的電腦才要允許該問題。</string>
+    <string name="onboarding_offline_trust_sentence">重新啟動後，它會在 CallVault 執行期間這支手機加入過的任何 Wi-Fi 上重新啟動。</string>
+    <string name="outage_calls_may_have_been_missed">錄音程式停止期間可能錯過了一些通話。</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">এই ফোনের কপিটি যে ফোল্ডারে আছে CallVault সেটি পড়তে পারছে না, তাই কপিটি মোছা হয়নি। রেকর্ডিং ও তার নোট রাখা হয়েছে। ফোল্ডারটি আবার বাছুন, CallVault মোছা শেষ করবে।</string>
+    <string name="delete_choose_folder">ফোল্ডার বাছুন</string>
+</resources>

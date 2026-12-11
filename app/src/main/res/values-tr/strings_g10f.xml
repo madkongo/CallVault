@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G10-F (rf/g10f) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_title">Konuşma modeli silinsin mi (%1$d MB)?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_body">Yeniden indirilene kadar otomatik transkripsiyonlar durur.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_confirm">Sil</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_connection">Bağlantı bekleniyor</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_server">Sunucu hatası, yeniden deneniyor</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_lost">Bağlantı kesildi, yeniden deneniyor</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_pending">İndirme bekleniyor</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">Yeni transkripsiyon iptal edilir.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_failed_drive_only">Yalnızca Drive\'da, bu yüzden henüz bu telefonda yazıya dökülemez.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_model_drive">Transkripsiyon çalışamıyor: konuşma modeli bu telefonda yok. Bu sırada yalnızca Drive\'a taşınan aramalar otomatik olarak yazıya dökülmez.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_cloud_drive">Transkripsiyon çalışamıyor: bulut hizmeti kurulmadı. Bu sırada yalnızca Drive\'a taşınan aramalar otomatik olarak yazıya dökülmez.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_wifi_drive">Transkripsiyon henüz çalışamıyor: konuşma modelinin indirmesi Wi-Fi bekliyor. Bu sırada yalnızca Drive\'a taşınan aramalar otomatik olarak yazıya dökülmez.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_retry_drive">Transkripsiyon henüz çalışamıyor: konuşma modelinin indirmesi sürekli başarısız oluyor ve yeniden deneniyor. Bu sırada yalnızca Drive\'a taşınan aramalar otomatik olarak yazıya dökülmez.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">%1$s yeniden yazıya dökülemedi ve önceki transkripsiyon geri yüklenemedi. Transkripsiyonlar bölümünden yeniden yazıya dökebilirsiniz.</string>
+</resources>

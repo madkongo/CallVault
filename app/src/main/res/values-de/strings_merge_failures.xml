@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">Wählen Sie mindestens zwei verschiedene Anrufe zum Zusammenfügen.</string>
+    <string name="merge_failed_missing">Einer dieser Anrufe ist nicht mehr auf dem Telefon oder in Drive.</string>
+    <string name="merge_failed_drive">Ein Anruf konnte nicht von Drive heruntergeladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
+    <string name="merge_failed_no_folder">Es ist kein Aufnahmeordner festgelegt. Wählen Sie einen in den Einstellungen.</string>
+    <string name="merge_failed_save">Der zusammengefügte Anruf konnte nicht in Ihrem Ordner gespeichert werden, daher wurde nichts geändert.</string>
+    <string name="merge_failed_format">Diese Anrufe wurden in verschiedenen Formaten aufgenommen und können nicht zusammengefügt werden.</string>
+    <string name="merge_failed_channels">Bei einem Anruf war jede Seite auf einem eigenen Kanal, beim anderen nicht, daher können sie nicht zusammengefügt werden.</string>
+    <string name="merge_failed_join">Die Anrufe konnten nicht zusammengefügt werden, daher wurde nichts geändert.</string>
+    <string name="merge_failed_unmerge">Die Aufnahme konnte nicht getrennt werden, daher wurde nichts geändert.</string>
+    <string name="merge_failed_unmerge_partial">Die Aufnahme konnte nicht getrennt werden. Der zusammengefügte Anruf bleibt erhalten, aber ein teilweise wiederhergestellter Anruf kann in Ihrem Ordner übrig sein.</string>
+</resources>

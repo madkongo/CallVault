@@ -25,12 +25,22 @@ object GrantOutput {
      * The "Uid mode:" line is deliberately excluded. It is the line a uid-level grant leaves behind,
      * usually still reading `ignore`, and it appears *first* — so anything that scans for the op name
      * and takes the first match reads the wrong answer, confidently.
+     *
+     * Once an op has been used the line carries more after the mode (`allow; time=+1h ago; duration=+3s`,
+     * `allow (running)`, `allow; rejectTime=…`), so the mode is the token up to the first `;`, space or
+     * end of line. The op name must be followed by `: ` (so `RECORD_AUDIO_X` is another op). Two package
+     * lines that disagree make no claim.
      */
-    fun appOpAllowed(output: String, opName: String): Boolean =
-        output.lineSequence()
+    fun appOpAllowed(output: String, opName: String): Boolean {
+        val prefix = "$opName: "
+        val modes = output.lineSequence()
             .map { it.trim() }
             .filterNot { it.startsWith("Uid mode:") }
-            .any { it == "$opName: allow" }
+            .filter { it.startsWith(prefix) }
+            .map { line -> line.substring(prefix.length).takeWhile { it != ';' && it != ' ' } }
+            .toList()
+        return modes.isNotEmpty() && modes.all { it == "allow" }
+    }
 
     /**
      * Whether `cmd role get-role-holders <role>` lists exactly [packageName].

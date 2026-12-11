@@ -36,7 +36,6 @@ class OnboardingGateTest {
         phoneStateGranted = true,
         callLogGranted = true,
         batteryExempted = batteryExempted,
-        storageSelected = false,
         adbConnected = adbConnected,
         wizardCompleted = true
     )

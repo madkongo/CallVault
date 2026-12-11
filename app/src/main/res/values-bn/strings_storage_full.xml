@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Full phone during calls: review R2. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_title">ফোনের স্টোরেজ প্রায় ভরে গেছে</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_text">মাত্র %1$d MB বাকি। জায়গা শেষ হলে কল রেকর্ডিং থেমে যেতে পারে। কিছু জায়গা খালি করুন।</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_title">ফোনের স্টোরেজ ভরে গেছে</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_not_recorded_text">ফোনে আর জায়গা নেই, তাই নতুন কল রাখা যাচ্ছে না। কিছু জায়গা খালি করুন।</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_empty_text">ফোনের স্টোরেজ ভরা থাকায় রেকর্ডিংটি খালি। কিছু জায়গা খালি করুন, কল আবার রেকর্ড হবে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_cut_short_text">ফোনের স্টোরেজ প্রায় ভরে গেছে। এই কল কাটা মনে হলে কিছু জায়গা খালি করুন।</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="waiting_calls_storage_full_text">ফোনের স্টোরেজ ভরা, তাই এই কলগুলো আপাতত CallVault-এর ভেতরে রাখা আছে। কিছু জায়গা খালি করুন, সেগুলো আপনার ফোল্ডারে সংরক্ষিত হবে। CallVault আনইনস্টল করলে এগুলো হারিয়ে যাবে।</string>
+</resources>

@@ -8,6 +8,9 @@
 
 package com.baba.callvault.data.transcripts.export
 
+import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
 import android.content.Context
 import com.baba.callvault.utils.AppLogger
 import java.io.File
@@ -31,6 +34,10 @@ object TranscriptExportFile {
 
     /** Matches `res/xml/file_paths.xml`; anything outside it cannot be shared. */
     private const val DIRECTORY = "exports"
+
+    /** Where a failure is written. A seam so a test can read the line. */
+    @androidx.annotation.VisibleForTesting
+    internal var log: (SafeLine) -> Unit = { AppLogger.w(TAG, it.render()) }
 
     /**
      * Writes [content] as [fileName] and returns it, or null if it could not be written.
@@ -58,7 +65,9 @@ object TranscriptExportFile {
             File(dir, safe).apply { writeText(content) }
         }
     }.getOrElse {
-        AppLogger.w(TAG, "Could not write the export: ${it.message}")
+        // The class and the size only (G12-B, design W3-G12 §3.7, N2-109): an ENOSPC or FileNotFound message holds the
+        // path, and the file's name is the call's title, a contact.
+        log(SafeLine.of(LibraryLines.EXPORT_WRITE_FAILED, Arg.cls(it), Arg.count(files.size), Arg.count(files.sumOf { (_, c) -> c.length })))
         null
     }
 }

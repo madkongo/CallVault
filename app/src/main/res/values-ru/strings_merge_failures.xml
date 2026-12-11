@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">Выберите не меньше двух разных звонков для объединения.</string>
+    <string name="merge_failed_missing">Одного из этих звонков больше нет ни на телефоне, ни на Drive.</string>
+    <string name="merge_failed_drive">Не удалось скачать звонок с Drive. Проверьте соединение и попробуйте ещё раз.</string>
+    <string name="merge_failed_no_folder">Папка записей не выбрана. Выберите её в настройках.</string>
+    <string name="merge_failed_save">Объединённый звонок не удалось сохранить в вашу папку, поэтому ничего не изменено.</string>
+    <string name="merge_failed_format">Эти звонки записаны в разных форматах, поэтому их нельзя объединить.</string>
+    <string name="merge_failed_channels">В одном звонке каждая сторона была на своём канале, в другом нет, поэтому их нельзя объединить.</string>
+    <string name="merge_failed_join">Звонки не удалось объединить, поэтому ничего не изменено.</string>
+    <string name="merge_failed_unmerge">Запись не удалось разделить, поэтому ничего не изменено.</string>
+    <string name="merge_failed_unmerge_partial">Запись не удалось разделить. Объединённый звонок сохранён, но в вашей папке мог остаться частично восстановленный звонок.</string>
+</resources>

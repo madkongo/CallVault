@@ -55,6 +55,7 @@ object WhisperNative {
      *   Present, the non-speech is trimmed and what remains is concatenated — it does **not**
      *   re-segment, and must never be turned into something that does.
      * @param beamSize beam width, or 1 for greedy. See [DecodeSettings.beamSize].
+     * @return whisper's return code: 0 when the pass was decoded (an abort also returns non-zero; see [WhisperResult]).
      * @param maxTextCtx cap on rolling text conditioning, 0 to disable, or -1 to leave whisper's own
      *   default alone. See [DecodeSettings.maxTextCtx].
      */
@@ -67,7 +68,7 @@ object WhisperNative {
         vadModelPath: String?,
         beamSize: Int,
         maxTextCtx: Int
-    )
+    ): Int
 
     /**
      * How many stretches of speech the VAD kept in the run that just finished; 0 when it was off.
@@ -96,10 +97,16 @@ object WhisperNative {
      * [transcribe] is one blocking call that neither coroutine cancellation nor WorkManager can
      * interrupt, so without this Stop stopped nothing: the phone stayed at ~600% CPU until the run
      * finished by itself. whisper checks before each computation step, so this lands in well under a
-     * second. The flag is cleared at the start of every [transcribe], so a stale abort cannot kill
-     * the following run.
+     * second. [transcribe] never clears the flag (N2-118): only [resetAbort] does, called once by the
+     * run that takes the engine, so a stop between two passes is never lost.
      */
     external fun requestAbort()
+
+    /** Clears the abort flag. Only the engine's handover calls this (see EngineRuns), never a pass. */
+    external fun resetAbort()
+
+    /** Whether the abort flag is set now; read after a non-zero [transcribe] to tell an abort from a failure. */
+    external fun abortWasSet(): Boolean
 
     /**
      * How far through the current recording whisper is, 0-100.
@@ -123,8 +130,8 @@ object WhisperNative {
     external fun segmentText(ptr: Long, index: Int): String
 
     /**
-     * The i-th segment's words, one per line as `<start in ms>\t<word>`, on the VAD's compressed
-     * timeline. Parsed by [SpeakerSeamSplit.parseWords]; see the native side for why words are assembled
+     * The i-th segment's words, one per line as `<start in ms>\t<word>`, in original audio
+     * time (whisper maps it back over the VAD's stretches, C151). Parsed by [SpeakerSeamSplit.parseWords]; see the native side for why words are assembled
      * there rather than here.
      */
     external fun segmentWords(ptr: Long, index: Int): String

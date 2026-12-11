@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">Depois que o telefone reinicia, isso só volta a funcionar quando o telefone está em uma rede Wi-Fi em que o Android permite a depuração por Wi-Fi. Na primeira vez que o Android perguntar \"Permitir a depuração por Wi-Fi nesta rede?\", marque \"Sempre permitir nesta rede\". Ative \"Confiar em cada Wi-Fi em que você entrar\" para o CallVault fazer isso por você.</string>
+    <string name="settings_wd_auto_approve_off_note">As redes já adicionadas continuam na lista do Android. Somente \"Revogar autorizações de depuração USB\" em \"Opções do desenvolvedor\" as remove, e também desfaz o pareamento do CallVault.</string>
+    <string name="readiness_restart_title">A gravação está desativada desde a reinicialização</string>
+    <string name="readiness_restart_text">A gravação sem Wi-Fi precisa ser configurada de novo depois de uma reinicialização. Conecte-se a uma rede Wi-Fi que você já usou. Não precisa de internet.</string>
+    <string name="readiness_until_wifi_title">A gravação está desativada até haver Wi-Fi</string>
+    <string name="readiness_until_wifi_text">O gravador parou e só pode voltar a iniciar com Wi-Fi. Conecte-se a uma rede Wi-Fi que você já usou. Não precisa de internet.</string>
+    <string name="readiness_wifi_card_body">As chamadas não estão sendo gravadas. 1. Conecte-se a uma rede Wi-Fi que você já usou. O ponto de acesso de outro telefone também serve; o deste telefone, não. 2. Se o Android perguntar \"Permitir a depuração por Wi-Fi nesta rede?\", marque \"Sempre permitir nesta rede\" e toque em \"Permitir\". A gravação volta sozinha em até um minuto.</string>
+    <string name="readiness_action_wifi_settings">Configurações de Wi-Fi</string>
+    <string name="recording_error_start_failed_no_wifi">Esta chamada não está sendo gravada. O gravador está parado e só pode voltar a iniciar com Wi-Fi.</string>
+    <string name="recording_error_start_failed_allow_wifi">Esta chamada não está sendo gravada. O Android não permitiu a depuração por Wi-Fi neste Wi-Fi. Toque em \"Permitir este Wi-Fi\" na notificação do CallVault.</string>
+    <string name="outage_app_calls_missed">Chamadas de apps perdidas: %1$d, a última às %2$s.</string>
+    <string name="outage_app_call_missed_text">Uma chamada de app às %1$s não foi gravada porque o gravador está parado. %2$s</string>
+    <string name="readiness_allow_wifi_title">Permita este Wi-Fi para iniciar a gravação</string>
+    <string name="readiness_allow_wifi_text">O Android não permitiu a depuração por Wi-Fi neste Wi-Fi, então o gravador não consegue iniciar. Toque em \"Permitir este Wi-Fi\", marque \"Sempre permitir nesta rede\" e toque em \"Permitir\".</string>
+    <string name="readiness_action_allow_wifi">Permitir este Wi-Fi</string>
+    <string name="readiness_action_open_wireless_debugging">Abrir Depuração por Wi-Fi</string>
+    <string name="readiness_allow_wifi_card_body">As chamadas não estão sendo gravadas. 1. Toque em \"Permitir este Wi-Fi\". 2. O Android pergunta \"Permitir a depuração por Wi-Fi nesta rede?\": marque \"Sempre permitir nesta rede\" e toque em \"Permitir\". Se o Android não perguntar, toque em \"Abrir Depuração por Wi-Fi\" e ative; a mesma pergunta aparece. Esta não é a pergunta \"Permitir a depuração USB?\", que mostra a chave RSA de um computador: permita essa somente para o seu próprio computador.</string>
+    <string name="onboarding_offline_trust_sentence">Depois de uma reinicialização, ele volta a iniciar em qualquer Wi-Fi em que este telefone entrou enquanto o CallVault estava em execução.</string>
+    <string name="outage_calls_may_have_been_missed">Chamadas podem ter sido perdidas enquanto o gravador estava parado.</string>
+</resources>

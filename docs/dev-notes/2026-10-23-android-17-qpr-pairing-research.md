@@ -179,3 +179,13 @@ Callers to touch (from `grep isWirelessDebuggingEnabled`): `AdbPairingService.kt
 - 🧪 A test build with unconditional discovery, run by the reporter on `DP11.261002.005`.
 - Or `adb shell settings get global adb_wifi_enabled` (1) next to our app's own reading (0 or exception)
   on a QPR3 Beta 2 phone. We have no Pixel on the beta.
+
+## 2026-11-23 addendum: stuck adbd with USB debugging on (GH #89, rf/a17transport) — 🧪 VERIFYING
+
+Honor BVL-N49 (Android 17) sat with adbd stopped ~48 h while USB debugging and Wireless debugging both read on; the old policy returned NOTHING ("init restarts adbd") forever. `AdbdRevivalPolicy` now cycles Wireless debugging when adbd stays stopped (two looks, at least 30 s, streak kept alive by the keep-alive tick; a gap over 150 s starts a new streak), never during a call or behind a connected recorder, at most 3 cycles an hour, spaced 10 min (doubling to 2 h after a cycle that did not help, cleared only after adbd stays running 5 min).
+
+Trade-off, stated plainly: if adbd is stuck when a call starts, that call is NOT recorded. Recovery happens between calls, on a tick, because a cycle drops the recorder. All thresholds (30 s, 150 s, 4 s wait give-up, 10 min, 5 min, 3/hour) were chosen, not measured. Needs a real stuck-adbd phone to settle: marked 🧪 VERIFYING, not done until the owner confirms.
+
+### 2026-11-23 follow-up (audit #4, rf/transport2) — 🧪 VERIFYING
+
+Recovery no longer waits for the minute tick. A screen-on, a Wi-Fi join, a USB state change (`android.hardware.usb.action.USB_STATE`) or a recorder death asks for an early look at adbd (at most one admitted every 15 s, only where the ADB transport is in use, recording is on and no recorder answers). A first stopped look is confirmed once, 11 s later, and "stuck" now means two looks at least 5 s apart and a stop of at least 10 s (was 30 s). Each look is in the debug log; stopped looks and the revival decision are in the always-on timeline. The cycle itself is unchanged and still vetoed during a call, behind a connected recorder, and by the back-off (3 an hour, 10 min spacing). Still true: a call that starts while adbd is stuck and no event has fired yet is not recorded. 10 s, 11 s and 15 s are 📐 chosen, not measured; settle them with a real stuck-adbd phone's timeline. Not done by the owner yet.

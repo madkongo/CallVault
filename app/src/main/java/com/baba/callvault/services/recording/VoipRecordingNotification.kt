@@ -15,6 +15,7 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.baba.callvault.R
+import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.AppLogger
 
@@ -37,7 +38,7 @@ object VoipRecordingNotification {
     private const val TAG = "CV:VoipRecNotification"
 
     /** Distinct from the recording service (1), error (2) and record-prompt (3) notifications. */
-    private const val NOTIFICATION_ID = 5
+    internal const val LEGACY_NOTIFICATION_ID = 5
 
     @SuppressLint("MissingPermission")
     fun show(
@@ -47,6 +48,44 @@ object VoipRecordingNotification {
         paused: Boolean = false,
         heldForCall: Boolean = false,
     ) {
+        // Its channel is created by the phone-call service; a phone that only records app calls may not have it yet.
+        RecordingNotificationHelper.ensureChannels(context)
+        val notification = build(context, appLabel, marks, paused, heldForCall)
+        // Before the permission check: an app call recorded with notifications denied is still being recorded,
+        // and Home's card must say so (UI-1).
+        SharedStatusNotice.setLive(
+            SharedStatusNotice.Owner.VOIP,
+            if (paused || heldForCall) SharedStatusNotice.Live.PAUSED else SharedStatusNotice.Live.RECORDING,
+        )
+        if (!PermissionChecks.hasNotificationPermission(context)) return
+        // Posted under the keep-alive's id and claimed, exactly like a carrier call (issue #31): one
+        // notification during the call, with Pause, Mark and Stop, instead of this one beside "Ready"
+        // reworded as "Recording VoIP call" (BabApps item 123). The keep-alive stays a foreground service
+        // holding that id; it is never stopped or hidden. dismiss() gives the id back and "Ready" returns.
+        runCatching {
+            // Claimed first, so the keep-alive never reads the id as free and puts "Ready" over it.
+            SharedStatusNotice.claim(SharedStatusNotice.Owner.VOIP, notification)
+            // Through the keep-alive's startForeground (review C23, Q49): on Android 17 Pixels notify() on this
+            // foreground id does not replace what is shown, so Pause, Mark and Stop never appeared (#73).
+            val posted = SharedStatusNotice.foregroundPoster?.invoke(notification) == true
+            if (!posted) {
+                AppLogger.w(TAG, "App-call notice: the keep-alive could not post it as its foreground notice; posting with notify()")
+                NotificationManagerCompat.from(context).notify(SharedStatusNotice.ID, notification)
+            }
+            // Left over from a build that still posted under id 5.
+            NotificationManagerCompat.from(context).cancel(LEGACY_NOTIFICATION_ID)
+        }.onFailure { AppLogger.w(TAG, "Could not post the VoIP recording notification: ${it.message}") }
+    }
+
+    /** The notification itself, with its text from the app's language ([LocalizedContext]). */
+    internal fun build(
+        base: Context,
+        appLabel: String?,
+        marks: Int,
+        paused: Boolean,
+        heldForCall: Boolean,
+    ): android.app.Notification {
+        val context = LocalizedContext.of(base)
         val title =
             if (appLabel.isNullOrBlank()) context.getString(R.string.voip_recording_title)
             else context.getString(R.string.voip_recording_title_named, appLabel)
@@ -74,12 +113,11 @@ object VoipRecordingNotification {
         // No pause button while held for a phone call: the capture is already released, and a button
         // offering to pause something that is not running is worse than no button.
         if (!heldForCall) builder.addAction(
-            R.drawable.ic_mic,
-            context.getString(if (paused) R.string.general_resume else R.string.general_pause),
-            serviceIntent(
-                context,
-                if (paused) DaemonKeepAliveService.ACTION_VOIP_RESUME
-                else DaemonKeepAliveService.ACTION_VOIP_PAUSE
+            LockScreenActions.notificationAction(
+                context, R.drawable.ic_mic,
+                context.getString(if (paused) R.string.general_resume else R.string.general_pause),
+                if (paused) DaemonKeepAliveService.ACTION_VOIP_RESUME else DaemonKeepAliveService.ACTION_VOIP_PAUSE,
+                DaemonKeepAliveService::class.java,
             )
         )
         // The count is on the button, not in a toast: this action is pressed with the shade open,
@@ -93,18 +131,20 @@ object VoipRecordingNotification {
         // Last, like the carrier notification, and for the same reason: it is the one button here
         // that cannot be undone.
         builder.addAction(
-            R.drawable.ic_stop,
-            context.getString(R.string.general_stop),
-            serviceIntent(context, DaemonKeepAliveService.ACTION_VOIP_STOP)
+            LockScreenActions.notificationAction(
+                context, R.drawable.ic_stop, context.getString(R.string.general_stop),
+                DaemonKeepAliveService.ACTION_VOIP_STOP, DaemonKeepAliveService::class.java,
+            )
         )
 
-        if (!PermissionChecks.hasNotificationPermission(context)) return
-        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build()) }
-            .onFailure { AppLogger.w(TAG, "Could not post the VoIP recording notification: ${it.message}") }
+        return builder.build()
     }
 
     fun dismiss(context: Context) {
-        runCatching { NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID) }
+        runCatching { NotificationManagerCompat.from(context).cancel(LEGACY_NOTIFICATION_ID) }
+        SharedStatusNotice.setLive(SharedStatusNotice.Owner.VOIP, SharedStatusNotice.Live.NONE)
+        // Hands the shared id back: the keep-alive puts "Ready to record calls" in its place.
+        SharedStatusNotice.release(SharedStatusNotice.Owner.VOIP)
     }
 
     /**

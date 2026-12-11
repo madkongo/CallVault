@@ -1,5 +1,18 @@
 # README impact log
 
+## 2026-11-17 — Turkish (BabApps item 127, GitHub #84, branch `fix/item-127-feature-add-turkish-language-support`)
+
+🧪 VERIFYING. New app language and pinnable transcription language: Turkish.
+
+**What this changes for the README:**
+- Line 33 says "Transcripts — 13 languages". It was already behind the code before this (the transcription list has
+  19 entries; Turkish makes 20). Do not hard-code a number: reword to "Transcripts — in many languages, written on
+  the phone" or recount from `TranscriptionLanguageChoice.SUPPORTED` at release time.
+- The README names no app-language list, so nothing else becomes wrong.
+
+**Not claimable yet:** that Turkish transcription or summaries are good. The wiring is unit-tested; no Turkish call
+has been transcribed, and the Turkish screens await a native reader.
+
 ## 2026-11-08 — Stereo recording, Channels: Mono / Stereo (#74, branch `feat/stereo-output-74`)
 
 Stereo on ✅ VERIFIED 2026-11-08 on the OP9 by the maintainer; switching back to Mono 🧪. Mono by default:
@@ -729,3 +742,26 @@ README.md was not edited.
   dialog when the call log is already allowed. Any README list of permissions must add it, with its use: the number
   you dialled, for calls routed through Google Voice or another call redirection app.
 - New claim available: outgoing calls placed through Google Voice are named after the dialled number, not the proxy.
+
+## 2026-11-16 — #82: {day}, {day-}, {time}, {time-} file-name tags (BabApps item 114)
+- The README says nothing about file-name templates (grepped), so no claim is affected. If it ever lists the Custom tags, it must add these four and the rule: `{date}`, or a `{day}` then a `{time}` with one joiner, day first.
+- Not a README claim yet: 🧪, not tried on a phone with a real call.
+
+## 2026-11-17 — App-call in/out arrow (BabApps item 113)
+- The README does not mention call direction (grepped incoming/outgoing/direction), so no claim is affected. If it ever says app calls show no direction, or lists the badges, say: an outgoing arrow appears on an app call only when the app's notification proved it (WhatsApp measured); an incoming arrow is not seen on any app yet.
+- Not a README claim yet: 🧪, one call per case on the OP9.
+- Update same day: incoming too, for WhatsApp and Telegram, through a notification listener the app approves itself (`cmd notification allow_listener` via the recorder host). A README privacy or permissions list must then say: CallVault holds notification access, reads only the call structure of notifications (no title, text, name or number), and keeps nothing.
+
+## 2026-11-28 — What goes to Drive (G16-C, BabApps #446) 🧪 VERIFYING
+- A file another app drops into the recording folder is no longer uploaded until "Also back up other audio in this folder" is on; in Drive-only mode it leaves the phone only after a confirmation. Files 2.5.1 already catalogued keep 2.5.1's behaviour (they read as CallVault's own), so a foreign file that 2.5.1 catalogued and that is already in Drive can now be MOVED off the phone in Drive-only mode once the copier proves Drive holds an identical copy (round 2, L7). Release notes and the README backup section must say both.
+- A Drive copy the user deletes in Drive is not uploaded again once two checks a day apart find it gone; a notice says so and "Upload again" sits under Save and sync.
+- "Back up to Drive only on unmetered Wi-Fi" (default off).
+- Drive-only: a device copy already in Drive is removed only after two equal sightings a day apart and a whole-file proof.
+
+- G10-F2 (rf/g10-f2, #216) 🧪 VERIFYING: a Transcribe tap on a call that is only in Drive asks first ("This call is only in Drive. Transcribing downloads it (X MB) for this run and removes the download afterwards.", plus "It is then sent to <service>." with a cloud engine), downloads it to a temporary copy, transcribes the copy and removes it. After-call and nightly runs never download. The tap waits for the Drive network rule (unmetered with "Back up to Drive only on unmetered Wi-Fi", else any connection). README transcription section: say a Drive-only call can be transcribed on request.
+
+## 2026-12-08 — Ask keep or delete: chosen timeout, list on open, backup at call end (BabApps #468 / #548, GitHub #94) 🧪 VERIFYING
+- Claim that changes: the README's Ask mode text, if it says a call waiting for an answer is not copied to Drive or is deleted after 24 hours. Now: a waiting call is backed up to Drive at call end unless "Back up waiting calls right away" is off (default on); "If I don't answer" is Keep it / Delete it / Keep asking, after 1 h, 6 h, 24 h, 3 days or 7 days (default Keep it, 24 hours, as before).
+- A timeout Delete removes the Drive copy too, but only when it is still exactly the file this phone uploaded during the wait (same document, size and modified time, same for its .json). Anything else keeps the Drive copy. A Delete the user taps removes both copies, as a library delete does.
+- "Also ask when I open CallVault" (default off) lists the waiting calls once per session.
+- Not yet true for a reader: nothing here is confirmed on a phone (owner steps T1-T5 in the design note).

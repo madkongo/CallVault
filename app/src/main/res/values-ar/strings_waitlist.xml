@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">مكالمات تنتظر قرارك</string>
+    <plurals name="waitlist_count">
+        <item quantity="zero">عرض %1$d من %2$d مكالمة</item>
+        <item quantity="one">عرض %1$d من %2$d مكالمة</item>
+        <item quantity="two">عرض %1$d من %2$d مكالمة</item>
+        <item quantity="few">عرض %1$d من %2$d مكالمة</item>
+        <item quantity="many">عرض %1$d من %2$d مكالمة</item>
+        <item quantity="other">عرض %1$d من %2$d مكالمة</item>
+    </plurals>
+    <string name="waitlist_explain_keep">إذا لم تجب، تُحفظ كل مكالمة بعد %1$s من انتهائها. يمكنك تغيير ذلك من الإعدادات.</string>
+    <string name="waitlist_explain_delete">إذا لم تجب، تُحذف كل مكالمة بعد %1$s من أول سؤال، إلا إذا كانت عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب. يمكنك تغيير ذلك من الإعدادات.</string>
+    <string name="waitlist_explain_waits">المكالمات التي لا تجيب عنها تنتظر هنا حتى تقرر. يمكنك تغيير ذلك من الإعدادات.</string>
+    <string name="waitlist_explain_frozen">النسخ الاحتياطي والتنظيف متوقفان مؤقتًا لأن قائمة جهات الاتصال المتجاوزة لم تُقرأ. لا يُحفظ أو يُحذف شيء حتى تقرر.</string>
+    <string name="waitlist_search_hint">ابحث عن اسم أو رقم</string>
+    <string name="waitlist_filter_no_contact">ليست جهة اتصال</string>
+    <string name="waitlist_sort_newest">الأحدث أولًا</string>
+    <string name="waitlist_sort_oldest">الأقدم أولًا</string>
+    <string name="waitlist_sort_longest">الأطول أولًا</string>
+    <string name="waitlist_sort_shortest">الأقصر أولًا</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="zero">القرار خلال %1$d دقيقة</item>
+        <item quantity="one">القرار خلال %1$d دقيقة</item>
+        <item quantity="two">القرار خلال %1$d دقيقة</item>
+        <item quantity="few">القرار خلال %1$d دقيقة</item>
+        <item quantity="many">القرار خلال %1$d دقيقة</item>
+        <item quantity="other">القرار خلال %1$d دقيقة</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="zero">القرار خلال %1$d ساعة</item>
+        <item quantity="one">القرار خلال %1$d ساعة</item>
+        <item quantity="two">القرار خلال %1$d ساعة</item>
+        <item quantity="few">القرار خلال %1$d ساعة</item>
+        <item quantity="many">القرار خلال %1$d ساعة</item>
+        <item quantity="other">القرار خلال %1$d ساعة</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="zero">القرار خلال %1$d يوم</item>
+        <item quantity="one">القرار خلال %1$d يوم</item>
+        <item quantity="two">القرار خلال %1$d يوم</item>
+        <item quantity="few">القرار خلال %1$d يوم</item>
+        <item quantity="many">القرار خلال %1$d يوم</item>
+        <item quantity="other">القرار خلال %1$d يوم</item>
+    </plurals>
+    <string name="waitlist_left_soon">القرار قريبًا</string>
+    <string name="waitlist_left_waits">تنتظر قرارك</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="zero">الاحتفاظ بـ %1$d</item>
+        <item quantity="one">الاحتفاظ بـ %1$d</item>
+        <item quantity="two">الاحتفاظ بـ %1$d</item>
+        <item quantity="few">الاحتفاظ بـ %1$d</item>
+        <item quantity="many">الاحتفاظ بـ %1$d</item>
+        <item quantity="other">الاحتفاظ بـ %1$d</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="zero">حذف %1$d</item>
+        <item quantity="one">حذف %1$d</item>
+        <item quantity="two">حذف %1$d</item>
+        <item quantity="few">حذف %1$d</item>
+        <item quantity="many">حذف %1$d</item>
+        <item quantity="other">حذف %1$d</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="zero">الاحتفاظ بالمعروضة (%1$d)</item>
+        <item quantity="one">الاحتفاظ بالمعروضة (%1$d)</item>
+        <item quantity="two">الاحتفاظ بالمعروضة (%1$d)</item>
+        <item quantity="few">الاحتفاظ بالمعروضة (%1$d)</item>
+        <item quantity="many">الاحتفاظ بالمعروضة (%1$d)</item>
+        <item quantity="other">الاحتفاظ بالمعروضة (%1$d)</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="zero">حذف المعروضة (%1$d)</item>
+        <item quantity="one">حذف المعروضة (%1$d)</item>
+        <item quantity="two">حذف المعروضة (%1$d)</item>
+        <item quantity="few">حذف المعروضة (%1$d)</item>
+        <item quantity="many">حذف المعروضة (%1$d)</item>
+        <item quantity="other">حذف المعروضة (%1$d)</item>
+    </plurals>
+    <string name="waitlist_kept_starred">عليها نجمة</string>
+    <string name="waitlist_kept_marked">عليها علامة</string>
+    <string name="waitlist_kept_tagged">عليها وسم</string>
+    <string name="waitlist_kept_noted">عليها ملاحظة</string>
+    <string name="waitlist_kept_transcribed">مكتوبة نصيًا</string>
+    <string name="waitlist_kept_unreadable">تعذّر التحقق من النجمة أو الوسوم</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="zero">تُستثنى %1$d مكالمة عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب وتُحفظ.</item>
+        <item quantity="one">تُستثنى %1$d مكالمة عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب وتُحفظ.</item>
+        <item quantity="two">تُستثنى %1$d مكالمة عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب وتُحفظ.</item>
+        <item quantity="few">تُستثنى %1$d مكالمة عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب وتُحفظ.</item>
+        <item quantity="many">تُستثنى %1$d مكالمة عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب وتُحفظ.</item>
+        <item quantity="other">تُستثنى %1$d مكالمة عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب وتُحفظ.</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="zero">يشمل ذلك %1$d مكالمة عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب. ستُحذف هي أيضًا.</item>
+        <item quantity="one">يشمل ذلك %1$d مكالمة عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب. ستُحذف هي أيضًا.</item>
+        <item quantity="two">يشمل ذلك %1$d مكالمة عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب. ستُحذف هي أيضًا.</item>
+        <item quantity="few">يشمل ذلك %1$d مكالمة عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب. ستُحذف هي أيضًا.</item>
+        <item quantity="many">يشمل ذلك %1$d مكالمة عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب. ستُحذف هي أيضًا.</item>
+        <item quantity="other">يشمل ذلك %1$d مكالمة عليها نجمة أو علامة أو وسم أو ملاحظة أو نص مكتوب. ستُحذف هي أيضًا.</item>
+    </plurals>
+    <string name="waitlist_no_match">لا توجد مكالمة منتظرة مطابقة.</string>
+    <string name="waitlist_later_next_open">في المرة القادمة التي أفتح فيها CallVault</string>
+    <string name="waitlist_later_one_hour">بعد ساعة</string>
+    <string name="waitlist_later_tomorrow">غدًا</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g10-f2), needs a native-speaker check -->
+    <string name="transcript_failed_drive_download">无法从 Drive 下载通话</string>
+    <string name="drive_only_transcribe_title">要从 Drive 转写吗？</string>
+    <string name="drive_only_transcribe_message">这通通话只存在于 Drive。转写时会为本次运行下载它（%1$s），完成后删除下载的文件。</string>
+    <string name="drive_only_transcribe_message_unknown_size">这通通话只存在于 Drive。转写时会为本次运行下载它，完成后删除下载的文件。</string>
+    <string name="drive_only_transcribe_cloud">之后会发送到 %1$s。</string>
+</resources>

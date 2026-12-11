@@ -1,0 +1,13 @@
+package com.baba.callvault.x
+
+class D1Worker {
+    fun start(model: Model): Result {
+        if (model.missing) return retryLater("model ${model.id} not installed", LibraryLines.RETRY_REASON_MODEL_MISSING, Cause.MODEL_MISSING)
+        return retryLater("a summary is running", LibraryLines.RETRY_REASON_SUMMARY, Cause.SUMMARY)
+    }
+
+    private fun retryLater(reason: String, word: LibraryLines, cause: Cause?): Result {
+        SetupLog.i(Tag.X, SafeLine.of(LibraryLines.RETRY_QUEUED, LibraryWords.word(word)))
+        return Result.success()
+    }
+}

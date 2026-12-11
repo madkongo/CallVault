@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">同时备份此文件夹中的其他音频</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">此处有 %d 个文件不是 CallVault 录制的。开启即可一并备份到 Drive。</item>
+        <item quantity="other">此处有 %d 个文件不是 CallVault 录制的。开启即可一并备份到 Drive。</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">此处有 %d 个文件不是 CallVault 录制的。开启即可上传到 Drive 并从这部手机中移除。</item>
+        <item quantity="other">此处有 %d 个文件不是 CallVault 录制的。开启即可上传到 Drive 并从这部手机中移除。</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">这些文件将上传到 Drive，然后从这部手机中删除。要继续吗？</string>
+    <string name="settings_other_audio_confirm_ok">上传并移除</string>
+    <string name="settings_other_audio_needs_confirm">请确认以从这部手机中移除</string>
+    <string name="drive_marked_deleted_title">已从 Drive 删除的通话</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">有 %d 个通话已从 Drive 删除，因此 CallVault 不会再上传。它们仍在这部手机上。设置 → 保存和同步 → 重新上传。</item>
+        <item quantity="other">有 %d 个通话已从 Drive 删除，因此 CallVault 不会再上传。它们仍在这部手机上。设置 → 保存和同步 → 重新上传。</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d 个已从 Drive 删除的通话不会再上传。</item>
+        <item quantity="other">%d 个已从 Drive 删除的通话不会再上传。</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">重新上传</string>
+    <string name="settings_drive_upload_again_scheduled">会在下一次计划备份时上传。</string>
+    <string name="settings_drive_wifi_only_label">仅在不按流量计费的 Wi-Fi 下备份到 Drive</string>
+    <string name="settings_drive_wifi_only_desc">通话会留在手机上，直到您连上不按流量计费的 Wi-Fi。正在进行的复制会完成。手机热点可能会被算作移动数据。</string>
+    <string name="drive_waiting_wifi_title">正在等待 Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Drive 备份正在等待不按流量计费的 Wi-Fi：%d 个通话</item>
+        <item quantity="other">Drive 备份正在等待不按流量计费的 Wi-Fi：%d 个通话</item>
+    </plurals>
+    <string name="drive_checking_copies">正在检查 Drive 副本</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">旧录音保留在手机上：无法确认其 Drive 副本（%d）</item>
+        <item quantity="other">旧录音保留在手机上：无法确认其 Drive 副本（%d）</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">您的清理设置会从这部手机移除这些录音。CallVault 检查了它们在 Google Drive 的副本，但无法确认，因此保留在这里。稍后会再检查；无需更改设置。</string>
+</resources>
