@@ -131,9 +131,9 @@ val extractLibphonenumberMetadata = tasks.register<ExtractMetadataTask>("extract
 val ciVersionCode = providers.gradleProperty("versionCode").map { raw ->
     raw.toIntOrNull()?.takeIf { it > 0 }
         ?: throw GradleException("-PversionCode must be a positive integer, got '$raw'")
-}.orElse(20890)
+}.orElse(20961)
 
-val ciVersionName = providers.gradleProperty("versionName").orElse("2.5.2")
+val ciVersionName = providers.gradleProperty("versionName").orElse("2.5.2.1")
 
 // Any release build needs a versionCode that no OTHER build has used (tools/ci/versioncode-highest-issued.txt, "<code> <versionName>" of
 // the highest code ever built, from the BabApps build ledger): above it, or equal to it with the very same versionName (a real

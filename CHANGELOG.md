@@ -7,6 +7,8 @@ All notable changes to CallVault are documented here. The format is based on
 
 ## [2.5.2] — 2026-12-11
 
+Published as **2.5.2.1** (20961), so that people on the private 2.5.2 builds are offered the update; the app is the same as build 20960.
+
 <!-- The release step sets the date. Everything in 2.5.2 is 🧪 VERIFYING: almost every review batch since 2026-11-26 was
 tested on emulators only; the OP9 pass and the real calls are batched for the end (OWNER-ASKS A3, A5). -->
 
