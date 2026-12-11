@@ -72,6 +72,13 @@ jobs:
         run: tools/ci/test-check-version-floor.sh
 
       - name: The Gradle release gate refuses a reused code (dry run, builds nothing)
+        # CI has no release key; on GitHub the release signing config demands one at configuration time. The dry run signs
+        # nothing, so placeholders let the gate itself be tested.
+        env:
+          KEYSTORE_FILE: /dev/null
+          KEYSTORE_PASSWORD: dry-run
+          KEY_ALIAS: dry-run
+          KEY_PASSWORD: dry-run
         run: tools/ci/test-release-gate-gradle.sh
 
       - name: Translations on pull requests are not stale
