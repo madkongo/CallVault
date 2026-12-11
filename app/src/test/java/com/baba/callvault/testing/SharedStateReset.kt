@@ -109,5 +109,8 @@ object SharedStateReset {
         com.baba.callvault.server.RecorderStartupTrace.forgetForTest()
         com.baba.callvault.server.RecorderStartupLog.forgetForTest()
         com.baba.callvault.server.LaunchSelfCheck.forgetForTest()
+        // The keep-alive's stop counters: a stop sent by one test is never delivered under Robolectric, so left counted it makes a later
+        // test's service start stand down at once (KeepAliveGiveUpTest failed on CI depending on test order, 2026-12-11).
+        com.baba.callvault.services.recording.KeepAliveStop.resetForTest()
     }
 }
