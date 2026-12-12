@@ -29,6 +29,7 @@ internal class CaptureRecoveryLog(
 ) {
 
     private val events = ArrayList<String>()
+    private val keyed = HashMap<String, Int>()
     private var dropped = 0
 
     @Volatile
@@ -44,6 +45,21 @@ internal class CaptureRecoveryLog(
     }
 
     /** A record built the normal way is only worth a word next to one that was not. */
+    /**
+     * Like [note], but an event with the same [key] is replaced in place, so an incident updated on every attempt (a reopen that keeps failing,
+     * a probe) uses one of the [MAX_EVENTS] slots and a burst cannot push the other events out (BabApps #569).
+     */
+    fun noteKeyed(key: String, outcome: String) {
+        val event = clip("${labelOf(key)}=${oneLine(outcome)}", MAX_EVENT)
+        synchronized(this) {
+            val at = keyed[key]
+            if (at != null && at < events.size) events[at] = event
+            else if (events.size < MAX_EVENTS) { keyed[key] = events.size; events += event }
+            else dropped++
+            active = true
+        }
+    }
+
     fun noteNormalIfActive(what: String) {
         if (active) note(what, "normal")
     }
@@ -52,6 +68,7 @@ internal class CaptureRecoveryLog(
     fun reset() {
         synchronized(this) {
             events.clear()
+            keyed.clear()
             dropped = 0
             active = false
         }
@@ -63,6 +80,7 @@ internal class CaptureRecoveryLog(
             if (!active) return ""
             val copy = events.toList() to dropped
             events.clear()
+            keyed.clear()
             dropped = 0
             active = false
             copy

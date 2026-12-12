@@ -1,0 +1,207 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.server
+
+/**
+ * A scripted capture for the direct reader (BabApps #569/#571): a virtual clock, scripted `read` results, an opener whose attempts
+ * are planned, and an ordered event log. The loop under test is the production [DirectReadLoop] over the production
+ * [CaptureChunkQueue] and [RecordSlot]; only the `AudioRecord` and the clock are fakes.
+ */
+internal class FakeClock { @Volatile var now = 0L }
+
+/** What one read returns at virtual time [now]: bytes (> 0), 0, or a negative error code. */
+internal typealias ReadScript = (now: Long) -> Int
+
+internal object Script {
+    const val GOOD = 4096
+
+    /** Good audio until [deadAtMs], then [code] (a death) for ever. */
+    fun diesAt(deadAtMs: Long, code: Int = -6): ReadScript = { now -> if (now < deadAtMs) GOOD else code }
+
+    /** Good audio until [fromMs], then [code] until [untilMs], then good again (the same record comes back). */
+    fun hole(fromMs: Long, untilMs: Long, code: Int): ReadScript = { now -> if (now in fromMs until untilMs) code else GOOD }
+
+    val healthy: ReadScript = { GOOD }
+}
+
+internal class ScriptedPort(
+    val id: Int,
+    private val clock: FakeClock,
+    private val script: ReadScript,
+    private val events: MutableList<String>,
+    private val onReadCap: () -> Unit,
+    val ring: Int = 3_840,
+    private val failsStartWith: Throwable? = null,
+) : CapturePort {
+    var reads = 0
+    var goodReads = 0
+    var deadReads = 0
+    var releases = 0
+    var started = false
+    private var stopped = false
+
+    /** The virtual time at which the last good read returned. */
+    var lastGoodEndMs = -1L
+    var maxReadLen = 0
+
+    override fun read(buf: ByteArray, len: Int): Int {
+        if (releases > 0) { events += "read-after-release#$id"; clock.now += 1; return -6 }
+        val r = script(clock.now)
+        maxReadLen = maxOf(maxReadLen, len)
+        reads++
+        if (reads > READ_CAP) onReadCap()
+        when {
+            r > 0 -> { val n = minOf(r, len); java.util.Arrays.fill(buf, 0, n, 1.toByte()); clock.now += n / 192L; lastGoodEndMs = clock.now; goodReads++; return n } // 4096 B stereo = 21 ms
+            r < 0 -> { deadReads++; return r }
+            else -> { deadReads++; clock.now += 1; return 0 }
+        }
+    }
+
+    override val bufferSizeInFrames: Int get() = ring
+    override fun timestamp(): Pair<Long, Long>? = null
+    override fun onRoutingChanged(listener: () -> Unit): (() -> Unit)? = null
+    override val isRecording: Boolean get() = started && releases == 0
+    override fun stopAndRelease(): Throwable? { releases++; stopped = true; return null }
+
+    fun start() {
+        failsStartWith?.let { throw it }
+        if (releases > 0) throw IllegalStateException("start on a released record")
+        started = true
+    }
+
+    companion object { const val READ_CAP = 20_000 }
+}
+
+/** One planned open: null = the open fails; otherwise the new record's script and channel count. */
+internal sealed class OpenPlan {
+    object Fails : OpenPlan()
+    class Ok(val script: ReadScript = Script.healthy, val channels: Int = 2, val startFails: Throwable? = null) : OpenPlan()
+}
+
+internal class LoopHarness(
+    val stopAtMs: Long,
+    firstScript: ReadScript,
+    val opens: MutableList<OpenPlan> = mutableListOf(),
+    /** The mode the audio service reports at virtual time [now]; null = unreadable. */
+    var modeAt: (Long) -> Int? = { 2 },
+    firstChannels: Int = 2,
+    queueCapacity: Int = 20_000, // nothing drains while the loop runs, so a real-sized queue would overflow by itself; a test of the overflow passes its own
+    val driver: CompositeDriver? = null,
+    /** What to do inside [CaptureOpener.open] (before it returns): used to land a stop while an open is in flight. */
+    var duringOpen: (() -> Unit)? = null,
+    var betweenInstallAndStart: (() -> Unit)? = null,
+) {
+    val clock = FakeClock()
+    val events = ArrayList<String>()
+    val modeReads = ArrayList<Long>()
+    var openCalls = 0
+    var startCalls = 0
+    @Volatile var stopRequested = false
+    @Volatile var ending = false
+    val readFaultLines = ArrayList<String>()
+    var diagnosticsLine = ""
+    var readerFinishedCalled = false
+    private var nextId = 1
+    val ports = ArrayList<ScriptedPort>()
+
+    val log = CaptureRecoveryLog { "test" }
+    val queue: CaptureChunkQueue = DirectCaptureConfig.newQueue(firstChannels, queueCapacity)
+    private fun disposeHeld(h: Held) {
+        val p = h.port as ScriptedPort
+        events += "dispose#${p.id}"
+        p.stopAndRelease()
+        CaptureAudit.released(h.auditId)
+    }
+    val slot = RecordSlot<Held> { disposeHeld(it) }
+
+    private fun stopped() = stopRequested || ending || clock.now >= stopAtMs
+    private fun newPort(script: ReadScript, startFails: Throwable? = null) =
+        ScriptedPort(nextId++, clock, script, events, { stopRequested = true }, failsStartWith = startFails).also { ports += it }
+
+    val time = object : ReaderTime {
+        override fun nowMs(): Long = clock.now
+        override fun park(ms: Long): Boolean {
+            if (stopped()) return true
+            clock.now += ms
+            return stopped()
+        }
+    }
+
+    val opener = object : CaptureOpener {
+        override fun open(firstChannels: Int): OpenedDirect? {
+            openCalls++
+            events += "open#$openCalls@${clock.now}"
+            duringOpen?.invoke()
+            val plan = if (opens.isEmpty()) OpenPlan.Fails else opens.removeAt(0)
+            return when (plan) {
+                OpenPlan.Fails -> null
+                is OpenPlan.Ok -> OpenedDirect(newPort(plan.script, plan.startFails), plan.channels)
+            }
+        }
+
+        override fun start(port: CapturePort) {
+            startCalls++
+            events += "start#${(port as ScriptedPort).id}"
+            betweenInstallAndStart?.invoke()
+            port.start()
+        }
+    }
+
+    val host = object : ReadLoopHost {
+        override fun readFaults(line: String) { readFaultLines += line }
+        override fun finishComposite() {
+            driver?.finish()?.let { DirectReadLoop.offerComposed(queue, it) }
+        }
+        override fun readerFinished() { readerFinishedCalled = true }
+        override fun diagnostics(line: String) { diagnosticsLine = line }
+    }
+
+    val first: ScriptedPort = newPort(firstScript)
+    val liveBefore = CaptureAudit.liveCount()
+
+    init {
+        slot.install(Held(first, CaptureAudit.opened("test first"), firstChannels)) { true }
+    }
+
+    fun loop() = DirectReadLoop(
+        slot, queue, driver, host, opener, { modeAt(clock.now).also { modeReads += clock.now } }, time,
+        stopped = ::stopped, recoveryLog = log, dispose = ::disposeHeld,
+    )
+
+    /** How many times each record had been released when the LOOP returned (before the stop path takes what is left). */
+    var releasesWhenLoopEnded: Map<Int, Int> = emptyMap()
+
+    /** Runs the loop to its end, then takes the held record out as stop() would. */
+    fun run(): Drained {
+        loop().run()
+        releasesWhenLoopEnded = ports.associate { it.id to it.releases }
+        slot.take()?.let { h -> events += "dispose#${(h.port as ScriptedPort).id}"; h.port.stopAndRelease(); CaptureAudit.released(h.auditId) }
+        return drain()
+    }
+
+    class Entry(val realFrames: Long, val gapBefore: Long)
+    class Drained(val entries: List<Entry>, val tailGap: Long) {
+        val realFrames: Long get() = entries.sumOf { it.realFrames }
+        val gapFrames: Long get() = entries.sumOf { it.gapBefore } + tailGap
+        val totalFrames: Long get() = realFrames + gapFrames
+    }
+
+    fun drain(frameBytes: Int = 4): Drained {
+        val out = ArrayList<Entry>()
+        while (true) {
+            val c = queue.take(0) ?: break
+            out += Entry(c.length.coerceAtLeast(0) / frameBytes.toLong(), c.gapBefore)
+            queue.recycle(c)
+        }
+        return Drained(out, queue.tailGap)
+    }
+
+    /** The always-on recovery lines the loop wrote. */
+    fun recoveryText(): String = log.drain()
+}

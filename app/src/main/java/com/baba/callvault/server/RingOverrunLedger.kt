@@ -78,6 +78,12 @@ class RingOverrunLedger(
         return true
     }
 
+    /**
+     * A new record (a reopen, BabApps #569) is a new ring and a new origin: the next sample starts the baseline again, so the time the old record was
+     * dead is never read as a ring overrun. What was already lost stays counted.
+     */
+    fun rebaseline() { baselined = false }
+
     /** A line for the log, or null when the capture kept up — the normal case, which stays silent. */
     fun summary(): String? {
         if (lostFrames <= 0L) return null

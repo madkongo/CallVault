@@ -78,6 +78,9 @@ class StreamClock(private val rate: Int) {
     private var haveRef = false
     private var prevRef: Pair<Long, Long>? = null
 
+    /** The frames of the stream before the current record: a reopened record counts its frame position from 0 again. */
+    private var frameBase = 0L
+
     /** The last measured drift of the stream's clock against BOOTTIME, in parts per million (positive: it delivers frames faster than the rate). */
     var driftPpm: Double = 0.0
         private set
@@ -92,7 +95,17 @@ class StreamClock(private val rate: Int) {
             driftPpm = (nominal / dtNanos - 1.0) * 1e6
         }
         prevRef = timestamp
-        refNanos = timestamp.first; refFrame = timestamp.second; haveRef = true
+        refNanos = timestamp.first; refFrame = timestamp.second + frameBase; haveRef = true
+    }
+
+    /**
+     * A new record started (BabApps #569): its `getTimestamp` frame positions start from 0, so [frameOrigin], the stream's own frame count at that
+     * moment, is added to them from now on, and the previous stamp is forgotten so no drift is computed across two records. The last reference is
+     * kept: the stream's frame count advanced through the gap in step with the clock, so it still places the next chunk until a new stamp arrives.
+     */
+    fun rebase(frameOrigin: Long) {
+        frameBase = frameOrigin
+        prevRef = null
     }
 
     class Placed(val nanos: Long, val untrusted: Boolean)

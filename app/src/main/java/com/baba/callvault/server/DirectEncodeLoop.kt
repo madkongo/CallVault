@@ -14,13 +14,27 @@ import com.baba.callvault.server.speakers.SpeakerTurnDetector
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.PcmDownmix
 
-/** What the encode loop leaves for the session to publish: the capture's levels and its speaker turns (both empty when unavailable). */
-internal class EncodeResult(val levelsLine: String, val speakerTurns: String)
+/** What the fill did, for the call's `direct gaps` line (BabApps #571): numbers only. */
+internal class GapStats(
+    val filledUnseenFrames: Long,
+    val filledDroppedFrames: Long,
+    val zeroPiecesDropped: Long,
+    val splicedFrames: Long,
+    val spans: List<GapFill.Span>,
+) {
+    companion object { val NONE = GapStats(0L, 0L, 0L, 0L, emptyList()) }
+}
+
+/** What the encode loop leaves for the session to publish: the capture's levels, its speaker turns (both empty when unavailable) and what the fill did. */
+internal class EncodeResult(val levelsLine: String, val speakerTurns: String, val gaps: GapStats = GapStats.NONE)
 
 /**
  * Takes PCM from [queue], feeds it to [pump], and measures it, until the reader has finished and the queue is drained (moved out of
  * the session so a JVM test can run it over a scripted queue and a fake codec). Standard synchronous MediaCodec drive behind
  * [EncoderPump]: a monotonic sample-count PTS per queued chunk. Everything here may stall without costing audio: the queue is in front.
+ *
+ * Time the capture lost (a chunk the full queue dropped, a dead record, the composite's gaps) arrives as `gapBefore` on the next entry, or as
+ * a gap-only entry, and is written as silence by [GapFill] before the next real chunk, so the file stays on the call's clock (BabApps #571).
  */
 internal class DirectEncodeLoop(
     private val queue: CaptureChunkQueue,
@@ -30,6 +44,7 @@ internal class DirectEncodeLoop(
     private val liveRun: LiveCaptureZeroRun.Session,
     private val readerFinished: () -> Boolean,
     private val faults: DebugFaults.Set,
+    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
 
     fun run(): EncodeResult {
@@ -44,43 +59,40 @@ internal class DirectEncodeLoop(
         // Loudness per channel, from the same buffer and before the same downmix (review N28): whether the call
         // was heard at all. One pass over bytes already in memory. One live-run session per capture: a later capture makes this one's publishes stale (N2-066).
         val meter = CaptureLevelMeter.forLiveRun(captureChannels, DirectCaptureConfig.SAMPLE_RATE, liveRun)
-        var totalFrames = 0L
         if (faults.has(DebugFaults.Fault.ENC_FEED_STALL)) runCatching { Thread.sleep(faults.ms(DebugFaults.Fault.ENC_FEED_STALL)) }
         // PCM-16: 2 bytes per sample per channel, matching what we feed the encoder. Getting this wrong
         // for stereo would run the timestamps at twice real time.
         val bytesPerFrame = 2 * encodeChannels
+        val captureZeros = ByteArray(GapFill.PIECE_FRAMES * 2 * captureChannels)
+
+        var readerDoneAtMs: Long? = null
+        val fill = GapFill(
+            encodeBytesPerFrame = bytesPerFrame,
+            feed = { zeros, len, pts -> pump.feed(zeros, len, pts, maxAttempts = MAX_FEED_ATTEMPTS) },
+            onSilence = { frames ->
+                runCatching { meter.acceptGap(frames) }.onFailure { AppLogger.w(TAG, "Level measurement failed; continuing without it: ${it.message}") }
+                if (speakers != null) runCatching { speakers.accept(captureZeros, frames * 2 * captureChannels) }
+                    .onFailure { AppLogger.w(TAG, "Speaker detection failed; continuing without turns: ${it.message}") }
+            },
+            expired = { readerDoneAtMs?.let { nowMs() - it >= POST_STOP_FILL_BUDGET_MS } ?: false },
+        )
 
         while (true) {
+            if (readerDoneAtMs == null && readerFinished()) readerDoneAtMs = nowMs()
             val chunk = queue.take(TAKE_TIMEOUT_MS)
             if (chunk == null) {
-                if (readerFinished()) break // reader gone and nothing left in the queue
+                if (readerFinished() && queue.isClosed) break // reader gone, queue closed, nothing left in it
                 continue
             }
-            val pcm = chunk.bytes
-            val read = chunk.length
-
-            runCatching { meter.accept(pcm, read) }
-                .onFailure { AppLogger.w(TAG, "Level measurement failed; continuing without it: ${it.message}") }
-
-            // Read the channels BEFORE the downmix averages them away. Guarded: a recording that works
-            // is worth more than a label, so a fault here must cost the turns and nothing else.
-            if (speakers != null) {
-                runCatching { speakers.accept(pcm, read) }
-                    .onFailure { AppLogger.w(TAG, "Speaker detection failed; continuing without turns: ${it.message}") }
-            }
-
-            // Mono output: downmix a stereo capture (average L+R). A mono capture, or stereo output,
-            // goes to the encoder as captured.
-            val (buf, len) = if (downmix) mono to PcmDownmix.stereoToMono(pcm, read, mono) else pcm to read
-
-            // Never drop a chunk just because the encoder was momentarily busy: the pump drains (which frees an input
-            // buffer) and retries, MAX_FEED_ATTEMPTS times, then drops this one chunk and counts it (issue #28: a drop must
-            // not splice the timeline, so totalFrames moves only for a queued chunk). A codec that frees nothing for
-            // EncoderPump.FEED_WEDGE_MS is wedged: later chunks are dropped at once, and the finish says the tail is unconfirmed.
-            val fed = pump.feed(buf, len, totalFrames * 1_000_000L / DirectCaptureConfig.SAMPLE_RATE, maxAttempts = MAX_FEED_ATTEMPTS)
-            if (fed == EncoderPump.Feed.QUEUED || fed == EncoderPump.Feed.RECOVERED) totalFrames += len / bytesPerFrame
+            fill.oweUnseen(chunk.gapBefore)
+            fill.pay()
+            if (chunk.length > 0) feedChunk(chunk, fill, meter, speakers, downmix, mono, bytesPerFrame)
             queue.recycle(chunk)
         }
+        // What the queue was still holding back when it closed, paid inside the post-stop budget.
+        if (readerDoneAtMs == null) readerDoneAtMs = nowMs()
+        fill.oweUnseen(queue.tailGap)
+        fill.pay()
 
         // Silent when nothing went wrong, which is the normal case on every device we have.
         if (pump.recoveredChunks > 0 || pump.droppedChunks > 0) {
@@ -90,6 +102,7 @@ internal class DirectEncodeLoop(
                     "dropped ${pump.droppedChunks} after $MAX_FEED_ATTEMPTS attempts (wedged=${pump.isWedged})",
             )
         }
+        if (fill.splicedFrames > 0L) AppLogger.w(TAG, "Silence not written: ${fill.splicedFrames * 1000L / DirectCaptureConfig.SAMPLE_RATE} ms (codec wedged or the stop budget ran out)")
 
         // Published like the turns, and for the same reason; the app reads it from captureDiagnostics().
         val levels = runCatching { CaptureLevels.wireText(meter.levels()) }.getOrDefault("")
@@ -99,7 +112,45 @@ internal class DirectEncodeLoop(
             runCatching { turns = SpeakerTurnCodec.encode(speakers.finish()) }
                 .onFailure { AppLogger.w(TAG, "Could not encode speaker turns: ${it.message}") }
         }
-        return EncodeResult(levels, turns)
+        return EncodeResult(
+            levels, turns,
+            GapStats(fill.filledUnseenFrames, fill.filledDroppedFrames, fill.zeroPiecesDropped, fill.splicedFrames, fill.spans()),
+        )
+    }
+
+    private fun feedChunk(
+        chunk: CaptureChunkQueue.Chunk,
+        fill: GapFill,
+        meter: CaptureLevelMeter,
+        speakers: SpeakerTurnDetector?,
+        downmix: Boolean,
+        mono: ByteArray,
+        bytesPerFrame: Int,
+    ) {
+        val pcm = chunk.bytes
+        val read = chunk.length
+
+        runCatching { meter.accept(pcm, read) }
+            .onFailure { AppLogger.w(TAG, "Level measurement failed; continuing without it: ${it.message}") }
+
+        // Read the channels BEFORE the downmix averages them away. Guarded: a recording that works
+        // is worth more than a label, so a fault here must cost the turns and nothing else.
+        if (speakers != null) {
+            runCatching { speakers.accept(pcm, read) }
+                .onFailure { AppLogger.w(TAG, "Speaker detection failed; continuing without turns: ${it.message}") }
+        }
+
+        // Mono output: downmix a stereo capture (average L+R). A mono capture, or stereo output,
+        // goes to the encoder as captured.
+        val (buf, len) = if (downmix) mono to PcmDownmix.stereoToMono(pcm, read, mono) else pcm to read
+
+        // Never drop a chunk just because the encoder was momentarily busy: the pump drains (which frees an input
+        // buffer) and retries, MAX_FEED_ATTEMPTS times, then gives up on this one chunk and counts it. A chunk it gives up on is owed
+        // back as silence before the next one (BabApps #571), so the file keeps the call's clock; the meter and the speakers saw it
+        // already. A codec that frees nothing for EncoderPump.FEED_WEDGE_MS is wedged: later chunks are dropped at once, and the
+        // finish says the tail is unconfirmed.
+        val fed = pump.feed(buf, len, fill.nextPtsUs(), maxAttempts = MAX_FEED_ATTEMPTS)
+        fill.chunkFed(fed, len / bytesPerFrame)
     }
 
     companion object {
@@ -124,5 +175,12 @@ internal class DirectEncodeLoop(
 
         /** How long the encoder waits for a chunk before re-checking whether the reader has finished. */
         const val TAKE_TIMEOUT_MS = 100L
+
+        /**
+         * After the reader has finished, the encoder writes the silence it still owes within this much wall-clock time; what is left is counted
+         * as spliced and logged. 20 s plus the worst case of the pump's finish (`EncoderPump.FINISH_WORST_MS`, 5 s) is 25 s, under the app's
+         * 60 s wait for a late finish. On a healthy codec the whole fill takes milliseconds.
+         */
+        const val POST_STOP_FILL_BUDGET_MS = 20_000L
     }
 }

@@ -68,11 +68,40 @@ internal class CompositeDriver(
         return take(composite.drain())
     }
 
-    /** [frames] frames were lost at the current position of the capture (a ring overrun measured by the reader). */
-    fun gap(frames: Long, readNanos: Long = nowNanos()) {
+    /**
+     * [frames] frames were lost at the current position of the capture (a ring overrun measured by the reader, or a stretch while the record was dead).
+     * Returns what the composite has drained by now: the span itself leaves as a [DrivenPart.Gap], after the composite's delay.
+     */
+    fun gap(frames: Long, readNanos: Long = nowNanos()): List<DrivenPart> {
         composite.pushGap(clock.place(framesIn, readNanos, 0).nanos / 1_000_000L, frames)
         framesIn += frames
+        return take(composite.drain())
     }
+
+    /** What [endRecord] left: the slot it pushed, and how many frames of it were padding (not read from the record). */
+    class EndOfRecord(val parts: List<DrivenPart>, val padFrames: Long)
+
+    /**
+     * The record died (BabApps #569). The partial slot [carry] is padded with zeros to a whole slot and pushed NOW, before any gap, so the slots
+     * stay whole and a gap never lands inside one. The padded frames are returned: the reader subtracts them from the dead span, so the frame
+     * total stays exact.
+     */
+    fun endRecord(readNanos: Long = nowNanos()): EndOfRecord {
+        if (carryLen == 0) return EndOfRecord(take(composite.drain()), 0L)
+        val frames = carryLen / 4
+        val placed = clock.place(framesIn - frames, readNanos, frames)
+        if (placed.untrusted) { untrusted++; composite.noteTimestampUnavailable() }
+        val padFrames = ((slotBytes - carryLen) / 4).toLong()
+        val bytes = ByteArray(slotBytes)
+        System.arraycopy(carry, 0, bytes, 0, carryLen)
+        composite.pushVc(placed.nanos / 1_000_000L, toShorts(bytes))
+        carryLen = 0
+        framesIn += padFrames
+        return EndOfRecord(take(composite.drain()), padFrames)
+    }
+
+    /** A new record starts (a reopen): its frame positions count from 0 again, so the clock's frame origin moves to where the stream is now. */
+    fun newRecord() { clock.rebase(framesIn) }
 
     /** The end: the sink's last player read has been taken (bounded); everything still held leaves, unverified far slots as zeros. */
     fun finish(): List<DrivenPart> = take(composite.finish())

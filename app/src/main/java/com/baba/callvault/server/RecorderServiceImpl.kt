@@ -275,6 +275,8 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
             return
         }
         watchClaimed = false
+        // The capture is claimed for this stop: from here no reopen or probe may install a record (BabApps #569), before the posted stop runs.
+        runCatching { session?.markEnding() }
         AppStartBinderSender.noteOwnerCall() // a stop that really tears a session down ends the app's ownership
         AppLogger.i(TAG, "stopRecording requested")
         // BLOCK this (synchronous) binder call until teardown finishes, so when the app's

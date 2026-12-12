@@ -29,28 +29,43 @@ internal class ReadFaultTally {
     var firstCode: Int? = null
         private set
 
-    /** The longest stretch of consecutive reads that gave no audio (errors and empties together). */
-    var longestRun = 0L
-        private set
-
-    private var run = 0L
-
-    /** The longest run of failed reads in ms, first failed read to last (BabApps #432: judged against the call's length). */
-    var longestRunMs = 0L
-        private set
-
+    // The run of failed reads in progress (BabApps #569): its reads, when it started and the last time it was known to still be going.
+    private var runReads = 0L
     private var runStartMs = 0L
+    private var runLastMs = 0L
+
+    // The longest run that audio ended without anyone closing it as recovered (the old meaning, kept for the paths that never recover: VoIP).
+    private var closedMaxReads = 0L
+    private var closedMaxMs = 0L
+
+    /** Time in runs the capture came back from (a reopen, a probe, audio resuming on the same record): not lost for the verdict. */
+    var recoveredMs = 0L
+        private set
+
+    /** True while a run of failed reads is open. */
+    val hasOpenRun: Boolean get() = runReads > 0L
+
+    /** How long the open run has lasted, to the last time it was extended; 0 when none is open. */
+    val openRunMs: Long get() = if (runReads > 0L) (runLastMs - runStartMs).coerceAtLeast(0L) else 0L
+
+    /**
+     * The longest stretch of consecutive reads that gave no audio (errors and empties together) that was NOT closed as recovered, counting the
+     * open run. Computed from the closed runs and the open one, not from a running maximum: a run the capture recovered from must not be in it.
+     */
+    val longestRun: Long get() = maxOf(closedMaxReads, runReads)
+
+    /** The longest run of failed reads that never recovered, in ms, first failed read to the last time it was known to go on (BabApps #432: judged against the call's length). */
+    val longestRunMs: Long get() = maxOf(closedMaxMs, openRunMs)
 
     /** Feeds one read result. True exactly once, on the first error, so the caller can log it without flooding. */
     fun onRead(read: Int, nowMs: Long = System.nanoTime() / 1_000_000L): Boolean {
         if (read > 0) {
-            run = 0L
+            closeRun(recovered = false, nowMs)
             return false
         }
-        run++
-        if (run == 1L) runStartMs = nowMs
-        if (run > longestRun) longestRun = run
-        if (nowMs - runStartMs > longestRunMs) longestRunMs = nowMs - runStartMs
+        if (runReads == 0L) runStartMs = nowMs
+        runReads++
+        runLastMs = nowMs
         if (read == 0) {
             empties++
             return false
@@ -63,15 +78,38 @@ internal class ReadFaultTally {
         return false
     }
 
+    /** The open run is known to be still going at [nowMs] (a tick while the record is dead). A time that is not later changes nothing. */
+    fun noteNoAudio(nowMs: Long) {
+        if (runReads > 0L && nowMs > runLastMs) runLastMs = nowMs
+    }
+
+    /** The capture came back at [nowMs]: the open run moves into [recoveredMs] and does not count toward [longestRunMs]. */
+    fun closeRunRecovered(nowMs: Long) {
+        if (runReads == 0L) return
+        closeRun(recovered = true, nowMs)
+    }
+
+    private fun closeRun(recovered: Boolean, nowMs: Long) {
+        if (runReads == 0L) return
+        if (recovered) {
+            recoveredMs += (maxOf(nowMs, runLastMs) - runStartMs).coerceAtLeast(0L)
+        } else {
+            closedMaxReads = maxOf(closedMaxReads, runReads)
+            closedMaxMs = maxOf(closedMaxMs, (runLastMs - runStartMs).coerceAtLeast(0L))
+        }
+        runReads = 0L
+    }
+
     /** The line for the capture health, or null when the capture read cleanly (the normal case on every phone we have). */
     fun summary(): String? {
-        if (errors == 0L && empties < EMPTY_READS_WORTH_SAYING) return null
+        if (errors == 0L && empties < EMPTY_READS_WORTH_SAYING && recoveredMs == 0L) return null
         return buildString {
             append("readErrors=").append(errors)
             firstCode?.let { append(" firstCode=").append(it).append('(').append(CaptureFaultLines.codeName(it)).append(')') }
             append(" longestRun=").append(longestRun)
             append(" longestRunMs=").append(longestRunMs)
             if (empties > 0L) append(" emptyReads=").append(empties)
+            if (recoveredMs > 0L) append(" recoveredMs=").append(recoveredMs)
         }
     }
 
@@ -87,7 +125,6 @@ internal class ReadFaultTally {
     }
 }
 
-/** The one-line accounts of a capture that ended badly, shared by the direct and the app-call paths. */
 internal object CaptureFaultLines {
 
     /** `AudioRecord`'s own error constants, by value, so a report reads "DEAD_OBJECT" and not "-6". */

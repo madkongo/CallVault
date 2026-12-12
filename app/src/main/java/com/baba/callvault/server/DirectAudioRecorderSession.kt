@@ -92,8 +92,19 @@ internal class DirectAudioRecorderSession(
 
     private val stopRequested = AtomicBoolean(false)
 
-    /** Released by [stop]: the reader's parks end on it. */
+    /**
+     * Set by [markEnding], right after the recorder's stop claimed this capture and before the posted [stop] runs: from then on the reader
+     * opens nothing and installs nothing (BabApps #569), so no fresh record can appear after the stop began.
+     */
+    private val ending = AtomicBoolean(false)
+
+    /** Released by [stop] and [markEnding]: the reader's parks end on it. */
     private val stopLatch = CountDownLatch(1)
+
+    override fun markEnding() {
+        ending.set(true)
+        stopLatch.countDown()
+    }
 
     /** The record this capture holds (one at a time), with its audit id; whoever takes it out of the slot releases it, exactly once. */
     private val slot = RecordSlot<Held> { disposeHeld(it) }
@@ -154,8 +165,15 @@ internal class DirectAudioRecorderSession(
         runCatching { CaptureRecoveryLog.current.note("capture fault", line) }
     }
 
+    /** What the reader lost and recovered, and what the writer did about it (BabApps #569, #571); published as each finishes. */
+    @Volatile private var readGaps: ReadGapStats? = null
+    @Volatile private var encodeGaps: GapStats? = null
+
+    /** The `direct gaps:` line, or "" when nothing was lost (read live: the reader and the writer each publish their part as they end). */
+    private fun directGapsLine(): String = DirectGapsLine.build(readGaps, encodeGaps, chunks?.gapFrames(CaptureChunkQueue.GapKind.DROP) ?: 0L).orEmpty()
+
     override fun captureDiagnostics(): String =
-        listOf(captureDiagnosticsLine, readFaultLine, threadFailureLine, captureLevelsLine, finishLine())
+        listOf(captureDiagnosticsLine, readFaultLine, directGapsLine(), threadFailureLine, captureLevelsLine, finishLine())
             .filter { it.isNotEmpty() }.joinToString("\n")
 
     override fun start() {
@@ -182,7 +200,9 @@ internal class DirectAudioRecorderSession(
         val opened = opener.open(StereoBitRate.STEREO)
             ?: throw IllegalStateException("AudioRecord would not initialise for source $androidSource (stereo or mono)")
         val captureChannels = opened.channels
-        slot.install(Held(opened.port, CaptureAudit.opened("direct capture (source=$androidSource, ch=$captureChannels)"), captureChannels)) { true }
+        // The debug hook `direct_read_dead` wraps the FIRST record only; in a release build `faults` is none and the record is used as it is.
+        val firstPort = DirectFaultHooks.port(opened.port, faults)
+        slot.install(Held(firstPort, CaptureAudit.opened("direct capture (source=$androidSource, ch=$captureChannels)"), captureChannels)) { true }
         if (compositeFactory != null && captureChannels == 2 && source == ScrcpyAudioSource.VOICE_CALL) {
             // One live-run session for this capture, made here so the composite's runs and the meter's share it (a later capture makes it stale, N2-066).
             val live = LiveCaptureZeroRun.begin()
@@ -230,7 +250,7 @@ internal class DirectAudioRecorderSession(
 
         // Two threads, not one — see [CaptureChunkQueue]. The reader's only job is to keep the ring
         // empty; everything that can stall (encode, mux, file write) happens behind the queue.
-        val queue = CaptureChunkQueue(READ_CHUNK_BYTES, DirectCaptureConfig.QUEUE_CAPACITY_CHUNKS)
+        val queue = DirectCaptureConfig.newQueue(captureChannels)
         chunks = queue
 
         val finalEncodeChannels = encodeChannels
@@ -240,6 +260,7 @@ internal class DirectAudioRecorderSession(
                 val result = DirectEncodeLoop(queue, pump, captureChannels, finalEncodeChannels, liveRunSession ?: LiveCaptureZeroRun.begin(), { readerFinished.get() }, faults).run()
                 captureLevelsLine = result.levelsLine
                 speakerTurnsEncoded = result.speakerTurns
+                encodeGaps = result.gaps
             }
                 .onFailure {
                     AppLogger.w(TAG, "Direct encode loop ended: ${it.message}")
@@ -255,8 +276,8 @@ internal class DirectAudioRecorderSession(
             .also { it.start() }
 
         val readLoop = DirectReadLoop(
-            slot, queue, compositeDriver, readLoopHost(queue), opener, { modeSource.mode() }, readerTime,
-            stopped = { stopRequested.get() }, recoveryLog = CaptureRecoveryLog.current,
+            slot, queue, compositeDriver, readLoopHost(queue), DirectFaultHooks.opener(opener, faults), { modeSource.mode() }, readerTime,
+            stopped = { stopRequested.get() || ending.get() }, recoveryLog = CaptureRecoveryLog.current, dispose = ::disposeHeld,
             setPriority = { runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) } },
         )
         readThread = Thread { runCatching { readLoop.run() }
@@ -300,6 +321,7 @@ internal class DirectAudioRecorderSession(
         override fun finishComposite() = finishComposite(queue)
         override fun readerFinished() { this@DirectAudioRecorderSession.readerFinished.set(true) }
         override fun diagnostics(line: String) { captureDiagnosticsLine = line }
+        override fun gaps(stats: ReadGapStats) { readGaps = stats }
     }
 
     private fun finishComposite(queue: CaptureChunkQueue) {
