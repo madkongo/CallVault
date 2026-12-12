@@ -245,12 +245,7 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // The VoIP capture policy lives in the daemon and dies with it, and it must be armed BEFORE a
         // call starts — there is no arming it once a call is under way. Re-arm on every fresh daemon
         // binder. Off the binder thread: arming is a blocking IPC.
-        RecorderConnection.onDaemonReady = { onDaemonReady(applicationContext) }
-        // A recorder's hand-over through RecorderBinderProvider runs before this onCreate (a provider is created first), so that binder
-        // found no hook: the call watch was never armed nor its recording adopted in such a process (emulator journey 2026-12-10).
-        if (RecorderConnection.service != null) {
-            com.baba.callvault.services.recording.callwatch.CallWatchArming.onDaemonReady(applicationContext)
-        }
+        wireRecorderReady(applicationContext) { it() }
 
         // Push the diagnostics switch once at start as well as on every fresh binder.
         //
@@ -494,6 +489,21 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         com.baba.callvault.data.ModeCapability.VOIP_RECORDING -> R.string.settings_voip_recording_label
         com.baba.callvault.data.ModeCapability.RESILIENT_RECORDING -> R.string.settings_handoff_persist_label
         else -> null
+    }
+}
+
+/**
+ * Installs the app's per-binder work on [RecorderConnection] and replays the call watch for a recorder that was already
+ * delivered. Top level so the unit-test application wires the same thing as [CallVaultApplication.onCreate].
+ *
+ * A recorder's hand-over through RecorderBinderProvider runs before onCreate (a provider is created first), so that binder
+ * found no hook: the call watch was never armed nor its recording adopted in such a process (emulator journey 2026-12-10).
+ * [post] runs the replay.
+ */
+internal fun wireRecorderReady(app: android.content.Context, post: (() -> Unit) -> Unit) {
+    RecorderConnection.onDaemonReady = { onDaemonReady(app) }
+    if (RecorderConnection.service != null) {
+        post { com.baba.callvault.services.recording.callwatch.CallWatchArming.onDaemonReady(app) }
     }
 }
 

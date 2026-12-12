@@ -1,7 +1,6 @@
 package com.baba.callvault
 
 import android.app.Application
-import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.storage.FolderProtection
 import com.baba.callvault.system.storage.RecordingFolderCheck
 
@@ -17,7 +16,7 @@ class TestApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         RecordingFolderCheck.onChecked = FolderProtection::onChecked
-        RecorderConnection.onDaemonReady = { onDaemonReady(applicationContext) }
+        wireRecorderReady(applicationContext) { /* replays are not run in unit tests */ }
         // Before every Robolectric test (a new application per test): process-wide state that must not leak between tests.
         com.baba.callvault.testing.SharedStateReset.resetAll()
     }
