@@ -1,0 +1,4 @@
+# Database versions a release must never go below: an older build cannot open a newer database file.
+# RollbackFloorTest fails when a database version rises above its line here.
+transcripts.db v16 has no downgrade; never ship a build below it
+recordings.db v9 has no downgrade; never ship a build below it

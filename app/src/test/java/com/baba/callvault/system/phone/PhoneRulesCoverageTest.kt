@@ -11,33 +11,52 @@ package com.baba.callvault.system.phone
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * Guard: every quirk id in docs/dev-notes/device-quirks.md has a registry entry, and the reverse.
- * Adding a quirk to the catalogue without deciding how (or whether) it can be detected fails here.
+ * Guard: every quirk id in test resource phone/quirk-ids.txt has a registry entry, and the reverse.
+ * Adding a quirk id without deciding how (or whether) it can be detected fails here. Where the full quirk catalogue
+ * (docs/dev-notes/device-quirks.md) is in the checkout, the id list must match it and its cross-references are checked too.
  */
 class PhoneRulesCoverageTest {
 
-    private fun catalogue(): String {
+    private val listedIds: List<String> =
+        requireNotNull(javaClass.getResource("/phone/quirk-ids.txt")) { "phone/quirk-ids.txt missing from test resources" }
+            .readText().lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+
+    private fun catalogueOrNull(): String? {
         var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
         while (dir != null) {
             val f = File(dir, "docs/dev-notes/device-quirks.md")
             if (f.exists()) return f.readText()
             dir = dir.parentFile
         }
-        error("docs/dev-notes/device-quirks.md not found above ${System.getProperty("user.dir")}")
+        return null
     }
 
-    private fun idsInCatalogue(): Set<String> {
-        val text = catalogue()
+    /** The full catalogue; tests that read its layout are skipped where it is not in the checkout. */
+    private fun catalogue(): String {
+        val text = catalogueOrNull()
+        assumeTrue("quirk catalogue not in this checkout", text != null)
+        return text!!
+    }
+
+    private fun idsInCatalogue(): Set<String> = listedIds.filter { it.startsWith("Q") || it.startsWith("U") }.toSet()
+
+    private fun appIdsInCatalogue(): Set<String> = listedIds.filter { it.startsWith("A") }.toSet()
+
+    private fun idsInCatalogueText(text: String): List<String> {
         val q = Regex("^### (Q\\d+)\\b", RegexOption.MULTILINE).findAll(text).map { it.groupValues[1] }
         val u = Regex("^\\| (U\\d+) \\|", RegexOption.MULTILINE).findAll(text).map { it.groupValues[1] }
-        return (q + u).toSet()
+        val a = Regex("^\\| (A\\d+) \\|", RegexOption.MULTILINE).findAll(text).map { it.groupValues[1] }
+        return (q + u + a).distinct().toList()
     }
 
-    private fun appIdsInCatalogue(): Set<String> =
-        Regex("^\\| (A\\d+) \\|", RegexOption.MULTILINE).findAll(catalogue()).map { it.groupValues[1] }.toSet()
+    @Test
+    fun idListMatchesTheCatalogue() {
+        assertEquals("phone/quirk-ids.txt is out of step with device-quirks.md", idsInCatalogueText(catalogue()).sorted(), listedIds.sorted())
+    }
 
     private val appRegistryIds get() = PhoneRules.appEntries.map { it.id }.toSet()
 
@@ -50,7 +69,7 @@ class PhoneRulesCoverageTest {
     @Test
     fun everyRegistryIdIsInTheCatalogue() {
         val stray = PhoneRules.ids - idsInCatalogue()
-        assertTrue("PhoneRules ids missing from device-quirks.md: $stray", stray.isEmpty())
+        assertTrue("PhoneRules ids missing from phone/quirk-ids.txt: $stray", stray.isEmpty())
     }
 
     @Test
@@ -69,7 +88,7 @@ class PhoneRulesCoverageTest {
     @Test
     fun everyAppRegistryIdIsInTheCatalogue() {
         val stray = appRegistryIds - appIdsInCatalogue()
-        assertTrue("A-ids in PhoneRules missing from device-quirks.md: $stray", stray.isEmpty())
+        assertTrue("A-ids in PhoneRules missing from phone/quirk-ids.txt: $stray", stray.isEmpty())
     }
 
     @Test

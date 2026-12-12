@@ -19,13 +19,14 @@ import org.junit.Test
  * G17-C (N2-047), and 2.5.1 still drops the merge manifests for good on a downgrade (the hand-out guard prevents that).
  *
  * This test finds EVERY `@Database` class in main, reads its CURRENT schema version (the literal, or the constant it names), checks its
- * exported schema file exists, finds its file name, and fails unless docs/dev-notes/release-version-codes.md has a
+ * exported schema file exists, finds its file name, and fails unless test resource release/db-floors.txt has a
  * "<file>.db vN has no downgrade" line with N at least that version. A future bump cannot pass without its floor.
  */
 class RollbackFloorTest {
 
     private val mainRoot = File("src/main/java")
-    private val doc = File("../docs/dev-notes/release-version-codes.md")
+    private val floorsText: String =
+        requireNotNull(javaClass.getResource("/release/db-floors.txt")) { "release/db-floors.txt missing from test resources" }.readText()
 
     data class Db(val className: String, val fqcn: String, val version: Int, val fileName: String)
 
@@ -50,9 +51,9 @@ class RollbackFloorTest {
         Db(className, "$pkg.$className", version, fileName)
     }.toList()
 
-    /** "<file>.db vN has no downgrade" lines of the doc's "Database floors" section: file -> N. */
+    /** "<file>.db vN has no downgrade" lines of release/db-floors.txt: file -> N. */
     private fun floors(): Map<String, Int> =
-        Regex("""(\w+\.db) v(\d+) has no downgrade; never ship a build below it""").findAll(doc.readText())
+        Regex("""(\w+\.db) v(\d+) has no downgrade; never ship a build below it""").findAll(floorsText)
             .associate { it.groupValues[1] to it.groupValues[2].toInt() }
 
     @Test
@@ -75,7 +76,7 @@ class RollbackFloorTest {
         val floors = floors()
         for (db in databases()) {
             val floor = floors[db.fileName]
-            assertTrue("${db.fileName} (v${db.version}) has no 'no downgrade' line in ${doc.path}", floor != null)
+            assertTrue("${db.fileName} (v${db.version}) has no 'no downgrade' line in release/db-floors.txt", floor != null)
             assertTrue("${db.fileName} is at v${db.version} but its documented floor is v$floor", floor!! >= db.version)
         }
     }
