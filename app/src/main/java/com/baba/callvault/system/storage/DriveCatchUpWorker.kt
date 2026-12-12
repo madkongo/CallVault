@@ -158,6 +158,8 @@ object DriveCatchUp {
         for (r in rows) {
             if (r.localUri == null || r.driveUri != null) continue
             if (RecordingCatalog.isSidecarFile(r.displayName)) continue
+            // A call a merge or un-merge holds is not queued now; the next catch-up sees it again.
+            if (com.baba.callvault.data.merge.CallBusy.isBusy(r.displayName)) continue
             // A header-only stub holds no audio (N10, the sweep's rule): never uploaded, never moved (round 2, L1).
             if (CloudCopyPolicy.noAudioStubReason(r.displayName, r.localSizeBytes ?: 0L) != null) continue
             if (r.lastModified > 0L && now - r.lastModified < minAgeMs) continue
@@ -260,7 +262,7 @@ object DriveCatchUp {
         fun journal(line: SafeLine) = DriveCopyJournal.record(context, line)
         val skips = MoveSkips.load(context, rows, now)
         val candidates = rows.filter {
-            it.localUri != null && it.driveUri != null && !RecordingCatalog.isSidecarFile(it.displayName) &&
+            it.localUri != null && it.driveUri != null && !RecordingCatalog.isSidecarFile(it.displayName) && !com.baba.callvault.data.merge.CallBusy.isBusy(it.displayName) &&
                 ownership.classOf(it.displayName) == Ownership.OWN && !skips.skips(it.displayName) &&
                 CloudCopyPolicy.mayGoToCloud(it.displayName) && !AfterCallPolicy.isHeldFile(it.displayName, held)
         }

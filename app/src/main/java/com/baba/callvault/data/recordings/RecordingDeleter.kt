@@ -142,6 +142,8 @@ object RecordingDeleter {
         // Which recording each copy belongs to, read BEFORE anything is deleted.
         val found = uris.mapNotNull { u -> runCatchingSuspend { db.recordingDao().findByUri(u.toString()) }.getOrNull()?.let { it to u } }
         val byName = found.groupBy({ it.first.displayName }, { it.second })
+        // A call a merge or un-merge holds is not touched, and no record of this delete is written (see deleteByNames).
+        if (byName.keys.any { com.baba.callvault.data.merge.CallBusy.refuse(context, it, com.baba.callvault.data.merge.CallBusy.Action.DELETE) }) return NOT_WANTED
         markHeldDeleteStarted(context, byName.keys) // N2-083: the user's intent, on record before any copy is touched
         tombstoneHeld(context, byName.keys, found.map { it.first.displayName to it.second }, marks)
         // A delete nobody asked for (the unanswered timeout's Drive copy) writes no record: it is never retried later (BabApps #548).
@@ -262,7 +264,15 @@ object RecordingDeleter {
     ): DeleteOutcome {
         val marks = RunMarks()
         val outcome = deleteLock.withLock {
-            if (!isStillWanted(stillWanted)) NOT_WANTED else deleteByNamesLocked(context, names, knownCopies, marks)
+            if (!isStillWanted(stillWanted)) NOT_WANTED
+            else {
+                // A call a merge or un-merge holds is not deleted now: nothing is recorded for it, so nothing finishes it behind that run's back.
+                // The others go on; the outcome says something was not done.
+                val held = names.filter { com.baba.callvault.data.merge.CallBusy.refuse(context, it, com.baba.callvault.data.merge.CallBusy.Action.DELETE) }.toSet()
+                if (held.isEmpty()) deleteByNamesLocked(context, names, knownCopies, marks)
+                else if (held.size == names.size) NOT_WANTED
+                else deleteByNamesLocked(context, names.filter { it !in held }, knownCopies.filter { it.first !in held }, marks).let { it.copy(failed = true) }
+            }
         }
         // After the lock is released (Q8); see deleteCopies.
         withdrawAfter(context, marks)

@@ -3,4 +3,7 @@
 <resources>
     <string name="merge_failed_unmerge_running">To połączenie jest już scalane lub rozdzielane. Zakończy się samo.</string>
     <string name="merge_failed_unmerge_unfinished">Połączenia zostały przywrócone, ale usuwanie połączenia scalonego się nie zakończyło. CallVault dokończy to przy następnym uruchomieniu.</string>
+    <string name="merge_failed_call_active">Trwa rozmowa. Operacja będzie kontynuowana po jej zakończeniu.</string>
+    <string name="unmerge_resume_stuck">CallVault nie mógł dokończyć rozdzielania %1$s. Przywrócone rozmowy i połączone nagranie zostały zachowane, nic nie zostało usunięte.</string>
+    <string name="unmerge_resume_stuck_cleanup">CallVault nie mógł dokończyć porządkowania po rozdzieleniu %1$s. Przywrócone rozmowy, które nadal istnieją, zostały zachowane i nic więcej nie zostało usunięte.</string>
 </resources>

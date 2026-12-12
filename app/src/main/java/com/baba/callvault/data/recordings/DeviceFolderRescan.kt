@@ -150,7 +150,8 @@ object DeviceFolderRescan {
                 com.baba.callvault.system.storage.TrashStampGate.unknown(context, com.baba.callvault.system.storage.TrashStampGate.Reader.RESCAN)
                 return@withContext Result(0, 0)
             }
-            val catalog = RecordingCatalog.all(context).filterNot { trash.holdsName(it.displayName) }
+            // A call a merge or un-merge holds is not renamed, forgotten or re-added by this rescan; the next one sees it again.
+            val catalog = RecordingCatalog.all(context).filterNot { trash.holdsName(it.displayName) || com.baba.callvault.data.merge.CallBusy.isBusy(it.displayName) }
             val names = listedNames(context, folder)
             // Any transcript `.md` in the folder (ours, copied in by hand, or restored) may hold text a later delete must clear (r3).
             names?.filter { com.baba.callvault.system.interop.TranscriptSidecar.isSidecarName(it) }?.let {
@@ -306,6 +307,9 @@ object DeviceFolderRescan {
         val from = rename.from.displayName
         val to = rename.to.name
         val shownFrom = Arg.recording(from)
+        if (com.baba.callvault.data.merge.CallBusy.refuse(context, from, com.baba.callvault.data.merge.CallBusy.Action.RENAME) ||
+            com.baba.callvault.data.merge.CallBusy.refuse(context, to, com.baba.callvault.data.merge.CallBusy.Action.RENAME)
+        ) return RenameResult.DEFERRED
         if (TranscriptionInFlight.isAmong(listOf(from, to))) {
             journal(context, SafeLine.of(LibraryLines.RESCAN_RENAME_TRANSCRIBING, shownFrom))
             return RenameResult.DEFERRED

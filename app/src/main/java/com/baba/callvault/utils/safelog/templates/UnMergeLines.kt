@@ -27,7 +27,16 @@ enum class UnMergeLines(override val text: String) : LogTemplate {
     FOLDER_NOT_REMOVED("un-merge: the working folder could not be removed; the next run removes it"),
     ADOPT_REJECTED("un-merge: a part an earlier run published did not match its cut and is published again"),
     UNDO_THREW("un-merge: taking back a restored part threw ({})"),
-    RESUMING("un-merge: finishing an un-merge an earlier run did not finish"),
+    RESUMING("un-merge: finishing an un-merge an earlier run did not finish (attempt {} of {})"),
+    ATTEMPT_FAILED("un-merge: attempt {} did not finish ({})"),
+    ATTEMPT_NOT_COUNTED("un-merge: the attempt could not be counted in the journal, so it was not made"),
+    WAITING("un-merge: waiting, not attempted now ({}); nothing was changed"),
+    GIVING_UP("un-merge: giving up for now ({}); the restored calls and the merged call are kept"),
+    ROWS_NOT_UNDONE("un-merge: {} catalogue row(s) could not be put back after a failed un-merge"),
+    MERGED_COPY_KEPT("un-merge: the merged call's {} copy was not removed (the folder refused)"),
+    ROW_KEPT("un-merge: the merged call's row was not removed; the merged call is kept and running it again finishes it"),
+    RETIRED_PARTLY("un-merge: {} part(s) restored; the merged call was removed only partly"),
+    BUSY_SKIPPED("{} skipped: a merge or un-merge of this call is running"),
     JOURNAL_DROPPED("un-merge: dropped the record of an un-merge whose merged call is gone"),
     ;
     override val area get() = "UNMERGE"

@@ -3,4 +3,7 @@
 <resources>
     <string name="merge_failed_unmerge_running">این تماس هم‌اکنون در حال ادغام یا جداسازی است. خودش تمام می‌شود.</string>
     <string name="merge_failed_unmerge_unfinished">تماس‌ها بازگردانده شدند اما حذف تماس ادغام‌شده کامل نشد. CallVault دفعهٔ بعد که اجرا شود آن را کامل می‌کند.</string>
+    <string name="merge_failed_call_active">یک تماس در جریان است. این کار پس از پایان تماس ادامه می‌یابد.</string>
+    <string name="unmerge_resume_stuck">CallVault نتوانست جداسازی %1$s را کامل کند. تماس‌های بازیابی‌شده و ضبط ادغام‌شده نگه داشته شده‌اند و چیزی حذف نشد.</string>
+    <string name="unmerge_resume_stuck_cleanup">CallVault نتوانست پاکسازی پس از جداسازی %1$s را کامل کند. تماس‌های بازیابی‌شده‌ای که هنوز موجودند نگه داشته شده‌اند و چیز دیگری حذف نشد.</string>
 </resources>

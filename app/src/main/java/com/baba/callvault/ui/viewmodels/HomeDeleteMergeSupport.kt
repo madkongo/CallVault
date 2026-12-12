@@ -69,10 +69,10 @@ internal fun launchUnMerge(
     onDone: (MergeFailure?) -> Unit,
 ) {
     ProcessScope.scope.launch {
-        val outcome = MergeService.unMerge(appContext, mergedName) { index, finished ->
+        val outcome = MergeService.unMerge(appContext, mergedName, onPartProgress = { index, finished ->
             // Back to the main thread: this drives a list the user is watching, if it is still there.
             screen.launch { onPartProgress(index, finished) }
-        }
+        })
         val failure = outcome.failureOrNull()
         screen.launch(start = CoroutineStart.ATOMIC) {
             if (isActive) {

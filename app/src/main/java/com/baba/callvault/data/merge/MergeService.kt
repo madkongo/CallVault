@@ -26,6 +26,8 @@ import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.updates.UpdateCallGate
+import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.UnMergeLines
@@ -341,7 +343,15 @@ object MergeService {
         mergedName: String,
         /** (index, finished) as each part is cut and then restored, for the progress list. */
         onPartProgress: (Int, Boolean) -> Unit = { _, _ -> },
+        /**
+         * True for the app-start resume: it starts nothing while a call is active or ringing, looks again right before each part is
+         * published and before each file of the merged call is deleted, and answers [MergeFailure.CALL_ACTIVE] when one is up (nothing is
+         * undone: the journal lets the next run carry on). A person's own un-merge is not held back by a call.
+         */
+        deferToCalls: Boolean = false,
     ): Outcome {
+        // The same gate merge has (G09-A F2): while the distribution is frozen nothing is copied or deleted, the resume included.
+        if (FreezeGate.holds(context, FrozenConsumer.MERGE)) return refused(context, Outcome.Refused(MergeFailure.FROZEN))
         val thisRun = try {
             UnMergeRun.begin(context.filesDir, mergedName)
         } catch (e: CancellationException) {
@@ -356,7 +366,7 @@ object MergeService {
         }
         try {
             if (thisRun.sweptFolders > 0) CallEndLog.record(context, SafeLine.of(UnMergeLines.SWEPT, Arg.count(thisRun.sweptFolders)))
-            return unMergeUnderRun(context, thisRun, onPartProgress)
+            return unMergeUnderRun(context, thisRun, onPartProgress, deferToCalls)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -379,12 +389,17 @@ object MergeService {
         return outcome
     }
 
-    private suspend fun unMergeUnderRun(context: Context, run: UnMergeRun.Run, onPartProgress: (Int, Boolean) -> Unit): Outcome {
+    /** True while a call is active or ringing, or when that cannot be read: an unknown reads as a call. Binder reads, never on the main looper. */
+    private fun callUp(context: Context): Boolean = !UpdateCallGate.callFree(context)
+
+    private suspend fun unMergeUnderRun(context: Context, run: UnMergeRun.Run, onPartProgress: (Int, Boolean) -> Unit, deferToCalls: Boolean): Outcome {
         val mergedName = run.mergedName
         val db = RecordingDatabase.get(context)
         val allParts = db.mergePartDao().partsOf(mergedName)
         if (allParts.isEmpty()) return refused(context, Outcome.Refused(MergeFailure.NOT_A_MERGE))
         if (!notesSettled(context)) return refused(context, Outcome.Refused(MergeFailure.BUSY))
+        // The resume starts nothing during a call, not even the cut.
+        if (deferToCalls && callUp(context)) return refused(context, Outcome.Refused(MergeFailure.CALL_ACTIVE))
 
         // 0. A part whose original is still here (merged with "keep originals") is not restored again: publishing
         //    it would create a "name (1)" duplicate and re-point the original's row at it (C62). Only a part whose
@@ -398,7 +413,7 @@ object MergeService {
             // An earlier run got as far as removing the merged call's row and died before its manifest went (the manifest goes last).
             // With every part catalogued and intact there is nothing left to restore: finish the retirement.
             if (parts.isNotEmpty()) return refused(context, Outcome.Failed(MergeFailure.NOT_AVAILABLE, "$mergedName is not in the catalog"))
-            return withContext(NonCancellable) { finishRetirement(context, run, db, null, allParts.size) }
+            return withContext(NonCancellable) { finishRetirement(context, run, db, null, allParts.size, deferToCalls) }
         }
         val source = entry.localUri?.let(Uri::parse) ?: return refused(context, Outcome.Refused(MergeFailure.MERGED_NOT_ON_PHONE))
         val folderUri = AppPreferences(context).getRecordingFolderUri() ?: return refused(context, Outcome.Failed(MergeFailure.FOLDER_MISSING))
@@ -446,7 +461,7 @@ object MergeService {
         // Steps 3-5 cannot be cancelled half-way, for the reason merge's steps 4-7 cannot (C92): a cancel after the first part
         // is published would leave restored parts beside the merged call, some catalogued and some not, and tell nobody.
         return withContext(NonCancellable) {
-            publishAndRetire(context, run, db, entry, allParts, parts, reusedIndexes, indexInAll, targets, folderUri, onPartProgress)
+            publishAndRetire(context, run, db, entry, allParts, parts, reusedIndexes, indexInAll, targets, folderUri, onPartProgress, deferToCalls)
         }
     }
 
@@ -463,6 +478,7 @@ object MergeService {
         targets: List<File>,
         folderUri: Uri,
         onPartProgress: (Int, Boolean) -> Unit,
+        deferToCalls: Boolean,
     ): Outcome {
         val mergedName = run.mergedName
         // 3. Publish every part and read each back at its staged size, while the merged recording is
@@ -474,7 +490,11 @@ object MergeService {
         try {
             parts.forEachIndexed { i, part ->
                 val earlier = earlierCopy(context, run, part.partName, targets[i])
-                val uri = earlier ?: publishVerified(context, folderUri, part.partName, mime, targets[i])
+                // A call that came up since the last look: nothing more is published now (a part already published stays in the journal).
+                val uri = if (earlier != null) earlier else {
+                    if (deferToCalls && callUp(context)) return refused(context, Outcome.Refused(MergeFailure.CALL_ACTIVE))
+                    publishVerified(context, folderUri, part.partName, mime, targets[i])
+                }
                 if (uri == null) {
                     AppLogger.e(TAG, "Could not restore ${part.partName}; undoing ${published.size} restored part(s), $mergedName kept")
                     val undone = removePublished(context, published, parts)
@@ -504,7 +524,7 @@ object MergeService {
         // From here the parts are in the user's folder. Nothing below undoes a file: a throw keeps the merged call (or, once its
         // retirement began, says so) and running the un-merge again reuses what is catalogued and in the folder.
         try {
-            return catalogueAndRetire(context, run, db, entry, allParts, parts, published, reusedFromJournal, mime)
+            return catalogueAndRetire(context, run, db, entry, allParts, parts, published, reusedFromJournal, mime, deferToCalls)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -541,6 +561,7 @@ object MergeService {
         published: List<Uri>,
         reusedFromJournal: List<MergePartEntry>,
         mime: String,
+        deferToCalls: Boolean,
     ): Outcome {
         val mergedName = run.mergedName
         // 4. Catalogue every part before the merged recording may go: until a part has its row it is a hidden part,
@@ -582,7 +603,7 @@ object MergeService {
             CallEndLog.record(context, SafeLine.of(UnMergeLines.CARRY_FAILED))
             return Outcome.Failed(MergeFailure.CATALOGUE_FAILED_PARTIAL, "The merged call's star, tags and note could not be moved to its calls, so it was kept")
         }
-        return finishRetirement(context, run, db, entry, allParts.size)
+        return finishRetirement(context, run, db, entry, allParts.size, deferToCalls)
     }
 
     /**
@@ -590,13 +611,34 @@ object MergeService {
      * the manifest), then the merged call's own metadata, and only then the journal. The JOURNAL is what says an un-merge is unfinished:
      * a death or a throw anywhere in here leaves it, and the next app start ([com.baba.callvault.ui.common.UnMergeResume]) clears the
      * leftovers; a death between the row and its manifest is finished by a re-run, which takes the "row already gone" path of [unMergeUnderRun].
+     *
+     * The merged call's row is read AGAIN here: the snapshot taken when the run began is minutes old, and a Drive copy stamped meanwhile
+     * would otherwise be left in the user's Drive with no row. A call that comes up (for the resume) holds the retirement off BEFORE any file
+     * goes. A file the folder refused to delete, or a row that stayed after its delete, is told and never reported as "done".
      */
-    private suspend fun finishRetirement(context: Context, run: UnMergeRun.Run, db: RecordingDatabase, entry: RecordingEntry?, restored: Int): Outcome {
+    private suspend fun finishRetirement(
+        context: Context, run: UnMergeRun.Run, db: RecordingDatabase, entry: RecordingEntry?, restored: Int, deferToCalls: Boolean,
+    ): Outcome {
         val mergedName = run.mergedName
+        val holdOff = { deferToCalls && callUp(context) }
+        var copiesKept = 0
         try {
+            if (holdOff()) return refused(context, Outcome.Refused(MergeFailure.CALL_ACTIVE))
             // The merged file goes now: a playing merged recording is stopped first, never left on a deleted file (BabApps #536).
             PlaybackStopHook.beforeConsuming(context, listOf(mergedName))
-            if (entry != null) removeEverywhere(context, entry)
+            val current = if (entry != null) db.recordingDao().findByName(mergedName) else null
+            if (current != null) {
+                // Each file is looked at for a call again before it goes; a copy the folder refuses is told, by kind only.
+                val kept = deleteFiles(context, current, holdOff) ?: return refused(context, Outcome.Refused(MergeFailure.CALL_ACTIVE))
+                kept.forEach { CallEndLog.record(context, SafeLine.of(UnMergeLines.MERGED_COPY_KEPT, Arg.code(it))) }
+                copiesKept = kept.size
+                RecordingCatalog.removeName(context, mergedName, CascadeReason.MERGE_RETIRE_AFTER_CARRY)
+                // removeName swallows a failed row delete: the row is read back, so "removed" is something seen, not assumed.
+                if (db.recordingDao().findByName(mergedName) != null) {
+                    CallEndLog.record(context, SafeLine.of(UnMergeLines.ROW_KEPT))
+                    return Outcome.Failed(MergeFailure.UNMERGE_UNFINISHED, "The calls are restored but the merged call's row could not be removed; the next start finishes it")
+                }
+            }
             MergeMetadata.onUnMerge(context, mergedName)
             db.mergePartDao().deleteParts(mergedName)
         } catch (e: CancellationException) {
@@ -608,7 +650,7 @@ object MergeService {
         }
         clearJournal(context, run)
         AppLogger.i(TAG, "Un-merged $mergedName back into $restored calls")
-        CallEndLog.record(context, SafeLine.of(UnMergeLines.DONE, Arg.count(restored)))
+        CallEndLog.record(context, SafeLine.of(if (copiesKept == 0) UnMergeLines.DONE else UnMergeLines.RETIRED_PARTLY, Arg.count(restored)))
         return Outcome.UnMerged(restored)
     }
 
@@ -712,17 +754,15 @@ object MergeService {
         }
     }
 
-    private fun deleteFiles(context: Context, entry: RecordingEntry) {
-        listOfNotNull(entry.localUri, entry.driveUri).forEach { raw ->
-            val uri = Uri.parse(raw)
-            SafHelper.deleteDocument(DocumentFile.fromSingleUri(context, uri), entry.displayName)
+    /** Deletes [entry]'s device copy and then its Drive copy; the kinds the folder refused, or null when [holdOff] said stop before a copy. */
+    private fun deleteFiles(context: Context, entry: RecordingEntry, holdOff: () -> Boolean = { false }): List<RecordingDeleter.CopyKind>? {
+        val kept = ArrayList<RecordingDeleter.CopyKind>()
+        val copies = listOfNotNull(entry.localUri?.let { RecordingDeleter.CopyKind.DEVICE to it }, entry.driveUri?.let { RecordingDeleter.CopyKind.DRIVE to it })
+        copies.forEachIndexed { n, (kind, raw) ->
+            if (n > 0 && holdOff()) return null
+            if (!SafHelper.deleteDocument(DocumentFile.fromSingleUri(context, Uri.parse(raw)), entry.displayName)) kept += kind
         }
-    }
-
-    /** Deletes every copy of a recording and drops its catalog row. */
-    private suspend fun removeEverywhere(context: Context, entry: RecordingEntry) {
-        deleteFiles(context, entry)
-        RecordingCatalog.removeName(context, entry.displayName, CascadeReason.MERGE_RETIRE_AFTER_CARRY)
+        return kept
     }
 
     /**

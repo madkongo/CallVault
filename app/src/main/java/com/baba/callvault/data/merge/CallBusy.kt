@@ -8,9 +8,14 @@
 
 package com.baba.callvault.data.merge
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UnMergeLines
 
 /**
  * The calls a merge or an un-merge is working on right now (BabApps #582, review round 2). A merge claims every call it joins and an
@@ -43,4 +48,17 @@ object CallBusy {
     }
 
     fun isBusy(name: String): Boolean = synchronized(lock) { name in held }
+
+    /** What a caller was about to do to a call that a merge or un-merge holds; the always-on line carries it as a word. */
+    enum class Action { DELETE, TRASH, RETENTION, RENAME, UPLOAD, RESCAN }
+
+    /**
+     * True when [name] is held: the caller must not delete, trash, rename, sweep or upload it now, and it says so in the always-on log
+     * (the action, never the call). A refused caller leaves its own record (a pending delete, a queued copy) for a later turn.
+     */
+    fun refuse(context: Context, name: String, action: Action): Boolean {
+        if (!isBusy(name)) return false
+        runCatching { CallEndLog.record(context, SafeLine.of(UnMergeLines.BUSY_SKIPPED, Arg.code(action))) }
+        return true
+    }
 }

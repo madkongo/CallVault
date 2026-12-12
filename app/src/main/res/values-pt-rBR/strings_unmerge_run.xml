@@ -3,4 +3,7 @@
 <resources>
     <string name="merge_failed_unmerge_running">Esta chamada já está sendo unida ou separada. Ela terminará sozinha.</string>
     <string name="merge_failed_unmerge_unfinished">As chamadas voltaram, mas a remoção da chamada unida não terminou. O CallVault vai concluir isso na próxima vez que iniciar.</string>
+    <string name="merge_failed_call_active">Há uma chamada em andamento. Isto continuará quando a chamada terminar.</string>
+    <string name="unmerge_resume_stuck">O CallVault não conseguiu terminar de separar %1$s. As chamadas restauradas e a gravação unida foram mantidas, e nada foi excluído.</string>
+    <string name="unmerge_resume_stuck_cleanup">O CallVault não conseguiu terminar a limpeza depois de separar %1$s. As chamadas restauradas que ainda estão aqui foram mantidas, e nada mais foi excluído.</string>
 </resources>

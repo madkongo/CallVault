@@ -3,4 +3,7 @@
 <resources>
     <string name="merge_failed_unmerge_running">Questa chiamata è già in fase di unione o separazione. Si completerà da sola.</string>
     <string name="merge_failed_unmerge_unfinished">Le chiamate sono tornate, ma la rimozione della chiamata unita non è terminata. CallVault la completerà al prossimo avvio.</string>
+    <string name="merge_failed_call_active">È in corso una chiamata. L\'operazione continuerà al termine della chiamata.</string>
+    <string name="unmerge_resume_stuck">CallVault non è riuscito a completare la separazione di %1$s. Le chiamate ripristinate e la registrazione unita sono state conservate e non è stato eliminato nulla.</string>
+    <string name="unmerge_resume_stuck_cleanup">CallVault non è riuscito a completare la pulizia dopo la separazione di %1$s. Le chiamate ripristinate ancora presenti sono state conservate e non è stato eliminato nient\'altro.</string>
 </resources>

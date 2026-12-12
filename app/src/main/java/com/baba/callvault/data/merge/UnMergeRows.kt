@@ -14,7 +14,11 @@ import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.SafHelper
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UnMergeLines
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
 
@@ -71,18 +75,23 @@ internal object UnMergeRows {
      * Puts the rows [catalogueParts] changed back as they were, without touching any part's kept data. True when
      * every one was put back.
      */
-    private suspend fun undoRows(context: Context, before: List<Pair<String, RecordingEntry?>>): Boolean {
-        val dao = RecordingDatabase.get(context).recordingDao()
-        var all = true
+    internal suspend fun undoRows(
+        context: Context,
+        before: List<Pair<String, RecordingEntry?>>,
+        dao: com.baba.callvault.data.recordings.db.RecordingDao = RecordingDatabase.get(context).recordingDao(),
+    ): Boolean {
+        var failed = 0
         before.forEach { (name, previous) ->
             runCatchingSuspend {
                 if (previous != null) dao.upsert(previous)
                 else dao.deleteByName(name) // forgetName's own write, but one that reports a failure
             }.onFailure {
-                all = false
+                failed++
                 AppLogger.e(TAG, "Could not undo the row for $name after a failed un-merge: ${it.message}")
             }
         }
-        return all
+        // Always-on, counts only: a row left behind is a part that looks catalogued when the un-merge was undone.
+        if (failed > 0) CallEndLog.record(context, SafeLine.of(UnMergeLines.ROWS_NOT_UNDONE, Arg.count(failed)))
+        return failed == 0
     }
 }

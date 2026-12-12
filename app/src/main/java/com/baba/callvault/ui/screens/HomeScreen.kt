@@ -1713,7 +1713,7 @@ fun HomeScreen(
                 // Only offered on a recording that actually came from a merge; there is
                 // nothing to take apart otherwise.
                 mergedPartCount = mergedCounts[item.displayName] ?: 0,
-                onUnMerge = if (item.displayName in mergedCounts) {
+                onUnMerge = if (item.displayName in mergedCounts && item.displayName !in com.baba.callvault.data.merge.CallBusy.names) {
                     {
                         mergeScope.launch {
                             unMergeLabels = viewModel.mergedPartLabels(item.displayName)

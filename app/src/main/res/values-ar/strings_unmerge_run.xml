@@ -3,4 +3,7 @@
 <resources>
     <string name="merge_failed_unmerge_running">هذه المكالمة قيد الدمج أو فصل الدمج بالفعل. ستنتهي من تلقاء نفسها.</string>
     <string name="merge_failed_unmerge_unfinished">عادت المكالمات، لكن إزالة المكالمة المدمجة لم تكتمل. سيُكمل CallVault ذلك عند تشغيله في المرة القادمة.</string>
+    <string name="merge_failed_call_active">هناك مكالمة جارية. سيُستأنف هذا عند انتهاء المكالمة.</string>
+    <string name="unmerge_resume_stuck">تعذّر على CallVault إكمال تفكيك %1$s. تم الاحتفاظ بالمكالمات المستعادة وبالتسجيل المدمج، ولم يُحذف شيء.</string>
+    <string name="unmerge_resume_stuck_cleanup">تعذّر على CallVault إكمال التنظيف بعد تفكيك %1$s. تم الاحتفاظ بالمكالمات المستعادة التي لا تزال موجودة، ولم يُحذف شيء آخر.</string>
 </resources>

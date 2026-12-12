@@ -3,4 +3,7 @@
 <resources>
     <string name="merge_failed_unmerge_running">This call is already being merged or un-merged. It will finish on its own.</string>
     <string name="merge_failed_unmerge_unfinished">The calls are back, but removing the joined call did not finish. CallVault will finish it the next time it starts.</string>
+    <string name="merge_failed_call_active">A call is in progress. This will continue when the call ends.</string>
+    <string name="unmerge_resume_stuck">CallVault could not finish taking apart %1$s. The restored calls and the joined recording are kept, and nothing was deleted.</string>
+    <string name="unmerge_resume_stuck_cleanup">CallVault could not finish cleaning up after taking apart %1$s. The restored calls that are still here are kept, and nothing more was deleted.</string>
 </resources>

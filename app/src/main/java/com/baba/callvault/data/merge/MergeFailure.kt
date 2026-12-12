@@ -36,10 +36,13 @@ enum class MergeFailure(val log: String) {
     CATALOGUE_FAILED_PARTIAL("A call could not be restored to the library; a partly restored call may be left"),
     /** G11-A: earlier note and tag saves did not finish within the bound, so nothing was started. */
     BUSY("Earlier note or tag saves are still being written; nothing was started"),
-    /** G09-A F2: the distribution is frozen while a skip list is unreadable or unreviewed, and a merge would copy and delete calls. */
     /** BabApps #582: a merge or un-merge of this call is already running; it finishes on its own. */
     UNMERGE_RUNNING("A merge or un-merge of this call is already running; nothing was started"),
     /** BabApps #582: the calls are restored but removing the joined call did not finish; the next app start finishes it. */
     UNMERGE_UNFINISHED("The calls are restored but removing the joined call did not finish; the next app start finishes it"),
+    /** BabApps #582: a call is in progress; the app-start resume of an un-merge waits for it to end (never shown for a person's own un-merge). */
+    CALL_ACTIVE("A call is in progress; the un-merge continues when it ends"),
+
+    /** G09-A F2: the distribution is frozen while a skip list is unreadable or unreviewed, and a merge or un-merge would copy and delete calls. */
     FROZEN("Backups and clean-up are paused until the skip list is reviewed; nothing was started"),
 }

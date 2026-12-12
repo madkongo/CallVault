@@ -351,6 +351,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             if (!CloudCopyPolicy.mayGoToCloud(name)) continue
             if (AfterCallPolicy.isHeldFile(name, heldNames)) continue
             if (name in supersededNames) continue
+            // A call a merge or un-merge holds is neither uploaded nor stamped now; the next sweep sees it again.
+            if (com.baba.callvault.data.merge.CallBusy.isBusy(name)) continue
             // A phone copy marked in place in the trash (or its sidecar beside it), by name or by its document.
             if (AfterCallPolicy.isHeldFile(name, trash.names) || trash.holdsDocument(listed.uri)) { trashedSkipped++; continue }
 
@@ -468,6 +470,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 existing = known?.uri, existingSize = known?.sizeBytes ?: -1L, staging = staging?.uri,
             )
             val fileStart = SystemClock.elapsedRealtime()
+            // Looked at again right before the copy: the listing above may be minutes old (a merge or un-merge may have started since).
+            if (com.baba.callvault.data.merge.CallBusy.isBusy(name)) continue
             val outcome = copier.call(
                 DriveCopyProtocol.MSG_COPY, DriveCopyProtocol.copyRequest(request), CloudCopyPolicy.fileTimeoutMs(sourceSize),
             )

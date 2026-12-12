@@ -160,6 +160,7 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
 
         // BabApps #582: an un-merge a dead process left half-way is finished once the app has settled, and the person is told how it ended.
         ProcessScope.scope.launch {
+            com.baba.callvault.ui.common.UnMergeResume.sweepLeftovers(applicationContext) // never throws; working folders of runs that died before publishing
             kotlinx.coroutines.delay(UNMERGE_RESUME_DELAY_MS)
             com.baba.callvault.ui.common.UnMergeResume.run(applicationContext) // never throws: it writes its own always-on line
         }

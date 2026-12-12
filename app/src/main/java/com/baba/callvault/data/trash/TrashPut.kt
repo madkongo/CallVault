@@ -10,6 +10,7 @@ package com.baba.callvault.data.trash
 
 import android.content.Context
 import android.net.Uri
+import com.baba.callvault.data.merge.CallBusy
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.RecordingDeleter.CopyKind
@@ -62,14 +63,17 @@ internal class TrashPut(
         val listings = TrashListings(context)
         val results = ArrayList<Pair<String, One>>()
         for ((name, its) in items.groupBy { it.displayName }) {
-            results += RecordingDeleter.withDeleteLock { if (wanted()) trashName(name, its, listings) else null } ?: break
+            results += RecordingDeleter.withDeleteLock {
+                // A call a merge or un-merge holds is not trashed now: the batch stops here, as when it is no longer wanted.
+                if (wanted() && !CallBusy.refuse(context, name, CallBusy.Action.TRASH)) trashName(name, its, listings) else null
+            } ?: break
         }
         return if (results.isEmpty()) null else collect(results)
     }
 
     /** [trashItems] for chosen copies of one name; null when [wanted] said no. */
     suspend fun trashUris(name: String, uris: List<Uri>, hidesName: Boolean, wanted: () -> Boolean): PutResult? = RecordingDeleter.withDeleteLock {
-        if (!wanted()) return@withDeleteLock null
+        if (!wanted() || CallBusy.refuse(context, name, CallBusy.Action.TRASH)) return@withDeleteLock null
         val row = runCatchingSuspend { catalog().findByName(name) }.getOrElse { return@withDeleteLock failed(it) }
         val local = uris.firstOrNull { !isDrive(it) }
         val drive = uris.firstOrNull { isDrive(it) }

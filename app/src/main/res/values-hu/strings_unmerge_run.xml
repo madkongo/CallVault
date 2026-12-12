@@ -3,4 +3,7 @@
 <resources>
     <string name="merge_failed_unmerge_running">Ez a hívás már egyesítés vagy szétválasztás alatt áll. Magától befejeződik.</string>
     <string name="merge_failed_unmerge_unfinished">A hívások visszakerültek, de az egyesített hívás eltávolítása nem fejeződött be. A CallVault a következő indításkor befejezi.</string>
+    <string name="merge_failed_call_active">Hívás van folyamatban. A művelet a hívás befejezése után folytatódik.</string>
+    <string name="unmerge_resume_stuck">A CallVault nem tudta befejezni a(z) %1$s szétválasztását. A visszaállított hívások és az egyesített felvétel megmaradt, semmi nem lett törölve.</string>
+    <string name="unmerge_resume_stuck_cleanup">A CallVault nem tudta befejezni a(z) %1$s szétválasztása utáni takarítást. A még meglévő visszaállított hívások megmaradtak, és semmi más nem lett törölve.</string>
 </resources>

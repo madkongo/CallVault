@@ -3,4 +3,7 @@
 <resources>
     <string name="merge_failed_unmerge_running">這通通話正在合併或取消合併。它會自行完成。</string>
     <string name="merge_failed_unmerge_unfinished">通話已還原，但移除合併通話的動作尚未完成。CallVault 會在下次啟動時完成。</string>
+    <string name="merge_failed_call_active">目前正在通話中,通話結束後會繼續進行。</string>
+    <string name="unmerge_resume_stuck">CallVault 無法完成拆分 %1$s。已還原的通話與合併後的錄音都已保留,沒有任何內容被刪除。</string>
+    <string name="unmerge_resume_stuck_cleanup">CallVault 無法完成拆分 %1$s 之後的清理工作。仍在的已還原通話都已保留,沒有再刪除其他內容。</string>
 </resources>

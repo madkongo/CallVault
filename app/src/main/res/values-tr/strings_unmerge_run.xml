@@ -3,4 +3,7 @@
 <resources>
     <string name="merge_failed_unmerge_running">Bu görüşme zaten birleştiriliyor veya ayrılıyor. Kendiliğinden tamamlanacak.</string>
     <string name="merge_failed_unmerge_unfinished">Görüşmeler geri geldi ancak birleştirilmiş görüşmenin kaldırılması tamamlanmadı. CallVault bunu bir sonraki açılışında tamamlayacak.</string>
+    <string name="merge_failed_call_active">Bir çağrı sürüyor. Çağrı bitince devam edecek.</string>
+    <string name="unmerge_resume_stuck">CallVault %1$s kaydını ayırma işlemini tamamlayamadı. Geri yüklenen çağrılar ve birleştirilmiş kayıt korundu, hiçbir şey silinmedi.</string>
+    <string name="unmerge_resume_stuck_cleanup">CallVault %1$s kaydını ayırdıktan sonraki temizliği tamamlayamadı. Hâlâ duran geri yüklenmiş çağrılar korundu ve başka hiçbir şey silinmedi.</string>
 </resources>

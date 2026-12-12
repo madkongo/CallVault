@@ -29,5 +29,6 @@ fun MergeFailure.messageRes(): Int = when (this) {
     MergeFailure.BUSY -> R.string.merge_failed_busy
     MergeFailure.UNMERGE_RUNNING -> R.string.merge_failed_unmerge_running
     MergeFailure.UNMERGE_UNFINISHED -> R.string.merge_failed_unmerge_unfinished
+    MergeFailure.CALL_ACTIVE -> R.string.merge_failed_call_active
     MergeFailure.FROZEN -> R.string.g09_frozen_toast
 }

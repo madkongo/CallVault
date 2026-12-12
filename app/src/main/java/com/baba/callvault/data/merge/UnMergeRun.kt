@@ -25,6 +25,8 @@ import java.util.concurrent.atomic.AtomicLong
  * - **One run per call, shared with merge.** [begin] claims the merged call in [CallBusy]; null means a merge or un-merge of it is running.
  * - **Leftovers of a dead run are swept by the next run.** A folder that is not in [active] belongs to a run that died with its
  *   process. [begin] registers, sweeps and creates under one lock, so a sweep never meets a live run's folder without seeing its id.
+ * - **An attempt count in the journal** (`#attempts`, `#noticed`), written BEFORE every automatic attempt, so a crash counts and the app-start
+ *   resume stops after [MAX_RESUME_ATTEMPTS]; the journal is then parked (kept), never deleted.
  * - **A journal of what was published**, so a run that died half-way is run again without a second copy of any part it had published,
  *   and so the next app start can finish it. A list of lines, `part TAB uri`, behind a `# TAB merged name` header, rewritten whole and
  *   renamed into place after every published part. It only SUGGESTS a document; the caller reuses one only after comparing its bytes.
@@ -34,6 +36,14 @@ internal object UnMergeRun {
     private const val FOLDER = "unmerge"
     private const val JOURNAL_FOLDER = "unmerge-journal"
     private const val HEADER_KEY = "#"
+    private const val ATTEMPTS_KEY = "#attempts"
+    private const val NOTICED_KEY = "#noticed"
+
+    /** Automatic attempts the app-start resume makes in all for one journal. */
+    const val MAX_RESUME_ATTEMPTS = 3
+
+    /** The file inside a run's folder that says which merged call's journal it belongs to (the hash of its name). */
+    internal const val OWNER_FILE = "owner"
     private const val HASH_BYTES = 12
 
     private val active = ConcurrentHashMap<String, String>()
@@ -63,7 +73,8 @@ internal object UnMergeRun {
             if (partName.any(::isBreak) || uri.any(::isBreak)) return false
             val all = LinkedHashMap(earlierPublished).apply { putAll(written) }.also { it[partName] = uri }
             return try {
-                writeAtomically(journal, "$HEADER_KEY\t$mergedName\n" + all.entries.joinToString("") { "${it.key}\t${it.value}\n" })
+                // The attempt count and the notice mark are read again here: they change under a run (the resume bumps them first).
+                synchronized(UnMergeRun) { writeState(journal, readState(journal).copy(merged = mergedName, published = all)) }
                 written[partName] = uri
                 true
             } catch (_: java.io.IOException) {
@@ -83,11 +94,13 @@ internal object UnMergeRun {
         active[mergedName] = id
         try {
             val root = File(filesDir, FOLDER)
-            val swept = sweep(root)
+            val swept = sweep(filesDir, root, own = hashOf(mergedName))
             val folder = File(root, id)
             if (!folder.mkdirs() && !folder.isDirectory) throw java.io.IOException("no working folder")
+            // Best effort: a folder without its owner mark is simply swept as an orphan later.
+            runCatching { File(folder, OWNER_FILE).writeText(hashOf(mergedName)) }
             val journal = journalOf(filesDir, mergedName)
-            return Run(mergedName, id, folder, swept, journal, readJournal(journal).second, claim)
+            return Run(mergedName, id, folder, swept, journal, readState(journal).published, claim)
         } catch (e: Exception) {
             active.remove(mergedName, id)
             CallBusy.release(claim)
@@ -106,7 +119,66 @@ internal object UnMergeRun {
 
     /** The merged calls that have a journal: an un-merge that died after publishing its first part. */
     fun pendingNames(filesDir: File): List<String> =
-        File(filesDir, JOURNAL_FOLDER).listFiles().orEmpty().mapNotNull { readJournal(it).first }
+        File(filesDir, JOURNAL_FOLDER).listFiles().orEmpty().mapNotNull { readState(it).merged }
+
+    /** What the journal of one merged call says about the automatic resume; null when there is no readable journal. */
+    class ResumeState(val attempts: Int, val noticed: Boolean)
+
+    fun resumeStateOf(filesDir: File, mergedName: String): ResumeState? = synchronized(this) {
+        val journal = journalOf(filesDir, mergedName)
+        if (!journal.isFile) return null
+        val state = readState(journal)
+        if (state.merged == null) return null
+        ResumeState(state.attempts, state.noticed)
+    }
+
+    fun attemptsOf(filesDir: File, mergedName: String): Int = resumeStateOf(filesDir, mergedName)?.attempts ?: 0
+
+    /**
+     * Counts one automatic attempt BEFORE it starts, so a process that dies in it still has it on record. Returns the new count, or null
+     * when it could not be written: an attempt that cannot be counted is not made (it could never be stopped).
+     */
+    fun beginAttempt(filesDir: File, mergedName: String): Int? = synchronized(this) {
+        val journal = journalOf(filesDir, mergedName)
+        val state = readState(journal)
+        if (state.merged == null) return null
+        try {
+            writeState(journal, state.copy(attempts = state.attempts + 1))
+            state.attempts + 1
+        } catch (_: java.io.IOException) {
+            null
+        }
+    }
+
+    /** Gives back one attempt that was postponed (a call, the freeze) and so never really ran. */
+    fun refundAttempt(filesDir: File, mergedName: String) = synchronized(this) {
+        val journal = journalOf(filesDir, mergedName)
+        val state = readState(journal)
+        if (state.merged != null && state.attempts > 0) runCatching { writeState(journal, state.copy(attempts = state.attempts - 1)) }
+    }
+
+    /** Records that the person was told this journal is stuck. False when it could not be written (the notice is then shown again next start). */
+    fun markNoticed(filesDir: File, mergedName: String): Boolean = synchronized(this) {
+        val journal = journalOf(filesDir, mergedName)
+        val state = readState(journal)
+        if (state.merged == null) return false
+        try {
+            writeState(journal, state.copy(noticed = true))
+            true
+        } catch (_: java.io.IOException) {
+            false
+        }
+    }
+
+    /** The key a run's owner mark and a journal's file name share: it is how a folder is matched to the journal that needs it. */
+    internal fun ownerKeyOf(mergedName: String): String = hashOf(mergedName)
+
+    /**
+     * At app start: removes the working folders of runs that died before they published anything. A folder whose journal exists is
+     * kept (that run's un-merge is still to be finished), and so is any folder a live run in this process owns. Returns how many it removed.
+     */
+    @Synchronized
+    fun sweepLeftovers(filesDir: File): Int = sweep(filesDir, File(filesDir, FOLDER), own = null)
 
     /** Removes the journal of [mergedName] (its merged call is gone, so there is nothing to finish). */
     fun dropJournal(filesDir: File, mergedName: String): Boolean = deleteJournal(journalOf(filesDir, mergedName))
@@ -120,24 +192,45 @@ internal object UnMergeRun {
         false
     }
 
-    private fun sweep(root: File): Int {
+    /**
+     * Removes the folders that belong to no live run. One whose journal exists is kept, unless it is [own] (the run starting now is that
+     * un-merge, and re-cuts everything itself).
+     */
+    private fun sweep(filesDir: File, root: File, own: String?): Int {
         val live = active.values.toSet()
-        val dead = root.listFiles().orEmpty().filter { it.name !in live }
+        val dead = root.listFiles().orEmpty().filter { it.name !in live }.filter { dir ->
+            val owner = runCatching { File(dir, OWNER_FILE).takeIf { it.isFile }?.readText() }.getOrNull()
+            owner == null || owner == own || !File(File(filesDir, JOURNAL_FOLDER), "$owner.tsv").isFile
+        }
         dead.forEach { it.deleteRecursively() }
         return dead.size
     }
 
-    /** The merged name in the header and the part-to-uri lines; a torn last line (no end of line) is ignored. */
-    private fun readJournal(journal: File): Pair<String?, Map<String, String>> {
+    /** What a journal holds. */
+    private data class State(val merged: String?, val published: Map<String, String>, val attempts: Int, val noticed: Boolean)
+
+    /** The journal's header, its notes and its part-to-uri lines; a torn last line (no end of line) is ignored. A missing file reads as empty. */
+    private fun readState(journal: File): State {
+        val empty = State(null, emptyMap(), 0, false)
         val text = try {
-            if (journal.isFile) journal.readText() else return null to emptyMap()
+            if (journal.isFile) journal.readText() else return empty
         } catch (_: java.io.IOException) {
-            return null to emptyMap()
+            return empty
         }
         val rows = text.substring(0, text.lastIndexOf('\n') + 1).lineSequence()
             .mapNotNull { line -> line.split('\t').takeIf { it.size == 2 && it[0].isNotEmpty() && it[1].isNotEmpty() } }.toList()
-        val merged = rows.firstOrNull { it[0] == HEADER_KEY }?.get(1)
-        return merged to rows.filter { it[0] != HEADER_KEY }.associate { it[0] to it[1] }
+        return State(
+            merged = rows.firstOrNull { it[0] == HEADER_KEY }?.get(1),
+            published = rows.filter { !it[0].startsWith(HEADER_KEY) }.associate { it[0] to it[1] },
+            attempts = rows.firstOrNull { it[0] == ATTEMPTS_KEY }?.get(1)?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            noticed = rows.firstOrNull { it[0] == NOTICED_KEY }?.get(1) == "1",
+        )
+    }
+
+    private fun writeState(journal: File, state: State) {
+        val merged = state.merged ?: throw java.io.IOException("no merged name")
+        val notes = "$ATTEMPTS_KEY\t${state.attempts}\n" + if (state.noticed) "$NOTICED_KEY\t1\n" else ""
+        writeAtomically(journal, "$HEADER_KEY\t$merged\n$notes" + state.published.entries.joinToString("") { "${it.key}\t${it.value}\n" })
     }
 
     private fun writeAtomically(target: File, text: String) {
