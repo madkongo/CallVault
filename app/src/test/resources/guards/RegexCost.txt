@@ -2,7 +2,6 @@
 # Format: path count # reason. See docs/dev-notes/guard-baselines.md.
 data/calls/SimLabels.kt 1 # anchored ^…$ over a SIM label (a few dozen characters from the system); \s* runs meet \d* only around fixed literals; G12-B0 baseline
 data/merge/MergeNaming.kt 1 # [^@]* then _ is anchored by @ and \d{14}$ on one file name (at most 255 characters); G12-B0 baseline
-data/transcripts/export/TranscriptExport.kt 1 # \s*\n\s*\n\s* over one transcript: quadratic only on a long run of spaces with no second newline; pre-existing, a hand loop is a follow-up; G12-B0 baseline
 integrations/adb/RevivalTrace.kt 2 # version-shape exemptions of scrubHosts: [A-Z0-9]* runs meet [0-9] inside one token bounded by a ( or - literal, on a line cut to 2 KB by Redaction; G12-B0 baseline
 server/BatteryAllowListWrite.kt 2 # PACKAGE_NAME validates one package name (at most a few hundred characters) with a matchEntire; the dot literal separates the repeated groups; G12-B0 baseline
 server/MicYield.kt 1 # one dumpsys audio record line: \s+ before a fixed word, \S+ at the end; bounded by the line; G12-B0 baseline
