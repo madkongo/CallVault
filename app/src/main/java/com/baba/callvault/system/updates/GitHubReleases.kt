@@ -13,6 +13,9 @@ import com.baba.callvault.utils.AppLogger
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
 
 /**
  * Minimal GitHub Releases client for the in-app updater. Unauthenticated (public repo; the
@@ -35,6 +38,15 @@ object GitHubReleases {
     private const val MAX_DOWNLOAD_ATTEMPTS = 6
     /** Backoff before a resume attempt, so a flapping connection isn't hammered. */
     private const val RETRY_DELAY_MS = 2_000L
+
+    /**
+     * How long a second download of the same file waits for the first to end (#563). A stopped download ends within a
+     * moment (its connection is dropped); the longest an unstopped one can hold on is one read timeout, so this is
+     * that plus margin. Past it the newer call fails cleanly and writes nothing.
+     */
+    private const val WRITER_WAIT_MS = READ_TIMEOUT_MS + 5_000L
+    private const val WRITER_WAIT_SLICE_MS = 250L
+    private const val HTTP_RANGE_NOT_SATISFIABLE = 416
 
     /**
      * @param tag          The release tag, e.g. "v1.2.4".
@@ -132,38 +144,113 @@ object GitHubReleases {
      * of restarting the whole ~80 MB transfer, each of up to [MAX_DOWNLOAD_ATTEMPTS] attempts RESUMES
      * from the bytes already on disk via an HTTP `Range` request, so partial progress is never lost
      * (across a stall, a dropped connection, or even a worker rerun — the partial file persists).
-     * A pre-existing file larger than the target, or a server that ignores `Range` (200 instead of
-     * 206), triggers a clean restart. Verified against the advertised size on completion.
+     * A partial larger than the target (checked in EVERY attempt, #563), a server that ignores `Range`
+     * (200 instead of 206) and a 416 answer (the partial is past the asset's end) all restart clean.
+     * Verified against the advertised size on completion.
+     *
+     * One writer per file (#563): the destination's slot is held for the whole call, so a second call for the same file
+     * waits for the first (at most [writerWaitMs]) and never writes beside it.
+     *
+     * [cancel] ends the call promptly: the open connection is dropped, no attempt starts and no back-off runs after it.
+     * The partial file is kept, so the rerun resumes. A stopped call returns false; the caller reads [DownloadCancel.isCancelled]
+     * to tell it from a real failure.
      *
      * @param onProgress invoked with the download percentage (0-100), throttled to whole-percent
-     *                   changes; resumes report against bytes-already-on-disk so the bar never resets.
+     *                   changes; resumes report against bytes-already-on-disk so the bar never resets. Never called after a stop.
      * @return true when the file was fully written (and size-checked).
      */
-    fun downloadApk(release: ReleaseInfo, destination: File, onProgress: (Int) -> Unit = {}): Boolean {
+    fun downloadApk(
+        release: ReleaseInfo,
+        destination: File,
+        onProgress: (Int) -> Unit = {},
+        cancel: DownloadCancel = DownloadCancel(),
+        retryDelayMs: Long = RETRY_DELAY_MS,
+        writerWaitMs: Long = WRITER_WAIT_MS,
+    ): Boolean {
+        val slot = writerSlot(destination)
+        if (!acquireSlot(slot, cancel, writerWaitMs)) {
+            if (cancel.isCancelled) AppLogger.i(TAG, "APK download stopped while waiting for the earlier download of this file")
+            else AppLogger.w(TAG, "APK download: the earlier download of this file did not end in time; not writing beside it")
+            return false
+        }
+        try {
+            return downloadLocked(release, destination, onProgress, cancel, retryDelayMs)
+        } finally {
+            slot.release()
+        }
+    }
+
+    private fun downloadLocked(
+        release: ReleaseInfo,
+        destination: File,
+        onProgress: (Int) -> Unit,
+        cancel: DownloadCancel,
+        retryDelayMs: Long,
+    ): Boolean {
         val total = release.apkSizeBytes
         destination.parentFile?.mkdirs()
-        // A stale partial larger than the target can't be resumed correctly — start clean.
-        if (destination.exists() && destination.length() > total) {
-            runCatching { destination.delete() }
-        }
+        // Nothing reported once stopped: the worker's progress sink is already dead ("not in a RUNNING state").
+        val progress: (Int) -> Unit = { percent -> if (!cancel.isCancelled) onProgress(percent) }
 
         repeat(MAX_DOWNLOAD_ATTEMPTS) { attempt ->
-            val alreadyHave = if (destination.exists()) destination.length() else 0L
+            if (cancel.isCancelled) return stopped()
+            var alreadyHave = if (destination.exists()) destination.length() else 0L
+            // A partial longer than the asset can never be resumed (a Range at or past the end is a 416): start clean.
+            // Checked here, in every attempt, not once before the loop (#563: two writers pushed it past the end mid-loop).
+            if (alreadyHave > total) {
+                AppLogger.w(TAG, "Partial download is longer than the asset; deleting it and starting over")
+                if (!destination.delete() && destination.exists()) return false
+                alreadyHave = 0L
+            }
             if (alreadyHave == total) {
-                onProgress(100)
+                progress(100)
                 return true
             }
-            val ok = runCatching { downloadAttempt(release, destination, alreadyHave, total, onProgress) }
+            val ok = runCatching { downloadAttempt(release, destination, alreadyHave, total, progress, cancel) }
                 .getOrElse { e ->
+                    if (cancel.isCancelled) return stopped()
                     AppLogger.w(TAG, "Download attempt ${attempt + 1}/$MAX_DOWNLOAD_ATTEMPTS failed: ${e.message}")
                     false
                 }
+            if (cancel.isCancelled) return stopped()
             if (ok && destination.length() == total) return true
-            // Keep the partial file for the next attempt to resume from; back off briefly first.
-            if (attempt < MAX_DOWNLOAD_ATTEMPTS - 1) runCatching { Thread.sleep(RETRY_DELAY_MS) }
+            // Keep the partial file for the next attempt to resume from; back off briefly first (a stop cuts it short).
+            if (attempt < MAX_DOWNLOAD_ATTEMPTS - 1 && cancel.sleepUnlessCancelled(retryDelayMs)) return stopped()
         }
 
         AppLogger.w(TAG, "APK download gave up after $MAX_DOWNLOAD_ATTEMPTS attempts (have ${destination.length()}/$total)")
+        return false
+    }
+
+    private fun stopped(): Boolean {
+        AppLogger.i(TAG, "APK download stopped; the partial file is kept for the rerun")
+        return false
+    }
+
+    /** One slot per destination path, for the life of the process: the set of files is a handful of release tags. */
+    private val writerSlots = ConcurrentHashMap<String, Semaphore>()
+
+    private fun writerSlot(destination: File) =
+        writerSlots.getOrPut(destination.absoluteFile.path) { Semaphore(1) }
+
+    /** Waits up to [waitMs] for the slot, in short slices so a stop of THIS call is noticed. False: stopped or timed out. */
+    private fun acquireSlot(slot: Semaphore, cancel: DownloadCancel, waitMs: Long): Boolean {
+        val deadline = System.nanoTime() + waitMs * 1_000_000L
+        while (!cancel.isCancelled) {
+            val left = (deadline - System.nanoTime()) / 1_000_000L
+            if (left <= 0L) return slot.tryAcquire()
+            val got = try {
+                slot.tryAcquire(minOf(left, WRITER_WAIT_SLICE_MS), TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
+            }
+            if (got) {
+                if (!cancel.isCancelled) return true
+                slot.release()
+                return false
+            }
+        }
         return false
     }
 
@@ -171,56 +258,84 @@ object GitHubReleases {
      * One download attempt, resuming from [alreadyHave] bytes. Returns true only if the transfer
      * reached [total]; throws on network errors (the caller retries). Appends on a 206 resume;
      * restarts (truncates) if the server returns 200 (ignored the Range) or [alreadyHave] is 0.
+     * A 416 on a resume means the partial is unusable (GitHub answers it only for a Range at or past the end): it is
+     * deleted and this same attempt asks again for the whole file, not the same Range (#563).
      */
     private fun downloadAttempt(
         release: ReleaseInfo,
         destination: File,
         alreadyHave: Long,
         total: Long,
-        onProgress: (Int) -> Unit
+        onProgress: (Int) -> Unit,
+        cancel: DownloadCancel,
     ): Boolean {
-        // The asset URL redirects to a CDN: followed by hand, https only. The Range header travels to the CDN with the GET
-        // (W3-G13 §17.5 amendment, round 2), so a resume stays a 206; a CDN that ignores it answers 200 and the file starts over.
-        val headers = if (alreadyHave > 0L) mapOf("Range" to "bytes=$alreadyHave-") else emptyMap()
-        val opened = HttpsOnly.open(HttpsOnly.Request(release.apkUrl, headers, null, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS), HttpsOnly.HTTPS)
-        if (opened is HttpsOnly.Result.Refused) {
-            AppLogger.w(TAG, "APK download refused before sending: ${opened.cause}")
-            return false
-        }
-        val connection = (opened as HttpsOnly.Result.Opened).connection
-        try {
-            val code = opened.status
-            // 206 = server honoured the Range (append); 200 = full body (must restart from 0).
-            val resuming = code == HttpURLConnection.HTTP_PARTIAL
-            if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
-                AppLogger.w(TAG, "APK download HTTP $code")
+        var have = alreadyHave
+        while (true) {
+            // The asset URL redirects to a CDN: followed by hand, https only. The Range header travels to the CDN with the GET
+            // (W3-G13 §17.5 amendment, round 2), so a resume stays a 206; a CDN that ignores it answers 200 and the file starts over.
+            val headers = if (have > 0L) mapOf("Range" to "bytes=$have-") else emptyMap()
+            // onConnection hands every hop's connection to [cancel], so a stop can drop it mid-connect or mid-read.
+            val opened = HttpsOnly.open(
+                HttpsOnly.Request(release.apkUrl, headers, null, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS), HttpsOnly.HTTPS,
+            ) { cancel.attach(it) }
+            if (opened is HttpsOnly.Result.Refused) {
+                AppLogger.w(TAG, "APK download refused before sending: ${opened.cause}")
                 return false
             }
-            var written = if (resuming) alreadyHave else 0L
-            var lastPercent = -1
-            if (total > 0L) onProgress(((written * 100) / total).toInt().coerceIn(0, 100))
-            connection.inputStream.use { input ->
-                java.io.FileOutputStream(destination, resuming).use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        written += read
-                        if (total > 0L) {
-                            val percent = ((written * 100) / total).toInt().coerceIn(0, 100)
-                            if (percent != lastPercent) {
-                                lastPercent = percent
-                                onProgress(percent)
-                            }
+            val connection = (opened as HttpsOnly.Result.Opened).connection
+            try {
+                val code = opened.status
+                if (code == HTTP_RANGE_NOT_SATISFIABLE && have > 0L) {
+                    AppLogger.w(TAG, "APK download HTTP $code on a resume; deleting the partial and asking for the whole file")
+                    if (!destination.delete() && destination.exists()) return false
+                    have = 0L
+                    continue
+                }
+                return copyBody(connection, code, destination, have, total, onProgress, cancel)
+            } finally {
+                cancel.attach(null)
+                connection.disconnect()
+            }
+        }
+    }
+
+    private fun copyBody(
+        connection: HttpURLConnection,
+        code: Int,
+        destination: File,
+        alreadyHave: Long,
+        total: Long,
+        onProgress: (Int) -> Unit,
+        cancel: DownloadCancel,
+    ): Boolean {
+        // 206 = server honoured the Range (append); 200 = full body (must restart from 0).
+        val resuming = code == HttpURLConnection.HTTP_PARTIAL
+        if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
+            AppLogger.w(TAG, "APK download HTTP $code")
+            return false
+        }
+        var written = if (resuming) alreadyHave else 0L
+        var lastPercent = -1
+        if (total > 0L) onProgress(((written * 100) / total).toInt().coerceIn(0, 100))
+        connection.inputStream.use { input ->
+            java.io.FileOutputStream(destination, resuming).use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (!cancel.isCancelled) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    output.write(buffer, 0, read)
+                    written += read
+                    if (total > 0L) {
+                        val percent = ((written * 100) / total).toInt().coerceIn(0, 100)
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            onProgress(percent)
                         }
                     }
-                    output.flush()
                 }
+                output.flush()
             }
-        } finally {
-            connection.disconnect()
         }
-        return destination.length() == total
+        return !cancel.isCancelled && destination.length() == total
     }
 }

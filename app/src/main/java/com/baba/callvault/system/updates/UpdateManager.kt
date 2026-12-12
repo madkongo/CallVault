@@ -132,7 +132,7 @@ object UpdateManager {
 
     /** The five things [downloadAndInstall] does that touch the outside, as a seam so every outcome is testable (W3-G17 10). */
     internal interface Steps {
-        fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit): Boolean
+        fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel): Boolean
         fun verify(context: Context, apk: File): Boolean
         fun offWifiHold(context: Context, tag: String): Boolean
         fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult
@@ -140,8 +140,8 @@ object UpdateManager {
     }
 
     private object RealSteps : Steps {
-        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit) =
-            GitHubReleases.downloadApk(release, apk, onProgress)
+        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel) =
+            GitHubReleases.downloadApk(release, apk, onProgress, cancel)
         override fun verify(context: Context, apk: File) = ApkVerifier.isValidUpdate(context, apk)
         override fun offWifiHold(context: Context, tag: String) =
             OffWifiUpdateHold.evaluate(context, tag) == OffWifiUpdateHold.Verdict.HOLD
@@ -166,8 +166,9 @@ object UpdateManager {
         release: GitHubReleases.ReleaseInfo,
         allowInteractiveFallback: Boolean,
         onProgress: (Int) -> Unit = {},
+        cancel: DownloadCancel = DownloadCancel(),
         consent: (tag: String) -> UpdateInstallConsent.Verdict = { UpdateInstallConsent.Verdict.INSTALL },
-    ): InstallOutcome = downloadAndInstall(context, release, allowInteractiveFallback, onProgress, RealSteps, consent)
+    ): InstallOutcome = downloadAndInstall(context, release, allowInteractiveFallback, onProgress, RealSteps, cancel, consent)
 
     internal fun downloadAndInstall(
         context: Context,
@@ -175,15 +176,21 @@ object UpdateManager {
         allowInteractiveFallback: Boolean,
         onProgress: (Int) -> Unit,
         steps: Steps,
+        cancel: DownloadCancel = DownloadCancel(),
         consent: (tag: String) -> UpdateInstallConsent.Verdict = { UpdateInstallConsent.Verdict.INSTALL },
     ): InstallOutcome {
         var outcome = InstallOutcome.FAILED_EXCEPTION
         try {
-            outcome = run(context, release, allowInteractiveFallback, onProgress, steps, consent)
+            outcome = run(context, release, allowInteractiveFallback, onProgress, steps, cancel, consent)
         } catch (e: Exception) {
             AppPreferences(context).setPendingUpdateTag(null)
-            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED_THROWN, Arg.cls(e)))
-            UpdateNotifications.showUpdateFailure(context, context.getString(R.string.update_notif_failure_install_text))
+            if (cancel.isCancelled) {
+                // #563: a run that was stopped says nothing of failure; WorkManager reruns it.
+                outcome = stopped(context)
+            } else {
+                CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED_THROWN, Arg.cls(e)))
+                UpdateNotifications.showUpdateFailure(context, context.getString(R.string.update_notif_failure_install_text))
+            }
         } finally {
             if (!outcome.leavesSpinner) UpdateNotifications.cancelProgress(context)
         }
@@ -196,6 +203,7 @@ object UpdateManager {
         allowInteractiveFallback: Boolean,
         onProgress: (Int) -> Unit,
         steps: Steps,
+        cancel: DownloadCancel,
         consent: (tag: String) -> UpdateInstallConsent.Verdict,
     ): InstallOutcome {
         val preferences = AppPreferences(context)
@@ -204,10 +212,13 @@ object UpdateManager {
         pruneStalePartials(context, keep = apk)
 
         // Ongoing progress notification (feedback survives the app's UI being torn down by install).
-        val downloaded = steps.download(release, apk) { percent ->
+        val downloaded = steps.download(release, apk, { percent ->
             UpdateNotifications.showDownloadProgress(context, percent)
             onProgress(percent)
-        }
+        }, cancel)
+        // #563: stopped means stopped, whatever the download returned: no failure notice, no verify, no install. A file that
+        // did complete is picked up by the rerun, which finds it whole.
+        if (cancel.isCancelled) return stopped(context)
         if (!downloaded) {
             if (allowInteractiveFallback) {
                 UpdateNotifications.showUpdateFailure(
@@ -263,6 +274,12 @@ object UpdateManager {
                     InstallOutcome.UNAVAILABLE_NO_FALLBACK
                 }
         }
+    }
+
+    /** The run was stopped by WorkManager (#563): one always-on line, no notice, no failure; the rerun resumes the partial. */
+    private fun stopped(context: Context): InstallOutcome {
+        CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_STOPPED))
+        return InstallOutcome.STOPPED
     }
 
     private fun sessionInstall(context: Context, preferences: AppPreferences, apk: File, steps: Steps): InstallOutcome =

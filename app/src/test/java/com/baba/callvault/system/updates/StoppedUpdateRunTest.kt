@@ -1,0 +1,127 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.system.updates
+
+import android.app.Application
+import android.app.NotificationManager
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.testing.SharedStateReset
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+
+/**
+ * BabApps #563: a run that WorkManager stopped reports nothing (no "update failed" notice, no failed banner), and a corrupt
+ * full-size download is deleted so the next tap fetches it again.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class StoppedUpdateRunTest {
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val context: Context = app
+    private val release = GitHubReleases.ReleaseInfo("v9.9.9", "https://example.invalid/a.apk", 8)
+    private val nm get() = shadowOf(context.getSystemService(NotificationManager::class.java))
+    private val apkFile get() = File(File(context.cacheDir, "updates"), "CallVault-v9.9.9.apk")
+
+    @Before fun setUp() {
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        AppPreferences(context).setPendingUpdateTag(null)
+    }
+
+    @After fun tearDown() = SharedStateReset.resetAll()
+
+    private class Fake(
+        val onDownload: (File, DownloadCancel) -> Boolean,
+        val valid: Boolean = true,
+    ) : UpdateManager.Steps {
+        var verified = 0
+        var installs = 0
+        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel) =
+            onDownload(apk, cancel)
+        override fun verify(context: Context, apk: File): Boolean { verified++; return valid }
+        override fun offWifiHold(context: Context, tag: String) = false
+        override fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult {
+            installs++
+            return UpdateInstaller.ShellResult.DISPATCHED
+        }
+        override fun installViaSession(context: Context, apk: File): UpdateInstaller.SessionResult {
+            installs++
+            return UpdateInstaller.SessionResult.COMMITTED
+        }
+    }
+
+    private fun run(fake: Fake, cancel: DownloadCancel) =
+        UpdateManager.downloadAndInstall(context, release, true, {}, fake, cancel)
+
+    @Test fun `a download that ended because the run was stopped posts no failure and is not a failed outcome`() {
+        val cancel = DownloadCancel()
+        val fake = Fake({ _, c -> c.cancel(); false })
+
+        assertEquals(InstallOutcome.STOPPED, run(fake, cancel))
+
+        assertNull("no 'update failed' notice (id 4730)", nm.getNotification(4730))
+        assertNull("no spinner left behind", nm.getNotification(4731))
+        assertEquals(0, fake.verified)
+        assertEquals(0, fake.installs)
+    }
+
+    @Test fun `a run stopped just after its download finished does not verify or install`() {
+        val cancel = DownloadCancel()
+        val fake = Fake({ _, c -> c.cancel(); true })
+
+        assertEquals(InstallOutcome.STOPPED, run(fake, cancel))
+
+        assertEquals(0, fake.verified)
+        assertEquals(0, fake.installs)
+        assertNull(AppPreferences(context).getPendingUpdateTag())
+    }
+
+    @Test fun `an exception thrown by a stopped run is not reported as a failure either`() {
+        val cancel = DownloadCancel()
+        val fake = Fake({ _, c -> c.cancel(); error("socket closed") })
+
+        assertEquals(InstallOutcome.STOPPED, run(fake, cancel))
+        assertNull(nm.getNotification(4730))
+    }
+
+    @Test fun `a real download failure of a run nobody stopped still tells the user`() {
+        val fake = Fake({ _, _ -> false })
+
+        assertEquals(InstallOutcome.FAILED_DOWNLOAD, run(fake, DownloadCancel()))
+        assertNotNull(nm.getNotification(4730))
+    }
+
+    @Test fun `a thrown failure of a run nobody stopped still tells the user`() {
+        val fake = Fake({ _, _ -> error("boom") })
+
+        assertEquals(InstallOutcome.FAILED_EXCEPTION, run(fake, DownloadCancel()))
+        assertNotNull(nm.getNotification(4730))
+    }
+
+    @Test fun `a full-size download that fails verification is deleted, so the next tap fetches it again`() {
+        val fake = Fake({ apk, _ -> apk.parentFile!!.mkdirs(); apk.writeBytes(ByteArray(8)); true }, valid = false)
+
+        assertEquals(InstallOutcome.FAILED_VERIFY, run(fake, DownloadCancel()))
+
+        assertFalse("the corrupt file is gone", apkFile.exists())
+        assertNotNull(nm.getNotification(4730))
+    }
+}

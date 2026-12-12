@@ -22,6 +22,8 @@ enum class InstallOutcome {
     HELD_OFF_WIFI,
     /** Downloaded and checked, but the tap's consent no longer holds (W3-G17 14.2): "downloaded, tap to install" is posted. */
     DOWNLOADED_ONLY,
+    /** The job was stopped by the system (Wi-Fi lost, constraints, quota; #563): nothing is reported, WorkManager reruns it. */
+    STOPPED,
     FAILED_DOWNLOAD,
     FAILED_VERIFY,
     FAILED_INSTALL,

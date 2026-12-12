@@ -109,6 +109,7 @@ enum class SystemLines(override val text: String) : LogTemplate {
     UPDATE_SESSIONS_ABANDONED("update: abandoned {} older install session(s)"),
     UPDATE_CONFIRM_HELD_CALL("update confirm held: a call is up"),
     UPDATE_CONFIRM_HELD_UNKNOWN("update confirm held: call state unknown"),
+    UPDATE_DOWNLOAD_STOPPED("update stopped by the system; the partial download is kept and the job reruns"),
     UPDATE_DOWNLOAD_ONLY("update downloaded, not installed: the tap's consent does not hold ({})"),
     UPDATE_TAP("update tap: {} (network {})"),
     UPDATE_ASK_STALE("update: the release changed while the mobile-data question was open; nothing started"),

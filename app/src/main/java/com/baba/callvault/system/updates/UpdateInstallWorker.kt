@@ -12,8 +12,6 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * The user-initiated install (Home banner "Update"). Runs in WorkManager rather than a ViewModel
@@ -26,16 +24,24 @@ import kotlinx.coroutines.withContext
  */
 class UpdateInstallWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    /**
+     * #563: the stop signal for the blocking download. WorkManager stops this job (Wi-Fi lost, constraints) by cancelling the coroutine,
+     * but a coroutine cancel never reaches a `read()` that is blocked in HttpURLConnection; [DownloadCancel] drops the connection, so
+     * the old download ends and cannot write beside the rerun, nor report a failure for a job that was stopped.
+     */
+    private val downloadCancel = DownloadCancel()
+
+    override suspend fun doWork(): Result = downloadCancel.whileBlocking {
         // The tap's consent (W3-G17 14.2): read and cleared FIRST, so a WorkManager re-run of this job finds none. It is judged later,
         // by tag, boot and age, at the moment the job would install: a late or re-run job downloads, and the user's next tap installs.
         val consent = UpdateInstallConsent.take(applicationContext)
 
         val release = UpdateManager.checkForUpdate(applicationContext, reconcile = false)
-            ?: return@withContext Result.success()
+            ?: return@whileBlocking Result.success()
         // User-tapped install: reopen the UI on the new version when it lands.
         UpdateManager.downloadAndInstall(
             applicationContext, release, allowInteractiveFallback = true,
+            cancel = downloadCancel,
             onProgress = { percent ->
                 // Publish to WorkManager so the Home banner can show the download percentage.
                 setProgressAsync(workDataOf(KEY_PROGRESS to percent))
