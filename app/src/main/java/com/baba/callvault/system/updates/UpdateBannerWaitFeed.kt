@@ -35,9 +35,9 @@ class UpdateBannerWaitFeed(
     private val network = MutableStateFlow(UpdateNetworkRead.NONE)
 
     init {
+        // A phone whose network cannot be watched or read keeps the wording of the job's last change: never a crash of the screen.
+        val watch = runCatching { UpdateNetworkWatch(context) { readNetwork() } }.getOrNull()
         scope.launch(Dispatchers.IO) {
-            // A phone whose network cannot be watched or read keeps the wording of the job's last change: never a crash of the screen.
-            val watch = runCatching { UpdateNetworkWatch(context) { readNetwork() } }.getOrNull()
             try {
                 watch?.start()
                 readNetwork() // after the callback is in: no change slips between the read and the register
