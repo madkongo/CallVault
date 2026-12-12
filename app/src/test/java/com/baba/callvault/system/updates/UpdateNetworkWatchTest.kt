@@ -10,7 +10,9 @@ package com.baba.callvault.system.updates
 import android.app.Application
 import android.net.ConnectivityManager
 import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,8 +28,13 @@ class UpdateNetworkWatchTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val connectivity get() = shadowOf(app.getSystemService(ConnectivityManager::class.java))
     private val changes = AtomicInteger()
+    private val reads = java.util.concurrent.CopyOnWriteArrayList<UpdateNetworkRead>()
 
-    private fun watch() = UpdateNetworkWatch(app) { changes.incrementAndGet() }
+    private fun watch() = UpdateNetworkWatch(app) { reads.add(it); changes.incrementAndGet() }
+
+    private fun caps(vararg have: Int): android.net.NetworkCapabilities = io.mockk.mockk {
+        io.mockk.every { hasCapability(any()) } answers { firstArg<Int>() in have }
+    }
 
     @Test fun `start registers one default-network callback and stop removes it`() {
         val watch = watch()
@@ -45,12 +52,12 @@ class UpdateNetworkWatchTest {
         val callback = connectivity.networkCallbacks.single()
         val network = app.getSystemService(ConnectivityManager::class.java).activeNetwork
 
-        callback.onAvailable(network!!)
+        callback.onCapabilitiesChanged(network!!, caps(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET))
         callback.onLost(network)
         assertEquals(2, changes.get())
 
         watch.stop()
-        callback.onAvailable(network)
+        callback.onLost(network)
         assertEquals("a stopped watch says nothing", 2, changes.get())
     }
 
@@ -72,5 +79,67 @@ class UpdateNetworkWatchTest {
         watch.start()
 
         assertEquals(0, connectivity.networkCallbacks.size)
+    }
+
+    @Test fun `the reading comes from the capabilities the callback was given, and a lost network reads as none`() {
+        val watch = watch()
+        watch.start()
+        val callback = connectivity.networkCallbacks.single()
+        val network = app.getSystemService(ConnectivityManager::class.java).activeNetwork!!
+        val internet = android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
+        val unmetered = android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED
+
+        callback.onCapabilitiesChanged(network, caps(internet, unmetered))
+        callback.onCapabilitiesChanged(network, caps(internet))
+        callback.onLost(network)
+
+        assertEquals(listOf(UpdateNetworkRead.UNMETERED, UpdateNetworkRead.METERED, UpdateNetworkRead.NONE), reads.toList())
+    }
+
+    @Test fun `a network that merely became available says nothing until its capabilities arrive`() {
+        val watch = watch()
+        watch.start()
+        val callback = connectivity.networkCallbacks.single()
+
+        callback.onAvailable(app.getSystemService(ConnectivityManager::class.java).activeNetwork!!)
+
+        assertEquals(0, changes.get())
+    }
+
+    // --- the banner's feed: registered only while an install job is unfinished ----------------------------------------------------
+
+    @get:Rule val workManagerRule = IsolatedWorkManagerRule()
+
+    private fun feedScope() = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob())
+
+    private fun jobs() = androidx.work.WorkManager.getInstance(app).getWorkInfosForUniqueWork(UpdateScheduler.INSTALL_WORK_NAME).get()
+
+    @Test fun `the banner watches the network only while an install job is unfinished`() = kotlinx.coroutines.runBlocking {
+        workManagerRule.start(androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build())
+        val scope = feedScope()
+        val feed = UpdateBannerWaitFeed(app, scope) { }
+        assertEquals("no job, no callback", 0, connectivity.networkCallbacks.size)
+
+        feed.onJobs(emptyList())
+        assertEquals(0, connectivity.networkCallbacks.size)
+
+        UpdateScheduler.enqueueInstallNow(app, UpdateDownloadNetwork.WIFI_ONLY)
+        feed.onJobs(jobs())
+        assertEquals("a queued job is watched", 1, connectivity.networkCallbacks.size)
+
+        feed.onJobs(jobs())
+        assertEquals("the same job again registers nothing more", 1, connectivity.networkCallbacks.size)
+
+        androidx.work.WorkManager.getInstance(app).cancelUniqueWork(UpdateScheduler.INSTALL_WORK_NAME).result.get()
+        feed.onJobs(jobs())
+        assertEquals("a finished job releases the callback", 0, connectivity.networkCallbacks.size)
+
+        UpdateScheduler.enqueueInstallNow(app, UpdateDownloadNetwork.WIFI_ONLY)
+        feed.onJobs(jobs())
+        assertEquals("a new tap watches again", 1, connectivity.networkCallbacks.size)
+
+        scope.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+        scope.coroutineContext[kotlinx.coroutines.Job]!!.children.forEach { it.join() }
+        assertEquals("clearing the view model leaves no callback", 0, connectivity.networkCallbacks.size)
     }
 }

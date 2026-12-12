@@ -84,7 +84,8 @@ object UpdateInstallConsent {
         val existing = parse(preferences.getUpdateInstallConsent())
         if (existing != null && existing.continued && decide(existing, tag, boot, now) == Verdict.INSTALL) return false
         preferences.setUpdateInstallConsent(encode(Record(boot, now, tag)))
-        UpdateCheckFailures(context).set(0) // a new job: its failed checks are counted from here
+        UpdateCheckFailures(context).set(0) // a new job: its failed checks and its pauses are counted from here
+        UpdateOfflinePauses(context).set(0)
         return true
     }
 
@@ -121,6 +122,15 @@ object UpdateInstallConsent {
 
     /** Drops the consent without using it (a re-grant whose job could not be changed). */
     fun clear(context: Context) = AppPreferences(context).setUpdateInstallConsent(null)
+
+    /**
+     * True when the tap's yes no longer holds for [record] (what [begin] returned): the job starts later than [WINDOW_MS] after its tap, a
+     * job that did start has outlived [CONTINUED_WINDOW_MS], the phone has restarted since the tap (elapsed time means nothing across a
+     * boot), or there is no readable record at all. Only a record that still says INSTALL is a yes; used to keep a mobile-data job
+     * from spending data without a fresh one.
+     */
+    fun hasLapsed(context: Context, record: Record?): Boolean =
+        record == null || decideNow(context, record, record.tag) != Verdict.INSTALL
 
     /** The verdict for [record] taken at the worker's start, judged now. */
     fun decideNow(context: Context, record: Record?, tag: String): Verdict =

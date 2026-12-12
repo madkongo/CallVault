@@ -6,6 +6,7 @@
     <string name="update_mobile_data_body_no_size">A frissítés nagy letöltés. Letöltöd most mobiladattal, vagy megvárod, hogy Wi-Fi-n magától letöltődjön?</string>
     <string name="home_update_banner_waiting_wifi">Várakozás korlátlan Wi-Fi hálózatra.</string>
     <string name="home_update_banner_waiting_roaming">Várakozás nem barangoló hálózatra.</string>
+    <string name="home_update_banner_waiting_network">Várakozás hálózatra.</string>
     <string name="home_update_banner_use_mobile">Mobiladat használata</string>
     <string name="home_update_banner_downloaded">Letöltve. A telepítéshez koppints a Frissítés gombra.</string>
     <string name="update_notif_downloaded_title">A CallVault %1$s letöltődött</string>

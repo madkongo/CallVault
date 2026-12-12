@@ -52,6 +52,12 @@ object UpdateManager {
      */
     fun bytesStillToFetch(context: Context, tag: String, sizeBytes: Long): Long? = bytesStillToFetch(downloadFile(context, tag), sizeBytes)
 
+    /** What the cache holds of [tag] (null: none advertised): whether all of it, and the percent already there (-1 when it cannot be told). */
+    fun onDisk(context: Context, tag: String?, sizeBytes: Long): Pair<Boolean, Int> {
+        val remaining = tag?.let { bytesStillToFetch(context, it, sizeBytes) }
+        return (remaining == 0L) to UpdateBannerState.onDiskPercent(remaining, sizeBytes)
+    }
+
     internal fun bytesStillToFetch(apk: File, sizeBytes: Long): Long? {
         if (sizeBytes <= 0L) return null
         // A missing file is "nothing cached"; any other failure to size it is unknown (never "nothing left").
@@ -153,7 +159,7 @@ object UpdateManager {
         fun offWifiHold(context: Context, tag: String): Boolean
         fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult
         fun installViaSession(context: Context, apk: File): UpdateInstaller.SessionResult
-        /** A separate reading of the network at give-up: true only when the phone reads as having none. */
+        /** A separate reading of the network at give-up: true only when the phone positively reads as having none (unreadable is false). */
         fun isOffline(context: Context): Boolean
     }
 
@@ -228,7 +234,6 @@ object UpdateManager {
         val preferences = AppPreferences(context)
         val apk = downloadFile(context, release.tag)
         var earlierDownloadRunning = false
-        var gaveUpCause: DownloadCause? = null
         // A resumable partial persists across attempts, but only for THIS release — clear others.
         pruneStalePartials(context, keep = apk)
 
@@ -240,7 +245,6 @@ object UpdateManager {
             // An older download of this file still holds it: not this run's failure (it has its own line below), so no event line here.
             if (event == DownloadEvent.WRITER_WAIT_TIMEOUT) earlierDownloadRunning = true
             else {
-                if (event == DownloadEvent.GAVE_UP) gaveUpCause = cause
                 recordDownloadEvent(context, event, attempt, cause)
             }
         }
@@ -252,11 +256,22 @@ object UpdateManager {
             CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_EARLIER_RUNNING))
             return InstallOutcome.EARLIER_DOWNLOAD_RUNNING
         }
-        if (!downloaded && pausedForNoNetwork(context, steps, gaveUpCause)) {
-            // A lift or a tunnel: the phone had no network when the attempts ran out. Not a failure and nothing to tell the user: the
-            // partial is kept, the consent stays, and the job's network constraint holds the rerun until a network is back.
-            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_PAUSED_OFFLINE))
-            return InstallOutcome.PAUSED_OFFLINE
+        val pauses = UpdateOfflinePauses(context)
+        if (downloaded) pauses.set(0) // bytes are in: the next outage counts from the start
+        if (!downloaded && pausedForNoNetwork(context, steps)) {
+            // A lift or a tunnel: the phone reads as having NO network when the attempts ran out (a positive reading, not just a failed
+            // connect: a blocked download host with the network up is a failure below). Not a failure and nothing to tell the user: the
+            // partial is kept, the consent stays, and the job's network constraint holds the rerun until a network is back. The pauses in
+            // a row are counted, so a reading that stays "none" while WorkManager keeps running the job (a VPN or a network without
+            // the internet flag) ends with the notice after MAX_PAUSES runs, about the consent window.
+            val count = pauses.get() + 1
+            if (count < UpdateOfflinePauses.MAX_PAUSES) {
+                pauses.set(count)
+                CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_PAUSED_OFFLINE))
+                return InstallOutcome.PAUSED_OFFLINE
+            }
+            pauses.set(0)
+            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_PAUSES_GAVE_UP, Arg.count(count)))
         }
         if (!downloaded) {
             if (allowInteractiveFallback) {
@@ -323,11 +338,13 @@ object UpdateManager {
     }
 
     /**
-     * Whether a download that gave up did so because the phone had no network: the last attempt failed with a no-network exception, or a
-     * separate reading of the network says there is none. A reading that cannot be taken is no evidence of an outage (the failure stands).
+     * Whether a download that gave up did so because the phone has no network: only a separate, positive reading of "none" says so. The
+     * last exception alone does not: a download host that is blocked (Private DNS, an ad blocker, a firewall) fails to resolve or connect
+     * while the network is up. A reading that cannot be taken ([UpdateNetworkRead.UNKNOWN], or a throw) is no evidence of an outage
+     * either: the failure stands.
      */
-    private fun pausedForNoNetwork(context: Context, steps: Steps, cause: DownloadCause?): Boolean =
-        cause?.isNoNetwork == true || runCatching { steps.isOffline(context) }.getOrDefault(false)
+    private fun pausedForNoNetwork(context: Context, steps: Steps): Boolean =
+        runCatching { steps.isOffline(context) }.getOrDefault(false)
 
     /** One always-on line for a download recovery or give-up (#563): the event word, the attempt number and, for a give-up, the last HTTP status or exception class; no address, no message. */
     internal fun recordDownloadEvent(context: Context, event: DownloadEvent, attempt: Int, cause: DownloadCause? = null) {

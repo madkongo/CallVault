@@ -52,12 +52,14 @@ class UpdateBannerStateTest {
     @Test fun `a queued job that needs an unmetered network says waiting for Wi-Fi`() {
         UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.WIFI_ONLY)
         assertEquals(WorkInfo.State.ENQUEUED, infos().single().state)
-        assertEquals(UpdateWait.WIFI, UpdateBannerState.wait(infos(), UpdateNetworkRead.NONE))
+        assertEquals(UpdateWait.WIFI, UpdateBannerState.wait(infos(), UpdateNetworkRead.METERED))
+        assertEquals("with no network at all it says so", UpdateWait.NETWORK, UpdateBannerState.wait(infos(), UpdateNetworkRead.NONE))
     }
 
     @Test fun `a queued job that may use mobile data says waiting for a network that is not roaming`() {
         UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.ANY)
-        assertEquals(UpdateWait.ROAMING, UpdateBannerState.wait(infos(), UpdateNetworkRead.NONE))
+        assertEquals(UpdateWait.ROAMING, UpdateBannerState.wait(infos(), UpdateNetworkRead.METERED))
+        assertEquals(UpdateWait.NETWORK, UpdateBannerState.wait(infos(), UpdateNetworkRead.NONE))
     }
 
     @Test fun `use mobile data changes the waiting job in place and grants a fresh consent`() {
@@ -80,9 +82,48 @@ class UpdateBannerStateTest {
         assertEquals(UpdateWait.WIFI, UpdateBannerState.waitFor(NetworkType.UNMETERED, 0, wifi))
         assertEquals("on Wi-Fi after a self-pause the job is only waiting out its back-off", UpdateWait.NONE, UpdateBannerState.waitFor(NetworkType.UNMETERED, 1, wifi))
         assertEquals("off Wi-Fi it does wait for Wi-Fi, and the button offers mobile data", UpdateWait.WIFI, UpdateBannerState.waitFor(NetworkType.UNMETERED, 1, UpdateNetworkRead.METERED))
-        assertEquals(UpdateWait.WIFI, UpdateBannerState.waitFor(NetworkType.UNMETERED, 3, UpdateNetworkRead.NONE))
-        assertEquals(UpdateWait.ROAMING, UpdateBannerState.waitFor(NetworkType.NOT_ROAMING, 0, UpdateNetworkRead.NONE))
-        assertEquals("a retried mobile-data job waits out a delay, not roaming", UpdateWait.NONE, UpdateBannerState.waitFor(NetworkType.NOT_ROAMING, 2, UpdateNetworkRead.NONE))
+        assertEquals(UpdateWait.WIFI, UpdateBannerState.waitFor(NetworkType.UNMETERED, 3, UpdateNetworkRead.METERED))
+        assertEquals(UpdateWait.ROAMING, UpdateBannerState.waitFor(NetworkType.NOT_ROAMING, 0, UpdateNetworkRead.METERED))
+        assertEquals("a retried mobile-data job waits out a delay, not roaming", UpdateWait.NONE, UpdateBannerState.waitFor(NetworkType.NOT_ROAMING, 2, UpdateNetworkRead.METERED))
+    }
+
+    @Test fun `no network at all says waiting for a network, for a first run and for a paused one, whatever the constraint`() {
+        listOf(NetworkType.UNMETERED, NetworkType.NOT_ROAMING).forEach { required ->
+            listOf(0, 1, 3).forEach { runs ->
+                assertEquals("$required after $runs runs", UpdateWait.NETWORK, UpdateBannerState.waitFor(required, runs, UpdateNetworkRead.NONE))
+            }
+        }
+    }
+
+    @Test fun `a reading that could not be taken keeps the wording the job's own constraint gives`() {
+        assertEquals(UpdateWait.WIFI, UpdateBannerState.waitFor(NetworkType.UNMETERED, 0, UpdateNetworkRead.UNKNOWN))
+        assertEquals(UpdateWait.ROAMING, UpdateBannerState.waitFor(NetworkType.NOT_ROAMING, 0, UpdateNetworkRead.UNKNOWN))
+        assertEquals(UpdateWait.NONE, UpdateBannerState.waitFor(NetworkType.NOT_ROAMING, 2, UpdateNetworkRead.UNKNOWN))
+    }
+
+    @Test fun `a queued job shows the percent already on disk, not zero`() {
+        UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.ANY)
+        assertEquals(WorkInfo.State.ENQUEUED, infos().single().state)
+
+        assertEquals(70, UpdateBannerState.percent(infos(), onDiskPercent = 70))
+    }
+
+    @Test fun `a queued job with nothing on disk has no percent to show, and a running job's own progress wins`() {
+        UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.ANY)
+
+        assertEquals(-1, UpdateBannerState.percent(infos(), onDiskPercent = 0))
+        assertEquals(-1, UpdateBannerState.percent(infos(), onDiskPercent = -1))
+        assertEquals(-1, UpdateBannerState.percent(emptyList(), onDiskPercent = 70))
+        assertEquals("a running job reports its own percent, which wins over the file", 40, UpdateBannerState.percentFor(progress = 40, onDiskPercent = 70))
+        assertEquals(70, UpdateBannerState.percentFor(progress = -1, onDiskPercent = 70))
+    }
+
+    @Test fun `the percent on disk is the share of the advertised size, and unknown when it cannot be told`() {
+        assertEquals(70, UpdateBannerState.onDiskPercent(remaining = 30L, size = 100L))
+        assertEquals(0, UpdateBannerState.onDiskPercent(remaining = 100L, size = 100L))
+        assertEquals(100, UpdateBannerState.onDiskPercent(remaining = 0L, size = 100L))
+        assertEquals(-1, UpdateBannerState.onDiskPercent(remaining = null, size = 100L))
+        assertEquals(-1, UpdateBannerState.onDiskPercent(remaining = 30L, size = 0L))
     }
 
     @Test fun `the install job backs off linearly from thirty seconds, so a pause never stalls for hours`() {

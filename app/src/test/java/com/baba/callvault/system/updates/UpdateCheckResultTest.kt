@@ -16,6 +16,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.system.diagnostics.AlwaysOnWriter
 import com.baba.callvault.testing.SharedStateReset
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -48,6 +49,7 @@ class UpdateCheckResultTest {
     @Volatile private var status = 200
     @Volatile private var body = release("v99.0.0")
     @Volatile private var hits = 0
+    @Volatile private var onHit: () -> Unit = {}
 
     private fun release(tag: String, prerelease: Boolean = false) =
         """{"tag_name":"$tag","prerelease":$prerelease,"assets":[{"name":"CallVault.apk","browser_download_url":"https://x/CallVault.apk","size":10}]}"""
@@ -59,6 +61,7 @@ class UpdateCheckResultTest {
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/r") { ex ->
             hits++
+            onHit()
             if (status != 200) ex.sendResponseHeaders(status, -1)
             else {
                 val bytes = body.toByteArray()
@@ -86,8 +89,20 @@ class UpdateCheckResultTest {
         return shared.takeIf { it.exists() }?.readLines().orEmpty().map { it.replace(Regex("""^\S+ \S+@\d+ """), "") }
     }
 
-    private fun runWorker(attempt: Int = 0): ListenableWorker.Result = runBlocking {
-        TestListenableWorkerBuilder<UpdateInstallWorker>(app).setRunAttemptCount(attempt).build().doWork()
+    private fun runWorker(attempt: Int = 0, network: UpdateDownloadNetwork? = null): ListenableWorker.Result = runBlocking {
+        val builder = TestListenableWorkerBuilder<UpdateInstallWorker>(app).setRunAttemptCount(attempt)
+        if (network != null) builder.setInputData(androidx.work.workDataOf(UpdateInstallWorker.KEY_NETWORK to network.name))
+        builder.build().doWork()
+    }
+
+    /** Runs the worker, and has WorkManager's stop land while the release request is on its way (the answer then comes back normally). */
+    private fun runWorkerStoppedDuringCheck() {
+        val worker = TestListenableWorkerBuilder<UpdateInstallWorker>(app).build()
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default)
+            .launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { worker.doWork() }
+        onHit = { job.cancel(); Thread.sleep(300) } // the stop reaches the download's cancel on another thread before the answer is read
+        job.start()
+        runBlocking { job.join() }
     }
 
     // --- the fetch result -------------------------------------------------------------------------------------------------------------
@@ -212,5 +227,81 @@ class UpdateCheckResultTest {
         UpdateInstallConsent.grant(app, "v99.0.0")
 
         assertEquals(0, UpdateCheckFailures(app).get())
+    }
+
+    // --- BabApps #563 round 5: a stop during the check is not a failed check ------------------------------------------------------------
+
+    @Test fun `a stop while the release check is answered with a failure counts nothing and clears nothing`() {
+        status = 500
+        UpdateInstallConsent.grant(app, "v99.0.0")
+        UpdateCheckFailures(app).set(4) // the fifth would end the job with a notice
+
+        runWorkerStoppedDuringCheck()
+
+        assertEquals("the stop is not a failed check", 4, UpdateCheckFailures(app).get())
+        assertNotNull("the tap's consent is kept for the rerun", prefs.getUpdateInstallConsent())
+        assertNull("no notice for a stopped job", nm.getNotification(4730))
+        assertTrue("no 'could not be made' line: ${lines()}", lines().none { it.contains("update check") })
+    }
+
+    @Test fun `a stop while the release check says up to date does not clear the consent of the stopped job`() {
+        body = release("v0.0.1")
+        UpdateInstallConsent.grant(app, "v99.0.0")
+        UpdateCheckFailures(app).set(3)
+
+        runWorkerStoppedDuringCheck()
+
+        assertNotNull("the stopped job's consent is kept", prefs.getUpdateInstallConsent())
+        assertEquals("the stopped run changes no count", 3, UpdateCheckFailures(app).get())
+    }
+
+    // --- BabApps #563 round 5: a consent that ran out ends a mobile-data job; it never goes on by itself -----------------------------
+
+    private fun later(d: java.time.Duration) = org.robolectric.shadows.ShadowSystemClock.advanceBy(d)
+
+    @Test fun `a mobile-data job that wakes after its day ends with a line, asks no server and installs nothing`() {
+        UpdateInstallConsent.grant(app, "v99.0.0")
+        UpdateInstallConsent.begin(app) // it started in time: its consent is for a day
+        later(java.time.Duration.ofHours(25))
+
+        val result = runWorker(network = UpdateDownloadNetwork.ANY)
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertEquals("no request, so no mobile data", 0, hits)
+        assertNull("the used-up consent is dropped", prefs.getUpdateInstallConsent())
+        assertTrue(lines().toString(), lines().any { it.contains("mobile-data update download ended") })
+        assertNull("nothing to tell the user: the banner offers the update again", nm.getNotification(4730))
+    }
+
+    @Test fun `a mobile-data job whose first start came after the ten minutes ends as well`() {
+        UpdateInstallConsent.grant(app, "v99.0.0")
+        later(java.time.Duration.ofMinutes(11)) // it waited for a network
+
+        assertEquals(ListenableWorker.Result.success(), runWorker(network = UpdateDownloadNetwork.ANY))
+
+        assertEquals(0, hits)
+        assertNull(prefs.getUpdateInstallConsent())
+    }
+
+    @Test fun `a mobile-data job inside its day goes on`() {
+        body = release("v0.0.1")
+        UpdateInstallConsent.grant(app, "v99.0.0")
+        UpdateInstallConsent.begin(app)
+        later(java.time.Duration.ofHours(23))
+
+        runWorker(network = UpdateDownloadNetwork.ANY)
+
+        assertEquals(1, hits)
+    }
+
+    @Test fun `a Wi-Fi-only job after its day still runs, download-only, because it spends no mobile data`() {
+        body = release("v0.0.1")
+        UpdateInstallConsent.grant(app, "v99.0.0")
+        UpdateInstallConsent.begin(app)
+        later(java.time.Duration.ofHours(25))
+
+        runWorker(network = UpdateDownloadNetwork.WIFI_ONLY)
+
+        assertEquals(1, hits)
     }
 }

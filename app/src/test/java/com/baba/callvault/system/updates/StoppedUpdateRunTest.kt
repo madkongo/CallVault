@@ -234,13 +234,61 @@ class StoppedUpdateRunTest {
         assertNull("no spinner left behind", nm.getNotification(4731))
     }
 
-    @Test fun `a give-up whose last cause is a no-network exception is paused even when the reading says online`() {
+    @Test fun `a give-up whose last cause is a no-network exception is a failure with its notice when the reading says online`() {
+        // A blocked download host (Private DNS, an ad blocker, a firewall) with the API reachable: the exception alone is no outage.
         listOf(java.net.UnknownHostException::class.java, java.net.ConnectException::class.java, java.net.NoRouteToHostException::class.java).forEach { error ->
             val fake = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(error = error)), offline = false)
 
-            assertEquals(error.simpleName, InstallOutcome.PAUSED_OFFLINE, run(fake, DownloadCancel()))
-            assertNull(error.simpleName, nm.getNotification(4730))
+            assertEquals(error.simpleName, InstallOutcome.FAILED_DOWNLOAD, run(fake, DownloadCancel()))
+            assertNotNull(error.simpleName, nm.getNotification(4730))
+            context.getSystemService(NotificationManager::class.java).cancel(4730)
         }
+    }
+
+    @Test fun `a give-up with a no-network exception pauses when the reading says there is no network`() {
+        val fake = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(error = java.net.UnknownHostException::class.java)), offline = true)
+
+        assertEquals(InstallOutcome.PAUSED_OFFLINE, run(fake, DownloadCancel()))
+        assertNull(nm.getNotification(4730))
+    }
+
+    @Test fun `the pauses in a row are counted and the last allowed one ends in the failure notice`() {
+        com.baba.callvault.system.diagnostics.AlwaysOnWriter.resetForTest()
+        val fake = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(error = java.net.UnknownHostException::class.java)), offline = true)
+
+        repeat(UpdateOfflinePauses.MAX_PAUSES - 1) { assertEquals("pause ${it + 1}", InstallOutcome.PAUSED_OFFLINE, run(fake, DownloadCancel())) }
+        assertNull("no notice while pausing", nm.getNotification(4730))
+        assertEquals(UpdateOfflinePauses.MAX_PAUSES - 1, UpdateOfflinePauses(context).get())
+
+        assertEquals(InstallOutcome.FAILED_DOWNLOAD, run(fake, DownloadCancel()))
+
+        assertNotNull("the user is told", nm.getNotification(4730))
+        assertEquals("the count starts again for the next job", 0, UpdateOfflinePauses(context).get())
+        com.baba.callvault.system.diagnostics.AlwaysOnWriter.drainForTest()
+        val text = File(app.filesDir, "usb_debugging_events.txt").readText()
+        assertTrue(text, text.contains("update download: gave up after ${UpdateOfflinePauses.MAX_PAUSES} pauses"))
+        com.baba.callvault.system.diagnostics.AlwaysOnWriter.resetForTest()
+    }
+
+    @Test fun `a real outage pauses, and the rerun that finds the network downloads and installs and resets the count`() {
+        val offline = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(error = java.net.UnknownHostException::class.java)), offline = true)
+        assertEquals(InstallOutcome.PAUSED_OFFLINE, run(offline, DownloadCancel()))
+        assertEquals(1, UpdateOfflinePauses(context).get())
+
+        val back = Fake({ apk, _ -> apk.parentFile!!.mkdirs(); apk.writeBytes(ByteArray(8)); true })
+
+        assertEquals(InstallOutcome.COMMITTED, run(back, DownloadCancel()))
+        assertEquals(0, UpdateOfflinePauses(context).get())
+        assertEquals(1, back.installs)
+    }
+
+    @Test fun `a fresh tap starts the count of pauses again`() {
+        UpdateOfflinePauses(context).set(5)
+        android.provider.Settings.Global.putInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7)
+
+        UpdateInstallConsent.grant(context, "v9.9.9")
+
+        assertEquals(0, UpdateOfflinePauses(context).get())
     }
 
     @Test fun `a give-up on a server answer while the network is there is still a failure with its notice`() {
@@ -259,7 +307,7 @@ class StoppedUpdateRunTest {
 
     @Test fun `the pause writes its own always-on line and keeps the consent for the rerun`() {
         com.baba.callvault.system.diagnostics.AlwaysOnWriter.resetForTest()
-        val fake = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(error = java.net.UnknownHostException::class.java)))
+        val fake = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(error = java.net.UnknownHostException::class.java)), offline = true)
         android.provider.Settings.Global.putInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7)
         UpdateInstallConsent.grant(context, "v9.9.9")
         UpdateInstallConsent.begin(context)
@@ -274,14 +322,9 @@ class StoppedUpdateRunTest {
         assertTrue("the give-up line itself is still written: $text", text.contains("GAVE_UP"))
     }
 
-    @Test fun `no-network causes are told from every other cause`() {
-        assertTrue(DownloadCause(error = java.net.UnknownHostException::class.java).isNoNetwork)
-        assertTrue(DownloadCause(error = java.net.ConnectException::class.java).isNoNetwork)
-        assertTrue(DownloadCause(error = java.net.NoRouteToHostException::class.java).isNoNetwork)
-        assertFalse(DownloadCause(error = java.net.SocketTimeoutException::class.java).isNoNetwork)
-        assertFalse(DownloadCause(error = java.io.IOException::class.java).isNoNetwork)
-        assertFalse(DownloadCause(httpStatus = 503).isNoNetwork)
-        assertFalse(DownloadCause().isNoNetwork)
+    @Test fun `an unreadable network is not none - Wi-Fi only still waits and mobile data still goes on`() {
+        assertFalse(UpdateDownloadNetwork.WIFI_ONLY.allows(UpdateNetworkRead.UNKNOWN))
+        assertTrue(UpdateDownloadNetwork.ANY.allows(UpdateNetworkRead.UNKNOWN))
     }
 
     @Test fun `a none reading still never pauses a mobile-data download mid-stream`() {

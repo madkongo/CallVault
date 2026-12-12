@@ -6,6 +6,7 @@
     <string name="update_mobile_data_body_no_size">此更新下载量较大。现在用移动数据下载，还是等连上 Wi-Fi 后自动下载？</string>
     <string name="home_update_banner_waiting_wifi">正在等待不限流量的 Wi-Fi 网络。</string>
     <string name="home_update_banner_waiting_roaming">正在等待非漫游网络。</string>
+    <string name="home_update_banner_waiting_network">正在等待网络。</string>
     <string name="home_update_banner_use_mobile">使用移动数据</string>
     <string name="home_update_banner_downloaded">已下载。点按“更新”即可安装。</string>
     <string name="update_notif_downloaded_title">CallVault %1$s 已下载</string>

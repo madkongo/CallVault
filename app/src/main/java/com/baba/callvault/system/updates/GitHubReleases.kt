@@ -238,7 +238,11 @@ object GitHubReleases {
             if (alreadyHave > total) {
                 AppLogger.w(TAG, "Partial download is longer than the asset; deleting it and starting over")
                 emit(onEvent, DownloadEvent.OVERSIZE_RESTART, attempt + 1)
-                if (!discard(destination)) return false
+                // A partial that cannot be deleted is never appended to: this ends the download, and says why (the give-up line names it).
+                if (!discard(destination)) {
+                    emit(onEvent, DownloadEvent.GAVE_UP, attempt + 1, DownloadCause(reason = DownloadReason.NOT_DELETED))
+                    return false
+                }
                 alreadyHave = 0L
             }
             if (alreadyHave == total) {
@@ -451,12 +455,6 @@ enum class DownloadEvent {
 
 /** Why the last attempt failed, for the give-up line (#563): an HTTP status, an exception class or a [DownloadReason], never a URL or a message. */
 data class DownloadCause(val httpStatus: Int? = null, val error: Class<out Throwable>? = null, val reason: DownloadReason? = null) {
-    /** True when the failure says the phone has no network (not a server answer). */
-    val isNoNetwork: Boolean get() = error?.let {
-        java.net.UnknownHostException::class.java.isAssignableFrom(it) ||
-            java.net.ConnectException::class.java.isAssignableFrom(it) ||
-            java.net.NoRouteToHostException::class.java.isAssignableFrom(it)
-    } == true
 }
 
 /** Why an attempt failed when it has neither an HTTP status nor an exception (#563): the request was refused before sending, the body ended short, a partial could not be deleted. */

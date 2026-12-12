@@ -44,11 +44,25 @@ class UpdateInstallWorker(context: Context, params: WorkerParameters) : Coroutin
         // up when it really finishes ([UpdateInstallConsent.settle]); a job that starts late is download-only. It is judged at the
         // moment the job would install, by tag, boot and age.
         val consent = UpdateInstallConsent.begin(applicationContext)
+        // A job that may use mobile data holds that yes only for the tap's own window (ten minutes to start, a day once started). After
+        // that it spends no mobile data and installs nothing: it ends here with a line, and the banner offers the update again (a fresh yes).
+        // A Wi-Fi-only job spends none, so it goes on (download-only once the consent has run out).
+        if (UpdateDownloadNetwork.fromWork(inputData.getString(KEY_NETWORK)) == UpdateDownloadNetwork.ANY &&
+            UpdateInstallConsent.hasLapsed(applicationContext, consent)
+        ) {
+            UpdateInstallConsent.clear(applicationContext)
+            UpdateCheckFailures(applicationContext).set(0)
+            UpdateOfflinePauses(applicationContext).set(0)
+            CallEndLog.record(applicationContext, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_MOBILE_CONSENT_ENDED))
+            return@whileBlocking Result.success()
+        }
 
         val failures = UpdateCheckFailures(applicationContext)
         val release = when (val check = UpdateManager.checkForUpdateResult(applicationContext, reconcile = false)) {
             is UpdateManager.UpdateCheck.Newer -> check.release
             UpdateManager.UpdateCheck.UpToDate -> {
+                // A stopped run (WorkManager's stop landed during the check) decides nothing: the rerun asks again with the consent kept.
+                if (downloadCancel.isCancelled) return@whileBlocking Result.retry()
                 // The server answered and there is nothing newer to install: the job is done.
                 failures.set(0)
                 UpdateInstallConsent.clear(applicationContext)
@@ -81,6 +95,8 @@ class UpdateInstallWorker(context: Context, params: WorkerParameters) : Coroutin
      * kept in [UpdateCheckFailures], since every run is a new worker object, and starts again at 0 after any answer and at a fresh tap.
      */
     private fun checkFailed(failures: UpdateCheckFailures, cause: DownloadCause): Result {
+        // A stop that landed during the check is no failed check (the failure may be the stop itself): nothing counted, logged or cleared.
+        if (downloadCancel.isCancelled) return Result.retry()
         val failed = failures.get() + 1
         recordCheckFailure(applicationContext, cause, failed)
         if (failed < MAX_FAILED_CHECKS) {

@@ -6,6 +6,7 @@
     <string name="update_mobile_data_body_no_size">Esta atualização é um download grande. Baixar agora com dados móveis ou esperar que ela baixe sozinha quando você estiver no Wi-Fi?</string>
     <string name="home_update_banner_waiting_wifi">Aguardando uma rede Wi-Fi sem limite de dados.</string>
     <string name="home_update_banner_waiting_roaming">Aguardando uma rede sem roaming.</string>
+    <string name="home_update_banner_waiting_network">Aguardando uma rede.</string>
     <string name="home_update_banner_use_mobile">Usar dados móveis</string>
     <string name="home_update_banner_downloaded">Baixada. Toque em Atualizar para instalar.</string>
     <string name="update_notif_downloaded_title">O CallVault %1$s foi baixado</string>

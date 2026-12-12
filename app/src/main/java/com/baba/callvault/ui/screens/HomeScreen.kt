@@ -3033,8 +3033,7 @@ private fun UpdateBannerCard(
     // A job that has not started says what it waits for (W3-G17 3.4), never "Downloading 0%".
     val subtitle = when {
         !isInstalling -> stringResource(if (downloaded) R.string.home_update_banner_downloaded else R.string.home_update_banner_text)
-        waiting == UpdateWait.WIFI -> stringResource(R.string.home_update_banner_waiting_wifi)
-        waiting == UpdateWait.ROAMING -> stringResource(R.string.home_update_banner_waiting_roaming)
+        waiting != UpdateWait.NONE -> stringResource(waiting.textRes)
         progressPercent >= 100 -> stringResource(R.string.home_update_banner_installing)
         else -> stringResource(R.string.home_update_banner_downloading, progressPercent.coerceAtLeast(0))
     }

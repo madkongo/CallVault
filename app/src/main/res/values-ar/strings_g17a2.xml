@@ -6,6 +6,7 @@
     <string name="update_mobile_data_body_no_size">هذا التحديث كبير الحجم. هل تريد تنزيله الآن عبر بيانات الجوال، أم الانتظار ليُنزَّل تلقائيًا عند اتصالك بشبكة Wi-Fi؟</string>
     <string name="home_update_banner_waiting_wifi">في انتظار شبكة Wi-Fi غير محدودة البيانات.</string>
     <string name="home_update_banner_waiting_roaming">في انتظار شبكة غير متجوّلة.</string>
+    <string name="home_update_banner_waiting_network">في انتظار شبكة.</string>
     <string name="home_update_banner_use_mobile">استخدام بيانات الجوال</string>
     <string name="home_update_banner_downloaded">تم التنزيل. اضغط تحديث للتثبيت.</string>
     <string name="update_notif_downloaded_title">تم تنزيل CallVault %1$s</string>

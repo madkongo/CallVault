@@ -102,6 +102,22 @@ class DownloadEventLogTest {
         assertLine("update download: OVERSIZE_RESTART (attempt 1)")
     }
 
+    @Test fun `an oversize partial that cannot be deleted is not appended to, and the give-up line names it`() {
+        val stuck = object : File(dest.path) {
+            override fun length() = total + 100L
+            override fun delete() = false
+        }
+
+        assertFalse(GitHubReleases.downloadApk(
+            release, stuck, cancel = DownloadCancel(), retryDelayMs = 1L,
+            onEvent = { event, attempt, cause -> UpdateManager.recordDownloadEvent(app, event, attempt, cause) },
+        ))
+
+        assertEquals("nothing was requested", 0, hits)
+        assertLine("update download: GAVE_UP (attempt")
+        assertLine("NOT_DELETED")
+    }
+
     @Test fun `a 416 on a resume writes its restart line`() {
         dest.writeBytes(payload.copyOf(400))
         handler = { ex -> if (ex.requestHeaders.getFirst("Range") != null) ex.sendResponseHeaders(416, -1) else send(ex, 200, payload) }

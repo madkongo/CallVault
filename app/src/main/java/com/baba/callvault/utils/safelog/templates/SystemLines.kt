@@ -114,6 +114,8 @@ enum class SystemLines(override val text: String) : LogTemplate {
     UPDATE_DOWNLOAD_GAVE_UP_ERROR("update download: GAVE_UP (attempt {}, last error {})"),
     UPDATE_DOWNLOAD_GAVE_UP_REASON("update download: GAVE_UP (attempt {}, last {})"),
     UPDATE_DOWNLOAD_PAUSED_OFFLINE("update download paused: no network when the attempts ran out; the partial download is kept and the job retries"),
+    UPDATE_DOWNLOAD_PAUSES_GAVE_UP("update download: gave up after {} pauses with no network in a row; the user is told"),
+    UPDATE_DOWNLOAD_MOBILE_CONSENT_ENDED("mobile-data update download ended: the tap's consent ran out before it started; nothing was fetched or installed, the banner offers the update again"),
     UPDATE_CHECK_FAILED_HTTP("update check could not be made: HTTP {} (try {} of {})"),
     UPDATE_CHECK_FAILED_ERROR("update check could not be made: {} (try {} of {})"),
     UPDATE_CHECK_FAILED_REASON("update check could not be made: {} (try {} of {})"),

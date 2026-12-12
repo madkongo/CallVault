@@ -81,6 +81,7 @@ import com.baba.callvault.integrations.adb.UsbDefaultConfig
 import com.baba.callvault.integrations.adb.UsbDefaultMode
 import com.baba.callvault.integrations.adb.UsbSetResult
 import com.baba.callvault.system.updates.UpdateInstallWorker
+import com.baba.callvault.system.updates.UpdateBannerState
 import com.baba.callvault.system.updates.UpdateBannerWaitFeed
 import com.baba.callvault.system.updates.UpdateDownloadNetwork
 import com.baba.callvault.system.updates.UpdateManager
@@ -541,7 +542,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == AppPreferences.AVAILABLE_UPDATE_TAG_KEY) {
                 _uiState.update { it.copy(availableUpdateTag = preferences.getAvailableUpdateTag(), updatePopupTag = updatePopupTag()) }
-                viewModelScope.launch { val downloaded = readUpdateDownloaded(); _uiState.update { it.copy(updateDownloaded = downloaded) } }
+                viewModelScope.launch { val downloaded = readUpdateOnDisk().first; _uiState.update { it.copy(updateDownloaded = downloaded) } }
             }
             if (key == AppPreferences.PRIVILEGED_MODE_KEY) {
                 _uiState.update { it.copy(privilegedMode = preferences.getPrivilegedMode()) }
@@ -1255,11 +1256,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { withContext(Dispatchers.IO) { UpdateTap.useMobileData(appContext) } }
     }
 
-    /** Whether the whole APK of the advertised release is already cached, read off the main thread. */
-    private suspend fun readUpdateDownloaded(): Boolean = withContext(Dispatchers.IO) {
-        val tag = preferences.getAvailableUpdateTag() ?: return@withContext false
-        UpdateManager.bytesStillToFetch(appContext, tag, preferences.getAvailableUpdateSize()) == 0L
-    }
+    /** What the cache holds of the advertised release, read off the main thread: whether all of it, and the percent (-1 when it cannot be told). */
+    private suspend fun readUpdateOnDisk() = withContext(Dispatchers.IO) { UpdateManager.onDisk(appContext, preferences.getAvailableUpdateTag(), preferences.getAvailableUpdateSize()) }
 
     /** Mirrors the install job's RUNNING/ENQUEUED state into [HomeUiState.isUpdateInstalling]. */
     private fun observeInstallWork() {
@@ -1267,9 +1265,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             WorkManager.getInstance(appContext)
                 .getWorkInfosForUniqueWorkFlow(UpdateScheduler.INSTALL_WORK_NAME)
                 .collect { infos ->
-                    val running = infos.firstOrNull { info -> !info.state.isFinished }
-                    val percent = running?.progress?.getInt(UpdateInstallWorker.KEY_PROGRESS, -1) ?: -1
-                    val downloaded = readUpdateDownloaded()
+                    val (downloaded, onDiskPercent) = readUpdateOnDisk()
+                    val percent = UpdateBannerState.percent(infos, onDiskPercent)
                     val wait = waitFeed.onJobs(infos)
                     _uiState.update {
                         it.copy(
