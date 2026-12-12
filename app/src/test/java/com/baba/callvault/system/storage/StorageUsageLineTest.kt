@@ -54,7 +54,7 @@ class StorageUsageLineTest {
 
     private fun usage(
         calls: Int = 412, known: Long = gb, unmeasured: Int = 0, waiting: Long = 0L,
-        free: StorageUsage.Free = StorageUsage.Free.Phone(12_000_000_000L), move: Int? = null, unproven: Int? = null,
+        free: StorageUsage.Free = StorageUsage.Free.Phone(12_000_000_000L), move: Int? = null, unproven: UnprovenKept.Counts? = null,
     ) = StorageUsage(calls, known, unmeasured, waiting, free, move, unproven)
 
     @Test
@@ -115,22 +115,28 @@ class StorageUsageLineTest {
     }
 
     @Test
-    fun `files retention leaves alone for want of proof are told to the user, and not when there are none (BabApps #157)`() {
-        val lines = StorageUsageText.lines(context, usage(unproven = 3))
-        assertTrue(lines.toString(), "3 files in your recording folders aren't known to CallVault as its own, so automatic deletion leaves them alone. You can review them in the recordings list." in lines)
-        assertTrue(StorageUsageText.lines(context, usage(unproven = 1)).any { it.startsWith("1 file in your recording folders") })
-        assertTrue(StorageUsageText.lines(context, usage(unproven = 0)).none { "leaves" in it })
-        assertTrue(StorageUsageText.lines(context, usage(unproven = null)).none { "leaves" in it })
+    fun `files retention leaves alone for want of proof are told with their size and what to do, and not when there are none (BabApps #157)`() {
+        val lines = StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(3, 40_000_000L)))
+        val expected = "3 files (${size(40_000_000L)}) in your recording folders aren't known to CallVault as its own, so automatic deletion and the space limit " +
+            "leave them alone. Review them to say which are yours, or delete them yourself in the recordings list."
+        assertTrue(lines.toString(), expected in lines)
+        assertTrue(StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(1, 5L))).any { it.startsWith("1 file (") })
+        assertTrue(StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(0, 0L))).none { "leave" in it })
+        assertTrue(StorageUsageText.lines(context, usage(unproven = null)).none { "leave" in it })
     }
 
     @Test
-    fun `the unproven count round-trips through the catalogue and the reader returns it`(): Unit = runBlocking {
+    fun `the unproven count round-trips, and the reader hides it while retention and the cap are both off`(): Unit = runBlocking {
         assertNull(UnprovenKept.read(context))
-        UnprovenKept.record(context, 5)
-        assertEquals(5, UnprovenKept.read(context))
+        UnprovenKept.record(context, 5, 1234L)
+        assertEquals(UnprovenKept.Counts(5, 1234L), UnprovenKept.read(context))
         val dao = RecordingDatabase.get(context).recordingDao()
-        val usage = StorageUsageReader.read(context, localUsage = { dao.localUsage() }, waitingBytes = { 0L }, free = { StorageUsage.Free.Unknown }, movePending = { null }, log = {})!!
-        assertEquals(5, usage.unprovenKept)
+        suspend fun read() = StorageUsageReader.read(context, localUsage = { dao.localUsage() }, waitingBytes = { 0L }, free = { StorageUsage.Free.Unknown }, movePending = { null }, log = {})!!
+        prefs.setRetentionLocalDays(0); prefs.setRetentionDriveDays(0); prefs.setStorageCapBytes(0L)
+        assertNull("both off: nothing is being kept alone", read().unprovenKept)
+        prefs.setRetentionLocalDays(7)
+        assertEquals(UnprovenKept.Counts(5, 1234L), read().unprovenKept)
+        prefs.setRetentionLocalDays(0)
     }
 
     @Test

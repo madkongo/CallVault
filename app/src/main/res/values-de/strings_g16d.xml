@@ -27,9 +27,17 @@
         <item quantity="other">%d Anrufe sind noch auf diesem Telefon, während CallVault ihre Drive-Kopien prüft.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%d Datei in Ihren Aufnahmeordnern ist CallVault nicht als eigene bekannt, daher lässt das automatische Löschen sie in Ruhe. Zu finden in der Aufnahmeliste.</item>
-        <item quantity="other">%d Dateien in Ihren Aufnahmeordnern sind CallVault nicht als eigene bekannt, daher lässt das automatische Löschen sie in Ruhe. Zu finden in der Aufnahmeliste.</item>
+        <item quantity="one">%1$d Datei (%2$s) in Ihren Aufnahmeordnern ist CallVault nicht als eigene bekannt, daher lassen das automatische Löschen und das Speicherlimit sie in Ruhe. Prüfen Sie, ob sie Ihnen gehört, oder löschen Sie sie selbst in der Aufnahmeliste.</item>
+        <item quantity="other">%1$d Dateien (%2$s) in Ihren Aufnahmeordnern sind CallVault nicht als eigene bekannt, daher lassen das automatische Löschen und das Speicherlimit sie in Ruhe. Prüfen Sie, welche Ihnen gehören, oder löschen Sie sie selbst in der Aufnahmeliste.</item>
     </plurals>
+    <string name="g16d_unproven_review">Diese Dateien prüfen</string>
+    <string name="g16d_unproven_title">Welche davon gehören Ihnen?</string>
+    <string name="g16d_unproven_explain">CallVault kann nicht erkennen, ob es diese Dateien aufgenommen hat. Haken Sie die an, die Ihre CallVault-Aufnahmen sind: Das automatische Löschen und das Speicherlimit gelten dann auch für sie. Nicht angehakte Dateien werden nie automatisch gelöscht.</string>
+    <string name="g16d_unproven_select_all">Alle auswählen</string>
+    <string name="g16d_unproven_select_none">Keine auswählen</string>
+    <string name="g16d_unproven_confirm">Diese gehören mir</string>
+    <string name="g16d_unproven_none">Nichts mehr zu prüfen.</string>
+    <string name="g16d_unproven_unreadable">Die Liste konnte nicht gelesen werden. Versuchen Sie es später erneut.</string>
     <string name="g16d_storage_full_stopped_at">Speicher voll: Die Aufnahme dieses Anrufs endete bei %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Die Aufnahme dieses Anrufs wurde ab %1$s nicht mehr geschrieben.</string>
     <string name="g16d_cleanup_title">Aufnahmen werden aufgeräumt</string>

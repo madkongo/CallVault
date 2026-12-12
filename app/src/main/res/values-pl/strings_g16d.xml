@@ -37,11 +37,19 @@
         <item quantity="other">%d połączenia jest jeszcze na tym telefonie, gdy CallVault sprawdza ich kopie na Dysku.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%d plik w folderach nagrań nie jest znany CallVault jako jego własny, więc automatyczne usuwanie go nie rusza. Możesz go sprawdzić na liście nagrań.</item>
-        <item quantity="few">%d pliki w folderach nagrań nie są znane CallVault jako jego własne, więc automatyczne usuwanie ich nie rusza. Możesz je sprawdzić na liście nagrań.</item>
-        <item quantity="many">%d plików w folderach nagrań nie jest znanych CallVault jako jego własne, więc automatyczne usuwanie ich nie rusza. Możesz je sprawdzić na liście nagrań.</item>
-        <item quantity="other">%d pliku w folderach nagrań nie jest znanych CallVault jako jego własne, więc automatyczne usuwanie ich nie rusza. Możesz je sprawdzić na liście nagrań.</item>
+        <item quantity="one">%1$d plik (%2$s) w folderach nagrań nie jest znany CallVault jako jego własny, więc automatyczne usuwanie i limit miejsca go nie ruszają. Sprawdź, czy jest Twój, albo usuń go sam na liście nagrań.</item>
+        <item quantity="few">%1$d pliki (%2$s) w folderach nagrań nie są znane CallVault jako jego własne, więc automatyczne usuwanie i limit miejsca ich nie ruszają. Sprawdź, które są Twoje, albo usuń je sam na liście nagrań.</item>
+        <item quantity="many">%1$d plików (%2$s) w folderach nagrań nie są znane CallVault jako jego własne, więc automatyczne usuwanie i limit miejsca ich nie ruszają. Sprawdź, które są Twoje, albo usuń je sam na liście nagrań.</item>
+        <item quantity="other">%1$d pliku (%2$s) w folderach nagrań nie są znane CallVault jako jego własne, więc automatyczne usuwanie i limit miejsca ich nie ruszają. Sprawdź, które są Twoje, albo usuń je sam na liście nagrań.</item>
     </plurals>
+    <string name="g16d_unproven_review">Sprawdź te pliki</string>
+    <string name="g16d_unproven_title">Które z nich są Twoje?</string>
+    <string name="g16d_unproven_explain">CallVault nie wie, czy nagrał te pliki. Zaznacz te, które są Twoimi nagraniami CallVault: automatyczne usuwanie i limit miejsca będą je wtedy obejmować. Niezaznaczone pliki nigdy nie są usuwane automatycznie.</string>
+    <string name="g16d_unproven_select_all">Zaznacz wszystko</string>
+    <string name="g16d_unproven_select_none">Odznacz wszystko</string>
+    <string name="g16d_unproven_confirm">To moje</string>
+    <string name="g16d_unproven_none">Nie ma już nic do sprawdzenia.</string>
+    <string name="g16d_unproven_unreadable">Nie udało się odczytać listy. Spróbuj ponownie później.</string>
     <string name="g16d_storage_full_stopped_at">Pamięć pełna: nagrywanie tego połączenia zatrzymało się na %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Nagranie tego połączenia przestało być zapisywane na %1$s.</string>
     <string name="g16d_cleanup_title">Porządkowanie nagrań</string>

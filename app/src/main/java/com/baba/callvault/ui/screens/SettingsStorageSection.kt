@@ -288,6 +288,12 @@ internal fun StorageUsageLine(updateTrigger: Int, model: StorageUsageViewModel =
     val usage = model.usage.collectAsStateWithLifecycle().value ?: return
     val context = LocalContext.current
     SettingsLiveStatus(StorageUsageText.lines(context, usage).joinToString("\n"))
+    // Files retention leaves alone for want of proof: the user can say which are theirs, or delete them by hand (BabApps #157).
+    var reviewing by rememberSaveable { mutableStateOf(false) }
+    if (usage.unprovenKept?.let { it.files > 0 } == true) {
+        TextButton(onClick = { reviewing = true }) { Text(stringResource(R.string.g16d_unproven_review)) }
+    }
+    if (reviewing) UnprovenReviewDialog(onClose = { reviewing = false }, onChanged = { model.refresh() })
 }
 
 /**

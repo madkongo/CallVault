@@ -99,6 +99,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         if (localDays <= 0 && driveDays <= 0 && capBytes <= 0L) {
             AppLogger.i(TAG, "Retention off and no size cap; nothing to sweep.")
             SilentFailureNotifier.updateRetentionWaitingForDrive(applicationContext, 0)
+            UnprovenKept.record(applicationContext, 0, 0L) // nothing is being kept alone while retention and the cap are off
             return Result.success()
         }
 
@@ -125,7 +126,6 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // file's content key, an unreadable sidecar, a parked starred call's size. A folder whose sidecars cannot be
         // listed yields null, and nothing in that folder is deleted this run.
         val target = prefs.getStorageTarget()
-        val template = prefs.getFileNameTemplate()
         val mergedNames = mergedNames() ?: run {
             AppLogger.w(TAG, "Could not read which recordings are merges; skipping retention this run")
             return Result.success()
@@ -134,6 +134,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         val keptForDrive = HashSet<String>()
         var keptUnproven = 0
         var keptForeign = 0
+        var keptForeignBytes = 0L
         // Recordings whose last copy this run deletes: their sidecars (.md, .json) are removed once at the end, with
         // one folder listing, not one per copy (C41).
         val orphanedNames = ArrayList<String>()
@@ -159,7 +160,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         val onDemand = EvidenceOnDemand(applicationContext, stillThere, now)
         if (target != StorageTarget.LOCAL && sizesTrusted) {
             val wanted = catalogue.filter {
-                it.localUri != null && RetentionPolicy.agesOut(it.displayName) && RetentionPolicy.isOursToSweep(it, template, mergedNames) &&
+                it.localUri != null && RetentionPolicy.agesOut(it.displayName) && RetentionPolicy.isOursToSweep(it, mergedNames) &&
                     (capBytes > 0L || RetentionPolicy.isExpired(it.lastModified, localCutoff))
             }
             if (onDemand.proveAll(wanted) > 0) catalogue = readCatalogue() ?: catalogue
@@ -206,8 +207,9 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             if (!RetentionPolicy.agesOut(entry.displayName)) continue
             if (trash.holdsName(entry.displayName)) { keptTrashed++; continue }
             // Catalogued is not authored: the rescan lists other apps' audio too (review C10).
-            if (!RetentionPolicy.isOursToSweep(entry, template, mergedNames)) {
+            if (!RetentionPolicy.isOursToSweep(entry, mergedNames)) {
                 keptForeign++
+                keptForeignBytes += entry.localSizeBytes ?: entry.driveSizeBytes ?: 0L
                 continue
             }
             val ts = entry.lastModified
@@ -250,9 +252,12 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // #157: every file this run could not delete for want of proof, counted once: the always-on line, and the count the storage usage
         // line shows. Only a run that looked at everything writes it (a partial run would show a wrong number).
         if (untracked.complete) {
-            val unproven = keptForeign + untracked.leftAlone.size
-            RescueLog.usb(applicationContext, SafeLine.of(RescueLines.RETENTION_KEPT_UNPROVEN, Arg.count(keptForeign), Arg.count(untracked.leftAlone.size)))
-            UnprovenKept.record(applicationContext, unproven)
+            // A rowless file in both folders is one recording: counted once, by name.
+            // A copy in one folder of a recording the catalogue holds by name only for the other is that recording, already counted.
+            val rowNames = catalogue.mapTo(HashSet()) { it.displayName }
+            val rowless = untracked.leftAlone.filter { it.displayName !in rowNames }.distinctBy { it.displayName }
+            RescueLog.usb(applicationContext, SafeLine.of(RescueLines.RETENTION_KEPT_UNPROVEN, Arg.count(keptForeign), Arg.count(rowless.size)))
+            UnprovenKept.record(applicationContext, keptForeign + rowless.size, keptForeignBytes + rowless.sumOf { it.sizeBytes.coerceAtLeast(0L) })
         }
         if (keptUnproven > 0) {
             AppLogger.i(TAG, "Kept $keptUnproven expired device copies whose Drive copy is not proven yet; retried next run")
@@ -381,7 +386,6 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
 
         val prefs = AppPreferences(applicationContext)
         val target = prefs.getStorageTarget()
-        val template = prefs.getFileNameTemplate()
         val mergedNames = mergedNames() ?: run {
             AppLogger.w(TAG, "Could not read which recordings are merges; skipping the size cap this run")
             return null
@@ -396,7 +400,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             val protectedByMark = gap.timed { keepDevice.protectsEntry(applicationContext, entry, entry.localUri, entry.localSizeBytes) } ||
                 // Row 27: every copy with a device URI is asked about the Drive folder, because the cap's candidates are only known after this; the logged count is of copies kept by that folder, not of evictions.
                 (entry.localUri != null && gap.timed { otherFolderKeeps(keepDrive, target, entry, entry.localUri, entry.localSizeBytes) })
-            StorageCapPolicy.candidateFor(entry, protectedByMark, target, template, mergedNames)
+            StorageCapPolicy.candidateFor(entry, protectedByMark, target, mergedNames)
         }
 
         keptForDrive += RetentionDriveNotice.keptByCap(candidates, capBytes).filter { it in proofFailed }
@@ -419,13 +423,12 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
 
         // Said plainly, because it is the one case where the setting visibly does not do what it
         // says: the library stays over the cap and that is the intended answer, not a failure.
-        val protectedBytes = candidates.filter { it.isFavourite || it.isImported || it.isOnlyCopy || it.isForeign }.sumOf { it.sizeBytes }
+        val protectedBytes = candidates.filter { !it.isForeign && (it.isFavourite || it.isImported || it.isOnlyCopy) }.sumOf { it.sizeBytes }
         if (protectedBytes > capBytes) {
             val unproven = candidates.count { it.isOnlyCopy }
-            val foreign = candidates.count { it.isForeign }
             AppLogger.i(
                 TAG,
-                "Starred, imported, not-yet-in-Drive ($unproven) and not-CallVault ($foreign) files alone " +
+                "Starred, imported and not-yet-in-Drive ($unproven) files alone " +
                     "($protectedBytes bytes) exceed the ${capBytes}-byte cap; staying over it rather than deleting them."
             )
         }

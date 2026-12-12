@@ -26,9 +26,17 @@
         <item quantity="other">%d calls are still on this phone while CallVault checks their Drive copies.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%d file in your recording folders isn\'t known to CallVault as its own, so automatic deletion leaves it alone. You can review it in the recordings list.</item>
-        <item quantity="other">%d files in your recording folders aren\'t known to CallVault as its own, so automatic deletion leaves them alone. You can review them in the recordings list.</item>
+        <item quantity="one">%1$d file (%2$s) in your recording folders isn\'t known to CallVault as its own, so automatic deletion and the space limit leave it alone. Review it to say whether it is yours, or delete it yourself in the recordings list.</item>
+        <item quantity="other">%1$d files (%2$s) in your recording folders aren\'t known to CallVault as its own, so automatic deletion and the space limit leave them alone. Review them to say which are yours, or delete them yourself in the recordings list.</item>
     </plurals>
+    <string name="g16d_unproven_review">Review these files</string>
+    <string name="g16d_unproven_title">Which of these are yours?</string>
+    <string name="g16d_unproven_explain">CallVault can\'t tell whether it recorded these files. Tick the ones that are your CallVault recordings: automatic deletion and the space limit will then include them. Files you leave unticked are never deleted automatically.</string>
+    <string name="g16d_unproven_select_all">Select all</string>
+    <string name="g16d_unproven_select_none">Select none</string>
+    <string name="g16d_unproven_confirm">These are mine</string>
+    <string name="g16d_unproven_none">Nothing left to review.</string>
+    <string name="g16d_unproven_unreadable">The list could not be read. Try again later.</string>
     <string name="g16d_storage_full_stopped_at">Storage full: this call\'s recording stopped at %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">This call\'s recording stopped writing at %1$s.</string>
     <string name="g16d_cleanup_title">Tidying up recordings</string>

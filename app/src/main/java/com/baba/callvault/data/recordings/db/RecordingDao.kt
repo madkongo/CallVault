@@ -199,6 +199,17 @@ interface RecordingDao {
     @Query("UPDATE recordings SET driveEvidenceUri = NULL, driveEvidenceSize = NULL, driveEvidenceKind = NULL, driveEvidenceMtime = NULL WHERE displayName = :displayName")
     suspend fun clearDriveEvidence(displayName: String): Int
 
+    /** Rows whose origin proves nothing about who wrote the file (BabApps #157): the storage review lists them. */
+    @Query("SELECT * FROM recordings WHERE origin IN ('FOUND', 'DRIVE_SEEN', 'LEGACY') ORDER BY lastModified DESC, displayName DESC")
+    suspend fun getUnprovenOrigin(): List<RecordingEntry>
+
+    /**
+     * The user's "these are mine" (BabApps #157): only a row still FOUND, DRIVE_SEEN or LEGACY becomes CONFIRMED, in this one statement, so a
+     * row an own writer upgraded meanwhile (or the drain's UNKNOWN, or a row deleted) is never touched. Returns how many rows changed.
+     */
+    @Query("UPDATE recordings SET origin = 'CONFIRMED' WHERE displayName IN (:names) AND origin IN ('FOUND', 'DRIVE_SEEN', 'LEGACY')")
+    suspend fun confirmMine(names: List<String>): Int
+
     @Query("UPDATE recordings SET origin = :origin WHERE displayName = :displayName AND origin IS NOT :origin")
     suspend fun setOrigin(displayName: String, origin: RecordingOrigin): Int
 

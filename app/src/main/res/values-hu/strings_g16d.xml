@@ -27,9 +27,17 @@
         <item quantity="other">%d hívás még ezen a telefonon van, amíg a CallVault ellenőrzi a Drive-másolataikat.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%d fájl a felvételi mappáidban nem ismert a CallVault számára sajátként, ezért az automatikus törlés békén hagyja. A felvételek listájában átnézheted.</item>
-        <item quantity="other">%d fájl a felvételi mappáidban nem ismert a CallVault számára sajátként, ezért az automatikus törlés békén hagyja őket. A felvételek listájában átnézheted őket.</item>
+        <item quantity="one">%1$d fájl (%2$s) a felvételi mappáidban nem ismert a CallVault számára sajátként, ezért az automatikus törlés és a tárhelykorlát békén hagyja. Nézd át, hogy a tiéd-e, vagy töröld magad a felvételek listájában.</item>
+        <item quantity="other">%1$d fájl (%2$s) a felvételi mappáidban nem ismert a CallVault számára sajátként, ezért az automatikus törlés és a tárhelykorlát békén hagyja őket. Nézd át, melyek a tieid, vagy töröld őket magad a felvételek listájában.</item>
     </plurals>
+    <string name="g16d_unproven_review">Fájlok átnézése</string>
+    <string name="g16d_unproven_title">Melyek a tieid?</string>
+    <string name="g16d_unproven_explain">A CallVault nem tudja, hogy ő rögzítette-e ezeket a fájlokat. Jelöld be azokat, amelyek a te CallVault-felvételeid: az automatikus törlés és a tárhelykorlát ezekre is vonatkozik majd. A be nem jelölt fájlokat soha nem törli automatikusan.</string>
+    <string name="g16d_unproven_select_all">Összes kijelölése</string>
+    <string name="g16d_unproven_select_none">Kijelölés törlése</string>
+    <string name="g16d_unproven_confirm">Ezek az enyéim</string>
+    <string name="g16d_unproven_none">Nincs több átnézendő.</string>
+    <string name="g16d_unproven_unreadable">A listát nem sikerült beolvasni. Próbáld újra később.</string>
     <string name="g16d_storage_full_stopped_at">Megtelt a tárhely: a hívás felvétele itt állt le: %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">A hívás felvételének írása itt állt le: %1$s.</string>
     <string name="g16d_cleanup_title">Felvételek rendezése</string>

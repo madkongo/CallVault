@@ -27,9 +27,17 @@
         <item quantity="other">CallVault 检查 Drive 副本期间，仍有 %d 个通话保留在此手机上。</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">录音文件夹中有 %d 个文件不被 CallVault 视为自己的录音，因此自动删除不会处理它。你可以在录音列表中查看。</item>
-        <item quantity="other">录音文件夹中有 %d 个文件不被 CallVault 视为自己的录音，因此自动删除不会处理它们。你可以在录音列表中查看。</item>
+        <item quantity="one">录音文件夹中有 %1$d 个文件（%2$s）不被 CallVault 视为自己的录音，因此自动删除和空间上限都不会处理它。请检查它是否是你的，或在录音列表中自行删除。</item>
+        <item quantity="other">录音文件夹中有 %1$d 个文件（%2$s）不被 CallVault 视为自己的录音，因此自动删除和空间上限都不会处理它们。请检查哪些是你的，或在录音列表中自行删除。</item>
     </plurals>
+    <string name="g16d_unproven_review">检查这些文件</string>
+    <string name="g16d_unproven_title">其中哪些是你的？</string>
+    <string name="g16d_unproven_explain">CallVault 无法确定这些文件是否由它录制。请勾选属于你的 CallVault 录音：自动删除和空间上限之后会包含它们。未勾选的文件永远不会被自动删除。</string>
+    <string name="g16d_unproven_select_all">全选</string>
+    <string name="g16d_unproven_select_none">全不选</string>
+    <string name="g16d_unproven_confirm">这些是我的</string>
+    <string name="g16d_unproven_none">没有需要检查的文件了。</string>
+    <string name="g16d_unproven_unreadable">无法读取列表。请稍后再试。</string>
     <string name="g16d_storage_full_stopped_at">存储空间已满：此通话的录音在 %1$s 处停止。</string>
     <string name="g16d_recording_stopped_writing_at">此通话的录音在 %1$s 处停止写入。</string>
     <string name="g16d_cleanup_title">正在整理录音</string>

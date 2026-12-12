@@ -27,9 +27,17 @@
         <item quantity="other">CallVault Drive kopyalarını kontrol ederken %d arama hâlâ bu telefonda.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">Kayıt klasörlerinizdeki %d dosya CallVault tarafından kendisine ait olarak bilinmiyor, bu yüzden otomatik silme ona dokunmaz. Kayıt listesinde inceleyebilirsiniz.</item>
-        <item quantity="other">Kayıt klasörlerinizdeki %d dosya CallVault tarafından kendisine ait olarak bilinmiyor, bu yüzden otomatik silme onlara dokunmaz. Kayıt listesinde inceleyebilirsiniz.</item>
+        <item quantity="one">Kayıt klasörlerinizdeki %1$d dosya (%2$s) CallVault tarafından kendisine ait olarak bilinmiyor, bu yüzden otomatik silme ve alan sınırı ona dokunmaz. Sizin olup olmadığını belirtmek için inceleyin veya kayıt listesinde kendiniz silin.</item>
+        <item quantity="other">Kayıt klasörlerinizdeki %1$d dosya (%2$s) CallVault tarafından kendisine ait olarak bilinmiyor, bu yüzden otomatik silme ve alan sınırı onlara dokunmaz. Hangilerinin sizin olduğunu belirtmek için inceleyin veya kayıt listesinde kendiniz silin.</item>
     </plurals>
+    <string name="g16d_unproven_review">Bu dosyaları incele</string>
+    <string name="g16d_unproven_title">Bunlardan hangileri sizin?</string>
+    <string name="g16d_unproven_explain">CallVault bu dosyaları kendisinin kaydedip kaydetmediğini bilemiyor. CallVault kayıtlarınız olanları işaretleyin: otomatik silme ve alan sınırı bunları da kapsayacak. İşaretlemediğiniz dosyalar asla otomatik silinmez.</string>
+    <string name="g16d_unproven_select_all">Tümünü seç</string>
+    <string name="g16d_unproven_select_none">Hiçbirini seçme</string>
+    <string name="g16d_unproven_confirm">Bunlar benim</string>
+    <string name="g16d_unproven_none">İncelenecek bir şey kalmadı.</string>
+    <string name="g16d_unproven_unreadable">Liste okunamadı. Daha sonra tekrar deneyin.</string>
     <string name="g16d_storage_full_stopped_at">Depolama dolu: bu aramanın kaydı %1$s noktasında durdu.</string>
     <string name="g16d_recording_stopped_writing_at">Bu aramanın kaydı %1$s noktasında yazılmayı bıraktı.</string>
     <string name="g16d_cleanup_title">Kayıtlar düzenleniyor</string>

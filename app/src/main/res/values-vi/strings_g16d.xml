@@ -27,9 +27,17 @@
         <item quantity="other">%d cuộc gọi vẫn còn trên điện thoại này trong khi CallVault kiểm tra các bản sao trên Drive.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%d tệp trong thư mục bản ghi của bạn không được CallVault biết là của mình, nên tính năng tự động xóa bỏ qua nó. Bạn có thể xem lại trong danh sách bản ghi.</item>
-        <item quantity="other">%d tệp trong thư mục bản ghi của bạn không được CallVault biết là của mình, nên tính năng tự động xóa bỏ qua chúng. Bạn có thể xem lại trong danh sách bản ghi.</item>
+        <item quantity="one">%1$d tệp (%2$s) trong thư mục bản ghi của bạn không được CallVault biết là của mình, nên tính năng tự động xóa và giới hạn dung lượng bỏ qua nó. Hãy xem lại để cho biết nó có phải của bạn không, hoặc tự xóa trong danh sách bản ghi.</item>
+        <item quantity="other">%1$d tệp (%2$s) trong thư mục bản ghi của bạn không được CallVault biết là của mình, nên tính năng tự động xóa và giới hạn dung lượng bỏ qua chúng. Hãy xem lại để cho biết tệp nào là của bạn, hoặc tự xóa trong danh sách bản ghi.</item>
     </plurals>
+    <string name="g16d_unproven_review">Xem lại các tệp này</string>
+    <string name="g16d_unproven_title">Tệp nào trong số này là của bạn?</string>
+    <string name="g16d_unproven_explain">CallVault không thể biết mình có ghi các tệp này hay không. Hãy chọn những tệp là bản ghi CallVault của bạn: tự động xóa và giới hạn dung lượng sẽ áp dụng cho chúng. Tệp không được chọn sẽ không bao giờ bị tự động xóa.</string>
+    <string name="g16d_unproven_select_all">Chọn tất cả</string>
+    <string name="g16d_unproven_select_none">Bỏ chọn tất cả</string>
+    <string name="g16d_unproven_confirm">Đây là của tôi</string>
+    <string name="g16d_unproven_none">Không còn gì để xem lại.</string>
+    <string name="g16d_unproven_unreadable">Không đọc được danh sách. Hãy thử lại sau.</string>
     <string name="g16d_storage_full_stopped_at">Bộ nhớ đầy: bản ghi của cuộc gọi này đã dừng ở %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Bản ghi của cuộc gọi này đã ngừng ghi ở %1$s.</string>
     <string name="g16d_cleanup_title">Đang dọn dẹp bản ghi</string>

@@ -27,9 +27,17 @@
         <item quantity="other">%d chamadas ainda estão neste telefone enquanto o CallVault verifica as cópias no Drive.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%d arquivo nas suas pastas de gravações não é conhecido pelo CallVault como seu, então a exclusão automática o deixa em paz. Você pode revisá-lo na lista de gravações.</item>
-        <item quantity="other">%d arquivos nas suas pastas de gravações não são conhecidos pelo CallVault como seus, então a exclusão automática os deixa em paz. Você pode revisá-los na lista de gravações.</item>
+        <item quantity="one">%1$d arquivo (%2$s) nas suas pastas de gravações não é conhecido pelo CallVault como seu, então a exclusão automática e o limite de espaço o deixam em paz. Revise-o para dizer se é seu, ou exclua-o você mesmo na lista de gravações.</item>
+        <item quantity="other">%1$d arquivos (%2$s) nas suas pastas de gravações não são conhecidos pelo CallVault como seus, então a exclusão automática e o limite de espaço os deixam em paz. Revise-os para dizer quais são seus, ou exclua-os você mesmo na lista de gravações.</item>
     </plurals>
+    <string name="g16d_unproven_review">Revisar estes arquivos</string>
+    <string name="g16d_unproven_title">Quais destes são seus?</string>
+    <string name="g16d_unproven_explain">O CallVault não consegue saber se gravou estes arquivos. Marque os que são suas gravações do CallVault: a exclusão automática e o limite de espaço passarão a incluí-los. Arquivos não marcados nunca são excluídos automaticamente.</string>
+    <string name="g16d_unproven_select_all">Selecionar tudo</string>
+    <string name="g16d_unproven_select_none">Não selecionar nada</string>
+    <string name="g16d_unproven_confirm">Estes são meus</string>
+    <string name="g16d_unproven_none">Nada mais para revisar.</string>
+    <string name="g16d_unproven_unreadable">Não foi possível ler a lista. Tente novamente mais tarde.</string>
     <string name="g16d_storage_full_stopped_at">Armazenamento cheio: a gravação desta chamada parou em %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">A gravação desta chamada parou de ser gravada em %1$s.</string>
     <string name="g16d_cleanup_title">Organizando as gravações</string>

@@ -27,9 +27,17 @@
         <item quantity="other">CallVault Drive কপিগুলো যাচাই করার সময় %dটি কল এখনও এই ফোনে আছে।</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">আপনার রেকর্ডিং ফোল্ডারে %dটি ফাইল CallVault নিজের বলে চেনে না, তাই স্বয়ংক্রিয় মুছে ফেলা এটি ছুঁয়ে দেখে না। রেকর্ডিং তালিকায় এটি দেখে নিতে পারেন।</item>
-        <item quantity="other">আপনার রেকর্ডিং ফোল্ডারে %dটি ফাইল CallVault নিজের বলে চেনে না, তাই স্বয়ংক্রিয় মুছে ফেলা সেগুলো ছুঁয়ে দেখে না। রেকর্ডিং তালিকায় সেগুলো দেখে নিতে পারেন।</item>
+        <item quantity="one">আপনার রেকর্ডিং ফোল্ডারে %1$dটি ফাইল (%2$s) CallVault নিজের বলে চেনে না, তাই স্বয়ংক্রিয় মুছে ফেলা ও স্থানের সীমা এটি ছুঁয়ে দেখে না। এটি আপনার কি না জানাতে দেখে নিন, অথবা রেকর্ডিং তালিকায় নিজেই মুছুন।</item>
+        <item quantity="other">আপনার রেকর্ডিং ফোল্ডারে %1$dটি ফাইল (%2$s) CallVault নিজের বলে চেনে না, তাই স্বয়ংক্রিয় মুছে ফেলা ও স্থানের সীমা সেগুলো ছুঁয়ে দেখে না। কোনগুলো আপনার তা জানাতে দেখে নিন, অথবা রেকর্ডিং তালিকায় নিজেই মুছুন।</item>
     </plurals>
+    <string name="g16d_unproven_review">এই ফাইলগুলো দেখুন</string>
+    <string name="g16d_unproven_title">এর মধ্যে কোনগুলো আপনার?</string>
+    <string name="g16d_unproven_explain">CallVault এই ফাইলগুলো রেকর্ড করেছে কি না তা বুঝতে পারে না। যেগুলো আপনার CallVault রেকর্ডিং সেগুলো টিক দিন: স্বয়ংক্রিয় মুছে ফেলা ও স্থানের সীমা তখন সেগুলোকেও ধরবে। টিক না দেওয়া ফাইল কখনো স্বয়ংক্রিয়ভাবে মুছবে না।</string>
+    <string name="g16d_unproven_select_all">সব বেছে নিন</string>
+    <string name="g16d_unproven_select_none">কোনোটিই নয়</string>
+    <string name="g16d_unproven_confirm">এগুলো আমার</string>
+    <string name="g16d_unproven_none">দেখার মতো আর কিছু নেই।</string>
+    <string name="g16d_unproven_unreadable">তালিকা পড়া যায়নি। পরে আবার চেষ্টা করুন।</string>
     <string name="g16d_storage_full_stopped_at">স্টোরেজ পূর্ণ: এই কলের রেকর্ডিং %1$s-এ থেমে গেছে।</string>
     <string name="g16d_recording_stopped_writing_at">এই কলের রেকর্ডিং %1$s-এ লেখা বন্ধ হয়ে গেছে।</string>
     <string name="g16d_cleanup_title">রেকর্ডিং গোছানো হচ্ছে</string>

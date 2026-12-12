@@ -17,6 +17,7 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.RecordingsRepository
+import com.baba.callvault.data.recordings.UntrackedRecordings
 import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
@@ -117,16 +118,38 @@ class RetentionKeepsForeignCataloguedTest {
     }
 
     @Test
-    fun `a custom template without a date never lets a found file be swept by age or the cap (157)`() {
+    fun `a custom template without a date never lets a found file be swept by age (157)`() {
         // `audio_{day-}_{time-}` compiles to a grammar that fits another app's `audio_2024-03-05_14-22-10`.
         prefs.setFileNameTemplate("audio_{day-}_{time-}")
         prefs.setRetentionLocalDays(7)
-        prefs.setStorageCapBytes(100L)
 
         sweep()
 
         assertFalse(deleted(foreign))
         assertTrue("its own recording still goes", deleted(ours))
+    }
+
+    @Test
+    fun `unproven bytes never count toward the cap, so they cannot push own recordings out (157)`() {
+        // 500 B unproven + 500 B own + 500 B merge output. The cap governs what CallVault manages: 1000 B is exactly the own bytes.
+        prefs.setStorageCapBytes(1000L)
+
+        sweep()
+
+        assertFalse(deleted(foreign))
+        assertFalse("its own recordings fit the cap without the stranger's bytes", deleted(ours))
+        assertFalse(deleted(mergedForeignShape))
+    }
+
+    @Test
+    fun `the cap still evicts own recordings when they alone exceed it (157)`() {
+        prefs.setStorageCapBytes(500L)
+
+        sweep()
+
+        assertFalse(deleted(foreign))
+        assertTrue("the oldest own recording goes", deleted(ours))
+        assertFalse("and it stops the moment the own bytes fit", deleted(mergedForeignShape))
     }
 
     @Test
@@ -158,22 +181,60 @@ class RetentionKeepsForeignCataloguedTest {
     }
 
     @Test
-    fun `a sweep that left a file alone for want of proof records how many, for the storage line (157)`(): Unit = runBlocking {
+    fun `a sweep that left a file alone for want of proof records how many and how big, for the storage line (157)`(): Unit = runBlocking {
         prefs.setRetentionLocalDays(7)
 
         sweep()
 
-        assertEquals("the one found file", 1, UnprovenKept.read(context))
+        assertEquals("the one found file", UnprovenKept.Counts(1, 500L), UnprovenKept.read(context))
     }
 
     @Test
     fun `a sweep with nothing unproven records zero, so the line goes away (157)`(): Unit = runBlocking {
         dao.deleteByName(foreign)
-        UnprovenKept.record(context, 4)
+        UnprovenKept.record(context, 4, 99L)
         prefs.setRetentionLocalDays(7)
 
         sweep()
 
-        assertEquals(0, UnprovenKept.read(context))
+        assertEquals(UnprovenKept.Counts(0, 0L), UnprovenKept.read(context))
+    }
+
+    @Test
+    fun `a sweep with retention and the cap both off records zero (157)`(): Unit = runBlocking {
+        UnprovenKept.record(context, 4, 99L)
+
+        sweep()
+
+        assertEquals(UnprovenKept.Counts(0, 0L), UnprovenKept.read(context))
+    }
+
+    @Test
+    fun `a rowless file seen in both folders, or already a row, is counted once (157)`(): Unit = runBlocking {
+        fun item(n: String) = RecordingsRepository.RecordingItem(
+            uri = Uri.parse("content://x/$n"), displayName = n, sizeBytes = 70L, lastModified = 1L, direction = null, displayDate = null, startedAtMillis = 1L, number = null,
+        )
+        mockkObject(UntrackedRecordings)
+        // "stray.ogg" in the device and the Drive folder; `ours` already has a row (a copy in the other folder only).
+        coEvery { UntrackedRecordings.find(any()) } returns UntrackedRecordings.Found(
+            device = emptyList(), drive = emptyList(), leftAlone = listOf(item("stray.ogg"), item("stray.ogg"), item(ours)),
+        )
+        prefs.setRetentionLocalDays(7)
+
+        sweep()
+
+        assertEquals("the found row (500 B) plus one stray (70 B)", UnprovenKept.Counts(2, 570L), UnprovenKept.read(context))
+    }
+
+    @Test
+    fun `a sweep asked to stop leaves the count as it was (157)`(): Unit = runBlocking {
+        UnprovenKept.record(context, 9, 9L)
+        prefs.setRetentionLocalDays(7)
+        val worker = TestListenableWorkerBuilder<RetentionSweepWorker>(context).build()
+        worker.stop(androidx.work.WorkInfo.STOP_REASON_UNKNOWN)
+
+        worker.doWork()
+
+        assertEquals(UnprovenKept.Counts(9, 9L), UnprovenKept.read(context))
     }
 }

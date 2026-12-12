@@ -27,9 +27,17 @@
         <item quantity="other">%d chiamate sono ancora su questo telefono mentre CallVault controlla le loro copie su Drive.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%d file nelle tue cartelle delle registrazioni non è noto a CallVault come proprio, quindi l’eliminazione automatica lo lascia stare. Puoi controllarlo nell’elenco delle registrazioni.</item>
-        <item quantity="other">%d file nelle tue cartelle delle registrazioni non sono noti a CallVault come propri, quindi l’eliminazione automatica li lascia stare. Puoi controllarli nell’elenco delle registrazioni.</item>
+        <item quantity="one">%1$d file (%2$s) nelle tue cartelle delle registrazioni non è noto a CallVault come proprio, quindi l’eliminazione automatica e il limite di spazio lo lasciano stare. Controllalo per dire se è tuo, oppure eliminalo tu nell’elenco delle registrazioni.</item>
+        <item quantity="other">%1$d file (%2$s) nelle tue cartelle delle registrazioni non sono noti a CallVault come propri, quindi l’eliminazione automatica e il limite di spazio li lasciano stare. Controllali per dire quali sono tuoi, oppure eliminali tu nell’elenco delle registrazioni.</item>
     </plurals>
+    <string name="g16d_unproven_review">Controlla questi file</string>
+    <string name="g16d_unproven_title">Quali sono tuoi?</string>
+    <string name="g16d_unproven_explain">CallVault non sa dire se ha registrato questi file. Seleziona quelli che sono tue registrazioni CallVault: l’eliminazione automatica e il limite di spazio li includeranno. I file non selezionati non vengono mai eliminati automaticamente.</string>
+    <string name="g16d_unproven_select_all">Seleziona tutto</string>
+    <string name="g16d_unproven_select_none">Deseleziona tutto</string>
+    <string name="g16d_unproven_confirm">Sono miei</string>
+    <string name="g16d_unproven_none">Non resta nulla da controllare.</string>
+    <string name="g16d_unproven_unreadable">Impossibile leggere l’elenco. Riprova più tardi.</string>
     <string name="g16d_storage_full_stopped_at">Memoria piena: la registrazione di questa chiamata si è fermata a %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">La registrazione di questa chiamata ha smesso di essere scritta a %1$s.</string>
     <string name="g16d_cleanup_title">Riordino delle registrazioni</string>

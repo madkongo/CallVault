@@ -27,9 +27,17 @@
         <item quantity="other">%d appels sont encore sur ce téléphone pendant que CallVault vérifie leurs copies Drive.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%d fichier de vos dossiers d’enregistrements n’est pas connu de CallVault comme le sien, donc la suppression automatique le laisse tranquille. Vous pouvez le consulter dans la liste des enregistrements.</item>
-        <item quantity="other">%d fichiers de vos dossiers d’enregistrements ne sont pas connus de CallVault comme les siens, donc la suppression automatique les laisse tranquilles. Vous pouvez les consulter dans la liste des enregistrements.</item>
+        <item quantity="one">%1$d fichier (%2$s) de vos dossiers d’enregistrements n’est pas connu de CallVault comme le sien, donc la suppression automatique et la limite d’espace le laissent tranquille. Vérifiez s’il est à vous, ou supprimez-le vous-même dans la liste des enregistrements.</item>
+        <item quantity="other">%1$d fichiers (%2$s) de vos dossiers d’enregistrements ne sont pas connus de CallVault comme les siens, donc la suppression automatique et la limite d’espace les laissent tranquilles. Vérifiez lesquels sont à vous, ou supprimez-les vous-même dans la liste des enregistrements.</item>
     </plurals>
+    <string name="g16d_unproven_review">Examiner ces fichiers</string>
+    <string name="g16d_unproven_title">Lesquels sont à vous ?</string>
+    <string name="g16d_unproven_explain">CallVault ne peut pas savoir s’il a enregistré ces fichiers. Cochez ceux qui sont vos enregistrements CallVault : la suppression automatique et la limite d’espace les inclueront. Les fichiers non cochés ne sont jamais supprimés automatiquement.</string>
+    <string name="g16d_unproven_select_all">Tout sélectionner</string>
+    <string name="g16d_unproven_select_none">Tout désélectionner</string>
+    <string name="g16d_unproven_confirm">Ce sont les miens</string>
+    <string name="g16d_unproven_none">Plus rien à examiner.</string>
+    <string name="g16d_unproven_unreadable">La liste n’a pas pu être lue. Réessayez plus tard.</string>
     <string name="g16d_storage_full_stopped_at">Stockage plein : l’enregistrement de cet appel s’est arrêté à %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">L’enregistrement de cet appel a cessé d’être écrit à %1$s.</string>
     <string name="g16d_cleanup_title">Rangement des enregistrements</string>

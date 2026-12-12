@@ -204,6 +204,7 @@ enum class RescueLines(override val text: String) : LogTemplate {
     SAF_PUBLISH_FAILED("copy of {}: publishing failed ({}); the whole staged copy is kept for the next attempt"),
     STORAGE_USAGE_UNREADABLE("storage usage: catalog unreadable"),
     RETENTION_KEPT_OTHER_FOLDER_MARK("retention: kept {} cop(ies) this run because the other storage folder's marks protect them (a star or an unreadable sidecar there)"),
+    RETENTION_CONFIRMED_MINE("storage review: the user confirmed {} file(s) as their own; retention now treats them like CallVault's recordings"),
     RETENTION_KEPT_UNPROVEN("retention: left {} catalogued file(s) and {} file(s) with no catalogue row alone: nothing proves CallVault wrote them, so they are never deleted automatically"),
     RETENTION_KEPT_OTHER_FOLDER_UNKNOWN("retention: kept {} cop(ies) this run because the other storage folder's marks could not be read; nothing is deleted on an unknown"),
     RETENTION_SWEEP_RAN_CAP_UNKNOWN("retention: sweep ran (deletedLocal={} deletedDrive={} deletedByCap=null, kept for Drive={})"),
