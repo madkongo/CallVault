@@ -42,6 +42,7 @@ enum class CallEndLines(override val text: String) : LogTemplate {
     RC_READY_REPLAYED("recorder ready replayed: the recorder came before the application's start finished, age={}ms handover={}"),
     RC_READY_STALE("recorder ready skipped: that recorder was replaced or gone, age={}ms"),
     RC_DAEMON_READY_FAILED("recorder ready work failed: {}"),
+    RC_READY_STEP_FAILED("recorder ready step {} failed: {}"),
     ;
     override val area get() = "CALL_END"
 }

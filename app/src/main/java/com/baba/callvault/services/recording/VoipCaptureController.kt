@@ -77,8 +77,9 @@ object VoipCaptureController {
     private fun isHeld(expected: IRecorderService?): Boolean =
         expected == null || RecorderConnection.service?.asBinder() === expected.asBinder()
 
+    /** GONE when no recorder is held at all (it died), REPLACED when another one is: the two read differently in a report. */
     private fun replaced(context: Context): Boolean {
-        tell(context, LoopbackArmPolicy.Why.REPLACED, false)
+        tell(context, if (RecorderConnection.service == null) LoopbackArmPolicy.Why.GONE else LoopbackArmPolicy.Why.REPLACED, false)
         return false
     }
 

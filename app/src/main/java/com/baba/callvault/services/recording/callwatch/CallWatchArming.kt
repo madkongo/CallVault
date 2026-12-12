@@ -86,6 +86,8 @@ object CallWatchArming {
         held: () -> IRecorderService? = { RecorderConnection.service },
         sleep: (Long) -> Unit = { Thread.sleep(it) },
     ): Answer {
+        // A replay can come after a newer recorder was delivered: the first arm is held to the same check as the retries.
+        if (held()?.asBinder() !== svc.asBinder()) return Answer.NO_CALL
         var answer = arm(context, svc, Trigger.CONNECT)
         for (pause in LOCK_RETRY_PAUSES_MS) {
             if (answer != Answer.LOCK_BUSY) return answer

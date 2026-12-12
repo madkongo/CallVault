@@ -134,10 +134,14 @@ object RecorderConnection {
         // fresh binder — it must be registered BEFORE a call starts, and there is no later chance.
         // BabApps #562: the arrival is kept as a record, so work that finds no hook yet (a delivery before the application's onCreate) is run
         // when the hook is installed. Whichever of the two comes last runs it, once per delivery.
-        val record = ReadyRecord(service, SystemClock.elapsedRealtime(), SideloadHandover.isArrivingByHandover())
-        latestReady.set(record)
-        dispatchReady(record, replayed = false)
-        runCatching { onConnected?.invoke() }.onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_ON_CONNECTED_FAILED, Arg.failure(it))) }
+        try {
+            val record = ReadyRecord(service, SystemClock.elapsedRealtime(), SideloadHandover.isArrivingByHandover())
+            latestReady.set(record)
+            dispatchReady(record, replayed = false)
+        } finally {
+            // Whatever the ready work did, the delivery is finished: the keep-alive hears of the recorder, and the provider (the caller) goes on to link its death.
+            runCatching { onConnected?.invoke() }.onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_ON_CONNECTED_FAILED, Arg.failure(it))) }
+        }
     }
 
     /**
@@ -205,10 +209,9 @@ object RecorderConnection {
         if (replayed) tellReady(SafeLine.of(CallEndLines.RC_READY_REPLAYED, Arg.ms(ageMs), Arg.flag(record.byHandover)))
         try {
             hook(record)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (t: Exception) {
-            // Never lets the delivery fail: onConnected and the provider's death link come after this.
+        } catch (t: Throwable) {
+            // Never lets the delivery fail: onConnected and the provider's death link come after this. The hook does not suspend, so a
+            // CancellationException here is a bounded call that was cancelled inside it, not this thread's own cancellation; an Error is told the same way.
             tellReady(SafeLine.of(CallEndLines.RC_DAEMON_READY_FAILED, Arg.failure(t)))
         }
     }

@@ -115,4 +115,20 @@ class VoipCaptureExpectedTest {
             verify(exactly = 1) { expected.armVoipCapture() }
         } finally { VoipCaptureController.callUp = { c -> VoipTelephonyGate.managedCallInProgress(c) } }
     }
+
+    // BabApps #562 round 2: a report must tell a recorder that died from one that was replaced.
+    private fun skipTold(): String {
+        mockkObject(com.baba.callvault.system.diagnostics.CallEndLog)
+        val lines = mutableListOf<com.baba.callvault.utils.safelog.SafeLine>()
+        every { com.baba.callvault.system.diagnostics.CallEndLog.record(any(), capture(lines)) } returns Unit
+        assertFalse(VoipCaptureController.sync(app, expected))
+        return lines.joinToString { it.render() }
+    }
+
+    @Test fun `a skip says GONE when no recorder is held and REPLACED when another one is`() {
+        every { RecorderConnection.service } returns null
+        assertTrue(skipTold().contains("GONE"))
+        every { RecorderConnection.service } returns newer
+        assertTrue(skipTold().contains("REPLACED"))
+    }
 }

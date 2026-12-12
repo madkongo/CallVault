@@ -96,4 +96,32 @@ class RecorderReadyStepsTest {
 
         verify(exactly = 1) { SideloadHandoverWiring.onDaemonReady(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
+
+    @Test fun `the work talks to the recorder it was made for, not to whichever is held`() {
+        val held = recorder()
+        val older = recorder()
+        RecorderConnection.onBinderReceived(held)
+        awaitThread("cv-voip-rearm")
+        io.mockk.clearMocks(held, answers = false, recordedCalls = true)
+
+        com.baba.callvault.onDaemonReady(app, RecorderConnection.ReadyRecord(older, arrivedAt = 0L, byHandover = false))
+
+        verify(exactly = 1) { older.setDiagnosticsEnabled(any()) }
+        verify(exactly = 0) { held.setDiagnosticsEnabled(any()) }
+    }
+
+    @Test fun `a step that fails at every delivery is told once, in the always-on log`() {
+        mockkObject(com.baba.callvault.system.diagnostics.CallEndLog)
+        val lines = mutableListOf<com.baba.callvault.utils.safelog.SafeLine>()
+        every { com.baba.callvault.system.diagnostics.CallEndLog.record(any(), capture(lines)) } returns Unit
+        mockkObject(com.baba.callvault.integrations.adb.TrustJoinWiring)
+        every { com.baba.callvault.integrations.adb.TrustJoinWiring.connected(any()) } throws IllegalStateException("trust join")
+
+        RecorderConnection.onBinderReceived(recorder())
+        RecorderConnection.onBinderReceived(recorder())
+
+        val told = lines.filter { it.template == com.baba.callvault.utils.safelog.templates.CallEndLines.RC_READY_STEP_FAILED }
+        org.junit.Assert.assertEquals(1, told.size)
+        org.junit.Assert.assertTrue(told.single().render(), told.single().render().contains("TRUST_JOIN"))
+    }
 }

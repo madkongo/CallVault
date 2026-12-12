@@ -85,6 +85,7 @@ object SharedStateReset {
         com.baba.callvault.server.RecorderConnection.forgetHostPidForTest()
         // BabApps #562: the newest delivery's ready record, kept for a replay, belongs to the test that made it.
         com.baba.callvault.server.RecorderConnection.resetReadyForTest()
+        com.baba.callvault.ReadySteps.forgetForTest()
         com.baba.callvault.server.DeliveryGuard.forgetForTest()
         // G08-D: the once-per-process line of an unreadable grant observation.
         com.baba.callvault.system.permissions.GrantObservations.forgetForTest()

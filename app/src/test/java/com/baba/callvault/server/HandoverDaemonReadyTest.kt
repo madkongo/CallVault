@@ -37,7 +37,7 @@ class HandoverDaemonReadyTest {
         val service = mockk<IRecorderService>(relaxed = true) { every { diagnosticDump(HandoverStay.DUMP_KEY, any()) } returns "0" }
         val posted = mutableListOf<() -> Unit>()
 
-        SideloadHandoverWiring.onDaemonReady(app, service, offThread = { posted += it })
+        SideloadHandoverWiring.onDaemonReady(app, service, offThread = { posted += it }, arrivedByHandover = false)
 
         verify(exactly = 0) { service.diagnosticDump(HandoverStay.DUMP_KEY, any()) }
         assertEquals("one posted step", 1, posted.size)
@@ -116,7 +116,7 @@ class HandoverDaemonReadyTest {
         var phaseReads = 0
         val told = mutableListOf<SideloadHandoverRunner.Event>()
         SideloadHandover.armingByHandover(true) {
-            SideloadHandoverWiring.onDaemonReady(app, service, { posted += it }, phaseOf = { phaseReads++; CallPhase.Phase.RINGING }, logTo = { told += it })
+            SideloadHandoverWiring.onDaemonReady(app, service, { posted += it }, phaseOf = { phaseReads++; CallPhase.Phase.RINGING }, logTo = { told += it }, arrivedByHandover = SideloadHandover.isArrivingByHandover())
         }
         // (the flag of the moment is the default: a caller that has a delivery's record passes it explicitly, see the test above)
         assertEquals("read at the arrival, before the posted work runs", 1, phaseReads)
@@ -137,5 +137,6 @@ class HandoverDaemonReadyTest {
         assertTrue("both present", rearm >= 0 && handover >= 0)
         assertTrue("the step is given the delivery's own flag and arrival time", body.contains("arrivedByHandover = rec.byHandover, arrivedAt = rec.arrivedAt"))
         assertTrue("the hand-over step comes after the re-arm thread starts", handover > rearm)
+        assertTrue("the VoIP re-arm is the first real step, before the bounded host reads", rearm < body.indexOf("BoundedCall.run"))
     }
 }

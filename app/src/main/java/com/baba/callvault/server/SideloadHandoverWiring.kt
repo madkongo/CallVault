@@ -155,7 +155,7 @@ internal object SideloadHandoverWiring {
     fun onDaemonReady(
         context: Context, service: IRecorderService, offThread: ((() -> Unit) -> Unit)? = null,
         phaseOf: (Context) -> CallPhase.Phase = { CallPhaseReader.readLogged(it).phase }, logTo: ((SideloadHandoverRunner.Event) -> Unit)? = null,
-        arrivedByHandover: Boolean = SideloadHandover.isArrivingByHandover(), arrivedAt: Long = SystemClock.elapsedRealtime(), replayed: Boolean = false,
+        arrivedByHandover: Boolean, arrivedAt: Long = SystemClock.elapsedRealtime(), replayed: Boolean = false,
         ringedAtOrBefore: (Long) -> Boolean = { com.baba.callvault.services.recording.VoipRingMemory.ringingAtOrBefore(it) },
     ) {
         val app = context.applicationContext

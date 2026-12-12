@@ -627,9 +627,9 @@ object RecorderBackend {
      * Never throws: an older host predating the method, or one that just died, must not take an app
      * path down with it.
      */
-    fun syncDiagnostics(context: Context) {
+    fun syncDiagnostics(context: Context, service: IRecorderService? = RecorderConnection.service) {
         val wanted = runCatching { AppPreferences(context).isLoggingEnabled() }.getOrDefault(false)
-        runCatching { RecorderConnection.service?.setDiagnosticsEnabled(wanted) }
+        runCatching { service?.setDiagnosticsEnabled(wanted) }
             .onFailure { SetupLog.d(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_DIAG_SET_FAILED, Arg.failure(it))) }
     }
 
