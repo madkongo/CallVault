@@ -236,7 +236,7 @@ object TranscriptRepository {
      * Three indexed `MATCH` queries and nothing else — no row of any of the tables is read unless the index
      * matched it, so a library of thousands costs what its matches cost, not what its size does.
      * Same guards as [searchPage]: the quoting (the last word a prefix, for someone still typing),
-     * the missing-database answer, and one `runCatching` per index so a failing one still leaves the other.
+     * the missing-database answer, and one `runCatching` per index so a failing one still leaves the other indexes (three now).
      */
     suspend fun searchContent(context: Context, query: String): Map<String, RecordingSearch.ContentHit> {
         if (PageSearch.matchExpression(query, prefixLast = true).isEmpty()) return emptyMap()

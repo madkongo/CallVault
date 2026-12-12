@@ -246,8 +246,9 @@ object TranscriptExport {
      * [text] with every stretch of whitespace that holds two or more line breaks replaced by one line break. One pass, so a long
      * run of spaces costs its length once (BabApps #462: the pattern this replaces, `\s*\n\s*\n\s*`, is quadratic on such a run).
      *
-     * Same answer as that pattern: the whole whitespace run goes, from its first character to its last, and whitespace is the
-     * pattern's own set (space, tab, line feed, vertical tab, form feed, carriage return), so a non-breaking space is text.
+     * On the JVM this equals `\s*\n\s*\n\s*`: the whole whitespace run goes, from its first character to its last, and whitespace is
+     * the ASCII `\s` set (space, tab, line feed, vertical tab, form feed, carriage return). On Android's ICU the old `\s` also
+     * covered a non-breaking space and U+2028; this code uses the ASCII set on every platform, so there those two are text.
      */
     internal fun collapseBlankLines(text: String): String {
         val out = StringBuilder(text.length)
