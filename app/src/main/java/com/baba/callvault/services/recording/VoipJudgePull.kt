@@ -8,9 +8,18 @@
 
 package com.baba.callvault.services.recording
 
-/** Skeleton. */
+/**
+ * A fresh recorder binder, told to the normal-mode judge (BabApps #579): a candidate that waits in its slow phase is judged now instead
+ * of at the end of its wait. The same one-slot hook shape as [VoipStartRecovery.onRecorderReady]; the detector sets it in `start()` and
+ * clears it in `stop()`. Called from the app's ready step for every fresh binder, standalone and Shizuku alike, right after
+ * [VoipStartRecovery.recorderConnected]. A binder that arrives before the detector started finds no hook: the judge's own flat 10 s wait
+ * for a missing host covers it.
+ */
 object VoipJudgePull {
     @Volatile var onHostConnected: (() -> Unit)? = null
 
-    fun hostConnected() = Unit
+    /** Non-blocking: the detector's hook only posts to its own looper. */
+    fun hostConnected() {
+        onHostConnected?.invoke()
+    }
 }

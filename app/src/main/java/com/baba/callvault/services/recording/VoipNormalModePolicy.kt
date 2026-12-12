@@ -183,7 +183,10 @@ object VoipNormalModePolicy {
     /** Fast judges per candidate, the first included; slower after that, each being a `dumpsys audio` run. */
     const val MAX_FAST_JUDGE_TRIES = 5
 
-    /** The wait between judges once the fast tries are spent. */
+    /**
+     * The wait between judges once the fast tries are spent, and the first wait of the slow pacer ([SlowPacer]). It is the flat wait of a
+     * live-read answer, a missing host, a busy lookup and a binder throw; only a dump-sourced judge whose answer did not change waits longer.
+     */
     const val JUDGE_SLOW_RETRY_MS = 10_000L
 
     /** The longest wait between two dump-sourced slow judges whose answer did not change. */
@@ -210,32 +213,79 @@ object VoipNormalModePolicy {
         BINDER_THREW,
     }
 
-    /** The slow phase's pacing for one candidate. Immutable: every step returns a new value. */
+    /**
+     * The slow phase's pacing for one candidate (BabApps #579). Immutable: every step returns a new value. Only a dump-sourced judge whose
+     * answer did not change backs off ([gapMs]); a live answer, a missing host, a busy lookup and a binder throw wait the flat
+     * [JUDGE_SLOW_RETRY_MS] and leave the gap alone.
+     */
     data class SlowPacer(
         val gapMs: Long = JUDGE_SLOW_RETRY_MS,
         val lastDumpAnswer: String? = null,
         val gapResets: Int = 0,
+        /** When the last dump-sourced lookup finished (elapsedRealtime), null = none yet. */
         val lastDumpAtMs: Long? = null,
+        /** When the last slow judge finished, whatever its source, null = none yet. */
         val lastJudgeAtMs: Long? = null,
+        /** A pull that arrived while a lookup was running: the judge after it runs early, once. */
         val pendingPull: PullReason? = null,
         val pullCounts: Map<PullReason, Int> = emptyMap(),
     )
 
-    /** The pacer after a slow judge, the wait before the next one, and the pull (if any) that shortened it. */
-    data class Paced(val pacer: SlowPacer, val delayMs: Long, val pulled: PullReason? = null, val logPull: Boolean = false)
+    /**
+     * The pacer after a slow judge, the wait before the next one, the pull that shortened that wait (if one did) and whether its line is
+     * written. [waitedMs] is how long the judge had been waiting before this one.
+     */
+    data class Paced(val pacer: SlowPacer, val delayMs: Long, val pulled: PullReason? = null, val logPull: Boolean = false, val waitedMs: Long = 0L)
 
-    /** Skeleton: the flat wait of before. */
-    fun afterSlowJudge(pacer: SlowPacer, kind: LookupKind, answerKey: String?, nowMs: Long): Paced =
-        Paced(pacer, JUDGE_SLOW_RETRY_MS)
+    /**
+     * What waits after a slow judge ([JudgeNext.RETRY_SLOW]). [answerKey] identifies a dump answer (failure, verdict, who owns what), so
+     * an unchanged one is told from a changed one; it is ignored for any other [kind].
+     */
+    fun afterSlowJudge(pacer: SlowPacer, kind: LookupKind, answerKey: String?, nowMs: Long): Paced {
+        val waited = nowMs - (pacer.lastJudgeAtMs ?: nowMs)
+        var next = pacer.copy(lastJudgeAtMs = nowMs)
+        var delay = JUDGE_SLOW_RETRY_MS
+        if (kind == LookupKind.DUMP) {
+            val key = answerKey.orEmpty()
+            val grown = minOf(pacer.gapMs * 2, JUDGE_SLOW_MAX_MS)
+            val (gap, resets) = when {
+                pacer.lastDumpAnswer == null -> JUDGE_SLOW_RETRY_MS to pacer.gapResets
+                pacer.lastDumpAnswer == key -> grown to pacer.gapResets
+                pacer.gapResets < MAX_GAP_RESETS -> JUDGE_SLOW_RETRY_MS to pacer.gapResets + 1
+                else -> grown to pacer.gapResets
+            }
+            next = next.copy(gapMs = gap, gapResets = resets, lastDumpAnswer = key, lastDumpAtMs = nowMs)
+            delay = gap
+        }
+        val pending = pacer.pendingPull ?: return Paced(next, delay, waitedMs = waited)
+        val counted = countPull(next.copy(pendingPull = null), pending)
+        return Paced(counted.first, minOf(delay, pullDelayMs(counted.first, pending, nowMs)), pending, counted.second, waited)
+    }
 
-    /** Skeleton. */
-    fun pullDelayMs(pacer: SlowPacer, reason: PullReason, nowMs: Long): Long = JUDGE_SLOW_RETRY_MS
+    /**
+     * How long a pull of a waiting judge waits from [nowMs]. A host that is back is judged at once. New audio waits for the floors that
+     * keep a callback storm from costing more than the flat rate did: 10 s after the last dump, and the fast retry after any judge.
+     */
+    fun pullDelayMs(pacer: SlowPacer, reason: PullReason, nowMs: Long): Long = when (reason) {
+        PullReason.HOST_BACK -> 0L
+        PullReason.NEW_AUDIO -> maxOf(
+            0L,
+            pacer.lastDumpAtMs?.let { it + JUDGE_SLOW_RETRY_MS - nowMs } ?: 0L,
+            pacer.lastJudgeAtMs?.let { it + JUDGE_RETRY_MS - nowMs } ?: 0L,
+        )
+    }
 
-    /** Skeleton. */
-    fun withPendingPull(pacer: SlowPacer, reason: PullReason): SlowPacer = pacer
+    /** A pull that arrives while a lookup runs is kept for the judge that follows it; the stronger reason is kept. */
+    fun withPendingPull(pacer: SlowPacer, reason: PullReason): SlowPacer =
+        if (pacer.pendingPull == PullReason.HOST_BACK) pacer else pacer.copy(pendingPull = reason)
 
-    /** Skeleton. */
-    fun afterPull(pacer: SlowPacer, reason: PullReason): Pair<SlowPacer, Boolean> = pacer to false
+    /** A pull happened: the pacer with it counted, and whether this one is written to the always-on log (the 1st, 2nd, 4th, 8th ... of its reason). */
+    fun afterPull(pacer: SlowPacer, reason: PullReason): Pair<SlowPacer, Boolean> = countPull(pacer, reason)
+
+    private fun countPull(pacer: SlowPacer, reason: PullReason): Pair<SlowPacer, Boolean> {
+        val n = (pacer.pullCounts[reason] ?: 0) + 1
+        return pacer.copy(pullCounts = pacer.pullCounts + (reason to n)) to (n and (n - 1) == 0)
+    }
 
     /** Unchanged checks before the first repeat line (a minute at the slow pace); the gap then doubles each time. */
     const val SLOW_CHECKS_PER_LOG_LINE = 6
