@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">Цей дзвінок уже об’єднується або розділяється. Процес завершиться сам.</string>
+    <string name="merge_failed_unmerge_unfinished">Дзвінки відновлено, але видалення об’єднаного дзвінка не завершено. CallVault завершить це під час наступного запуску.</string>
+</resources>

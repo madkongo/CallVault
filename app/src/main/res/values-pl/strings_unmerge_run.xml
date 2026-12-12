@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">To połączenie jest już scalane lub rozdzielane. Zakończy się samo.</string>
+    <string name="merge_failed_unmerge_unfinished">Połączenia zostały przywrócone, ale usuwanie połączenia scalonego się nie zakończyło. CallVault dokończy to przy następnym uruchomieniu.</string>
+</resources>

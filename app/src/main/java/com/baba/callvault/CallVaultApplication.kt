@@ -51,6 +51,9 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
     private companion object {
         const val TAG = "CV:CallVaultApplication"
 
+        /** How long after start an un-merge that a dead process left half-way waits before it is finished (BabApps #582). */
+        const val UNMERGE_RESUME_DELAY_MS = 20_000L
+
         /** Old CallMonitorService notification id (pre-consolidation) — now shares 4720; cancel the stale one. */
         const val LEGACY_READINESS_NOTIF_ID = 4714
 
@@ -154,6 +157,12 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // seeded off the main thread. The listener is held in a static field (the platform holds listeners weakly).
         com.baba.callvault.system.diagnostics.SettingsChangeJournal.install(applicationContext)
         ProcessScope.scope.launch { com.baba.callvault.system.diagnostics.SettingsChangeJournal.recordStart(applicationContext) }
+
+        // BabApps #582: an un-merge a dead process left half-way is finished once the app has settled, and the person is told how it ended.
+        ProcessScope.scope.launch {
+            kotlinx.coroutines.delay(UNMERGE_RESUME_DELAY_MS)
+            com.baba.callvault.ui.common.UnMergeResume.run(applicationContext) // never throws: it writes its own always-on line
+        }
 
         // The recording and error channels must exist before any app-call notice or alert uses them, including on a
         // phone that never records a phone call (review N22: a missing channel crashed every app call on a vivo).

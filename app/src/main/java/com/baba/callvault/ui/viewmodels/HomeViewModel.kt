@@ -1585,17 +1585,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         onPartProgress: (Int, Boolean) -> Unit = { _, _ -> },
         onDone: (MergeFailure?) -> Unit,
     ) {
-        viewModelScope.launch {
-            val outcome = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { // the work outlives this screen (#582); NonCancellable keeps its result
-                MergeService.unMerge(appContext, mergedName) { index, finished ->
-                    // Straight back to the main thread: this drives a list the user is watching.
-                    viewModelScope.launch { onPartProgress(index, finished) }
-                }
-            }
-            if (coroutineContext[Job]?.isActive == false) return@launch com.baba.callvault.ui.common.UnMergeUnseen.tell(appContext, outcome.failureOrNull())
-            refresh()
-            onDone(outcome.failureOrNull())
-        }
+        launchUnMerge(appContext, mergedName, viewModelScope, { refresh() }, onPartProgress, onDone) // the work belongs to the process, not to this screen (#582)
     }
 
     fun dismissDeleteOutcome() {

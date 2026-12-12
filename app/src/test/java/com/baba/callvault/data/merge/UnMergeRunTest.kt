@@ -107,4 +107,58 @@ class UnMergeRunTest {
         assertTrue(next.earlierPublished.isEmpty())
         UnMergeRun.end(next)
     }
+
+    @Test
+    fun `a failure while starting leaves nothing claimed, so the next start is not refused as busy`() {
+        File(files, "unmerge").writeBytes(ByteArray(1)) // a FILE where the working folder must go: creating the run folder fails
+
+        val failed = runCatching { UnMergeRun.begin(files, "leak.m4a") }
+
+        assertTrue(failed.isFailure)
+        assertFalse(CallBusy.isBusy("leak.m4a"))
+        File(files, "unmerge").delete()
+        val again = UnMergeRun.begin(files, "leak.m4a")
+        assertNotNull(again)
+        UnMergeRun.end(again!!)
+    }
+
+    @Test
+    fun `starting and ending runs on many threads never removes a live run's folder`() {
+        val problems = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val threads = (0 until 8).map { t ->
+            Thread {
+                repeat(60) { n ->
+                    val run = UnMergeRun.begin(files, "stress-$t-$n.m4a") ?: return@repeat
+                    File(run.folder, "part").writeBytes(ByteArray(1))
+                    Thread.yield()
+                    if (!File(run.folder, "part").isFile) problems += "folder of ${run.id} was removed while it ran"
+                    UnMergeRun.end(run)
+                }
+            }.also { it.start() }
+        }
+        threads.forEach { it.join() }
+
+        assertTrue(problems.toString(), problems.isEmpty())
+    }
+
+    @Test
+    fun `the merged calls with a record are listed and the record names its call`() {
+        val run = UnMergeRun.begin(files, "pending-one.m4a")!!
+        run.recordPublished("a.m4a", "content://x/a")
+        UnMergeRun.end(run)
+
+        assertEquals(listOf("pending-one.m4a"), UnMergeRun.pendingNames(files))
+        assertTrue(UnMergeRun.dropJournal(files, "pending-one.m4a"))
+        assertTrue(UnMergeRun.pendingNames(files).isEmpty())
+    }
+
+    @Test
+    fun `a note that cannot be written is reported, not thrown`() {
+        val run = UnMergeRun.begin(files, "cannot.m4a")!!
+        File(files, "unmerge-journal").deleteRecursively()
+        File(files, "unmerge-journal").writeBytes(ByteArray(1)) // a file where the journal folder must go
+
+        assertFalse(run.recordPublished("a.m4a", "content://x/a"))
+        UnMergeRun.end(run)
+    }
 }

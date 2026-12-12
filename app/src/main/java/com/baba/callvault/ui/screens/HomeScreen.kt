@@ -4512,8 +4512,8 @@ private fun RecordingRow(
                     },
                     // Merging joins a dropped call to the redial and deletes the parts. An import is
                     // neither half of that, so it is not offered the action at all.
-                    onMerge = onMerge.takeIf { MergeCandidates.canMerge(item) },
-                    onUnMerge = onUnMerge,
+                    onMerge = onMerge.takeIf { MergeCandidates.canMerge(item) && item.displayName !in com.baba.callvault.data.merge.CallBusy.names },
+                    onUnMerge = onUnMerge.takeIf { item.displayName !in com.baba.callvault.data.merge.CallBusy.names },
                     onSharePart = onSharePart,
                     isFavourite = isFavourite,
                     onToggleFavourite = onToggleFavourite,

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">Dieser Anruf wird bereits zusammengeführt oder getrennt. Der Vorgang wird von selbst abgeschlossen.</string>
+    <string name="merge_failed_unmerge_unfinished">Die Anrufe sind wieder da, aber das Entfernen des zusammengeführten Anrufs wurde nicht abgeschlossen. CallVault erledigt das beim nächsten Start.</string>
+</resources>

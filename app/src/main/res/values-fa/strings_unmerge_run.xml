@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">این تماس هم‌اکنون در حال ادغام یا جداسازی است. خودش تمام می‌شود.</string>
+    <string name="merge_failed_unmerge_unfinished">تماس‌ها بازگردانده شدند اما حذف تماس ادغام‌شده کامل نشد. CallVault دفعهٔ بعد که اجرا شود آن را کامل می‌کند.</string>
+</resources>

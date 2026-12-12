@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">Αυτή η κλήση συγχωνεύεται ή διαχωρίζεται ήδη. Θα ολοκληρωθεί μόνη της.</string>
+    <string name="merge_failed_unmerge_unfinished">Οι κλήσεις επανήλθαν, αλλά η αφαίρεση της συγχωνευμένης κλήσης δεν ολοκληρώθηκε. Το CallVault θα την ολοκληρώσει την επόμενη φορά που θα ξεκινήσει.</string>
+</resources>

@@ -28,7 +28,7 @@ import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -121,13 +121,13 @@ class UnMergeCancelSafeTest {
 
     @Test
     fun `a cancel right after the first part is published still ends with every part catalogued and the merged call gone`() = runBlocking {
-        var job: Job? = null
+        val job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) { MergeService.unMerge(context, merged) }
         every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) } answers {
-            job!!.cancel()
+            job.cancel()
             uriOf(partA)
         }
 
-        job = launch(Dispatchers.IO) { MergeService.unMerge(context, merged) }
+        job.start()
         job.join()
 
         assertNull("the merged call is retired once its parts are in", dao.findByName(merged))
@@ -139,14 +139,15 @@ class UnMergeCancelSafeTest {
 
     @Test
     fun `a cancel while the parts are being cut changes nothing the user owns and leaves no working folder`() = runBlocking {
-        var job: Job? = null
+        val job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) { MergeService.unMerge(context, merged) }
         every { AudioSplit.split(any(), any(), any(), any()) } answers {
             thirdArg<List<FileDescriptor>>().forEach { FileOutputStream(it).write(ByteArray(cutBytes)) }
-            job!!.cancel()
+            job.cancel()
         }
 
-        job = launch(Dispatchers.IO) { MergeService.unMerge(context, merged) }
+        job.start()
         job.join()
+        assertTrue("the stop before publishing is written down: $lines", lines.any { it.contains("cancelled while the parts were being cut") })
 
         verify(exactly = 0) { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
         assertNotNull("the merged call is untouched", dao.findByName(merged)?.localUri)
@@ -192,7 +193,7 @@ class UnMergeCancelSafeTest {
         val second = MergeService.unMerge(context, merged)
         release.countDown()
 
-        assertEquals(MergeService.Outcome.Refused(MergeFailure.BUSY), second)
+        assertEquals(MergeService.Outcome.Refused(MergeFailure.UNMERGE_RUNNING), second)
         assertEquals(MergeService.Outcome.UnMerged(2), first.await())
         assertTrue("the refusal is written to the always-on log: $lines", lines.any { it.contains("already in progress") })
     }
@@ -209,39 +210,174 @@ class UnMergeCancelSafeTest {
 
     // ---- an interrupted run can be run again ----
 
-    @Test
-    fun `running again after a run that died mid-publish reuses the published part and makes no second copy`() = runBlocking {
+    /** Publishes by copying the cut part into the app's files, so a re-run can read the published document back and compare its bytes. */
+    private fun publishByCopying() {
+        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } answers {
+            val out = File(context.filesDir, "pub-" + thirdArg<String>())
+            arg<File>(4).copyTo(out, overwrite = true)
+            Uri.fromFile(out)
+        }
+    }
+
+    private fun publishedFile(name: String) = File(context.filesDir, "pub-$name")
+
+    private fun dieWhilePublishingB() {
+        publishByCopying()
         every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } throws OutOfMemoryError("the process died here")
         try {
-            MergeService.unMerge(context, merged)
+            runBlocking { MergeService.unMerge(context, merged) }
         } catch (_: OutOfMemoryError) {
         }
+    }
+
+    @Test
+    fun `running again after a run that died mid-publish reuses the published part and makes no second copy`() = runBlocking {
+        dieWhilePublishingB()
         assertNotNull("the merged call is still there after the death", dao.findByName(merged))
-        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } answers { uriOf(partB) }
+        publishByCopying()
 
         val outcome = MergeService.unMerge(context, merged)
 
         assertEquals(MergeService.Outcome.UnMerged(2), outcome)
         verify(exactly = 1) { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) }
-        assertEquals(uriOf(partA).toString(), dao.findByName(partA)?.localUri)
-        assertEquals(uriOf(partB).toString(), dao.findByName(partB)?.localUri)
+        assertEquals(Uri.fromFile(publishedFile(partA)).toString(), dao.findByName(partA)?.localUri)
+        assertEquals(Uri.fromFile(publishedFile(partB)).toString(), dao.findByName(partB)?.localUri)
         assertNull(dao.findByName(merged))
+        assertTrue(parts.partsOf(merged).isEmpty())
     }
 
     @Test
-    fun `a published part that no longer reads back at its size is published again, never trusted`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } throws OutOfMemoryError("the process died here")
-        try {
-            MergeService.unMerge(context, merged)
-        } catch (_: OutOfMemoryError) {
-        }
-        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } answers { uriOf(partB) }
-        every { SafHelper.fileSize(any(), uriOf(partA)) } returnsMany listOf(0L, cutBytes.toLong())
+    fun `a published part with the right size but other bytes is published again and the rejection is logged`() = runBlocking {
+        dieWhilePublishingB()
+        publishedFile(partA).writeBytes(ByteArray(cutBytes) { 1 }) // same size, not the cut
+        publishByCopying()
 
         val outcome = MergeService.unMerge(context, merged)
 
         assertEquals(MergeService.Outcome.UnMerged(2), outcome)
         verify(exactly = 2) { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) }
+        assertTrue("$lines", lines.any { it.contains("did not match its cut") })
+    }
+
+    @Test
+    fun `a published part that cannot be read back is published again`() = runBlocking {
+        dieWhilePublishingB()
+        assertTrue(publishedFile(partA).delete())
+        publishByCopying()
+
+        assertEquals(MergeService.Outcome.UnMerged(2), MergeService.unMerge(context, merged))
+        verify(exactly = 2) { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a throw while retiring the merged call is told as unfinished and the next app start finishes it`() = runBlocking {
+        publishByCopying()
+        mockkObject(MergeMetadata)
+        coEvery { MergeMetadata.onUnMerge(any(), any()) } throws IllegalStateException("boom")
+
+        val first = MergeService.unMerge(context, merged)
+
+        assertEquals(MergeFailure.UNMERGE_UNFINISHED, (first as MergeService.Outcome.Failed).failure)
+        assertNull("the merged call's file and row went first", dao.findByName(merged))
+        assertNotNull(dao.findByName(partA))
+        assertNotNull(dao.findByName(partB))
+        assertEquals("the record stays: it is what says this un-merge is unfinished", listOf(merged), UnMergeRun.pendingNames(context.filesDir))
+        assertTrue("$lines", lines.any { it.startsWith("un-merge: step 5 threw") })
+        coEvery { MergeMetadata.onUnMerge(any(), any()) } returns Unit
+
+        com.baba.callvault.ui.common.UnMergeResume.run(context)
+
+        io.mockk.coVerify(exactly = 2) { MergeMetadata.onUnMerge(any(), merged) }
+        assertTrue("the leftovers are cleared and the record is gone", UnMergeRun.pendingNames(context.filesDir).isEmpty())
+        verify(exactly = 1) { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a re-run after the merged call's row went but its manifest stayed finishes the retirement`() = runBlocking {
+        publishByCopying()
+        io.mockk.mockkObject(com.baba.callvault.data.recordings.RecordingCatalog)
+        // the death between the row and the manifest: the row goes, the cascade that would drop the manifest does not run
+        coEvery { com.baba.callvault.data.recordings.RecordingCatalog.removeName(any(), merged, any()) } coAnswers {
+            dao.deleteByName(merged)
+            throw IllegalStateException("died here")
+        }
+
+        val first = MergeService.unMerge(context, merged)
+
+        assertEquals(MergeFailure.UNMERGE_UNFINISHED, (first as MergeService.Outcome.Failed).failure)
+        assertNull(dao.findByName(merged))
+        assertEquals(2, parts.partsOf(merged).size)
+        io.mockk.unmockkObject(com.baba.callvault.data.recordings.RecordingCatalog)
+
+        val second = MergeService.unMerge(context, merged)
+
+        assertEquals(MergeService.Outcome.UnMerged(2), second)
+        assertTrue(parts.partsOf(merged).isEmpty())
+        assertTrue(UnMergeRun.pendingNames(context.filesDir).isEmpty())
+        verify(exactly = 1) { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    // ---- merge and un-merge never share a call ----
+
+    @Test
+    fun `a merge that includes a call being un-merged is refused, and an un-merge of a call a merge holds is refused`() = runBlocking {
+        val cutting = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        every { AudioSplit.split(any(), any(), any(), any()) } answers {
+            thirdArg<List<FileDescriptor>>().forEach { FileOutputStream(it).write(ByteArray(cutBytes)) }
+            cutting.countDown()
+            release.await(10, TimeUnit.SECONDS)
+        }
+        val running = async(Dispatchers.IO) { MergeService.unMerge(context, merged) }
+        assertTrue(cutting.await(10, TimeUnit.SECONDS))
+
+        val merge = MergeService.merge(context, merged2, listOf(merged))
+        assertTrue("the list stops offering the call: ${CallBusy.names}", merged in CallBusy.names)
+        release.countDown()
+
+        assertEquals(MergeService.Outcome.Refused(MergeFailure.UNMERGE_RUNNING), merge)
+        assertEquals(MergeService.Outcome.UnMerged(2), running.await())
+        assertFalse(merged in CallBusy.names)
+
+        val claim = CallBusy.claim(listOf(merged2, partC))!!
+        try {
+            assertEquals(MergeService.Outcome.Refused(MergeFailure.UNMERGE_RUNNING), MergeService.unMerge(context, merged2))
+        } finally {
+            CallBusy.release(claim)
+        }
+    }
+
+    // ---- an app start finishes what a dead process left ----
+
+    @Test
+    fun `at app start an un-merge a dead process left is finished and the person is told`() = runBlocking {
+        dieWhilePublishingB()
+        publishByCopying()
+        assertEquals(listOf(merged), UnMergeRun.pendingNames(context.filesDir))
+
+        com.baba.callvault.ui.common.UnMergeResume.run(context)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertNull(dao.findByName(merged))
+        assertNotNull(dao.findByName(partB))
+        assertTrue(UnMergeRun.pendingNames(context.filesDir).isEmpty())
+        assertEquals(context.getString(com.baba.callvault.R.string.unmerge_progress_done), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertTrue("$lines", lines.any { it.contains("finishing an un-merge") })
+    }
+
+    @Test
+    fun `at app start a record of an un-merge whose merged call is gone is cleared quietly, not run again`() = runBlocking {
+        dieWhilePublishingB()
+        parts.deleteParts(merged)
+        dao.deleteByName(merged)
+
+        com.baba.callvault.ui.common.UnMergeResume.run(context)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertTrue(UnMergeRun.pendingNames(context.filesDir).isEmpty())
+        assertTrue("$lines", lines.any { it.contains("dropped the record") })
+        assertNull("nothing for the person to decide, so no toast", org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        verify(exactly = 1) { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     // ---- failures are told, never thrown, and logged always-on ----
@@ -286,19 +422,79 @@ class UnMergeCancelSafeTest {
         assertEquals(context.getString(com.baba.callvault.R.string.unmerge_progress_done), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
     }
 
+    @Test
+    fun `a throw while taking back a restored part is told, not thrown`() = runBlocking {
+        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } returns null
+        every { SafHelper.deleteDocument(any(), partA) } throws SecurityException("revoked")
+
+        val outcome = MergeService.unMerge(context, merged)
+
+        assertEquals(MergeFailure.RESTORE_FAILED_PARTIAL, (outcome as MergeService.Outcome.Failed).failure)
+        assertNotNull(dao.findByName(merged))
+        assertTrue("$lines", lines.any { it.contains("taking back a restored part threw") })
+        assertFalse(CallBusy.isBusy(merged))
+    }
+
+    @Test
+    fun `a throw before anything is cut is told, nothing is changed and the call is free again`() = runBlocking {
+        mockkObject(RecordingDatabase)
+        every { RecordingDatabase.get(any()) } throws IllegalStateException("database closed")
+        val outcome = try {
+            MergeService.unMerge(context, merged)
+        } finally {
+            io.mockk.unmockkObject(RecordingDatabase)
+        }
+
+        assertEquals(MergeFailure.UNMERGE_FAILED, (outcome as MergeService.Outcome.Failed).failure)
+        assertTrue("$lines", lines.any { it.startsWith("un-merge: step 1 threw") })
+        assertFalse(CallBusy.isBusy(merged))
+        assertFalse(workRoot.exists() && workRoot.list().orEmpty().isNotEmpty())
+        assertNotNull(dao.findByName(merged))
+    }
+
+    @Test
+    fun `an early refusal writes an always-on line with no call name`() = runBlocking {
+        val outcome = MergeService.unMerge(context, partA)
+
+        assertEquals(MergeService.Outcome.Refused(MergeFailure.NOT_A_MERGE), outcome)
+        assertTrue("$lines", lines.any { it == "un-merge: refused, NOT_A_MERGE" })
+        assertFalse(lines.any { it.contains(partA) })
+    }
+
     // ---- guards ----
 
     @Test
-    fun `the source keeps un-merge's publish-and-catalogue section non-cancellable and has no fixed working folder`() {
+    fun `the source wraps the publish-and-retire call, and only it, in NonCancellable, after the cut`() {
         val src = File(listOf(File("."), File("app")).first { File(it, "src/main/java/com/baba/callvault").isDirectory },
             "src/main/java/com/baba/callvault/data/merge/MergeService.kt").readText()
-        val body = src.substring(src.indexOf("suspend fun unMerge("), src.indexOf("private suspend fun originalStillMatches"))
-        assertTrue("un-merge must run its publish-and-catalogue section in NonCancellable, as merge does", body.contains("NonCancellable"))
-        assertFalse(
-            "a fixed, shared working folder that every run wipes at its start",
-            Regex("""File\(context\.filesDir,\s*"unmerge"\)\.apply\s*\{\s*deleteRecursively""").containsMatchIn(src),
-        )
-        // sample that must trip: the old line
+        val body = functionBody(src, "unMergeUnderRun")
+        val cancellable = Regex("""withContext\(NonCancellable\)\s*\{\s*publishAndRetire\(""").find(body)
+        assertNotNull("un-merge must run publishAndRetire inside withContext(NonCancellable), as merge does", cancellable)
+        assertTrue("the cut must stay stoppable: split before the non-cancellable block", body.indexOf("AudioSplit.split") in 0 until cancellable!!.range.first)
+        assertEquals("NonCancellable only where the service needs it", 2, Regex("NonCancellable").findAll(body).count())
+        assertFalse("a fixed, shared working folder that every run wipes at its start",
+            Regex("""File\(context\.filesDir,\s*"unmerge"\)\.apply\s*\{\s*deleteRecursively""").containsMatchIn(src))
+    }
+
+    @Test
+    fun `the structure check is not satisfied by a comment, and trips on the old shape`() {
+        val onlyComment = "private suspend fun unMergeUnderRun() {\n // withContext(NonCancellable) { publishAndRetire( }\n AudioSplit.split()\n}"
+        assertNull(Regex("""withContext\(NonCancellable\)\s*\{\s*publishAndRetire\(""").find(functionBody(onlyComment, "unMergeUnderRun")))
         assertTrue(Regex("""File\(context\.filesDir,\s*"unmerge"\)\.apply\s*\{\s*deleteRecursively""").containsMatchIn("""val staging = File(context.filesDir, "unmerge").apply { deleteRecursively(); mkdirs() }"""))
+    }
+
+    /** The body of [name] with comments removed, so a word in a comment can never satisfy a structural check. */
+    private fun functionBody(src: String, name: String): String {
+        val code = src.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "").replace(Regex("//[^\\n]*"), "")
+        val start = code.indexOf("fun $name(")
+        var depth = 0
+        var i = code.indexOf('{', code.indexOf(')', start))
+        val from = i
+        while (i < code.length) {
+            if (code[i] == '{') depth++
+            if (code[i] == '}' && --depth == 0) break
+            i++
+        }
+        return code.substring(from, i + 1)
     }
 }

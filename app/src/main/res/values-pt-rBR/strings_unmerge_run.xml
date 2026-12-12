@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">Esta chamada já está sendo unida ou separada. Ela terminará sozinha.</string>
+    <string name="merge_failed_unmerge_unfinished">As chamadas voltaram, mas a remoção da chamada unida não terminou. O CallVault vai concluir isso na próxima vez que iniciar.</string>
+</resources>

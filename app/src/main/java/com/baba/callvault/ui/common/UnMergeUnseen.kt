@@ -19,7 +19,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
-import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.templates.UnMergeLines
 
 /**
  * Tells the user how an un-merge ended when the screen that started it was already gone (BabApps #582). The work runs to the end
@@ -33,7 +33,7 @@ object UnMergeUnseen {
     fun messageFor(failure: MergeFailure?): Int = failure?.messageRes() ?: R.string.unmerge_progress_done
 
     fun tell(context: Context, failure: MergeFailure?) {
-        CallEndLog.record(context, SafeLine.of(LibraryLines.UNMERGE_UNSEEN_RESULT, Arg.flag(failure == null)))
+        CallEndLog.record(context, SafeLine.of(UnMergeLines.UNSEEN_RESULT, Arg.flag(failure == null)))
         runCatching {
             val text = LocalizedContext.of(context).getString(messageFor(failure))
             Handler(Looper.getMainLooper()).post { Toast.makeText(context, text, Toast.LENGTH_LONG).show() }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">Ez a hívás már egyesítés vagy szétválasztás alatt áll. Magától befejeződik.</string>
+    <string name="merge_failed_unmerge_unfinished">A hívások visszakerültek, de az egyesített hívás eltávolítása nem fejeződött be. A CallVault a következő indításkor befejezi.</string>
+</resources>

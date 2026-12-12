@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">This call is already being merged or un-merged. It will finish on its own.</string>
+    <string name="merge_failed_unmerge_unfinished">The calls are back, but removing the joined call did not finish. CallVault will finish it the next time it starts.</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">Cuộc gọi này đang được gộp hoặc tách. Việc này sẽ tự hoàn tất.</string>
+    <string name="merge_failed_unmerge_unfinished">Các cuộc gọi đã được khôi phục nhưng việc xóa cuộc gọi đã gộp chưa hoàn tất. CallVault sẽ hoàn tất ở lần khởi động tiếp theo.</string>
+</resources>

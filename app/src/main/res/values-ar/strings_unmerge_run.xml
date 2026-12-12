@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">هذه المكالمة قيد الدمج أو فصل الدمج بالفعل. ستنتهي من تلقاء نفسها.</string>
+    <string name="merge_failed_unmerge_unfinished">عادت المكالمات، لكن إزالة المكالمة المدمجة لم تكتمل. سيُكمل CallVault ذلك عند تشغيله في المرة القادمة.</string>
+</resources>

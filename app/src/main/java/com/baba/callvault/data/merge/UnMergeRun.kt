@@ -19,24 +19,21 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * What one un-merge run owns on disk, and the rule that only one run per merged call exists (BabApps #582, review F3/F4).
+ * What one un-merge run owns on disk (BabApps #582, review F3/F4).
  *
- * - **A working folder per run.** Runs used to share one `unmerge` folder that each wiped at its start, so a second run
- *   could delete the first one's cut parts. Now every run cuts into `unmerge/<run id>`, and a run only ever removes its own.
- * - **One run per merged call.** [begin] returns null when a run for the same call is already going; the caller reports BUSY.
- *   Runs for different calls are independent.
- * - **Leftovers of a dead run are swept by the next run.** A folder that is not in [active] belongs to a run that died with
- *   its process, so it is removed. A run registers its id BEFORE it creates its folder, so a sweep can never meet a live
- *   run's folder without seeing its id.
- * - **A journal of what was published**, so a run that died half-way is run again without a second copy of any part.
- *   It is a list of lines, `part TAB uri`, rewritten whole and renamed into place after every published part. A line
- *   without its end-of-line is ignored on reading, as a belt over that rename. The journal only ever SUGGESTS a document; the caller reuses it only when the document still
- *   reads back at the cut part's size.
+ * - **A working folder per run.** Every run cuts into `unmerge/<run id>` and only ever removes its own.
+ * - **One run per call, shared with merge.** [begin] claims the merged call in [CallBusy]; null means a merge or un-merge of it is running.
+ * - **Leftovers of a dead run are swept by the next run.** A folder that is not in [active] belongs to a run that died with its
+ *   process. [begin] registers, sweeps and creates under one lock, so a sweep never meets a live run's folder without seeing its id.
+ * - **A journal of what was published**, so a run that died half-way is run again without a second copy of any part it had published,
+ *   and so the next app start can finish it. A list of lines, `part TAB uri`, behind a `# TAB merged name` header, rewritten whole and
+ *   renamed into place after every published part. It only SUGGESTS a document; the caller reuses one only after comparing its bytes.
  */
 internal object UnMergeRun {
 
     private const val FOLDER = "unmerge"
     private const val JOURNAL_FOLDER = "unmerge-journal"
+    private const val HEADER_KEY = "#"
     private const val HASH_BYTES = 12
 
     private val active = ConcurrentHashMap<String, String>()
@@ -52,51 +49,75 @@ internal object UnMergeRun {
         private val journal: File,
         /** Part name to document URI, as the earlier runs for this merged call left it. */
         val earlierPublished: Map<String, String>,
+        internal val claim: CallBusy.Claim,
     ) {
         private val written = LinkedHashMap<String, String>()
 
         /**
          * Notes that [partName] is published at [uri]: the whole journal is rewritten beside itself, synced, and renamed over the old one,
-         * so a death leaves either the old journal or the new one, never half of one. Never throws; a note that cannot be written only
-         * costs a second publish of this part if this run dies before it ends.
+         * so a death leaves the old journal or the new one, never half of one. Returns false when it could not be written (the caller logs
+         * it): that only costs a second publish of this part if this run dies before it ends.
          */
         @Synchronized
-        fun recordPublished(partName: String, uri: String) {
-            if (partName.any(::isBreak) || uri.any(::isBreak)) return
+        fun recordPublished(partName: String, uri: String): Boolean {
+            if (partName.any(::isBreak) || uri.any(::isBreak)) return false
             val all = LinkedHashMap(earlierPublished).apply { putAll(written) }.also { it[partName] = uri }
-            try {
-                writeAtomically(journal, all.entries.joinToString("") { "${it.key}\t${it.value}\n" })
+            return try {
+                writeAtomically(journal, "$HEADER_KEY\t$mergedName\n" + all.entries.joinToString("") { "${it.key}\t${it.value}\n" })
                 written[partName] = uri
+                true
             } catch (_: java.io.IOException) {
-                // Not noted: see above.
+                false
             }
         }
 
-        /** Forgets the journal: every part it names was taken back, or the un-merge finished. */
-        fun clearJournal() {
-            try {
-                Files.deleteIfExists(journal.toPath())
-            } catch (_: java.io.IOException) {
-                // A journal left behind only suggests documents; each is checked against the cut part before it is reused.
-            }
-        }
+        /** Forgets the journal: every part it names was taken back, or the un-merge finished. False when the file could not be removed. */
+        fun clearJournal(): Boolean = deleteJournal(journal)
     }
 
-    /** Starts a run for [mergedName], or returns null when one is already running for it. */
+    /** Starts a run for [mergedName], or returns null when a merge or un-merge of it is already running. A throw leaves nothing claimed. */
+    @Synchronized
     fun begin(filesDir: File, mergedName: String): Run? {
+        val claim = CallBusy.claim(listOf(mergedName)) ?: return null
         val id = "${System.nanoTime()}-${counter.incrementAndGet()}"
-        if (active.putIfAbsent(mergedName, id) != null) return null
-        val root = File(filesDir, FOLDER)
-        val swept = sweep(root)
-        val folder = File(root, id).also { it.mkdirs() }
-        val journal = File(File(filesDir, JOURNAL_FOLDER), "${hashOf(mergedName)}.tsv")
-        return Run(mergedName, id, folder, swept, journal, readJournal(journal))
+        active[mergedName] = id
+        try {
+            val root = File(filesDir, FOLDER)
+            val swept = sweep(root)
+            val folder = File(root, id)
+            if (!folder.mkdirs() && !folder.isDirectory) throw java.io.IOException("no working folder")
+            val journal = journalOf(filesDir, mergedName)
+            return Run(mergedName, id, folder, swept, journal, readJournal(journal).second, claim)
+        } catch (e: Exception) {
+            active.remove(mergedName, id)
+            CallBusy.release(claim)
+            throw e
+        }
     }
 
-    /** Ends [run]: removes its own folder and lets the next run for the same call start. The journal stays unless the run cleared it. */
-    fun end(run: Run) {
-        run.folder.deleteRecursively()
+    /** Ends [run]: removes its own folder and lets the next run for the same call start. False when the folder could not be removed. */
+    @Synchronized
+    fun end(run: Run): Boolean {
+        val removed = run.folder.deleteRecursively()
         active.remove(run.mergedName, run.id)
+        CallBusy.release(run.claim)
+        return removed
+    }
+
+    /** The merged calls that have a journal: an un-merge that died after publishing its first part. */
+    fun pendingNames(filesDir: File): List<String> =
+        File(filesDir, JOURNAL_FOLDER).listFiles().orEmpty().mapNotNull { readJournal(it).first }
+
+    /** Removes the journal of [mergedName] (its merged call is gone, so there is nothing to finish). */
+    fun dropJournal(filesDir: File, mergedName: String): Boolean = deleteJournal(journalOf(filesDir, mergedName))
+
+    private fun journalOf(filesDir: File, mergedName: String) = File(File(filesDir, JOURNAL_FOLDER), "${hashOf(mergedName)}.tsv")
+
+    private fun deleteJournal(journal: File): Boolean = try {
+        Files.deleteIfExists(journal.toPath())
+        true
+    } catch (_: java.io.IOException) {
+        false
     }
 
     private fun sweep(root: File): Int {
@@ -106,16 +127,17 @@ internal object UnMergeRun {
         return dead.size
     }
 
-    private fun readJournal(journal: File): Map<String, String> {
+    /** The merged name in the header and the part-to-uri lines; a torn last line (no end of line) is ignored. */
+    private fun readJournal(journal: File): Pair<String?, Map<String, String>> {
         val text = try {
-            if (journal.isFile) journal.readText() else return emptyMap()
+            if (journal.isFile) journal.readText() else return null to emptyMap()
         } catch (_: java.io.IOException) {
-            return emptyMap()
+            return null to emptyMap()
         }
-        // A last line without its end-of-line was torn by the death that left this journal.
-        return text.substring(0, text.lastIndexOf('\n') + 1).lineSequence()
-            .mapNotNull { line -> line.split('\t').takeIf { it.size == 2 && it[0].isNotEmpty() && it[1].isNotEmpty() }?.let { it[0] to it[1] } }
-            .toMap()
+        val rows = text.substring(0, text.lastIndexOf('\n') + 1).lineSequence()
+            .mapNotNull { line -> line.split('\t').takeIf { it.size == 2 && it[0].isNotEmpty() && it[1].isNotEmpty() } }.toList()
+        val merged = rows.firstOrNull { it[0] == HEADER_KEY }?.get(1)
+        return merged to rows.filter { it[0] != HEADER_KEY }.associate { it[0] to it[1] }
     }
 
     private fun writeAtomically(target: File, text: String) {
