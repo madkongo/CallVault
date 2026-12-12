@@ -92,6 +92,7 @@ private fun CallsToRecordBody(preferences: AppPreferences, updateTrigger: Int, a
         Column {
             SearchFiltered("AutoRecordIncomingRow") { AutoRecordIncomingRow(preferences, updateTrigger, actions) }
             SearchFiltered("AutoRecordOutgoingRow") { AutoRecordOutgoingRow(preferences, updateTrigger, actions) }
+            SearchFiltered("RecordSimRow") { RecordSimRow(preferences, updateTrigger) }
             // D3-1: only in a build that has the Wi-Fi-call switch; in any other the setting would change nothing, so the row is not drawn.
             if (com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()) SearchFiltered("WifiBothSidesRow") { WifiBothSidesRow() }
             // Design 2026-12-10 §5.17 (D8): the call watch's beta row exists only in a build with the flag on; OFF by default.

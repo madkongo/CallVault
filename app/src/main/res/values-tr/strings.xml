@@ -1377,4 +1377,8 @@
     <string name="aftercall_moved_to_trash">Çöp kutusuna taşındı</string>
     <string name="aftercall_moved_to_trash_text">Kayıt çöp kutusunda. Geri getirmek için Geri al\'a dokunun.</string>
     <string name="trash_undo_failed">Geri getirilemedi. Hâlâ çöp kutusunda.</string>
+    <string name="record_sim_info">Her aramayı veya yalnızca bir SIM\'i kaydet. Diğer aramalarda Kaydet düğmesi görünür. Arama başlarken SIM belirlenemezse arama kaydedilir.</string>
+    <string name="record_sim_label">Otomatik kayıt</string>
+    <string name="recording_notification_not_recording">Kayıt yok</string>
+    <string name="recording_notification_title_sim">Arama kaydediliyor — %1$s</string>
 </resources>

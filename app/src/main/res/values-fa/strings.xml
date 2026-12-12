@@ -481,6 +481,8 @@
     <string name="settings_audio_source">منبع صدا</string>
     <string name="settings_auto_record_incoming">ضبط خودکار تماس‌های تلفنی ورودی</string>
     <string name="settings_auto_record_outgoing">ضبط خودکار تماس‌های تلفنی خروجی</string>
+    <string name="record_sim_info">همه تماس‌ها یا فقط یک سیم‌کارت ضبط شود. بقیه دکمه ضبط دارند. اگر سیم‌کارت در آغاز شناخته نشود، تماس ضبط می‌شود.</string>
+    <string name="record_sim_label">ضبط خودکار</string>
     <string name="settings_backup_desc">تنظیمات خود را در یک فایل ذخیره کنید یا آن‌ها را از یک فایل بازیابی کنید.</string>
     <string name="settings_backup_title">پشتیبان‌گیری از تنظیمات</string>
     <string name="settings_bugreport_active_warning">ضبط گزارش اشکال‌زدایی روشن است. یادتان باشد وقتی کارتان تمام شد برای صرفه‌جویی در فضا آن را خاموش کنید.</string>
@@ -909,6 +911,9 @@
     <string name="transcription_minute_label">دقیقه</string>
     <string name="transcription_mode_after_each_call">پس از هر تماس</string>
     <string name="transcription_mode_automatic">زمان‌بندی‌شده</string>
+    <string name="transcription_sim_all">همه سیم‌کارت‌ها</string>
+    <string name="transcription_sim_info">پس از هر تماس، همه سیم‌کارت‌ها یا یک سیم‌کارت رونویسی شود. بقیه را از فهرست می‌توان رونویسی کرد. هیچ ضبطی حذف نمی‌شود.</string>
+    <string name="transcription_sim_label">رونویسی خودکار</string>
     <string name="transcription_mode_label">رونویسی</string>
     <string name="transcription_mode_manual">دستی</string>
     <string name="transcription_model_best">بهترین کیفیت</string>
@@ -1051,101 +1056,52 @@
     <string name="wifi_call_one_sided">از این تماس Wi-Fi فقط صدای شما ضبط شد. اگر تکرار شد، در تنظیمات برنامهٔ تلفن، تماس Wi-Fi را روی ترجیح شبکهٔ تلفن همراه بگذارید.</string>
     <string name="wifi_call_switch_aborted">ضبط این تماس Wi-Fi زودتر متوقف شد: روش ضبط با اطمینان عوض نشد. بخشی که تا اینجا ضبط شده نگه داشته می‌شود.</string>
     <string name="wifi_call_far_unknown">این تماس Wi-Fi ضبط شد، اما CallVault نتوانست بررسی کند که صدای طرف مقابل در آن هست. لطفاً به ضبط گوش دهید.</string>
+    <string name="recording_notification_not_recording">بدون ضبط</string>
+    <string name="recording_notification_title_sim">ضبط تماس — %1$s</string>
+    <string name="sim_choice_unavailable">سیم‌کارت ذخیره‌شده (در این گوشی نیست)</string>
     <string name="general_show_more">بیشتر</string>
     <string name="general_show_less">کمتر</string>
     <string name="summary_card_state_expanded">باز شده</string>
     <string name="summary_card_state_collapsed">بسته</string>
-    <plurals name="notif_retention_waiting_for_drive_title">
-        <item quantity="one">ضبط‌های قدیمی روی گوشی نگه داشته شد: Drive هنوز از آن‌ها نسخهٔ پشتیبان ندارد (%1$d)</item>
-        <item quantity="other">ضبط‌های قدیمی روی گوشی نگه داشته شد: Drive هنوز از آن‌ها نسخهٔ پشتیبان ندارد (%1$d)</item>
-    </plurals>
     <string name="notif_retention_waiting_for_drive_text">تنظیمات پاک‌سازی این‌ها را از گوشی حذف می‌کرد، اما Google Drive هنوز نسخهٔ تأییدشده‌ای از آن‌ها ندارد، پس همین‌جا می‌مانند. برای بررسی تنظیمات Drive، CallVault را باز کنید.</string>
-    <!-- batch B10 -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="retention_link_confirm_message">پیوند دادن دوره‌ها، Google Drive را روی همان دوره‌ای تنظیم می‌کند که این دستگاه دارد. ضبط‌های قدیمی‌تر در Drive برای همیشه از Drive حذف می‌شوند و نسخه Drive ممکن است تنها نسخه باشد. این کار قابل بازگشت نیست.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="carrier_call_silent">در این تماس صدایی ضبط نشد. فایل برای بررسی شما نگه داشته شده است. اگر این مشکل در تماس‌های برقرارشده تکرار می‌شود، مدل گوشی خود را به ما بگویید.</string>
     <string name="carrier_call_silent_other_app">در این تماس صدایی ضبط نشد. ممکن است برنامه‌ای دیگر در طول این تماس از میکروفون استفاده کرده باشد، مانند غربال‌گری تماس، دستیار تماس یا دستیار صوتی. آن‌ها را برای تماس‌ها خاموش کنید و دوباره تلاش کنید. فایل برای بررسی احتمالی شما نگه داشته شد.</string>
     <string name="carrier_call_silent_bluetooth">در این تماس صدایی ضبط نشد. ممکن است صدا به یک دستگاه بلوتوث رفته باشد که گوشی‌ها اغلب نمی‌توانند آن را ضبط کنند. به‌جای آن، از گوشی یا بلندگو استفاده کنید. فایل برای بررسی احتمالی شما نگه داشته شد.</string>
     <string name="carrier_call_part_silent">این تماس بی‌صدا شد و صدا برنگشت: انتهای آن صدا ندارد. فایل برای بررسی احتمالی شما نگه داشته شد.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_side_lost">سمت شما در این تماس در تمام مدت تماس بی‌صداست. فقط طرف مقابل ضبط شد.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">سمت شما بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_one_side_lost">یکی از دو طرف این تماس در تمام مدت تماس بی‌صداست. فقط یک صدا ضبط شد.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">سمت طرف مقابل در تمام مدت تماس بی‌صداست. فقط سمت شما ضبط شد.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">بخشی از این تماس بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود.</string>
-    <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">همین الان یک تماس در حال ضبط است. روشن کردن این گزینه سرویس اشکال‌زدایی اندروید را دوباره راه‌اندازی می‌کند و تماس را قطع می‌کند. بعد از پایان تماس دوباره امتحان کنید.</string>
     <string name="offline_left_open_recording">در حال ضبط یک تماس هستیم، بنابراین اتصال بدون Wi-Fi تا پایان تماس باز می‌ماند. پس از آن CallVault خودش آن را می‌بندد. بقیه موارد خاموش شده‌اند.</string>
-    <!-- batch B22: English fallback, pending translation -->
-    <!-- batch B26: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">این تماس در حال ضبط است</string>
-    <!-- batch B30 (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_cut_off_saved_text_public">CallVault را باز کنید تا ببینید چه چیزی ذخیره شده است.</string>
-    <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_card_title">آماده، اما در معرض خطر</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_pill">در معرض خطر</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_battery">محدودیت‌های باتری روشن است</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_restricted">Android وضعیت CallVault را «محدود» کرده است</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_hibernation">Android ممکن است CallVault را در صورت استفاده‌نشدن متوقف کند</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_notifications">اعلان‌ها خاموش است</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_battery">محدودیت‌های باتری روشن است، پس Android ممکن است CallVault را در پس‌زمینه متوقف کند.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_restricted">Android وضعیت CallVault را «محدود» کرده است، پس نمی‌تواند در پس‌زمینه اجرا شود.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_hibernation">اگر مدتی CallVault را باز نکنید، Android ممکن است آن را متوقف کند.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_notifications">اعلان‌ها خاموش است، پس CallVault نمی‌تواند مشکلات را به شما اطلاع دهد.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_battery">اجازه استفاده بدون محدودیت از باتری</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_restricted">باز کردن تنظیمات برنامه</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_hibernation">توقف متوقف‌کردن CallVault</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_notifications">روشن کردن اعلان‌ها</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_one">1 مورد دیگر: %1$s</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_many">%1$d مورد دیگر: %2$s و غیره</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_show">نمایش</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_hide">پنهان کردن</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_title">ممکن است تماس‌ها ضبط نشوند</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_action">رفع</string>
-    <!-- op9 fixes (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_readiness_wd_off_by_user_usb_on_text">شما اشکال‌زدایی بی‌سیم را خاموش کرده‌اید و راه دیگری برای راه‌اندازی دوباره ضبط‌کننده توسط CallVault وجود ندارد. اشکال‌زدایی بی‌سیم را دوباره روشن کنید، یا در تنظیمات CallVault گزینه «ادامه ضبط بدون Wi-Fi» را روشن کنید.</string>
-    <!-- emu fixes -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="storage_low_none_text">فضایی باقی نمانده است. ضبط تماس‌ها ممکن است متوقف شود. کمی فضا آزاد کنید.</string>
-    <!-- update tap -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_title">به‌روزرسانی آماده است: v%1$s، برای باز کردن و نصب ضربه بزنید</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_text">تماس شما تمام شد. برای باز کردن CallVault و نصب ضربه بزنید.</string>
-    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
-    <string name="transcription_sim_all">همه سیم‌کارت‌ها</string>
-    <string name="transcription_sim_info">پس از هر تماس، همه سیم‌کارت‌ها یا یک سیم‌کارت رونویسی شود. بقیه را از فهرست می‌توان رونویسی کرد. هیچ ضبطی حذف نمی‌شود.</string>
-    <string name="transcription_sim_label">رونویسی خودکار</string>
-    <string name="sim_choice_unavailable">سیم‌کارت ذخیره‌شده (در این گوشی نیست)</string>
-    <!-- stuck-mic heal (GitHub #92) -->
     <string name="risk_short_mic_held">میکروفون توسط فرایند دیگری استفاده می‌شود</string>
     <string name="risk_line_mic_held">نشانگر میکروفون روشن است چون فرایند دیگری در این تلفن از میکروفون استفاده می‌کند، نه CallVault. متوقف کردن آن فرایند نشانگر را خاموش می‌کند.</string>
     <string name="risk_short_mic_restart">نشانگر میکروفون خاموش نشد</string>
@@ -1155,7 +1111,6 @@
     <string name="notif_mic_held_text">نشانگر میکروفون روشن است و علت آن CallVault نیست: فرایند دیگری در این تلفن از میکروفون استفاده می‌کند. متوقف کردن آن نشانگر را خاموش می‌کند.</string>
     <string name="notif_wd_off_ask_title">اشکال‌زدایی بی‌سیم خاموش شد</string>
     <string name="notif_wd_off_ask_text">این کار را شما کردید؟ تا وقتی خاموش است، ممکن است تماس‌ها ضبط نشوند.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
     <string name="notif_wd_off_ask_unknown_text">CallVault نمی‌تواند تشخیص دهد چه کسی آن را خاموش کرده است، بنابراین چیزی را تغییر نداد. اگر شما نبودید، آن را از اینجا دوباره روشن کنید، وگرنه ممکن است پس از راه‌اندازی مجدد بعدی تماس‌ها ضبط نشوند.</string>
     <string name="notif_wd_off_ask_yes">بله، خاموش بماند</string>
     <string name="notif_wd_off_ask_no">نه، دوباره روشن شود</string>
@@ -1181,22 +1136,8 @@
     <string name="unstar_title">ستاره این ضبط برداشته شود؟</string>
     <string name="unstar_body_unknown">CallVault نتوانست بررسی کند که پاک‌سازی خودکار این ضبط را حذف می‌کند یا نه. اگر حذف کند، در پاک‌سازی روزانهٔ بعدی (حدود %1$s) حذف می‌شود. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
     <string name="unstar_body_ask">پاک‌سازی خودکار روشن است. این تماس در هفتهٔ آینده به تنظیمات پاک‌سازی شما (%1$s) می‌رسد (پاک‌سازی بعدی حدود %2$s)، پس پس از برداشتن ستاره ممکن است %3$s حذف شود. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">امروز ساعت %1$s</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_tomorrow">فردا ساعت %1$s</string>
-    <plurals name="unstar_age">
-        <item quantity="one">سن این تماس: %1$d روز.</item>
-        <item quantity="other">سن این تماس: %1$d روز.</item>
-    </plurals>
-    <plurals name="unstar_past_device">
-        <item quantity="one">مدت نگهداری روی تلفن: %1$d روز</item>
-        <item quantity="other">مدت نگهداری روی تلفن: %1$d روز</item>
-    </plurals>
-    <plurals name="unstar_past_drive">
-        <item quantity="one">مدت نگهداری در Drive: %1$d روز</item>
-        <item quantity="other">مدت نگهداری در Drive: %1$d روز</item>
-    </plurals>
     <string name="unstar_past_cap">نزدیک یا بیش از سقف حجم</string>
     <string name="unstar_age_today">این تماس مربوط به امروز است.</string>
     <string name="unstar_only_copy">ممکن است این تنها نسخهٔ آن باشد.</string>
@@ -1207,17 +1148,11 @@
     <string name="unstar_from_both">از این تلفن و از Google Drive</string>
     <string name="unstar_keep">نگه داشتن ستاره</string>
     <string name="unstar_confirm">برداشتن ستاره</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call">ضبط نشد: ضبط برای %1$s خاموش است</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_turn_on">روشن کردن</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_keep_off">خاموش بماند</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">در این گوشی CallVault نمی‌تواند تشخیص دهد تماس متعلق به کدام برنامه است، بنابراین تماس‌های برنامه‌ها حتی برای برنامه‌هایی که خاموش کرده‌اید ضبط می‌شوند.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">این تماس پیش از آماده شدن ضبط شروع شد، بنابراین ضبط نمی‌شود. تماس بعدی ضبط خواهد شد.</string>
-    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
     <string name="recording_repaired">تماسی که هنگام بسته شدن CallVault قطع شده بود ذخیره شد (تعمیرشده).</string>
     <string name="recording_error_repair_failed">تماسی که هنگام بسته شدن CallVault قطع شد تعمیر نشد. فایل خام نگه داشته شد؛ صفحهٔ اصلی را ببینید.</string>
     <string name="recording_repaired_unverified">تماس قطع‌شده فقط از روی صدا تعمیر شد؛ لطفاً بررسی کنید. فایل خام نگه داشته شد.</string>
@@ -1240,25 +1175,12 @@
     <string name="playback_waits_for_call">پخش تا پایان تماس صبر می‌کند</string>
     <string name="settings_call_watch">ضبط تماس‌ها وقتی CallVault بسته است (آزمایشی)</string>
     <string name="settings_call_watch_description">اگر گوشی CallVault را ببندد، ضبط‌کننده همچنان تماس‌های تلفنی را ضبط می‌کند. این تماس‌ها با قوانین شما بررسی و هنگام باز شدن دوبارهٔ CallVault ذخیره می‌شوند.</string>
-    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
     <string name="trash_title">سطل زباله</string>
     <string name="trash_menu_item">سطل زباله</string>
     <string name="trash_empty_action">خالی کردن سطل زباله</string>
     <string name="trash_empty_state">سطل زباله خالی است.</string>
-    <plurals name="trash_header_keep">
-        <item quantity="one">تماس‌های اینجا %1$d روز پس از حذف، برای همیشه پاک می‌شوند.</item>
-        <item quantity="other">تماس‌های اینجا %1$d روز پس از حذف، برای همیشه پاک می‌شوند.</item>
-    </plurals>
     <string name="trash_header_off">سطل زباله خاموش است، پس حذف‌های جدید دائمی هستند. آنچه اینجاست مدتی را که به آن داده شده حفظ می‌کند.</string>
-    <plurals name="trash_totals">
-        <item quantity="one">%1$d مورد · %2$s روی این گوشی</item>
-        <item quantity="other">%1$d مورد · %2$s روی این گوشی</item>
-    </plurals>
     <string name="trash_header_drive_note">نسخه‌های Drive تا زمانی که برای همیشه پاک شوند در پوشه Drive شما می‌مانند.</string>
-    <plurals name="trash_group_days_left">
-        <item quantity="one">%1$d روز دیگر برای همیشه پاک می‌شود</item>
-        <item quantity="other">%1$d روز دیگر برای همیشه پاک می‌شود</item>
-    </plurals>
     <string name="trash_group_due">در پاک‌سازی بعدی برای همیشه پاک می‌شود</string>
     <string name="trash_row_restore">بازیابی</string>
     <string name="trash_row_delete_forever">حذف دائمی</string>
@@ -1270,6 +1192,74 @@
     <string name="trash_row_busy">در حال پردازش</string>
     <string name="trash_row_selected">انتخاب شد</string>
     <string name="trash_empty_confirm_title">سطل زباله خالی شود؟</string>
+    <string name="trash_load_failed">سطل زباله خوانده نشد. بعداً دوباره امتحان کنید.</string>
+    <string name="trash_restore_drive_gone">بازیابی شد. نسخه Drive بیرون از CallVault حذف شده بود.</string>
+    <string name="trash_restore_name_taken">ضبطی با این نام از قبل در کتابخانه شما هست. چیزی جابه‌جا نشد.</string>
+    <string name="trash_restore_newer_text">این تماس رونوشت یا خلاصه جدیدتری دارد. چیزی تغییر نکرد؛ می‌توانید مورد داخل سطل زباله را برای همیشه حذف کنید.</string>
+    <string name="trash_restore_folder_unreachable">دسترسی به پوشه ضبط قبلی ممکن نیست. چیزی تغییر نکرد.</string>
+    <string name="trash_restore_unknown">حافظه پاسخ نداد. چیزی تغییر نکرد؛ بعداً دوباره امتحان کنید.</string>
+    <string name="trash_not_in_trash">دیگر در سطل زباله نیست.</string>
+    <string name="trash_deleted_file_stays_old_folder">از CallVault حذف شد. فایل در پوشه قبلی می‌ماند که CallVault دیگر به آن دسترسی ندارد.</string>
+    <string name="trash_kept_drive_changed">نسخه Drive بیرون از CallVault تغییر کرده بود، پس نگه داشته شد و به کتابخانه شما برگشت.</string>
+    <string name="trash_kept_unknown">Drive پاسخ نداد، پس نگه داشته شد. بعداً دوباره تلاش می‌شود.</string>
+    <string name="trash_kept_folder_unreachable">دسترسی به پوشه قبلی ممکن نیست، پس نگه داشته شد.</string>
+    <string name="trash_kept_busy">کار دیگری روی آن در حال انجام است. چند لحظه بعد دوباره امتحان کنید.</string>
+    <string name="trash_kept_failed">حذف نشد. چیزی تغییر نکرد؛ دوباره امتحان کنید.</string>
+    <string name="trash_action_failed">انجام نشد. چیزی تغییر نکرد.</string>
+    <string name="trash_choice_move">انتقال به سطل زباله</string>
+    <string name="trash_choice_permanent">حذف دائمی</string>
+    <string name="trash_choice_permanent_desc">همین حالا پاک می‌شود. قابل بازیابی نیست.</string>
+    <string name="trash_choice_remember">انتخاب من را به خاطر بسپار</string>
+    <string name="trash_choice_footnote">می‌توانید این را در تنظیمات، زیر «پاک‌سازی» تغییر دهید.</string>
+    <string name="trash_confirm_title">به سطل زباله منتقل شود؟</string>
+    <string name="trash_kept_finishing">فایل‌هایش حذف شد. بقیه در پس‌زمینه پاک می‌شود.</string>
+    <string name="trash_restore_files_gone">فایل‌های ضبط آن دیگر وجود ندارند، پس چیزی برای بازگرداندن نیست. در سطل زباله می‌ماند.</string>
+    <string name="trash_action_partial">این کار در میانه متوقف شد. ممکن است برخی موارد انجام شده باشند؛ فهرست آنچه را مانده نشان می‌دهد.</string>
+    <string name="trash_snack_moved_one">به سطل زباله منتقل شد</string>
+    <string name="trash_snack_undo">واگرد</string>
+    <string name="trash_settings_row_label">سطل زباله</string>
+    <string name="trash_settings_row_empty">خالی</string>
+    <string name="trash_keep_label">نگه داشتن تماس‌های حذف‌شده در سطل زباله برای</string>
+    <string name="trash_keep_off">خاموش (حذف‌ها دائمی هستند)</string>
+    <string name="trash_keep_desc">پس از آن برای همیشه پاک می‌شوند. با گزینه «خاموش»، هر حذفی مثل قبل دائمی است. پاک‌سازی بر اساس قدمت و محدودیت فضا هرگز از سطل زباله استفاده نمی‌کنند.</string>
+    <string name="trash_delete_default_label">وقتی حذف می‌کنم</string>
+    <string name="trash_delete_default_ask">هر بار بپرس</string>
+    <string name="trash_delete_default_trash">همیشه به سطل زباله منتقل کن</string>
+    <string name="trash_delete_default_permanent">همیشه برای همیشه حذف کن</string>
+    <string name="trash_delete_default_off_note">سطل زباله خاموش است، پس هر حذفی دائمی است.</string>
+    <string name="trash_keep_shorten_title">مدت سطل زباله کوتاه‌تر شود؟</string>
+    <string name="trash_freed_space_notification">با خالی کردن سطل زباله قدیمی، %1$s آزاد شد</string>
+    <string name="aftercall_moved_to_trash">به سطل زباله منتقل شد</string>
+    <string name="aftercall_moved_to_trash_text">ضبط در سطل زباله است. برای برگرداندن آن روی «واگرد» بزنید.</string>
+    <string name="trash_undo_failed">برگرداندن ممکن نشد. هنوز در سطل زباله است.</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">ضبط‌های قدیمی روی گوشی نگه داشته شد: Drive هنوز از آن‌ها نسخهٔ پشتیبان ندارد (%1$d)</item>
+        <item quantity="other">ضبط‌های قدیمی روی گوشی نگه داشته شد: Drive هنوز از آن‌ها نسخهٔ پشتیبان ندارد (%1$d)</item>
+    </plurals>
+    <plurals name="unstar_age">
+        <item quantity="one">سن این تماس: %1$d روز.</item>
+        <item quantity="other">سن این تماس: %1$d روز.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">مدت نگهداری روی تلفن: %1$d روز</item>
+        <item quantity="other">مدت نگهداری روی تلفن: %1$d روز</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">مدت نگهداری در Drive: %1$d روز</item>
+        <item quantity="other">مدت نگهداری در Drive: %1$d روز</item>
+    </plurals>
+    <plurals name="trash_header_keep">
+        <item quantity="one">تماس‌های اینجا %1$d روز پس از حذف، برای همیشه پاک می‌شوند.</item>
+        <item quantity="other">تماس‌های اینجا %1$d روز پس از حذف، برای همیشه پاک می‌شوند.</item>
+    </plurals>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d مورد · %2$s روی این گوشی</item>
+        <item quantity="other">%1$d مورد · %2$s روی این گوشی</item>
+    </plurals>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">%1$d روز دیگر برای همیشه پاک می‌شود</item>
+        <item quantity="other">%1$d روز دیگر برای همیشه پاک می‌شود</item>
+    </plurals>
     <plurals name="trash_empty_confirm_message">
         <item quantity="one">%1$d مورد (%2$s روی این گوشی) همراه با رونوشت، خلاصه و یادداشت‌هایش برای همیشه پاک می‌شود. این کار قابل بازگشت نیست.</item>
         <item quantity="other">%1$d مورد (%2$s روی این گوشی) همراه با رونوشت‌ها، خلاصه‌ها و یادداشت‌هایشان برای همیشه پاک می‌شوند. این کار قابل بازگشت نیست.</item>
@@ -1290,7 +1280,6 @@
         <item quantity="one">%1$d مورد (%2$s روی این گوشی) برای همیشه پاک می‌شود. این کار قابل بازگشت نیست.</item>
         <item quantity="other">%1$d مورد (%2$s روی این گوشی) برای همیشه پاک می‌شوند. این کار قابل بازگشت نیست.</item>
     </plurals>
-    <string name="trash_load_failed">سطل زباله خوانده نشد. بعداً دوباره امتحان کنید.</string>
     <plurals name="trash_snack_moved_texts">
         <item quantity="one">%1$d مورد به سطل زباله منتقل شد</item>
         <item quantity="other">%1$d مورد به سطل زباله منتقل شد</item>
@@ -1299,33 +1288,14 @@
         <item quantity="one">%1$d مورد بازیابی شد</item>
         <item quantity="other">%1$d مورد بازیابی شد</item>
     </plurals>
-    <string name="trash_restore_drive_gone">بازیابی شد. نسخه Drive بیرون از CallVault حذف شده بود.</string>
-    <string name="trash_restore_name_taken">ضبطی با این نام از قبل در کتابخانه شما هست. چیزی جابه‌جا نشد.</string>
-    <string name="trash_restore_newer_text">این تماس رونوشت یا خلاصه جدیدتری دارد. چیزی تغییر نکرد؛ می‌توانید مورد داخل سطل زباله را برای همیشه حذف کنید.</string>
-    <string name="trash_restore_folder_unreachable">دسترسی به پوشه ضبط قبلی ممکن نیست. چیزی تغییر نکرد.</string>
-    <string name="trash_restore_unknown">حافظه پاسخ نداد. چیزی تغییر نکرد؛ بعداً دوباره امتحان کنید.</string>
-    <string name="trash_not_in_trash">دیگر در سطل زباله نیست.</string>
     <plurals name="trash_deleted_forever">
         <item quantity="one">%1$d مورد برای همیشه حذف شد</item>
         <item quantity="other">%1$d مورد برای همیشه حذف شد</item>
     </plurals>
-    <string name="trash_deleted_file_stays_old_folder">از CallVault حذف شد. فایل در پوشه قبلی می‌ماند که CallVault دیگر به آن دسترسی ندارد.</string>
-    <string name="trash_kept_drive_changed">نسخه Drive بیرون از CallVault تغییر کرده بود، پس نگه داشته شد و به کتابخانه شما برگشت.</string>
-    <string name="trash_kept_unknown">Drive پاسخ نداد، پس نگه داشته شد. بعداً دوباره تلاش می‌شود.</string>
-    <string name="trash_kept_folder_unreachable">دسترسی به پوشه قبلی ممکن نیست، پس نگه داشته شد.</string>
-    <string name="trash_kept_busy">کار دیگری روی آن در حال انجام است. چند لحظه بعد دوباره امتحان کنید.</string>
-    <string name="trash_kept_failed">حذف نشد. چیزی تغییر نکرد؛ دوباره امتحان کنید.</string>
-    <string name="trash_action_failed">انجام نشد. چیزی تغییر نکرد.</string>
-    <string name="trash_choice_move">انتقال به سطل زباله</string>
     <plurals name="trash_choice_move_desc">
         <item quantity="one">%1$d روز نگه داشته می‌شود. تا آن زمان می‌توانید بازیابی‌اش کنید.</item>
         <item quantity="other">%1$d روز نگه داشته می‌شود. تا آن زمان می‌توانید بازیابی‌اش کنید.</item>
     </plurals>
-    <string name="trash_choice_permanent">حذف دائمی</string>
-    <string name="trash_choice_permanent_desc">همین حالا پاک می‌شود. قابل بازیابی نیست.</string>
-    <string name="trash_choice_remember">انتخاب من را به خاطر بسپار</string>
-    <string name="trash_choice_footnote">می‌توانید این را در تنظیمات، زیر «پاک‌سازی» تغییر دهید.</string>
-    <string name="trash_confirm_title">به سطل زباله منتقل شود؟</string>
     <plurals name="trash_confirm_message">
         <item quantity="one">سطل زباله آن را %1$d روز نگه می‌دارد. تا آن زمان می‌توانید بازیابی‌اش کنید.</item>
         <item quantity="other">سطل زباله آن را %1$d روز نگه می‌دارد. تا آن زمان می‌توانید بازیابی‌اش کنید.</item>
@@ -1338,30 +1308,14 @@
         <item quantity="one">سطل زباله آن‌ها را %1$d روز نگه می‌دارد. تا آن زمان می‌توانید بازیابی‌شان کنید.</item>
         <item quantity="other">سطل زباله آن‌ها را %1$d روز نگه می‌دارد. تا آن زمان می‌توانید بازیابی‌شان کنید.</item>
     </plurals>
-    <string name="trash_kept_finishing">فایل‌هایش حذف شد. بقیه در پس‌زمینه پاک می‌شود.</string>
-    <string name="trash_restore_files_gone">فایل‌های ضبط آن دیگر وجود ندارند، پس چیزی برای بازگرداندن نیست. در سطل زباله می‌ماند.</string>
-    <string name="trash_action_partial">این کار در میانه متوقف شد. ممکن است برخی موارد انجام شده باشند؛ فهرست آنچه را مانده نشان می‌دهد.</string>
-    <string name="trash_snack_moved_one">به سطل زباله منتقل شد</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d تماس به سطل زباله منتقل شد</item>
         <item quantity="other">%1$d تماس به سطل زباله منتقل شد</item>
     </plurals>
-    <string name="trash_snack_undo">واگرد</string>
-    <string name="trash_settings_row_label">سطل زباله</string>
-    <string name="trash_settings_row_empty">خالی</string>
-    <string name="trash_keep_label">نگه داشتن تماس‌های حذف‌شده در سطل زباله برای</string>
-    <string name="trash_keep_off">خاموش (حذف‌ها دائمی هستند)</string>
     <plurals name="trash_keep_days">
         <item quantity="one">%1$d روز</item>
         <item quantity="other">%1$d روز</item>
     </plurals>
-    <string name="trash_keep_desc">پس از آن برای همیشه پاک می‌شوند. با گزینه «خاموش»، هر حذفی مثل قبل دائمی است. پاک‌سازی بر اساس قدمت و محدودیت فضا هرگز از سطل زباله استفاده نمی‌کنند.</string>
-    <string name="trash_delete_default_label">وقتی حذف می‌کنم</string>
-    <string name="trash_delete_default_ask">هر بار بپرس</string>
-    <string name="trash_delete_default_trash">همیشه به سطل زباله منتقل کن</string>
-    <string name="trash_delete_default_permanent">همیشه برای همیشه حذف کن</string>
-    <string name="trash_delete_default_off_note">سطل زباله خاموش است، پس هر حذفی دائمی است.</string>
-    <string name="trash_keep_shorten_title">مدت سطل زباله کوتاه‌تر شود؟</string>
     <plurals name="trash_keep_shorten_message">
         <item quantity="one">%1$d مورد در سطل زباله قدیمی‌تر از این است و اکنون همراه با رونوشت و یادداشت‌هایش برای همیشه پاک می‌شود.</item>
         <item quantity="other">%1$d مورد در سطل زباله قدیمی‌تر از این است و اکنون همراه با رونوشت‌ها و یادداشت‌هایشان برای همیشه پاک می‌شوند.</item>
@@ -1370,8 +1324,4 @@
         <item quantity="one">حذف %1$d مورد و تغییر</item>
         <item quantity="other">حذف %1$d مورد و تغییر</item>
     </plurals>
-    <string name="trash_freed_space_notification">با خالی کردن سطل زباله قدیمی، %1$s آزاد شد</string>
-    <string name="aftercall_moved_to_trash">به سطل زباله منتقل شد</string>
-    <string name="aftercall_moved_to_trash_text">ضبط در سطل زباله است. برای برگرداندن آن روی «واگرد» بزنید.</string>
-    <string name="trash_undo_failed">برگرداندن ممکن نشد. هنوز در سطل زباله است.</string>
 </resources>

@@ -729,6 +729,10 @@ class RecordingForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (heldByLockFence(intent, flags, startId)) return START_NOT_STICKY
         val action = intent?.action
+        if (action == ACTION_NOTIFICATION_DISMISSED && !RecordingCommandPolicy.repostDismissed(stopRequested)) {
+            isShuttingDown = true; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY
+        }
+        if (action == ACTION_START_RECORDING || action == ACTION_STANDBY) SimNotice.read(intent)
         if (action == ACTION_START_RECORDING || action == ACTION_MANUAL_START || action == ACTION_STANDBY) {
             lastCallCommandHandledAtMs = android.os.SystemClock.elapsedRealtime()   // M6: the start command arrived here
         }
@@ -998,7 +1002,7 @@ class RecordingForegroundService : Service() {
                 // #375: a quiet standby is quiet from its first post, or the heads-up has already happened.
                 ?: standbyFor(action, currentMeta, quietStandby)
                 ?: currentState
-            notificationHelper.getNotification(openingState)
+            notificationHelper.getNotification(openingState, SimNotice.label)
         }
         startForegroundWithType(notification)
         appCallLine?.let(::logOffMain)
@@ -2152,10 +2156,7 @@ class RecordingForegroundService : Service() {
     /** The 1-based SIM slot of the call that started at [startedAt], when the opt-in SIM label is on; else null. */
     private fun simSlotFor(startedAt: Long): Int? {
         if (!AppPreferences(applicationContext).isShowSimLabelEnabled()) return null
-        val calls = PhoneCallReader.since(applicationContext, startedAt - PhoneCallMatch.TOLERANCE_MS)
-        val call = PhoneCallMatch.nearest(calls, startedAt) ?: return null
-        return SimLabels.Resolver(applicationContext, getString(R.string.sim_label_word))
-            .simFor(call.accountComponent, call.accountId)?.slot
+        return SimLabels.forJustEnded(applicationContext, startedAt, getString(R.string.sim_label_word))?.slot
     }
 
     /**
@@ -2671,7 +2672,7 @@ class RecordingForegroundService : Service() {
         // Stopping: the notification is on its way out, and posting it again would flash a state the
         // user has no use for — or re-promote a service that has already stopped itself.
         if (isShuttingDown) return
-        val notification = notificationHelper.getNotification(currentState)
+        val notification = notificationHelper.getNotification(currentState, SimNotice.label)
         startForegroundWithType(notification)
     }
 

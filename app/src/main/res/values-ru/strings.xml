@@ -408,6 +408,8 @@
     <string name="settings_audio_source">Источник аудио</string>
     <string name="settings_auto_record_incoming">Автозапись входящих телефонных звонков</string>
     <string name="settings_auto_record_outgoing">Автозапись исходящих телефонных звонков</string>
+    <string name="record_sim_info">Записывать все звонки или только одну SIM. Остальные показывают Запись. Если SIM не удалось определить в начале, звонок записывается.</string>
+    <string name="record_sim_label">Автозапись</string>
     <string name="settings_backup_desc">Сохраните свои настройки в файл или восстановите их из файла.</string>
     <string name="settings_backup_title">Резервная копия настроек</string>
     <string name="settings_bugreport_active_warning">Отладочное логирование ВКЛЮЧЕНО. Не забудьте выключить его по завершении, чтобы сэкономить место.</string>
@@ -838,6 +840,9 @@
     <string name="transcription_minute_label">Минута</string>
     <string name="transcription_mode_after_each_call">После каждого звонка</string>
     <string name="transcription_mode_automatic">По расписанию</string>
+    <string name="transcription_sim_all">Все SIM</string>
+    <string name="transcription_sim_info">После каждого звонка расшифровывать все SIM или одну SIM. Остальное можно расшифровать из списка. Записи не удаляются.</string>
+    <string name="transcription_sim_label">Авторасшифровка</string>
     <string name="transcription_mode_label">Расшифровывать</string>
     <string name="transcription_mode_manual">Вручную</string>
     <string name="transcription_model_best">Лучшее качество</string>
@@ -980,103 +985,52 @@
     <string name="wifi_call_one_sided">Из этого звонка по Wi-Fi записана только ваша сторона. Если это повторяется, в настройках приложения «Телефон» включите для звонков по Wi-Fi приоритет мобильной сети.</string>
     <string name="wifi_call_switch_aborted">Запись этого звонка по Wi-Fi остановилась раньше времени: не удалось безопасно переключить запись. Записанная часть сохранена.</string>
     <string name="wifi_call_far_unknown">Этот звонок по Wi-Fi записан, но CallVault не смог проверить, слышен ли на записи собеседник. Прослушайте запись.</string>
+    <string name="recording_notification_not_recording">Без записи</string>
+    <string name="recording_notification_title_sim">Запись звонка — %1$s</string>
+    <string name="sim_choice_unavailable">Сохранённая SIM (нет в этом телефоне)</string>
     <string name="general_show_more">Ещё</string>
     <string name="general_show_less">Свернуть</string>
     <string name="summary_card_state_expanded">Развёрнуто</string>
     <string name="summary_card_state_collapsed">Свёрнуто</string>
-    <plurals name="notif_retention_waiting_for_drive_title">
-        <item quantity="one">Старая запись оставлена на телефоне: Drive ещё не сохранил её копию (%1$d)</item>
-        <item quantity="few">Старые записи оставлены на телефоне: Drive ещё не сохранил их копии (%1$d)</item>
-        <item quantity="many">Старые записи оставлены на телефоне: Drive ещё не сохранил их копии (%1$d)</item>
-        <item quantity="other">Старые записи оставлены на телефоне: Drive ещё не сохранил их копии (%1$d)</item>
-    </plurals>
     <string name="notif_retention_waiting_for_drive_text">Настройки очистки удалили бы их с телефона, но в Google Drive ещё нет их подтверждённой копии, поэтому они остаются здесь. Откройте CallVault, чтобы проверить настройки Drive.</string>
-    <!-- batch B10 -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="retention_link_confirm_message">Связывание сроков устанавливает для Google Drive тот же срок, что и на этом устройстве. Записи на Drive старше этого срока будут безвозвратно удалены с Drive, а копия на Drive может быть единственной. Это нельзя отменить.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="carrier_call_silent">В этом звонке не записан звук. Файл сохранён на случай, если вы захотите его проверить. Если это повторяется на состоявшихся звонках, сообщите нам модель телефона.</string>
     <string name="carrier_call_silent_other_app">Во время этого звонка звук не записался. Возможно, во время этого звонка микрофон использовало другое приложение, например фильтр звонков, помощник по звонкам или голосовой помощник. Отключите их для звонков и попробуйте снова. Файл сохранён на случай, если вы захотите его проверить.</string>
     <string name="carrier_call_silent_bluetooth">Во время этого звонка звук не записался. Звук мог уйти на устройство Bluetooth, которое телефоны часто не могут записывать. Попробуйте разговорный динамик или громкую связь. Файл сохранён на случай, если вы захотите его проверить.</string>
     <string name="carrier_call_part_silent">Этот звонок стал беззвучным и звук не вернулся: в конце записи нет звука. Файл сохранён на случай, если вы захотите его проверить.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_side_lost">Ваша сторона этого звонка беззвучна на протяжении всего звонка. Записан только собеседник.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Ваша сторона беззвучна, потому что доступ к микрофону был отключён в быстрых настройках.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_one_side_lost">Одна из двух сторон этого звонка беззвучна на протяжении всего звонка. Записан только один голос.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Сторона собеседника беззвучна на протяжении всего звонка. Записана только ваша сторона.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Часть этого звонка беззвучна, потому что доступ к микрофону был отключён в быстрых настройках.</string>
-    <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Сейчас записывается звонок. Включение этой функции перезапускает службу отладки Android и прервало бы звонок. Попробуйте ещё раз после звонка.</string>
     <string name="offline_left_open_recording">Сейчас записывается звонок, поэтому соединение без Wi-Fi остаётся открытым до конца звонка. После этого CallVault закроет его сам. Всё остальное выключено.</string>
-    <!-- batch B22: English fallback, pending translation -->
-    <!-- batch B26: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Этот звонок записывается</string>
-    <!-- batch B30 (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_cut_off_saved_text_public">Откройте CallVault, чтобы увидеть, что сохранено.</string>
-    <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_card_title">Готово, но есть риск</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_pill">Есть риск</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_battery">Включены ограничения батареи</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_restricted">Android перевёл CallVault в режим «Ограничено»</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_hibernation">Android может приостановить неиспользуемый CallVault</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_notifications">Уведомления выключены</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_battery">Включены ограничения батареи, поэтому Android может остановить CallVault в фоне.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_restricted">Android перевёл CallVault в режим «Ограничено», поэтому он не может работать в фоне.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_hibernation">Android может приостановить CallVault, если вы долго не открываете его.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_notifications">Уведомления выключены, поэтому CallVault не сможет сообщить о проблемах.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_battery">Разрешить работу без ограничений батареи</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_restricted">Открыть настройки приложения</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_hibernation">Не приостанавливать CallVault</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_notifications">Включить уведомления</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_one">Ещё 1: %1$s</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_many">Ещё %1$d: %2$s и другие</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_show">Показать</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_hide">Скрыть</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_title">Звонки могут не записываться</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_action">Исправить</string>
-    <!-- op9 fixes (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_readiness_wd_off_by_user_usb_on_text">Вы отключили отладку по Wi-Fi, и больше ничто не позволяет CallVault перезапустить запись. Снова включите отладку по Wi-Fi или включите «Записывать без Wi-Fi» в настройках CallVault.</string>
-    <!-- emu fixes -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="storage_low_none_text">Свободного места нет. Запись звонков может прерваться. Освободите место.</string>
-    <!-- update tap -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_title">Обновление готово: v%1$s, нажмите, чтобы открыть и установить</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_text">Ваш звонок завершён. Нажмите, чтобы открыть CallVault и установить.</string>
-    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
-    <string name="transcription_sim_all">Все SIM</string>
-    <string name="transcription_sim_info">После каждого звонка расшифровывать все SIM или одну SIM. Остальное можно расшифровать из списка. Записи не удаляются.</string>
-    <string name="transcription_sim_label">Авторасшифровка</string>
-    <string name="sim_choice_unavailable">Сохранённая SIM (нет в этом телефоне)</string>
-    <!-- stuck-mic heal (GitHub #92) -->
     <string name="risk_short_mic_held">Микрофон занят другим процессом</string>
     <string name="risk_line_mic_held">Индикатор микрофона горит, потому что микрофон использует другой процесс на этом телефоне, а не CallVault. Если остановить этот процесс, индикатор погаснет.</string>
     <string name="risk_short_mic_restart">Не удалось погасить индикатор микрофона</string>
@@ -1086,7 +1040,6 @@
     <string name="notif_mic_held_text">Индикатор микрофона горит, но причина не в CallVault: микрофон использует другой процесс на этом телефоне. Если его остановить, индикатор погаснет.</string>
     <string name="notif_wd_off_ask_title">Беспроводная отладка выключена</string>
     <string name="notif_wd_off_ask_text">Это сделали вы? Пока она выключена, звонки могут не записываться.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
     <string name="notif_wd_off_ask_unknown_text">CallVault не может определить, кто это выключил, поэтому ничего не менял. Если это были не вы, включите снова здесь, иначе после следующей перезагрузки звонки могут не записываться.</string>
     <string name="notif_wd_off_ask_yes">Да, оставить выключенной</string>
     <string name="notif_wd_off_ask_no">Нет, включить снова</string>
@@ -1112,28 +1065,8 @@
     <string name="unstar_title">Снять звёздочку с этой записи?</string>
     <string name="unstar_body_unknown">CallVault не смог проверить, удалит ли автоочистка эту запись. Если удалит, это произойдёт при ближайшей ежедневной очистке (около %1$s). Записи со звёздочкой никогда не удаляются.</string>
     <string name="unstar_body_ask">Автоочистка включена. Этот звонок достигнет ваших настроек очистки (%1$s) в течение ближайшей недели (ближайшая очистка около %2$s), поэтому после снятия звёздочки он может быть удалён %3$s. Записи со звёздочкой никогда не удаляются.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">сегодня в %1$s</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_tomorrow">завтра в %1$s</string>
-    <plurals name="unstar_age">
-        <item quantity="one">Возраст этого звонка: %1$d день.</item>
-        <item quantity="few">Возраст этого звонка: %1$d дня.</item>
-        <item quantity="many">Возраст этого звонка: %1$d дней.</item>
-        <item quantity="other">Возраст этого звонка: %1$d дня.</item>
-    </plurals>
-    <plurals name="unstar_past_device">
-        <item quantity="one">срок хранения на телефоне: %1$d день</item>
-        <item quantity="few">срок хранения на телефоне: %1$d дня</item>
-        <item quantity="many">срок хранения на телефоне: %1$d дней</item>
-        <item quantity="other">срок хранения на телефоне: %1$d дня</item>
-    </plurals>
-    <plurals name="unstar_past_drive">
-        <item quantity="one">срок хранения на Drive: %1$d день</item>
-        <item quantity="few">срок хранения на Drive: %1$d дня</item>
-        <item quantity="many">срок хранения на Drive: %1$d дней</item>
-        <item quantity="other">срок хранения на Drive: %1$d дня</item>
-    </plurals>
     <string name="unstar_past_cap">близко к лимиту размера или выше него</string>
     <string name="unstar_age_today">Этот звонок сегодняшний.</string>
     <string name="unstar_only_copy">Это может быть его единственная копия.</string>
@@ -1144,17 +1077,11 @@
     <string name="unstar_from_both">с этого телефона и из Google Drive</string>
     <string name="unstar_keep">Оставить звёздочку</string>
     <string name="unstar_confirm">Снять звёздочку</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call">Не записано: запись для %1$s выключена</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_turn_on">Включить</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_keep_off">Оставить выключенным</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">На этом телефоне CallVault не может определить, к какому приложению относится звонок, поэтому звонки в приложениях записываются даже для приложений, которые вы выключили.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Этот звонок начался до того, как запись была готова, поэтому его нельзя записать. Следующий звонок будет записан.</string>
-    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
     <string name="recording_repaired">Звонок, прерванный при закрытии CallVault, сохранён (восстановлен).</string>
     <string name="recording_error_repair_failed">Не удалось восстановить звонок, прерванный при закрытии CallVault. Исходный файл сохранён; см. главный экран.</string>
     <string name="recording_repaired_unverified">Прерванный звонок восстановлен только по аудио; проверьте его. Исходный файл сохранён.</string>
@@ -1177,31 +1104,12 @@
     <string name="playback_waits_for_call">Воспроизведение начнётся после окончания звонка</string>
     <string name="settings_call_watch">Записывать звонки, пока CallVault закрыт (бета)</string>
     <string name="settings_call_watch_description">Если телефон закроет CallVault, рекордер продолжит записывать телефонные звонки. Они проверяются по вашим правилам и сохраняются, когда CallVault снова откроется.</string>
-    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
     <string name="trash_title">Корзина</string>
     <string name="trash_menu_item">Корзина</string>
     <string name="trash_empty_action">Очистить корзину</string>
     <string name="trash_empty_state">В корзине ничего нет.</string>
-    <plurals name="trash_header_keep">
-        <item quantity="one">Звонки здесь удаляются навсегда через %1$d день после удаления.</item>
-        <item quantity="few">Звонки здесь удаляются навсегда через %1$d дня после удаления.</item>
-        <item quantity="many">Звонки здесь удаляются навсегда через %1$d дней после удаления.</item>
-        <item quantity="other">Звонки здесь удаляются навсегда через %1$d дня после удаления.</item>
-    </plurals>
     <string name="trash_header_off">Корзина выключена, поэтому новые удаления необратимы. Уже лежащее здесь сохраняет назначенный срок.</string>
-    <plurals name="trash_totals">
-        <item quantity="one">%1$d элемент · %2$s на этом телефоне</item>
-        <item quantity="few">%1$d элемента · %2$s на этом телефоне</item>
-        <item quantity="many">%1$d элементов · %2$s на этом телефоне</item>
-        <item quantity="other">%1$d элемента · %2$s на этом телефоне</item>
-    </plurals>
     <string name="trash_header_drive_note">Копии в Drive остаются в вашей папке Drive, пока не будут удалены навсегда.</string>
-    <plurals name="trash_group_days_left">
-        <item quantity="one">Будет удалено навсегда через %1$d день</item>
-        <item quantity="few">Будет удалено навсегда через %1$d дня</item>
-        <item quantity="many">Будет удалено навсегда через %1$d дней</item>
-        <item quantity="other">Будет удалено навсегда через %1$d дня</item>
-    </plurals>
     <string name="trash_group_due">Будет удалено навсегда при ближайшей очистке</string>
     <string name="trash_row_restore">Восстановить</string>
     <string name="trash_row_delete_forever">Удалить навсегда</string>
@@ -1213,6 +1121,88 @@
     <string name="trash_row_busy">Обрабатывается</string>
     <string name="trash_row_selected">Выбрано</string>
     <string name="trash_empty_confirm_title">Очистить корзину?</string>
+    <string name="trash_load_failed">Не удалось прочитать корзину. Попробуйте позже.</string>
+    <string name="trash_restore_drive_gone">Восстановлено. Копия в Drive была удалена вне CallVault.</string>
+    <string name="trash_restore_name_taken">Запись с таким именем уже есть в вашей библиотеке. Ничего не перемещено.</string>
+    <string name="trash_restore_newer_text">У этого звонка есть более новая расшифровка или сводка. Ничего не изменено; вы можете удалить навсегда ту, что в корзине.</string>
+    <string name="trash_restore_folder_unreachable">Старая папка с записями недоступна. Ничего не изменено.</string>
+    <string name="trash_restore_unknown">Хранилище не ответило. Ничего не изменено; попробуйте позже.</string>
+    <string name="trash_not_in_trash">Его больше нет в корзине.</string>
+    <string name="trash_deleted_file_stays_old_folder">Удалено из CallVault. Файл остался в старой папке, до которой CallVault больше не может добраться.</string>
+    <string name="trash_kept_drive_changed">Копия в Drive изменилась вне CallVault, поэтому она сохранена и возвращена в вашу библиотеку.</string>
+    <string name="trash_kept_unknown">Drive не ответил, поэтому элемент сохранён. Позже будет повторная попытка.</string>
+    <string name="trash_kept_folder_unreachable">Старая папка недоступна, поэтому элемент сохранён.</string>
+    <string name="trash_kept_busy">Сейчас с ним работает что-то другое. Повторите через мгновение.</string>
+    <string name="trash_kept_failed">Не удалось удалить. Ничего не изменено; попробуйте ещё раз.</string>
+    <string name="trash_action_failed">Не получилось. Ничего не изменено.</string>
+    <string name="trash_choice_move">Переместить в корзину</string>
+    <string name="trash_choice_permanent">Удалить навсегда</string>
+    <string name="trash_choice_permanent_desc">Исчезнет сразу. Восстановить нельзя.</string>
+    <string name="trash_choice_remember">Запомнить мой выбор</string>
+    <string name="trash_choice_footnote">Это можно изменить в настройках, в разделе «Очистка».</string>
+    <string name="trash_confirm_title">Переместить в корзину?</string>
+    <string name="trash_kept_finishing">Его файлы удалены. Остальное удаляется в фоне.</string>
+    <string name="trash_restore_files_gone">Файлов записи больше нет, поэтому восстанавливать нечего. Запись остаётся в корзине.</string>
+    <string name="trash_action_partial">Действие остановилось на полпути. Часть элементов могла уже обработаться; в списке видно, что осталось.</string>
+    <string name="trash_snack_moved_one">Перемещено в корзину</string>
+    <string name="trash_snack_undo">Отменить</string>
+    <string name="trash_settings_row_label">Корзина</string>
+    <string name="trash_settings_row_empty">Пусто</string>
+    <string name="trash_keep_label">Хранить удалённые звонки в корзине</string>
+    <string name="trash_keep_off">Выкл. (удаление необратимо)</string>
+    <string name="trash_keep_desc">После этого они удаляются навсегда. При значении «Выкл.» каждое удаление необратимо, как раньше. Очистка по возрасту и лимит хранилища никогда не используют корзину.</string>
+    <string name="trash_delete_default_label">При удалении</string>
+    <string name="trash_delete_default_ask">Спрашивать каждый раз</string>
+    <string name="trash_delete_default_trash">Всегда перемещать в корзину</string>
+    <string name="trash_delete_default_permanent">Всегда удалять навсегда</string>
+    <string name="trash_delete_default_off_note">Корзина выключена, поэтому каждое удаление необратимо.</string>
+    <string name="trash_keep_shorten_title">Сократить срок хранения в корзине?</string>
+    <string name="trash_freed_space_notification">Освобождено %1$s при очистке старой корзины</string>
+    <string name="aftercall_moved_to_trash">Перемещено в корзину</string>
+    <string name="aftercall_moved_to_trash_text">Запись в корзине. Нажмите «Отменить», чтобы вернуть её.</string>
+    <string name="trash_undo_failed">Не удалось вернуть. Она всё ещё в корзине.</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">Старая запись оставлена на телефоне: Drive ещё не сохранил её копию (%1$d)</item>
+        <item quantity="few">Старые записи оставлены на телефоне: Drive ещё не сохранил их копии (%1$d)</item>
+        <item quantity="many">Старые записи оставлены на телефоне: Drive ещё не сохранил их копии (%1$d)</item>
+        <item quantity="other">Старые записи оставлены на телефоне: Drive ещё не сохранил их копии (%1$d)</item>
+    </plurals>
+    <plurals name="unstar_age">
+        <item quantity="one">Возраст этого звонка: %1$d день.</item>
+        <item quantity="few">Возраст этого звонка: %1$d дня.</item>
+        <item quantity="many">Возраст этого звонка: %1$d дней.</item>
+        <item quantity="other">Возраст этого звонка: %1$d дня.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">срок хранения на телефоне: %1$d день</item>
+        <item quantity="few">срок хранения на телефоне: %1$d дня</item>
+        <item quantity="many">срок хранения на телефоне: %1$d дней</item>
+        <item quantity="other">срок хранения на телефоне: %1$d дня</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">срок хранения на Drive: %1$d день</item>
+        <item quantity="few">срок хранения на Drive: %1$d дня</item>
+        <item quantity="many">срок хранения на Drive: %1$d дней</item>
+        <item quantity="other">срок хранения на Drive: %1$d дня</item>
+    </plurals>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Звонки здесь удаляются навсегда через %1$d день после удаления.</item>
+        <item quantity="few">Звонки здесь удаляются навсегда через %1$d дня после удаления.</item>
+        <item quantity="many">Звонки здесь удаляются навсегда через %1$d дней после удаления.</item>
+        <item quantity="other">Звонки здесь удаляются навсегда через %1$d дня после удаления.</item>
+    </plurals>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d элемент · %2$s на этом телефоне</item>
+        <item quantity="few">%1$d элемента · %2$s на этом телефоне</item>
+        <item quantity="many">%1$d элементов · %2$s на этом телефоне</item>
+        <item quantity="other">%1$d элемента · %2$s на этом телефоне</item>
+    </plurals>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Будет удалено навсегда через %1$d день</item>
+        <item quantity="few">Будет удалено навсегда через %1$d дня</item>
+        <item quantity="many">Будет удалено навсегда через %1$d дней</item>
+        <item quantity="other">Будет удалено навсегда через %1$d дня</item>
+    </plurals>
     <plurals name="trash_empty_confirm_message">
         <item quantity="one">%1$d элемент (%2$s на этом телефоне) будет удалён навсегда вместе с расшифровкой, сводкой и заметками. Это нельзя отменить.</item>
         <item quantity="few">%1$d элемента (%2$s на этом телефоне) будут удалены навсегда вместе с расшифровками, сводками и заметками. Это нельзя отменить.</item>
@@ -1243,7 +1233,6 @@
         <item quantity="many">%1$d элементов (%2$s на этом телефоне) будут удалены навсегда. Это нельзя отменить.</item>
         <item quantity="other">%1$d элемента (%2$s на этом телефоне) будут удалены навсегда. Это нельзя отменить.</item>
     </plurals>
-    <string name="trash_load_failed">Не удалось прочитать корзину. Попробуйте позже.</string>
     <plurals name="trash_snack_moved_texts">
         <item quantity="one">%1$d элемент перемещён в корзину</item>
         <item quantity="few">%1$d элемента перемещены в корзину</item>
@@ -1256,37 +1245,18 @@
         <item quantity="many">Восстановлено: %1$d</item>
         <item quantity="other">Восстановлено: %1$d</item>
     </plurals>
-    <string name="trash_restore_drive_gone">Восстановлено. Копия в Drive была удалена вне CallVault.</string>
-    <string name="trash_restore_name_taken">Запись с таким именем уже есть в вашей библиотеке. Ничего не перемещено.</string>
-    <string name="trash_restore_newer_text">У этого звонка есть более новая расшифровка или сводка. Ничего не изменено; вы можете удалить навсегда ту, что в корзине.</string>
-    <string name="trash_restore_folder_unreachable">Старая папка с записями недоступна. Ничего не изменено.</string>
-    <string name="trash_restore_unknown">Хранилище не ответило. Ничего не изменено; попробуйте позже.</string>
-    <string name="trash_not_in_trash">Его больше нет в корзине.</string>
     <plurals name="trash_deleted_forever">
         <item quantity="one">Удалено навсегда: %1$d</item>
         <item quantity="few">Удалено навсегда: %1$d</item>
         <item quantity="many">Удалено навсегда: %1$d</item>
         <item quantity="other">Удалено навсегда: %1$d</item>
     </plurals>
-    <string name="trash_deleted_file_stays_old_folder">Удалено из CallVault. Файл остался в старой папке, до которой CallVault больше не может добраться.</string>
-    <string name="trash_kept_drive_changed">Копия в Drive изменилась вне CallVault, поэтому она сохранена и возвращена в вашу библиотеку.</string>
-    <string name="trash_kept_unknown">Drive не ответил, поэтому элемент сохранён. Позже будет повторная попытка.</string>
-    <string name="trash_kept_folder_unreachable">Старая папка недоступна, поэтому элемент сохранён.</string>
-    <string name="trash_kept_busy">Сейчас с ним работает что-то другое. Повторите через мгновение.</string>
-    <string name="trash_kept_failed">Не удалось удалить. Ничего не изменено; попробуйте ещё раз.</string>
-    <string name="trash_action_failed">Не получилось. Ничего не изменено.</string>
-    <string name="trash_choice_move">Переместить в корзину</string>
     <plurals name="trash_choice_move_desc">
         <item quantity="one">Хранится %1$d день. Вы можете восстановить до этого срока.</item>
         <item quantity="few">Хранится %1$d дня. Вы можете восстановить до этого срока.</item>
         <item quantity="many">Хранится %1$d дней. Вы можете восстановить до этого срока.</item>
         <item quantity="other">Хранится %1$d дня. Вы можете восстановить до этого срока.</item>
     </plurals>
-    <string name="trash_choice_permanent">Удалить навсегда</string>
-    <string name="trash_choice_permanent_desc">Исчезнет сразу. Восстановить нельзя.</string>
-    <string name="trash_choice_remember">Запомнить мой выбор</string>
-    <string name="trash_choice_footnote">Это можно изменить в настройках, в разделе «Очистка».</string>
-    <string name="trash_confirm_title">Переместить в корзину?</string>
     <plurals name="trash_confirm_message">
         <item quantity="one">Корзина хранит его %1$d день. Вы можете восстановить до этого срока.</item>
         <item quantity="few">Корзина хранит его %1$d дня. Вы можете восстановить до этого срока.</item>
@@ -1305,34 +1275,18 @@
         <item quantity="many">Корзина хранит их %1$d дней. Вы можете восстановить их до этого срока.</item>
         <item quantity="other">Корзина хранит их %1$d дня. Вы можете восстановить их до этого срока.</item>
     </plurals>
-    <string name="trash_kept_finishing">Его файлы удалены. Остальное удаляется в фоне.</string>
-    <string name="trash_restore_files_gone">Файлов записи больше нет, поэтому восстанавливать нечего. Запись остаётся в корзине.</string>
-    <string name="trash_action_partial">Действие остановилось на полпути. Часть элементов могла уже обработаться; в списке видно, что осталось.</string>
-    <string name="trash_snack_moved_one">Перемещено в корзину</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d звонок перемещён в корзину</item>
         <item quantity="few">%1$d звонка перемещены в корзину</item>
         <item quantity="many">%1$d звонков перемещено в корзину</item>
         <item quantity="other">%1$d звонка перемещены в корзину</item>
     </plurals>
-    <string name="trash_snack_undo">Отменить</string>
-    <string name="trash_settings_row_label">Корзина</string>
-    <string name="trash_settings_row_empty">Пусто</string>
-    <string name="trash_keep_label">Хранить удалённые звонки в корзине</string>
-    <string name="trash_keep_off">Выкл. (удаление необратимо)</string>
     <plurals name="trash_keep_days">
         <item quantity="one">%1$d день</item>
         <item quantity="few">%1$d дня</item>
         <item quantity="many">%1$d дней</item>
         <item quantity="other">%1$d дня</item>
     </plurals>
-    <string name="trash_keep_desc">После этого они удаляются навсегда. При значении «Выкл.» каждое удаление необратимо, как раньше. Очистка по возрасту и лимит хранилища никогда не используют корзину.</string>
-    <string name="trash_delete_default_label">При удалении</string>
-    <string name="trash_delete_default_ask">Спрашивать каждый раз</string>
-    <string name="trash_delete_default_trash">Всегда перемещать в корзину</string>
-    <string name="trash_delete_default_permanent">Всегда удалять навсегда</string>
-    <string name="trash_delete_default_off_note">Корзина выключена, поэтому каждое удаление необратимо.</string>
-    <string name="trash_keep_shorten_title">Сократить срок хранения в корзине?</string>
     <plurals name="trash_keep_shorten_message">
         <item quantity="one">%1$d элемент в корзине старше этого срока и будет сейчас удалён навсегда вместе с расшифровкой и заметками.</item>
         <item quantity="few">%1$d элемента в корзине старше этого срока и будут сейчас удалены навсегда вместе с расшифровками и заметками.</item>
@@ -1345,8 +1299,4 @@
         <item quantity="many">Удалить (%1$d) и изменить</item>
         <item quantity="other">Удалить (%1$d) и изменить</item>
     </plurals>
-    <string name="trash_freed_space_notification">Освобождено %1$s при очистке старой корзины</string>
-    <string name="aftercall_moved_to_trash">Перемещено в корзину</string>
-    <string name="aftercall_moved_to_trash_text">Запись в корзине. Нажмите «Отменить», чтобы вернуть её.</string>
-    <string name="trash_undo_failed">Не удалось вернуть. Она всё ещё в корзине.</string>
 </resources>

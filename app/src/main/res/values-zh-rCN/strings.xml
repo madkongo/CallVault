@@ -387,6 +387,8 @@
     <string name="settings_audio_source">音源</string>
     <string name="settings_auto_record_incoming">自动录制呼入电话</string>
     <string name="settings_auto_record_outgoing">自动录制呼出电话</string>
+    <string name="record_sim_info">录下所有通话，或仅一张 SIM。其他通话显示录音按钮。如果开始时无法识别 SIM，通话会被录下。</string>
+    <string name="record_sim_label">自动录音</string>
     <string name="settings_backup_desc">将你的设置保存到文件，或从文件中恢复。</string>
     <string name="settings_backup_title">备份设置</string>
     <string name="settings_bugreport_active_warning">调试日志已开启。完成后请记得关闭以节省空间。</string>
@@ -814,6 +816,9 @@
     <string name="transcription_minute_label">分钟</string>
     <string name="transcription_mode_after_each_call">每次通话后</string>
     <string name="transcription_mode_automatic">定时</string>
+    <string name="transcription_sim_all">全部 SIM</string>
+    <string name="transcription_sim_info">每次通话后转写全部 SIM 或一张 SIM。其余可在列表中转写。不会删除录音。</string>
+    <string name="transcription_sim_label">自动转写</string>
     <string name="transcription_mode_label">转写方式</string>
     <string name="transcription_mode_manual">手动</string>
     <string name="transcription_model_best">最佳质量</string>
@@ -956,101 +961,52 @@
     <string name="wifi_call_one_sided">这通 WLAN 通话只录到了您这一方。如果反复出现，请在电话应用的设置中将 WLAN 通话设为“首选移动网络”。</string>
     <string name="wifi_call_switch_aborted">这通 WLAN 通话的录音提前停止了：无法安全地切换录音方式。已录下的部分会保留。</string>
     <string name="wifi_call_far_unknown">这通 WLAN 通话已录音，但 CallVault 无法确认其中录到了对方的声音。请收听录音确认。</string>
+    <string name="recording_notification_not_recording">未在录音</string>
+    <string name="recording_notification_title_sim">正在录音 — %1$s</string>
+    <string name="sim_choice_unavailable">已保存的 SIM（不在这台手机里）</string>
     <string name="general_show_more">更多</string>
     <string name="general_show_less">收起</string>
     <string name="summary_card_state_expanded">已展开</string>
     <string name="summary_card_state_collapsed">已收起</string>
-    <plurals name="notif_retention_waiting_for_drive_title">
-        <item quantity="one">旧录音保留在手机上：Drive 尚未备份（%1$d）</item>
-        <item quantity="other">旧录音保留在手机上：Drive 尚未备份（%1$d）</item>
-    </plurals>
     <string name="notif_retention_waiting_for_drive_text">你的清理设置本会把它们从这部手机删除，但 Google Drive 中还没有经过确认的副本，所以它们会保留在这里。打开 CallVault 检查 Drive 设置。</string>
-    <!-- batch B10 -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="retention_link_confirm_message">关联保留期限会把 Google Drive 设为与此设备相同的期限。Drive 上比该期限更早的录音将从 Drive 永久删除，而 Drive 上的副本可能是唯一的副本。此操作无法撤销。</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="carrier_call_silent">这通电话没有录到声音。文件已保留，方便你检查。如果在已接通的通话中反复出现，请告诉我们你的手机型号。</string>
     <string name="carrier_call_silent_other_app">这通通话没有录到任何声音。这通通话期间可能有其他应用在使用麦克风，例如来电筛选、通话助手或语音助手。请为通话关闭这些功能后重试。文件已保留，以便你查看。</string>
     <string name="carrier_call_silent_bluetooth">这通通话没有录到任何声音。声音可能进入了蓝牙设备，而手机通常无法录制蓝牙设备的声音。请改用听筒或扬声器试试。文件已保留，以便你查看。</string>
     <string name="carrier_call_part_silent">这通通话变为静音后再未恢复：结尾部分没有声音。文件已保留，以便你查看。</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_side_lost">这通通话中你这一方在整通通话中都是静音，只录到了对方。</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">你这一方是静音，因为快捷设置中的麦克风权限已关闭。</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_one_side_lost">这通通话其中一方在整通通话中都是静音，只录到了一个人的声音。</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">对方在整通通话中都是静音，只录到了你这一方。</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">这通通话有一部分是静音，因为快捷设置中的麦克风权限已关闭。</string>
-    <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">目前正在录制通话。开启此项会重启 Android 的调试服务，并会中断通话。请在通话结束后再试。</string>
     <string name="offline_left_open_recording">正在录制通话，因此非 Wi-Fi 连接会一直保持开启，直到通话结束。之后 CallVault 会自动将其关闭。其他所有内容均已关闭。</string>
-    <!-- batch B22: English fallback, pending translation -->
-    <!-- batch B26: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">正在录制这通电话</string>
-    <!-- batch B30 (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_cut_off_saved_text_public">打开 CallVault 查看已保存的内容。</string>
-    <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_card_title">已就绪，但有风险</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_pill">有风险</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_battery">电池限制已开启</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_restricted">Android 已将 CallVault 设为“受限”</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_hibernation">不使用时 Android 可能会暂停 CallVault</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_notifications">通知已关闭</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_battery">电池限制已开启，Android 可能会在后台停止 CallVault。</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_restricted">Android 已将 CallVault 设为“受限”，因此它无法在后台运行。</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_hibernation">如果你一段时间不打开 CallVault，Android 可能会将其暂停。</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_notifications">通知已关闭，CallVault 无法告诉你出现的问题。</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_battery">允许不受限制的电池使用</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_restricted">打开应用设置</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_hibernation">不再暂停 CallVault</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_notifications">开启通知</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_one">还有 1 项：%1$s</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_many">还有 %1$d 项：%2$s 等</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_show">显示</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_hide">隐藏</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_title">通话可能不会被录音</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_action">修复</string>
-    <!-- op9 fixes (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_readiness_wd_off_by_user_usb_on_text">你关闭了无线调试，而没有其他方式能让 CallVault 重新启动录音器。请重新开启无线调试，或在 CallVault 设置中开启“无 Wi-Fi 时继续录音”。</string>
-    <!-- emu fixes -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="storage_low_none_text">没有剩余空间。通话录音可能会停止。请释放一些空间。</string>
-    <!-- update tap -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_title">更新已就绪：v%1$s，点按以打开并安装</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_text">你的通话已结束。点按以打开 CallVault 并安装。</string>
-    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
-    <string name="transcription_sim_all">全部 SIM</string>
-    <string name="transcription_sim_info">每次通话后转写全部 SIM 或一张 SIM。其余可在列表中转写。不会删除录音。</string>
-    <string name="transcription_sim_label">自动转写</string>
-    <string name="sim_choice_unavailable">已保存的 SIM（不在这台手机里）</string>
-    <!-- stuck-mic heal (GitHub #92) -->
     <string name="risk_short_mic_held">麦克风正被另一个进程占用</string>
     <string name="risk_line_mic_held">麦克风指示灯亮着，是因为这部手机上的另一个进程正在使用麦克风，而不是 CallVault。停止该进程即可关闭指示灯。</string>
     <string name="risk_short_mic_restart">无法关闭麦克风指示灯</string>
@@ -1060,7 +1016,6 @@
     <string name="notif_mic_held_text">麦克风指示灯亮着，原因不在 CallVault：这部手机上的另一个进程正在使用麦克风。停止它即可关闭指示灯。</string>
     <string name="notif_wd_off_ask_title">无线调试已关闭</string>
     <string name="notif_wd_off_ask_text">是你关闭的吗？关闭期间，通话可能不会被录音。</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
     <string name="notif_wd_off_ask_unknown_text">CallVault 无法判断是谁关闭了它，因此没有做任何更改。如果不是您关闭的，请在此处重新开启，否则下次重启后可能无法录制通话。</string>
     <string name="notif_wd_off_ask_yes">是，保持关闭</string>
     <string name="notif_wd_off_ask_no">不是，重新开启</string>
@@ -1086,19 +1041,8 @@
     <string name="unstar_title">要取消这条录音的星标吗？</string>
     <string name="unstar_body_unknown">CallVault 无法确认自动清理是否会删除这条录音。如果会，它将在下一次每日清理（约 %1$s）时被删除。加星标的录音绝不会被删除。</string>
     <string name="unstar_body_ask">自动清理已开启。这通通话将在未来一周内达到您的清理设置（%1$s），下一次清理约在 %2$s；因此取消星标后，可能会%3$s删除它。加星标的录音绝不会被删除。</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">今天 %1$s</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_tomorrow">明天 %1$s</string>
-    <plurals name="unstar_age">
-        <item quantity="other">这通通话已有 %1$d 天。</item>
-    </plurals>
-    <plurals name="unstar_past_device">
-        <item quantity="other">手机保留 %1$d 天</item>
-    </plurals>
-    <plurals name="unstar_past_drive">
-        <item quantity="other">Drive 保留 %1$d 天</item>
-    </plurals>
     <string name="unstar_past_cap">接近或超过大小上限</string>
     <string name="unstar_age_today">这通通话是今天的。</string>
     <string name="unstar_only_copy">这可能是它唯一的副本。</string>
@@ -1109,17 +1053,11 @@
     <string name="unstar_from_both">从这部手机和 Google Drive</string>
     <string name="unstar_keep">保留星标</string>
     <string name="unstar_confirm">取消星标</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call">未录音：%1$s 已关闭录音</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_turn_on">开启</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_keep_off">保持关闭</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">在这部手机上，CallVault 无法判断通话属于哪个应用，因此即使是你已关闭的应用，其通话也会被录音。</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">这通电话在录音准备好之前就开始了，因此无法录音。下一通电话会录音。</string>
-    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
     <string name="recording_repaired">已保存一通在 CallVault 关闭时中断的通话（已修复）。</string>
     <string name="recording_error_repair_failed">无法修复一通在 CallVault 关闭时中断的通话。原始文件已保留；请查看主页。</string>
     <string name="recording_repaired_unverified">一通中断的通话仅根据音频修复；请检查。原始文件已保留。</string>
@@ -1142,22 +1080,12 @@
     <string name="playback_waits_for_call">通话结束后才会播放</string>
     <string name="settings_call_watch">CallVault 关闭时仍录制通话（测试版）</string>
     <string name="settings_call_watch_description">如果手机关闭了 CallVault，录音程序仍会录制电话通话。通话会按您的规则检查，并在 CallVault 再次打开时保存。</string>
-    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
     <string name="trash_title">回收站</string>
     <string name="trash_menu_item">回收站</string>
     <string name="trash_empty_action">清空回收站</string>
     <string name="trash_empty_state">回收站中没有内容。</string>
-    <plurals name="trash_header_keep">
-        <item quantity="other">此处的通话在删除 %1$d 天后将被永久删除。</item>
-    </plurals>
     <string name="trash_header_off">回收站已关闭，因此新的删除是永久性的。已在这里的内容保留原有的时间。</string>
-    <plurals name="trash_totals">
-        <item quantity="other">%1$d 项 · 占用本机 %2$s</item>
-    </plurals>
     <string name="trash_header_drive_note">Drive 副本会保留在你的 Drive 文件夹中，直到被永久删除。</string>
-    <plurals name="trash_group_days_left">
-        <item quantity="other">%1$d 天后永久删除</item>
-    </plurals>
     <string name="trash_group_due">下次清理时永久删除</string>
     <string name="trash_row_restore">恢复</string>
     <string name="trash_row_delete_forever">永久删除</string>
@@ -1169,6 +1097,68 @@
     <string name="trash_row_busy">正在处理</string>
     <string name="trash_row_selected">已选择</string>
     <string name="trash_empty_confirm_title">清空回收站？</string>
+    <string name="trash_load_failed">无法读取回收站。请稍后重试。</string>
+    <string name="trash_restore_drive_gone">已恢复。Drive 副本已在 CallVault 之外被删除。</string>
+    <string name="trash_restore_name_taken">你的资料库中已有同名录音。未移动任何内容。</string>
+    <string name="trash_restore_newer_text">这通通话有更新的转写或摘要。未做任何更改；你可以永久删除回收站中的那一项。</string>
+    <string name="trash_restore_folder_unreachable">无法访问原录音文件夹。未做任何更改。</string>
+    <string name="trash_restore_unknown">存储没有响应。未做任何更改；请稍后重试。</string>
+    <string name="trash_not_in_trash">它已不在回收站中。</string>
+    <string name="trash_deleted_file_stays_old_folder">已从 CallVault 中删除。文件仍留在原文件夹中，CallVault 已无法访问该文件夹。</string>
+    <string name="trash_kept_drive_changed">Drive 副本在 CallVault 之外被更改，因此已保留并放回你的资料库。</string>
+    <string name="trash_kept_unknown">Drive 没有响应，因此已保留。稍后会再次尝试。</string>
+    <string name="trash_kept_folder_unreachable">无法访问原文件夹，因此已保留。</string>
+    <string name="trash_kept_busy">其他操作正在处理它。请稍后再试。</string>
+    <string name="trash_kept_failed">无法删除。未做任何更改；请重试。</string>
+    <string name="trash_action_failed">操作未成功。未做任何更改。</string>
+    <string name="trash_choice_move">移至回收站</string>
+    <string name="trash_choice_permanent">永久删除</string>
+    <string name="trash_choice_permanent_desc">立即消失，无法恢复。</string>
+    <string name="trash_choice_remember">记住我的选择</string>
+    <string name="trash_choice_footnote">你可以在“设置”的“清理”中更改此项。</string>
+    <string name="trash_confirm_title">移至回收站？</string>
+    <string name="trash_kept_finishing">它的文件已删除。其余部分会在后台移除。</string>
+    <string name="trash_restore_files_gone">它的录音文件已不存在，因此没有可恢复的内容。它会留在回收站中。</string>
+    <string name="trash_action_partial">操作中途停止。部分项目可能已完成；列表会显示剩下的项目。</string>
+    <string name="trash_snack_moved_one">已移至回收站</string>
+    <string name="trash_snack_undo">撤销</string>
+    <string name="trash_settings_row_label">回收站</string>
+    <string name="trash_settings_row_empty">空</string>
+    <string name="trash_keep_label">已删除通话在回收站中保留</string>
+    <string name="trash_keep_off">关闭（删除为永久删除）</string>
+    <string name="trash_keep_desc">之后它们会被永久删除。选择“关闭”时，每次删除都是永久删除，与以前一样。按时间清理和存储空间上限从不使用回收站。</string>
+    <string name="trash_delete_default_label">删除时</string>
+    <string name="trash_delete_default_ask">每次询问</string>
+    <string name="trash_delete_default_trash">始终移至回收站</string>
+    <string name="trash_delete_default_permanent">始终永久删除</string>
+    <string name="trash_delete_default_off_note">回收站已关闭，因此每次删除都是永久删除。</string>
+    <string name="trash_keep_shorten_title">缩短回收站保留时间？</string>
+    <string name="trash_freed_space_notification">清空旧回收站，释放了 %1$s</string>
+    <string name="aftercall_moved_to_trash">已移至回收站</string>
+    <string name="aftercall_moved_to_trash_text">录音在回收站中。点按“撤销”即可找回。</string>
+    <string name="trash_undo_failed">无法找回。它仍在回收站中。</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">旧录音保留在手机上：Drive 尚未备份（%1$d）</item>
+        <item quantity="other">旧录音保留在手机上：Drive 尚未备份（%1$d）</item>
+    </plurals>
+    <plurals name="unstar_age">
+        <item quantity="other">这通通话已有 %1$d 天。</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="other">手机保留 %1$d 天</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="other">Drive 保留 %1$d 天</item>
+    </plurals>
+    <plurals name="trash_header_keep">
+        <item quantity="other">此处的通话在删除 %1$d 天后将被永久删除。</item>
+    </plurals>
+    <plurals name="trash_totals">
+        <item quantity="other">%1$d 项 · 占用本机 %2$s</item>
+    </plurals>
+    <plurals name="trash_group_days_left">
+        <item quantity="other">%1$d 天后永久删除</item>
+    </plurals>
     <plurals name="trash_empty_confirm_message">
         <item quantity="other">%1$d 项（占用本机 %2$s）将被永久删除，包括其转写、摘要和笔记。此操作无法撤销。</item>
     </plurals>
@@ -1184,38 +1174,18 @@
     <plurals name="trash_empty_confirm_message_plain">
         <item quantity="other">%1$d 项（占用本机 %2$s）将被永久删除。此操作无法撤销。</item>
     </plurals>
-    <string name="trash_load_failed">无法读取回收站。请稍后重试。</string>
     <plurals name="trash_snack_moved_texts">
         <item quantity="other">已将 %1$d 项移至回收站</item>
     </plurals>
     <plurals name="trash_restored">
         <item quantity="other">已恢复 %1$d 项</item>
     </plurals>
-    <string name="trash_restore_drive_gone">已恢复。Drive 副本已在 CallVault 之外被删除。</string>
-    <string name="trash_restore_name_taken">你的资料库中已有同名录音。未移动任何内容。</string>
-    <string name="trash_restore_newer_text">这通通话有更新的转写或摘要。未做任何更改；你可以永久删除回收站中的那一项。</string>
-    <string name="trash_restore_folder_unreachable">无法访问原录音文件夹。未做任何更改。</string>
-    <string name="trash_restore_unknown">存储没有响应。未做任何更改；请稍后重试。</string>
-    <string name="trash_not_in_trash">它已不在回收站中。</string>
     <plurals name="trash_deleted_forever">
         <item quantity="other">已永久删除 %1$d 项</item>
     </plurals>
-    <string name="trash_deleted_file_stays_old_folder">已从 CallVault 中删除。文件仍留在原文件夹中，CallVault 已无法访问该文件夹。</string>
-    <string name="trash_kept_drive_changed">Drive 副本在 CallVault 之外被更改，因此已保留并放回你的资料库。</string>
-    <string name="trash_kept_unknown">Drive 没有响应，因此已保留。稍后会再次尝试。</string>
-    <string name="trash_kept_folder_unreachable">无法访问原文件夹，因此已保留。</string>
-    <string name="trash_kept_busy">其他操作正在处理它。请稍后再试。</string>
-    <string name="trash_kept_failed">无法删除。未做任何更改；请重试。</string>
-    <string name="trash_action_failed">操作未成功。未做任何更改。</string>
-    <string name="trash_choice_move">移至回收站</string>
     <plurals name="trash_choice_move_desc">
         <item quantity="other">保留 %1$d 天。在此之前你可以恢复它。</item>
     </plurals>
-    <string name="trash_choice_permanent">永久删除</string>
-    <string name="trash_choice_permanent_desc">立即消失，无法恢复。</string>
-    <string name="trash_choice_remember">记住我的选择</string>
-    <string name="trash_choice_footnote">你可以在“设置”的“清理”中更改此项。</string>
-    <string name="trash_confirm_title">移至回收站？</string>
     <plurals name="trash_confirm_message">
         <item quantity="other">回收站会将其保留 %1$d 天。在此之前你可以恢复它。</item>
     </plurals>
@@ -1225,36 +1195,16 @@
     <plurals name="trash_confirm_message_many">
         <item quantity="other">回收站会将它们保留 %1$d 天。在此之前你可以恢复它们。</item>
     </plurals>
-    <string name="trash_kept_finishing">它的文件已删除。其余部分会在后台移除。</string>
-    <string name="trash_restore_files_gone">它的录音文件已不存在，因此没有可恢复的内容。它会留在回收站中。</string>
-    <string name="trash_action_partial">操作中途停止。部分项目可能已完成；列表会显示剩下的项目。</string>
-    <string name="trash_snack_moved_one">已移至回收站</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="other">已将 %1$d 通通话移至回收站</item>
     </plurals>
-    <string name="trash_snack_undo">撤销</string>
-    <string name="trash_settings_row_label">回收站</string>
-    <string name="trash_settings_row_empty">空</string>
-    <string name="trash_keep_label">已删除通话在回收站中保留</string>
-    <string name="trash_keep_off">关闭（删除为永久删除）</string>
     <plurals name="trash_keep_days">
         <item quantity="other">%1$d 天</item>
     </plurals>
-    <string name="trash_keep_desc">之后它们会被永久删除。选择“关闭”时，每次删除都是永久删除，与以前一样。按时间清理和存储空间上限从不使用回收站。</string>
-    <string name="trash_delete_default_label">删除时</string>
-    <string name="trash_delete_default_ask">每次询问</string>
-    <string name="trash_delete_default_trash">始终移至回收站</string>
-    <string name="trash_delete_default_permanent">始终永久删除</string>
-    <string name="trash_delete_default_off_note">回收站已关闭，因此每次删除都是永久删除。</string>
-    <string name="trash_keep_shorten_title">缩短回收站保留时间？</string>
     <plurals name="trash_keep_shorten_message">
         <item quantity="other">回收站中有 %1$d 项早于该时间，现在将被永久删除，包括其转写和笔记。</item>
     </plurals>
     <plurals name="trash_keep_shorten_confirm">
         <item quantity="other">删除 %1$d 项并更改</item>
     </plurals>
-    <string name="trash_freed_space_notification">清空旧回收站，释放了 %1$s</string>
-    <string name="aftercall_moved_to_trash">已移至回收站</string>
-    <string name="aftercall_moved_to_trash_text">录音在回收站中。点按“撤销”即可找回。</string>
-    <string name="trash_undo_failed">无法找回。它仍在回收站中。</string>
 </resources>

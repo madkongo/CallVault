@@ -239,6 +239,8 @@
     <string name="settings_carrier_recording_description">বন্ধ: ফোন কল পুরোপুরি উপেক্ষা করা হয় — কোনো রেকর্ডিং বা নোটিফিকেশন নেই। অ্যাপ কলে কোনো প্রভাব নেই।</string>
     <string name="settings_auto_record_incoming">ইনকামিং ফোন কল স্বয়ংক্রিয়ভাবে রেকর্ড করুন</string>
     <string name="settings_auto_record_outgoing">আউটগোয়িং ফোন কল স্বয়ংক্রিয়ভাবে রেকর্ড করুন</string>
+    <string name="record_sim_info">সব কল, বা শুধু একটি সিম। অন্যগুলোতে রেকর্ড বোতাম থাকে। শুরুতে সিম চেনা না গেলে কল রেকর্ড হয়।</string>
+    <string name="record_sim_label">স্বয়ংক্রিয় রেকর্ড</string>
     <string name="settings_record_from_answer">ধরলে তবেই শুরু করুন</string>
     <string name="settings_record_from_answer_description">আউটগোয়িং ফোন কল ডায়াল করার সময় থেকে নয়, অন্য ব্যক্তি ফোন ধরার মুহূর্ত থেকে রেকর্ড হয়। অ্যাপ কলেও, যদি অ্যাপটি নোটিফিকেশনে কলের টাইমার দেখায় (WhatsApp দেখায়)।</string>
     <string name="settings_ignore_anonymous_incoming">লুকানো নম্বরের কল বাদ দিন</string>
@@ -490,6 +492,9 @@
     <string name="transcription_mode_manual">নিজে চালু করলে</string>
     <string name="transcription_mode_after_each_call">প্রতিটি কলের পরে</string>
     <string name="transcription_mode_automatic">নির্ধারিত সময়ে</string>
+    <string name="transcription_sim_all">সব সিম</string>
+    <string name="transcription_sim_info">প্রতিটি কলের পরে সব সিম বা একটি সিম। বাকিগুলো তালিকা থেকে প্রতিলিপি করা যায়। কোনো রেকর্ডিং মুছে যায় না।</string>
+    <string name="transcription_sim_label">স্বয়ংক্রিয় প্রতিলিপি</string>
     <string name="transcription_hour_label">ঘণ্টা</string>
     <string name="transcription_minute_label">মিনিট</string>
     <string name="transcription_time_label">চালানোর সময়</string>
@@ -977,101 +982,52 @@
     <string name="wifi_call_one_sided">এই Wi-Fi কলের শুধু আপনার দিকটি রেকর্ড হয়েছে। এমন বারবার হলে, আপনার ফোন অ্যাপের সেটিংসে Wi-Fi Calling-কে মোবাইল নেটওয়ার্ক অগ্রাধিকার দিতে সেট করুন।</string>
     <string name="wifi_call_switch_aborted">এই Wi-Fi কলের রেকর্ডিং আগেই থেমে গেছে: ক্যাপচারটি নিরাপদে বদলানো যায়নি। এ পর্যন্ত যা রেকর্ড হয়েছে তা রাখা হয়েছে।</string>
     <string name="wifi_call_far_unknown">এই Wi-Fi কলটি রেকর্ড হয়েছে, কিন্তু CallVault যাচাই করতে পারেনি যে অপর পক্ষ এতে আছে কি না। অনুগ্রহ করে রেকর্ডিংটি শুনে দেখুন।</string>
+    <string name="recording_notification_not_recording">রেকর্ড হচ্ছে না</string>
+    <string name="recording_notification_title_sim">কল রেকর্ড হচ্ছে — %1$s</string>
+    <string name="sim_choice_unavailable">সংরক্ষিত সিম (এই ফোনে নেই)</string>
     <string name="general_show_more">আরও</string>
     <string name="general_show_less">কম</string>
     <string name="summary_card_state_expanded">প্রসারিত</string>
     <string name="summary_card_state_collapsed">সংকুচিত</string>
-    <plurals name="notif_retention_waiting_for_drive_title">
-        <item quantity="one">পুরোনো রেকর্ডিং ফোনে রাখা হয়েছে: Drive এখনও এগুলোর ব্যাকআপ নেয়নি (%1$d)</item>
-        <item quantity="other">পুরোনো রেকর্ডিং ফোনে রাখা হয়েছে: Drive এখনও এগুলোর ব্যাকআপ নেয়নি (%1$d)</item>
-    </plurals>
     <string name="notif_retention_waiting_for_drive_text">আপনার পরিষ্কারের সেটিং এগুলো ফোন থেকে মুছে দিত, কিন্তু Google Drive-এ এখনও এগুলোর নিশ্চিত কপি নেই, তাই এগুলো এখানেই থাকছে। Drive সেটিং দেখতে CallVault খুলুন।</string>
-    <!-- batch B10 -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="retention_link_confirm_message">সময়কাল সংযুক্ত করলে Google Drive এই ডিভাইসের সমান সময়কালে সেট হবে। Drive-এ এর চেয়ে পুরোনো রেকর্ডিং Drive থেকে স্থায়ীভাবে মুছে যাবে, আর Drive-এর কপিটিই একমাত্র কপি হতে পারে। এটি ফেরানো যায় না।</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="carrier_call_silent">এই কলে কোনো শব্দ ধরা পড়েনি। আপনি যদি পরীক্ষা করতে চান, তাই ফাইলটি রাখা হয়েছে। সংযুক্ত হওয়া কলেও যদি এটা বারবার ঘটে, আমাদের আপনার ফোনের মডেল জানান।</string>
     <string name="carrier_call_silent_other_app">এই কলে কোনো শব্দ রেকর্ড হয়নি। এই কলের সময় হয়তো অন্য কোনো অ্যাপ মাইক্রোফোন ব্যবহার করছিল, যেমন কল স্ক্রিনিং, কল অ্যাসিস্ট্যান্ট বা ভয়েস অ্যাসিস্ট্যান্ট। কলের জন্য সেগুলো বন্ধ করে আবার চেষ্টা করুন। আপনি দেখে নিতে চাইলে ফাইলটি রাখা হয়েছে।</string>
     <string name="carrier_call_silent_bluetooth">এই কলে কোনো শব্দ রেকর্ড হয়নি। শব্দ হয়তো কোনো ব্লুটুথ ডিভাইসে গেছে, যা ফোন প্রায়ই রেকর্ড করতে পারে না। এর বদলে ইয়ারপিস বা স্পিকার ব্যবহার করে দেখুন। আপনি দেখে নিতে চাইলে ফাইলটি রাখা হয়েছে।</string>
     <string name="carrier_call_part_silent">এই কলটি নীরব হয়ে গেছে এবং শব্দ ফিরে আসেনি: শেষ অংশে কোনো শব্দ নেই। আপনি দেখে নিতে চাইলে ফাইলটি রাখা হয়েছে।</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_side_lost">এই কলে আপনার দিক পুরো কল জুড়ে নীরব। শুধু অপর ব্যক্তিকে রেকর্ড করা হয়েছে।</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">আপনার দিক নীরব, কারণ কুইক সেটিংসে মাইক্রোফোন অ্যাক্সেস বন্ধ ছিল।</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_one_side_lost">এই কলের দুই পক্ষের একটি পুরো কল জুড়ে নীরব। শুধু একজনের কণ্ঠ রেকর্ড হয়েছে।</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">অপর ব্যক্তির দিক পুরো কল জুড়ে নীরব। শুধু আপনার দিক রেকর্ড করা হয়েছে।</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">এই কলের একটি অংশ নীরব, কারণ কুইক সেটিংসে মাইক্রোফোন অ্যাক্সেস বন্ধ ছিল।</string>
-    <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">এই মুহূর্তে একটি কল রেকর্ড হচ্ছে। এটি চালু করলে Android-এর ডিবাগিং সার্ভিস রিস্টার্ট হবে এবং কলটি শেষ হয়ে যাবে। কলের পরে আবার চেষ্টা করুন।</string>
     <string name="offline_left_open_recording">এখন একটি কল রেকর্ড হচ্ছে, তাই Wi-Fi ছাড়া সংযোগটি কল শেষ হওয়া পর্যন্ত খোলা থাকবে। তারপর CallVault নিজেই সেটি বন্ধ করে দেবে। বাকি সবকিছু বন্ধ করা হয়েছে।</string>
-    <!-- batch B22: English fallback, pending translation -->
-    <!-- batch B26: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">এই কলটি রেকর্ড করা হচ্ছে</string>
-    <!-- batch B30 (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_cut_off_saved_text_public">কী সংরক্ষিত হয়েছে দেখতে CallVault খুলুন।</string>
-    <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_card_title">প্রস্তুত, কিন্তু ঝুঁকিতে</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_pill">ঝুঁকিতে</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_battery">ব্যাটারি সীমা চালু আছে</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_restricted">Android CallVault-কে “সীমিত” করেছে</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_hibernation">ব্যবহার না হলে Android CallVault-কে বিরতিতে রাখতে পারে</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_notifications">বিজ্ঞপ্তি বন্ধ</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_battery">ব্যাটারি সীমা চালু আছে, তাই Android ব্যাকগ্রাউন্ডে CallVault বন্ধ করে দিতে পারে।</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_restricted">Android CallVault-কে “সীমিত” করেছে, তাই এটি ব্যাকগ্রাউন্ডে চলতে পারে না।</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_hibernation">কিছুক্ষণ না খুললে Android CallVault-কে বিরতিতে রাখতে পারে।</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_notifications">বিজ্ঞপ্তি বন্ধ, তাই CallVault সমস্যার কথা জানাতে পারবে না।</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_battery">সীমাহীন ব্যাটারি ব্যবহারের অনুমতি দিন</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_restricted">অ্যাপ সেটিংস খুলুন</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_hibernation">CallVault বিরতি দেওয়া বন্ধ করুন</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_notifications">বিজ্ঞপ্তি চালু করুন</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_one">আরও 1: %1$s</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_many">আরও %1$d: %2$s ও অন্যান্য</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_show">দেখান</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_hide">লুকান</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_title">কল রেকর্ড নাও হতে পারে</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_action">ঠিক করুন</string>
-    <!-- op9 fixes (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_readiness_wd_off_by_user_usb_on_text">আপনি ওয়্যারলেস ডিবাগিং বন্ধ করেছেন, আর অন্য কোনো উপায়ে CallVault রেকর্ডার আবার চালু করতে পারে না। ওয়্যারলেস ডিবাগিং আবার চালু করুন, অথবা CallVault সেটিংসে “Wi-Fi ছাড়াও রেকর্ডিং চালু রাখুন” চালু করুন।</string>
-    <!-- emu fixes -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="storage_low_none_text">কোনো জায়গা বাকি নেই। কল রেকর্ডিং থেমে যেতে পারে। কিছু জায়গা খালি করুন।</string>
-    <!-- update tap -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_title">আপডেট প্রস্তুত: v%1$s, খুলে ইনস্টল করতে চাপুন</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_text">আপনার কল শেষ হয়েছে। CallVault খুলে ইনস্টল করতে চাপুন।</string>
-    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
-    <string name="transcription_sim_all">সব সিম</string>
-    <string name="transcription_sim_info">প্রতিটি কলের পরে সব সিম বা একটি সিম। বাকিগুলো তালিকা থেকে প্রতিলিপি করা যায়। কোনো রেকর্ডিং মুছে যায় না।</string>
-    <string name="transcription_sim_label">স্বয়ংক্রিয় প্রতিলিপি</string>
-    <string name="sim_choice_unavailable">সংরক্ষিত সিম (এই ফোনে নেই)</string>
-    <!-- stuck-mic heal (GitHub #92) -->
     <string name="risk_short_mic_held">মাইক্রোফোনটি অন্য একটি প্রসেস ব্যবহার করছে</string>
     <string name="risk_line_mic_held">মাইক্রোফোন সূচক জ্বলছে কারণ এই ফোনের অন্য একটি প্রসেস মাইক্রোফোন ব্যবহার করছে, CallVault নয়। সেই প্রসেস বন্ধ করলে এটি নিভে যাবে।</string>
     <string name="risk_short_mic_restart">মাইক্রোফোন সূচক নেভানো যায়নি</string>
@@ -1081,7 +1037,6 @@
     <string name="notif_mic_held_text">মাইক্রোফোন সূচক জ্বলছে এবং এর কারণ CallVault নয়: এই ফোনের অন্য একটি প্রসেস মাইক্রোফোন ব্যবহার করছে। সেটি বন্ধ করলে সূচক নিভে যাবে।</string>
     <string name="notif_wd_off_ask_title">ওয়্যারলেস ডিবাগিং বন্ধ হয়ে গেছে</string>
     <string name="notif_wd_off_ask_text">এটা কি আপনি করেছেন? বন্ধ থাকলে কল রেকর্ড নাও হতে পারে।</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
     <string name="notif_wd_off_ask_unknown_text">কে এটি বন্ধ করেছে তা CallVault বুঝতে পারছে না, তাই কিছুই বদলায়নি। আপনি না করে থাকলে এখান থেকে আবার চালু করুন, নইলে পরের রিস্টার্টের পর কল রেকর্ড নাও হতে পারে।</string>
     <string name="notif_wd_off_ask_yes">হ্যাঁ, বন্ধ থাকুক</string>
     <string name="notif_wd_off_ask_no">না, আবার চালু করুন</string>
@@ -1107,22 +1062,8 @@
     <string name="unstar_title">এই রেকর্ডিং থেকে তারা সরাবেন?</string>
     <string name="unstar_body_unknown">স্বয়ংক্রিয় ক্লিন-আপ এই রেকর্ডিং মুছবে কি না, CallVault তা যাচাই করতে পারেনি। মুছলে পরবর্তী দৈনিক ক্লিন-আপে (প্রায় %1$s) এটি মুছে যাবে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
     <string name="unstar_body_ask">স্বয়ংক্রিয় ক্লিন-আপ চালু আছে। আগামী এক সপ্তাহের মধ্যে এই কলটি আপনার ক্লিন-আপ সেটিংসে (%1$s) পৌঁছাবে (পরবর্তী ক্লিন-আপ প্রায় %2$s), তাই তারা সরালে এটি %3$s মুছে ফেলা যেতে পারে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">আজ %1$s-এ</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_tomorrow">আগামীকাল %1$s-এ</string>
-    <plurals name="unstar_age">
-        <item quantity="one">এই কলের বয়স: %1$d দিন।</item>
-        <item quantity="other">এই কলের বয়স: %1$d দিন।</item>
-    </plurals>
-    <plurals name="unstar_past_device">
-        <item quantity="one">ফোনে সংরক্ষণ: %1$d দিন</item>
-        <item quantity="other">ফোনে সংরক্ষণ: %1$d দিন</item>
-    </plurals>
-    <plurals name="unstar_past_drive">
-        <item quantity="one">Drive-এ সংরক্ষণ: %1$d দিন</item>
-        <item quantity="other">Drive-এ সংরক্ষণ: %1$d দিন</item>
-    </plurals>
     <string name="unstar_past_cap">আকারের সীমার কাছাকাছি বা ছাড়িয়ে</string>
     <string name="unstar_age_today">এই কলটি আজকের।</string>
     <string name="unstar_only_copy">এটিই এর একমাত্র কপি হতে পারে।</string>
@@ -1133,17 +1074,11 @@
     <string name="unstar_from_both">এই ফোন এবং Google Drive থেকে</string>
     <string name="unstar_keep">তারা রাখুন</string>
     <string name="unstar_confirm">তারা সরান</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call">রেকর্ড হয়নি: %1$s-এর রেকর্ডিং বন্ধ করা আছে</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_turn_on">চালু করুন</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_keep_off">বন্ধই রাখুন</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">এই ফোনে CallVault বুঝতে পারে না কোন অ্যাপের কল, তাই যেসব অ্যাপ আপনি বন্ধ করেছেন সেগুলোর কলও রেকর্ড হয়।</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">রেকর্ডিং প্রস্তুত হওয়ার আগেই এই কলটি শুরু হয়েছে, তাই এটি রেকর্ড করা যাবে না। পরের কলটি রেকর্ড হবে।</string>
-    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
     <string name="recording_repaired">CallVault বন্ধ হওয়ার সময় কেটে যাওয়া একটি কল সংরক্ষিত হয়েছে (মেরামত করা)।</string>
     <string name="recording_error_repair_failed">CallVault বন্ধ হওয়ার সময় কেটে যাওয়া একটি কল মেরামত করা যায়নি। কাঁচা ফাইল রাখা হয়েছে; হোম দেখুন।</string>
     <string name="recording_repaired_unverified">কেটে যাওয়া একটি কল শুধু অডিও থেকে মেরামত করা হয়েছে; অনুগ্রহ করে দেখুন। কাঁচা ফাইল রাখা হয়েছে।</string>
@@ -1166,25 +1101,12 @@
     <string name="playback_waits_for_call">কল শেষ না হওয়া পর্যন্ত প্লেব্যাক অপেক্ষা করবে</string>
     <string name="settings_call_watch">CallVault বন্ধ থাকলেও কল রেকর্ড করুন (বেটা)</string>
     <string name="settings_call_watch_description">ফোন CallVault বন্ধ করে দিলেও রেকর্ডার ফোন কল রেকর্ড করতে থাকে। কলগুলো আপনার নিয়ম অনুযায়ী যাচাই করা হয় এবং CallVault আবার খুললে সংরক্ষিত হয়।</string>
-    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
     <string name="trash_title">ট্র্যাশ</string>
     <string name="trash_menu_item">ট্র্যাশ</string>
     <string name="trash_empty_action">ট্র্যাশ খালি করুন</string>
     <string name="trash_empty_state">ট্র্যাশে কিছু নেই।</string>
-    <plurals name="trash_header_keep">
-        <item quantity="one">এখানকার কল মুছে ফেলার %1$d দিন পরে চিরতরে মুছে যায়।</item>
-        <item quantity="other">এখানকার কল মুছে ফেলার %1$d দিন পরে চিরতরে মুছে যায়।</item>
-    </plurals>
     <string name="trash_header_off">ট্র্যাশ বন্ধ আছে, তাই নতুন মুছে ফেলা স্থায়ী। এখানে যা আছে তা আগে দেওয়া সময়ই ধরে রাখে।</string>
-    <plurals name="trash_totals">
-        <item quantity="one">%1$dটি আইটেম · এই ফোনে %2$s</item>
-        <item quantity="other">%1$dটি আইটেম · এই ফোনে %2$s</item>
-    </plurals>
     <string name="trash_header_drive_note">Drive-এর কপি চিরতরে মুছে না যাওয়া পর্যন্ত আপনার Drive ফোল্ডারে থাকে।</string>
-    <plurals name="trash_group_days_left">
-        <item quantity="one">%1$d দিনের মধ্যে চিরতরে মুছে যাবে</item>
-        <item quantity="other">%1$d দিনের মধ্যে চিরতরে মুছে যাবে</item>
-    </plurals>
     <string name="trash_group_due">পরবর্তী পরিষ্কারে চিরতরে মুছে যাবে</string>
     <string name="trash_row_restore">পুনরুদ্ধার</string>
     <string name="trash_row_delete_forever">স্থায়ীভাবে মুছুন</string>
@@ -1196,6 +1118,74 @@
     <string name="trash_row_busy">প্রক্রিয়াধীন</string>
     <string name="trash_row_selected">নির্বাচিত</string>
     <string name="trash_empty_confirm_title">ট্র্যাশ খালি করবেন?</string>
+    <string name="trash_load_failed">ট্র্যাশ পড়া যায়নি। পরে আবার চেষ্টা করুন।</string>
+    <string name="trash_restore_drive_gone">পুনরুদ্ধার হয়েছে। Drive-এর কপিটি CallVault-এর বাইরে মুছে ফেলা হয়েছিল।</string>
+    <string name="trash_restore_name_taken">আপনার লাইব্রেরিতে এই নামের একটি রেকর্ডিং আগে থেকেই আছে। কিছু সরানো হয়নি।</string>
+    <string name="trash_restore_newer_text">এই কলের আরও নতুন ট্রান্সক্রিপ্ট বা সারাংশ আছে। কিছু বদলানো হয়নি; ট্র্যাশের টিকে আপনি স্থায়ীভাবে মুছতে পারেন।</string>
+    <string name="trash_restore_folder_unreachable">আগের রেকর্ডিং ফোল্ডারে পৌঁছানো যাচ্ছে না। কিছু বদলানো হয়নি।</string>
+    <string name="trash_restore_unknown">স্টোরেজ সাড়া দেয়নি। কিছু বদলানো হয়নি; পরে আবার চেষ্টা করুন।</string>
+    <string name="trash_not_in_trash">এটি আর ট্র্যাশে নেই।</string>
+    <string name="trash_deleted_file_stays_old_folder">CallVault থেকে মুছে ফেলা হয়েছে। ফাইলটি আগের ফোল্ডারে থেকে গেছে, যেখানে CallVault আর পৌঁছাতে পারে না।</string>
+    <string name="trash_kept_drive_changed">Drive-এর কপিটি CallVault-এর বাইরে বদলে গিয়েছিল, তাই এটি রাখা হয়েছে এবং আপনার লাইব্রেরিতে ফিরিয়ে দেওয়া হয়েছে।</string>
+    <string name="trash_kept_unknown">Drive সাড়া দেয়নি, তাই এটি রাখা হয়েছে। পরে আবার চেষ্টা করা হবে।</string>
+    <string name="trash_kept_folder_unreachable">আগের ফোল্ডারে পৌঁছানো যাচ্ছে না, তাই এটি রাখা হয়েছে।</string>
+    <string name="trash_kept_busy">অন্য কিছু এটি নিয়ে কাজ করছে। একটু পরে আবার চেষ্টা করুন।</string>
+    <string name="trash_kept_failed">মোছা যায়নি। কিছু বদলানো হয়নি; আবার চেষ্টা করুন।</string>
+    <string name="trash_action_failed">এটি কাজ করেনি। কিছু বদলানো হয়নি।</string>
+    <string name="trash_choice_move">ট্র্যাশে সরান</string>
+    <string name="trash_choice_permanent">স্থায়ীভাবে মুছুন</string>
+    <string name="trash_choice_permanent_desc">এখনই চলে যাবে। পুনরুদ্ধার করা যাবে না।</string>
+    <string name="trash_choice_remember">আমার পছন্দ মনে রাখুন</string>
+    <string name="trash_choice_footnote">আপনি সেটিংসে \"পরিষ্কার করা\"-র অধীনে এটি বদলাতে পারেন।</string>
+    <string name="trash_confirm_title">ট্র্যাশে সরাবেন?</string>
+    <string name="trash_kept_finishing">এর ফাইলগুলি মুছে ফেলা হয়েছে। বাকিটা পটভূমিতে সরানো হচ্ছে।</string>
+    <string name="trash_restore_files_gone">এর রেকর্ডিং ফাইলগুলি আর নেই, তাই ফিরিয়ে আনার কিছু নেই। এটি ট্র্যাশে থাকবে।</string>
+    <string name="trash_action_partial">এটি মাঝপথে থেমে গেছে। কিছু আইটেম হয়তো ইতিমধ্যে সম্পন্ন হয়েছে; তালিকায় বাকিগুলি দেখা যাচ্ছে।</string>
+    <string name="trash_snack_moved_one">ট্র্যাশে সরানো হয়েছে</string>
+    <string name="trash_snack_undo">পূর্বাবস্থায় ফেরান</string>
+    <string name="trash_settings_row_label">ট্র্যাশ</string>
+    <string name="trash_settings_row_empty">খালি</string>
+    <string name="trash_keep_label">মুছে ফেলা কল ট্র্যাশে রাখুন</string>
+    <string name="trash_keep_off">বন্ধ (মোছা স্থায়ী)</string>
+    <string name="trash_keep_desc">তারপর সেগুলো চিরতরে মুছে যায়। \"বন্ধ\" থাকলে আগের মতোই প্রতিটি মোছা স্থায়ী। বয়স অনুযায়ী পরিষ্কার ও স্টোরেজ সীমা কখনো ট্র্যাশ ব্যবহার করে না।</string>
+    <string name="trash_delete_default_label">আমি মুছলে</string>
+    <string name="trash_delete_default_ask">প্রতিবার জিজ্ঞাসা করুন</string>
+    <string name="trash_delete_default_trash">সবসময় ট্র্যাশে সরান</string>
+    <string name="trash_delete_default_permanent">সবসময় স্থায়ীভাবে মুছুন</string>
+    <string name="trash_delete_default_off_note">ট্র্যাশ বন্ধ আছে, তাই প্রতিটি মোছা স্থায়ী।</string>
+    <string name="trash_keep_shorten_title">ট্র্যাশের সময় কমাবেন?</string>
+    <string name="trash_freed_space_notification">পুরোনো ট্র্যাশ খালি করে %1$s খালি হয়েছে</string>
+    <string name="aftercall_moved_to_trash">ট্র্যাশে সরানো হয়েছে</string>
+    <string name="aftercall_moved_to_trash_text">রেকর্ডিংটি ট্র্যাশে আছে। ফিরিয়ে আনতে পূর্বাবস্থায় ফেরান-এ ট্যাপ করুন।</string>
+    <string name="trash_undo_failed">ফিরিয়ে আনা যায়নি। এটি এখনও ট্র্যাশে আছে।</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">পুরোনো রেকর্ডিং ফোনে রাখা হয়েছে: Drive এখনও এগুলোর ব্যাকআপ নেয়নি (%1$d)</item>
+        <item quantity="other">পুরোনো রেকর্ডিং ফোনে রাখা হয়েছে: Drive এখনও এগুলোর ব্যাকআপ নেয়নি (%1$d)</item>
+    </plurals>
+    <plurals name="unstar_age">
+        <item quantity="one">এই কলের বয়স: %1$d দিন।</item>
+        <item quantity="other">এই কলের বয়স: %1$d দিন।</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">ফোনে সংরক্ষণ: %1$d দিন</item>
+        <item quantity="other">ফোনে সংরক্ষণ: %1$d দিন</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">Drive-এ সংরক্ষণ: %1$d দিন</item>
+        <item quantity="other">Drive-এ সংরক্ষণ: %1$d দিন</item>
+    </plurals>
+    <plurals name="trash_header_keep">
+        <item quantity="one">এখানকার কল মুছে ফেলার %1$d দিন পরে চিরতরে মুছে যায়।</item>
+        <item quantity="other">এখানকার কল মুছে ফেলার %1$d দিন পরে চিরতরে মুছে যায়।</item>
+    </plurals>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$dটি আইটেম · এই ফোনে %2$s</item>
+        <item quantity="other">%1$dটি আইটেম · এই ফোনে %2$s</item>
+    </plurals>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">%1$d দিনের মধ্যে চিরতরে মুছে যাবে</item>
+        <item quantity="other">%1$d দিনের মধ্যে চিরতরে মুছে যাবে</item>
+    </plurals>
     <plurals name="trash_empty_confirm_message">
         <item quantity="one">%1$dটি আইটেম (এই ফোনে %2$s) ট্রান্সক্রিপ্ট, সারাংশ ও নোটসহ চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
         <item quantity="other">%1$dটি আইটেম (এই ফোনে %2$s) ট্রান্সক্রিপ্ট, সারাংশ ও নোটসহ চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
@@ -1216,7 +1206,6 @@
         <item quantity="one">%1$dটি আইটেম (এই ফোনে %2$s) চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
         <item quantity="other">%1$dটি আইটেম (এই ফোনে %2$s) চিরতরে মুছে যাবে। এটি ফেরানো যাবে না।</item>
     </plurals>
-    <string name="trash_load_failed">ট্র্যাশ পড়া যায়নি। পরে আবার চেষ্টা করুন।</string>
     <plurals name="trash_snack_moved_texts">
         <item quantity="one">%1$dটি আইটেম ট্র্যাশে সরানো হয়েছে</item>
         <item quantity="other">%1$dটি আইটেম ট্র্যাশে সরানো হয়েছে</item>
@@ -1225,33 +1214,14 @@
         <item quantity="one">%1$dটি পুনরুদ্ধার হয়েছে</item>
         <item quantity="other">%1$dটি পুনরুদ্ধার হয়েছে</item>
     </plurals>
-    <string name="trash_restore_drive_gone">পুনরুদ্ধার হয়েছে। Drive-এর কপিটি CallVault-এর বাইরে মুছে ফেলা হয়েছিল।</string>
-    <string name="trash_restore_name_taken">আপনার লাইব্রেরিতে এই নামের একটি রেকর্ডিং আগে থেকেই আছে। কিছু সরানো হয়নি।</string>
-    <string name="trash_restore_newer_text">এই কলের আরও নতুন ট্রান্সক্রিপ্ট বা সারাংশ আছে। কিছু বদলানো হয়নি; ট্র্যাশের টিকে আপনি স্থায়ীভাবে মুছতে পারেন।</string>
-    <string name="trash_restore_folder_unreachable">আগের রেকর্ডিং ফোল্ডারে পৌঁছানো যাচ্ছে না। কিছু বদলানো হয়নি।</string>
-    <string name="trash_restore_unknown">স্টোরেজ সাড়া দেয়নি। কিছু বদলানো হয়নি; পরে আবার চেষ্টা করুন।</string>
-    <string name="trash_not_in_trash">এটি আর ট্র্যাশে নেই।</string>
     <plurals name="trash_deleted_forever">
         <item quantity="one">%1$dটি চিরতরে মুছে গেছে</item>
         <item quantity="other">%1$dটি চিরতরে মুছে গেছে</item>
     </plurals>
-    <string name="trash_deleted_file_stays_old_folder">CallVault থেকে মুছে ফেলা হয়েছে। ফাইলটি আগের ফোল্ডারে থেকে গেছে, যেখানে CallVault আর পৌঁছাতে পারে না।</string>
-    <string name="trash_kept_drive_changed">Drive-এর কপিটি CallVault-এর বাইরে বদলে গিয়েছিল, তাই এটি রাখা হয়েছে এবং আপনার লাইব্রেরিতে ফিরিয়ে দেওয়া হয়েছে।</string>
-    <string name="trash_kept_unknown">Drive সাড়া দেয়নি, তাই এটি রাখা হয়েছে। পরে আবার চেষ্টা করা হবে।</string>
-    <string name="trash_kept_folder_unreachable">আগের ফোল্ডারে পৌঁছানো যাচ্ছে না, তাই এটি রাখা হয়েছে।</string>
-    <string name="trash_kept_busy">অন্য কিছু এটি নিয়ে কাজ করছে। একটু পরে আবার চেষ্টা করুন।</string>
-    <string name="trash_kept_failed">মোছা যায়নি। কিছু বদলানো হয়নি; আবার চেষ্টা করুন।</string>
-    <string name="trash_action_failed">এটি কাজ করেনি। কিছু বদলানো হয়নি।</string>
-    <string name="trash_choice_move">ট্র্যাশে সরান</string>
     <plurals name="trash_choice_move_desc">
         <item quantity="one">%1$d দিন রাখা হয়। ততদিন আপনি এটি পুনরুদ্ধার করতে পারবেন।</item>
         <item quantity="other">%1$d দিন রাখা হয়। ততদিন আপনি এটি পুনরুদ্ধার করতে পারবেন।</item>
     </plurals>
-    <string name="trash_choice_permanent">স্থায়ীভাবে মুছুন</string>
-    <string name="trash_choice_permanent_desc">এখনই চলে যাবে। পুনরুদ্ধার করা যাবে না।</string>
-    <string name="trash_choice_remember">আমার পছন্দ মনে রাখুন</string>
-    <string name="trash_choice_footnote">আপনি সেটিংসে \"পরিষ্কার করা\"-র অধীনে এটি বদলাতে পারেন।</string>
-    <string name="trash_confirm_title">ট্র্যাশে সরাবেন?</string>
     <plurals name="trash_confirm_message">
         <item quantity="one">ট্র্যাশ এটি %1$d দিন রাখে। ততদিন আপনি এটি পুনরুদ্ধার করতে পারবেন।</item>
         <item quantity="other">ট্র্যাশ এটি %1$d দিন রাখে। ততদিন আপনি এটি পুনরুদ্ধার করতে পারবেন।</item>
@@ -1264,30 +1234,14 @@
         <item quantity="one">ট্র্যাশ এগুলি %1$d দিন রাখে। ততদিন আপনি এগুলি পুনরুদ্ধার করতে পারবেন।</item>
         <item quantity="other">ট্র্যাশ এগুলি %1$d দিন রাখে। ততদিন আপনি এগুলি পুনরুদ্ধার করতে পারবেন।</item>
     </plurals>
-    <string name="trash_kept_finishing">এর ফাইলগুলি মুছে ফেলা হয়েছে। বাকিটা পটভূমিতে সরানো হচ্ছে।</string>
-    <string name="trash_restore_files_gone">এর রেকর্ডিং ফাইলগুলি আর নেই, তাই ফিরিয়ে আনার কিছু নেই। এটি ট্র্যাশে থাকবে।</string>
-    <string name="trash_action_partial">এটি মাঝপথে থেমে গেছে। কিছু আইটেম হয়তো ইতিমধ্যে সম্পন্ন হয়েছে; তালিকায় বাকিগুলি দেখা যাচ্ছে।</string>
-    <string name="trash_snack_moved_one">ট্র্যাশে সরানো হয়েছে</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$dটি কল ট্র্যাশে সরানো হয়েছে</item>
         <item quantity="other">%1$dটি কল ট্র্যাশে সরানো হয়েছে</item>
     </plurals>
-    <string name="trash_snack_undo">পূর্বাবস্থায় ফেরান</string>
-    <string name="trash_settings_row_label">ট্র্যাশ</string>
-    <string name="trash_settings_row_empty">খালি</string>
-    <string name="trash_keep_label">মুছে ফেলা কল ট্র্যাশে রাখুন</string>
-    <string name="trash_keep_off">বন্ধ (মোছা স্থায়ী)</string>
     <plurals name="trash_keep_days">
         <item quantity="one">%1$d দিন</item>
         <item quantity="other">%1$d দিন</item>
     </plurals>
-    <string name="trash_keep_desc">তারপর সেগুলো চিরতরে মুছে যায়। \"বন্ধ\" থাকলে আগের মতোই প্রতিটি মোছা স্থায়ী। বয়স অনুযায়ী পরিষ্কার ও স্টোরেজ সীমা কখনো ট্র্যাশ ব্যবহার করে না।</string>
-    <string name="trash_delete_default_label">আমি মুছলে</string>
-    <string name="trash_delete_default_ask">প্রতিবার জিজ্ঞাসা করুন</string>
-    <string name="trash_delete_default_trash">সবসময় ট্র্যাশে সরান</string>
-    <string name="trash_delete_default_permanent">সবসময় স্থায়ীভাবে মুছুন</string>
-    <string name="trash_delete_default_off_note">ট্র্যাশ বন্ধ আছে, তাই প্রতিটি মোছা স্থায়ী।</string>
-    <string name="trash_keep_shorten_title">ট্র্যাশের সময় কমাবেন?</string>
     <plurals name="trash_keep_shorten_message">
         <item quantity="one">ট্র্যাশের %1$dটি আইটেম এর চেয়ে পুরোনো এবং এখনই ট্রান্সক্রিপ্ট ও নোটসহ চিরতরে মুছে যাবে।</item>
         <item quantity="other">ট্র্যাশের %1$dটি আইটেম এর চেয়ে পুরোনো এবং এখনই ট্রান্সক্রিপ্ট ও নোটসহ চিরতরে মুছে যাবে।</item>
@@ -1296,8 +1250,4 @@
         <item quantity="one">%1$dটি মুছুন ও বদলান</item>
         <item quantity="other">%1$dটি মুছুন ও বদলান</item>
     </plurals>
-    <string name="trash_freed_space_notification">পুরোনো ট্র্যাশ খালি করে %1$s খালি হয়েছে</string>
-    <string name="aftercall_moved_to_trash">ট্র্যাশে সরানো হয়েছে</string>
-    <string name="aftercall_moved_to_trash_text">রেকর্ডিংটি ট্র্যাশে আছে। ফিরিয়ে আনতে পূর্বাবস্থায় ফেরান-এ ট্যাপ করুন।</string>
-    <string name="trash_undo_failed">ফিরিয়ে আনা যায়নি। এটি এখনও ট্র্যাশে আছে।</string>
 </resources>

@@ -388,6 +388,8 @@
     <string name="settings_audio_source">Audioquelle</string>
     <string name="settings_auto_record_incoming">Eingehende Telefonanrufe automatisch aufnehmen</string>
     <string name="settings_auto_record_outgoing">Ausgehende Telefonanrufe automatisch aufnehmen</string>
+    <string name="record_sim_info">Jeden Anruf oder nur eine SIM. Andere Anrufe zeigen Aufnahme. Lässt sich die SIM beim Start nicht erkennen, wird aufgenommen.</string>
+    <string name="record_sim_label">Automatisch aufnehmen</string>
     <string name="settings_backup_desc">Speichere deine Einstellungen in einer Datei oder stelle sie daraus wieder her.</string>
     <string name="settings_backup_title">Einstellungen sichern</string>
     <string name="settings_bugreport_active_warning">Debug-Protokollierung ist EIN. Denken Sie daran, sie auszuschalten, wenn Sie fertig sind, um Speicherplatz zu sparen.</string>
@@ -816,6 +818,9 @@
     <string name="transcription_minute_label">Minute</string>
     <string name="transcription_mode_after_each_call">Nach jedem Anruf</string>
     <string name="transcription_mode_automatic">Geplant</string>
+    <string name="transcription_sim_all">Alle SIMs</string>
+    <string name="transcription_sim_info">Nach jedem Anruf alle SIMs oder eine SIM transkribieren. Alles andere lässt sich aus der Liste transkribieren. Es wird nichts gelöscht.</string>
+    <string name="transcription_sim_label">Automatisch transkribieren</string>
     <string name="transcription_mode_label">Transkribieren</string>
     <string name="transcription_mode_manual">Manuell</string>
     <string name="transcription_model_best">Beste Qualität</string>
@@ -958,101 +963,52 @@
     <string name="wifi_call_one_sided">Von diesem WLAN-Anruf wurde nur Ihre Seite aufgenommen. Wenn das öfter passiert, stellen Sie WLAN-Anrufe in den Einstellungen der Telefon-App auf „Mobilfunknetz bevorzugt“.</string>
     <string name="wifi_call_switch_aborted">Die Aufnahme dieses WLAN-Anrufs wurde vorzeitig beendet: Die Aufnahme ließ sich nicht sicher umschalten. Der bisher aufgenommene Teil bleibt erhalten.</string>
     <string name="wifi_call_far_unknown">Dieser WLAN-Anruf wurde aufgenommen, aber CallVault konnte nicht prüfen, ob die andere Seite darauf ist. Bitte hören Sie sich die Aufnahme an.</string>
+    <string name="recording_notification_not_recording">Keine Aufnahme</string>
+    <string name="recording_notification_title_sim">Anruf wird aufgenommen — %1$s</string>
+    <string name="sim_choice_unavailable">Gespeicherte SIM (nicht in diesem Telefon)</string>
     <string name="general_show_more">Mehr</string>
     <string name="general_show_less">Weniger</string>
     <string name="summary_card_state_expanded">Ausgeklappt</string>
     <string name="summary_card_state_collapsed">Eingeklappt</string>
-    <plurals name="notif_retention_waiting_for_drive_title">
-        <item quantity="one">Alte Aufnahme bleibt auf dem Handy: Drive hat sie noch nicht gesichert (%1$d)</item>
-        <item quantity="other">Alte Aufnahmen bleiben auf dem Handy: Drive hat sie noch nicht gesichert (%1$d)</item>
-    </plurals>
     <string name="notif_retention_waiting_for_drive_text">Deine Aufräum-Einstellungen würden sie von diesem Handy löschen, aber Google Drive hat noch keine bestätigte Kopie, deshalb bleiben sie hier. Öffne CallVault, um deine Drive-Einstellungen zu prüfen.</string>
-    <!-- batch B10 -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="retention_link_confirm_message">Beim Verknüpfen der Zeiträume wird Google Drive auf denselben Zeitraum wie dieses Gerät gesetzt. Aufnahmen auf Drive, die älter sind, werden dauerhaft von Drive gelöscht, und die Kopie auf Drive kann die einzige Kopie sein. Das lässt sich nicht rückgängig machen.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="carrier_call_silent">Bei diesem Anruf wurde kein Ton aufgenommen. Die Datei bleibt erhalten, falls Sie sie prüfen möchten. Wenn das bei verbundenen Anrufen immer wieder passiert, teilen Sie uns bitte Ihr Telefonmodell mit.</string>
     <string name="carrier_call_silent_other_app">Bei diesem Anruf wurde kein Ton aufgenommen. Möglicherweise hat eine andere App während dieses Anrufs das Mikrofon verwendet, etwa Anrufscreening, ein Anrufassistent oder ein Sprachassistent. Schalten Sie diese für Anrufe aus und versuchen Sie es erneut. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
     <string name="carrier_call_silent_bluetooth">Bei diesem Anruf wurde kein Ton aufgenommen. Der Ton ging möglicherweise an ein Bluetooth-Gerät, das Telefone oft nicht aufnehmen können. Versuchen Sie es stattdessen mit Hörmuschel oder Lautsprecher. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
     <string name="carrier_call_part_silent">Dieser Anruf wurde still und blieb es: Das Ende hat keinen Ton. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_side_lost">Ihre Seite dieses Anrufs ist den ganzen Anruf über still. Nur die andere Person wurde aufgenommen.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Ihre Seite ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_one_side_lost">Eine der beiden Seiten dieses Anrufs ist den ganzen Anruf über still. Es wurde nur eine Stimme aufgenommen.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Die Seite der anderen Person ist den ganzen Anruf über still. Nur Ihre Seite wurde aufgenommen.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Ein Teil dieses Anrufs ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war.</string>
-    <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Gerade wird ein Anruf aufgezeichnet. Das Einschalten startet den Debugging-Dienst von Android neu und würde den Anruf beenden. Versuchen Sie es nach dem Anruf erneut.</string>
     <string name="offline_left_open_recording">Gerade wird ein Anruf aufgezeichnet. Die Verbindung ohne WLAN bleibt deshalb offen, bis der Anruf beendet ist. Danach schließt CallVault sie selbstständig. Alles andere ist ausgeschaltet.</string>
-    <!-- batch B22: English fallback, pending translation -->
-    <!-- batch B26: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Dieser Anruf wird aufgenommen</string>
-    <!-- batch B30 (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_cut_off_saved_text_public">Öffnen Sie CallVault, um zu sehen, was gespeichert wurde.</string>
-    <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_card_title">Bereit, aber gefährdet</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_pill">Gefährdet</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_battery">Akku-Beschränkungen sind aktiv</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_restricted">Android hat CallVault auf „Eingeschränkt“ gesetzt</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_hibernation">Android kann CallVault pausieren, wenn es ungenutzt ist</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_notifications">Benachrichtigungen sind aus</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_battery">Akku-Beschränkungen sind aktiv, daher kann Android CallVault im Hintergrund beenden.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_restricted">Android hat CallVault auf „Eingeschränkt“ gesetzt, daher kann es nicht im Hintergrund laufen.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_hibernation">Android kann CallVault pausieren, wenn Sie die App eine Weile nicht öffnen.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_notifications">Benachrichtigungen sind aus, daher kann CallVault Sie nicht über Probleme informieren.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_battery">Uneingeschränkte Akkunutzung erlauben</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_restricted">App-Einstellungen öffnen</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_hibernation">CallVault nicht mehr pausieren</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_notifications">Benachrichtigungen einschalten</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_one">1 weitere: %1$s</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_many">%1$d weitere: %2$s und andere</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_show">Anzeigen</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_hide">Ausblenden</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_title">Anrufe werden möglicherweise nicht aufgenommen</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_action">Beheben</string>
-    <!-- op9 fixes (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_readiness_wd_off_by_user_usb_on_text">Sie haben das WLAN-Debugging ausgeschaltet, und sonst kann CallVault den Recorder nicht neu starten. Schalten Sie das WLAN-Debugging wieder ein oder aktivieren Sie in den CallVault-Einstellungen „Ohne WLAN weiter aufnehmen“.</string>
-    <!-- emu fixes -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="storage_low_none_text">Es ist kein Speicherplatz mehr frei. Die Aufnahme von Anrufen kann stoppen. Geben Sie Speicher frei.</string>
-    <!-- update tap -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_title">Update bereit: v%1$s, tippen zum Öffnen und Installieren</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_text">Ihr Anruf ist beendet. Tippen Sie, um CallVault zu öffnen und zu installieren.</string>
-    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
-    <string name="transcription_sim_all">Alle SIMs</string>
-    <string name="transcription_sim_info">Nach jedem Anruf alle SIMs oder eine SIM transkribieren. Alles andere lässt sich aus der Liste transkribieren. Es wird nichts gelöscht.</string>
-    <string name="transcription_sim_label">Automatisch transkribieren</string>
-    <string name="sim_choice_unavailable">Gespeicherte SIM (nicht in diesem Telefon)</string>
-    <!-- stuck-mic heal (GitHub #92) -->
     <string name="risk_short_mic_held">Das Mikrofon wird von einem anderen Prozess belegt</string>
     <string name="risk_line_mic_held">Die Mikrofonanzeige ist an, weil ein anderer Prozess auf diesem Telefon das Mikrofon belegt, nicht CallVault. Wenn dieser Prozess beendet wird, verschwindet sie.</string>
     <string name="risk_short_mic_restart">Die Mikrofonanzeige konnte nicht beseitigt werden</string>
@@ -1062,7 +1018,6 @@
     <string name="notif_mic_held_text">Die Mikrofonanzeige ist an, aber nicht wegen CallVault: Ein anderer Prozess auf diesem Telefon belegt das Mikrofon. Wenn er beendet wird, verschwindet die Anzeige.</string>
     <string name="notif_wd_off_ask_title">Das drahtlose Debugging wurde ausgeschaltet</string>
     <string name="notif_wd_off_ask_text">Waren Sie das? Solange es aus ist, werden Anrufe möglicherweise nicht aufgezeichnet.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
     <string name="notif_wd_off_ask_unknown_text">CallVault kann nicht erkennen, wer es ausgeschaltet hat, und hat deshalb nichts geändert. Falls Sie es nicht waren, schalten Sie es hier wieder ein, sonst werden Anrufe nach dem nächsten Neustart möglicherweise nicht aufgezeichnet.</string>
     <string name="notif_wd_off_ask_yes">Ja, ausgeschaltet lassen</string>
     <string name="notif_wd_off_ask_no">Nein, wieder einschalten</string>
@@ -1088,22 +1043,8 @@
     <string name="unstar_title">Stern dieser Aufnahme entfernen?</string>
     <string name="unstar_body_unknown">CallVault konnte nicht prüfen, ob die automatische Bereinigung diese Aufnahme löschen würde. Falls ja, wird sie bei der nächsten täglichen Bereinigung (etwa %1$s) gelöscht. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
     <string name="unstar_body_ask">Die automatische Bereinigung ist aktiv. Dieser Anruf erreicht Ihre Bereinigungseinstellungen (%1$s) innerhalb der nächsten Woche (nächste Bereinigung etwa %2$s); nach dem Entfernen des Sterns kann er %3$s gelöscht werden. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">heute um %1$s</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_tomorrow">morgen um %1$s</string>
-    <plurals name="unstar_age">
-        <item quantity="one">Dieser Anruf ist %1$d Tag alt.</item>
-        <item quantity="other">Dieser Anruf ist %1$d Tage alt.</item>
-    </plurals>
-    <plurals name="unstar_past_device">
-        <item quantity="one">Aufbewahrung auf dem Telefon: %1$d Tag</item>
-        <item quantity="other">Aufbewahrung auf dem Telefon: %1$d Tage</item>
-    </plurals>
-    <plurals name="unstar_past_drive">
-        <item quantity="one">Aufbewahrung in Drive: %1$d Tag</item>
-        <item quantity="other">Aufbewahrung in Drive: %1$d Tage</item>
-    </plurals>
     <string name="unstar_past_cap">Größenlimit fast erreicht oder überschritten</string>
     <string name="unstar_age_today">Dieser Anruf ist von heute.</string>
     <string name="unstar_only_copy">Das ist möglicherweise die einzige Kopie.</string>
@@ -1114,17 +1055,11 @@
     <string name="unstar_from_both">von diesem Telefon und aus Google Drive</string>
     <string name="unstar_keep">Stern behalten</string>
     <string name="unstar_confirm">Stern entfernen</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call">Nicht aufgenommen: Für %1$s ist die Aufnahme ausgeschaltet</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_turn_on">Einschalten</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_keep_off">Aus lassen</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Auf diesem Telefon kann CallVault nicht erkennen, zu welcher App ein Anruf gehört. App-Anrufe werden daher auch für Apps aufgenommen, die du ausgeschaltet hast.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Dieser Anruf hat begonnen, bevor die Aufnahme bereit war, daher kann er nicht aufgenommen werden. Der nächste Anruf wird aufgenommen.</string>
-    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
     <string name="recording_repaired">Ein Anruf, der beim Schließen von CallVault abgebrochen wurde, wurde gespeichert (repariert).</string>
     <string name="recording_error_repair_failed">Ein beim Schließen von CallVault abgebrochener Anruf konnte nicht repariert werden. Die Rohdatei bleibt erhalten; siehe Start.</string>
     <string name="recording_repaired_unverified">Ein abgebrochener Anruf wurde nur aus dem Audio repariert; bitte prüfen. Die Rohdatei bleibt erhalten.</string>
@@ -1147,25 +1082,12 @@
     <string name="playback_waits_for_call">Die Wiedergabe wartet, bis der Anruf beendet ist</string>
     <string name="settings_call_watch">Anrufe aufnehmen, während CallVault geschlossen ist (Beta)</string>
     <string name="settings_call_watch_description">Wenn das Telefon CallVault schließt, nimmt der Recorder Telefonanrufe weiter auf. Sie werden anhand Ihrer Regeln geprüft und gespeichert, sobald CallVault wieder geöffnet wird.</string>
-    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
     <string name="trash_title">Papierkorb</string>
     <string name="trash_menu_item">Papierkorb</string>
     <string name="trash_empty_action">Papierkorb leeren</string>
     <string name="trash_empty_state">Der Papierkorb ist leer.</string>
-    <plurals name="trash_header_keep">
-        <item quantity="one">Anrufe hier werden %1$d Tag nach dem Löschen endgültig gelöscht.</item>
-        <item quantity="other">Anrufe hier werden %1$d Tage nach dem Löschen endgültig gelöscht.</item>
-    </plurals>
     <string name="trash_header_off">Der Papierkorb ist aus, daher sind neue Löschungen endgültig. Was hier liegt, behält die ihm zugewiesene Zeit.</string>
-    <plurals name="trash_totals">
-        <item quantity="one">%1$d Element · %2$s auf diesem Telefon</item>
-        <item quantity="other">%1$d Elemente · %2$s auf diesem Telefon</item>
-    </plurals>
     <string name="trash_header_drive_note">Drive-Kopien bleiben in Ihrem Drive-Ordner, bis sie endgültig gelöscht werden.</string>
-    <plurals name="trash_group_days_left">
-        <item quantity="one">Endgültige Löschung in %1$d Tag</item>
-        <item quantity="other">Endgültige Löschung in %1$d Tagen</item>
-    </plurals>
     <string name="trash_group_due">Endgültige Löschung bei der nächsten Bereinigung</string>
     <string name="trash_row_restore">Wiederherstellen</string>
     <string name="trash_row_delete_forever">Endgültig löschen</string>
@@ -1177,6 +1099,74 @@
     <string name="trash_row_busy">Wird gerade bearbeitet</string>
     <string name="trash_row_selected">Ausgewählt</string>
     <string name="trash_empty_confirm_title">Papierkorb leeren?</string>
+    <string name="trash_load_failed">Der Papierkorb konnte nicht gelesen werden. Versuchen Sie es später erneut.</string>
+    <string name="trash_restore_drive_gone">Wiederhergestellt. Die Drive-Kopie wurde außerhalb von CallVault entfernt.</string>
+    <string name="trash_restore_name_taken">Eine Aufnahme mit diesem Namen ist bereits in Ihrer Bibliothek. Es wurde nichts verschoben.</string>
+    <string name="trash_restore_newer_text">Dieser Anruf hat ein neueres Transkript oder eine neuere Zusammenfassung. Es wurde nichts geändert; Sie können das Element im Papierkorb endgültig löschen.</string>
+    <string name="trash_restore_folder_unreachable">Der alte Aufnahmeordner ist nicht erreichbar. Es wurde nichts geändert.</string>
+    <string name="trash_restore_unknown">Der Speicher hat nicht geantwortet. Es wurde nichts geändert; versuchen Sie es später erneut.</string>
+    <string name="trash_not_in_trash">Es ist nicht mehr im Papierkorb.</string>
+    <string name="trash_deleted_file_stays_old_folder">Aus CallVault gelöscht. Die Datei bleibt im alten Ordner, den CallVault nicht mehr erreichen kann.</string>
+    <string name="trash_kept_drive_changed">Die Drive-Kopie wurde außerhalb von CallVault geändert, daher wurde sie behalten und in Ihre Bibliothek zurückgelegt.</string>
+    <string name="trash_kept_unknown">Drive hat nicht geantwortet, daher wurde es behalten. Es wird später erneut versucht.</string>
+    <string name="trash_kept_folder_unreachable">Der alte Ordner ist nicht erreichbar, daher wurde es behalten.</string>
+    <string name="trash_kept_busy">Etwas anderes bearbeitet es gerade. Versuchen Sie es gleich noch einmal.</string>
+    <string name="trash_kept_failed">Löschen nicht möglich. Es wurde nichts geändert; versuchen Sie es erneut.</string>
+    <string name="trash_action_failed">Das hat nicht geklappt. Es wurde nichts geändert.</string>
+    <string name="trash_choice_move">In den Papierkorb verschieben</string>
+    <string name="trash_choice_permanent">Endgültig löschen</string>
+    <string name="trash_choice_permanent_desc">Sofort weg. Es kann nicht wiederhergestellt werden.</string>
+    <string name="trash_choice_remember">Meine Auswahl merken</string>
+    <string name="trash_choice_footnote">Das können Sie in den Einstellungen unter „Aufräumen“ ändern.</string>
+    <string name="trash_confirm_title">In den Papierkorb verschieben?</string>
+    <string name="trash_kept_finishing">Die Dateien sind gelöscht. Der Rest wird im Hintergrund entfernt.</string>
+    <string name="trash_restore_files_gone">Die Aufnahmedateien sind nicht mehr vorhanden, daher gibt es nichts wiederherzustellen. Es bleibt im Papierkorb.</string>
+    <string name="trash_action_partial">Das wurde mittendrin abgebrochen. Einige Einträge sind eventuell schon erledigt; die Liste zeigt, was übrig ist.</string>
+    <string name="trash_snack_moved_one">In den Papierkorb verschoben</string>
+    <string name="trash_snack_undo">Rückgängig</string>
+    <string name="trash_settings_row_label">Papierkorb</string>
+    <string name="trash_settings_row_empty">Leer</string>
+    <string name="trash_keep_label">Gelöschte Anrufe im Papierkorb behalten für</string>
+    <string name="trash_keep_off">Aus (Löschen ist endgültig)</string>
+    <string name="trash_keep_desc">Danach werden sie endgültig gelöscht. Bei „Aus“ ist jedes Löschen endgültig, wie bisher. Die Bereinigung nach Alter und das Speicherlimit nutzen den Papierkorb nie.</string>
+    <string name="trash_delete_default_label">Beim Löschen</string>
+    <string name="trash_delete_default_ask">Jedes Mal fragen</string>
+    <string name="trash_delete_default_trash">Immer in den Papierkorb verschieben</string>
+    <string name="trash_delete_default_permanent">Immer endgültig löschen</string>
+    <string name="trash_delete_default_off_note">Der Papierkorb ist aus, daher ist jedes Löschen endgültig.</string>
+    <string name="trash_keep_shorten_title">Papierkorb-Zeit verkürzen?</string>
+    <string name="trash_freed_space_notification">%1$s durch Leeren des alten Papierkorbs freigegeben</string>
+    <string name="aftercall_moved_to_trash">In den Papierkorb verschoben</string>
+    <string name="aftercall_moved_to_trash_text">Die Aufnahme liegt im Papierkorb. Tippen Sie auf „Rückgängig“, um sie zurückzuholen.</string>
+    <string name="trash_undo_failed">Konnte nicht zurückgeholt werden. Es liegt noch im Papierkorb.</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">Alte Aufnahme bleibt auf dem Handy: Drive hat sie noch nicht gesichert (%1$d)</item>
+        <item quantity="other">Alte Aufnahmen bleiben auf dem Handy: Drive hat sie noch nicht gesichert (%1$d)</item>
+    </plurals>
+    <plurals name="unstar_age">
+        <item quantity="one">Dieser Anruf ist %1$d Tag alt.</item>
+        <item quantity="other">Dieser Anruf ist %1$d Tage alt.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">Aufbewahrung auf dem Telefon: %1$d Tag</item>
+        <item quantity="other">Aufbewahrung auf dem Telefon: %1$d Tage</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">Aufbewahrung in Drive: %1$d Tag</item>
+        <item quantity="other">Aufbewahrung in Drive: %1$d Tage</item>
+    </plurals>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Anrufe hier werden %1$d Tag nach dem Löschen endgültig gelöscht.</item>
+        <item quantity="other">Anrufe hier werden %1$d Tage nach dem Löschen endgültig gelöscht.</item>
+    </plurals>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d Element · %2$s auf diesem Telefon</item>
+        <item quantity="other">%1$d Elemente · %2$s auf diesem Telefon</item>
+    </plurals>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Endgültige Löschung in %1$d Tag</item>
+        <item quantity="other">Endgültige Löschung in %1$d Tagen</item>
+    </plurals>
     <plurals name="trash_empty_confirm_message">
         <item quantity="one">%1$d Element (%2$s auf diesem Telefon) wird endgültig gelöscht, samt Transkript, Zusammenfassung und Notizen. Das kann nicht rückgängig gemacht werden.</item>
         <item quantity="other">%1$d Elemente (%2$s auf diesem Telefon) werden endgültig gelöscht, samt Transkripten, Zusammenfassungen und Notizen. Das kann nicht rückgängig gemacht werden.</item>
@@ -1197,7 +1187,6 @@
         <item quantity="one">%1$d Element (%2$s auf diesem Telefon) wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</item>
         <item quantity="other">%1$d Elemente (%2$s auf diesem Telefon) werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</item>
     </plurals>
-    <string name="trash_load_failed">Der Papierkorb konnte nicht gelesen werden. Versuchen Sie es später erneut.</string>
     <plurals name="trash_snack_moved_texts">
         <item quantity="one">%1$d Element in den Papierkorb verschoben</item>
         <item quantity="other">%1$d Elemente in den Papierkorb verschoben</item>
@@ -1206,33 +1195,14 @@
         <item quantity="one">%1$d wiederhergestellt</item>
         <item quantity="other">%1$d wiederhergestellt</item>
     </plurals>
-    <string name="trash_restore_drive_gone">Wiederhergestellt. Die Drive-Kopie wurde außerhalb von CallVault entfernt.</string>
-    <string name="trash_restore_name_taken">Eine Aufnahme mit diesem Namen ist bereits in Ihrer Bibliothek. Es wurde nichts verschoben.</string>
-    <string name="trash_restore_newer_text">Dieser Anruf hat ein neueres Transkript oder eine neuere Zusammenfassung. Es wurde nichts geändert; Sie können das Element im Papierkorb endgültig löschen.</string>
-    <string name="trash_restore_folder_unreachable">Der alte Aufnahmeordner ist nicht erreichbar. Es wurde nichts geändert.</string>
-    <string name="trash_restore_unknown">Der Speicher hat nicht geantwortet. Es wurde nichts geändert; versuchen Sie es später erneut.</string>
-    <string name="trash_not_in_trash">Es ist nicht mehr im Papierkorb.</string>
     <plurals name="trash_deleted_forever">
         <item quantity="one">%1$d endgültig gelöscht</item>
         <item quantity="other">%1$d endgültig gelöscht</item>
     </plurals>
-    <string name="trash_deleted_file_stays_old_folder">Aus CallVault gelöscht. Die Datei bleibt im alten Ordner, den CallVault nicht mehr erreichen kann.</string>
-    <string name="trash_kept_drive_changed">Die Drive-Kopie wurde außerhalb von CallVault geändert, daher wurde sie behalten und in Ihre Bibliothek zurückgelegt.</string>
-    <string name="trash_kept_unknown">Drive hat nicht geantwortet, daher wurde es behalten. Es wird später erneut versucht.</string>
-    <string name="trash_kept_folder_unreachable">Der alte Ordner ist nicht erreichbar, daher wurde es behalten.</string>
-    <string name="trash_kept_busy">Etwas anderes bearbeitet es gerade. Versuchen Sie es gleich noch einmal.</string>
-    <string name="trash_kept_failed">Löschen nicht möglich. Es wurde nichts geändert; versuchen Sie es erneut.</string>
-    <string name="trash_action_failed">Das hat nicht geklappt. Es wurde nichts geändert.</string>
-    <string name="trash_choice_move">In den Papierkorb verschieben</string>
     <plurals name="trash_choice_move_desc">
         <item quantity="one">Wird %1$d Tag aufbewahrt. Bis dahin können Sie es wiederherstellen.</item>
         <item quantity="other">Wird %1$d Tage aufbewahrt. Bis dahin können Sie es wiederherstellen.</item>
     </plurals>
-    <string name="trash_choice_permanent">Endgültig löschen</string>
-    <string name="trash_choice_permanent_desc">Sofort weg. Es kann nicht wiederhergestellt werden.</string>
-    <string name="trash_choice_remember">Meine Auswahl merken</string>
-    <string name="trash_choice_footnote">Das können Sie in den Einstellungen unter „Aufräumen“ ändern.</string>
-    <string name="trash_confirm_title">In den Papierkorb verschieben?</string>
     <plurals name="trash_confirm_message">
         <item quantity="one">Der Papierkorb behält es %1$d Tag lang. Bis dahin können Sie es wiederherstellen.</item>
         <item quantity="other">Der Papierkorb behält es %1$d Tage lang. Bis dahin können Sie es wiederherstellen.</item>
@@ -1245,30 +1215,14 @@
         <item quantity="one">Der Papierkorb behält sie %1$d Tag lang. Bis dahin können Sie sie wiederherstellen.</item>
         <item quantity="other">Der Papierkorb behält sie %1$d Tage lang. Bis dahin können Sie sie wiederherstellen.</item>
     </plurals>
-    <string name="trash_kept_finishing">Die Dateien sind gelöscht. Der Rest wird im Hintergrund entfernt.</string>
-    <string name="trash_restore_files_gone">Die Aufnahmedateien sind nicht mehr vorhanden, daher gibt es nichts wiederherzustellen. Es bleibt im Papierkorb.</string>
-    <string name="trash_action_partial">Das wurde mittendrin abgebrochen. Einige Einträge sind eventuell schon erledigt; die Liste zeigt, was übrig ist.</string>
-    <string name="trash_snack_moved_one">In den Papierkorb verschoben</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d Anruf in den Papierkorb verschoben</item>
         <item quantity="other">%1$d Anrufe in den Papierkorb verschoben</item>
     </plurals>
-    <string name="trash_snack_undo">Rückgängig</string>
-    <string name="trash_settings_row_label">Papierkorb</string>
-    <string name="trash_settings_row_empty">Leer</string>
-    <string name="trash_keep_label">Gelöschte Anrufe im Papierkorb behalten für</string>
-    <string name="trash_keep_off">Aus (Löschen ist endgültig)</string>
     <plurals name="trash_keep_days">
         <item quantity="one">%1$d Tag</item>
         <item quantity="other">%1$d Tage</item>
     </plurals>
-    <string name="trash_keep_desc">Danach werden sie endgültig gelöscht. Bei „Aus“ ist jedes Löschen endgültig, wie bisher. Die Bereinigung nach Alter und das Speicherlimit nutzen den Papierkorb nie.</string>
-    <string name="trash_delete_default_label">Beim Löschen</string>
-    <string name="trash_delete_default_ask">Jedes Mal fragen</string>
-    <string name="trash_delete_default_trash">Immer in den Papierkorb verschieben</string>
-    <string name="trash_delete_default_permanent">Immer endgültig löschen</string>
-    <string name="trash_delete_default_off_note">Der Papierkorb ist aus, daher ist jedes Löschen endgültig.</string>
-    <string name="trash_keep_shorten_title">Papierkorb-Zeit verkürzen?</string>
     <plurals name="trash_keep_shorten_message">
         <item quantity="one">%1$d Element im Papierkorb ist älter und wird jetzt endgültig gelöscht, samt Transkript und Notizen.</item>
         <item quantity="other">%1$d Elemente im Papierkorb sind älter und werden jetzt endgültig gelöscht, samt Transkripten und Notizen.</item>
@@ -1277,8 +1231,4 @@
         <item quantity="one">%1$d löschen und ändern</item>
         <item quantity="other">%1$d löschen und ändern</item>
     </plurals>
-    <string name="trash_freed_space_notification">%1$s durch Leeren des alten Papierkorbs freigegeben</string>
-    <string name="aftercall_moved_to_trash">In den Papierkorb verschoben</string>
-    <string name="aftercall_moved_to_trash_text">Die Aufnahme liegt im Papierkorb. Tippen Sie auf „Rückgängig“, um sie zurückzuholen.</string>
-    <string name="trash_undo_failed">Konnte nicht zurückgeholt werden. Es liegt noch im Papierkorb.</string>
 </resources>

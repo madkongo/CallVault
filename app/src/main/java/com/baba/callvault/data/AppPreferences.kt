@@ -178,13 +178,12 @@ class AppPreferences(context: Context) {
         const val VIBRATION_ENABLED = true
         
         // --- Automation ---
-        // True keeps CallVault's behaviour for carrier calls exactly as it has always been: record
-        // when the rules below say so, otherwise offer a Record button. False is the opt-in
-        // "app calls only" mode — no recording AND no standby notification for phone calls.
+        // Carrier recording on keeps the old behaviour (record or offer Record). Off is app-calls only.
         const val CARRIER_RECORDING_ENABLED = true
         const val AUTO_RECORD_INCOMING = false
         const val AUTO_RECORD_OUTGOING = false
         const val RECORD_FROM_ANSWER = false
+        const val RECORD_AUTO_SIM = "all" // every SIM; one slot by default would skip half of someone's calls
 
         // --- Keep or delete after the call ---
         // KEEP is how CallVault has always behaved; asking is opted into. The other two only matter once
@@ -506,6 +505,7 @@ class AppPreferences(context: Context) {
         AUTO_RECORD_INCOMING("auto_record_incoming"),
         AUTO_RECORD_OUTGOING("auto_record_outgoing"),
         RECORD_FROM_ANSWER("record_from_answer"),
+        RECORD_AUTO_SIM("record_auto_sim"), // all / sub: / icc: / legacy slot; "none" reads as all; not exported
         CALL_WATCH_ENABLED("call_watch_enabled"), // design 2026-12-10 §5.17: the call watch's switch; device-only (not exported), ON by default (owner 2026-12-10)
         AFTER_CALL_MODE("after_call_mode"),
         AFTER_CALL_ASK_STYLE("after_call_ask_style"),
@@ -1767,15 +1767,13 @@ class AppPreferences(context: Context) {
     fun setCarrierRecordingEnabled(enabled: Boolean) = setBoolean(Key.CARRIER_RECORDING_ENABLED, enabled)
 
     fun isAutoRecordIncomingEnabled() = getBoolean(Key.AUTO_RECORD_INCOMING, DefaultsValue.AUTO_RECORD_INCOMING)
-    
-    /** Sets whether auto-recording for incoming calls is enabled. */
     fun setAutoRecordIncomingEnabled(enabled: Boolean) = setBoolean(Key.AUTO_RECORD_INCOMING, enabled)
 
-    /** Checks if auto-recording for outgoing calls is enabled. */
     fun isAutoRecordOutgoingEnabled() = getBoolean(Key.AUTO_RECORD_OUTGOING, DefaultsValue.AUTO_RECORD_OUTGOING)
-    
-    /** Sets whether auto-recording for outgoing calls is enabled. */
     fun setAutoRecordOutgoingEnabled(enabled: Boolean) = setBoolean(Key.AUTO_RECORD_OUTGOING, enabled)
+
+    fun getRecordAutoSim(): SimChoice = readSimChoice(Key.RECORD_AUTO_SIM, DefaultsValue.RECORD_AUTO_SIM)
+    fun setRecordAutoSim(choice: SimChoice) = setString(Key.RECORD_AUTO_SIM, choice.key)
 
     /**
      * Whether an outgoing phone call is recorded from the moment it is answered rather than from the

@@ -388,6 +388,8 @@
     <string name="settings_audio_source">Nguồn âm thanh</string>
     <string name="settings_auto_record_incoming">Tự động ghi âm cuộc gọi điện thoại đến</string>
     <string name="settings_auto_record_outgoing">Tự động ghi âm cuộc gọi điện thoại đi</string>
+    <string name="record_sim_info">Ghi mọi cuộc gọi, hoặc chỉ một SIM. Các cuộc khác hiện nút Ghi. Nếu không nhận ra SIM lúc bắt đầu, cuộc gọi vẫn được ghi.</string>
+    <string name="record_sim_label">Ghi âm tự động</string>
     <string name="settings_backup_desc">Lưu cài đặt của bạn vào một tệp hoặc khôi phục từ một tệp.</string>
     <string name="settings_backup_title">Sao lưu cài đặt</string>
     <string name="settings_bugreport_active_warning">Ghi nhật ký gỡ lỗi đang BẬT. Hãy nhớ tắt khi xong để tiết kiệm dung lượng.</string>
@@ -815,6 +817,9 @@
     <string name="transcription_minute_label">Phút</string>
     <string name="transcription_mode_after_each_call">Sau mỗi cuộc gọi</string>
     <string name="transcription_mode_automatic">Theo lịch</string>
+    <string name="transcription_sim_all">Mọi SIM</string>
+    <string name="transcription_sim_info">Sau mỗi cuộc gọi, chép lời mọi SIM hoặc một SIM. Phần còn lại chép từ danh sách. Không xóa bản ghi.</string>
+    <string name="transcription_sim_label">Chép lời tự động</string>
     <string name="transcription_mode_label">Chuyển lời nói thành văn bản</string>
     <string name="transcription_mode_manual">Thủ công</string>
     <string name="transcription_model_best">Chất lượng tốt nhất</string>
@@ -957,101 +962,52 @@
     <string name="wifi_call_one_sided">Chỉ phía bạn trong cuộc gọi Wi-Fi này được ghi lại. Nếu vẫn xảy ra, hãy đặt Gọi qua Wi-Fi ưu tiên mạng di động trong cài đặt ứng dụng Điện thoại.</string>
     <string name="wifi_call_switch_aborted">Việc ghi cuộc gọi Wi-Fi này đã dừng sớm: không thể chuyển cách ghi một cách an toàn. Phần đã ghi được vẫn được giữ lại.</string>
     <string name="wifi_call_far_unknown">Cuộc gọi Wi-Fi này đã được ghi, nhưng CallVault không thể kiểm tra xem có tiếng phía bên kia hay không. Hãy nghe lại bản ghi.</string>
+    <string name="recording_notification_not_recording">Không ghi âm</string>
+    <string name="recording_notification_title_sim">Đang ghi cuộc gọi — %1$s</string>
+    <string name="sim_choice_unavailable">SIM đã lưu (không có trong máy này)</string>
     <string name="general_show_more">Xem thêm</string>
     <string name="general_show_less">Thu gọn</string>
     <string name="summary_card_state_expanded">Đã mở rộng</string>
     <string name="summary_card_state_collapsed">Đã thu gọn</string>
-    <plurals name="notif_retention_waiting_for_drive_title">
-        <item quantity="one">Đã giữ bản ghi cũ trên điện thoại: Drive chưa sao lưu chúng (%1$d)</item>
-        <item quantity="other">Đã giữ bản ghi cũ trên điện thoại: Drive chưa sao lưu chúng (%1$d)</item>
-    </plurals>
     <string name="notif_retention_waiting_for_drive_text">Cài đặt dọn dẹp sẽ xóa chúng khỏi điện thoại này, nhưng Google Drive chưa có bản sao được xác nhận nên chúng vẫn ở đây. Mở CallVault để kiểm tra cài đặt Drive.</string>
-    <!-- batch B10 -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="retention_link_confirm_message">Liên kết các khoảng thời gian sẽ đặt Google Drive cùng khoảng thời gian với thiết bị này. Các bản ghi trên Drive cũ hơn mức đó sẽ bị xóa vĩnh viễn khỏi Drive, và bản sao trên Drive có thể là bản duy nhất. Không thể hoàn tác.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="carrier_call_silent">Không ghi được âm thanh nào trong cuộc gọi này. Tệp vẫn được giữ lại phòng khi bạn muốn kiểm tra. Nếu điều này cứ lặp lại ở các cuộc gọi đã kết nối, hãy cho chúng tôi biết kiểu điện thoại của bạn.</string>
     <string name="carrier_call_silent_other_app">Không ghi được âm thanh trong cuộc gọi này. Có thể một ứng dụng khác đã dùng micrô trong cuộc gọi này, chẳng hạn lọc cuộc gọi, trợ lý cuộc gọi hoặc trợ lý giọng nói. Hãy tắt chúng cho cuộc gọi rồi thử lại. Tệp được giữ lại phòng khi bạn muốn kiểm tra.</string>
     <string name="carrier_call_silent_bluetooth">Không ghi được âm thanh trong cuộc gọi này. Âm thanh có thể đã đi tới một thiết bị Bluetooth, thứ mà điện thoại thường không ghi được. Hãy thử dùng loa trong hoặc loa ngoài. Tệp được giữ lại phòng khi bạn muốn kiểm tra.</string>
     <string name="carrier_call_part_silent">Cuộc gọi này bị im lặng và không có lại âm thanh: phần cuối không có tiếng. Tệp được giữ lại phòng khi bạn muốn kiểm tra.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_side_lost">Phía bạn trong cuộc gọi này im lặng suốt cuộc gọi. Chỉ ghi được người kia.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Phía bạn im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_one_side_lost">Một trong hai phía của cuộc gọi này im lặng suốt cuộc gọi. Chỉ ghi được một giọng nói.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Phía người kia im lặng suốt cuộc gọi. Chỉ ghi được phía bạn.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Một phần của cuộc gọi này bị im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh.</string>
-    <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Một cuộc gọi đang được ghi âm. Bật tùy chọn này sẽ khởi động lại dịch vụ gỡ lỗi của Android và làm cuộc gọi bị ngắt. Hãy thử lại sau cuộc gọi.</string>
     <string name="offline_left_open_recording">Một cuộc gọi đang được ghi âm, nên kết nối ngoài Wi-Fi vẫn mở cho đến khi cuộc gọi kết thúc. Sau đó CallVault sẽ tự đóng kết nối này. Mọi thứ khác đã được tắt.</string>
-    <!-- batch B22: English fallback, pending translation -->
-    <!-- batch B26: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Cuộc gọi này đang được ghi âm</string>
-    <!-- batch B30 (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_cut_off_saved_text_public">Mở CallVault để xem những gì đã được lưu.</string>
-    <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_card_title">Sẵn sàng, nhưng có rủi ro</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_pill">Có rủi ro</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_battery">Giới hạn pin đang bật</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_restricted">Android đã đặt CallVault ở chế độ “Hạn chế”</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_hibernation">Android có thể tạm dừng CallVault khi không dùng</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_notifications">Thông báo đang tắt</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_battery">Giới hạn pin đang bật, nên Android có thể dừng CallVault trong nền.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_restricted">Android đã đặt CallVault ở chế độ “Hạn chế”, nên nó không thể chạy trong nền.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_hibernation">Android có thể tạm dừng CallVault nếu bạn không mở nó một thời gian.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_notifications">Thông báo đang tắt, nên CallVault không thể báo cho bạn về sự cố.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_battery">Cho phép dùng pin không hạn chế</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_restricted">Mở cài đặt ứng dụng</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_hibernation">Ngừng tạm dừng CallVault</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_notifications">Bật thông báo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_one">1 mục nữa: %1$s</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_many">%1$d mục nữa: %2$s và các mục khác</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_show">Hiện</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_hide">Ẩn</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_title">Cuộc gọi có thể không được ghi âm</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_action">Sửa</string>
-    <!-- op9 fixes (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_readiness_wd_off_by_user_usb_on_text">Bạn đã tắt Gỡ lỗi không dây, và không còn cách nào khác để CallVault khởi động lại trình ghi âm. Hãy bật lại Gỡ lỗi không dây, hoặc bật “Vẫn ghi âm khi không có Wi-Fi” trong cài đặt CallVault.</string>
-    <!-- emu fixes -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="storage_low_none_text">Không còn dung lượng. Các cuộc gọi có thể ngừng được ghi âm. Hãy giải phóng dung lượng.</string>
-    <!-- update tap -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_title">Bản cập nhật đã sẵn sàng: v%1$s, chạm để mở và cài đặt</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_text">Cuộc gọi của bạn đã kết thúc. Chạm để mở CallVault và cài đặt.</string>
-    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
-    <string name="transcription_sim_all">Mọi SIM</string>
-    <string name="transcription_sim_info">Sau mỗi cuộc gọi, chép lời mọi SIM hoặc một SIM. Phần còn lại chép từ danh sách. Không xóa bản ghi.</string>
-    <string name="transcription_sim_label">Chép lời tự động</string>
-    <string name="sim_choice_unavailable">SIM đã lưu (không có trong máy này)</string>
-    <!-- stuck-mic heal (GitHub #92) -->
     <string name="risk_short_mic_held">Micro đang được một tiến trình khác sử dụng</string>
     <string name="risk_line_mic_held">Chỉ báo micro đang bật vì một tiến trình khác trên điện thoại này đang dùng micro, không phải CallVault. Dừng tiến trình đó sẽ tắt chỉ báo.</string>
     <string name="risk_short_mic_restart">Không thể tắt chỉ báo micro</string>
@@ -1061,7 +1017,6 @@
     <string name="notif_mic_held_text">Chỉ báo micro đang bật và nguyên nhân không phải CallVault: một tiến trình khác trên điện thoại này đang dùng micro. Dừng nó sẽ tắt chỉ báo.</string>
     <string name="notif_wd_off_ask_title">Gỡ lỗi không dây đã bị tắt</string>
     <string name="notif_wd_off_ask_text">Có phải bạn đã tắt không? Khi tính năng này tắt, cuộc gọi có thể không được ghi âm.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
     <string name="notif_wd_off_ask_unknown_text">CallVault không thể biết ai đã tắt nó nên không thay đổi gì. Nếu không phải bạn, hãy bật lại tại đây, nếu không cuộc gọi có thể không được ghi sau lần khởi động lại tiếp theo.</string>
     <string name="notif_wd_off_ask_yes">Đúng, giữ nguyên tắt</string>
     <string name="notif_wd_off_ask_no">Không, bật lại</string>
@@ -1087,19 +1042,8 @@
     <string name="unstar_title">Bỏ gắn sao bản ghi này?</string>
     <string name="unstar_body_unknown">CallVault không thể kiểm tra liệu tính năng tự dọn dẹp có xóa bản ghi này không. Nếu có, nó sẽ bị xóa trong lần dọn dẹp hằng ngày tiếp theo (khoảng %1$s). Bản ghi gắn sao không bao giờ bị xóa.</string>
     <string name="unstar_body_ask">Tự dọn dẹp đang bật. Cuộc gọi này sẽ chạm tới cài đặt dọn dẹp của bạn (%1$s) trong tuần tới (lần dọn dẹp gần nhất khoảng %2$s), nên khi bỏ gắn sao, nó có thể bị xóa %3$s. Bản ghi gắn sao không bao giờ bị xóa.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">hôm nay lúc %1$s</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_tomorrow">ngày mai lúc %1$s</string>
-    <plurals name="unstar_age">
-        <item quantity="other">Cuộc gọi này đã %1$d ngày.</item>
-    </plurals>
-    <plurals name="unstar_past_device">
-        <item quantity="other">thời gian lưu trên điện thoại: %1$d ngày</item>
-    </plurals>
-    <plurals name="unstar_past_drive">
-        <item quantity="other">thời gian lưu trên Drive: %1$d ngày</item>
-    </plurals>
     <string name="unstar_past_cap">gần hoặc vượt giới hạn dung lượng</string>
     <string name="unstar_age_today">Cuộc gọi này là của hôm nay.</string>
     <string name="unstar_only_copy">Đây có thể là bản sao duy nhất.</string>
@@ -1110,17 +1054,11 @@
     <string name="unstar_from_both">khỏi điện thoại này và Google Drive</string>
     <string name="unstar_keep">Giữ gắn sao</string>
     <string name="unstar_confirm">Bỏ gắn sao</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call">Không ghi âm: %1$s đang tắt ghi âm</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_turn_on">Bật</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_keep_off">Giữ tắt</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Trên điện thoại này CallVault không thể biết cuộc gọi thuộc ứng dụng nào, nên cuộc gọi ứng dụng vẫn được ghi âm kể cả với ứng dụng bạn đã tắt.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Cuộc gọi này bắt đầu trước khi ghi âm sẵn sàng nên không thể ghi âm. Cuộc gọi tiếp theo sẽ được ghi âm.</string>
-    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
     <string name="recording_repaired">Đã lưu một cuộc gọi bị cắt khi CallVault bị đóng (đã sửa).</string>
     <string name="recording_error_repair_failed">Không thể sửa một cuộc gọi bị cắt khi CallVault bị đóng. Tệp gốc được giữ lại; xem Trang chủ.</string>
     <string name="recording_repaired_unverified">Đã sửa một cuộc gọi bị cắt chỉ từ âm thanh; vui lòng kiểm tra. Tệp gốc được giữ lại.</string>
@@ -1143,22 +1081,12 @@
     <string name="playback_waits_for_call">Phát lại sẽ chờ đến khi cuộc gọi kết thúc</string>
     <string name="settings_call_watch">Ghi âm cuộc gọi khi CallVault đã đóng (beta)</string>
     <string name="settings_call_watch_description">Nếu điện thoại đóng CallVault, trình ghi vẫn ghi âm các cuộc gọi điện thoại. Chúng được kiểm tra theo quy tắc của bạn và được lưu khi CallVault mở lại.</string>
-    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
     <string name="trash_title">Thùng rác</string>
     <string name="trash_menu_item">Thùng rác</string>
     <string name="trash_empty_action">Dọn sạch thùng rác</string>
     <string name="trash_empty_state">Thùng rác trống.</string>
-    <plurals name="trash_header_keep">
-        <item quantity="other">Cuộc gọi ở đây bị xóa vĩnh viễn sau khi xóa %1$d ngày.</item>
-    </plurals>
     <string name="trash_header_off">Thùng rác đang tắt nên các lần xóa mới là vĩnh viễn. Những mục đã ở đây giữ thời hạn đã được cấp.</string>
-    <plurals name="trash_totals">
-        <item quantity="other">%1$d mục · %2$s trên điện thoại này</item>
-    </plurals>
     <string name="trash_header_drive_note">Bản sao trên Drive vẫn nằm trong thư mục Drive của bạn cho đến khi bị xóa vĩnh viễn.</string>
-    <plurals name="trash_group_days_left">
-        <item quantity="other">Xóa vĩnh viễn sau %1$d ngày</item>
-    </plurals>
     <string name="trash_group_due">Xóa vĩnh viễn ở lần dọn dẹp tiếp theo</string>
     <string name="trash_row_restore">Khôi phục</string>
     <string name="trash_row_delete_forever">Xóa vĩnh viễn</string>
@@ -1170,6 +1098,68 @@
     <string name="trash_row_busy">Đang xử lý</string>
     <string name="trash_row_selected">Đã chọn</string>
     <string name="trash_empty_confirm_title">Dọn sạch thùng rác?</string>
+    <string name="trash_load_failed">Không đọc được thùng rác. Hãy thử lại sau.</string>
+    <string name="trash_restore_drive_gone">Đã khôi phục. Bản sao trên Drive đã bị xóa bên ngoài CallVault.</string>
+    <string name="trash_restore_name_taken">Thư viện của bạn đã có bản ghi âm trùng tên. Không có gì được di chuyển.</string>
+    <string name="trash_restore_newer_text">Cuộc gọi này có bản chép lời hoặc bản tóm tắt mới hơn. Không có gì thay đổi; bạn có thể xóa vĩnh viễn mục trong thùng rác.</string>
+    <string name="trash_restore_folder_unreachable">Không truy cập được thư mục ghi âm cũ. Không có gì thay đổi.</string>
+    <string name="trash_restore_unknown">Bộ nhớ không phản hồi. Không có gì thay đổi; hãy thử lại sau.</string>
+    <string name="trash_not_in_trash">Mục này không còn trong thùng rác.</string>
+    <string name="trash_deleted_file_stays_old_folder">Đã xóa khỏi CallVault. Tệp vẫn nằm trong thư mục cũ mà CallVault không còn truy cập được.</string>
+    <string name="trash_kept_drive_changed">Bản sao trên Drive đã bị thay đổi bên ngoài CallVault nên được giữ lại và đưa trở lại thư viện của bạn.</string>
+    <string name="trash_kept_unknown">Drive không phản hồi nên mục được giữ lại. Sẽ thử lại sau.</string>
+    <string name="trash_kept_folder_unreachable">Không truy cập được thư mục cũ nên mục được giữ lại.</string>
+    <string name="trash_kept_busy">Có tác vụ khác đang xử lý mục này. Hãy thử lại sau giây lát.</string>
+    <string name="trash_kept_failed">Không thể xóa. Không có gì thay đổi; hãy thử lại.</string>
+    <string name="trash_action_failed">Không thành công. Không có gì thay đổi.</string>
+    <string name="trash_choice_move">Chuyển vào thùng rác</string>
+    <string name="trash_choice_permanent">Xóa vĩnh viễn</string>
+    <string name="trash_choice_permanent_desc">Mất ngay. Không thể khôi phục.</string>
+    <string name="trash_choice_remember">Ghi nhớ lựa chọn của tôi</string>
+    <string name="trash_choice_footnote">Bạn có thể thay đổi trong Cài đặt, mục \"Dọn dẹp\".</string>
+    <string name="trash_confirm_title">Chuyển vào thùng rác?</string>
+    <string name="trash_kept_finishing">Các tệp của mục này đã bị xóa. Phần còn lại được xóa trong nền.</string>
+    <string name="trash_restore_files_gone">Các tệp ghi âm không còn nữa nên không có gì để khôi phục. Mục này vẫn nằm trong thùng rác.</string>
+    <string name="trash_action_partial">Thao tác đã dừng giữa chừng. Một số mục có thể đã xong; danh sách cho thấy những gì còn lại.</string>
+    <string name="trash_snack_moved_one">Đã chuyển vào thùng rác</string>
+    <string name="trash_snack_undo">Hoàn tác</string>
+    <string name="trash_settings_row_label">Thùng rác</string>
+    <string name="trash_settings_row_empty">Trống</string>
+    <string name="trash_keep_label">Giữ cuộc gọi đã xóa trong thùng rác trong</string>
+    <string name="trash_keep_off">Tắt (xóa là vĩnh viễn)</string>
+    <string name="trash_keep_desc">Sau đó chúng bị xóa vĩnh viễn. Khi chọn \"Tắt\", mọi lần xóa đều vĩnh viễn như trước. Dọn dẹp theo thời gian và giới hạn dung lượng không bao giờ dùng thùng rác.</string>
+    <string name="trash_delete_default_label">Khi tôi xóa</string>
+    <string name="trash_delete_default_ask">Hỏi mỗi lần</string>
+    <string name="trash_delete_default_trash">Luôn chuyển vào thùng rác</string>
+    <string name="trash_delete_default_permanent">Luôn xóa vĩnh viễn</string>
+    <string name="trash_delete_default_off_note">Thùng rác đang tắt nên mọi lần xóa đều vĩnh viễn.</string>
+    <string name="trash_keep_shorten_title">Rút ngắn thời gian giữ trong thùng rác?</string>
+    <string name="trash_freed_space_notification">Đã giải phóng %1$s khi dọn sạch thùng rác cũ</string>
+    <string name="aftercall_moved_to_trash">Đã chuyển vào thùng rác</string>
+    <string name="aftercall_moved_to_trash_text">Bản ghi âm đang ở trong thùng rác. Nhấn Hoàn tác để lấy lại.</string>
+    <string name="trash_undo_failed">Không thể lấy lại. Mục vẫn còn trong thùng rác.</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">Đã giữ bản ghi cũ trên điện thoại: Drive chưa sao lưu chúng (%1$d)</item>
+        <item quantity="other">Đã giữ bản ghi cũ trên điện thoại: Drive chưa sao lưu chúng (%1$d)</item>
+    </plurals>
+    <plurals name="unstar_age">
+        <item quantity="other">Cuộc gọi này đã %1$d ngày.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="other">thời gian lưu trên điện thoại: %1$d ngày</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="other">thời gian lưu trên Drive: %1$d ngày</item>
+    </plurals>
+    <plurals name="trash_header_keep">
+        <item quantity="other">Cuộc gọi ở đây bị xóa vĩnh viễn sau khi xóa %1$d ngày.</item>
+    </plurals>
+    <plurals name="trash_totals">
+        <item quantity="other">%1$d mục · %2$s trên điện thoại này</item>
+    </plurals>
+    <plurals name="trash_group_days_left">
+        <item quantity="other">Xóa vĩnh viễn sau %1$d ngày</item>
+    </plurals>
     <plurals name="trash_empty_confirm_message">
         <item quantity="other">%1$d mục (%2$s trên điện thoại này) sẽ bị xóa vĩnh viễn, cùng bản chép lời, bản tóm tắt và ghi chú. Không thể hoàn tác.</item>
     </plurals>
@@ -1185,38 +1175,18 @@
     <plurals name="trash_empty_confirm_message_plain">
         <item quantity="other">%1$d mục (%2$s trên điện thoại này) sẽ bị xóa vĩnh viễn. Không thể hoàn tác.</item>
     </plurals>
-    <string name="trash_load_failed">Không đọc được thùng rác. Hãy thử lại sau.</string>
     <plurals name="trash_snack_moved_texts">
         <item quantity="other">Đã chuyển %1$d mục vào thùng rác</item>
     </plurals>
     <plurals name="trash_restored">
         <item quantity="other">Đã khôi phục %1$d mục</item>
     </plurals>
-    <string name="trash_restore_drive_gone">Đã khôi phục. Bản sao trên Drive đã bị xóa bên ngoài CallVault.</string>
-    <string name="trash_restore_name_taken">Thư viện của bạn đã có bản ghi âm trùng tên. Không có gì được di chuyển.</string>
-    <string name="trash_restore_newer_text">Cuộc gọi này có bản chép lời hoặc bản tóm tắt mới hơn. Không có gì thay đổi; bạn có thể xóa vĩnh viễn mục trong thùng rác.</string>
-    <string name="trash_restore_folder_unreachable">Không truy cập được thư mục ghi âm cũ. Không có gì thay đổi.</string>
-    <string name="trash_restore_unknown">Bộ nhớ không phản hồi. Không có gì thay đổi; hãy thử lại sau.</string>
-    <string name="trash_not_in_trash">Mục này không còn trong thùng rác.</string>
     <plurals name="trash_deleted_forever">
         <item quantity="other">Đã xóa vĩnh viễn %1$d mục</item>
     </plurals>
-    <string name="trash_deleted_file_stays_old_folder">Đã xóa khỏi CallVault. Tệp vẫn nằm trong thư mục cũ mà CallVault không còn truy cập được.</string>
-    <string name="trash_kept_drive_changed">Bản sao trên Drive đã bị thay đổi bên ngoài CallVault nên được giữ lại và đưa trở lại thư viện của bạn.</string>
-    <string name="trash_kept_unknown">Drive không phản hồi nên mục được giữ lại. Sẽ thử lại sau.</string>
-    <string name="trash_kept_folder_unreachable">Không truy cập được thư mục cũ nên mục được giữ lại.</string>
-    <string name="trash_kept_busy">Có tác vụ khác đang xử lý mục này. Hãy thử lại sau giây lát.</string>
-    <string name="trash_kept_failed">Không thể xóa. Không có gì thay đổi; hãy thử lại.</string>
-    <string name="trash_action_failed">Không thành công. Không có gì thay đổi.</string>
-    <string name="trash_choice_move">Chuyển vào thùng rác</string>
     <plurals name="trash_choice_move_desc">
         <item quantity="other">Được giữ %1$d ngày. Bạn có thể khôi phục cho đến lúc đó.</item>
     </plurals>
-    <string name="trash_choice_permanent">Xóa vĩnh viễn</string>
-    <string name="trash_choice_permanent_desc">Mất ngay. Không thể khôi phục.</string>
-    <string name="trash_choice_remember">Ghi nhớ lựa chọn của tôi</string>
-    <string name="trash_choice_footnote">Bạn có thể thay đổi trong Cài đặt, mục \"Dọn dẹp\".</string>
-    <string name="trash_confirm_title">Chuyển vào thùng rác?</string>
     <plurals name="trash_confirm_message">
         <item quantity="other">Thùng rác giữ mục này %1$d ngày. Bạn có thể khôi phục cho đến lúc đó.</item>
     </plurals>
@@ -1226,36 +1196,16 @@
     <plurals name="trash_confirm_message_many">
         <item quantity="other">Thùng rác giữ các mục này %1$d ngày. Bạn có thể khôi phục cho đến lúc đó.</item>
     </plurals>
-    <string name="trash_kept_finishing">Các tệp của mục này đã bị xóa. Phần còn lại được xóa trong nền.</string>
-    <string name="trash_restore_files_gone">Các tệp ghi âm không còn nữa nên không có gì để khôi phục. Mục này vẫn nằm trong thùng rác.</string>
-    <string name="trash_action_partial">Thao tác đã dừng giữa chừng. Một số mục có thể đã xong; danh sách cho thấy những gì còn lại.</string>
-    <string name="trash_snack_moved_one">Đã chuyển vào thùng rác</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="other">Đã chuyển %1$d cuộc gọi vào thùng rác</item>
     </plurals>
-    <string name="trash_snack_undo">Hoàn tác</string>
-    <string name="trash_settings_row_label">Thùng rác</string>
-    <string name="trash_settings_row_empty">Trống</string>
-    <string name="trash_keep_label">Giữ cuộc gọi đã xóa trong thùng rác trong</string>
-    <string name="trash_keep_off">Tắt (xóa là vĩnh viễn)</string>
     <plurals name="trash_keep_days">
         <item quantity="other">%1$d ngày</item>
     </plurals>
-    <string name="trash_keep_desc">Sau đó chúng bị xóa vĩnh viễn. Khi chọn \"Tắt\", mọi lần xóa đều vĩnh viễn như trước. Dọn dẹp theo thời gian và giới hạn dung lượng không bao giờ dùng thùng rác.</string>
-    <string name="trash_delete_default_label">Khi tôi xóa</string>
-    <string name="trash_delete_default_ask">Hỏi mỗi lần</string>
-    <string name="trash_delete_default_trash">Luôn chuyển vào thùng rác</string>
-    <string name="trash_delete_default_permanent">Luôn xóa vĩnh viễn</string>
-    <string name="trash_delete_default_off_note">Thùng rác đang tắt nên mọi lần xóa đều vĩnh viễn.</string>
-    <string name="trash_keep_shorten_title">Rút ngắn thời gian giữ trong thùng rác?</string>
     <plurals name="trash_keep_shorten_message">
         <item quantity="other">%1$d mục trong thùng rác cũ hơn mức đó và sẽ bị xóa vĩnh viễn ngay bây giờ, cùng bản chép lời và ghi chú.</item>
     </plurals>
     <plurals name="trash_keep_shorten_confirm">
         <item quantity="other">Xóa %1$d mục và thay đổi</item>
     </plurals>
-    <string name="trash_freed_space_notification">Đã giải phóng %1$s khi dọn sạch thùng rác cũ</string>
-    <string name="aftercall_moved_to_trash">Đã chuyển vào thùng rác</string>
-    <string name="aftercall_moved_to_trash_text">Bản ghi âm đang ở trong thùng rác. Nhấn Hoàn tác để lấy lại.</string>
-    <string name="trash_undo_failed">Không thể lấy lại. Mục vẫn còn trong thùng rác.</string>
 </resources>

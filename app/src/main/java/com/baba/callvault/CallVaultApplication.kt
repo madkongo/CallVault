@@ -106,6 +106,9 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         runCatching { com.baba.callvault.system.storage.HideRecordingsDefault.settle(applicationContext) }
             .onFailure { com.baba.callvault.utils.AppLogger.w("CV:HideRecordings", "Could not settle the default: ${it.javaClass.simpleName}") }
         AppLogger.init(applicationContext)
+        // Per-SIM call callbacks. The process is kept alive by the recorder, so these are already
+        // listening when a call starts. Registered before anything else handles a phone-state broadcast.
+        com.baba.callvault.services.call.SimCallCallbacks.ensure(applicationContext)
         // BabApps #536: a playback notice a dead process left behind has no player to answer its buttons. Main process only (after the
         // :restart, :lockedboot and :drive returns above); nothing plays at process start, so any 4755 on screen is stale.
         com.baba.callvault.services.playback.PlaybackSession.init(applicationContext)

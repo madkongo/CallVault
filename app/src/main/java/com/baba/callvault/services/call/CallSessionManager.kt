@@ -30,6 +30,7 @@ import com.baba.callvault.data.recordings.RecordingMetadata
 import com.baba.callvault.services.recording.OrphanRecorderSession
 import com.baba.callvault.services.recording.OrphanSessionPolicy
 import com.baba.callvault.services.recording.RecordingForegroundService
+import com.baba.callvault.services.recording.SimNotice
 import com.baba.callvault.services.recording.RecordingPolicy
 import com.baba.callvault.services.recording.VoipRecordingCoordinator
 import com.baba.callvault.services.recording.VoipTelephonyGate
@@ -226,6 +227,7 @@ class CallSessionManager private constructor(context: Context) {
     private val session: CallSessionState = CallSessionState()
     private val appContext: Context = context.applicationContext
     private val preferences = AppPreferences(appContext)
+    private val sims = CallSimSession(appContext, preferences)
 
     private val temporaryCache = CallSessionTemporaryCache(appContext)
 
@@ -279,8 +281,9 @@ class CallSessionManager private constructor(context: Context) {
      * @param number [Intent.EXTRA_PHONE_NUMBER] of the [Intent.ACTION_NEW_OUTGOING_CALL] broadcast.
      */
     @Synchronized
-    fun handleNewOutgoingCall(number: String?) {
+    fun handleNewOutgoingCall(number: String?, slot: Int? = null) {
         dialled = PhoneNumberManager.sanitizeOemNumber(number)?.let { it to SystemClock.elapsedRealtime() }
+        sims.noteOutgoing(slot) // a redial that does not name a SIM must not keep the previous one
         // G04-E (#124): a dial opens the window in which "only during calls" may switch Wireless debugging on for this call, and arms at once
         // (design §7.2: the ringback covers it), the same early check a ring gets. Only in that mode; no I/O here.
         com.baba.callvault.integrations.adb.DuringCallsWd.onCallSignal()
@@ -291,33 +294,19 @@ class CallSessionManager private constructor(context: Context) {
     private fun freshDialledNumber(): String? =
         dialled?.takeIf { SystemClock.elapsedRealtime() - it.second <= RedirectedCall.MAX_DIAL_LEAD_MS }?.first
 
+    /** A per-SIM broadcast named the call. It must not start or end the session. */
+    @Synchronized
+    fun noteSimHint(slot: Int) = sims.noteHint(slot)
+
     /**
-     * Handles incoming telephony state changes to manage the recording session lifecycle.
-     *
-     * The process follows these steps:
-     * 1. If the received state is IDLE, it means the call has ended. If a session was active, we stop recording and clear the session.
-     * 2. If the received state is non-IDLE (RINGING or OFFHOOK), we determinate and lock the call direction (Incoming/Outgoing).
-     * 3. When we receive an OFFHOOK state (phone is active) we check the phone number:
-     *    - If we receive a state with a null/anonymous phone number, we delay processing by 500ms, this is the "Verification Window".
-     *    - If another broadcast containing the real number arrive within 500ms, it takes priority, stops the "Verification Window" and processes immediately.
-     *    - If the "Verification Window" expires without receiving a real number, we proceed with the recording using the anonymous number (null).
-     *
-     * **Call Waiting / Dual-Call Edge Case:**
-     * If the user is already in a call and receives a second incoming call (whether accepted or ignored), we might receive
-     * a RINGING followed by an OFFHOOK event (even if the user ignore the call! and the OFFHOOK event also contains the ignored phone number).
-     * Because of this, we WILL ignore any follow-up OFFHOOK event to prevent editing the current call session metadata with wrong information until we receive a IDLE state.
-     * This mean the recording (if started) will capture both calls in a single audio file under the metadata
-     * of the initial call. I can't find any reliable way to fix this scenario with the permissions limitations android imposes on us.
-     *
-     * @param stateString The telephony state string (e.g., [TelephonyManager.EXTRA_STATE_RINGING]).
-     * @param phoneNumber The phone number associated with the state change. Could be null, blank, or an OEM anonymous string.
-     */
-    /**
-     * @param numberProven the number came from a broadcast proven to belong to the call the post-boot listener follows
-     *   ([BroadcastEpisodes]); only such a number may be attached after the start intent (#265, H3/H4).
+     * IDLE stops a session that was started. RINGING or OFFHOOK locks the direction. A number that arrives
+     * within 500ms replaces a null one. A later OFFHOOK is ignored until IDLE, so call-waiting stays in the
+     * first call's file. [numberProven] is a number that belongs to the call the post-boot listener follows
+     * ([BroadcastEpisodes], #265). [simHint] names a slot; a per-SIM broadcast uses [noteSimHint] and does not end the call.
      */
     @Synchronized
-    fun handlePhoneState(stateString: String, phoneNumber: String?, numberProven: Boolean = false) {
+    fun handlePhoneState(stateString: String, phoneNumber: String?, simHint: Int? = null, numberProven: Boolean = false) {
+        sims.noteHint(simHint)
         val receivedCallState = when (stateString) {
             TelephonyManager.EXTRA_STATE_RINGING  -> TelephonyManager.CALL_STATE_RINGING
             TelephonyManager.EXTRA_STATE_OFFHOOK  -> TelephonyManager.CALL_STATE_OFFHOOK
@@ -390,6 +379,7 @@ class CallSessionManager private constructor(context: Context) {
                 if (session.wasDeliberatelySkipped) noteSkippedCallSeen()
                 session.clear()
             }
+            sims.onIdle() // an offered Record is a choice, not "a call was not recorded"
             return
         }
 
@@ -524,6 +514,8 @@ class CallSessionManager private constructor(context: Context) {
             // first use) and may ask the contacts provider: never on the main thread (#192, checklist 8).
             val autoRecord = withContext(Dispatchers.Default) { shouldAutoRecord(enrichedMetadata, evidenceNow) }
 
+            sims.resolve()
+
             // Move to the Main thread (sync) to be thread-safe
             withContext(Dispatchers.Main) {
                 session.currentMetadata = enrichedMetadata
@@ -620,21 +612,19 @@ class CallSessionManager private constructor(context: Context) {
             }
 
             RecordingPolicy.CarrierAction.RECORD -> {
-                session.wasAutoRecorded = true
-                if (session.startRefusals == 0) reportGapIfPrerequisiteMissing(sessionMetadata)
-                if (sessionMetadata.direction == RecordingDirection.OUTGOING && preferences.isRecordFromAnswerEnabled()) {
-                    // Standby warms the daemon at the dial, exactly as it does for a call that is
-                    // offered rather than recorded; the start follows when the far end picks up.
-                    AppLogger.i(TAG, "Sending standby INTENT for ${sessionMetadata.direction} call; recording starts when it is answered.")
-                    decided = CarrierDecision.Code.RECORD_AT_ANSWER
+                val plan = sims.plan(sessionMetadata.direction, preferences.isRecordFromAnswerEnabled(), session.startRefusals)
+                if (plan.autoRecorded) session.wasAutoRecorded = true
+                if (plan.reportGap) reportGapIfPrerequisiteMissing(sessionMetadata)
+                if (plan.waitForAnswer) {
                     answerJob?.cancel()
-                    answerJob = managerScope.launch { startWhenAnswered(sessionMetadata) }
-                    ({ sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) })
-                } else {
-                    AppLogger.i(TAG, "Sending start INTENT for ${sessionMetadata.direction} call to RecordingForegroundService.")
-                    decided = CarrierDecision.Code.RECORD
-                    ({ sendServiceCommand(RecordingForegroundService.ACTION_START_RECORDING, sessionMetadata) })
+                    answerJob = managerScope.launch { startWhenAnswered(sessionMetadata, plan.label) }
                 }
+                decided = plan.code
+                ({
+                    sendServiceCommand(plan.action, sessionMetadata) {
+                        if (plan.includeLabel && !plan.label.isNullOrBlank()) it.putExtra(SimNotice.EXTRA, plan.label)
+                    }
+                })
             }
 
             RecordingPolicy.CarrierAction.OFFER -> {
@@ -787,7 +777,7 @@ class CallSessionManager private constructor(context: Context) {
      * ACTIVE. Every outcome but "still ringing" starts the recording — a host that cannot say, or a
      * wait that runs too long, must not cost the call. See [AnswerWait] for the rule.
      */
-    private suspend fun startWhenAnswered(metadata: RecordingMetadata) {
+    private suspend fun startWhenAnswered(metadata: RecordingMetadata, simLabel: String?) {
         val startedAt = System.currentTimeMillis()
         var polls = 0
         while (true) {
@@ -811,7 +801,9 @@ class CallSessionManager private constructor(context: Context) {
                 CallEndLog.decision(appContext, answerLine)
                 // Said in the start itself, so the end of the call never has to ask the live setting whether it connected (BabApps #432).
                 val answered = AnswerWait.startedAtAnswer(state, elapsed, hostConnected = host != null)
-                sendServiceCommand(RecordingForegroundService.ACTION_START_RECORDING, metadata.copy(startedAtAnswer = answered))
+                sendServiceCommand(RecordingForegroundService.ACTION_START_RECORDING, metadata.copy(startedAtAnswer = answered)) {
+                    if (!simLabel.isNullOrBlank()) it.putExtra(SimNotice.EXTRA, simLabel)
+                }
                 return
             }
             delay(AnswerWait.POLL_MS)

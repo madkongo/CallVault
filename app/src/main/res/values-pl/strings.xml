@@ -410,6 +410,8 @@
     <string name="settings_audio_source">Źródło dźwięku</string>
     <string name="settings_auto_record_incoming">Automatycznie nagrywaj przychodzące połączenia telefoniczne</string>
     <string name="settings_auto_record_outgoing">Automatycznie nagrywaj wychodzące połączenia telefoniczne</string>
+    <string name="record_sim_info">Nagrywaj każdą rozmowę albo tylko jedną SIM. Pozostałe pokazują Nagraj. Jeśli SIM nie da się rozpoznać na początku, rozmowa jest nagrywana.</string>
+    <string name="record_sim_label">Nagrywaj automatycznie</string>
     <string name="settings_backup_desc">Zapisz swoje ustawienia do pliku lub przywróć je z pliku.</string>
     <string name="settings_backup_title">Kopia zapasowa ustawień</string>
     <string name="settings_bugreport_active_warning">Rejestrowanie diagnostyczne jest WŁĄCZONE. Pamiętaj, aby je wyłączyć po zakończeniu, aby zaoszczędzić miejsce.</string>
@@ -840,6 +842,9 @@
     <string name="transcription_minute_label">Minuta</string>
     <string name="transcription_mode_after_each_call">Po każdej rozmowie</string>
     <string name="transcription_mode_automatic">Według harmonogramu</string>
+    <string name="transcription_sim_all">Wszystkie SIM</string>
+    <string name="transcription_sim_info">Po każdej rozmowie transkrybuj wszystkie SIM albo jedną SIM. Resztę można transkrybować z listy. Nagrania nie są usuwane.</string>
+    <string name="transcription_sim_label">Transkrybuj automatycznie</string>
     <string name="transcription_mode_label">Transkrybuj</string>
     <string name="transcription_mode_manual">Ręcznie</string>
     <string name="transcription_model_best">Najlepsza jakość</string>
@@ -982,103 +987,52 @@
     <string name="wifi_call_one_sided">Z tego połączenia przez Wi-Fi nagrano tylko Twoją stronę. Jeśli to się powtarza, w ustawieniach aplikacji Telefon ustaw połączenia przez Wi-Fi tak, by preferowały sieć komórkową.</string>
     <string name="wifi_call_switch_aborted">Nagrywanie tego połączenia przez Wi-Fi zatrzymało się wcześniej: nie udało się bezpiecznie przełączyć nagrywania. Nagrana dotąd część zostaje zachowana.</string>
     <string name="wifi_call_far_unknown">To połączenie przez Wi-Fi zostało nagrane, ale CallVault nie mógł sprawdzić, czy jest na nim druga strona. Odsłuchaj nagranie.</string>
+    <string name="recording_notification_not_recording">Bez nagrywania</string>
+    <string name="recording_notification_title_sim">Nagrywanie rozmowy — %1$s</string>
+    <string name="sim_choice_unavailable">Zapisana SIM (nie ma jej w tym telefonie)</string>
     <string name="general_show_more">Więcej</string>
     <string name="general_show_less">Mniej</string>
     <string name="summary_card_state_expanded">Rozwinięte</string>
     <string name="summary_card_state_collapsed">Zwinięte</string>
-    <plurals name="notif_retention_waiting_for_drive_title">
-        <item quantity="one">Stare nagranie zostaje na telefonie: Drive jeszcze go nie zapisał (%1$d)</item>
-        <item quantity="few">Stare nagrania zostają na telefonie: Drive jeszcze ich nie zapisał (%1$d)</item>
-        <item quantity="many">Stare nagrania zostają na telefonie: Drive jeszcze ich nie zapisał (%1$d)</item>
-        <item quantity="other">Stare nagrania zostają na telefonie: Drive jeszcze ich nie zapisał (%1$d)</item>
-    </plurals>
     <string name="notif_retention_waiting_for_drive_text">Ustawienia czyszczenia usunęłyby je z tego telefonu, ale Google Drive nie ma jeszcze ich potwierdzonej kopii, więc zostają tutaj. Otwórz CallVault, aby sprawdzić ustawienia Drive.</string>
-    <!-- batch B10 -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="retention_link_confirm_message">Powiązanie okresów ustawia Dysk Google na ten sam okres co to urządzenie. Nagrania na Dysku starsze niż ten okres zostaną trwale usunięte z Dysku, a kopia na Dysku może być jedyną kopią. Tego nie można cofnąć.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="carrier_call_silent">W tej rozmowie nie zarejestrowano dźwięku. Plik został zachowany, gdybyś chciał go sprawdzić. Jeśli to się powtarza przy połączonych rozmowach, podaj nam model telefonu.</string>
     <string name="carrier_call_silent_other_app">Podczas tej rozmowy nie nagrano dźwięku. Mikrofonu mogła podczas tej rozmowy używać inna aplikacja, np. filtrowanie połączeń, asystent połączeń lub asystent głosowy. Wyłącz je dla rozmów i spróbuj ponownie. Plik został zachowany, gdybyś chciał go sprawdzić.</string>
     <string name="carrier_call_silent_bluetooth">Podczas tej rozmowy nie nagrano dźwięku. Dźwięk mógł trafić do urządzenia Bluetooth, którego telefony często nie potrafią nagrywać. Spróbuj zamiast tego użyć słuchawki lub głośnika. Plik został zachowany, gdybyś chciał go sprawdzić.</string>
     <string name="carrier_call_part_silent">Ta rozmowa ucichła i dźwięk nie wrócił: końcówka nie ma dźwięku. Plik został zachowany, gdybyś chciał go sprawdzić.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_side_lost">Twoja strona tej rozmowy jest cicha przez całą rozmowę. Nagrano tylko drugą osobę.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Twoja strona jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_one_side_lost">Jedna z dwóch stron tej rozmowy jest cicha przez całą rozmowę. Nagrano tylko jeden głos.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Strona drugiej osoby jest cicha przez całą rozmowę. Nagrano tylko Twoją stronę.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Część tej rozmowy jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach.</string>
-    <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Trwa właśnie nagrywanie rozmowy. Włączenie tej opcji uruchomi ponownie usługę debugowania Androida i przerwałoby rozmowę. Spróbuj ponownie po zakończeniu rozmowy.</string>
     <string name="offline_left_open_recording">Trwa nagrywanie rozmowy, więc połączenie bez Wi-Fi pozostaje otwarte do końca rozmowy. Potem CallVault zamknie je samodzielnie. Wszystko inne jest wyłączone.</string>
-    <!-- batch B22: English fallback, pending translation -->
-    <!-- batch B26: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Ta rozmowa jest nagrywana</string>
-    <!-- batch B30 (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_cut_off_saved_text_public">Otwórz CallVault, aby zobaczyć, co zapisano.</string>
-    <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_card_title">Gotowe, ale zagrożone</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_pill">Zagrożone</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_battery">Ograniczenia baterii są włączone</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_restricted">Android ustawił CallVault jako „Ograniczona”</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_hibernation">Android może wstrzymać nieużywany CallVault</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_notifications">Powiadomienia są wyłączone</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_battery">Ograniczenia baterii są włączone, więc Android może zatrzymać CallVault w tle.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_restricted">Android ustawił CallVault jako „Ograniczona”, więc nie może działać w tle.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_hibernation">Android może wstrzymać CallVault, jeśli przez jakiś czas go nie otwierasz.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_notifications">Powiadomienia są wyłączone, więc CallVault nie może informować o problemach.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_battery">Zezwól na użycie baterii bez ograniczeń</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_restricted">Otwórz ustawienia aplikacji</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_hibernation">Przestań wstrzymywać CallVault</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_notifications">Włącz powiadomienia</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_one">Jeszcze 1: %1$s</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_many">Jeszcze %1$d: %2$s i inne</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_show">Pokaż</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_hide">Ukryj</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_title">Rozmowy mogą nie być nagrywane</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_action">Napraw</string>
-    <!-- op9 fixes (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_readiness_wd_off_by_user_usb_on_text">Wyłączyłeś debugowanie bezprzewodowe i nic innego nie pozwala CallVault ponownie uruchomić rejestratora. Włącz debugowanie bezprzewodowe z powrotem albo włącz „Nagrywaj także bez Wi-Fi” w ustawieniach CallVault.</string>
-    <!-- emu fixes -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="storage_low_none_text">Brak miejsca. Nagrywanie rozmów może się zatrzymać. Zwolnij miejsce.</string>
-    <!-- update tap -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_title">Aktualizacja gotowa: v%1$s, dotknij, aby otworzyć i zainstalować</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_text">Rozmowa się skończyła. Dotknij, aby otworzyć CallVault i zainstalować.</string>
-    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
-    <string name="transcription_sim_all">Wszystkie SIM</string>
-    <string name="transcription_sim_info">Po każdej rozmowie transkrybuj wszystkie SIM albo jedną SIM. Resztę można transkrybować z listy. Nagrania nie są usuwane.</string>
-    <string name="transcription_sim_label">Transkrybuj automatycznie</string>
-    <string name="sim_choice_unavailable">Zapisana SIM (nie ma jej w tym telefonie)</string>
-    <!-- stuck-mic heal (GitHub #92) -->
     <string name="risk_short_mic_held">Mikrofon jest używany przez inny proces</string>
     <string name="risk_line_mic_held">Wskaźnik mikrofonu świeci, bo mikrofon używa inny proces na tym telefonie, a nie CallVault. Zatrzymanie tego procesu go wyłączy.</string>
     <string name="risk_short_mic_restart">Nie udało się wyłączyć wskaźnika mikrofonu</string>
@@ -1088,7 +1042,6 @@
     <string name="notif_mic_held_text">Wskaźnik mikrofonu świeci i nie jest to wina CallVault: mikrofon używa inny proces na tym telefonie. Zatrzymanie go wyłączy wskaźnik.</string>
     <string name="notif_wd_off_ask_title">Debugowanie bezprzewodowe zostało wyłączone</string>
     <string name="notif_wd_off_ask_text">Czy to ty? Gdy jest wyłączone, rozmowy mogą nie być nagrywane.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
     <string name="notif_wd_off_ask_unknown_text">CallVault nie wie, kto to wyłączył, więc niczego nie zmienił. Jeśli to nie Ty, włącz to ponownie tutaj, w przeciwnym razie rozmowy mogą nie być nagrywane po następnym restarcie.</string>
     <string name="notif_wd_off_ask_yes">Tak, zostaw wyłączone</string>
     <string name="notif_wd_off_ask_no">Nie, włącz ponownie</string>
@@ -1114,28 +1067,8 @@
     <string name="unstar_title">Usunąć gwiazdkę z tego nagrania?</string>
     <string name="unstar_body_unknown">CallVault nie mógł sprawdzić, czy automatyczne czyszczenie usunęłoby to nagranie. Jeśli tak, zostanie usunięte przy następnym codziennym czyszczeniu (około %1$s). Nagrania z gwiazdką nigdy nie są usuwane.</string>
     <string name="unstar_body_ask">Automatyczne czyszczenie jest włączone. To połączenie osiągnie ustawienia czyszczenia (%1$s) w ciągu najbliższego tygodnia (następne czyszczenie około %2$s), więc po usunięciu gwiazdki może zostać usunięte %3$s. Nagrania z gwiazdką nigdy nie są usuwane.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">dziś o %1$s</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_tomorrow">jutro o %1$s</string>
-    <plurals name="unstar_age">
-        <item quantity="one">Wiek tego połączenia: %1$d dzień.</item>
-        <item quantity="few">Wiek tego połączenia: %1$d dni.</item>
-        <item quantity="many">Wiek tego połączenia: %1$d dni.</item>
-        <item quantity="other">Wiek tego połączenia: %1$d dnia.</item>
-    </plurals>
-    <plurals name="unstar_past_device">
-        <item quantity="one">przechowywanie na telefonie: %1$d dzień</item>
-        <item quantity="few">przechowywanie na telefonie: %1$d dni</item>
-        <item quantity="many">przechowywanie na telefonie: %1$d dni</item>
-        <item quantity="other">przechowywanie na telefonie: %1$d dnia</item>
-    </plurals>
-    <plurals name="unstar_past_drive">
-        <item quantity="one">przechowywanie na Drive: %1$d dzień</item>
-        <item quantity="few">przechowywanie na Drive: %1$d dni</item>
-        <item quantity="many">przechowywanie na Drive: %1$d dni</item>
-        <item quantity="other">przechowywanie na Drive: %1$d dnia</item>
-    </plurals>
     <string name="unstar_past_cap">blisko limitu rozmiaru lub powyżej niego</string>
     <string name="unstar_age_today">To połączenie jest z dzisiaj.</string>
     <string name="unstar_only_copy">To może być jedyna kopia.</string>
@@ -1146,17 +1079,11 @@
     <string name="unstar_from_both">z tego telefonu i z Google Drive</string>
     <string name="unstar_keep">Zostaw gwiazdkę</string>
     <string name="unstar_confirm">Usuń gwiazdkę</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call">Nie nagrano: nagrywanie dla %1$s jest wyłączone</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_turn_on">Włącz</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_keep_off">Pozostaw wyłączone</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Na tym telefonie CallVault nie może ustalić, do której aplikacji należy połączenie, więc połączenia w aplikacjach są nagrywane także dla aplikacji, które wyłączyłeś.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">To połączenie zaczęło się, zanim nagrywanie było gotowe, więc nie można go nagrać. Następne połączenie zostanie nagrane.</string>
-    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
     <string name="recording_repaired">Zapisano połączenie przerwane przy zamknięciu CallVault (naprawione).</string>
     <string name="recording_error_repair_failed">Nie udało się naprawić połączenia przerwanego przy zamknięciu CallVault. Surowy plik zachowano; zobacz ekran główny.</string>
     <string name="recording_repaired_unverified">Przerwane połączenie naprawiono tylko na podstawie dźwięku; sprawdź je. Surowy plik zachowano.</string>
@@ -1179,31 +1106,12 @@
     <string name="playback_waits_for_call">Odtwarzanie czeka na koniec rozmowy</string>
     <string name="settings_call_watch">Nagrywaj połączenia, gdy CallVault jest zamknięty (beta)</string>
     <string name="settings_call_watch_description">Jeśli telefon zamknie CallVault, rejestrator nadal nagrywa połączenia telefoniczne. Są sprawdzane według Twoich reguł i zapisywane, gdy CallVault zostanie ponownie otwarty.</string>
-    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
     <string name="trash_title">Kosz</string>
     <string name="trash_menu_item">Kosz</string>
     <string name="trash_empty_action">Opróżnij kosz</string>
     <string name="trash_empty_state">W koszu nic nie ma.</string>
-    <plurals name="trash_header_keep">
-        <item quantity="one">Rozmowy tutaj są usuwane na stałe %1$d dzień po skasowaniu.</item>
-        <item quantity="few">Rozmowy tutaj są usuwane na stałe %1$d dni po skasowaniu.</item>
-        <item quantity="many">Rozmowy tutaj są usuwane na stałe %1$d dni po skasowaniu.</item>
-        <item quantity="other">Rozmowy tutaj są usuwane na stałe %1$d dnia po skasowaniu.</item>
-    </plurals>
     <string name="trash_header_off">Kosz jest wyłączony, więc nowe usunięcia są trwałe. To, co tu jest, zachowuje przyznany czas.</string>
-    <plurals name="trash_totals">
-        <item quantity="one">%1$d element · %2$s na tym telefonie</item>
-        <item quantity="few">%1$d elementy · %2$s na tym telefonie</item>
-        <item quantity="many">%1$d elementów · %2$s na tym telefonie</item>
-        <item quantity="other">%1$d elementu · %2$s na tym telefonie</item>
-    </plurals>
     <string name="trash_header_drive_note">Kopie na Drive pozostają w Twoim folderze Drive, dopóki nie zostaną usunięte na stałe.</string>
-    <plurals name="trash_group_days_left">
-        <item quantity="one">Trwałe usunięcie za %1$d dzień</item>
-        <item quantity="few">Trwałe usunięcie za %1$d dni</item>
-        <item quantity="many">Trwałe usunięcie za %1$d dni</item>
-        <item quantity="other">Trwałe usunięcie za %1$d dnia</item>
-    </plurals>
     <string name="trash_group_due">Trwałe usunięcie przy następnym czyszczeniu</string>
     <string name="trash_row_restore">Przywróć</string>
     <string name="trash_row_delete_forever">Usuń na stałe</string>
@@ -1215,6 +1123,88 @@
     <string name="trash_row_busy">W trakcie przetwarzania</string>
     <string name="trash_row_selected">Zaznaczono</string>
     <string name="trash_empty_confirm_title">Opróżnić kosz?</string>
+    <string name="trash_load_failed">Nie udało się odczytać kosza. Spróbuj ponownie później.</string>
+    <string name="trash_restore_drive_gone">Przywrócono. Kopia na Drive została usunięta poza CallVault.</string>
+    <string name="trash_restore_name_taken">Nagranie o tej nazwie jest już w Twojej bibliotece. Nic nie zostało przeniesione.</string>
+    <string name="trash_restore_newer_text">Ta rozmowa ma nowszą transkrypcję lub podsumowanie. Nic nie zmieniono; możesz usunąć na stałe ten element z kosza.</string>
+    <string name="trash_restore_folder_unreachable">Nie można dotrzeć do starego folderu nagrań. Nic nie zmieniono.</string>
+    <string name="trash_restore_unknown">Pamięć nie odpowiedziała. Nic nie zmieniono; spróbuj ponownie później.</string>
+    <string name="trash_not_in_trash">Nie ma go już w koszu.</string>
+    <string name="trash_deleted_file_stays_old_folder">Usunięto z CallVault. Plik pozostaje w starym folderze, do którego CallVault nie ma już dostępu.</string>
+    <string name="trash_kept_drive_changed">Kopia na Drive zmieniła się poza CallVault, więc została zachowana i wróciła do Twojej biblioteki.</string>
+    <string name="trash_kept_unknown">Drive nie odpowiedział, więc element zachowano. Zostanie to ponowione później.</string>
+    <string name="trash_kept_folder_unreachable">Nie można dotrzeć do starego folderu, więc element zachowano.</string>
+    <string name="trash_kept_busy">Coś innego właśnie to przetwarza. Spróbuj za chwilę.</string>
+    <string name="trash_kept_failed">Nie udało się usunąć. Nic nie zmieniono; spróbuj ponownie.</string>
+    <string name="trash_action_failed">To nie zadziałało. Nic nie zmieniono.</string>
+    <string name="trash_choice_move">Przenieś do kosza</string>
+    <string name="trash_choice_permanent">Usuń na stałe</string>
+    <string name="trash_choice_permanent_desc">Znika od razu. Nie można tego przywrócić.</string>
+    <string name="trash_choice_remember">Zapamiętaj mój wybór</string>
+    <string name="trash_choice_footnote">Możesz to zmienić w Ustawieniach, w sekcji „Porządkowanie”.</string>
+    <string name="trash_confirm_title">Przenieść do kosza?</string>
+    <string name="trash_kept_finishing">Jego pliki zostały usunięte. Reszta jest usuwana w tle.</string>
+    <string name="trash_restore_files_gone">Pliki nagrania już nie istnieją, więc nie ma czego przywrócić. Zostaje w koszu.</string>
+    <string name="trash_action_partial">Działanie zatrzymało się w połowie. Niektóre elementy mogą być już gotowe; lista pokazuje, co zostało.</string>
+    <string name="trash_snack_moved_one">Przeniesiono do kosza</string>
+    <string name="trash_snack_undo">Cofnij</string>
+    <string name="trash_settings_row_label">Kosz</string>
+    <string name="trash_settings_row_empty">Pusty</string>
+    <string name="trash_keep_label">Przechowuj usunięte rozmowy w koszu przez</string>
+    <string name="trash_keep_off">Wyłączone (usunięcia są trwałe)</string>
+    <string name="trash_keep_desc">Potem są usuwane na stałe. Przy ustawieniu „Wyłączone” każde usunięcie jest trwałe, jak dotąd. Czyszczenie według wieku i limit miejsca nigdy nie korzystają z kosza.</string>
+    <string name="trash_delete_default_label">Gdy usuwam</string>
+    <string name="trash_delete_default_ask">Pytaj za każdym razem</string>
+    <string name="trash_delete_default_trash">Zawsze przenoś do kosza</string>
+    <string name="trash_delete_default_permanent">Zawsze usuwaj na stałe</string>
+    <string name="trash_delete_default_off_note">Kosz jest wyłączony, więc każde usunięcie jest trwałe.</string>
+    <string name="trash_keep_shorten_title">Skrócić czas w koszu?</string>
+    <string name="trash_freed_space_notification">Zwolniono %1$s po opróżnieniu starego kosza</string>
+    <string name="aftercall_moved_to_trash">Przeniesiono do kosza</string>
+    <string name="aftercall_moved_to_trash_text">Nagranie jest w koszu. Dotknij Cofnij, aby je przywrócić.</string>
+    <string name="trash_undo_failed">Nie udało się go przywrócić. Nadal jest w koszu.</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">Stare nagranie zostaje na telefonie: Drive jeszcze go nie zapisał (%1$d)</item>
+        <item quantity="few">Stare nagrania zostają na telefonie: Drive jeszcze ich nie zapisał (%1$d)</item>
+        <item quantity="many">Stare nagrania zostają na telefonie: Drive jeszcze ich nie zapisał (%1$d)</item>
+        <item quantity="other">Stare nagrania zostają na telefonie: Drive jeszcze ich nie zapisał (%1$d)</item>
+    </plurals>
+    <plurals name="unstar_age">
+        <item quantity="one">Wiek tego połączenia: %1$d dzień.</item>
+        <item quantity="few">Wiek tego połączenia: %1$d dni.</item>
+        <item quantity="many">Wiek tego połączenia: %1$d dni.</item>
+        <item quantity="other">Wiek tego połączenia: %1$d dnia.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">przechowywanie na telefonie: %1$d dzień</item>
+        <item quantity="few">przechowywanie na telefonie: %1$d dni</item>
+        <item quantity="many">przechowywanie na telefonie: %1$d dni</item>
+        <item quantity="other">przechowywanie na telefonie: %1$d dnia</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">przechowywanie na Drive: %1$d dzień</item>
+        <item quantity="few">przechowywanie na Drive: %1$d dni</item>
+        <item quantity="many">przechowywanie na Drive: %1$d dni</item>
+        <item quantity="other">przechowywanie na Drive: %1$d dnia</item>
+    </plurals>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Rozmowy tutaj są usuwane na stałe %1$d dzień po skasowaniu.</item>
+        <item quantity="few">Rozmowy tutaj są usuwane na stałe %1$d dni po skasowaniu.</item>
+        <item quantity="many">Rozmowy tutaj są usuwane na stałe %1$d dni po skasowaniu.</item>
+        <item quantity="other">Rozmowy tutaj są usuwane na stałe %1$d dnia po skasowaniu.</item>
+    </plurals>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d element · %2$s na tym telefonie</item>
+        <item quantity="few">%1$d elementy · %2$s na tym telefonie</item>
+        <item quantity="many">%1$d elementów · %2$s na tym telefonie</item>
+        <item quantity="other">%1$d elementu · %2$s na tym telefonie</item>
+    </plurals>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Trwałe usunięcie za %1$d dzień</item>
+        <item quantity="few">Trwałe usunięcie za %1$d dni</item>
+        <item quantity="many">Trwałe usunięcie za %1$d dni</item>
+        <item quantity="other">Trwałe usunięcie za %1$d dnia</item>
+    </plurals>
     <plurals name="trash_empty_confirm_message">
         <item quantity="one">%1$d element (%2$s na tym telefonie) zostanie usunięty na stałe wraz z transkrypcją, podsumowaniem i notatkami. Tego nie można cofnąć.</item>
         <item quantity="few">%1$d elementy (%2$s na tym telefonie) zostaną usunięte na stałe wraz z transkrypcjami, podsumowaniami i notatkami. Tego nie można cofnąć.</item>
@@ -1245,7 +1235,6 @@
         <item quantity="many">%1$d elementów (%2$s na tym telefonie) zostanie usuniętych na stałe. Tego nie można cofnąć.</item>
         <item quantity="other">%1$d elementu (%2$s na tym telefonie) zostanie usuniętych na stałe. Tego nie można cofnąć.</item>
     </plurals>
-    <string name="trash_load_failed">Nie udało się odczytać kosza. Spróbuj ponownie później.</string>
     <plurals name="trash_snack_moved_texts">
         <item quantity="one">%1$d element przeniesiono do kosza</item>
         <item quantity="few">%1$d elementy przeniesiono do kosza</item>
@@ -1258,37 +1247,18 @@
         <item quantity="many">Przywrócono: %1$d</item>
         <item quantity="other">Przywrócono: %1$d</item>
     </plurals>
-    <string name="trash_restore_drive_gone">Przywrócono. Kopia na Drive została usunięta poza CallVault.</string>
-    <string name="trash_restore_name_taken">Nagranie o tej nazwie jest już w Twojej bibliotece. Nic nie zostało przeniesione.</string>
-    <string name="trash_restore_newer_text">Ta rozmowa ma nowszą transkrypcję lub podsumowanie. Nic nie zmieniono; możesz usunąć na stałe ten element z kosza.</string>
-    <string name="trash_restore_folder_unreachable">Nie można dotrzeć do starego folderu nagrań. Nic nie zmieniono.</string>
-    <string name="trash_restore_unknown">Pamięć nie odpowiedziała. Nic nie zmieniono; spróbuj ponownie później.</string>
-    <string name="trash_not_in_trash">Nie ma go już w koszu.</string>
     <plurals name="trash_deleted_forever">
         <item quantity="one">Usunięto na stałe: %1$d</item>
         <item quantity="few">Usunięto na stałe: %1$d</item>
         <item quantity="many">Usunięto na stałe: %1$d</item>
         <item quantity="other">Usunięto na stałe: %1$d</item>
     </plurals>
-    <string name="trash_deleted_file_stays_old_folder">Usunięto z CallVault. Plik pozostaje w starym folderze, do którego CallVault nie ma już dostępu.</string>
-    <string name="trash_kept_drive_changed">Kopia na Drive zmieniła się poza CallVault, więc została zachowana i wróciła do Twojej biblioteki.</string>
-    <string name="trash_kept_unknown">Drive nie odpowiedział, więc element zachowano. Zostanie to ponowione później.</string>
-    <string name="trash_kept_folder_unreachable">Nie można dotrzeć do starego folderu, więc element zachowano.</string>
-    <string name="trash_kept_busy">Coś innego właśnie to przetwarza. Spróbuj za chwilę.</string>
-    <string name="trash_kept_failed">Nie udało się usunąć. Nic nie zmieniono; spróbuj ponownie.</string>
-    <string name="trash_action_failed">To nie zadziałało. Nic nie zmieniono.</string>
-    <string name="trash_choice_move">Przenieś do kosza</string>
     <plurals name="trash_choice_move_desc">
         <item quantity="one">Przechowywane %1$d dzień. Do tego czasu możesz to przywrócić.</item>
         <item quantity="few">Przechowywane %1$d dni. Do tego czasu możesz to przywrócić.</item>
         <item quantity="many">Przechowywane %1$d dni. Do tego czasu możesz to przywrócić.</item>
         <item quantity="other">Przechowywane %1$d dnia. Do tego czasu możesz to przywrócić.</item>
     </plurals>
-    <string name="trash_choice_permanent">Usuń na stałe</string>
-    <string name="trash_choice_permanent_desc">Znika od razu. Nie można tego przywrócić.</string>
-    <string name="trash_choice_remember">Zapamiętaj mój wybór</string>
-    <string name="trash_choice_footnote">Możesz to zmienić w Ustawieniach, w sekcji „Porządkowanie”.</string>
-    <string name="trash_confirm_title">Przenieść do kosza?</string>
     <plurals name="trash_confirm_message">
         <item quantity="one">Kosz przechowuje to przez %1$d dzień. Do tego czasu możesz to przywrócić.</item>
         <item quantity="few">Kosz przechowuje to przez %1$d dni. Do tego czasu możesz to przywrócić.</item>
@@ -1307,34 +1277,18 @@
         <item quantity="many">Kosz przechowuje je przez %1$d dni. Do tego czasu możesz je przywrócić.</item>
         <item quantity="other">Kosz przechowuje je przez %1$d dnia. Do tego czasu możesz je przywrócić.</item>
     </plurals>
-    <string name="trash_kept_finishing">Jego pliki zostały usunięte. Reszta jest usuwana w tle.</string>
-    <string name="trash_restore_files_gone">Pliki nagrania już nie istnieją, więc nie ma czego przywrócić. Zostaje w koszu.</string>
-    <string name="trash_action_partial">Działanie zatrzymało się w połowie. Niektóre elementy mogą być już gotowe; lista pokazuje, co zostało.</string>
-    <string name="trash_snack_moved_one">Przeniesiono do kosza</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d rozmowę przeniesiono do kosza</item>
         <item quantity="few">%1$d rozmowy przeniesiono do kosza</item>
         <item quantity="many">%1$d rozmów przeniesiono do kosza</item>
         <item quantity="other">%1$d rozmowy przeniesiono do kosza</item>
     </plurals>
-    <string name="trash_snack_undo">Cofnij</string>
-    <string name="trash_settings_row_label">Kosz</string>
-    <string name="trash_settings_row_empty">Pusty</string>
-    <string name="trash_keep_label">Przechowuj usunięte rozmowy w koszu przez</string>
-    <string name="trash_keep_off">Wyłączone (usunięcia są trwałe)</string>
     <plurals name="trash_keep_days">
         <item quantity="one">%1$d dzień</item>
         <item quantity="few">%1$d dni</item>
         <item quantity="many">%1$d dni</item>
         <item quantity="other">%1$d dnia</item>
     </plurals>
-    <string name="trash_keep_desc">Potem są usuwane na stałe. Przy ustawieniu „Wyłączone” każde usunięcie jest trwałe, jak dotąd. Czyszczenie według wieku i limit miejsca nigdy nie korzystają z kosza.</string>
-    <string name="trash_delete_default_label">Gdy usuwam</string>
-    <string name="trash_delete_default_ask">Pytaj za każdym razem</string>
-    <string name="trash_delete_default_trash">Zawsze przenoś do kosza</string>
-    <string name="trash_delete_default_permanent">Zawsze usuwaj na stałe</string>
-    <string name="trash_delete_default_off_note">Kosz jest wyłączony, więc każde usunięcie jest trwałe.</string>
-    <string name="trash_keep_shorten_title">Skrócić czas w koszu?</string>
     <plurals name="trash_keep_shorten_message">
         <item quantity="one">%1$d element w koszu jest starszy i zostanie teraz usunięty na stałe wraz z transkrypcją i notatkami.</item>
         <item quantity="few">%1$d elementy w koszu są starsze i zostaną teraz usunięte na stałe wraz z transkrypcjami i notatkami.</item>
@@ -1347,8 +1301,4 @@
         <item quantity="many">Usuń (%1$d) i zmień</item>
         <item quantity="other">Usuń (%1$d) i zmień</item>
     </plurals>
-    <string name="trash_freed_space_notification">Zwolniono %1$s po opróżnieniu starego kosza</string>
-    <string name="aftercall_moved_to_trash">Przeniesiono do kosza</string>
-    <string name="aftercall_moved_to_trash_text">Nagranie jest w koszu. Dotknij Cofnij, aby je przywrócić.</string>
-    <string name="trash_undo_failed">Nie udało się go przywrócić. Nadal jest w koszu.</string>
 </resources>

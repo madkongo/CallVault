@@ -816,7 +816,7 @@ object AppLogger {
         // The ring is the daemon's, where there is no preference to read — `prefs` is null there, so
         // without this every daemon line would be dropped right here and the export would stay blind
         // to the process that actually owns the microphone.
-        val toFile = prefs?.isLoggingEnabled() == true
+        val toFile = prefs?.isLoggingEnabled() == true || tag == "CV:RecordSim" // kept for a shared dual-SIM test, toggle or not
 
         if (!toFile && !ringEnabled) return
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())

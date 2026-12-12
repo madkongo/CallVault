@@ -388,6 +388,8 @@
     <string name="settings_audio_source">Fuente de audio</string>
     <string name="settings_auto_record_incoming">Grabar automáticamente las llamadas telefónicas entrantes</string>
     <string name="settings_auto_record_outgoing">Grabar automáticamente las llamadas telefónicas salientes</string>
+    <string name="record_sim_info">Grabar todas las llamadas, o solo una SIM. Las demás muestran Grabar. Si no se identifica la SIM al empezar, la llamada se graba.</string>
+    <string name="record_sim_label">Grabar automáticamente</string>
     <string name="settings_backup_desc">Guarda tus ajustes en un archivo o restáuralos desde uno.</string>
     <string name="settings_backup_title">Copia de seguridad de los ajustes</string>
     <string name="settings_bugreport_active_warning">El registro de depuración está ACTIVADO. Recuerde desactivarlo cuando termine para ahorrar espacio.</string>
@@ -816,6 +818,9 @@
     <string name="transcription_minute_label">Minuto</string>
     <string name="transcription_mode_after_each_call">Después de cada llamada</string>
     <string name="transcription_mode_automatic">Programado</string>
+    <string name="transcription_sim_all">Todas las SIM</string>
+    <string name="transcription_sim_info">Después de cada llamada, transcribir todas las SIM o una SIM. Lo demás se puede transcribir desde la lista. Nunca se borra una grabación.</string>
+    <string name="transcription_sim_label">Transcribir automáticamente</string>
     <string name="transcription_mode_label">Transcribir</string>
     <string name="transcription_mode_manual">Manualmente</string>
     <string name="transcription_model_best">Mejor calidad</string>
@@ -958,102 +963,52 @@
     <string name="wifi_call_one_sided">Solo se grabó tu lado de esta llamada por Wi-Fi. Si sigue pasando, configura las llamadas por Wi-Fi para preferir la red móvil en los ajustes de la app Teléfono.</string>
     <string name="wifi_call_switch_aborted">La grabación de esta llamada por Wi-Fi se detuvo antes de tiempo: no se pudo cambiar la captura de forma segura. Se conserva lo grabado hasta ahora.</string>
     <string name="wifi_call_far_unknown">Esta llamada por Wi-Fi se grabó, pero CallVault no pudo comprobar que la otra parte esté en ella. Escucha la grabación.</string>
+    <string name="recording_notification_not_recording">Sin grabar</string>
+    <string name="recording_notification_title_sim">Grabando llamada — %1$s</string>
+    <string name="sim_choice_unavailable">SIM guardada (no está en este teléfono)</string>
     <string name="general_show_more">Más</string>
     <string name="general_show_less">Menos</string>
     <string name="summary_card_state_expanded">Expandido</string>
     <string name="summary_card_state_collapsed">Contraído</string>
-    <plurals name="notif_retention_waiting_for_drive_title">
-        <item quantity="one">Grabación antigua guardada en el teléfono: Drive aún no tiene copia (%1$d)</item>
-        <item quantity="many">Grabaciones antiguas guardadas en el teléfono: Drive aún no tiene copia (%1$d)</item>
-        <item quantity="other">Grabaciones antiguas guardadas en el teléfono: Drive aún no tiene copia (%1$d)</item>
-    </plurals>
     <string name="notif_retention_waiting_for_drive_text">Tu limpieza automática las borraría de este teléfono, pero Google Drive aún no tiene una copia confirmada, así que se quedan aquí. Abre CallVault para revisar los ajustes de Drive.</string>
-    <!-- batch B10 -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="retention_link_confirm_message">Al vincular los periodos, Google Drive pasa al mismo periodo que este dispositivo. Las grabaciones de Drive más antiguas se borrarán de Drive de forma permanente, y la copia de Drive puede ser la única. No se puede deshacer.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="carrier_call_silent">No se captó sonido en esta llamada. El archivo se conserva por si quieres revisarlo. Si sigue ocurriendo en llamadas que sí se conectaron, dinos el modelo de tu teléfono.</string>
     <string name="carrier_call_silent_other_app">No se captó sonido en esta llamada. Puede que otra app estuviera usando el micrófono durante esta llamada, como el filtro de llamadas, un asistente de llamadas o un asistente de voz. Desactívalos para las llamadas e inténtalo de nuevo. El archivo se conserva por si quieres comprobarlo.</string>
     <string name="carrier_call_silent_bluetooth">No se captó sonido en esta llamada. Es posible que su audio fuera a un dispositivo Bluetooth, que los teléfonos a menudo no pueden grabar. Prueba con el auricular o el altavoz. El archivo se conserva por si quieres comprobarlo.</string>
     <string name="carrier_call_part_silent">Esta llamada se quedó en silencio y no volvió: el final no tiene sonido. El archivo se conserva por si quieres comprobarlo.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_side_lost">Tu lado de esta llamada está en silencio durante toda la llamada. Solo se grabó a la otra persona.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Tu lado está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_one_side_lost">Uno de los dos lados de esta llamada está en silencio durante toda la llamada. Solo se grabó una voz.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">El lado de la otra persona está en silencio durante toda la llamada. Solo se grabó tu lado.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Una parte de esta llamada está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos.</string>
-    <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Se está grabando una llamada ahora mismo. Activar esto reinicia el servicio de depuración de Android y la cortaría. Inténtalo de nuevo después de la llamada.</string>
     <string name="offline_left_open_recording">Se está grabando una llamada, así que la conexión sin Wi-Fi sigue abierta hasta que termine la llamada. Después, CallVault la cierra por sí solo. Todo lo demás está desactivado.</string>
-    <!-- batch B22: English fallback, pending translation -->
-    <!-- batch B26: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Esta llamada se está grabando</string>
-    <!-- batch B30 (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_cut_off_saved_text_public">Abre CallVault para ver qué se guardó.</string>
-    <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_card_title">Listo, pero en riesgo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_pill">En riesgo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_battery">Hay límites de batería activos</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_restricted">Android puso CallVault en «Restringida»</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_hibernation">Android puede pausar CallVault si no se usa</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_notifications">Las notificaciones están desactivadas</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_battery">Hay límites de batería activos, así que Android puede detener CallVault en segundo plano.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_restricted">Android puso CallVault en «Restringida», así que no puede ejecutarse en segundo plano.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_hibernation">Android puede pausar CallVault si no lo abres durante un tiempo.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_notifications">Las notificaciones están desactivadas, así que CallVault no puede avisarte de problemas.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_battery">Permitir uso de batería sin restricciones</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_restricted">Abrir ajustes de la app</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_hibernation">Dejar de pausar CallVault</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_notifications">Activar las notificaciones</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_one">1 más: %1$s</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_many">%1$d más: %2$s y otras</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_show">Mostrar</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_hide">Ocultar</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_title">Puede que las llamadas no se graben</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_action">Arreglar</string>
-    <!-- op9 fixes (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_readiness_wd_off_by_user_usb_on_text">Desactivaste la depuración inalámbrica y nada más permite a CallVault reiniciar el grabador. Vuelve a activar la depuración inalámbrica o activa «Seguir grabando sin Wi-Fi» en los ajustes de CallVault.</string>
-    <!-- emu fixes -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="storage_low_none_text">No queda espacio. Las llamadas pueden dejar de grabarse. Libera espacio.</string>
-    <!-- update tap -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_title">Actualización lista: v%1$s, toca para abrir e instalar</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_text">Tu llamada terminó. Toca para abrir CallVault e instalar.</string>
-    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
-    <string name="transcription_sim_all">Todas las SIM</string>
-    <string name="transcription_sim_info">Después de cada llamada, transcribir todas las SIM o una SIM. Lo demás se puede transcribir desde la lista. Nunca se borra una grabación.</string>
-    <string name="transcription_sim_label">Transcribir automáticamente</string>
-    <string name="sim_choice_unavailable">SIM guardada (no está en este teléfono)</string>
-    <!-- stuck-mic heal (GitHub #92) -->
     <string name="risk_short_mic_held">El micrófono está en uso por otro proceso</string>
     <string name="risk_line_mic_held">El indicador del micrófono está encendido porque otro proceso de este teléfono usa el micrófono, no CallVault. Detener ese proceso lo apaga.</string>
     <string name="risk_short_mic_restart">No se pudo apagar el indicador del micrófono</string>
@@ -1063,7 +1018,6 @@
     <string name="notif_mic_held_text">El indicador del micrófono está encendido y CallVault no es la causa: otro proceso de este teléfono usa el micrófono. Detenerlo apaga el indicador.</string>
     <string name="notif_wd_off_ask_title">Se desactivó la depuración inalámbrica</string>
     <string name="notif_wd_off_ask_text">¿Fuiste tú? Mientras esté desactivada, es posible que las llamadas no se graben.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
     <string name="notif_wd_off_ask_unknown_text">CallVault no puede saber quién lo desactivó, así que no cambió nada. Si no fue usted, vuelva a activarlo aquí; de lo contrario, es posible que las llamadas no se graben después del próximo reinicio.</string>
     <string name="notif_wd_off_ask_yes">Sí, dejarla desactivada</string>
     <string name="notif_wd_off_ask_no">No, volver a activarla</string>
@@ -1089,25 +1043,8 @@
     <string name="unstar_title">¿Quitar la estrella de esta grabación?</string>
     <string name="unstar_body_unknown">CallVault no pudo comprobar si la limpieza automática borraría esta grabación. Si lo hiciera, se borraría en la próxima limpieza diaria (hacia las %1$s). Las grabaciones con estrella nunca se borran.</string>
     <string name="unstar_body_ask">La limpieza automática está activada. Esta llamada alcanza tu configuración de limpieza (%1$s) dentro de la próxima semana (la próxima limpieza, hacia las %2$s), así que al quitarle la estrella puede borrarse %3$s. Las grabaciones con estrella nunca se borran.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">hoy a las %1$s</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_tomorrow">mañana a las %1$s</string>
-    <plurals name="unstar_age">
-        <item quantity="one">Esta llamada tiene %1$d día.</item>
-        <item quantity="many">Esta llamada tiene %1$d días.</item>
-        <item quantity="other">Esta llamada tiene %1$d días.</item>
-    </plurals>
-    <plurals name="unstar_past_device">
-        <item quantity="one">conservación en el teléfono: %1$d día</item>
-        <item quantity="many">conservación en el teléfono: %1$d días</item>
-        <item quantity="other">conservación en el teléfono: %1$d días</item>
-    </plurals>
-    <plurals name="unstar_past_drive">
-        <item quantity="one">conservación en Drive: %1$d día</item>
-        <item quantity="many">conservación en Drive: %1$d días</item>
-        <item quantity="other">conservación en Drive: %1$d días</item>
-    </plurals>
     <string name="unstar_past_cap">cerca o por encima del límite de tamaño</string>
     <string name="unstar_age_today">Esta llamada es de hoy.</string>
     <string name="unstar_only_copy">Puede ser su única copia.</string>
@@ -1118,17 +1055,11 @@
     <string name="unstar_from_both">de este teléfono y de Google Drive</string>
     <string name="unstar_keep">Mantener la estrella</string>
     <string name="unstar_confirm">Quitar estrella</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call">No grabada: la grabación de %1$s está desactivada</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_turn_on">Activar</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_keep_off">Mantener desactivada</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">En este teléfono CallVault no puede saber a qué app pertenece una llamada, así que las llamadas de apps se graban incluso en las apps que desactivaste.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Esta llamada empezó antes de que la grabación estuviera lista, así que no se puede grabar. La próxima llamada sí se grabará.</string>
-    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
     <string name="recording_repaired">Se guardó una llamada cortada al cerrarse CallVault (reparada).</string>
     <string name="recording_error_repair_failed">No se pudo reparar una llamada cortada al cerrarse CallVault. Se conserva el archivo sin procesar; consulta Inicio.</string>
     <string name="recording_repaired_unverified">Se reparó una llamada cortada solo a partir del audio; revísala. Se conserva el archivo sin procesar.</string>
@@ -1151,28 +1082,12 @@
     <string name="playback_waits_for_call">La reproducción espera a que termine la llamada</string>
     <string name="settings_call_watch">Grabar llamadas mientras CallVault está cerrado (beta)</string>
     <string name="settings_call_watch_description">Si el teléfono cierra CallVault, la grabadora sigue grabando las llamadas telefónicas. Se comprueban según tus reglas y se guardan cuando CallVault vuelve a abrirse.</string>
-    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
     <string name="trash_title">Papelera</string>
     <string name="trash_menu_item">Papelera</string>
     <string name="trash_empty_action">Vaciar la papelera</string>
     <string name="trash_empty_state">No hay nada en la papelera.</string>
-    <plurals name="trash_header_keep">
-        <item quantity="one">Las llamadas de aquí se eliminan definitivamente %1$d día después de borrarlas.</item>
-        <item quantity="many">Las llamadas de aquí se eliminan definitivamente %1$d días después de borrarlas.</item>
-        <item quantity="other">Las llamadas de aquí se eliminan definitivamente %1$d días después de borrarlas.</item>
-    </plurals>
     <string name="trash_header_off">La papelera está desactivada, así que los nuevos borrados son permanentes. Lo que hay aquí conserva el plazo que tenía.</string>
-    <plurals name="trash_totals">
-        <item quantity="one">%1$d elemento · %2$s en este teléfono</item>
-        <item quantity="many">%1$d elementos · %2$s en este teléfono</item>
-        <item quantity="other">%1$d elementos · %2$s en este teléfono</item>
-    </plurals>
     <string name="trash_header_drive_note">Las copias de Drive permanecen en tu carpeta de Drive hasta que se eliminen definitivamente.</string>
-    <plurals name="trash_group_days_left">
-        <item quantity="one">Se elimina definitivamente en %1$d día</item>
-        <item quantity="many">Se elimina definitivamente en %1$d días</item>
-        <item quantity="other">Se elimina definitivamente en %1$d días</item>
-    </plurals>
     <string name="trash_group_due">Se elimina definitivamente en la próxima limpieza</string>
     <string name="trash_row_restore">Restaurar</string>
     <string name="trash_row_delete_forever">Eliminar definitivamente</string>
@@ -1184,6 +1099,81 @@
     <string name="trash_row_busy">En proceso</string>
     <string name="trash_row_selected">Seleccionado</string>
     <string name="trash_empty_confirm_title">¿Vaciar la papelera?</string>
+    <string name="trash_load_failed">No se pudo leer la papelera. Inténtalo más tarde.</string>
+    <string name="trash_restore_drive_gone">Restaurado. La copia de Drive se eliminó fuera de CallVault.</string>
+    <string name="trash_restore_name_taken">Ya hay una grabación con este nombre en tu biblioteca. No se movió nada.</string>
+    <string name="trash_restore_newer_text">Esta llamada tiene una transcripción o un resumen más reciente. No se cambió nada; puedes eliminar definitivamente el de la papelera.</string>
+    <string name="trash_restore_folder_unreachable">No se puede acceder a la carpeta de grabaciones anterior. No se cambió nada.</string>
+    <string name="trash_restore_unknown">El almacenamiento no respondió. No se cambió nada; inténtalo más tarde.</string>
+    <string name="trash_not_in_trash">Ya no está en la papelera.</string>
+    <string name="trash_deleted_file_stays_old_folder">Eliminado de CallVault. El archivo permanece en la carpeta anterior, a la que CallVault ya no puede acceder.</string>
+    <string name="trash_kept_drive_changed">La copia de Drive cambió fuera de CallVault, así que se conservó y se devolvió a tu biblioteca.</string>
+    <string name="trash_kept_unknown">Drive no respondió, así que se conservó. Se volverá a intentar más tarde.</string>
+    <string name="trash_kept_folder_unreachable">No se puede acceder a la carpeta anterior, así que se conservó.</string>
+    <string name="trash_kept_busy">Otra tarea está trabajando en ello. Inténtalo de nuevo en un momento.</string>
+    <string name="trash_kept_failed">No se pudo eliminar. No se cambió nada; inténtalo de nuevo.</string>
+    <string name="trash_action_failed">No funcionó. No se cambió nada.</string>
+    <string name="trash_choice_move">Mover a la papelera</string>
+    <string name="trash_choice_permanent">Eliminar definitivamente</string>
+    <string name="trash_choice_permanent_desc">Se borra ya. No se puede restaurar.</string>
+    <string name="trash_choice_remember">Recordar mi elección</string>
+    <string name="trash_choice_footnote">Puedes cambiarlo en Ajustes, en «Limpieza».</string>
+    <string name="trash_confirm_title">¿Mover a la papelera?</string>
+    <string name="trash_kept_finishing">Sus archivos se han eliminado. El resto se quita en segundo plano.</string>
+    <string name="trash_restore_files_gone">Sus archivos de grabación ya no existen, así que no hay nada que restaurar. Sigue en la papelera.</string>
+    <string name="trash_action_partial">Se detuvo a medias. Puede que algunos elementos ya estén hechos; la lista muestra lo que queda.</string>
+    <string name="trash_snack_moved_one">Movido a la papelera</string>
+    <string name="trash_snack_undo">Deshacer</string>
+    <string name="trash_settings_row_label">Papelera</string>
+    <string name="trash_settings_row_empty">Vacía</string>
+    <string name="trash_keep_label">Conservar las llamadas eliminadas en la papelera durante</string>
+    <string name="trash_keep_off">Desactivado (los borrados son permanentes)</string>
+    <string name="trash_keep_desc">Después se eliminan definitivamente. Con «Desactivado», cada borrado es permanente, como antes. La limpieza por antigüedad y el límite de almacenamiento nunca usan la papelera.</string>
+    <string name="trash_delete_default_label">Al eliminar</string>
+    <string name="trash_delete_default_ask">Preguntar cada vez</string>
+    <string name="trash_delete_default_trash">Mover siempre a la papelera</string>
+    <string name="trash_delete_default_permanent">Eliminar siempre definitivamente</string>
+    <string name="trash_delete_default_off_note">La papelera está desactivada, así que cada borrado es permanente.</string>
+    <string name="trash_keep_shorten_title">¿Acortar el tiempo de la papelera?</string>
+    <string name="trash_freed_space_notification">Se liberaron %1$s al vaciar la papelera antigua</string>
+    <string name="aftercall_moved_to_trash">Movido a la papelera</string>
+    <string name="aftercall_moved_to_trash_text">La grabación está en la papelera. Toca Deshacer para recuperarla.</string>
+    <string name="trash_undo_failed">No se pudo recuperar. Sigue en la papelera.</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">Grabación antigua guardada en el teléfono: Drive aún no tiene copia (%1$d)</item>
+        <item quantity="many">Grabaciones antiguas guardadas en el teléfono: Drive aún no tiene copia (%1$d)</item>
+        <item quantity="other">Grabaciones antiguas guardadas en el teléfono: Drive aún no tiene copia (%1$d)</item>
+    </plurals>
+    <plurals name="unstar_age">
+        <item quantity="one">Esta llamada tiene %1$d día.</item>
+        <item quantity="many">Esta llamada tiene %1$d días.</item>
+        <item quantity="other">Esta llamada tiene %1$d días.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">conservación en el teléfono: %1$d día</item>
+        <item quantity="many">conservación en el teléfono: %1$d días</item>
+        <item quantity="other">conservación en el teléfono: %1$d días</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">conservación en Drive: %1$d día</item>
+        <item quantity="many">conservación en Drive: %1$d días</item>
+        <item quantity="other">conservación en Drive: %1$d días</item>
+    </plurals>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Las llamadas de aquí se eliminan definitivamente %1$d día después de borrarlas.</item>
+        <item quantity="many">Las llamadas de aquí se eliminan definitivamente %1$d días después de borrarlas.</item>
+        <item quantity="other">Las llamadas de aquí se eliminan definitivamente %1$d días después de borrarlas.</item>
+    </plurals>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d elemento · %2$s en este teléfono</item>
+        <item quantity="many">%1$d elementos · %2$s en este teléfono</item>
+        <item quantity="other">%1$d elementos · %2$s en este teléfono</item>
+    </plurals>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Se elimina definitivamente en %1$d día</item>
+        <item quantity="many">Se elimina definitivamente en %1$d días</item>
+        <item quantity="other">Se elimina definitivamente en %1$d días</item>
+    </plurals>
     <plurals name="trash_empty_confirm_message">
         <item quantity="one">%1$d elemento (%2$s en este teléfono) se eliminará definitivamente, con su transcripción, resumen y notas. No se puede deshacer.</item>
         <item quantity="many">%1$d elementos (%2$s en este teléfono) se eliminarán definitivamente, con sus transcripciones, resúmenes y notas. No se puede deshacer.</item>
@@ -1209,7 +1199,6 @@
         <item quantity="many">%1$d elementos (%2$s en este teléfono) se eliminarán definitivamente. No se puede deshacer.</item>
         <item quantity="other">%1$d elementos (%2$s en este teléfono) se eliminarán definitivamente. No se puede deshacer.</item>
     </plurals>
-    <string name="trash_load_failed">No se pudo leer la papelera. Inténtalo más tarde.</string>
     <plurals name="trash_snack_moved_texts">
         <item quantity="one">%1$d elemento movido a la papelera</item>
         <item quantity="many">%1$d elementos movidos a la papelera</item>
@@ -1220,35 +1209,16 @@
         <item quantity="many">%1$d restaurados</item>
         <item quantity="other">%1$d restaurados</item>
     </plurals>
-    <string name="trash_restore_drive_gone">Restaurado. La copia de Drive se eliminó fuera de CallVault.</string>
-    <string name="trash_restore_name_taken">Ya hay una grabación con este nombre en tu biblioteca. No se movió nada.</string>
-    <string name="trash_restore_newer_text">Esta llamada tiene una transcripción o un resumen más reciente. No se cambió nada; puedes eliminar definitivamente el de la papelera.</string>
-    <string name="trash_restore_folder_unreachable">No se puede acceder a la carpeta de grabaciones anterior. No se cambió nada.</string>
-    <string name="trash_restore_unknown">El almacenamiento no respondió. No se cambió nada; inténtalo más tarde.</string>
-    <string name="trash_not_in_trash">Ya no está en la papelera.</string>
     <plurals name="trash_deleted_forever">
         <item quantity="one">%1$d eliminado definitivamente</item>
         <item quantity="many">%1$d eliminados definitivamente</item>
         <item quantity="other">%1$d eliminados definitivamente</item>
     </plurals>
-    <string name="trash_deleted_file_stays_old_folder">Eliminado de CallVault. El archivo permanece en la carpeta anterior, a la que CallVault ya no puede acceder.</string>
-    <string name="trash_kept_drive_changed">La copia de Drive cambió fuera de CallVault, así que se conservó y se devolvió a tu biblioteca.</string>
-    <string name="trash_kept_unknown">Drive no respondió, así que se conservó. Se volverá a intentar más tarde.</string>
-    <string name="trash_kept_folder_unreachable">No se puede acceder a la carpeta anterior, así que se conservó.</string>
-    <string name="trash_kept_busy">Otra tarea está trabajando en ello. Inténtalo de nuevo en un momento.</string>
-    <string name="trash_kept_failed">No se pudo eliminar. No se cambió nada; inténtalo de nuevo.</string>
-    <string name="trash_action_failed">No funcionó. No se cambió nada.</string>
-    <string name="trash_choice_move">Mover a la papelera</string>
     <plurals name="trash_choice_move_desc">
         <item quantity="one">Se conserva %1$d día. Puedes restaurarlo hasta entonces.</item>
         <item quantity="many">Se conserva %1$d días. Puedes restaurarlo hasta entonces.</item>
         <item quantity="other">Se conserva %1$d días. Puedes restaurarlo hasta entonces.</item>
     </plurals>
-    <string name="trash_choice_permanent">Eliminar definitivamente</string>
-    <string name="trash_choice_permanent_desc">Se borra ya. No se puede restaurar.</string>
-    <string name="trash_choice_remember">Recordar mi elección</string>
-    <string name="trash_choice_footnote">Puedes cambiarlo en Ajustes, en «Limpieza».</string>
-    <string name="trash_confirm_title">¿Mover a la papelera?</string>
     <plurals name="trash_confirm_message">
         <item quantity="one">La papelera lo conserva %1$d día. Puedes restaurarlo hasta entonces.</item>
         <item quantity="many">La papelera lo conserva %1$d días. Puedes restaurarlo hasta entonces.</item>
@@ -1264,32 +1234,16 @@
         <item quantity="many">La papelera los conserva %1$d días. Puedes restaurarlos hasta entonces.</item>
         <item quantity="other">La papelera los conserva %1$d días. Puedes restaurarlos hasta entonces.</item>
     </plurals>
-    <string name="trash_kept_finishing">Sus archivos se han eliminado. El resto se quita en segundo plano.</string>
-    <string name="trash_restore_files_gone">Sus archivos de grabación ya no existen, así que no hay nada que restaurar. Sigue en la papelera.</string>
-    <string name="trash_action_partial">Se detuvo a medias. Puede que algunos elementos ya estén hechos; la lista muestra lo que queda.</string>
-    <string name="trash_snack_moved_one">Movido a la papelera</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d llamada movida a la papelera</item>
         <item quantity="many">%1$d llamadas movidas a la papelera</item>
         <item quantity="other">%1$d llamadas movidas a la papelera</item>
     </plurals>
-    <string name="trash_snack_undo">Deshacer</string>
-    <string name="trash_settings_row_label">Papelera</string>
-    <string name="trash_settings_row_empty">Vacía</string>
-    <string name="trash_keep_label">Conservar las llamadas eliminadas en la papelera durante</string>
-    <string name="trash_keep_off">Desactivado (los borrados son permanentes)</string>
     <plurals name="trash_keep_days">
         <item quantity="one">%1$d día</item>
         <item quantity="many">%1$d días</item>
         <item quantity="other">%1$d días</item>
     </plurals>
-    <string name="trash_keep_desc">Después se eliminan definitivamente. Con «Desactivado», cada borrado es permanente, como antes. La limpieza por antigüedad y el límite de almacenamiento nunca usan la papelera.</string>
-    <string name="trash_delete_default_label">Al eliminar</string>
-    <string name="trash_delete_default_ask">Preguntar cada vez</string>
-    <string name="trash_delete_default_trash">Mover siempre a la papelera</string>
-    <string name="trash_delete_default_permanent">Eliminar siempre definitivamente</string>
-    <string name="trash_delete_default_off_note">La papelera está desactivada, así que cada borrado es permanente.</string>
-    <string name="trash_keep_shorten_title">¿Acortar el tiempo de la papelera?</string>
     <plurals name="trash_keep_shorten_message">
         <item quantity="one">%1$d elemento de la papelera es más antiguo y se eliminará definitivamente ahora, con su transcripción y notas.</item>
         <item quantity="many">%1$d elementos de la papelera son más antiguos y se eliminarán definitivamente ahora, con sus transcripciones y notas.</item>
@@ -1300,8 +1254,4 @@
         <item quantity="many">Eliminar %1$d y cambiar</item>
         <item quantity="other">Eliminar %1$d y cambiar</item>
     </plurals>
-    <string name="trash_freed_space_notification">Se liberaron %1$s al vaciar la papelera antigua</string>
-    <string name="aftercall_moved_to_trash">Movido a la papelera</string>
-    <string name="aftercall_moved_to_trash_text">La grabación está en la papelera. Toca Deshacer para recuperarla.</string>
-    <string name="trash_undo_failed">No se pudo recuperar. Sigue en la papelera.</string>
 </resources>

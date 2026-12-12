@@ -1215,4 +1215,8 @@
     <string name="aftercall_moved_to_trash">已移至垃圾桶</string>
     <string name="aftercall_moved_to_trash_text">錄音在垃圾桶中。點一下「復原」即可取回。</string>
     <string name="trash_undo_failed">無法取回。它仍在垃圾桶中。</string>
+    <string name="record_sim_info">錄下每通電話，或只錄一張 SIM。其他通話會顯示錄音按鈕。若通話開始時無法辨識 SIM，仍會錄下該通話。</string>
+    <string name="record_sim_label">自動錄製</string>
+    <string name="recording_notification_not_recording">未在錄製</string>
+    <string name="recording_notification_title_sim">正在錄製通話 — %1$s</string>
 </resources>

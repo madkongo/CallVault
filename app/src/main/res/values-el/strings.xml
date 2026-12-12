@@ -542,6 +542,8 @@
     <string name="settings_audio_source">Πηγή ήχου</string>
     <string name="settings_auto_record_incoming">Αυτόματη εγγραφή εισερχόμενων τηλεφωνικών κλήσεων</string>
     <string name="settings_auto_record_outgoing">Αυτόματη εγγραφή εξερχόμενων τηλεφωνικών κλήσεων</string>
+    <string name="record_sim_info">Εγγραφή κάθε κλήσης, ή μόνο μίας SIM. Οι άλλες δείχνουν Εγγραφή. Αν η SIM δεν αναγνωρίζεται στην αρχή, η κλήση εγγράφεται.</string>
+    <string name="record_sim_label">Αυτόματη εγγραφή</string>
     <string name="settings_backup_desc">Αποθηκεύστε τις ρυθμίσεις σας σε ένα αρχείο, ή επαναφέρετέ τις από ένα.</string>
     <string name="settings_backup_title">Αντίγραφο ασφαλείας ρυθμίσεων</string>
     <string name="settings_bugreport_active_warning">Η καταγραφή εντοπισμού σφαλμάτων είναι ΕΝΕΡΓΗ. Θυμηθείτε να την απενεργοποιήσετε όταν τελειώσετε για να εξοικονομήσετε χώρο.</string>
@@ -970,6 +972,9 @@
     <string name="transcription_minute_label">Λεπτό</string>
     <string name="transcription_mode_after_each_call">Μετά από κάθε κλήση</string>
     <string name="transcription_mode_automatic">Προγραμματισμένα</string>
+    <string name="transcription_sim_all">Όλες οι SIM</string>
+    <string name="transcription_sim_info">Μετά από κάθε κλήση, μεταγραφή όλων των SIM ή μίας SIM. Τα υπόλοιπα μεταγράφονται από τη λίστα. Δεν διαγράφει εγγραφές.</string>
+    <string name="transcription_sim_label">Αυτόματη μεταγραφή</string>
     <string name="transcription_mode_label">Απομαγνητοφώνηση</string>
     <string name="transcription_mode_manual">Χειροκίνητα</string>
     <string name="transcription_model_best">Βέλτιστη ποιότητα</string>
@@ -1112,101 +1117,52 @@
     <string name="wifi_call_one_sided">Καταγράφηκε μόνο η δική σας πλευρά αυτής της κλήσης Wi-Fi. Αν συμβαίνει συχνά, ορίστε τις κλήσεις Wi-Fi να προτιμούν το δίκτυο κινητής στις ρυθμίσεις της εφαρμογής Τηλέφωνο.</string>
     <string name="wifi_call_switch_aborted">Η εγγραφή αυτής της κλήσης Wi-Fi σταμάτησε νωρίς: η εγγραφή δεν μπόρεσε να αλλάξει με ασφάλεια. Το τμήμα που καταγράφηκε ως τώρα διατηρείται.</string>
     <string name="wifi_call_far_unknown">Αυτή η κλήση Wi-Fi καταγράφηκε, αλλά το CallVault δεν μπόρεσε να ελέγξει αν υπάρχει η άλλη πλευρά. Ακούστε την εγγραφή.</string>
+    <string name="recording_notification_not_recording">Χωρίς εγγραφή</string>
+    <string name="recording_notification_title_sim">Εγγραφή κλήσης — %1$s</string>
+    <string name="sim_choice_unavailable">Αποθηκευμένη SIM (δεν είναι σε αυτό το τηλέφωνο)</string>
     <string name="general_show_more">Περισσότερα</string>
     <string name="general_show_less">Λιγότερα</string>
     <string name="summary_card_state_expanded">Ανεπτυγμένο</string>
     <string name="summary_card_state_collapsed">Συμπτυγμένο</string>
-    <plurals name="notif_retention_waiting_for_drive_title">
-        <item quantity="one">Παλιά ηχογράφηση κρατήθηκε στο τηλέφωνο: το Drive δεν την έχει αντιγράψει ακόμη (%1$d)</item>
-        <item quantity="other">Παλιές ηχογραφήσεις κρατήθηκαν στο τηλέφωνο: το Drive δεν τις έχει αντιγράψει ακόμη (%1$d)</item>
-    </plurals>
     <string name="notif_retention_waiting_for_drive_text">Οι ρυθμίσεις καθαρισμού θα τις διέγραφαν από αυτό το τηλέφωνο, αλλά το Google Drive δεν έχει ακόμη επιβεβαιωμένο αντίγραφο, γι\' αυτό μένουν εδώ. Ανοίξτε το CallVault για να ελέγξετε τις ρυθμίσεις του Drive.</string>
-    <!-- batch B10 -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="retention_link_confirm_message">Η σύνδεση των περιόδων ορίζει το Google Drive στην ίδια περίοδο με αυτή τη συσκευή. Οι εγγραφές στο Drive που είναι παλαιότερες θα διαγραφούν οριστικά από το Drive και το αντίγραφο στο Drive μπορεί να είναι το μοναδικό. Αυτό δεν μπορεί να αναιρεθεί.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="carrier_call_silent">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε. Αν συνεχίζει να συμβαίνει σε κλήσεις που συνδέθηκαν, πείτε μας το μοντέλο του τηλεφώνου σας.</string>
     <string name="carrier_call_silent_other_app">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Ίσως κάποια άλλη εφαρμογή χρησιμοποιούσε το μικρόφωνο σε αυτή την κλήση, όπως φιλτράρισμα κλήσεων, βοηθός κλήσεων ή φωνητικός βοηθός. Απενεργοποιήστε τα για τις κλήσεις και δοκιμάστε ξανά. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
     <string name="carrier_call_silent_bluetooth">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Ο ήχος μπορεί να πήγε σε συσκευή Bluetooth, την οποία τα τηλέφωνα συχνά δεν μπορούν να καταγράψουν. Δοκιμάστε αντί γι’ αυτό το ακουστικό ή το ηχείο. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
     <string name="carrier_call_part_silent">Αυτή η κλήση σίγασε και δεν επανήλθε: το τέλος δεν έχει ήχο. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_side_lost">Η δική σας πλευρά αυτής της κλήσης είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο το άλλο άτομο.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Η δική σας πλευρά είναι σιωπηλή επειδή η πρόσβαση στο μικρόφωνο ήταν απενεργοποιημένη στις γρήγορες ρυθμίσεις.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_one_side_lost">Η μία από τις δύο πλευρές αυτής της κλήσης είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο μία φωνή.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Η πλευρά του άλλου ατόμου είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο η δική σας πλευρά.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Ένα μέρος αυτής της κλήσης είναι σιωπηλό επειδή η πρόσβαση στο μικρόφωνο ήταν απενεργοποιημένη στις γρήγορες ρυθμίσεις.</string>
-    <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Αυτή τη στιγμή καταγράφεται μια κλήση. Η ενεργοποίηση αυτής της επιλογής επανεκκινεί την υπηρεσία εντοπισμού σφαλμάτων του Android και θα τερμάτιζε την κλήση. Δοκιμάστε ξανά μετά την κλήση.</string>
     <string name="offline_left_open_recording">Αυτή τη στιγμή καταγράφεται μια κλήση, γι\' αυτό η σύνδεση εκτός Wi-Fi παραμένει ανοιχτή μέχρι να τελειώσει η κλήση. Στη συνέχεια το CallVault την κλείνει αυτόματα. Όλα τα υπόλοιπα έχουν απενεργοποιηθεί.</string>
-    <!-- batch B22: English fallback, pending translation -->
-    <!-- batch B26: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Αυτή η κλήση καταγράφεται</string>
-    <!-- batch B30 (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_cut_off_saved_text_public">Ανοίξτε το CallVault για να δείτε τι αποθηκεύτηκε.</string>
-    <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_card_title">Έτοιμο, αλλά σε κίνδυνο</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_pill">Σε κίνδυνο</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_battery">Οι περιορισμοί μπαταρίας είναι ενεργοί</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_restricted">Το Android όρισε το CallVault σε «Περιορισμένο»</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_hibernation">Το Android μπορεί να θέσει σε παύση το CallVault όταν δεν χρησιμοποιείται</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_notifications">Οι ειδοποιήσεις είναι απενεργοποιημένες</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_battery">Οι περιορισμοί μπαταρίας είναι ενεργοί, οπότε το Android μπορεί να σταματήσει το CallVault στο παρασκήνιο.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_restricted">Το Android όρισε το CallVault σε «Περιορισμένο», οπότε δεν μπορεί να τρέχει στο παρασκήνιο.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_hibernation">Το Android μπορεί να θέσει σε παύση το CallVault αν δεν το ανοίξετε για λίγο.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_notifications">Οι ειδοποιήσεις είναι απενεργοποιημένες, οπότε το CallVault δεν μπορεί να σας ενημερώσει για προβλήματα.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_battery">Να επιτρέπεται η χρήση μπαταρίας χωρίς περιορισμούς</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_restricted">Άνοιγμα ρυθμίσεων εφαρμογής</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_hibernation">Να μην τίθεται σε παύση το CallVault</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_notifications">Ενεργοποίηση ειδοποιήσεων</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_one">1 ακόμη: %1$s</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_many">%1$d ακόμη: %2$s και άλλα</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_show">Εμφάνιση</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_hide">Απόκρυψη</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_title">Οι κλήσεις μπορεί να μην καταγράφονται</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_action">Διόρθωση</string>
-    <!-- op9 fixes (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_readiness_wd_off_by_user_usb_on_text">Απενεργοποιήσατε τον ασύρματο εντοπισμό σφαλμάτων και τίποτα άλλο δεν επιτρέπει στο CallVault να επανεκκινήσει τον καταγραφέα. Ενεργοποιήστε ξανά τον ασύρματο εντοπισμό σφαλμάτων ή ενεργοποιήστε το «Συνέχιση εγγραφής χωρίς Wi-Fi» στις ρυθμίσεις του CallVault.</string>
-    <!-- emu fixes -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="storage_low_none_text">Δεν έχει μείνει χώρος. Η εγγραφή κλήσεων μπορεί να σταματήσει. Ελευθερώστε χώρο.</string>
-    <!-- update tap -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_title">Η ενημέρωση είναι έτοιμη: v%1$s, πατήστε για άνοιγμα και εγκατάσταση</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_text">Η κλήση σας τελείωσε. Πατήστε για να ανοίξετε το CallVault και να εγκαταστήσετε.</string>
-    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
-    <string name="transcription_sim_all">Όλες οι SIM</string>
-    <string name="transcription_sim_info">Μετά από κάθε κλήση, μεταγραφή όλων των SIM ή μίας SIM. Τα υπόλοιπα μεταγράφονται από τη λίστα. Δεν διαγράφει εγγραφές.</string>
-    <string name="transcription_sim_label">Αυτόματη μεταγραφή</string>
-    <string name="sim_choice_unavailable">Αποθηκευμένη SIM (δεν είναι σε αυτό το τηλέφωνο)</string>
-    <!-- stuck-mic heal (GitHub #92) -->
     <string name="risk_short_mic_held">Το μικρόφωνο χρησιμοποιείται από άλλη διεργασία</string>
     <string name="risk_line_mic_held">Η ένδειξη μικροφώνου είναι αναμμένη επειδή μια άλλη διεργασία σε αυτό το τηλέφωνο χρησιμοποιεί το μικρόφωνο, όχι το CallVault. Αν σταματήσει αυτή η διεργασία, η ένδειξη σβήνει.</string>
     <string name="risk_short_mic_restart">Δεν ήταν δυνατό να σβήσει η ένδειξη μικροφώνου</string>
@@ -1216,7 +1172,6 @@
     <string name="notif_mic_held_text">Η ένδειξη μικροφώνου είναι αναμμένη και η αιτία δεν είναι το CallVault: μια άλλη διεργασία σε αυτό το τηλέφωνο χρησιμοποιεί το μικρόφωνο. Αν σταματήσει, η ένδειξη σβήνει.</string>
     <string name="notif_wd_off_ask_title">Η ασύρματη αποσφαλμάτωση απενεργοποιήθηκε</string>
     <string name="notif_wd_off_ask_text">Το κάνατε εσείς; Όσο είναι απενεργοποιημένη, οι κλήσεις ίσως δεν καταγράφονται.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
     <string name="notif_wd_off_ask_unknown_text">Το CallVault δεν μπορεί να καταλάβει ποιος το απενεργοποίησε, γι\' αυτό δεν άλλαξε τίποτα. Αν δεν ήσασταν εσείς, ενεργοποιήστε το ξανά από εδώ, αλλιώς οι κλήσεις ίσως να μην καταγράφονται μετά την επόμενη επανεκκίνηση.</string>
     <string name="notif_wd_off_ask_yes">Ναι, να μείνει απενεργοποιημένη</string>
     <string name="notif_wd_off_ask_no">Όχι, ενεργοποίησέ την ξανά</string>
@@ -1242,22 +1197,8 @@
     <string name="unstar_title">Αφαίρεση αστεριού από αυτή την εγγραφή;</string>
     <string name="unstar_body_unknown">Το CallVault δεν μπόρεσε να ελέγξει αν ο αυτόματος καθαρισμός θα διέγραφε αυτή την εγγραφή. Αν ναι, θα διαγραφεί στον επόμενο ημερήσιο καθαρισμό (περίπου %1$s). Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
     <string name="unstar_body_ask">Ο αυτόματος καθαρισμός είναι ενεργός. Η κλήση αυτή φτάνει τις ρυθμίσεις καθαρισμού σας (%1$s) μέσα στην επόμενη εβδομάδα (ο επόμενος καθαρισμός περίπου %2$s), οπότε μετά την αφαίρεση του αστεριού μπορεί να διαγραφεί %3$s. Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">σήμερα στις %1$s</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_tomorrow">αύριο στις %1$s</string>
-    <plurals name="unstar_age">
-        <item quantity="one">Η κλήση αυτή είναι %1$d ημέρα παλιά.</item>
-        <item quantity="other">Η κλήση αυτή είναι %1$d ημέρες παλιά.</item>
-    </plurals>
-    <plurals name="unstar_past_device">
-        <item quantity="one">διατήρηση στο τηλέφωνο: %1$d ημέρα</item>
-        <item quantity="other">διατήρηση στο τηλέφωνο: %1$d ημέρες</item>
-    </plurals>
-    <plurals name="unstar_past_drive">
-        <item quantity="one">διατήρηση στο Drive: %1$d ημέρα</item>
-        <item quantity="other">διατήρηση στο Drive: %1$d ημέρες</item>
-    </plurals>
     <string name="unstar_past_cap">κοντά ή πάνω από το όριο μεγέθους</string>
     <string name="unstar_age_today">Η κλήση αυτή είναι από σήμερα.</string>
     <string name="unstar_only_copy">Αυτό μπορεί να είναι το μοναδικό αντίγραφο.</string>
@@ -1268,17 +1209,11 @@
     <string name="unstar_from_both">από αυτό το τηλέφωνο και από το Google Drive</string>
     <string name="unstar_keep">Να μείνει το αστέρι</string>
     <string name="unstar_confirm">Αφαίρεση αστεριού</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call">Δεν ηχογραφήθηκε: η ηχογράφηση για το %1$s είναι απενεργοποιημένη</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_turn_on">Ενεργοποίηση</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_keep_off">Να μείνει απενεργοποιημένο</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Σε αυτό το τηλέφωνο το CallVault δεν μπορεί να καταλάβει σε ποια εφαρμογή ανήκει μια κλήση, οπότε οι κλήσεις εφαρμογών ηχογραφούνται ακόμη και για εφαρμογές που απενεργοποίησες.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Αυτή η κλήση ξεκίνησε πριν είναι έτοιμη η ηχογράφηση, οπότε δεν μπορεί να ηχογραφηθεί. Η επόμενη κλήση θα ηχογραφηθεί.</string>
-    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
     <string name="recording_repaired">Αποθηκεύτηκε μια κλήση που κόπηκε όταν έκλεισε το CallVault (επιδιορθωμένη).</string>
     <string name="recording_error_repair_failed">Μια κλήση που κόπηκε όταν έκλεισε το CallVault δεν επιδιορθώθηκε. Το ακατέργαστο αρχείο κρατήθηκε· δείτε την Αρχική.</string>
     <string name="recording_repaired_unverified">Μια κομμένη κλήση επιδιορθώθηκε μόνο από τον ήχο· ελέγξτε την. Το ακατέργαστο αρχείο κρατήθηκε.</string>
@@ -1301,25 +1236,12 @@
     <string name="playback_waits_for_call">Η αναπαραγωγή περιμένει να τελειώσει η κλήση</string>
     <string name="settings_call_watch">Ηχογράφηση κλήσεων ενώ το CallVault είναι κλειστό (beta)</string>
     <string name="settings_call_watch_description">Αν το τηλέφωνο κλείσει το CallVault, η εγγραφή τηλεφωνικών κλήσεων συνεχίζεται. Ελέγχονται με βάση τους κανόνες σας και αποθηκεύονται όταν ανοίξει ξανά το CallVault.</string>
-    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
     <string name="trash_title">Κάδος</string>
     <string name="trash_menu_item">Κάδος</string>
     <string name="trash_empty_action">Άδειασμα κάδου</string>
     <string name="trash_empty_state">Ο κάδος είναι άδειος.</string>
-    <plurals name="trash_header_keep">
-        <item quantity="one">Οι κλήσεις εδώ διαγράφονται οριστικά %1$d ημέρα μετά τη διαγραφή τους.</item>
-        <item quantity="other">Οι κλήσεις εδώ διαγράφονται οριστικά %1$d ημέρες μετά τη διαγραφή τους.</item>
-    </plurals>
     <string name="trash_header_off">Ο κάδος είναι απενεργοποιημένος, οπότε οι νέες διαγραφές είναι οριστικές. Ό,τι υπάρχει εδώ κρατά τον χρόνο που του δόθηκε.</string>
-    <plurals name="trash_totals">
-        <item quantity="one">%1$d στοιχείο · %2$s σε αυτό το τηλέφωνο</item>
-        <item quantity="other">%1$d στοιχεία · %2$s σε αυτό το τηλέφωνο</item>
-    </plurals>
     <string name="trash_header_drive_note">Τα αντίγραφα στο Drive παραμένουν στον φάκελο Drive σας μέχρι να διαγραφούν οριστικά.</string>
-    <plurals name="trash_group_days_left">
-        <item quantity="one">Οριστική διαγραφή σε %1$d ημέρα</item>
-        <item quantity="other">Οριστική διαγραφή σε %1$d ημέρες</item>
-    </plurals>
     <string name="trash_group_due">Οριστική διαγραφή στον επόμενο καθαρισμό</string>
     <string name="trash_row_restore">Επαναφορά</string>
     <string name="trash_row_delete_forever">Οριστική διαγραφή</string>
@@ -1331,6 +1253,74 @@
     <string name="trash_row_busy">Σε επεξεργασία</string>
     <string name="trash_row_selected">Επιλέχθηκε</string>
     <string name="trash_empty_confirm_title">Άδειασμα του κάδου;</string>
+    <string name="trash_load_failed">Δεν ήταν δυνατή η ανάγνωση του κάδου. Δοκιμάστε ξανά αργότερα.</string>
+    <string name="trash_restore_drive_gone">Έγινε επαναφορά. Το αντίγραφο στο Drive αφαιρέθηκε εκτός CallVault.</string>
+    <string name="trash_restore_name_taken">Υπάρχει ήδη ηχογράφηση με αυτό το όνομα στη βιβλιοθήκη σας. Δεν μετακινήθηκε τίποτα.</string>
+    <string name="trash_restore_newer_text">Αυτή η κλήση έχει νεότερη απομαγνητοφώνηση ή σύνοψη. Δεν άλλαξε τίποτα· μπορείτε να διαγράψετε οριστικά αυτήν που είναι στον κάδο.</string>
+    <string name="trash_restore_folder_unreachable">Δεν είναι δυνατή η πρόσβαση στον παλιό φάκελο ηχογραφήσεων. Δεν άλλαξε τίποτα.</string>
+    <string name="trash_restore_unknown">Ο χώρος αποθήκευσης δεν απάντησε. Δεν άλλαξε τίποτα· δοκιμάστε ξανά αργότερα.</string>
+    <string name="trash_not_in_trash">Δεν βρίσκεται πια στον κάδο.</string>
+    <string name="trash_deleted_file_stays_old_folder">Διαγράφηκε από το CallVault. Το αρχείο μένει στον παλιό φάκελο, στον οποίο το CallVault δεν έχει πλέον πρόσβαση.</string>
+    <string name="trash_kept_drive_changed">Το αντίγραφο στο Drive άλλαξε εκτός CallVault, γι\' αυτό διατηρήθηκε και επέστρεψε στη βιβλιοθήκη σας.</string>
+    <string name="trash_kept_unknown">Το Drive δεν απάντησε, γι\' αυτό διατηρήθηκε. Θα γίνει νέα προσπάθεια αργότερα.</string>
+    <string name="trash_kept_folder_unreachable">Δεν είναι δυνατή η πρόσβαση στον παλιό φάκελο, γι\' αυτό διατηρήθηκε.</string>
+    <string name="trash_kept_busy">Κάτι άλλο το επεξεργάζεται. Δοκιμάστε ξανά σε λίγο.</string>
+    <string name="trash_kept_failed">Δεν ήταν δυνατή η διαγραφή. Δεν άλλαξε τίποτα· δοκιμάστε ξανά.</string>
+    <string name="trash_action_failed">Δεν λειτούργησε. Δεν άλλαξε τίποτα.</string>
+    <string name="trash_choice_move">Μετακίνηση στον κάδο</string>
+    <string name="trash_choice_permanent">Οριστική διαγραφή</string>
+    <string name="trash_choice_permanent_desc">Χάνεται αμέσως. Δεν μπορεί να επαναφερθεί.</string>
+    <string name="trash_choice_remember">Να θυμάσαι την επιλογή μου</string>
+    <string name="trash_choice_footnote">Μπορείτε να το αλλάξετε στις Ρυθμίσεις, στην ενότητα «Καθαρισμός».</string>
+    <string name="trash_confirm_title">Μετακίνηση στον κάδο;</string>
+    <string name="trash_kept_finishing">Τα αρχεία του διαγράφηκαν. Τα υπόλοιπα αφαιρούνται στο παρασκήνιο.</string>
+    <string name="trash_restore_files_gone">Τα αρχεία της ηχογράφησης δεν υπάρχουν πια, οπότε δεν υπάρχει κάτι να επαναφερθεί. Παραμένει στον κάδο.</string>
+    <string name="trash_action_partial">Η ενέργεια σταμάτησε στη μέση. Ορισμένα στοιχεία ίσως έχουν ήδη ολοκληρωθεί· η λίστα δείχνει τι απομένει.</string>
+    <string name="trash_snack_moved_one">Μετακινήθηκε στον κάδο</string>
+    <string name="trash_snack_undo">Αναίρεση</string>
+    <string name="trash_settings_row_label">Κάδος</string>
+    <string name="trash_settings_row_empty">Άδειος</string>
+    <string name="trash_keep_label">Διατήρηση διαγραμμένων κλήσεων στον κάδο για</string>
+    <string name="trash_keep_off">Ανενεργό (οι διαγραφές είναι οριστικές)</string>
+    <string name="trash_keep_desc">Μετά διαγράφονται οριστικά. Με το «Ανενεργό», κάθε διαγραφή είναι οριστική, όπως πριν. Ο καθαρισμός ανά ηλικία και το όριο αποθήκευσης δεν χρησιμοποιούν ποτέ τον κάδο.</string>
+    <string name="trash_delete_default_label">Όταν διαγράφω</string>
+    <string name="trash_delete_default_ask">Ερώτηση κάθε φορά</string>
+    <string name="trash_delete_default_trash">Πάντα μετακίνηση στον κάδο</string>
+    <string name="trash_delete_default_permanent">Πάντα οριστική διαγραφή</string>
+    <string name="trash_delete_default_off_note">Ο κάδος είναι απενεργοποιημένος, οπότε κάθε διαγραφή είναι οριστική.</string>
+    <string name="trash_keep_shorten_title">Μείωση του χρόνου του κάδου;</string>
+    <string name="trash_freed_space_notification">Αποδεσμεύτηκαν %1$s με το άδειασμα του παλιού κάδου</string>
+    <string name="aftercall_moved_to_trash">Μετακινήθηκε στον κάδο</string>
+    <string name="aftercall_moved_to_trash_text">Η ηχογράφηση είναι στον κάδο. Πατήστε Αναίρεση για να την επαναφέρετε.</string>
+    <string name="trash_undo_failed">Δεν ήταν δυνατή η επαναφορά. Είναι ακόμα στον κάδο.</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">Παλιά ηχογράφηση κρατήθηκε στο τηλέφωνο: το Drive δεν την έχει αντιγράψει ακόμη (%1$d)</item>
+        <item quantity="other">Παλιές ηχογραφήσεις κρατήθηκαν στο τηλέφωνο: το Drive δεν τις έχει αντιγράψει ακόμη (%1$d)</item>
+    </plurals>
+    <plurals name="unstar_age">
+        <item quantity="one">Η κλήση αυτή είναι %1$d ημέρα παλιά.</item>
+        <item quantity="other">Η κλήση αυτή είναι %1$d ημέρες παλιά.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">διατήρηση στο τηλέφωνο: %1$d ημέρα</item>
+        <item quantity="other">διατήρηση στο τηλέφωνο: %1$d ημέρες</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">διατήρηση στο Drive: %1$d ημέρα</item>
+        <item quantity="other">διατήρηση στο Drive: %1$d ημέρες</item>
+    </plurals>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Οι κλήσεις εδώ διαγράφονται οριστικά %1$d ημέρα μετά τη διαγραφή τους.</item>
+        <item quantity="other">Οι κλήσεις εδώ διαγράφονται οριστικά %1$d ημέρες μετά τη διαγραφή τους.</item>
+    </plurals>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d στοιχείο · %2$s σε αυτό το τηλέφωνο</item>
+        <item quantity="other">%1$d στοιχεία · %2$s σε αυτό το τηλέφωνο</item>
+    </plurals>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Οριστική διαγραφή σε %1$d ημέρα</item>
+        <item quantity="other">Οριστική διαγραφή σε %1$d ημέρες</item>
+    </plurals>
     <plurals name="trash_empty_confirm_message">
         <item quantity="one">%1$d στοιχείο (%2$s σε αυτό το τηλέφωνο) θα διαγραφεί οριστικά, μαζί με την απομαγνητοφώνηση, τη σύνοψη και τις σημειώσεις του. Αυτό δεν αναιρείται.</item>
         <item quantity="other">%1$d στοιχεία (%2$s σε αυτό το τηλέφωνο) θα διαγραφούν οριστικά, μαζί με τις απομαγνητοφωνήσεις, τις συνόψεις και τις σημειώσεις τους. Αυτό δεν αναιρείται.</item>
@@ -1351,7 +1341,6 @@
         <item quantity="one">%1$d στοιχείο (%2$s σε αυτό το τηλέφωνο) θα διαγραφεί οριστικά. Αυτό δεν αναιρείται.</item>
         <item quantity="other">%1$d στοιχεία (%2$s σε αυτό το τηλέφωνο) θα διαγραφούν οριστικά. Αυτό δεν αναιρείται.</item>
     </plurals>
-    <string name="trash_load_failed">Δεν ήταν δυνατή η ανάγνωση του κάδου. Δοκιμάστε ξανά αργότερα.</string>
     <plurals name="trash_snack_moved_texts">
         <item quantity="one">%1$d στοιχείο μετακινήθηκε στον κάδο</item>
         <item quantity="other">%1$d στοιχεία μετακινήθηκαν στον κάδο</item>
@@ -1360,33 +1349,14 @@
         <item quantity="one">%1$d επαναφέρθηκε</item>
         <item quantity="other">%1$d επαναφέρθηκαν</item>
     </plurals>
-    <string name="trash_restore_drive_gone">Έγινε επαναφορά. Το αντίγραφο στο Drive αφαιρέθηκε εκτός CallVault.</string>
-    <string name="trash_restore_name_taken">Υπάρχει ήδη ηχογράφηση με αυτό το όνομα στη βιβλιοθήκη σας. Δεν μετακινήθηκε τίποτα.</string>
-    <string name="trash_restore_newer_text">Αυτή η κλήση έχει νεότερη απομαγνητοφώνηση ή σύνοψη. Δεν άλλαξε τίποτα· μπορείτε να διαγράψετε οριστικά αυτήν που είναι στον κάδο.</string>
-    <string name="trash_restore_folder_unreachable">Δεν είναι δυνατή η πρόσβαση στον παλιό φάκελο ηχογραφήσεων. Δεν άλλαξε τίποτα.</string>
-    <string name="trash_restore_unknown">Ο χώρος αποθήκευσης δεν απάντησε. Δεν άλλαξε τίποτα· δοκιμάστε ξανά αργότερα.</string>
-    <string name="trash_not_in_trash">Δεν βρίσκεται πια στον κάδο.</string>
     <plurals name="trash_deleted_forever">
         <item quantity="one">%1$d διαγράφηκε οριστικά</item>
         <item quantity="other">%1$d διαγράφηκαν οριστικά</item>
     </plurals>
-    <string name="trash_deleted_file_stays_old_folder">Διαγράφηκε από το CallVault. Το αρχείο μένει στον παλιό φάκελο, στον οποίο το CallVault δεν έχει πλέον πρόσβαση.</string>
-    <string name="trash_kept_drive_changed">Το αντίγραφο στο Drive άλλαξε εκτός CallVault, γι\' αυτό διατηρήθηκε και επέστρεψε στη βιβλιοθήκη σας.</string>
-    <string name="trash_kept_unknown">Το Drive δεν απάντησε, γι\' αυτό διατηρήθηκε. Θα γίνει νέα προσπάθεια αργότερα.</string>
-    <string name="trash_kept_folder_unreachable">Δεν είναι δυνατή η πρόσβαση στον παλιό φάκελο, γι\' αυτό διατηρήθηκε.</string>
-    <string name="trash_kept_busy">Κάτι άλλο το επεξεργάζεται. Δοκιμάστε ξανά σε λίγο.</string>
-    <string name="trash_kept_failed">Δεν ήταν δυνατή η διαγραφή. Δεν άλλαξε τίποτα· δοκιμάστε ξανά.</string>
-    <string name="trash_action_failed">Δεν λειτούργησε. Δεν άλλαξε τίποτα.</string>
-    <string name="trash_choice_move">Μετακίνηση στον κάδο</string>
     <plurals name="trash_choice_move_desc">
         <item quantity="one">Διατηρείται %1$d ημέρα. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
         <item quantity="other">Διατηρείται %1$d ημέρες. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
     </plurals>
-    <string name="trash_choice_permanent">Οριστική διαγραφή</string>
-    <string name="trash_choice_permanent_desc">Χάνεται αμέσως. Δεν μπορεί να επαναφερθεί.</string>
-    <string name="trash_choice_remember">Να θυμάσαι την επιλογή μου</string>
-    <string name="trash_choice_footnote">Μπορείτε να το αλλάξετε στις Ρυθμίσεις, στην ενότητα «Καθαρισμός».</string>
-    <string name="trash_confirm_title">Μετακίνηση στον κάδο;</string>
     <plurals name="trash_confirm_message">
         <item quantity="one">Ο κάδος το κρατά για %1$d ημέρα. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
         <item quantity="other">Ο κάδος το κρατά για %1$d ημέρες. Μπορείτε να το επαναφέρετε μέχρι τότε.</item>
@@ -1399,30 +1369,14 @@
         <item quantity="one">Ο κάδος τα κρατά για %1$d ημέρα. Μπορείτε να τα επαναφέρετε μέχρι τότε.</item>
         <item quantity="other">Ο κάδος τα κρατά για %1$d ημέρες. Μπορείτε να τα επαναφέρετε μέχρι τότε.</item>
     </plurals>
-    <string name="trash_kept_finishing">Τα αρχεία του διαγράφηκαν. Τα υπόλοιπα αφαιρούνται στο παρασκήνιο.</string>
-    <string name="trash_restore_files_gone">Τα αρχεία της ηχογράφησης δεν υπάρχουν πια, οπότε δεν υπάρχει κάτι να επαναφερθεί. Παραμένει στον κάδο.</string>
-    <string name="trash_action_partial">Η ενέργεια σταμάτησε στη μέση. Ορισμένα στοιχεία ίσως έχουν ήδη ολοκληρωθεί· η λίστα δείχνει τι απομένει.</string>
-    <string name="trash_snack_moved_one">Μετακινήθηκε στον κάδο</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d κλήση μετακινήθηκε στον κάδο</item>
         <item quantity="other">%1$d κλήσεις μετακινήθηκαν στον κάδο</item>
     </plurals>
-    <string name="trash_snack_undo">Αναίρεση</string>
-    <string name="trash_settings_row_label">Κάδος</string>
-    <string name="trash_settings_row_empty">Άδειος</string>
-    <string name="trash_keep_label">Διατήρηση διαγραμμένων κλήσεων στον κάδο για</string>
-    <string name="trash_keep_off">Ανενεργό (οι διαγραφές είναι οριστικές)</string>
     <plurals name="trash_keep_days">
         <item quantity="one">%1$d ημέρα</item>
         <item quantity="other">%1$d ημέρες</item>
     </plurals>
-    <string name="trash_keep_desc">Μετά διαγράφονται οριστικά. Με το «Ανενεργό», κάθε διαγραφή είναι οριστική, όπως πριν. Ο καθαρισμός ανά ηλικία και το όριο αποθήκευσης δεν χρησιμοποιούν ποτέ τον κάδο.</string>
-    <string name="trash_delete_default_label">Όταν διαγράφω</string>
-    <string name="trash_delete_default_ask">Ερώτηση κάθε φορά</string>
-    <string name="trash_delete_default_trash">Πάντα μετακίνηση στον κάδο</string>
-    <string name="trash_delete_default_permanent">Πάντα οριστική διαγραφή</string>
-    <string name="trash_delete_default_off_note">Ο κάδος είναι απενεργοποιημένος, οπότε κάθε διαγραφή είναι οριστική.</string>
-    <string name="trash_keep_shorten_title">Μείωση του χρόνου του κάδου;</string>
     <plurals name="trash_keep_shorten_message">
         <item quantity="one">%1$d στοιχείο στον κάδο είναι παλαιότερο και θα διαγραφεί οριστικά τώρα, μαζί με την απομαγνητοφώνηση και τις σημειώσεις του.</item>
         <item quantity="other">%1$d στοιχεία στον κάδο είναι παλαιότερα και θα διαγραφούν οριστικά τώρα, μαζί με τις απομαγνητοφωνήσεις και τις σημειώσεις τους.</item>
@@ -1431,8 +1385,4 @@
         <item quantity="one">Διαγραφή %1$d και αλλαγή</item>
         <item quantity="other">Διαγραφή %1$d και αλλαγή</item>
     </plurals>
-    <string name="trash_freed_space_notification">Αποδεσμεύτηκαν %1$s με το άδειασμα του παλιού κάδου</string>
-    <string name="aftercall_moved_to_trash">Μετακινήθηκε στον κάδο</string>
-    <string name="aftercall_moved_to_trash_text">Η ηχογράφηση είναι στον κάδο. Πατήστε Αναίρεση για να την επαναφέρετε.</string>
-    <string name="trash_undo_failed">Δεν ήταν δυνατή η επαναφορά. Είναι ακόμα στον κάδο.</string>
 </resources>

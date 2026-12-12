@@ -388,6 +388,8 @@
     <string name="settings_audio_source">Hangforrás</string>
     <string name="settings_auto_record_incoming">Bejövő telefonhívások automatikus rögzítése</string>
     <string name="settings_auto_record_outgoing">Kimenő telefonhívások automatikus rögzítése</string>
+    <string name="record_sim_info">Minden hívás, vagy csak egy SIM. A többinél a Felvétel gomb látszik. Ha a SIM a kezdetkor nem azonosítható, a hívás rögzül.</string>
+    <string name="record_sim_label">Automatikus felvétel</string>
     <string name="settings_backup_desc">Mentsd a beállításaidat egy fájlba, vagy állítsd vissza egy fájlból.</string>
     <string name="settings_backup_title">Beállítások mentése</string>
     <string name="settings_bugreport_active_warning">A hibakeresési naplózás BE van kapcsolva. Ne felejtse el kikapcsolni, ha végzett, hogy helyet takarítson meg.</string>
@@ -816,6 +818,9 @@
     <string name="transcription_minute_label">Perc</string>
     <string name="transcription_mode_after_each_call">Minden hívás után</string>
     <string name="transcription_mode_automatic">Ütemezve</string>
+    <string name="transcription_sim_all">Minden SIM</string>
+    <string name="transcription_sim_info">Minden hívás után minden SIM vagy egy SIM. A többit a listából lehet átírni. Felvételt nem töröl.</string>
+    <string name="transcription_sim_label">Automatikus átírás</string>
     <string name="transcription_mode_label">Átírás</string>
     <string name="transcription_mode_manual">Kézzel</string>
     <string name="transcription_model_best">Legjobb minőség</string>
@@ -958,101 +963,52 @@
     <string name="wifi_call_one_sided">Ebből a Wi-Fi-hívásból csak az Ön oldala lett rögzítve. Ha ez ismétlődik, a Telefon alkalmazás beállításaiban állítsa a Wi-Fi-hívást a mobilhálózat előnyben részesítésére.</string>
     <string name="wifi_call_switch_aborted">Ennek a Wi-Fi-hívásnak a rögzítése idő előtt leállt: a felvételt nem lehetett biztonságosan átváltani. Az eddig rögzített rész megmarad.</string>
     <string name="wifi_call_far_unknown">Ez a Wi-Fi-hívás rögzítve lett, de a CallVault nem tudta ellenőrizni, hogy a másik fél hallható-e rajta. Kérjük, hallgassa meg a felvételt.</string>
+    <string name="recording_notification_not_recording">Nincs felvétel</string>
+    <string name="recording_notification_title_sim">Hívás felvétele — %1$s</string>
+    <string name="sim_choice_unavailable">Mentett SIM (nincs ebben a telefonban)</string>
     <string name="general_show_more">Több</string>
     <string name="general_show_less">Kevesebb</string>
     <string name="summary_card_state_expanded">Kibontva</string>
     <string name="summary_card_state_collapsed">Összecsukva</string>
-    <plurals name="notif_retention_waiting_for_drive_title">
-        <item quantity="one">Régi felvételek a telefonon maradtak: a Drive még nem mentette őket (%1$d)</item>
-        <item quantity="other">Régi felvételek a telefonon maradtak: a Drive még nem mentette őket (%1$d)</item>
-    </plurals>
     <string name="notif_retention_waiting_for_drive_text">A takarítási beállítások törölnék őket erről a telefonról, de a Google Drive-on még nincs róluk megerősített másolat, ezért itt maradnak. Nyisd meg a CallVaultot a Drive-beállítások ellenőrzéséhez.</string>
-    <!-- batch B10 -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="retention_link_confirm_message">Az időszakok összekapcsolása a Google Drive-ot ugyanarra az időszakra állítja, mint ez az eszköz. A Drive-on lévő, ennél régebbi felvételek véglegesen törlődnek a Drive-ról, és a Drive-másolat lehet az egyetlen másolat. Ez nem vonható vissza.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="carrier_call_silent">Ennél a hívásnál nem rögzült hang. A fájlt megőriztük, ha ellenőrizni szeretnéd. Ha ez többször előfordul létrejött hívásoknál, add meg a telefonod típusát.</string>
     <string name="carrier_call_silent_other_app">Ebben a hívásban nem rögzült hang. Lehet, hogy ebben a hívásban egy másik alkalmazás használta a mikrofont, például hívásszűrés, hívási asszisztens vagy hangasszisztens. Kapcsolja ki ezeket a hívásokhoz, és próbálja újra. A fájl megmaradt, ha ellenőrizni szeretné.</string>
     <string name="carrier_call_silent_bluetooth">Ebben a hívásban nem rögzült hang. A hang lehet, hogy egy Bluetooth-eszközre ment, amelyet a telefonok gyakran nem tudnak rögzíteni. Próbálja inkább a hallgatót vagy a hangszórót. A fájl megmaradt, ha ellenőrizni szeretné.</string>
     <string name="carrier_call_part_silent">Ez a hívás elnémult, és nem tért vissza a hang: a vége hang nélküli. A fájl megmaradt, ha ellenőrizni szeretné.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_side_lost">A te oldalad ebben a hívásban az egész hívás alatt néma. Csak a másik személy került rögzítésre.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">A te oldalad néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_one_side_lost">A hívás két oldala közül az egyik az egész hívás alatt néma. Csak egy hang került rögzítésre.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">A másik személy oldala az egész hívás alatt néma. Csak a te oldalad került rögzítésre.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">A hívás egy része néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban.</string>
-    <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Éppen hívást rögzít. Ennek bekapcsolása újraindítja az Android hibakeresési szolgáltatását, és megszakítaná a hívást. Próbálja újra a hívás után.</string>
     <string name="offline_left_open_recording">Éppen hívást rögzít, ezért a Wi-Fi nélküli kapcsolat a hívás végéig nyitva marad. Utána a CallVault magától bezárja. Minden más ki van kapcsolva.</string>
-    <!-- batch B22: English fallback, pending translation -->
-    <!-- batch B26: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Ez a hívás rögzítés alatt van</string>
-    <!-- batch B30 (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_cut_off_saved_text_public">Nyisd meg a CallVaultot, hogy lásd, mi lett mentve.</string>
-    <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_card_title">Kész, de veszélyben</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_pill">Veszélyben</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_battery">Az akkumulátorkorlátozások be vannak kapcsolva</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_restricted">Az Android a CallVaultot „Korlátozott” állapotba tette</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_hibernation">Az Android szüneteltetheti a nem használt CallVaultot</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_notifications">Az értesítések ki vannak kapcsolva</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_battery">Az akkumulátorkorlátozások be vannak kapcsolva, ezért az Android leállíthatja a CallVaultot a háttérben.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_restricted">Az Android a CallVaultot „Korlátozott” állapotba tette, ezért nem futhat a háttérben.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_hibernation">Az Android szüneteltetheti a CallVaultot, ha egy ideig nem nyitod meg.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_notifications">Az értesítések ki vannak kapcsolva, ezért a CallVault nem tud szólni a problémákról.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_battery">Korlátlan akkumulátorhasználat engedélyezése</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_restricted">Alkalmazásbeállítások megnyitása</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_hibernation">A CallVault szüneteltetésének leállítása</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_notifications">Értesítések bekapcsolása</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_one">Még 1: %1$s</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_many">Még %1$d: %2$s és mások</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_show">Mutat</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_hide">Elrejt</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_title">A hívások lehet, hogy nem lesznek rögzítve</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_action">Javítás</string>
-    <!-- op9 fixes (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_readiness_wd_off_by_user_usb_on_text">Kikapcsoltad a vezeték nélküli hibakeresést, és semmi más nem engedi a CallVaultnak a rögzítő újraindítását. Kapcsold vissza a vezeték nélküli hibakeresést, vagy kapcsold be a CallVault beállításaiban a „Rögzítés Wi-Fi nélkül is” opciót.</string>
-    <!-- emu fixes -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="storage_low_none_text">Nincs több szabad hely. A hívások rögzítése leállhat. Szabadíts fel helyet.</string>
-    <!-- update tap -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_title">A frissítés készen áll: v%1$s, koppints a megnyitáshoz és a telepítéshez</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_text">A hívásod véget ért. Koppints a CallVault megnyitásához és a telepítéshez.</string>
-    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
-    <string name="transcription_sim_all">Minden SIM</string>
-    <string name="transcription_sim_info">Minden hívás után minden SIM vagy egy SIM. A többit a listából lehet átírni. Felvételt nem töröl.</string>
-    <string name="transcription_sim_label">Automatikus átírás</string>
-    <string name="sim_choice_unavailable">Mentett SIM (nincs ebben a telefonban)</string>
-    <!-- stuck-mic heal (GitHub #92) -->
     <string name="risk_short_mic_held">A mikrofont egy másik folyamat használja</string>
     <string name="risk_line_mic_held">A mikrofonjelző azért világít, mert a telefon egy másik folyamata használja a mikrofont, nem a CallVault. A folyamat leállítása kikapcsolja.</string>
     <string name="risk_short_mic_restart">A mikrofonjelzőt nem sikerült kikapcsolni</string>
@@ -1062,7 +1018,6 @@
     <string name="notif_mic_held_text">A mikrofonjelző világít, és nem a CallVault az oka: a telefon egy másik folyamata használja a mikrofont. A leállítása kikapcsolja a jelzőt.</string>
     <string name="notif_wd_off_ask_title">A vezeték nélküli hibakeresés ki lett kapcsolva</string>
     <string name="notif_wd_off_ask_text">Ön volt az? Amíg ki van kapcsolva, előfordulhat, hogy a hívások nem kerülnek rögzítésre.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
     <string name="notif_wd_off_ask_unknown_text">A CallVault nem tudja megállapítani, ki kapcsolta ki, ezért nem változtatott semmit. Ha nem Ön volt, kapcsolja vissza itt, különben a hívások a következő újraindítás után nem biztos, hogy rögzítésre kerülnek.</string>
     <string name="notif_wd_off_ask_yes">Igen, maradjon kikapcsolva</string>
     <string name="notif_wd_off_ask_no">Nem, kapcsolja vissza</string>
@@ -1088,22 +1043,8 @@
     <string name="unstar_title">Eltávolítja a csillagot erről a felvételről?</string>
     <string name="unstar_body_unknown">A CallVault nem tudta ellenőrizni, hogy az automatikus tisztítás törölné-e ezt a felvételt. Ha igen, a következő napi tisztításkor (kb. %1$s) törlődik. A csillagozott felvételeket soha nem törli.</string>
     <string name="unstar_body_ask">Az automatikus tisztítás be van kapcsolva. Ez a hívás a következő héten eléri a tisztítási beállításait (%1$s) (a következő tisztítás kb. %2$s), ezért a csillag eltávolítása után törölhető %3$s. A csillagozott felvételeket soha nem törli.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">ma %1$s-kor</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_tomorrow">holnap %1$s-kor</string>
-    <plurals name="unstar_age">
-        <item quantity="one">A hívás kora: %1$d nap.</item>
-        <item quantity="other">A hívás kora: %1$d nap.</item>
-    </plurals>
-    <plurals name="unstar_past_device">
-        <item quantity="one">megőrzés a telefonon: %1$d nap</item>
-        <item quantity="other">megőrzés a telefonon: %1$d nap</item>
-    </plurals>
-    <plurals name="unstar_past_drive">
-        <item quantity="one">megőrzés a Drive-on: %1$d nap</item>
-        <item quantity="other">megőrzés a Drive-on: %1$d nap</item>
-    </plurals>
     <string name="unstar_past_cap">a méretkorlát közelében vagy felette</string>
     <string name="unstar_age_today">Ez a hívás mai.</string>
     <string name="unstar_only_copy">Ez lehet az egyetlen másolata.</string>
@@ -1114,17 +1055,11 @@
     <string name="unstar_from_both">erről a telefonról és a Google Drive-ról</string>
     <string name="unstar_keep">Csillag megtartása</string>
     <string name="unstar_confirm">Csillag eltávolítása</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call">Nincs rögzítve: a(z) %1$s rögzítése ki van kapcsolva</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_turn_on">Bekapcsolás</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_keep_off">Maradjon kikapcsolva</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Ezen a telefonon a CallVault nem tudja megállapítani, melyik alkalmazáshoz tartozik egy hívás, ezért a kikapcsolt alkalmazások hívásait is rögzíti.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Ez a hívás azelőtt kezdődött, hogy a rögzítés készen állt volna, ezért nem rögzíthető. A következő hívást rögzíteni fogja.</string>
-    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
     <string name="recording_repaired">A CallVault bezárásakor megszakadt hívás mentve (javítva).</string>
     <string name="recording_error_repair_failed">A CallVault bezárásakor megszakadt hívást nem sikerült javítani. A nyers fájl megmaradt; lásd a Kezdőlapot.</string>
     <string name="recording_repaired_unverified">Egy megszakadt hívás csak a hangból lett javítva; ellenőrizze. A nyers fájl megmaradt.</string>
@@ -1147,25 +1082,12 @@
     <string name="playback_waits_for_call">A lejátszás a hívás végéig vár</string>
     <string name="settings_call_watch">Hívások rögzítése, amíg a CallVault be van zárva (béta)</string>
     <string name="settings_call_watch_description">Ha a telefon bezárja a CallVaultot, a rögzítő továbbra is rögzíti a telefonhívásokat. A hívásokat a szabályaid szerint ellenőrzi, és a CallVault következő megnyitásakor menti.</string>
-    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
     <string name="trash_title">Kuka</string>
     <string name="trash_menu_item">Kuka</string>
     <string name="trash_empty_action">Kuka ürítése</string>
     <string name="trash_empty_state">A kuka üres.</string>
-    <plurals name="trash_header_keep">
-        <item quantity="one">Az itteni hívások a törlésük után %1$d nappal véglegesen törlődnek.</item>
-        <item quantity="other">Az itteni hívások a törlésük után %1$d nappal véglegesen törlődnek.</item>
-    </plurals>
     <string name="trash_header_off">A kuka ki van kapcsolva, ezért az új törlések véglegesek. Ami itt van, megtartja a kapott időt.</string>
-    <plurals name="trash_totals">
-        <item quantity="one">%1$d elem · %2$s ezen a telefonon</item>
-        <item quantity="other">%1$d elem · %2$s ezen a telefonon</item>
-    </plurals>
     <string name="trash_header_drive_note">A Drive-másolatok a Drive-mappádban maradnak, amíg véglegesen nem törlöd őket.</string>
-    <plurals name="trash_group_days_left">
-        <item quantity="one">Végleges törlés %1$d nap múlva</item>
-        <item quantity="other">Végleges törlés %1$d nap múlva</item>
-    </plurals>
     <string name="trash_group_due">Végleges törlés a következő takarításkor</string>
     <string name="trash_row_restore">Visszaállítás</string>
     <string name="trash_row_delete_forever">Végleges törlés</string>
@@ -1177,6 +1099,74 @@
     <string name="trash_row_busy">Feldolgozás alatt</string>
     <string name="trash_row_selected">Kiválasztva</string>
     <string name="trash_empty_confirm_title">Kiüríted a kukát?</string>
+    <string name="trash_load_failed">A kukát nem sikerült beolvasni. Próbáld újra később.</string>
+    <string name="trash_restore_drive_gone">Visszaállítva. A Drive-másolatot a CallVaulton kívül eltávolították.</string>
+    <string name="trash_restore_name_taken">Már van ilyen nevű felvétel a könyvtáradban. Semmi sem lett áthelyezve.</string>
+    <string name="trash_restore_newer_text">Ennek a hívásnak újabb átirata vagy összefoglalója van. Semmi sem változott; a kukában lévőt véglegesen törölheted.</string>
+    <string name="trash_restore_folder_unreachable">A régi felvételmappa nem érhető el. Semmi sem változott.</string>
+    <string name="trash_restore_unknown">A tároló nem válaszolt. Semmi sem változott; próbáld újra később.</string>
+    <string name="trash_not_in_trash">Már nincs a kukában.</string>
+    <string name="trash_deleted_file_stays_old_folder">Törölve a CallVaultból. A fájl a régi mappában marad, amelyet a CallVault már nem ér el.</string>
+    <string name="trash_kept_drive_changed">A Drive-másolat a CallVaulton kívül megváltozott, ezért megőriztük és visszatettük a könyvtáradba.</string>
+    <string name="trash_kept_unknown">A Drive nem válaszolt, ezért megőriztük. Később újra megpróbáljuk.</string>
+    <string name="trash_kept_folder_unreachable">A régi mappa nem érhető el, ezért megőriztük.</string>
+    <string name="trash_kept_busy">Valami más dolgozik rajta. Próbáld újra egy pillanat múlva.</string>
+    <string name="trash_kept_failed">Nem sikerült törölni. Semmi sem változott; próbáld újra.</string>
+    <string name="trash_action_failed">Ez nem sikerült. Semmi sem változott.</string>
+    <string name="trash_choice_move">Áthelyezés a kukába</string>
+    <string name="trash_choice_permanent">Végleges törlés</string>
+    <string name="trash_choice_permanent_desc">Azonnal eltűnik. Nem állítható vissza.</string>
+    <string name="trash_choice_remember">Emlékezzen a választásomra</string>
+    <string name="trash_choice_footnote">Ezt a Beállításokban, a „Takarítás” alatt módosíthatod.</string>
+    <string name="trash_confirm_title">Áthelyezed a kukába?</string>
+    <string name="trash_kept_finishing">A fájljai törölve. A többit a háttérben távolítjuk el.</string>
+    <string name="trash_restore_files_gone">A felvétel fájljai már nincsenek meg, így nincs mit visszaállítani. A kukában marad.</string>
+    <string name="trash_action_partial">Ez félúton leállt. Néhány elem talán már elkészült; a lista mutatja, mi maradt.</string>
+    <string name="trash_snack_moved_one">Áthelyezve a kukába</string>
+    <string name="trash_snack_undo">Visszavonás</string>
+    <string name="trash_settings_row_label">Kuka</string>
+    <string name="trash_settings_row_empty">Üres</string>
+    <string name="trash_keep_label">A törölt hívások megőrzése a kukában</string>
+    <string name="trash_keep_off">Ki (a törlések végleges)</string>
+    <string name="trash_keep_desc">Utána véglegesen törlődnek. „Ki” esetén minden törlés végleges, mint eddig. A kor szerinti takarítás és a tárhelykorlát soha nem használja a kukát.</string>
+    <string name="trash_delete_default_label">Törléskor</string>
+    <string name="trash_delete_default_ask">Kérdezzen minden alkalommal</string>
+    <string name="trash_delete_default_trash">Mindig a kukába</string>
+    <string name="trash_delete_default_permanent">Mindig véglegesen töröl</string>
+    <string name="trash_delete_default_off_note">A kuka ki van kapcsolva, ezért minden törlés végleges.</string>
+    <string name="trash_keep_shorten_title">Lerövidíted a kuka idejét?</string>
+    <string name="trash_freed_space_notification">%1$s felszabadítva a régi kuka ürítésével</string>
+    <string name="aftercall_moved_to_trash">Áthelyezve a kukába</string>
+    <string name="aftercall_moved_to_trash_text">A felvétel a kukában van. Koppints a Visszavonásra a visszahozásához.</string>
+    <string name="trash_undo_failed">Nem sikerült visszahozni. Még a kukában van.</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">Régi felvételek a telefonon maradtak: a Drive még nem mentette őket (%1$d)</item>
+        <item quantity="other">Régi felvételek a telefonon maradtak: a Drive még nem mentette őket (%1$d)</item>
+    </plurals>
+    <plurals name="unstar_age">
+        <item quantity="one">A hívás kora: %1$d nap.</item>
+        <item quantity="other">A hívás kora: %1$d nap.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">megőrzés a telefonon: %1$d nap</item>
+        <item quantity="other">megőrzés a telefonon: %1$d nap</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">megőrzés a Drive-on: %1$d nap</item>
+        <item quantity="other">megőrzés a Drive-on: %1$d nap</item>
+    </plurals>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Az itteni hívások a törlésük után %1$d nappal véglegesen törlődnek.</item>
+        <item quantity="other">Az itteni hívások a törlésük után %1$d nappal véglegesen törlődnek.</item>
+    </plurals>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d elem · %2$s ezen a telefonon</item>
+        <item quantity="other">%1$d elem · %2$s ezen a telefonon</item>
+    </plurals>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Végleges törlés %1$d nap múlva</item>
+        <item quantity="other">Végleges törlés %1$d nap múlva</item>
+    </plurals>
     <plurals name="trash_empty_confirm_message">
         <item quantity="one">%1$d elem (%2$s ezen a telefonon) véglegesen törlődik az átiratával, összefoglalójával és jegyzeteivel együtt. Ez nem vonható vissza.</item>
         <item quantity="other">%1$d elem (%2$s ezen a telefonon) véglegesen törlődik az átirataival, összefoglalóival és jegyzeteivel együtt. Ez nem vonható vissza.</item>
@@ -1197,7 +1187,6 @@
         <item quantity="one">%1$d elem (%2$s ezen a telefonon) véglegesen törlődik. Ez nem vonható vissza.</item>
         <item quantity="other">%1$d elem (%2$s ezen a telefonon) véglegesen törlődik. Ez nem vonható vissza.</item>
     </plurals>
-    <string name="trash_load_failed">A kukát nem sikerült beolvasni. Próbáld újra később.</string>
     <plurals name="trash_snack_moved_texts">
         <item quantity="one">%1$d elem a kukába került</item>
         <item quantity="other">%1$d elem a kukába került</item>
@@ -1206,33 +1195,14 @@
         <item quantity="one">%1$d visszaállítva</item>
         <item quantity="other">%1$d visszaállítva</item>
     </plurals>
-    <string name="trash_restore_drive_gone">Visszaállítva. A Drive-másolatot a CallVaulton kívül eltávolították.</string>
-    <string name="trash_restore_name_taken">Már van ilyen nevű felvétel a könyvtáradban. Semmi sem lett áthelyezve.</string>
-    <string name="trash_restore_newer_text">Ennek a hívásnak újabb átirata vagy összefoglalója van. Semmi sem változott; a kukában lévőt véglegesen törölheted.</string>
-    <string name="trash_restore_folder_unreachable">A régi felvételmappa nem érhető el. Semmi sem változott.</string>
-    <string name="trash_restore_unknown">A tároló nem válaszolt. Semmi sem változott; próbáld újra később.</string>
-    <string name="trash_not_in_trash">Már nincs a kukában.</string>
     <plurals name="trash_deleted_forever">
         <item quantity="one">%1$d véglegesen törölve</item>
         <item quantity="other">%1$d véglegesen törölve</item>
     </plurals>
-    <string name="trash_deleted_file_stays_old_folder">Törölve a CallVaultból. A fájl a régi mappában marad, amelyet a CallVault már nem ér el.</string>
-    <string name="trash_kept_drive_changed">A Drive-másolat a CallVaulton kívül megváltozott, ezért megőriztük és visszatettük a könyvtáradba.</string>
-    <string name="trash_kept_unknown">A Drive nem válaszolt, ezért megőriztük. Később újra megpróbáljuk.</string>
-    <string name="trash_kept_folder_unreachable">A régi mappa nem érhető el, ezért megőriztük.</string>
-    <string name="trash_kept_busy">Valami más dolgozik rajta. Próbáld újra egy pillanat múlva.</string>
-    <string name="trash_kept_failed">Nem sikerült törölni. Semmi sem változott; próbáld újra.</string>
-    <string name="trash_action_failed">Ez nem sikerült. Semmi sem változott.</string>
-    <string name="trash_choice_move">Áthelyezés a kukába</string>
     <plurals name="trash_choice_move_desc">
         <item quantity="one">%1$d napig megőrizzük. Addig visszaállíthatod.</item>
         <item quantity="other">%1$d napig megőrizzük. Addig visszaállíthatod.</item>
     </plurals>
-    <string name="trash_choice_permanent">Végleges törlés</string>
-    <string name="trash_choice_permanent_desc">Azonnal eltűnik. Nem állítható vissza.</string>
-    <string name="trash_choice_remember">Emlékezzen a választásomra</string>
-    <string name="trash_choice_footnote">Ezt a Beállításokban, a „Takarítás” alatt módosíthatod.</string>
-    <string name="trash_confirm_title">Áthelyezed a kukába?</string>
     <plurals name="trash_confirm_message">
         <item quantity="one">A kuka %1$d napig őrzi meg. Addig visszaállíthatod.</item>
         <item quantity="other">A kuka %1$d napig őrzi meg. Addig visszaállíthatod.</item>
@@ -1245,30 +1215,14 @@
         <item quantity="one">A kuka %1$d napig őrzi meg őket. Addig visszaállíthatod őket.</item>
         <item quantity="other">A kuka %1$d napig őrzi meg őket. Addig visszaállíthatod őket.</item>
     </plurals>
-    <string name="trash_kept_finishing">A fájljai törölve. A többit a háttérben távolítjuk el.</string>
-    <string name="trash_restore_files_gone">A felvétel fájljai már nincsenek meg, így nincs mit visszaállítani. A kukában marad.</string>
-    <string name="trash_action_partial">Ez félúton leállt. Néhány elem talán már elkészült; a lista mutatja, mi maradt.</string>
-    <string name="trash_snack_moved_one">Áthelyezve a kukába</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d hívás a kukába került</item>
         <item quantity="other">%1$d hívás a kukába került</item>
     </plurals>
-    <string name="trash_snack_undo">Visszavonás</string>
-    <string name="trash_settings_row_label">Kuka</string>
-    <string name="trash_settings_row_empty">Üres</string>
-    <string name="trash_keep_label">A törölt hívások megőrzése a kukában</string>
-    <string name="trash_keep_off">Ki (a törlések végleges)</string>
     <plurals name="trash_keep_days">
         <item quantity="one">%1$d nap</item>
         <item quantity="other">%1$d nap</item>
     </plurals>
-    <string name="trash_keep_desc">Utána véglegesen törlődnek. „Ki” esetén minden törlés végleges, mint eddig. A kor szerinti takarítás és a tárhelykorlát soha nem használja a kukát.</string>
-    <string name="trash_delete_default_label">Törléskor</string>
-    <string name="trash_delete_default_ask">Kérdezzen minden alkalommal</string>
-    <string name="trash_delete_default_trash">Mindig a kukába</string>
-    <string name="trash_delete_default_permanent">Mindig véglegesen töröl</string>
-    <string name="trash_delete_default_off_note">A kuka ki van kapcsolva, ezért minden törlés végleges.</string>
-    <string name="trash_keep_shorten_title">Lerövidíted a kuka idejét?</string>
     <plurals name="trash_keep_shorten_message">
         <item quantity="one">A kukában lévő %1$d elem régebbi ennél, és most véglegesen törlődik az átiratával és jegyzeteivel együtt.</item>
         <item quantity="other">A kukában lévő %1$d elem régebbi ennél, és most véglegesen törlődik az átirataival és jegyzeteivel együtt.</item>
@@ -1277,8 +1231,4 @@
         <item quantity="one">%1$d törlése és módosítás</item>
         <item quantity="other">%1$d törlése és módosítás</item>
     </plurals>
-    <string name="trash_freed_space_notification">%1$s felszabadítva a régi kuka ürítésével</string>
-    <string name="aftercall_moved_to_trash">Áthelyezve a kukába</string>
-    <string name="aftercall_moved_to_trash_text">A felvétel a kukában van. Koppints a Visszavonásra a visszahozásához.</string>
-    <string name="trash_undo_failed">Nem sikerült visszahozni. Még a kukában van.</string>
 </resources>

@@ -388,6 +388,8 @@
     <string name="settings_audio_source">Source audio</string>
     <string name="settings_auto_record_incoming">Enregistrer automatiquement les appels téléphoniques entrants</string>
     <string name="settings_auto_record_outgoing">Enregistrer automatiquement les appels téléphoniques sortants</string>
+    <string name="record_sim_info">Enregistrer chaque appel, ou une seule SIM. Les autres affichent Enregistrer. Si la SIM ne peut pas être reconnue au début, l\'appel est enregistré.</string>
+    <string name="record_sim_label">Enregistrement automatique</string>
     <string name="settings_backup_desc">Enregistrez vos paramètres dans un fichier, ou restaurez-les depuis un fichier.</string>
     <string name="settings_backup_title">Sauvegarder les paramètres</string>
     <string name="settings_bugreport_active_warning">La journalisation de débogage est ACTIVÉE. Pensez à la désactiver une fois terminé pour économiser de l\'espace.</string>
@@ -816,6 +818,9 @@
     <string name="transcription_minute_label">Minute</string>
     <string name="transcription_mode_after_each_call">Après chaque appel</string>
     <string name="transcription_mode_automatic">Planifié</string>
+    <string name="transcription_sim_all">Toutes les SIM</string>
+    <string name="transcription_sim_info">Après chaque appel, transcrire toutes les SIM ou une SIM. Le reste se transcrit depuis la liste. Aucun enregistrement n\'est supprimé.</string>
+    <string name="transcription_sim_label">Transcription automatique</string>
     <string name="transcription_mode_label">Transcrire</string>
     <string name="transcription_mode_manual">Manuellement</string>
     <string name="transcription_model_best">Meilleure qualité</string>
@@ -958,102 +963,52 @@
     <string name="wifi_call_one_sided">Seul votre côté de cet appel Wi-Fi a été enregistré. Si cela se reproduit, réglez les appels Wi-Fi sur « Réseau mobile de préférence » dans les paramètres de l\'application Téléphone.</string>
     <string name="wifi_call_switch_aborted">L\'enregistrement de cet appel Wi-Fi s\'est arrêté plus tôt : la capture n\'a pas pu être changée sans risque. La partie déjà enregistrée est conservée.</string>
     <string name="wifi_call_far_unknown">Cet appel Wi-Fi a été enregistré, mais CallVault n\'a pas pu vérifier que votre interlocuteur y figure. Écoutez l\'enregistrement.</string>
+    <string name="recording_notification_not_recording">Pas d\'enregistrement</string>
+    <string name="recording_notification_title_sim">Appel en enregistrement — %1$s</string>
+    <string name="sim_choice_unavailable">SIM enregistrée (absente de ce téléphone)</string>
     <string name="general_show_more">Plus</string>
     <string name="general_show_less">Moins</string>
     <string name="summary_card_state_expanded">Développé</string>
     <string name="summary_card_state_collapsed">Réduit</string>
-    <plurals name="notif_retention_waiting_for_drive_title">
-        <item quantity="one">Ancien enregistrement gardé sur le téléphone : Drive ne l\'a pas encore sauvegardé (%1$d)</item>
-        <item quantity="many">Anciens enregistrements gardés sur le téléphone : Drive ne les a pas encore sauvegardés (%1$d)</item>
-        <item quantity="other">Anciens enregistrements gardés sur le téléphone : Drive ne les a pas encore sauvegardés (%1$d)</item>
-    </plurals>
     <string name="notif_retention_waiting_for_drive_text">Vos réglages de nettoyage les supprimeraient de ce téléphone, mais Google Drive n\'en a pas encore de copie confirmée, ils restent donc ici. Ouvrez CallVault pour vérifier vos réglages Drive.</string>
-    <!-- batch B10 -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="retention_link_confirm_message">Lier les durées règle Google Drive sur la même durée que cet appareil. Les enregistrements de Drive plus anciens seront supprimés définitivement de Drive, et la copie Drive peut être la seule. Cette action est irréversible.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="carrier_call_silent">Aucun son n’a été capté pendant cet appel. Le fichier est conservé au cas où vous voudriez le vérifier. Si cela se répète sur des appels qui ont abouti, indiquez-nous le modèle de votre téléphone.</string>
     <string name="carrier_call_silent_other_app">Aucun son n’a été capté lors de cet appel. Une autre application a peut-être utilisé le microphone pendant cet appel, comme le filtrage d’appels, un assistant d’appel ou un assistant vocal. Désactivez-les pour les appels et réessayez. Le fichier est conservé au cas où vous voudriez le vérifier.</string>
     <string name="carrier_call_silent_bluetooth">Aucun son n’a été capté lors de cet appel. Le son est peut-être passé par un appareil Bluetooth, que les téléphones ne peuvent souvent pas enregistrer. Essayez plutôt l’écouteur ou le haut-parleur. Le fichier est conservé au cas où vous voudriez le vérifier.</string>
     <string name="carrier_call_part_silent">Cet appel est devenu silencieux et ne l’est pas redevenu : la fin n’a pas de son. Le fichier est conservé au cas où vous voudriez le vérifier.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_side_lost">Votre côté de cet appel est silencieux pendant tout l’appel. Seule l’autre personne a été enregistrée.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Votre côté est silencieux, car l’accès au microphone était désactivé dans les réglages rapides.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_one_side_lost">L’un des deux côtés de cet appel est silencieux pendant tout l’appel. Une seule voix a été enregistrée.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Le côté de l’autre personne est silencieux pendant tout l’appel. Seul votre côté a été enregistré.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Une partie de cet appel est silencieuse, car l’accès au microphone était désactivé dans les réglages rapides.</string>
-    <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Un appel est en cours d\'enregistrement. Activer cette option redémarre le service de débogage d\'Android et y mettrait fin. Réessayez après l\'appel.</string>
     <string name="offline_left_open_recording">Un appel est en cours d\'enregistrement : la connexion hors Wi-Fi reste donc ouverte jusqu\'à la fin de l\'appel. CallVault la ferme ensuite tout seul. Tout le reste est désactivé.</string>
-    <!-- batch B22: English fallback, pending translation -->
-    <!-- batch B26: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Cet appel est en cours d’enregistrement</string>
-    <!-- batch B30 (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_cut_off_saved_text_public">Ouvrez CallVault pour voir ce qui a été enregistré.</string>
-    <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_card_title">Prêt, mais à risque</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_pill">À risque</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_battery">Des limites de batterie sont actives</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_restricted">Android a réglé CallVault sur « Restreint »</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_hibernation">Android peut mettre CallVault en pause s’il n’est pas utilisé</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_notifications">Les notifications sont désactivées</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_battery">Des limites de batterie sont actives, donc Android peut arrêter CallVault en arrière-plan.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_restricted">Android a réglé CallVault sur « Restreint », donc il ne peut pas tourner en arrière-plan.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_hibernation">Android peut mettre CallVault en pause si vous ne l’ouvrez pas pendant un moment.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_notifications">Les notifications sont désactivées, donc CallVault ne peut pas vous signaler les problèmes.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_battery">Autoriser l’utilisation illimitée de la batterie</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_restricted">Ouvrir les réglages de l’appli</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_hibernation">Ne plus mettre CallVault en pause</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_notifications">Activer les notifications</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_one">1 autre : %1$s</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_many">%1$d autres : %2$s et d’autres</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_show">Afficher</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_hide">Masquer</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_title">Les appels risquent de ne pas être enregistrés</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_action">Corriger</string>
-    <!-- op9 fixes (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_readiness_wd_off_by_user_usb_on_text">Vous avez désactivé le débogage sans fil, et rien d’autre ne permet à CallVault de relancer l’enregistreur. Réactivez le débogage sans fil, ou activez « Continuer à enregistrer sans Wi-Fi » dans les réglages de CallVault.</string>
-    <!-- emu fixes -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="storage_low_none_text">Il ne reste plus de place. Les appels peuvent ne plus être enregistrés. Libérez de l’espace.</string>
-    <!-- update tap -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_title">Mise à jour prête : v%1$s, touchez pour ouvrir et installer</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_text">Votre appel est terminé. Touchez pour ouvrir CallVault et installer.</string>
-    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
-    <string name="transcription_sim_all">Toutes les SIM</string>
-    <string name="transcription_sim_info">Après chaque appel, transcrire toutes les SIM ou une SIM. Le reste se transcrit depuis la liste. Aucun enregistrement n\'est supprimé.</string>
-    <string name="transcription_sim_label">Transcription automatique</string>
-    <string name="sim_choice_unavailable">SIM enregistrée (absente de ce téléphone)</string>
-    <!-- stuck-mic heal (GitHub #92) -->
     <string name="risk_short_mic_held">Le micro est utilisé par un autre processus</string>
     <string name="risk_line_mic_held">Le témoin du micro est allumé parce qu’un autre processus de ce téléphone utilise le micro, et non CallVault. Arrêter ce processus l’éteint.</string>
     <string name="risk_short_mic_restart">Le témoin du micro n’a pas pu être éteint</string>
@@ -1063,7 +1018,6 @@
     <string name="notif_mic_held_text">Le témoin du micro est allumé et CallVault n’en est pas la cause : un autre processus de ce téléphone utilise le micro. L’arrêter éteint le témoin.</string>
     <string name="notif_wd_off_ask_title">Le débogage sans fil a été désactivé</string>
     <string name="notif_wd_off_ask_text">Est-ce vous ? Tant qu\'il est désactivé, les appels risquent de ne pas être enregistrés.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
     <string name="notif_wd_off_ask_unknown_text">CallVault ne peut pas savoir qui l\'a désactivé et n\'a donc rien modifié. Si ce n\'était pas vous, réactivez-le ici, sinon les appels risquent de ne pas être enregistrés après le prochain redémarrage.</string>
     <string name="notif_wd_off_ask_yes">Oui, le laisser désactivé</string>
     <string name="notif_wd_off_ask_no">Non, le réactiver</string>
@@ -1089,25 +1043,8 @@
     <string name="unstar_title">Retirer l’étoile de cet enregistrement ?</string>
     <string name="unstar_body_unknown">CallVault n’a pas pu vérifier si le nettoyage automatique supprimerait cet enregistrement. Si c’est le cas, il sera supprimé lors du prochain nettoyage quotidien (vers %1$s). Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
     <string name="unstar_body_ask">Le nettoyage automatique est activé. Cet appel atteint vos réglages de nettoyage (%1$s) dans la semaine à venir (prochain nettoyage vers %2$s) ; une fois l’étoile retirée, il peut être supprimé %3$s. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">aujourd’hui à %1$s</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_tomorrow">demain à %1$s</string>
-    <plurals name="unstar_age">
-        <item quantity="one">Cet appel date de %1$d jour.</item>
-        <item quantity="many">Cet appel date de %1$d jours.</item>
-        <item quantity="other">Cet appel date de %1$d jours.</item>
-    </plurals>
-    <plurals name="unstar_past_device">
-        <item quantity="one">conservation sur le téléphone : %1$d jour</item>
-        <item quantity="many">conservation sur le téléphone : %1$d jours</item>
-        <item quantity="other">conservation sur le téléphone : %1$d jours</item>
-    </plurals>
-    <plurals name="unstar_past_drive">
-        <item quantity="one">conservation sur Drive : %1$d jour</item>
-        <item quantity="many">conservation sur Drive : %1$d jours</item>
-        <item quantity="other">conservation sur Drive : %1$d jours</item>
-    </plurals>
     <string name="unstar_past_cap">proche de la limite de taille ou au-delà</string>
     <string name="unstar_age_today">Cet appel date d’aujourd’hui.</string>
     <string name="unstar_only_copy">Ce peut être sa seule copie.</string>
@@ -1118,17 +1055,11 @@
     <string name="unstar_from_both">de ce téléphone et de Google Drive</string>
     <string name="unstar_keep">Garder l’étoile</string>
     <string name="unstar_confirm">Retirer l’étoile</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call">Non enregistré : l\'enregistrement est désactivé pour %1$s</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_turn_on">Activer</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_keep_off">Laisser désactivé</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Sur ce téléphone, CallVault ne peut pas savoir à quelle appli appartient un appel : les appels d\'applis sont donc enregistrés même pour les applis que vous avez désactivées.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Cet appel a commencé avant que l\'enregistrement soit prêt, il ne peut donc pas être enregistré. Le prochain appel le sera.</string>
-    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
     <string name="recording_repaired">Un appel coupé à la fermeture de CallVault a été enregistré (réparé).</string>
     <string name="recording_error_repair_failed">Un appel coupé à la fermeture de CallVault n’a pas pu être réparé. Le fichier brut est conservé ; voir l’accueil.</string>
     <string name="recording_repaired_unverified">Un appel coupé a été réparé à partir de l’audio seul ; vérifiez-le. Le fichier brut est conservé.</string>
@@ -1151,28 +1082,12 @@
     <string name="playback_waits_for_call">La lecture attend la fin de l\'appel</string>
     <string name="settings_call_watch">Enregistrer les appels quand CallVault est fermé (bêta)</string>
     <string name="settings_call_watch_description">Si le téléphone ferme CallVault, l\'enregistreur continue d\'enregistrer les appels téléphoniques. Ils sont vérifiés selon vos règles et enregistrés à la prochaine ouverture de CallVault.</string>
-    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
     <string name="trash_title">Corbeille</string>
     <string name="trash_menu_item">Corbeille</string>
     <string name="trash_empty_action">Vider la corbeille</string>
     <string name="trash_empty_state">La corbeille est vide.</string>
-    <plurals name="trash_header_keep">
-        <item quantity="one">Les appels ici sont supprimés définitivement %1$d jour après leur suppression.</item>
-        <item quantity="many">Les appels ici sont supprimés définitivement %1$d jours après leur suppression.</item>
-        <item quantity="other">Les appels ici sont supprimés définitivement %1$d jours après leur suppression.</item>
-    </plurals>
     <string name="trash_header_off">La corbeille est désactivée : les nouvelles suppressions sont définitives. Ce qui s\'y trouve garde le délai qui lui a été donné.</string>
-    <plurals name="trash_totals">
-        <item quantity="one">%1$d élément · %2$s sur ce téléphone</item>
-        <item quantity="many">%1$d éléments · %2$s sur ce téléphone</item>
-        <item quantity="other">%1$d éléments · %2$s sur ce téléphone</item>
-    </plurals>
     <string name="trash_header_drive_note">Les copies Drive restent dans votre dossier Drive jusqu\'à leur suppression définitive.</string>
-    <plurals name="trash_group_days_left">
-        <item quantity="one">Suppression définitive dans %1$d jour</item>
-        <item quantity="many">Suppression définitive dans %1$d jours</item>
-        <item quantity="other">Suppression définitive dans %1$d jours</item>
-    </plurals>
     <string name="trash_group_due">Suppression définitive au prochain nettoyage</string>
     <string name="trash_row_restore">Restaurer</string>
     <string name="trash_row_delete_forever">Supprimer définitivement</string>
@@ -1184,6 +1099,81 @@
     <string name="trash_row_busy">En cours de traitement</string>
     <string name="trash_row_selected">Sélectionné</string>
     <string name="trash_empty_confirm_title">Vider la corbeille ?</string>
+    <string name="trash_load_failed">Impossible de lire la corbeille. Réessayez plus tard.</string>
+    <string name="trash_restore_drive_gone">Restauré. La copie Drive a été supprimée en dehors de CallVault.</string>
+    <string name="trash_restore_name_taken">Un enregistrement portant ce nom se trouve déjà dans votre bibliothèque. Rien n\'a été déplacé.</string>
+    <string name="trash_restore_newer_text">Cet appel a une transcription ou un résumé plus récent. Rien n\'a été modifié ; vous pouvez supprimer définitivement l\'élément de la corbeille.</string>
+    <string name="trash_restore_folder_unreachable">Le dossier d\'enregistrement d\'origine est inaccessible. Rien n\'a été modifié.</string>
+    <string name="trash_restore_unknown">Le stockage n\'a pas répondu. Rien n\'a été modifié ; réessayez plus tard.</string>
+    <string name="trash_not_in_trash">Il n\'est plus dans la corbeille.</string>
+    <string name="trash_deleted_file_stays_old_folder">Supprimé de CallVault. Le fichier reste dans l\'ancien dossier, que CallVault ne peut plus atteindre.</string>
+    <string name="trash_kept_drive_changed">La copie Drive a été modifiée en dehors de CallVault ; elle a donc été conservée et remise dans votre bibliothèque.</string>
+    <string name="trash_kept_unknown">Drive n\'a pas répondu ; il a donc été conservé. Une nouvelle tentative aura lieu plus tard.</string>
+    <string name="trash_kept_folder_unreachable">Dossier d\'origine inaccessible ; il a donc été conservé.</string>
+    <string name="trash_kept_busy">Autre chose le traite en ce moment. Réessayez dans un instant.</string>
+    <string name="trash_kept_failed">Suppression impossible. Rien n\'a été modifié ; réessayez.</string>
+    <string name="trash_action_failed">Cela n\'a pas fonctionné. Rien n\'a été modifié.</string>
+    <string name="trash_choice_move">Mettre à la corbeille</string>
+    <string name="trash_choice_permanent">Supprimer définitivement</string>
+    <string name="trash_choice_permanent_desc">Supprimé immédiatement. Impossible de le restaurer.</string>
+    <string name="trash_choice_remember">Mémoriser mon choix</string>
+    <string name="trash_choice_footnote">Vous pouvez le modifier dans les Paramètres, sous « Nettoyage ».</string>
+    <string name="trash_confirm_title">Mettre à la corbeille ?</string>
+    <string name="trash_kept_finishing">Ses fichiers sont supprimés. Le reste est retiré en arrière-plan.</string>
+    <string name="trash_restore_files_gone">Ses fichiers d\'enregistrement n\'existent plus, il n\'y a donc rien à restaurer. Il reste dans la corbeille.</string>
+    <string name="trash_action_partial">L\'action s\'est arrêtée en cours de route. Certains éléments sont peut-être déjà traités ; la liste montre ce qui reste.</string>
+    <string name="trash_snack_moved_one">Mis à la corbeille</string>
+    <string name="trash_snack_undo">Annuler</string>
+    <string name="trash_settings_row_label">Corbeille</string>
+    <string name="trash_settings_row_empty">Vide</string>
+    <string name="trash_keep_label">Garder les appels supprimés dans la corbeille pendant</string>
+    <string name="trash_keep_off">Désactivé (les suppressions sont définitives)</string>
+    <string name="trash_keep_desc">Ils sont ensuite supprimés définitivement. Avec « Désactivé », chaque suppression est définitive, comme avant. Le nettoyage par ancienneté et la limite de stockage n\'utilisent jamais la corbeille.</string>
+    <string name="trash_delete_default_label">Quand je supprime</string>
+    <string name="trash_delete_default_ask">Demander à chaque fois</string>
+    <string name="trash_delete_default_trash">Toujours mettre à la corbeille</string>
+    <string name="trash_delete_default_permanent">Toujours supprimer définitivement</string>
+    <string name="trash_delete_default_off_note">La corbeille est désactivée : chaque suppression est définitive.</string>
+    <string name="trash_keep_shorten_title">Raccourcir la durée de la corbeille ?</string>
+    <string name="trash_freed_space_notification">%1$s libérés en vidant l\'ancienne corbeille</string>
+    <string name="aftercall_moved_to_trash">Mis à la corbeille</string>
+    <string name="aftercall_moved_to_trash_text">L\'enregistrement est dans la corbeille. Appuyez sur Annuler pour le récupérer.</string>
+    <string name="trash_undo_failed">Impossible de le récupérer. Il est toujours dans la corbeille.</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">Ancien enregistrement gardé sur le téléphone : Drive ne l\'a pas encore sauvegardé (%1$d)</item>
+        <item quantity="many">Anciens enregistrements gardés sur le téléphone : Drive ne les a pas encore sauvegardés (%1$d)</item>
+        <item quantity="other">Anciens enregistrements gardés sur le téléphone : Drive ne les a pas encore sauvegardés (%1$d)</item>
+    </plurals>
+    <plurals name="unstar_age">
+        <item quantity="one">Cet appel date de %1$d jour.</item>
+        <item quantity="many">Cet appel date de %1$d jours.</item>
+        <item quantity="other">Cet appel date de %1$d jours.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">conservation sur le téléphone : %1$d jour</item>
+        <item quantity="many">conservation sur le téléphone : %1$d jours</item>
+        <item quantity="other">conservation sur le téléphone : %1$d jours</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">conservation sur Drive : %1$d jour</item>
+        <item quantity="many">conservation sur Drive : %1$d jours</item>
+        <item quantity="other">conservation sur Drive : %1$d jours</item>
+    </plurals>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Les appels ici sont supprimés définitivement %1$d jour après leur suppression.</item>
+        <item quantity="many">Les appels ici sont supprimés définitivement %1$d jours après leur suppression.</item>
+        <item quantity="other">Les appels ici sont supprimés définitivement %1$d jours après leur suppression.</item>
+    </plurals>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d élément · %2$s sur ce téléphone</item>
+        <item quantity="many">%1$d éléments · %2$s sur ce téléphone</item>
+        <item quantity="other">%1$d éléments · %2$s sur ce téléphone</item>
+    </plurals>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Suppression définitive dans %1$d jour</item>
+        <item quantity="many">Suppression définitive dans %1$d jours</item>
+        <item quantity="other">Suppression définitive dans %1$d jours</item>
+    </plurals>
     <plurals name="trash_empty_confirm_message">
         <item quantity="one">%1$d élément (%2$s sur ce téléphone) sera supprimé définitivement, avec sa transcription, son résumé et ses notes. Cette action est irréversible.</item>
         <item quantity="many">%1$d éléments (%2$s sur ce téléphone) seront supprimés définitivement, avec leurs transcriptions, résumés et notes. Cette action est irréversible.</item>
@@ -1209,7 +1199,6 @@
         <item quantity="many">%1$d éléments (%2$s sur ce téléphone) seront supprimés définitivement. Cette action est irréversible.</item>
         <item quantity="other">%1$d éléments (%2$s sur ce téléphone) seront supprimés définitivement. Cette action est irréversible.</item>
     </plurals>
-    <string name="trash_load_failed">Impossible de lire la corbeille. Réessayez plus tard.</string>
     <plurals name="trash_snack_moved_texts">
         <item quantity="one">%1$d élément mis à la corbeille</item>
         <item quantity="many">%1$d éléments mis à la corbeille</item>
@@ -1220,35 +1209,16 @@
         <item quantity="many">%1$d restaurés</item>
         <item quantity="other">%1$d restaurés</item>
     </plurals>
-    <string name="trash_restore_drive_gone">Restauré. La copie Drive a été supprimée en dehors de CallVault.</string>
-    <string name="trash_restore_name_taken">Un enregistrement portant ce nom se trouve déjà dans votre bibliothèque. Rien n\'a été déplacé.</string>
-    <string name="trash_restore_newer_text">Cet appel a une transcription ou un résumé plus récent. Rien n\'a été modifié ; vous pouvez supprimer définitivement l\'élément de la corbeille.</string>
-    <string name="trash_restore_folder_unreachable">Le dossier d\'enregistrement d\'origine est inaccessible. Rien n\'a été modifié.</string>
-    <string name="trash_restore_unknown">Le stockage n\'a pas répondu. Rien n\'a été modifié ; réessayez plus tard.</string>
-    <string name="trash_not_in_trash">Il n\'est plus dans la corbeille.</string>
     <plurals name="trash_deleted_forever">
         <item quantity="one">%1$d supprimé définitivement</item>
         <item quantity="many">%1$d supprimés définitivement</item>
         <item quantity="other">%1$d supprimés définitivement</item>
     </plurals>
-    <string name="trash_deleted_file_stays_old_folder">Supprimé de CallVault. Le fichier reste dans l\'ancien dossier, que CallVault ne peut plus atteindre.</string>
-    <string name="trash_kept_drive_changed">La copie Drive a été modifiée en dehors de CallVault ; elle a donc été conservée et remise dans votre bibliothèque.</string>
-    <string name="trash_kept_unknown">Drive n\'a pas répondu ; il a donc été conservé. Une nouvelle tentative aura lieu plus tard.</string>
-    <string name="trash_kept_folder_unreachable">Dossier d\'origine inaccessible ; il a donc été conservé.</string>
-    <string name="trash_kept_busy">Autre chose le traite en ce moment. Réessayez dans un instant.</string>
-    <string name="trash_kept_failed">Suppression impossible. Rien n\'a été modifié ; réessayez.</string>
-    <string name="trash_action_failed">Cela n\'a pas fonctionné. Rien n\'a été modifié.</string>
-    <string name="trash_choice_move">Mettre à la corbeille</string>
     <plurals name="trash_choice_move_desc">
         <item quantity="one">Conservé %1$d jour. Vous pouvez le restaurer d\'ici là.</item>
         <item quantity="many">Conservé %1$d jours. Vous pouvez le restaurer d\'ici là.</item>
         <item quantity="other">Conservé %1$d jours. Vous pouvez le restaurer d\'ici là.</item>
     </plurals>
-    <string name="trash_choice_permanent">Supprimer définitivement</string>
-    <string name="trash_choice_permanent_desc">Supprimé immédiatement. Impossible de le restaurer.</string>
-    <string name="trash_choice_remember">Mémoriser mon choix</string>
-    <string name="trash_choice_footnote">Vous pouvez le modifier dans les Paramètres, sous « Nettoyage ».</string>
-    <string name="trash_confirm_title">Mettre à la corbeille ?</string>
     <plurals name="trash_confirm_message">
         <item quantity="one">La corbeille le garde %1$d jour. Vous pouvez le restaurer d\'ici là.</item>
         <item quantity="many">La corbeille le garde %1$d jours. Vous pouvez le restaurer d\'ici là.</item>
@@ -1264,32 +1234,16 @@
         <item quantity="many">La corbeille les garde %1$d jours. Vous pouvez les restaurer d\'ici là.</item>
         <item quantity="other">La corbeille les garde %1$d jours. Vous pouvez les restaurer d\'ici là.</item>
     </plurals>
-    <string name="trash_kept_finishing">Ses fichiers sont supprimés. Le reste est retiré en arrière-plan.</string>
-    <string name="trash_restore_files_gone">Ses fichiers d\'enregistrement n\'existent plus, il n\'y a donc rien à restaurer. Il reste dans la corbeille.</string>
-    <string name="trash_action_partial">L\'action s\'est arrêtée en cours de route. Certains éléments sont peut-être déjà traités ; la liste montre ce qui reste.</string>
-    <string name="trash_snack_moved_one">Mis à la corbeille</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d appel mis à la corbeille</item>
         <item quantity="many">%1$d appels mis à la corbeille</item>
         <item quantity="other">%1$d appels mis à la corbeille</item>
     </plurals>
-    <string name="trash_snack_undo">Annuler</string>
-    <string name="trash_settings_row_label">Corbeille</string>
-    <string name="trash_settings_row_empty">Vide</string>
-    <string name="trash_keep_label">Garder les appels supprimés dans la corbeille pendant</string>
-    <string name="trash_keep_off">Désactivé (les suppressions sont définitives)</string>
     <plurals name="trash_keep_days">
         <item quantity="one">%1$d jour</item>
         <item quantity="many">%1$d jours</item>
         <item quantity="other">%1$d jours</item>
     </plurals>
-    <string name="trash_keep_desc">Ils sont ensuite supprimés définitivement. Avec « Désactivé », chaque suppression est définitive, comme avant. Le nettoyage par ancienneté et la limite de stockage n\'utilisent jamais la corbeille.</string>
-    <string name="trash_delete_default_label">Quand je supprime</string>
-    <string name="trash_delete_default_ask">Demander à chaque fois</string>
-    <string name="trash_delete_default_trash">Toujours mettre à la corbeille</string>
-    <string name="trash_delete_default_permanent">Toujours supprimer définitivement</string>
-    <string name="trash_delete_default_off_note">La corbeille est désactivée : chaque suppression est définitive.</string>
-    <string name="trash_keep_shorten_title">Raccourcir la durée de la corbeille ?</string>
     <plurals name="trash_keep_shorten_message">
         <item quantity="one">%1$d élément de la corbeille est plus ancien et sera supprimé définitivement maintenant, avec sa transcription et ses notes.</item>
         <item quantity="many">%1$d éléments de la corbeille sont plus anciens et seront supprimés définitivement maintenant, avec leurs transcriptions et notes.</item>
@@ -1300,8 +1254,4 @@
         <item quantity="many">Supprimer %1$d et modifier</item>
         <item quantity="other">Supprimer %1$d et modifier</item>
     </plurals>
-    <string name="trash_freed_space_notification">%1$s libérés en vidant l\'ancienne corbeille</string>
-    <string name="aftercall_moved_to_trash">Mis à la corbeille</string>
-    <string name="aftercall_moved_to_trash_text">L\'enregistrement est dans la corbeille. Appuyez sur Annuler pour le récupérer.</string>
-    <string name="trash_undo_failed">Impossible de le récupérer. Il est toujours dans la corbeille.</string>
 </resources>

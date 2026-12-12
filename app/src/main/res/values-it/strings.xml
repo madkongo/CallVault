@@ -388,6 +388,8 @@
     <string name="settings_audio_source">Sorgente audio</string>
     <string name="settings_auto_record_incoming">Registra automaticamente le chiamate telefoniche in entrata</string>
     <string name="settings_auto_record_outgoing">Registra automaticamente le chiamate telefoniche in uscita</string>
+    <string name="record_sim_info">Registra ogni chiamata, o solo una SIM. Le altre mostrano Registra. Se la SIM non si riconosce all\'inizio, la chiamata viene registrata.</string>
+    <string name="record_sim_label">Registrazione automatica</string>
     <string name="settings_backup_desc">Salva le tue impostazioni in un file o ripristinale da uno.</string>
     <string name="settings_backup_title">Backup delle impostazioni</string>
     <string name="settings_bugreport_active_warning">La registrazione di debug è ATTIVA. Ricordi di disattivarla al termine per risparmiare spazio.</string>
@@ -817,6 +819,9 @@
     <string name="transcription_minute_label">Minuto</string>
     <string name="transcription_mode_after_each_call">Dopo ogni chiamata</string>
     <string name="transcription_mode_automatic">Programmato</string>
+    <string name="transcription_sim_all">Tutte le SIM</string>
+    <string name="transcription_sim_info">Dopo ogni chiamata, trascrivi tutte le SIM o una SIM. Il resto si trascrive dall\'elenco. Non elimina mai una registrazione.</string>
+    <string name="transcription_sim_label">Trascrizione automatica</string>
     <string name="transcription_mode_label">Trascrivi</string>
     <string name="transcription_mode_manual">Manualmente</string>
     <string name="transcription_model_best">Qualità migliore</string>
@@ -959,102 +964,52 @@
     <string name="wifi_call_one_sided">Di questa chiamata Wi-Fi è stata registrata solo la tua parte. Se succede ancora, imposta le chiamate Wi-Fi su «Preferisci rete mobile» nelle impostazioni dell\'app Telefono.</string>
     <string name="wifi_call_switch_aborted">La registrazione di questa chiamata Wi-Fi si è interrotta prima: non è stato possibile cambiare la cattura in modo sicuro. La parte registrata finora viene conservata.</string>
     <string name="wifi_call_far_unknown">Questa chiamata Wi-Fi è stata registrata, ma CallVault non ha potuto verificare che l\'altra parte sia presente. Ascolta la registrazione.</string>
+    <string name="recording_notification_not_recording">Non in registrazione</string>
+    <string name="recording_notification_title_sim">Registrazione chiamata — %1$s</string>
+    <string name="sim_choice_unavailable">SIM salvata (non in questo telefono)</string>
     <string name="general_show_more">Altro</string>
     <string name="general_show_less">Meno</string>
     <string name="summary_card_state_expanded">Espanso</string>
     <string name="summary_card_state_collapsed">Compresso</string>
-    <plurals name="notif_retention_waiting_for_drive_title">
-        <item quantity="one">Vecchia registrazione tenuta sul telefono: Drive non l\'ha ancora salvata (%1$d)</item>
-        <item quantity="many">Vecchie registrazioni tenute sul telefono: Drive non le ha ancora salvate (%1$d)</item>
-        <item quantity="other">Vecchie registrazioni tenute sul telefono: Drive non le ha ancora salvate (%1$d)</item>
-    </plurals>
     <string name="notif_retention_waiting_for_drive_text">Le impostazioni di pulizia le eliminerebbero da questo telefono, ma Google Drive non ne ha ancora una copia confermata, quindi restano qui. Apri CallVault per controllare le impostazioni di Drive.</string>
-    <!-- batch B10 -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="retention_link_confirm_message">Collegare i periodi imposta Google Drive sullo stesso periodo di questo dispositivo. Le registrazioni su Drive più vecchie verranno eliminate definitivamente da Drive e la copia su Drive potrebbe essere l’unica. Non si può annullare.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="carrier_call_silent">In questa chiamata non è stato registrato alcun suono. Il file viene conservato nel caso tu voglia controllarlo. Se succede di continuo su chiamate collegate, indicaci il modello del telefono.</string>
     <string name="carrier_call_silent_other_app">Nessun suono è stato registrato durante questa chiamata. Un’altra app potrebbe aver usato il microfono durante questa chiamata, ad esempio filtro chiamate, assistente chiamate o assistente vocale. Disattivali per le chiamate e riprova. Il file è conservato nel caso tu voglia controllarlo.</string>
     <string name="carrier_call_silent_bluetooth">Nessun suono è stato registrato durante questa chiamata. L’audio potrebbe essere andato a un dispositivo Bluetooth, che i telefoni spesso non riescono a registrare. Prova invece con l’auricolare o il vivavoce. Il file è conservato nel caso tu voglia controllarlo.</string>
     <string name="carrier_call_part_silent">Questa chiamata è diventata silenziosa e non è più tornata: la parte finale non ha suono. Il file è conservato nel caso tu voglia controllarlo.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_side_lost">Il tuo lato di questa chiamata è silenzioso per tutta la chiamata. È stata registrata solo l’altra persona.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Il tuo lato è silenzioso perché l’accesso al microfono era disattivato nelle impostazioni rapide.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_one_side_lost">Uno dei due lati di questa chiamata è silenzioso per tutta la chiamata. È stata registrata una sola voce.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Il lato dell’altra persona è silenzioso per tutta la chiamata. È stato registrato solo il tuo lato.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Una parte di questa chiamata è silenziosa perché l’accesso al microfono era disattivato nelle impostazioni rapide.</string>
-    <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">È in corso la registrazione di una chiamata. Attivare questa opzione riavvia il servizio di debug di Android e la interromperebbe. Riprova dopo la chiamata.</string>
     <string name="offline_left_open_recording">È in corso la registrazione di una chiamata, quindi la connessione senza Wi-Fi resta aperta fino al termine della chiamata. Poi CallVault la chiude da solo. Tutto il resto è disattivato.</string>
-    <!-- batch B22: English fallback, pending translation -->
-    <!-- batch B26: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Questa chiamata è in registrazione</string>
-    <!-- batch B30 (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_cut_off_saved_text_public">Apri CallVault per vedere cosa è stato salvato.</string>
-    <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_card_title">Pronto, ma a rischio</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_pill">A rischio</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_battery">I limiti della batteria sono attivi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_restricted">Android ha impostato CallVault su “Limitata”</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_hibernation">Android può sospendere CallVault se non usato</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_short_notifications">Le notifiche sono disattivate</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_battery">I limiti della batteria sono attivi, quindi Android può fermare CallVault in background.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_restricted">Android ha impostato CallVault su “Limitata”, quindi non può funzionare in background.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_hibernation">Android può sospendere CallVault se non lo apri per un po’.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_line_notifications">Le notifiche sono disattivate, quindi CallVault non può avvisarti dei problemi.</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_battery">Consenti uso batteria senza restrizioni</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_restricted">Apri impostazioni app</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_hibernation">Smetti di sospendere CallVault</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_fix_notifications">Attiva le notifiche</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_one">1 altro: %1$s</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_more_many">Altri %1$d: %2$s e altri</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_show">Mostra</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_hide">Nascondi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_title">Le chiamate potrebbero non essere registrate</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="risk_notice_action">Risolvi</string>
-    <!-- op9 fixes (pending translation: English fallback) -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_readiness_wd_off_by_user_usb_on_text">Hai disattivato il debug wireless e nient’altro permette a CallVault di riavviare il registratore. Riattiva il debug wireless oppure attiva “Continua a registrare senza Wi-Fi” nelle impostazioni di CallVault.</string>
-    <!-- emu fixes -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="storage_low_none_text">Non c’è più spazio. Le chiamate possono smettere di registrarsi. Libera spazio.</string>
-    <!-- update tap -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_title">Aggiornamento pronto: v%1$s, tocca per aprire e installare</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="update_notif_ready_text">La chiamata è finita. Tocca per aprire CallVault e installare.</string>
-    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
-    <string name="transcription_sim_all">Tutte le SIM</string>
-    <string name="transcription_sim_info">Dopo ogni chiamata, trascrivi tutte le SIM o una SIM. Il resto si trascrive dall\'elenco. Non elimina mai una registrazione.</string>
-    <string name="transcription_sim_label">Trascrizione automatica</string>
-    <string name="sim_choice_unavailable">SIM salvata (non in questo telefono)</string>
-    <!-- stuck-mic heal (GitHub #92) -->
     <string name="risk_short_mic_held">Il microfono è in uso da un altro processo</string>
     <string name="risk_line_mic_held">L’indicatore del microfono è acceso perché un altro processo di questo telefono sta usando il microfono, non CallVault. Fermare quel processo lo spegne.</string>
     <string name="risk_short_mic_restart">Impossibile spegnere l’indicatore del microfono</string>
@@ -1064,7 +1019,6 @@
     <string name="notif_mic_held_text">L’indicatore del microfono è acceso e la causa non è CallVault: un altro processo di questo telefono usa il microfono. Fermarlo spegne l’indicatore.</string>
     <string name="notif_wd_off_ask_title">Il debug wireless è stato disattivato</string>
     <string name="notif_wd_off_ask_text">Sei stato tu? Finché è disattivato, le chiamate potrebbero non essere registrate.</string>
-    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
     <string name="notif_wd_off_ask_unknown_text">CallVault non può sapere chi l\'ha disattivato, quindi non ha cambiato nulla. Se non sei stato tu, riattivalo da qui, altrimenti le chiamate potrebbero non essere registrate dopo il prossimo riavvio.</string>
     <string name="notif_wd_off_ask_yes">Sì, lascialo disattivato</string>
     <string name="notif_wd_off_ask_no">No, riattivalo</string>
@@ -1090,25 +1044,8 @@
     <string name="unstar_title">Togliere la stella a questa registrazione?</string>
     <string name="unstar_body_unknown">CallVault non ha potuto verificare se la pulizia automatica eliminerebbe questa registrazione. In tal caso verrebbe eliminata alla prossima pulizia giornaliera (verso le %1$s). Le registrazioni con la stella non vengono mai eliminate.</string>
     <string name="unstar_body_ask">La pulizia automatica è attiva. Questa chiamata raggiunge le tue impostazioni di pulizia (%1$s) entro la prossima settimana (prossima pulizia verso le %2$s), quindi, tolta la stella, può essere eliminata %3$s. Le registrazioni con la stella non vengono mai eliminate.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">oggi alle %1$s</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_tomorrow">domani alle %1$s</string>
-    <plurals name="unstar_age">
-        <item quantity="one">Questa chiamata ha %1$d giorno.</item>
-        <item quantity="many">Questa chiamata ha %1$d giorni.</item>
-        <item quantity="other">Questa chiamata ha %1$d giorni.</item>
-    </plurals>
-    <plurals name="unstar_past_device">
-        <item quantity="one">conservazione sul telefono: %1$d giorno</item>
-        <item quantity="many">conservazione sul telefono: %1$d giorni</item>
-        <item quantity="other">conservazione sul telefono: %1$d giorni</item>
-    </plurals>
-    <plurals name="unstar_past_drive">
-        <item quantity="one">conservazione su Drive: %1$d giorno</item>
-        <item quantity="many">conservazione su Drive: %1$d giorni</item>
-        <item quantity="other">conservazione su Drive: %1$d giorni</item>
-    </plurals>
     <string name="unstar_past_cap">vicino o oltre il limite di dimensione</string>
     <string name="unstar_age_today">Questa chiamata è di oggi.</string>
     <string name="unstar_only_copy">Potrebbe essere l’unica copia.</string>
@@ -1119,17 +1056,11 @@
     <string name="unstar_from_both">da questo telefono e da Google Drive</string>
     <string name="unstar_keep">Mantieni la stella</string>
     <string name="unstar_confirm">Togli la stella</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call">Non registrata: la registrazione è disattivata per %1$s</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_turn_on">Attiva</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_skipped_app_call_keep_off">Lascia disattivata</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Su questo telefono CallVault non riesce a capire a quale app appartiene una chiamata, quindi le chiamate delle app vengono registrate anche per le app che hai disattivato.</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Questa chiamata è iniziata prima che la registrazione fosse pronta, quindi non può essere registrata. La prossima chiamata lo sarà.</string>
-    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
     <string name="recording_repaired">Salvata una chiamata interrotta alla chiusura di CallVault (riparata).</string>
     <string name="recording_error_repair_failed">Una chiamata interrotta alla chiusura di CallVault non è stata riparata. Il file grezzo è conservato; vedi Home.</string>
     <string name="recording_repaired_unverified">Una chiamata interrotta è stata riparata solo dall’audio; controllala. Il file grezzo è conservato.</string>
@@ -1152,28 +1083,12 @@
     <string name="playback_waits_for_call">La riproduzione attende la fine della chiamata</string>
     <string name="settings_call_watch">Registra le chiamate mentre CallVault è chiuso (beta)</string>
     <string name="settings_call_watch_description">Se il telefono chiude CallVault, il registratore continua a registrare le chiamate telefoniche. Vengono verificate secondo le tue regole e salvate quando CallVault si riapre.</string>
-    <!-- #539 trash bin: 🧪 machine translation 2026-12-10, needs a native-speaker check -->
     <string name="trash_title">Cestino</string>
     <string name="trash_menu_item">Cestino</string>
     <string name="trash_empty_action">Svuota cestino</string>
     <string name="trash_empty_state">Il cestino è vuoto.</string>
-    <plurals name="trash_header_keep">
-        <item quantity="one">Le chiamate qui vengono eliminate definitivamente %1$d giorno dopo la cancellazione.</item>
-        <item quantity="many">Le chiamate qui vengono eliminate definitivamente %1$d giorni dopo la cancellazione.</item>
-        <item quantity="other">Le chiamate qui vengono eliminate definitivamente %1$d giorni dopo la cancellazione.</item>
-    </plurals>
     <string name="trash_header_off">Il cestino è disattivato, quindi le nuove eliminazioni sono definitive. Quanto c\'è qui mantiene il tempo che gli era stato dato.</string>
-    <plurals name="trash_totals">
-        <item quantity="one">%1$d elemento · %2$s su questo telefono</item>
-        <item quantity="many">%1$d elementi · %2$s su questo telefono</item>
-        <item quantity="other">%1$d elementi · %2$s su questo telefono</item>
-    </plurals>
     <string name="trash_header_drive_note">Le copie su Drive restano nella tua cartella Drive finché non vengono eliminate definitivamente.</string>
-    <plurals name="trash_group_days_left">
-        <item quantity="one">Eliminazione definitiva tra %1$d giorno</item>
-        <item quantity="many">Eliminazione definitiva tra %1$d giorni</item>
-        <item quantity="other">Eliminazione definitiva tra %1$d giorni</item>
-    </plurals>
     <string name="trash_group_due">Eliminazione definitiva alla prossima pulizia</string>
     <string name="trash_row_restore">Ripristina</string>
     <string name="trash_row_delete_forever">Elimina definitivamente</string>
@@ -1185,6 +1100,81 @@
     <string name="trash_row_busy">In elaborazione</string>
     <string name="trash_row_selected">Selezionato</string>
     <string name="trash_empty_confirm_title">Svuotare il cestino?</string>
+    <string name="trash_load_failed">Impossibile leggere il cestino. Riprova più tardi.</string>
+    <string name="trash_restore_drive_gone">Ripristinato. La copia su Drive è stata rimossa fuori da CallVault.</string>
+    <string name="trash_restore_name_taken">Nella tua libreria c\'è già una registrazione con questo nome. Non è stato spostato nulla.</string>
+    <string name="trash_restore_newer_text">Questa chiamata ha una trascrizione o un riepilogo più recente. Non è stato modificato nulla; puoi eliminare definitivamente quello nel cestino.</string>
+    <string name="trash_restore_folder_unreachable">Impossibile raggiungere la cartella delle registrazioni precedente. Non è stato modificato nulla.</string>
+    <string name="trash_restore_unknown">L\'archiviazione non ha risposto. Non è stato modificato nulla; riprova più tardi.</string>
+    <string name="trash_not_in_trash">Non è più nel cestino.</string>
+    <string name="trash_deleted_file_stays_old_folder">Eliminato da CallVault. Il file resta nella cartella precedente, che CallVault non riesce più a raggiungere.</string>
+    <string name="trash_kept_drive_changed">La copia su Drive è cambiata fuori da CallVault, quindi è stata conservata e rimessa nella tua libreria.</string>
+    <string name="trash_kept_unknown">Drive non ha risposto, quindi è stato conservato. Si riproverà più tardi.</string>
+    <string name="trash_kept_folder_unreachable">Impossibile raggiungere la cartella precedente, quindi è stato conservato.</string>
+    <string name="trash_kept_busy">Qualcos\'altro sta lavorando su questo elemento. Riprova tra un attimo.</string>
+    <string name="trash_kept_failed">Impossibile eliminarlo. Non è stato modificato nulla; riprova.</string>
+    <string name="trash_action_failed">Non ha funzionato. Non è stato modificato nulla.</string>
+    <string name="trash_choice_move">Sposta nel cestino</string>
+    <string name="trash_choice_permanent">Elimina definitivamente</string>
+    <string name="trash_choice_permanent_desc">Sparisce subito. Non si può ripristinare.</string>
+    <string name="trash_choice_remember">Ricorda la mia scelta</string>
+    <string name="trash_choice_footnote">Puoi cambiarlo in Impostazioni, sotto «Pulizia».</string>
+    <string name="trash_confirm_title">Spostare nel cestino?</string>
+    <string name="trash_kept_finishing">I suoi file sono stati eliminati. Il resto viene rimosso in background.</string>
+    <string name="trash_restore_files_gone">I file della registrazione non esistono più, quindi non c\'è nulla da ripristinare. Resta nel cestino.</string>
+    <string name="trash_action_partial">L\'operazione si è fermata a metà. Alcuni elementi potrebbero essere già fatti; l\'elenco mostra ciò che resta.</string>
+    <string name="trash_snack_moved_one">Spostato nel cestino</string>
+    <string name="trash_snack_undo">Annulla</string>
+    <string name="trash_settings_row_label">Cestino</string>
+    <string name="trash_settings_row_empty">Vuoto</string>
+    <string name="trash_keep_label">Conserva le chiamate eliminate nel cestino per</string>
+    <string name="trash_keep_off">Disattivato (le eliminazioni sono definitive)</string>
+    <string name="trash_keep_desc">Poi vengono eliminate definitivamente. Con «Disattivato», ogni eliminazione è definitiva, come prima. La pulizia per età e il limite di spazio non usano mai il cestino.</string>
+    <string name="trash_delete_default_label">Quando elimino</string>
+    <string name="trash_delete_default_ask">Chiedi ogni volta</string>
+    <string name="trash_delete_default_trash">Sposta sempre nel cestino</string>
+    <string name="trash_delete_default_permanent">Elimina sempre definitivamente</string>
+    <string name="trash_delete_default_off_note">Il cestino è disattivato, quindi ogni eliminazione è definitiva.</string>
+    <string name="trash_keep_shorten_title">Ridurre il tempo del cestino?</string>
+    <string name="trash_freed_space_notification">Liberati %1$s svuotando il vecchio cestino</string>
+    <string name="aftercall_moved_to_trash">Spostato nel cestino</string>
+    <string name="aftercall_moved_to_trash_text">La registrazione è nel cestino. Tocca Annulla per riaverla.</string>
+    <string name="trash_undo_failed">Impossibile recuperarlo. È ancora nel cestino.</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="one">Vecchia registrazione tenuta sul telefono: Drive non l\'ha ancora salvata (%1$d)</item>
+        <item quantity="many">Vecchie registrazioni tenute sul telefono: Drive non le ha ancora salvate (%1$d)</item>
+        <item quantity="other">Vecchie registrazioni tenute sul telefono: Drive non le ha ancora salvate (%1$d)</item>
+    </plurals>
+    <plurals name="unstar_age">
+        <item quantity="one">Questa chiamata ha %1$d giorno.</item>
+        <item quantity="many">Questa chiamata ha %1$d giorni.</item>
+        <item quantity="other">Questa chiamata ha %1$d giorni.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">conservazione sul telefono: %1$d giorno</item>
+        <item quantity="many">conservazione sul telefono: %1$d giorni</item>
+        <item quantity="other">conservazione sul telefono: %1$d giorni</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">conservazione su Drive: %1$d giorno</item>
+        <item quantity="many">conservazione su Drive: %1$d giorni</item>
+        <item quantity="other">conservazione su Drive: %1$d giorni</item>
+    </plurals>
+    <plurals name="trash_header_keep">
+        <item quantity="one">Le chiamate qui vengono eliminate definitivamente %1$d giorno dopo la cancellazione.</item>
+        <item quantity="many">Le chiamate qui vengono eliminate definitivamente %1$d giorni dopo la cancellazione.</item>
+        <item quantity="other">Le chiamate qui vengono eliminate definitivamente %1$d giorni dopo la cancellazione.</item>
+    </plurals>
+    <plurals name="trash_totals">
+        <item quantity="one">%1$d elemento · %2$s su questo telefono</item>
+        <item quantity="many">%1$d elementi · %2$s su questo telefono</item>
+        <item quantity="other">%1$d elementi · %2$s su questo telefono</item>
+    </plurals>
+    <plurals name="trash_group_days_left">
+        <item quantity="one">Eliminazione definitiva tra %1$d giorno</item>
+        <item quantity="many">Eliminazione definitiva tra %1$d giorni</item>
+        <item quantity="other">Eliminazione definitiva tra %1$d giorni</item>
+    </plurals>
     <plurals name="trash_empty_confirm_message">
         <item quantity="one">%1$d elemento (%2$s su questo telefono) verrà eliminato definitivamente, con trascrizione, riepilogo e note. L\'operazione non si può annullare.</item>
         <item quantity="many">%1$d elementi (%2$s su questo telefono) verranno eliminati definitivamente, con trascrizioni, riepiloghi e note. L\'operazione non si può annullare.</item>
@@ -1210,7 +1200,6 @@
         <item quantity="many">%1$d elementi (%2$s su questo telefono) verranno eliminati definitivamente. L\'operazione non si può annullare.</item>
         <item quantity="other">%1$d elementi (%2$s su questo telefono) verranno eliminati definitivamente. L\'operazione non si può annullare.</item>
     </plurals>
-    <string name="trash_load_failed">Impossibile leggere il cestino. Riprova più tardi.</string>
     <plurals name="trash_snack_moved_texts">
         <item quantity="one">%1$d elemento spostato nel cestino</item>
         <item quantity="many">%1$d elementi spostati nel cestino</item>
@@ -1221,35 +1210,16 @@
         <item quantity="many">%1$d ripristinati</item>
         <item quantity="other">%1$d ripristinati</item>
     </plurals>
-    <string name="trash_restore_drive_gone">Ripristinato. La copia su Drive è stata rimossa fuori da CallVault.</string>
-    <string name="trash_restore_name_taken">Nella tua libreria c\'è già una registrazione con questo nome. Non è stato spostato nulla.</string>
-    <string name="trash_restore_newer_text">Questa chiamata ha una trascrizione o un riepilogo più recente. Non è stato modificato nulla; puoi eliminare definitivamente quello nel cestino.</string>
-    <string name="trash_restore_folder_unreachable">Impossibile raggiungere la cartella delle registrazioni precedente. Non è stato modificato nulla.</string>
-    <string name="trash_restore_unknown">L\'archiviazione non ha risposto. Non è stato modificato nulla; riprova più tardi.</string>
-    <string name="trash_not_in_trash">Non è più nel cestino.</string>
     <plurals name="trash_deleted_forever">
         <item quantity="one">%1$d eliminato definitivamente</item>
         <item quantity="many">%1$d eliminati definitivamente</item>
         <item quantity="other">%1$d eliminati definitivamente</item>
     </plurals>
-    <string name="trash_deleted_file_stays_old_folder">Eliminato da CallVault. Il file resta nella cartella precedente, che CallVault non riesce più a raggiungere.</string>
-    <string name="trash_kept_drive_changed">La copia su Drive è cambiata fuori da CallVault, quindi è stata conservata e rimessa nella tua libreria.</string>
-    <string name="trash_kept_unknown">Drive non ha risposto, quindi è stato conservato. Si riproverà più tardi.</string>
-    <string name="trash_kept_folder_unreachable">Impossibile raggiungere la cartella precedente, quindi è stato conservato.</string>
-    <string name="trash_kept_busy">Qualcos\'altro sta lavorando su questo elemento. Riprova tra un attimo.</string>
-    <string name="trash_kept_failed">Impossibile eliminarlo. Non è stato modificato nulla; riprova.</string>
-    <string name="trash_action_failed">Non ha funzionato. Non è stato modificato nulla.</string>
-    <string name="trash_choice_move">Sposta nel cestino</string>
     <plurals name="trash_choice_move_desc">
         <item quantity="one">Conservato %1$d giorno. Puoi ripristinarlo fino ad allora.</item>
         <item quantity="many">Conservato %1$d giorni. Puoi ripristinarlo fino ad allora.</item>
         <item quantity="other">Conservato %1$d giorni. Puoi ripristinarlo fino ad allora.</item>
     </plurals>
-    <string name="trash_choice_permanent">Elimina definitivamente</string>
-    <string name="trash_choice_permanent_desc">Sparisce subito. Non si può ripristinare.</string>
-    <string name="trash_choice_remember">Ricorda la mia scelta</string>
-    <string name="trash_choice_footnote">Puoi cambiarlo in Impostazioni, sotto «Pulizia».</string>
-    <string name="trash_confirm_title">Spostare nel cestino?</string>
     <plurals name="trash_confirm_message">
         <item quantity="one">Il cestino lo conserva per %1$d giorno. Puoi ripristinarlo fino ad allora.</item>
         <item quantity="many">Il cestino lo conserva per %1$d giorni. Puoi ripristinarlo fino ad allora.</item>
@@ -1265,32 +1235,16 @@
         <item quantity="many">Il cestino li conserva per %1$d giorni. Puoi ripristinarli fino ad allora.</item>
         <item quantity="other">Il cestino li conserva per %1$d giorni. Puoi ripristinarli fino ad allora.</item>
     </plurals>
-    <string name="trash_kept_finishing">I suoi file sono stati eliminati. Il resto viene rimosso in background.</string>
-    <string name="trash_restore_files_gone">I file della registrazione non esistono più, quindi non c\'è nulla da ripristinare. Resta nel cestino.</string>
-    <string name="trash_action_partial">L\'operazione si è fermata a metà. Alcuni elementi potrebbero essere già fatti; l\'elenco mostra ciò che resta.</string>
-    <string name="trash_snack_moved_one">Spostato nel cestino</string>
     <plurals name="trash_snack_moved_many">
         <item quantity="one">%1$d chiamata spostata nel cestino</item>
         <item quantity="many">%1$d chiamate spostate nel cestino</item>
         <item quantity="other">%1$d chiamate spostate nel cestino</item>
     </plurals>
-    <string name="trash_snack_undo">Annulla</string>
-    <string name="trash_settings_row_label">Cestino</string>
-    <string name="trash_settings_row_empty">Vuoto</string>
-    <string name="trash_keep_label">Conserva le chiamate eliminate nel cestino per</string>
-    <string name="trash_keep_off">Disattivato (le eliminazioni sono definitive)</string>
     <plurals name="trash_keep_days">
         <item quantity="one">%1$d giorno</item>
         <item quantity="many">%1$d giorni</item>
         <item quantity="other">%1$d giorni</item>
     </plurals>
-    <string name="trash_keep_desc">Poi vengono eliminate definitivamente. Con «Disattivato», ogni eliminazione è definitiva, come prima. La pulizia per età e il limite di spazio non usano mai il cestino.</string>
-    <string name="trash_delete_default_label">Quando elimino</string>
-    <string name="trash_delete_default_ask">Chiedi ogni volta</string>
-    <string name="trash_delete_default_trash">Sposta sempre nel cestino</string>
-    <string name="trash_delete_default_permanent">Elimina sempre definitivamente</string>
-    <string name="trash_delete_default_off_note">Il cestino è disattivato, quindi ogni eliminazione è definitiva.</string>
-    <string name="trash_keep_shorten_title">Ridurre il tempo del cestino?</string>
     <plurals name="trash_keep_shorten_message">
         <item quantity="one">%1$d elemento nel cestino è più vecchio e verrà eliminato definitivamente ora, con trascrizione e note.</item>
         <item quantity="many">%1$d elementi nel cestino sono più vecchi e verranno eliminati definitivamente ora, con trascrizioni e note.</item>
@@ -1301,8 +1255,4 @@
         <item quantity="many">Elimina %1$d e modifica</item>
         <item quantity="other">Elimina %1$d e modifica</item>
     </plurals>
-    <string name="trash_freed_space_notification">Liberati %1$s svuotando il vecchio cestino</string>
-    <string name="aftercall_moved_to_trash">Spostato nel cestino</string>
-    <string name="aftercall_moved_to_trash_text">La registrazione è nel cestino. Tocca Annulla per riaverla.</string>
-    <string name="trash_undo_failed">Impossibile recuperarlo. È ancora nel cestino.</string>
 </resources>
