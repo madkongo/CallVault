@@ -384,7 +384,7 @@ class VoipNormalModePolicyTest {
     @Test
     fun `a live answer, no lookup and a binder throw wait a flat 10 seconds and never move the dump gap`() {
         var p = SlowPacer()
-        for (kind in listOf(LookupKind.LIVE, LookupKind.NONE, LookupKind.BINDER_THREW)) {
+        for (kind in listOf(LookupKind.LIVE, LookupKind.NONE, LookupKind.NO_ANSWER)) {
             repeat(50) { n ->
                 val paced = pacing.afterSlowJudge(p, kind, "same", 1_000L * n)
                 assertEquals(kind.name, 10_000L, paced.delayMs)
@@ -400,7 +400,7 @@ class VoipNormalModePolicyTest {
     @Test
     fun `a binder throw between two dump judges does not move the gap`() {
         val first = pacing.afterSlowJudge(SlowPacer(), LookupKind.DUMP, "x", 0L)
-        val threw = pacing.afterSlowJudge(first.pacer, LookupKind.BINDER_THREW, null, 10_000L)
+        val threw = pacing.afterSlowJudge(first.pacer, LookupKind.NO_ANSWER, null, 10_000L)
         val second = pacing.afterSlowJudge(threw.pacer, LookupKind.DUMP, "x", 20_000L)
         assertEquals(listOf(10_000L, 10_000L, 20_000L), listOf(first.delayMs, threw.delayMs, second.delayMs))
     }
@@ -440,7 +440,7 @@ class VoipNormalModePolicyTest {
         assertEquals("the gap still doubled behind it", 160_000L, afterAudio.pacer.gapMs)
         val both = pacing.withPendingPull(pacing.withPendingPull(p, PullReason.HOST_BACK), PullReason.NEW_AUDIO)
         assertEquals(PullReason.HOST_BACK, both.pendingPull)
-        val back = pacing.afterSlowJudge(both, LookupKind.BINDER_THREW, null, now)
+        val back = pacing.afterSlowJudge(both, LookupKind.NO_ANSWER, null, now)
         assertEquals(0L, back.delayMs)
         assertEquals(PullReason.HOST_BACK, back.pulled)
         val next = pacing.afterSlowJudge(back.pacer, LookupKind.LIVE, null, now + 1L)
@@ -475,5 +475,46 @@ class VoipNormalModePolicyTest {
         assertTrue("20 min: ${at.count { it <= 1_200_000L } + 5}", at.count { it <= 1_200_000L } + 5 <= 15)
         assertEquals("first hour", 20, 5 + at.count { it <= 3_600_000L })
         assertEquals("second hour", 12, at.count { it > 3_600_000L })
+    }
+
+    @Test
+    fun `a live answer that stops changing is pulled no faster than every 10 seconds, a changed one gets the fast retry again`() {
+        var p = pacing.afterSlowJudge(SlowPacer(), LookupKind.LIVE, "k", 100_000L).pacer
+        assertEquals("first sight of the answer", 1_400L, pacing.pullDelayMs(p, PullReason.NEW_AUDIO, 100_100L))
+        p = pacing.afterSlowJudge(p, LookupKind.LIVE, "k", 101_500L).pacer   // the pulled judge: the same answer
+        assertEquals("the answer did not change", 9_900L, pacing.pullDelayMs(p, PullReason.NEW_AUDIO, 101_600L))
+        assertEquals(0L, pacing.pullDelayMs(p, PullReason.NEW_AUDIO, 120_000L))
+        p = pacing.afterSlowJudge(p, LookupKind.LIVE, "other", 111_500L).pacer
+        assertEquals("a changed answer", 1_400L, pacing.pullDelayMs(p, PullReason.NEW_AUDIO, 111_600L))
+        assertEquals("a host that is back is never held back", 0L, pacing.pullDelayMs(pacing.afterSlowJudge(p, LookupKind.LIVE, "other", 113_000L).pacer, PullReason.HOST_BACK, 113_001L))
+    }
+
+    @Test
+    fun `a callback every 200 ms for 20 minutes with a pinned live answer costs at most 125 judges`() {
+        var p = SlowPacer()
+        var due = 8_000L
+        var judges = 0
+        var t = 0L
+        while (t < 1_200_000L) {
+            t += 200L
+            due = minOf(due, t + pacing.pullDelayMs(p, PullReason.NEW_AUDIO, t))
+            if (t >= due) {
+                judges++
+                val paced = pacing.afterSlowJudge(p, LookupKind.LIVE, "k", t)
+                p = paced.pacer
+                due = t + paced.delayMs
+            }
+        }
+        assertTrue("judges in 20 minutes: $judges", judges <= 125)
+        assertTrue("it keeps judging: $judges", judges >= 100)
+    }
+
+    @Test
+    fun `a lookup that gave no answer is flat and moves neither the gap nor the answer it compares with`() {
+        var p = pacing.afterSlowJudge(SlowPacer(), LookupKind.DUMP, "x", 0L).pacer
+        repeat(30) { p = pacing.afterSlowJudge(p, LookupKind.NO_ANSWER, null, 10_000L * (it + 1)).pacer }
+        assertEquals(10_000L, pacing.afterSlowJudge(p, LookupKind.NO_ANSWER, null, 400_000L).delayMs)
+        assertEquals("the gap is where the last real answer left it", 10_000L, p.gapMs)
+        assertEquals(20_000L, pacing.afterSlowJudge(p, LookupKind.DUMP, "x", 410_000L).delayMs)
     }
 }

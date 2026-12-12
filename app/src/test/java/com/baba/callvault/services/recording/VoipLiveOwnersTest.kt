@@ -153,4 +153,14 @@ class VoipOwnersReaderTest {
         assertNull(none.owners)
         assertFalse(none.binderThrew)
     }
+
+    @Test
+    fun `a live read that throws leaves a trace line with the closed name only, and a live answer carries the excluded count`() {
+        val lines = mutableListOf<String>()
+        VoipOwnersReader.read(Host({ throw DeadObjectException() }, { dump }), skipLive = false, trace = { lines += it.render() })
+        assertTrue(lines.toString(), lines.any { it.contains("cv-judge-live-read") })
+        val answered = VoipOwnersReader.read(Host({ "v1;cap=10321:VC:false;play=10321;mode=not-read;tel=not-read;filtered=3;ms=3" }, { dump }), skipLive = false)
+        assertEquals(3, answered.excluded)
+        assertNull("a dump answer has no excluded count", VoipOwnersReader.read(Host({ "" }, { dump }), skipLive = false).excluded)
+    }
 }

@@ -63,8 +63,18 @@ class VoipJudgePacingGuardTest {
 
     @Test
     fun theDetectorSetsAndClearsTheHookWithItsOwnLifetime() {
-        assertTrue(Regex("""VoipJudgePull\.onHostConnected\s*=\s*\{""").containsMatchIn(detector))
-        assertTrue(Regex("""VoipJudgePull\.onHostConnected\s*=\s*null""").containsMatchIn(detector))
+        assertTrue(Regex("""VoipJudgePull\.onHostConnected\s*=\s*hostBackHook""").containsMatchIn(detector))
+        assertTrue("the hook is a stored lambda, cleared only when still this detector's", Regex("""hostBackHook:\s*\(\)\s*->\s*Unit\s*=\s*\{""").containsMatchIn(detector))
+        assertTrue(Regex("""VoipJudgePull\.clearIfMine\(hostBackHook\)""").containsMatchIn(detector))
+        assertTrue("never cleared unconditionally", !Regex("""VoipJudgePull\.onHostConnected\s*=\s*null""").containsMatchIn(detector))
+    }
+
+    @Test
+    fun theDetectorCountsTheUnprovenPairOncePerCandidateAndDropsAResultOfAnEndedCandidate() {
+        assertTrue(detector.contains("judgeMemo.mayNotePair()"))
+        assertTrue(detector.contains("judgeMemo.pairWasNoted("))
+        assertTrue("the lookup carries the clock's generation and is dropped when it moved on", Regex("""candidate == judgeClock\.generation""").containsMatchIn(detector))
+        assertTrue("every candidate starts a fresh memo", detector.contains("judgeMemo.reset()"))
     }
 
     @Test

@@ -19,6 +19,7 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,6 +30,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+
+private const val LOOKUP_WAIT_NS = 5_000_000_000L   // a lookup that has not ended after 5 s fails its step, not the whole run
 
 /**
  * BabApps #325 (C178), against the REAL [VoipCallDetector]: the normal-mode watcher asks the recorder host for `dumpsys audio`
@@ -46,6 +49,8 @@ class VoipOwnersLookupCostTest {
     private val lineUid = 10_321
     private val lineApp = "jp.naver.line.android"
     private val ownersCalls = AtomicInteger(0)
+    private val release = java.util.concurrent.CountDownLatch(1)   // opened in tearDown too: a held lookup never outlives its test
+    private val held = AtomicBoolean(false)                        // a dump is held on purpose, so awaitLookup does not wait for it
     private var detector: VoipCallDetector? = null
     private var savedReady: ((RecorderConnection.ReadyRecord) -> Unit)? = null
 
@@ -75,6 +80,7 @@ class VoipOwnersLookupCostTest {
 
     @After
     fun tearDown() {
+        release.countDown()
         detector?.destroy()
         RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         RecorderConnection.resetReadyForTest()
@@ -126,9 +132,23 @@ class VoipOwnersLookupCostTest {
         while (!done() && simulated < ms) {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(stepMs))
             simulated += stepMs
-            Thread.sleep(10)
+            awaitLookup()
         }
         return simulated
+    }
+
+    /**
+     * Waits until the lookup thread the step started has finished and its result ran on the looper, so no step depends on thread timing.
+     * The detector clears its flag on the looper, so the looper is idled while waiting. A lookup held on purpose ([release]) is left alone.
+     */
+    private fun awaitLookup() {
+        val flag = VoipCallDetector::class.java.getDeclaredField("ownersLookupBusy").apply { isAccessible = true }
+            .get(detector ?: return) as AtomicBoolean
+        val deadline = System.nanoTime() + LOOKUP_WAIT_NS
+        while (flag.get() && !held.get() && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.onSpinWait()
+        }
     }
 
     private fun detected() = log().contains("normal-mode app call detected")
@@ -238,14 +258,14 @@ class VoipOwnersLookupCostTest {
 
     @Test
     fun an_idle_track_that_starts_with_the_same_counts_is_judged_at_once_not_after_the_backed_off_wait() {
-        var healed = false
-        host(live = { liveSdk30 }, dump = { if (healed) ownersDump else blindDump })
+        val healed = AtomicBoolean(false)
+        host(live = { liveSdk30 }, dump = { if (healed.get()) ownersDump else blindDump })
         startDetector()
         voicePlayers(1); voiceRecording(true)
         run(400_000, stepMs = 1_000) { ownersCalls.get() >= 10 }   // 5 fast judges and the slow ones up to the 160 s wait
         run(20_000, stepMs = 1_000)                                  // the next dump is a long way off now
         val before = ownersCalls.get()
-        healed = true                                                // the track starts: the dump now lists it, the counts do not change
+        healed.set(true)                                              // the track starts: the dump now lists it, the counts do not change
         voicePlayers(1)
         val took = run(15_000, stepMs = 250) { detected() }
         assertTrue(log(), detected())
@@ -271,22 +291,22 @@ class VoipOwnersLookupCostTest {
     @Test
     fun a_recorder_that_connects_while_a_lookup_runs_is_judged_within_two_seconds_of_that_lookup_ending() {
         RecorderConnection.onDaemonReady = { VoipJudgePull.hostConnected() }
-        val release = java.util.concurrent.CountDownLatch(1)
-        var block = false
+        val block = AtomicBoolean(false)
         host(live = { liveSdk30 }, dump = {
-            if (block) { release.await(20, java.util.concurrent.TimeUnit.SECONDS); throw android.os.DeadObjectException() }
+            if (block.get()) { held.set(true); release.await(); throw android.os.DeadObjectException() }
             blindDump
         })
         startDetector()
         voicePlayers(1); voiceRecording(true)
         run(60_000) { log().contains("not started yet") }
-        block = true
-        run(30_000) { ownersCalls.get() >= 6 }                       // the next slow judge is running now, held inside the old host
-        assertTrue("a lookup is running: ${ownersCalls.get()}", ownersCalls.get() >= 6)
+        block.set(true)
+        run(30_000) { held.get() }                    // the next slow judge is running now, held inside the old host
+        assertTrue("a lookup is running, held inside the old host", held.get())
         host(live = { liveOk }, dump = { ownersDump })                // the new recorder arrives during that lookup
         run(500)
         assertTrue("not judged while the old lookup holds the slot", !detected())
         release.countDown()                                           // the old host finally answers: it threw, its binder was dead
+        held.set(false)
         val took = run(10_000, stepMs = 250) { detected() }
         assertTrue(log(), detected())
         assertTrue("judged within 2 s of the lookup ending (took $took ms)", took <= 2_000)
@@ -305,5 +325,14 @@ class VoipOwnersLookupCostTest {
         assertTrue(log(), detected())
         assertEquals("the new host started it from the live lists, with no further dump", dumpsBefore, ownersCalls.get())
         assertTrue(log(), log().contains("owners read from live"))
+    }
+
+    @Test
+    fun a_failed_dump_never_backs_the_next_judge_off_past_the_flat_wait() {
+        host(live = { liveSdk30 }, dump = { null })
+        startDetector()
+        voicePlayers(1); voiceRecording(true)
+        run(600_000, stepMs = 1_000)
+        assertTrue("a dump that gives nothing is asked again every 10 s, not every 5 min: ${ownersCalls.get()}", ownersCalls.get() >= 40)
     }
 }
