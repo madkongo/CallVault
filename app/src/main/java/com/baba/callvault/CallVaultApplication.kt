@@ -520,16 +520,23 @@ internal fun onDaemonReady(applicationContext: android.content.Context, rec: Rec
     val svc = rec.service
     fun step(which: ReadySteps.Step, block: () -> Unit) = ReadySteps.run(applicationContext, which, block)
     // BabApps #500: stamped first, so a start that races this connection already sees that the recorder came up after the call was detected.
-    step(ReadySteps.Step.FRESH_BINDER) { com.baba.callvault.services.recording.VoipStartRecovery.noteFreshBinder(android.os.SystemClock.elapsedRealtime()) }
+    // A replay stamps only when the recorder was not already armed (see FreshBinderStamp), and asks before the arm below changes the answer.
+    val stampNow = { com.baba.callvault.services.recording.VoipStartRecovery.noteFreshBinder(android.os.SystemClock.elapsedRealtime()) }
+    if (!rec.replayed) step(ReadySteps.Step.FRESH_BINDER, stampNow)
     // The VoIP policy lives in the recorder and must be armed BEFORE a call starts, and there is no later chance, so it is the first real step: nothing
     // below (a throw, a slow bounded read) may be the reason a recorder stays unarmed for its whole life (BabApps #562 round 2).
     // D3-1: re-armed on every fresh binder when app calls are on, or when carrier recording wants the loopback policy for Wi-Fi calls (never at call time).
     step(ReadySteps.Step.VOIP_REARM) {
         if (com.baba.callvault.services.recording.LoopbackArmPolicy.read(applicationContext).wanted) {
             Thread {
+                if (rec.replayed) ReadySteps.run(applicationContext, ReadySteps.Step.FRESH_BINDER) {
+                    FreshBinderStamp.noteReplay(applicationContext, svc, android.os.SystemClock.elapsedRealtime()) { stampNow() }
+                }
                 runCatching { VoipCaptureController.sync(applicationContext, svc) }
                     .onFailure { setupFailure('w', SetupLines.APP_VOIP_REARM_FAILED, it) }
             }.apply { isDaemon = true; name = "cv-voip-rearm" }.start()
+        } else if (rec.replayed) {
+            stampNow() // nothing arms here, so there is no arm state to ask about: stamped as before
         }
     }
     // Design 2026-12-10 §5.6: arm the recorder's call watch on every fresh binder; nothing at all while the kill switch is off.

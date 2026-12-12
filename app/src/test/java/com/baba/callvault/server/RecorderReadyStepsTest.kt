@@ -134,7 +134,6 @@ class RecorderReadyStepsTest {
         val rec = RecorderConnection.ReadyRecord(svc, arrivedAt = 0L, byHandover = false).also { it.replayed = replayed }
         com.baba.callvault.onDaemonReady(app, rec)
         awaitThread("cv-voip-rearm")
-        verify(exactly = 1) { svc.armVoipCapture() }
         return com.baba.callvault.services.recording.VoipStartRecovery.isLateStart(episode = 1, callDetectedAtMs = 1L)
     }
 

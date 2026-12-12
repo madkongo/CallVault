@@ -752,6 +752,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         if (key == CompositeTrace.DUMP_KEY) return compositeTrace.dump()
         if (key == StartRefusals.ATTEMPT_KEY) return startRefusals.current().toString()
         if (key == StartRefusals.REFUSAL_KEY) return startRefusals.answer()
+        if (key == VoipAudioPolicy.ARMED_DUMP_KEY) return if (VoipAudioPolicy.isArmed) "1" else "0"
         if (key == HeldCapturesFact.DUMP_KEY) {
             return HeldCapturesFact(StrayCaptureRegistry.shared.liveSessionIds().size, HandoffSource.isHolding(), CaptureAudit.liveCount()).encode()
         }

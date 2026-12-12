@@ -40,6 +40,9 @@ import java.lang.reflect.Constructor
 internal object VoipAudioPolicy {
     private const val TAG = "CV:VoipPolicy"
 
+    /** The dump key the app reads before it arms again: "1" when a policy is registered, "0" when not. An older recorder refuses the key (null). */
+    const val ARMED_DUMP_KEY = "voip_armed"
+
     // Pinned from AOSP (AudioMix.java / AudioMixingRule.java).
     private const val MIX_ROLE_PLAYERS = 0                  // = AudioMix.MIX_TYPE_PLAYERS
     private const val RULE_MATCH_ATTRIBUTE_USAGE = 0x1

@@ -39,6 +39,7 @@ internal enum class BoundedName(val word: MiscLines) {
     ROUTE_ASK_CLOSE(MiscLines.BC_ROUTE_ASK_CLOSE),
     CALL_COUNT_READ(MiscLines.BC_CALL_COUNT_READ),
     RECORDER_LEVEL(MiscLines.BC_RECORDER_LEVEL),
+    VOIP_ARMED_READ(MiscLines.BC_VOIP_ARMED_READ),
     WD_LEDGER_INIT(MiscLines.BC_WD_LEDGER_INIT),
     WD_LATCH_INIT(MiscLines.BC_WD_LATCH_INIT),
     LAUNCHER_SCAN(MiscLines.BC_LAUNCHER_SCAN),
