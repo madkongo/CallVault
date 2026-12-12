@@ -60,6 +60,9 @@ internal object VoipAudioPolicy {
     /** True while a policy is registered and a sink can be created. */
     val isArmed: Boolean get() = policy != null
 
+    /** A test stands in for a registered policy (the real one needs the audio service). */
+    internal fun setArmedForTest(armed: Boolean) { policy = if (armed) Any() else null }
+
     /**
      * Registers the loopback mix. Idempotent. Returns false when the device or its OEM build does not
      * permit it — most often because `com.android.shell` lacks `CAPTURE_VOICE_COMMUNICATION_OUTPUT`,

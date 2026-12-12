@@ -105,12 +105,11 @@ class FreshBinderStampTest {
     @Test fun `the recorder answers one when its policy is registered and zero when not`() {
         val service = RecorderServiceImpl("/nowhere.apk")
         assertEquals("0", service.diagnosticDump(VoipAudioPolicy.ARMED_DUMP_KEY, null))
-        val field = VoipAudioPolicy::class.java.getDeclaredField("policy").apply { isAccessible = true }
-        field.set(VoipAudioPolicy, Any())
+        VoipAudioPolicy.setArmedForTest(true)
         try {
             assertEquals("1", service.diagnosticDump(VoipAudioPolicy.ARMED_DUMP_KEY, null))
         } finally {
-            field.set(VoipAudioPolicy, null)
+            VoipAudioPolicy.setArmedForTest(false)
         }
     }
 
