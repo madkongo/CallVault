@@ -156,7 +156,8 @@ object RecorderConnection {
      * (the hook was not installed yet when it came).
      */
     class ReadyRecord internal constructor(val service: IRecorderService, val arrivedAt: Long, val byHandover: Boolean) {
-        internal val binder: IBinder = service.asBinder()
+        /** Null only for a stand-in recorder in a test; a real one always has a binder. */
+        internal val binder: IBinder? = service.asBinder()
         internal val handled = java.util.concurrent.atomic.AtomicBoolean(false)
 
         /** Set once, by the one caller that wins [handled], before the hook runs. */
@@ -196,7 +197,7 @@ object RecorderConnection {
         val ageMs = SystemClock.elapsedRealtime() - record.arrivedAt
         // The binder was replaced or died before its turn: the newer one's own delivery runs its work, and nothing is armed for this one.
         val held = holder.get()
-        if (held !== record.service && held?.asBinder() !== record.binder) {
+        if (held !== record.service && (record.binder == null || held?.asBinder() !== record.binder)) {
             tellReady(SafeLine.of(CallEndLines.RC_READY_STALE, Arg.ms(ageMs)))
             return
         }
