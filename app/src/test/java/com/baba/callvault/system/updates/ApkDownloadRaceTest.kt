@@ -247,6 +247,7 @@ class ApkDownloadRaceTest {
         val result = AtomicBoolean(true)
         val thread = onThread { result.set(GitHubReleases.downloadApk(release, dest, cancel = cancel, retryDelayMs = 60_000L)) }
         waitUntil("the first attempt") { requests.size >= 1 }
+        Thread.sleep(500) // the attempt has failed and the loop is now inside its 60 s back-off
 
         cancel.cancel()
         thread.join(5_000)
