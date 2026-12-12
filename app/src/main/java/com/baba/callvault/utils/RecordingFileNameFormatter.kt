@@ -96,7 +96,9 @@ object RecordingFileNameFormatter {
             // For numbers with no saved contact at all, fall back to the number itself so the
             // filename still identifies the call — unless the template already carries the number
             // via {phone_number}, in which case duplicating it would just add noise.
-            contactStr = getContactName(context, phoneStr)
+            // The name is the contact's own text, so it is cleaned before it can sit in a path (BabApps #572). The number
+            // and the voicemail label are ours and need no cleaning.
+            contactStr = getContactName(context, phoneStr)?.let(::cleanContactName)?.takeIf { it.isNotEmpty() }
                 ?: VoicemailLabel.labelOrNull(context, phoneStr)
                 ?: phoneStr.takeUnless { template.contains(FileNamePlaceholder.PHONE_NUMBER.tag) && !isHonorDialer }
                 ?: ""
@@ -222,6 +224,25 @@ object RecordingFileNameFormatter {
         if (digits.length < MIN_DIALLED_DIGITS) return null
         return if (trimmed.startsWith('+')) "+$digits" else digits
     }
+
+    /**
+     * What cannot be carried in a file name or a provider's path: the path and drive separators and the characters Windows and
+     * some sync tools refuse (`/ \ : * ? " < > |`), control characters, and the braces that would read as a tag once the name is in
+     * the template (a contact called "{cross_country}" would otherwise turn into "false"). Left out, not replaced: a "_" would be
+     * read back as a separator between fields.
+     */
+    private val UNSAFE_IN_NAME = Regex("""[/\\:*?"<>|{}\p{Cntrl}]""")
+
+    /**
+     * [name], a contact's own text, as it may sit in a file name (BabApps #572): unsafe characters out, runs of spaces made one, and no
+     * space or dot at either end (a trailing dot is dropped by some file systems and renamed by others). Names in any script,
+     * with emoji, are kept as they are. Empty when nothing is left, so the caller treats it as no name.
+     *
+     * Only names written from now on change. A name already on disk is read as it always was: the contact part is free text to
+     * [com.baba.callvault.data.recordings.AuthoredName] and to the list's parser, so an old "AC:DC_..." still matches.
+     */
+    internal fun cleanContactName(name: String): String =
+        name.replace(UNSAFE_IN_NAME, "").replace(Regex("""\s+"""), " ").trim().trim('.').trim()
 
     private fun getContactName(context: Context, phoneNumber: String): String? {
         if (!PermissionChecks.hasContactsPermission(context)) return null
