@@ -136,7 +136,7 @@ system/storage/repair/RepairDebugFaults.kt	File.delete	armed	repair of our own c
 system/storage/repair/RepairFolder.kt	DocumentsContract.deleteDocument	publish	repair of our own cut-off recording: local files, the publish is local
 system/storage/repair/RepairOriginals.kt	RecordingDeleter.delete	deleteOriginal	the user's own Delete tap, which is allowed while frozen
 system/storage/repair/RepairState.kt	File.delete	deleteRaw	repair of our own cut-off recording: local files, the publish is local
-system/updates/GitHubReleases.kt	File.delete	downloadApk	our own log, key, journal, download or cache file; no recording
+system/updates/GitHubReleases.kt	File.delete	discard	our own log, key, journal, download or cache file; no recording
 system/updates/UpdateManager.kt	File.delete	pruneStaleDownloads	our own log, key, journal, download or cache file; no recording
 system/updates/UpdateManager.kt	File.delete	pruneStalePartials	our own log, key, journal, download or cache file; no recording
 transcription/PassCheckpoint.kt	File.delete	discard	a model file, a checkpoint or a cloud temp file; no recording

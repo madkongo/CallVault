@@ -194,12 +194,12 @@ object GitHubReleases {
 
         repeat(MAX_DOWNLOAD_ATTEMPTS) { attempt ->
             if (cancel.isCancelled) return stopped()
-            var alreadyHave = if (destination.exists()) destination.length() else 0L
+            var alreadyHave = destination.length() // 0 when there is no file
             // A partial longer than the asset can never be resumed (a Range at or past the end is a 416): start clean.
             // Checked here, in every attempt, not once before the loop (#563: two writers pushed it past the end mid-loop).
             if (alreadyHave > total) {
                 AppLogger.w(TAG, "Partial download is longer than the asset; deleting it and starting over")
-                if (!destination.delete() && destination.exists()) return false
+                if (!discard(destination)) return false
                 alreadyHave = 0L
             }
             if (alreadyHave == total) {
@@ -221,6 +221,9 @@ object GitHubReleases {
         AppLogger.w(TAG, "APK download gave up after $MAX_DOWNLOAD_ATTEMPTS attempts (have ${destination.length()}/$total)")
         return false
     }
+
+    /** Deletes an unusable partial. False when it is still there (the caller gives this attempt up rather than append to it). */
+    private fun discard(destination: File): Boolean = destination.delete() || destination.length() == 0L
 
     private fun stopped(): Boolean {
         AppLogger.i(TAG, "APK download stopped; the partial file is kept for the rerun")
@@ -287,7 +290,7 @@ object GitHubReleases {
                 val code = opened.status
                 if (code == HTTP_RANGE_NOT_SATISFIABLE && have > 0L) {
                     AppLogger.w(TAG, "APK download HTTP $code on a resume; deleting the partial and asking for the whole file")
-                    if (!destination.delete() && destination.exists()) return false
+                    if (!discard(destination)) return false
                     have = 0L
                     continue
                 }
