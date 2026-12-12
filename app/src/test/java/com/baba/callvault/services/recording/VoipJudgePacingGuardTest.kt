@@ -24,6 +24,7 @@ class VoipJudgePacingGuardTest {
     private val detector = File(GuardKit.mainRoot, "services/recording/VoipCallDetector.kt").readText()
     private val application = File(GuardKit.mainRoot, "CallVaultApplication.kt").readText()
     private val reader = File(GuardKit.mainRoot, "services/recording/VoipOwnersReader.kt").readText()
+    private val clock = File(GuardKit.mainRoot, "services/recording/VoipJudgeClock.kt").readText()
 
     /** A post of the confirm with the flat slow wait: it would bypass the pacer. */
     private fun flatSlowPosts(source: String): List<String> =
@@ -37,12 +38,20 @@ class VoipJudgePacingGuardTest {
         return recovery in 0 until hook && hook < next
     }
 
+    /** Any direct post of the confirm: it would bypass the clock (and so the pacer and the pull's bookkeeping). */
+    private fun directConfirmPosts(source: String): List<String> =
+        Regex("""\b(postDelayed|post|postAtTime)\(\s*normalConfirmRunnable""").findAll(source).map { it.value }.toList()
+
     @Test
-    fun noSlowJudgeIsPostedAtTheFlatWaitAndEveryConfirmPostGoesThroughOneHelper() {
+    fun noSlowJudgeIsPostedAtTheFlatWaitAndEveryConfirmPostGoesThroughTheClock() {
         assertEquals(emptyList<String>(), flatSlowPosts(detector))
-        val posts = Regex("""postDelayed\(\s*normalConfirmRunnable""").findAll(detector).count()
-        assertEquals("the one scheduling helper is the only place that posts the confirm with a delay", 1, posts)
+        assertEquals("the detector posts the confirm only through its judge clock", emptyList<String>(), directConfirmPosts(detector))
+        assertEquals("the clock is the one place that posts it with a delay", 1, Regex("""postDelayed\(""").findAll(clock).count())
+        assertEquals(emptyList<String>(), Regex("""\.post\(|postAtTime""").findAll(clock).map { it.value }.toList())
         assertTrue(flatSlowPosts("handler.postDelayed(normalConfirmRunnable, VoipNormalModePolicy.JUDGE_SLOW_RETRY_MS)").isNotEmpty())
+        assertTrue(directConfirmPosts("handler.post(normalConfirmRunnable)").isNotEmpty())
+        assertTrue(directConfirmPosts("handler.postDelayed(normalConfirmRunnable, 5)").isNotEmpty())
+        assertTrue("every slow wait is the pacer's", detector.contains("judgeClock.afterSlowJudge("))
     }
 
     @Test
