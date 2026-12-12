@@ -40,9 +40,20 @@ class CallWatchLockRetryTest {
     @Test fun `a newer recorder stops the retries`() {
         val svc = recorder("LOCK_BUSY", "OK")
         val other = recorder("OK")
-        val answer = CallWatchArming.armUntilLockFree(ctx, svc, held = { other }, sleep = {})
+        var reads = 0
+        // Held when the first arm is about to go out, replaced by the time the pause is over.
+        val answer = CallWatchArming.armUntilLockFree(ctx, svc, held = { if (reads++ == 0) svc else other }, sleep = {})
         assertEquals(CallWatchArming.Answer.LOCK_BUSY, answer)
         verify(exactly = 1) { svc.armCallWatch(any(), any()) }
+    }
+
+    // BabApps #562 round 2: the first arm is held to the same check as the retries; a replay may come after a newer recorder was delivered.
+    @Test fun `a recorder that is no longer held is not armed at all`() {
+        val svc = recorder("OK")
+        val other = recorder("OK")
+        val answer = CallWatchArming.armUntilLockFree(ctx, svc, held = { other }, sleep = {})
+        assertEquals(CallWatchArming.Answer.NO_CALL, answer)
+        verify(exactly = 0) { svc.armCallWatch(any(), any()) }
     }
 
     @Test fun `the retries are bounded`() {

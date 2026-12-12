@@ -285,4 +285,28 @@ class RecorderConnectionReadyReplayTest {
         }
         assertTrue(failed.toString(), com.baba.callvault.utils.safelog.templates.CallEndLines.RC_DAEMON_READY_FAILED in failed)
     }
+
+    // BabApps #562 round 2: nothing a hook throws may stop the delivery (onConnected here; the provider's death link comes after the arm returns).
+    private fun deliveryAfterHookThrows(t: Throwable): Pair<SuccessorArrival.Verdict, Int> {
+        var connected = 0
+        RecorderConnection.onConnected = { connected++ }
+        RecorderConnection.onDaemonReady = { throw t }
+        val svc = recorder()
+        val verdict = SuccessorArrival.handle(
+            nonce = null, consume = { true }, busyReason = { null }, killOthers = {}, arm = { RecorderConnection.onBinderReceived(svc) }, refuse = {},
+        )
+        return verdict to connected
+    }
+
+    @Test fun `a hook cancelled by a bounded call does not stop the delivery`() {
+        val (verdict, connected) = deliveryAfterHookThrows(kotlinx.coroutines.CancellationException("the bounded call was cancelled"))
+        assertEquals(SuccessorArrival.Verdict.ORDINARY, verdict)
+        assertEquals(1, connected)
+    }
+
+    @Test fun `a hook that fails with an Error does not stop the delivery`() {
+        val (verdict, connected) = deliveryAfterHookThrows(NoSuchMethodError("a recorder newer than this app"))
+        assertEquals(SuccessorArrival.Verdict.ORDINARY, verdict)
+        assertEquals(1, connected)
+    }
 }
