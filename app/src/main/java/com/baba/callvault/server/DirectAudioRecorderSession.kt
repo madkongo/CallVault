@@ -122,6 +122,11 @@ internal class DirectAudioRecorderSession(
 
     /** The audio service's mode, for the reopen gate; built on first use (a capture that never dies never asks). */
     private val modeSource by lazy { SystemAudioReader() }
+
+    /** The audio mode, read on the encode thread and only read from the cache by the reader (BabApps #569 round 2). */
+    private val modeCache by lazy {
+        ModeCache(DirectFaultHooks.mode({ modeSource.mode() }, faults, readerTime::nowMs), readerTime::nowMs, alwaysWanted = compositeDriver != null)
+    }
     @Volatile private var encoder: MediaCodec? = null
     @Volatile private var muxer: MediaMuxer? = null
     @Volatile private var readThread: Thread? = null
@@ -257,7 +262,7 @@ internal class DirectAudioRecorderSession(
         val pump = EncoderPump(MediaEncoderIo(enc, mux, journal))
         encodeThread = Thread {
             runCatching {
-                val result = DirectEncodeLoop(queue, pump, captureChannels, finalEncodeChannels, liveRunSession ?: LiveCaptureZeroRun.begin(), { readerFinished.get() }, faults).run()
+                val result = DirectEncodeLoop(queue, pump, captureChannels, finalEncodeChannels, liveRunSession ?: LiveCaptureZeroRun.begin(), { readerFinished.get() }, faults, sideTick = modeCache::refreshIfDue).run()
                 captureLevelsLine = result.levelsLine
                 speakerTurnsEncoded = result.speakerTurns
                 encodeGaps = result.gaps
@@ -276,8 +281,9 @@ internal class DirectAudioRecorderSession(
             .also { it.start() }
 
         val readLoop = DirectReadLoop(
-            slot, queue, compositeDriver, readLoopHost(queue), DirectFaultHooks.opener(opener, faults), { modeSource.mode() }, readerTime,
+            slot, queue, compositeDriver, readLoopHost(queue), DirectFaultHooks.opener(opener, faults), modeCache::modeNow, readerTime,
             stopped = { stopRequested.get() || ending.get() }, recoveryLog = CaptureRecoveryLog.current, dispose = ::disposeHeld,
+            modeNeeded = modeCache::want, inCallEver = { modeCache.everInCall },
             setPriority = { runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) } },
         )
         readThread = Thread { runCatching { readLoop.run() }

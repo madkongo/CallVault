@@ -59,4 +59,23 @@ class ReopenWiringScanTest {
         val s = src("server/DirectAudioRecorderSession.kt")
         assertTrue(s.contains("stopped = { stopRequested.get() || ending.get() }"))
     }
+
+    @Test
+    fun `the reader never reads the audio mode itself, and the session gives it a cache that the encode side refreshes`() {
+        val loop = src("server/DirectReadLoop.kt")
+        assertEquals("the reader loop names no mode source", emptyList<String>(), Regex("""SystemAudioReader|\.mode\(\)|getMode""").findAll(loop).map { it.value }.toList())
+        assertTrue("sample: the scan trips on a mode read", Regex("""SystemAudioReader|\.mode\(\)|getMode""").containsMatchIn("val m = SystemAudioReader().mode()"))
+        val s = src("server/DirectAudioRecorderSession.kt")
+        assertTrue(s.contains("modeCache::modeNow"))
+        assertTrue(s.contains("sideTick = modeCache::refreshIfDue"))
+        assertTrue("the only call of the system's mode is inside the cache's read", s.lines().count { it.contains("modeSource.mode()") } == 1)
+    }
+
+    @Test
+    fun `the takeover feed hands the parts of an overrun gap to the stream`() {
+        val s = src("server/TakeoverFeed.kt")
+        assertTrue(s.contains("emit(driver.gap(lost))"))
+        assertTrue("sample: a bare gap call (which drops the parts) is what the scan must catch", Regex("""driver\.gap\(lost\)\s+else""").containsMatchIn("if (driver != null) driver.gap(lost) else events.add("))
+        assertEquals(0, Regex("""driver\.gap\(lost\)\s+else""").findAll(s).count())
+    }
 }

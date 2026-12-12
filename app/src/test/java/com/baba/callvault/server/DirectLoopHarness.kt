@@ -96,6 +96,8 @@ internal class LoopHarness(
     /** What to do inside [CaptureOpener.open] (before it returns): used to land a stop while an open is in flight. */
     var duringOpen: (() -> Unit)? = null,
     var betweenInstallAndStart: (() -> Unit)? = null,
+    /** The first record's ring in frames (a port that reports 0 is a real case). */
+    firstRing: Int = 3_840,
 ) {
     val clock = FakeClock()
     val events = ArrayList<String>()
@@ -115,14 +117,17 @@ internal class LoopHarness(
     private fun disposeHeld(h: Held) {
         val p = h.port as ScriptedPort
         events += "dispose#${p.id}"
+        disposedAt[p.id] = clock.now
         p.stopAndRelease()
         CaptureAudit.released(h.auditId)
     }
+    /** The virtual time each record was let go by the loop. */
+    val disposedAt = HashMap<Int, Long>()
     val slot = RecordSlot<Held> { disposeHeld(it) }
 
     private fun stopped() = stopRequested || ending || clock.now >= stopAtMs
-    private fun newPort(script: ReadScript, startFails: Throwable? = null) =
-        ScriptedPort(nextId++, clock, script, events, { stopRequested = true }, failsStartWith = startFails).also { ports += it }
+    private fun newPort(script: ReadScript, startFails: Throwable? = null, ring: Int = 3_840) =
+        ScriptedPort(nextId++, clock, script, events, { stopRequested = true }, ring = ring, failsStartWith = startFails).also { ports += it }
 
     val time = object : ReaderTime {
         override fun nowMs(): Long = clock.now
@@ -162,7 +167,7 @@ internal class LoopHarness(
         override fun diagnostics(line: String) { diagnosticsLine = line }
     }
 
-    val first: ScriptedPort = newPort(firstScript)
+    val first: ScriptedPort = newPort(firstScript, ring = firstRing)
     val liveBefore = CaptureAudit.liveCount()
 
     init {

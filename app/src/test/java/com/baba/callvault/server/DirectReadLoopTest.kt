@@ -83,7 +83,7 @@ class DirectReadLoopTest {
 
         val d = h.run()
 
-        assertEquals(1, h.releasesWhenLoopEnded[1])
+        assertEquals("an unreadable mode never lets go of the only record (it may come back by itself)", 0, h.releasesWhenLoopEnded[1])
         assertEquals(0, h.openCalls)
         assertEquals(0L, d.gapFrames)
         assertTrue(h.recoveryText().contains("mode-unknown"))
@@ -247,7 +247,7 @@ class DirectReadLoopTest {
 
         val d = h.run()
 
-        assertEquals(1, h.releasesWhenLoopEnded[1])
+        assertEquals("the record is kept: IN_COMMUNICATION without a composite is not a call this app may reopen in", 0, h.releasesWhenLoopEnded[1])
         assertEquals(0, h.openCalls)
         assertEquals(0L, d.gapFrames)
     }
@@ -339,5 +339,180 @@ class DirectReadLoopTest {
         h.run()
 
         assertEquals(1, h.openCalls)
+    }
+
+    // ---- round 2 (BabApps #569/#571 review): the gate is asked BEFORE the dead record is let go ----
+
+    @Test
+    fun `OTHER_MODE at a death keeps the old record and keeps reading it gently, with one capture and a line that says so`() {
+        val h = LoopHarness(
+            stopAtMs = 40_000, firstScript = Script.diesAt(22_000), opens = mutableListOf(OpenPlan.Ok()),
+            modeAt = { if (it < 10_000) CallMode.IN_CALL else CallMode.IN_COMMUNICATION },
+        )
+
+        h.run()
+
+        assertEquals("kept", 0, h.releasesWhenLoopEnded[1])
+        assertEquals(0, h.openCalls)
+        assertTrue("read gently, not spun: ${h.first.deadReads}", h.first.deadReads in 100..3_000)
+        val text = h.recoveryText()
+        assertTrue(text, text.contains("direct hold") && text.contains("not-in-call(mode=3)") && text.contains("kept"))
+    }
+
+    @Test
+    fun `a record kept at a death that comes back by itself is an unrecovered run, never a recovered one`() {
+        val h = LoopHarness(
+            stopAtMs = 40_000, firstScript = Script.hole(22_000, 25_000, -6),
+            modeAt = { if (it < 10_000) CallMode.IN_CALL else CallMode.IN_COMMUNICATION },
+        )
+
+        h.run()
+
+        val line = h.readFaultLines.single()
+        assertTrue(line, !line.contains("recoveredMs=") && Regex("longestRunMs=(2[5-9]\\d\\d|3[01]\\d\\d)").containsMatchIn(line))
+    }
+
+    @Test
+    fun `an unreadable mode at a death keeps the record, and a mode that turns readable lets the reopen happen`() {
+        val h = LoopHarness(
+            stopAtMs = 40_000, firstScript = Script.diesAt(10_000), opens = mutableListOf(OpenPlan.Ok()),
+            modeAt = { if (it < 1_000) CallMode.IN_CALL else if (it < 13_000) null else CallMode.IN_CALL },
+        )
+
+        h.run()
+
+        assertEquals(1, h.openCalls)
+        assertTrue("opened at ${openedAt(h, 1)}", openedAt(h, 1) >= 13_000)
+        assertTrue("the old record went only once the reopen was allowed, not at the death: ${h.disposedAt}", (h.disposedAt[1] ?: 0L) >= 13_000)
+    }
+
+    @Test
+    fun `NOT_YET at a death releases the record and waits, then reopens when IN_CALL arrives`() {
+        val h = LoopHarness(
+            stopAtMs = 30_000, firstScript = Script.diesAt(800), opens = mutableListOf(OpenPlan.Ok()),
+            modeAt = { if (it < 6_000) CallMode.RINGTONE else CallMode.IN_CALL },
+        )
+
+        h.run()
+
+        assertEquals(1, h.openCalls)
+        assertTrue(openedAt(h, 1) >= 6_000)
+        assertEquals("released at the death, before the wait", 1, h.releasesWhenLoopEnded[1])
+    }
+
+    @Test
+    fun `ENDED at a death releases the record, opens nothing and fills nothing`() {
+        val h = LoopHarness(
+            stopAtMs = 40_000, firstScript = Script.diesAt(22_000), opens = mutableListOf(OpenPlan.Ok()),
+            modeAt = { if (it < 20_000) CallMode.IN_CALL else CallMode.NORMAL },
+        )
+
+        val d = h.run()
+
+        assertEquals(1, h.releasesWhenLoopEnded[1])
+        assertEquals(0, h.openCalls)
+        assertEquals(0L, d.gapFrames)
+    }
+
+    // ---- a record that opens but never gives audio ----
+
+    @Test
+    fun `a reopened record that only ever reads zeros costs the normal schedule, not an open every two seconds`() {
+        val hour = 10_000L + 3_600_000L
+        val h = LoopHarness(stopAtMs = hour, firstScript = Script.diesAt(10_000), opens = MutableList(4_000) { OpenPlan.Ok(script = { 0 }) })
+
+        h.run()
+
+        assertTrue("opens in an hour: ${h.openCalls}", h.openCalls in 30..45)
+    }
+
+    @Test
+    fun `the free zero-run reopen is given again only after real audio, so a ring that is not a call does not use it up`() {
+        val h = LoopHarness(
+            stopAtMs = 30_000, firstScript = { 0 }, opens = mutableListOf(OpenPlan.Ok()),
+            modeAt = { if (it < 6_000) CallMode.RINGTONE else CallMode.IN_CALL },
+        )
+
+        h.run()
+
+        assertEquals("the look at the zero run was not spent while the phone only rang", 1, h.openCalls)
+        assertTrue("opened at ${openedAt(h, 1)}", openedAt(h, 1) in 6_000L..6_500L)
+    }
+
+    @Test
+    fun `real audio from the new record gives the next zero run its free reopen again`() {
+        val second: ReadScript = Script.hole(25_000, 60_000, 0)
+        val h = LoopHarness(
+            stopAtMs = 40_000, firstScript = Script.hole(10_000, 30_000, 0),
+            opens = mutableListOf(OpenPlan.Ok(script = second), OpenPlan.Ok()),
+        )
+
+        h.run()
+
+        assertEquals(2, h.openCalls)
+        assertTrue("the second look came ${openedAt(h, 2) - 25_000} ms into its run", openedAt(h, 2) - 25_000 in 2_000L..2_300L)
+    }
+
+    // ---- a zero run the gate refused, and a run on the same record that could not be filled ----
+
+    @Test
+    fun `a zero run the gate refuses is said once and never reopens`() {
+        val h = LoopHarness(
+            stopAtMs = 30_000, firstScript = Script.hole(10_000, 30_000, 0), opens = mutableListOf(OpenPlan.Ok()),
+            modeAt = { if (it < 5_000) CallMode.IN_CALL else CallMode.IN_COMMUNICATION },
+        )
+
+        h.run()
+
+        assertEquals(0, h.openCalls)
+        val text = h.recoveryText()
+        assertTrue(text, text.contains("direct hold") && text.contains("zero-run"))
+    }
+
+    @Test
+    fun `a run on the same record that the gate would not let us fill is unrecovered and says so`() {
+        val h = LoopHarness(
+            stopAtMs = 30_000, firstScript = Script.hole(10_000, 11_500, 0),
+            modeAt = { if (it < 5_000) CallMode.IN_CALL else CallMode.IN_COMMUNICATION },
+        )
+
+        val d = h.run()
+
+        assertEquals("nothing is written for time the call may not own", 0L, d.gapFrames)
+        assertTrue("never claimed as recovered: ${h.readFaultLines}", h.readFaultLines.none { it.contains("recoveredMs=") })
+        assertTrue(h.recoveryText(), h.recoveryText().contains("direct short gap") && h.recoveryText().contains("unfilled"))
+    }
+
+    @Test
+    fun `a port that reports a ring of 0 frames still gets the loop's tolerance floor`() {
+        val h = LoopHarness(stopAtMs = 20_000, firstScript = Script.hole(10_000, 10_060, 0), firstRing = 0)
+
+        val d = h.run()
+
+        assertEquals("a 60 ms zero run is inside the 100 ms floor: no fill", 0L, d.gapFrames)
+    }
+
+    @Test
+    fun `a gap on the same record of a composite session is pushed after the padded slot, so none of the audio read before it is left behind`() {
+        var readsBefore = 0L
+        val hole = Script.hole(10_000, 12_000, 0)
+        val h = compositeHarness(30_000, { now -> hole(now).also { if (now < 10_000 && it > 0) readsBefore++ } }, mutableListOf()) { CallMode.IN_CALL }
+
+        val d = h.run()
+
+        val beforeGap = d.entries.takeWhile { it.gapBefore == 0L }.sumOf { it.realFrames }
+        assertTrue("some gap was written", d.gapFrames > 0L)
+        assertTrue("the padded slot left before the gap: $beforeGap frames out, ${readsBefore * 1024} read", beforeGap >= readsBefore * 1024)
+        assertEquals("slots are whole", 0L, beforeGap % 960L)
+    }
+
+    @Test
+    fun `a gap filled on the same record is not also counted as a ring overrun`() {
+        val h = LoopHarness(stopAtMs = 30_000, firstScript = Script.hole(10_000, 13_000, 0))
+
+        val d = h.run()
+
+        assertTrue("the gap was filled: ${d.gapFrames}", d.gapFrames > 2_000 * frameMs)
+        assertFalse("diagnostics: ${h.diagnosticsLine}", h.diagnosticsLine.contains("overrunMs"))
     }
 }

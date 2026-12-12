@@ -9,18 +9,20 @@
 package com.baba.callvault.server
 
 /**
- * The two debug-only hooks of the direct capture's reopen (BabApps #569, device runs D2, D3, D7, D8, D10), recorder side:
+ * The debug-only hooks of the direct capture's reopen (BabApps #569, device runs D2, D3, D7, D8, D9, D10), recorder side:
  * - `direct_read_dead=<afterMs>:<lenMs>:<code>`: the capture's FIRST record reads the error `<code>` (default -6) from `<afterMs>` after it started
  *   for `<lenMs>`, as a dead record does. Only the first record: a reopen is a fresh one.
+ * - `direct_zero_run=<afterMs>:<lenMs>`: the same window, but the first record reads 0 bytes (a ring that stopped filling).
+ * - `direct_mode=<afterMs>:<mode>`: from `<afterMs>` after the first mode read the capture is told this audio mode (-1 = unreadable).
  * - `direct_reopen_fail=<n>`: the first `<n>` opens of a reopen or a probe fail, as if the audio server would not give a record.
  *
- * Both are read from [DebugFaults], which is [DebugFaults.NONE] in a release build, and the only way to build either wrapper is through
- * [port] and [opener], which hand back the real object untouched when the hook is not set. A test pins that nothing else constructs them
- * and that a release-build parse sets neither.
+ * All are read from [DebugFaults], which is [DebugFaults.NONE] in a release build, and the only way to build a wrapper is through [port],
+ * [mode] and [opener], which hand back the real object untouched when the hook is not set. A test pins that nothing else constructs the
+ * wrappers and that a release-build parse sets none of them.
  */
 internal object DirectFaultHooks {
 
-    /** What `direct_read_dead` asks for, or null when it is not set or does not parse. */
+    /** What a read-window hook asks for: [code] from [afterMs] after the first read, for [lenMs]. */
     class ReadDead(val afterMs: Long, val lenMs: Long, val code: Int)
 
     fun readDead(faults: DebugFaults.Set): ReadDead? {
@@ -33,10 +35,38 @@ internal object DirectFaultHooks {
         return ReadDead(after, len, code)
     }
 
-    /** [inner], or a port that reads the hook's error code in its window. */
+    /** `direct_zero_run`: a window in which the first record reads 0 bytes (a read result of 0, not an error). */
+    fun zeroRun(faults: DebugFaults.Set): ReadDead? {
+        val text = faults.text(DebugFaults.Fault.DIRECT_ZERO_RUN) ?: return null
+        val parts = text.split(':')
+        val after = parts.getOrNull(0)?.trim()?.toLongOrNull() ?: return null
+        val len = parts.getOrNull(1)?.trim()?.toLongOrNull() ?: return null
+        if (after < 0L || len <= 0L) return null
+        return ReadDead(after, len, 0)
+    }
+
+    /** What `direct_mode` asks for: the mode told from [afterMs] on, or null (unreadable) when [mode] is below 0. */
+    class ForcedMode(val afterMs: Long, val mode: Int?)
+
+    fun forcedMode(faults: DebugFaults.Set): ForcedMode? {
+        val text = faults.text(DebugFaults.Fault.DIRECT_MODE) ?: return null
+        val parts = text.split(':')
+        val after = parts.getOrNull(0)?.trim()?.toLongOrNull() ?: return null
+        val mode = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: return null
+        if (after < 0L || mode < -1) return null
+        return ForcedMode(after, mode.takeIf { it >= 0 })
+    }
+
+    /** [inner], or a port that reads the hook's result in its window. */
     fun port(inner: CapturePort, faults: DebugFaults.Set, nowMs: () -> Long = { System.nanoTime() / 1_000_000L }): CapturePort {
-        val dead = readDead(faults) ?: return inner
-        return DeadWindowPort(inner, dead, nowMs)
+        val window = readDead(faults) ?: zeroRun(faults) ?: return inner
+        return DeadWindowPort(inner, window, nowMs)
+    }
+
+    /** [inner], or a mode source that says the forced mode once its time has come. */
+    fun mode(inner: () -> Int?, faults: DebugFaults.Set, nowMs: () -> Long = { System.nanoTime() / 1_000_000L }): () -> Int? {
+        val forced = forcedMode(faults) ?: return inner
+        return ForcedModeSource(inner, forced, nowMs)::read
     }
 
     /** [inner], or an opener whose first `direct_reopen_fail` opens fail. */
@@ -53,6 +83,15 @@ internal object DirectFaultHooks {
             val at = now - startMs
             if (at >= dead.afterMs && at < dead.afterMs + dead.lenMs) return dead.code
             return inner.read(buf, len)
+        }
+    }
+
+    private class ForcedModeSource(private val inner: () -> Int?, private val forced: ForcedMode, private val nowMs: () -> Long) {
+        private var startMs = -1L
+        fun read(): Int? {
+            val now = nowMs()
+            if (startMs < 0L) startMs = now
+            return if (now - startMs >= forced.afterMs) forced.mode else inner()
         }
     }
 

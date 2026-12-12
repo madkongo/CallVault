@@ -49,10 +49,10 @@ class DirectEncodeTimelineTest {
     private fun stereoChunk() = ByteArray(4096) { 1 }
     private fun us(frames: Long) = frames * 1_000_000L / 48_000L
 
-    private fun loop(queue: CaptureChunkQueue, io: RecordingIo, finished: AtomicBoolean) =
+    private fun loop(queue: CaptureChunkQueue, io: RecordingIo, finished: AtomicBoolean, sideTick: () -> Unit = {}) =
         DirectEncodeLoop(
             queue, EncoderPump(io), captureChannels = 2, encodeChannels = 1, liveRun = LiveCaptureZeroRun.begin(),
-            readerFinished = { finished.get() }, faults = DebugFaults.NONE,
+            readerFinished = { finished.get() }, faults = DebugFaults.NONE, sideTick = sideTick,
         )
 
     private fun waitUntilDrained(queue: CaptureChunkQueue) {
@@ -131,5 +131,34 @@ class DirectEncodeTimelineTest {
         assertTrue("no zero run: ${levels.line()}", levels.recoveredZeroMs <= 0L)
         val track = levels.track!!
         assertTrue("the silence is GAP windows: ${track.gapWindows(0, track.windows)}", track.gapWindows(0, track.windows) >= 15)
+    }
+
+    @Test
+    fun `the side tick runs on every pass of the encode loop, even with nothing to encode`() {
+        val queue = DirectCaptureConfig.newQueue(captureChannels = 2, capacityChunks = 10)
+        val finished = AtomicBoolean(false)
+        val ticks = java.util.concurrent.atomic.AtomicInteger()
+        val t = Thread { loop(queue, RecordingIo(), finished) { ticks.incrementAndGet() }.run() }
+        t.start()
+        Thread.sleep(450)
+        finished.set(true)
+        queue.close()
+        t.join(5_000)
+
+        assertTrue("passes while idle: ${ticks.get()}", ticks.get() >= 3)
+    }
+
+    @Test
+    fun `a side tick that throws never stops the encoding`() {
+        val queue = DirectCaptureConfig.newQueue(captureChannels = 2, capacityChunks = 50)
+        val io = RecordingIo()
+        val finished = AtomicBoolean(false)
+        repeat(5) { queue.offer(stereoChunk(), 4096) }
+        finished.set(true)
+        queue.close()
+
+        loop(queue, io, finished) { throw IllegalStateException("binder") }.run()
+
+        assertEquals(5 * 1024L, io.inputs.sumOf { it.frames.toLong() })
     }
 }

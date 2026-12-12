@@ -96,6 +96,10 @@ internal class DirectReadLoop(
     private val stopped: () -> Boolean,
     private val recoveryLog: CaptureRecoveryLog,
     private val dispose: (Held) -> Unit = { it.port.stopAndRelease(); CaptureAudit.released(it.auditId) },
+    /** Tells the mode cache the reader needs fresh samples (a dead record has to be decided about) or no longer does. */
+    private val modeNeeded: (Boolean) -> Unit = {},
+    /** True once the cache has seen `IN_CALL`: a session that never reads the mode while healthy still knows a call was up before a hang-up. */
+    private val inCallEver: () -> Boolean = { false },
     private val setPriority: () -> Unit = {},
 ) {
     private enum class Deaths { ERROR, ZERO }
@@ -115,12 +119,15 @@ internal class DirectReadLoop(
     private var framesRead = 0L
     private var chunksRead = 0L
     private var sinceSample = 0
-    private var startNanos = 0L
     private var lastGoodMs = 0L
     private var lastModeMs = 0L
     private var loopStartMs = 0L
     private var errorStreak = 0
     private var zeroReopenTried = false
+    private var segmentUnproven = false
+    private var modeWanted = false
+    private var heldKey: String? = null
+    private var heldCheckedMs = Long.MIN_VALUE
     private var routeChangesAtSegment = 0
     private var lastVerdict = CallModeGate.Verdict.NOT_YET
 
@@ -135,7 +142,6 @@ internal class DirectReadLoop(
         setPriority()
         held = first
         firstChannels = first.channels
-        startNanos = System.nanoTime()
         loopStartMs = time.nowMs()
         lastGoodMs = loopStartMs
         // We always trail the hardware by up to the ring's own occupancy; only a deficit LARGER than the ring means frames fell out of it.
@@ -200,8 +206,10 @@ internal class DirectReadLoop(
         val read = held.port.read(pcm, len)
         val now = time.nowMs()
         if (read > 0) {
-            // A run of failed reads that audio ends on the same record is closed as recovered BEFORE the tally sees the good read (which would count it as lost).
+            // A run of failed reads that audio ends on the same record is closed as recovered (filled) BEFORE the tally sees the good read; a run that
+            // was not closed there (the gate would not let us fill it) is closed by the good read as lost, once, so it cannot be closed as recovered later.
             if (tally.hasOpenRun) endRunOnSameRecord(now)
+            tally.onRead(read, now)
             return onAudio(read, now)
         }
         if (tally.onRead(read, now)) {
@@ -212,7 +220,10 @@ internal class DirectReadLoop(
 
     private fun onAudio(read: Int, now: Long): Boolean {
         errorStreak = 0
-        zeroReopenTried = false
+        zeroReopenTried = false // the free look at a zero run comes back only with real audio
+        heldKey = null
+        if (segmentUnproven) { segmentUnproven = false; policy.segmentStarted(now) } // a reopened record's segment starts with its first audio
+        if (modeWanted) { modeWanted = false; modeNeeded(false) }
         lastGoodMs = now
         framesRead += read / (2 * held.channels)
         val (buf, n) = toFirstShape(read)
@@ -227,23 +238,40 @@ internal class DirectReadLoop(
 
         if (++sinceSample < DirectCaptureConfig.LEDGER_SAMPLE_CHUNKS) return true
         sinceSample = 0
-        if (ledger.sample(framesRead, System.nanoTime() - startNanos)) {
+        if (ledger.sample(framesRead, (time.nowMs() - loopStartMs) * 1_000_000L)) {
             routeLoss.noteNewLoss(android.os.SystemClock.elapsedRealtime())
             AppLogger.w(TAG, "Capture fell behind: ${ledger.lostMillis} ms of audio lost so far to ring overrun")
         }
         return true
     }
 
-    /** The record returned to audio after failed reads: a run of a ring or more is filled, less the ring (it may have held the audio that arrives first). */
+    /**
+     * The record returned to audio after failed reads. A run shorter than the ring lost nothing and closes as recovered. A run of a ring or more
+     * is filled, less the ring (it may have held the audio that arrives first), but only while the gate says a call is up; a run the gate would
+     * not let us fill stays UNRECOVERED (the good read that follows closes it as lost) and says so in a keyed line.
+     */
     private fun endRunOnSameRecord(now: Long) {
-        val ringMs = held.port.bufferSizeInFrames * 1000L / DirectCaptureConfig.SAMPLE_RATE
+        // A port that reports no ring still gets the loop's tolerance floor, or every pause would be filled whole.
+        val ringMs = maxOf(held.port.bufferSizeInFrames, DirectCaptureConfig.MIN_TOLERANCE_FRAMES) * 1000L / DirectCaptureConfig.SAMPLE_RATE
         val lostMs = now - lastGoodMs
-        var filledMs = 0L
-        if (lostMs >= ringMs && lostMs > 0L && observeMode(now) == CallModeGate.Verdict.OPEN) {
-            filledMs = lostMs - ringMs
-            addDead(filledMs * DirectCaptureConfig.SAMPLE_RATE / 1000L)
-            recoveryLog.noteKeyed("direct short gap", "at=${lastGoodMs - loopStartMs} lostMs=$lostMs filledMs=$filledMs same-record")
+        if (lostMs < ringMs) { tally.closeRunRecovered(now); return }
+        // The stall is not a ring overrun as well: the ledger counts again from the next sample.
+        ledger.rebaseline()
+        val verdict = observeMode(now)
+        if (verdict != CallModeGate.Verdict.OPEN) {
+            recoveryLog.noteKeyed("direct short gap", "at=${lastGoodMs - loopStartMs} lostMs=$lostMs outcome=unfilled gate=${gate.why(verdict)}")
+            return
         }
+        val filledMs = lostMs - ringMs
+        var frames = filledMs * DirectCaptureConfig.SAMPLE_RATE / 1000L
+        if (driver != null) {
+            // The partial slot is padded and pushed BEFORE the gap, so a gap never lands inside a slot; the padded frames are not owed twice.
+            val end = driver.endRecord()
+            offerComposed(end.parts)
+            frames = (frames - end.padFrames).coerceAtLeast(0L)
+        }
+        addDead(frames)
+        recoveryLog.noteKeyed("direct short gap", "at=${lastGoodMs - loopStartMs} lostMs=$lostMs filledMs=$filledMs same-record")
         tally.closeRunRecovered(now)
     }
 
@@ -251,12 +279,41 @@ internal class DirectReadLoop(
         // A stop (or the start of one) is never read as a death.
         if (stopped()) return false
         if (read < 0) errorStreak++ else errorStreak = 0
-        if (read < 0 && errorStreak >= CaptureReopenPolicy.DEATH_ERROR_READS) return handleDeath(Deaths.ERROR, read, now, freeFirst = false)
-        if (read == 0 && !zeroReopenTried && now - lastGoodMs >= CaptureReopenPolicy.ZERO_RUN_SUSPECT_MS) {
-            zeroReopenTried = true // one look per run: no second reopen in the same run
-            if (observeMode(now) == CallModeGate.Verdict.OPEN) return handleDeath(Deaths.ZERO, read, now, freeFirst = true)
+        if (read < 0 && errorStreak >= CaptureReopenPolicy.DEATH_ERROR_READS) {
+            // The gate is asked BEFORE the record is let go: a mode this app may not reopen in leaves the old record where it is, still the one capture.
+            if (mayDecide(now, "error")) return handleDeath(Deaths.ERROR, read, now, freeFirst = false)
+        } else if (read == 0 && now - lastGoodMs >= CaptureReopenPolicy.ZERO_RUN_SUSPECT_MS && mayDecide(now, "zero-run")) {
+            // One free look per run of audio; once spent, a zero run on a record that never gave audio is a budgeted death like any other.
+            val free = !zeroReopenTried
+            zeroReopenTried = true
+            return handleDeath(Deaths.ZERO, read, now, freeFirst = free)
         }
         return !time.park(CaptureReopenPolicy.FAILED_READ_PARK_MS)
+    }
+
+    /**
+     * Asks the gate whether a dead (or suspect) record may be decided about now. OPEN (a call is up) and, for an error death, NOT_YET and ENDED
+     * mean yes: the flow releases the record and reopens or ends. A zero run needs OPEN: a ring is not a reason to reopen. An OTHER_MODE or
+     * UNKNOWN answer means no: the record is KEPT and read with a short park (native restore may bring it back), once-per-reason keyed line, and the
+     * gate is asked again after [HOLD_RECHECK_MS].
+     */
+    private fun mayDecide(now: Long, kind: String): Boolean {
+        if (heldKey != null && now - heldCheckedMs < HOLD_RECHECK_MS) return false
+        if (!modeWanted) { modeWanted = true; modeNeeded(true) }
+        val verdict = observeMode(now)
+        val yes = when (verdict) {
+            CallModeGate.Verdict.OPEN -> true
+            CallModeGate.Verdict.NOT_YET, CallModeGate.Verdict.ENDED -> kind == "error"
+            CallModeGate.Verdict.OTHER_MODE, CallModeGate.Verdict.UNKNOWN -> false
+        }
+        if (yes) { heldKey = null; return true }
+        heldCheckedMs = now
+        val key = "$kind ${gate.why(verdict)}"
+        if (key != heldKey) {
+            heldKey = key
+            recoveryLog.noteKeyed("direct hold", "kind=$kind gate=${gate.why(verdict)} outcome=kept at=${lastGoodMs - loopStartMs}")
+        }
+        return false
     }
 
     /** Releases the dead record, then reopens or probes until a record is back (true), the call ends or a stop comes (false). */
@@ -343,6 +400,7 @@ internal class DirectReadLoop(
     }
 
     private fun observeMode(now: Long): CallModeGate.Verdict {
+        if (inCallEver()) gate.noteInCallSeen()
         val mode = runCatching { modeReader() }.getOrNull()
         lastVerdict = gate.observe(mode, now)
         return lastVerdict
@@ -387,7 +445,6 @@ internal class DirectReadLoop(
     private fun recovered(fresh: Held, incident: Int, span: DeadSpan, attempts: Int, probe: Boolean) {
         val now = time.nowMs()
         accrue(span, now) // the last part, before the first chunk of the new record
-        tally.closeRunRecovered(now)
         ledger.rebaseline()
         driver?.newRecord()
         chunksRead = 0L
@@ -395,9 +452,10 @@ internal class DirectReadLoop(
         val channelsNote = if (fresh.channels != firstChannels) " ch=${held.channels}>${fresh.channels}" else ""
         held = fresh
         errorStreak = 0
-        zeroReopenTried = false
         lastGoodMs = now
-        policy.segmentStarted(now)
+        // The run stays open and the segment unproven until the new record gives real audio: a record that opens and only reads 0 is not a recovery.
+        policy.segmentUnproven()
+        segmentUnproven = true
         if (probe) probes++ else reopens++
         listen(fresh)
         keyedIncident("direct reopen#$incident", "attempts=$attempts/${CaptureReopenPolicy.BURST_ATTEMPTS} last=ok outcome=recovered deadMs=${span.coveredMs}$channelsNote")
@@ -427,6 +485,9 @@ internal class DirectReadLoop(
 
         /** Only the first incidents of a call are keyed in the recovery log (it has 8 slots); the rest are counted in the summary line. */
         private const val MAX_KEYED_INCIDENTS = 3
+
+        /** A kept record's gate is asked again this often (the mode cache answers; nothing is read from the system here). */
+        private const val HOLD_RECHECK_MS = 250L
 
         /** The composite's output into [queue] (also used by the session for the composite's tail). */
         fun offerComposed(queue: CaptureChunkQueue, parts: List<DrivenPart>) {

@@ -41,6 +41,9 @@ internal class CallModeGate(private val hasComposite: Boolean) {
     private var continuous = false
     private var lastReadMs: Long? = null
 
+    /** A read made elsewhere (the mode cache) said `IN_CALL` at some point: the call was up. It does not make the reads continuous. */
+    fun noteInCallSeen() { inCallSeen = true }
+
     fun observe(mode: Int?, nowMs: Long): Verdict {
         val last = lastReadMs
         lastReadMs = nowMs
@@ -84,6 +87,9 @@ internal class CaptureReopenPolicy {
 
     /** The record that was just installed (or the first one) started its segment. */
     fun segmentStarted(nowMs: Long) { segmentStartMs = nowMs }
+
+    /** A reopened record has not proved itself: until it gives real audio, a death of it never counts as a healthy segment (BabApps #569 round 2). */
+    fun segmentUnproven() { segmentStartMs = -1L }
 
     /**
      * The record died at [nowMs]. A segment that ran [HEALTHY_SEGMENT_MS] or more gives the whole budget back (#263: a lifetime budget
