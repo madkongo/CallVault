@@ -46,6 +46,7 @@ object GitHubReleases {
      */
     private const val WRITER_WAIT_MS = READ_TIMEOUT_MS + 5_000L
     private const val WRITER_WAIT_SLICE_MS = 250L
+    private const val NETWORK_CHECK_EVERY_NS = 1_000_000_000L
     private const val HTTP_RANGE_NOT_SATISFIABLE = 416
 
     /**
@@ -166,15 +167,19 @@ object GitHubReleases {
         cancel: DownloadCancel = DownloadCancel(),
         retryDelayMs: Long = RETRY_DELAY_MS,
         writerWaitMs: Long = WRITER_WAIT_MS,
+        onEvent: (DownloadEvent, Int) -> Unit = { _, _ -> },
     ): Boolean {
         val slot = writerSlot(destination)
         if (!acquireSlot(slot, cancel, writerWaitMs)) {
             if (cancel.isCancelled) AppLogger.i(TAG, "APK download stopped while waiting for the earlier download of this file")
-            else AppLogger.w(TAG, "APK download: the earlier download of this file did not end in time; not writing beside it")
+            else {
+                AppLogger.w(TAG, "APK download: the earlier download of this file did not end in time; not writing beside it")
+                emit(onEvent, DownloadEvent.WRITER_WAIT_TIMEOUT, 0)
+            }
             return false
         }
         try {
-            return downloadLocked(release, destination, onProgress, cancel, retryDelayMs)
+            return downloadLocked(release, destination, onProgress, cancel, retryDelayMs, onEvent)
         } finally {
             slot.release()
         }
@@ -186,6 +191,7 @@ object GitHubReleases {
         onProgress: (Int) -> Unit,
         cancel: DownloadCancel,
         retryDelayMs: Long,
+        onEvent: (DownloadEvent, Int) -> Unit,
     ): Boolean {
         val total = release.apkSizeBytes
         destination.parentFile?.mkdirs()
@@ -193,12 +199,13 @@ object GitHubReleases {
         val progress: (Int) -> Unit = { percent -> if (!cancel.isCancelled) onProgress(percent) }
 
         repeat(MAX_DOWNLOAD_ATTEMPTS) { attempt ->
-            if (cancel.isCancelled) return stopped()
+            if (cancel.isCancelled || cancel.stopIfNetworkNotAllowed()) return stopped()
             var alreadyHave = destination.length() // 0 when there is no file
             // A partial longer than the asset can never be resumed (a Range at or past the end is a 416): start clean.
             // Checked here, in every attempt, not once before the loop (#563: two writers pushed it past the end mid-loop).
             if (alreadyHave > total) {
                 AppLogger.w(TAG, "Partial download is longer than the asset; deleting it and starting over")
+                emit(onEvent, DownloadEvent.OVERSIZE_RESTART, attempt + 1)
                 if (!discard(destination)) return false
                 alreadyHave = 0L
             }
@@ -206,7 +213,7 @@ object GitHubReleases {
                 progress(100)
                 return true
             }
-            val ok = runCatching { downloadAttempt(release, destination, alreadyHave, total, progress, cancel) }
+            val ok = runCatching { downloadAttempt(release, destination, alreadyHave, total, progress, cancel) { emit(onEvent, it, attempt + 1) } }
                 .getOrElse { e ->
                     if (cancel.isCancelled) return stopped()
                     AppLogger.w(TAG, "Download attempt ${attempt + 1}/$MAX_DOWNLOAD_ATTEMPTS failed: ${e.message}")
@@ -218,12 +225,18 @@ object GitHubReleases {
             if (attempt < MAX_DOWNLOAD_ATTEMPTS - 1 && cancel.sleepUnlessCancelled(retryDelayMs)) return stopped()
         }
 
+        emit(onEvent, DownloadEvent.GAVE_UP, MAX_DOWNLOAD_ATTEMPTS)
         AppLogger.w(TAG, "APK download gave up after $MAX_DOWNLOAD_ATTEMPTS attempts (have ${destination.length()}/$total)")
         return false
     }
 
     /** Deletes an unusable partial. False when it is still there (the caller gives this attempt up rather than append to it). */
     private fun discard(destination: File): Boolean = destination.delete() || destination.length() == 0L
+
+    /** A report must never break the download it describes. */
+    private fun emit(onEvent: (DownloadEvent, Int) -> Unit, event: DownloadEvent, attempt: Int) {
+        runCatching { onEvent(event, attempt) }
+    }
 
     private fun stopped(): Boolean {
         AppLogger.i(TAG, "APK download stopped; the partial file is kept for the rerun")
@@ -271,6 +284,7 @@ object GitHubReleases {
         total: Long,
         onProgress: (Int) -> Unit,
         cancel: DownloadCancel,
+        event: (DownloadEvent) -> Unit,
     ): Boolean {
         var have = alreadyHave
         while (true) {
@@ -290,6 +304,7 @@ object GitHubReleases {
                 val code = opened.status
                 if (code == HTTP_RANGE_NOT_SATISFIABLE && have > 0L) {
                     AppLogger.w(TAG, "APK download HTTP $code on a resume; deleting the partial and asking for the whole file")
+                    event(DownloadEvent.RANGE_REFUSED_RESTART)
                     if (!discard(destination)) return false
                     have = 0L
                     continue
@@ -298,6 +313,7 @@ object GitHubReleases {
                 // answer (a different start, a different total, no Content-Range) means the bytes would not line up: start over.
                 if (code == HttpURLConnection.HTTP_PARTIAL && !contentRangeMatches(connection.getHeaderField("Content-Range"), have, total)) {
                     AppLogger.w(TAG, "APK download: the 206 reply does not continue the partial file; starting over")
+                    event(DownloadEvent.RANGE_MISMATCH_RESTART)
                     if (have == 0L || !discard(destination)) return false
                     have = 0L
                     continue
@@ -342,7 +358,13 @@ object GitHubReleases {
         connection.inputStream.use { input ->
             java.io.FileOutputStream(destination, resuming).use { output ->
                 val buffer = ByteArray(64 * 1024)
+                var lastNetworkCheck = System.nanoTime()
                 while (!cancel.isCancelled) {
+                    // About once a second: a Wi-Fi-only download must not go on over mobile data until the system gets round to stopping it.
+                    if (System.nanoTime() - lastNetworkCheck > NETWORK_CHECK_EVERY_NS) {
+                        lastNetworkCheck = System.nanoTime()
+                        if (cancel.stopIfNetworkNotAllowed()) break
+                    }
                     val read = input.read(buffer)
                     if (read < 0) break
                     output.write(buffer, 0, read)
@@ -360,4 +382,18 @@ object GitHubReleases {
         }
         return !cancel.isCancelled && destination.length() == total
     }
+}
+
+/** What the download did that needs a line in the always-on log (BabApps #563): each is a recovery or a give-up, never silent. */
+enum class DownloadEvent {
+    /** The partial on disk was longer than the asset: deleted, the attempt asks for the whole file. */
+    OVERSIZE_RESTART,
+    /** The server answered 416 to a resume: the partial was deleted and the whole file asked for. */
+    RANGE_REFUSED_RESTART,
+    /** A 206 reply did not continue the partial (start, size or header): the partial was deleted, the whole file asked for. */
+    RANGE_MISMATCH_RESTART,
+    /** The earlier download of the same file did not end in time: this one wrote nothing. */
+    WRITER_WAIT_TIMEOUT,
+    /** Every attempt failed. */
+    GAVE_UP,
 }

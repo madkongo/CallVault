@@ -24,12 +24,30 @@ import java.util.concurrent.TimeUnit
  * flag the download loop reads, and it disconnects whatever connection is open right now, so a blocked read or connect throws.
  * Every field is touched under [lock] or is a latch, so either thread may call anything.
  */
-class DownloadCancel {
+class DownloadCancel(private val networkAllowed: () -> Boolean = { true }) {
     private val lock = Any()
     private val latch = CountDownLatch(1)
     private var connection: HttpURLConnection? = null
 
     val isCancelled: Boolean get() = latch.count == 0L
+
+    /** True when the stop came from [stopIfNetworkNotAllowed], not from the system: the run is paused, not stopped by WorkManager. */
+    @Volatile
+    var pausedForNetwork: Boolean = false
+        private set
+
+    /**
+     * Stops the download when the network no longer fits what the user chose (Wi-Fi only, and the phone is now on mobile data or
+     * offline; #563). Asked before every attempt and about once a second while bytes flow. An answer that cannot be read counts as
+     * "not allowed": unknown is never "go ahead". Returns true when the download is stopped (now or before).
+     */
+    fun stopIfNetworkNotAllowed(): Boolean {
+        if (isCancelled) return true
+        if (runCatching { networkAllowed() }.getOrDefault(false)) return false
+        pausedForNetwork = true
+        cancel()
+        return true
+    }
 
     /**
      * Stops the download: flag first, then the open connection. Safe to call twice, and before any connection exists.

@@ -51,13 +51,15 @@ class StoppedUpdateRunTest {
     private class Fake(
         val onDownload: (File, DownloadCancel) -> Boolean,
         val valid: Boolean = true,
+        val onVerify: () -> Unit = {},
+        val onHold: () -> Unit = {},
     ) : UpdateManager.Steps {
         var verified = 0
         var installs = 0
-        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel) =
+        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int) -> Unit) =
             onDownload(apk, cancel)
-        override fun verify(context: Context, apk: File): Boolean { verified++; return valid }
-        override fun offWifiHold(context: Context, tag: String) = false
+        override fun verify(context: Context, apk: File): Boolean { verified++; onVerify(); return valid }
+        override fun offWifiHold(context: Context, tag: String): Boolean { onHold(); return false }
         override fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult {
             installs++
             return UpdateInstaller.ShellResult.DISPATCHED
@@ -92,6 +94,61 @@ class StoppedUpdateRunTest {
         assertEquals(0, fake.verified)
         assertEquals(0, fake.installs)
         assertNull(AppPreferences(context).getPendingUpdateTag())
+    }
+
+    @Test fun `a stop while the file is being verified starts no install and deletes nothing`() {
+        val cancel = DownloadCancel()
+        val fake = Fake({ apk, _ -> apk.parentFile!!.mkdirs(); apk.writeBytes(ByteArray(8)); true }, onVerify = { cancel.cancel() })
+
+        assertEquals(InstallOutcome.STOPPED, run(fake, cancel))
+
+        assertEquals(0, fake.installs)
+        assertEquals("the downloaded file stays for the rerun", true, apkFile.exists())
+        assertNull(nm.getNotification(4730))
+        assertNull(AppPreferences(context).getPendingUpdateTag())
+    }
+
+    @Test fun `a stop after a failed verification is not reported as a failed verification`() {
+        val cancel = DownloadCancel()
+        val fake = Fake({ apk, _ -> apk.parentFile!!.mkdirs(); apk.writeBytes(ByteArray(8)); true }, valid = false, onVerify = { cancel.cancel() })
+
+        assertEquals(InstallOutcome.STOPPED, run(fake, cancel))
+
+        assertNull(nm.getNotification(4730))
+    }
+
+    @Test fun `a stop while the consent is asked starts no install`() {
+        val cancel = DownloadCancel()
+        val fake = Fake({ apk, _ -> apk.parentFile!!.mkdirs(); apk.writeBytes(ByteArray(8)); true })
+
+        val outcome = UpdateManager.downloadAndInstall(context, release, true, {}, fake, cancel) {
+            cancel.cancel()
+            UpdateInstallConsent.Verdict.INSTALL
+        }
+
+        assertEquals(InstallOutcome.STOPPED, outcome)
+        assertEquals(0, fake.installs)
+    }
+
+    @Test fun `a stop at the last look before the install starts no install and leaves no pending tag`() {
+        val cancel = DownloadCancel()
+        val fake = Fake({ apk, _ -> apk.parentFile!!.mkdirs(); apk.writeBytes(ByteArray(8)); true }, onHold = { cancel.cancel() })
+
+        assertEquals(InstallOutcome.STOPPED, run(fake, cancel))
+
+        assertEquals(0, fake.installs)
+        assertNull(AppPreferences(context).getPendingUpdateTag())
+        assertNull("no installing spinner", nm.getNotification(4731))
+    }
+
+    @Test fun `a download paused because the network no longer fits is a stop, not a failure`() {
+        val cancel = DownloadCancel(networkAllowed = { false })
+        val fake = Fake({ _, c -> c.stopIfNetworkNotAllowed(); false })
+
+        assertEquals(InstallOutcome.STOPPED, run(fake, cancel))
+
+        assertEquals(true, cancel.pausedForNetwork)
+        assertNull(nm.getNotification(4730))
     }
 
     @Test fun `an exception thrown by a stopped run is not reported as a failure either`() {

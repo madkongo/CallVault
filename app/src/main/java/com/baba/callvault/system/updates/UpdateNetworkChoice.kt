@@ -22,7 +22,18 @@ enum class UpdateDownloadNetwork(val networkType: NetworkType) {
     WIFI_ONLY(NetworkType.UNMETERED),
 
     /** The user said yes to mobile data for this download. Never while roaming (R25). */
-    ANY(NetworkType.NOT_ROAMING)
+    ANY(NetworkType.NOT_ROAMING);
+
+    /** Whether a download chosen as this may use a network that reads as [read] right now (#563). Offline and unreadable never do. */
+    fun allows(read: UpdateNetworkRead): Boolean = when (this) {
+        WIFI_ONLY -> read == UpdateNetworkRead.UNMETERED
+        ANY -> read != UpdateNetworkRead.NONE
+    }
+
+    companion object {
+        /** The choice a queued job carries in its input data; a job without one (an older queue entry, a changed one) is [ANY]. */
+        fun fromWork(name: String?): UpdateDownloadNetwork = entries.firstOrNull { it.name == name } ?: ANY
+    }
 }
 
 /** What a tap on Update does (W3-G17 3.2). */

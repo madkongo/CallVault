@@ -132,7 +132,7 @@ object UpdateManager {
 
     /** The five things [downloadAndInstall] does that touch the outside, as a seam so every outcome is testable (W3-G17 10). */
     internal interface Steps {
-        fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel): Boolean
+        fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int) -> Unit): Boolean
         fun verify(context: Context, apk: File): Boolean
         fun offWifiHold(context: Context, tag: String): Boolean
         fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult
@@ -140,8 +140,8 @@ object UpdateManager {
     }
 
     private object RealSteps : Steps {
-        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel) =
-            GitHubReleases.downloadApk(release, apk, onProgress, cancel)
+        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int) -> Unit) =
+            GitHubReleases.downloadApk(release, apk, onProgress, cancel, onEvent = onEvent)
         override fun verify(context: Context, apk: File) = ApkVerifier.isValidUpdate(context, apk)
         override fun offWifiHold(context: Context, tag: String) =
             OffWifiUpdateHold.evaluate(context, tag) == OffWifiUpdateHold.Verdict.HOLD
@@ -186,7 +186,7 @@ object UpdateManager {
             AppPreferences(context).setPendingUpdateTag(null)
             if (cancel.isCancelled) {
                 // #563: a run that was stopped says nothing of failure; WorkManager reruns it.
-                outcome = stopped(context)
+                outcome = stopped(context, cancel)
             } else {
                 CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED_THROWN, Arg.cls(e)))
                 UpdateNotifications.showUpdateFailure(context, context.getString(R.string.update_notif_failure_install_text))
@@ -215,10 +215,10 @@ object UpdateManager {
         val downloaded = steps.download(release, apk, { percent ->
             UpdateNotifications.showDownloadProgress(context, percent)
             onProgress(percent)
-        }, cancel)
+        }, cancel) { event, attempt -> recordDownloadEvent(context, event, attempt) }
         // #563: stopped means stopped, whatever the download returned: no failure notice, no verify, no install. A file that
         // did complete is picked up by the rerun, which finds it whole.
-        if (cancel.isCancelled) return stopped(context)
+        if (cancel.isCancelled) return stopped(context, cancel)
         if (!downloaded) {
             if (allowInteractiveFallback) {
                 UpdateNotifications.showUpdateFailure(
@@ -228,7 +228,10 @@ object UpdateManager {
             CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED, Arg.code(FailKind.DOWNLOAD)))
             return InstallOutcome.FAILED_DOWNLOAD
         }
-        if (!steps.verify(context, apk)) {
+        val verified = steps.verify(context, apk)
+        // Stopped while the file was being checked (it can take seconds): the verdict is not acted on, the rerun checks again.
+        if (cancel.isCancelled) return stopped(context, cancel)
+        if (!verified) {
             cleanupDownloadCache(context)
             UpdateNotifications.showUpdateFailure(
                 context, context.getString(R.string.update_notif_failure_verify_text)
@@ -240,6 +243,7 @@ object UpdateManager {
         // W3-G17 14.2: asked HERE, after the bytes are in and checked, so a download that took long, a job that started late or
         // after a reboot, or a release that changed all end download-only. The user's next tap installs at once (nothing to fetch).
         val verdict = consent(release.tag)
+        if (cancel.isCancelled) return stopped(context, cancel)
         if (verdict != UpdateInstallConsent.Verdict.INSTALL) {
             CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_ONLY, Arg.code(verdict)))
             UpdateNotifications.showDownloaded(context, release.tag)
@@ -248,7 +252,10 @@ object UpdateManager {
 
         // #116 (a): built-in mode, no Wi-Fi now and no armed off-Wi-Fi listener: the recorder could not come back after the install.
         // The second tap on the same release goes ahead. Asked before anything is shown or marked, so a hold leaves no half state.
-        if (steps.offWifiHold(context, release.tag)) {
+        val held = steps.offWifiHold(context, release.tag)
+        // The last look before anything is shown or installed (#563): a stopped run starts no install.
+        if (cancel.isCancelled) return stopped(context, cancel)
+        if (held) {
             AppLogger.i(TAG, "Update install held: no Wi-Fi and no armed off-Wi-Fi listener")
             UpdateNotifications.showUpdateHeldOffWifi(context, release.tag)
             return InstallOutcome.HELD_OFF_WIFI
@@ -276,9 +283,15 @@ object UpdateManager {
         }
     }
 
+    /** One always-on line for a download recovery or give-up (#563): the event word and the attempt number, nothing else. */
+    internal fun recordDownloadEvent(context: Context, event: DownloadEvent, attempt: Int) {
+        CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_EVENT, Arg.code(event), Arg.count(attempt)))
+    }
+
     /** The run was stopped by WorkManager (#563): one always-on line, no notice, no failure; the rerun resumes the partial. */
-    private fun stopped(context: Context): InstallOutcome {
-        CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_STOPPED))
+    private fun stopped(context: Context, cancel: DownloadCancel): InstallOutcome {
+        val line = if (cancel.pausedForNetwork) SystemLines.UPDATE_DOWNLOAD_PAUSED_NETWORK else SystemLines.UPDATE_DOWNLOAD_STOPPED
+        CallEndLog.record(context, SafeLine.of(line))
         return InstallOutcome.STOPPED
     }
 

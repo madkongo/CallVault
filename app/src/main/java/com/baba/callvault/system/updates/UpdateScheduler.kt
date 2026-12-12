@@ -106,6 +106,7 @@ object UpdateScheduler {
     fun enqueueInstallNow(context: Context, network: UpdateDownloadNetwork) {
         val request = OneTimeWorkRequestBuilder<UpdateInstallWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(network.networkType).build())
+            .setInputData(androidx.work.workDataOf(UpdateInstallWorker.KEY_NETWORK to network.name))
             .build()
         WorkManager.getInstance(context)
             .enqueueUniqueWork(INSTALL_WORK_NAME, ExistingWorkPolicy.KEEP, request)
