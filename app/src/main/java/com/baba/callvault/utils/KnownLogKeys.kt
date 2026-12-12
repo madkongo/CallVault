@@ -273,6 +273,7 @@ internal object KnownLogKeys {
         "guard",
         "handler",
         "handoff",
+        "handover",
         "healGrant",
         "health",
         "heap",
