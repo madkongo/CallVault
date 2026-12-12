@@ -49,7 +49,12 @@ import java.util.concurrent.TimeUnit
  */
 class DriveCatchUpWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
+    /** The one owner of this run's foreground start (BabApps #576): see [com.baba.callvault.utils.ForegroundPromotion]. */
+    private val promotion = com.baba.callvault.utils.ForegroundPromotion(this)
+
+    override suspend fun doWork(): Result = promotion.settling { runWork() }
+
+    private suspend fun runWork(): Result {
         // G09-A F2: the Immediate-mode catch-up copies to Drive, so it waits while the distribution is frozen; the lift reschedules it.
         if (com.baba.callvault.data.settings.FreezeGate.holds(applicationContext, com.baba.callvault.data.settings.FrozenConsumer.DRIVE_COPY)) return Result.success()
         val minAge = inputData.getLong(KEY_MIN_AGE_MS, DriveCatchUp.DEFAULT_MIN_AGE_MS)
@@ -57,7 +62,7 @@ class DriveCatchUpWorker(context: Context, params: WorkerParameters) : Coroutine
         val report = DriveCatchUp.run(
             applicationContext, System.currentTimeMillis(), minAge, ignoreBackoff,
             isStopped = { isStopped },
-            onFirstProof = { com.baba.callvault.utils.runCatchingSuspend { setForeground(com.baba.callvault.transcription.HeavyWorkNotification.forDriveCheck(applicationContext)) } },
+            onFirstProof = { promotion.promote(com.baba.callvault.transcription.HeavyWorkNotification.forDriveCheck(applicationContext)) },
         ) ?: return Result.retry()
         AppLogger.i(TAG, "Catch-up: requeued=${report.requeued} backoff=${report.backoff} gone_by_user=${report.goneByUser}")
         return Result.success()

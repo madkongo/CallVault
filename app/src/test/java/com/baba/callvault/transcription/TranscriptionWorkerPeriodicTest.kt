@@ -44,8 +44,20 @@ class TranscriptionWorkerPeriodicTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 
+    private val modelFile get() = File(
+        com.baba.callvault.transcription.model.ModelRepository.modelsDir(context),
+        com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT.fileName,
+    )
+
+    /** An installed model (a sparse file at the full size), so a run gets past the lasting-precondition exit to the gate (BabApps #576). */
+    private fun installModel() {
+        modelFile.parentFile?.mkdirs()
+        java.io.RandomAccessFile(modelFile, "rw").use { it.setLength(com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT.sizeBytes) }
+    }
+
     @org.junit.After
     fun restoreSeam() {
+        modelFile.delete()
         TranscriptionWorker.isSummaryRunning = { com.baba.callvault.summary.SummaryEngine.isRunning }
         com.baba.callvault.server.DebugFaults.readForTest = null
         TranscriptionWorker.isNetworkMeteredOverride = null
@@ -80,11 +92,12 @@ class TranscriptionWorkerPeriodicTest {
     }
 
     @Test
-    fun a_one_time_run_that_must_wait_for_the_model_still_returns_retry() {
+    fun a_one_time_run_that_must_wait_for_the_model_is_held_and_never_retries() {
         val result = run()
 
-        assertEquals(ListenableWorker.Result.retry(), result)
+        assertEquals(ListenableWorker.Result.success(), result)
         assertTrue(retryInfos().isEmpty())
+        assertEquals(listOf(TranscriptionParking.HoldReason.MODEL), TranscriptionParking.all(context).map { it.holdReason })
     }
 
     @Test
@@ -119,6 +132,7 @@ class TranscriptionWorkerPeriodicTest {
 
     @Test
     fun an_after_call_run_defers_while_another_run_holds_the_gate() {
+        installModel()
         assertTrue(TranscriptionRunGate.tryEnter(TranscriptionRunGate.Kind.TAP))
 
         val result = runBlocking {
@@ -138,6 +152,7 @@ class TranscriptionWorkerPeriodicTest {
 
     @Test
     fun a_transcription_waits_while_a_summary_is_running() {
+        installModel()
         TranscriptionWorker.isSummaryRunning = { true }
 
         assertEquals(ListenableWorker.Result.retry(), run())
@@ -180,9 +195,10 @@ class TranscriptionWorkerPeriodicTest {
                 .build().doWork()
         }
 
-        // No model in the test, so a run that was not deferred for heat still ends in the model-wait retry;
-        // what matters is that it got as far as the engine choice (the gate was entered and released).
-        assertEquals(ListenableWorker.Result.retry(), result)
+        // No model in the test, so a run that was not held for heat ends held for the model (BabApps #576): success, and the hold is
+        // the MODEL one, not a HOT one. It ends before the gate, so the gate is free.
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertEquals(TranscriptionParking.HoldReason.MODEL, TranscriptionParking.all(context).single().holdReason)
         assertTrue(TranscriptionRunGate.tryEnter(TranscriptionRunGate.Kind.AFTER_CALL))
     }
 
@@ -205,6 +221,7 @@ class TranscriptionWorkerPeriodicTest {
 
     @Test
     fun deferrals_do_not_spend_the_cloud_retry_budget() {
+        installModel()
         // Six deferrals (another run is going) on one request...
         assertTrue(TranscriptionRunGate.tryEnter(TranscriptionRunGate.Kind.TAP))
         val worker = TestListenableWorkerBuilder<TranscriptionWorker>(context)

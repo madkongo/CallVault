@@ -26,6 +26,8 @@ package com.baba.callvault.testing
  */
 object SharedStateReset {
     fun resetAll() {
+        // BabApps #576: most tests queue after-call runs and need them queued; the hold tests switch the real check back on.
+        com.baba.callvault.transcription.TranscriptionScheduler.nothingCanTranscribe = { _, _ -> false }
         com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(null)
         com.baba.callvault.integrations.adb.AdbShell.forgetTraceGatesForTest()
         com.baba.callvault.integrations.adb.FirstUnlock.forgetForTest()

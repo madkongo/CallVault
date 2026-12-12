@@ -91,7 +91,9 @@ enum class HomeSection(val key: String) {
                 NotificationDestination.Transcript,
                 NotificationDestination.TranscriptFailed,
                 // Under the Settings panel the router opens at the custom server: the waiting rows are on this page.
-                NotificationDestination.HttpOk -> Transcripts
+                NotificationDestination.HttpOk,
+                // Settings opens at the transcription group, where the model is got (AppNavigationScreen).
+                NotificationDestination.ModelNeeded -> Transcripts
             }
         }
     }

@@ -290,6 +290,8 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     AFTER_CALL_DROPPED_AUTOMATIC("after-call run dropped: mode is now automatic"),
     TRANSCRIPTION_RUN_SKIPPED_SIM("transcription run SKIPPED: the call was on a SIM not chosen for after-call transcription"),
     TRANSCRIPTION_RUN_HELD("transcription run HELD: {} (kind={})"),
+    TRANSCRIPTION_MODEL_HOLD_CAP("transcription run NOT held for the model: {} runs already wait; the call stays in the library"),
+    TRANSCRIPTION_HELD_NO_MODEL("transcription run HELD: no speech model and no cloud engine, waiting for one (kind={})"),
     TRANSCRIPTION_RUN_DEFERRED_SUMMARY("transcription run DEFERRED: a summary is running"),
     TRANSCRIPTION_RUN_DEFERRED_BUSY("transcription run DEFERRED: another transcription is running (kind={})"),
     TRANSCRIPTION_RUN_END("transcription run END {} after {}s"),

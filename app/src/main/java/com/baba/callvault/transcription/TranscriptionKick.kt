@@ -24,7 +24,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 
 /**
- * Prompt starts without LINEAR back-off (G10 §3.9, H9).
+ * Prompt starts without a growing back-off (G10 §3.9, H9; the back-offs are EXPONENTIAL since BabApps #576, they were LINEAR).
  *
  * WorkManager 2.10.0 delays a LINEAR retry by `backoffDelay x runAttemptCount`, capped at 5 h (`WorkSpec.kt:428-431`,
  * `calculateNextRunTime`), so a run that deferred to another run waits longer after every deferral. When what it waited
@@ -47,7 +47,7 @@ import com.baba.callvault.utils.AppLogger
  * Taps, after-call runs and summaries (G10-D §6.1, `cv_summary_all`): the sweep has its own retry and 2.5.1 work cannot be
  * rebuilt (§3.10). A summary's deferrals are its own `summary:<id>` entries; it is always single-member (KEEP), so it is
  * REPLACEd under `cv_summary_run:<name>`. Held runs (G10-C) are released through their own store: [kick] calls
- * [TranscriptionHolds.release] first for CALL_END, COOLED and SAVER_OFF.
+ * [TranscriptionHolds.release] first for CALL_END, COOLED, SAVER_OFF and MODEL_READY (the runs held for a missing model, #576).
  */
 internal object TranscriptionKick {
 
@@ -146,6 +146,8 @@ internal object TranscriptionKick {
         }
         installed = null
         requester = ::enqueueJob
+        stampsRead = defaultStampsRead
+        resetGateGapForTest()
     }
 
     /**
@@ -167,10 +169,39 @@ internal object TranscriptionKick {
             CallEndLog.record(context, SafeLine.of(LibraryLines.KICK_SKIPPED_WORK_LIST_UNREAD))
             return 0
         }
+        // A gate leave wakes ONE waiting run, and not twice within the minimum gap (BabApps #576): the run it wakes may itself
+        // end and leave, and waking every waiter each time multiplied into a loop. The others keep WorkManager's back-off, and
+        // the next leave that did real work wakes the next one.
+        val oneAtATime = reason == Reason.GATE_LEAVE
+        if (oneAtATime && !gateGapPassed()) return 0
         var kicked = 0
-        for (info in work) if (info.id != self && kickable(context, info, reason) && rebuild(context, info)) kicked++
+        for (info in work) {
+            if (info.id != self && kickable(context, info, reason) && rebuild(context, info)) kicked++
+            if (oneAtATime && kicked > 0) break
+        }
+        if (oneAtATime && kicked > 0) lastGateKickAtMs = gateClock()
         if (kicked > 0) AppLogger.i(TAG, "Kicked $kicked waiting transcription request(s) (${reason.name})")
         return kicked
+    }
+
+    /** The shortest time between two gate-leave kicks that woke something. */
+    const val GATE_KICK_MIN_GAP_MS = 15_000L
+
+    /** Test seam: the clock of the gate gap (elapsed realtime, so a clock change cannot open or close it). */
+    @VisibleForTesting
+    @Volatile
+    internal var gateClock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
+
+    /** When the last gate-leave kick that woke a run happened; [Long.MIN_VALUE] before the first. */
+    @Volatile
+    private var lastGateKickAtMs = Long.MIN_VALUE
+
+    private fun gateGapPassed(): Boolean = lastGateKickAtMs == Long.MIN_VALUE || gateClock() - lastGateKickAtMs >= GATE_KICK_MIN_GAP_MS
+
+    @VisibleForTesting
+    internal fun resetGateGapForTest() {
+        lastGateKickAtMs = Long.MIN_VALUE
+        gateClock = { android.os.SystemClock.elapsedRealtime() }
     }
 
     /**
@@ -220,6 +251,7 @@ internal object TranscriptionKick {
         Reason.CALL_END -> TranscriptionHolds.Trigger.CALL_END
         Reason.COOLED -> TranscriptionHolds.Trigger.COOLED
         Reason.SAVER_OFF -> TranscriptionHolds.Trigger.SAVER_OFF
+        Reason.MODEL_READY -> TranscriptionHolds.Trigger.MODEL_READY
         else -> null
     }
 
@@ -242,9 +274,21 @@ internal object TranscriptionKick {
     /** An unreadable catalog or store is resolved only by a read of it that succeeds NOW; a failed read leaves the back-off. */
     private suspend fun readsNow(context: Context, cause: TranscriptionDeferrals.Cause, name: String): Boolean = when (cause) {
         TranscriptionDeferrals.Cause.CATALOG_UNREAD -> RenameForwarding.catalogContains(context, name) != null
-        TranscriptionDeferrals.Cause.STORE_UNREAD -> storeReads(context, name)
+        // A deferral is cleared only by a read of what failed (BabApps #576, A-6). STORE_UNREAD comes from the transcript read, the
+        // language read and the delete-stamp read, which are different tables: all of them must answer now, or a kick rebuilt a
+        // run whose own failure had not cleared, and it deferred again with a fresh back-off.
+        TranscriptionDeferrals.Cause.STORE_UNREAD -> storeReads(context, name) && stampsRead(context)
         else -> false
     }
+
+    /** Test seam for "the delete-stamp table answers now" (the read both runs and summaries make before they start). */
+    @VisibleForTesting
+    internal val defaultStampsRead: suspend (Context) -> Boolean = { c ->
+        com.baba.callvault.utils.runCatchingSuspend { DeleteStamps.maxId(c) }.getOrNull().let { it != null && it !is DeleteStamps.Unread }
+    }
+
+    @VisibleForTesting
+    internal var stampsRead: suspend (Context) -> Boolean = defaultStampsRead
 
     /** Test seam: runs between the re-read and the REPLACE, the window a concurrent Stop must not slip into (r2 L2). */
     @VisibleForTesting

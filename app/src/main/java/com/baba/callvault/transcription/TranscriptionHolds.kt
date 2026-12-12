@@ -55,6 +55,9 @@ internal object TranscriptionHolds {
 
     private const val TAG = "CV:TranscriptionHolds"
 
+    /** The most runs held for a missing model (BabApps #576); a bound on the store, not a limit anyone should reach. */
+    const val MODEL_HOLD_CAP = 300
+
     /** The fixed fallback (§4.2): one-time, initial delay [HELD_CHECK_DELAY_MINUTES], never a back-off. */
     const val HELD_CHECK_WORK_NAME = "cv_transcription_held_check"
     const val HELD_CHECK_DELAY_MINUTES = 15L
@@ -112,8 +115,45 @@ internal object TranscriptionHolds {
                 scheduleHeldCheck(app, policyForHold(app))
                 Listeners.armThermal(app)
             }
-            HoldReason.MOBILE_DATA -> Unit
+            // Woken by an event only (the model arriving, the engine being set up, the app start): no work exists, no timer runs.
+            HoldReason.MOBILE_DATA, HoldReason.MODEL -> Unit
         }
+    }
+
+    /**
+     * Holds the run [parked] describes because nothing can transcribe: no speech model on the phone and no usable cloud engine
+     * (BabApps #576). Never retried: a retry ran again within seconds, once per waiting call, and each run started WorkManager's
+     * foreground service for nothing. Says why once per hold in the always-on log, and tells the user once (tap: the model's
+     * place). Off the main thread (prefs commit). Never throws.
+     */
+    fun holdForMissingModel(context: Context, parked: Parked, kind: TranscriptionRunGate.Kind) {
+        val app = context.applicationContext
+        runCatching {
+            // A phone that never gets a model would keep one record per call for ever, each rewriting the whole store: past the cap
+            // a call is not held (it stays in the library, and Transcribe on it works once there is a model).
+            val held = TranscriptionParking.all(app).filter { it.holdReason == HoldReason.MODEL }
+            if (held.size >= MODEL_HOLD_CAP && held.none { it.displayName == parked.displayName && it.afterCall == parked.afterCall }) {
+                CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_MODEL_HOLD_CAP, Arg.count(held.size)))
+                ModelWaitingNotice.tellOnce(app)
+                return@runCatching
+            }
+            rehold(app, parked.copy(holdReason = HoldReason.MODEL, storageKey = null, heldAtMs = nowMs(), toldAtMs = null))
+            CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HELD_NO_MODEL, Arg.code(kind)))
+            ModelWaitingNotice.tellOnce(app)
+        }.onFailure {
+            AppLogger.w(TAG, "A run held for the model could not be recorded in full: ${it.javaClass.simpleName}")
+            CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HOLD_NOT_FULLY_RECORDED, Arg.failure(it)))
+        }
+    }
+
+    /** Test seam: whether a run of [record] has something to transcribe with now (an installed model, or its cloud engine set up). */
+    @androidx.annotation.VisibleForTesting
+    internal var engineReadyNow: (Context, Parked) -> Boolean = { context, record ->
+        val prefs = com.baba.callvault.data.AppPreferences(context)
+        val model = com.baba.callvault.transcription.model.TranscriptionModel.fromId(prefs.getTranscriptionModelId())
+            ?: com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT
+        val service = record.service?.let { com.baba.callvault.transcription.cloud.TranscriptionService.fromKey(it) }
+        TranscriptionEngineChoice.choose(context, prefs, model, isNamedRun = record.displayName != null, serviceOverride = service) !is TranscriptionEngineChoice.WaitForModel
     }
 
     /** Test seam: the held check's enqueue (its policy is the only thing a test needs to tell apart). */
@@ -149,7 +189,12 @@ internal object TranscriptionHolds {
     }
 
     /** What ended a hold. */
-    enum class Trigger { CALL_END, COOLED, SAVER_OFF, APP_START, HELD_CHECK }
+    enum class Trigger {
+        CALL_END, COOLED, SAVER_OFF, APP_START, HELD_CHECK,
+
+        /** A speech model arrived (a finished download or import), or the engine was set up (BabApps #576). */
+        MODEL_READY,
+    }
 
     /** Test seam: whether a held run of [kind] would still yield now (the fallback and app-start re-check). */
     @androidx.annotation.VisibleForTesting
@@ -182,21 +227,34 @@ internal object TranscriptionHolds {
         }
         if (saverOver && Listeners.sweepOnCharger) swapChargerSweep(app)
         var released = 0
+        var modelReleased = 0
         for (record in held) {
             val due = when (trigger) {
                 Trigger.CALL_END -> record.holdReason == HoldReason.CALL || (record.holdReason == HoldReason.SAVER && saverOver)
                 // The listener reports the status it is registered with: only a phone no longer hot releases (r1 L1, E5).
                 Trigger.COOLED -> record.holdReason == HoldReason.HOT && yieldsNow(app, kindOf(record)) != YieldReason.HOT
                 Trigger.SAVER_OFF -> record.holdReason == HoldReason.SAVER && saverOver
-                Trigger.APP_START, Trigger.HELD_CHECK ->
-                    if (record.holdReason == HoldReason.SAVER) saverOver else recheck(app, record, trigger)
+                // The model hold has one release besides the event: the app start, which finds a model that arrived while the app was dead.
+                Trigger.MODEL_READY -> record.holdReason == HoldReason.MODEL
+                Trigger.APP_START, Trigger.HELD_CHECK -> when (record.holdReason) {
+                    HoldReason.SAVER -> saverOver
+                    HoldReason.MODEL -> trigger == Trigger.APP_START && engineReadyNow(app, record)
+                    else -> recheck(app, record, trigger)
+                }
             }
             if (!due) continue
             if (runCatching { releaseOne(app, record) }.onFailure {
                     AppLogger.w(TAG, "A held run could not be queued again: ${it.javaClass.simpleName}")
-                }.isSuccess) released++
+                }.isSuccess) {
+                released++
+                if (record.holdReason == HoldReason.MODEL) modelReleased++
+            }
         }
         if (released > 0) CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HELD_RUNS_RELEASED, Arg.count(released), Arg.code(trigger)))
+        // The model is there, so the notice that asked for it has nothing left to ask; a later loss is told again (BabApps #576).
+        if (trigger == Trigger.MODEL_READY || modelReleased > 0) {
+            ModelWaitingNotice.clear(app)
+        }
         rearm(app)
         return released
     }

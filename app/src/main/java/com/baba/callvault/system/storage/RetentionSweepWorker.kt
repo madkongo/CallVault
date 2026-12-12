@@ -65,7 +65,12 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
     private var keptByOtherMark = 0
     private var keptByOtherUnknown = 0
 
-    override suspend fun doWork(): Result {
+    /** The one owner of this run's foreground start (BabApps #576): see [com.baba.callvault.utils.ForegroundPromotion]. */
+    private val promotion = com.baba.callvault.utils.ForegroundPromotion(this)
+
+    override suspend fun doWork(): Result = promotion.settling { runWork() }
+
+    private suspend fun runWork(): Result {
         // G09-A F2: no retention at all this run (age, size cap, untracked pass, orphan sidecars) while frozen.
         if (FreezeGate.holds(applicationContext, FrozenConsumer.RETENTION)) return Result.success()
         // Q36 (round 4): one same-run metadata check per phone-copy delete, through one copier for the run.
@@ -311,9 +316,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
      */
     private suspend fun goForegroundIfFrozen(now: Long) {
         if (!WorkerGapLog.foregroundDue(WorkerGapLog.PrefsFreezeStore(applicationContext), "retention", now)) return
-        val outcome = com.baba.callvault.utils.runCatchingSuspend {
-            setForeground(com.baba.callvault.transcription.HeavyWorkNotification.forCleanUp(applicationContext))
-        }
+        val outcome = promotion.promote(com.baba.callvault.transcription.HeavyWorkNotification.forCleanUp(applicationContext))
         RescueLog.usb(
             applicationContext,
             SafeLine.of(

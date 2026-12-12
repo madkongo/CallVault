@@ -1,0 +1,41 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.transcription
+
+import android.content.Context
+
+/**
+ * The one-time notice that transcription waits for a speech model (BabApps #576).
+ *
+ * "After each call" with no model and no cloud engine used to retry in a loop and say nothing. Now each such run is held
+ * ([TranscriptionHolds.holdForMissingModel]) and the user is told ONCE, until a model arrives: told again only after
+ * [clear], which the release does when the model is there. The told mark is written AFTER the notice was posted, so a failed
+ * post is tried again by the next held call, not forgotten. Its own preferences file; reads and commits are off the main thread.
+ */
+internal object ModelWaitingNotice {
+
+    const val FILE = "cv_transcription_model_notice"
+    private const val KEY_TOLD = "told"
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    /** Posts the notice unless it was already told since the last [clear]. Returns whether it posted. */
+    fun tellOnce(context: Context): Boolean {
+        if (prefs(context).getBoolean(KEY_TOLD, false)) return false
+        TranscriptNotifier.modelNeeded(context.applicationContext)
+        prefs(context).edit().putBoolean(KEY_TOLD, true).commit()
+        return true
+    }
+
+    /** A model (or an engine) is there: takes the notice down and lets the next missing model be told again. */
+    fun clear(context: Context) {
+        prefs(context).edit().remove(KEY_TOLD).commit()
+        TranscriptNotifier.clearModelNeeded(context.applicationContext)
+    }
+}

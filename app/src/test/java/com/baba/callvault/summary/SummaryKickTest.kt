@@ -88,6 +88,31 @@ class SummaryKickTest {
     }
 
     @Test
+    fun `a summary deferred for an unread store is not rebuilt by a kick while the stamp read fails, and is once it answers`() = runBlocking {
+        script.next = { Outcome.DEFER_PERMIT }
+        SummaryScheduler.runNow(context, "A.ogg")
+        val before = only("A.ogg")
+        // Its own failure is the store: the deferral the worker would have recorded for an unreadable delete-stamp table.
+        TranscriptionDeferrals.clearSummary(context, before.id)
+        TranscriptionDeferrals.recordSummary(context, before.id, TranscriptionDeferrals.Cause.STORE_UNREAD)
+        script.next = { Outcome.SUCCESS }
+        val originalStoreReads = TranscriptionKick.storeReads
+        try {
+            TranscriptionKick.storeReads = { _, _ -> true }
+            TranscriptionKick.stampsRead = { false }
+
+            assertEquals(0, TranscriptionKick.kick(context, TranscriptionKick.Reason.PERMIT_RELEASE))
+            assertEquals("rebuilt by a kick whose own read happened to work", before.id, only("A.ogg").id)
+
+            TranscriptionKick.stampsRead = { true }
+            assertEquals(1, TranscriptionKick.kick(context, TranscriptionKick.Reason.PERMIT_RELEASE))
+            assertNotEquals(before.id, only("A.ogg").id)
+        } finally {
+            TranscriptionKick.storeReads = originalStoreReads
+        }
+    }
+
+    @Test
     fun `a summary that retried for a real failure is never kicked`() {
         script.next = { Outcome.REAL_FAILURE }
         SummaryScheduler.runNow(context, "A.ogg")

@@ -72,7 +72,12 @@ class ModelTransferWorker(
             else R.string.heavy_work_importing_model
         )
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    /** The one owner of this run's foreground start (BabApps #576): see [com.baba.callvault.utils.ForegroundPromotion]. */
+    private val promotion = com.baba.callvault.utils.ForegroundPromotion(this)
+
+    override suspend fun doWork(): Result = promotion.settling { runWork() }
+
+    private suspend fun runWork(): Result = withContext(Dispatchers.IO) {
         val id = inputData.getString(KEY_MODEL_ID)
         val model = ModelTransfer.catalogue().firstOrNull { it.id == id }
         val uri = inputData.getString(KEY_URI)?.let(Uri::parse)
@@ -84,8 +89,8 @@ class ModelTransferWorker(
         // provider can take longer — the stop deletes the partial copy and the re-run starts from zero,
         // so without this a big import could never finish. Best-effort, like the transcription and
         // summary workers: a phone that refuses the foreground service still gets the copy attempted.
-        runCatching { setForeground(getForegroundInfo()) }
-            .onFailure { AppLogger.w(TAG, "Could not run the ${model.id} transfer in the foreground: ${it.message}") }
+        promotion.promote(getForegroundInfo())
+            .onFailure { AppLogger.w(TAG, "Could not run the ${model.id} transfer in the foreground: ${it.javaClass.simpleName}") }
         when (inputData.getString(KEY_OP)) {
             OP_IMPORT -> importModel(model, uri).also {
                 // A restored model resolves MODEL_MISSING exactly like a finished download (G10-B r2b): the run that

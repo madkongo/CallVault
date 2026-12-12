@@ -77,10 +77,19 @@ object TranscriptionScheduler {
     /** Wait before the sweep's one-time retry; WorkManager's own backoff takes over if that run retries too. */
     private const val SWEEP_RETRY_DELAY_MINUTES = 15L
 
-    /** A tap's fallback back-off when a kick is missed (G10 §3.1): LINEAR is delay x attempt, so it stays short. */
+    /**
+     * A tap's fallback back-off when a kick is missed (G10 §3.1). EXPONENTIAL since BabApps #576 (it was LINEAR, delay x attempt):
+     * 30 s, 1, 2, 4 ... min, capped by WorkManager at 5 h. 📐 A tap that keeps being refused runs 10 times in its first 8.5 h
+     * (cumulative 30 s x (2^n - 1)), then once per 5 h; LINEAR 30 s ran n(n+1)/4 min in: about 75 times a day, for ever.
+     */
     private const val TAP_BACKOFF_SECONDS = 30L
 
-    /** Linear back-off of an after-call run that had to defer to another run: asked again every minute. */
+    /**
+     * Back-off of an after-call run that had to defer to another run, EXPONENTIAL since BabApps #576 (it was LINEAR 1 min, about 53
+     * runs per waiting call on the first day): 1, 2, 4 ... min, capped by WorkManager at 5 h. 📐 Cumulative 2^n - 1 min, so 10 runs
+     * in the first 17 h, then one per 5 h (about 5 a day). Only a PASSING cause retries now (a busy gate, a summary, a cloud
+     * 429/5xx); a lasting one (no model, no cloud set-up, a metered network) is held until its own ready signal and never retries.
+     */
     private const val AFTER_CALL_BACKOFF_MINUTES = 1L
 
     private const val TAG = "CV:TranscriptionScheduler"
@@ -341,8 +350,8 @@ object TranscriptionScheduler {
                     )
                 ).forEach(::addTag)
                 // A tap's back-off is only the fallback when a kick is missed (§3.1, §3.9).
-                if (displayName != null && !afterCall) setBackoffCriteria(BackoffPolicy.LINEAR, TAP_BACKOFF_SECONDS, TimeUnit.SECONDS)
-                if (afterCall) setBackoffCriteria(BackoffPolicy.LINEAR, AFTER_CALL_BACKOFF_MINUTES, TimeUnit.MINUTES)
+                if (displayName != null && !afterCall) setBackoffCriteria(BackoffPolicy.EXPONENTIAL, TAP_BACKOFF_SECONDS, TimeUnit.SECONDS)
+                if (afterCall) setBackoffCriteria(BackoffPolicy.EXPONENTIAL, AFTER_CALL_BACKOFF_MINUTES, TimeUnit.MINUTES)
             }
             .build()
 
@@ -416,6 +425,14 @@ object TranscriptionScheduler {
             return
         }
 
+        // Nothing can transcribe (no speech model, and no cloud engine): no run is queued, because it could only start, find that
+        // out and end, once per call (BabApps #576). The call is held for the model instead, and the user is told once.
+        if (nothingCanTranscribe(context, prefs)) {
+            AppLogger.i(TAG, "Not queueing '$displayName': no speech model and no cloud engine; held for the model")
+            holdForModel(context.applicationContext, displayName)
+            return
+        }
+
         supersedeParked(context, displayName)
         val requiresCharging = prefs.getTranscriptionRequiresCharging()
         AppLogger.i(
@@ -433,6 +450,44 @@ object TranscriptionScheduler {
             ExistingWorkPolicy.KEEP,
             request,
         )
+    }
+
+    /**
+     * True when a named run would wait for a speech model: the same choice the worker makes ([TranscriptionEngineChoice.choose]), a
+     * prefs read and one file stat, so it is safe on the call-end path. A cloud service with a key set up is not "nothing".
+     */
+    internal val realNothingCanTranscribe: (Context, AppPreferences) -> Boolean = { context, prefs ->
+        val model = com.baba.callvault.transcription.model.TranscriptionModel.fromId(prefs.getTranscriptionModelId())
+            ?: com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT
+        TranscriptionEngineChoice.choose(context, prefs, model, isNamedRun = true) is TranscriptionEngineChoice.WaitForModel
+    }
+
+    /** Test seam for [realNothingCanTranscribe]: most tests queue after-call runs and need them queued, with or without a model on the JVM. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var nothingCanTranscribe: (Context, AppPreferences) -> Boolean = realNothingCanTranscribe
+
+    /**
+     * The where-to-transcribe setting changed: re-applies the sweep (a cloud run needs a network) and asks the runs held for want of
+     * an engine again (BabApps #576), since the engine may be the one just chosen.
+     */
+    fun serviceChanged(context: Context) {
+        apply(context)
+        TranscriptionKick.request(context, TranscriptionKick.Reason.MODEL_READY)
+    }
+
+    /** The hold for [nothingCanTranscribe], written off the call-end thread (a prefs commit); tests join it. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var modelHoldJob: Job? = null
+
+    private fun holdForModel(context: Context, displayName: String) {
+        modelHoldJob = ProcessScope.scope.launch(Dispatchers.IO) {
+            val parked = TranscriptionParking.Parked(displayName, null, false, null, afterCall = true)
+            TranscriptionHolds.holdForMissingModel(context, parked, TranscriptionRunGate.Kind.AFTER_CALL)
+            // The model may have landed between the choice and the record (its kick ran before there was a hold to release).
+            if (TranscriptionHolds.engineReadyNow(context, parked)) TranscriptionKick.request(context, TranscriptionKick.Reason.MODEL_READY)
+        }
     }
 
     /** The last mode-change cancel [apply] started; tests join it. */

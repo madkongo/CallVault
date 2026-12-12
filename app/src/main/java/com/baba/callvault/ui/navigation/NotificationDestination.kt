@@ -77,7 +77,13 @@ enum class NotificationDestination(val key: String, val requestCode: Int) {
      * A transcription waits for the user's OK to send over plain http (W3-G13 §16.5; general r1 M1): the tap opens Settings at
      * the custom server, where the OK is given and the waiting recordings are queued again.
      */
-    HttpOk("http_ok", 5007);
+    HttpOk("http_ok", 5007),
+
+    /**
+     * Transcription waits for a speech model (BabApps #576): the tap opens Settings at the transcription group, where the model
+     * is downloaded or imported, and the held calls then transcribe on their own.
+     */
+    ModelNeeded("model_needed", 5008);
 
     companion object {
 

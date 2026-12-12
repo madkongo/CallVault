@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #576: the notice that after-call transcription waits for a speech model. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-12 (#576), needs a native-speaker check -->
+    <string name="transcription_waiting_model_title">رونویسی منتظر یک مدل گفتار است</string>
+    <string name="transcription_waiting_model_text">تماس‌های شما ذخیره شده‌اند، اما چیزی رونویسی نمی‌شود چون این گوشی مدل گفتار ندارد. برای دریافت مدل ضربه بزنید؛ سپس تماس‌های در انتظار خودبه‌خود رونویسی می‌شوند.</string>
+</resources>

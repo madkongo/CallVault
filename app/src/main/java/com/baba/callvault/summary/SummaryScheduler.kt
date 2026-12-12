@@ -205,7 +205,7 @@ object SummaryScheduler {
                 TranscriptionTags.tagsFor(TranscriptionTags.Request(kind = null, name = null, requestSeq = requestSeq, requestSeqUnread = requestSeqUnread))
                     .forEach(::addTag)
             }
-            .setBackoffCriteria(BackoffPolicy.LINEAR, BACKOFF_SECONDS, TimeUnit.SECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
             .build()
 
         // KEEP: a second tap on a recording already waiting or running adds nothing; a finished one is replaced by the new request.

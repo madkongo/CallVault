@@ -58,7 +58,12 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
     /** G16 §5.3: this run's gap lines, in the Drive journal beside the copy lines. Observation only. */
     private val gap by lazy { WorkerGapLog.typed("sync", ::journal, WorkerGapLog.PrefsFreezeStore(applicationContext)) }
 
-    override suspend fun doWork(): Result {
+    /** The one owner of this run's foreground start (BabApps #576): see [com.baba.callvault.utils.ForegroundPromotion]. */
+    private val promotion = com.baba.callvault.utils.ForegroundPromotion(this)
+
+    override suspend fun doWork(): Result = promotion.settling { runWork() }
+
+    private suspend fun runWork(): Result {
         if (FreezeGate.holds(applicationContext, FrozenConsumer.SYNC_SWEEP)) return Result.success()
         val sweepStart = SystemClock.elapsedRealtime()
         // Before any copier call: a press can only come from this run's own copy notification, which is posted
@@ -628,11 +633,9 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
      * run did not reach is picked up by the next one.
      */
     private suspend fun showProgress(done: Int, total: Int) {
-        runCatching {
-            setForeground(
-                HeavyWorkNotification.forDriveCopy(applicationContext, done, total, DriveCopyStop.pendingIntent(applicationContext))
-            )
-        }.onFailure {
+        promotion.promote(
+            HeavyWorkNotification.forDriveCopy(applicationContext, done, total, DriveCopyStop.pendingIntent(applicationContext))
+        ).onFailure {
             if (done == 0) {
                 AppLogger.w(TAG, "Could not show the Drive copy notification: ${it.message}")
                 journal(SafeLine.of(DriveLines.SWEEP_NOTIFICATION_FAILED, Arg.failure(it)))
@@ -642,7 +645,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
 
     /** The move proofs' foreground notice ("Checking Drive copies"), best-effort (r4 L2). */
     private suspend fun showChecking() {
-        com.baba.callvault.utils.runCatchingSuspend { setForeground(HeavyWorkNotification.forDriveCheck(applicationContext)) }
+        promotion.promote(HeavyWorkNotification.forDriveCheck(applicationContext))
             .onFailure { journal(SafeLine.of(DriveLines.SWEEP_CHECKING_NOTIFICATION_FAILED, Arg.failure(it))) }
     }
 

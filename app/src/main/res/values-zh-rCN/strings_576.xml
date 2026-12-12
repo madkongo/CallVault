@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #576: the notice that after-call transcription waits for a speech model. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-12 (#576), needs a native-speaker check -->
+    <string name="transcription_waiting_model_title">转写正在等待语音模型</string>
+    <string name="transcription_waiting_model_text">您的通话已保存，但由于这部手机没有语音模型，所以尚未转写。点按即可获取模型，之后等待中的通话会自动转写。</string>
+</resources>

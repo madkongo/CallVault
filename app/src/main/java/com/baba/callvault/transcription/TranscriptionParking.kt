@@ -32,7 +32,12 @@ internal object TranscriptionParking {
     private const val QUEUE_KEY = "queue"
 
     /** Why a run is held (G10 §4.2): each has its own release (TranscriptionHolds). */
-    enum class HoldReason { MOBILE_DATA, CALL, HOT, SAVER }
+    enum class HoldReason {
+        MOBILE_DATA, CALL, HOT, SAVER,
+
+        /** No speech model on the phone and no usable cloud engine (BabApps #576); released by the model arriving or the engine being set up. */
+        MODEL,
+    }
 
     /** What a run needs to be built again: the inputs [TranscriptionScheduler] puts on a named request. */
     data class Parked(

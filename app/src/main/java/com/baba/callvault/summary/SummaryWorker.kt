@@ -95,7 +95,12 @@ class SummaryWorker(
         data class Defer(val cause: TranscriptionDeferrals.Cause) : Preflight
     }
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    /** The one owner of this run's foreground start (BabApps #576): see [com.baba.callvault.utils.ForegroundPromotion]. */
+    private val promotion = com.baba.callvault.utils.ForegroundPromotion(this)
+
+    override suspend fun doWork(): Result = promotion.settling { runWork() }
+
+    private suspend fun runWork(): Result = withContext(Dispatchers.IO) {
         if (FreezeGate.holds(applicationContext, FrozenConsumer.SUMMARY)) return@withContext Result.success()
         val queued = inputData.getString(KEY_DISPLAY_NAME)
             ?: run {
@@ -120,7 +125,7 @@ class SummaryWorker(
         // Best-effort: a phone that refuses the foreground service should still summarise, just more vulnerable to being
         // killed — failing outright here would be worse than the risk it guards against.
         foregroundHook()
-        runCatchingSuspend { setForeground(getForegroundInfo()) }
+        promotion.promote(getForegroundInfo())
             .onFailure { AppLogger.w(TAG, "Could not run summarisation in the foreground: ${it.javaClass.simpleName}") }
 
         val runner = runnerFactory(applicationContext)

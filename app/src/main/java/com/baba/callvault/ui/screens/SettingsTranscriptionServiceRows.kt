@@ -267,6 +267,8 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
             }
             val outcome = withContext(Dispatchers.IO) {
                 runCatching { keyStore.set(service, typed) }
+                    // The engine may now be set up: runs held for want of one are asked again (BabApps #576).
+                    .onSuccess { com.baba.callvault.transcription.TranscriptionKick.request(context, com.baba.callvault.transcription.TranscriptionKick.Reason.MODEL_READY) }
                 // Never a crash from a button: anything unexpected reads as "refused".
                 runCatching { CloudTranscriptionClient.forEndpoint(context, endpoint, pinnedOrigin).test(endpoint, typed) }
                     .onFailure { AppLogger.w(TAG, "Key test failed (${it.javaClass.simpleName})") }

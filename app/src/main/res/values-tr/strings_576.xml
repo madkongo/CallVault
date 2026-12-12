@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #576: the notice that after-call transcription waits for a speech model. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-12 (#576), needs a native-speaker check -->
+    <string name="transcription_waiting_model_title">Yazıya dökme bir konuşma modelini bekliyor</string>
+    <string name="transcription_waiting_model_text">Aramalarınız kaydedildi ancak bu telefonda konuşma modeli olmadığı için hiçbir şey yazıya dökülmüyor. Bir model almak için dokunun; bekleyen aramalar kendiliğinden yazıya dökülür.</string>
+</resources>
