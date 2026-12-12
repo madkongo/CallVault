@@ -42,7 +42,7 @@ class UnstarRiskTest {
 
     private fun judge(
         ageDays: Double, r: UnstarRisk.Rules, n: String = name, started: Long? = ago(ageDays), rowDates: List<Long> = listOf(ago(ageDays)),
-        catalogue: List<RecordingEntry>? = emptyList(), starred: Set<String> = emptySet(), sweepAt: Long = now,
+        catalogue: List<RecordingEntry>? = listOf(entry(n)), starred: Set<String> = emptySet(), sweepAt: Long = now,
     ) = UnstarRisk.judge(n, started, rowDates, catalogue, starred, r, sweepAt, now)
 
     // ---- off / inside / past
@@ -149,7 +149,16 @@ class UnstarRiskTest {
         assertEquals(Kind.SAFE, judge(90.0, rules(local = 30, cap = 1L), n = importName, catalogue = listOf(entry(importName))).kind)
 
     @Test fun `a file CallVault did not write is never deleted`() =
-        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30, cap = 1L), n = strangerName, started = null, catalogue = listOf(entry(strangerName))).kind)
+        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30, cap = 1L), n = strangerName, started = null, catalogue = listOf(entry(strangerName).copy(origin = RecordingOrigin.FOUND))).kind)
+
+    @Test fun `a found file is never deleted even when its name is a CallVault name (BabApps #157)`() =
+        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30), catalogue = listOf(entry().copy(origin = RecordingOrigin.FOUND))).kind)
+
+    @Test fun `a name with no catalogue row is never deleted, so it is safe (BabApps #157)`() =
+        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30), catalogue = emptyList()).kind)
+
+    @Test fun `an unreadable catalogue still asks by name, the safe direction (BabApps #157)`() =
+        assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = null).kind)
 
     @Test fun `a merge output with any name is ours`() =
         assertEquals(Kind.ASK, judge(90.0, rules(local = 30).copy(mergedNames = setOf(strangerName)), n = strangerName).kind)

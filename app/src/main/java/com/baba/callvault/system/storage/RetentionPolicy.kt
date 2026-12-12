@@ -12,6 +12,7 @@ import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.AuthoredName
 import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 
 /**
  * The two questions the retention sweep asks before deleting anything, kept pure so they can be tested
@@ -19,7 +20,7 @@ import com.baba.callvault.data.recordings.db.RecordingEntry
  *
  * They are worth isolating because both are load-bearing for permanent deletion, and each has a failure
  * mode that costs a user their recordings: [isExpired] answering yes for a file whose age we never
- * established, or [isEligible] answering yes for a file CallVault did not write.
+ * established, or [isOursToSweep] answering yes for a file CallVault cannot prove it wrote.
  */
 object RetentionPolicy {
 
@@ -50,31 +51,9 @@ object RetentionPolicy {
         cutoff != null && lastModified > 0L && lastModified < cutoff
 
     /**
-     * Whether a file found in a storage folder — as opposed to in our catalog — may be deleted by age.
-     *
-     * A storage folder is whichever folder the user picked, up to and including one they keep other audio
-     * in. The first gate is the filename template: [startedAtMillis] is parsed from the timestamp CallVault
-     * writes at the front of every recording's name, so anything without one was not written by us and is
-     * left alone however old it is. Deleting a stranger's file would be a far worse bug than the one that
-     * made this sweep read the folders in the first place.
-     *
-     * The second gate is imports, and it exists because the first one stops covering them. A file the user
-     * imported is written by us and carries our timestamp, so the template alone would start letting the
-     * sweep delete it — a voice note someone brought in to transcribe, destroyed overnight by a retention
-     * period they set for their calls. Retention is a promise about how long a *call* is kept; an import
-     * was never a call, and the user still has nowhere else to have put it.
-     *
-     * A parsed date alone is not proof of authorship (review C10): since 2.5.2 the list reads a day+time stamp
-     * anywhere in a name, which other apps' audio carries too. So the whole name must also match a grammar
-     * CallVault writes, given the [activeTemplate]; see [AuthoredName].
-     */
-    fun isEligible(displayName: String, startedAtMillis: Long?, activeTemplate: String): Boolean =
-        startedAtMillis != null && AuthoredName.isCallVaultName(displayName, activeTemplate) && agesOut(displayName)
-
-    /**
      * Whether age retention applies to [displayName] at all, wherever the file was found.
      *
-     * Asked by the **catalogued** half of the sweep, which [isEligible] does not cover: a row in the
+     * Asked by the **catalogued** half of the sweep, which the untracked pass does not cover: a row in the
      * catalog needs no filename test, because CallVault put it there. It still needs this one.
      *
      * Stamping an import with the import time — which is what catalogues it — was enough to stop a
@@ -118,20 +97,36 @@ object RetentionPolicy {
     }
 
     /**
-     * Whether a CATALOGUED row may be deleted by age or the size cap at all (review C10, second pass).
-     *
-     * The rescan and the first-run seed catalogue every audio file in the folder, other apps' included, so that
-     * they show in the list. Being catalogued is therefore no proof CallVault wrote a file. Only a name that
-     * passes [AuthoredName] against [activeTemplate], or a merge output (in [mergedNames]; the merge wrote it
-     * whatever its name), may be deleted automatically. Imports are excluded separately ([agesOut]).
+     * Whether the name test alone may stand for authorship: only the built-in `{date}` grammars ([AuthoredName.isBuiltInName]), never
+     * the template active now. A custom template without `{date}` matches other apps' audio too (BabApps #157).
+     */
+    private fun builtInNameProves(displayName: String): Boolean = AuthoredName.isBuiltInName(displayName)
+
+    /**
+     * Whether [displayName] may be deleted automatically by name alone, for callers that hold no catalogue row (the unstar check when the
+     * catalogue is unreadable: over-asking is its safe direction). The sweep itself asks [isOursToSweep] with the row.
      */
     fun isOursToSweep(displayName: String, activeTemplate: String, mergedNames: Set<String>): Boolean =
         displayName in mergedNames || AuthoredName.isCallVaultName(displayName, activeTemplate)
 
     /**
-     * [isOursToSweep] for a catalogued row: a row whose origin is UNKNOWN (an own write whose catalog row failed, G16 §4.2) is kept
-     * like a foreign one, whatever its name: never deleted automatically until the drain proves it.
+     * Whether a CATALOGUED row may be deleted by age or the size cap: PROOF of authorship (BabApps #157, review C10), never a name
+     * pattern. Retention is permanent deletion, and the folder can hold other apps' audio whose name fits a custom template.
+     *
+     * - The five writer origins (RECORDED, MERGED, RESCUED, WAITING, REPAIRED): CallVault published this document, proven by its own
+     *   publish URI ([RecordingOrigin.merge]). Whatever the name.
+     * - A merge output (in [mergedNames], from the merge parts table CallVault wrote).
+     * - LEGACY (a row from before the origin column, so unproven): only with a built-in `{date}` name, never the active template.
+     * - FOUND, DRIVE_SEEN, UNKNOWN, IMPORTED: never. A rescan or seed found them; nothing proves CallVault wrote them.
+     *
+     * [activeTemplate] is kept for the callers' signature; it is deliberately not part of the proof.
      */
-    fun isOursToSweep(entry: RecordingEntry, activeTemplate: String, mergedNames: Set<String>): Boolean =
-        entry.origin != com.baba.callvault.data.recordings.db.RecordingOrigin.UNKNOWN && isOursToSweep(entry.displayName, activeTemplate, mergedNames)
+    @Suppress("UNUSED_PARAMETER")
+    fun isOursToSweep(entry: RecordingEntry, activeTemplate: String, mergedNames: Set<String>): Boolean {
+        val origin = entry.origin
+        if (origin == RecordingOrigin.UNKNOWN || origin == RecordingOrigin.IMPORTED) return false
+        if (origin.isOwnWriter) return true
+        if (entry.displayName in mergedNames) return true
+        return origin == RecordingOrigin.LEGACY && builtInNameProves(entry.displayName)
+    }
 }

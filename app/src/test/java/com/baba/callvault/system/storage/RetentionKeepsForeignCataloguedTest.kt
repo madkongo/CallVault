@@ -67,8 +67,10 @@ class RetentionKeepsForeignCataloguedTest {
         prefs.setStorageTarget(StorageTarget.LOCAL)
         prefs.setFileNameTemplate(AppPreferences.DefaultsValue.FILE_NAME_TEMPLATE)
         prefs.setRetentionDriveDays(0)
-        listOf(foreign, ours, mergedForeignShape).forEachIndexed { i, n ->
-            dao.upsert(RecordingEntry(n, localUri = local(n), localSizeBytes = 500L, lastModified = old + i, origin = RecordingOrigin.RECORDED))
+        // The foreign file is in the catalogue (a rescan found it) with the FOUND origin: nobody proved CallVault wrote it.
+        dao.upsert(RecordingEntry(foreign, localUri = local(foreign), localSizeBytes = 500L, lastModified = old, origin = RecordingOrigin.FOUND))
+        listOf(ours, mergedForeignShape).forEachIndexed { i, n ->
+            dao.upsert(RecordingEntry(n, localUri = local(n), localSizeBytes = 500L, lastModified = old + i + 1, origin = RecordingOrigin.RECORDED))
         }
         // A merge output is CallVault's whatever its name: the merge wrote it.
         parts.insertAll(listOf(MergePartEntry(mergedForeignShape, 1, "x.m4a", 0, 1, 0L, 1L, 1L, 0L, 0L)))
@@ -112,5 +114,46 @@ class RetentionKeepsForeignCataloguedTest {
 
         assertFalse(deleted(foreign))
         assertTrue(deleted(ours))
+    }
+
+    @Test
+    fun `a custom template without a date never lets a found file be swept by age or the cap (157)`() {
+        // `audio_{day-}_{time-}` compiles to a grammar that fits another app's `audio_2024-03-05_14-22-10`.
+        prefs.setFileNameTemplate("audio_{day-}_{time-}")
+        prefs.setRetentionLocalDays(7)
+        prefs.setStorageCapBytes(100L)
+
+        sweep()
+
+        assertFalse(deleted(foreign))
+        assertTrue("its own recording still goes", deleted(ours))
+    }
+
+    @Test
+    fun `a found file with a built-in CallVault name is kept too, the origin decides (157)`() {
+        val found = "20240102_101010.000+0200_in_0502222222.ogg"
+        runBlocking { dao.upsert(RecordingEntry(found, localUri = local(found), localSizeBytes = 500L, lastModified = old, origin = RecordingOrigin.FOUND)) }
+        prefs.setRetentionLocalDays(7)
+
+        sweep()
+
+        assertFalse(deleted(found))
+    }
+
+    @Test
+    fun `a row from before the origin column goes only on the built-in stamp (157)`() {
+        val legacyStamped = "20240103_101010.000+0200_in_0503333333.ogg"
+        val legacyForeignShape = "audio_2024-03-06_14-22-10.ogg"
+        runBlocking {
+            dao.upsert(RecordingEntry(legacyStamped, localUri = local(legacyStamped), localSizeBytes = 500L, lastModified = old, origin = RecordingOrigin.LEGACY))
+            dao.upsert(RecordingEntry(legacyForeignShape, localUri = local(legacyForeignShape), localSizeBytes = 500L, lastModified = old, origin = RecordingOrigin.LEGACY))
+        }
+        prefs.setFileNameTemplate("audio_{day-}_{time-}")
+        prefs.setRetentionLocalDays(7)
+
+        sweep()
+
+        assertTrue(deleted(legacyStamped))
+        assertFalse(deleted(legacyForeignShape))
     }
 }

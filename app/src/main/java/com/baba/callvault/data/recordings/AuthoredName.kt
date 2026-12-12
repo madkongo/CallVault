@@ -14,8 +14,9 @@ import com.baba.callvault.utils.RecordingFileNameFormatter
 import com.baba.callvault.utils.RecordingFileNameFormatter.FileNamePlaceholder
 
 /**
- * Whether a file name is one CallVault wrote: the proof of authorship the retention sweep needs before it deletes a
- * file the catalog does not know (review C10).
+ * Whether a file name is one CallVault writes. A NAME IS NOT PROOF OF AUTHORSHIP for deletion (BabApps #157): retention
+ * deletes only what the catalogue's origin proves ([RetentionPolicy.isOursToSweep]); this grammar serves the copy-to-Drive
+ * ownership class ([com.baba.callvault.system.storage.FileOwnership]) and the legacy-row fallback ([isBuiltInName]).
  *
  * Kept apart from [RecordingsRepository.parseName], which is lenient on purpose: the list should show a date for
  * any name it can, and since 2.5.2 that includes any day+time stamp found anywhere ("audio_2024-03-05_14-22-10").
@@ -60,6 +61,15 @@ internal object AuthoredName {
         if (VOIP.matches(base)) return true
         if (BUILT_IN_DATE_PRESETS.any { it.matches(base) }) return true
         return compile(activeTemplate).matches(base)
+    }
+
+    /**
+     * True when [displayName] matches a grammar that carries CallVault's own `{date}` stamp (built-in presets, app calls, recovered
+     * notes), ignoring the template active now. The only name test retention accepts, and only for rows of unproven origin (#157).
+     */
+    fun isBuiltInName(displayName: String): Boolean {
+        val base = displayName.substringBeforeLast('.').replace(NUMBERED, "").removeSuffix(REPAIRED).replace(NUMBERED, "")
+        return RECOVERED.matches(base) || VOIP.matches(base) || BUILT_IN_DATE_PRESETS.any { it.matches(base) }
     }
 
     /** The separators [RecordingFileNameFormatter.dropEmptyTags] drops together with an empty tag. */

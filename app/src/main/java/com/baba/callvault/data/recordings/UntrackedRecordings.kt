@@ -41,6 +41,8 @@ object UntrackedRecordings {
         val drive: List<RecordingItem>,
         /** False when the folders could not be read, so the lists are not the whole truth. */
         val complete: Boolean = true,
+        /** Files in the folders with no catalogue row (the device folder's, then Drive's), left alone because nothing proves CallVault wrote them (BabApps #157). */
+        val leftAlone: List<RecordingItem> = emptyList(),
     ) {
         val total: Int get() = device.size + drive.size
     }
@@ -59,17 +61,13 @@ object UntrackedRecordings {
             val knownDevice = catalogued.mapNotNull { row -> row.displayName.takeIf { row.localUri != null } }.toSet()
             val knownDrive = catalogued.mapNotNull { row -> row.displayName.takeIf { row.driveUri != null } }.toSet()
 
-            val template = prefs.getFileNameTemplate()
-            val deviceOrNull = untrackedIn(context, prefs.getRecordingFolderUri(), knownDevice, template)
-            val driveOrNull = untrackedIn(context, prefs.getDriveFolderUri(), knownDrive, template)
+            val deviceOrNull = untrackedIn(context, prefs.getRecordingFolderUri(), knownDevice)
+            val driveOrNull = untrackedIn(context, prefs.getDriveFolderUri(), knownDrive)
             val complete = deviceOrNull != null && driveOrNull != null
-            val device = deviceOrNull.orEmpty()
-            val drive = driveOrNull.orEmpty()
-            if (device.isNotEmpty() || drive.isNotEmpty()) {
-                AppLogger.i(TAG, "Untracked: ${device.size} on the device, ${drive.size} on Drive")
-            }
+            val device = deviceOrNull?.deletable.orEmpty()
+            val drive = driveOrNull?.deletable.orEmpty()
             if (!complete) AppLogger.w(TAG, "A storage folder could not be listed; the untracked count is partial")
-            Found(device = device, drive = drive, complete = complete)
+            Found(device = device, drive = drive, complete = complete, leftAlone = deviceOrNull?.leftAlone.orEmpty() + driveOrNull?.leftAlone.orEmpty())
         }.getOrElse {
             AppLogger.w(TAG, "Could not enumerate untracked recordings: ${it.message}")
             Found(emptyList(), emptyList(), complete = false)
@@ -77,28 +75,24 @@ object UntrackedRecordings {
     }
 
     /**
-     * The untracked files of one folder — and ONLY those whose name CallVault itself would have written.
-     *
-     * A storage folder can be any folder the user picked, up to and including one they keep other audio
-     * in. Deleting a stranger's file because it is old would be a far worse bug than the one this fixes,
-     * so the filename template is the gate: [RecordingItem.startedAtMillis] is parsed out of the
-     * timestamp CallVault puts in every name, and anything that does not carry one, or whose name as a whole
-     * is not a CallVault grammar ([AuthoredName]), is left alone. Catalogued recordings are exempt from this check — those we already know are ours.
-     *
-     * A file the user imported passes that test — we wrote its name — and [RetentionPolicy.isEligible]
-     * turns it down for the other reason: it is the user's own audio, not a call, and no retention period
-     * they set for their calls was ever an instruction to destroy it.
+     * What one folder holds that the catalog has no entry for: [Split.deletable] is always empty (see [splitByProof]) and
+     * [Split.leftAlone] is what was seen. Null when the folder could not be listed.
      */
-    private fun untrackedIn(
-        context: Context, folder: android.net.Uri?, known: Set<String>, template: String,
-    ): List<RecordingItem>? {
-        if (folder == null) return emptyList()
+    private fun untrackedIn(context: Context, folder: android.net.Uri?, known: Set<String>): Split? {
+        if (folder == null) return Split(emptyList(), emptyList())
         val listed = RecordingsRepository.enumerateFolderOrNull(context, folder) ?: return null
+        return splitByProof(listed, known)
+    }
+
+    /** The untracked files of a listing: what may be deleted, and how many were left alone. */
+    internal data class Split(val deletable: List<RecordingItem>, val leftAlone: List<RecordingItem>)
+
+    /**
+     * A file with no catalogue row has no origin, so nothing proves CallVault wrote it (BabApps #157): none is deletable, whatever its
+     * name or template. They are counted and logged; a pull-to-refresh catalogues them (as found, still kept).
+     */
+    internal fun splitByProof(listed: List<RecordingItem>, known: Set<String>): Split {
         val untracked = listed.filter { it.displayName !in known }
-        val eligible = untracked.filter { RetentionPolicy.isEligible(it.displayName, it.startedAtMillis, template) }
-        val notOurs = untracked.size - eligible.size
-        // Names only as a count: a stranger's file names are none of the log's business either.
-        if (notOurs > 0) AppLogger.i(TAG, "Left $notOurs untracked file(s) alone: not a name CallVault writes")
-        return eligible
+        return Split(emptyList(), untracked)
     }
 }

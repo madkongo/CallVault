@@ -90,9 +90,17 @@ object UnstarRisk {
         val isOff: Boolean get() = localDays <= 0 && driveDays <= 0 && capBytes <= 0L
     }
 
-    /** Whether the sweep could ever delete [displayName] automatically (not an import, and a name CallVault wrote). */
-    fun isSweepable(displayName: String, rules: Rules): Boolean =
-        RetentionPolicy.agesOut(displayName) && RetentionPolicy.isOursToSweep(displayName, rules.template, rules.mergedNames)
+    /**
+     * Whether the sweep could ever delete [displayName] automatically (not an import, and proven CallVault's, BabApps #157). With the
+     * catalogue the sweep's own row test decides, so the verdict matches what the sweep does; a name with no row is never swept. When the
+     * catalogue could not be read the name test answers: it over-asks, the safe direction.
+     */
+    fun isSweepable(displayName: String, rules: Rules, catalogue: List<RecordingEntry>? = null): Boolean {
+        if (!RetentionPolicy.agesOut(displayName)) return false
+        if (catalogue == null) return RetentionPolicy.isOursToSweep(displayName, rules.template, rules.mergedNames)
+        val row = catalogue.firstOrNull { it.displayName == displayName } ?: return false
+        return RetentionPolicy.isOursToSweep(row, rules.template, rules.mergedNames)
+    }
 
     /**
      * @param startedAtMillis the call start parsed from the name, or null.
@@ -106,7 +114,7 @@ object UnstarRisk {
         displayName: String, startedAtMillis: Long?, rowDates: List<Long>, catalogue: List<RecordingEntry>?,
         starred: Set<String>, rules: Rules, sweepAt: Long, now: Long,
     ): Verdict {
-        if (rules.isOff || !isSweepable(displayName, rules)) return Verdict.SAFE
+        if (rules.isOff || !isSweepable(displayName, rules, catalogue)) return Verdict.SAFE
         val judgeAt = sweepAt + LOOKAHEAD_MS
         val date = (listOfNotNull(startedAtMillis) + rowDates).filter { it > 0L }.minOrNull()
         val deviceDays = rules.localDays.coerceAtLeast(0)
