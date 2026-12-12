@@ -142,7 +142,7 @@ class MicYieldTest {
     @Test
     fun `our start is found by our record's session id, not by the shell uid`() {
         val otherShellRecorder = "08-31 20:13:49:900 rec start riid:1 uid:2000 session:777 src:MIC not silenced pack:com.android.shell"
-        // A different shell recorder (JemRec, a second host) started: not ours, so there is no ordering to our record.
+        // A different shell recorder (another app, or a second host) started: not ours, so there is no ordering to our record.
         val s = MicYield.callAppState(dump(whatsAppStart, otherShellRecorder, whatsAppSilenced), uid = 10394, ourSession = ourSession)
         assertEquals(false, MicYield.isPositiveEvidence(s))
     }

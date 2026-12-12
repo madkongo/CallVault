@@ -20,7 +20,6 @@
    What never does, by being left out: files/adbkey (the ADB private key must never leave this phone; a new phone pairs again),
    recordings.db (its rows point at THIS phone's SAF URIs and grants), shared_prefs (pairing, transport and watchdog state).
    The Android 11 and older rules (backup_rules.xml) stay all-excluded: that mechanism would send the data to the cloud too.
-   Pattern after JemRec's rules (Apache-2.0).
 -->
 <data-extraction-rules>
     <cloud-backup>
