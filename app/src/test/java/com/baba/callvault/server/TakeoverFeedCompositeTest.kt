@@ -78,15 +78,17 @@ class TakeoverFeedCompositeTest {
     private class Run(val feed: TakeoverFeed, val out: Out, val composite: CallComposite, val host: Host)
 
     /** A K1 composite (far = SINK from the first frame) run through the real feed to the end of the scripted record. */
-    private fun k1(chunks: Int, sinkTag: (chunk: Int) -> Short = { 7 }, uids: (chunk: Int) -> List<Int>? = { listOf(1000) }): Run {
+    private fun k1(chunks: Int, sinkTag: (chunk: Int) -> Short = { 7 }, uids: (chunk: Int) -> List<Int>? = { listOf(1000) }, stallAtChunk: Pair<Int, Long>? = null): Run {
         val clock = AtomicLong(1_000)
         val host = Host()
         val composite = CallComposite(rate, 0, { clock.get() }, host, initialFar = FarSrc.SINK)
         assertEquals(SwitchCode.OK, composite.openCandidate(carrier, 1))
         assertEquals(SwitchCode.OK, composite.select(FarSrc.SINK, 1))
         val holder = CompositeHolder()
-        val feed = TakeoverFeed(TakeoverTrace(), onEnded = {}, boottimeNanos = { clock.get() * 1_000_000L }, holder = holder)
+        val feed = TakeoverFeed(TakeoverTrace(), onEnded = {}, boottimeNanos = { clock.get() * 1_000_000L }, holder = holder, nanoClock = { clock.get() * 1_000_000L })
         val record = ScriptedRecord(clock, chunks) { chunk, startMs ->
+            // The record's read took [stallAtChunk].second ms longer than the audio it returned: the ring overran while the reader was away.
+            if (stallAtChunk != null && chunk == stallAtChunk.first) clock.addAndGet(stallAtChunk.second)
             // The sink reader's part: the two 20 ms slots of this chunk, then a player read that BEGINS at the chunk's end.
             for (k in 0 until 2) composite.pushSink(startMs + k * 20, ShortArray(slotFrames) { sinkTag(chunk) })
             composite.onPlayerPoll(startMs + 40, uids(chunk))
@@ -151,5 +153,15 @@ class TakeoverFeedCompositeTest {
         assertTrue(gapAt > 0)
         assertEquals(320L, (parts[gapAt] as DrivenPart.Gap).frames)
         assertTrue("PCM on both sides of it", parts.take(gapAt).any { it is DrivenPart.Pcm } && parts.drop(gapAt + 1).any { it is DrivenPart.Pcm })
+    }
+
+    @Test(timeout = 60_000)
+    fun `an overrun gap hands the output the composite has ready at that moment to the stream, not to the floor (BabApps 569 round 2)`() {
+        val chunks = 60
+        val run = k1(chunks, stallAtChunk = 30 to 3_000L)
+
+        val gaps = run.out.events().filterIsInstance<TakeoverCtl.Event.Gap>().filter { it.kind == TakeoverCtl.GapKind.OVERRUN }
+        assertTrue("an overrun Gap event reaches the stream: ${run.out.events()}", gaps.isNotEmpty())
+        assertEquals("every frame the record gave still leaves the feed: near ${run.out.near().size}", chunks * rate * 40 / 1000, run.out.near().size)
     }
 }

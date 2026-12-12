@@ -205,7 +205,7 @@ internal class TakeoverFeed(
                     if (lost > 0L) {
                         trace.note(TakeoverTrace.Event.LOST, TakeoverCtl.GapKind.OVERRUN, lost * 1000L / rate)
                         // A composite's output runs behind capture time, so a loss goes INTO its timeline (where it happened), not onto the output's current frame.
-                        if (driver != null) driver.gap(lost) else events.add(TakeoverCtl.Event.Gap(framesQueued, lost, TakeoverCtl.GapKind.OVERRUN))
+                        if (driver != null) emit(driver.gap(lost)) else events.add(TakeoverCtl.Event.Gap(framesQueued, lost, TakeoverCtl.GapKind.OVERRUN))
                     }
                     if (driver != null) {
                         if (chunksRead++ % STAMP_EVERY_CHUNKS == 0L) driver.refreshClock(runCatching { record.timestamp() }.getOrNull()?.let { it.nanoTime to it.framePosition })
