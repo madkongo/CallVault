@@ -38,19 +38,25 @@ internal object VoipOwnersReader {
     }
 
     /**
-     * @param owners null = no answer (the dump failed or timed out, or the binder threw).
+     * @param owners null = no answer (the dump failed, timed out or returned nothing, or the binder threw).
+     * @param excluded owners the recorder left out of a live answer (platform or host uids, non-call sources); null for a dump answer.
      * @param binderThrew the dump's binder call threw (the host is dying): no dump ran.
      * @param rememberUnread this binder cannot answer the live read; judges on it should pass `skipLive = true` from now on.
      */
-    class Result(val owners: VoipNormalModePolicy.Owners?, val source: Source, val binderThrew: Boolean, val rememberUnread: Boolean)
+    class Result(val owners: VoipNormalModePolicy.Owners?, val source: Source, val binderThrew: Boolean, val rememberUnread: Boolean, val excluded: Int? = null)
 
-    fun read(service: IRecorderService, skipLive: Boolean, rememberedWhy: VoipLiveOwners.Why = VoipLiveOwners.Why.UNKNOWN_ANSWER): Result {
+    fun read(
+        service: IRecorderService,
+        skipLive: Boolean,
+        rememberedWhy: VoipLiveOwners.Why = VoipLiveOwners.Why.UNKNOWN_ANSWER,
+        trace: (SafeLine) -> Unit = {},
+    ): Result {
         var why = rememberedWhy
         var remember = false
         if (!skipLive) {
-            when (val r = BoundedCall.run(BoundedName.JUDGE_LIVE_READ, LIVE_CAP_MS) { service.voipCallCandidates(IntArray(0), false) }) {
+            when (val r = BoundedCall.run(BoundedName.JUDGE_LIVE_READ, LIVE_CAP_MS, log = trace) { service.voipCallCandidates(IntArray(0), false) }) {
                 is BoundedResult.Done -> when (val read = VoipLiveOwners.read(CallCandidatesAnswer.parse(r.value))) {
-                    is VoipLiveOwners.Read.Answered -> return Result(read.owners, Source.Live, binderThrew = false, rememberUnread = false)
+                    is VoipLiveOwners.Read.Answered -> return Result(read.owners, Source.Live, binderThrew = false, rememberUnread = false, excluded = read.excluded)
                     is VoipLiveOwners.Read.Unread -> { why = read.why; remember = read.remember }
                 }
                 // Busy, timed out, threw, null: unknown. The dump answers this judge; the next one asks the live lists again.

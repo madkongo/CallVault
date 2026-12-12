@@ -206,11 +206,11 @@ object VoipNormalModePolicy {
         /** The recorder's live lists answered: no dump ran. */
         LIVE,
 
-        /** `dumpsys audio` ran (an answer, or none because it failed or timed out). */
+        /** `dumpsys audio` ran and answered. */
         DUMP,
 
-        /** The binder call threw: the host is dying, no dump ran. */
-        BINDER_THREW,
+        /** No answer: the binder threw (the host is dying), or the dump failed, timed out or came back empty. Flat wait, nothing learned. */
+        NO_ANSWER,
     }
 
     /**
@@ -229,6 +229,10 @@ object VoipNormalModePolicy {
         /** A pull that arrived while a lookup was running: the judge after it runs early, once. */
         val pendingPull: PullReason? = null,
         val pullCounts: Map<PullReason, Int> = emptyMap(),
+        /** The answer key of the last live or dump judge, null = none yet. A lookup that gave no answer leaves it alone. */
+        val lastAnswer: String? = null,
+        /** The last judge's answer equalled the one before it: a callback is no news until the answer changes (BabApps #579 round 2). */
+        val settled: Boolean = false,
     )
 
     /**
@@ -245,6 +249,10 @@ object VoipNormalModePolicy {
         val waited = nowMs - (pacer.lastJudgeAtMs ?: nowMs)
         var next = pacer.copy(lastJudgeAtMs = nowMs)
         var delay = JUDGE_SLOW_RETRY_MS
+        if (kind == LookupKind.LIVE || kind == LookupKind.DUMP) {
+            val key = answerKey.orEmpty()
+            next = next.copy(settled = pacer.lastAnswer == key, lastAnswer = key)
+        }
         if (kind == LookupKind.DUMP) {
             val key = answerKey.orEmpty()
             val grown = minOf(pacer.gapMs * 2, JUDGE_SLOW_MAX_MS)
@@ -264,14 +272,16 @@ object VoipNormalModePolicy {
 
     /**
      * How long a pull of a waiting judge waits from [nowMs]. A host that is back is judged at once. New audio waits for the floors that
-     * keep a callback storm from costing more than the flat rate did: 10 s after the last dump, and the fast retry after any judge.
+     * keep a callback storm cheap: 10 s after the last dump, and after any judge the fast retry while its answer is still moving, but
+     * the flat [JUDGE_SLOW_RETRY_MS] once two judges in a row gave the same answer ([SlowPacer.settled]), until the answer changes. So a
+     * storm of callbacks costs at most one judge per 10 s plus the one or two that saw the answer change, the rate of the flat wait.
      */
     fun pullDelayMs(pacer: SlowPacer, reason: PullReason, nowMs: Long): Long = when (reason) {
         PullReason.HOST_BACK -> 0L
         PullReason.NEW_AUDIO -> maxOf(
             0L,
             pacer.lastDumpAtMs?.let { it + JUDGE_SLOW_RETRY_MS - nowMs } ?: 0L,
-            pacer.lastJudgeAtMs?.let { it + JUDGE_RETRY_MS - nowMs } ?: 0L,
+            pacer.lastJudgeAtMs?.let { it + (if (pacer.settled) JUDGE_SLOW_RETRY_MS else JUDGE_RETRY_MS) - nowMs } ?: 0L,
         )
     }
 

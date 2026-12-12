@@ -11,9 +11,11 @@ package com.baba.callvault.services.recording
 import android.content.Context
 import android.os.IBinder
 import com.baba.callvault.server.IRecorderService
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.VoipLines
 import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * What the normal-mode judge's owners lookup does off the main thread (BabApps #579), kept out of [VoipCallDetector]: read who owns the
@@ -44,7 +46,7 @@ internal object VoipJudgeLookup {
         val note: LookupNote
             get() = LookupNote(
                 when {
-                    owners == null -> if (read.binderThrew) VoipNormalModePolicy.LookupKind.BINDER_THREW else VoipNormalModePolicy.LookupKind.DUMP
+                    owners == null -> VoipNormalModePolicy.LookupKind.NO_ANSWER   // threw, timed out or came back empty: nothing was learned
                     read.source == VoipOwnersReader.Source.Live -> VoipNormalModePolicy.LookupKind.LIVE
                     else -> VoipNormalModePolicy.LookupKind.DUMP
                 },
@@ -52,17 +54,32 @@ internal object VoipJudgeLookup {
             )
 
         /** The owners line for the always-on log; "owners unknown" when nothing answered. */
-        fun line(): SafeLine = owners?.let {
-            VoipNormalModePolicy.ownersLine(it, players, recorders, evidence?.standing ?: VoipNormalModeEvidence.NO_STANDING)
-        } ?: SafeLine.of(VoipLines.DET_OWNERS_UNKNOWN)
+        fun line(): SafeLine {
+            val base = owners?.let {
+                VoipNormalModePolicy.ownersLine(it, players, recorders, evidence?.standing ?: VoipNormalModeEvidence.NO_STANDING)
+            } ?: return SafeLine.of(VoipLines.DET_OWNERS_UNKNOWN)
+            // A live answer with no voice player or no voice recording that left owners out says how many: the one place a platform-uid owner shows.
+            val excluded = read.excluded ?: 0
+            return if (excluded > 0 && (players.isEmpty() || recorders.isEmpty())) {
+                SafeLine.of(VoipLines.DET_OWNERS_LIVE_EXCLUDED, Arg.line(base), Arg.count(excluded))
+            } else base
+        }
     }
 
     /**
      * Runs on the judge's own thread, never the main thread. The live lists first, the dump when they are unread or the binder is already
      * known to be ([rememberedWhy]). A dump's own papering of a missing recording line (a ROM that words it differently) is for the dump only.
      */
-    fun lookup(context: Context, service: IRecorderService, rememberedWhy: VoipLiveOwners.Why?, appSeesVoiceRecording: Boolean, callWasActive: Boolean): Answer {
-        val read = VoipOwnersReader.read(service, skipLive = rememberedWhy != null, rememberedWhy = rememberedWhy ?: VoipLiveOwners.Why.UNKNOWN_ANSWER)
+    fun lookup(
+        context: Context,
+        service: IRecorderService,
+        rememberedWhy: VoipLiveOwners.Why?,
+        appSeesVoiceRecording: Boolean,
+        callWasActive: Boolean,
+        noteUnproven: Boolean = true,
+        trace: (SafeLine) -> Unit = {},
+    ): Answer {
+        val read = VoipOwnersReader.read(service, skipLive = rememberedWhy != null, rememberedWhy = rememberedWhy ?: VoipLiveOwners.Why.UNKNOWN_ANSWER, trace = trace)
         val pm = context.packageManager
         val packagesFor = { uid: Int -> runCatching { pm.getPackagesForUid(uid) }.getOrNull().orEmpty().toList() }
         val owners = read.owners
@@ -72,9 +89,54 @@ internal object VoipJudgeLookup {
             else VoipNormalModePolicy.recorderPackagesOrPlayers(it, packagesFor, appSeesVoiceRecording, players)
         }.orEmpty()
         // G03-C: who may start, and (only when needed) Telecom's word, both read here, never on the main thread.
-        val evidence = if (owners == null) null else VoipNormalModeEvidence.read(context, pm, players, recorders, true, service, callWasActive)
+        val evidence = if (owners == null) null else VoipNormalModeEvidence.read(context, pm, players, recorders, true, service, callWasActive, noteUnproven)
         return Answer(read, players, recorders, evidence)
     }
+
+    /** Admits the 1st, 2nd, 4th, 8th ... event, so a line that can repeat all night costs a handful of lines. Safe from any thread. */
+    class TraceGate {
+        private val seen = AtomicInteger(0)
+
+        fun admit(): Boolean {
+            val n = seen.incrementAndGet()
+            return n and (n - 1) == 0
+        }
+    }
+
+    /**
+     * What one candidate remembers across its judges (main thread): whether its unproven pair was already counted in the quiet surface
+     * (once per candidate, not once per judge), and which source changes and live-read faults were already written to the log.
+     */
+    class CandidateMemo {
+        var pairNoted = false
+            private set
+        private var lastSource: VoipOwnersReader.Source? = null
+        private var sourceGate = TraceGate()
+
+        /** The live-read faults of this candidate (hung, busy, threw): the 1st, 2nd, 4th ... are written. */
+        var liveFaultGate = TraceGate()
+            private set
+
+        /** Whether the next judge may count its unproven pair. */
+        fun mayNotePair(): Boolean = !pairNoted
+
+        fun pairWasNoted(evidence: VoipNormalModeEvidence?) { if (evidence?.notedPair == true) pairNoted = true }
+
+        /** True when [source] differs from the last judge's and this is the 1st, 2nd, 4th, 8th ... change: only those are written. */
+        fun admitSource(source: VoipOwnersReader.Source): Boolean {
+            if (source == lastSource) return false
+            lastSource = source
+            return sourceGate.admit()
+        }
+
+        fun reset() {
+            pairNoted = false
+            lastSource = null
+            sourceGate = TraceGate()
+            liveFaultGate = TraceGate()
+        }
+    }
+
 
     /** The recorder binders whose live lists could not be read, and why. Main thread only. Weak, so a dead binder is not kept. */
     class LiveUnreadMemory {

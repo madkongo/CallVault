@@ -121,6 +121,7 @@ enum class VoipLines(override val text: String) : LogTemplate {
     DET_PULL_HOST_BACK("host_back"),
     DET_JUDGE_SOURCE("normal-mode app call check {}: owners read from {}"),
     DET_SRC_LIVE("live"),
+    DET_OWNERS_LIVE_EXCLUDED("{} (live read left out {} platform or host owners)"),
     DET_SRC_DUMP("dump ({})"),
     DET_SRC_WHY_UNKNOWN_ANSWER("unknown_answer"),
     DET_SRC_WHY_PLAYERS_UNREAD("players_unread"),

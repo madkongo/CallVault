@@ -25,7 +25,12 @@ import com.baba.callvault.utils.safelog.templates.VoipLines
  * What the normal-mode judge needs beyond who owns the voice pair (G03-C, design W2-G03 §4.1): each owner's [standing] and, only when
  * a rule-1 app is the only candidate, Telecom's word ([telecom]). Read on the owners lookup thread, never on the main thread.
  */
-class VoipNormalModeEvidence(val standing: (String) -> Standing, val telecom: VoipNormalModePolicy.TelecomReading) {
+class VoipNormalModeEvidence(
+    val standing: (String) -> Standing,
+    val telecom: VoipNormalModePolicy.TelecomReading,
+    /** This read counted an unproven pair in the quiet surface (BabApps #579: once per candidate). */
+    val notedPair: Boolean = false,
+) {
 
     companion object {
         /** No owner is a proven calling app: what a judge uses when nothing could be read. */
@@ -45,6 +50,7 @@ class VoipNormalModeEvidence(val standing: (String) -> Standing, val telecom: Vo
             judge: Boolean,
             service: IRecorderService,
             callWasActive: Boolean,
+            noteUnproven: Boolean = true,
         ): VoipNormalModeEvidence {
             val pair = VoipNormalModePolicy.pairOwners(players, recorders)
             // A package that is gone starts unseen and unproven if it comes back (M11.6); once per judge, on this thread.
@@ -52,7 +58,8 @@ class VoipNormalModeEvidence(val standing: (String) -> Standing, val telecom: Vo
             val marked = runCatching { AppPreferences(context).getVoipUserCallApps() }.getOrDefault(emptySet())
             val standings = pair.associateWith { VoipCallApps.standing(it, VoipTelecomDeclared.declares(pm, it), marked) }
             val standing = { pkg: String -> standings[pkg] ?: Standing.NONE }
-            if (judge && pair.isNotEmpty() && VoipNormalModePolicy.provenOwners(pair, standing).isEmpty() && !callWasActive) {
+            val unproven = judge && pair.isNotEmpty() && VoipNormalModePolicy.provenOwners(pair, standing).isEmpty() && !callWasActive
+            if (unproven && noteUnproven) {
                 val now = System.currentTimeMillis()
                 for (pkg in pair.sorted()) {
                     if (VoipCallApps.notePairNotCalling(context, pkg, now)) {
@@ -60,7 +67,7 @@ class VoipNormalModeEvidence(val standing: (String) -> Standing, val telecom: Vo
                     }
                 }
             }
-            return assemble(pair, standing, judge) { VoipIdentityReader.readTelecom(context, service) }
+            return assemble(pair, standing, judge, notedPair = unproven && noteUnproven) { VoipIdentityReader.readTelecom(context, service) }
         }
 
         /** Telecom is asked ([readTelecom]) only by a judge, and only when a proven owner needs it; otherwise it is NotNeeded. */
@@ -68,11 +75,12 @@ class VoipNormalModeEvidence(val standing: (String) -> Standing, val telecom: Vo
             pair: Set<String>,
             standing: (String) -> Standing,
             judge: Boolean,
+            notedPair: Boolean = false,
             readTelecom: () -> VoipNormalModePolicy.TelecomReading,
         ): VoipNormalModeEvidence {
             val telecom = if (judge && VoipNormalModePolicy.needsTelecomRead(pair, standing)) readTelecom()
             else VoipNormalModePolicy.TelecomReading.NotNeeded
-            return VoipNormalModeEvidence(standing, telecom)
+            return VoipNormalModeEvidence(standing, telecom, notedPair)
         }
     }
 }

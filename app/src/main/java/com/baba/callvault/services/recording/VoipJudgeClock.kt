@@ -22,6 +22,16 @@ import com.baba.callvault.services.recording.VoipNormalModePolicy.SlowPacer
  */
 internal class VoipJudgeClock(private val handler: Handler, private val confirm: Runnable) {
 
+    /** Which candidate the clock is for: a lookup that started under an older one is dropped when it ends. */
+    var generation = 0
+        private set
+
+    /** The posted confirm: it is no longer waiting once it runs, so a later pull must post the next one. */
+    private val fire = Runnable {
+        dueAt = Long.MAX_VALUE
+        confirm.run()
+    }
+
     var pacer = SlowPacer()
         private set
 
@@ -29,16 +39,17 @@ internal class VoipJudgeClock(private val handler: Handler, private val confirm:
     private var dueAt = Long.MAX_VALUE
 
     fun schedule(delayMs: Long) {
-        handler.removeCallbacks(confirm)
+        handler.removeCallbacks(fire)
         dueAt = SystemClock.elapsedRealtime() + delayMs
-        handler.postDelayed(confirm, delayMs)
+        handler.postDelayed(fire, delayMs)
     }
 
     /** The candidate formed or ended: no confirm is posted and the pacing starts over. */
     fun reset() {
-        handler.removeCallbacks(confirm)
+        handler.removeCallbacks(fire)
         dueAt = Long.MAX_VALUE
         pacer = SlowPacer()
+        generation++
     }
 
     /** A slow judge finished: posts the next one after the pacer's wait and returns the pacer's decision (for the pull line). */

@@ -21,7 +21,8 @@ internal object VoipLiveOwners {
     enum class Why { UNKNOWN_ANSWER, PLAYERS_UNREAD, RECORDING_UNREAD, BOTH_UNREAD, NOT_ANSWERED }
 
     sealed interface Read {
-        data class Answered(val owners: VoipNormalModePolicy.Owners) : Read
+        /** [excluded]: how many owners the recorder left out as platform or host uids or non-call sources (`filtered=` of the answer). */
+        data class Answered(val owners: VoipNormalModePolicy.Owners, val excluded: Int = 0) : Read
 
         /** [remember]: the binder cannot answer (a platform fact), so later judges on it go straight to the dump. A reflection timeout is not remembered. */
         data class Unread(val why: Why, val remember: Boolean) : Read
@@ -36,7 +37,7 @@ internal object VoipLiveOwners {
         if (parsed.unknown) return Read.Unread(Why.UNKNOWN_ANSWER, remember = true)
         val playersRead = parsed.playState == State.READ || parsed.playState == State.EMPTY
         val capturesRead = parsed.capState == State.READ || parsed.capState == State.EMPTY
-        if (playersRead && capturesRead) return Read.Answered(ownersOf(parsed))
+        if (playersRead && capturesRead) return Read.Answered(ownersOf(parsed), parsed.filtered)
         val why = when {
             !playersRead && !capturesRead -> Why.BOTH_UNREAD
             !playersRead -> Why.PLAYERS_UNREAD

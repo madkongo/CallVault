@@ -18,6 +18,11 @@ package com.baba.callvault.services.recording
 object VoipJudgePull {
     @Volatile var onHostConnected: (() -> Unit)? = null
 
+    /** A detector that stops clears the hook only when it is still its own: one that started after it keeps its hook. */
+    fun clearIfMine(mine: () -> Unit) {
+        if (onHostConnected === mine) onHostConnected = null
+    }
+
     /** Non-blocking: the detector's hook only posts to its own looper. */
     fun hostConnected() {
         onHostConnected?.invoke()

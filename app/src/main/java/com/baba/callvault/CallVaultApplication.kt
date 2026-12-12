@@ -583,8 +583,9 @@ internal fun onDaemonReady(applicationContext: android.content.Context, rec: Rec
     step(ReadySteps.Step.RING_LISTENER) { com.baba.callvault.services.recording.VoipRingListenerAccess.onHostConnected() }
     // An app call whose start found no recorder is started now, once, if it is still up (G03-A §2.5). Non-blocking: it posts.
     step(ReadySteps.Step.START_RECOVERY) { com.baba.callvault.services.recording.VoipStartRecovery.recorderConnected() }
-    // BabApps #579: a normal-mode candidate waiting for its host is judged now, not at the end of its wait. Ordering: START_RECOVERY above posts
-    // to the detector's looper first, this posts after it (same looper, FIFO), so a late start is handed over before the judge runs. It only posts.
+    // BabApps #579: a normal-mode candidate waiting for its host is judged now, not at the end of its wait. It only asks the judge to look again:
+    // the judge reads RecorderConnection.service itself when it runs, so a replayed ready step costs at most one early judge. START_RECOVERY above
+    // posts to the detector's looper first, this posts after it (same looper, FIFO), so a late start is handed over before the judge runs.
     step(ReadySteps.Step.JUDGE_PULL) { com.baba.callvault.services.recording.VoipJudgePull.hostConnected() }
     // The recorder may put CallVault on the battery allow-list when the user did not turn it off (BabApps #421). Queued: this may run on a binder thread.
     step(ReadySteps.Step.BATTERY_LIST) { com.baba.callvault.system.battery.BatteryAllowList.requestPass(applicationContext, throttled = false) }
