@@ -51,4 +51,14 @@ class FarAudibilityLineTest {
         assertEquals(FarAudibilityLine.NOTHING_RECORDED, line.text)
         assertFalse(line.text, line.text.contains("paus"))
     }
+
+    @Test
+    fun `a silent far party is not stated as the app blocking capture`() {
+        // BabApps #526: a silent far side has several causes this line cannot tell apart, so none is stated as fact.
+        val text = FarAudibilityLine.NEVER_AUDIBLE
+        assertTrue(text, text.contains("may block capture"))
+        assertTrue(text, text.contains("may not have attached"))
+        assertTrue(text, text.contains("far party was silent"))
+        assertFalse(text, text.contains("this app blocks capture"))
+    }
 }

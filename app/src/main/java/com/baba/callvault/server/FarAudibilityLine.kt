@@ -14,7 +14,7 @@ internal object FarAudibilityLine {
     data class Line(val warn: Boolean, val text: String)
 
     const val NEVER_AUDIBLE =
-        "Far party was never audible — this app blocks capture, or the OEM did not attach the call to our mix"
+        "Far party was never audible: the app may block capture, the OEM may not have attached the call to our mix, or the far party was silent (this line cannot tell which)"
 
     /**
      * Review N20: a call held until answered and never answered says nothing about the mix. A slice from before the

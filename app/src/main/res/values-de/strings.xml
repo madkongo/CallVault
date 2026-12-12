@@ -863,7 +863,7 @@
     <string name="voip_missed_no_folder">Ein App-Anruf wurde nicht aufgezeichnet — der Aufnahmeordner fehlt oder ist nicht beschreibbar. Wähle ihn in den Einstellungen erneut aus.</string>
     <string name="voip_missed_not_ready">Ein App-Anruf wurde nicht aufgezeichnet — CallVault war nicht rechtzeitig bereit. Das kann kurz nach dem Ende eines Telefonats passieren. Der nächste Anruf sollte normal aufgezeichnet werden.</string>
     <string name="voip_missed_capture_failed">Ein App-Anruf wurde nicht aufgezeichnet — der Rekorder konnte den Anruf-Ton auf diesem Telefon nicht öffnen. Wenn das wieder passiert, teile bitte einen Debug-Bericht aus den Einstellungen.</string>
-    <string name="voip_one_sided_warning">Von diesem App-Anruf wurde nur deine Seite aufgenommen — die andere App erlaubt es nicht, ihr Gesprächsaudio aufzuzeichnen.</string>
+    <string name="voip_one_sided_warning">Von diesem App-Anruf wurde nur deine Seite aufgenommen — die andere App erlaubt es möglicherweise nicht, ihr Gesprächsaudio aufzuzeichnen.</string>
     <string name="voip_recorder_died_warning">Der Recorder wurde während dieses App-Anrufs beendet, daher wurde die Aufnahme vorzeitig gestoppt. Der bis dahin aufgenommene Teil bleibt erhalten.</string>
     <string name="voip_mic_yielded_warning">Dieser App-Anruf konnte nicht aufgezeichnet werden, ohne Sie stummzuschalten. Die Aufnahme wurde daher beendet. Das bisher gespeicherte Audio bleibt erhalten.</string>
     <string name="voip_mic_sharing_ignored_warning">Dieses Telefon hat CallVault nicht erlaubt, das Mikrofon mit der Anruf-App zu teilen. Die Aufnahme wurde daher beendet, damit Sie hörbar bleiben. Das bisher gespeicherte Audio bleibt erhalten.</string>

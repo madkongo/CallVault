@@ -861,7 +861,7 @@
     <string name="voip_missed_no_folder">一通应用通话未被录制 — 录音文件夹缺失或无法写入。请在设置中重新选择。</string>
     <string name="voip_missed_not_ready">一通应用通话未被录制 — CallVault 未能及时就绪。这可能出现在通话结束后的短时间内。下一通通话应可正常录制。</string>
     <string name="voip_missed_capture_failed">一通应用通话未被录制 — 录音器无法在此手机上打开通话音频。如果再次发生，请在设置中分享调试报告。</string>
-    <string name="voip_one_sided_warning">那通应用内通话只录到了你这一方——对方应用不允许捕获其通话音频。</string>
+    <string name="voip_one_sided_warning">那通应用内通话只录到了你这一方——对方应用可能不允许捕获其通话音频。</string>
     <string name="voip_recorder_died_warning">那通应用内通话进行中录音程序被关闭，录音因此提前停止。已录下的部分会保留。</string>
     <string name="voip_mic_yielded_warning">无法在不让你静音的情况下录制这通应用通话，因此录音已停止。目前已保存的音频会保留。</string>
     <string name="voip_mic_sharing_ignored_warning">这部手机不允许 CallVault 与通话应用共用麦克风，因此录音已停止，以确保对方能听到你的声音。已保存的音频会保留。</string>

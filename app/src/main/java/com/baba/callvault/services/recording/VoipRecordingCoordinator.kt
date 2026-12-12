@@ -1751,7 +1751,7 @@ object VoipRecordingCoordinator {
             }
         } else if (!farHeard) {
             logOneSidedDiagnostics()
-            AppLogger.w(TAG, "VoIP recording captured only your side — the other app blocks capture")
+            AppLogger.w(TAG, "VoIP recording captured only your side — the far side was never heard (the other app may block capture, or it was silent)")
             // On vivo the far side is silenced by the phone until the user turns on vivo's own "In-app call
             // recording" (Recorder app), so point vivo users to that toggle instead of blaming the app —
             // unless this is overseas firmware, which has no such toggle (see DeviceInfo.vivoInAppRecording).

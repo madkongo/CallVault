@@ -863,7 +863,7 @@
     <string name="voip_missed_no_folder">Egy alkalmazáshívás nem lett rögzítve — a felvételek mappája hiányzik vagy nem írható. Válaszd ki újra a Beállításokban.</string>
     <string name="voip_missed_not_ready">Egy alkalmazáshívás nem lett rögzítve — a CallVault nem állt készen időben. Ez egy telefonhívás vége után egy rövid ideig előfordulhat. A következő hívás már rendben rögzül.</string>
     <string name="voip_missed_capture_failed">Egy alkalmazáshívás nem lett rögzítve — a rögzítő nem tudta megnyitni a hívás hangját ezen a telefonon. Ha újra előfordul, ossz meg egy hibakeresési jelentést a Beállításokból.</string>
-    <string name="voip_one_sided_warning">Abból az alkalmazáshívásból csak a te oldalad rögzült — a másik alkalmazás nem engedi a hívás hangjának rögzítését.</string>
+    <string name="voip_one_sided_warning">Abból az alkalmazáshívásból csak a te oldalad rögzült — lehet, hogy a másik alkalmazás nem engedi a hívás hangjának rögzítését.</string>
     <string name="voip_recorder_died_warning">A felvevő bezárult az alkalmazáshívás közben, ezért a felvétel korán leállt. Az addig rögzített rész megmarad.</string>
     <string name="voip_mic_yielded_warning">Ezt az alkalmazáshívást nem lehetett rögzíteni anélkül, hogy lenémítaná Önt, ezért a felvétel leállt. Az eddig mentett hang megmarad.</string>
     <string name="voip_mic_sharing_ignored_warning">Ez a telefon nem engedte, hogy a CallVault megossza a mikrofont a hívóalkalmazással, ezért a felvétel leállt, hogy Önt továbbra is hallani lehessen. Az addig mentett hang megmarad.</string>

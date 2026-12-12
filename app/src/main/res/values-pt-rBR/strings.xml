@@ -866,7 +866,7 @@
     <string name="voip_missed_no_folder">Uma chamada de aplicativo não foi gravada — a pasta de gravações está ausente ou não pode ser gravada. Escolha-a novamente nas Configurações.</string>
     <string name="voip_missed_not_ready">Uma chamada de aplicativo não foi gravada — o CallVault não estava pronto a tempo. Isso pode acontecer por um breve período após o fim de uma ligação. A próxima deve gravar normalmente.</string>
     <string name="voip_missed_capture_failed">Uma chamada de aplicativo não foi gravada — o gravador não conseguiu abrir o áudio da chamada neste telefone. Se acontecer de novo, compartilhe um relatório de depuração nas Configurações.</string>
-    <string name="voip_one_sided_warning">Só o seu lado dessa chamada de app foi gravado — o outro app não permite que o áudio da chamada dele seja capturado.</string>
+    <string name="voip_one_sided_warning">Só o seu lado dessa chamada de app foi gravado — o outro app pode não permitir que o áudio da chamada dele seja capturado.</string>
     <string name="voip_recorder_died_warning">O gravador foi encerrado durante essa chamada de app, então a gravação parou antes da hora. A parte gravada até então foi mantida.</string>
     <string name="voip_mic_yielded_warning">Não foi possível gravar esta chamada de aplicativo sem silenciar você, então a gravação parou. O áudio salvo até agora foi mantido.</string>
     <string name="voip_mic_sharing_ignored_warning">Este celular não permitiu que o CallVault compartilhasse o microfone com o app da chamada, então a gravação foi interrompida para que você continue sendo ouvido. O áudio salvo até agora foi mantido.</string>
