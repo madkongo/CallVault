@@ -8,11 +8,13 @@
 
 package com.baba.callvault.system.updates
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.CountDownLatch
@@ -46,11 +48,16 @@ class DownloadCancel(
      */
     fun stopIfNetworkNotAllowed(): Boolean {
         if (isCancelled) return true
-        if (runCatching { networkAllowed() }.getOrDefault(false)) return false
+        if (networkFits()) return false
+        // One bad reading can be the gap of a Wi-Fi/mobile handover (the active network reads as none for a moment): look again first.
+        if (sleepUnlessCancelled(recheckDelayMs)) return true
+        if (networkFits()) return false
         pausedForNetwork = true
         cancel()
         return true
     }
+
+    private fun networkFits(): Boolean = runCatching { networkAllowed() }.getOrDefault(false)
 
     /**
      * Stops the download: flag first, then the open connection. Safe to call twice, and before any connection exists.
@@ -66,12 +73,20 @@ class DownloadCancel(
         dropAsync(open)
     }
 
-    /** The download's current connection, or null when it has none. One that arrives after [cancel] is dropped at once. */
+    /**
+     * The download's current connection, or null when it has none. One that arrives after [cancel] is dropped and refused with an
+     * [IOException]: on Android `disconnect()` before the connect does nothing, so a connection that was merely dropped could still go on
+     * to send its request and block in `read()`. The throw keeps [HttpsOnly][com.baba.callvault.system.net.HttpsOnly] from sending it.
+     */
+    @Throws(IOException::class)
     internal fun attach(next: HttpURLConnection?) {
-        val dropped = synchronized(lock) {
-            if (latch.count == 0L) next else { connection = next; null }
+        val refused = synchronized(lock) {
+            if (next != null && latch.count == 0L) true else { connection = next; false }
         }
-        dropAsync(dropped)
+        if (refused) {
+            dropAsync(next)
+            throw IOException("stopped")
+        }
     }
 
     private fun dropAsync(open: HttpURLConnection?) {
@@ -81,7 +96,14 @@ class DownloadCancel(
 
     /** A back-off that a stop cuts short. True when the stop came (the caller gives up), false after the full [ms]. */
     internal fun sleepUnlessCancelled(ms: Long): Boolean =
-        try { latch.await(ms, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); true }
+        try {
+            latch.await(ms, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            // An interrupt is a stop (the pool is shutting this thread down). It is consumed here, not left set: the code that reports the stop
+            // writes a file, and an interrupted thread fails that write.
+            cancel()
+            true
+        }
 }
 
 /**
@@ -92,7 +114,9 @@ class DownloadCancel(
 internal suspend fun <T> DownloadCancel.whileBlocking(block: () -> T): T = withContext(Dispatchers.IO) {
     val finished = AtomicBoolean(false)
     coroutineScope {
-        val watcher = launch {
+        // UNDISPATCHED: the watcher is inside its try before this thread runs the body, so a stop that arrives at once is never missed
+        // (a watcher cancelled before its first dispatch would never run its finally, and the blocked download would run on).
+        val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 awaitCancellation()
             } finally {

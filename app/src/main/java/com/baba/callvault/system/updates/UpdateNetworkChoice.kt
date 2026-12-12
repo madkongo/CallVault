@@ -24,10 +24,14 @@ enum class UpdateDownloadNetwork(val networkType: NetworkType) {
     /** The user said yes to mobile data for this download. Never while roaming (R25). */
     ANY(NetworkType.NOT_ROAMING);
 
-    /** Whether a download chosen as this may use a network that reads as [read] right now (#563). Offline and unreadable never do. */
+    /**
+     * Whether a download chosen as this may use a network that reads as [read] right now (#563). Wi-Fi only: offline and unreadable never
+     * do. Any network: always, because the user said yes to mobile data and a reading of "none" is often only the gap of a handover
+     * between Wi-Fi and mobile data; a socket that really has no network fails by itself and the attempt loop retries it.
+     */
     fun allows(read: UpdateNetworkRead): Boolean = when (this) {
         WIFI_ONLY -> read == UpdateNetworkRead.UNMETERED
-        ANY -> read != UpdateNetworkRead.NONE
+        ANY -> true
     }
 
     companion object {

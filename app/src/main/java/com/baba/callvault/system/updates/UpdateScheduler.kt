@@ -9,6 +9,7 @@
 package com.baba.callvault.system.updates
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -48,6 +49,9 @@ object UpdateScheduler {
 
     /** Unique name of the user-initiated install work; the Home banner observes its state. */
     const val INSTALL_WORK_NAME = "cv_update_install"
+
+    /** The first retry of an install job comes after this long; each further one adds as much again (linear). */
+    const val INSTALL_BACKOFF_SECONDS = 30L
 
     fun apply(context: Context) {
         val workManager = WorkManager.getInstance(context)
@@ -109,11 +113,16 @@ object UpdateScheduler {
             .enqueueUniqueWork(INSTALL_WORK_NAME, ExistingWorkPolicy.KEEP, installRequest(network))
     }
 
-    /** The install job for [network]. */
+    /**
+     * The install job for [network]. The network is written into its input data every time, so a job changed in place by "Use mobile data"
+     * is [UpdateDownloadNetwork.ANY] because it says so, not because a key is missing. A retry (a pause, an older download still running)
+     * comes after 30 s, then 60 s, 90 s and so on, never the 5 hours an exponential back-off reaches.
+     */
     internal fun installRequest(network: UpdateDownloadNetwork, id: java.util.UUID? = null): OneTimeWorkRequest {
         val builder = OneTimeWorkRequestBuilder<UpdateInstallWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(network.networkType).build())
-        if (id == null) builder.setInputData(androidx.work.workDataOf(UpdateInstallWorker.KEY_NETWORK to network.name)) // TEMP-RED
+            .setInputData(androidx.work.workDataOf(UpdateInstallWorker.KEY_NETWORK to network.name))
+            .setBackoffCriteria(BackoffPolicy.LINEAR, INSTALL_BACKOFF_SECONDS, TimeUnit.SECONDS)
         if (id != null) builder.setId(id)
         return builder.build()
     }

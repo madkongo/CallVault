@@ -35,12 +35,16 @@ class UpdateInstallWorker(context: Context, params: WorkerParameters) : Coroutin
     })
 
     override suspend fun doWork(): Result = downloadCancel.whileBlocking {
-        // The tap's consent (W3-G17 14.2): read and cleared FIRST, so a WorkManager re-run of this job finds none. It is judged later,
-        // by tag, boot and age, at the moment the job would install: a late or re-run job downloads, and the user's next tap installs.
-        val consent = UpdateInstallConsent.take(applicationContext)
+        // The tap's consent (W3-G17 14.2): a job that starts in time keeps it through its own reruns (a pause, a slow link) and uses it
+        // up when it really finishes ([UpdateInstallConsent.settle]); a job that starts late is download-only. It is judged at the
+        // moment the job would install, by tag, boot and age.
+        val consent = UpdateInstallConsent.begin(applicationContext)
 
         val release = UpdateManager.checkForUpdate(applicationContext, reconcile = false)
-            ?: return@whileBlocking Result.success()
+        if (release == null) {
+            UpdateInstallConsent.clear(applicationContext)
+            return@whileBlocking Result.success()
+        }
         // User-tapped install: reopen the UI on the new version when it lands.
         val outcome = UpdateManager.downloadAndInstall(
             applicationContext, release, allowInteractiveFallback = true,
@@ -51,9 +55,11 @@ class UpdateInstallWorker(context: Context, params: WorkerParameters) : Coroutin
             },
             consent = { tag -> UpdateInstallConsent.decideNow(applicationContext, consent, tag) }
         )
-        // Stopped, or paused because the network no longer fits the choice: not a failure, and not done. WorkManager runs it again on a
-        // network that fits (when the system itself stopped the job, this result is ignored and its own reschedule applies).
-        if (outcome == InstallOutcome.STOPPED) Result.retry() else Result.success()
+        UpdateInstallConsent.settle(applicationContext, outcome)
+        // Stopped, paused because the network no longer fits the choice, or an older download still holding the file: not a failure, and
+        // not done. WorkManager runs it again after its linear back-off (when the system itself stopped the job, this result is ignored
+        // and its own reschedule applies).
+        if (outcome.retriesLater) Result.retry() else Result.success()
     }
 
     companion object {

@@ -27,6 +27,12 @@ object UpdateBannerState {
 
     /** The pure rule: [required] is the job's network constraint, [runAttempts] how many runs it has already had. */
     internal fun waitFor(required: NetworkType, runAttempts: Int, networkNow: UpdateNetworkRead): UpdateWait {
+        // A job that has already run and is queued again is waiting out its retry delay (it paused itself or was stopped), not necessarily
+        // for a network: "waiting for Wi-Fi" while on Wi-Fi would be wrong, and "waiting for a network that is not roaming" is not what
+        // it waits for at all. It reads as downloading again, and as waiting for Wi-Fi only while the phone really is not on Wi-Fi.
+        if (runAttempts > 0) {
+            return if (required == NetworkType.UNMETERED && networkNow != UpdateNetworkRead.UNMETERED) UpdateWait.WIFI else UpdateWait.NONE
+        }
         return when (required) {
             NetworkType.UNMETERED -> UpdateWait.WIFI
             NetworkType.NOT_ROAMING -> UpdateWait.ROAMING

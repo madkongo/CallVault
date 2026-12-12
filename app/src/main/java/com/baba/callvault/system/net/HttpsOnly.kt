@@ -132,7 +132,12 @@ object HttpsOnly {
             val check = policy.check(url)
             if (check is Check.Refused) return refused(check.cause)
             val connection = connector(url)
-            onConnection(connection)
+            try {
+                onConnection(connection)
+            } catch (e: Exception) {
+                connection.disconnect()
+                throw e
+            }
             val status = try {
                 send(connection, request, headers, post, body)
             } catch (e: Exception) {

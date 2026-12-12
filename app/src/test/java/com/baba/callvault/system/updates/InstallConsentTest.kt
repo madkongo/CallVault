@@ -68,15 +68,6 @@ class InstallConsentTest {
         listOf(null, "", "7", "7,1000", "x,1000,v1", "7,y,v1", "7,1000,").forEach { assertNull(it, UpdateInstallConsent.parse(it)) }
     }
 
-    @Test fun `take reads the grant and clears it, so a re-run of the job finds none`() {
-        UpdateInstallConsent.grant(context, "v2.5.2")
-        val first = UpdateInstallConsent.take(context)
-        assertNotNull(first)
-        assertEquals("v2.5.2", first!!.tag)
-        assertNull("a second start finds nothing", UpdateInstallConsent.take(context))
-        assertNull(AppPreferences(context).getUpdateInstallConsent())
-    }
-
     // --- the consent survives a job's own pauses (round 3) ------------------------------------------------------------------
 
     private val prefs get() = AppPreferences(context)

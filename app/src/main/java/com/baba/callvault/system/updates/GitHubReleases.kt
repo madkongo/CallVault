@@ -198,6 +198,7 @@ object GitHubReleases {
         // Nothing reported once stopped: the worker's progress sink is already dead ("not in a RUNNING state").
         val progress: (Int) -> Unit = { percent -> if (!cancel.isCancelled) onProgress(percent) }
 
+        var lastCause: DownloadCause? = null
         repeat(MAX_DOWNLOAD_ATTEMPTS) { attempt ->
             if (cancel.isCancelled || cancel.stopIfNetworkNotAllowed()) return stopped()
             var alreadyHave = destination.length() // 0 when there is no file
@@ -213,19 +214,22 @@ object GitHubReleases {
                 progress(100)
                 return true
             }
-            val ok = runCatching { downloadAttempt(release, destination, alreadyHave, total, progress, cancel) { emit(onEvent, it, attempt + 1) } }
-                .getOrElse { e ->
-                    if (cancel.isCancelled) return stopped()
-                    AppLogger.w(TAG, "Download attempt ${attempt + 1}/$MAX_DOWNLOAD_ATTEMPTS failed: ${e.message}")
-                    false
-                }
+            lastCause = null // the cause of THIS attempt: a stale 503 must not be named for a later truncated stream
+            val ok = runCatching {
+                downloadAttempt(release, destination, alreadyHave, total, progress, cancel, { lastCause = it }) { emit(onEvent, it, attempt + 1) }
+            }.getOrElse { e ->
+                if (cancel.isCancelled) return stopped()
+                AppLogger.w(TAG, "Download attempt ${attempt + 1}/$MAX_DOWNLOAD_ATTEMPTS failed: ${e.message}")
+                lastCause = DownloadCause(error = e.javaClass)
+                false
+            }
             if (cancel.isCancelled) return stopped()
             if (ok && destination.length() == total) return true
             // Keep the partial file for the next attempt to resume from; back off briefly first (a stop cuts it short).
             if (attempt < MAX_DOWNLOAD_ATTEMPTS - 1 && cancel.sleepUnlessCancelled(retryDelayMs)) return stopped()
         }
 
-        emit(onEvent, DownloadEvent.GAVE_UP, MAX_DOWNLOAD_ATTEMPTS)
+        emit(onEvent, DownloadEvent.GAVE_UP, MAX_DOWNLOAD_ATTEMPTS, lastCause)
         AppLogger.w(TAG, "APK download gave up after $MAX_DOWNLOAD_ATTEMPTS attempts (have ${destination.length()}/$total)")
         return false
     }
@@ -258,7 +262,8 @@ object GitHubReleases {
             val got = try {
                 slot.tryAcquire(minOf(left, WRITER_WAIT_SLICE_MS), TimeUnit.MILLISECONDS)
             } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
+                // An interrupt is a stop, not a wait that ran out: the run ends as stopped and the interrupt is consumed.
+                cancel.cancel()
                 return false
             }
             if (got) {
@@ -284,6 +289,7 @@ object GitHubReleases {
         total: Long,
         onProgress: (Int) -> Unit,
         cancel: DownloadCancel,
+        noteCause: (DownloadCause) -> Unit,
         event: (DownloadEvent) -> Unit,
     ): Boolean {
         var have = alreadyHave
@@ -301,11 +307,14 @@ object GitHubReleases {
             }
             val connection = (opened as HttpsOnly.Result.Opened).connection
             try {
+                // A stop that landed while the request was on its way: the answer is not acted on. Nothing is deleted or truncated, the
+                // rerun resumes the partial (a disconnect before the connect does nothing on Android, so this look is what ends it).
+                if (cancel.isCancelled) return false
                 val code = opened.status
                 if (code == HTTP_RANGE_NOT_SATISFIABLE && have > 0L) {
                     AppLogger.w(TAG, "APK download HTTP $code on a resume; deleting the partial and asking for the whole file")
                     event(DownloadEvent.RANGE_REFUSED_RESTART)
-                    if (!discard(destination)) return false
+                    if (cancel.isCancelled || !discard(destination)) return false
                     have = 0L
                     continue
                 }
@@ -314,11 +323,11 @@ object GitHubReleases {
                 if (code == HttpURLConnection.HTTP_PARTIAL && !contentRangeMatches(connection.getHeaderField("Content-Range"), have, total)) {
                     AppLogger.w(TAG, "APK download: the 206 reply does not continue the partial file; starting over")
                     event(DownloadEvent.RANGE_MISMATCH_RESTART)
-                    if (have == 0L || !discard(destination)) return false
+                    if (cancel.isCancelled || have == 0L || !discard(destination)) return false
                     have = 0L
                     continue
                 }
-                return copyBody(connection, code, destination, have, total, onProgress, cancel)
+                return copyBody(connection, code, destination, have, total, onProgress, cancel, noteCause)
             } finally {
                 cancel.attach(null)
                 connection.disconnect()
@@ -345,13 +354,17 @@ object GitHubReleases {
         total: Long,
         onProgress: (Int) -> Unit,
         cancel: DownloadCancel,
+        noteCause: (DownloadCause) -> Unit,
     ): Boolean {
         // 206 = server honoured the Range (append); 200 = full body (must restart from 0).
         val resuming = code == HttpURLConnection.HTTP_PARTIAL
         if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
             AppLogger.w(TAG, "APK download HTTP $code")
+            noteCause(DownloadCause(httpStatus = code))
             return false
         }
+        // Last look before the file is opened: opening it for a 200 truncates the kept partial, and a stopped run must leave it alone.
+        if (cancel.isCancelled) return false
         var written = if (resuming) alreadyHave else 0L
         var lastPercent = -1
         if (total > 0L) onProgress(((written * 100) / total).toInt().coerceIn(0, 100))

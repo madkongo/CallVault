@@ -38,7 +38,7 @@ enum class InstallOutcome {
     val leavesSpinner: Boolean get() = this == COMMITTED
 
     /** The job is not finished: it asks WorkManager for another run, and the tap's install consent stays for it. */
-    val retriesLater: Boolean get() = this == STOPPED
+    val retriesLater: Boolean get() = this == STOPPED || this == EARLIER_DOWNLOAD_RUNNING
 }
 
 /** Which install path held or failed, for the always-on line. */

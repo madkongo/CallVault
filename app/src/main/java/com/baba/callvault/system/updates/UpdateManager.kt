@@ -208,6 +208,7 @@ object UpdateManager {
     ): InstallOutcome {
         val preferences = AppPreferences(context)
         val apk = downloadFile(context, release.tag)
+        var earlierDownloadRunning = false
         // A resumable partial persists across attempts, but only for THIS release — clear others.
         pruneStalePartials(context, keep = apk)
 
@@ -215,10 +216,19 @@ object UpdateManager {
         val downloaded = steps.download(release, apk, { percent ->
             UpdateNotifications.showDownloadProgress(context, percent)
             onProgress(percent)
-        }, cancel) { event, attempt, cause -> recordDownloadEvent(context, event, attempt, cause) }
+        }, cancel) { event, attempt, cause ->
+            // An older download of this file still holds it: not this run's failure (it has its own line below), so no event line here.
+            if (event == DownloadEvent.WRITER_WAIT_TIMEOUT) earlierDownloadRunning = true
+            else recordDownloadEvent(context, event, attempt, cause)
+        }
         // #563: stopped means stopped, whatever the download returned: no failure notice, no verify, no install. A file that
         // did complete is picked up by the rerun, which finds it whole.
         if (cancel.isCancelled) return stopped(context, cancel)
+        if (!downloaded && earlierDownloadRunning) {
+            // The older run ends by itself (its socket times out or the system stops it); this run is asked again, and says nothing to the user.
+            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_EARLIER_RUNNING))
+            return InstallOutcome.EARLIER_DOWNLOAD_RUNNING
+        }
         if (!downloaded) {
             if (allowInteractiveFallback) {
                 UpdateNotifications.showUpdateFailure(
@@ -283,9 +293,16 @@ object UpdateManager {
         }
     }
 
-    /** One always-on line for a download recovery or give-up (#563): the event word and the attempt number, nothing else. */
+    /** One always-on line for a download recovery or give-up (#563): the event word, the attempt number and, for a give-up, the last HTTP status or exception class; no address, no message. */
     internal fun recordDownloadEvent(context: Context, event: DownloadEvent, attempt: Int, cause: DownloadCause? = null) {
-        CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_EVENT, Arg.code(event), Arg.count(attempt)))
+        val status = cause?.httpStatus
+        val error = cause?.error
+        val line = when {
+            event == DownloadEvent.GAVE_UP && status != null -> SafeLine.of(SystemLines.UPDATE_DOWNLOAD_GAVE_UP_HTTP, Arg.count(attempt), Arg.status(status))
+            event == DownloadEvent.GAVE_UP && error != null -> SafeLine.of(SystemLines.UPDATE_DOWNLOAD_GAVE_UP_ERROR, Arg.count(attempt), Arg.cls(error.kotlin))
+            else -> SafeLine.of(SystemLines.UPDATE_DOWNLOAD_EVENT, Arg.code(event), Arg.count(attempt))
+        }
+        CallEndLog.record(context, line)
     }
 
     /** The run was stopped by WorkManager (#563): one always-on line, no notice, no failure; the rerun resumes the partial. */
