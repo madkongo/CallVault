@@ -42,6 +42,17 @@ internal object HandoverFacts {
     fun stayedOf(dump: String?): Boolean = dump == "1"
 
     /**
+     * Like [lateStartOf], for a ready that runs LATER than the arrival (a replay, BabApps #562): the phase is read now, so the call may have started after the
+     * recorder arrived, which is not a late start. Told only when the ring or the answer is known to be at or before the arrival: [ringedAtOrBefore] for
+     * a ring, [answeredAgeMs] (measured from the arrival, null when the answer came later or is unknown) for an answer. A carrier call keeps no time, so it is not told.
+     */
+    fun lateStartOfReplay(phase: CallPhase.Phase, answeredAgeMs: Long?, ringedAtOrBefore: Boolean): SideloadHandoverRunner.Event.LateStart? = when (phase) {
+        CallPhase.Phase.NONE -> null
+        CallPhase.Phase.RINGING -> if (ringedAtOrBefore) SideloadHandoverRunner.Event.LateStart(0L) else null
+        CallPhase.Phase.ANSWERED -> answeredAgeMs?.let { SideloadHandoverRunner.Event.LateStart(it.coerceAtLeast(0L)) }
+    }
+
+    /**
      * The line for a recorder that arrived by hand-over, by the call phase at its arm: nothing with no call, `0 ms` during a ring, and for an
      * ANSWERED call the age of the answer when known ([answeredAgeMs], an app call) or unknown (a carrier call: no answer time is kept).
      */

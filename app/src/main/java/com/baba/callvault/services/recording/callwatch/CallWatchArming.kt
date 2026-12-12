@@ -61,10 +61,12 @@ object CallWatchArming {
         )
     }
 
-    /** On every fresh binder (RecorderConnection.onDaemonReady). Nothing at all while the switch is off. */
-    fun onDaemonReady(context: Context) {
+    /**
+     * On every fresh binder (RecorderConnection.onDaemonReady), for [svc], the recorder that was delivered (never read again from the holder: a replay may
+     * run after a newer one was delivered, which has its own turn). Nothing at all while the switch is off.
+     */
+    fun onDaemonReady(context: Context, svc: IRecorderService) {
         if (!CallWatchSwitch.isOn(context)) return
-        val svc = RecorderConnection.service ?: return
         val app = context.applicationContext
         CallWatchPolicyWatch.install(app) // review C1: from now on every policy write re-arms (or disarms) the recorder
         // §5.7: the ENDED watch recordings are adopted first (judged, then published, deleted or held), then the spares are re-armed.

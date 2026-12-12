@@ -38,9 +38,9 @@ internal object SideloadHandover {
     private val arrivedByHandover = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /**
-     * Runs [arm] with the arrival flag set for a recorder that came with a HANDOVER nonce (r2 Kotlin H1). `arm` ends in `onDaemonReady`, which reads the flag
-     * synchronously: set after the arm it was read too early (no `HO_LATE_START` at the real arrival) and then fired at the NEXT unrelated binder. It is
-     * cleared again whatever `arm` does, so it can never outlive the arrival.
+     * Runs [arm] with the arrival flag set for a recorder that came with a HANDOVER nonce (r2 Kotlin H1). `arm` is `onBinderReceived`, which reads the flag
+     * ([isArrivingByHandover]) into the delivery's ready record: set after the arm it was read too early (no `HO_LATE_START` at the real arrival) and then
+     * fired at the NEXT unrelated binder. It is cleared again whatever `arm` does, so it can never outlive the arrival.
      */
     fun <T> armingByHandover(isHandover: Boolean, arm: () -> T): T {
         if (!isHandover) return arm()
@@ -70,8 +70,11 @@ internal object SideloadHandover {
 
     fun arrivalRefusalFor(nonce: String): SuccessorArrival.RefuseWhy? = arrivalRefusal?.takeIf { it.nonce == nonce }?.why
 
-    /** True once per arrival by hand-over. */
-    fun takeArrivedByHandover(): Boolean = arrivedByHandover.getAndSet(false)
+    /**
+     * True while a hand-over arrival is being armed. Read once per delivery, where [RecorderConnection] makes its ready record; the work that runs
+     * later (a replay) reads the record, never this flag, which is cleared as soon as the arm ends.
+     */
+    fun isArrivingByHandover(): Boolean = arrivedByHandover.get()
 
     /** A call's bring-up, with the call ANSWERED and the nonce not yet consumed: the hand-over steps aside. Never while RINGING. */
     fun callAnswered(): Boolean = runner?.withdraw(SideloadHandoverRunner.Outcome.WITHDRAWN_BY_CALL) == true

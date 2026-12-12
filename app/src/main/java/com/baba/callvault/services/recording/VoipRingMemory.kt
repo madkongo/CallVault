@@ -172,6 +172,13 @@ object VoipRingMemory {
     fun answeredAgeMs(now: Long): Long? =
         entries.values.mapNotNull { e -> (now - e.answeredAt).takeIf { e.answeredAt in 1L..now && it <= ANSWER_AGE_MAX_MS } }.minOrNull()
 
+    /**
+     * True when an app call was already ringing at [at] or earlier and still is: its last ring post is not after [at]. For the hand-over's `HO_LATE_START`
+     * of a replayed ready (BabApps #562): a ring that began after the recorder arrived is not a late start. A ring re-posted since is unknown, so false.
+     */
+    @Synchronized
+    fun ringingAtOrBefore(at: Long): Boolean = entries.values.any { it.ringActive && it.lastRingAt in 1L..at }
+
     /** A notification of [pkg] was removed. Removing the ringing one ends the ring. */
     @Synchronized
     fun onRemoved(pkg: String, key: String, now: Long) {

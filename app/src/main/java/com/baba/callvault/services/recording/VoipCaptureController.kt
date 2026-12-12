@@ -11,6 +11,7 @@ package com.baba.callvault.services.recording
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
+import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.services.recording.callswitch.CallSwitchLog
@@ -34,12 +35,17 @@ object VoipCaptureController {
      * Brings the policy into line with what is wanted ([LoopbackArmPolicy]: app calls on, or carrier recording on with Wi-Fi calls recorded with both
      * sides). Blocking (binder + possibly a daemon launch), so call it off the main thread. Says its state in the always-on log, once per call to it.
      *
+     * [expected] names the ONE recorder this sync is for (BabApps #562: the recorder a delivery's ready work belongs to, which a replay may reach
+     * after it was replaced). It must still be the held one on entry (before anything is launched) and again right before the arm; otherwise nothing is
+     * launched, armed or disarmed here (`REPLACED`) and the held recorder's own delivery does its arm. A sync with no [expected] is for whichever is held.
+     *
      * @return true when the policy is wanted AND armed, i.e. VoIP calls (or the far side of a Wi-Fi call) can be recorded.
      */
-    fun sync(context: Context): Boolean {
+    fun sync(context: Context, expected: IRecorderService? = null): Boolean {
+        if (!isHeld(expected)) return replaced(context)
         val answer = LoopbackArmPolicy.read(context)
         if (!answer.wanted) {
-            val service = RecorderConnection.service
+            val service = expected ?: RecorderConnection.service
             val ok = service != null && runCatching { service.disarmVoipCapture() }
                 .onFailure { AppLogger.d(TAG, "disarm skipped: ${it.message}") }
                 .isSuccess
@@ -48,14 +54,16 @@ object VoipCaptureController {
         }
         // Wi-Fi calls only (app calls off): a bonus that never launches or revives the recorder, and never arms what the user stopped. It arms the recorder that is
         // connected now; a later bind or a setting change asks again (the arm points).
-        if (answer.why == LoopbackArmPolicy.Why.WIFI_BOTH_SIDES) return armConnected(context)
+        if (answer.why == LoopbackArmPolicy.Why.WIFI_BOTH_SIDES) return armConnected(context, expected)
         // The daemon owns the policy, so it has to be up before we can arm anything.
         if (!RecorderBackend.ensureRunning(context)) {
             AppLogger.w(TAG, "VoIP arm deferred: daemon unavailable")
             tell(context, answer.why, false)
             return false
         }
-        val armed = runCatching { RecorderConnection.service?.armVoipCapture() == true }
+        // The held one may have changed while the start-up check ran: a recorder named by [expected] is armed only while it is still the held one.
+        if (!isHeld(expected)) return replaced(context)
+        val armed = runCatching { (expected ?: RecorderConnection.service)?.armVoipCapture() == true }
             .onFailure { AppLogger.w(TAG, "armVoipCapture failed: ${it.message}") }
             .getOrDefault(false)
         if (!armed) {
@@ -65,12 +73,21 @@ object VoipCaptureController {
         return armed
     }
 
-    private fun armConnected(context: Context): Boolean {
+    /** True when no recorder is named, or the named one is still the held one (by binder, so a wrapper of the same recorder counts). */
+    private fun isHeld(expected: IRecorderService?): Boolean =
+        expected == null || RecorderConnection.service?.asBinder() === expected.asBinder()
+
+    private fun replaced(context: Context): Boolean {
+        tell(context, LoopbackArmPolicy.Why.REPLACED, false)
+        return false
+    }
+
+    private fun armConnected(context: Context, expected: IRecorderService?): Boolean {
         if (AppPreferences(context).getRecordingState() == RecordingState.STOPPED) {
             tell(context, LoopbackArmPolicy.Why.RECORDING_STOPPED, false)
             return false
         }
-        val service = RecorderConnection.service
+        val service = expected ?: RecorderConnection.service
         if (service == null) {
             tell(context, LoopbackArmPolicy.Why.NOT_CONNECTED, false)
             return false
@@ -83,6 +100,7 @@ object VoipCaptureController {
             return false
         }
         armDeferred.set(false)
+        if (!isHeld(expected)) return replaced(context)
         val armed = runCatching { service.armVoipCapture() }
             .onFailure { AppLogger.w(TAG, "armVoipCapture failed: ${it.message}") }
             .getOrDefault(false)

@@ -62,7 +62,7 @@ class VoipHeldRecordTapTest {
     /** How many owner lookups the recorder host leaves unanswered before it answers (r2b N2). */
     private var silentJudges = 0
     private var detector: VoipCallDetector? = null
-    private var savedReady: (() -> Unit)? = null
+    private var savedReady: ((RecorderConnection.ReadyRecord) -> Unit)? = null
 
     @Before
     fun setUp() {
@@ -83,12 +83,14 @@ class VoipHeldRecordTapTest {
         shadowOf(context.packageManager).setPackagesForUid(lineUid, "jp.naver.line.android")
         savedReady = RecorderConnection.onDaemonReady
         RecorderConnection.onDaemonReady = null
+        RecorderConnection.resetReadyForTest() // a binder delivered with no hook is parked; none may be left for the next test
     }
 
     @After
     fun tearDown() {
         detector?.destroy()
         RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
+        RecorderConnection.resetReadyForTest()
         RecorderConnection.onDaemonReady = savedReady
         shadowOf(am).setActivePlaybackConfigurationsFor(emptyList())
         shadowOf(am).setActiveRecordingConfigurations(emptyList(), false)

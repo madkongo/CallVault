@@ -47,7 +47,7 @@ class VoipOwnersLookupCostTest {
     private val lineApp = "jp.naver.line.android"
     private val ownersCalls = AtomicInteger(0)
     private var detector: VoipCallDetector? = null
-    private var savedReady: (() -> Unit)? = null
+    private var savedReady: ((RecorderConnection.ReadyRecord) -> Unit)? = null
 
     @Before
     fun setUp() {
@@ -67,6 +67,7 @@ class VoipOwnersLookupCostTest {
         shadowOf(context.packageManager).setPackagesForUid(lineUid, lineApp)
         savedReady = RecorderConnection.onDaemonReady
         RecorderConnection.onDaemonReady = null
+        RecorderConnection.resetReadyForTest() // a binder delivered with no hook is parked; none may be left for the next test
         ownersCalls.set(0)
     }
 
@@ -74,6 +75,7 @@ class VoipOwnersLookupCostTest {
     fun tearDown() {
         detector?.destroy()
         RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
+        RecorderConnection.resetReadyForTest()
         RecorderConnection.onDaemonReady = savedReady
         shadowOf(am).setActivePlaybackConfigurationsFor(emptyList())
         shadowOf(am).setActiveRecordingConfigurations(emptyList(), false)

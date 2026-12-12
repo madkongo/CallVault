@@ -245,7 +245,10 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // The VoIP capture policy lives in the daemon and dies with it, and it must be armed BEFORE a
         // call starts — there is no arming it once a call is under way. Re-arm on every fresh daemon
         // binder. Off the binder thread: arming is a blocking IPC.
-        wireRecorderReady(applicationContext) { it() }
+        // BabApps #562: the hook is installed here, but the replay of a recorder that was delivered before this point is posted at the END of onCreate
+        // (after the mode reconcile and the start-up threads), so it never runs against a half-started application.
+        val readyReplays = mutableListOf<() -> Unit>()
+        wireRecorderReady(applicationContext) { readyReplays += it }
 
         // Push the diagnostics switch once at start as well as on every fresh binder.
         //
@@ -482,6 +485,10 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                 CutOffRescueWorker.scheduleAtStartIfNeeded(applicationContext)
             }.apply { isDaemon = true }.start()
         }
+
+        // The recorder that came before this onCreate had no hook to run its work (the VoIP arm above all): run it now, once, off the main thread.
+        // A recorder delivered since runs its own work live, and the compare-and-set in RecorderConnection keeps it to one run per delivery.
+        readyReplays.forEach { replay -> ProcessScope.scope.launch { replay() } }
     }
 
     /** The Settings label of a switch a version gate can turn off; see [ModeCapability.minSdk]. */
@@ -493,32 +500,31 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
 }
 
 /**
- * Installs the app's per-binder work on [RecorderConnection] and replays the call watch for a recorder that was already
- * delivered. Top level so the unit-test application wires the same thing as [CallVaultApplication.onCreate].
+ * Installs the app's per-binder work on [RecorderConnection] (see [RecorderConnection.onDaemonReady]) and hands the replay of a recorder that was
+ * delivered BEFORE the hook to [post]. Top level so the unit-test application wires the same thing as [CallVaultApplication.onCreate].
  *
- * A recorder's hand-over through RecorderBinderProvider runs before onCreate (a provider is created first), so that binder
- * found no hook: the call watch was never armed nor its recording adopted in such a process (emulator journey 2026-12-10).
- * [post] runs the replay.
+ * A recorder's hand-over through RecorderBinderProvider runs before onCreate (a provider is created first), so that binder found no hook: the VoIP policy
+ * was never armed, nor the call watch (emulator journey 2026-12-10, BabApps #562, #460). The replay runs the whole per-binder work once for the
+ * delivery, with its own arrival time and hand-over flag.
  */
 internal fun wireRecorderReady(app: android.content.Context, post: (() -> Unit) -> Unit) {
-    RecorderConnection.onDaemonReady = { onDaemonReady(app) }
-    if (RecorderConnection.service != null) {
-        post { com.baba.callvault.services.recording.callwatch.CallWatchArming.onDaemonReady(app) }
-    }
+    RecorderConnection.installDaemonReadyHook(app, { rec -> onDaemonReady(app, rec) }, post)
 }
 
 /**
  * What the app does on every fresh recorder binder (see [RecorderConnection.onDaemonReady]). Top level so the unit-test
  * application can wire the same hook without running the rest of [CallVaultApplication.onCreate] (N27).
  */
-internal fun onDaemonReady(applicationContext: android.content.Context) {
+internal fun onDaemonReady(applicationContext: android.content.Context, rec: RecorderConnection.ReadyRecord) {
+    // The recorder this work is FOR (never re-read from the holder: a replay can run after a newer recorder was delivered, which has its own turn).
+    val svc = rec.service
     // Design 2026-12-10 §5.6: arm the recorder's call watch on every fresh binder; nothing at all while the kill switch is off.
-    com.baba.callvault.services.recording.callwatch.CallWatchArming.onDaemonReady(applicationContext)
+    com.baba.callvault.services.recording.callwatch.CallWatchArming.onDaemonReady(applicationContext, svc)
     com.baba.callvault.integrations.adb.TrustJoinWiring.connected(applicationContext) // BabApps #554 trigger CONNECT
     com.baba.callvault.services.recording.OutageNoticeLedger.orNull(applicationContext)?.let { runCatching { it.onLive() } } // M-8: a live recorder ends the outage
     // W3-G13 §3.4, §17.4: the first transaction on a fresh binder is the host pid read. It warms the recorder's caller-identity proof for our uid
     // (off the call path, once per binder) and gives a Shizuku-hosted recorder's pid (a standalone one was recorded by the delivery).
-    RecorderConnection.service?.let { svc ->
+    run {
         com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.RECORDER_LEVEL, com.baba.callvault.server.RecorderApiLevel.PREFETCH_CAP_MS, { SetupLog.w(SetupTag.CALLVAULT_APPLICATION, it) }) {
             val pid = runCatching {
                 com.baba.callvault.server.RecorderIdentityRetry.call(tell = false) { svc.diagnosticDump(com.baba.callvault.server.SecurityLast.HOST_PID_KEY, null) }
@@ -538,9 +544,7 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
     // that relaunched mid-session is logging again before anything else happens to it.
     RecorderBackend.syncDiagnostics(applicationContext)
     // G02-E §2c: the recorder's API level, read once per fresh binder here, so the call start rarely pays the probe. Bounded.
-    RecorderConnection.service?.let { svc ->
-        com.baba.callvault.server.RecorderApiLevel.prefetch(svc) { SetupLog.w(SetupTag.CALLVAULT_APPLICATION, it) }
-    }
+    com.baba.callvault.server.RecorderApiLevel.prefetch(svc) { SetupLog.w(SetupTag.CALLVAULT_APPLICATION, it) }
     // Shizuku mode's Wi-Fi join watch lives in the recorder and dies with it: arm it on every fresh binder
     // (review N15). Async, and a no-op unless Shizuku mode and the setting are on.
     com.baba.callvault.services.recording.WifiJoinWatch.sync(applicationContext)
@@ -553,12 +557,17 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
     // D3-1: re-armed on every fresh binder when app calls are on, or when carrier recording wants the loopback policy for Wi-Fi calls (never at call time).
     if (com.baba.callvault.services.recording.LoopbackArmPolicy.read(applicationContext).wanted) {
         Thread {
-            runCatching { VoipCaptureController.sync(applicationContext) }
+            runCatching { VoipCaptureController.sync(applicationContext, svc) }
                 .onFailure { setupFailure('w', SetupLines.APP_VOIP_REARM_FAILED, it) }
         }.apply { isDaemon = true; name = "cv-voip-rearm" }.start()
     }
-    // G04-D2 §2.10, §2.9: told once per fresh binder, AFTER the VoIP re-arm has started and with its reads off this thread (this runs inside the swap's write lock).
-    RecorderConnection.service?.let { svc -> runCatching { com.baba.callvault.server.SideloadHandoverWiring.onDaemonReady(applicationContext, svc) } }
+    // G04-D2 §2.10, §2.9: told once per fresh binder, AFTER the VoIP re-arm has started and with its reads off this thread (a live delivery runs this inside
+    // the swap's write lock; a replay runs on a worker). The hand-over flag and the arrival time are the delivery's own, from its record.
+    runCatching {
+        com.baba.callvault.server.SideloadHandoverWiring.onDaemonReady(
+            applicationContext, svc, arrivedByHandover = rec.byHandover, arrivedAt = rec.arrivedAt, replayed = rec.replayed,
+        )
+    }
 }
 
 /**

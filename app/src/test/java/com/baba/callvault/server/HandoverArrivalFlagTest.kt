@@ -16,7 +16,7 @@ import org.junit.Test
 
 /** G04-D2 r2 Kotlin H1: HO_LATE_START is read where it is set, at the real arrival, and the flag never reaches a later binder. */
 class HandoverArrivalFlagTest {
-    @After fun reset() { SideloadHandover.takeArrivedByHandover() }
+    @After fun reset() { assertFalse("no arrival leaves its flag set", SideloadHandover.isArrivingByHandover()) }
 
     private fun arrive(isHandover: Boolean, arm: () -> Unit, busy: SuccessorArrival.RefuseWhy? = null): SuccessorArrival.Verdict =
         SuccessorArrival.handle(
@@ -26,26 +26,26 @@ class HandoverArrivalFlagTest {
 
     @Test fun `the flag is already set when the recorder is armed, so onDaemonReady reads it at the real arrival`() {
         var seenInArm: Boolean? = null
-        val verdict = arrive(true, { seenInArm = SideloadHandover.takeArrivedByHandover() })
+        val verdict = arrive(true, { seenInArm = SideloadHandover.isArrivingByHandover() })
         assertEquals(SuccessorArrival.Verdict.ACCEPTED, verdict)
         assertEquals("onDaemonReady runs inside arm and must see the flag", true, seenInArm)
     }
 
     @Test fun `the flag does not outlive the arrival so a later unrelated binder reads false`() {
         arrive(true, { /* onDaemonReady did not take it */ })
-        assertFalse(SideloadHandover.takeArrivedByHandover())
+        assertFalse(SideloadHandover.isArrivingByHandover())
     }
 
     @Test fun `an arm that throws leaves no flag behind`() {
         runCatching { arrive(true, { error("arm failed") }) }
-        assertFalse(SideloadHandover.takeArrivedByHandover())
+        assertFalse(SideloadHandover.isArrivingByHandover())
     }
 
     @Test fun `a refused arrival never sets it, and an ordinary successor never does`() {
         arrive(true, { error("not armed") }, busy = SuccessorArrival.RefuseWhy.CALL_ANSWERED)
-        assertFalse(SideloadHandover.takeArrivedByHandover())
+        assertFalse(SideloadHandover.isArrivingByHandover())
         var seen: Boolean? = null
-        arrive(false, { seen = SideloadHandover.takeArrivedByHandover() })
+        arrive(false, { seen = SideloadHandover.isArrivingByHandover() })
         assertEquals(false, seen)
     }
 
