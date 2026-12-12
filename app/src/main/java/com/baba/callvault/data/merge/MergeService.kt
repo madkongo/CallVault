@@ -25,13 +25,21 @@ import com.baba.callvault.data.recordings.RecordingSidecars
 import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StorageRouter
 import com.baba.callvault.utils.AppLogger
 import java.io.File
 import java.io.FileInputStream
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Turns several calls into one recording, and takes one back apart.
@@ -56,6 +64,10 @@ enum class MergePhase { DOWNLOADING, MERGING, DELETING_TEMP, COMPLETED }
 object MergeService {
 
     private const val TAG = "CV:Merge"
+
+    /** Which part of an un-merge threw, for the always-on line: the publish loop, or the catalogue-and-retire part after it. */
+    private const val PUBLISH_STEP = 3
+    private const val RETIRE_STEP = 4
 
     sealed interface Outcome {
         /** [partCount] is the flattened count — chaining a merged call contributes all of its parts. */
@@ -310,6 +322,11 @@ object MergeService {
      * Returns every original, not the things that were ticked: a merge of an already-merged call was
      * flattened, so its parts are originals too. The confirmation shown before this runs lists them,
      * because "I merged two and got three back" is otherwise a genuine surprise.
+     *
+     * Outlives its screen the way [merge] does (BabApps #582): cutting touches nothing of the user's and may be stopped,
+     * but from the first publish to the last catalogue row the work runs under [NonCancellable], so a cancelled caller
+     * can never leave restored parts beside the merged call. Each run cuts into its own folder ([UnMergeRun]), only one
+     * run per merged call exists, and a run that died is run again without a second copy of a part it had published.
      */
     suspend fun unMerge(
         context: Context,
@@ -317,6 +334,21 @@ object MergeService {
         /** (index, finished) as each part is cut and then restored, for the progress list. */
         onPartProgress: (Int, Boolean) -> Unit = { _, _ -> },
     ): Outcome {
+        val thisRun = UnMergeRun.begin(context.filesDir, mergedName)
+        if (thisRun == null) {
+            CallEndLog.record(context, SafeLine.of(LibraryLines.UNMERGE_BUSY))
+            return Outcome.Refused(MergeFailure.BUSY)
+        }
+        try {
+            if (thisRun.sweptFolders > 0) CallEndLog.record(context, SafeLine.of(LibraryLines.UNMERGE_SWEPT, Arg.count(thisRun.sweptFolders)))
+            return unMergeUnderRun(context, thisRun, onPartProgress)
+        } finally {
+            UnMergeRun.end(thisRun)
+        }
+    }
+
+    private suspend fun unMergeUnderRun(context: Context, run: UnMergeRun.Run, onPartProgress: (Int, Boolean) -> Unit): Outcome {
+        val mergedName = run.mergedName
         val db = RecordingDatabase.get(context)
         val allParts = db.mergePartDao().partsOf(mergedName)
         if (allParts.isEmpty()) return Outcome.Refused(MergeFailure.NOT_A_MERGE)
@@ -340,12 +372,12 @@ object MergeService {
             reusedIndexes.forEach { onPartProgress(it, true) }
         }
 
-        // 1. Cut into staging, so a failure leaves the merged recording untouched. filesDir, not cacheDir:
-        //    Android may clear a cache under storage pressure, mid-publish.
-        val staging = File(context.filesDir, "unmerge").apply { deleteRecursively(); mkdirs() }
-        val targets = parts.map { File(staging, it.partName) }
+        // 1. Cut into this run's own staging folder, so a failure leaves the merged recording untouched. filesDir,
+        //    not cacheDir: Android may clear a cache under storage pressure, mid-publish.
+        val targets = parts.map { File(run.folder, it.partName) }
         val cuts = parts.map { AudioSplit.Cut(it.frameStart, it.frameCount, it.encoderDelayUs, it.encoderPaddingUs) }
-        val ok = runCatching {
+        var splitFailure: Throwable? = null
+        runCatching {
             context.contentResolver.openFileDescriptor(source, "r")!!.use { pfd ->
                 val outs = targets.map { java.io.RandomAccessFile(it, "rw").apply { setLength(0) } }
                 try {
@@ -354,9 +386,10 @@ object MergeService {
                     outs.forEach { runCatching { it.close() } }
                 }
             }
-        }.onFailure { AppLogger.e(TAG, "Splitting failed; the merged recording is untouched", it) }.isSuccess
-        if (!ok) {
-            staging.deleteRecursively()
+        }.onFailure { splitFailure = it }
+        splitFailure?.let {
+            AppLogger.e(TAG, "Splitting failed; the merged recording is untouched", it)
+            CallEndLog.record(context, SafeLine.of(LibraryLines.UNMERGE_SPLIT_FAILED, Arg.cls(it)))
             return Outcome.Failed(MergeFailure.UNMERGE_FAILED)
         }
 
@@ -365,28 +398,105 @@ object MergeService {
             val frames = runCatching { FileInputStream(targets[i]).use { MergeFormat.frameCount(it.fd) } }.getOrDefault(-1)
             if (frames != part.frameCount) {
                 AppLogger.e(TAG, "${part.partName}: expected ${part.frameCount} frames, got $frames. Nothing deleted.")
-                staging.deleteRecursively()
+                CallEndLog.record(context, SafeLine.of(LibraryLines.UNMERGE_PART_INCOMPLETE))
                 return Outcome.Failed(MergeFailure.UNMERGE_PART_INCOMPLETE)
             }
         }
 
+        // Everything above touched nothing of the user's, so a screen that went away may still stop here. Past this line it may not.
+        if (!currentCoroutineContext().isActive) CallEndLog.record(context, SafeLine.of(LibraryLines.UNMERGE_STOPPED_EARLY))
+        currentCoroutineContext().ensureActive()
+
+        // Steps 3-5 cannot be cancelled half-way, for the reason merge's steps 4-7 cannot (C92): a cancel after the first part
+        // is published would leave restored parts beside the merged call, some catalogued and some not, and tell nobody.
+        return withContext(NonCancellable) {
+            publishAndRetire(context, run, db, entry, allParts, parts, reusedIndexes, indexInAll, targets, folderUri, onPartProgress)
+        }
+    }
+
+    /** Steps 3-5 of [unMerge]: publish every part, catalogue it, move the merged call's data across, then retire the merged call. */
+    private suspend fun publishAndRetire(
+        context: Context,
+        run: UnMergeRun.Run,
+        db: RecordingDatabase,
+        entry: RecordingEntry,
+        allParts: List<MergePartEntry>,
+        parts: List<MergePartEntry>,
+        reusedIndexes: Set<Int>,
+        indexInAll: List<Int>,
+        targets: List<File>,
+        folderUri: Uri,
+        onPartProgress: (Int, Boolean) -> Unit,
+    ): Outcome {
+        val mergedName = run.mergedName
         // 3. Publish every part and read each back at its staged size, while the merged recording is
         //    still there. Any part that does not make it undoes the ones that did, and the merged call,
         //    its manifest and its metadata stay exactly as they were (review C6).
         val mime = mimeFor(mergedName.substringAfterLast('.', "m4a"))
         val published = mutableListOf<Uri>()
-        parts.forEachIndexed { i, part ->
-            val uri = publishVerified(context, folderUri, part.partName, mime, targets[i])
-            if (uri == null) {
-                AppLogger.e(TAG, "Could not restore ${part.partName}; undoing ${published.size} restored part(s), $mergedName kept")
-                val undone = removePublished(context, published, parts)
-                staging.deleteRecursively()
-                return unMergeFailure("A call could not be restored to your folder", undone, MergeFailure.RESTORE_FAILED, MergeFailure.RESTORE_FAILED_PARTIAL)
+        var reusedFromEarlierRun = 0
+        try {
+            parts.forEachIndexed { i, part ->
+                val earlier = earlierCopy(context, run, part.partName, targets[i])
+                val uri = earlier ?: publishVerified(context, folderUri, part.partName, mime, targets[i])
+                if (uri == null) {
+                    AppLogger.e(TAG, "Could not restore ${part.partName}; undoing ${published.size} restored part(s), $mergedName kept")
+                    val undone = removePublished(context, published, parts)
+                    CallEndLog.record(context, SafeLine.of(LibraryLines.UNMERGE_PUBLISH_FAILED, Arg.count(i + 1), Arg.count(parts.size), Arg.flag(undone)))
+                    if (undone) run.clearJournal()
+                    return unMergeFailure("A call could not be restored to your folder", undone, MergeFailure.RESTORE_FAILED, MergeFailure.RESTORE_FAILED_PARTIAL)
+                }
+                if (earlier != null) reusedFromEarlierRun++ else run.recordPublished(part.partName, uri.toString())
+                published += uri
+                onPartProgress(indexInAll[i], true)
             }
-            published += uri
-            onPartProgress(indexInAll[i], true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val undone = removePublished(context, published, parts)
+            AppLogger.e(TAG, "Restoring a part threw; undoing ${published.size} restored part(s), $mergedName kept", e)
+            CallEndLog.record(context, SafeLine.of(LibraryLines.UNMERGE_THREW, Arg.count(PUBLISH_STEP), Arg.cls(e)))
+            if (undone) run.clearJournal()
+            return unMergeFailure("A call could not be restored to your folder", undone, MergeFailure.RESTORE_FAILED, MergeFailure.RESTORE_FAILED_PARTIAL)
+        }
+        val reusedFromJournal = reusedIndexes.map { allParts[it] }.filter { it.partName in run.earlierPublished }
+        if (reusedFromEarlierRun + reusedFromJournal.size > 0) {
+            CallEndLog.record(context, SafeLine.of(LibraryLines.UNMERGE_RESUMED, Arg.count(reusedFromEarlierRun + reusedFromJournal.size)))
         }
 
+        // From here the parts are in the user's folder. Nothing below undoes a file: a throw keeps the merged call and says so,
+        // and running the un-merge again reuses what is catalogued and in the folder instead of publishing it twice.
+        try {
+            return catalogueAndRetire(context, run, db, entry, allParts, parts, published, reusedFromJournal, mime)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Finishing the un-merge of $mergedName threw; the merged call is kept", e)
+            CallEndLog.record(context, SafeLine.of(LibraryLines.UNMERGE_THREW, Arg.count(RETIRE_STEP), Arg.cls(e)))
+            return Outcome.Failed(MergeFailure.CATALOGUE_FAILED_PARTIAL, "The un-merge could not be finished; the merged call is kept, and running it again finishes it")
+        }
+    }
+
+    /** The document an earlier, dead run published for [partName], when it still reads back at [staged]'s size; null means publish it. */
+    private fun earlierCopy(context: Context, run: UnMergeRun.Run, partName: String, staged: File): Uri? {
+        val uri = run.earlierPublished[partName]?.let(Uri::parse) ?: return null
+        val stagedSize = staged.length()
+        return uri.takeIf { stagedSize > 0L && SafHelper.fileSize(context, it) == stagedSize }
+    }
+
+    /** Steps 4-5 of [unMerge]: catalogue the published parts, move the merged call's data onto them, retire the merged call. */
+    private suspend fun catalogueAndRetire(
+        context: Context,
+        run: UnMergeRun.Run,
+        db: RecordingDatabase,
+        entry: RecordingEntry,
+        allParts: List<MergePartEntry>,
+        parts: List<MergePartEntry>,
+        published: List<Uri>,
+        reusedFromJournal: List<MergePartEntry>,
+        mime: String,
+    ): Outcome {
+        val mergedName = run.mergedName
         // 4. Catalogue every part before the merged recording may go: until a part has its row it is a hidden part,
         //    and deleting the merged call would take its kept data with it (N2). A row write that fails undoes the
         //    rows and files of this un-merge and keeps the merged call, as a failed publish does.
@@ -394,7 +504,9 @@ object MergeService {
         if (rowFailure != null) {
             AppLogger.e(TAG, "Could not catalogue ${rowFailure.part}; undoing this un-merge, $mergedName kept: ${rowFailure.reason}")
             val undone = removePublished(context, published, parts) && rowFailure.rowsUndone
-            staging.deleteRecursively()
+            val position = parts.indexOfFirst { it.partName == rowFailure.part } + 1
+            CallEndLog.record(context, SafeLine.of(LibraryLines.UNMERGE_CATALOGUE_FAILED, Arg.count(position), Arg.count(parts.size), Arg.flag(undone)))
+            if (undone) run.clearJournal()
             return unMergeFailure("A call could not be restored to your library", undone, MergeFailure.CATALOGUE_FAILED, MergeFailure.CATALOGUE_FAILED_PARTIAL)
         }
         parts.forEachIndexed { i, part ->
@@ -405,6 +517,10 @@ object MergeService {
             // user actually relies on is silently missing. Routed rather than copied directly, so it
             // follows the current target and schedule instead of replaying an old state.
             StorageRouter.route(context, uri, part.partName, mime)
+        }
+        // A part an earlier, dead run published and catalogued is not in [parts] now, but its send may be the step that run died before.
+        reusedFromJournal.forEach { part ->
+            db.recordingDao().findByName(part.partName)?.localUri?.let { StorageRouter.route(context, Uri.parse(it), part.partName, mime) }
         }
         // The merged call's own star, tags, note, transcript, marks and summary are the user's too: they go to the parts BEFORE the
         // merged call is removed (N2-001, BabApps #431). If they cannot, the merged call stays.
@@ -417,7 +533,7 @@ object MergeService {
         )
         if (!carried) {
             AppLogger.e(TAG, "Could not carry the merged call's star, tags and note onto its parts; $mergedName kept")
-            staging.deleteRecursively()
+            CallEndLog.record(context, SafeLine.of(LibraryLines.UNMERGE_CARRY_FAILED))
             return Outcome.Failed(MergeFailure.CATALOGUE_FAILED_PARTIAL, "The merged call's star, tags and note could not be moved to its calls, so it was kept")
         }
         // The merged file goes now: a playing merged recording is stopped first, never left on a deleted file (BabApps #536).
@@ -425,9 +541,10 @@ object MergeService {
         removeEverywhere(context, entry)
         db.mergePartDao().deleteParts(mergedName)
         MergeMetadata.onUnMerge(context, mergedName)
-        staging.deleteRecursively()
+        run.clearJournal()
 
         AppLogger.i(TAG, "Un-merged $mergedName back into ${allParts.size} calls")
+        CallEndLog.record(context, SafeLine.of(LibraryLines.UNMERGE_DONE, Arg.count(allParts.size)))
         return Outcome.UnMerged(allParts.size)
     }
 
