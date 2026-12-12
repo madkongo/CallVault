@@ -153,7 +153,7 @@
     <string name="voip_missed_capture_failed">Bir uygulama araması kaydedilmedi — kaydedici bu telefonda arama sesini açamadı. Tekrar olursa lütfen Ayarlar\'dan bir hata ayıklama raporu paylaşın.</string>
     <string name="voip_missed_no_folder">Bir uygulama araması kaydedilmedi — kayıt klasörü eksik veya yazılamıyor. Ayarlar’da yeniden seçin.</string>
     <string name="voip_missed_label">Uygulama araması</string>
-    <string name="voip_one_sided_warning">O uygulama aramasının yalnızca sizin tarafınız kaydedildi — diğer uygulama arama sesinin yakalanmasına izin vermiyor olabilir.</string>
+    <string name="voip_one_sided_warning">O uygulama aramasında karşı tarafın sesi duyulmadı — diğer uygulama arama sesinin yakalanmasına izin vermiyor olabilir ya da karşıdaki kişi konuşmadı.</string>
     <string name="voip_recorder_died_warning">Kaydedici o uygulama araması sırasında kapandı, bu yüzden kayıt erken durdu. Şimdiye kadar kaydedilen bölüm saklandı.</string>
     <string name="voip_mic_yielded_warning">Bu uygulama görüşmesi sizi sessize almadan kaydedilemedi, bu nedenle kayıt durduruldu. Şimdiye kadar kaydedilen ses saklanır.</string>
     <string name="voip_mic_sharing_ignored_warning">Bu telefon CallVault\'ın mikrofonu arama uygulamasıyla paylaşmasına izin vermedi; bu yüzden sesiniz duyulmaya devam etsin diye kayıt durduruldu. Şimdiye kadar kaydedilen ses saklanır.</string>

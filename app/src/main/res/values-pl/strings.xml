@@ -887,7 +887,7 @@
     <string name="voip_missed_no_folder">Połączenie w aplikacji nie zostało nagrane — brakuje folderu nagrań lub nie można w nim zapisywać. Wybierz go ponownie w Ustawieniach.</string>
     <string name="voip_missed_not_ready">Połączenie w aplikacji nie zostało nagrane — CallVault nie był gotowy na czas. Może się to zdarzyć przez chwilę po zakończeniu rozmowy telefonicznej. Następne powinno nagrać się normalnie.</string>
     <string name="voip_missed_capture_failed">Połączenie w aplikacji nie zostało nagrane — rejestrator nie mógł otworzyć dźwięku rozmowy na tym telefonie. Jeśli to się powtórzy, udostępnij raport debugowania z Ustawień.</string>
-    <string name="voip_one_sided_warning">Z tej rozmowy nagrano tylko twoją stronę — druga aplikacja może nie pozwalać na przechwytywanie dźwięku swoich połączeń.</string>
+    <string name="voip_one_sided_warning">Drugiej strony tej rozmowy nie słychać — druga aplikacja może nie pozwalać na przechwytywanie dźwięku swoich połączeń albo druga osoba nic nie mówiła.</string>
     <string name="voip_recorder_died_warning">Rejestrator został zamknięty podczas tej rozmowy w aplikacji, więc nagrywanie zakończyło się wcześniej. Dotychczas nagrana część została zachowana.</string>
     <string name="voip_mic_yielded_warning">Tej rozmowy w aplikacji nie dało się nagrać bez wyciszenia Ciebie, dlatego nagrywanie zostało zatrzymane. Dotychczas zapisany dźwięk został zachowany.</string>
     <string name="voip_mic_sharing_ignored_warning">Ten telefon nie pozwolił CallVault udostępnić mikrofonu aplikacji do rozmów, więc nagrywanie zatrzymano, aby rozmówca nadal Cię słyszał. Dotychczas zapisany dźwięk został zachowany.</string>

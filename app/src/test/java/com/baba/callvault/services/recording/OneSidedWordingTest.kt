@@ -64,6 +64,13 @@ class OneSidedWordingTest {
         }
     }
 
+    @Test
+    fun `the default line also names the silent far side`() {
+        val line = oneSidedLine("values")!!
+        assertTrue("no silence case in: $line", line.contains("said nothing"))
+        assertFalse("still says only your side was recorded: $line", line.contains("Only your side"))
+    }
+
     private fun source(rel: String): String =
         listOf(File("src/main/java/com/baba/callvault/$rel"), File("app/src/main/java/com/baba/callvault/$rel")).first { it.isFile }.readText()
 
