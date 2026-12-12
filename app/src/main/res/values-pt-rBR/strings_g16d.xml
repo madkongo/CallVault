@@ -38,6 +38,14 @@
     <string name="g16d_unproven_confirm">Estes são meus</string>
     <string name="g16d_unproven_none">Nada mais para revisar.</string>
     <string name="g16d_unproven_unreadable">Não foi possível ler a lista. Tente novamente mais tarde.</string>
+    <string name="g16d_unproven_sure_title">Marcar estes arquivos como seus?</string>
+    <string name="g16d_unproven_sure_ticked">Arquivos marcados: %1$d.</string>
+    <string name="g16d_unproven_sure_delete">Mais antigos que o seu período de retenção e excluídos permanentemente na próxima limpeza: %1$d. Arquivos com estrela são mantidos.</string>
+    <string name="g16d_unproven_sure_none">Nada será excluído agora.</string>
+    <string name="g16d_unproven_sure_cap">Os arquivos marcados também contarão para o limite de espaço.</string>
+    <string name="g16d_unproven_sure_yes">São meus</string>
+    <string name="g16d_unproven_sure_done">Arquivos marcados como seus: %1$d.</string>
+    <string name="g16d_unproven_sure_failed">Não foi possível marcar os arquivos e nada mudou. Tente novamente mais tarde.</string>
     <string name="g16d_storage_full_stopped_at">Armazenamento cheio: a gravação desta chamada parou em %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">A gravação desta chamada parou de ser gravada em %1$s.</string>
     <string name="g16d_cleanup_title">Organizando as gravações</string>

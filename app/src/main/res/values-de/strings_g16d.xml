@@ -38,6 +38,14 @@
     <string name="g16d_unproven_confirm">Diese gehören mir</string>
     <string name="g16d_unproven_none">Nichts mehr zu prüfen.</string>
     <string name="g16d_unproven_unreadable">Die Liste konnte nicht gelesen werden. Versuchen Sie es später erneut.</string>
+    <string name="g16d_unproven_sure_title">Diese Dateien als Ihre markieren?</string>
+    <string name="g16d_unproven_sure_ticked">Angekreuzte Dateien: %1$d.</string>
+    <string name="g16d_unproven_sure_delete">Älter als Ihre Aufbewahrungsdauer und bei der nächsten Bereinigung endgültig gelöscht: %1$d. Mit Stern markierte Dateien bleiben erhalten.</string>
+    <string name="g16d_unproven_sure_none">Jetzt wird nichts gelöscht.</string>
+    <string name="g16d_unproven_sure_cap">Markierte Dateien zählen außerdem zum Speicherlimit.</string>
+    <string name="g16d_unproven_sure_yes">Das sind meine</string>
+    <string name="g16d_unproven_sure_done">Als Ihre markierte Dateien: %1$d.</string>
+    <string name="g16d_unproven_sure_failed">Die Dateien konnten nicht markiert werden, es wurde nichts geändert. Versuchen Sie es später erneut.</string>
     <string name="g16d_storage_full_stopped_at">Speicher voll: Die Aufnahme dieses Anrufs endete bei %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Die Aufnahme dieses Anrufs wurde ab %1$s nicht mehr geschrieben.</string>
     <string name="g16d_cleanup_title">Aufnahmen werden aufgeräumt</string>

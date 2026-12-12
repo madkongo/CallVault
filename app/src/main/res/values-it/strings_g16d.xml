@@ -38,6 +38,14 @@
     <string name="g16d_unproven_confirm">Sono miei</string>
     <string name="g16d_unproven_none">Non resta nulla da controllare.</string>
     <string name="g16d_unproven_unreadable">Impossibile leggere l’elenco. Riprova più tardi.</string>
+    <string name="g16d_unproven_sure_title">Segnare questi file come tuoi?</string>
+    <string name="g16d_unproven_sure_ticked">File selezionati: %1$d.</string>
+    <string name="g16d_unproven_sure_delete">Più vecchi del periodo di conservazione ed eliminati definitivamente alla prossima pulizia: %1$d. I file con la stella vengono conservati.</string>
+    <string name="g16d_unproven_sure_none">Per ora non verrà eliminato nulla.</string>
+    <string name="g16d_unproven_sure_cap">I file segnati conteranno anche per il limite di spazio.</string>
+    <string name="g16d_unproven_sure_yes">Sono miei</string>
+    <string name="g16d_unproven_sure_done">File segnati come tuoi: %1$d.</string>
+    <string name="g16d_unproven_sure_failed">Non è stato possibile segnare i file e non è cambiato nulla. Riprova più tardi.</string>
     <string name="g16d_storage_full_stopped_at">Memoria piena: la registrazione di questa chiamata si è fermata a %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">La registrazione di questa chiamata ha smesso di essere scritta a %1$s.</string>
     <string name="g16d_cleanup_title">Riordino delle registrazioni</string>

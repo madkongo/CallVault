@@ -38,6 +38,14 @@
     <string name="g16d_unproven_confirm">این‌ها مال من است</string>
     <string name="g16d_unproven_none">چیزی برای بررسی نمانده است.</string>
     <string name="g16d_unproven_unreadable">فهرست خوانده نشد. بعداً دوباره امتحان کنید.</string>
+    <string name="g16d_unproven_sure_title">این فایل‌ها به‌عنوان فایل شما علامت‌گذاری شوند؟</string>
+    <string name="g16d_unproven_sure_ticked">فایل‌های انتخاب‌شده: %1$d.</string>
+    <string name="g16d_unproven_sure_delete">قدیمی‌تر از مدت نگهداری و حذف دائمی در پاکسازی بعدی: %1$d. فایل‌های ستاره‌دار حفظ می‌شوند.</string>
+    <string name="g16d_unproven_sure_none">اکنون چیزی حذف نخواهد شد.</string>
+    <string name="g16d_unproven_sure_cap">فایل‌های علامت‌گذاری‌شده در محدودیت فضا هم حساب می‌شوند.</string>
+    <string name="g16d_unproven_sure_yes">این‌ها مال من است</string>
+    <string name="g16d_unproven_sure_done">فایل‌های علامت‌گذاری‌شده به‌عنوان فایل شما: %1$d.</string>
+    <string name="g16d_unproven_sure_failed">فایل‌ها علامت‌گذاری نشدند و چیزی تغییر نکرد. بعداً دوباره امتحان کنید.</string>
     <string name="g16d_storage_full_stopped_at">حافظه پر است: ضبط این تماس در %1$s متوقف شد.</string>
     <string name="g16d_recording_stopped_writing_at">نوشتن ضبط این تماس در %1$s متوقف شد.</string>
     <string name="g16d_cleanup_title">مرتب کردن ضبط‌ها</string>

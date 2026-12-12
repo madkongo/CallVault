@@ -151,8 +151,8 @@ class UnstarRiskTest {
     @Test fun `a file CallVault did not write is never deleted`() =
         assertEquals(Kind.SAFE, judge(90.0, rules(local = 30, cap = 1L), n = strangerName, started = null, catalogue = listOf(entry(strangerName).copy(origin = RecordingOrigin.FOUND))).kind)
 
-    @Test fun `a found file is never deleted even when its name is a CallVault name (BabApps #157)`() =
-        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30), catalogue = listOf(entry().copy(origin = RecordingOrigin.FOUND))).kind)
+    @Test fun `a found file with a CallVault name asks, the drain may upgrade it before the sweep (BabApps #157, L1)`() =
+        assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = listOf(entry().copy(origin = RecordingOrigin.FOUND))).kind)
 
     @Test fun `a name with no catalogue row asks by name, because a row made later could be swept (BabApps #157)`() =
         assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = emptyList()).kind)
@@ -160,11 +160,14 @@ class UnstarRiskTest {
     @Test fun `a name that is not CallVault's with no row stays safe`() =
         assertEquals(Kind.SAFE, judge(90.0, rules(local = 30), n = strangerName, started = null, catalogue = emptyList()).kind)
 
+    @Test fun `a FOUND row asks by name too, because the drain can upgrade it later (L1)`() =
+        assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = listOf(entry().copy(origin = RecordingOrigin.FOUND))).kind)
+
+    @Test fun `a FOUND row whose name no template fits stays safe to unstar (L1)`() =
+        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30), n = strangerName, catalogue = listOf(entry(strangerName).copy(origin = RecordingOrigin.FOUND))).kind)
+
     @Test fun `an UNKNOWN row asks by name, because the drain can upgrade it to a swept origin (BabApps #157)`() =
         assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = listOf(entry().copy(origin = RecordingOrigin.UNKNOWN))).kind)
-
-    @Test fun `a found row whose name is CallVault's is safe, only a writer's own publish can upgrade it`() =
-        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30), catalogue = listOf(entry().copy(origin = RecordingOrigin.FOUND))).kind)
 
     @Test fun `a confirmed row asks`() =
         assertEquals(Kind.ASK, judge(90.0, rules(local = 30), n = strangerName, started = ago(90.0), catalogue = listOf(entry(strangerName).copy(origin = RecordingOrigin.CONFIRMED))).kind)

@@ -131,4 +131,8 @@ object StorageCapPolicy {
         }
         return evicted
     }
+
+    /** Bytes the cap cannot evict but still counts: starred, imported and not-yet-in-Drive files CallVault manages, imports included. */
+    fun protectedBytes(candidates: List<Candidate>): Long =
+        candidates.filter { (!it.isForeign || it.isImported) && (it.isFavourite || it.isImported || it.isOnlyCopy) }.sumOf { it.sizeBytes }
 }

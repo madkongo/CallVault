@@ -39,7 +39,7 @@
     <plurals name="g16d_usage_unproven">
         <item quantity="one">%1$d plik (%2$s) w folderach nagrań nie jest znany CallVault jako jego własny, więc automatyczne usuwanie i limit miejsca go nie ruszają. Sprawdź, czy jest Twój, albo usuń go sam na liście nagrań.</item>
         <item quantity="few">%1$d pliki (%2$s) w folderach nagrań nie są znane CallVault jako jego własne, więc automatyczne usuwanie i limit miejsca ich nie ruszają. Sprawdź, które są Twoje, albo usuń je sam na liście nagrań.</item>
-        <item quantity="many">%1$d plików (%2$s) w folderach nagrań nie są znane CallVault jako jego własne, więc automatyczne usuwanie i limit miejsca ich nie ruszają. Sprawdź, które są Twoje, albo usuń je sam na liście nagrań.</item>
+        <item quantity="many">%1$d plików (%2$s) w folderach nagrań nie jest znanych CallVault jako jego własne, więc automatyczne usuwanie i limit miejsca ich nie ruszają. Sprawdź, które są Twoje, albo usuń je sam na liście nagrań.</item>
         <item quantity="other">%1$d pliku (%2$s) w folderach nagrań nie są znane CallVault jako jego własne, więc automatyczne usuwanie i limit miejsca ich nie ruszają. Sprawdź, które są Twoje, albo usuń je sam na liście nagrań.</item>
     </plurals>
     <string name="g16d_unproven_review">Sprawdź te pliki</string>
@@ -50,6 +50,14 @@
     <string name="g16d_unproven_confirm">To moje</string>
     <string name="g16d_unproven_none">Nie ma już nic do sprawdzenia.</string>
     <string name="g16d_unproven_unreadable">Nie udało się odczytać listy. Spróbuj ponownie później.</string>
+    <string name="g16d_unproven_sure_title">Oznaczyć te pliki jako Twoje?</string>
+    <string name="g16d_unproven_sure_ticked">Zaznaczone pliki: %1$d.</string>
+    <string name="g16d_unproven_sure_delete">Starsze niż okres przechowywania i trwale usunięte przy następnym porządkowaniu: %1$d. Pliki z gwiazdką zostają.</string>
+    <string name="g16d_unproven_sure_none">Teraz nic nie zostanie usunięte.</string>
+    <string name="g16d_unproven_sure_cap">Oznaczone pliki będą też liczone do limitu miejsca.</string>
+    <string name="g16d_unproven_sure_yes">To moje</string>
+    <string name="g16d_unproven_sure_done">Pliki oznaczone jako Twoje: %1$d.</string>
+    <string name="g16d_unproven_sure_failed">Nie udało się oznaczyć plików i nic się nie zmieniło. Spróbuj ponownie później.</string>
     <string name="g16d_storage_full_stopped_at">Pamięć pełna: nagrywanie tego połączenia zatrzymało się na %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Nagranie tego połączenia przestało być zapisywane na %1$s.</string>
     <string name="g16d_cleanup_title">Porządkowanie nagrań</string>

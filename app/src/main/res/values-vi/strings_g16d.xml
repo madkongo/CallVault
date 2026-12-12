@@ -38,6 +38,14 @@
     <string name="g16d_unproven_confirm">Đây là của tôi</string>
     <string name="g16d_unproven_none">Không còn gì để xem lại.</string>
     <string name="g16d_unproven_unreadable">Không đọc được danh sách. Hãy thử lại sau.</string>
+    <string name="g16d_unproven_sure_title">Đánh dấu các tệp này là của bạn?</string>
+    <string name="g16d_unproven_sure_ticked">Số tệp đã chọn: %1$d.</string>
+    <string name="g16d_unproven_sure_delete">Cũ hơn thời gian lưu giữ và sẽ bị xóa vĩnh viễn ở lần dọn dẹp tới: %1$d. Các tệp gắn sao được giữ lại.</string>
+    <string name="g16d_unproven_sure_none">Bây giờ sẽ không xóa gì cả.</string>
+    <string name="g16d_unproven_sure_cap">Các tệp được đánh dấu cũng sẽ tính vào giới hạn dung lượng.</string>
+    <string name="g16d_unproven_sure_yes">Đây là của tôi</string>
+    <string name="g16d_unproven_sure_done">Số tệp đã đánh dấu là của bạn: %1$d.</string>
+    <string name="g16d_unproven_sure_failed">Không thể đánh dấu các tệp và không có gì thay đổi. Hãy thử lại sau.</string>
     <string name="g16d_storage_full_stopped_at">Bộ nhớ đầy: bản ghi của cuộc gọi này đã dừng ở %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Bản ghi của cuộc gọi này đã ngừng ghi ở %1$s.</string>
     <string name="g16d_cleanup_title">Đang dọn dẹp bản ghi</string>

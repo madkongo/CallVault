@@ -38,6 +38,14 @@
     <string name="g16d_unproven_confirm">這些是我的</string>
     <string name="g16d_unproven_none">沒有需要檢查的檔案了。</string>
     <string name="g16d_unproven_unreadable">無法讀取清單。請稍後再試。</string>
+    <string name="g16d_unproven_sure_title">將這些檔案標記為你的？</string>
+    <string name="g16d_unproven_sure_ticked">已勾選的檔案：%1$d。</string>
+    <string name="g16d_unproven_sure_delete">超過保留期限、將在下次清理時永久刪除的檔案：%1$d。加星號的檔案會保留。</string>
+    <string name="g16d_unproven_sure_none">現在不會刪除任何檔案。</string>
+    <string name="g16d_unproven_sure_cap">標記的檔案也會計入空間上限。</string>
+    <string name="g16d_unproven_sure_yes">這些是我的</string>
+    <string name="g16d_unproven_sure_done">已標記為你的檔案：%1$d。</string>
+    <string name="g16d_unproven_sure_failed">無法標記這些檔案，也沒有任何變更。請稍後再試。</string>
     <string name="g16d_storage_full_stopped_at">儲存空間已滿：此通話的錄音在 %1$s 處停止。</string>
     <string name="g16d_recording_stopped_writing_at">此通話的錄音在 %1$s 處停止寫入。</string>
     <string name="g16d_cleanup_title">正在整理錄音</string>

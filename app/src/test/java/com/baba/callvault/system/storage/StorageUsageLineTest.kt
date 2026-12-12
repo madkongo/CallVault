@@ -117,8 +117,8 @@ class StorageUsageLineTest {
     @Test
     fun `files retention leaves alone for want of proof are told with their size and what to do, and not when there are none (BabApps #157)`() {
         val lines = StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(3, 40_000_000L)))
-        val expected = "3 files (${size(40_000_000L)}) in your recording folders aren't known to CallVault as its own, so automatic deletion and the space limit " +
-            "leave them alone. Review them to say which are yours, or delete them yourself in the recordings list."
+        val expected = "3 files (${size(40_000_000L)}) in your recording folders aren't known to CallVault as its own, so automatic deletion leaves them alone and " +
+            "they don't count toward the space limit. Review them to say which are yours, or delete them yourself in the recordings list."
         assertTrue(lines.toString(), expected in lines)
         assertTrue(StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(1, 5L))).any { it.startsWith("1 file (") })
         assertTrue(StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(0, 0L))).none { "leave" in it })

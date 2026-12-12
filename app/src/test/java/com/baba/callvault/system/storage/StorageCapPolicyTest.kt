@@ -185,4 +185,14 @@ class StorageCapPolicyTest {
 
         assertEquals(listOf("a.ogg"), StorageCapPolicy.selectForEviction(library, capBytes = 400L))
     }
+
+    @Test
+    fun `the over-cap line counts an import as the cap counts it, and leaves out unproven files that are not imports (L3)`() {
+        val library = listOf(
+            cand("import.m4a", 500L, 1L, foreign = true, imported = true), cand("stranger.mp3", 9_000L, 2L, foreign = true),
+            cand("starred.ogg", 70L, 3L).copy(isFavourite = true), cand("plain.ogg", 11L, 4L),
+        )
+
+        assertEquals(570L, StorageCapPolicy.protectedBytes(library))
+    }
 }

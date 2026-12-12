@@ -38,6 +38,14 @@
     <string name="g16d_unproven_confirm">Bunlar benim</string>
     <string name="g16d_unproven_none">İncelenecek bir şey kalmadı.</string>
     <string name="g16d_unproven_unreadable">Liste okunamadı. Daha sonra tekrar deneyin.</string>
+    <string name="g16d_unproven_sure_title">Bu dosyalar sizin olarak işaretlensin mi?</string>
+    <string name="g16d_unproven_sure_ticked">Seçilen dosyalar: %1$d.</string>
+    <string name="g16d_unproven_sure_delete">Saklama sürenizden eski ve sonraki temizlikte kalıcı olarak silinecek: %1$d. Yıldızlı dosyalar korunur.</string>
+    <string name="g16d_unproven_sure_none">Şimdi hiçbir şey silinmeyecek.</string>
+    <string name="g16d_unproven_sure_cap">İşaretlenen dosyalar alan sınırına da sayılır.</string>
+    <string name="g16d_unproven_sure_yes">Bunlar benim</string>
+    <string name="g16d_unproven_sure_done">Sizin olarak işaretlenen dosyalar: %1$d.</string>
+    <string name="g16d_unproven_sure_failed">Dosyalar işaretlenemedi ve hiçbir şey değişmedi. Daha sonra tekrar deneyin.</string>
     <string name="g16d_storage_full_stopped_at">Depolama dolu: bu aramanın kaydı %1$s noktasında durdu.</string>
     <string name="g16d_recording_stopped_writing_at">Bu aramanın kaydı %1$s noktasında yazılmayı bıraktı.</string>
     <string name="g16d_cleanup_title">Kayıtlar düzenleniyor</string>

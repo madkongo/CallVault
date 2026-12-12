@@ -134,7 +134,6 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         val keptForDrive = HashSet<String>()
         var keptUnproven = 0
         var keptForeign = 0
-        var keptForeignBytes = 0L
         // Recordings whose last copy this run deletes: their sidecars (.md, .json) are removed once at the end, with
         // one folder listing, not one per copy (C41).
         val orphanedNames = ArrayList<String>()
@@ -209,7 +208,6 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             // Catalogued is not authored: the rescan lists other apps' audio too (review C10).
             if (!RetentionPolicy.isOursToSweep(entry, mergedNames)) {
                 keptForeign++
-                keptForeignBytes += entry.localSizeBytes ?: entry.driveSizeBytes ?: 0L
                 continue
             }
             val ts = entry.lastModified
@@ -257,7 +255,9 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             val rowNames = catalogue.mapTo(HashSet()) { it.displayName }
             val rowless = untracked.leftAlone.filter { it.displayName !in rowNames }.distinctBy { it.displayName }
             RescueLog.usb(applicationContext, SafeLine.of(RescueLines.RETENTION_KEPT_UNPROVEN, Arg.count(keptForeign), Arg.count(rowless.size)))
-            UnprovenKept.record(applicationContext, keptForeign + rowless.size, keptForeignBytes + rowless.sumOf { it.sizeBytes.coerceAtLeast(0L) })
+            // The number the storage line shows is the review list's, read from the catalogue NOW: the user may have confirmed files while this run
+            // was walking, and a count taken at the start would put them back. Strays without a row are in the log line only (the list cannot show them).
+            UnprovenReview.recordCurrent(applicationContext)
         }
         if (keptUnproven > 0) {
             AppLogger.i(TAG, "Kept $keptUnproven expired device copies whose Drive copy is not proven yet; retried next run")
@@ -423,7 +423,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
 
         // Said plainly, because it is the one case where the setting visibly does not do what it
         // says: the library stays over the cap and that is the intended answer, not a failure.
-        val protectedBytes = candidates.filter { !it.isForeign && (it.isFavourite || it.isImported || it.isOnlyCopy) }.sumOf { it.sizeBytes }
+        val protectedBytes = StorageCapPolicy.protectedBytes(candidates)
         if (protectedBytes > capBytes) {
             val unproven = candidates.count { it.isOnlyCopy }
             AppLogger.i(

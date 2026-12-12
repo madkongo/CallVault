@@ -32,12 +32,20 @@
     </plurals>
     <string name="g16d_unproven_review">Examiner ces fichiers</string>
     <string name="g16d_unproven_title">Lesquels sont à vous ?</string>
-    <string name="g16d_unproven_explain">CallVault ne peut pas savoir s’il a enregistré ces fichiers. Cochez ceux qui sont vos enregistrements CallVault : la suppression automatique et la limite d’espace les inclueront. Les fichiers non cochés ne sont jamais supprimés automatiquement.</string>
+    <string name="g16d_unproven_explain">CallVault ne peut pas savoir s’il a enregistré ces fichiers. Cochez ceux qui sont vos enregistrements CallVault : la suppression automatique et la limite d’espace les incluront. Les fichiers non cochés ne sont jamais supprimés automatiquement.</string>
     <string name="g16d_unproven_select_all">Tout sélectionner</string>
     <string name="g16d_unproven_select_none">Tout désélectionner</string>
     <string name="g16d_unproven_confirm">Ce sont les miens</string>
     <string name="g16d_unproven_none">Plus rien à examiner.</string>
     <string name="g16d_unproven_unreadable">La liste n’a pas pu être lue. Réessayez plus tard.</string>
+    <string name="g16d_unproven_sure_title">Marquer ces fichiers comme les vôtres ?</string>
+    <string name="g16d_unproven_sure_ticked">Fichiers cochés : %1$d.</string>
+    <string name="g16d_unproven_sure_delete">Plus anciens que votre durée de conservation et supprimés définitivement au prochain nettoyage : %1$d. Les fichiers favoris sont conservés.</string>
+    <string name="g16d_unproven_sure_none">Rien ne sera supprimé maintenant.</string>
+    <string name="g16d_unproven_sure_cap">Les fichiers marqués compteront aussi dans la limite d’espace.</string>
+    <string name="g16d_unproven_sure_yes">Ce sont les miens</string>
+    <string name="g16d_unproven_sure_done">Fichiers marqués comme les vôtres : %1$d.</string>
+    <string name="g16d_unproven_sure_failed">Les fichiers n’ont pas pu être marqués et rien n’a changé. Réessayez plus tard.</string>
     <string name="g16d_storage_full_stopped_at">Stockage plein : l’enregistrement de cet appel s’est arrêté à %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">L’enregistrement de cet appel a cessé d’être écrit à %1$s.</string>
     <string name="g16d_cleanup_title">Rangement des enregistrements</string>

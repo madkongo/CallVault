@@ -210,7 +210,7 @@ class RetentionKeepsForeignCataloguedTest {
     }
 
     @Test
-    fun `a rowless file seen in both folders, or already a row, is counted once (157)`(): Unit = runBlocking {
+    fun `a rowless file seen in both folders is not in the count the review cannot show (157, L5)`(): Unit = runBlocking {
         fun item(n: String) = RecordingsRepository.RecordingItem(
             uri = Uri.parse("content://x/$n"), displayName = n, sizeBytes = 70L, lastModified = 1L, direction = null, displayDate = null, startedAtMillis = 1L, number = null,
         )
@@ -223,7 +223,7 @@ class RetentionKeepsForeignCataloguedTest {
 
         sweep()
 
-        assertEquals("the found row (500 B) plus one stray (70 B)", UnprovenKept.Counts(2, 570L), UnprovenKept.read(context))
+        assertEquals("only the found row the review lists; strays are not in the number (L5)", UnprovenKept.Counts(1, 500L), UnprovenKept.read(context))
     }
 
     @Test

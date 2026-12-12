@@ -50,6 +50,14 @@
     <string name="g16d_unproven_confirm">Це мої</string>
     <string name="g16d_unproven_none">Більше нічого перевіряти.</string>
     <string name="g16d_unproven_unreadable">Не вдалося прочитати список. Спробуйте пізніше.</string>
+    <string name="g16d_unproven_sure_title">Позначити ці файли як ваші?</string>
+    <string name="g16d_unproven_sure_ticked">Позначено файлів: %1$d.</string>
+    <string name="g16d_unproven_sure_delete">Старші за термін зберігання й будуть остаточно видалені під час наступного очищення: %1$d. Файли із зірочкою зберігаються.</string>
+    <string name="g16d_unproven_sure_none">Зараз нічого не буде видалено.</string>
+    <string name="g16d_unproven_sure_cap">Позначені файли також враховуватимуться в ліміті місця.</string>
+    <string name="g16d_unproven_sure_yes">Це мої</string>
+    <string name="g16d_unproven_sure_done">Файлів позначено як ваші: %1$d.</string>
+    <string name="g16d_unproven_sure_failed">Не вдалося позначити файли, нічого не змінилося. Спробуйте пізніше.</string>
     <string name="g16d_storage_full_stopped_at">Пам’ять заповнена: запис цього дзвінка зупинився на %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Запис цього дзвінка перестав зберігатися на %1$s.</string>
     <string name="g16d_cleanup_title">Упорядковуємо записи</string>

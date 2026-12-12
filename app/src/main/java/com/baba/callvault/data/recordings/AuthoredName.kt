@@ -25,7 +25,9 @@ import com.baba.callvault.utils.RecordingFileNameFormatter.FileNamePlaceholder
  * That leniency is fine for display and wrong for deletion, because the user's folder may hold other apps' audio.
  *
  * So the whole name must match a CallVault grammar, anchored at both ends:
- *  - a built-in preset that uses `{date}`, whose stamp (`yyyyMMdd_HHmmss.SSS±hhmm`) no other app is known to write;
+ *  - a built-in preset that uses `{date}` (stamp `yyyyMMdd_HHmmss.SSS±hhmm`). The stamp is NOT unique to CallVault, so a match is not
+ *    proof of authorship. Retention accepts it only for a LEGACY row, as a call-recording name in the recording folder (2.5.2.1 already
+ *    swept such files); a FOUND or DRIVE_SEEN row with this name is never swept;
  *  - the app-call grammar `{date}[_in|_out]_voip[-App][_caller]`;
  *  - the template active now, compiled tag by tag. This is the only way a `{day}`/`{time}` or Honor name qualifies,
  *    and it is only as strict as that template: one like `{contact_name}_{day-}_{time-}` also matches a foreign

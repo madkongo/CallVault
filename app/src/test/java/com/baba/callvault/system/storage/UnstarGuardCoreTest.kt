@@ -104,11 +104,11 @@ class UnstarGuardCoreTest {
         assertTrue(env.removed.isEmpty())
     }
 
-    @Test fun `a found recording is never deleted by the clean-up, so unstar goes ahead (BabApps #157)`() = runBlocking {
+    @Test fun `a found recording with a CallVault name asks, because the drain may upgrade it before the clean-up (BabApps #157, L1)`() = runBlocking {
         val found = RecordingEntry(name, "content://dev/x", null, 100L, null, 1L, origin = RecordingOrigin.FOUND)
         val env = FakeEnv({ rules() }, catalogue = listOf(found), now = now)
-        assertNull(core(env).toggle(subject(), true))
-        assertEquals(listOf(name), env.removed)
+        assertEquals(Kind.ASK, core(env).toggle(subject(), true)!!.verdict.kind)
+        assertTrue(env.removed.isEmpty())
     }
 
     @Test fun `an exception while reading asks as unknown and logs only the class`() = runBlocking {

@@ -38,6 +38,14 @@
     <string name="g16d_unproven_confirm">Son míos</string>
     <string name="g16d_unproven_none">No queda nada por revisar.</string>
     <string name="g16d_unproven_unreadable">No se pudo leer la lista. Inténtalo más tarde.</string>
+    <string name="g16d_unproven_sure_title">¿Marcar estos archivos como tuyos?</string>
+    <string name="g16d_unproven_sure_ticked">Archivos marcados: %1$d.</string>
+    <string name="g16d_unproven_sure_delete">Más antiguos que tu período de conservación y que se borrarán de forma permanente en la próxima limpieza: %1$d. Los archivos con estrella se conservan.</string>
+    <string name="g16d_unproven_sure_none">Ahora no se borrará nada.</string>
+    <string name="g16d_unproven_sure_cap">Los archivos marcados también contarán para el límite de espacio.</string>
+    <string name="g16d_unproven_sure_yes">Son míos</string>
+    <string name="g16d_unproven_sure_done">Archivos marcados como tuyos: %1$d.</string>
+    <string name="g16d_unproven_sure_failed">No se pudieron marcar los archivos y no cambió nada. Inténtalo de nuevo más tarde.</string>
     <string name="g16d_storage_full_stopped_at">Almacenamiento lleno: la grabación de esta llamada se detuvo en %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">La grabación de esta llamada dejó de escribirse en %1$s.</string>
     <string name="g16d_cleanup_title">Ordenando las grabaciones</string>
