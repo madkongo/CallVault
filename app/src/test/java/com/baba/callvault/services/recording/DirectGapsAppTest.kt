@@ -90,7 +90,7 @@ class DirectGapsAppTest {
         assertTrue(withRecovered, withRecovered.contains("recoveredMs=1900"))
         for (l in listOf(old, "$old emptyReads=4", "$old emptyReads=4 recoveredMs=900", "$old recoveredMs=900", withRecovered)) {
             assertTrue(l, RecorderHealthText.readFaults(l) != null)
-            assertEquals(l, RecorderHealthText.healthLine(l)!!.let { SafeLine.of(VoipLines.CO_NORMAL_CAPTURE_HEALTH, it).render() }.removePrefix("normal-mode app call capture health: "))
+            assertEquals("the recovered time is accepted and not shown: $l", l.replace(Regex(" recoveredMs=\\d+"), ""), RecorderHealthText.healthLine(l)!!.let { SafeLine.of(VoipLines.CO_NORMAL_CAPTURE_HEALTH, it).render() }.removePrefix("normal-mode app call capture health: "))
         }
         assertEquals(70L, ReadFaultTally.longestRunMsIn("$old recoveredMs=900"))
     }
