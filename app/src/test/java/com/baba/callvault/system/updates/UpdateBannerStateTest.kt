@@ -103,4 +103,15 @@ class UpdateBannerStateTest {
         assertEquals(androidx.work.BackoffPolicy.LINEAR, stored.backoffPolicy)
         assertEquals(30_000L, stored.backoffDelayDuration)
     }
+
+    @Test fun `use mobile data on a job that already started keeps its day of consent`() {
+        UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.WIFI_ONLY)
+        UpdateInstallConsent.grant(context, "v9.9.9")
+        UpdateInstallConsent.begin(context) // the job started in time and now waits for its rerun
+        val kept = AppPreferences(context).getUpdateInstallConsent()
+
+        assertEquals(UseMobileResult.CHANGED, UpdateTap.useMobileData(context))
+
+        assertEquals("the record of the running job is not replaced by a ten-minute one", kept, AppPreferences(context).getUpdateInstallConsent())
+    }
 }

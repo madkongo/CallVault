@@ -56,6 +56,18 @@ object GitHubReleases {
      */
     data class ReleaseInfo(val tag: String, val apkUrl: String, val apkSizeBytes: Long)
 
+    /** What a release check found: a release, "nothing usable there", or "could not ask" (#563). */
+    sealed interface LatestRelease {
+        data class Found(val release: ReleaseInfo) : LatestRelease
+        /** The server answered, and its latest release is not one we can install (draft, prerelease, no APK asset). */
+        data object NoRelease : LatestRelease
+        /** No usable answer: a failed status, a timeout, a refusal or a body that is not a release. */
+        data class Unreachable(val cause: DownloadCause) : LatestRelease
+    }
+
+    fun fetchLatest(overrideUrl: String? = null, cache: ReleaseEtagCache? = null): LatestRelease =
+        fetchLatestRelease(overrideUrl, cache)?.let { LatestRelease.Found(it) } ?: LatestRelease.Unreachable(DownloadCause())
+
     /**
      * Fetches and parses the latest release. Blocking network I/O — call from a worker thread.
      * @param overrideUrl TEST-ONLY: fetch this release API URL instead of `/latest`, and accept a
@@ -412,4 +424,10 @@ enum class DownloadEvent {
 }
 
 /** Why the last attempt failed, for the give-up line (#563): an HTTP status or an exception class, never a URL or a message. */
-data class DownloadCause(val httpStatus: Int? = null, val error: Class<out Throwable>? = null)
+data class DownloadCause(val httpStatus: Int? = null, val error: Class<out Throwable>? = null, val reason: DownloadReason? = null) {
+    /** True when the failure says the phone has no network (not a server answer). */
+    val isNoNetwork: Boolean get() = false
+}
+
+/** A failed attempt that has neither an HTTP status nor an exception (#563). */
+enum class DownloadReason { REFUSED, SHORT_BODY }

@@ -26,6 +26,8 @@ enum class InstallOutcome {
     STOPPED,
     /** An older download of the same file is still running (#563): this run wrote nothing and says nothing; WorkManager reruns it. */
     EARLIER_DOWNLOAD_RUNNING,
+    /** The download gave up while the phone had no network (a lift, a tunnel): paused, not failed; WorkManager reruns it when a network is back. */
+    PAUSED_OFFLINE,
     FAILED_DOWNLOAD,
     FAILED_VERIFY,
     FAILED_INSTALL,
@@ -38,7 +40,7 @@ enum class InstallOutcome {
     val leavesSpinner: Boolean get() = this == COMMITTED
 
     /** The job is not finished: it asks WorkManager for another run, and the tap's install consent stays for it. */
-    val retriesLater: Boolean get() = this == STOPPED || this == EARLIER_DOWNLOAD_RUNNING
+    val retriesLater: Boolean get() = this == STOPPED || this == EARLIER_DOWNLOAD_RUNNING || this == PAUSED_OFFLINE
 }
 
 /** Which install path held or failed, for the always-on line. */

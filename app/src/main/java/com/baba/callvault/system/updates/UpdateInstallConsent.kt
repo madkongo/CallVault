@@ -72,9 +72,10 @@ object UpdateInstallConsent {
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT) }.getOrDefault(UNREADABLE)
 
     /** Records the consent for [tag], now. Call only when a job that may install is about to be enqueued. */
-    fun grant(context: Context, tag: String) {
+    fun grant(context: Context, tag: String): Boolean {
         val record = Record(bootCount(context), SystemClock.elapsedRealtime(), tag)
         AppPreferences(context).setUpdateInstallConsent(encode(record))
+        return true
     }
 
     /**

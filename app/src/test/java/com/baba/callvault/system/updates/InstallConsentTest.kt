@@ -164,4 +164,42 @@ class InstallConsentTest {
         assertNull(none)
         assertEquals(Verdict.NO_RECORD, UpdateInstallConsent.decideNow(context, none, "v2.5.2"))
     }
+
+    // --- BabApps #563 round 4: a second tap must not shorten the consent of a job that already started ---------------------------
+
+    @Test fun `a second tap on the same release while the job retries keeps the day, not ten minutes`() {
+        UpdateInstallConsent.grant(context, "v2.5.2")
+        UpdateInstallConsent.begin(context) // the job started in time: continued, counted from the first tap
+        later(Duration.ofMinutes(30))
+
+        val wrote = UpdateInstallConsent.grant(context, "v2.5.2") // the user taps again while the job waits for its rerun
+        later(Duration.ofHours(3)) // the rerun comes long after ten minutes from the second tap
+
+        assertFalse("nothing was written: the old record stays", wrote)
+        assertEquals(Verdict.INSTALL, UpdateInstallConsent.decideNow(context, UpdateInstallConsent.begin(context), "v2.5.2"))
+    }
+
+    @Test fun `a second tap still ends the consent a day after the FIRST tap`() {
+        UpdateInstallConsent.grant(context, "v2.5.2")
+        UpdateInstallConsent.begin(context)
+        later(Duration.ofHours(23))
+        UpdateInstallConsent.grant(context, "v2.5.2")
+        later(Duration.ofHours(2))
+
+        assertEquals(Verdict.EXPIRED, UpdateInstallConsent.decideNow(context, UpdateInstallConsent.begin(context), "v2.5.2"))
+    }
+
+    @Test fun `a tap on another release, after a reboot or on a job that has not started writes a fresh record`() {
+        UpdateInstallConsent.grant(context, "v2.5.2")
+        assertTrue("not started yet: a fresh ten minutes", UpdateInstallConsent.grant(context, "v2.5.2"))
+        UpdateInstallConsent.begin(context)
+
+        assertTrue("another release", UpdateInstallConsent.grant(context, "v2.5.3"))
+        assertEquals("v2.5.3", UpdateInstallConsent.parse(prefs.getUpdateInstallConsent())!!.tag)
+
+        UpdateInstallConsent.begin(context)
+        android.provider.Settings.Global.putInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 9)
+        assertTrue("another boot", UpdateInstallConsent.grant(context, "v2.5.3"))
+        assertFalse(UpdateInstallConsent.parse(prefs.getUpdateInstallConsent())!!.continued)
+    }
 }

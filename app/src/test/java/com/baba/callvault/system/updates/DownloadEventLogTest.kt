@@ -172,7 +172,15 @@ class DownloadEventLogTest {
 
         assertFalse(GitHubReleases.downloadApk(bad, dest, cancel = cancel, retryDelayMs = 1L, onEvent = { e, a, c -> UpdateManager.recordDownloadEvent(app, e, a, c) }))
 
-        assertLine("update download: GAVE_UP (attempt 6)")
+        assertLine("update download: GAVE_UP (attempt 6, last REFUSED)")
+    }
+
+    @Test fun `a give-up after a body that ends short names that as its cause`() {
+        handler = { ex -> ex.sendResponseHeaders(200, total.toLong() / 2); ex.responseBody.use { it.write(payload, 0, total / 2) } }
+
+        assertFalse(download())
+
+        assertLine("update download: GAVE_UP (attempt 6, last SHORT_BODY)")
     }
 
     @Test fun `a download whose network is not allowed never connects and is paused, not failed`() {

@@ -133,9 +133,9 @@ class InstallOutcomeTest {
         assertNotNull(nm.getNotification(4730))
     }
 
-    @Test fun `only a stop and an earlier download still running ask WorkManager for another run`() {
+    @Test fun `only a stop, an earlier download still running and a pause for no network ask WorkManager for another run`() {
         assertEquals(
-            setOf(InstallOutcome.STOPPED, InstallOutcome.EARLIER_DOWNLOAD_RUNNING),
+            setOf(InstallOutcome.STOPPED, InstallOutcome.EARLIER_DOWNLOAD_RUNNING, InstallOutcome.PAUSED_OFFLINE),
             InstallOutcome.entries.filter { it.retriesLater }.toSet(),
         )
     }

@@ -130,6 +130,16 @@ object UpdateManager {
         return release
     }
 
+    /** How a check ended (#563): a newer release, nothing newer, or no usable answer. */
+    sealed interface UpdateCheck {
+        data class Newer(val release: GitHubReleases.ReleaseInfo) : UpdateCheck
+        data object UpToDate : UpdateCheck
+        data class Unreachable(val cause: DownloadCause) : UpdateCheck
+    }
+
+    fun checkForUpdateResult(context: Context, reconcile: Boolean = true): UpdateCheck =
+        checkForUpdate(context, reconcile)?.let { UpdateCheck.Newer(it) } ?: UpdateCheck.UpToDate
+
     /** The five things [downloadAndInstall] does that touch the outside, as a seam so every outcome is testable (W3-G17 10). */
     internal interface Steps {
         fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int, DownloadCause?) -> Unit): Boolean
@@ -137,6 +147,8 @@ object UpdateManager {
         fun offWifiHold(context: Context, tag: String): Boolean
         fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult
         fun installViaSession(context: Context, apk: File): UpdateInstaller.SessionResult
+        /** A separate reading of the network at give-up: true only when the phone reads as having none. */
+        fun isOffline(context: Context): Boolean = false
     }
 
     private object RealSteps : Steps {

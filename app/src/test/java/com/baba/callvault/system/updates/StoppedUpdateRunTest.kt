@@ -55,6 +55,7 @@ class StoppedUpdateRunTest {
         val onVerify: () -> Unit = {},
         val onHold: () -> Unit = {},
         val onEvent: ((DownloadEvent, Int, DownloadCause?) -> Unit) -> Unit = {},
+        val offline: Boolean = false,
     ) : UpdateManager.Steps {
         var verified = 0
         var installs = 0
@@ -62,6 +63,7 @@ class StoppedUpdateRunTest {
             this.onEvent(onEvent)
             return onDownload(apk, cancel)
         }
+        override fun isOffline(context: Context): Boolean = offline
         override fun verify(context: Context, apk: File): Boolean { verified++; onVerify(); return valid }
         override fun offWifiHold(context: Context, tag: String): Boolean { onHold(); return false }
         override fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult {
@@ -214,5 +216,74 @@ class StoppedUpdateRunTest {
         val fake = Fake({ _, c -> c.cancel(); false }, onEvent = { it(DownloadEvent.WRITER_WAIT_TIMEOUT, 0, null) })
 
         assertEquals(InstallOutcome.STOPPED, run(fake, cancel))
+    }
+
+    // --- BabApps #563 round 4: a give-up while the phone is offline is a pause, not a failure ----------------------------------------
+
+    private fun gaveUp(cause: DownloadCause?): (((DownloadEvent, Int, DownloadCause?) -> Unit)) -> Unit =
+        { emit -> emit(DownloadEvent.GAVE_UP, 6, cause) }
+
+    @Test fun `a give-up while the network reads as none is paused for the network, with no notice`() {
+        val fake = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(httpStatus = 500)), offline = true)
+
+        val outcome = run(fake, DownloadCancel())
+
+        assertEquals(InstallOutcome.PAUSED_OFFLINE, outcome)
+        assertTrue(outcome.retriesLater)
+        assertNull("no 'update failed' notice", nm.getNotification(4730))
+        assertNull("no spinner left behind", nm.getNotification(4731))
+    }
+
+    @Test fun `a give-up whose last cause is a no-network exception is paused even when the reading says online`() {
+        listOf(java.net.UnknownHostException::class.java, java.net.ConnectException::class.java, java.net.NoRouteToHostException::class.java).forEach { error ->
+            val fake = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(error = error)), offline = false)
+
+            assertEquals(error.simpleName, InstallOutcome.PAUSED_OFFLINE, run(fake, DownloadCancel()))
+            assertNull(error.simpleName, nm.getNotification(4730))
+        }
+    }
+
+    @Test fun `a give-up on a server answer while the network is there is still a failure with its notice`() {
+        val fake = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(httpStatus = 500)), offline = false)
+
+        assertEquals(InstallOutcome.FAILED_DOWNLOAD, run(fake, DownloadCancel()))
+
+        assertNotNull(nm.getNotification(4730))
+    }
+
+    @Test fun `a give-up on another exception while the network is there is still a failure`() {
+        val fake = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(error = java.net.SocketTimeoutException::class.java)), offline = false)
+
+        assertEquals(InstallOutcome.FAILED_DOWNLOAD, run(fake, DownloadCancel()))
+    }
+
+    @Test fun `the pause writes its own always-on line and keeps the consent for the rerun`() {
+        com.baba.callvault.system.diagnostics.AlwaysOnWriter.resetForTest()
+        val fake = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(error = java.net.UnknownHostException::class.java)))
+        UpdateInstallConsent.grant(context, "v9.9.9")
+        UpdateInstallConsent.begin(context)
+
+        val outcome = run(fake, DownloadCancel())
+        UpdateInstallConsent.settle(context, outcome)
+
+        assertNotNull("the consent survives the pause", AppPreferences(context).getUpdateInstallConsent())
+        com.baba.callvault.system.diagnostics.AlwaysOnWriter.drainForTest()
+        val text = File(app.filesDir, "usb_debugging_events.txt").readText()
+        assertTrue(text, text.contains("update download paused: no network"))
+        assertTrue("the give-up line itself is still written: $text", text.contains("GAVE_UP"))
+    }
+
+    @Test fun `no-network causes are told from every other cause`() {
+        assertTrue(DownloadCause(error = java.net.UnknownHostException::class.java).isNoNetwork)
+        assertTrue(DownloadCause(error = java.net.ConnectException::class.java).isNoNetwork)
+        assertTrue(DownloadCause(error = java.net.NoRouteToHostException::class.java).isNoNetwork)
+        assertFalse(DownloadCause(error = java.net.SocketTimeoutException::class.java).isNoNetwork)
+        assertFalse(DownloadCause(error = java.io.IOException::class.java).isNoNetwork)
+        assertFalse(DownloadCause(httpStatus = 503).isNoNetwork)
+        assertFalse(DownloadCause().isNoNetwork)
+    }
+
+    @Test fun `a none reading still never pauses a mobile-data download mid-stream`() {
+        assertTrue(UpdateDownloadNetwork.ANY.allows(UpdateNetworkRead.NONE))
     }
 }
