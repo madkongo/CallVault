@@ -240,6 +240,7 @@ enum class CallLines(override val text: String) : LogTemplate {
     WAIT_GATE_TELECOM_NO_CALL("Telecom does not report a phone call"),
     WAIT_GATE_UNREADABLE("the late-start gate could not be read"),
     ENG_ROUTE_RECORDER("capture route: asked={} actual={} (from the recorder's own line)"),
+    ENG_CAPTURE_GAPS("direct capture gaps: reopens={} probes={} deadMs={} filledMs={} splicedMs={} unrecoveredMs={}"),
     ROUTE_NO_ANSWER("unknown (no answer)"),
     ROUTE_NOT_REPORTED("not reported (older recorder or app-call mix)"),
     ROUTE_DIRECT("direct"),

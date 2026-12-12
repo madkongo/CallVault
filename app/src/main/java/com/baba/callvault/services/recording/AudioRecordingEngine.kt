@@ -1576,16 +1576,16 @@ class AudioRecordingEngine {
      * [withGaps]: in direct mode the composite covers the whole file, so its GAP records are the file's own `callvault.gaps[]` (a handoff call's come from its relay). A dump that is
      * unreadable or empty changes nothing: the lines it would have made are simply absent, and the summary says UNKNOWN for what it could not read.
      */
-    private fun readCompositeRecords(service: IRecorderService, withGaps: Boolean) {
+    private fun readCompositeRecords(service: IRecorderService, withGaps: Boolean): Boolean {
         // A build without the feature asks the recorder for nothing of it: a release call end costs exactly what it did in 2.5.1.
-        if (!com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()) return
+        if (!com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()) return false
         val dump = (com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.TAKEOVER_TRACE, COMPOSITE_TRACE_READ_MS) {
             service.diagnosticDump(com.baba.callvault.server.CompositeTrace.DUMP_KEY, null)
         } as? com.baba.callvault.integrations.adb.BoundedResult.Done)?.value
-        if (dump.isNullOrBlank()) return
+        if (dump.isNullOrBlank()) return false
         com.baba.callvault.data.health.CapturedCompositeTrace.publish(captureSessionId, dump)
-        if (withGaps) com.baba.callvault.services.recording.callswitch.CompositeTraceLines.gaps(dump).takeIf { it.isNotEmpty() }
-            ?.let { com.baba.callvault.data.health.CapturedGaps.publish(captureSessionId, it) }
+        return withGaps && com.baba.callvault.services.recording.callswitch.CompositeTraceLines.gaps(dump).takeIf { it.isNotEmpty() }
+            ?.also { com.baba.callvault.data.health.CapturedGaps.publish(captureSessionId, it) } != null
     }
 
     /**
@@ -1753,7 +1753,7 @@ class AudioRecordingEngine {
                         .takeIf { it.isNotBlank() }
                         ?.let { CapturedSpeakerTurns.publish(captureSessionId, it) }
                     // The composite's own records of THIS call (direct mode, G02-D3 r4): read now for the same reason, kept for the route's end lines, and its gaps go to the details file.
-                    if (!isAppCallMix) readCompositeRecords(daemon, withGaps = true)
+                    if (!isAppCallMix) DirectGapsCallEnd.record(appContext, diagnostics, readCompositeRecords(daemon, withGaps = true), captureSessionId)
                 }
                 diagnostics
                     ?.let { CaptureLevels.strip(it) }

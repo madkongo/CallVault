@@ -112,4 +112,32 @@ class CaptureFaultVerdictTest {
         assertFalse(ev("x=1").captureThreadDied)
         assertFalse(ev(null).captureThreadDied)
     }
+
+    /** [sound] windows of sound and [gap] windows of lost audio filled with silence, 100 ms each (BabApps #569, #571). */
+    private fun factsWithGap(sound: Int, gap: Int, readFaultMs: Long): CallFacts {
+        val b = CaptureLevelTrack.Builder(2)
+        repeat(sound / 2) { b.add(intArrayOf(5000, 5000)) }
+        repeat(gap) { b.addGap() }
+        repeat(sound - sound / 2) { b.add(intArrayOf(5000, 5000)) }
+        return CallFacts(
+            path = CapturePath.DIRECT, finish = FinishState.FINALISED, sizeBytes = 100_000L, track = b.build(),
+            connection = Connection.Yes(0L), readFaultMs = readFaultMs,
+        )
+    }
+
+    @Test
+    fun `a 2_4 s gap the capture recovered from is an incomplete file, never a failed capture`() {
+        // The recorder reopened the record and filled the time: the read-fault time of a recovered run is 0, the gap is in the track.
+        assertEquals(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), CallVerdict.judge(factsWithGap(sound = 76, gap = 24, readFaultMs = 0L)))
+    }
+
+    @Test
+    fun `an unrecovered 2_4 s tail on a 10 s call is still a lost capture`() {
+        assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT, "read faults"), CallVerdict.judge(factsWithGap(sound = 100, gap = 0, readFaultMs = 2_400L)))
+    }
+
+    @Test
+    fun `a recovered run beside a long call does not read as a lost capture`() {
+        assertEquals(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), CallVerdict.judge(factsWithGap(sound = 1_000, gap = 100, readFaultMs = 0L)))
+    }
 }
