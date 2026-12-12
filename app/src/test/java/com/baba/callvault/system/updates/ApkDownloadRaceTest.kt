@@ -85,7 +85,10 @@ class ApkDownloadRaceTest {
         when {
             start == null -> send(ex, 200, payload)
             start >= total -> ex.sendResponseHeaders(416, -1)
-            else -> send(ex, 206, payload.copyOfRange(start, total))
+            else -> {
+                ex.responseHeaders.add("Content-Range", "bytes $start-${total - 1}/$total")
+                send(ex, 206, payload.copyOfRange(start, total))
+            }
         }
     }
 
@@ -146,6 +149,79 @@ class ApkDownloadRaceTest {
         assertTrue(ok)
         assertEquals("the 416 is not retried with the same Range", listOf("bytes=400-", "full"), requests.toList())
         assertArrayEquals("the old partial is not appended to", payload, dest.readBytes())
+    }
+
+    private fun resumeAnsweredWith(contentRange: String?) {
+        dest.writeBytes(payload.copyOf(400))
+        handler = { ex, _ ->
+            if (ex.requestHeaders.getFirst("Range") == null) send(ex, 200, payload)
+            else {
+                if (contentRange != null) ex.responseHeaders.add("Content-Range", contentRange)
+                // whatever the header says, the body is the whole file (a server whose answer does not line up with the partial)
+                send(ex, 206, payload)
+            }
+        }
+    }
+
+    @Test fun `a 206 that starts somewhere else than the end of the partial restarts from zero`() {
+        resumeAnsweredWith("bytes 0-999/1000")
+
+        assertTrue(GitHubReleases.downloadApk(release, dest, retryDelayMs = 5L))
+
+        assertEquals(listOf("bytes=400-", "full"), requests.toList())
+        assertArrayEquals(payload, dest.readBytes())
+    }
+
+    @Test fun `a 206 for an asset of another size restarts from zero`() {
+        resumeAnsweredWith("bytes 400-999/2000")
+
+        assertTrue(GitHubReleases.downloadApk(release, dest, retryDelayMs = 5L))
+
+        assertEquals(listOf("bytes=400-", "full"), requests.toList())
+        assertArrayEquals(payload, dest.readBytes())
+    }
+
+    @Test fun `a 206 with no Content-Range restarts from zero`() {
+        resumeAnsweredWith(null)
+
+        assertTrue(GitHubReleases.downloadApk(release, dest, retryDelayMs = 5L))
+
+        assertEquals(listOf("bytes=400-", "full"), requests.toList())
+        assertArrayEquals(payload, dest.readBytes())
+    }
+
+    @Test fun `a 206 that continues the partial exactly is appended`() {
+        dest.writeBytes(payload.copyOf(400))
+        handler = { ex, _ ->
+            ex.responseHeaders.add("Content-Range", "bytes 400-999/1000")
+            send(ex, 206, payload.copyOfRange(400, total))
+        }
+
+        assertTrue(GitHubReleases.downloadApk(release, dest, retryDelayMs = 5L))
+
+        assertEquals(listOf("bytes=400-"), requests.toList())
+        assertArrayEquals(payload, dest.readBytes())
+    }
+
+    @Test fun `a 200 to a Range request replaces the partial with the whole file`() {
+        dest.writeBytes(ByteArray(400) { 7 }) // bytes that are NOT the start of the asset
+        handler = { ex, _ -> send(ex, 200, payload) }
+
+        assertTrue(GitHubReleases.downloadApk(release, dest, retryDelayMs = 5L))
+
+        assertEquals(listOf("bytes=400-"), requests.toList())
+        assertArrayEquals(payload, dest.readBytes())
+    }
+
+    @Test fun `contentRangeMatches accepts only the exact continuation`() {
+        assertTrue(GitHubReleases.contentRangeMatches("bytes 400-999/1000", 400, 1000))
+        assertFalse(GitHubReleases.contentRangeMatches("bytes 400-999/*", 400, 1000))
+        assertFalse(GitHubReleases.contentRangeMatches("bytes 400-899/1000", 400, 1000))
+        assertFalse(GitHubReleases.contentRangeMatches("bytes 399-999/1000", 400, 1000))
+        assertFalse(GitHubReleases.contentRangeMatches("bytes 400-999/1001", 400, 1000))
+        assertFalse(GitHubReleases.contentRangeMatches("garbage", 400, 1000))
+        assertFalse(GitHubReleases.contentRangeMatches(null, 400, 1000))
+        assertFalse(GitHubReleases.contentRangeMatches("bytes 400-99999999999999999999/1000", 400, 1000))
     }
 
     @Test fun `a 416 with nothing on disk is a plain failed attempt, not a loop`() {

@@ -294,12 +294,31 @@ object GitHubReleases {
                     have = 0L
                     continue
                 }
+                // A 206 is appended only when it says it starts exactly where the file ends and describes the same asset; any other
+                // answer (a different start, a different total, no Content-Range) means the bytes would not line up: start over.
+                if (code == HttpURLConnection.HTTP_PARTIAL && !contentRangeMatches(connection.getHeaderField("Content-Range"), have, total)) {
+                    AppLogger.w(TAG, "APK download: the 206 reply does not continue the partial file; starting over")
+                    if (have == 0L || !discard(destination)) return false
+                    have = 0L
+                    continue
+                }
                 return copyBody(connection, code, destination, have, total, onProgress, cancel)
             } finally {
                 cancel.attach(null)
                 connection.disconnect()
             }
         }
+    }
+
+    private val CONTENT_RANGE = Regex("""^bytes (\d+)-(\d+)/(\d+)$""")
+
+    /** True when [header] is `bytes <from>-<last>/<total>` with from == [have], last == total - 1 and the asset's own size. */
+    internal fun contentRangeMatches(header: String?, have: Long, total: Long): Boolean {
+        val m = CONTENT_RANGE.find(header?.trim().orEmpty()) ?: return false
+        val from = m.groupValues[1].toLongOrNull() ?: return false
+        val last = m.groupValues[2].toLongOrNull() ?: return false
+        val size = m.groupValues[3].toLongOrNull() ?: return false
+        return from == have && size == total && last == total - 1
     }
 
     private fun copyBody(

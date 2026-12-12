@@ -78,6 +78,7 @@ internal object ThreadNames {
         "cv-identity-read",
         "cv-idle-return",
         "cv-delivery-read",
+        "cv-download-abort",
         "cv-keepalive-io",
         "cv-keepalive-launch",
         "cv-keepalive-mark",
