@@ -25,6 +25,10 @@
         <item quantity="one">%d call is still on this phone while CallVault checks its Drive copy.</item>
         <item quantity="other">%d calls are still on this phone while CallVault checks their Drive copies.</item>
     </plurals>
+    <plurals name="g16d_usage_unproven">
+        <item quantity="one">%d file in your recording folders isn\'t known to CallVault as its own, so automatic deletion leaves it alone. You can review it in the recordings list.</item>
+        <item quantity="other">%d files in your recording folders aren\'t known to CallVault as its own, so automatic deletion leaves them alone. You can review them in the recordings list.</item>
+    </plurals>
     <string name="g16d_storage_full_stopped_at">Storage full: this call\'s recording stopped at %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">This call\'s recording stopped writing at %1$s.</string>
     <string name="g16d_cleanup_title">Tidying up recordings</string>

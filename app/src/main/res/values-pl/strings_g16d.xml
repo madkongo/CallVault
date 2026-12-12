@@ -36,6 +36,12 @@
         <item quantity="many">%d połączeń jest jeszcze na tym telefonie, gdy CallVault sprawdza ich kopie na Dysku.</item>
         <item quantity="other">%d połączenia jest jeszcze na tym telefonie, gdy CallVault sprawdza ich kopie na Dysku.</item>
     </plurals>
+    <plurals name="g16d_usage_unproven">
+        <item quantity="one">%d plik w folderach nagrań nie jest znany CallVault jako jego własny, więc automatyczne usuwanie go nie rusza. Możesz go sprawdzić na liście nagrań.</item>
+        <item quantity="few">%d pliki w folderach nagrań nie są znane CallVault jako jego własne, więc automatyczne usuwanie ich nie rusza. Możesz je sprawdzić na liście nagrań.</item>
+        <item quantity="many">%d plików w folderach nagrań nie jest znanych CallVault jako jego własne, więc automatyczne usuwanie ich nie rusza. Możesz je sprawdzić na liście nagrań.</item>
+        <item quantity="other">%d pliku w folderach nagrań nie jest znanych CallVault jako jego własne, więc automatyczne usuwanie ich nie rusza. Możesz je sprawdzić na liście nagrań.</item>
+    </plurals>
     <string name="g16d_storage_full_stopped_at">Pamięć pełna: nagrywanie tego połączenia zatrzymało się na %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Nagranie tego połączenia przestało być zapisywane na %1$s.</string>
     <string name="g16d_cleanup_title">Porządkowanie nagrań</string>

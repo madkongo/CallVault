@@ -169,7 +169,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         val untracked = UntrackedRecordings.find(applicationContext).let { found ->
             fun inTrash(item: RecordingItem) = trash.holdsDocument(item.uri) || trash.holdsName(item.displayName)
             keptTrashed += found.device.count(::inTrash) + found.drive.count(::inTrash)
-            found.copy(device = found.device.filterNot(::inTrash), drive = found.drive.filterNot(::inTrash))
+            found.copy(device = found.device.filterNot(::inTrash), drive = found.drive.filterNot(::inTrash), leftAlone = found.leftAlone.filterNot(::inTrash))
         }
         fun base(name: String) = name.substringBeforeLast('.', name)
         val deviceCandidates = HashSet<String>().apply {
@@ -245,7 +245,14 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             return Result.success()
         }
         if (keptForeign > 0) {
-            AppLogger.i(TAG, "Kept $keptForeign catalogued file(s) whose name is not one CallVault writes")
+            AppLogger.i(TAG, "Kept $keptForeign catalogued file(s) nothing proves CallVault wrote")
+        }
+        // #157: every file this run could not delete for want of proof, counted once: the always-on line, and the count the storage usage
+        // line shows. Only a run that looked at everything writes it (a partial run would show a wrong number).
+        if (untracked.complete) {
+            val unproven = keptForeign + untracked.leftAlone.size
+            RescueLog.usb(applicationContext, SafeLine.of(RescueLines.RETENTION_KEPT_UNPROVEN, Arg.count(keptForeign), Arg.count(untracked.leftAlone.size)))
+            UnprovenKept.record(applicationContext, unproven)
         }
         if (keptUnproven > 0) {
             AppLogger.i(TAG, "Kept $keptUnproven expired device copies whose Drive copy is not proven yet; retried next run")

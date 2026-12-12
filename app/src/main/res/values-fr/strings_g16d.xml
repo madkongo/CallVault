@@ -26,6 +26,10 @@
         <item quantity="one">%d appel est encore sur ce téléphone pendant que CallVault vérifie sa copie Drive.</item>
         <item quantity="other">%d appels sont encore sur ce téléphone pendant que CallVault vérifie leurs copies Drive.</item>
     </plurals>
+    <plurals name="g16d_usage_unproven">
+        <item quantity="one">%d fichier de vos dossiers d’enregistrements n’est pas connu de CallVault comme le sien, donc la suppression automatique le laisse tranquille. Vous pouvez le consulter dans la liste des enregistrements.</item>
+        <item quantity="other">%d fichiers de vos dossiers d’enregistrements ne sont pas connus de CallVault comme les siens, donc la suppression automatique les laisse tranquilles. Vous pouvez les consulter dans la liste des enregistrements.</item>
+    </plurals>
     <string name="g16d_storage_full_stopped_at">Stockage plein : l’enregistrement de cet appel s’est arrêté à %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">L’enregistrement de cet appel a cessé d’être écrit à %1$s.</string>
     <string name="g16d_cleanup_title">Rangement des enregistrements</string>

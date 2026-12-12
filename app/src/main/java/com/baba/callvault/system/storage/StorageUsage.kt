@@ -33,6 +33,8 @@ import com.baba.callvault.utils.safelog.templates.RescueLines
  * - [waitingBytes]: [WaitingRecordings.totalBytes].
  * - [free]: the volume that holds the recording folder, or [Free.Unknown] when it cannot be resolved (never a guess).
  * - [movePending]: DRIVE mode only, the last move-candidate count a sweep wrote (display only, never a proof source); null otherwise.
+ * - [unprovenKept]: how many files the last complete sweep left alone because nothing proves CallVault wrote them (BabApps #157); null
+ *   when never written. Display only.
  */
 data class StorageUsage(
     val calls: Int,
@@ -41,6 +43,7 @@ data class StorageUsage(
     val waitingBytes: Long,
     val free: Free,
     val movePending: Int?,
+    val unprovenKept: Int? = null,
 ) {
     sealed interface Free {
         /** The phone's own storage (the app's files, and a folder on the phone's shared storage). */
@@ -71,6 +74,8 @@ object StorageUsageText {
             if (usage.waitingBytes > 0L) add(res.getString(R.string.g16d_usage_waiting, size(usage.waitingBytes)))
             val move = usage.movePending
             if (move != null && move > 0) add(res.getQuantityString(R.plurals.g16d_usage_move_progress, move, move))
+            val unproven = usage.unprovenKept
+            if (unproven != null && unproven > 0) add(res.getQuantityString(R.plurals.g16d_usage_unproven, unproven, unproven))
             add(
                 when (val free = usage.free) {
                     is StorageUsage.Free.Phone -> res.getString(R.string.g16d_usage_free_phone, size(free.bytes))
@@ -92,6 +97,7 @@ object StorageUsageReader {
         waitingBytes: () -> Long = { WaitingRecordings.totalBytes(context) },
         free: () -> StorageUsage.Free = { RecordingVolume.free(context) },
         movePending: suspend () -> Int? = { MovePending.readForDriveMode(context) },
+        unprovenKept: suspend () -> Int? = { UnprovenKept.read(context) },
         log: (SafeLine) -> Unit = { com.baba.callvault.system.diagnostics.CallEndLog.record(context, it) },
     ): StorageUsage? {
         val row = runCatchingSuspend { localUsage() }.getOrElse {
@@ -106,8 +112,32 @@ object StorageUsageReader {
             waitingBytes = waitingBytes(),
             free = runCatching(free).getOrDefault(StorageUsage.Free.Unknown),
             movePending = movePending(),
+            unprovenKept = unprovenKept(),
         )
     }
+}
+
+/**
+ * How many files the retention sweep left alone because nothing proves CallVault wrote them (BabApps #157): written by a sweep that
+ * looked at everything, read by the usage line so the user is told retention is not touching them. Display only: never a proof source.
+ * Lives in recordings.db with the rows it counts, so a recreated catalog cannot keep an old count.
+ */
+object UnprovenKept {
+    const val KEY = "retention_unproven_count"
+    private const val TAG = "CV:UnprovenKept"
+
+    /** Never throws: a failed write only leaves the last count on screen. */
+    suspend fun record(context: Context, count: Int) {
+        runCatchingSuspend {
+            RecordingDatabase.get(context).catalogMetaDao().put(CatalogMetaEntry(KEY, count.toString(), System.currentTimeMillis()))
+        }.onFailure { AppLogger.w(TAG, "The unproven count could not be written: ${it.javaClass.simpleName}") }
+    }
+
+    /** The last count; null when never written or unreadable. */
+    suspend fun read(context: Context): Int? =
+        runCatchingSuspend { RecordingDatabase.get(context).catalogMetaDao().value(KEY)?.toIntOrNull() }
+            .onFailure { AppLogger.w(TAG, "The unproven count could not be read: ${it.javaClass.simpleName}") }
+            .getOrNull()
 }
 
 /** The free space of the volume that holds the recording folder (decision: never a guess). */

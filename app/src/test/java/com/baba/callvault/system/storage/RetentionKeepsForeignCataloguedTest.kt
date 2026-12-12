@@ -156,4 +156,24 @@ class RetentionKeepsForeignCataloguedTest {
         assertTrue(deleted(legacyStamped))
         assertFalse(deleted(legacyForeignShape))
     }
+
+    @Test
+    fun `a sweep that left a file alone for want of proof records how many, for the storage line (157)`(): Unit = runBlocking {
+        prefs.setRetentionLocalDays(7)
+
+        sweep()
+
+        assertEquals("the one found file", 1, UnprovenKept.read(context))
+    }
+
+    @Test
+    fun `a sweep with nothing unproven records zero, so the line goes away (157)`(): Unit = runBlocking {
+        dao.deleteByName(foreign)
+        UnprovenKept.record(context, 4)
+        prefs.setRetentionLocalDays(7)
+
+        sweep()
+
+        assertEquals(0, UnprovenKept.read(context))
+    }
 }

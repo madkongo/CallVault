@@ -54,8 +54,8 @@ class StorageUsageLineTest {
 
     private fun usage(
         calls: Int = 412, known: Long = gb, unmeasured: Int = 0, waiting: Long = 0L,
-        free: StorageUsage.Free = StorageUsage.Free.Phone(12_000_000_000L), move: Int? = null,
-    ) = StorageUsage(calls, known, unmeasured, waiting, free, move)
+        free: StorageUsage.Free = StorageUsage.Free.Phone(12_000_000_000L), move: Int? = null, unproven: Int? = null,
+    ) = StorageUsage(calls, known, unmeasured, waiting, free, move, unproven)
 
     @Test
     fun `all sizes known says about, with the call count and the free space`() {
@@ -112,6 +112,25 @@ class StorageUsageLineTest {
         )
         assertTrue(StorageUsageText.lines(context, usage(move = 0)).none { "still on this phone" in it })
         assertTrue(StorageUsageText.lines(context, usage(move = null)).none { "still on this phone" in it })
+    }
+
+    @Test
+    fun `files retention leaves alone for want of proof are told to the user, and not when there are none (BabApps #157)`() {
+        val lines = StorageUsageText.lines(context, usage(unproven = 3))
+        assertTrue(lines.toString(), "3 files in your recording folders aren't known to CallVault as its own, so automatic deletion leaves them alone. You can review them in the recordings list." in lines)
+        assertTrue(StorageUsageText.lines(context, usage(unproven = 1)).any { it.startsWith("1 file in your recording folders") })
+        assertTrue(StorageUsageText.lines(context, usage(unproven = 0)).none { "leaves" in it })
+        assertTrue(StorageUsageText.lines(context, usage(unproven = null)).none { "leaves" in it })
+    }
+
+    @Test
+    fun `the unproven count round-trips through the catalogue and the reader returns it`(): Unit = runBlocking {
+        assertNull(UnprovenKept.read(context))
+        UnprovenKept.record(context, 5)
+        assertEquals(5, UnprovenKept.read(context))
+        val dao = RecordingDatabase.get(context).recordingDao()
+        val usage = StorageUsageReader.read(context, localUsage = { dao.localUsage() }, waitingBytes = { 0L }, free = { StorageUsage.Free.Unknown }, movePending = { null }, log = {})!!
+        assertEquals(5, usage.unprovenKept)
     }
 
     @Test

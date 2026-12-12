@@ -26,6 +26,10 @@
         <item quantity="one">%d chamada ainda está neste telefone enquanto o CallVault verifica a cópia no Drive.</item>
         <item quantity="other">%d chamadas ainda estão neste telefone enquanto o CallVault verifica as cópias no Drive.</item>
     </plurals>
+    <plurals name="g16d_usage_unproven">
+        <item quantity="one">%d arquivo nas suas pastas de gravações não é conhecido pelo CallVault como seu, então a exclusão automática o deixa em paz. Você pode revisá-lo na lista de gravações.</item>
+        <item quantity="other">%d arquivos nas suas pastas de gravações não são conhecidos pelo CallVault como seus, então a exclusão automática os deixa em paz. Você pode revisá-los na lista de gravações.</item>
+    </plurals>
     <string name="g16d_storage_full_stopped_at">Armazenamento cheio: a gravação desta chamada parou em %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">A gravação desta chamada parou de ser gravada em %1$s.</string>
     <string name="g16d_cleanup_title">Organizando as gravações</string>
