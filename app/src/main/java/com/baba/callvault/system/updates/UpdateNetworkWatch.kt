@@ -14,6 +14,8 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import com.baba.callvault.utils.AppLogger
 
+private const val TAG = "CV:UpdateNetworkWatch"
+
 /**
  * Tells the Home banner when the default network changes (#563), so its wording ("waiting for Wi-Fi", "waiting for a network that is not
  * roaming") follows the phone's real network and not only the install job's state changes.
@@ -65,5 +67,4 @@ class UpdateNetworkWatch(context: Context, private val onChange: () -> Unit) {
         try { onChange() } catch (e: RuntimeException) { AppLogger.w(TAG, "Network change handler failed: ${e.javaClass.simpleName}") }
     }
 
-    private companion object { const val TAG = "CV:UpdateNetworkWatch" }
 }

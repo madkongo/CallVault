@@ -158,7 +158,7 @@ class UpdateCheckResultTest {
         assertEquals(ListenableWorker.Result.success(), runWorker())
 
         assertNull(prefs.getUpdateInstallConsent())
-        assertEquals(0, prefs.getUpdateCheckFailures())
+        assertEquals(0, UpdateCheckFailures(app).get())
     }
 
     @Test fun `the fifth failed check in a row stops the job with a plain notice and clears the consent`() {
@@ -171,7 +171,7 @@ class UpdateCheckResultTest {
 
         assertNotNull("the user is told", nm.getNotification(4730))
         assertNull(prefs.getUpdateInstallConsent())
-        assertEquals("the count starts again for the next job", 0, prefs.getUpdateCheckFailures())
+        assertEquals("the count starts again for the next job", 0, UpdateCheckFailures(app).get())
         assertTrue(lines().any { it.contains("update check") && it.contains("5 of 5") })
         assertEquals("five requests, no sixth", 5, hits)
     }
@@ -180,12 +180,12 @@ class UpdateCheckResultTest {
         UpdateInstallConsent.grant(app, "v99.0.0")
         status = 500
         repeat(3) { runWorker(it) }
-        assertEquals(3, prefs.getUpdateCheckFailures())
+        assertEquals(3, UpdateCheckFailures(app).get())
 
         status = 200
         body = release("v0.0.1")
         runWorker(3)
-        assertEquals(0, prefs.getUpdateCheckFailures())
+        assertEquals(0, UpdateCheckFailures(app).get())
 
         status = 500
         UpdateInstallConsent.grant(app, "v99.0.0")
@@ -200,17 +200,17 @@ class UpdateCheckResultTest {
 
         UpdateInstallConsent.grant(app, "v99.0.0")
 
-        assertEquals("same job: five failed checks in all", 4, prefs.getUpdateCheckFailures())
+        assertEquals("same job: five failed checks in all", 4, UpdateCheckFailures(app).get())
     }
 
     @Test fun `a tap after the job ended starts the count again`() {
         status = 500
         UpdateInstallConsent.grant(app, "v99.0.0")
         repeat(5) { runWorker(it) } // the fifth ends the job and clears the consent
-        prefs.setUpdateCheckFailures(2) // a count left by anything else
+        UpdateCheckFailures(app).set(2) // a count left by anything else
 
         UpdateInstallConsent.grant(app, "v99.0.0")
 
-        assertEquals(0, prefs.getUpdateCheckFailures())
+        assertEquals(0, UpdateCheckFailures(app).get())
     }
 }

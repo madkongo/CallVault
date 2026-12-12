@@ -486,7 +486,6 @@ class AppPreferences(context: Context) {
         OUTGOING_CALLS_PERMISSION_ASKED("outgoing_calls_permission_asked"),
         LAST_UPDATE_CHECK_MILLIS("last_update_check_millis"),
         UPDATE_INSTALL_CONSENT("update_install_consent"),
-        UPDATE_CHECK_FAILURES("update_check_failures"),
         UPDATE_READY_PENDING("update_ready_pending"),
         LAST_SEEN_VERSION_CODE("last_seen_version_code"),
         UPDATE_SUCCESS_BANNER_VERSION("update_success_banner_version"),
@@ -928,10 +927,6 @@ class AppPreferences(context: Context) {
      */
     fun getUpdateInstallConsent() = getString(Key.UPDATE_INSTALL_CONSENT)
     fun setUpdateInstallConsent(encoded: String?) = setString(Key.UPDATE_INSTALL_CONSENT, encoded)
-
-    /** How many checks in a row the install job could not complete (#563); 0 after a check that got an answer or when the job ends. */
-    fun getUpdateCheckFailures() = getInt(Key.UPDATE_CHECK_FAILURES)
-    fun setUpdateCheckFailures(count: Int) = setInt(Key.UPDATE_CHECK_FAILURES, count)
 
     /** C3: an install was held back by a call; the "Update ready" notice is owed once the call ends. */
     fun isUpdateReadyPending() = getBoolean(Key.UPDATE_READY_PENDING)

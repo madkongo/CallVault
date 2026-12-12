@@ -84,7 +84,7 @@ object UpdateInstallConsent {
         val existing = parse(preferences.getUpdateInstallConsent())
         if (existing != null && existing.continued && decide(existing, tag, boot, now) == Verdict.INSTALL) return false
         preferences.setUpdateInstallConsent(encode(Record(boot, now, tag)))
-        preferences.setUpdateCheckFailures(0) // a new job: its failed checks are counted from here
+        UpdateCheckFailures(context).set(0) // a new job: its failed checks are counted from here
         return true
     }
 

@@ -13,7 +13,6 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.baba.callvault.R
-import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
@@ -46,19 +45,19 @@ class UpdateInstallWorker(context: Context, params: WorkerParameters) : Coroutin
         // moment the job would install, by tag, boot and age.
         val consent = UpdateInstallConsent.begin(applicationContext)
 
-        val preferences = AppPreferences(applicationContext)
+        val failures = UpdateCheckFailures(applicationContext)
         val release = when (val check = UpdateManager.checkForUpdateResult(applicationContext, reconcile = false)) {
             is UpdateManager.UpdateCheck.Newer -> check.release
             UpdateManager.UpdateCheck.UpToDate -> {
                 // The server answered and there is nothing newer to install: the job is done.
-                preferences.setUpdateCheckFailures(0)
+                failures.set(0)
                 UpdateInstallConsent.clear(applicationContext)
                 return@whileBlocking Result.success()
             }
             // The server could not be asked (5xx, a rate limit, a timeout): the tap is not used up. The job tries again.
-            is UpdateManager.UpdateCheck.Unreachable -> return@whileBlocking checkFailed(preferences, check.cause)
+            is UpdateManager.UpdateCheck.Unreachable -> return@whileBlocking checkFailed(failures, check.cause)
         }
-        preferences.setUpdateCheckFailures(0)
+        failures.set(0)
         // User-tapped install: reopen the UI on the new version when it lands.
         val outcome = UpdateManager.downloadAndInstall(
             applicationContext, release, allowInteractiveFallback = true,
@@ -79,16 +78,16 @@ class UpdateInstallWorker(context: Context, params: WorkerParameters) : Coroutin
     /**
      * A check that could not be made (#563): the job asks WorkManager for another run and keeps the consent, so a download that was at 70%
      * is not dropped by one bad answer. The [MAX_FAILED_CHECKS]th failed check in a row ends the job with a plain notice. The count is
-     * kept in the preferences, since every run is a new worker object, and starts again at 0 after any answer and at a fresh tap.
+     * kept in [UpdateCheckFailures], since every run is a new worker object, and starts again at 0 after any answer and at a fresh tap.
      */
-    private fun checkFailed(preferences: AppPreferences, cause: DownloadCause): Result {
-        val failed = preferences.getUpdateCheckFailures() + 1
+    private fun checkFailed(failures: UpdateCheckFailures, cause: DownloadCause): Result {
+        val failed = failures.get() + 1
         recordCheckFailure(applicationContext, cause, failed)
         if (failed < MAX_FAILED_CHECKS) {
-            preferences.setUpdateCheckFailures(failed)
+            failures.set(failed)
             return Result.retry()
         }
-        preferences.setUpdateCheckFailures(0)
+        failures.set(0)
         UpdateInstallConsent.clear(applicationContext)
         CallEndLog.record(applicationContext, SafeLine.of(SystemLines.UPDATE_CHECK_GAVE_UP, Arg.count(failed)))
         UpdateNotifications.showUpdateFailure(applicationContext, applicationContext.getString(R.string.update_notif_failure_download_text))
