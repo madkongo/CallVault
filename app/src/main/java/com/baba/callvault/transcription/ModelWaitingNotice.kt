@@ -9,6 +9,9 @@
 package com.baba.callvault.transcription
 
 import android.content.Context
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
  * The one-time notice that transcription waits for a speech model (BabApps #576).
@@ -25,11 +28,19 @@ internal object ModelWaitingNotice {
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    /** Posts the notice unless it was already told since the last [clear]. Returns whether it posted. */
+    /**
+     * Posts the notice unless it was already told since the last [clear]. Returns whether it posted. The told mark is written only
+     * after a REAL post: no notification permission, or a failed notify, leaves it unwritten (with an always-on line), and the next
+     * held call or app start tries again, which is also what shows it once the permission is granted.
+     */
     fun tellOnce(context: Context): Boolean {
-        if (prefs(context).getBoolean(KEY_TOLD, false)) return false
-        TranscriptNotifier.modelNeeded(context.applicationContext)
-        prefs(context).edit().putBoolean(KEY_TOLD, true).commit()
+        val app = context.applicationContext
+        if (prefs(app).getBoolean(KEY_TOLD, false)) return false
+        if (!TranscriptNotifier.modelNeeded(app)) {
+            CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_MODEL_NOTICE_SKIPPED))
+            return false
+        }
+        prefs(app).edit().putBoolean(KEY_TOLD, true).commit()
         return true
     }
 

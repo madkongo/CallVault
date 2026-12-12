@@ -46,17 +46,17 @@ internal object TranscriptionRunGate {
     }
 
     /**
-     * [didRealWork]: the run transcribed something. Only then do the leave hooks run (BabApps #576): a run that left because it
-     * could not start (no model, nothing to do, a failure) freed nothing a waiting run needs, and a kick from it only woke the
-     * waiting runs into the same failure, over and over.
+     * Frees the slot, then runs the leave hooks (the kick). EVERY leave kicks (BabApps #576, round 2): a run that left because it
+     * could not start can no longer wake the others into a loop, since such a run ends BEFORE the gate (the lasting preconditions
+     * are checked first), and the kick itself wakes one waiting run at a time, at least [TranscriptionKick.GATE_KICK_MIN_GAP_MS]
+     * apart. A leave that did no work still freed the gate a refused run is waiting for.
      */
-    fun leave(kind: Kind, workId: java.util.UUID? = null, didRealWork: Boolean = true) {
+    fun leave(kind: Kind, workId: java.util.UUID? = null) {
         synchronized(lock) {
             if (active > 0) active--
             if (kind == Kind.AFTER_CALL) afterCallActive = false
             if (workId != null) decoding -= workId
         }
-        if (!didRealWork) return
         // Outside the lock: a refused run may enter now, so it is kicked instead of waiting out its back-off (G10 §3.9).
         leaveHooks.forEach { hook ->
             runCatching { hook(workId) }.onFailure { com.baba.callvault.utils.AppLogger.w("CV:TranscriptionRunGate", "A leave hook failed: ${it.javaClass.simpleName}") }

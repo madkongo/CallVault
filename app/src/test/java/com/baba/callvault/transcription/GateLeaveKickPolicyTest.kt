@@ -19,6 +19,8 @@ import com.baba.callvault.data.TranscriptionMode
 import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.transcription.QueueTestKit.Outcome
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -31,8 +33,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * BabApps #576: a gate leave kicks only after a run that did real work, wakes ONE waiting run, and not twice within the minimum
- * gap. A failed or early-exit leave kicks nothing, so a run that cannot start can no longer wake the others into a loop.
+ * BabApps #576: every gate leave kicks, wakes ONE waiting run (a waiting tap before an after-call run), and not twice within the
+ * minimum gap: a leave inside the gap is DELAYED to its end, never dropped, and the check and the stamp of the gap are one atomic
+ * step. A run that cannot start ends before the gate, so it no longer wakes the others into a loop.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -67,27 +70,36 @@ class GateLeaveKickPolicyTest {
         before.filter { (name, info) -> QueueTestKit.tapInfos(context, name).single().id != info.id }.map { it.first }
 
     @Test
-    fun `a leave with no real work asks for no kick`() {
+    fun `every leave asks for a kick, one that did no work too`() {
         val asked = mutableListOf<TranscriptionKick.Reason>()
         TranscriptionKick.install(context)
         TranscriptionKick.requester = { _, reason, _ -> asked += reason }
 
         assertTrue(TranscriptionRunGate.tryEnter(TranscriptionRunGate.Kind.AFTER_CALL))
-        TranscriptionRunGate.leave(TranscriptionRunGate.Kind.AFTER_CALL, null, didRealWork = false)
+        TranscriptionRunGate.leave(TranscriptionRunGate.Kind.AFTER_CALL, null)
 
-        assertEquals(emptyList<TranscriptionKick.Reason>(), asked)
+        assertEquals(listOf(TranscriptionKick.Reason.GATE_LEAVE), asked)
     }
 
     @Test
-    fun `a leave after real work asks for a kick`() {
+    fun `a run that takes the gate and finds nothing to transcribe still kicks when it leaves`() = runBlocking {
+        val model = com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT
+        val file = java.io.File(com.baba.callvault.transcription.model.ModelRepository.modelsDir(context), model.fileName)
+        file.parentFile?.mkdirs()
+        java.io.RandomAccessFile(file, "rw").use { it.setLength(model.sizeBytes) }
         val asked = mutableListOf<TranscriptionKick.Reason>()
         TranscriptionKick.install(context)
         TranscriptionKick.requester = { _, reason, _ -> asked += reason }
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.AUTOMATIC)
+        val sweep = TestListenableWorkerBuilder<TranscriptionWorker>(context).build()
 
-        assertTrue(TranscriptionRunGate.tryEnter(TranscriptionRunGate.Kind.AFTER_CALL))
-        TranscriptionRunGate.leave(TranscriptionRunGate.Kind.AFTER_CALL, null, didRealWork = true)
+        try {
+            assertEquals(ListenableWorker.Result.success(), sweep.doWork())
+        } finally {
+            file.delete()
+        }
 
-        assertEquals(listOf(TranscriptionKick.Reason.GATE_LEAVE), asked)
+        assertEquals("the gate leave of a run with an empty queue did not kick: $asked", listOf(TranscriptionKick.Reason.GATE_LEAVE), asked)
     }
 
     @Test
@@ -102,18 +114,67 @@ class GateLeaveKickPolicyTest {
     }
 
     @Test
-    fun `a second gate kick inside the minimum gap wakes nothing, and one after it wakes the next`() = runBlocking {
+    fun `a second gate kick inside the minimum gap is delayed to the end of the gap, not dropped, and one after it wakes the next`() = runBlocking {
         val a = waitingTap("A.ogg")
         val b = waitingTap("B.ogg")
         script.next = { Outcome.SUCCESS }
+        val delayed = mutableListOf<Long>()
+        TranscriptionKick.delayedRequester = { _, ms -> delayed += ms }
 
         assertEquals(1, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))
-        now += TranscriptionKick.GATE_KICK_MIN_GAP_MS - 1
+        now += TranscriptionKick.GATE_KICK_MIN_GAP_MS - 1_000
         assertEquals("kicked again inside the gap", 0, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))
+        assertEquals("the second kick was dropped, not delayed", listOf(1_000L), delayed)
+        assertTrue(QueueTestKit.timeline(context).contains("gate-leave kick delayed 1 s"))
         assertEquals(1, wokenOf("A.ogg" to a, "B.ogg" to b).size)
-        now += 1
-        assertEquals(1, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))
+        now += 1_000
+        assertEquals("the delayed kick, when it runs", 1, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))
         assertEquals("both woken in the end", 2, wokenOf("A.ogg" to a, "B.ogg" to b).size)
+    }
+
+    @Test
+    fun `several leaves inside one gap queue one delayed kick, not one each`() = runBlocking {
+        waitingTap("A.ogg")
+        waitingTap("B.ogg")
+        script.next = { Outcome.SUCCESS }
+        val delayed = mutableListOf<Long>()
+        TranscriptionKick.delayedRequester = { _, ms -> delayed += ms }
+        TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE)
+
+        repeat(5) { TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE) }
+
+        assertEquals(1, delayed.size)
+    }
+
+    @Test
+    fun `two gate leaves at the same moment wake one run between them`() = runBlocking {
+        waitingTap("A.ogg")
+        waitingTap("B.ogg")
+        waitingTap("C.ogg")
+        script.next = { Outcome.SUCCESS }
+        TranscriptionKick.delayedRequester = { _, _ -> }
+
+        val woken = (1..4).map { async(Dispatchers.Default) { TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE) } }
+            .map { it.await() }
+
+        assertEquals("the gap check and its stamp are not one step: $woken", 1, woken.sum())
+    }
+
+    @Test
+    fun `a waiting tap is woken before an after-call run`() = runBlocking {
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.AFTER_EACH_CALL)
+        TranscriptionWorker.afterCallSimSkip = { _, _, _ -> false }
+        script.cause = TranscriptionDeferrals.Cause.BUSY
+        script.next = { attempt -> if (attempt == 0) Outcome.DEFER else Outcome.SUCCESS }
+        TranscriptionScheduler.transcribeAfterCallIfEnabled(context, "AC.ogg")
+        val afterCall = QueueTestKit.afterCallInfos(context, "AC.ogg").single()
+        val tap = waitingTap("T.ogg")
+        script.next = { Outcome.SUCCESS }
+
+        assertEquals(1, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))
+
+        assertTrue("the tap was not the one woken", QueueTestKit.tapInfos(context, "T.ogg").single().id != tap.id)
+        assertEquals("the after-call run was woken before the tap", afterCall.id, QueueTestKit.afterCallInfos(context, "AC.ogg").single().id)
     }
 
     @Test
@@ -151,7 +212,7 @@ class GateLeaveKickPolicyTest {
     }
 
     @Test
-    fun `the real worker that exits early at the missing model leaves without asking for a gate kick`() = runBlocking {
+    fun `a run that ends at the missing model never takes the gate, so it asks for no gate kick`() = runBlocking {
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.AFTER_EACH_CALL)
         TranscriptionWorker.afterCallSimSkip = { _, _, _ -> false }
         val asked = mutableListOf<TranscriptionKick.Reason>()

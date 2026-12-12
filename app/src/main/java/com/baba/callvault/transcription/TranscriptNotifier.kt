@@ -148,9 +148,9 @@ object TranscriptNotifier {
      * Says that transcription waits for a speech model, and that a tap goes to where one is got. Told once by [ModelWaitingNotice];
      * a count is not kept (the calls are waiting, not failing).
      */
-    internal fun modelNeeded(context: Context) {
+    internal fun modelNeeded(context: Context): Boolean {
         val words = LocalizedContext.of(context)
-        post(
+        return post(
             context = context,
             id = ID_MODEL_NEEDED,
             destination = NotificationDestination.ModelNeeded,
@@ -281,7 +281,7 @@ object TranscriptNotifier {
         shade: TranscriptNotice.Shade,
         title: String,
         text: String,
-    ) {
+    ): Boolean {
         ensureChannel(context)
 
         val open = PendingIntent.getActivity(
@@ -329,9 +329,10 @@ object TranscriptNotifier {
             )
             .build()
 
-        if (!PermissionChecks.hasNotificationPermission(context)) return
-        runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
+        if (!PermissionChecks.hasNotificationPermission(context)) return false
+        return runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
             .onFailure { AppLogger.w(TAG, "Could not post the transcript notice: ${it.message}") }
+            .isSuccess
     }
 
     /** Idempotent: creating an existing channel updates nothing the user has since changed. */

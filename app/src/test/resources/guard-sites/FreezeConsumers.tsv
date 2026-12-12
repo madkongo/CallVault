@@ -146,8 +146,6 @@ transcription/TranscriptionCanRun.kt	TranscriptionEngineChoice.choose	check	buil
 transcription/TranscriptionEngineChoice.kt	CloudTranscriber	choose	built only by the worker or the clip transcriber, both of which check FreezeGate first
 transcription/TranscriptionRunner.kt	TranscriptionRunner	<none>	built only by the worker or the clip transcriber, both of which check FreezeGate first
 transcription/TranscriptionWorker.kt	TranscriptionEngineChoice.choose	chooseEngine	TranscriptionWorker.doWork checks FreezeGate before any of its steps
-transcription/TranscriptionScheduler.kt	TranscriptionEngineChoice.choose	<none>	only asks whether an engine exists (a file stat and a key read); sends nothing
-transcription/TranscriptionHolds.kt	TranscriptionEngineChoice.choose	<none>	only asks whether an engine exists for a held run; the run itself checks FreezeGate when it starts
 transcription/TranscriptionWorker.kt	TranscriptionRunner	runBatch	TranscriptionWorker.doWork checks FreezeGate before any of its steps
 transcription/TranscriptionWorker.kt	TranscriptionRunner	runBatch	TranscriptionWorker.doWork checks FreezeGate before any of its steps
 transcription/cloud/CloudAudio.kt	File.delete	deletePieces	a model file, a checkpoint or a cloud temp file; no recording

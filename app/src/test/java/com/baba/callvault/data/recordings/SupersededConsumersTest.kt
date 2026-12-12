@@ -31,6 +31,7 @@ class SupersededConsumersTest {
         "services/recording/VoipRecordingCoordinator.kt" to "call-path not-ready check: the original counts as a recording of its call (no false miss); nothing new on the call path",
         "system/storage/UnstarGuard.kt" to "star safety: a superseded original holds no star after the move",
         "transcription/TranscriptionRunner.kt" to "URI lookup for a name the queue already chose",
+        "transcription/TranscriptionHolds.kt" to "BabApps #576: drops a held run only when its name is absent from the catalog; a superseded original is still catalogued, so it is kept (never dropped)",
         "transcription/TranscriptionWorker.kt" to "URI lookup for a name the queue already chose",
         "system/storage/repair/ReferenceConfig.kt" to "candidates need a known length; a cut-off original has none",
         "services/recording/aftercall/AfterCallTimeoutDrive.kt" to "S9 (BabApps #548): asks whether this phone wrote a Drive file, by the catalog origin of its name; a superseded original is still this phone's own file; it deletes nothing from the answer",

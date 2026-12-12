@@ -280,21 +280,6 @@ class MissingModelHoldTest {
     }
 
     @Test
-    fun `past the cap a call is not held, the log says so, and the same call can still be held again`() = runBlocking {
-        repeat(TranscriptionHolds.MODEL_HOLD_CAP) { i ->
-            TranscriptionParking.park(context, TranscriptionParking.Parked("c$i.ogg", null, false, null, afterCall = true, holdReason = HoldReason.MODEL, heldAtMs = 1L))
-        }
-
-        worker("one-too-many.ogg", afterCall = true).doWork()
-        worker("c0.ogg", afterCall = true).doWork()
-
-        val names = TranscriptionParking.all(context).mapNotNull { it.displayName }
-        assertEquals(TranscriptionHolds.MODEL_HOLD_CAP, names.size)
-        assertTrue("held past the cap", "one-too-many.ogg" !in names)
-        assertTrue(QueueTestKit.timeline(context).contains("NOT held for the model"))
-    }
-
-    @Test
     fun `the nightly sweep still retries as one-time work, not as a hold, and never goes foreground`() = runBlocking {
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.AUTOMATIC)
 

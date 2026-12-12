@@ -55,9 +55,6 @@ internal object TranscriptionHolds {
 
     private const val TAG = "CV:TranscriptionHolds"
 
-    /** The most runs held for a missing model (BabApps #576); a bound on the store, not a limit anyone should reach. */
-    const val MODEL_HOLD_CAP = 300
-
     /** The fixed fallback (§4.2): one-time, initial delay [HELD_CHECK_DELAY_MINUTES], never a back-off. */
     const val HELD_CHECK_WORK_NAME = "cv_transcription_held_check"
     const val HELD_CHECK_DELAY_MINUTES = 15L
@@ -124,36 +121,74 @@ internal object TranscriptionHolds {
      * Holds the run [parked] describes because nothing can transcribe: no speech model on the phone and no usable cloud engine
      * (BabApps #576). Never retried: a retry ran again within seconds, once per waiting call, and each run started WorkManager's
      * foreground service for nothing. Says why once per hold in the always-on log, and tells the user once (tap: the model's
-     * place). Off the main thread (prefs commit). Never throws.
+     * place). Off the main thread (prefs commit). Never throws. NO limit on how many calls are held: the notice promises that they
+     * are transcribed once there is a model, so none is ever dropped (a record is small, one commit per call end).
+     *
+     * Returns whether the hold was RECORDED; false means the run is not held and the caller must keep it (retry or queue it), never
+     * forget it. After the record is written the engine is asked once more, so a model that arrived between the caller's decision and
+     * this write (its release found nothing to release) releases the run now instead of stranding it.
      */
-    fun holdForMissingModel(context: Context, parked: Parked, kind: TranscriptionRunGate.Kind) {
+    fun holdForMissingModel(context: Context, parked: Parked, kind: TranscriptionRunGate.Kind): Boolean {
         val app = context.applicationContext
-        runCatching {
-            // A phone that never gets a model would keep one record per call for ever, each rewriting the whole store: past the cap
-            // a call is not held (it stays in the library, and Transcribe on it works once there is a model).
-            val held = TranscriptionParking.all(app).filter { it.holdReason == HoldReason.MODEL }
-            if (held.size >= MODEL_HOLD_CAP && held.none { it.displayName == parked.displayName && it.afterCall == parked.afterCall }) {
-                CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_MODEL_HOLD_CAP, Arg.count(held.size)))
-                ModelWaitingNotice.tellOnce(app)
-                return@runCatching
-            }
-            rehold(app, parked.copy(holdReason = HoldReason.MODEL, storageKey = null, heldAtMs = nowMs(), toldAtMs = null))
+        val recorded = runCatching {
+            recordHold(app, parked.copy(holdReason = HoldReason.MODEL, storageKey = null, heldAtMs = nowMs(), toldAtMs = null))
             CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HELD_NO_MODEL, Arg.code(kind)))
-            ModelWaitingNotice.tellOnce(app)
         }.onFailure {
-            AppLogger.w(TAG, "A run held for the model could not be recorded in full: ${it.javaClass.simpleName}")
+            AppLogger.w(TAG, "A run held for the model could not be recorded: ${it.javaClass.simpleName}")
             CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HOLD_NOT_FULLY_RECORDED, Arg.failure(it)))
-        }
+        }.isSuccess
+        if (!recorded) return false
+        runCatching { ModelWaitingNotice.tellOnce(app) }
+            .onFailure { AppLogger.w(TAG, "The model notice could not be told: ${it.javaClass.simpleName}") }
+        if (runCatching { engineReadyNow(app, parked) }.getOrDefault(false)) TranscriptionKick.request(app, TranscriptionKick.Reason.MODEL_READY)
+        return true
     }
 
-    /** Test seam: whether a run of [record] has something to transcribe with now (an installed model, or its cloud engine set up). */
+    /** Test seam: writes a model hold's record (a failed write must keep the run, see [holdForMissingModel]). */
+    @androidx.annotation.VisibleForTesting
+    internal var recordHold: (Context, Parked) -> Unit = ::rehold
+
+    /**
+     * Test seam: whether a run of [record] could START now, strictly: an installed model, or its cloud engine with endpoint, consent
+     * and key ([TranscriptionEngineChoice.isReady]). Every release of a model hold goes through it, so an event that did not make
+     * anything ready (a cloud service chosen before its key is typed) releases nothing.
+     */
     @androidx.annotation.VisibleForTesting
     internal var engineReadyNow: (Context, Parked) -> Boolean = { context, record ->
         val prefs = com.baba.callvault.data.AppPreferences(context)
         val model = com.baba.callvault.transcription.model.TranscriptionModel.fromId(prefs.getTranscriptionModelId())
             ?: com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT
         val service = record.service?.let { com.baba.callvault.transcription.cloud.TranscriptionService.fromKey(it) }
-        TranscriptionEngineChoice.choose(context, prefs, model, isNamedRun = record.displayName != null, serviceOverride = service) !is TranscriptionEngineChoice.WaitForModel
+        TranscriptionEngineChoice.isReady(context, prefs, model, service)
+    }
+
+    /** Test seam: the display names of the recordings that exist; null when the catalog cannot be read (nothing is then dropped). */
+    @androidx.annotation.VisibleForTesting
+    internal var existingRecordings: suspend (Context) -> Set<String>? = { context ->
+        com.baba.callvault.data.recordings.RecordingCatalog.allOrNull(context)?.map { it.displayName }?.toSet()
+    }
+
+    /** A held call younger than this is never dropped as "deleted": its catalog row may not be written yet. */
+    const val PRUNE_MIN_AGE_MS = 10 * 60 * 1000L
+
+    /**
+     * Drops the model holds whose recording was deleted meanwhile (BabApps #576): they have nothing left to transcribe, and a
+     * release would queue a run for a call that is gone. Suspending (the catalog read), so the kick calls it before a release; never
+     * from the synchronised [release]. An unreadable catalog drops nothing (unknown is not "gone"), and a hold younger than
+     * [PRUNE_MIN_AGE_MS] stays. Returns how many were dropped.
+     */
+    suspend fun pruneDeletedModelHolds(context: Context): Int {
+        val app = context.applicationContext
+        val candidates = com.baba.callvault.utils.runCatchingSuspend { TranscriptionParking.all(app) }.getOrNull()
+            ?.filter { it.holdReason == HoldReason.MODEL && it.displayName != null && (it.heldAtMs ?: Long.MAX_VALUE) <= nowMs() - PRUNE_MIN_AGE_MS }
+            .orEmpty()
+        if (candidates.isEmpty()) return 0
+        val names = existingRecordings(app) ?: return 0
+        val gone = candidates.filter { it.displayName !in names }
+        var dropped = 0
+        for (record in gone) if (com.baba.callvault.utils.runCatchingSuspend { TranscriptionParking.clear(app, record.key) }.isSuccess) dropped++
+        if (dropped > 0) CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HELD_RUNS_DROPPED_DELETED, Arg.count(dropped)))
+        return dropped
     }
 
     /** Test seam: the held check's enqueue (its policy is the only thing a test needs to tell apart). */
@@ -235,7 +270,7 @@ internal object TranscriptionHolds {
                 Trigger.COOLED -> record.holdReason == HoldReason.HOT && yieldsNow(app, kindOf(record)) != YieldReason.HOT
                 Trigger.SAVER_OFF -> record.holdReason == HoldReason.SAVER && saverOver
                 // The model hold has one release besides the event: the app start, which finds a model that arrived while the app was dead.
-                Trigger.MODEL_READY -> record.holdReason == HoldReason.MODEL
+                Trigger.MODEL_READY -> record.holdReason == HoldReason.MODEL && engineReadyNow(app, record)
                 Trigger.APP_START, Trigger.HELD_CHECK -> when (record.holdReason) {
                     HoldReason.SAVER -> saverOver
                     HoldReason.MODEL -> trigger == Trigger.APP_START && engineReadyNow(app, record)
@@ -251,9 +286,14 @@ internal object TranscriptionHolds {
             }
         }
         if (released > 0) CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HELD_RUNS_RELEASED, Arg.count(released), Arg.code(trigger)))
-        // The model is there, so the notice that asked for it has nothing left to ask; a later loss is told again (BabApps #576).
-        if (trigger == Trigger.MODEL_READY || modelReleased > 0) {
+        // The notice is taken down only when something became ready (a run was released, or the chosen engine is ready now), so a
+        // release that found nothing ready does not clear it, and it is not posted again afterwards (BabApps #576). A later loss is told again.
+        val engineReady = trigger == Trigger.MODEL_READY && runCatching { engineReadyNow(app, Parked(null, null, false, null, false)) }.getOrDefault(false)
+        if (modelReleased > 0 || engineReady) {
             ModelWaitingNotice.clear(app)
+        } else if (trigger == Trigger.APP_START && held.any { it.holdReason == HoldReason.MODEL }) {
+            // A notice that could not be shown (notifications off) is tried again at the start; one already shown is not repeated.
+            runCatching { ModelWaitingNotice.tellOnce(app) }
         }
         rearm(app)
         return released

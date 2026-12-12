@@ -138,13 +138,9 @@ class TranscriptionWorker(
             journal(SafeLine.of(LibraryLines.TRANSCRIPTION_RUN_CRASHED, Arg.seconds((SystemClock.elapsedRealtime() - started) / 1000), Arg.cls(t)))
             throw t
         } finally {
-            TranscriptionRunGate.leave(kind, id, didRealWork)
+            TranscriptionRunGate.leave(kind, id)
         }
     }
-
-    /** Set when the run transcribed at least one recording: only such a leave kicks the runs waiting at the gate (#576). */
-    @Volatile
-    private var didRealWork = false
 
     private fun TranscriptionRunGate.Kind.asRunKind(): RunKind = when (this) {
         TranscriptionRunGate.Kind.TAP -> RunKind.TAP
@@ -184,8 +180,10 @@ class TranscriptionWorker(
                 if (isPeriodic) {
                     return retryLater("model ${model.id} not installed", SweepRetryLines.modelMissing(model), TranscriptionDeferrals.Cause.MODEL_MISSING)
                 }
-                TranscriptionHolds.holdForMissingModel(applicationContext, parkedRun(), runKind())
-                return Result.success()
+                if (TranscriptionHolds.holdForMissingModel(applicationContext, parkedRun(), runKind())) return Result.success()
+                // The hold could not be written: the run is kept, never forgotten. Its back-off is exponential and it starts no
+                // foreground service, so a store that stays unwritable costs one quiet attempt per back-off step.
+                return retryLater("model ${model.id} not installed and the hold could not be recorded", SweepRetryLines.modelMissing(model), TranscriptionDeferrals.Cause.MODEL_MISSING)
             }
             // A sweep with no key set up would mark every waiting call failed; it waits instead.
             TranscriptionEngineChoice.CloudNotSetUp -> {
@@ -216,8 +214,8 @@ class TranscriptionWorker(
         }
 
         // An automatic run is promoted below, once every quick early exit has passed (BabApps #576: a run promoted and then
-        // ended at once makes WorkManager start and stop its foreground service within milliseconds, and when the stop wins
-        // the race Android kills the app). A run the user just confirmed is decided later still, once its length is known:
+        // ended at once makes WorkManager start and stop its foreground service, and a stop queued before the next run's start kills
+        // the app: see ForegroundPromotion). A run the user just confirmed is decided later still, once its length is known:
         // see [TranscriptionNoticePolicy].
         val userRequested = inputData.getBoolean(KEY_USER_REQUESTED, false)
 
@@ -376,7 +374,6 @@ class TranscriptionWorker(
             }
         )
 
-        didRealWork = transcribed > 0
         finishedNormally = true
         abortWatcher.cancel()
         // The one-run http send is over, whatever its result: nothing is left to claim.

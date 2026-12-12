@@ -38,6 +38,18 @@ sealed interface TranscriptionEngineChoice {
 
     companion object {
         /**
+         * Whether a run could START now, strictly (BabApps #576): the installed model for an on-device run, and for a cloud service
+         * its endpoint, the user's consent and a saved key. Cheap (a file stat and preference reads; the key is not decrypted), so a
+         * held run is released by it and a call-end check can use it. [choose] is looser on purpose (a named cloud run goes ahead
+         * and fails with a message); a hold must not be: releasing it into that failure is the loop this prevents.
+         */
+        fun isReady(context: Context, prefs: AppPreferences, model: TranscriptionModel, serviceOverride: TranscriptionService? = null): Boolean {
+            val service = serviceOverride ?: prefs.getTranscriptionService()
+            if (!service.isCloud) return ModelRepository.pathFor(context, model) != null
+            return prefs.getCloudEndpoint(service) != null && prefs.hasCloudConsent(service) && CloudKeyStore(context).has(service)
+        }
+
+        /**
          * On this phone with the installed model, or the chosen cloud service with its key (issue #48).
          *
          * A cloud service never waits for a model. Not set up (no key, or an incomplete Custom): a named

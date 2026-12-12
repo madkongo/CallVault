@@ -433,6 +433,11 @@ object TranscriptionScheduler {
             return
         }
 
+        queueAfterCall(context, displayName, prefs)
+    }
+
+    /** Queues the after-call run of [displayName] (KEEP: the same call queued twice is one run). */
+    private fun queueAfterCall(context: Context, displayName: String, prefs: AppPreferences) {
         supersedeParked(context, displayName)
         val requiresCharging = prefs.getTranscriptionRequiresCharging()
         AppLogger.i(
@@ -443,7 +448,7 @@ object TranscriptionScheduler {
         // Its own unique work, not the chain a tap uses: an after-call run waiting for a charger must never
         // be the prerequisite of a tapped Transcribe, and Stop must not silently drop it (review C124).
         // KEEP: the same call queued twice is one run. The worker defers to any run already going
-        // ([TranscriptionRunGate]); a short linear back-off keeps that wait short.
+        // ([TranscriptionRunGate]); a short exponential back-off keeps that wait short.
         val request = oneTimeRequest(context, displayName, requiresCharging, null, false, null, afterCall = true)
         WorkManager.getInstance(context).enqueueUniqueWork(
             AFTER_CALL_WORK_PREFIX + displayName,
@@ -453,13 +458,15 @@ object TranscriptionScheduler {
     }
 
     /**
-     * True when a named run would wait for a speech model: the same choice the worker makes ([TranscriptionEngineChoice.choose]), a
-     * prefs read and one file stat, so it is safe on the call-end path. A cloud service with a key set up is not "nothing".
+     * True when a named run would wait for a speech model: an on-device run with no installed model, a prefs read and one file stat,
+     * so it is safe on the call-end path. A cloud service is never "nothing" here: it needs no model, and whether its key is set up
+     * is the run's own business (no key is decrypted and no client is built at call end).
      */
     internal val realNothingCanTranscribe: (Context, AppPreferences) -> Boolean = { context, prefs ->
         val model = com.baba.callvault.transcription.model.TranscriptionModel.fromId(prefs.getTranscriptionModelId())
             ?: com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT
-        TranscriptionEngineChoice.choose(context, prefs, model, isNamedRun = true) is TranscriptionEngineChoice.WaitForModel
+        !prefs.getTranscriptionService().isCloud &&
+            com.baba.callvault.transcription.model.ModelRepository.pathFor(context, model) == null
     }
 
     /** Test seam for [realNothingCanTranscribe]: most tests queue after-call runs and need them queued, with or without a model on the JVM. */
@@ -484,9 +491,11 @@ object TranscriptionScheduler {
     private fun holdForModel(context: Context, displayName: String) {
         modelHoldJob = ProcessScope.scope.launch(Dispatchers.IO) {
             val parked = TranscriptionParking.Parked(displayName, null, false, null, afterCall = true)
-            TranscriptionHolds.holdForMissingModel(context, parked, TranscriptionRunGate.Kind.AFTER_CALL)
-            // The model may have landed between the choice and the record (its kick ran before there was a hold to release).
-            if (TranscriptionHolds.engineReadyNow(context, parked)) TranscriptionKick.request(context, TranscriptionKick.Reason.MODEL_READY)
+            // The hold re-checks the engine itself (a model that landed before the record was written releases it at once). A hold
+            // that could not be written must not lose the call: it is queued as a normal run, which holds itself again, or retries.
+            if (!TranscriptionHolds.holdForMissingModel(context, parked, TranscriptionRunGate.Kind.AFTER_CALL)) {
+                queueAfterCall(context, displayName, AppPreferences(context))
+            }
         }
     }
 
