@@ -65,29 +65,48 @@ object GitHubReleases {
         data class Unreachable(val cause: DownloadCause) : LatestRelease
     }
 
-    fun fetchLatest(overrideUrl: String? = null, cache: ReleaseEtagCache? = null): LatestRelease =
-        fetchLatestRelease(overrideUrl, cache)?.let { LatestRelease.Found(it) } ?: LatestRelease.Unreachable(DownloadCause())
-
     /**
-     * Fetches and parses the latest release. Blocking network I/O — call from a worker thread.
-     * @param overrideUrl TEST-ONLY: fetch this release API URL instead of `/latest`, and accept a
-     *                    prerelease/draft target. Null in normal use.
-     * @return The release info, or null on any failure (network, parse, no APK asset).
+     * Fetches and parses the latest release. Blocking network I/O: call from a worker thread. "Nothing newer" and "could not ask" are
+     * different answers (#563): a failed status (5xx, a 403 rate limit), a timeout, a refusal and a reply that is not a release are
+     * [LatestRelease.Unreachable]; only an answer that holds no installable release is [LatestRelease.NoRelease].
+     * @param overrideUrl TEST-ONLY: fetch this release API URL instead of `/latest`, and accept a prerelease/draft target. Null in normal use.
      */
-    fun fetchLatestRelease(overrideUrl: String? = null, cache: ReleaseEtagCache? = null): ReleaseInfo? {
+    fun fetchLatest(overrideUrl: String? = null, cache: ReleaseEtagCache? = null): LatestRelease {
         val url = overrideUrl ?: LATEST_RELEASE_URL
-        val body = runCatching { fetchBody(url, cache) }.getOrElse { e ->
+        val fetched = try {
+            fetchBody(url, cache)
+        } catch (e: Exception) {
             AppLogger.w(TAG, "Latest-release query failed: ${e.message}")
-            null
+            return LatestRelease.Unreachable(DownloadCause(error = e.javaClass))
         }
-        return body?.let { parseLatestRelease(it, allowPrerelease = overrideUrl != null) }
+        val text = when (fetched) {
+            is FetchedBody.Failed -> return LatestRelease.Unreachable(fetched.cause)
+            is FetchedBody.Text -> fetched.text
+        }
+        // An HTML error page or a cut-off body is a failed check, not "no newer release".
+        try {
+            JSONObject(text)
+        } catch (e: org.json.JSONException) {
+            AppLogger.w(TAG, "Latest-release reply is not JSON: ${e.message}")
+            return LatestRelease.Unreachable(DownloadCause(error = e.javaClass))
+        }
+        return parseLatestRelease(text, allowPrerelease = overrideUrl != null)?.let { LatestRelease.Found(it) } ?: LatestRelease.NoRelease
+    }
+
+    /** The release if there is one, else null; for callers that do not need to tell a failed check from nothing newer. */
+    fun fetchLatestRelease(overrideUrl: String? = null, cache: ReleaseEtagCache? = null): ReleaseInfo? =
+        (fetchLatest(overrideUrl, cache) as? LatestRelease.Found)?.release
+
+    private sealed interface FetchedBody {
+        data class Text(val text: String) : FetchedBody
+        data class Failed(val cause: DownloadCause) : FetchedBody
     }
 
     /**
      * The release reply as text. With a [cache], sends If-None-Match; a 304 returns the stored body, so the caller
      * cannot tell it from a fresh reply (review R26). Any other status than 200/304 is a failed check.
      */
-    private fun fetchBody(url: String, cache: ReleaseEtagCache?): String? {
+    private fun fetchBody(url: String, cache: ReleaseEtagCache?): FetchedBody {
         val cached = cache?.get(url)
         val headers = buildMap {
             put("Accept", "application/vnd.github+json")
@@ -97,23 +116,23 @@ object GitHubReleases {
         val opened = HttpsOnly.open(HttpsOnly.Request(url, headers, null, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS), HttpsOnly.HTTPS)
         if (opened is HttpsOnly.Result.Refused) {
             AppLogger.w(TAG, "Latest-release query refused before sending: ${opened.cause}")
-            return null
+            return FetchedBody.Failed(DownloadCause(reason = DownloadReason.REFUSED))
         }
         val connection = (opened as HttpsOnly.Result.Opened).connection
         try {
             val code = opened.status
             if (code == HttpURLConnection.HTTP_NOT_MODIFIED && cached != null) {
                 AppLogger.d(TAG, "Latest release unchanged (304)")
-                return cached.body
+                return FetchedBody.Text(cached.body)
             }
             if (code != HttpURLConnection.HTTP_OK) {
                 AppLogger.w(TAG, "Latest-release query failed: HTTP $code")
-                return null
+                return FetchedBody.Failed(DownloadCause(httpStatus = code))
             }
             val text = connection.inputStream.bufferedReader().use { it.readText() }
             val etag = connection.getHeaderField("ETag")
             if (cache != null && !etag.isNullOrBlank()) cache.put(url, etag, text)
-            return text
+            return FetchedBody.Text(text)
         } finally {
             connection.disconnect()
         }
@@ -315,6 +334,7 @@ object GitHubReleases {
             ) { cancel.attach(it) }
             if (opened is HttpsOnly.Result.Refused) {
                 AppLogger.w(TAG, "APK download refused before sending: ${opened.cause}")
+                noteCause(DownloadCause(reason = DownloadReason.REFUSED))
                 return false
             }
             val connection = (opened as HttpsOnly.Result.Opened).connection
@@ -326,7 +346,8 @@ object GitHubReleases {
                 if (code == HTTP_RANGE_NOT_SATISFIABLE && have > 0L) {
                     AppLogger.w(TAG, "APK download HTTP $code on a resume; deleting the partial and asking for the whole file")
                     event(DownloadEvent.RANGE_REFUSED_RESTART)
-                    if (cancel.isCancelled || !discard(destination)) return false
+                    if (cancel.isCancelled) return false
+                    if (!discard(destination)) { noteCause(DownloadCause(reason = DownloadReason.NOT_DELETED)); return false }
                     have = 0L
                     continue
                 }
@@ -335,7 +356,8 @@ object GitHubReleases {
                 if (code == HttpURLConnection.HTTP_PARTIAL && !contentRangeMatches(connection.getHeaderField("Content-Range"), have, total)) {
                     AppLogger.w(TAG, "APK download: the 206 reply does not continue the partial file; starting over")
                     event(DownloadEvent.RANGE_MISMATCH_RESTART)
-                    if (cancel.isCancelled || have == 0L || !discard(destination)) return false
+                    if (cancel.isCancelled || have == 0L) return false
+                    if (!discard(destination)) { noteCause(DownloadCause(reason = DownloadReason.NOT_DELETED)); return false }
                     have = 0L
                     continue
                 }
@@ -405,7 +427,11 @@ object GitHubReleases {
                 output.flush()
             }
         }
-        return !cancel.isCancelled && destination.length() == total
+        if (cancel.isCancelled) return false
+        if (destination.length() == total) return true
+        // The stream ended before the advertised size: say so, or the give-up line has nothing to name.
+        noteCause(DownloadCause(reason = DownloadReason.SHORT_BODY))
+        return false
     }
 }
 
@@ -423,11 +449,15 @@ enum class DownloadEvent {
     GAVE_UP,
 }
 
-/** Why the last attempt failed, for the give-up line (#563): an HTTP status or an exception class, never a URL or a message. */
+/** Why the last attempt failed, for the give-up line (#563): an HTTP status, an exception class or a [DownloadReason], never a URL or a message. */
 data class DownloadCause(val httpStatus: Int? = null, val error: Class<out Throwable>? = null, val reason: DownloadReason? = null) {
     /** True when the failure says the phone has no network (not a server answer). */
-    val isNoNetwork: Boolean get() = false
+    val isNoNetwork: Boolean get() = error?.let {
+        java.net.UnknownHostException::class.java.isAssignableFrom(it) ||
+            java.net.ConnectException::class.java.isAssignableFrom(it) ||
+            java.net.NoRouteToHostException::class.java.isAssignableFrom(it)
+    } == true
 }
 
-/** A failed attempt that has neither an HTTP status nor an exception (#563). */
-enum class DownloadReason { REFUSED, SHORT_BODY }
+/** Why an attempt failed when it has neither an HTTP status nor an exception (#563): the request was refused before sending, the body ended short, a partial could not be deleted. */
+enum class DownloadReason { REFUSED, SHORT_BODY, NOT_DELETED }

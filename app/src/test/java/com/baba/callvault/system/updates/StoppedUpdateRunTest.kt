@@ -260,6 +260,7 @@ class StoppedUpdateRunTest {
     @Test fun `the pause writes its own always-on line and keeps the consent for the rerun`() {
         com.baba.callvault.system.diagnostics.AlwaysOnWriter.resetForTest()
         val fake = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(error = java.net.UnknownHostException::class.java)))
+        android.provider.Settings.Global.putInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7)
         UpdateInstallConsent.grant(context, "v9.9.9")
         UpdateInstallConsent.begin(context)
 

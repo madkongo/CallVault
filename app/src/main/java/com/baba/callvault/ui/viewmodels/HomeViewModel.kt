@@ -85,6 +85,8 @@ import com.baba.callvault.system.updates.UpdateBannerState
 import com.baba.callvault.system.updates.UpdateDownloadNetwork
 import com.baba.callvault.system.updates.UpdateManager
 import com.baba.callvault.system.updates.UpdateNetworkChoice
+import com.baba.callvault.system.updates.UpdateNetworkRead
+import com.baba.callvault.system.updates.UpdateNetworkWatch
 import com.baba.callvault.system.updates.UpdateScheduler
 import com.baba.callvault.system.updates.UpdateTap
 import com.baba.callvault.system.updates.UpdateWait
@@ -95,6 +97,7 @@ import com.baba.callvault.transcription.TranscriptionEngine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.RescueLines
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
@@ -1261,8 +1264,35 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         UpdateManager.bytesStillToFetch(appContext, tag, preferences.getAvailableUpdateSize()) == 0L
     }
 
+    /** The install job's work infos and the network reading, the two inputs of the banner's wait wording (#563). */
+    private val installInfos = MutableStateFlow<List<androidx.work.WorkInfo>>(emptyList())
+    private val networkNow = MutableStateFlow(UpdateNetworkRead.NONE)
+
+    /**
+     * Keeps [networkNow] current while the view model lives (#563): the banner's wording follows the phone's network, not only the job's
+     * state. Registered and removed on the IO dispatcher by the coroutine's own life: the `finally` runs when the view model is cleared.
+     */
+    private fun watchNetworkForUpdateBanner() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val watch = UpdateNetworkWatch(appContext) { networkNow.value = UpdateNetworkChoice.read(appContext) }
+            try {
+                watch.start()
+                networkNow.value = UpdateNetworkChoice.read(appContext) // after the callback is in: no change slips between read and register
+                awaitCancellation()
+            } finally {
+                watch.stop()
+            }
+        }
+        viewModelScope.launch {
+            combine(installInfos, networkNow) { infos, net -> UpdateBannerState.wait(infos, net) }
+                .distinctUntilChanged()
+                .collect { wait -> _uiState.update { it.copy(updateWait = wait) } }
+        }
+    }
+
     /** Mirrors the install job's RUNNING/ENQUEUED state into [HomeUiState.isUpdateInstalling]. */
     private fun observeInstallWork() {
+        watchNetworkForUpdateBanner()
         viewModelScope.launch {
             WorkManager.getInstance(appContext)
                 .getWorkInfosForUniqueWorkFlow(UpdateScheduler.INSTALL_WORK_NAME)
@@ -1270,12 +1300,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     val running = infos.firstOrNull { info -> !info.state.isFinished }
                     val percent = running?.progress?.getInt(UpdateInstallWorker.KEY_PROGRESS, -1) ?: -1
                     val downloaded = readUpdateDownloaded()
-                    val networkNow = withContext(Dispatchers.IO) { UpdateNetworkChoice.read(appContext) }
+                    networkNow.value = withContext(Dispatchers.IO) { UpdateNetworkChoice.read(appContext) }
+                    installInfos.value = infos
                     _uiState.update {
                         it.copy(
                             isUpdateInstalling = UpdateInstallWorker.isBannerBusy(infos.map { it.state }),
                             updateProgressPercent = percent,
-                            updateWait = UpdateBannerState.wait(infos, networkNow),
+                            updateWait = UpdateBannerState.wait(infos, networkNow.value),
                             updateDownloaded = downloaded,
                             availableUpdateTag = preferences.getAvailableUpdateTag(),
                             updatePopupTag = updatePopupTag()

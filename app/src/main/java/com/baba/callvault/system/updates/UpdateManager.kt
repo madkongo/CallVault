@@ -112,22 +112,30 @@ object UpdateManager {
      * @param reconcile when true, first reports any earlier install that never landed as a failure.
      *                  The user-initiated (banner) path passes false: it is about to retry, so a
      *                  stale failure from the previous attempt must not pop up mid-retry.
-     * @return the newer release when one exists, else null.
+     * @return the newer release when one exists, else null (up to date, or the check could not be made: see [checkForUpdateResult]).
      */
-    fun checkForUpdate(context: Context, reconcile: Boolean = true): GitHubReleases.ReleaseInfo? {
+    fun checkForUpdate(context: Context, reconcile: Boolean = true): GitHubReleases.ReleaseInfo? =
+        (checkForUpdateResult(context, reconcile) as? UpdateCheck.Newer)?.release
+
+    /** [checkForUpdate] with the three endings told apart (#563): a failed check is not "up to date", and must not clear anything. */
+    fun checkForUpdateResult(context: Context, reconcile: Boolean = true): UpdateCheck {
         val preferences = AppPreferences(context)
         if (reconcile) reconcilePendingState(context, preferences)
 
-        val release = GitHubReleases.fetchLatestRelease(preferences.getUpdateSourceOverrideUrl(), ReleaseEtagCache(context)) ?: return null
+        val release = when (val latest = GitHubReleases.fetchLatest(preferences.getUpdateSourceOverrideUrl(), ReleaseEtagCache(context))) {
+            is GitHubReleases.LatestRelease.Unreachable -> return UpdateCheck.Unreachable(latest.cause)
+            GitHubReleases.LatestRelease.NoRelease -> return UpdateCheck.UpToDate
+            is GitHubReleases.LatestRelease.Found -> latest.release
+        }
         if (!UpdateVersion.isNewer(release.tag, BuildConfig.VERSION_NAME)) {
             // Up to date (or ahead, e.g. a local test build): clear any stale banner state.
             preferences.clearAvailableUpdate()
-            return null
+            return UpdateCheck.UpToDate
         }
 
         AppLogger.i(TAG, "Update available: ${release.tag} (installed ${BuildConfig.VERSION_NAME})")
         preferences.setAvailableUpdate(release.tag, release.apkSizeBytes)
-        return release
+        return UpdateCheck.Newer(release)
     }
 
     /** How a check ended (#563): a newer release, nothing newer, or no usable answer. */
@@ -137,8 +145,6 @@ object UpdateManager {
         data class Unreachable(val cause: DownloadCause) : UpdateCheck
     }
 
-    fun checkForUpdateResult(context: Context, reconcile: Boolean = true): UpdateCheck =
-        checkForUpdate(context, reconcile)?.let { UpdateCheck.Newer(it) } ?: UpdateCheck.UpToDate
 
     /** The five things [downloadAndInstall] does that touch the outside, as a seam so every outcome is testable (W3-G17 10). */
     internal interface Steps {
@@ -148,12 +154,13 @@ object UpdateManager {
         fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult
         fun installViaSession(context: Context, apk: File): UpdateInstaller.SessionResult
         /** A separate reading of the network at give-up: true only when the phone reads as having none. */
-        fun isOffline(context: Context): Boolean = false
+        fun isOffline(context: Context): Boolean
     }
 
     private object RealSteps : Steps {
         override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int, DownloadCause?) -> Unit) =
             GitHubReleases.downloadApk(release, apk, onProgress, cancel, onEvent = onEvent)
+        override fun isOffline(context: Context) = UpdateNetworkChoice.read(context) == UpdateNetworkRead.NONE
         override fun verify(context: Context, apk: File) = ApkVerifier.isValidUpdate(context, apk)
         override fun offWifiHold(context: Context, tag: String) =
             OffWifiUpdateHold.evaluate(context, tag) == OffWifiUpdateHold.Verdict.HOLD
@@ -221,6 +228,7 @@ object UpdateManager {
         val preferences = AppPreferences(context)
         val apk = downloadFile(context, release.tag)
         var earlierDownloadRunning = false
+        var gaveUpCause: DownloadCause? = null
         // A resumable partial persists across attempts, but only for THIS release — clear others.
         pruneStalePartials(context, keep = apk)
 
@@ -231,7 +239,10 @@ object UpdateManager {
         }, cancel) { event, attempt, cause ->
             // An older download of this file still holds it: not this run's failure (it has its own line below), so no event line here.
             if (event == DownloadEvent.WRITER_WAIT_TIMEOUT) earlierDownloadRunning = true
-            else recordDownloadEvent(context, event, attempt, cause)
+            else {
+                if (event == DownloadEvent.GAVE_UP) gaveUpCause = cause
+                recordDownloadEvent(context, event, attempt, cause)
+            }
         }
         // #563: stopped means stopped, whatever the download returned: no failure notice, no verify, no install. A file that
         // did complete is picked up by the rerun, which finds it whole.
@@ -240,6 +251,12 @@ object UpdateManager {
             // The older run ends by itself (its socket times out or the system stops it); this run is asked again, and says nothing to the user.
             CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_EARLIER_RUNNING))
             return InstallOutcome.EARLIER_DOWNLOAD_RUNNING
+        }
+        if (!downloaded && pausedForNoNetwork(context, steps, gaveUpCause)) {
+            // A lift or a tunnel: the phone had no network when the attempts ran out. Not a failure and nothing to tell the user: the
+            // partial is kept, the consent stays, and the job's network constraint holds the rerun until a network is back.
+            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_PAUSED_OFFLINE))
+            return InstallOutcome.PAUSED_OFFLINE
         }
         if (!downloaded) {
             if (allowInteractiveFallback) {
@@ -305,6 +322,13 @@ object UpdateManager {
         }
     }
 
+    /**
+     * Whether a download that gave up did so because the phone had no network: the last attempt failed with a no-network exception, or a
+     * separate reading of the network says there is none. A reading that cannot be taken is no evidence of an outage (the failure stands).
+     */
+    private fun pausedForNoNetwork(context: Context, steps: Steps, cause: DownloadCause?): Boolean =
+        cause?.isNoNetwork == true || runCatching { steps.isOffline(context) }.getOrDefault(false)
+
     /** One always-on line for a download recovery or give-up (#563): the event word, the attempt number and, for a give-up, the last HTTP status or exception class; no address, no message. */
     internal fun recordDownloadEvent(context: Context, event: DownloadEvent, attempt: Int, cause: DownloadCause? = null) {
         val status = cause?.httpStatus
@@ -312,6 +336,7 @@ object UpdateManager {
         val line = when {
             event == DownloadEvent.GAVE_UP && status != null -> SafeLine.of(SystemLines.UPDATE_DOWNLOAD_GAVE_UP_HTTP, Arg.count(attempt), Arg.status(status))
             event == DownloadEvent.GAVE_UP && error != null -> SafeLine.of(SystemLines.UPDATE_DOWNLOAD_GAVE_UP_ERROR, Arg.count(attempt), Arg.cls(error.kotlin))
+            event == DownloadEvent.GAVE_UP && cause?.reason != null -> SafeLine.of(SystemLines.UPDATE_DOWNLOAD_GAVE_UP_REASON, Arg.count(attempt), Arg.code(cause.reason))
             else -> SafeLine.of(SystemLines.UPDATE_DOWNLOAD_EVENT, Arg.code(event), Arg.count(attempt))
         }
         CallEndLog.record(context, line)

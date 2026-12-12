@@ -69,6 +69,7 @@ class UpdateCheckResultTest {
         }
         server.start()
         prefs.setUpdateSourceOverrideUrl(url)
+        android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7) // a boot count that cannot be read never consents
     }
 
     @After fun stop() {
@@ -114,7 +115,7 @@ class UpdateCheckResultTest {
     }
 
     @Test fun `an answer with no installable release is no-release, not unreachable`() {
-        body = release("v99.0.0", prerelease = true)
+        body = """{"tag_name":"v99.0.0","draft":true,"assets":[]}"""
 
         assertEquals(GitHubReleases.LatestRelease.NoRelease, GitHubReleases.fetchLatest(url))
     }

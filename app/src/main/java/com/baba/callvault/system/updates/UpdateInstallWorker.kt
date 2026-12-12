@@ -12,6 +12,12 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.baba.callvault.R
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 
 /**
  * The user-initiated install (Home banner "Update"). Runs in WorkManager rather than a ViewModel
@@ -40,11 +46,19 @@ class UpdateInstallWorker(context: Context, params: WorkerParameters) : Coroutin
         // moment the job would install, by tag, boot and age.
         val consent = UpdateInstallConsent.begin(applicationContext)
 
-        val release = UpdateManager.checkForUpdate(applicationContext, reconcile = false)
-        if (release == null) {
-            UpdateInstallConsent.clear(applicationContext)
-            return@whileBlocking Result.success()
+        val preferences = AppPreferences(applicationContext)
+        val release = when (val check = UpdateManager.checkForUpdateResult(applicationContext, reconcile = false)) {
+            is UpdateManager.UpdateCheck.Newer -> check.release
+            UpdateManager.UpdateCheck.UpToDate -> {
+                // The server answered and there is nothing newer to install: the job is done.
+                preferences.setUpdateCheckFailures(0)
+                UpdateInstallConsent.clear(applicationContext)
+                return@whileBlocking Result.success()
+            }
+            // The server could not be asked (5xx, a rate limit, a timeout): the tap is not used up. The job tries again.
+            is UpdateManager.UpdateCheck.Unreachable -> return@whileBlocking checkFailed(preferences, check.cause)
         }
+        preferences.setUpdateCheckFailures(0)
         // User-tapped install: reopen the UI on the new version when it lands.
         val outcome = UpdateManager.downloadAndInstall(
             applicationContext, release, allowInteractiveFallback = true,
@@ -62,7 +76,43 @@ class UpdateInstallWorker(context: Context, params: WorkerParameters) : Coroutin
         if (outcome.retriesLater) Result.retry() else Result.success()
     }
 
+    /**
+     * A check that could not be made (#563): the job asks WorkManager for another run and keeps the consent, so a download that was at 70%
+     * is not dropped by one bad answer. The [MAX_FAILED_CHECKS]th failed check in a row ends the job with a plain notice. The count is
+     * kept in the preferences, since every run is a new worker object, and starts again at 0 after any answer and at a fresh tap.
+     */
+    private fun checkFailed(preferences: AppPreferences, cause: DownloadCause): Result {
+        val failed = preferences.getUpdateCheckFailures() + 1
+        recordCheckFailure(applicationContext, cause, failed)
+        if (failed < MAX_FAILED_CHECKS) {
+            preferences.setUpdateCheckFailures(failed)
+            return Result.retry()
+        }
+        preferences.setUpdateCheckFailures(0)
+        UpdateInstallConsent.clear(applicationContext)
+        CallEndLog.record(applicationContext, SafeLine.of(SystemLines.UPDATE_CHECK_GAVE_UP, Arg.count(failed)))
+        UpdateNotifications.showUpdateFailure(applicationContext, applicationContext.getString(R.string.update_notif_failure_download_text))
+        return Result.success()
+    }
+
     companion object {
+        /** Failed release checks in a row before the job stops retrying: 5 requests over about 5 minutes (30 + 60 + 90 + 120 s of back-off). */
+        const val MAX_FAILED_CHECKS = 5
+
+        /** One always-on line: the HTTP status or the exception class (or the named reason), never an address or a message. */
+        internal fun recordCheckFailure(context: Context, cause: DownloadCause, failed: Int) {
+            val status = cause.httpStatus
+            val error = cause.error
+            val reason = cause.reason
+            val line = when {
+                status != null -> SafeLine.of(SystemLines.UPDATE_CHECK_FAILED_HTTP, Arg.status(status), Arg.count(failed), Arg.count(MAX_FAILED_CHECKS))
+                error != null -> SafeLine.of(SystemLines.UPDATE_CHECK_FAILED_ERROR, Arg.cls(error.kotlin), Arg.count(failed), Arg.count(MAX_FAILED_CHECKS))
+                reason != null -> SafeLine.of(SystemLines.UPDATE_CHECK_FAILED_REASON, Arg.code(reason), Arg.count(failed), Arg.count(MAX_FAILED_CHECKS))
+                else -> SafeLine.of(SystemLines.UPDATE_CHECK_FAILED_UNKNOWN, Arg.count(failed), Arg.count(MAX_FAILED_CHECKS))
+            }
+            CallEndLog.record(context, line)
+        }
+
         /** Whether the Home banner shows "installing": only while an install job is still queued or running (C3). */
         fun isBannerBusy(states: List<androidx.work.WorkInfo.State>): Boolean = states.any { !it.isFinished }
 

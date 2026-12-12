@@ -55,6 +55,7 @@ class InstallOutcomeTest {
         var throwAtShell: Boolean = false,
     ) : UpdateManager.Steps {
         override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int, DownloadCause?) -> Unit) = downloaded
+        override fun isOffline(context: Context) = false
         override fun verify(context: Context, apk: File) = valid
         override fun offWifiHold(context: Context, tag: String) = hold
         override fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult {

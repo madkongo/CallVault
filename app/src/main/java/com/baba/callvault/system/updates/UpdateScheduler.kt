@@ -139,11 +139,12 @@ object UpdateScheduler {
         val infos = runCatching { manager.getWorkInfosForUniqueWork(INSTALL_WORK_NAME).get(WORK_CALL_TIMEOUT_S, TimeUnit.SECONDS) }
             .getOrNull() ?: return UseMobileResult.FAILED
         val waiting = infos.firstOrNull { it.state == WorkInfo.State.ENQUEUED } ?: return UseMobileResult.NOT_WAITING
-        UpdateInstallConsent.grant(context, tag)
+        val freshConsent = UpdateInstallConsent.grant(context, tag)
         val request = installRequest(UpdateDownloadNetwork.ANY, waiting.id)
         val result = runCatching { manager.updateWork(request).get(WORK_CALL_TIMEOUT_S, TimeUnit.SECONDS) }.getOrNull()
         if (result == WorkManager.UpdateResult.APPLIED_IMMEDIATELY) return UseMobileResult.CHANGED
-        UpdateInstallConsent.clear(context)
+        // Only a record this tap wrote is dropped: the consent of a job that had already started is not ours to clear.
+        if (freshConsent) UpdateInstallConsent.clear(context)
         return if (result == null) UseMobileResult.FAILED else UseMobileResult.TOO_LATE
     }
 }

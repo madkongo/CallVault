@@ -105,6 +105,7 @@ class UpdateBannerStateTest {
     }
 
     @Test fun `use mobile data on a job that already started keeps its day of consent`() {
+        android.provider.Settings.Global.putInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7)
         UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.WIFI_ONLY)
         UpdateInstallConsent.grant(context, "v9.9.9")
         UpdateInstallConsent.begin(context) // the job started in time and now waits for its rerun

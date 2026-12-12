@@ -71,10 +71,20 @@ object UpdateInstallConsent {
     fun bootCount(context: Context): Int =
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT) }.getOrDefault(UNREADABLE)
 
-    /** Records the consent for [tag], now. Call only when a job that may install is about to be enqueued. */
+    /**
+     * Records the consent for [tag], now. Call only when a job that may install is about to be enqueued. True when a fresh record was
+     * written; false when the job of this same release had already started and its record, with its day, was left as it is.
+     */
     fun grant(context: Context, tag: String): Boolean {
-        val record = Record(bootCount(context), SystemClock.elapsedRealtime(), tag)
-        AppPreferences(context).setUpdateInstallConsent(encode(record))
+        val preferences = AppPreferences(context)
+        val boot = bootCount(context)
+        val now = SystemClock.elapsedRealtime()
+        // A tap on the job that has already started (it is queued for a rerun, or running) must not shorten its consent: a fresh record would
+        // count ten minutes from this tap, and a rerun that comes later is download-only. The first tap's day stands.
+        val existing = parse(preferences.getUpdateInstallConsent())
+        if (existing != null && existing.continued && decide(existing, tag, boot, now) == Verdict.INSTALL) return false
+        preferences.setUpdateInstallConsent(encode(Record(boot, now, tag)))
+        preferences.setUpdateCheckFailures(0) // a new job: its failed checks are counted from here
         return true
     }
 
