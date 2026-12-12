@@ -10,7 +10,6 @@ package com.baba.callvault.utils
 
 import android.app.NotificationManager
 import android.content.Context
-import android.os.SystemClock
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -175,10 +174,16 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
             runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(true)
         }
 
-        /** Test seam: the clock (elapsed realtime). */
+        /**
+         * Milliseconds on the JVM's monotonic clock. Not SystemClock: under a paused test looper that clock stands still, and every wait
+         * here is bounded by it, so two promotions in one test would wait for ever (two summary tests hung for 14 minutes).
+         */
+        private fun monotonicMs(): Long = System.nanoTime() / 1_000_000L
+
+        /** Test seam: the clock (monotonic milliseconds). */
         @androidx.annotation.VisibleForTesting
         @Volatile
-        internal var clock: () -> Long = { SystemClock.elapsedRealtime() }
+        internal var clock: () -> Long = ::monotonicMs
 
         @androidx.annotation.VisibleForTesting
         internal fun resetForTest() {
@@ -188,7 +193,7 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
                 }.getOrDefault(false)
             }
             notificationsEnabled = { context -> runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(true) }
-            clock = { SystemClock.elapsedRealtime() }
+            clock = ::monotonicMs
             live.clear()
             lastEndAtMs = Long.MIN_VALUE
         }

@@ -125,7 +125,7 @@ class GateLeaveKickPolicyTest {
         now += TranscriptionKick.GATE_KICK_MIN_GAP_MS - 1_000
         assertEquals("kicked again inside the gap", 0, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))
         assertEquals("the second kick was dropped, not delayed", listOf(1_000L), delayed)
-        assertTrue(QueueTestKit.timeline(context).contains("gate-leave kick delayed 1 s"))
+        assertTrue(QueueTestKit.timeline(context).contains("gate-leave kick delayed 1000 ms"))
         assertEquals(1, wokenOf("A.ogg" to a, "B.ogg" to b).size)
         now += 1_000
         assertEquals("the delayed kick, when it runs", 1, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))

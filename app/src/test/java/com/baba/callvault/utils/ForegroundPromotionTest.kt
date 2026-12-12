@@ -61,6 +61,14 @@ class ForegroundPromotionTest {
         Probe.body = { ListenableWorker.Result.success() }
     }
 
+    @Test
+    fun `the default clock advances in real time even while the test looper is paused, so no wait can run forever`() {
+        ForegroundPromotion.resetForTest()
+        val before = ForegroundPromotion.clock()
+        Thread.sleep(40)
+        assertTrue("the default clock stood still: a bounded wait would never end", ForegroundPromotion.clock() - before >= 30)
+    }
+
     private fun probe(): Probe = TestListenableWorkerBuilder<Probe>(context)
         .setForegroundUpdater(
             ForegroundUpdater { _, _, _ ->
