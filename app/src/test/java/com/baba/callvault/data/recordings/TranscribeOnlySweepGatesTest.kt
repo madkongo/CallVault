@@ -74,8 +74,8 @@ class TranscribeOnlySweepGatesTest {
     @Test
     fun `it is never deleted for being old`() {
         assertFalse(RetentionPolicy.agesOut(transcribeOnly))
-        assertFalse(RetentionPolicy.isOursToSweep(entry(transcribeOnly), DEFAULT_TEMPLATE, emptySet()) && RetentionPolicy.agesOut(transcribeOnly))
-        assertTrue(RetentionPolicy.isOursToSweep(entry(call), DEFAULT_TEMPLATE, emptySet()) && RetentionPolicy.agesOut(call))
+        assertFalse(RetentionPolicy.isOursToSweep(entry(transcribeOnly), emptySet()) && RetentionPolicy.agesOut(transcribeOnly))
+        assertTrue(RetentionPolicy.isOursToSweep(entry(call), emptySet()) && RetentionPolicy.agesOut(call))
     }
 
     @Test

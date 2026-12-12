@@ -158,7 +158,7 @@ class G16cRound4Test {
         assertTrue(RetentionPolicy.deviceCopyMayGo(StorageTarget.DRIVE, strong))
         assertFalse("another Drive copy since", RetentionPolicy.deviceCopyMayGo(StorageTarget.DRIVE, strong.copy(driveUri = "content://other")))
         assertFalse("listing only", RetentionPolicy.deviceCopyMayGo(StorageTarget.BOTH, strong.copy(driveEvidenceKind = null)))
-        assertTrue("the size cap treats it as the only copy", StorageCapPolicy.candidateFor(strong.copy(driveEvidenceKind = null), false, StorageTarget.BOTH, "{date}", emptySet())!!.isOnlyCopy)
+        assertTrue("the size cap treats it as the only copy", StorageCapPolicy.candidateFor(strong.copy(driveEvidenceKind = null), false, StorageTarget.BOTH, emptySet())!!.isOnlyCopy)
         assertTrue("device-only keeps its own rule", RetentionPolicy.deviceCopyMayGo(StorageTarget.LOCAL, strong.copy(driveEvidenceKind = null)))
     }
 

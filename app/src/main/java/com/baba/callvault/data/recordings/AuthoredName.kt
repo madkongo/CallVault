@@ -15,8 +15,10 @@ import com.baba.callvault.utils.RecordingFileNameFormatter.FileNamePlaceholder
 
 /**
  * Whether a file name is one CallVault writes. A NAME IS NOT PROOF OF AUTHORSHIP for deletion (BabApps #157): retention
- * deletes only what the catalogue's origin proves ([RetentionPolicy.isOursToSweep]); this grammar serves the copy-to-Drive
- * ownership class ([com.baba.callvault.system.storage.FileOwnership]) and the legacy-row fallback ([isBuiltInName]).
+ * deletes only what the catalogue's origin proves ([RetentionPolicy.isOursToSweep]). This grammar is NOT a delete gate. It still decides
+ * [com.baba.callvault.system.storage.FileOwnership]'s class for the copy to Drive and the Drive-only move, where a LEGACY row, or a FOUND
+ * row whose name fits the active template, reads as OWN: that is weaker than retention's rule and is tracked apart from #157. It is also
+ * the unstar check's over-asking fallback ([RetentionPolicy.mayBeSweptByNameOnly]) and, as [isBuiltInName], the LEGACY-row test.
  *
  * Kept apart from [RecordingsRepository.parseName], which is lenient on purpose: the list should show a date for
  * any name it can, and since 2.5.2 that includes any day+time stamp found anywhere ("audio_2024-03-05_14-22-10").

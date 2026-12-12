@@ -10,6 +10,7 @@ package com.baba.callvault.system.storage
 
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 
 /**
  * Whether removing a recording's star could let the next clean-up delete it (BabApps #426).
@@ -92,14 +93,18 @@ object UnstarRisk {
 
     /**
      * Whether the sweep could ever delete [displayName] automatically (not an import, and proven CallVault's, BabApps #157). With the
-     * catalogue the sweep's own row test decides, so the verdict matches what the sweep does; a name with no row is never swept. When the
-     * catalogue could not be read the name test answers: it over-asks, the safe direction.
+     * catalogue the sweep's own row test decides, so the verdict matches what the sweep does. A row that is missing or UNKNOWN may be
+     * upgraded later (the own-publish drain), and then the sweep could delete it unwarned, so those, and an unreadable catalogue, are
+     * answered by the name test: it over-asks, the safe direction (BabApps #157).
      */
     fun isSweepable(displayName: String, rules: Rules, catalogue: List<RecordingEntry>? = null): Boolean {
         if (!RetentionPolicy.agesOut(displayName)) return false
-        if (catalogue == null) return RetentionPolicy.isOursToSweep(displayName, rules.template, rules.mergedNames)
-        val row = catalogue.firstOrNull { it.displayName == displayName } ?: return false
-        return RetentionPolicy.isOursToSweep(row, rules.template, rules.mergedNames)
+        val byName = { RetentionPolicy.mayBeSweptByNameOnly(displayName, rules.template, rules.mergedNames) }
+        if (catalogue == null) return byName()
+        val row = catalogue.firstOrNull { it.displayName == displayName } ?: return byName()
+        // An UNKNOWN row is upgraded by the own-publish drain, after which the sweep may delete it: ask now, by name (over-asking is safe).
+        if (row.origin == RecordingOrigin.UNKNOWN) return byName()
+        return RetentionPolicy.isOursToSweep(row, rules.mergedNames)
     }
 
     /**
@@ -154,7 +159,7 @@ object UnstarRisk {
         if (rules.capBytes <= 0L) return false
         val headroom = (catalogue.maxOfOrNull { it.localSizeBytes ?: 0L } ?: 0L).coerceAtLeast(0L)
         val candidates = catalogue.mapNotNull {
-            StorageCapPolicy.candidateFor(it, it.displayName in starredAfter, rules.target, rules.template, rules.mergedNames)
+            StorageCapPolicy.candidateFor(it, it.displayName in starredAfter, rules.target, rules.mergedNames)
                 ?.let { c -> if (it.displayName == displayName) c.copy(isOnlyCopy = false) else c }
         }
         return displayName in StorageCapPolicy.selectForEviction(candidates, (rules.capBytes - headroom).coerceAtLeast(1L))

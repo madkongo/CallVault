@@ -98,10 +98,10 @@ class UnstarGuardCoreTest {
         assertNoPrivateData(env)
     }
 
-    @Test fun `a recording with no catalogue row is never deleted by the clean-up, so unstar goes ahead (BabApps #157)`() = runBlocking {
+    @Test fun `a recording with no catalogue row asks by name, because a row made later could be swept (BabApps #157)`() = runBlocking {
         val env = FakeEnv({ rules() }, catalogue = emptyList(), now = now)
-        assertNull(core(env).toggle(subject(), true))
-        assertEquals(listOf(name), env.removed)
+        assertEquals(Kind.ASK, core(env).toggle(subject(), true)!!.verdict.kind)
+        assertTrue(env.removed.isEmpty())
     }
 
     @Test fun `a found recording is never deleted by the clean-up, so unstar goes ahead (BabApps #157)`() = runBlocking {

@@ -22,7 +22,7 @@ class StorageCapCandidateForTest {
             driveEvidenceUri = drive, driveEvidenceSize = driveSize, driveEvidenceKind = driveSize?.let { DriveEvidence.PROOF }, driveEvidenceMtime = driveSize?.let { 77L })
 
     private fun cand(e: RecordingEntry, fav: Boolean = false, target: StorageTarget = StorageTarget.LOCAL, merged: Set<String> = emptySet()) =
-        StorageCapPolicy.candidateFor(e, fav, target, template, merged)
+        StorageCapPolicy.candidateFor(e, fav, target, merged)
 
     @Test fun `no device copy is not a candidate`() = assertNull(cand(entry(local = null)))
 

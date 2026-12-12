@@ -97,16 +97,11 @@ object RetentionPolicy {
     }
 
     /**
-     * Whether the name test alone may stand for authorship: only the built-in `{date}` grammars ([AuthoredName.isBuiltInName]), never
-     * the template active now. A custom template without `{date}` matches other apps' audio too (BabApps #157).
+     * Whether a NAME looks like one CallVault writes. NEVER a delete gate: retention deletes only on [isOursToSweep]. It exists for
+     * the unstar check, which must ask when a row it cannot judge yet (missing, or UNKNOWN until the own-publish drain upgrades it) might
+     * be swept later: over-asking is its safe direction (BabApps #157).
      */
-    private fun builtInNameProves(displayName: String): Boolean = AuthoredName.isBuiltInName(displayName)
-
-    /**
-     * Whether [displayName] may be deleted automatically by name alone, for callers that hold no catalogue row (the unstar check when the
-     * catalogue is unreadable: over-asking is its safe direction). The sweep itself asks [isOursToSweep] with the row.
-     */
-    fun isOursToSweep(displayName: String, activeTemplate: String, mergedNames: Set<String>): Boolean =
+    internal fun mayBeSweptByNameOnly(displayName: String, activeTemplate: String, mergedNames: Set<String>): Boolean =
         displayName in mergedNames || AuthoredName.isCallVaultName(displayName, activeTemplate)
 
     /**
@@ -115,18 +110,19 @@ object RetentionPolicy {
      *
      * - The five writer origins (RECORDED, MERGED, RESCUED, WAITING, REPAIRED): CallVault published this document, proven by its own
      *   publish URI ([RecordingOrigin.merge]). Whatever the name.
+     * - CONFIRMED: the user said "this file is mine" in the storage review.
      * - A merge output (in [mergedNames], from the merge parts table CallVault wrote).
-     * - LEGACY (a row from before the origin column, so unproven): only with a built-in `{date}` name, never the active template.
-     * - FOUND, DRIVE_SEEN, UNKNOWN, IMPORTED: never. A rescan or seed found them; nothing proves CallVault wrote them.
+     * - LEGACY: AMBIGUOUS, since before v9 the rescan and the seed catalogued other apps' audio too. Only with a built-in `{date}` name,
+     *   never the active template.
+     * - FOUND, DRIVE_SEEN, UNKNOWN, IMPORTED: never (a merge output excepted for FOUND and DRIVE_SEEN).
      *
-     * [activeTemplate] is kept for the callers' signature; it is deliberately not part of the proof.
+     * A `when` over every origin with no else: a new origin must be decided here to compile.
      */
-    @Suppress("UNUSED_PARAMETER")
-    fun isOursToSweep(entry: RecordingEntry, activeTemplate: String, mergedNames: Set<String>): Boolean {
-        val origin = entry.origin
-        if (origin == RecordingOrigin.UNKNOWN || origin == RecordingOrigin.IMPORTED) return false
-        if (origin.isOwnWriter) return true
-        if (entry.displayName in mergedNames) return true
-        return origin == RecordingOrigin.LEGACY && builtInNameProves(entry.displayName)
+    fun isOursToSweep(entry: RecordingEntry, mergedNames: Set<String>): Boolean = when (entry.origin) {
+        RecordingOrigin.RECORDED, RecordingOrigin.MERGED, RecordingOrigin.RESCUED, RecordingOrigin.WAITING,
+        RecordingOrigin.REPAIRED, RecordingOrigin.CONFIRMED -> true
+        RecordingOrigin.FOUND, RecordingOrigin.DRIVE_SEEN -> entry.displayName in mergedNames
+        RecordingOrigin.LEGACY -> entry.displayName in mergedNames || AuthoredName.isBuiltInName(entry.displayName)
+        RecordingOrigin.UNKNOWN, RecordingOrigin.IMPORTED -> false
     }
 }

@@ -81,8 +81,8 @@ class OwnWriteFailureNotForeignTest {
         // T5 says UNKNOWN (copied, never moved or deleted: ForeignFileSweepTest), and retention keeps it like a foreign row.
         assertEquals(Ownership.UNKNOWN, FileOwnership.load(context)!!.classOf(name))
         assertEquals(Ownership.UNKNOWN, FileOwnership.classOfOne(context, name))
-        assertFalse("retention keeps an UNKNOWN row like a foreign one", RetentionPolicy.isOursToSweep(row()!!, "{date}", emptySet()))
-        assertTrue("its authored name alone would have let retention sweep it", RetentionPolicy.isOursToSweep(name, "{date}", emptySet()))
+        assertFalse("retention keeps an UNKNOWN row like a foreign one", RetentionPolicy.isOursToSweep(row()!!, emptySet()))
+        assertTrue("the name test (never a delete gate) would say yes: it is what makes unstar ask", RetentionPolicy.mayBeSweptByNameOnly(name, "{date}", emptySet()))
 
         OwnPublishDrain.lookupForTest = { OwnPublishDrain.Doc.Found(name, 100L, 1L) }
         val r = OwnPublishDrain.drain(context)

@@ -37,12 +37,42 @@ class RetentionAuthorshipTest {
     private fun row(name: String, origin: RecordingOrigin) = RecordingEntry(name, localUri = "content://x/$name", origin = origin)
 
     private fun ours(name: String, origin: RecordingOrigin, merged: Set<String> = emptySet()) =
-        RetentionPolicy.isOursToSweep(row(name, origin), dateLess, merged)
+        RetentionPolicy.isOursToSweep(row(name, origin), merged)
 
     @Test
     fun `a row CallVault wrote is swept whatever its name`() {
         listOf(RecordingOrigin.RECORDED, RecordingOrigin.MERGED, RecordingOrigin.RESCUED, RecordingOrigin.WAITING, RecordingOrigin.REPAIRED)
             .forEach { assertTrue(it.name, ours("anything at all.ogg", it)) }
+    }
+
+    @Test
+    fun `every origin has a decided sweepability, and a new one must be added here`() {
+        val expected = mapOf(
+            RecordingOrigin.RECORDED to true, RecordingOrigin.MERGED to true, RecordingOrigin.RESCUED to true,
+            RecordingOrigin.WAITING to true, RecordingOrigin.REPAIRED to true, RecordingOrigin.CONFIRMED to true,
+            RecordingOrigin.FOUND to false, RecordingOrigin.DRIVE_SEEN to false, RecordingOrigin.UNKNOWN to false,
+            RecordingOrigin.IMPORTED to false, RecordingOrigin.LEGACY to false, // LEGACY with a name that is not built in
+        )
+        assertEquals("a name for every origin", RecordingOrigin.entries.toSet(), expected.keys)
+        RecordingOrigin.entries.forEach { assertEquals(it.name, expected.getValue(it), ours(foreignShape, it)) }
+    }
+
+    @Test
+    fun `LEGACY is ambiguous, so it is swept only by the built-in stamp or as a merge output`() {
+        assertFalse(ours("Recording_20240305_142210.m4a", RecordingOrigin.LEGACY)) // an honor-preset name
+        assertTrue(ours(builtInName, RecordingOrigin.LEGACY))
+        assertTrue(ours("Merged call.m4a", RecordingOrigin.LEGACY, merged = setOf("Merged call.m4a")))
+    }
+
+    @Test
+    fun `the user's confirmation makes a file sweepable, an own writer still replaces it, a scan never touches it`() {
+        assertTrue(ours(foreignShape, RecordingOrigin.CONFIRMED))
+        assertFalse(RecordingOrigin.CONFIRMED.isOwnWriter)
+        val kept = RecordingOrigin.merge(RecordingOrigin.CONFIRMED, "content://x/a", RecordingOrigin.FOUND, null)
+        assertEquals(RecordingOrigin.CONFIRMED to RecordingOrigin.MergeOutcome.KEPT, kept)
+        assertEquals(RecordingOrigin.CONFIRMED to RecordingOrigin.MergeOutcome.KEPT, RecordingOrigin.merge(RecordingOrigin.CONFIRMED, null, RecordingOrigin.DRIVE_SEEN, null))
+        assertEquals(RecordingOrigin.CONFIRMED to RecordingOrigin.MergeOutcome.KEPT, RecordingOrigin.merge(RecordingOrigin.CONFIRMED, null, RecordingOrigin.UNKNOWN, null))
+        assertEquals(RecordingOrigin.RECORDED, RecordingOrigin.merge(RecordingOrigin.CONFIRMED, "content://x/a", RecordingOrigin.RECORDED, "content://x/a").first)
     }
 
     @Test
@@ -68,7 +98,7 @@ class RetentionAuthorshipTest {
     fun `the name test alone never proves authorship`() {
         // The grammar says yes to this name under the date-less template; the row's origin says nobody proved it.
         assertTrue(com.baba.callvault.data.recordings.AuthoredName.isCallVaultName(foreignShape, dateLess))
-        assertFalse(RetentionPolicy.isOursToSweep(row(foreignShape, RecordingOrigin.FOUND), dateLess, emptySet()))
+        assertFalse(RetentionPolicy.isOursToSweep(row(foreignShape, RecordingOrigin.FOUND), emptySet()))
     }
 
     private fun item(name: String) = RecordingItem(

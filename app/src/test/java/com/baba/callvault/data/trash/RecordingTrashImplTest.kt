@@ -174,6 +174,15 @@ class RecordingTrashImplTest {
     }
 
     @Test
+    fun `a trash row with no origin reads as UNKNOWN, never swept and never moved (BabApps #157)`() {
+        val json = org.json.JSONObject(TrashCatalogRow.encode(row(a))).apply { remove("origin") }.toString()
+
+        assertEquals(RecordingOrigin.UNKNOWN, TrashCatalogRow.decode(json)!!.origin)
+        assertEquals(RecordingOrigin.UNKNOWN, TrashCatalogRow.decode(org.json.JSONObject(json).put("origin", "FROM_A_NEWER_BUILD").toString())!!.origin)
+        assertEquals(RecordingOrigin.CONFIRMED, TrashCatalogRow.decode(org.json.JSONObject(json).put("origin", "CONFIRMED").toString())!!.origin)
+    }
+
+    @Test
     fun `F4 a provider without move marks the phone copy in place, never a copy`() = runBlocking {
         p.noMoveRoots += "dev"
 
