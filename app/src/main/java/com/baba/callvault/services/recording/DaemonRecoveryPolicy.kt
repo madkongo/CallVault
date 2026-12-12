@@ -138,6 +138,10 @@ class DaemonRecoveryPolicy(
         _stuckState.value = false
     }
 
+    /** A privileged-mode change: this streak starts again (design W3-G07 §3.2, the Shizuku streak). */
+    @Synchronized
+    fun reset() = onAttemptSucceeded()
+
     companion object {
         /**
          * Two failures is ~90 s of a dead recorder at the current launch budget — long enough not to

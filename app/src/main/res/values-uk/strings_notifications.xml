@@ -13,6 +13,7 @@
     <string name="notif_pairing_searching_text">Відкрийте «Звʼязати пристрій за кодом» у налаштуваннях телефону.</string>
     <string name="notif_pairing_waiting_wd_title">Очікування бездротового налагодження…</string>
     <string name="notif_pairing_waiting_wd_text">Увімкніть бездротове налагодження для сполучення.</string>
+    <string name="notif_pairing_waiting_wd_text_path">Відкрийте Бездротове налагодження → Сполучення пристрою за кодом сполучення</string>
     <string name="notif_pairing_found_title">Службу сполучення знайдено</string>
     <string name="notif_pairing_found_text">Введіть шестизначний код сполучення.</string>
     <string name="notif_pairing_working_title">Сполучення…</string>
@@ -42,6 +43,9 @@
     <string name="notif_readiness_no_debugging_text">Налагодження USB та бездротове налагодження вимкнені. Увімкніть хоча б одне в параметрах розробника.</string>
     <string name="notif_readiness_needs_wifi_text">Налагодження USB вимкнено, а Wi-Fi недоступний. Підключіться до Wi-Fi або ввімкніть налагодження USB.</string>
     <string name="notif_readiness_stuck_text">Рекордер постійно не запускається. Відкрийте CallVault, щоб дізнатися причину.</string>
+    <string name="notif_readiness_mic_off_text">Доступ до мікрофона вимкнено в швидких налаштуваннях, тому мікрофон вимкнено для застосунків, і CallVault не може записати ваш голос.</string>
+    <string name="home_status_mic_off_title">Доступ до мікрофона вимкнено</string>
+    <string name="home_status_mic_off_suggestion">Доступ до мікрофона вимкнено в швидких налаштуваннях, тому мікрофон вимкнено для застосунків, і CallVault не може записати ваш голос. Увімкніть його знову.</string>
     <string name="notif_readiness_needs_wifi_restart_text">Рекордер зупинився, і для повторного запуску потрібен Wi-Fi. Щоб цього уникнути, увімкніть «Записувати без Wi-Fi», поки ви підключені до Wi-Fi.</string>
     <string name="notif_readiness_offline_paused_text">Запис без Wi-Fi призупинено: потрібне налагодження USB. Через Wi-Fi запис працює.</string>
     <string name="notif_action_turn_wd_on">Увімкнути бездротове налагодження</string>
@@ -53,8 +57,31 @@
     <string name="transcript_notice_ready_many_text">Натисніть, щоб прочитати.</string>
     <string name="transcript_notice_failed_title">Не вдалося завершити транскрипцію</string>
     <string name="transcript_notice_failed_text">%1$s. Натисніть, щоб повторити.</string>
+    <string name="transcript_notice_failed_nospeech_text">%1$s. Не вдалося розшифрувати: можливо, мову вибрано неправильно, або аудіо порожнє.</string>
     <string name="transcript_notice_failed_many_title">Невдалі транскрипції: %1$d</string>
     <string name="transcript_notice_failed_many_text">Натисніть, щоб переглянути.</string>
     <string name="notif_readiness_wd_off_by_user_text">Ви вимкнули бездротове налагодження. Увімкніть його знову або ввімкніть налагодження USB, щоб відновити запис.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">Бездротове налагодження вимкнули, і CallVault не зміг визначити, хто саме, тому нічого не змінював. Якщо це були не ви, увімкніть його знову; якщо ви — дайте відповідь на сповіщення.</string>
     <string name="transcript_notice_failed_kept_text">%1$s. Попередню розшифровку збережено.</string>
+    <string name="home_status_needs_wifi_title">Для запису потрібен Wi-Fi</string>
+    <string name="home_status_needs_wifi_suggestion">Рекордер зупинено, і без Wi-Fi він не може запуститися, тому дзвінки не записуються. Підключіться до Wi-Fi або ввімкніть у налаштуваннях «Записувати без Wi-Fi».</string>
+    <string name="notif_stopped_by_user_title">Ви зупинили CallVault</string>
+    <string name="notif_stopped_by_user_text">Поки застосунок був зупинений, дзвінки не записувалися. CallVault знову відкритий і записує нові дзвінки.</string>
+    <string name="home_stopped_by_user_text">Ви зупинили CallVault — поки застосунок був зупинений, дзвінки не записувалися.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">Дозволити роботу без обмежень батареї</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">У цій конфігурації Android дозволяє CallVault почати запис дзвінка у фоні, лише якщо в нього є робота без обмежень батареї. Торкніться й виберіть «Дозволити». На деяких телефонах налаштування називається «Без обмежень» або «Не оптимізувати».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">Цей дзвінок не записано, бо Android не дозволив CallVault запустити запис у фоні. Торкніться, щоб відкрити налаштування, і виберіть «Дозволити CallVault роботу без обмежень батареї».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">Дзвінок не записано</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">Дозволити роботу без обмежень батареї</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">Без роботи без обмежень батареї Android може не дати CallVault запустити запис, коли надходить дзвінок. Торкніться й виберіть «Дозволити». На деяких телефонах налаштування називається «Без обмежень» або «Не оптимізувати».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">Потрібне налаштування батареї</string>
+    <string name="notif_readiness_wifi_allow_text">Wi-Fi підключено, але запис не працює. Натисніть «Дозволити», якщо Android запитає про бездротове налагодження в цій мережі.</string>
 </resources>

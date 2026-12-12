@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G10-F2 (rf/g10-f2) strings, in a group-owned file. -->
+<resources>
+    <!-- F2: a tap on a call that is only in Drive; its download failed (the stored cause of the FAILED row). -->
+    <string name="transcript_failed_drive_download">Could not download the call from Drive</string>
+    <!-- F2: the confirmation of a Drive-only tap. -->
+    <string name="drive_only_transcribe_title">Transcribe from Drive?</string>
+    <!-- F2: %1$s is the size, such as 4.2 MB. -->
+    <string name="drive_only_transcribe_message">This call is only in Drive. Transcribing downloads it (%1$s) for this run and removes the download afterwards.</string>
+    <!-- F2: Drive gave no size. -->
+    <string name="drive_only_transcribe_message_unknown_size">This call is only in Drive. Transcribing downloads it for this run and removes the download afterwards.</string>
+    <!-- F2: shown only with a cloud service; %1$s is the service's name. -->
+    <string name="drive_only_transcribe_cloud">It is then sent to %1$s.</string>
+</resources>

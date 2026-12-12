@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-C (rf/g11-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="home_share_failed">No se pudo abrir el menú de compartir</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_too_many_first_n">Demasiados archivos para compartir a la vez. Comparte los primeros %1$d y luego el resto.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_first_n_button">Compartir los primeros %1$d</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_too_many_short">Demasiados archivos para compartir a la vez</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="recording_card_spoken_under_minute">menos de un minuto</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <plurals name="recording_card_spoken_minutes">
+        <item quantity="one">%d minuto</item>
+        <item quantity="other">%d minutos</item>
+    </plurals>
+</resources>

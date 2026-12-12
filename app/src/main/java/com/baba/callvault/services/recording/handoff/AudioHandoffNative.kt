@@ -84,18 +84,24 @@ object AudioHandoffNative {
      * write end whose ownership is transferred to native — closed there to signal EOF). Ring geometry:
      * `frameCount` frames of `frameSize` bytes (2 mono / 4 stereo) starting at byte `dataOff`.
      * `guardFrames` holds back the freshest N frames each cycle (avoids torn reads at the write cursor).
-     * `stopFlag` is a direct ByteBuffer whose first int the caller flips non-zero to stop; `maxSeconds`
-     * is a safety cap in case a stop signal is ever lost.
+     * `stopFlag` is a direct ByteBuffer whose first int the caller flips non-zero to stop, and whose second int (when the
+     * buffer holds 8 bytes) asks native to abandon its bounded final flush (BabApps #432, N2-030); `maxSeconds` is a safety
+     * cap in case a stop signal is ever lost. `stageCapBytes` caps the audio staged for a reader that stopped reading: past
+     * it the drain ends with [DrainExit.STAGE_FULL] (N2-031).
      */
     external fun nativeDrainToPipe(
         fd: Int, size: Int, frameCount: Int, dataOff: Int, frameSize: Int,
         guardFrames: Int, writeFd: Int, stopFlag: java.nio.ByteBuffer, maxSeconds: Int,
         keepPipeOpen: Boolean,
         statsOut: java.nio.ByteBuffer?,
+        stageCapBytes: Int,
     ): Int
 
-    /** Bytes needed for the [nativeDrainToPipe] stats buffer: four int64s. */
-    const val STATS_BYTES = 32
+    /**
+     * Bytes needed for the [nativeDrainToPipe] stats buffer: seven int64s (BabApps #432 round 2: [4] the final flush was abandoned,
+     * [5] the bytes it left unwritten; G02-D3: [6] the BOOTTIME of the last frame read).
+     */
+    const val STATS_BYTES = 56
 
     /** What one drain segment actually did, read back from the stats buffer. */
     data class DrainStats(
@@ -103,17 +109,31 @@ object AudioHandoffNative {
         val droppedFrames: Long,
         val overrunEvents: Long,
         val elapsedMs: Long,
+        /** The final flush was abandoned (its 3 s cap or the stop's abandon flag): [unwrittenBytes] of the tail were dropped. */
+        val flushAbandoned: Boolean = false,
+        val unwrittenBytes: Long = 0L,
+        /** CLOCK_BOOTTIME of the last frame the drain read (0 when it read none or the native side predates it): where a segment's audio ends (G02-D3 K1). */
+        val lastReadBoottimeNs: Long = 0L,
     ) {
+        /** How much audio the dropped tail held, in ms; 0 when nothing was dropped or the geometry is unknown. */
+        fun droppedTailMs(sampleRate: Int, frameSize: Int): Long =
+            if (unwrittenBytes <= 0L || sampleRate <= 0 || frameSize <= 0) 0L else unwrittenBytes * 1000L / (sampleRate.toLong() * frameSize)
         /** True when audio was thrown away because the drain could not keep up with the ring. */
         val hasLoss: Boolean get() = droppedFrames > 0
 
         override fun toString(): String =
-            "streamed=${bytesStreamed}B elapsed=${elapsedMs}ms dropped=${droppedFrames}frames/${overrunEvents}overruns"
+            "streamed=${bytesStreamed}B elapsed=${elapsedMs}ms dropped=${droppedFrames}frames/${overrunEvents}overruns" +
+                if (flushAbandoned) " tailDropped=${unwrittenBytes}B" else ""
 
         companion object {
             fun read(buf: java.nio.ByteBuffer): DrainStats {
                 val l = buf.asLongBuffer()
-                return DrainStats(l.get(0), l.get(1), l.get(2), l.get(3))
+                val more = l.capacity() >= 6
+                return DrainStats(
+                    l.get(0), l.get(1), l.get(2), l.get(3),
+                    flushAbandoned = more && l.get(4) != 0L, unwrittenBytes = if (more) l.get(5) else 0L,
+                    lastReadBoottimeNs = if (l.capacity() >= 7) l.get(6) else 0L,
+                )
             }
         }
     }
@@ -128,14 +148,17 @@ object AudioHandoffNative {
      *
      * Values must stay in sync with the `DRAIN_EXIT_*` defines in `audiohandoff.cpp`.
      */
-    enum class DrainExit(val code: Int, val label: String, val isClean: Boolean) {
-        STOPPED(0, "stop requested (normal end of recording)", true),
-        INVALIDATED(1, "TRACK INVALIDATED by AudioFlinger (CBLK_INVALID) — capture torn down mid-call", false),
-        STALLED(2, "ring stalled — the server stopped writing", false),
-        MMAP_FAILED(3, "could not map the control block", false),
-        MAX_SECONDS(4, "hit the safety cap without a stop signal", false),
-        PIPE_BROKEN(5, "the encoder went away — nothing was reading the captured audio", false),
-        UNKNOWN(-1, "unrecognised exit code", false);
+    enum class DrainExit(val code: Int, val label: String, val isClean: Boolean, override val logKey: String) : com.baba.callvault.utils.safelog.LogKeyed {
+        STOPPED(0, "stop requested (normal end of recording)", true, "stopped"),
+        INVALIDATED(1, "TRACK INVALIDATED by AudioFlinger (CBLK_INVALID) — capture torn down mid-call", false, "invalidated"),
+        STALLED(2, "ring stalled — the server stopped writing", false, "stalled"),
+        MMAP_FAILED(3, "could not map the control block", false, "mmap_failed"),
+        MAX_SECONDS(4, "hit the safety cap without a stop signal", false, "max_seconds"),
+        PIPE_BROKEN(5, "the encoder went away — nothing was reading the captured audio", false, "pipe_broken"),
+        STAGE_FULL(6, "the encoder stopped reading and 30 s of audio were waiting; the drain gave up", false, "stage_full"),
+        SEGMENT_END(7, "this segment was ended on purpose (the far-side switch): the recording goes on", false, "segment_end"),
+        SEGMENT_CLOSED(8, "a segment end left half a frame in the pipe and could not complete it: the pipe was closed", false, "segment_closed"),
+        UNKNOWN(-1, "unrecognised exit code", false, "unknown");
 
         companion object {
             fun of(code: Int): DrainExit = entries.firstOrNull { it.code == code } ?: UNKNOWN

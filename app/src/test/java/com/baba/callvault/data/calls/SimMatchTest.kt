@@ -37,7 +37,7 @@ class SimMatchTest {
         val renamed = business.copy(label = "Something else")
         val choice = SimChoice.Only(SimId.Sub(4))
         assertTrue(choice.id.matches(renamed))
-        assertEquals(SimHit.CHOSEN, SimMatch.atStart(choice, renamed, listOf(personal, renamed)))
+        assertEquals(SimHit.CHOSEN, SimMatch.afterCall(choice, CallSim(accountId = "4", slot = 2), listOf(personal, renamed)))
     }
 
     @Test
@@ -45,23 +45,20 @@ class SimMatchTest {
         val moved = business.copy(slot = 1)
         val otherNowInOldSlot = personal.copy(slot = 2)
         val choice = SimChoice.Only(SimId.Icc(business.iccId!!))
-        assertEquals(SimHit.CHOSEN, SimMatch.atStart(choice, moved, listOf(moved, otherNowInOldSlot)))
-        assertEquals(SimHit.OTHER, SimMatch.atStart(choice, otherNowInOldSlot, listOf(moved, otherNowInOldSlot)))
+        assertEquals(SimHit.CHOSEN, SimMatch.afterCall(choice, CallSim(accountId = "4", slot = 1), listOf(moved, otherNowInOldSlot)))
+        assertEquals(SimHit.OTHER, SimMatch.afterCall(choice, CallSim(accountId = "2", slot = 2), listOf(moved, otherNowInOldSlot)))
     }
 
     @Test
-    fun a_removed_sim_is_not_treated_as_the_call_in_progress() {
+    fun a_removed_sim_is_not_present() {
         val choice = SimChoice.Only(SimId.Sub(4))
-        val onlyPersonal = listOf(personal)
-        assertFalse(SimMatch.present(choice, onlyPersonal))
-        assertEquals(SimHit.OTHER, SimMatch.atStart(choice, personal, onlyPersonal))
-        assertEquals(SimHit.OTHER, SimMatch.atStart(choice, null, onlyPersonal))
+        assertFalse(SimMatch.present(choice, listOf(personal)))
+        assertTrue(SimMatch.present(choice, installed))
     }
 
     @Test
     fun an_unknown_call_is_kept_while_the_chosen_sim_is_still_installed() {
         val choice = SimChoice.Only(SimId.Sub(4))
-        assertEquals(SimHit.UNKNOWN, SimMatch.atStart(choice, null, installed))
         assertEquals(SimHit.UNKNOWN, SimMatch.afterCall(choice, null, installed))
     }
 
@@ -88,5 +85,28 @@ class SimMatchTest {
         assertFalse(SimCards.usableIcc("****"))
         assertTrue(SimCards.usableIcc("8997000000000000001"))
         assertNull(SimId.fromKey("icc:"))
+    }
+
+    @Test
+    fun an_account_that_matches_no_installed_sim_is_unknown_not_other() {
+        // Review: an unrecognised PHONE_ACCOUNT_ID (a renamed account, a removed SIM) must not skip the call.
+        val choice = SimChoice.Only(SimId.Sub(4))
+        assertEquals(SimHit.UNKNOWN, SimMatch.afterCall(choice, CallSim(accountId = "99", slot = null), installed))
+        assertEquals(SimHit.UNKNOWN, SimMatch.afterCall(SimChoice.Only(SimId.Icc("x")), CallSim(accountId = "99", slot = 1), installed))
+    }
+
+    @Test
+    fun only_a_positive_match_to_a_different_installed_sim_is_other() {
+        val choice = SimChoice.Only(SimId.Sub(4))
+        assertEquals(SimHit.OTHER, SimMatch.afterCall(choice, CallSim(accountId = "2", slot = null), installed))
+        assertEquals(SimHit.OTHER, SimMatch.afterCall(choice, CallSim(accountId = null, slot = 1), installed))
+        assertEquals(SimHit.UNKNOWN, SimMatch.afterCall(choice, CallSim(accountId = null, slot = 3), installed))
+    }
+
+    @Test
+    fun no_call_row_is_unknown_even_when_the_chosen_sim_is_absent() {
+        val choice = SimChoice.Only(SimId.Sub(4))
+        assertEquals(SimHit.UNKNOWN, SimMatch.afterCall(choice, null, listOf(personal)))
+        assertEquals(SimHit.UNKNOWN, SimMatch.afterCall(choice, CallSim(null, null), listOf(personal)))
     }
 }

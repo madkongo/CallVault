@@ -1,0 +1,17 @@
+   568   1000  android.uid.system
+  1549  10143  com.google.android.googlequicksearchbox
+  2053  10150  com.google.android.tts
+Global session refs:
+  session  cnt     pid    uid  name
+       81    1     568   1000  android.uid.system
+Hardware status: 0
+Vibrator infos(size=1):
+  - AudioVibratorInfo{id: 1, resonantFrequency: 150.000000, qFactor: 11.000000, maxAmplitude: nan}
+Bluetooth latency modes are enabled
+
+Output thread 0xb400007c1ffa28e0, name AudioOut_D, tid 517, type 0 (MIXER):
+  I/O handle: 13
+  Standby: no
+  Sample rate: 48000 Hz
+  HAL frame count: 1088
+  HAL format: 0x1 (AUDIO_FORMAT_PCM_16_BIT)

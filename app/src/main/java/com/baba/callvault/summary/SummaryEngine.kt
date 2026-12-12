@@ -11,11 +11,13 @@ package com.baba.callvault.summary
 import android.content.Context
 import com.baba.callvault.transcription.TranscriptionEngine
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.transcription.EngineRuns
+import com.baba.callvault.transcription.HeavyModelPermit
+import com.baba.callvault.transcription.NativeBackendGate
+import com.baba.callvault.transcription.RunKind
+import com.baba.callvault.transcription.RunToken
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The one place a llama.cpp model is loaded, used and freed.
@@ -40,28 +42,17 @@ object SummaryEngine {
      */
     private val threads: Int get() = TranscriptionEngine.preferredThreadCount()
 
-    private val mutex = Mutex()
-
     /**
      * Whether a model is loaded and working right now.
      *
      * Mirrors [TranscriptionEngine.isRunning] and exists for a sharper reason. This object
-     * serialises on [mutex], so a second run does not fail — it waits, in silence, behind a button
+     * serialises on [HeavyModelPermit], so a second run does not fail — it waits, in silence, behind a button
      * the user has already pressed and which appears to have done nothing. Asking here lets the
      * caller refuse up front and say why, rather than queueing invisibly.
      */
-    @Volatile
-    var isRunning: Boolean = false
-        private set
-
-    /**
-     * Whether the last run was stopped rather than finishing.
-     *
-     * The authority on *how* a run ended. An aborted generate returns normally with a short answer,
-     * so without this a stopped run is indistinguishable from a very terse summary — the same trap
-     * that made a stopped transcription look like a failed one.
-     */
-    private val aborted = AtomicBoolean(false)
+    val isRunning: Boolean
+        // From the permit, so it is true from acquire and the model load is covered (G10 §2.3).
+        get() = HeavyModelPermit.holder.value?.kind == RunKind.SUMMARY
 
     /**
      * Loads [modelPath], runs [block] against it, and frees it — whatever happens.
@@ -78,34 +69,38 @@ object SummaryEngine {
         context: Context,
         modelPath: String,
         block: suspend (Session) -> T
-    ): T =
-        withContext(Dispatchers.Default) {
-            mutex.withLock {
-                val ptr = LlamaNative.initContext(modelPath, context.applicationInfo.nativeLibraryDir)
-                if (ptr == 0L) error("Could not load the summarisation model")
-                isRunning = true
+    ): T {
+        // The summary's own run (kind SUMMARY), from its caller (G10 §2.0). One heavy model at a time: the permit is
+        // held around load, generate(s) and free (#378), and a run interrupted while it waited never loads the model.
+        val token = RunToken.required()
+        return HeavyModelPermit.withPermit(token) {
+            withContext(Dispatchers.Default) {
+                HeavyModelPermit.assertHeldBy(token)
                 try {
-                    block(Session(ptr))
+                    // The handover in (r2 M1): holder set, the flag cleared once, this run's own interrupt re-asserted.
+                    EngineRuns.llama.begin(token)
+                    check(!token.isInterrupted) { "the summary run was stopped before its model loaded" }
+                    val libDir = context.applicationInfo.nativeLibraryDir
+                    // Backends load under the gate shared with transcription, so the two never register
+                    // ggml's CPU backend at the same time (C83).
+                    NativeBackendGate.shared.ensureLoaded("llama") { LlamaNative.systemInfo(libDir) }
+                    val ptr = LlamaNative.initContext(modelPath, libDir)
+                    if (ptr == 0L) error("Could not load the summarisation model")
+                    try {
+                        block(Session(ptr, token))
+                    } finally {
+                        LlamaNative.freeContext(ptr)
+                    }
                 } finally {
-                    // Cleared before the free rather than after, so a free that throws cannot leave
-                    // the app believing a run is still in progress for the rest of the process.
-                    isRunning = false
-                    LlamaNative.freeContext(ptr)
+                    // The handover out, after the last native call and before the permit is released.
+                    EngineRuns.llama.end(token)
                 }
             }
         }
-
-    /** True when [requestAbort] landed during the most recent run. Cleared by the next one. */
-    fun wasAborted(): Boolean = aborted.get()
-
-    /** Asks a run in progress to stop, from any thread. Safe to call when nothing is running. */
-    fun requestAbort() {
-        aborted.set(true)
-        LlamaNative.requestAbort()
     }
 
     /** A loaded model, valid only inside [withModel]. */
-    class Session internal constructor(private val ptr: Long) {
+    class Session internal constructor(private val ptr: Long, private val token: RunToken) {
 
         /** How many tokens [text] actually costs this model's tokeniser. */
         fun countTokens(text: String): Int = LlamaNative.countTokens(ptr, text)
@@ -116,10 +111,11 @@ object SummaryEngine {
          * @param grammar GBNF the output must satisfy, or null for free text.
          */
         fun generate(prompt: String, maxTokens: Int, grammar: String? = null): String {
-            aborted.set(false)
+            // An interrupted run never starts another generate (N2-118): its token is read before every native call.
+            if (token.isInterrupted) return ""
             warnIfGrammarWouldBeIgnored(grammar)
             val raw = LlamaNative.generate(ptr, prompt, maxTokens, threads, grammar)
-            if (aborted.get()) AppLogger.i(TAG, "A summary run was stopped before it finished")
+            if (token.isInterrupted) AppLogger.i(TAG, "A summary run was stopped before it finished")
             // Reasoning models think out loud first. That is theirs, not the user's.
             return SummaryText.stripReasoning(raw)
         }

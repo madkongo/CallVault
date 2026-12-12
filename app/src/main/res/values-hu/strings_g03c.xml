@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G03-C (rf/g03-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g03-c), needs a native-speaker check -->
+    <string name="g03c_voip_user_call_apps_label">Hívóalkalmazásként kezelt alkalmazások</string>
+    <string name="g03c_search_apps">Alkalmazások keresése</string>
+    <string name="g03c_search_none">Egy alkalmazás sem felel meg a keresésnek</string>
+    <string name="g03c_group_calling_apps">Hívóalkalmazások</string>
+    <string name="g03c_group_other_apps">Más alkalmazások, amelyek használhatják a mikrofont</string>
+    <string name="g03c_turn_all_on">Összes bekapcsolása</string>
+    <string name="g03c_turn_all_off">Összes kikapcsolása</string>
+    <string name="g03c_turn_all_off_title">Kikapcsolod ezeket az alkalmazásokat?</string>
+    <string name="g03c_turn_all_off_confirm">Kikapcsolás</string>
+    <string name="g03c_turn_all_off_protected">Ezek bekapcsolva maradnak, mert használták őket hívásokra ezen a telefonon, vagy hívásokra vannak regisztrálva: %1$s. Kapcsold ki őket egyenként.</string>
+    <string name="g03c_mark_calling_app">Kezelés hívóalkalmazásként</string>
+    <string name="g03c_unmark_calling_app">Ne kezelje hívóalkalmazásként</string>
+    <string name="g03c_voice_seen">Hangaudió észlelve, nem hívásként rögzítve · %1$s</string>
+</resources>

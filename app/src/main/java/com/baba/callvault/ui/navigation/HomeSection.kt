@@ -13,8 +13,8 @@ package com.baba.callvault.ui.navigation
  * the three lists reachable from it.
  *
  * Declared ahead of the screens themselves, and deliberately: the one decision worth getting wrong
- * only once is which section the app opens on. Nothing routes on this yet — [opening] is called from
- * nowhere, and Home still resolves to the recordings list exactly as it did.
+ * only once is which section the app opens on. Home opens on [opening], and a notification tap
+ * lands on its section through [forNotification].
  */
 enum class HomeSection(val key: String) {
 
@@ -89,7 +89,9 @@ enum class HomeSection(val key: String) {
                 NotificationDestination.Pairing,
                 NotificationDestination.Debug -> Hub
                 NotificationDestination.Transcript,
-                NotificationDestination.TranscriptFailed -> Transcripts
+                NotificationDestination.TranscriptFailed,
+                // Under the Settings panel the router opens at the custom server: the waiting rows are on this page.
+                NotificationDestination.HttpOk -> Transcripts
             }
         }
     }

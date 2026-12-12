@@ -12,8 +12,6 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import com.baba.callvault.data.AppPreferences
-import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -29,30 +27,27 @@ import kotlinx.coroutines.withContext
 class UpdateInstallWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val preferences = AppPreferences(applicationContext)
-        // Explicit-consent gate: only run when the user actually tapped Update (armed just before
-        // enqueue). Consume the flag immediately so a WorkManager re-run of THIS work after an
-        // interruption (process killed mid-install) becomes a no-op instead of silently reinstalling.
-        if (!preferences.isUpdateInstallArmed()) {
-            AppLogger.i(TAG, "Install work ran without a fresh tap (stale re-run); skipping")
-            return@withContext Result.success()
-        }
-        preferences.setUpdateInstallArmed(false)
+        // The tap's consent (W3-G17 14.2): read and cleared FIRST, so a WorkManager re-run of this job finds none. It is judged later,
+        // by tag, boot and age, at the moment the job would install: a late or re-run job downloads, and the user's next tap installs.
+        val consent = UpdateInstallConsent.take(applicationContext)
 
         val release = UpdateManager.checkForUpdate(applicationContext, reconcile = false)
             ?: return@withContext Result.success()
         // User-tapped install: reopen the UI on the new version when it lands.
         UpdateManager.downloadAndInstall(
-            applicationContext, release, allowInteractiveFallback = true
-        ) { percent ->
-            // Publish to WorkManager so the Home banner can show the download percentage.
-            setProgressAsync(workDataOf(KEY_PROGRESS to percent))
-        }
+            applicationContext, release, allowInteractiveFallback = true,
+            onProgress = { percent ->
+                // Publish to WorkManager so the Home banner can show the download percentage.
+                setProgressAsync(workDataOf(KEY_PROGRESS to percent))
+            },
+            consent = { tag -> UpdateInstallConsent.decideNow(applicationContext, consent, tag) }
+        )
         Result.success()
     }
 
     companion object {
-        private const val TAG = "CV:UpdateInstallWorker"
+        /** Whether the Home banner shows "installing": only while an install job is still queued or running (C3). */
+        fun isBannerBusy(states: List<androidx.work.WorkInfo.State>): Boolean = states.any { !it.isFinished }
 
         /** WorkManager progress key: download percentage (0-100). */
         const val KEY_PROGRESS = "progress_percent"

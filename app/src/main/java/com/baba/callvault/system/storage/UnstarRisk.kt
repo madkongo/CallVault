@@ -1,0 +1,154 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.system.storage
+
+import com.baba.callvault.data.StorageTarget
+import com.baba.callvault.data.recordings.db.RecordingEntry
+
+/**
+ * Whether removing a recording's star could let the next clean-up delete it (BabApps #426).
+ *
+ * Starred recordings are never deleted by age or by the size cap, so removing the star is the moment a recording
+ * becomes deletable, silently, at the next nightly run. The UI asks first when this says so.
+ *
+ * **It reads settings and the call's date, never copy state.** Predicting which copy exists, is uploaded or is proven
+ * means simulating sync, retention and the catalogue together, and kept missing cases (a Both-mode row with no Drive
+ * copy yet is uploaded by the sync sweep and then deleted whole). So: ask when the call's age passes ANY active period
+ * that applies to the storage target (the device period or the Drive period), or the cap
+ * would pick it. Every active period is judged whatever the storage target: the sweep enforces the Drive period on Drive
+ * copies, and the device period on device copies, in every mode (a user who moved from Drive to device-only mode can
+ * still hold Drive-only rows). It may over-ask; it must never answer [Kind.SAFE] wrongly.
+ *
+ * **The date** is the OLDEST date known: the call start parsed from the file name and every row date above zero. A
+ * copy's last-modified normally cannot be earlier than the call start, but clocks move back, FAT files carry 1980, and
+ * a timezone parse can land late; the minimum is never later than what the sweep itself uses.
+ *
+ * **The window.** Not the tap, and not only the next run: age is judged [LOOKAHEAD_MS] (a week, which holds the 24 h
+ * slack for WorkManager running late) after the next scheduled run, because a call two days short of the period would
+ * otherwise be unstarred silently and deleted two days later. Asking early is the intended safe direction.
+ *
+ * **Size cap headroom.** One more call may land before the sweep, so the cap is lowered by the size of the largest
+ * recording in the catalogue (one call, not a day of calls; never below zero). The check runs on the full catalogue,
+ * before the age pass, so it may ask about a recording the age pass would have removed first. Over-asking is intended.
+ *
+ * Built from the sweep's own helpers ([RetentionPolicy.cutoffFor], [RetentionPolicy.isExpired],
+ * [RetentionPolicy.agesOut], [RetentionPolicy.isOursToSweep], [StorageCapPolicy]); no cut-off arithmetic is copied.
+ */
+object UnstarRisk {
+
+    private const val DAY_MS = 24L * 60L * 60L * 1000L
+
+    /** 2000-01-01 UTC: an earlier file date is a reset clock or a FAT epoch, not a call date. */
+    private const val PLAUSIBLE_AFTER_MS = 946_684_800_000L
+
+    /** How far past the next scheduled run the check looks: a week of clean-ups, which includes the 24 h slack. */
+    const val LOOKAHEAD_MS = 7L * DAY_MS
+
+    enum class Kind {
+        /** The next clean-up cannot delete it: unstar at once. */
+        SAFE,
+        /** It could not be established (no date, unreadable catalogue, failed read): ask, failing safe toward keeping. */
+        UNKNOWN,
+        /** The next clean-up could delete it: ask first. */
+        ASK,
+    }
+
+    /**
+     * The answer, with what applies for the wording: the device and Drive periods the call's age passes (0 = not
+     * passed), whether the cap would pick it, and the call's age in days at the sweep.
+     */
+    data class Verdict(
+        val kind: Kind,
+        val devicePeriodDays: Int = 0,
+        val drivePeriodDays: Int = 0,
+        val capApplies: Boolean = false,
+        val ageDays: Long? = null,
+        /** The storage target is device-only, so a device copy may be the only one. */
+        val localMode: Boolean = false,
+    ) {
+        companion object {
+            val SAFE = Verdict(Kind.SAFE)
+            val UNKNOWN = Verdict(Kind.UNKNOWN)
+        }
+    }
+
+    /** The clean-up settings the sweep reads, as plain values. */
+    data class Rules(
+        val localDays: Int,
+        val driveDays: Int,
+        val capBytes: Long,
+        val target: StorageTarget,
+        val template: String,
+        val mergedNames: Set<String>,
+    ) {
+        val isOff: Boolean get() = localDays <= 0 && driveDays <= 0 && capBytes <= 0L
+    }
+
+    /** Whether the sweep could ever delete [displayName] automatically (not an import, and a name CallVault wrote). */
+    fun isSweepable(displayName: String, rules: Rules): Boolean =
+        RetentionPolicy.agesOut(displayName) && RetentionPolicy.isOursToSweep(displayName, rules.template, rules.mergedNames)
+
+    /**
+     * @param startedAtMillis the call start parsed from the name, or null.
+     * @param rowDates every date the row/list knows (0 or less = unknown); the oldest is used when there is no start.
+     * @param catalogue the full catalogue for the cap, or null when it could not be read.
+     * @param starred the starred names; other starred recordings keep protecting themselves from the cap.
+     * @param sweepAt the next scheduled run ([RetentionScheduler.nextRunMillis]).
+     * @param now the present, for the age the dialog shows.
+     */
+    fun judge(
+        displayName: String, startedAtMillis: Long?, rowDates: List<Long>, catalogue: List<RecordingEntry>?,
+        starred: Set<String>, rules: Rules, sweepAt: Long, now: Long,
+    ): Verdict {
+        if (rules.isOff || !isSweepable(displayName, rules)) return Verdict.SAFE
+        val judgeAt = sweepAt + LOOKAHEAD_MS
+        val date = (listOfNotNull(startedAtMillis) + rowDates).filter { it > 0L }.minOrNull()
+        val deviceDays = rules.localDays.coerceAtLeast(0)
+        val driveDays = rules.driveDays.coerceAtLeast(0)
+        fun passes(days: Int) = days > 0 && date != null && RetentionPolicy.isExpired(date, RetentionPolicy.cutoffFor(days, judgeAt))
+        val devicePassed = passes(deviceDays)
+        val drivePassed = passes(driveDays)
+        val capPicked = catalogue != null && capPicks(displayName, catalogue, starred - displayName, rules)
+        if (devicePassed || drivePassed || capPicked) {
+            return Verdict(
+                Kind.ASK,
+                devicePeriodDays = if (devicePassed) deviceDays else 0,
+                drivePeriodDays = if (drivePassed) driveDays else 0,
+                capApplies = capPicked,
+                ageDays = shownDate(startedAtMillis, rowDates, now)?.let { ((now - it) / DAY_MS).coerceAtLeast(0L) },
+                localMode = rules.target == StorageTarget.LOCAL,
+            )
+        }
+        val dateNeeded = (deviceDays > 0 || driveDays > 0) && date == null
+        val capNeeded = rules.capBytes > 0L && catalogue == null
+        return if (dateNeeded || capNeeded) Verdict.UNKNOWN else Verdict.SAFE
+    }
+
+    /**
+     * The date the dialog shows an age from, always against NOW (the judging looks a week ahead, the age must not).
+     * The parsed call start when there is one; otherwise the oldest row date that is plausible (after 2000, not in the
+     * future), so a FAT 1980 date is judged but never shown as "16,800 days"; otherwise null (no age shown).
+     */
+    private fun shownDate(startedAtMillis: Long?, rowDates: List<Long>, now: Long): Long? =
+        startedAtMillis?.takeIf { it > 0L } ?: rowDates.filter { it in PLAUSIBLE_AFTER_MS..now }.minOrNull()
+
+    /**
+     * Whether the cap would pick [displayName] once unstarred. Its "Drive copy not proven" flag is cleared (copy state is
+     * not predicted), and the cap is lowered by the largest recording as headroom for one more call.
+     */
+    private fun capPicks(displayName: String, catalogue: List<RecordingEntry>, starredAfter: Set<String>, rules: Rules): Boolean {
+        if (rules.capBytes <= 0L) return false
+        val headroom = (catalogue.maxOfOrNull { it.localSizeBytes ?: 0L } ?: 0L).coerceAtLeast(0L)
+        val candidates = catalogue.mapNotNull {
+            StorageCapPolicy.candidateFor(it, it.displayName in starredAfter, rules.target, rules.template, rules.mergedNames)
+                ?.let { c -> if (it.displayName == displayName) c.copy(isOnlyCopy = false) else c }
+        }
+        return displayName in StorageCapPolicy.selectForEviction(candidates, (rules.capBytes - headroom).coerceAtLeast(1L))
+    }
+}

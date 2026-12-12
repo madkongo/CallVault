@@ -8,6 +8,8 @@
 
 package com.baba.callvault.ui.common
 
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
@@ -37,9 +39,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
+import com.baba.callvault.system.diagnostics.ReportGaps
 import com.baba.callvault.system.diagnostics.SystemLogCollector
+import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.shareLogFiles
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupJournal
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.SetupSnapshot
+import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -66,20 +75,46 @@ object DebugReportBuilder {
      * and only the await is timed out, because the work is one long blocking block that cancellation cannot
      * interrupt. A hang there must never throw away the app report that is already built.
      */
-    suspend fun build(context: Context): Pair<File?, File?> {
-        val report = withContext(Dispatchers.IO) { AppLogger.buildShareableReport(context) }
+    suspend fun build(context: Context): Pair<File?, File?> = build(
+        recorderConnected = RecorderConnection.service != null,
+        appReport = { AppLogger.buildShareableReport(context) },
+        systemReport = { SystemLogCollector.buildReport(context) },
+    )
+
+    /**
+     * With the recorder connected, the system report starts first and runs alongside the app report, whose battery
+     * read can take up to BatteryUseCollector.BUDGET_MS: the user waits for the slower of the two, not their sum.
+     * Without it both halves fall back to the app's single ADB link, where one side's forceReconnect kills the other's
+     * shell stream — so then they run one after the other, as before.
+     */
+    internal suspend fun build(
+        recorderConnected: Boolean,
+        appReport: suspend () -> File?,
+        systemReport: suspend () -> File?,
+    ): Pair<File?, File?> {
         val collector = CoroutineScope(Dispatchers.IO)
-        val pending = collector.async { SystemLogCollector.buildReport(context) }
-        val systemReport = withTimeoutOrNull(SYSTEM_REPORT_BUDGET_MS) { pending.await() }
-        if (systemReport == null) {
+        val early = if (recorderConnected) collector.async { systemReport() } else null
+        val report = withContext(Dispatchers.IO) { appReport() }
+        val pending = early ?: collector.async { systemReport() }
+        val systemFile = withTimeoutOrNull(SYSTEM_REPORT_BUDGET_MS) { pending.await() }
+        if (systemFile == null) {
             collector.cancel()
             AppLogger.w(
                 "CV:Settings",
                 "System report not attached (empty or over ${SYSTEM_REPORT_BUDGET_MS}ms); " +
                     "going on with the app report alone"
             )
+            // Said in the report itself, so a reader never mistakes a missing system half for a quiet one.
+            report?.let { file ->
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val gap = "the system report (not collected within ${SYSTEM_REPORT_BUDGET_MS / 1000} s, or not writable)"
+                        file.writeText(ReportGaps.withGap(file.readText(), gap))
+                    }
+                }
+            }
         }
-        return report to systemReport
+        return report to systemFile
     }
 }
 
@@ -92,7 +127,29 @@ object DebugReportBuilder {
  * here and consumed, so the wrapped screen's own system-bar padding does not add a second gap.
  */
 @Composable
-fun SetupScreenWithReportLink(content: @Composable () -> Unit) {
+fun SetupScreenWithReportLink(screenName: String, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    // Any setup screen on show while no recorder is connected means setup is not finished, so the always-on
+    // journal must be writing again even if an earlier recorder connection sealed it. Disclaimer, Permissions
+    // and Wizard all count: he can be stuck on any of them. With a recorder connected nothing is reopened (the
+    // journal has done its job, and nothing would close it again). Then one line says what the phone looks like.
+    LaunchedEffect(screenName) {
+        withContext(Dispatchers.IO) {
+            if (SetupJournal.mayReopen(RecorderConnection.isConnected)) {
+                SetupJournal.reopenForNewSetup(
+                    SafeLine.of(
+                        when (screenName) {
+                            "Disclaimer" -> SetupLines.REOPEN_DISCLAIMER
+                            "Permissions" -> SetupLines.REOPEN_PERMISSIONS
+                            "Wizard" -> SetupLines.REOPEN_WIZARD
+                            else -> SetupLines.REOPEN_OTHER
+                        },
+                    ),
+                )
+            }
+            SetupSnapshot.record(context, screenName)
+        }
+    }
     Column(modifier = Modifier.navigationBarsPadding().imePadding()) {
         Box(modifier = Modifier.weight(1f)) { content() }
         SetupReportLink()
@@ -125,7 +182,7 @@ private fun SetupReportLink() {
                         scope.launch {
                             preparing = true
                             try {
-                                AppLogger.i("CV:SetupReport", "Send a report tapped on a setup screen")
+                                SetupLog.i(SetupTag.SETUP_REPORT, SafeLine.of(SetupLines.SETUP_REPORT_TAPPED))
                                 val (report, systemReport) = DebugReportBuilder.build(context)
                                 if (report != null) {
                                     context.shareLogFiles(listOfNotNull(report, systemReport))

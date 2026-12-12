@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">CallVault ne peut pas lire le dossier qui contient la copie sur ce téléphone, cette copie n\'a donc pas été supprimée. L\'enregistrement et ses notes sont conservés. Choisissez à nouveau le dossier et CallVault terminera la suppression.</string>
+    <string name="delete_choose_folder">Choisir un dossier</string>
+</resources>

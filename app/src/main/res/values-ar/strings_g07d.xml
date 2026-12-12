@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_force_stop_text">
+        <item quantity="zero">تم إيقاف CallVault بالقوة (%1$d×) خلال آخر 24 ساعة، لذلك لم تُسجَّل المكالمات حتى فتحتَ التطبيق. إذا لم تفعل ذلك، فقد يكون تطبيق آخر يوقف CallVault.</item>
+        <item quantity="one">تم إيقاف CallVault بالقوة (%1$d×) خلال آخر 24 ساعة، لذلك لم تُسجَّل المكالمات حتى فتحتَ التطبيق. إذا لم تفعل ذلك، فقد يكون تطبيق آخر يوقف CallVault.</item>
+        <item quantity="two">تم إيقاف CallVault بالقوة (%1$d×) خلال آخر 24 ساعة، لذلك لم تُسجَّل المكالمات حتى فتحتَ التطبيق. إذا لم تفعل ذلك، فقد يكون تطبيق آخر يوقف CallVault.</item>
+        <item quantity="few">تم إيقاف CallVault بالقوة (%1$d×) خلال آخر 24 ساعة، لذلك لم تُسجَّل المكالمات حتى فتحتَ التطبيق. إذا لم تفعل ذلك، فقد يكون تطبيق آخر يوقف CallVault.</item>
+        <item quantity="many">تم إيقاف CallVault بالقوة (%1$d×) خلال آخر 24 ساعة، لذلك لم تُسجَّل المكالمات حتى فتحتَ التطبيق. إذا لم تفعل ذلك، فقد يكون تطبيق آخر يوقف CallVault.</item>
+        <item quantity="other">تم إيقاف CallVault بالقوة (%1$d×) خلال آخر 24 ساعة، لذلك لم تُسجَّل المكالمات حتى فتحتَ التطبيق. إذا لم تفعل ذلك، فقد يكون تطبيق آخر يوقف CallVault.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_named">التطبيق %1$s مثبّت ويمكنه إيقاف التطبيقات: أضف CallVault إلى استثناءاته.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_many">توجد تطبيقات مثبّتة يمكنها إيقاف تطبيقات أخرى: تحقّق من استثناءاتها.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_kill_text">
+        <item quantity="zero">أوقف هذا الهاتف CallVault في الخلفية اليوم (%1$d×؛ السبب: %2$s). قد تفوتك مكالمات أثناء إيقافه. اسمح لـ CallVault بالعمل في الخلفية من إعدادات البطارية أو التشغيل التلقائي في الهاتف.</item>
+        <item quantity="one">أوقف هذا الهاتف CallVault في الخلفية اليوم (%1$d×؛ السبب: %2$s). قد تفوتك مكالمات أثناء إيقافه. اسمح لـ CallVault بالعمل في الخلفية من إعدادات البطارية أو التشغيل التلقائي في الهاتف.</item>
+        <item quantity="two">أوقف هذا الهاتف CallVault في الخلفية اليوم (%1$d×؛ السبب: %2$s). قد تفوتك مكالمات أثناء إيقافه. اسمح لـ CallVault بالعمل في الخلفية من إعدادات البطارية أو التشغيل التلقائي في الهاتف.</item>
+        <item quantity="few">أوقف هذا الهاتف CallVault في الخلفية اليوم (%1$d×؛ السبب: %2$s). قد تفوتك مكالمات أثناء إيقافه. اسمح لـ CallVault بالعمل في الخلفية من إعدادات البطارية أو التشغيل التلقائي في الهاتف.</item>
+        <item quantity="many">أوقف هذا الهاتف CallVault في الخلفية اليوم (%1$d×؛ السبب: %2$s). قد تفوتك مكالمات أثناء إيقافه. اسمح لـ CallVault بالعمل في الخلفية من إعدادات البطارية أو التشغيل التلقائي في الهاتف.</item>
+        <item quantity="other">أوقف هذا الهاتف CallVault في الخلفية اليوم (%1$d×؛ السبب: %2$s). قد تفوتك مكالمات أثناء إيقافه. اسمح لـ CallVault بالعمل في الخلفية من إعدادات البطارية أو التشغيل التلقائي في الهاتف.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_low_memory">نقص الذاكرة</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_battery">مدير البطارية في الهاتف</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_resources">الاستخدام المفرط للموارد</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_several">عدة أسباب</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="keepalive_down_text_killed">أوقف هذا الهاتف CallVault في الخلفية عدة مرات اليوم، وخدمته في الخلفية لا تعمل. اضغط «إعادة التشغيل الآن». ولمنع تكرار ذلك، اسمح لـ CallVault بالعمل في الخلفية من إعدادات البطارية أو التشغيل التلقائي في الهاتف.</string>
+</resources>

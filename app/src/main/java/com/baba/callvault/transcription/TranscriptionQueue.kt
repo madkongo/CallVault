@@ -8,11 +8,20 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.data.settings.FrozenConsumer
+import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
 import com.baba.callvault.utils.AppLogger
 import android.content.Context
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.transcripts.TranscribeAgainBackup
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptState
 
@@ -59,7 +68,13 @@ object TranscriptionQueue {
         context: Context,
         limit: Int = DEFAULT_LIMIT,
     ): List<String> {
-        val all = RecordingCatalog.all(context)
+        if (FreezeGate.holds(context, FrozenConsumer.TRANSCRIPTION_QUEUE)) return emptyList()
+        // A superseded 2.5.1 original (G02-E2) is never transcribed: it does not play, and a FAILED row under its name would block
+        // "Delete the unplayable original". Unknown means nothing is queued this run.
+        val all = com.baba.callvault.data.recordings.SupersededOriginals.withoutOrNull(context, RecordingCatalog.all(context)) { it.displayName } ?: run {
+            AppLogger.w(TAG, "pending: the superseded originals could not be read; nothing queued this run")
+            return emptyList()
+        }
         val held = AfterCallDecisions.pendingNames(context)
         val transcribable = all.filter { it.localUri != null && it.displayName !in held }
         if (transcribable.isEmpty()) {
@@ -78,7 +93,19 @@ object TranscriptionQueue {
             emptyMap()
         }
 
+        // #475: a transcript the user deleted is never picked again by the queue (the sweep, the drain); only a tap brings it back.
+        // Unreadable: nothing is queued this run (never "none deleted").
+        val userDeleted: Set<String> = if (!TranscriptDatabase.exists(context)) emptySet() else {
+            runCatchingSuspend { TranscriptDatabase.get(context).textDeleteDao().allUserDeleted().toSet() }.getOrElse {
+                CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_QUEUE_MARKS_UNREAD, Arg.cls(it)))
+                return emptyList()
+            }
+        }
+        val skippedDeleted = transcribable.count { it.displayName in userDeleted }
+        if (skippedDeleted > 0) CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_QUEUE_SKIPPED_DELETED, Arg.count(skippedDeleted)))
+
         val eligible = transcribable.filter { entry ->
+            if (entry.displayName in userDeleted) return@filter false
             when (states[entry.displayName]) {
                 null, TranscriptState.QUEUED -> true
                 TranscriptState.DONE, TranscriptState.RUNNING, TranscriptState.FAILED -> false
@@ -113,7 +140,7 @@ object TranscriptionQueue {
 
     /**
      * Clears rows left [TranscriptState.RUNNING] or [TranscriptState.QUEUED] by work that is no longer
-     * happening.
+     * happening, decided per name ([StaleRowRelease], G10 §3.4).
      *
      * A worker that is cancelled — or killed outright — cannot be relied on to tidy up after itself:
      * whisper runs inside a blocking native call, so the interruption may never reach the Kotlin that
@@ -121,10 +148,12 @@ object TranscriptionQueue {
      * untappable, while nothing was running; and the queue skips RUNNING, so an automatic sweep would
      * not have rescued it either.
      *
-     * QUEUED is included because a tap marks a row queued before its work is enqueued: if that work
-     * never runs, the row would sit on the busy spinner for ever, and this mode's queue skips QUEUED's
-     * sibling RUNNING anyway. Deleting is safe even if the work does still run — the worker marks the
-     * row again when it starts, and a recording with no row is exactly what [pending] offers.
+     * A row whose recording still has queued work, a live run or a parked run is NOT stale: after a kill WorkManager
+     * restarts the persisted run in this same process while this cleanup runs, and restoring or clearing its row took a
+     * "transcribe again" back to its old transcript just as the new one was about to be stored (C95). Work that names no
+     * recording (2.5.1's, or the queue drain) may be for any of them and holds every row back, and so does a work list
+     * that cannot be read: an unknown never releases (§0b Q5). A row still stuck once nothing is queued is released on
+     * the next start or Stop.
      *
      * Called from the app process by whoever does the stopping, which is still alive to finish the job.
      *
@@ -136,13 +165,35 @@ object TranscriptionQueue {
         val dao = TranscriptDatabase.get(context).transcriptDao()
         val stale = dao.displayNamesWithState(TranscriptState.RUNNING) +
             dao.displayNamesWithState(TranscriptState.QUEUED)
+        if (stale.isEmpty()) return 0
+
+        val decision = withContext(Dispatchers.IO) {
+            StaleRowRelease.decide(
+                stale = stale,
+                work = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN),
+                liveNames = TranscriptionInFlight.names(),
+                heldNames = runCatching { TranscriptionParking.all(context).mapNotNullTo(mutableSetOf()) { it.displayName } }.getOrNull(),
+                forwardsTo = { RenameForwarding.withNamesForwardingTo(context, listOf(it)) },
+            )
+        }
+        val release = when (decision) {
+            is StaleRowRelease.Decision.KeepAll -> {
+                if (decision.reason == "work list unread") CallEndLog.record(context, SafeLine.of(LibraryLines.STALE_ROWS_KEPT_WORK_LIST_UNREAD))
+                AppLogger.i(TAG, "releaseStaleWork: ${stale.size} row(s) left alone (${decision.reason})")
+                return 0
+            }
+            is StaleRowRelease.Decision.KeepSome -> stale.filterNot { it in decision.kept }
+        }
+        if (stale.size > release.size) AppLogger.i(TAG, "releaseStaleWork: ${stale.size - release.size} row(s) kept for queued or live work")
+
         // A stopped "transcribe again" (#72) gets its previous transcript back rather than losing it, and a row
-        // the run has already put back (finished again by now) is never deleted: the two cleanups race on Stop.
-        stale.forEach {
+        // the run has already put back (finished again by now) is never touched: the two cleanups race on Stop.
+        release.forEach {
             if (!TranscribeAgainBackup.restore(context, dao, it) &&
                 dao.findTranscript(it)?.state != TranscriptState.DONE
             ) dao.deleteFor(it)
         }
-        return stale.size
+        return release.size
     }
+
 }

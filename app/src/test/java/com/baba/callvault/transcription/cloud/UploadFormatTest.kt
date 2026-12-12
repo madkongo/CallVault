@@ -30,14 +30,26 @@ class UploadFormatTest {
     }
 
     @Test
-    fun `a call under the size cap goes in one request, with no seam`() {
-        // 📐 9.4 min of Opus at the default 24 kbps is about 1.7 MB.
-        assertTrue(UploadFormat.sendsWhole("call.ogg", 1_700_000L))
-        assertFalse(UploadFormat.sendsWhole("call.ogg", UploadFormat.SINGLE_UPLOAD_MAX_BYTES + 1))
-        assertFalse(UploadFormat.sendsWhole("call.amr", 1_000L))
-        assertFalse(UploadFormat.sendsWhole("call.ogg", 0L))
-        // 60 min (the length limit) at 24 kbps is ~10.8 MB, under the cap.
-        assertTrue(UploadFormat.sendsWhole("call.ogg", 60L * 60 * 24_000 / 8))
+    fun `a call of known length under both caps goes in one request, with no seam`() {
+        // 📐 9.4 min of Opus at the default 24 kbps is about 1.7 MB. Flipped by G10-E (§5.1): this used to pass with an
+        // UNKNOWN length (the size alone decided); an unknown length now goes whole only up to 600 KB.
+        assertTrue(UploadFormat.sendsWhole("call.ogg", 1_700_000L, 564_000L))
+        assertFalse(UploadFormat.sendsWhole("call.ogg", UploadFormat.SINGLE_UPLOAD_MAX_BYTES + 1, 60_000L))
+        assertFalse(UploadFormat.sendsWhole("call.amr", 1_000L, 60_000L))
+        assertFalse(UploadFormat.sendsWhole("call.ogg", 0L, 60_000L))
+        // Flipped by G10-E: 10.8 MB of unknown length (60 min at 24 kbps) no longer goes whole; it goes in container pieces.
+        assertFalse(UploadFormat.sendsWhole("call.ogg", 60L * 60 * 24_000 / 8, 0L))
+    }
+
+    @Test
+    fun `an unknown length goes whole only up to 600 KB (G10 §5_1)`() {
+        // §11: "UploadFormatTest: unknown length at 601 KB → not whole (RED); 600 KB → whole."
+        assertFalse(UploadFormat.sendsWhole("call.ogg", 601L * 1024, 0L))
+        assertTrue(UploadFormat.sendsWhole("call.ogg", 600L * 1024, 0L))
+        assertFalse(UploadFormat.sendsWhole("call.ogg", 601L * 1024, null))
+        assertTrue(UploadFormat.sendsWhole("call.ogg", 600L * 1024, null))
+        assertFalse(UploadFormat.sendsWhole("call.ogg", 601L * 1024, -1L))
+        assertTrue(UploadFormat.isUnknownLength(0L) && UploadFormat.isUnknownLength(null) && !UploadFormat.isUnknownLength(1L))
     }
 
     @Test
@@ -49,8 +61,8 @@ class UploadFormatTest {
         // 8 min goes whole, and so does exactly the cap.
         assertTrue(UploadFormat.sendsWhole("call.ogg", 1_500_000L, 8 * 60_000L))
         assertTrue(UploadFormat.sendsWhole("call.ogg", 1_500_000L, max))
-        // Unknown length: the size decides, as before.
-        assertTrue(UploadFormat.sendsWhole("call.ogg", 1_500_000L, 0L))
+        // Unknown length (flipped by G10-E §5.1: was "the size decides, as before"): 1.5 MB is over 600 KB, so not whole.
+        assertFalse(UploadFormat.sendsWhole("call.ogg", 1_500_000L, 0L))
     }
 
     @Test

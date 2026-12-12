@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">Bu CallVault verilerinizden daha eski</string>
+    <string name="newer_data_body">Kayıtlarınız ve notlarınız CallVault %1$s tarafından kaydedildi. Bu sürüm onları okuyamıyor. Hiçbir şey silinmedi. Yeniden görmek için CallVault %1$s veya daha yenisini yükleyin. Aramalar klasörünüze kaydedilmeye devam ediyor.</string>
+    <string name="newer_data_body_no_version">Kayıtlarınız ve notlarınız daha yeni bir CallVault tarafından kaydedildi. Bu sürüm onları okuyamıyor. Hiçbir şey silinmedi. Yeniden görmek için daha yeni CallVault\'u yükleyin. Aramalar klasörünüze kaydedilmeye devam ediyor.</string>
+    <string name="newer_data_releases">Sürümler sayfasını aç</string>
+    <string name="newer_data_check">Güncellemeleri denetle</string>
+    <string name="newer_data_check_started">Güncellemeler denetleniyor. Daha yeni bir sürüm varsa sürümler sayfasında da bulunur.</string>
+    <string name="newer_data_check_off">Güncelleme denetimi Ayarlar\'da kapalı, bu yüzden bunun yerine sürümler sayfası açılıyor.</string>
+    <string name="newer_data_report">Rapor gönder</string>
+    <string name="newer_data_notif_title">CallVault kayıtlarınızı gösteremiyor</string>
+    <string name="newer_data_notif_text">Kayıtlı verilerinizden daha eski. Hiçbir şey silinmedi. Ne yapılacağını görmek için dokunun.</string>
+    <string name="newer_data_set_aside">Bu verileri kenara koy ve yeni bir kitaplık başlat</string>
+    <string name="newer_data_set_aside_title">Bu veriler kenara konsun mu?</string>
+    <string name="newer_data_set_aside_body">Bu sürümün okuyamadığı veriler CallVault\'un depolama alanında yeni bir adla kenara konur. Hiçbir şey silinmez. Hangi bölümün daha yeni olduğuna bağlı olarak notlarınız, yıldızlarınız, etiketleriniz, dökümleriniz, özetleriniz ve birleştirme bilgileriniz gizlenir. Ardından CallVault yeni bir kitaplık başlatır ve klasörünüzdeki kayıtları yeniden listeler.\n\nGeri almak için onları okuyabilen bir CallVault açın: açılışta verileri geri getirmeyi önerir. O zamana kadar CallVault\'un depolama alanını temizlemediğiniz ve uygulamayı kaldırmadığınız sürece saklanırlar.</string>
+    <string name="newer_data_set_aside_confirm">Kenara koy</string>
+    <string name="newer_data_set_aside_failed">Veriler henüz kenara konamadı. Hiçbir şey silinmedi. Nedenini görebilmemiz için bir rapor gönderin.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r2), needs a native-speaker check -->
+    <string name="newer_data_held_title">CallVault, kitaplığınızı açmadan önce durdu</string>
+    <string name="newer_data_held_body">CallVault kitaplığını güvenle açamadı, bu yüzden dosyaları olduğu gibi bıraktı. Hiçbir şey silinmedi. Yeniden deneyin ya da nedenini görebilmemiz için bir rapor gönderin.</string>
+    <string name="aside_offer_title">Daha önce kenara konan veriler geri getirilebilir</string>
+    <string name="aside_offer_body">Geri getirirken şu an kullanılan kitaplık önce yeni bir adla kenara konur, yani hiçbir şey silinmez.</string>
+    <string name="aside_corrupt_title">CallVault yeni bir kitaplık başlattı</string>
+    <string name="aside_corrupt_body">Android kitaplık dosyasının hasarlı olduğunu bildirdi, bu yüzden CallVault onu yeni bir adla kenara koydu ve yenisini başlattı. Hiçbir şey silinmedi. Klasörünüzdeki kayıtlar yeniden listelenir. Bildirim yanlışsa eski kitaplığı geri getirebilirsiniz.</string>
+    <string name="aside_corrupt_notif_text">Kitaplık dosyası hasarlı olarak bildirildi ve kenara kondu. Hiçbir şey silinmedi. Daha fazlası için dokunun.</string>
+    <string name="aside_bring_back">%1$s tarihinde kenara konan verileri geri getir</string>
+    <string name="aside_part_recordings">Kayıt listesi: birleştirmeler, bekleyen silmeler ve onarımlar</string>
+    <string name="aside_part_transcripts">Notlar, yıldızlar, etiketler, dökümler ve özetler</string>
+    <string name="aside_restore_confirm_body">Şu an kullanılan kitaplık önce yeni bir adla kenara konur ve %1$s tarihinde kenara konan veriler onun yerini alır. Hiçbir şey silinmez; aynı yolla geri değiştirebilirsiniz.</string>
+    <string name="aside_restore_confirm">Geri getir</string>
+    <string name="aside_restore_done">Veriler geri geldi.</string>
+    <string name="aside_restore_later">CallVault bir sonraki açılışında, örneğin telefon yeniden başlatıldıktan sonra geri gelir. Hiçbir şey silinmedi.</string>
+    <string name="aside_restore_failed">Veriler geri getirilemedi. Hiçbir şey silinmedi. Nedenini görebilmemiz için bir rapor gönderin.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Kitaplık dosyalarını olduğu gibi bıraktı. Yazıya dökme ve Drive kopyaları bu çözülene kadar bekler. Hiçbir şey silinmedi. Ne yapılacağını görmek için dokunun.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">CallVault\'u şimdi yeniden başlat</string>
+    <string name="aside_restart_body">CallVault kapanır ve kendiliğinden yeniden açılır, veriler de açılışta geri gelir. Bu birkaç saniye sürer. Yeniden açılmazsa kendiniz açın.</string>
+    <string name="aside_restart_wait_call">Önce aramayı bitirin.</string>
+    <string name="aside_restart_wait_recording">Bir kayıt hâlâ kaydediliyor veya kopyalanıyor. Bitene kadar bekleyin.</string>
+    <string name="aside_restart_wait_unknown">CallVault şu anda bir arama ya da kayıt olup olmadığını denetleyemiyor, bu yüzden yeniden başlamıyor. Veriler CallVault bir sonraki açılışında geri gelir.</string>
+    <string name="aside_restart_failed">CallVault yeniden başlatmayı hazırlayamadı, bu yüzden çalışmaya devam ediyor. Veriler CallVault bir sonraki açılışında geri gelir.</string>
+</resources>

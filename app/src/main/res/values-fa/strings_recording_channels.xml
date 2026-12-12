@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_channel_group_name">ضبط</string>
+    <string name="recording_channel_service_name">سرویس ضبط</string>
+    <string name="recording_channel_error_name">خطاهای ضبط</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g03b), needs a native-speaker check -->
+    <string name="recording_channel_quiet_name">تماس‌هایی که طبق قوانین شما ضبط نمی‌شوند</string>
+</resources>

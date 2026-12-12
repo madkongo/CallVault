@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">پس از راه‌اندازی مجدد گوشی، این قابلیت فقط وقتی دوباره کار می‌کند که گوشی روی شبکهٔ Wi-Fi‌ای باشد که Android در آن اشکال‌زدایی بی‌سیم را مجاز می‌داند. وقتی Android برای اولین بار می‌پرسد «اجازهٔ اشکال‌زدایی بی‌سیم در این شبکه داده شود؟»، گزینهٔ «همیشه در این شبکه مجاز باشد» را علامت بزنید. «اعتماد به هر Wi-Fi که به آن می‌پیوندید» را روشن کنید تا CallVault این کار را برای شما انجام دهد.</string>
+    <string name="settings_wd_auto_approve_off_note">شبکه‌هایی که قبلاً اضافه شده‌اند در فهرست Android می‌مانند. فقط «لغو مجوزهای اشکال‌زدایی USB» در «گزینه‌های برنامه‌نویس» آن‌ها را حذف می‌کند و جفت‌شدگی CallVault را هم لغو می‌کند.</string>
+    <string name="readiness_restart_title">ضبط از زمان راه‌اندازی مجدد خاموش است</string>
+    <string name="readiness_restart_text">ضبط بدون Wi-Fi پس از راه‌اندازی مجدد باید دوباره تنظیم شود. به شبکهٔ Wi-Fi‌ای که قبلاً استفاده کرده‌اید وصل شوید. به اینترنت نیازی نیست.</string>
+    <string name="readiness_until_wifi_title">ضبط تا زمان اتصال به Wi-Fi خاموش است</string>
+    <string name="readiness_until_wifi_text">ضبط‌کننده متوقف شده و فقط از طریق Wi-Fi می‌تواند دوباره شروع شود. به شبکهٔ Wi-Fi‌ای که قبلاً استفاده کرده‌اید وصل شوید. به اینترنت نیازی نیست.</string>
+    <string name="readiness_wifi_card_body">تماس‌ها ضبط نمی‌شوند. ۱. به شبکهٔ Wi-Fi‌ای که قبلاً استفاده کرده‌اید وصل شوید. هات‌اسپات گوشی دیگر هم کار می‌کند؛ هات‌اسپات خود این گوشی کار نمی‌کند. ۲. اگر Android پرسید «اجازهٔ اشکال‌زدایی بی‌سیم در این شبکه داده شود؟»، گزینهٔ «همیشه در این شبکه مجاز باشد» را علامت بزنید و «اجازه» را لمس کنید. ضبط ظرف یک دقیقه خودکار دوباره شروع می‌شود.</string>
+    <string name="readiness_action_wifi_settings">تنظیمات Wi-Fi</string>
+    <string name="recording_error_start_failed_no_wifi">این تماس ضبط نمی‌شود. ضبط‌کننده متوقف شده و فقط از طریق Wi-Fi می‌تواند دوباره شروع شود.</string>
+    <string name="recording_error_start_failed_allow_wifi">این تماس ضبط نمی‌شود. Android اشکال‌زدایی بی‌سیم را در این Wi-Fi مجاز نکرده است. در اعلان CallVault روی «اجازه به این Wi-Fi» بزنید.</string>
+    <string name="outage_app_calls_missed">تماس‌های برنامه‌ای از دست‌رفته: %1$d، آخرین مورد در %2$s.</string>
+    <string name="outage_app_call_missed_text">یک تماس برنامه‌ای در %1$s ضبط نشد، چون ضبط‌کننده متوقف است. %2$s</string>
+    <string name="readiness_allow_wifi_title">برای شروع ضبط، این Wi-Fi را مجاز کنید</string>
+    <string name="readiness_allow_wifi_text">Android اشکال‌زدایی بی‌سیم را در این Wi-Fi مجاز نکرده است، بنابراین ضبط‌کننده نمی‌تواند شروع شود. روی «اجازه به این Wi-Fi» بزنید، سپس «همیشه در این شبکه مجاز باشد» را علامت بزنید و «اجازه» را لمس کنید.</string>
+    <string name="readiness_action_allow_wifi">اجازه به این Wi-Fi</string>
+    <string name="readiness_action_open_wireless_debugging">باز کردن اشکال‌زدایی بی‌سیم</string>
+    <string name="readiness_allow_wifi_card_body">تماس‌ها ضبط نمی‌شوند. ۱. روی «اجازه به این Wi-Fi» بزنید. ۲. Android می‌پرسد «اجازهٔ اشکال‌زدایی بی‌سیم در این شبکه داده شود؟»: «همیشه در این شبکه مجاز باشد» را علامت بزنید و «اجازه» را لمس کنید. اگر Android نپرسید، «باز کردن اشکال‌زدایی بی‌سیم» را لمس کنید و آن را روشن کنید؛ همان پرسش ظاهر می‌شود. این پرسش «اجازهٔ اشکال‌زدایی USB داده شود؟» نیست که کلید RSA یک رایانه را نشان می‌دهد: آن را فقط برای رایانهٔ خودتان مجاز کنید.</string>
+    <string name="onboarding_offline_trust_sentence">پس از راه‌اندازی مجدد، روی هر Wi-Fi‌ای که این گوشی هنگام اجرای CallVault به آن پیوسته بود دوباره شروع می‌شود.</string>
+    <string name="outage_calls_may_have_been_missed">ممکن است در زمانی که ضبط‌کننده متوقف بود تماس‌هایی از دست رفته باشد.</string>
+</resources>

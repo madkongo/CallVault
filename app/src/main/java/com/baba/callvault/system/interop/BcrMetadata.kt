@@ -26,8 +26,9 @@ import java.util.Locale
  * else in the app: a plausible-looking file with the wrong key names is worse than no file, because
  * the reader silently shows blanks instead of failing.
  *
- * BCR guarantees only `timestamp_unix_ms`, `timestamp` and `output.format.*`; every other field is
- * set to **null** when it cannot be determined. That is what makes this safe for us to emit — where
+ * BCR guarantees `timestamp_unix_ms`, `timestamp`, `app_version_name`, `app_version_code`,
+ * `calls[].phone_number_e164` and `output.format.*` (its README, re-read for review N42); every other
+ * field is set to **null** when it cannot be determined. That is what makes this safe for us to emit — where
  * CallVault does not know something (the SIM slot, the encoder's exact frame counts) the honest
  * answer is already part of the format, and we never have to guess a value to fill a hole.
  */
@@ -61,12 +62,35 @@ object BcrMetadata {
         val durationSecsEncoded: Double?,
         val speakerTurns: String? = null,
         val nearChannel: String? = null,
+        /**
+         * Whether this carrier-named recording was captured as an app-call mix (Samsung Wi-Fi Calling, #45): its channels are
+         * then the app-call layout, user on A (G10 §6.4, #320). Null when not known; written only when known.
+         */
+        val appCallMix: Boolean? = null,
         /** 1-based SIM slot the call used, when the opt-in SIM label is on and the call log says; else null. */
         val simSlot: Int? = null,
+        /** CallVault's own version, written as BCR writes its own (`app_version_*`). Null when not given. */
+        val appVersionCode: Int? = null,
+        val appVersionName: String? = null,
+        /** Stretches of the recording that were not captured (a takeover's gap), in ms on the file's timeline; empty when none. */
+        val gaps: List<com.baba.callvault.data.health.CapturedGap> = emptyList(),
+        /** G02-D3 (#393): the stretches of a call whose far or near source changed; empty (the key is absent) for a call that never switched. */
+        val sources: List<com.baba.callvault.services.recording.callswitch.SourceSpan> = emptyList(),
     )
 
+    private const val KEY_APP_CALL_MIX = "app_call_mix"
+
+    /**
+     * The details file's `callvault.app_call_mix` (G10 §6.4): true or false when the file says; false when the file has no
+     * marker (written before 2.5.2: such a recording stays in the carrier family); null when [json] cannot be parsed.
+     */
+    fun appCallMixOf(json: String): Boolean? = runCatching {
+        val block = JSONObject(json).optJSONObject("callvault") ?: return@runCatching false
+        if (block.has(KEY_APP_CALL_MIX)) block.getBoolean(KEY_APP_CALL_MIX) else false
+    }.getOrNull()
+
     /** The `callvault` block's schema version, so a reader can tell what to expect of it. */
-    private const val CALLVAULT_BLOCK_VERSION = 1
+    private const val CALLVAULT_BLOCK_VERSION = 2
 
     /** ISO8601 with a numeric offset, matching BCR's `2023-07-19T21:53:08.931-04:00`. */
     private const val ISO_8601 = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"
@@ -79,6 +103,8 @@ object BcrMetadata {
         // the digits must not become Arabic-Indic on an ar-EG phone, but the offset is genuinely
         // local — BCR's own example carries one.
         root.put("timestamp", SimpleDateFormat(ISO_8601, Locale.US).format(Date(input.timestampUnixMs)))
+        root.putOrNull("app_version_name", input.appVersionName)
+        root.putOrNull("app_version_code", input.appVersionCode)
         root.putOrNull("package_name", input.packageName)
         root.putOrNull("direction", input.direction)
         // We do not read the SIM slot anywhere, and BCR's contract already has a word for that.
@@ -90,6 +116,7 @@ object BcrMetadata {
         // Null, not a re-derived guess. BCR means the country-specific formatting Android produced;
         // ours would be our own formatter's opinion wearing that field's name.
         call.put("phone_number_formatted", JSONObject.NULL)
+        call.putOrNull("phone_number_e164", e164Of(input.phoneNumber))
         call.put("caller_name", JSONObject.NULL)
         call.putOrNull("contact_name", input.contactName)
         root.put("calls", JSONArray().put(call))
@@ -129,15 +156,34 @@ object BcrMetadata {
         // A null, not a missing key: "we did not work out which channel is yours" is a statement the
         // reader can act on (fall back to neutral sides), where an absent field is merely ambiguous.
         callvault.put("near_channel", input.nearChannel ?: JSONObject.NULL)
+        // One boolean, so a reader can tell an app-call mix under a carrier name from a carrier capture (#320).
+        input.appCallMix?.let { callvault.put(KEY_APP_CALL_MIX, it) }
         // Absent, not null, when there are none (Shizuku, an older capture, a mono recording): the
         // key's presence is itself the signal that turns were measured at all.
         if (!input.speakerTurns.isNullOrBlank()) {
             callvault.put("speaker_turns", input.speakerTurns)
         }
+        // Absent when the recording has no gap: the key's presence says a takeover left a hole (start and length in ms of the file's own timeline).
+        if (input.gaps.isNotEmpty()) {
+            callvault.put("gaps", JSONArray().also { arr ->
+                input.gaps.forEach { arr.put(JSONObject().put("start_ms", it.startMs).put("length_ms", it.lengthMs)) }
+            })
+        }
+        // Absent when the call never changed source: the key's presence says the file mixes sources and the verdict was judged per span.
+        if (input.sources.isNotEmpty()) callvault.put("sources", com.baba.callvault.services.recording.callswitch.SourceSpan.toJson(input.sources))
         root.put("callvault", callvault)
 
         return root.toString(4)
     }
+
+    /** A full international number: `+`, then 7 to 15 digits, the first not 0 (the E.164 shape). */
+    private val E164 = Regex("""\+[1-9][0-9]{6,14}""")
+
+    /**
+     * [number] when it is already in E.164 form, else null. A national number cannot be completed without
+     * knowing the country, and a guessed country code would be a wrong number wearing the right field.
+     */
+    internal fun e164Of(number: String?): String? = number?.trim()?.takeIf { E164.matches(it) }
 
     /**
      * Puts [value], or an explicit JSON null when it is absent.

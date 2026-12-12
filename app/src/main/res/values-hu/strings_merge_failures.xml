@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">Válassz legalább két különböző hívást az egyesítéshez.</string>
+    <string name="merge_failed_missing">Ezen hívások egyike már nincs a telefonon vagy a Drive-on.</string>
+    <string name="merge_failed_drive">Egy hívást nem sikerült letölteni a Drive-ról. Ellenőrizd a kapcsolatot, és próbáld újra.</string>
+    <string name="merge_failed_no_folder">Nincs beállítva felvételmappa. Válassz egyet a Beállításokban.</string>
+    <string name="merge_failed_save">Az egyesített hívást nem sikerült a mappádba menteni, ezért semmi sem változott.</string>
+    <string name="merge_failed_format">Ezek a hívások különböző formátumban lettek rögzítve, ezért nem egyesíthetők.</string>
+    <string name="merge_failed_channels">Az egyik hívásnál mindkét oldal külön csatornán volt, a másiknál nem, ezért nem egyesíthetők.</string>
+    <string name="merge_failed_join">A hívásokat nem sikerült egyesíteni, ezért semmi sem változott.</string>
+    <string name="merge_failed_unmerge">A felvételt nem sikerült szétválasztani, ezért semmi sem változott.</string>
+    <string name="merge_failed_unmerge_partial">A felvételt nem sikerült szétválasztani. Az egyesített hívás megmaradt, de a mappádban maradhatott egy részben visszaállított hívás.</string>
+</resources>

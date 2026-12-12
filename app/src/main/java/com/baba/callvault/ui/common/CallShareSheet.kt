@@ -30,13 +30,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
 import com.baba.callvault.data.share.CallSharePlan
+import com.baba.callvault.data.share.ShareBudget
 import com.baba.callvault.data.share.ShareableCall
 import com.baba.callvault.data.share.SharePart
+
+/** "content://" + ".fileprovider/exports/" around the package name: the fixed part of one of our text files' addresses. */
+private const val FILE_URI_FIXED_CHARS = 32
 
 /**
  * The one Share sheet, opened by Share on every page (except "Share a part", which keeps its own screen).
@@ -53,7 +58,7 @@ fun CallShareSheet(
     calls: List<ShareableCall>?,
     start: SharePart,
     onDismiss: () -> Unit,
-    onShare: (Set<SharePart>) -> Unit,
+    onShare: (ticks: Set<SharePart>, count: Int) -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
@@ -66,6 +71,10 @@ fun CallShareSheet(
             val available = remember(calls) { CallSharePlan.available(calls) }
             var ticks by remember(calls) { mutableStateOf(CallSharePlan.initialTicks(start, available)) }
             val single = calls.singleOrNull()
+            // Over the byte budget of one share's addresses (N2-106): "Share all" is off and "Share the first N" is offered.
+            val prefix = LocalContext.current.packageName.length + FILE_URI_FIXED_CHARS
+            val fit = remember(calls, ticks) { ShareBudget.callsThatFit(calls, ticks, prefix) }
+            val tooMany = fit < calls.size
 
             Text(
                 text = if (single != null) stringResource(R.string.share_sheet_title_one, single.title)
@@ -91,8 +100,16 @@ fun CallShareSheet(
                     onChange = { on -> ticks = if (on) ticks + part else ticks - part },
                 )
             }
+            if (tooMany) {
+                Text(
+                    text = stringResource(R.string.share_too_many_first_n, fit),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
             Button(
-                onClick = { onShare(ticks) },
+                onClick = { onShare(ticks, if (tooMany) fit else calls.size) },
                 enabled = ticks.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -100,7 +117,7 @@ fun CallShareSheet(
                 ),
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             ) {
-                Text(stringResource(R.string.share_sheet_button))
+                Text(if (tooMany) stringResource(R.string.share_first_n_button, fit) else stringResource(R.string.share_sheet_button))
             }
         }
     }

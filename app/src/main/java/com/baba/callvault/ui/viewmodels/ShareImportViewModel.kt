@@ -19,6 +19,7 @@ import com.baba.callvault.data.recordings.AudioImport
 import com.baba.callvault.data.recordings.ImportFollowUp
 import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.SharedAudio
+import com.baba.callvault.data.recordings.SharedSource
 import com.baba.callvault.data.transcripts.TranscriptRepository
 import com.baba.callvault.onboarding.OnboardingStatus
 import com.baba.callvault.transcription.TranscriptionEstimate
@@ -159,7 +160,9 @@ class ShareImportViewModel(application: Application) : AndroidViewModel(applicat
             // ADB connection manager, whose lock has been seen held by a thread parked inside
             // libadb. None of that belongs on the thread drawing the spinner.
             val isAppSetUp = withContext(Dispatchers.IO) { isAppSetUp(getApplication()) }
-            when (val verdict = SharedAudio.verdictFor(action, source != null, isAppSetUp)) {
+            // W3-G13 §2.6: whose rights the shared address would be read with (one package-manager read, off the main thread).
+            val kind = withContext(Dispatchers.IO) { source?.let { SharedSource.kindOf(getApplication(), it) } }
+            when (val verdict = SharedAudio.verdictFor(action, kind, isAppSetUp)) {
                 is SharedAudio.Verdict.Refuse -> {
                     AppLogger.w(TAG, "Share refused (${verdict.reason}): action=$action, stream=${source != null}")
                     _state.value = State.ShareRefused(verdict.reason)
@@ -290,14 +293,14 @@ class ShareImportViewModel(application: Application) : AndroidViewModel(applicat
     /**
      * Whether the app has finished its one-time setup.
      *
-     * The same two gates the router climbs — every prerequisite granted, then the wizard finished —
-     * asked of the same [OnboardingStatus], so the share target and `MainActivity` cannot disagree
-     * about whether this app is set up. If they could, a share would be accepted here and then land
-     * the user in the wizard when they tapped Open.
+     * The router's own answer ([OnboardingStatus.Status.isAppSetUp], Home), asked of the same [OnboardingStatus], so the share target
+     * and `MainActivity` cannot disagree about whether this app is set up. If they could, a share would be accepted here and then
+     * land the user in the wizard when they tapped Open. Called on IO (the caller's `withContext`), and the status read no longer
+     * queries the recording folder (N2-131), so no provider call is left in it.
      */
     private fun isAppSetUp(context: Context): Boolean {
         val status = OnboardingStatus.getStatus(context, AppPreferences(context))
-        return status.isComplete() && status.wizardCompleted
+        return status.isAppSetUp()
     }
 
     private companion object {

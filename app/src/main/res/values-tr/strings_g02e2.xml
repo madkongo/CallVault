@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">Bu kayıt CallVault kapatıldığında kesildi, bu yüzden açılmıyor.</string>
+    <string name="repair_it_action">Onar</string>
+    <string name="repair_it_queued">Onarım için sıraya alındı. Onarılan kopya orijinalin yanına kaydedilir; Ana sayfaya bakın.</string>
+    <string name="original_row_unverified">%1$s yalnızca sesten onarıldı ve yıldızı, etiketleri, notları ve dökümüyle %2$s olarak kaydedildi. Lütfen dinleyin. Orijinal, siz silene kadar saklanır.</string>
+    <string name="original_row_partial">%1$s, %2$s olarak onarıldı ama bir kısmı okunamadı. Orijinal, siz silene kadar saklanır.</string>
+    <string name="original_row_confirmed">%1$s: onarılan kopya %2$s doğru görünüyor. Oynatılamayan orijinal hâlâ klasörde.</string>
+    <string name="original_row_failed">%1$s onarılamadı. Orijinal olduğu gibi saklanır.</string>
+    <string name="original_row_kept_both">%1$s onarıldı ama onarılan kopyanın zaten kendi notları vardı; bu yüzden yıldız, etiketler, notlar ve döküm orijinalde kaldı. İki dosya da saklanır.</string>
+    <string name="original_action_delete">Oynatılamayan orijinali sil</string>
+    <string name="original_delete_body">Bu yalnızca oynatılamayan orijinal dosyayı bu telefondan ve Drive\'dan siler. Onarılan kayıt yıldızını, etiketlerini, notlarını ve dökümünü korur.</string>
+    <string name="original_sounds_right_body">Onarılan kayıt kalır. Sonra oynatılamayan orijinali silebilirsiniz.</string>
+</resources>

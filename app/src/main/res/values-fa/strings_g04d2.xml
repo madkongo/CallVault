@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-d2), needs a native-speaker check -->
+    <string name="home_status_handover_wifi_title">برای راه‌اندازی دوباره ضبط به Wi-Fi وصل شوید</string>
+    <string name="home_status_handover_wifi_suggestion">CallVault به‌روزرسانی شد اما بدون Wi-Fi نتوانست ضبط‌کننده‌اش را دوباره راه‌اندازی کند. تا زمانی که به Wi-Fi وصل نشوید، تماس‌ها ضبط نمی‌شوند.</string>
+</resources>

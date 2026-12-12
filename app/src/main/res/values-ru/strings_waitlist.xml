@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">Звонки ждут вашего решения</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">Показан %1$d звонок из %2$d</item>
+        <item quantity="few">Показано %1$d звонка из %2$d</item>
+        <item quantity="many">Показано %1$d звонков из %2$d</item>
+        <item quantity="other">Показано %1$d звонка из %2$d</item>
+    </plurals>
+    <string name="waitlist_explain_keep">Если вы не ответите, каждый звонок сохраняется через %1$s после окончания. Это можно изменить в настройках.</string>
+    <string name="waitlist_explain_delete">Если вы не ответите, каждый звонок удаляется через %1$s после первого вопроса, если у него нет звезды, отметки, тега, заметки или расшифровки. Это можно изменить в настройках.</string>
+    <string name="waitlist_explain_waits">Звонки без ответа ждут здесь, пока вы не решите. Это можно изменить в настройках.</string>
+    <string name="waitlist_explain_frozen">Резервное копирование и очистка приостановлены: не удалось прочитать ваш список пропускаемых контактов. Ничего не сохраняется и не удаляется, пока вы не решите.</string>
+    <string name="waitlist_search_hint">Поиск по имени или номеру</string>
+    <string name="waitlist_filter_no_contact">Нет в контактах</string>
+    <string name="waitlist_sort_newest">Сначала новые</string>
+    <string name="waitlist_sort_oldest">Сначала старые</string>
+    <string name="waitlist_sort_longest">Сначала длинные</string>
+    <string name="waitlist_sort_shortest">Сначала короткие</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">Решение через %1$d мин</item>
+        <item quantity="few">Решение через %1$d мин</item>
+        <item quantity="many">Решение через %1$d мин</item>
+        <item quantity="other">Решение через %1$d мин</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">Решение через %1$d ч</item>
+        <item quantity="few">Решение через %1$d ч</item>
+        <item quantity="many">Решение через %1$d ч</item>
+        <item quantity="other">Решение через %1$d ч</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">Решение через %1$d день</item>
+        <item quantity="few">Решение через %1$d дня</item>
+        <item quantity="many">Решение через %1$d дней</item>
+        <item quantity="other">Решение через %1$d дня</item>
+    </plurals>
+    <string name="waitlist_left_soon">Решение скоро</string>
+    <string name="waitlist_left_waits">Ждёт вашего решения</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">Сохранить %1$d</item>
+        <item quantity="few">Сохранить %1$d</item>
+        <item quantity="many">Сохранить %1$d</item>
+        <item quantity="other">Сохранить %1$d</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">Удалить %1$d</item>
+        <item quantity="few">Удалить %1$d</item>
+        <item quantity="many">Удалить %1$d</item>
+        <item quantity="other">Удалить %1$d</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">Сохранить показанные (%1$d)</item>
+        <item quantity="few">Сохранить показанные (%1$d)</item>
+        <item quantity="many">Сохранить показанные (%1$d)</item>
+        <item quantity="other">Сохранить показанные (%1$d)</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">Удалить показанные (%1$d)</item>
+        <item quantity="few">Удалить показанные (%1$d)</item>
+        <item quantity="many">Удалить показанные (%1$d)</item>
+        <item quantity="other">Удалить показанные (%1$d)</item>
+    </plurals>
+    <string name="waitlist_kept_starred">Со звездой</string>
+    <string name="waitlist_kept_marked">Отмечен</string>
+    <string name="waitlist_kept_tagged">С тегом</string>
+    <string name="waitlist_kept_noted">Есть заметка</string>
+    <string name="waitlist_kept_transcribed">Расшифрован</string>
+    <string name="waitlist_kept_unreadable">Не удалось проверить звезду или теги</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d звонок со звездой, отметкой, тегом, заметкой или расшифровкой пропущен и сохранён.</item>
+        <item quantity="few">%1$d звонка со звездой, отметкой, тегом, заметкой или расшифровкой пропущены и сохранены.</item>
+        <item quantity="many">%1$d звонков со звездой, отметкой, тегом, заметкой или расшифровкой пропущены и сохранены.</item>
+        <item quantity="other">%1$d звонка со звездой, отметкой, тегом, заметкой или расшифровкой пропущены и сохранены.</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">Среди них %1$d звонок со звездой, отметкой, тегом, заметкой или расшифровкой. Он тоже будет удалён.</item>
+        <item quantity="few">Среди них %1$d звонка со звездой, отметкой, тегом, заметкой или расшифровкой. Они тоже будут удалены.</item>
+        <item quantity="many">Среди них %1$d звонков со звездой, отметкой, тегом, заметкой или расшифровкой. Они тоже будут удалены.</item>
+        <item quantity="other">Среди них %1$d звонка со звездой, отметкой, тегом, заметкой или расшифровкой. Они тоже будут удалены.</item>
+    </plurals>
+    <string name="waitlist_no_match">Нет подходящих ожидающих звонков.</string>
+    <string name="waitlist_later_next_open">При следующем открытии CallVault</string>
+    <string name="waitlist_later_one_hour">Через 1 час</string>
+    <string name="waitlist_later_tomorrow">Завтра</string>
+</resources>

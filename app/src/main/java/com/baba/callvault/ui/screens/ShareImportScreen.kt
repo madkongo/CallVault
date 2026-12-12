@@ -207,6 +207,11 @@ fun ShareImportScreen(
                         body = stringResource(R.string.share_import_nothing),
                         onClose = onClose,
                     )
+                    // W3-G13 §2.6: our own file, one we could read with our own rights, or not content:// at all.
+                    SharedAudio.Reason.NOT_ANOTHER_APPS_FILE -> RefusedBody(
+                        body = stringResource(R.string.share_import_not_another_apps_file),
+                        onClose = onClose,
+                    )
                 }
 
                 is ShareImportViewModel.State.ImportRefused -> RefusedBody(

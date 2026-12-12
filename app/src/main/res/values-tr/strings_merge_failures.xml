@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">Birleştirmek için en az iki farklı arama seçin.</string>
+    <string name="merge_failed_missing">Bu aramalardan biri artık telefonda veya Drive’da yok.</string>
+    <string name="merge_failed_drive">Bir arama Drive’dan indirilemedi. Bağlantınızı kontrol edip yeniden deneyin.</string>
+    <string name="merge_failed_no_folder">Kayıt klasörü ayarlanmadı. Ayarlar’dan bir klasör seçin.</string>
+    <string name="merge_failed_save">Birleştirilen arama klasörünüze kaydedilemedi, bu yüzden hiçbir şey değiştirilmedi.</string>
+    <string name="merge_failed_format">Bu aramalar farklı biçimlerde kaydedildi, bu yüzden birleştirilemez.</string>
+    <string name="merge_failed_channels">Bir aramada her taraf kendi kanalındaydı, diğerinde değildi, bu yüzden birleştirilemez.</string>
+    <string name="merge_failed_join">Aramalar birleştirilemedi, bu yüzden hiçbir şey değiştirilmedi.</string>
+    <string name="merge_failed_unmerge">Kayıt ayrılamadı, bu yüzden hiçbir şey değiştirilmedi.</string>
+    <string name="merge_failed_unmerge_partial">Kayıt ayrılamadı. Birleştirilmiş arama saklandı, ancak klasörünüzde kısmen geri yüklenmiş bir arama kalmış olabilir.</string>
+</resources>

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The waiting-calls screen, Ask mode (owner's option A, 2.5.2). Group-owned by rf/feat-waitlist. -->
+<resources>
+    <string name="waitlist_title">Calls waiting for you</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">%1$d of %2$d call shown</item>
+        <item quantity="other">%1$d of %2$d calls shown</item>
+    </plurals>
+    <string name="waitlist_explain_keep">If you don\'t answer, each call is kept %1$s after it ended. You can change this in Settings.</string>
+    <string name="waitlist_explain_delete">If you don\'t answer, each call is deleted %1$s after you were first asked, unless you starred, marked, tagged, noted or transcribed it. You can change this in Settings.</string>
+    <string name="waitlist_explain_waits">Calls you don\'t answer wait here until you decide. You can change this in Settings.</string>
+    <string name="waitlist_explain_frozen">Backup and clean-up are paused because your list of contacts to skip could not be read. Nothing is kept or deleted until you decide.</string>
+    <string name="waitlist_search_hint">Search name or number</string>
+    <string name="waitlist_filter_no_contact">No contact</string>
+    <string name="waitlist_sort_newest">Newest first</string>
+    <string name="waitlist_sort_oldest">Oldest first</string>
+    <string name="waitlist_sort_longest">Longest first</string>
+    <string name="waitlist_sort_shortest">Shortest first</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">Decided in %1$d min</item>
+        <item quantity="other">Decided in %1$d min</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">Decided in %1$d h</item>
+        <item quantity="other">Decided in %1$d h</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">Decided in %1$d day</item>
+        <item quantity="other">Decided in %1$d days</item>
+    </plurals>
+    <string name="waitlist_left_soon">Decided soon</string>
+    <string name="waitlist_left_waits">Waits until you decide</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">Keep %1$d</item>
+        <item quantity="other">Keep %1$d</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">Delete %1$d</item>
+        <item quantity="other">Delete %1$d</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">Keep %1$d shown</item>
+        <item quantity="other">Keep %1$d shown</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">Delete %1$d shown</item>
+        <item quantity="other">Delete %1$d shown</item>
+    </plurals>
+    <!-- A mark on a waiting call the user engaged with: a Delete on all shown calls and "Select all shown" leave it out, and the
+         timeout keeps it. Not "Kept": the call still waits, and the user can tick it and delete it. -->
+    <string name="waitlist_kept_starred">Starred</string>
+    <string name="waitlist_kept_marked">Marked</string>
+    <string name="waitlist_kept_tagged">Tagged</string>
+    <string name="waitlist_kept_noted">Has a note</string>
+    <string name="waitlist_kept_transcribed">Transcribed</string>
+    <string name="waitlist_kept_unreadable">Could not check its star or tags</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d starred, marked, tagged, noted or transcribed call is left out and kept.</item>
+        <item quantity="other">%1$d starred, marked, tagged, noted or transcribed calls are left out and kept.</item>
+    </plurals>
+    <!-- In the Delete confirmation when the user ticked starred/tagged/... calls by hand: they are deleted too. -->
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">This includes %1$d starred, marked, tagged, noted or transcribed call. It will be deleted too.</item>
+        <item quantity="other">This includes %1$d starred, marked, tagged, noted or transcribed calls. They will be deleted too.</item>
+    </plurals>
+    <string name="waitlist_no_match">No waiting call matches.</string>
+    <!-- The menu on "Later": when the screen may come up again on open. -->
+    <string name="waitlist_later_next_open">Next time I open CallVault</string>
+    <string name="waitlist_later_one_hour">In 1 hour</string>
+    <string name="waitlist_later_tomorrow">Tomorrow</string>
+</resources>

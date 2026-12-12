@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">Unir chamadas divididas</string>
+    <string name="app_call_join_title">Estas duas partes parecem uma só chamada de %1$s</string>
+    <string name="app_call_join_text">Uma chamada telefônica a dividiu em duas. Unir em uma só gravação?</string>
+    <string name="app_call_join_action">Unir</string>
+    <string name="app_call_join_failed">Não foi possível unir as duas partes. Nada foi alterado.</string>
+</resources>

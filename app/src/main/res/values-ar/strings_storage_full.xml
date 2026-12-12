@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Full phone during calls: review R2. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_title">مساحة تخزين الهاتف شبه ممتلئة</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_text">تبقّى %1$d ميغابايت فقط. قد يتوقف تسجيل المكالمات عند نفاد المساحة. أخلِ بعض المساحة.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_title">مساحة تخزين الهاتف ممتلئة</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_not_recorded_text">لم تعد هناك مساحة في الهاتف، لذا لا يمكن الاحتفاظ بالمكالمات الجديدة. أخلِ بعض المساحة.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_empty_text">التسجيل فارغ لأن مساحة تخزين الهاتف ممتلئة. أخلِ بعض المساحة وستُسجَّل المكالمات من جديد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_cut_short_text">مساحة تخزين الهاتف شبه ممتلئة. إذا بدت هذه المكالمة مقطوعة، فأخلِ بعض المساحة.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="waiting_calls_storage_full_text">مساحة تخزين الهاتف ممتلئة، لذا تبقى هذه المكالمات داخل CallVault في الوقت الحالي. أخلِ بعض المساحة وستُحفظ في مجلدك. وتضيع إذا حذفت CallVault.</string>
+</resources>

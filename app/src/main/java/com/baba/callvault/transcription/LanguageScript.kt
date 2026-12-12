@@ -24,6 +24,8 @@ object LanguageScript {
         "ru" to Character.UnicodeScript.CYRILLIC,
         "uk" to Character.UnicodeScript.CYRILLIC,
         "zh" to Character.UnicodeScript.HAN,
+        // Cantonese is written in Han characters, like Chinese; English words inside it stay Latin.
+        "yue" to Character.UnicodeScript.HAN,
         "el" to Character.UnicodeScript.GREEK,
         // Persian is written in the Arabic script, so a Latin transcript under a Persian pin is caught
         // the same way. Telling Persian from Arabic is not this table's job — see SummaryLanguage.
@@ -31,6 +33,7 @@ object LanguageScript {
         // Urdu too (Nastaliq is a style of the Arabic script, not a script of its own).
         "ur" to Character.UnicodeScript.ARABIC,
         "bn" to Character.UnicodeScript.BENGALI,
+        "hi" to Character.UnicodeScript.DEVANAGARI,
     )
 
     fun of(language: String): Character.UnicodeScript = NON_LATIN[language] ?: Character.UnicodeScript.LATIN

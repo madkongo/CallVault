@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-A2 (rf/g17-a2) strings, in a group-owned file: the mobile-data question, the waiting banner and the "downloaded" notice. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g17-a2), needs a native-speaker check -->
+    <string name="update_mobile_data_body">Bu güncelleme %1$s boyutunda. Şimdi mobil veriyle mi indirelim, yoksa Wi-Fi\'ye bağlanınca kendiliğinden inmesini mi bekleyelim?</string>
+    <string name="update_mobile_data_body_no_size">Bu güncelleme büyük bir indirme. Şimdi mobil veriyle mi indirelim, yoksa Wi-Fi\'ye bağlanınca kendiliğinden inmesini mi bekleyelim?</string>
+    <string name="home_update_banner_waiting_wifi">Sınırsız bir Wi-Fi ağı bekleniyor.</string>
+    <string name="home_update_banner_waiting_roaming">Dolaşımda olmayan bir ağ bekleniyor.</string>
+    <string name="home_update_banner_use_mobile">Mobil veriyi kullan</string>
+    <string name="home_update_banner_downloaded">İndirildi. Yüklemek için Güncelle\'ye dokunun.</string>
+    <string name="update_notif_downloaded_title">CallVault %1$s indirildi</string>
+    <string name="update_notif_downloaded_text">Uygulamayı açıp yüklemek için dokunun.</string>
+</resources>

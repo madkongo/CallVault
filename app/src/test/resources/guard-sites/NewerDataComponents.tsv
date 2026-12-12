@@ -1,0 +1,37 @@
+# G17-C: how a database refused as newer (DataFromNewerAppException) reaches each manifest component. DatabaseWorkersGuardTest.
+# component<TAB>NO_DB|CONTAINED<TAB>reason (for CONTAINED: the containing line). Traced 2026-11-28 from each entry point (rf-g17c r1 report).
+.integrations.adb.AdbPairingService	NO_DB	pairing only
+.system.storage.DriveCopyService	NO_DB	the :drive copier; copies bytes, no database
+androidx.appcompat.app.AppLocalesMetadataHolderService	NO_DB	library stub, disabled
+.services.recording.RecordingTileService	NO_DB	the recording switch only
+.services.recording.RecordingForegroundService	CONTAINED	call path: RecordingCatalog.recordLocalReporting runCatching (RecordingCatalog.kt:70); the file is published first
+.system.storage.repair.TimeChangedReceiver	NO_DB	clock-step log only
+.services.call.PhoneStateReceiver	CONTAINED	call path via CallSessionManager.handlePhoneState; catalog reads and writes in RecordingCatalog runCatching (:70, :359)
+.services.call.NewOutgoingCallReceiver	NO_DB	notes the outgoing call only
+.services.recording.KeepAliveBackupReceiver	NO_DB	restarts the keep-alive
+.services.recording.UsbDebuggingActionReceiver	NO_DB	debugging switch action
+.integrations.adb.PairingReplanReceiver	NO_DB	plans the pairing refresh alarm again after boot, clock change and update, no database
+.integrations.adb.PairingAlarmReceiver	NO_DB	pairing refresh alarm: hands a wakelock to the worker, no database
+.services.recording.WirelessDebuggingActionReceiver	NO_DB	debugging switch action
+.system.storage.DriveCopyStopReceiver	NO_DB	stops the copier
+.services.recording.aftercall.AfterCallDecisionReceiver	CONTAINED	onReceive runs in a Thread with try/catch(Exception) (AfterCallDecisionReceiver.kt:34-37)
+.data.merge.AppCallJoinReceiver	NO_DB	only queues AppCallJoinWorker (skipped centrally while newer)
+.services.boot.RetentionTimezoneReceiver	NO_DB	reschedules the retention sweep
+.system.updates.UpdateInstallReceiver	NO_DB	installer status only
+.system.updates.UpdatePackageReplacedReceiver	NO_DB	update recovery, keep-alive and recorder only
+.services.boot.BootReceiver	NO_DB	starts services and schedulers
+.services.boot.MissedNoticeSwipeReceiver	NO_DB	drops the told-notice record kept in its own small preferences file (cv_unlock_told_notice) and writes one always-on line; no database is opened
+.services.boot.LockedBootNotice	NO_DB	posts one notice from device-protected storage before the first unlock; opens no database
+rikka.shizuku.ShizukuProvider	NO_DB	Shizuku binder delivery
+.server.RecorderBinderProvider	NO_DB	recorder binder delivery
+androidx.core.content.FileProvider	NO_DB	serves cache/logs files
+.services.boot.AdbConnectionService	CONTAINED	SilentFailureNotifier.checkSyncHealth runCatching (SilentFailureNotifier.kt:534)
+.services.call.CallMonitorService	CONTAINED	call path via CallSessionManager.handlePhoneState; RecordingCatalog runCatching (:70, :359)
+.services.recording.DaemonKeepAliveService	CONTAINED	call path via VoipRecordingCoordinator call end; RecordingCatalog runCatching (:70) and NotReadyEnv.catalogued (VoipRecordingCoordinator.kt:1234)
+androidx.work.impl.foreground.SystemForegroundService	CONTAINED	hosts workers only; NewerDataWorkerFactory skips the database ones
+.services.recording.VoipRingListenerService	NO_DB	ring structure in memory only
+androidx.startup.InitializationProvider	NO_DB	AndroidX startup; WorkManager's initializer is removed from it (G17-C)
+.services.recording.NoticeSwipeReceiver	NO_DB	only the notice run kept in its own small preferences file (cv_error_notice); no database is opened
+.services.boot.StartupWindowAlarmReceiver	NO_DB	start-up window end alarm: judges the window, no database
+.services.playback.PlaybackNoticeService	CONTAINED	it opens no database itself; the session it serves watches the catalog inside PlaybackSession.startWatching, whose collect is wrapped (a newer-schema throw is caught and logged as PLAYBACK_NOTICE_CALL_FAILED(CATALOG_WATCH)), and it is only started from a played recording
+.services.playback.PlaybackActionReceiver	NO_DB	buttons of the playback notice; reads the in-memory playback state and cancels a notification only

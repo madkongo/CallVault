@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G05-A (rf/g05a) strings: the mode switch as one transaction (W3-G05 §7, §14.7, §15.2, §15.4). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_call">Há uma chamada em andamento. Nada foi alterado. Troque novamente quando a chamada terminar.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_unknown">O CallVault não conseguiu verificar se uma chamada está sendo gravada, e o telefone não confirmou que não há chamada em andamento. Nada foi alterado.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_busy">O gravador do CallVault ainda estava iniciando, então nada foi alterado.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_title">O modo integrado ainda não está configurado</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_text">O gravador próprio do CallVault ainda não foi pareado neste telefone. Se você trocar agora, o gravador do Shizuku para e as chamadas não são gravadas até você concluir o pareamento na Configuração.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_go">Trocar mesmo assim</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_stay">Continuar no Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_listener_left_open">A porta de depuração do CallVault para gravar sem Wi-Fi fica aberta até o telefone reiniciar. Nesta rede, só um computador que você autorizou para depuração USB pode se conectar a ela.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_shizuku_failed">O Shizuku não iniciou o gravador do CallVault (%1$s). O CallVault voltou a usar o próprio gravador, então as chamadas são gravadas.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_builtin_failed">O gravador próprio do CallVault não iniciou (%1$s). O CallVault voltou a usar o Shizuku, então as chamadas são gravadas.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_both_down">O novo modo não iniciou (%1$s) e o anterior ainda não voltou. As chamadas não estão sendo gravadas agora.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_voip">O novo gravador não respondeu à configuração de chamadas de apps, então o CallVault voltou ao modo que usava antes. As chamadas são gravadas.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_builtin">Manter integrado</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_shizuku">Manter Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_try_again">Tentar novamente</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_shizuku_anyway">Usar Shizuku mesmo assim</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_builtin_anyway">Usar integrado mesmo assim</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_shizuku">Você escolheu o modo Shizuku. As chamadas não são gravadas até que isto seja corrigido: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_builtin">Você escolheu o modo integrado. As chamadas não são gravadas até que isto seja corrigido: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_recording">O gravador do novo modo iniciou atrasado e está gravando uma chamada, então o CallVault o manteve.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_unknown">O gravador do novo modo iniciou atrasado e não respondeu, então o CallVault o manteve.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_did_not_stop">O gravador atual não respondeu, então nada foi trocado. O CallVault está iniciando-o novamente.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_timed_out">A troca está demorando mais do que deveria. O status na tela inicial mostra qual gravador está funcionando.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_no_answer">ele não respondeu a tempo</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_start_refused">o Shizuku não aceitou o pedido de início</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_not_ready">o Shizuku parou ou não permite mais o CallVault</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_call_started">uma chamada começou antes de ele ficar pronto</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_voip_no_answer">o novo gravador não respondeu à configuração de chamadas de apps</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a r2), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_may_be_recording">O gravador atual não respondeu e pode ainda estar gravando, então nada foi trocado.</string>
+</resources>

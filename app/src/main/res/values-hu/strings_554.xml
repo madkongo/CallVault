@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">A telefon újraindítása után ez csak akkor működik újra, ha a telefon olyan Wi-Fi-hálózaton van, ahol az Android engedélyezi a vezeték nélküli hibakeresést. Amikor az Android először megkérdezi: „Engedélyezed a vezeték nélküli hibakeresést ezen a hálózaton?”, jelöld be a(z) „Mindig engedélyezett ezen a hálózaton” lehetőséget. Kapcsold be a(z) „Minden csatlakozott Wi-Fi megbízhatónak jelölése” beállítást, hogy a CallVault elvégezze ezt helyetted.</string>
+    <string name="settings_wd_auto_approve_off_note">A már hozzáadott hálózatok az Android listáján maradnak. Csak a(z) „USB-hibakeresési engedélyek visszavonása” lehetőség a(z) „Fejlesztői beállítások” között távolítja el őket, és a CallVault párosítását is megszünteti.</string>
+    <string name="readiness_restart_title">A rögzítés az újraindítás óta ki van kapcsolva</string>
+    <string name="readiness_restart_text">A Wi-Fi nélküli rögzítést újraindítás után újra be kell állítani. Csatlakozz egy korábban használt Wi-Fi-hálózathoz. Internet nem kell.</string>
+    <string name="readiness_until_wifi_title">A rögzítés Wi-Fi-ig ki van kapcsolva</string>
+    <string name="readiness_until_wifi_text">A rögzítő leállt, és csak Wi-Fi-n tud újra elindulni. Csatlakozz egy korábban használt Wi-Fi-hálózathoz. Internet nem kell.</string>
+    <string name="readiness_wifi_card_body">A hívások nincsenek rögzítve. 1. Csatlakozz egy korábban használt Wi-Fi-hálózathoz. Egy másik telefon hotspotja is megfelel; ennek a telefonnak a saját hotspotja nem. 2. Ha az Android megkérdezi: „Engedélyezed a vezeték nélküli hibakeresést ezen a hálózaton?”, jelöld be a(z) „Mindig engedélyezett ezen a hálózaton” lehetőséget, és koppints a(z) „Engedélyezés” gombra. A rögzítés egy percen belül magától újraindul.</string>
+    <string name="readiness_action_wifi_settings">Wi-Fi-beállítások</string>
+    <string name="recording_error_start_failed_no_wifi">Ez a hívás nincs rögzítve. A rögzítő le van állítva, és csak Wi-Fi-n tud újra elindulni.</string>
+    <string name="recording_error_start_failed_allow_wifi">Ez a hívás nincs rögzítve. Az Android nem engedélyezte a vezeték nélküli hibakeresést ezen a Wi-Fi-n. Koppints a(z) „Wi-Fi engedélyezése” gombra a CallVault értesítésében.</string>
+    <string name="outage_app_calls_missed">Elmulasztott alkalmazáshívások: %1$d, az utolsó ekkor: %2$s.</string>
+    <string name="outage_app_call_missed_text">A(z) %1$s-kor kezdődött alkalmazáshívás nem lett rögzítve, mert a rögzítő le van állítva. %2$s</string>
+    <string name="readiness_allow_wifi_title">Engedélyezd ezt a Wi-Fi-t a rögzítés indításához</string>
+    <string name="readiness_allow_wifi_text">Az Android nem engedélyezte a vezeték nélküli hibakeresést ezen a Wi-Fi-n, ezért a rögzítő nem tud elindulni. Koppints a(z) „Wi-Fi engedélyezése” gombra, jelöld be a(z) „Mindig engedélyezett ezen a hálózaton” lehetőséget, majd koppints a(z) „Engedélyezés” gombra.</string>
+    <string name="readiness_action_allow_wifi">Wi-Fi engedélyezése</string>
+    <string name="readiness_action_open_wireless_debugging">Vezeték nélküli hibakeresés megnyitása</string>
+    <string name="readiness_allow_wifi_card_body">A hívások nincsenek rögzítve. 1. Koppints a(z) „Wi-Fi engedélyezése” gombra. 2. Az Android megkérdezi: „Engedélyezed a vezeték nélküli hibakeresést ezen a hálózaton?”: jelöld be a(z) „Mindig engedélyezett ezen a hálózaton” lehetőséget, és koppints a(z) „Engedélyezés” gombra. Ha az Android nem kérdez, koppints a(z) „Vezeték nélküli hibakeresés megnyitása” gombra, és kapcsold be; ugyanaz a kérdés jelenik meg. Ez nem a(z) „Engedélyezed az USB-hibakeresést?” kérdés, amely egy számítógép RSA-kulcsát mutatja: azt csak a saját számítógépedhez engedélyezd.</string>
+    <string name="onboarding_offline_trust_sentence">Újraindítás után bármelyik Wi-Fi-n újraindul, amelyhez a telefon a CallVault futása közben csatlakozott.</string>
+    <string name="outage_calls_may_have_been_missed">Előfordulhat, hogy hívások maradtak le, amíg a rögzítő le volt állítva.</string>
+</resources>

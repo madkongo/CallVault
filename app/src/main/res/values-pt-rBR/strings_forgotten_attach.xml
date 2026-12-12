@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgotten_attach_channel">Gravações renomeadas</string>
+    <string name="forgotten_attach_title">Parece a sua gravação renomeada</string>
+    <string name="forgotten_attach_text">Anexar a transcrição e as notas ao arquivo renomeado?</string>
+    <string name="forgotten_attach_action">Anexar</string>
+    <string name="forgotten_attach_card">A transcrição de uma gravação renomeada pode pertencer a esta.</string>
+    <string name="forgotten_attach_decline">Não</string>
+</resources>

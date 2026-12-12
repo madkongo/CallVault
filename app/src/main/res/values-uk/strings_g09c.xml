@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_select_shown">Вибрати всі показані</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_unselect_shown">Зняти вибір зі всіх показаних</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_auto_approve_marked">Це було ввімкнено. Його вимкнули під час переходу на Shizuku, і тепер воно працює в режимі Shizuku. Увімкніть, щоб використовувати.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on">Вмикати знову, якщо я вимкну</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on_desc">CallVault знову вмикає налагодження по Wi-Fi, якщо ви його вимкнете, щоб дзвінки й далі записувалися. Він може сам вимкнути його, коли воно не потрібне. Поки воно ввімкнене, порт налагодження відкритий у вашій мережі Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_source">Не використовується з вашим джерелом звуку: дзвінки записуються звичайним способом.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_paused">Поки не використовується: цей телефон нещодавно призупиняв CallVault, тому дзвінки захоплює процес запису.</string>
+</resources>

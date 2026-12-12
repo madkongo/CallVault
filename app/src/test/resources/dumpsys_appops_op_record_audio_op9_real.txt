@@ -1,0 +1,334 @@
+Current AppOps Service state:
+  Settings:
+    top_state_settle_time=+5s0ms
+    fg_service_state_settle_time=+5s0ms
+    bg_state_settle_time=+1s0ms
+
+  Op mode watchers:
+    Op RECORD_AUDIO:
+      #0: ModeCallback{1710414 watchinguid=-1 flags=0x1 op=RECORD_AUDIO from uid=u0a124 pid=7235}
+      #1: ModeCallback{1e70253 watchinguid=-1 flags=0x1 op=RECORD_AUDIO from uid=1000 pid=2204}
+      #2: ModeCallback{2132146 watchinguid=-1 flags=0x0 op=READ_WRITE_HEALTH_DATA from uid=1000 pid=2204}
+      #3: ModeCallback{876680d watchinguid=-1 flags=0x1 op=RECORD_AUDIO from uid=1000 pid=2204}
+  All op active watchers:
+    282fa9e ->
+        [CAMERA, RECORD_AUDIO]
+        ActiveCallback{87d98b7 watchinguid=-1 from uid=u0a209 pid=3818}
+    c24a8b2 ->
+        [COARSE_LOCATION, FINE_LOCATION, SYSTEM_ALERT_WINDOW, CAMERA, RECORD_AUDIO, MONITOR_HIGH_POWER_LOCATION, PHONE_CALL_MICROPHONE, PHONE_CALL_CAMERA, RECEIVE_SOUNDTRIGGER_AUDIO, RECEIVE_EXPLICIT_USER_INTERACTION_AUDIO]
+        ActiveCallback{bc90953 watchinguid=-1 from uid=u0a209 pid=3818}
+  All op started watchers:
+    5c32261 ->
+        [COARSE_LOCATION, FINE_LOCATION, CAMERA, RECORD_AUDIO]
+        StartedCallback{572d789 watchinguid=-1 from uid=1000 pid=2204}
+    99ef65f ->
+        [COARSE_LOCATION, FINE_LOCATION, CAMERA, RECORD_AUDIO]
+        StartedCallback{808ad51 watchinguid=-1 from uid=1000 pid=2204}
+    c414cf9 ->
+        [CAMERA, RECORD_AUDIO, PHONE_CALL_MICROPHONE, PHONE_CALL_CAMERA, RECEIVE_EXPLICIT_USER_INTERACTION_AUDIO]
+        StartedCallback{c50e7af watchinguid=-1 from uid=1000 pid=2204}
+    f2022aa ->
+        [CAMERA, RECORD_AUDIO]
+        StartedCallback{56427bc watchinguid=-1 from uid=u0a209 pid=3818}
+  All op noted watchers:
+    2ae4003 ->
+        [COARSE_LOCATION, FINE_LOCATION, SYSTEM_ALERT_WINDOW, CAMERA, RECORD_AUDIO, MONITOR_HIGH_POWER_LOCATION, PHONE_CALL_MICROPHONE, PHONE_CALL_CAMERA, RECEIVE_SOUNDTRIGGER_AUDIO, RECEIVE_EXPLICIT_USER_INTERACTION_AUDIO]
+        NotedCallback{b6f35bb watchinguid=-1 from uid=u0a209 pid=3818}
+    664c543 ->
+        [CAMERA, RECORD_AUDIO, PHONE_CALL_MICROPHONE, PHONE_CALL_CAMERA, RECEIVE_EXPLICIT_USER_INTERACTION_AUDIO]
+        NotedCallback{7286345 watchinguid=-1 from uid=1000 pid=2204}
+    d69bab9 ->
+        [COARSE_LOCATION, FINE_LOCATION, CAMERA, RECORD_AUDIO]
+        NotedCallback{1f050f4 watchinguid=-1 from uid=1000 pid=2204}
+    e88326b ->
+        [COARSE_LOCATION, FINE_LOCATION, CAMERA, RECORD_AUDIO]
+        NotedCallback{2cb0446 watchinguid=-1 from uid=1000 pid=2204}
+
+  Uid 1001:
+    state=pers
+    capability=LCMNFU
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+  Uid 2000:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+    foregroundOps:
+    hasForegroundWatchers=false
+    Package com.android.shell:
+      RECORD_AUDIO (allow): 
+        null=[
+          Access: [cch-s] 2026-12-01 11:04:12.460 (-7d8h27m19s107ms) duration=+17s1ms
+        ]
+  Uid u0a97:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+  Uid u0a98:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a112:
+    state=cch
+    capability=---N--
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a114:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+  Uid u0a116:
+    state=fg
+    capability=LCMNFU
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+  Uid u0a118:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a119:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a124:
+    state=fg
+    capability=LCMNFU
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+    Package com.example.app3:
+      RECORD_AUDIO (allow): 
+        robin_android.audio=[
+          Access: [top-s] 2026-11-26 13:03:21.220 (-12d6h28m10s347ms) duration=+2s329ms
+          Access: [fg-s] 2026-11-26 13:03:23.549 (-12d6h28m8s18ms) duration=+169ms
+        ]
+  Uid u0a126:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a152:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+  Uid u0a153:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+    foregroundOps:
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=ignore
+  Uid u0a155:
+    state=bg
+    capability=------
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+    Package com.example.app2:
+      RECORD_AUDIO (allow): 
+  Uid u0a156:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a160:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+    foregroundOps:
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=ignore
+  Uid u0a161:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a162:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a163:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a201:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+  Uid u0a209:
+    state=pers
+    capability=LCMNFU
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+  Uid u0a217:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a240:
+    state=fg
+    capability=LCMNFU
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+  Uid u0a241:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+  Uid u0a244:
+    state=fg
+    capability=---NFU
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+  Uid u0a254:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a255:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a256:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a260:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a261:
+    state=bg
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a265:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+  Uid u0a266:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a267:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a268:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a297:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a298:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a299:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a306:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+      RECORD_AUDIO: mode=ignore
+  Uid u0a309:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+    Package iptv.app:
+      RECORD_AUDIO (allow): 
+  Uid u0a329:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+    Package com.whatsapp:
+      RECORD_AUDIO (allow): 
+        null=[
+          Access: [top-s] 2026-12-08 10:28:40.566 (-9h2m51s1ms) duration=+29s744ms
+        ]
+  Uid u0a332:
+    state=cch
+    capability=------
+    appWidgetVisible=false
+    foregroundOps:
+      RECORD_AUDIO: WATCHER
+    hasForegroundWatchers=true
+      RECORD_AUDIO: mode=foreground
+    Package com.example.app1:
+      RECORD_AUDIO (allow): 
+        null=[
+          Access: [top-s] 2026-11-19 16:55:12.569 (-19d2h36m18s998ms) duration=+13s140ms
+        ]
+
+
+  AppOps policy location tags:
+    #0: 10116=com.google.android.gms[awareness_provider, activity_recognition_provider, network_location_provider, gnss_location_provider, network_location_calibration, current_semantic_location, fused_location_provider, wearable_flp_shim, geofencer_provider]
+    #1: 1000=android[LocationService, GnssService]
+
+  AppOps policy activity recognition tags:
+    #0: 10116=com.google.android.gms[awareness_provider, activity_recognition_provider, current_semantic_location, fused_location_provider, geofencer_provider]
+

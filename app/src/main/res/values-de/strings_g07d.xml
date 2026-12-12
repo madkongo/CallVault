@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_force_stop_text">
+        <item quantity="one">CallVault wurde in den letzten 24 Stunden %1$d-mal zwangsweise beendet, daher wurden Anrufe erst wieder aufgezeichnet, nachdem Sie die App geöffnet haben. Wenn Sie das nicht selbst getan haben, beendet möglicherweise eine andere App CallVault.</item>
+        <item quantity="other">CallVault wurde in den letzten 24 Stunden %1$d-mal zwangsweise beendet, daher wurden Anrufe erst wieder aufgezeichnet, nachdem Sie die App geöffnet haben. Wenn Sie das nicht selbst getan haben, beendet möglicherweise eine andere App CallVault.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_named">%1$s ist installiert und kann Apps beenden: Fügen Sie CallVault zu den Ausnahmen hinzu.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_many">Es sind Apps installiert, die andere Apps beenden können: Prüfen Sie deren Ausnahmen.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_kill_text">
+        <item quantity="one">Dieses Telefon hat CallVault heute %1$d-mal im Hintergrund beendet (%2$s). Solange es beendet ist, können Anrufe verpasst werden. Erlauben Sie CallVault in den Akku- oder Autostart-Einstellungen des Telefons, im Hintergrund zu laufen.</item>
+        <item quantity="other">Dieses Telefon hat CallVault heute %1$d-mal im Hintergrund beendet (%2$s). Solange es beendet ist, können Anrufe verpasst werden. Erlauben Sie CallVault in den Akku- oder Autostart-Einstellungen des Telefons, im Hintergrund zu laufen.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_low_memory">wenig Arbeitsspeicher</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_battery">der Akku-Manager des Telefons</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_resources">übermäßige Ressourcennutzung</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_several">mehrere Gründe</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="keepalive_down_text_killed">Dieses Telefon hat CallVault heute mehrmals im Hintergrund beendet, und der Hintergrunddienst läuft nicht. Tippen Sie auf „Jetzt neu starten“. Damit das nicht mehr passiert, erlauben Sie CallVault in den Akku- oder Autostart-Einstellungen des Telefons, im Hintergrund zu laufen.</string>
+</resources>

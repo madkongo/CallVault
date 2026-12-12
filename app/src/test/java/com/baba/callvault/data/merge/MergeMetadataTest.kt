@@ -19,6 +19,7 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
 import com.baba.callvault.data.transcripts.db.TranscriptSegmentEntry
 import com.baba.callvault.data.transcripts.db.TranscriptState
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,6 +27,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,6 +43,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class MergeMetadataTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private lateinit var context: Context
     private val merged = "20260901_143200.001+0300_out_Dan.m4a"
@@ -164,7 +169,13 @@ class MergeMetadataTest {
         MergeMetadata.onMerge(context, merged, parts)
         assertNotNull(db().transcriptDao().findTranscript(merged))
 
-        // Act
+        // Act — un-merge's two steps: the merged call's star, tags and note are carried to the parts, then what the merge made goes
+        com.baba.callvault.data.userdata.UserDataCarrier.carry(
+            context,
+            from = listOf(com.baba.callvault.data.userdata.CarrySide(merged)),
+            to = parts.map { com.baba.callvault.data.userdata.CarrySide(it.partName, it.startTimeUs / 1000, it.durationUs / 1000) },
+            plan = com.baba.callvault.data.userdata.CarryPlan.UNMERGE,
+        )
         MergeMetadata.onUnMerge(context, merged)
 
         // Assert — the merged rows are gone

@@ -1,0 +1,41 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.data.merge
+
+/**
+ * Why a merge or un-merge did not happen. The screen shows words chosen for this value in the person's language
+ * (see ui/common/MergeFailureText.kt); [log] is the English sentence for the log and the support report only, so an
+ * exception message, a file name or a call name never reaches a toast (BabApps #444, N2-097).
+ */
+enum class MergeFailure(val log: String) {
+    NEEDS_TWO("A merge needs at least two calls"),
+    DUPLICATE_PART("The same call was chosen twice"),
+    NOT_AVAILABLE("A call is not in the catalog, or is not on the phone or in Drive"),
+    DRIVE_DOWNLOAD_FAILED("A call could not be downloaded from Drive"),
+    FOLDER_MISSING("No recordings folder is set"),
+    SAVE_FAILED("The merged recording could not be saved to the folder"),
+    FORMAT_MISMATCH("The calls were saved in different formats"),
+    CHANNELS_MISMATCH("One call kept each side on its own channel and the other did not"),
+    SAMPLE_RATE_MISMATCH("The calls were recorded at different sample rates"),
+    JOIN_FAILED("The recordings could not be joined"),
+    READ_BACK_FAILED("The merged recording could not be read back"),
+    INCOMPLETE("The merged recording was incomplete"),
+    NOT_A_MERGE("This recording was not made by merging"),
+    MERGED_NOT_ON_PHONE("The merged recording must be on the phone to take apart"),
+    UNMERGE_FAILED("The recording could not be taken apart, so nothing was changed"),
+    UNMERGE_PART_INCOMPLETE("A recovered call was incomplete, so nothing was changed"),
+    RESTORE_FAILED("A call could not be restored to the folder; nothing was changed"),
+    RESTORE_FAILED_PARTIAL("A call could not be restored to the folder; a partly restored call may be left"),
+    CATALOGUE_FAILED("A call could not be restored to the library; nothing was changed"),
+    CATALOGUE_FAILED_PARTIAL("A call could not be restored to the library; a partly restored call may be left"),
+    /** G11-A: earlier note and tag saves did not finish within the bound, so nothing was started. */
+    BUSY("Earlier note or tag saves are still being written; nothing was started"),
+    /** G09-A F2: the distribution is frozen while a skip list is unreadable or unreviewed, and a merge would copy and delete calls. */
+    FROZEN("Backups and clean-up are paused until the skip list is reviewed; nothing was started"),
+}

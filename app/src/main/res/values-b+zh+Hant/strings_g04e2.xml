@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">選擇此模式並關閉 USB 偵錯</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">您可以在「設定 ▸ 連線 ▸ USB 偵錯」中關閉它。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">關閉「離開 Wi‑Fi 錄音」後，即可在此關閉 USB 偵錯。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault 無法更新配對</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android 約在 %1$s 遺忘配對，之後在重新配對前不會錄製通話。點一下即可選擇永久保持配對。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android 可能會在大約 %1$s 忘記配對，在重新配對之前不會錄製通話。無法確認 CallVault 最近一次重新整理是否成功。點按以選擇永久保持配對。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_skipped_text">Android 可能會在大約 %1$s 忘記配對，在重新配對之前不會錄製通話。CallVault 目前無法重新整理配對。點按以選擇永久保持配對。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_undated_text">Android 可能會在一週內忘記 CallVault 的配對，在重新配對之前不會錄製通話。CallVault 目前無法重新整理配對。點按以選擇永久保持配對。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android 會在最後一次完整連線約一週後遺忘 CallVault 的配對。「永久保持配對」會讓每台已配對的電腦保持受信任，與現有設定相同。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">選擇此模式，然後詢問我是否保持配對</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault 留下了一個開啟的偵錯連接埠</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">CallVault 開啟的一個短連線暫時無法關閉，CallVault 會繼續嘗試。要確保關閉，請重新啟動手機。USB 偵錯開啟時，僅關閉無線偵錯可能不夠。</string>
+</resources>

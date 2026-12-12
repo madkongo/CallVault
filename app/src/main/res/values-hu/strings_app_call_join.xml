@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">Megszakadt hívások egyesítése</string>
+    <string name="app_call_join_title">Ez a két rész egy %1$s-hívásnak tűnik</string>
+    <string name="app_call_join_text">Egy telefonhívás kettévágta. Egyesítsük egy felvétellé?</string>
+    <string name="app_call_join_action">Egyesítés</string>
+    <string name="app_call_join_failed">A két részt nem sikerült egyesíteni. Semmi sem változott.</string>
+</resources>

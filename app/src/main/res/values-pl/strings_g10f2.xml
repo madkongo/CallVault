@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g10-f2), needs a native-speaker check -->
+    <string name="transcript_failed_drive_download">Nie udało się pobrać rozmowy z Drive</string>
+    <string name="drive_only_transcribe_title">Transkrybować z Drive?</string>
+    <string name="drive_only_transcribe_message">Ta rozmowa jest tylko w Drive. Transkrypcja pobiera ją (%1$s) na czas tego uruchomienia, a potem usuwa pobrany plik.</string>
+    <string name="drive_only_transcribe_message_unknown_size">Ta rozmowa jest tylko w Drive. Transkrypcja pobiera ją na czas tego uruchomienia, a potem usuwa pobrany plik.</string>
+    <string name="drive_only_transcribe_cloud">Następnie jest wysyłana do %1$s.</string>
+</resources>

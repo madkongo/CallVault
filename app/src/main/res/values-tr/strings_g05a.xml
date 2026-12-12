@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G05-A (rf/g05a) strings: the mode switch as one transaction (W3-G05 §7, §14.7, §15.2, §15.4). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_call">Devam eden bir arama var. Hiçbir şey değiştirilmedi. Arama bittikten sonra yeniden geçiş yapın.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_unknown">CallVault bir aramanın kaydedilip kaydedilmediğini denetleyemedi ve telefon devam eden bir arama olmadığını onaylamadı. Hiçbir şey değiştirilmedi.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_busy">CallVault kaydedicisi hâlâ başlatılıyordu, bu yüzden hiçbir şey değiştirilmedi.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_title">Yerleşik mod henüz kurulmadı</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_text">CallVault’un kendi kaydedicisi bu telefonda henüz eşlenmedi. Şimdi geçiş yaparsanız Shizuku kaydedicisi durur ve Kurulum’da eşlemeyi bitirene kadar aramalar kaydedilmez.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_go">Yine de geçiş yap</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_stay">Shizuku’da kal</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_listener_left_open">CallVault’un Wi-Fi olmadan kayıt için hata ayıklama bağlantı noktası telefon yeniden başlayana kadar açık kalır. Bu ağda ona yalnızca USB hata ayıklamasına izin verdiğiniz bir bilgisayar bağlanabilir.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_shizuku_failed">Shizuku CallVault kaydedicisini başlatmadı (%1$s). CallVault yeniden kendi kaydedicisini kullanıyor, bu yüzden aramalar kaydediliyor.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_builtin_failed">CallVault’un kendi kaydedicisi başlamadı (%1$s). CallVault yeniden Shizuku’yu kullanıyor, bu yüzden aramalar kaydediliyor.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_both_down">Yeni mod başlamadı (%1$s) ve önceki mod henüz geri gelmedi. Şu anda aramalar kaydedilmiyor.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_voip">Yeni kaydedici uygulama araması kurulumuna yanıt vermedi, bu yüzden CallVault önceki moda geri döndü. Aramalar kaydediliyor.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_builtin">Yerleşik kalsın</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_shizuku">Shizuku kalsın</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_try_again">Tekrar dene</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_shizuku_anyway">Yine de Shizuku’yu kullan</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_builtin_anyway">Yine de yerleşik modu kullan</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_shizuku">Shizuku modunu seçtiniz. Bu düzeltilene kadar aramalar kaydedilmez: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_builtin">Yerleşik modu seçtiniz. Bu düzeltilene kadar aramalar kaydedilmez: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_recording">Yeni modun kaydedicisi geç başladı ve bir aramayı kaydediyor, bu yüzden CallVault onu tuttu.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_unknown">Yeni modun kaydedicisi geç başladı ve yanıt vermedi, bu yüzden CallVault onu tuttu.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_did_not_stop">Mevcut kaydedici yanıt vermedi, bu yüzden geçiş yapılmadı. CallVault onu yeniden başlatıyor.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_timed_out">Geçiş olması gerekenden uzun sürüyor. Ana ekrandaki durum hangi kaydedicinin çalıştığını gösterir.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_no_answer">zamanında yanıt vermedi</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_start_refused">Shizuku başlatma isteğini kabul etmedi</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_not_ready">Shizuku durdu veya artık CallVault’a izin vermiyor</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_call_started">o hazır olmadan bir arama başladı</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_voip_no_answer">yeni kaydedici uygulama araması kurulumuna yanıt vermedi</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a r2), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_may_be_recording">Mevcut kaydedici yanıt vermedi ve hâlâ kayıt yapıyor olabilir, bu yüzden geçiş yapılmadı.</string>
+</resources>

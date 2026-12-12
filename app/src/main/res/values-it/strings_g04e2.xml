@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">Scegli questa modalità e disattiva il debug USB</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">Puoi disattivarlo in Impostazioni ▸ Connessione ▸ Debug USB.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">Potrai disattivare il debug USB qui quando la registrazione fuori dal Wi‑Fi sarà disattivata.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault non riesce a rinnovare l’associazione</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android dimentica l’associazione intorno al %1$s e le chiamate non verranno registrate finché non la rifai. Tocca per scegliere di restare associato.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android potrebbe dimenticare l\'associazione intorno al %1$s, e le chiamate non verranno registrate finché non associ di nuovo. L\'ultimo rinnovo di CallVault non è stato confermato. Tocca per scegliere di restare associato per sempre.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_skipped_text">Android potrebbe dimenticare l\'associazione intorno al %1$s, e le chiamate non verranno registrate finché non associ di nuovo. CallVault non può rinnovarla in questo momento. Tocca per scegliere di restare associato per sempre.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_undated_text">Android potrebbe dimenticare l\'associazione di CallVault entro una settimana, e le chiamate non verranno registrate finché non associ di nuovo. CallVault non può rinnovarla in questo momento. Tocca per scegliere di restare associato per sempre.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android dimentica l’associazione di CallVault circa una settimana dopo l’ultima connessione completa. «Resta associato» mantiene attendibile ogni computer associato, come l’impostazione esistente.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Scegli questa modalità, poi chiedimi di restare associato</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault ha lasciato aperta una porta di debug</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Una breve connessione aperta da CallVault non è ancora stata chiusa, e CallVault continua a provare. Per chiuderla con certezza, riavvia il telefono. Disattivare il debug wireless potrebbe non bastare finché il debug USB è attivo.</string>
+</resources>

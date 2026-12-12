@@ -17,9 +17,10 @@ package com.baba.callvault.ui.navigation
  * the app reopens the section you were last in, the same tap can land on a transcript list with no
  * sign of the problem — silently, since nothing crashes and nothing logs.
  *
- * So the notification says what it was about, and the app is free to act on it. Nothing resolves
- * anywhere but Home yet; the point of landing it now is that the sections can be split without the
- * notifications quietly becoming wrong in the same commit.
+ * So the notification says what it was about, and the app is free to act on it: `HomeSection.forNotification`
+ * sends [Transcript] and [TranscriptFailed] to the transcripts list and the rest to the hub. Landing the
+ * destination first keeps the sections splittable without the notifications quietly becoming wrong in
+ * the same commit.
  *
  * @param key         The stable string put on the Intent. Stable because a PendingIntent created by
  *                    an older build can still be sitting in the shade when a newer one reads it.
@@ -70,7 +71,13 @@ enum class NotificationDestination(val key: String, val requestCode: Int) {
      * PendingIntent, so whichever posted last would decide where both of them led. See the note on
      * [requestCode].
      */
-    TranscriptFailed("transcript_failed", 5006);
+    TranscriptFailed("transcript_failed", 5006),
+
+    /**
+     * A transcription waits for the user's OK to send over plain http (W3-G13 §16.5; general r1 M1): the tap opens Settings at
+     * the custom server, where the OK is given and the waiting recordings are queued again.
+     */
+    HttpOk("http_ok", 5007);
 
     companion object {
 

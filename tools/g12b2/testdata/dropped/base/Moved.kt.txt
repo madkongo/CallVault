@@ -1,0 +1,19 @@
+package com.baba.callvault.x
+
+object Moved {
+    fun kept(n: Int) {
+        AppLogger.i(TAG, "unchanged $n")
+    }
+
+    fun keepsAll(n: Int, reason: String) {
+        AppLogger.i(TAG, "retry $n because $reason")
+    }
+
+    fun dropsOne(n: Int, state: String, who: String) {
+        AppLogger.w(TAG, "gave up after $n tries in ${state.lowercase()} for ${who}")
+    }
+
+    fun typesAreNotValues(n: Int) {
+        AppLogger.i(TAG, "at ${SystemClock.elapsedRealtime()} ${CallEndLog.describe(n)} ${Limits.MAX} x=$n")
+    }
+}

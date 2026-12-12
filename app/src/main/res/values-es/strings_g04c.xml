@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-C (rf/g04-c) strings, in a group-owned file: the pairing service says how it ended, with Try again (N2-070), and when it paired but could not connect yet (#405). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_title">Emparejado, pero aún sin conexión</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_text">CallVault está emparejado, pero aún no llega a la depuración inalámbrica: %1$s.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_no_wifi">no hay conexión Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_wd_off">la depuración inalámbrica está desactivada</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_other">no respondió</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_wifi">No hay conexión Wi-Fi. Conéctese a una red Wi-Fi e inténtelo de nuevo.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wd_never_on">La depuración inalámbrica no se activó a tiempo. Actívela e inténtelo de nuevo.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_dialog">El cuadro de emparejamiento no se abrió a tiempo. Abra «Emparejar dispositivo con código» e inténtelo de nuevo.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wrong_code">No se aceptó el código. Compruébelo e inténtelo de nuevo.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_other">El emparejamiento no terminó. Inténtelo de nuevo.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_action_try_again">Reintentar</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-b), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">Los intentos de emparejamiento anteriores están bloqueados. Reinicia el teléfono e inténtalo otra vez.</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-B (rf/g08-b) strings, in a group-owned file: the optional-permission Home card and the repair form. -->
+<resources>
+    <string name="optional_card_call_log">The Call log permission is off, so CallVault cannot see call numbers or spot missed calls.</string>
+    <string name="optional_card_call_log_rules">The Call log permission is off, so CallVault cannot see call numbers or spot missed calls. Your rules by number are not applied, so those calls are recorded.</string>
+    <string name="optional_card_contacts">The Contacts permission is off, so calls show numbers instead of names.</string>
+    <string name="optional_card_contacts_skip">The Contacts permission is off, so calls show numbers instead of names. Contacts you chose to skip are being recorded.</string>
+    <string name="optional_card_allow">Allow</string>
+    <string name="optional_card_dont_ask">Don’t ask again</string>
+    <string name="permissions_repair_title">Needed again</string>
+    <string name="permissions_repair_line">CallVault was set up with these and some are off now. Your recordings are kept.</string>
+    <string name="permissions_repair_done">Done</string>
+</resources>

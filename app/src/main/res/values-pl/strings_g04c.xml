@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-C (rf/g04-c) strings, in a group-owned file: the pairing service says how it ended, with Try again (N2-070), and when it paired but could not connect yet (#405). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_title">Sparowano, ale jeszcze brak połączenia</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_text">CallVault jest sparowany, ale nie może jeszcze połączyć się z debugowaniem bezprzewodowym: %1$s.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_no_wifi">Wi-Fi nie jest połączone</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_wd_off">debugowanie bezprzewodowe jest wyłączone</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_other">brak odpowiedzi</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_wifi">Wi-Fi nie jest połączone. Połącz się z Wi-Fi i spróbuj ponownie.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wd_never_on">Debugowanie bezprzewodowe nie zostało włączone na czas. Włącz je i spróbuj ponownie.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_dialog">Okno parowania nie otworzyło się na czas. Otwórz „Sparuj urządzenie za pomocą kodu” i spróbuj ponownie.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wrong_code">Kod nie został przyjęty. Sprawdź go i spróbuj ponownie.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_other">Parowanie nie zostało ukończone. Spróbuj ponownie.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_action_try_again">Spróbuj ponownie</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-b), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">Poprzednie próby parowania są zawieszone. Uruchom telefon ponownie i spróbuj jeszcze raz.</string>
+</resources>

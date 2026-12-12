@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_select_shown">Seleccionar todos los mostrados</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_unselect_shown">Deseleccionar todos los mostrados</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_auto_approve_marked">Lo tenías activado. Se desactivó al cambiar a Shizuku y ahora funciona en modo Shizuku. Actívalo para usarlo.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on">Volver a activarlo si lo desactivo</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on_desc">CallVault vuelve a activar la depuración inalámbrica si la desactivas, para que las llamadas se sigan grabando. Puede desactivarla él mismo cuando no hace falta. El puerto de depuración está abierto en tu Wi-Fi mientras está activada.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_source">No se usa con tu fuente de audio: las llamadas se graban de la forma habitual.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_paused">No se usa por ahora: este teléfono ha pausado CallVault recientemente, así que el proceso grabador captura las llamadas.</string>
+</resources>

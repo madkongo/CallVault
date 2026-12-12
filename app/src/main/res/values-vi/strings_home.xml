@@ -5,7 +5,7 @@
     <string name="home_date_yesterday">Hôm qua</string>
     <string name="home_health_call_not_recorded">Một cuộc gọi đã không được ghi âm — %1$s, %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">Một cuộc gọi đã không được ghi âm — %1$s.</string>
-    <string name="home_health_call_not_recorded_force_stopped">CallVault đã bị buộc dừng, bởi điện thoại hoặc một ứng dụng khác, nên không thể nhận biết cuộc gọi. Hãy kiểm tra để cài đặt pin của điện thoại không đưa CallVault vào trạng thái ngủ.</string>
+    <string name="home_health_call_not_recorded_force_stopped">CallVault đã bị dừng, bởi bạn (Ứng dụng đang hoạt động hoặc Buộc dừng), bởi điện thoại hoặc một ứng dụng khác, nên không thể nhận biết cuộc gọi. Hãy kiểm tra để cài đặt pin của điện thoại không đưa CallVault vào trạng thái ngủ.</string>
     <string name="home_health_failed_daemon">Trình ghi âm đã dừng trong cuộc gọi gần nhất của bạn.</string>
     <string name="home_health_failed_empty">Cuộc gọi gần nhất của bạn tạo ra một bản ghi rỗng (0 byte).</string>
     <string name="home_health_failed_no_audio">Cuộc gọi gần nhất đã được lưu nhưng không có âm thanh.</string>
@@ -22,6 +22,10 @@
     <string name="home_health_missed_secure_settings_unnamed">Một cuộc gọi đã không được ghi âm — CallVault đã mất quyền khởi động trình ghi âm.</string>
     <string name="home_health_setup_changed">Thiết lập đã thay đổi kể từ cuộc gọi gần nhất — cuộc gọi tiếp theo sẽ xác nhận nó còn hoạt động hay không.</string>
     <string name="home_health_unverified">Cuộc gọi tiếp theo của bạn sẽ xác nhận rằng việc ghi âm hoạt động.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">Cuộc gọi gần nhất của bạn đã được ghi, nhưng không thể tự động kiểm tra.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Các cuộc gọi đang được ghi. Chưa thể tự động kiểm tra phương thức ghi âm của điện thoại này.</string>
     <string name="home_health_verified">Xác nhận lần cuối %1$s.</string>
     <string name="home_health_verified_just_now">Vừa xác nhận xong.</string>
     <string name="home_hero_pill_dev_options_off">Không thể ghi âm</string>
@@ -130,6 +134,20 @@
     <string name="merge_note_will_keep">Các cuộc gọi kia cũng được giữ lại trên máy.</string>
     <string name="home_scroll_to_top">Lên đầu</string>
     <string name="home_whatsnew_full_notes">Ghi chú phát hành đầy đủ</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Giao diện mới, và báo rõ khi một cuộc gọi không được ghi âm</string>
+    <string-array name="whatsnew_252_items">
+        <item>Giao diện mới — thẻ bản ghi có ảnh liên hệ và mũi tên gọi đến/gọi đi, ô tìm kiếm ở trên cùng, vuốt giữa các thẻ, thẻ trực tiếp trong khi gọi, chọn trang mở đầu và màu hệ thống theo mặc định (Cài đặt ▸ Ứng dụng)</item>
+        <item>Một ô tìm kiếm — tìm cuộc gọi theo tên, số, thẻ, bản tóm tắt hoặc nội dung đã nói, kết quả khớp nhất lên trước</item>
+        <item>Thêm ngôn ngữ — CallVault bằng tiếng Thổ Nhĩ Kỳ và tiếng Trung phồn thể (cảm ơn junyou1998), cùng chép lời bằng tiếng Thổ Nhĩ Kỳ, tiếng Quảng Đông và tiếng Hindi</item>
+        <item>Cuộc gọi bị cắt — nếu CallVault bị đóng giữa cuộc gọi và tệp không mở được, CallVault sẽ thử sửa và giữ bản gốc cho đến khi bạn xóa</item>
+        <item>Bạn biết khi một cuộc gọi không được ghi — một cảnh báo rõ ràng khi trình ghi bị dừng, mỗi cuộc gọi thất bại hiện ở Trung tâm kèm lý do có thể, và thẻ \"Sẵn sàng, nhưng có rủi ro\"</item>
+        <item>Dữ liệu của bạn được giữ — gộp, tách và đổi tên vẫn giữ dấu sao, ghi chú, thẻ và bản chép lời của cuộc gọi; CallVault hỏi trước khi bỏ dấu sao hoặc trước khi một thời hạn dọn dẹp ngắn hơn xóa bất cứ thứ gì; một bản CallVault cũ hơn cài đè lên bản mới hơn sẽ để nguyên thư viện của bạn</item>
+        <item>Chép lời và tóm tắt — chép lời tự động sẽ chờ trong khi gọi, khi điện thoại nóng hoặc đang bật Trình tiết kiệm pin, và có thể giới hạn ở một SIM; có thể chép lời các cuộc gọi chỉ nằm trên Drive; bản tóm tắt có thể gợi ý tối đa ba thẻ</item>
+        <item>Gỡ lỗi không dây — CallVault có thể ngăn Android quên việc ghép nối sau 7 ngày, báo cho bạn khi Samsung Auto Blocker hoặc Android 17 chặn gỡ lỗi không dây và cần chạm vào đâu, và thử đưa trình ghi trở lại khi Wi-Fi kết nối sau khi khởi động lại</item>
+        <item>Cuộc gọi qua ứng dụng và Wi-Fi — chọn ứng dụng nào được tính là ứng dụng gọi; cuộc gọi LINE được ghi trên các điện thoại mà LINE không bao giờ vào chế độ gọi; từ Android 14, CallVault thử ghi phía bên kia bị thiếu của cuộc gọi Wi-Fi trên nhiều điện thoại hơn, không chỉ Samsung (Cài đặt ▸ Ghi âm)</item>
+        <item>Dữ liệu di động và chuyển vùng — sao lưu lên Drive có thể chờ Wi-Fi không giới hạn, bản cập nhật qua dữ liệu di động cho biết dung lượng và hỏi trước, còn Drive, cập nhật, tải xuống và chép lời trên đám mây sẽ chờ khi bạn đang chuyển vùng</item>
+    </string-array>
     <string name="whatsnew_251_title">Lưu lâu hơn, ghi âm âm thanh nổi và cuộc gọi Wi-Fi trên Samsung</string>
     <string-array name="whatsnew_251_items">
         <item>Tự động xóa giờ có thể giữ bản ghi 60, 90 hoặc 120 ngày</item>
@@ -215,7 +233,7 @@
         <item>Đã sửa — không còn báo nhầm « Một cuộc gọi đã bị cắt »</item>
     </string-array>
     <string name="whatsnew_244_title">Ghi âm đáng tin cậy hơn, ghép nối lại dễ dàng và thông báo cập nhật</string>
-    <string name="whatsnew_244_where">Cài đặt ▸ Độ tin cậy ▸ Ghép nối lại</string>
+    <string name="whatsnew_244_where">Cài đặt ▸ Kết nối ▸ Ghép nối lại</string>
     <string-array name="whatsnew_244_items">
         <item>Mới — Nếu điện thoại đóng CallVault giữa cuộc gọi, phần đã ghi trước đó được lưu và bạn được báo</item>
         <item>Mới — Ghép nối lại từ Cài đặt nếu mất kết nối với trình ghi âm, không cần cài lại</item>
@@ -366,4 +384,41 @@
     <string name="share_import_kept_body">Tệp nằm trong các bản ghi của bạn. Bạn có thể bắt đầu chép lời từ đó bất cứ lúc nào.</string>
     <string name="share_import_kept_only_body">Tệp đang chờ ở mục Bản chép lời. Bắt đầu ở đó bất cứ lúc nào, hoặc xoá ngay tại đó.</string>
     <string name="share_import_no_model">Chưa có mô hình chép lời nào được cài, nên CallVault không đọc được tệp này. Tệp âm thanh đã được lưu — hãy cài một mô hình trong Cài đặt rồi bắt đầu từ mục Bản chép lời.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">Không ghi được âm thanh trong cuộc gọi gần nhất của bạn. Tệp vẫn được giữ lại.</string>
+    <string name="home_health_failed_daemon_at">Trình ghi âm đã dừng trong cuộc gọi của bạn (%1$s).</string>
+    <string name="home_health_failed_empty_at">Cuộc gọi của bạn (%1$s) tạo ra một bản ghi rỗng (0 byte).</string>
+    <string name="home_health_failed_no_audio_at">Cuộc gọi của bạn (%1$s) đã được lưu nhưng không có âm thanh.</string>
+    <string name="home_health_failed_no_sound_at">Không ghi được âm thanh nào trong cuộc gọi của bạn (%1$s). Tệp được giữ lại.</string>
+    <string name="home_health_failed_no_sound_other_app">Không ghi được âm thanh trong cuộc gọi gần nhất của bạn. Có thể một ứng dụng khác đã dùng micrô trong lúc đó (lọc cuộc gọi, trợ lý cuộc gọi hoặc trợ lý giọng nói). Tệp được giữ lại.</string>
+    <string name="home_health_failed_no_sound_other_app_at">Không ghi được âm thanh trong cuộc gọi của bạn (%1$s). Có thể một ứng dụng khác đã dùng micrô trong lúc đó (lọc cuộc gọi, trợ lý cuộc gọi hoặc trợ lý giọng nói). Tệp được giữ lại.</string>
+    <string name="home_health_failed_no_sound_mic_off">Không ghi được âm thanh trong cuộc gọi gần nhất của bạn. Quyền truy cập micrô đang tắt trong cài đặt nhanh, nên micrô bị tắt đối với các ứng dụng. Tệp được giữ lại.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">Không ghi được âm thanh trong cuộc gọi của bạn (%1$s). Quyền truy cập micrô đang tắt trong cài đặt nhanh, nên micrô bị tắt đối với các ứng dụng. Tệp được giữ lại.</string>
+    <string name="home_health_failed_no_sound_bluetooth">Không ghi được âm thanh trong cuộc gọi gần nhất của bạn. Âm thanh có thể đã đi tới một thiết bị Bluetooth, thứ mà điện thoại thường không ghi được. Tệp được giữ lại.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">Không ghi được âm thanh trong cuộc gọi của bạn (%1$s). Âm thanh có thể đã đi tới một thiết bị Bluetooth, thứ mà điện thoại thường không ghi được. Tệp được giữ lại.</string>
+    <string name="home_health_failed_part_silent">Cuộc gọi gần nhất của bạn bị im lặng và không có lại âm thanh: phần cuối không có tiếng. Tệp được giữ lại.</string>
+    <string name="home_health_failed_part_silent_at">Cuộc gọi của bạn (%1$s) bị im lặng và không có lại âm thanh: phần cuối không có tiếng. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Phía bạn trong cuộc gọi gần nhất im lặng suốt cuộc gọi. Chỉ ghi được người kia. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Phía bạn trong cuộc gọi (%1$s) im lặng suốt cuộc gọi. Chỉ ghi được người kia. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Phía bạn trong cuộc gọi (%1$s) im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Phía bạn trong cuộc gọi gần nhất im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">Phía người kia trong cuộc gọi (%1$s) im lặng suốt cuộc gọi. Chỉ ghi được phía bạn. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Một trong hai phía của cuộc gọi gần nhất của bạn im lặng suốt cuộc gọi. Chỉ ghi được một giọng nói. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">Một trong hai phía của cuộc gọi của bạn (%1$s) im lặng suốt cuộc gọi. Chỉ ghi được một giọng nói. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Phía người kia trong cuộc gọi gần nhất im lặng suốt cuộc gọi. Chỉ ghi được phía bạn. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Một phần của cuộc gọi gần nhất của bạn bị im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Một phần của cuộc gọi của bạn (%1$s) bị im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh. Tệp được giữ lại.</string>
+    <string name="home_health_failed_one_sided_at">Chỉ có phía bạn được ghi trong cuộc gọi ứng dụng của bạn (%1$s).</string>
+    <string name="home_health_failed_one_sided_vivo_at">Chỉ có phía bạn được ghi trong cuộc gọi ứng dụng của bạn (%1$s). Trên vivo: mở ứng dụng Ghi âm → Ghi âm cuộc gọi trong ứng dụng và bật nó (cùng với Tự động bắt đầu ghi).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">Chỉ có phía bạn được ghi trong cuộc gọi ứng dụng của bạn (%1$s). Điện thoại vivo này chặn các ứng dụng ghi âm người kia trong cuộc gọi qua ứng dụng và không có tùy chọn nào để cho phép. Cuộc gọi điện thoại thông thường được ghi cả hai phía.</string>
 </resources>

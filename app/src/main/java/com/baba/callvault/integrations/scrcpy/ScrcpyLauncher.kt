@@ -52,21 +52,26 @@ class ScrcpyLauncher private constructor(
         // audio, or a stale server is holding the audio source). Bounded so we fail fast and clean.
         private const val SOCKET_RETRY_COUNT = 60
         private const val SOCKET_RETRY_DELAY_MS = 100L
-        private const val SERVER_MAIN_CLASS_NEEDLE = "com.genymobile.scrcpy.Server"
 
         /**
-         * Kills any running scrcpy-server processes via the ADB shell. A leftover server (from an
-         * interrupted/failed launch) keeps holding the call-audio source, which makes the NEXT
-         * recording's server hang on audio init — so we always clear them before launching and on
-         * failure. Best-effort; drains the shell so the command completes.
+         * Ends OUR leftover scrcpy-server processes via the ADB shell, and no other scrcpy (W3-G13 §4.2, [OwnScrcpyKill]: a server
+         * is ours only by its own CLASSPATH). A leftover server (from an interrupted/failed launch) keeps holding the call-audio
+         * source, which makes the NEXT recording's server hang on audio init, so we clear ours before launching and on failure.
+         * Best-effort; drains the shell so the command completes.
          */
         fun killStaleServers(context: Context) {
             runCatching {
-                AdbShell.openShell(context, "pkill -f $SERVER_MAIN_CLASS_NEEDLE").use { s ->
+                val folder = java.io.File(ScrcpyConfig.getServerPath(context)).parent
+                val command = folder?.let { OwnScrcpyKill.command(it) }
+                if (command == null) {
+                    AppLogger.w(TAG, "killStaleServers: the server folder cannot be quoted for the shell; nothing is ended")
+                    return@runCatching
+                }
+                AdbShell.openShell(context, command).use { s ->
                     s.openInputStream().use { it.readBytes() }
                 }
-                AppLogger.d(TAG, "Killed any stale scrcpy-server processes")
-            }.onFailure { AppLogger.w(TAG, "killStaleServers failed: ${it.message}") }
+                AppLogger.d(TAG, "Ended any stale scrcpy-server processes of ours")
+            }.onFailure { AppLogger.w(TAG, "killStaleServers failed: ${it.javaClass.simpleName}") }
         }
 
         /**

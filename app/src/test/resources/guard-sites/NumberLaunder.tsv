@@ -1,0 +1,2 @@
+# G12-B2 (BabApps #484, design W3-G12B2 §6.2, security R2-M1): toLong()/toInt()/toDouble() of a digits-only filter of a
+# string in :app main, one per line as `<path relative to com/baba/callvault>:<line>\t<traced reason>`. Empty at F0a.

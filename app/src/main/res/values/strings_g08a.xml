@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-A1 (rf/g08-a1) strings, in a group-owned file: the lost Phone permission on 4720, the Home card and its pill. -->
+<resources>
+    <string name="notif_readiness_phone_off_title">Phone calls aren’t being recorded</string>
+    <string name="notif_readiness_phone_off_text">CallVault’s Phone permission is off, so it cannot see phone calls. Turn it on again in CallVault’s app settings.</string>
+    <string name="home_hero_pill_phone_off">Needs permission</string>
+</resources>

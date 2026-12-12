@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">Escolher este modo e desativar a depuração USB</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">Você pode desativá-la em Configurações ▸ Conexão ▸ Depuração USB.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">Você poderá desativar a depuração USB aqui quando a gravação fora do Wi‑Fi estiver desativada.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">O CallVault não consegue renovar o pareamento</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">O Android esquece o pareamento por volta de %1$s, e as chamadas não serão gravadas até você parear de novo. Toque para escolher manter o pareamento.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">O Android pode esquecer o pareamento por volta de %1$s, e as chamadas não serão gravadas até você parear de novo. Não foi possível confirmar a última renovação do CallVault. Toque para escolher continuar pareado para sempre.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_skipped_text">O Android pode esquecer o pareamento por volta de %1$s, e as chamadas não serão gravadas até você parear de novo. O CallVault não consegue renová-lo agora. Toque para escolher continuar pareado para sempre.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_undated_text">O Android pode esquecer o pareamento do CallVault em menos de uma semana, e as chamadas não serão gravadas até você parear de novo. O CallVault não consegue renová-lo agora. Toque para escolher continuar pareado para sempre.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">O Android esquece o pareamento do CallVault cerca de uma semana após a última conexão completa. «Manter pareado» mantém cada computador pareado como confiável, como a configuração existente.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Escolher este modo e depois me perguntar sobre manter o pareamento</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">O CallVault deixou uma porta de depuração aberta</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Uma conexão curta aberta pelo CallVault ainda não pôde ser fechada, e o CallVault continua tentando. Para fechá-la com certeza, reinicie o telefone. Desativar a depuração sem fio pode não bastar enquanto a depuração USB estiver ativada.</string>
+</resources>

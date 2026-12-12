@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_title">Samsung Auto Blocker може зупинити запис</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_text">Зараз дзвінки ще записуються. Samsung Auto Blocker увімкнено або налаштовано вмикатися знову самостійно («Вмикати автоматично», через 30 хвилин після вимкнення). Коли він спрацьовує, він вимикає налагодження через USB і бездротове налагодження, і дзвінки не записуються. Відкрийте Auto Blocker і вимкніть і сам Auto Blocker, і «Вмикати автоматично».</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android зупинив службу налагодження (adbd), і перезапустити її може лише Wi-Fi. Підключіться до Wi-Fi, щоб дзвінки знову записувалися.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b r3), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_down_text">CallVault не може визначити, хто це вимкнув, тому нічого не змінював. Поки бездротове налагодження не ввімкнено знову, дзвінки не записуються. Якщо це були не ви, увімкніть його знову тут.</string>
+</resources>

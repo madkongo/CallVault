@@ -23,7 +23,6 @@ package com.baba.callvault.utils
  * which Telecom still sends, with the number as dialled, alongside the redirection (AOSP Telecom:
  * `NewOutgoingCallIntentBroadcaster.processCall`). Without that broadcast (permission not granted, or it came
  * too late), the call-log entry is read after the call ends and the file is renamed. Pure, for testing.
- * Same idea as BCR's support for call redirection: https://github.com/chenxiaolong/BCR/pull/444
  */
 object RedirectedCall {
 

@@ -8,11 +8,15 @@
 
 package com.baba.callvault.server.echo
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RecorderLines
+
 /**
  * [EchoAligner] for the capture loop: never allowed to break a recording. If it throws once, the far
  * side passes through raw for the rest of the call, exactly as before this existed.
  */
-class SafeFarAligner(chunkBytes: Int, private val log: (String) -> Unit) {
+class SafeFarAligner(chunkBytes: Int, private val log: (SafeLine) -> Unit) {
 
     private val aligner = EchoAligner()
     private val out = ByteArray(chunkBytes)
@@ -26,12 +30,12 @@ class SafeFarAligner(chunkBytes: Int, private val log: (String) -> Unit) {
             aligner.alignFar(near, far, out)
             if (aligner.appliedDelayFrames != loggedDelay) {
                 loggedDelay = aligner.appliedDelayFrames
-                log(String.format(java.util.Locale.ROOT, "VoIP echo: far voice found in the mic %.1f ms late (%s); far side delayed to match", aligner.appliedDelayMs, aligner.lastEstimate))
+                log(SafeLine.of(RecorderLines.RS_ECHO_FOUND, Arg.dec(aligner.appliedDelayMs, 1), Arg.line(aligner.lastEstimateLine)))
             }
             out
         } catch (t: Throwable) {
             failed = true
-            log("VoIP echo: aligner failed, far side left as captured for this call: ${t.message}")
+            log(SafeLine.of(RecorderLines.RS_ECHO_FAILED, Arg.cls(t)))
             far
         }
     }

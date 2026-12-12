@@ -24,8 +24,9 @@ sealed class RecordingServiceState {
     /**
      * Represents the state when the recording service is in standby mode, waiting for a call to start recording.
      * @param metadata The metadata associated with the current recording session, or null if the service is not initialized or has stopped (ended) recording.
+     * @param quiet a call the user's rules skipped (#375): the standby goes on the quiet channel, with no heads-up.
      */
-    data class Standby(override val metadata: RecordingMetadata? = null) : RecordingServiceState()
+    data class Standby(override val metadata: RecordingMetadata? = null, val quiet: Boolean = false) : RecordingServiceState()
 
     /**
      * Represents the state when the recording service is actively recording a call. Contains the current recording engine and metadata.

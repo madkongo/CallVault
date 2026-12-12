@@ -26,6 +26,13 @@
     <string name="home_calls_filter_not_recorded">Not recorded</string>
     <string name="home_calls_filter_missed">Missed</string>
     <string name="home_call_origin_phone">Phone call</string>
+    <string name="row_direction_in">In</string>
+    <string name="row_direction_out">Out</string>
+    <string name="row_open_contact">Open contact %1$s</string>
+    <string name="row_add_contact">Add contact</string>
+    <string name="row_stored_local">Kept on this phone</string>
+    <string name="row_stored_drive">Kept in Drive</string>
+    <string name="row_stored_both">Kept on this phone and in Drive</string>
     <string name="home_call_not_recorded">Not recorded</string>
     <string name="home_call_missed">Missed</string>
     <string name="home_call_declined">Declined</string>
@@ -84,11 +91,13 @@
     <!-- Setup health: what real calls proved, shown as the status card's second line when ready -->
     <string name="home_health_verified">Last verified %1$s.</string>
     <string name="home_health_verified_just_now">Last verified just now.</string>
+    <string name="home_health_recorded_unchecked">Your last call was recorded, but it couldn\'t be checked automatically.</string>
+    <string name="home_health_recorded_unchecked_phone">Calls are being recorded. This phone\'s recording method can\'t be checked automatically yet.</string>
     <string name="home_health_unverified">Your next call will confirm recording works.</string>
     <string name="home_health_setup_changed">Setup changed since your last call — your next call will confirm it still works.</string>
     <string name="home_health_call_not_recorded">A call was not recorded — %1$s, %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">A call was not recorded — %1$s.</string>
-    <string name="home_health_call_not_recorded_force_stopped">CallVault had been force-stopped, by the phone or another app, so it could not hear the call. Check that your phone\'s battery settings don\'t put CallVault to sleep.</string>
+    <string name="home_health_call_not_recorded_force_stopped">CallVault had been stopped, by you (Active apps or Force stop), the phone or another app, so it could not hear the call. Check that your phone\'s battery settings don\'t put CallVault to sleep.</string>
     <!-- A call missed while a specific, user-owned prerequisite was missing — named precisely rather
          than reading as the unexplained daemon-died case above. One pair (labelled/unnamed) per
          Prerequisite, mirroring home_health_call_not_recorded / _unnamed. -->
@@ -152,6 +161,19 @@
     <string name="merge_note_will_keep">The other calls are kept on the phone as well.</string>
     <string name="home_scroll_to_top">Top</string>
     <string name="home_whatsnew_full_notes">Full release notes</string>
+    <string name="whatsnew_252_title">A fresh look, and clear word when a call isn\'t recorded</string>
+    <string-array name="whatsnew_252_items">
+        <item>A fresh look — recording cards with the contact\'s photo and an in/out arrow, search on top, swipe between tabs, a live card during a call, a choice of start page, and system colours by default (Settings ▸ App)</item>
+        <item>One search — find a call by its name, number, tags, summary or what was said, best matches first</item>
+        <item>More languages — CallVault in Turkish and Traditional Chinese (thanks to junyou1998), and transcription in Turkish, Cantonese and Hindi</item>
+        <item>Cut-off calls — if CallVault is closed mid-call and the file won\'t open, CallVault tries to repair it and keeps the original until you delete it</item>
+        <item>Told when a call isn\'t recorded — one clear alert when the recorder is down, each failed call listed on the Hub with its likely reason, and a \"Ready, but at risk\" card</item>
+        <item>Your data stays — merging, un-merging and renaming keep a call\'s star, notes, tags and transcript; CallVault asks before unstarring or before a shorter clean-up deletes anything; an older CallVault installed over a newer one leaves your library alone</item>
+        <item>Transcription and summaries — automatic transcription waits during a call, when the phone is hot or on Battery Saver, and can be limited to one SIM; Drive-only calls can be transcribed; summaries can suggest up to three tags</item>
+        <item>Wireless debugging — CallVault can stop Android forgetting its pairing after 7 days, tells you when Samsung Auto Blocker or Android 17 blocks Wireless debugging and what to tap, and tries to bring the recorder back when Wi-Fi joins after a restart</item>
+        <item>App and Wi-Fi calls — choose which apps count as calling apps; LINE calls are recorded on phones where LINE never enters call mode; on Android 14+ CallVault tries to record the missing other side of a Wi-Fi call on more phones, not only Samsung (Settings ▸ Recording)</item>
+        <item>Mobile data and roaming — Drive backup can wait for unmetered Wi-Fi, an update on mobile data shows its size and asks first, and Drive, updates, downloads and cloud transcription wait while you are roaming</item>
+    </string-array>
     <string name="whatsnew_251_title">Longer keep times, stereo recording and Samsung Wi-Fi Calling</string>
     <string-array name="whatsnew_251_items">
         <item>Auto-delete can now keep recordings for 60, 90 or 120 days</item>
@@ -237,7 +259,7 @@
         <item>Fixed — no more false ‘call was cut off’</item>
     </string-array>
     <string name="whatsnew_244_title">More reliable recording, easy re-pairing, and update alerts</string>
-    <string name="whatsnew_244_where">Settings ▸ Reliability ▸ Pair again</string>
+    <string name="whatsnew_244_where">Settings ▸ Connection ▸ Pair again</string>
     <string-array name="whatsnew_244_items">
         <item>New — If your phone closes CallVault mid-call, the part recorded before that is saved, and you\'re told</item>
         <item>New — Pair again from Settings if the recorder connection is lost, with no reinstall</item>
@@ -384,4 +406,30 @@
     <string name="share_import_kept_body">It\'s in your recordings. You can start the transcript from there whenever you like.</string>
     <string name="share_import_kept_only_body">It\'s waiting under Transcripts. Start it there whenever you like, or delete it from the same place.</string>
     <string name="share_import_no_model">There\'s no transcription model installed yet, so CallVault can\'t read this. The audio was saved — install a model in Settings, then start it from Transcripts.</string>
+    <string name="home_health_failed_no_sound">No sound was captured on your last call. The file is kept.</string>
+    <string name="home_health_failed_empty_at">Your call (%1$s) produced an empty recording (0 bytes).</string>
+    <string name="home_health_failed_no_audio_at">Your call (%1$s) was saved but contains no audio.</string>
+    <string name="home_health_failed_no_sound_at">No sound was captured on your call (%1$s). The file is kept.</string>
+    <string name="home_health_failed_no_sound_other_app">No sound was captured on your last call. Another app may have been using the microphone during it (call screening, a call assistant or a voice assistant). The file is kept.</string>
+    <string name="home_health_failed_no_sound_other_app_at">No sound was captured on your call (%1$s). Another app may have been using the microphone during it (call screening, a call assistant or a voice assistant). The file is kept.</string>
+    <string name="home_health_failed_no_sound_mic_off">No sound was captured on your last call. Microphone access is off in quick settings, so the microphone is switched off for apps. The file is kept.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">No sound was captured on your call (%1$s). Microphone access is off in quick settings, so the microphone is switched off for apps. The file is kept.</string>
+    <string name="home_health_failed_no_sound_bluetooth">No sound was captured on your last call. Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">No sound was captured on your call (%1$s). Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
+    <string name="home_health_failed_part_silent">Your last call went silent and never came back: the end of it has no sound. The file is kept.</string>
+    <string name="home_health_failed_part_silent_at">Your call (%1$s) went silent and never came back: the end of it has no sound. The file is kept.</string>
+    <string name="home_health_failed_one_side_lost">One of the two sides of your last call is silent for the whole call. Only one voice was recorded. The file is kept.</string>
+    <string name="home_health_failed_one_side_lost_at">One of the two sides of your call (%1$s) is silent for the whole call. Only one voice was recorded. The file is kept.</string>
+    <string name="home_health_failed_other_side_lost">The other person\'s side of your last call is silent for the whole call. Only your side was recorded. The file is kept.</string>
+    <string name="home_health_failed_other_side_lost_at">The other person\'s side of your call (%1$s) is silent for the whole call. Only your side was recorded. The file is kept.</string>
+    <string name="home_health_failed_own_side_mic_off">Your side of your last call is silent because Microphone access was off in quick settings. The file is kept.</string>
+    <string name="home_health_failed_own_side_mic_off_at">Your side of your call (%1$s) is silent because Microphone access was off in quick settings. The file is kept.</string>
+    <string name="home_health_failed_side_lost">Your side of your last call is silent for the whole call. Only the other person was recorded. The file is kept.</string>
+    <string name="home_health_failed_side_lost_at">Your side of your call (%1$s) is silent for the whole call. Only the other person was recorded. The file is kept.</string>
+    <string name="home_health_failed_part_silent_mic_off">Part of your last call is silent because Microphone access was off in quick settings. The file is kept.</string>
+    <string name="home_health_failed_part_silent_mic_off_at">Part of your call (%1$s) is silent because Microphone access was off in quick settings. The file is kept.</string>
+    <string name="home_health_failed_daemon_at">The recorder stopped during your call (%1$s).</string>
+    <string name="home_health_failed_one_sided_at">Only your side was recorded on your app call (%1$s).</string>
+    <string name="home_health_failed_one_sided_vivo_at">Only your side was recorded on your app call (%1$s). On vivo: open the Recorder app → In-app call recording and turn it on (with Auto-start recording).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">Only your side was recorded on your app call (%1$s). This vivo phone blocks apps from recording the other person in app calls, with no option to allow it. Normal phone calls record both sides.</string>
 </resources>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-D (rf/g16d) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16d), needs a native-speaker check -->
+    <plurals name="g16d_usage_about">
+        <item quantity="one">এই ফোনে রেকর্ডিং প্রায় %1$s জায়গা নিচ্ছে (%2$dটি কল)।</item>
+        <item quantity="other">এই ফোনে রেকর্ডিং প্রায় %1$s জায়গা নিচ্ছে (%2$dটি কল)।</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least">
+        <item quantity="one">এই ফোনে রেকর্ডিং অন্তত %1$s জায়গা নিচ্ছে (%2$dটি কল, %3$dটি এখনও মাপা হয়নি)।</item>
+        <item quantity="other">এই ফোনে রেকর্ডিং অন্তত %1$s জায়গা নিচ্ছে (%2$dটি কল, %3$dটি এখনও মাপা হয়নি)।</item>
+    </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">রেকর্ডিং ফোল্ডারে রেকর্ডিং প্রায় %1$s জায়গা নিচ্ছে (%2$dটি কল)।</item>
+        <item quantity="other">রেকর্ডিং ফোল্ডারে রেকর্ডিং প্রায় %1$s জায়গা নিচ্ছে (%2$dটি কল)।</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">রেকর্ডিং ফোল্ডারে রেকর্ডিং অন্তত %1$s জায়গা নিচ্ছে (%2$dটি কল, %3$dটি এখনও মাপা হয়নি)।</item>
+        <item quantity="other">রেকর্ডিং ফোল্ডারে রেকর্ডিং অন্তত %1$s জায়গা নিচ্ছে (%2$dটি কল, %3$dটি এখনও মাপা হয়নি)।</item>
+    </plurals>
+    <string name="g16d_usage_waiting">এছাড়া CallVault-এ %1$s অপেক্ষায় আছে।</string>
+    <string name="g16d_usage_free_phone">এই ফোনে খালি: %1$s</string>
+    <string name="g16d_usage_free_folder">রেকর্ডিং যেখানে সেভ হয় সেখানে খালি: %1$s</string>
+    <string name="g16d_usage_free_unknown">খালি জায়গা: অজানা</string>
+    <plurals name="g16d_usage_move_progress">
+        <item quantity="one">CallVault Drive কপি যাচাই করার সময় %dটি কল এখনও এই ফোনে আছে।</item>
+        <item quantity="other">CallVault Drive কপিগুলো যাচাই করার সময় %dটি কল এখনও এই ফোনে আছে।</item>
+    </plurals>
+    <string name="g16d_storage_full_stopped_at">স্টোরেজ পূর্ণ: এই কলের রেকর্ডিং %1$s-এ থেমে গেছে।</string>
+    <string name="g16d_recording_stopped_writing_at">এই কলের রেকর্ডিং %1$s-এ লেখা বন্ধ হয়ে গেছে।</string>
+    <string name="g16d_cleanup_title">রেকর্ডিং গোছানো হচ্ছে</string>
+</resources>

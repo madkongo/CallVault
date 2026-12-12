@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">Après le redémarrage du téléphone, cela refonctionne uniquement lorsque le téléphone est sur un réseau Wi-Fi où Android autorise le débogage sans fil. La première fois qu\'Android demande « Autoriser le débogage sans fil sur ce réseau ? », cochez « Toujours autoriser sur ce réseau ». Activez « Faire confiance à chaque Wi-Fi rejoint » pour que CallVault le fasse à votre place.</string>
+    <string name="settings_wd_auto_approve_off_note">Les réseaux déjà ajoutés restent dans la liste d\'Android. Seule l\'option « Révoquer les autorisations de débogage USB » dans « Options pour les développeurs » les supprime, et elle dissocie aussi CallVault.</string>
+    <string name="readiness_restart_title">L\'enregistrement est désactivé depuis le redémarrage</string>
+    <string name="readiness_restart_text">L\'enregistrement sans Wi-Fi doit être reconfiguré après un redémarrage. Connectez-vous à un réseau Wi-Fi que vous avez déjà utilisé. Internet n\'est pas nécessaire.</string>
+    <string name="readiness_until_wifi_title">L\'enregistrement est désactivé jusqu\'au Wi-Fi</string>
+    <string name="readiness_until_wifi_text">L\'enregistreur s\'est arrêté et ne peut redémarrer que sur Wi-Fi. Connectez-vous à un réseau Wi-Fi que vous avez déjà utilisé. Internet n\'est pas nécessaire.</string>
+    <string name="readiness_wifi_card_body">Les appels ne sont pas enregistrés. 1. Connectez-vous à un réseau Wi-Fi que vous avez déjà utilisé. Le point d\'accès d\'un autre téléphone convient aussi ; celui de ce téléphone, non. 2. Si Android demande « Autoriser le débogage sans fil sur ce réseau ? », cochez « Toujours autoriser sur ce réseau » et touchez « Autoriser ». L\'enregistrement reprend tout seul en moins d\'une minute.</string>
+    <string name="readiness_action_wifi_settings">Paramètres Wi-Fi</string>
+    <string name="recording_error_start_failed_no_wifi">Cet appel n\'est pas enregistré. L\'enregistreur est arrêté et ne peut redémarrer que sur Wi-Fi.</string>
+    <string name="recording_error_start_failed_allow_wifi">Cet appel n\'est pas enregistré. Android n\'a pas autorisé le débogage sans fil sur ce Wi-Fi. Touchez « Autoriser ce Wi-Fi » dans la notification de CallVault.</string>
+    <string name="outage_app_calls_missed">Appels d\'applications manqués : %1$d, le dernier à %2$s.</string>
+    <string name="outage_app_call_missed_text">Un appel d\'application à %1$s n\'a pas été enregistré, car l\'enregistreur est arrêté. %2$s</string>
+    <string name="readiness_allow_wifi_title">Autorisez ce Wi-Fi pour lancer l\'enregistrement</string>
+    <string name="readiness_allow_wifi_text">Android n\'a pas autorisé le débogage sans fil sur ce Wi-Fi, donc l\'enregistreur ne peut pas démarrer. Touchez « Autoriser ce Wi-Fi », cochez « Toujours autoriser sur ce réseau » puis touchez « Autoriser ».</string>
+    <string name="readiness_action_allow_wifi">Autoriser ce Wi-Fi</string>
+    <string name="readiness_action_open_wireless_debugging">Ouvrir le débogage sans fil</string>
+    <string name="readiness_allow_wifi_card_body">Les appels ne sont pas enregistrés. 1. Touchez « Autoriser ce Wi-Fi ». 2. Android demande « Autoriser le débogage sans fil sur ce réseau ? » : cochez « Toujours autoriser sur ce réseau » et touchez « Autoriser ». Si Android ne demande rien, touchez « Ouvrir le débogage sans fil » et activez-le ; la même question apparaît. Ce n\'est pas la question « Autoriser le débogage USB ? », qui affiche la clé RSA d\'un ordinateur : n\'autorisez celle-ci que pour votre propre ordinateur.</string>
+    <string name="onboarding_offline_trust_sentence">Après un redémarrage, il redémarre sur n\'importe quel Wi-Fi que ce téléphone a rejoint pendant que CallVault fonctionnait.</string>
+    <string name="outage_calls_may_have_been_missed">Des appels ont pu être manqués pendant que l\'enregistreur était arrêté.</string>
+</resources>

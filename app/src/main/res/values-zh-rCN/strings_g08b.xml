@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-B (rf/g08-b) strings, in a group-owned file: the optional-permission Home card and the repair form. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log">通话记录权限已关闭，CallVault 看不到来电号码，也无法发现未接来电。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log_rules">通话记录权限已关闭，CallVault 看不到来电号码，也无法发现未接来电。你按号码设置的规则不会生效，因此这些通话会被录音。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts">通讯录权限已关闭，通话将显示号码而不是姓名。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts_skip">通讯录权限已关闭，通话将显示号码而不是姓名。你选择跳过的联系人正在被录音。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_allow">允许</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_dont_ask">不再询问</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_title">需要重新开启</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_line">CallVault 是按这些权限设置的，现在有些已关闭。你的录音已保留。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_done">完成</string>
+</resources>

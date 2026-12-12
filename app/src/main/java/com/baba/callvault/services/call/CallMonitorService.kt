@@ -8,6 +8,7 @@
 
 package com.baba.callvault.services.call
 
+import com.baba.callvault.services.recording.ForegroundNoticeChannel
 import com.baba.callvault.services.recording.SharedStatusNotice
 import android.app.Notification
 import android.app.NotificationChannel
@@ -25,6 +26,7 @@ import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import androidx.annotation.RequiresApi
 import com.baba.callvault.R
+import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.services.recording.ReadinessNoticeText
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
@@ -94,20 +96,32 @@ class CallMonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, getString(R.string.notif_readiness_channel), NotificationManager.IMPORTANCE_MIN).apply {
-                setSound(null, null)
-                setShowBadge(false)
-            },
-        )
+        ensureOwnChannel()
+    }
+
+    /**
+     * Creates this service's channel, or re-states it: idempotent, and it keeps whatever the user set on it. Run again
+     * before each foreground post of its own notice, since a channel can be deleted while the service lives, and a
+     * foreground notice on a missing channel crashes the app (review N22).
+     */
+    private fun ensureOwnChannel() {
+        runCatching {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, getString(R.string.notif_readiness_channel), NotificationManager.IMPORTANCE_MIN).apply {
+                    setSound(null, null)
+                    setShowBadge(false)
+                },
+            )
+        }.onFailure { AppLogger.e(TAG, "Could not create the readiness notification channel: ${it.javaClass.simpleName}: ${it.message}") }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val startedForeground = runCatching {
-            // Same shared notification as the keep-alive: if a call is being recorded, keep showing it.
+            // Same shared notification as the keep-alive: if a call is being recorded, keep showing it, unless its
+            // channel is missing (it would crash the app; review N22): then this service's own notice.
             startForeground(
                 NOTIF_ID,
-                SharedStatusNotice.contentForKeepAlive(buildNotification(RecorderConnection.isConnected)),
+                ForegroundNoticeChannel.noticeForStart(applicationContext, buildNotification(RecorderConnection.isConnected), ::ensureOwnChannel),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
             )
         }.onFailure { AppLogger.e(TAG, "startForeground failed", it) }.isSuccess
@@ -142,6 +156,9 @@ class CallMonitorService : Service() {
         }.onFailure { AppLogger.w(TAG, "Failed to update monitor notification: ${it.message}") }
     }
 
+    /** Its notification text follows the app's language, not only the phone's (BabApps item 123). */
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(LocalizedContext.of(newBase))
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
@@ -158,6 +175,8 @@ class CallMonitorService : Service() {
     /** Registers the live call-state listener (idempotent). Requires READ_PHONE_STATE; logs and no-ops if denied. */
     private fun registerListener() {
         if (registeredListener != null) return
+        // A fresh window: neither stream's count means anything until each has seen IDLE (#265, L1).
+        BroadcastEpisodes.process.reset()
         val tm = telephonyManager ?: run {
             AppLogger.w(TAG, "TelephonyManager unavailable; cannot register live call listener")
             return
@@ -175,10 +194,12 @@ class CallMonitorService : Service() {
             }
         }.onFailure {
             AppLogger.e(TAG, "Failed to register live call listener (READ_PHONE_STATE missing?)", it)
+            com.baba.callvault.services.recording.CallListenerLines.failed(applicationContext, it)
             return
         }
         isListening = true
         AppLogger.i(TAG, "Live call-state listener registered for the post-boot window")
+        com.baba.callvault.services.recording.CallListenerLines.registered(applicationContext)
     }
 
     private fun unregisterListener() {
@@ -198,6 +219,8 @@ class CallMonitorService : Service() {
         // Flip the authority flag only AFTER the listener is actually torn down, so PhoneStateReceiver
         // never resumes the broadcast path while the live listener is still firing (no double-handling).
         isListening = false
+        // The plain broadcast path is authoritative again; the episode counts end with the window (#265).
+        BroadcastEpisodes.process.reset()
     }
 
     /** Whether the telephony service currently reports an active (non-idle) call. */
@@ -215,6 +238,8 @@ class CallMonitorService : Service() {
             else -> return
         }
         AppLogger.i(TAG, "Live telephony callback: state=$stateString -> forwarding to CallSessionManager")
+        // Counted before the forward, so a broadcast arriving next is judged against this state (#265).
+        BroadcastEpisodes.process.onListener(state, android.os.SystemClock.elapsedRealtime())
         // STATE only (no number); the number is reconciled via the end-of-call CallLog lookup, exactly
         // as in the existing number-less start path.
         CallSessionManager.getInstance(this).handlePhoneState(stateString, null)
@@ -235,7 +260,7 @@ class CallMonitorService : Service() {
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentTitle(getString(ReadinessNoticeText.title(notice)))
-            .setContentText(getString(ReadinessNoticeText.text(notice)))
+            .setContentText(getString(ReadinessNoticeText.textNow(this, notice)))
             .setOnlyAlertOnce(true)
             .build()
     }

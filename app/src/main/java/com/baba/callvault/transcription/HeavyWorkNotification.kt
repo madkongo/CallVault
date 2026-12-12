@@ -16,6 +16,7 @@ import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationCompat
 import androidx.work.ForegroundInfo
 import com.baba.callvault.R
+import com.baba.callvault.system.LocalizedContext
 
 /**
  * Keeps a long on-device job alive by making it visible.
@@ -37,7 +38,7 @@ object HeavyWorkNotification {
     private const val CHANNEL_ID = "heavy_work"
 
     /** Distinct from the recording notifications, which must never be crowded out by this. */
-    private const val NOTIFICATION_ID = 42
+    internal const val NOTIFICATION_ID = 42
 
     /**
      * A [ForegroundInfo] describing the running job, for `setForeground`.
@@ -46,7 +47,8 @@ object HeavyWorkNotification {
      *   busy" invites the reader to guess, and the honest answer — their own recording is being turned
      *   into text — is also the reassuring one.
      */
-    fun forWork(context: Context, titleRes: Int): ForegroundInfo {
+    fun forWork(base: Context, titleRes: Int): ForegroundInfo {
+        val context = LocalizedContext.of(base)
         ensureChannel(context)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -70,7 +72,10 @@ object HeavyWorkNotification {
     }
 
     /** Its own id, so a Drive copy and a transcription running together each keep their notification. */
-    private const val DRIVE_COPY_NOTIFICATION_ID = 43
+    internal const val DRIVE_COPY_NOTIFICATION_ID = 43
+
+    /** The retention clean-up's own id (G16-D round 2, M1; assigned by the coordinator in AIDL-SLOTS.md). */
+    internal const val CLEAN_UP_NOTIFICATION_ID = 4748
 
     /**
      * The scheduled Drive copy, with a counter, a bar and "Stop for now" (chosen 2026-11-03, option C).
@@ -78,7 +83,8 @@ object HeavyWorkNotification {
      * Same silent channel as transcription. Being foreground is what lets a big backlog run past Android's
      * ~10-minute limit for background jobs (Honor BVL-N49, 2026-11-03).
      */
-    fun forDriveCopy(context: Context, copied: Int, total: Int, stop: PendingIntent): ForegroundInfo {
+    fun forDriveCopy(base: Context, copied: Int, total: Int, stop: PendingIntent): ForegroundInfo {
+        val context = LocalizedContext.of(base)
         ensureChannel(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
@@ -94,6 +100,48 @@ object HeavyWorkNotification {
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .build()
         return ForegroundInfo(DRIVE_COPY_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+    }
+
+    /**
+     * "Checking Drive copies" (G16 §4.3): the move proofs' foreground notice, on the Drive copy's id. No Stop action: the catch-up
+     * stops on its own `isStopped` and never touches the sweep's DriveCopyStop (checklist 1).
+     */
+    fun forDriveCheck(base: Context): ForegroundInfo {
+        val context = LocalizedContext.of(base)
+        ensureChannel(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle(context.getString(R.string.drive_checking_copies))
+            .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            .build()
+        return ForegroundInfo(DRIVE_COPY_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+    }
+
+    /**
+     * "Tidying up recordings" (G16 §5.3): the retention sweep's foreground notice on a phone where a freeze of the background work was
+     * measured in the last 30 days. Silent, on this channel, no Stop action (the sweep stops on its own `isStopped`). Its own id
+     * ([CLEAN_UP_NOTIFICATION_ID]): WorkManager tracks foreground work by notification id, so sharing transcription's would let the
+     * first worker to end take the other's notice and foreground standing with it.
+     */
+    fun forCleanUp(base: Context): ForegroundInfo {
+        val context = LocalizedContext.of(base)
+        ensureChannel(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_mic)
+            .setContentTitle(context.getString(R.string.g16d_cleanup_title))
+            .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            .build()
+        return ForegroundInfo(CLEAN_UP_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     }
 
     /** Idempotent: creating an existing channel updates nothing the user has since changed. */

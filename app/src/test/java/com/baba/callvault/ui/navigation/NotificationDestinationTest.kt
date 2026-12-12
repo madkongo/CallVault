@@ -33,6 +33,7 @@ class NotificationDestinationTest {
             NotificationDestination.TranscriptFailed,
             fromIntentExtra("transcript_failed", false)
         )
+        assertEquals(NotificationDestination.HttpOk, fromIntentExtra("http_ok", false))
     }
 
     @Test

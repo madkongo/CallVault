@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="merge_note_heading">来自合并的通话</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="unmerge_keeps_user_data">星标、标签和备注会保留在各部分上。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_transcribing">此录音正在转写。请在完成后重试。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_record_gone">之前那条录音的转写和备注已不存在。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_has_data">此录音已有自己的转写或备注，因此没有附加任何内容。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_drive_copy_failed">无法删除云端硬盘中的副本。录音及其备注已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_device_copy_failed">无法删除此手机或 SD 卡上的副本。录音及其备注已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_retry">重试</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="settings_details_file_user_block">带星标或标签的通话旁边始终保留一个小文件，这样星标在重新安装后仍然存在。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_text">发现了旧手机上的设置。要使用吗？</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_use">使用</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_dismiss">否</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">为保护您加星标的通话，清理已暂停。无法读取 Drive 文件夹。等待中的通话：%1$d。请重新连接该文件夹，或将其移除。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">为保护您加星标的通话，清理已暂停。无法读取录音文件夹。等待中的通话：%1$d。请重新选择该文件夹。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">重新选择文件夹</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">移除文件夹</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">清理已暂停</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">清理已暂停</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">无法读取某个文件夹，因此加星标的通话仍受保护。打开 CallVault 重新连接它。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">录音未能完全删除，可能仍有一部分残留。应用将在下次启动时重试。</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">无法访问 Drive 上的副本。待文件夹可读取时，CallVault 会完成删除。</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">无法访问设备上的副本。待文件夹可读取时，CallVault 会完成删除。</string>
+</resources>

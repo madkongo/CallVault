@@ -147,8 +147,14 @@ class RecorderDaemonRoundTripTest {
         shell("pkill -f $DAEMON_CLASS")
         Thread.sleep(500)
 
+        // W3-G13: a daemon started without the app's start key exits ("install secret missing"). This test runs in the app's own process, so it
+        // passes the app's real install secret (and certificate hash) in the environment, exactly as the launch wrapper does; `env` carries them
+        // without a shell. They are not logged.
+        val secret = requireNotNull(com.baba.callvault.server.RecorderTrustStore.secretOrCreate(context)) { "the install secret is unreadable" }
+        val cert = com.baba.callvault.server.SigningCert.ownHash(context)
+        val certEnv = if (cert != null) " CV_CERT=$cert" else ""
         launchPipe = instrumentation.uiAutomation.executeShellCommand(
-            "setsid env CLASSPATH=$apk app_process / $DAEMON_CLASS $apk"
+            "setsid env CLASSPATH=$apk CV_IS=$secret$certEnv app_process / $DAEMON_CLASS $apk"
         )
         return awaitBinder()
     }

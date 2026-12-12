@@ -8,19 +8,26 @@
 
 package com.baba.callvault.services.recording.aftercall
 
+import com.baba.callvault.data.AfterCallPrefs
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.settings.DistributionFreeze
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.services.recording.aftercall.AfterCallPolicy.UnansweredAction
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import java.util.concurrent.TimeUnit
 
 /**
@@ -39,6 +46,7 @@ internal object AfterCallWork {
     const val KEY_NAME = "display_name"
     const val KEY_URI = "uri"
     const val KEY_MIME = "mime"
+    const val KEY_ROUTED = "drive_routed"
     private const val DELETE_PREFIX = "after_call_delete_"
     private const val UNANSWERED_PREFIX = "after_call_unanswered_"
     private const val KEEP_PREFIX = "after_call_keep_"
@@ -63,7 +71,7 @@ internal object AfterCallWork {
     fun scheduleKeep(context: Context, held: AfterCallDecisions.Held): Boolean = enqueue<AfterCallKeepWorker>(
         context,
         KEEP_PREFIX + held.displayName,
-        workDataOf(KEY_NAME to held.displayName, KEY_URI to held.uri.toString(), KEY_MIME to held.mimeType),
+        workDataOf(KEY_NAME to held.displayName, KEY_URI to held.uri.toString(), KEY_MIME to held.mimeType, KEY_ROUTED to held.driveRouted),
         delayMs = 0L,
         replace = true,
     )
@@ -87,6 +95,19 @@ internal object AfterCallWork {
         false
     }
 
+    /** How many times a refused delete is tried before the work ends; startup and the 24-hour check try again later. */
+    internal const val MAX_DELETE_ATTEMPTS = 5
+
+    /** Retry (with WorkManager's backoff) while [isUnfinished] and attempts remain; otherwise end, logging why. */
+    internal fun retryOrGiveUp(isUnfinished: Boolean, runAttemptCount: Int, name: String): ListenableWorker.Result {
+        if (!isUnfinished) return ListenableWorker.Result.success()
+        if (runAttemptCount + 1 >= MAX_DELETE_ATTEMPTS) {
+            AppLogger.w(TAG, "A held recording could not be deleted after $MAX_DELETE_ATTEMPTS tries; it stays held for the next check")
+            return ListenableWorker.Result.success()
+        }
+        return ListenableWorker.Result.retry()
+    }
+
     private fun cancel(context: Context, uniqueName: String) {
         runCatching { WorkManager.getInstance(context).cancelUniqueWork(uniqueName) }
             .onFailure { AppLogger.w(TAG, "Could not cancel after-call work: ${it.message}") }
@@ -98,7 +119,9 @@ class AfterCallDeleteWorker(ctx: Context, params: WorkerParameters) : CoroutineW
     override suspend fun doWork(): Result {
         val name = inputData.getString(AfterCallWork.KEY_NAME) ?: return Result.success()
         AfterCallDecision.deleteNow(applicationContext, name, fromUnansweredCheck = false)
-        return Result.success()
+        // Still held and still marked: the delete did not happen (provider refused, file still there). Try again.
+        val isStillWaitingToDelete = AfterCallDecisions.peek(applicationContext, name)?.deleteRequested == true
+        return AfterCallWork.retryOrGiveUp(isStillWaitingToDelete, runAttemptCount, name)
     }
 }
 
@@ -108,7 +131,7 @@ class AfterCallKeepWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         val name = inputData.getString(AfterCallWork.KEY_NAME) ?: return Result.success()
         val uri = inputData.getString(AfterCallWork.KEY_URI)?.toUri() ?: return Result.success()
         val mime = inputData.getString(AfterCallWork.KEY_MIME) ?: return Result.success()
-        AfterCallDecision.runHeldHandOffs(applicationContext, name, uri, mime)
+        AfterCallDecision.runHeldHandOffs(applicationContext, name, uri, mime, alreadyRouted = inputData.getBoolean(AfterCallWork.KEY_ROUTED, false))
         return Result.success()
     }
 }
@@ -119,18 +142,55 @@ class AfterCallUnansweredWorker(ctx: Context, params: WorkerParameters) : Corout
         val context = applicationContext
         val name = inputData.getString(AfterCallWork.KEY_NAME) ?: return Result.success()
         val held = AfterCallDecisions.peek(context, name)
+        val effective = AfterCallDecision.effectiveChoice(context)
+        val nowWall = System.currentTimeMillis()
+        val nowBoot = AfterCallDecisions.bootCount(context)
         val facts = AfterCallPolicy.HeldFacts(
             stillPending = held != null,
             // Unknown (the catalog could not be read) counts as present: the rest of the rules still apply.
             inCatalog = held == null || RecordingCatalog.contains(context, name) != false,
             deleteRequested = held?.deleteRequested == true,
             engaged = held != null && AfterCallEngagement.isEngaged(context, name),
+            shownAtMs = held?.shownAt ?: 0L,
+            nowMs = nowWall,
+            frozen = DistributionFreeze.active(context),
+            delayMs = effective.delayMs,
+            askedAtMs = held?.askedAt ?: 0L,
+            sinceMs = AfterCallPrefs.sinceMs(context),
+            shownHwmMs = held?.shownHwm ?: 0L,
+            shownElapsedMs = held?.shownElapsed ?: 0L,
+            shownSameBoot = held != null && held.shownBoot >= 0 && held.shownBoot == nowBoot,
+            nowElapsedMs = android.os.SystemClock.elapsedRealtime(),
         )
-        when (AfterCallPolicy.unansweredAction(AppPreferences(context).getAfterCallUnanswered(), facts)) {
+        val setting = effective.choice
+        val action = AfterCallPolicy.unansweredAction(setting, facts)
+        AfterCallDecisions.observeWall(context, nowWall)
+        if (setting == AppPreferences.AfterCallUnanswered.DELETE_AFTER_24H && facts.stillPending && !facts.deleteRequested) {
+            // Always on: the one place a call is ever deleted unasked, so the reason is on record (C104).
+            val shown: Arg = if (facts.shownAtMs > 0L) {
+                Arg.line(SafeLine.of(CallLines.AFTERCALL_SHOWN_MIN_AGO, Arg.count(((facts.nowMs - facts.shownAtMs) / 60_000L).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt())))
+            } else {
+                Arg.line(SafeLine.of(CallLines.AFTERCALL_NEVER_SHOWN))
+            }
+            val verdict: SafeLine = SafeLine.of(CallLines.AFTERCALL_UNANSWERED_VERDICT, shown, Arg.flag(facts.engaged), Arg.code(action))
+            AppLogger.i("CV:AfterCall", verdict.render())
+            val journalLine: SafeLine = SafeLine.of(CallLines.AFTERCALL_JOURNAL, Arg.line(verdict))
+            com.baba.callvault.system.storage.DriveCopyJournal.record(context, journalLine)
+            if (!facts.engaged && facts.shownAtMs > 0L && !AfterCallPolicy.validShownAt(facts.shownAtMs, facts.askedAtMs, facts.shownHwmMs, facts.nowMs)) {
+                CallEndLog.record(context, SafeLine.of(CallLines.AFTERCALL_CLOCK_UNKNOWN, Arg.recording(name)))
+            }
+        }
+        when (action) {
             UnansweredAction.NOTHING -> Unit
             UnansweredAction.RELEASE -> AfterCallDecision.releaseOnly(context, name)
             UnansweredAction.KEEP -> AfterCallDecision.keep(context, name, fromUnansweredCheck = true)
-            UnansweredAction.DELETE -> AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true)
+            UnansweredAction.DEFER -> AfterCallWork.scheduleUnansweredCheck(
+                context, name, AfterCallPolicy.waitLeftMs(setting, facts), replace = true,
+            )
+            UnansweredAction.DELETE -> {
+                AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true)
+                return AfterCallWork.retryOrGiveUp(AfterCallDecisions.peek(context, name) != null, runAttemptCount, name)
+            }
         }
         return Result.success()
     }

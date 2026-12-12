@@ -1,0 +1,17 @@
+  3054  10122  com.google.android.ims
+  6761   2000  android.uid.shell
+  7283   2000  android.uid.shell
+Global session refs:
+  session  cnt     pid    uid  name
+        9    1     510   1000  android.uid.system
+       17    1     510   1000  android.uid.system
+       33    1     510   1000  android.uid.system
+       65    1     510   1000  android.uid.system
+       81    1    7283   2000  android.uid.shell
+Hardware status: 0
+Standby Time mSec: 3000
+
+Output thread 0xb400007331683040, name AudioOut_D, tid 488, type 0 (MIXER):
+  I/O handle: 13
+  Standby: yes
+  Sample rate: 44100 Hz

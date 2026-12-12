@@ -9,6 +9,10 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.data.AppPreferences.IgnoreContactsMode
+import com.baba.callvault.services.call.ContactIgnoreRule
+import com.baba.callvault.utils.HomeRegion
+import com.baba.callvault.utils.NumberMatch
+import com.google.i18n.phonenumbers.PhoneNumberUtil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,7 +31,16 @@ class VoipIgnoreRuleTest {
         names: Set<String> = setOf("Mom"),
         knownNumber: Boolean = false,
         knownName: Boolean = false,
-    ) = VoipIgnoreRule.shouldIgnore(caller, enabled, modes, numbers, names, { knownNumber }, { knownName })
+    ) = VoipIgnoreRule.shouldIgnore(caller, enabled, modes, numbers, names, { knownNumber }, { knownName }, il)
+
+    private val il = ContactIgnoreRule.Matcher { listed, who ->
+        NumberMatch.match(PhoneNumberUtil.getInstance(), listed, who, HomeRegion("IL", HomeRegion.Source.SIM))
+    }
+
+    @Test fun `a caller sharing only the last nine digits from another country is not ignored (#192)`() {
+        // Mom is +972 54-123-4567; a GB caller ending in the same nine digits is someone else.
+        assertFalse(ignore("+44 541 234 567"))
+    }
 
     @Test fun `a listed contact's name is ignored`() = assertTrue(ignore("Mom"))
 

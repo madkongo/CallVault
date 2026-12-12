@@ -1,0 +1,60 @@
+package com.baba.callvault.system
+
+import com.baba.callvault.integrations.adb.AdbPairingService
+import com.baba.callvault.services.boot.AdbConnectionService
+import com.baba.callvault.services.debug.DebugNotificationHelper
+import com.baba.callvault.services.recording.RecordingNotificationHelper
+import com.baba.callvault.services.recording.SharedStatusNotice
+import com.baba.callvault.services.recording.VoipRecordPrompt
+import com.baba.callvault.services.recording.VoipRecordingNotification
+import com.baba.callvault.system.health.SilentFailureNotifier
+import com.baba.callvault.system.storage.FolderNotice
+import com.baba.callvault.system.storage.FreeSpaceMonitor
+import com.baba.callvault.system.updates.UpdateNotifications
+import com.baba.callvault.transcription.HeavyWorkNotification
+import com.baba.callvault.transcription.TranscriptNotifier
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Review C36: two features posting and cancelling the same id wipe each other's notices. */
+class NotificationIdsTest {
+
+    @Test
+    fun `no two notification ids of the app are the same`() {
+        val named = mapOf(
+            "RecordingNotificationHelper.SERVICE" to RecordingNotificationHelper.SERVICE_NOTIFICATION_ID,
+            "RecordingNotificationHelper.ERROR" to RecordingNotificationHelper.ERROR_NOTIFICATION_ID,
+            "VoipRecordPrompt" to VoipRecordPrompt.NOTIFICATION_ID,
+            "VoipRecordingNotification.LEGACY" to VoipRecordingNotification.LEGACY_NOTIFICATION_ID,
+            "HeavyWorkNotification" to HeavyWorkNotification.NOTIFICATION_ID,
+            "HeavyWorkNotification.DRIVE_COPY" to HeavyWorkNotification.DRIVE_COPY_NOTIFICATION_ID,
+            "HeavyWorkNotification.CLEAN_UP" to HeavyWorkNotification.CLEAN_UP_NOTIFICATION_ID,
+            "DebugNotificationHelper" to DebugNotificationHelper.NOTIFICATION_ID,
+            "AdbPairingService" to AdbPairingService.NOTIFICATION_ID,
+            "AdbConnectionService" to AdbConnectionService.NOTIF_ID,
+            "SharedStatusNotice" to SharedStatusNotice.ID,
+            "TranscriptNotifier.READY" to TranscriptNotifier.ID_READY,
+            "TranscriptNotifier.FAILED" to TranscriptNotifier.ID_FAILED,
+            "TranscriptNotifier.HTTP_OK" to TranscriptNotifier.ID_HTTP_OK,
+            "RecordingNotificationHelper.BATTERY_EXEMPTION" to RecordingNotificationHelper.BATTERY_EXEMPTION_NOTIFICATION_ID,
+            "FolderNotice" to FolderNotice.NOTIFICATION_ID,
+            "FreeSpaceMonitor" to FreeSpaceMonitor.NOTIFICATION_ID,
+            "FolderPausedNotice" to com.baba.callvault.data.userdata.FolderPausedNotice.NOTIFICATION_ID,
+            "NewerDataNotice" to NewerDataNotice.NOTIFICATION_ID,
+            "NewerDataNotice.LIBRARY" to NewerDataNotice.LIBRARY_NOTIFICATION_ID,
+            "PlaybackNotice" to com.baba.callvault.services.playback.PlaybackNotice.ID,
+        )
+        val all = named.entries.map { it.key to it.value } +
+            SilentFailureNotifier.ALL_IDS.map { "SilentFailureNotifier" to it } +
+            UpdateNotifications.ALL_IDS.map { "UpdateNotifications" to it } +
+            com.baba.callvault.system.health.OemKillNotifier.ALL_IDS.map { "OemKillNotifier" to it }
+        val duplicates = all.groupBy({ it.second }, { it.first }).filterValues { it.size > 1 }
+        assertEquals("ids used twice: $duplicates", emptyMap<Int, List<String>>(), duplicates)
+    }
+
+    @Test
+    fun `the playback notice has its own id and leaves the keep-alive's 4720 alone`() {
+        assertEquals(4755, com.baba.callvault.services.playback.PlaybackNotice.ID)
+        assertEquals(4720, SharedStatusNotice.ID)
+    }
+}

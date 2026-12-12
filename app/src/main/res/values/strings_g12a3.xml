@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G12-A3 (rf/g12a3) strings, in a group-owned file: the Home risk card says when a posted reason could not be re-checked (BabApps #442). -->
+<resources>
+    <string name="g12a3_risk_unchecked">Could not be re-checked just now, so it is kept as it was.</string>
+</resources>

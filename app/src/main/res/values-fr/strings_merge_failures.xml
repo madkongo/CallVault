@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">Choisissez au moins deux appels différents à réunir.</string>
+    <string name="merge_failed_missing">L’un de ces appels n’est plus sur le téléphone ni dans Drive.</string>
+    <string name="merge_failed_drive">Un appel n’a pas pu être téléchargé depuis Drive. Vérifiez votre connexion et réessayez.</string>
+    <string name="merge_failed_no_folder">Aucun dossier d’enregistrements n’est défini. Choisissez-en un dans les réglages.</string>
+    <string name="merge_failed_save">L’appel réuni n’a pas pu être enregistré dans votre dossier, donc rien n’a été modifié.</string>
+    <string name="merge_failed_format">Ces appels ont été enregistrés dans des formats différents, donc ils ne peuvent pas être réunis.</string>
+    <string name="merge_failed_channels">Dans un appel, chaque côté avait son propre canal, pas dans l’autre, donc ils ne peuvent pas être réunis.</string>
+    <string name="merge_failed_join">Les appels n’ont pas pu être réunis, donc rien n’a été modifié.</string>
+    <string name="merge_failed_unmerge">L’enregistrement n’a pas pu être séparé, donc rien n’a été modifié.</string>
+    <string name="merge_failed_unmerge_partial">L’enregistrement n’a pas pu être séparé. L’appel réuni est conservé, mais un appel partiellement restauré peut rester dans votre dossier.</string>
+</resources>

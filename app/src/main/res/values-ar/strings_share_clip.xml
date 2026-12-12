@@ -41,5 +41,6 @@
     <string name="share_clip_not_set_up">لم يتم إعداد التفريغ الصوتي بعد. نزّل نموذجًا أو أضف خدمتك من الإعدادات.</string>
     <string name="share_clip_transcribe_failed">لم ينجح التفريغ الصوتي هذه المرة. المشاركة دون نص؟</string>
     <string name="share_clip_unsupported">لا يمكن مشاركة مقطع إلا من تسجيلات CallVault نفسها، وليس من هذا الملف المستورد.</string>
+    <string name="share_clip_unseekable">لا يمكن قص جزء من هذا التسجيل لأن الملف لا يحدد مدته.</string>
     <string name="share_clip_chooser">مشاركة جزء من التسجيل</string>
 </resources>

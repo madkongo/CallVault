@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G12-C (rf/g12-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_short_alerts_off">Os alertas de falha de chamada estão desativados</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_line_alerts_off">Você não será avisado quando uma chamada não for gravada: o canal de alertas do CallVault está desativado.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_fix_alerts_off">Ativar</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="notice_call_at">Chamada às %1$s</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="notice_also">Também: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="notice_same_problem">O mesmo problema em toda chamada desde %1$s (chamadas: %2$d)</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="library_text_drive_keeps_until_sync">A cópia no Drive mantém as palavras apagadas até a próxima sincronização.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="library_text_file_kept_title">Arquivo de texto não atualizado</string>
+</resources>

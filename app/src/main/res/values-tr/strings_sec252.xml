@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="after_call_tap_obscured">CallVault\'un üzerinde başka bir uygulama gösteriliyor, bu yüzden bu dokunuş yok sayıldı. O uygulamanın penceresini kapatın veya bildirimden yanıtlayın.</string>
+    <string name="hide_recordings_suggest_title">Kayıtlar diğer uygulamalardan gizlensin mi?</string>
+    <string name="hide_recordings_suggest_text">Müzik ve seslerinizi okuyabilen uygulamalar aramalarınızı da okuyabilir.</string>
+    <string name="hide_recordings_suggest_turn_on">Aç</string>
+    <string name="hide_recordings_suggest_not_now">Şimdi değil</string>
+</resources>

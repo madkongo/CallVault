@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_force_stop_text">
+        <item quantity="one">Το CallVault τερματίστηκε βίαια %1$d φορές τις τελευταίες 24 ώρες, οπότε οι κλήσεις δεν ηχογραφήθηκαν μέχρι να ανοίξετε την εφαρμογή. Αν δεν το κάνατε εσείς, ίσως άλλη εφαρμογή τερματίζει το CallVault.</item>
+        <item quantity="other">Το CallVault τερματίστηκε βίαια %1$d φορές τις τελευταίες 24 ώρες, οπότε οι κλήσεις δεν ηχογραφήθηκαν μέχρι να ανοίξετε την εφαρμογή. Αν δεν το κάνατε εσείς, ίσως άλλη εφαρμογή τερματίζει το CallVault.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_named">Η εφαρμογή %1$s είναι εγκατεστημένη και μπορεί να τερματίζει εφαρμογές: προσθέστε το CallVault στις εξαιρέσεις της.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_many">Υπάρχουν εγκατεστημένες εφαρμογές που μπορούν να τερματίζουν άλλες εφαρμογές: ελέγξτε τις εξαιρέσεις τους.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_kill_text">
+        <item quantity="one">Αυτό το τηλέφωνο τερμάτισε το CallVault στο παρασκήνιο %1$d φορές σήμερα (%2$s). Ενώ είναι τερματισμένο, μπορεί να χαθούν κλήσεις. Επιτρέψτε στο CallVault να εκτελείται στο παρασκήνιο στις ρυθμίσεις μπαταρίας ή αυτόματης εκκίνησης του τηλεφώνου.</item>
+        <item quantity="other">Αυτό το τηλέφωνο τερμάτισε το CallVault στο παρασκήνιο %1$d φορές σήμερα (%2$s). Ενώ είναι τερματισμένο, μπορεί να χαθούν κλήσεις. Επιτρέψτε στο CallVault να εκτελείται στο παρασκήνιο στις ρυθμίσεις μπαταρίας ή αυτόματης εκκίνησης του τηλεφώνου.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_low_memory">χαμηλή μνήμη</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_battery">ο διαχειριστής μπαταρίας του τηλεφώνου</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_resources">υπερβολική χρήση πόρων</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_several">διάφοροι λόγοι</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="keepalive_down_text_killed">Αυτό το τηλέφωνο τερμάτισε το CallVault στο παρασκήνιο αρκετές φορές σήμερα και η υπηρεσία παρασκηνίου δεν εκτελείται. Πατήστε «Επανεκκίνηση τώρα». Για να μη συμβεί ξανά, επιτρέψτε στο CallVault να εκτελείται στο παρασκήνιο στις ρυθμίσεις μπαταρίας ή αυτόματης εκκίνησης του τηλεφώνου.</string>
+</resources>

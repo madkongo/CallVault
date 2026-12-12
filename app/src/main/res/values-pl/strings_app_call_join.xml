@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">Łączenie podzielonych rozmów</string>
+    <string name="app_call_join_title">Te dwie części wyglądają na jedną rozmowę %1$s</string>
+    <string name="app_call_join_text">Połączenie telefoniczne przecięło ją na dwie części. Połączyć je w jedno nagranie?</string>
+    <string name="app_call_join_action">Połącz</string>
+    <string name="app_call_join_failed">Nie udało się połączyć obu części. Nic nie zmieniono.</string>
+</resources>

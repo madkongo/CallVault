@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="after_call_tap_obscured">Một ứng dụng khác đang hiển thị trên CallVault nên lần chạm này đã bị bỏ qua. Hãy đóng cửa sổ của ứng dụng đó hoặc trả lời từ thông báo.</string>
+    <string name="hide_recordings_suggest_title">Ẩn bản ghi âm khỏi các ứng dụng khác?</string>
+    <string name="hide_recordings_suggest_text">Các ứng dụng có thể đọc nhạc và âm thanh của bạn cũng có thể đọc các cuộc gọi của bạn.</string>
+    <string name="hide_recordings_suggest_turn_on">Bật</string>
+    <string name="hide_recordings_suggest_not_now">Để sau</string>
+</resources>

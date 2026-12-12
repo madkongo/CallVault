@@ -87,4 +87,19 @@ class ListPlaybackTest {
         assertFalse(ListPlayback.stopsOnOpening(isRowActive = true))
         assertTrue(ListPlayback.stopsOnOpening(isRowActive = false))
     }
+
+    @Test
+    fun `a pending open of the playing recording counts as going to its page, a pending open of another does not`() {
+        // The playback notice's tap: the playing recording's own page.
+        val playing = "a.ogg"
+        assertEquals(playing, ListPlayback.openTarget(playbackFor = null, pendingOpen = playing, playingName = playing))
+        assertFalse(ListPlayback.stopsOnLeavingList(false, ListPlayback.openTarget(null, playing, playing)))
+        // The share target's Open of a different recording stops the one playing.
+        assertEquals(null, ListPlayback.openTarget(playbackFor = null, pendingOpen = "b.ogg", playingName = playing))
+        assertTrue(ListPlayback.stopsOnLeavingList(false, ListPlayback.openTarget(null, "b.ogg", playing)))
+        // An open page always wins; nothing pending and nothing playing is nothing.
+        assertEquals("c.ogg", ListPlayback.openTarget("c.ogg", "b.ogg", playing))
+        assertEquals(null, ListPlayback.openTarget(null, null, null))
+        assertEquals(null, ListPlayback.openTarget(null, "b.ogg", null))
+    }
 }

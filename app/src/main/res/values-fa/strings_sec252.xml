@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="after_call_tap_obscured">برنامهٔ دیگری روی CallVault نمایش داده می‌شود، بنابراین این ضربه نادیده گرفته شد. پنجرهٔ آن برنامه را ببندید یا از اعلان پاسخ دهید.</string>
+    <string name="hide_recordings_suggest_title">ضبط‌ها از برنامه‌های دیگر پنهان شوند؟</string>
+    <string name="hide_recordings_suggest_text">برنامه‌هایی که می‌توانند موسیقی و صدای شما را بخوانند، می‌توانند تماس‌های شما را هم بخوانند.</string>
+    <string name="hide_recordings_suggest_turn_on">روشن کردن</string>
+    <string name="hide_recordings_suggest_not_now">اکنون نه</string>
+</resources>

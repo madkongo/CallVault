@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-D (rf/g08-d) strings, in a group-owned file: the honest cause of a lost grant and the ring-listener row (#405, N2-076). -->
+<resources>
+    <string name="home_status_grant_missing_suggestion">CallVault is missing a permission it needs to restart recording. It may still work for now — tap here, then turn Wireless debugging on once to restore it. No reinstall needed.</string>
+    <string name="voip_ring_left_off_label">App-call detection is off</string>
+    <string name="voip_ring_left_off_value">You turned off CallVault\'s notification access, so it is not detecting app calls from their ring. Tap to allow it again.</string>
+</resources>

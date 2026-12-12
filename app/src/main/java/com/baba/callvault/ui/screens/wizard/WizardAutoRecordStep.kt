@@ -95,6 +95,7 @@ internal fun AutoRecordStep(
                 // How to ask, once asking is on: the same row as in Settings, so choosing Pop-up explains and
                 // asks for its permission here too (maintainer, 2026-11-07: let new users decide).
                 if (askAfterCall) AfterCallAskStyleRow()
+                if (askAfterCall) AfterCallOnOpenRow()
             }
         }
 

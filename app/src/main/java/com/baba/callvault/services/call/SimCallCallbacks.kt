@@ -13,10 +13,10 @@ import android.os.Build
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
+import androidx.annotation.RequiresApi
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.AppLogger
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
 
 /**
  * One [TelephonyCallback] per subscription.
@@ -29,7 +29,6 @@ internal object SimCallCallbacks {
 
     private const val TAG = "CV:RecordSim"
 
-    private val executor = Executors.newSingleThreadExecutor()
     private val states = ConcurrentHashMap<Int, Int>()
     private val callbacks = ConcurrentHashMap<Int, TelephonyCallback>()
     private var listening = false
@@ -44,6 +43,7 @@ internal object SimCallCallbacks {
         register(app)
         if (listening) return
         val subs = app.getSystemService(SubscriptionManager::class.java) ?: return
+        val executor = app.mainExecutor
         runCatching {
             subs.addOnSubscriptionsChangedListener(
                 executor,
@@ -79,17 +79,24 @@ internal object SimCallCallbacks {
         states.keys.retainAll(live.values.toSet())
         live.forEach { (subId, slot) ->
             if (callbacks.containsKey(subId)) return@forEach
-            val callback = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
-                override fun onCallStateChanged(state: Int) {
-                    states[slot] = state
-                    AppLogger.i(TAG, "callback slot=$slot subscription=$subId state=${stateName(state)}")
-                }
-            }
+            val callback = SlotCallback(states, slot, subId)
             runCatching {
-                tm.createForSubscriptionId(subId).registerTelephonyCallback(executor, callback)
+                tm.createForSubscriptionId(subId).registerTelephonyCallback(context.mainExecutor, callback)
                 callbacks[subId] = callback
             }.onFailure { AppLogger.w(TAG, "Could not listen on slot $slot: ${it.message}") }
         }
+        }
+    }
+
+    /**
+     * API 31. Created only after the SDK check in [register]. Android 11 cannot load [TelephonyCallback],
+     * so the class itself is gated, not only the call.
+     */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private class SlotCallback(private val states: MutableMap<Int, Int>, private val slot: Int, private val subId: Int) : TelephonyCallback(), TelephonyCallback.CallStateListener {
+        override fun onCallStateChanged(state: Int) {
+            states[slot] = state
+            AppLogger.i(TAG, "callback slot=$slot subscription=$subId state=${stateName(state)}")
         }
     }
 

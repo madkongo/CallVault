@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
+<resources>
+    <string name="notif_autoblocker_armed_title">Samsung Auto Blocker can stop recording</string>
+    <string name="notif_autoblocker_armed_text">Calls still record now. Samsung Auto Blocker is on, or set to turn itself back on (\"Turn on automatically\", 30 minutes after it is turned off). When it acts, it turns off USB and Wireless debugging and calls can\'t be recorded. Open Auto Blocker and turn off both Auto Blocker and \"Turn on automatically\".</string>
+    <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android stopped its debugging service (adbd), and only Wi-Fi can restart it. Connect to Wi-Fi to record calls again.</string>
+    <string name="notif_wd_off_ask_unknown_down_text">CallVault can\'t tell who switched it off, so it changed nothing. Calls aren\'t being recorded until Wireless debugging is back on. If it was not you, turn it back on here.</string>
+</resources>

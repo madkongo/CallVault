@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">Hacer copia también de otros audios de esta carpeta</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d archivo de aquí no lo grabó CallVault. Actívalo para copiarlo también en Drive.</item>
+        <item quantity="other">%d archivos de aquí no los grabó CallVault. Actívalo para copiarlos también en Drive.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d archivo de aquí no lo grabó CallVault. Actívalo para subirlo a Drive y quitarlo de este teléfono.</item>
+        <item quantity="other">%d archivos de aquí no los grabó CallVault. Actívalo para subirlos a Drive y quitarlos de este teléfono.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Estos archivos se subirán a Drive y luego se borrarán de este teléfono. ¿Continuar?</string>
+    <string name="settings_other_audio_confirm_ok">Subir y quitar</string>
+    <string name="settings_other_audio_needs_confirm">Confirma para quitarlos de este teléfono</string>
+    <string name="drive_marked_deleted_title">Llamadas borradas de Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d llamada se borró de Drive, así que CallVault no la volverá a subir. Sigue en este teléfono. Ajustes → Guardar y sincronizar → Volver a subir.</item>
+        <item quantity="other">%d llamadas se borraron de Drive, así que CallVault no las volverá a subir. Siguen en este teléfono. Ajustes → Guardar y sincronizar → Volver a subir.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d llamada borrada de Drive no se vuelve a subir.</item>
+        <item quantity="other">%d llamadas borradas de Drive no se vuelven a subir.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Volver a subir</string>
+    <string name="settings_drive_upload_again_scheduled">Se subirá en la próxima copia programada.</string>
+    <string name="settings_drive_wifi_only_label">Copiar en Drive solo con Wi-Fi sin límite de datos</string>
+    <string name="settings_drive_wifi_only_desc">Las llamadas esperan en el teléfono hasta que estés en una Wi-Fi sin límite de datos. Una copia ya en curso termina. Un punto de acceso de un teléfono puede contar como datos móviles.</string>
+    <string name="drive_waiting_wifi_title">Esperando Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">La copia en Drive espera una Wi-Fi sin límite de datos: %d llamada</item>
+        <item quantity="other">La copia en Drive espera una Wi-Fi sin límite de datos: %d llamadas</item>
+    </plurals>
+    <string name="drive_checking_copies">Comprobando copias en Drive</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Grabación antigua guardada en el teléfono: no se pudo confirmar su copia en Drive (%d)</item>
+        <item quantity="other">Grabaciones antiguas guardadas en el teléfono: no se pudieron confirmar sus copias en Drive (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Tus ajustes de limpieza quitarían estas grabaciones del teléfono. CallVault comprobó sus copias en Google Drive y no pudo confirmarlas, así que se quedan aquí. Volverá a comprobarlo más tarde; no hace falta cambiar nada en los ajustes.</string>
+</resources>

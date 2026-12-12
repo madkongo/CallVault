@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g10-f2), needs a native-speaker check -->
+    <string name="transcript_failed_drive_download">Không thể tải cuộc gọi từ Drive</string>
+    <string name="drive_only_transcribe_title">Chép lời từ Drive?</string>
+    <string name="drive_only_transcribe_message">Cuộc gọi này chỉ có trên Drive. Chép lời sẽ tải nó xuống (%1$s) cho lần chạy này rồi xóa bản tải xuống.</string>
+    <string name="drive_only_transcribe_message_unknown_size">Cuộc gọi này chỉ có trên Drive. Chép lời sẽ tải nó xuống cho lần chạy này rồi xóa bản tải xuống.</string>
+    <string name="drive_only_transcribe_cloud">Sau đó nó được gửi tới %1$s.</string>
+</resources>

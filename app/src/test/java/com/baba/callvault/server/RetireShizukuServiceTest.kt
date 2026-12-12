@@ -48,12 +48,12 @@ class RetireShizukuServiceTest {
     fun setUp() {
         mockkObject(ShizukuBackend)
         every { ShizukuBackend.stop(any()) } answers { RecorderConnection.onBinderDied() }
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         unmockkAll()
     }
 
@@ -61,7 +61,7 @@ class RetireShizukuServiceTest {
     fun a_service_that_survives_the_stop_is_not_left_connected() {
         RecorderConnection.onBinderReceived(stubbornService)
 
-        RecorderBackend.retireShizukuService("test", timeoutMs = 0)
+        RecorderBackend.retireShizukuService(com.baba.callvault.server.TestDropReason.R, timeoutMs = 0)
 
         assertFalse(RecorderConnection.isConnected)
     }
@@ -70,7 +70,7 @@ class RetireShizukuServiceTest {
     fun the_service_is_asked_to_exit_itself_before_shizuku_is_asked_to_remove_it() {
         RecorderConnection.onBinderReceived(stubbornService)
 
-        RecorderBackend.retireShizukuService("test", timeoutMs = 0)
+        RecorderBackend.retireShizukuService(com.baba.callvault.server.TestDropReason.R, timeoutMs = 0)
 
         verifyOrder {
             stubbornService.destroy()
@@ -80,7 +80,7 @@ class RetireShizukuServiceTest {
 
     @Test
     fun shizuku_is_still_asked_to_remove_a_service_this_process_never_connected_to() {
-        RecorderBackend.retireShizukuService("test", timeoutMs = 0)
+        RecorderBackend.retireShizukuService(com.baba.callvault.server.TestDropReason.R, timeoutMs = 0)
 
         verify { ShizukuBackend.stop(true) }
         assertFalse(RecorderConnection.isConnected)
@@ -94,7 +94,7 @@ class RetireShizukuServiceTest {
         every { stubbornService.isRecording } returns true
         RecorderConnection.onBinderReceived(stubbornService)
 
-        val retired = RecorderBackend.retireShizukuService("test", timeoutMs = 0)
+        val retired = RecorderBackend.retireShizukuService(com.baba.callvault.server.TestDropReason.R, timeoutMs = 0)
 
         assertFalse(retired)
         verify(exactly = 0) { stubbornService.destroy() }
@@ -111,7 +111,7 @@ class RetireShizukuServiceTest {
         }
         RecorderConnection.onBinderReceived(stubbornService)
 
-        val retired = RecorderBackend.retireShizukuService("test", timeoutMs = 0, host = deadOld)
+        val retired = RecorderBackend.retireShizukuService(com.baba.callvault.server.TestDropReason.R, timeoutMs = 0, host = deadOld)
 
         assertTrue(retired)
         verify(exactly = 0) { ShizukuBackend.stop(any()) }
@@ -130,7 +130,7 @@ class RetireShizukuServiceTest {
             inside.decrementAndGet()
             RecorderConnection.onBinderDied()
         }
-        val threads = List(4) { Thread { RecorderBackend.retireShizukuService("test", timeoutMs = 0, host = null) } }
+        val threads = List(4) { Thread { RecorderBackend.retireShizukuService(com.baba.callvault.server.TestDropReason.R, timeoutMs = 0, host = null) } }
 
         threads.forEach { it.start() }
         threads.forEach { it.join(5_000) }

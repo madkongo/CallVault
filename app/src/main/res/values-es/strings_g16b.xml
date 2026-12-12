@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-B (rf/g16b) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g16b), needs a native-speaker check -->
+    <string name="home_finding_recordings">Buscando tus grabaciones…</string>
+</resources>

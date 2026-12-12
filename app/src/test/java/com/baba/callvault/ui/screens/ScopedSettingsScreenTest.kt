@@ -70,14 +70,18 @@ class ScopedSettingsScreenTest {
     }
 
     @Test
-    fun `the new screen offers no second language picker`() {
-        // Transcripts and summaries share one language on purpose; two pickers once produced transcripts
-        // in the wrong language. The new screen shows it read-only under Summaries and links to it.
+    fun `the transcription language has one picker and the summary language its own`() {
+        // Two transcription-language pickers once produced transcripts in the wrong language, so there is
+        // exactly one. Since BabApps item 135 the summary language is a separate, editable setting with its own
+        // row (same as the call, or a fixed language), and changing the transcription language leaves it alone.
         assertFalse(newScreen.contains("TranscriptionLanguageField"))
         assertEquals(1, Regex("""TranscriptionLanguageRows\(""").findAll(newScreen).count())
         val bodies = source("ScopedSettingsGroupBodies.kt")
-        assertTrue(calls("TranscriptionLanguageRows", bodyOf("ModelAndLanguageBody", bodies)))
-        assertFalse(calls("TranscriptionLanguageRows", bodyOf("SummariesBody", bodies)))
+        val body = bodyOf("TranscriptionAndSummariesBody", bodies)
+        assertTrue(calls("TranscriptionLanguageRows", body))
+        assertTrue(calls("SummaryLanguageRow", body))
+        assertFalse(source("SettingsTranscriptionSection.kt").contains("setSummaryLanguage"))
+        assertTrue(source("SettingsSharedRows.kt").contains("setSummaryLanguage(SummaryLanguage.languageOfChoiceKey(key))"))
     }
 
     @Test
@@ -106,7 +110,7 @@ class ScopedSettingsScreenTest {
         val general = source("SettingsGeneralSection.kt")
         val rows = listOf(
             "UsbDebuggingToggle", "OfflineRecordingToggle", "HandoffPersistToggle", "WirelessDebuggingModeRow",
-            "WifiNetworkAutoApproveToggle", "UsbDefaultConfigRow", "PairAgainRow",
+            "WifiNetworkAutoApproveToggle", "UsbDefaultConfigRow", "PairAgainRow", "KeepPairedToggle",
         )
         val connection = bodyOf("ConnectionRows", general)
         rows.forEach { assertTrue("ConnectionRows lacks $it", calls(it, connection)) }
@@ -139,7 +143,7 @@ class ScopedSettingsScreenTest {
         )
         val connection = listOf(
             "UsbDebuggingToggle", "OfflineRecordingToggle", "HandoffPersistToggle", "WirelessDebuggingModeRow",
-            "WifiNetworkAutoApproveToggle", "UsbDefaultConfigRow", "PairAgainRow",
+            "WifiNetworkAutoApproveToggle", "UsbDefaultConfigRow", "PairAgainRow", "KeepPairedToggle",
         )
         val placed = SettingsGroups.forScope(SettingsScope.ALL).flatMap { SettingsGroups.rowsOf(it) }.toSet() + connection
         val missing = declared - notRows - placed
@@ -157,10 +161,14 @@ class ScopedSettingsScreenTest {
     /** Live status or a warning the user must see before acting: stays inline on both screens. */
     private val inlineHints = setOf(
         "voip_recording_arming", "voip_recording_unavailable",
-        "settings_usb_debugging_shizuku_hint", "settings_usb_debugging_failed",
+        "settings_usb_debugging_shizuku_hint", "settings_usb_debugging_failed", "settings_usb_debugging_call", "settings_usb_debugging_unknown",
         "settings_usb_debugging_on_hint", "settings_usb_debugging_recommended",
         "settings_usb_default_busy", "transcription_language_auto_hint",
         "settings_wd_left_on_by_setting", "settings_wd_left_on_by_user",
+        // Resilient recording is on but this call will not use it: a live status from the engine's own decision (G09-C, N2-080).
+        "g09_handoff_not_used_source", "g09_handoff_not_used_paused",
+        // Stay paired for good: the write failed / someone else set the limit.
+        "keep_paired_setting_failed", "keep_paired_setting_external", "keep_paired_setting_changed",
         // Keep or delete: why the choice did not take yet (a permission is still missing).
         "settings_after_call_needs_notifications", "settings_after_call_needs_overlay",
     )
@@ -204,6 +212,21 @@ class ScopedSettingsScreenTest {
         }
     }
 
+    /** The only calls allowed to draw a computed live status inline (file -> the text argument's start). */
+    private val liveStatusCalls = setOf("SettingsStorageSection.kt" to "StorageUsageText.lines(")
+
+    @Test
+    fun `every live status is state-derived text at a listed call site, never a fixed string`() {
+        val call = Regex("""\bSettingsLiveStatus\(([^\n]*)""")
+        settingsSources.filterKeys { it != "SettingsComponents.kt" }.forEach { (file, text) ->
+            call.findAll(text).forEach { m ->
+                val arg = m.groupValues[1]
+                assertFalse("$file draws a fixed string as a live status: ${m.value.trim()}", arg.contains("R.string.") || arg.contains("stringResource("))
+                assertTrue("$file: a live status that is not on the list: ${m.value.trim()}", liveStatusCalls.any { (f, start) -> f == file && arg.startsWith(start) })
+            }
+        }
+    }
+
     @Test
     fun `no explanatory text is drawn ungated`() {
         settingsSources.forEach { (file, text) ->
@@ -237,9 +260,30 @@ class ScopedSettingsScreenTest {
     @Test
     fun `group-wide explanations sit behind the group card's info button`() {
         val text = bodyOf("groupExplanationText", source("SettingsGroupSummaryText.kt"))
-        listOf("retention_description", "transcriptionModeNoteRes", "summaryModelExplanation", "settings_bugreport_share_hint")
+        // The mode note is no longer here (BabApps item 135): the merged card's one ⓘ opens the summary
+        // requirements, so TranscriptionModeNote draws the note itself.
+        listOf("retention_description", "settings_bugreport_share_hint")
             .forEach { assertTrue("groupExplanationText lacks $it", text.contains(it)) }
         assertTrue(source("ScopedSettingsContent.kt").contains("explanation = groupExplanationText("))
+    }
+
+    /** BabApps item 131: the "Show requirements" switch became the Summaries card's ⓘ, which opens the popup. */
+    @Test
+    fun `summaries card info opens the requirements popup and the switch is gone`() {
+        assertFalse(source("SettingsSharedRows.kt").contains("summary_requirements_toggle_label"))
+        val content = source("ScopedSettingsContent.kt")
+        assertTrue(content.contains("onInfoClick = if (group == SettingsGroup.TRANSCRIPTION_AND_SUMMARIES)"))
+        assertTrue(content.contains("SummaryRequirementsInfoDialog("))
+        // The popup keeps its checkbox, and the preference it writes is still read before a download.
+        assertTrue(File(screensDir, "../common/SummaryRequirementsDialog.kt").readText().contains("summary_requirements_dont_ask"))
+        assertTrue(source("SettingsSharedRows.kt").contains("setSummaryConfirmRequirements(!dontAskAgain)"))
+    }
+
+    @Test
+    fun `about section offers the telegram group next to support`() {
+        val about = source("SettingsAboutDebugSection.kt")
+        assertTrue(about.contains("context.openTelegramGroup()"))
+        assertTrue(about.indexOf("settings_support_label") < about.indexOf("home_hub_community_title"))
     }
 
     // ── Round 4: Recording split into phone, app and all-call blocks ──────────────────────────────
@@ -262,10 +306,38 @@ class ScopedSettingsScreenTest {
     }
 
     @Test
+    fun `the Wi-Fi both-sides row sits in the phone-calls block and is drawn only in a build that has the Wi-Fi-call switch`() {
+        val body = bodyOf("CallsToRecordBody", source("ScopedSettingsGroupBodies.kt"))
+        val row = body.indexOf("WifiBothSidesRow()")
+        assertTrue("row missing", row >= 0)
+        assertTrue(row > body.indexOf("R.string.settings_subsection_phone_calls") && row < body.indexOf("R.string.settings_subheader_app_calls"))
+        val guard = body.lastIndexOf("CallSwitchEnable.isOn()", row)
+        assertTrue("an inert row must not be drawn in a build without the switch", guard >= 0 && row - guard < 200)
+    }
+
+    @Test
     fun `only the new screen calls the app-call automatic switch by its longer name`() {
         assertTrue(source("ScopedSettingsGroupBodies.kt").contains("VoipAutoStartRow(label = stringResource(R.string.settings_voip_auto_start_record_label))"))
         // The wizard uses the default label.
         assertTrue(bodyOf("VoipRecordingToggle", source("SettingsVoipRows.kt")).contains("VoipAutoStartRow()"))
         assertTrue(source("SettingsVoipRows.kt").contains("label: String = stringResource(R.string.settings_voip_auto_start_label)"))
+    }
+
+    // ── Owner report 2026-11-20 (OP9): "Share a debug report" at the foot of a page did nothing visible ──────────
+
+    @Test
+    fun `the share-a-debug-report link shares the report, behind the preparing dialog`() {
+        // It used to only jump to Help and about, which on that page is where the user already was, and with
+        // logging on that section had no Share button: three taps, nothing happened.
+        val content = source("ScopedSettingsContent.kt")
+        val link = content.substring(content.indexOf("R.string.settings_link_share_debug_report"))
+            .substringBefore("SettingsFooterLink(")
+        assertTrue(link, link.contains("onClick = onShareLogs"))
+        assertFalse(link, link.contains("jumpTo("))
+        // A tap is never silent: Share raises the modal "Preparing debug report…" while the report is built.
+        val screen = source("SettingsScreen.kt")
+        val share = screen.substring(screen.indexOf("val onShareLogs: () -> Unit = {")).substringBefore("val onSaveLogs")
+        assertTrue(share.contains("preparingReport = true"))
+        assertTrue(screen.substring(screen.indexOf("if (preparingReport) {")).contains("R.string.settings_bugreport_preparing"))
     }
 }

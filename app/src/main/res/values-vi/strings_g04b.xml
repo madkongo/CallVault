@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_title">Samsung Auto Blocker có thể dừng ghi âm</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_text">Hiện cuộc gọi vẫn đang được ghi âm. Samsung Auto Blocker đang bật, hoặc được đặt để tự bật lại (\"Tự động bật\", 30 phút sau khi tắt). Khi hoạt động, nó tắt Gỡ lỗi USB và Gỡ lỗi không dây, và không thể ghi âm cuộc gọi. Hãy mở Auto Blocker và tắt cả Auto Blocker lẫn \"Tự động bật\".</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android đã dừng dịch vụ gỡ lỗi (adbd) và chỉ Wi-Fi mới khởi động lại được. Hãy kết nối Wi-Fi để ghi âm cuộc gọi trở lại.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b r3), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_down_text">CallVault không thể biết ai đã tắt nó nên không thay đổi gì. Cuộc gọi không được ghi cho đến khi Gỡ lỗi không dây được bật lại. Nếu không phải bạn, hãy bật lại tại đây.</string>
+</resources>

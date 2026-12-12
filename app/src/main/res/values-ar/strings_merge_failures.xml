@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">اختر مكالمتين مختلفتين على الأقل لدمجهما.</string>
+    <string name="merge_failed_missing">إحدى هذه المكالمات لم تعد على الهاتف أو في Drive.</string>
+    <string name="merge_failed_drive">تعذّر تنزيل مكالمة من Drive. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="merge_failed_no_folder">لم يتم تحديد مجلد للتسجيلات. اختر مجلدًا من الإعدادات.</string>
+    <string name="merge_failed_save">تعذّر حفظ المكالمة المدموجة في مجلدك، لذا لم يتغير شيء.</string>
+    <string name="merge_failed_format">سُجّلت هذه المكالمات بصيغ مختلفة، لذا لا يمكن دمجها.</string>
+    <string name="merge_failed_channels">في إحدى المكالمات كان كل طرف على قناة خاصة به وفي الأخرى لا، لذا لا يمكن دمجهما.</string>
+    <string name="merge_failed_join">تعذّر دمج المكالمات، لذا لم يتغير شيء.</string>
+    <string name="merge_failed_unmerge">تعذّر فصل التسجيل، لذا لم يتغير شيء.</string>
+    <string name="merge_failed_unmerge_partial">تعذّر فصل التسجيل. تم الاحتفاظ بالمكالمة المدموجة، لكن قد تبقى في مجلدك مكالمة مستعادة جزئيًا.</string>
+</resources>

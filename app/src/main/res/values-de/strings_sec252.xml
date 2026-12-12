@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="after_call_tap_obscured">Eine andere App wird über CallVault angezeigt, daher wurde dieses Tippen ignoriert. Schließe das Fenster dieser App oder antworte über die Benachrichtigung.</string>
+    <string name="hide_recordings_suggest_title">Aufnahmen vor anderen Apps verbergen?</string>
+    <string name="hide_recordings_suggest_text">Apps, die deine Musik und Audiodateien lesen können, können auch deine Anrufe lesen.</string>
+    <string name="hide_recordings_suggest_turn_on">Einschalten</string>
+    <string name="hide_recordings_suggest_not_now">Nicht jetzt</string>
+</resources>

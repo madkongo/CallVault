@@ -11,7 +11,17 @@ package com.baba.callvault.ui.common
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.*
@@ -77,37 +87,96 @@ fun M3DropdownField(
         )
         ExposedDropdownMenu(
             expanded         = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
+            shape            = RoundedCornerShape(DROPDOWN_MENU_CORNER),
+            containerColor   = MaterialTheme.colorScheme.surfaceContainerHighest,
+            tonalElevation   = 0.dp,
+            shadowElevation  = DROPDOWN_MENU_SHADOW,
         ) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text    = {
-                        Column {
-                            Text(option.label)
-                            // Optional secondary preview line (e.g. a resolved file-name example)
-                            // shown beneath the primary label when a description is provided.
-                            option.description?.let { desc ->
-                                Text(
-                                    text  = desc,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+            Column(
+                modifier = Modifier.padding(DROPDOWN_MENU_PADDING),
+                verticalArrangement = Arrangement.spacedBy(DROPDOWN_ROW_SPACING),
+            ) {
+                options.forEach { option ->
+                    M3DropdownRow(
+                        option     = option,
+                        isSelected = option.key == selected.key,
+                        onClick    = {
+                            if (option.enabled) {
+                                onOptionSelected(option)
+                                expanded = false
                             }
-                        }
-                    },
-                    onClick = {
-                        if (option.enabled) {
-                            onOptionSelected(option)
-                            expanded = false
-                        }
-                    },
-                    enabled        = option.enabled,
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
-                )
+                        },
+                    )
+                }
             }
         }
     }
 }
+
+/** One option row: a filled pill when selected, a quiet row otherwise; labels stay aligned. */
+@Composable
+private fun M3DropdownRow(option: OptionItem, isSelected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val background = if (isSelected) scheme.primary else Color.Transparent
+    val contentColor = when {
+        isSelected -> scheme.onPrimary
+        option.enabled -> scheme.onSurface
+        else -> scheme.onSurface.copy(alpha = DISABLED_ALPHA)
+    }
+    val supportingColor = when {
+        isSelected -> scheme.onPrimary.copy(alpha = SELECTED_SUPPORTING_ALPHA)
+        option.enabled -> scheme.onSurfaceVariant
+        else -> scheme.onSurface.copy(alpha = DISABLED_ALPHA)
+    }
+    val shape = RoundedCornerShape(if (isSelected) DROPDOWN_SELECTED_CORNER else DROPDOWN_ROW_CORNER)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = DROPDOWN_ROW_MIN_HEIGHT)
+            .clip(shape)
+            .background(background)
+            .selectable(
+                selected = isSelected,
+                enabled  = option.enabled,
+                role     = Role.RadioButton,
+                onClick  = onClick,
+            )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(modifier = Modifier.size(DROPDOWN_CHECK_SLOT)) {
+            if (isSelected) {
+                // contentDescription is null on purpose: the row's selected semantics carry the meaning.
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(DROPDOWN_CHECK_SLOT).testTag(DROPDOWN_CHECK_TAG),
+                )
+            }
+        }
+        Column {
+            Text(option.label, color = contentColor, style = MaterialTheme.typography.bodyLarge)
+            option.description?.let { desc ->
+                Text(desc, color = supportingColor, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+internal val DROPDOWN_MENU_CORNER = 16.dp
+internal val DROPDOWN_MENU_SHADOW = 8.dp
+private val DROPDOWN_MENU_PADDING = 4.dp
+private val DROPDOWN_ROW_SPACING = 2.dp
+private val DROPDOWN_ROW_MIN_HEIGHT = 56.dp
+private val DROPDOWN_SELECTED_CORNER = 12.dp
+private val DROPDOWN_ROW_CORNER = 4.dp
+private val DROPDOWN_CHECK_SLOT = 20.dp
+private const val DISABLED_ALPHA = 0.38f
+private const val SELECTED_SUPPORTING_ALPHA = 0.8f
+internal const val DROPDOWN_CHECK_TAG = "dropdown_check"
 
 @Preview(showBackground = true)
 @Composable

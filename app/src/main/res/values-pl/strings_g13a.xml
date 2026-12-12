@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G13-A (rf/g13a) strings, in a group-owned file: plain http to the custom server needs an OK per network (N2-151), refused redirects, and the share-import refusal (N2-152). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_title">Wysyłać rozmowy bez szyfrowania?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body">Rozmowy i Twój klucz trafiają do %1$s przez nieszyfrowane http. Każdy na trasie sieciowej może odczytać to, co jest wysyłane. Używaj https, chyba że ten serwer jest w Twojej własnej sieci lub VPN.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body_private">Rozmowy i Twój klucz trafiają do %1$s w tej sieci przez nieszyfrowane http. Każdy w tej sieci może odczytać to, co jest wysyłane. W innej sieci ten sam adres może być innym urządzeniem, więc CallVault zapyta tam ponownie.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_once">CallVault nie potrafi odróżnić tej sieci od innych, więc nie może zapamiętać Twojej zgody. Obowiązuje tylko to jedno wysłanie, a CallVault zapyta ponownie następnym razem.</string>
+    <string name="g13a_http_notice_refused">Nie można wysłać pod ten adres przez http. Użyj adresu https albo adresu w Twojej własnej sieci.</string>
+    <string name="g13a_http_notice_unresolved">Nazwa serwera nie została rozpoznana, więc nic nie wysłano. Sprawdź adres i sieć.</string>
+    <string name="g13a_http_consent_send_anyway">Wyślij mimo to</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_cause">Czeka na Twoją zgodę na wysyłanie do %1$s bez szyfrowania</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_other_address">Serwer transkrypcji przekierował rozmowę na inny adres, więc CallVault jej nie wysłał.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_unencrypted_or_looping">Serwer próbował przenieść transfer na nieszyfrowany lub zapętlony adres, więc CallVault przerwał.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="share_import_not_another_apps_file">CallVault może zaimportować tylko plik, który udostępnia mu inna aplikacja.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">Transkrypcja czeka na Twoją zgodę</string>
+    <string name="g13a_http_ok_many_title">Transkrypcje czekające na Twoją zgodę: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: wysyłane na Twój serwer tylko za Twoją zgodą, bo jego adres używa nieszyfrowanego http. Dotknij, aby ją wyrazić w %2$s.</string>
+    <string name="g13a_http_ok_many_text">Te połączenia są wysyłane na Twój serwer tylko za Twoją zgodą, bo jego adres używa nieszyfrowanego http. Dotknij, aby ją wyrazić w %1$s.</string>
+    <string name="g13a_http_ok_row">Czeka na Twoją zgodę na wysłanie bez szyfrowania: %1$s</string>
+</resources>

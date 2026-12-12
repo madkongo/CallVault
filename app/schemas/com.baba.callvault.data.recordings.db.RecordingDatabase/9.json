@@ -1,0 +1,566 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 9,
+    "identityHash": "99905811d446906b4a26e8030f0b26cc",
+    "entities": [
+      {
+        "tableName": "recordings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`displayName` TEXT NOT NULL, `localUri` TEXT, `driveUri` TEXT, `localSizeBytes` INTEGER, `driveSizeBytes` INTEGER, `lastModified` INTEGER NOT NULL, `durationSeconds` INTEGER, `fingerprint` TEXT, `driveNameStale` INTEGER NOT NULL DEFAULT 0, `driveGoneFirstAt` INTEGER, `driveGoneAt` INTEGER, `driveSeenEqualAt` INTEGER, `origin` TEXT NOT NULL DEFAULT 'LEGACY', `driveEvidenceUri` TEXT, `driveEvidenceSize` INTEGER, `driveEvidenceKind` TEXT, `driveEvidenceMtime` INTEGER, PRIMARY KEY(`displayName`))",
+        "fields": [
+          {
+            "fieldPath": "displayName",
+            "columnName": "displayName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localUri",
+            "columnName": "localUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driveUri",
+            "columnName": "driveUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "localSizeBytes",
+            "columnName": "localSizeBytes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "driveSizeBytes",
+            "columnName": "driveSizeBytes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastModified",
+            "columnName": "lastModified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationSeconds",
+            "columnName": "durationSeconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fingerprint",
+            "columnName": "fingerprint",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driveNameStale",
+            "columnName": "driveNameStale",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "driveGoneFirstAt",
+            "columnName": "driveGoneFirstAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "driveGoneAt",
+            "columnName": "driveGoneAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "driveSeenEqualAt",
+            "columnName": "driveSeenEqualAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "origin",
+            "columnName": "origin",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'LEGACY'"
+          },
+          {
+            "fieldPath": "driveEvidenceUri",
+            "columnName": "driveEvidenceUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driveEvidenceSize",
+            "columnName": "driveEvidenceSize",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "driveEvidenceKind",
+            "columnName": "driveEvidenceKind",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driveEvidenceMtime",
+            "columnName": "driveEvidenceMtime",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "displayName"
+          ]
+        }
+      },
+      {
+        "tableName": "merge_parts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`mergedName` TEXT NOT NULL, `position` INTEGER NOT NULL, `partName` TEXT NOT NULL, `frameStart` INTEGER NOT NULL, `frameCount` INTEGER NOT NULL, `startTimeUs` INTEGER NOT NULL, `durationUs` INTEGER NOT NULL, `originalLastModified` INTEGER NOT NULL, `encoderDelayUs` INTEGER NOT NULL, `encoderPaddingUs` INTEGER NOT NULL, PRIMARY KEY(`mergedName`, `position`))",
+        "fields": [
+          {
+            "fieldPath": "mergedName",
+            "columnName": "mergedName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "partName",
+            "columnName": "partName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "frameStart",
+            "columnName": "frameStart",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "frameCount",
+            "columnName": "frameCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startTimeUs",
+            "columnName": "startTimeUs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationUs",
+            "columnName": "durationUs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "originalLastModified",
+            "columnName": "originalLastModified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "encoderDelayUs",
+            "columnName": "encoderDelayUs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "encoderPaddingUs",
+            "columnName": "encoderPaddingUs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "mergedName",
+            "position"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_merge_parts_partName",
+            "unique": false,
+            "columnNames": [
+              "partName"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_merge_parts_partName` ON `${TABLE_NAME}` (`partName`)"
+          }
+        ]
+      },
+      {
+        "tableName": "pending_user_deletes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`displayName` TEXT NOT NULL, `createdMs` INTEGER NOT NULL, `copyUris` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`displayName`))",
+        "fields": [
+          {
+            "fieldPath": "displayName",
+            "columnName": "displayName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdMs",
+            "columnName": "createdMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "copyUris",
+            "columnName": "copyUris",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "displayName"
+          ]
+        }
+      },
+      {
+        "tableName": "sidecar_cache",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`docId` TEXT NOT NULL, `lastModified` INTEGER NOT NULL, `size` INTEGER NOT NULL, `starred` INTEGER NOT NULL, `contentKey` TEXT, `tagsHash` INTEGER NOT NULL, PRIMARY KEY(`docId`))",
+        "fields": [
+          {
+            "fieldPath": "docId",
+            "columnName": "docId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastModified",
+            "columnName": "lastModified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "size",
+            "columnName": "size",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "starred",
+            "columnName": "starred",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contentKey",
+            "columnName": "contentKey",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tagsHash",
+            "columnName": "tagsHash",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "docId"
+          ]
+        }
+      },
+      {
+        "tableName": "repair_pending",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`originalName` TEXT NOT NULL, `localUri` TEXT NOT NULL, `localSize` INTEGER NOT NULL, `foundAt` INTEGER NOT NULL, `attempts` INTEGER NOT NULL, `stops` INTEGER NOT NULL, `callCancels` INTEGER NOT NULL, `state` TEXT NOT NULL, `repairId` TEXT, `userAsked` INTEGER NOT NULL, PRIMARY KEY(`originalName`))",
+        "fields": [
+          {
+            "fieldPath": "originalName",
+            "columnName": "originalName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localUri",
+            "columnName": "localUri",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localSize",
+            "columnName": "localSize",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "foundAt",
+            "columnName": "foundAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attempts",
+            "columnName": "attempts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stops",
+            "columnName": "stops",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "callCancels",
+            "columnName": "callCancels",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repairId",
+            "columnName": "repairId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "userAsked",
+            "columnName": "userAsked",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "originalName"
+          ]
+        }
+      },
+      {
+        "tableName": "repair_superseded",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`originalName` TEXT NOT NULL, `originalLocalUri` TEXT, `originalLocalSize` INTEGER, `originalDriveUri` TEXT, `originalDriveSize` INTEGER, `repairedName` TEXT NOT NULL, `repairId` TEXT NOT NULL, `confirmed` INTEGER NOT NULL, `at` INTEGER NOT NULL, `partial` INTEGER NOT NULL, PRIMARY KEY(`originalName`))",
+        "fields": [
+          {
+            "fieldPath": "originalName",
+            "columnName": "originalName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "originalLocalUri",
+            "columnName": "originalLocalUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "originalLocalSize",
+            "columnName": "originalLocalSize",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "originalDriveUri",
+            "columnName": "originalDriveUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "originalDriveSize",
+            "columnName": "originalDriveSize",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "repairedName",
+            "columnName": "repairedName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repairId",
+            "columnName": "repairId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confirmed",
+            "columnName": "confirmed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "at",
+            "columnName": "at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "partial",
+            "columnName": "partial",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "originalName"
+          ]
+        }
+      },
+      {
+        "tableName": "repair_scan_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `completedAt` INTEGER, `cursor` TEXT, `passHadUnknown` INTEGER NOT NULL, `restarts` INTEGER NOT NULL, `skipped` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "completedAt",
+            "columnName": "completedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "cursor",
+            "columnName": "cursor",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "passHadUnknown",
+            "columnName": "passHadUnknown",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "restarts",
+            "columnName": "restarts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "skipped",
+            "columnName": "skipped",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "catalog_meta",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+        "fields": [
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "key"
+          ]
+        }
+      },
+      {
+        "tableName": "drive_check_backoff",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `unknownCount` INTEGER NOT NULL, `nextAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`))",
+        "fields": [
+          {
+            "fieldPath": "displayName",
+            "columnName": "displayName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unknownCount",
+            "columnName": "unknownCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextAt",
+            "columnName": "nextAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "displayName",
+            "kind"
+          ]
+        }
+      },
+      {
+        "tableName": "drive_catchup",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`displayName` TEXT NOT NULL, `attempts` INTEGER NOT NULL, `nextAt` INTEGER NOT NULL, `notifiedEpisode` INTEGER NOT NULL, PRIMARY KEY(`displayName`))",
+        "fields": [
+          {
+            "fieldPath": "displayName",
+            "columnName": "displayName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attempts",
+            "columnName": "attempts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextAt",
+            "columnName": "nextAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notifiedEpisode",
+            "columnName": "notifiedEpisode",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "displayName"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '99905811d446906b4a26e8030f0b26cc')"
+    ]
+  }
+}

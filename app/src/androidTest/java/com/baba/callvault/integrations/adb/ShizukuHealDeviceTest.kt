@@ -79,13 +79,19 @@ class ShizukuHealDeviceTest {
      * This one exercises exactly the same path from [ShizukuHealPolicy] down.
      */
     @Test
-    fun a_server_stopped_outside_the_app_is_started_again() {
+    fun an_unproven_heal_starts_nothing() {
         if (running()) {
             Log.w(TAG, "A Shizuku server is answering; stop it first or this measures nothing.")
             return
         }
-        ShizukuRestarter.healAfterAdbdRestart(context, "a stand-in for the adbd restart", underDialog = false)
-        assertBackUp("the heal on its own")
+        // N2-044: a server that is already down cannot be proven to have come from any manager, so the heal must start nothing
+        // and only tell the user. (The proven case is the two tests above, where the origin is read before the restart.)
+        ShizukuRestarter.healAfterAdbdRestart(
+            context, "a stand-in for the adbd restart", underDialog = false,
+            origin = ShizukuOrigin.Unknown(OriginWhy.NOT_SAMPLED),
+        )
+        Thread.sleep(NOT_STARTED_WAIT_MS)
+        org.junit.Assert.assertFalse("an unproven origin must never start a server", running())
     }
 
     /**
@@ -101,7 +107,7 @@ class ShizukuHealDeviceTest {
             Log.w(TAG, "No Shizuku server is answering; the leave-it-alone guard has nothing to guard.")
             return
         }
-        AdbdChurnNotice.around(context, "a restart Shizuku survived") { }
+        AdbdChurnNotice.around(context, "a restart Shizuku survived", recheck = { null }, onVetoed = { }) { }
         Thread.sleep(SETTLE_MS)
         assertTrue("the server that survived must still be the one answering", running())
     }
@@ -113,7 +119,7 @@ class ShizukuHealDeviceTest {
             Log.w(TAG, "A Shizuku server is answering; stop it first or this measures nothing.")
             return
         }
-        AdbdChurnNotice.around(context, "a restart with no Shizuku running") { }
+        AdbdChurnNotice.around(context, "a restart with no Shizuku running", recheck = { null }, onVetoed = { }) { }
         Thread.sleep(SETTLE_MS)
         assertFalse("nothing may start a server nobody had running", running())
     }
@@ -142,6 +148,7 @@ class ShizukuHealDeviceTest {
     }
 
     private companion object {
+        const val NOT_STARTED_WAIT_MS = 8_000L
         const val TAG = "CV:ShizukuHealTest"
 
         /** Generous: the heal queues behind the ADB work it must never get in front of. */

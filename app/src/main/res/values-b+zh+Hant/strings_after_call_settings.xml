@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep or delete after the call: Settings rows and the wizard switch. -->
+<resources>
+    <string name="settings_after_call_mode_label">通話結束時</string>
+    <string name="settings_after_call_mode_keep">保留錄音</string>
+    <string name="settings_after_call_mode_ask">詢問我：保留還是刪除</string>
+    <string name="settings_after_call_mode_keep_desc">每段錄音都會保留，與以往相同。</string>
+    <string name="settings_after_call_mode_ask_desc">每次錄製的通話結束後，會有通知詢問是否保留。在你回答之前，錄音不會自動轉錄。是否也不複製到 Drive，取決於「立即備份等待中的通話」。</string>
+    <string name="settings_after_call_needs_notifications">詢問需要 CallVault 的通知權限。允許後即開啟詢問。</string>
+    <string name="settings_after_call_style_label">詢問方式</string>
+    <string name="settings_after_call_style_notification">通知</string>
+    <string name="settings_after_call_style_popup">螢幕上方彈出視窗</string>
+    <string name="settings_after_call_style_notification_desc">帶有「保留」和「刪除」按鈕的通知。</string>
+    <string name="settings_after_call_style_popup_desc">在目前螢幕內容上方顯示一個小視窗。如果無法顯示（手機已鎖定）或你未作答就關閉了它，會改為透過通知詢問。需要「顯示在其他 App 上層」權限。</string>
+    <string name="settings_after_call_needs_overlay">彈出視窗需要「顯示在其他 App 上層」權限。在授權之前，由通知來詢問。</string>
+    <string name="settings_after_call_unanswered_label">如果我沒有回答</string>
+    <string name="settings_after_call_unanswered_keep">保留</string>
+    <string name="settings_after_call_unanswered_delete">刪除</string>
+    <string name="settings_after_call_unanswered_keep_desc">所選時間一到，錄音會被保留，並照常複製和轉錄。</string>
+    <string name="settings_after_call_unanswered_delete_desc">所選時間一到，錄音會從本手機刪除。其 Drive 副本也會一併刪除，但僅限於它仍是本手機上傳的原檔時。</string>
+    <string name="settings_after_call_unanswered_engaged">你加過星標、標記、標籤、備註或已轉錄的錄音，始終會被保留。</string>
+    <string name="wizard_after_call_ask_label">詢問我是否保留每段錄音</string>
+    <string name="wizard_after_call_ask_desc">通話結束時，一鍵保留或刪除錄音。關閉時保留所有錄音。</string>
+    <string name="settings_after_call_unanswered_wait">持續詢問</string>
+    <string name="settings_after_call_unanswered_wait_desc">絕不替你決定。通話會留在等待清單中，直到你回答。需要開啟「立即備份等待中的通話」。</string>
+    <string name="settings_after_call_delay_label">決定時間</string>
+    <string name="settings_after_call_delay_1h">1 小時</string>
+    <string name="settings_after_call_delay_6h">6 小時</string>
+    <string name="settings_after_call_delay_24h">24 小時</string>
+    <string name="settings_after_call_delay_3d">3 天</string>
+    <string name="settings_after_call_delay_7d">7 天</string>
+    <string name="settings_after_call_delay_desc">問題在套用「如果我沒有回答」之前會等待多久。從問題首次顯示時開始計算。</string>
+    <string name="settings_after_call_backup_label">立即備份等待中的通話</string>
+    <string name="settings_after_call_backup_desc_on">等待你回答的通話會立即備份到 Drive。如果你刪除其中一則，其 Drive 副本也會一併刪除。</string>
+    <string name="settings_after_call_backup_desc_off">等待你回答的通話在你決定之前只會留在本手機上。</string>
+    <string name="settings_after_call_backup_off_keep_asking_title">要關閉備份嗎？</string>
+    <string name="settings_after_call_backup_off_keep_asking_message">「持續詢問」需要開啟備份。等待中的通話會改為 7 天後保留。</string>
+    <string name="settings_after_call_on_open_label">開啟 CallVault 時也詢問我</string>
+    <string name="settings_after_call_on_open_desc">開啟應用程式時會列出仍在等待你回答的通話，避免遺漏。</string>
+</resources>

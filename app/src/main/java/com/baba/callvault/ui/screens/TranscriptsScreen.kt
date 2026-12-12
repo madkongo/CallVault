@@ -64,11 +64,13 @@ import com.baba.callvault.R
 import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.transcripts.LibraryRowActions
+import com.baba.callvault.data.transcripts.LibraryText
 import com.baba.callvault.data.transcripts.PageSearch
 import com.baba.callvault.data.transcripts.TranscriptStatus
 import com.baba.callvault.data.transcripts.TranscriptsPage
 import com.baba.callvault.data.transcripts.db.RecordingLabelEntry
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
+import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.data.transcripts.export.TranscriptFormat
 import com.baba.callvault.ui.common.CvCard
 import com.baba.callvault.ui.common.CvScaffold
@@ -85,9 +87,10 @@ import com.baba.callvault.ui.common.TranscriptAudio
  * ## What it shows, and why in that order
  *
  * The finished transcripts are the page, and their count is exactly what the hub's card says —
- * [TranscriptsPage.Groups.ready] is the same DONE rows [com.baba.callvault.data.transcripts.LibraryCounts.transcribed]
+ * [TranscriptsPage.Groups.readyCount] counts the same DONE rows [com.baba.callvault.data.transcripts.LibraryCounts.transcribed]
  * counts, so the card and the page agree by construction rather than by two queries that happen to
- * match. Above them sit the two things the app otherwise never says out loud:
+ * match. (Ready also lists an open "Transcribe again", whose old words are still readable; it is counted
+ * under working, never twice, G10 §7.2.) Above them sit the two things the app otherwise never says out loud:
  *
  *  - **what is being transcribed**, because a run is minutes of CPU the user asked for and the only
  *    other sign of it is a pill beside a title on whatever screen they happen to be on;
@@ -125,7 +128,7 @@ import com.baba.callvault.ui.common.TranscriptAudio
  * @param onOpenAudio Opens a recording's own screen — used by the waiting group, where the audio is
  *                   still there and playing, sharing or deleting it are the other things to do.
  * @param onShare    Sends one finished transcript's words to the share sheet.
- * @param onSave     Writes one finished transcript out as a file in the chosen format.
+ * @param onSave     Writes one finished transcript out as a file in the chosen format; the note and tags only when ticked.
  * @param onDelete   Asks to delete one transcript's **text**. Never the recording — see
  *                   [com.baba.callvault.data.transcripts.LibraryRowActions] for why a page about
  *                   words does not offer to destroy audio.
@@ -158,7 +161,7 @@ fun TranscriptsScreen(
     onRetry: (String) -> Unit,
     onOpenAudio: (String) -> Unit,
     onShare: (String) -> Unit,
-    onSave: (String, TranscriptFormat) -> Unit,
+    onSave: (String, TranscriptFormat, Boolean) -> Unit,
     onDelete: (String) -> Unit,
     onTranscribeAgain: (String) -> Unit = {},
     selection: LibrarySelectionUi,
@@ -168,6 +171,8 @@ fun TranscriptsScreen(
     titleTrailing: (@Composable () -> Unit)? = null,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    /** "Files beside N recordings still hold deleted text…" (G11-A2 §2.3), or null while none is older than 10 minutes. */
+    sidecarNotice: String? = null,
 ) {
     // Resolved once for the whole page rather than per row: a row that looked itself up would put a
     // walk of the recordings list behind every visible line of the screen.
@@ -275,6 +280,17 @@ fun TranscriptsScreen(
                     }
                 }
 
+                // Above the empty state too: the files that still hold deleted text are beside recordings, not in this list.
+                if (sidecarNotice != null) {
+                    item {
+                        Text(
+                            text = sidecarNotice,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
                 if (groups.isEmpty) {
                     item {
                         if (searching) {
@@ -322,6 +338,7 @@ fun TranscriptsScreen(
                         )
                     }
                     transcriptRows(
+                        keyPrefix = "working:",
                         entries = groups.working,
                         byName = byName,
                         // Nothing to open: the words do not exist yet. A card that took a tap and did
@@ -349,6 +366,7 @@ fun TranscriptsScreen(
                         )
                     }
                     transcriptRows(
+                        keyPrefix = "failed:",
                         entries = groups.failed,
                         byName = byName,
                         // The whole card retries, as well as the icon on it: a row that says it failed
@@ -368,13 +386,15 @@ fun TranscriptsScreen(
 
                 item {
                     Text(
-                        text = stringResource(R.string.home_transcripts_count, groups.ready.size),
+                        text = stringResource(R.string.home_transcripts_count, groups.readyCount),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 2.dp),
                     )
                 }
                 transcriptRows(
+                    keyPrefix = "ready:",
+                    asReady = true,
                     entries = groups.ready,
                     byName = byName,
                     onOpen = onOpen,
@@ -420,7 +440,7 @@ private fun LazyListScope.waitingRows(
         val item = byName[displayName]
         LibraryNameRow(
             title = item?.let { RecordingLabel.of(it) } ?: RecordingLabel.forName(displayName),
-            subtitle = item?.displayDate,
+            subtitle = item?.let { com.baba.callvault.ui.common.RecordingWhen.label(androidx.compose.ui.platform.LocalContext.current, it) },
             // Always Imported, never Text only: this group IS the files still waiting on the phone,
             // so their audio is by definition there — that is what there is to transcribe.
             badge = TranscriptAudio.RowBadge.Imported,
@@ -455,25 +475,42 @@ private fun LazyListScope.transcriptRows(
     onOpen: ((String) -> Unit)?,
     onRetry: (String) -> Unit,
     onShare: (String) -> Unit,
-    onSave: (String, TranscriptFormat) -> Unit,
+    onSave: (String, TranscriptFormat, Boolean) -> Unit,
     onDelete: (String) -> Unit,
     onTranscribeAgain: (String) -> Unit = {},
     selection: LibrarySelectionUi,
     percentFor: (String) -> Int,
     excerpts: Map<String, PageSearch.Excerpt> = emptyMap(),
     labels: Map<String, RecordingLabelEntry> = emptyMap(),
+    /**
+     * Each group's own key space (G10 §7.2): a "Transcribe again" that is queued or running is listed in working AND in Ready,
+     * and one key used twice in a lazy list throws.
+     */
+    keyPrefix: String,
+    /**
+     * Ready rows (G10 §7.2): an open redo there (QUEUED or RUNNING, its old words kept) is drawn as the finished transcript it
+     * still is, with the finished row's menu: Delete (which cancels the new run), Transcribe again, Share, Save. Never
+     * selectable: its words are being replaced.
+     */
+    asReady: Boolean = false,
 ) {
-    items(entries, key = { it.displayName }) { entry ->
+    items(entries, key = { keyPrefix + it.displayName }) { entry ->
         // Null when the transcript has outlived its recording, which is rare but real: the two are
         // separate databases and the delete cascade is called by hand. The row is still drawn — see
         // TranscriptsPage.group for why dropping it made the hub's count a lie — with the file's own
         // name and no date, so what is missing shows rather than being papered over.
         val item = byName[entry.displayName]
         val status = TranscriptStatus.of(entry.state)
-        val isDone = status == TranscriptStatus.DONE
+        val isFinishedRow = status == TranscriptStatus.DONE
+        val isDone = isFinishedRow || asReady
         LibraryNameRow(
             title = libraryRowTitle(item, labels[entry.displayName], entry.displayName),
-            subtitle = libraryRowSubtitle(item, labels[entry.displayName]),
+            // A failed row says why when the cause is one the user can act on (G10-F r2: a tap that found the call only in Drive).
+            subtitle = failureCauseLabelOf(entry)?.let { cause ->
+                // The one argument a cause may take is the place in Settings to act (the http OK); the others ignore it.
+                val place = com.baba.callvault.ui.common.HttpOkPlace.path(androidx.compose.ui.platform.LocalContext.current::getString)
+                listOfNotNull(libraryRowSubtitle(androidx.compose.ui.platform.LocalContext.current, item, labels[entry.displayName]), stringResource(cause, place)).joinToString(" · ")
+            } ?: libraryRowSubtitle(androidx.compose.ui.platform.LocalContext.current, item, labels[entry.displayName]),
             // A missing row is the audio being gone, which is what the badge says first: it changes
             // what the row can do. Where the audio IS there, "imported" is read from the NAME rather
             // than from the row, because saying nothing would make an import read as a call whose
@@ -487,18 +524,21 @@ private fun LazyListScope.transcriptRows(
             selected = entry.displayName in selection.selected,
             // Only a finished transcript can be picked. A bulk share or delete over a queued, failed
             // or waiting row would mean nothing — there are no words there to send or destroy.
-            onToggleSelected = if (isDone) ({ selection.onToggle(entry.displayName) }) else null,
+            onToggleSelected = if (isFinishedRow) ({ selection.onToggle(entry.displayName) }) else null,
             excerpt = excerpts[entry.displayName],
             // A finished transcript needs no "open" icon — the card is the affordance, and a button
             // on a card that opens says it twice — so its slot carries the overflow menu instead.
             // Every other state keeps the one action it has: transcribe, in progress, or retry.
             trailing = if (isDone) {
                 {
+                    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
                     LibraryRowMenu(
-                        menu = LibraryRowActions.forTranscript(entry.state, hasAudio = item != null),
+                        // A redo in Ready offers what a finished row does: its words are the finished transcript's.
+                        menu = LibraryRowActions.forTranscript(if (asReady) TranscriptState.DONE else entry.state, hasAudio = item != null),
                         formats = LibraryRowActions.formatsFor(LibraryRowActions.Page.Transcripts),
                         onShare = { onShare(entry.displayName) },
-                        onSave = { format -> onSave(entry.displayName, format) },
+                        onSave = { format, includeNote -> onSave(entry.displayName, format, includeNote) },
+                        hasNoteOrTags = { LibraryText.hasNoteOrTags(appContext, entry.displayName) },
                         onDelete = { onDelete(entry.displayName) },
                         onTranscribeAgain = { onTranscribeAgain(entry.displayName) },
                     )
@@ -637,4 +677,15 @@ private fun QueueHeader(isRunning: Boolean, onOpenQueue: () -> Unit) {
         }
         Spacer(Modifier.padding(end = 4.dp))
     }
+}
+
+/** The words for a FAILED row's stored cause, or null when it has none the row names (G10-F r2: "Only in Drive"). */
+@androidx.annotation.StringRes
+internal fun failureCauseLabelOf(entry: TranscriptEntry): Int? = when {
+    entry.state != TranscriptState.FAILED -> null
+    entry.errorMessage == com.baba.callvault.transcription.RunnerSkipLines.FAILED_DRIVE_ONLY -> R.string.transcript_failed_drive_only
+    entry.errorMessage == com.baba.callvault.transcription.RunnerSkipLines.FAILED_DRIVE_DOWNLOAD -> R.string.transcript_failed_drive_download
+    // W3-G13 §16.5 (general r1 M1): nothing was sent; it waits for the http OK, given at the place the words name.
+    entry.errorMessage == com.baba.callvault.transcription.cloud.CloudError.HTTP_OK_NEEDED -> R.string.g13a_http_ok_row
+    else -> null
 }

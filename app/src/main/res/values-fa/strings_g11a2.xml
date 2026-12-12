@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A2 (rf/g11a2) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_deleted_result">
+        <item quantity="one">%d متن حذف شد.</item>
+        <item quantity="other">%d متن حذف شد.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_not_deleted_result">
+        <item quantity="one">%d متن حذف نشد و انتخاب‌شده می‌ماند.</item>
+        <item quantity="other">%d متن حذف نشد و انتخاب‌شده می‌ماند.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <string name="library_text_sidecars_updating">در حال به‌روزرسانی فایل‌های کنار ضبط‌ها…</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_sidecars_stale_notice">
+        <item quantity="one">فایل‌های کنار %d ضبط هنوز متن حذف‌شده دارند. CallVault همچنان تلاش می‌کند.</item>
+        <item quantity="other">فایل‌های کنار %d ضبط هنوز متن حذف‌شده دارند. CallVault همچنان تلاش می‌کند.</item>
+    </plurals>
+</resources>

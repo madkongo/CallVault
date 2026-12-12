@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-d2), needs a native-speaker check -->
+    <string name="home_status_handover_wifi_title">Mit WLAN verbinden, um die Aufnahme neu zu starten</string>
+    <string name="home_status_handover_wifi_suggestion">CallVault wurde aktualisiert, konnte den Rekorder ohne WLAN aber nicht neu starten. Anrufe werden nicht aufgenommen, bis du mit einem WLAN verbunden bist.</string>
+</resources>

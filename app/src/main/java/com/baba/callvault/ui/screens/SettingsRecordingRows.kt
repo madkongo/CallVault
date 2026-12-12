@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -25,11 +26,9 @@ import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.calls.SimCards
 import com.baba.callvault.data.calls.SimChoice
-import com.baba.callvault.data.calls.SimId
 import com.baba.callvault.data.calls.SimMatch
 import com.baba.callvault.ui.common.FileNameFormatDialog
 import com.baba.callvault.ui.common.M3DropdownField
-import com.baba.callvault.ui.common.OptionItem
 import com.baba.callvault.ui.viewmodels.SettingsActions
 import com.baba.callvault.utils.fileNameTemplateExample
 import com.baba.callvault.utils.CustomFileNameTemplate
@@ -124,28 +123,6 @@ private fun RecordSimChoice(
     }
 }
 
-internal fun simOptions(
-    cards: List<com.baba.callvault.data.calls.SimCard>,
-    choice: SimChoice,
-    allLabel: String,
-    unavailable: String,
-): List<OptionItem> = buildList {
-    add(OptionItem(SimChoice.All.key, allLabel))
-    cards.forEach { card -> add(OptionItem(SimMatch.stableId(card).key, card.label)) }
-    if (choice is SimChoice.Only && cards.none { choice.id.matches(it) }) {
-        val slotStillThere = (choice.id as? SimId.Slot)?.let { id -> cards.any { it.slot == id.value } } == true
-        if (!slotStillThere) add(OptionItem(choice.key, unavailable))
-    }
-}
-
-/** The dropdown key for [choice]: the card's stable id when a slot-only value still matches one. */
-internal fun selectedSimKey(cards: List<com.baba.callvault.data.calls.SimCard>, choice: SimChoice): String {
-    val only = choice as? SimChoice.Only ?: return choice.key
-    val card = cards.find { only.id.matches(it) }
-        ?: (only.id as? SimId.Slot)?.let { id -> cards.find { it.slot == id.value } }
-    return card?.let { SimMatch.stableId(it).key } ?: choice.key
-}
-
 /**
  * Phone calls only: an app call has no answer signal to wait for (AnswerWait). Not nested under the
  * automatic switch because a call started from the Record prompt is already past the dial by the time
@@ -163,6 +140,28 @@ internal fun RecordFromAnswerRow(preferences: AppPreferences, updateTrigger: Int
     )
 }
 
+/**
+ * Design 2026-12-10 §5.17 (D8): "Record calls while CallVault is closed (beta)". Drawn only when BuildConfig.CALL_WATCH is on; OFF by default.
+ * Turning it on arms the recorder at its next connect; turning it off first saves the finished watch recordings, then disarms
+ * ([com.baba.callvault.services.recording.callwatch.CallWatchSettings]).
+ */
+@Composable
+internal fun CallWatchRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { AppPreferences(context) }
+    var on by remember { mutableStateOf(prefs.isCallWatchEnabled()) }
+    SettingsToggleRow(
+        icon = Icons.Filled.PhoneInTalk,
+        label = stringResource(R.string.settings_call_watch),
+        description = stringResource(R.string.settings_call_watch_description),
+        checked = on,
+        onCheckedChange = { wanted ->
+            on = wanted
+            com.baba.callvault.services.recording.callwatch.CallWatchSettings.set(context.applicationContext, wanted)
+        }
+    )
+}
+
 @Composable
 internal fun IgnoreAnonymousIncomingRow(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
     val ignoreAnonymousIncoming = remember(updateTrigger) { preferences.isIgnoreAnonymousIncomingEnabled() }
@@ -173,16 +172,14 @@ internal fun IgnoreAnonymousIncomingRow(preferences: AppPreferences, updateTrigg
     )
 }
 
-/** Enabled only while anonymous incoming calls are ignored, as on the classic screen. */
+/** Its own switch (#79): the call path checks it without looking at the hidden-number one. */
 @Composable
 internal fun IgnoreCrossCountryIncomingRow(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
-    val ignoreAnonymousIncoming = remember(updateTrigger) { preferences.isIgnoreAnonymousIncomingEnabled() }
     val ignoreCrossCountryIncoming = remember(updateTrigger) { preferences.isIgnoreCrossCountryIncomingEnabled() }
     SettingsToggleRow(
         label           = stringResource(R.string.settings_ignore_cross_country_incoming),
         checked         = ignoreCrossCountryIncoming,
-        onCheckedChange = { actions.setIgnoreCrossCountryIncoming(it) },
-        enabled         = ignoreAnonymousIncoming
+        onCheckedChange = { actions.setIgnoreCrossCountryIncoming(it) }
     )
 }
 
@@ -244,7 +241,9 @@ internal fun IgnoreContactsOutgoingRow(
 @Composable
 internal fun FileNameTemplateRow(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
     val fileNameFormat = remember(updateTrigger) { preferences.getFileNameTemplate() }
-    var showFileNameFormatDialog by remember { mutableStateOf(false) }
+    var showFileNameFormatDialog by rememberSaveable { mutableStateOf(false) }
+    val zoneId = java.util.TimeZone.getDefault().id
+    val example = remember(fileNameFormat, zoneId) { fileNameTemplateExample(fileNameFormat) }
     NavigationRow(
         icon = Icons.Filled.DriveFileRenameOutline,
         label = stringResource(R.string.settings_file_name_template),
@@ -252,7 +251,7 @@ internal fun FileNameTemplateRow(preferences: AppPreferences, updateTrigger: Int
             else stringResource(R.string.settings_file_name_preset_custom),
         supporting = stringResource(
             R.string.settings_file_name_template_example,
-            fileNameTemplateExample(fileNameFormat)
+            example
         ),
         onClick = { showFileNameFormatDialog = true },
         // An example of the chosen name: a value, not an explanation.

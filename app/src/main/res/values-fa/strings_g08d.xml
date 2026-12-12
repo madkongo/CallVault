@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-D (rf/g08-d) strings, in a group-owned file: the honest cause of a lost grant and the ring-listener row (#405, N2-076). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="home_status_grant_missing_suggestion">CallVault مجوزی را که برای راه‌اندازی مجدد ضبط لازم دارد ندارد. ممکن است فعلاً هنوز کار کند — اینجا بزنید، سپس یک‌بار اشکال‌زدایی بی‌سیم را روشن کنید تا بازگردد. نیازی به نصب مجدد نیست.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="voip_ring_left_off_label">تشخیص تماس‌های برنامه‌ها خاموش است</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="voip_ring_left_off_value">شما دسترسی CallVault به اعلان‌ها را خاموش کرده‌اید، بنابراین تماس‌های برنامه‌ها را از روی زنگ تشخیص نمی‌دهد. برای اجازه دوباره بزنید.</string>
+</resources>

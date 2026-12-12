@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-A1 (rf/g08-a1) strings, in a group-owned file: the lost Phone permission on 4720, the Home card and its pill. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-a1), needs a native-speaker check -->
+    <string name="notif_readiness_phone_off_title">ফোন কল রেকর্ড হচ্ছে না</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-a1), needs a native-speaker check -->
+    <string name="notif_readiness_phone_off_text">CallVault-এর ফোন অনুমতি বন্ধ আছে, তাই এটি ফোন কল দেখতে পায় না। CallVault-এর অ্যাপ সেটিংসে এটি আবার চালু করুন।</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-a1), needs a native-speaker check -->
+    <string name="home_hero_pill_phone_off">অনুমতি প্রয়োজন</string>
+</resources>

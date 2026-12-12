@@ -122,7 +122,7 @@ class SummaryBenchmark {
         val loadStart = SystemClock.elapsedRealtime()
 
         return runCatching {
-            SummaryEngine.withModel(context, modelFile.absolutePath) { session ->
+            com.baba.callvault.transcription.TestRuns.summary { SummaryEngine.withModel(context, modelFile.absolutePath) { session ->
                 val loadMs = SystemClock.elapsedRealtime() - loadStart
                 lines.appendLine("load:       ${loadMs} ms")
 
@@ -152,7 +152,7 @@ class SummaryBenchmark {
                 lines.appendLine("--- summary; anything above is fair, anything else is invented ---")
                 lines.appendLine(summary)
                 lines.toString()
-            }
+            } }
         }.getOrElse { failure ->
             // A model that cannot be loaded or run is a result, not a crash: it is exactly the sort
             // of thing this measurement exists to discover.

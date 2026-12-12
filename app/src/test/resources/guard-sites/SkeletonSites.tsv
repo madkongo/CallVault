@@ -1,0 +1,18 @@
+# G12-B2 guard 1 (BabApps #484): every Arg.skeleton( call in :app main. Columns: path, the call, reason (foreign:<source>; a site of our own text is typed, not listed). A ratchet: a batch deletes its rows; nothing is added.
+data/NewerDataWorkers.kt	Arg.skeleton(name)	foreign:worker-class-name
+integrations/adb/AdbShell.kt	Arg.skeleton(output.trim().take(200))	foreign:shell-grant-output
+integrations/adb/AdbShell.kt	Arg.skeleton(output.trim().take(200))	foreign:shell-grant-output
+integrations/adb/AdbWords.kt	Arg.skeleton(segment.removePrefix(lead))	foreign:android-write-refusal-message
+integrations/adb/AdbWords.kt	Arg.skeleton(text)	foreign:shizuku-failure-message
+services/recording/RecorderHealthText.kt	Arg.skeleton(cap(text))	foreign:recorder-health-text
+services/recording/VoipEndProbe.kt	Arg.skeleton(kind)	foreign:player-kind-text
+services/recording/VoipStartEffects.kt	Arg.skeleton(read.summary)	foreign:identity-summary-text
+system/storage/DriveDiagnostics.kt	Arg.skeleton(d)	foreign:system-exit-description
+system/storage/DriveLogArgs.kt	Arg.skeleton(text)	foreign:drive-reply-text
+utils/safelog/SafeWire.kt	Arg.skeleton(SafeSkeleton.stripControl(text))	foreign:recorder-wire
+integrations/adb/UsbDebuggingRestorer.kt	Arg.systemLine(raw, context.applicationInfo.uid, ourPids)	foreign:logcat
+server/LaunchOutputText.kt	Arg.skeleton(line.take(MAX_SKELETON))	foreign:launch-shell-output
+services/recording/KeptSwitchLines.kt	Arg.skeleton(value.take(MAX_TAIL))	foreign:exception-tail
+system/battery/RecorderSaid.kt	Arg.skeleton(tail)	foreign:shell-output
+system/health/MicPrivacy.kt	Arg.skeleton(snippet)	foreign:shell-output
+data/DataReasonArg.kt	Arg.skeleton(reason)	foreign:exception-class-name

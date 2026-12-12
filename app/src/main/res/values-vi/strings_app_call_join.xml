@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">Nối các cuộc gọi bị tách</string>
+    <string name="app_call_join_title">Hai phần này trông như một cuộc gọi %1$s</string>
+    <string name="app_call_join_text">Một cuộc gọi điện thoại đã cắt nó làm đôi. Nối thành một bản ghi?</string>
+    <string name="app_call_join_action">Nối</string>
+    <string name="app_call_join_failed">Không thể nối hai phần. Không có gì thay đổi.</string>
+</resources>

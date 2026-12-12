@@ -19,14 +19,18 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import com.baba.callvault.ui.common.NewerDataGate
+import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.system.AppLock
 import com.baba.callvault.ui.navigation.HomeSection
+import com.baba.callvault.ui.navigation.NotificationDestination
 import com.baba.callvault.ui.navigation.OpenRecordingRequest
 import com.baba.callvault.ui.screens.AppLockScreen
 import com.baba.callvault.ui.screens.AppLockUi
@@ -79,6 +83,16 @@ class ShareImportActivity : AppCompatActivity() {
     /** Whether a prompt came back without authenticating, so the manual way in is worth offering. */
     private var promptDismissed by mutableStateOf(false)
 
+    /**
+     * The start-screen gate (G17-C, design review r2 M5-5): this is a second launcher entry, and its ViewModel writes transcripts, so
+     * it reads the gate like MainActivity before anything is started. NEWER draws the "newer data" card; the share is not imported.
+     */
+    private var schemaGate by mutableStateOf<NewerDataGate.State>(NewerDataGate.State.Checking)
+
+    private fun readSchemaGate() {
+        lifecycleScope.launch { schemaGate = NewerDataGate.read(applicationContext) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         isUnlocked = savedInstanceState?.getBoolean(KEY_IS_UNLOCKED) == true
@@ -90,6 +104,7 @@ class ShareImportActivity : AppCompatActivity() {
         val source = streamUri()
         AppLogger.i(TAG, "Share received: action=$action, type=${intent?.type}, stream=${source != null}")
 
+        readSchemaGate()
         setContent {
             val preferences = AppPreferences(this)
             val darkTheme = when (preferences.getThemeMode()) {
@@ -98,7 +113,10 @@ class ShareImportActivity : AppCompatActivity() {
                 AppPreferences.ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
             when (appLockUi(AppLock.isEnabled(this), isUnlocked, promptDismissed)) {
-                AppLockUi.APP -> CallVaultTheme(
+                AppLockUi.APP -> when (val gate = schemaGate) {
+                    NewerDataGate.State.Checking -> Unit
+                    is NewerDataGate.State.Card -> NewerDataHost(this, gate, onRecheck = ::readSchemaGate)
+                    NewerDataGate.State.Usable -> CallVaultTheme(
                     darkTheme = darkTheme,
                     dynamicColor = preferences.isDynamicColorEnabled(),
                 ) {
@@ -107,7 +125,7 @@ class ShareImportActivity : AppCompatActivity() {
                     // resolving both re-enter this composition.
                     LaunchedEffect(Unit) { viewModel.begin(action, source) }
 
-                    val state by viewModel.state.collectAsState()
+                    val state by viewModel.state.collectAsStateWithLifecycle()
                     ShareImportScreen(
                         state = state,
                         onChoose = viewModel::choose,
@@ -123,19 +141,20 @@ class ShareImportActivity : AppCompatActivity() {
                         // whole point of it — so Open goes to Transcripts, where its words will
                         // appear and where it is already listed while it waits.
                         //
-                        // Done by writing the last section rather than by inventing a second Intent
-                        // extra: the app's documented behaviour is that it reopens the section you
-                        // were last in, and Open IS the user going to Transcripts. A new route would
-                        // be a second way to ask for the same thing, and a second one to get wrong.
+                        // Asked for with the same destination extra a notification tap uses: the app
+                        // no longer reopens the section you were last in (BabApps item 133: it opens
+                        // on the start page the user chose), so writing the last section would be
+                        // overridden by that choice. The extra also records the last section.
                         onOpenTranscripts = {
                             AppPreferences(this@ShareImportActivity)
                                 .setLastHomeSection(HomeSection.Transcripts)
-                            openApp(recording = null)
+                            openApp(recording = null, destination = NotificationDestination.Transcript)
                             finish()
                         },
                         onOpenApp = { openApp(recording = null); finish() },
                         onClose = { finish() },
                     )
+                    }
                 }
                 // Background only — the prompt is on its way, and drawing the door under it is what
                 // flashed an "Unlock" card on every open of the app itself.
@@ -173,11 +192,14 @@ class ShareImportActivity : AppCompatActivity() {
      * launch mode is `standard`, so this rebuilds the Activity with the new Intent rather than
      * handing it to an instance that has already read one.
      */
-    private fun openApp(recording: String?) {
+    private fun openApp(recording: String?, destination: NotificationDestination? = null) {
         startActivity(
             Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .apply { recording?.let { putExtra(OpenRecordingRequest.EXTRA, it) } }
+                .apply {
+                    recording?.let { putExtra(OpenRecordingRequest.EXTRA, it) }
+                    destination?.let { putExtra(NotificationDestination.EXTRA, it.key) }
+                }
         )
     }
 

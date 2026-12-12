@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="after_call_tap_obscured">Поверх CallVault показано другое приложение, поэтому это нажатие проигнорировано. Закройте окно этого приложения или ответьте из уведомления.</string>
+    <string name="hide_recordings_suggest_title">Скрыть записи от других приложений?</string>
+    <string name="hide_recordings_suggest_text">Приложения, которые могут читать вашу музыку и аудио, могут читать и ваши звонки.</string>
+    <string name="hide_recordings_suggest_turn_on">Включить</string>
+    <string name="hide_recordings_suggest_not_now">Не сейчас</string>
+</resources>

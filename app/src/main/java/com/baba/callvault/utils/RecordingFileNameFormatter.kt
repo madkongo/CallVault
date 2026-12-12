@@ -22,6 +22,7 @@ import com.baba.callvault.system.permissions.PermissionChecks
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 object RecordingFileNameFormatter {
     const val TAG = "CV:RecordingFileNameFormatter"
@@ -39,6 +40,11 @@ object RecordingFileNameFormatter {
      */
     enum class FileNamePlaceholder(val tag: String, @param:StringRes val descriptionResId: Int) {
         DATE("{date}", R.string.placeholder_date_desc),
+        // The day and the time on their own (#82). Only a day followed by a time counts as the date of the name.
+        DAY(FileNameStamp.DAY_TAG, R.string.placeholder_day_desc),
+        DAY_DASHED(FileNameStamp.DAY_DASHED_TAG, R.string.placeholder_day_dashed_desc),
+        TIME(FileNameStamp.TIME_TAG, R.string.placeholder_time_desc),
+        TIME_DASHED(FileNameStamp.TIME_DASHED_TAG, R.string.placeholder_time_dashed_desc),
         DIRECTION("{direction}", R.string.placeholder_direction_desc),
         PHONE_NUMBER("{phone_number}", R.string.placeholder_phone_number_desc),
         CONTACT_NAME("{contact_name}", R.string.placeholder_contact_name_desc),
@@ -73,9 +79,6 @@ object RecordingFileNameFormatter {
         // Honor's phone app matches the number as its call log holds it, not the E.164 form.
         val isHonorDialer = template == HONOR_DIALER_TEMPLATE
 
-        val dateStr = SimpleDateFormat("yyyyMMdd_HHmmss.SSSZ", Locale.CANADA).format(startedAt)
-        val compactDateStr = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(startedAt)
-
         val directionStr = when (metadata.direction) {
             RecordingDirection.INCOMING -> "in"
             RecordingDirection.OUTGOING -> "out"
@@ -106,15 +109,14 @@ object RecordingFileNameFormatter {
             contactStr = if (contactStr == phoneStr) numberAsName else honorSafeName(contactStr).ifBlank { numberAsName }
         }
 
-        val crossCountryStr = metadata.isCrossCountry.toString()
-
-        val baseName = template
-            .replace(DATE_COMPACT_TAG, compactDateStr)
-            .replace(FileNamePlaceholder.DATE.tag, dateStr)
-            .replace(FileNamePlaceholder.DIRECTION.tag, directionStr)
-            .replace(FileNamePlaceholder.PHONE_NUMBER.tag, phoneStr)
-            .replace(FileNamePlaceholder.CONTACT_NAME.tag, contactStr)
-            .replace(FileNamePlaceholder.CROSS_COUNTRY.tag, crossCountryStr)
+        val baseName = renderTemplate(
+            template = template,
+            startedAt = startedAt,
+            direction = directionStr,
+            phone = phoneStr,
+            contact = contactStr,
+            crossCountry = metadata.isCrossCountry.toString(),
+        )
 
         // Log the FINAL name, not the base one. AppLogger's redaction recognises a recording filename
         // by its extension, so a base name would have walked past it with the contact still in it —
@@ -122,6 +124,79 @@ object RecordingFileNameFormatter {
         val fileName = "$baseName${codec.containerExtension}"
         AppLogger.v(TAG, "Formatted filename: '$fileName' with template '$template'")
         return fileName
+    }
+
+    /** What can sit between two tags and be dropped with an empty one. Not '@': the Honor shape needs its own. */
+    private const val SEPARATORS = "_- "
+
+    private val TAG_PATTERN = Regex("""\{[^{}]*\}""")
+
+    /**
+     * [template] filled in, with no Context: the one place a name is built, for the real file and for the
+     * Settings preview, so the two cannot drift (BabApps #464). An empty [phone] or [contact] drops its tag
+     * together with ONE adjacent separator (the one before it, else the one after), so a number that is not in
+     * the contacts leaves no leading, trailing or doubled "_". This holds ONLY when [template] has the full `{date}`
+     * tag: a name with no unique stamp (`{day}`/`{time}`, `{date_compact}`, the Honor shape) keeps its separator, as it
+     * always did, because the bare remainder could be another app's file. The date keeps its milliseconds, so two
+     * calls never share a name.
+     */
+    internal fun renderTemplate(
+        template: String,
+        startedAt: Date,
+        direction: String,
+        phone: String,
+        contact: String,
+        crossCountry: String,
+        timeZone: TimeZone = TimeZone.getDefault(),
+    ): String {
+        fun format(pattern: String, locale: Locale) =
+            SimpleDateFormat(pattern, locale).apply { this.timeZone = timeZone }.format(startedAt)
+        val empties = buildSet {
+            if (phone.isEmpty()) add(FileNamePlaceholder.PHONE_NUMBER.tag)
+            if (contact.isEmpty()) add(FileNamePlaceholder.CONTACT_NAME.tag)
+        }
+        // Only a template with the full {date} drops: its stamp (ms + zone) is unique, so a name written with an empty tag
+        // cannot be mistaken for another app's file. Every other template renders as it always did (BabApps #464 r2).
+        val filled = if (template.contains(FileNamePlaceholder.DATE.tag)) dropEmptyTags(template, empties) else template
+        return filled
+            .replace(DATE_COMPACT_TAG, format("yyyyMMddHHmmss", Locale.US))
+            .replace(FileNamePlaceholder.DATE.tag, format("yyyyMMdd_HHmmss.SSSZ", Locale.CANADA))
+            // Local time, Western digits whatever the phone's language, like the other date forms.
+            .replace(FileNamePlaceholder.DAY.tag, format("yyyyMMdd", Locale.US))
+            .replace(FileNamePlaceholder.DAY_DASHED.tag, format("yyyy-MM-dd", Locale.US))
+            .replace(FileNamePlaceholder.TIME.tag, format("HHmmss", Locale.US))
+            .replace(FileNamePlaceholder.TIME_DASHED.tag, format("HH-mm-ss", Locale.US))
+            .replace(FileNamePlaceholder.DIRECTION.tag, direction)
+            .replace(FileNamePlaceholder.PHONE_NUMBER.tag, phone)
+            .replace(FileNamePlaceholder.CONTACT_NAME.tag, contact)
+            .replace(FileNamePlaceholder.CROSS_COUNTRY.tag, crossCountry)
+    }
+
+    /**
+     * [template] without each tag in [empties] and ONE separator next to it: the one before, else the one after.
+     * Left to right on what is left, so "{contact_name}_{phone_number}_{date}" with both empty is "{date}".
+     * [com.baba.callvault.data.recordings.AuthoredName.compile] reads the same rule back.
+     */
+    internal fun dropEmptyTags(template: String, empties: Set<String>): String {
+        if (empties.isEmpty()) return template
+        val literals = mutableListOf<String>()
+        val tags = mutableListOf<String>()
+        var at = 0
+        TAG_PATTERN.findAll(template).forEach { m ->
+            literals += template.substring(at, m.range.first)
+            tags += m.value
+            at = m.range.last + 1
+        }
+        literals += template.substring(at)
+        for (i in tags.indices) {
+            if (tags[i] !in empties) continue
+            tags[i] = ""
+            when {
+                literals[i].lastOrNull()?.let { it in SEPARATORS } == true -> literals[i] = literals[i].dropLast(1)
+                literals[i + 1].firstOrNull()?.let { it in SEPARATORS } == true -> literals[i + 1] = literals[i + 1].drop(1)
+            }
+        }
+        return buildString { tags.indices.forEach { append(literals[it]).append(tags[it]) }; append(literals.last()) }
     }
 
     /** Characters Honor's phone app cannot take in the name: it strips '_' and then uses the name as a regex. */
@@ -135,7 +210,7 @@ object RecordingFileNameFormatter {
         name.replace('_', ' ').replace(HONOR_UNSAFE_NAME_CHARS, "").replace(Regex("""\s+"""), " ").trim()
 
     /** Fewer digits than this is a placeholder ("-1", "Unknown 5"), not a number. Short codes like 087011 pass. */
-    private const val MIN_DIALLED_DIGITS = 3
+    internal const val MIN_DIALLED_DIGITS = 3
 
     /**
      * [number] as the call log shows it, for the Honor preset: digits only, keeping a leading '+'. Null for a

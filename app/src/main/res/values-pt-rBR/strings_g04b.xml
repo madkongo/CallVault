@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_title">O Samsung Auto Blocker pode parar a gravação</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_text">As chamadas ainda estão sendo gravadas agora. O Samsung Auto Blocker está ativado ou configurado para se reativar sozinho (\"Ativar automaticamente\", 30 minutos depois de desativado). Quando age, ele desativa a depuração USB e a depuração sem fio, e as chamadas não podem ser gravadas. Abra o Auto Blocker e desative tanto o Auto Blocker quanto \"Ativar automaticamente\".</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_readiness_needs_wifi_adbd_stopped_text">O Android parou o serviço de depuração (adbd), e só o Wi-Fi pode reiniciá-lo. Conecte-se a uma rede Wi-Fi para voltar a gravar chamadas.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b r3), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_down_text">O CallVault não consegue saber quem o desativou, então não mudou nada. As chamadas não estão sendo gravadas até a depuração sem fio ser ativada novamente. Se não foi você, ative-a novamente aqui.</string>
+</resources>

@@ -8,43 +8,30 @@
 
 package com.baba.callvault.data.transcripts
 
+import com.baba.callvault.server.SessionKeyedHolder
+
 /**
  * Speaker turns detected in the **app** process, waiting to be stored when the call is catalogued.
  *
  * There are two capture paths and only one of them belongs to the daemon. With resilient recording
  * on, the daemon hands its `AudioRecord` to the app and the stereo frames pass through
- * `HandoffEncoder` instead — so the daemon has no session to ask, and
- * [SpeakerTurnsRepository.collectAfterCall] would find nothing however long it waited. That is
- * exactly what happened on the OP12: turns were never collected on any call, because the phone
- * always took the handoff path.
+ * `HandoffEncoder` instead, so the daemon has no session to ask. That is exactly what happened on the OP12: turns were
+ * never collected on any call, because the phone always took the handoff path.
  *
- * A holder rather than a parameter because the two ends are far apart: the encoder finishes on its
- * own thread inside the handoff machinery, while the collection happens later, after the recording
- * has been catalogued, in a coroutine that knows the display name. Nothing else connects them.
- *
- * Single-call scope by construction: [clear] at capture start, [publish] at encode end, and
- * [takeIfPresent] consumes what it returns so a stale value can never be attached to a later
- * recording — the failure that a plain cache would make silent and permanent.
+ * Keyed by the capture session (BabApps N2-050): the encoder finishes on its own thread and the turns are collected later, in a
+ * coroutine that knows the display name, and a call can start in between. Each call takes only its own entry, so a stale value
+ * can never be attached to a later recording, and a discarded call's turns are never taken by the next one.
  */
 object CapturedSpeakerTurns {
 
-    @Volatile
-    private var pending: String = ""
+    private val holder = SessionKeyedHolder<String>()
 
-    /** Forgets anything left over. Called when a capture starts, before it can produce turns. */
-    fun clear() {
-        pending = ""
-    }
+    /** Forgets the entry of [session], when a capture it measured is thrown away. */
+    fun clear(session: Long) = holder.clear(session)
 
     /** Records what this capture heard, encoded by `SpeakerTurnCodec`. */
-    fun publish(encoded: String) {
-        pending = encoded
-    }
+    fun publish(session: Long, encoded: String) = holder.publish(session, encoded)
 
-    /** Returns the pending turns and forgets them, or an empty string when there are none. */
-    fun takeIfPresent(): String {
-        val turns = pending
-        pending = ""
-        return turns
-    }
+    /** Returns [session]'s turns and forgets them, or an empty string when there are none. */
+    fun take(session: Long): String = holder.take(session).orEmpty()
 }

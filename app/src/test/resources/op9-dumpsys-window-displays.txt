@@ -1,0 +1,278 @@
+WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
+  Display: mDisplayId=0 (organized)
+    init=1080x2412 480dpi mMinSizeOfResizeableTaskDp=220 cur=1080x2412 app=1080x2184 rng=1080x984-2184x2184
+mIsDensityForced=false
+    deferred=false mLayoutNeeded=false mTouchExcludeRegion=SkRegion((0,0,1080,2412))
+
+  mLastOrientationSource=WindowedMagnification:0:64@10455976
+  deepestLastOrientationSource=ActivityRecord{81b824d u0 com.baba.callvault/.MainActivity t759}
+  overrideConfig={1.0 ??mcc??mnc [en_IL] ldltr sw360dp w360dp h728dp 480dpi nrml long hdr widecg port finger -keyb/h/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2412) mAppBounds=Rect(0, 96 - 1080, 2280) mMaxBounds=Rect(0, 0 - 1080, 2412) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.501 fontWeightAdjustment=0mThemeChanged= 0, mThemeChangedFlags= 0, mFlipFont= 0, mScenario= -1, mAccessibleChanged= -1, mUxIconConfig= 3468921665126662177, mMaterialColor= 0, mUserId= 0, mFontUserId= 0, mFontVariationSettings= 226, mFoldingAngle = -1.0, mIconPackName= , mDarkModeBackgroundMaxL= 0.0, mDarkModeDialogBgMaxL= 27.0, mDarkModeForegroundMinL= 100.0, mOplusConfigType= 1, mOplusChangedConfigs= 0, OpSans= -1, mBurmeseFontFlag= 2, mFlag= 0, mFlexibleActivitySuitable= -1, mPuttDisplayFlag= -1}
+  mLayoutSeq=1323
+  mCurrentFocus=Window{c36ae17 u0 com.baba.callvault/com.baba.callvault.MainActivity}
+  mFocusedApp=ActivityRecord{81b824d u0 com.baba.callvault/.MainActivity t759}
+
+  mHoldScreenWindow=null
+  mObscuringWindow=Window{dccc7cb u0 com.baba.callvault/com.baba.callvault.MainActivity}
+  mLastWakeLockHoldingWindow=null
+  mLastWakeLockObscuringWindow=Window{960c05e u0 com.google.android.dialer/com.google.android.dialer.extensions.GoogleDialtactsActivity}
+
+  displayId=0
+  mWallpaperTarget=null
+  mLastWallpaperX=0.33333334 mLastWallpaperY=0.5
+
+  Display areas in top down Z order:
+    * Leaf:100:100
+    * HideDisplayCutout:65:99
+      * OneHanded:67:99
+        * FullscreenMagnification:67:99
+          * Leaf:67:99
+      * FullscreenMagnification:66:66
+        * Leaf:66:66
+      * OneHanded:65:65
+        * Leaf:65:65
+    * WindowedMagnification:0:64
+      * HideDisplayCutout:58:64
+        * OneHanded:58:64
+          * FullscreenMagnification:61:64
+            * Leaf:61:64
+          * Leaf:60:60
+          * FullscreenMagnification:58:59
+            * Leaf:58:59
+      * Leaf:56:57
+      * HideDisplayCutout:18:55
+        * OneHanded:18:55
+          * FullscreenMagnification:18:55
+            * Leaf:18:55
+      * OneHanded:17:17
+        * FullscreenMagnification:17:17
+          * Leaf:17:17
+      * HideDisplayCutout:16:16
+        * OneHanded:16:16
+          * FullscreenMagnification:16:16
+            * Leaf:16:16
+      * OneHanded:15:15
+        * FullscreenMagnification:15:15
+          * Leaf:15:15
+      * HideDisplayCutout:0:14
+        * OneHanded:0:14
+          * ImePlaceholder:13:14
+            * ImeContainer
+          * FullscreenMagnification:0:12
+            * Leaf:3:12
+            * DefaultTaskDisplayArea (organized)
+            * Leaf:0:1
+
+  Task display areas in top down Z order:
+    TaskDisplayArea DefaultTaskDisplayArea
+      overrideConfig={0.0 ?mcc??mnc ?localeList ?layoutDir ?swdp ?wdp ?hdp ?density ?lsize ?long ?ldr ?wideColorGamut ?orien ?uimode ?night ?touch ?keyb/?/? ?nav/? winConfig={ mBounds=Rect(0, 0 - 0, 0) mAppBounds=null mMaxBounds=Rect(0, 0 - 0, 0) mDisplayRotation=undefined mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=undefined} ?fontWeightAdjustmentmThemeChanged= 0, mThemeChangedFlags= 0, mFlipFont= 0, mScenario= -1, mAccessibleChanged= 0, mUxIconConfig= 0, mMaterialColor= ffffffffffffffff, mUserId= -1, mFontUserId= -1, mFontVariationSettings= ffffffff, mFoldingAngle = -1.0, mIconPackName= , mDarkModeBackgroundMaxL= -1.0, mDarkModeDialogBgMaxL= -1.0, mDarkModeForegroundMinL= -1.0, mOplusConfigType= 0, mOplusChangedConfigs= 0, OpSans= -1, mBurmeseFontFlag= -1, mFlag= 0, mFlexibleActivitySuitable= -1, mPuttDisplayFlag= -1}
+      mPreferredTopFocusableRootTask=Task{5c0d450 #759 type=standard A=10311:com.baba.callvault}
+      mLastFocusedRootTask=Task{5c0d450 #759 type=standard A=10311:com.baba.callvault}
+      Application tokens in top down Z order:
+      * Task{5c0d450 #759 type=standard A=10311:com.baba.callvault U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+        bounds=[0,0][1080,2412]
+        * ActivityRecord{81b824d u0 com.baba.callvault/.MainActivity t759}
+      * Task{3b81652 #756 type=standard A=10241:com.google.android.dialer U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+        bounds=[0,0][1080,2412]
+        * ActivityRecord{90d9f87 u0 com.google.android.dialer/.extensions.GoogleDialtactsActivity t756}
+      * Task{d35ba54 #1 type=home U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+        bounds=[0,0][1080,2412]
+        * Task{f521db6 #2 type=home I=com.android.launcher/.Launcher U=0 rootTaskId=1 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+          bounds=[0,0][1080,2412]
+          * ActivityRecord{23373f4 u0 com.android.launcher/.Launcher t2}
+      * Task{7cc216d #3 type=undefined U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+        bounds=[0,0][1080,2412]
+        * Task{51cd5f0 #5 type=undefined U=0 rootTaskId=3 visible=false visibleRequested=false mode=multi-window translucent=true sz=0}
+          bounds=[0,2412][1080,3618]
+        * Task{3ab5e33 #4 type=undefined U=0 rootTaskId=3 visible=false visibleRequested=false mode=multi-window translucent=true sz=0}
+          bounds=[0,0][1080,2412]
+
+  no ScreenRotationAnimation 
+
+  rootHomeTask=Task=1
+
+  PinnedTaskController
+    mIsImeShowing=false
+    mImeHeight=0
+    mMinAspectRatio=0.41841003
+    mMaxAspectRatio=2.39
+
+  DisplayFrames w=1080 h=2412 r=0
+
+  DisplayPolicy
+    mCarDockEnablesAccelerometer=true mDeskDockEnablesAccelerometer=true
+    mDockMode=EXTRA_DOCK_STATE_UNDOCKED mLidState=LID_ABSENT
+    mAwake=true mScreenOnEarly=true mScreenOnFully=true
+    mKeyguardDrawComplete=true mWindowManagerDrawComplete=true
+    mHdmiPlugged=false
+    mLastBehavior=DEFAULT
+    mShowingDream=false mDreamingLockscreen=false
+    mStatusBar=Window{805b0a8 u0 StatusBar}
+    mExpandedPanel=Window{6473adb u0 NotificationShade}
+    isKeyguardShowing=false
+    mNavigationBar=Window{6bc8821 u0 NavigationBar_displayId_0}
+    mNavBarOpacityMode=0
+    mNavigationBarCanMove=true
+    mNavigationBarPosition=4
+    mTopGestureHost=Window{805b0a8 u0 StatusBar}
+    mBottomGestureHost=Window{6bc8821 u0 NavigationBar_displayId_0}
+    mFocusedWindow=Window{c36ae17 u0 com.baba.callvault/com.baba.callvault.MainActivity}
+    mTopFullscreenOpaqueWindowState=Window{dccc7cb u0 com.baba.callvault/com.baba.callvault.MainActivity}
+    mSystemBarColorApps={ActivityRecord{81b824d u0 com.baba.callvault/.MainActivity t759}}
+    mNavBarColorWindowCandidate=Window{c36ae17 u0 com.baba.callvault/com.baba.callvault.MainActivity}
+    mNavBarBackgroundWindow=Window{dccc7cb u0 com.baba.callvault/com.baba.callvault.MainActivity}
+    mLastStatusBarAppearanceRegions=
+      AppearanceRegion{ bounds=[0,0][1080,2412]}
+    mLastLetterboxDetails=
+    mStatusBarBackgroundWindows=
+      Window{dccc7cb u0 com.baba.callvault/com.baba.callvault.MainActivity}
+    mTopIsFullscreen=false
+    mForceShowNavigationBarEnabled=false mAllowLockscreenWhenOn=false
+    mRemoteInsetsControllerControlsSystemBars=false
+    mDecorInsetsInfo:
+      ROTATION_0={nonDecorInsets=[0,96][0,132], configInsets=[0,96][0,132], nonDecorFrame=[0,96][1080,2280], configFrame=[0,96][1080,2280]}
+      ROTATION_90={nonDecorInsets=[96,0][132,0], configInsets=[96,96][132,0], nonDecorFrame=[96,0][2280,1080], configFrame=[96,96][2280,1080]}
+      ROTATION_180={nonDecorInsets=[0,0][0,228], configInsets=[0,96][0,228], nonDecorFrame=[0,0][1080,2184], configFrame=[0,96][1080,2184]}
+      ROTATION_270={nonDecorInsets=[132,0][96,0], configInsets=[132,96][96,0], nonDecorFrame=[132,0][2316,1080], configFrame=[132,96][2316,1080]}
+    SystemGestures:
+      mDisplayCutoutTouchableRegionSize=36
+      mSwipeStartThreshold=Rect(72, 132 - 72, 72)
+      mSwipeDistanceThreshold=72
+    Looper state:
+      Looper (android.ui, tid 24) {f9d7c77}
+        (Total messages: 0, polling=true, quitting=false)
+
+  DisplayRotation
+    mCurrentAppOrientation=SCREEN_ORIENTATION_UNSPECIFIED
+    mLastOrientation=-1
+    mRotation=0 mDeferredRotationPauseCount=0
+    mLandscapeRotation=ROTATION_90 mSeascapeRotation=ROTATION_270
+    mPortraitRotation=ROTATION_0 mUpsideDownRotation=ROTATION_180
+    mSupportAutoRotation=true
+    mSeamlessRotationCount=0
+    WindowOrientationListener
+      mEnabled=true
+      mCurrentRotation=ROTATION_0
+      mSensorType=null
+      mSensor={Sensor name="device_orient  Non-wakeup", vendor="oplus", version=1, type=27, maxRange=1.0, resolution=1.0, power=0.001, minDelay=0}
+      mRate=2
+      OrientationSensorJudge
+        mDesiredRotation=-1
+        mProposedRotation=-1
+        mTouching=false
+        mTouchEndedTimestampNanos=87476553164702
+        mLastRotationResolution=0
+
+    mCarDockRotation=-1 mDeskDockRotation=-1
+    mUserRotationMode=USER_ROTATION_FREE mUserRotation=ROTATION_0 mCameraRotationMode=0 mAllowAllRotations=unknown
+    mDemoHdmiRotation=ROTATION_90 mDemoHdmiRotationLock=false mUndockedHdmiRotation=-1
+    mLidOpenRotation=-1
+    mFixedToUserRotation=false
+
+    RotationHistory
+      12-07 10:32:01.226 ROTATION_0 to ROTATION_270
+        source=ActivityRecord{8b683c6 u0 com.baba.callvault/.MainActivity t745} SCREEN_ORIENTATION_UNSPECIFIED
+        mode=USER_ROTATION_FREE user=ROTATION_0 sensor=ROTATION_270
+      12-07 10:32:01.991 ROTATION_270 to ROTATION_0
+        source=ActivityRecord{8b683c6 u0 com.baba.callvault/.MainActivity t745} SCREEN_ORIENTATION_UNSPECIFIED
+        mode=USER_ROTATION_FREE user=ROTATION_0 sensor=ROTATION_0
+      12-08 10:25:45.502 ROTATION_0 to ROTATION_90
+        source=ActivityRecord{2079e28 u0 com.baba.callvault/.MainActivity t753} SCREEN_ORIENTATION_UNSPECIFIED
+        mode=USER_ROTATION_FREE user=ROTATION_0 sensor=ROTATION_90
+      12-08 10:27:52.781 ROTATION_90 to ROTATION_0
+        source=ActivityRecord{2079e28 u0 com.baba.callvault/.MainActivity t753} SCREEN_ORIENTATION_UNSPECIFIED
+        mode=USER_ROTATION_FREE user=ROTATION_0 sensor=ROTATION_0
+
+  InputConsumers:
+    name=recents_animation_input_consumer pid=4149 user=UserHandle{0}
+
+  WindowInsetsStateController
+    InsetsState
+      mDisplayFrame=Rect(0, 0 - 1080, 2412)
+      mDisplayCutout=DisplayCutout{insets=Rect(0, 96 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(0, 0 - 165, 96), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2412 physicalDisplayWidth=1440 physicalDisplayHeight=3216 density={3.0} cutoutSpec={M -720,0 L -720,128 L -500,128 L -500,0 Z} rotation={0} scale={1.0} physicalPixelDisplaySizeRatio={0.75}}}}
+      mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=45, center=Point(45, 45)}, RoundedCorner{position=TopRight, radius=45, center=Point(1035, 45)}, RoundedCorner{position=BottomRight, radius=45, center=Point(1035, 2367)}, RoundedCorner{position=BottomLeft, radius=45, center=Point(45, 2367)}]}
+      mRoundedCornerFrame=Rect(0, 0 - 0, 0)
+      mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(852, 0 - 1092, 96) rotation=0}
+      mDisplayShape=DisplayShape{ spec=-1063678173 displayWidth=1080 displayHeight=2412 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}
+        InsetsSource id=b3de0000 type=statusBars frame=[0,0][1080,96] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=b3de0005 type=mandatorySystemGestures frame=[0,0][1080,132] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=b3de0006 type=tappableElement frame=[0,0][1080,96] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=3 type=ime frame=[0,0][0,0] visible=false flags= insetsRoundedCornerFrame=false
+        InsetsSource id=27 type=displayCutout frame=[0,0][1080,96] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=39590001 type=navigationBars frame=[0,2280][1080,2412] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=39590004 type=systemGestures frame=[0,0][0,0] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=39590005 type=mandatorySystemGestures frame=[0,2280][1080,2412] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=39590006 type=tappableElement frame=[0,2280][1080,2412] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=39590024 type=systemGestures frame=[0,0][0,0] visible=true flags= insetsRoundedCornerFrame=false
+    Control map:
+      Window{c36ae17 u0 com.baba.callvault/com.baba.callvault.MainActivity}:
+        InsetsSourceControl: {3 mType=ime mSurfacePosition=Point(0, 96) mInsetsHint=Insets{left=0, top=0, right=0, bottom=0}}
+        InsetsSourceControl: {b3de0000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=96, right=0, bottom=0}}
+        InsetsSourceControl: {39590001 mType=navigationBars initiallyVisible mSurfacePosition=Point(0, 2280) mInsetsHint=Insets{left=0, top=0, right=0, bottom=132}}
+    InsetsSourceProviders:
+      InsetsSourceProvider
+        mSource=InsetsSource id=39590024 type=systemGestures frame=[0,0][0,0] visible=true flags= insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(0, 0 - 0, 0)
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{6bc8821 u0 NavigationBar_displayId_0}
+      InsetsSourceProvider
+        mSource=InsetsSource id=39590006 type=tappableElement frame=[0,2280][1080,2412] visible=true flags= insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(0, 2280 - 1080, 2412)
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{6bc8821 u0 NavigationBar_displayId_0}
+      InsetsSourceProvider
+        mSource=InsetsSource id=39590005 type=mandatorySystemGestures frame=[0,2280][1080,2412] visible=true flags= insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(0, 2280 - 1080, 2412)
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{6bc8821 u0 NavigationBar_displayId_0}
+      InsetsSourceProvider
+        mSource=InsetsSource id=39590004 type=systemGestures frame=[0,0][0,0] visible=true flags= insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(0, 0 - 0, 0)
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{6bc8821 u0 NavigationBar_displayId_0}
+      InsetsSourceProvider
+        mSource=InsetsSource id=39590001 type=navigationBars frame=[0,2280][1080,2412] visible=true flags= insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(0, 2280 - 1080, 2412)
+        mOverrideFrames={2011=Rect(0, 2280 - 1080, 2412)}
+        mControl=InsetsSourceControl mId=39590001 mType=navigationBars mLeash=Surface(name=Surface(name=6bc8821 NavigationBar_displayId_0)/@0xfe10ad5 - animation-leash of insets_animation)/@0x6cd4a88 mInitiallyVisible=true mSurfacePosition=Point(0, 2280) mInsetsHint=Insets{left=0, top=0, right=0, bottom=132} mSkipAnimationOnce=false
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{6bc8821 u0 NavigationBar_displayId_0}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=6bc8821 NavigationBar_displayId_0)/@0xfe10ad5 - animation-leash of insets_animation)/@0x6cd4a88
+        mControlTarget=Window{c36ae17 u0 com.baba.callvault/com.baba.callvault.MainActivity}
+      ImeInsetsSourceProvider
+        mSource=InsetsSource id=3 type=ime frame=[0,0][0,0] visible=false flags= insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(0, 2280 - 1080, 2412)
+        mControl=InsetsSourceControl mId=3 mType=ime mLeash=Surface(name=Surface(name=a374eaa InputMethod)/@0x5719e38 - animation-leash of insets_animation)/@0xf4e5c21 mInitiallyVisible=false mSurfacePosition=Point(0, 96) mInsetsHint=Insets{left=0, top=0, right=0, bottom=0} mSkipAnimationOnce=false
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{a374eaa u0 InputMethod}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=a374eaa InputMethod)/@0x5719e38 - animation-leash of insets_animation)/@0xf4e5c21
+        mControlTarget=Window{c36ae17 u0 com.baba.callvault/com.baba.callvault.MainActivity}
+        mImeShowing=false
+      InsetsSourceProvider
+        mSource=InsetsSource id=b3de0006 type=tappableElement frame=[0,0][1080,96] visible=true flags= insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(0, 0 - 1080, 96)
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{805b0a8 u0 StatusBar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=b3de0005 type=mandatorySystemGestures frame=[0,0][1080,132] visible=true flags= insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(0, 0 - 1080, 132)
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{805b0a8 u0 StatusBar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=b3de0000 type=statusBars frame=[0,0][1080,96] visible=true flags= insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(0, 0 - 1080, 96)
+        mControl=InsetsSourceControl mId=b3de0000 mType=statusBars mLeash=Surface(name=Surface(name=805b0a8 StatusBar)/@0x9dcb2ea - animation-leash of insets_animation)/@0x6f57846 mInitiallyVisible=true mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=96, right=0, bottom=0} mSkipAnimationOnce=false
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{805b0a8 u0 StatusBar}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=805b0a8 StatusBar)/@0x9dcb2ea - animation-leash of insets_animation)/@0x6f57846
+        mControlTarget=Window{c36ae17 u0 com.baba.callvault/com.baba.callvault.MainActivity}
+
+    mNextAppTransitionRequests=[], mNextAppTransitionFlags=,mAppTransitionState=APP_STATE_IDLE
+    mAppTransitionState=APP_STATE_IDLE
+  isWaitingForRemoteDisplayChange=false
+    TransitionController:
+        mPlayingTransitions:0
+      mWaitingTransitions:0
+    BLASTSyncEngine:
+       hasPendingSyncSets:false
+       mActiveSyncs.size():0
+  flexibleActivityImeAnimationState=AnimationState{mAnimatingBounds=Rect(0, 0 - 0, 0), mRunningAnimation=null, mState=STATE_UNDEFINED, mAppliedCropY=0}

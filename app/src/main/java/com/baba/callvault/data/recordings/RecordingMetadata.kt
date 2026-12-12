@@ -38,7 +38,9 @@ data class RecordingMetadata(
     val standardizedNumber: String? = null,
     val isCrossCountry: Boolean = false,
     val isEnriched: Boolean = false,
-    val isDialledNumberChecked: Boolean = false
+    val isDialledNumberChecked: Boolean = false,
+    /** The capture was started by the answer wait on an active read, so the call had connected when it began (BabApps #432, N2-100). */
+    val startedAtAnswer: Boolean = false,
 ) : Parcelable {
     /**
      * Returns the best available phone number for display and filename purposes.

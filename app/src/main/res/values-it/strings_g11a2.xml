@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A2 (rf/g11a2) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_deleted_result">
+        <item quantity="one">%d testo eliminato.</item>
+        <item quantity="other">%d testi eliminati.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_not_deleted_result">
+        <item quantity="one">%d testo non è stato eliminato e resta selezionato.</item>
+        <item quantity="other">%d testi non sono stati eliminati e restano selezionati.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <string name="library_text_sidecars_updating">Aggiornamento dei file accanto alle registrazioni…</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_sidecars_stale_notice">
+        <item quantity="one">Il file accanto a %d registrazione contiene ancora testo eliminato. CallVault continua a provare.</item>
+        <item quantity="other">I file accanto a %d registrazioni contengono ancora testo eliminato. CallVault continua a provare.</item>
+    </plurals>
+</resources>

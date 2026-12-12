@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">合并被拆开的通话</string>
+    <string name="app_call_join_title">这两段看起来是同一通 %1$s 通话</string>
+    <string name="app_call_join_text">一通电话把它切成了两段。要合并成一个录音吗？</string>
+    <string name="app_call_join_action">合并</string>
+    <string name="app_call_join_failed">无法合并这两段，没有任何更改。</string>
+</resources>

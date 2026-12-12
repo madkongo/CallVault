@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A (rf/g11a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="note_save_failed_retrying">Votre note n\'a pas pu être enregistrée. CallVault va continuer d\'essayer.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="merge_failed_busy">Des notes sont encore en cours d\'enregistrement. Réessayez dans un instant.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="library_text_file_kept">Le texte a été supprimé, mais le fichier à côté de l\'enregistrement n\'a pas pu être mis à jour et le contient peut-être encore.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_device_title">Supprimer la copie sur ce téléphone ?</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_drive_title">Supprimer la copie dans Drive ?</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copies_changed">Les copies de cet enregistrement ont changé pendant que cette fenêtre était ouverte. Choisissez à nouveau.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copy_not_found">Cette copie est introuvable, rien n\'a donc été supprimé.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="export_include_note_and_tags">Inclure ma note et mes étiquettes</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="note_not_saved_retrying">Pas encore enregistrée. CallVault va continuer d\'essayer.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="offline_toggle_result_unknown">CallVault n\'a pas pu confirmer que l\'opération a abouti. Vérifiez l\'interrupteur et réessayez.</string>
+</resources>

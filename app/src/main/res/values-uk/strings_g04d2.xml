@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-d2), needs a native-speaker check -->
+    <string name="home_status_handover_wifi_title">Підключіться до Wi-Fi, щоб перезапустити запис</string>
+    <string name="home_status_handover_wifi_suggestion">CallVault оновлено, але без Wi-Fi він не зміг перезапустити рекордер. Дзвінки не записуються, доки ви не підключитеся до Wi-Fi.</string>
+</resources>

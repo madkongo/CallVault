@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_force_stop_text">
+        <item quantity="one">过去 24 小时内，CallVault 被强制停止了 %1$d 次，因此在您打开应用之前通话没有被录音。如果不是您操作的，可能是其他应用在停止 CallVault。</item>
+        <item quantity="other">过去 24 小时内，CallVault 被强制停止了 %1$d 次，因此在您打开应用之前通话没有被录音。如果不是您操作的，可能是其他应用在停止 CallVault。</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_named">已安装 %1$s，它可以停止应用：请将 CallVault 添加到它的例外中。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_many">已安装可以停止其他应用的应用：请检查它们的例外设置。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_kill_text">
+        <item quantity="one">今天此手机已在后台停止 CallVault %1$d 次（%2$s）。停止期间可能会漏掉通话。请在手机的电池或自启动设置中允许 CallVault 在后台运行。</item>
+        <item quantity="other">今天此手机已在后台停止 CallVault %1$d 次（%2$s）。停止期间可能会漏掉通话。请在手机的电池或自启动设置中允许 CallVault 在后台运行。</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_low_memory">内存不足</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_battery">手机的电池管理器</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_resources">资源使用过多</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_several">多种原因</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="keepalive_down_text_killed">今天此手机已多次在后台停止 CallVault，其后台服务未运行。请点按“立即重启”。为避免再次发生，请在手机的电池或自启动设置中允许 CallVault 在后台运行。</string>
+</resources>

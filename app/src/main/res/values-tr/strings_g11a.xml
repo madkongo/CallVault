@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A (rf/g11a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="note_save_failed_retrying">Notunuz kaydedilemedi. CallVault denemeye devam edecek.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="merge_failed_busy">Notlar hâlâ kaydediliyor. Birazdan tekrar deneyin.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="library_text_file_kept">Metin silindi ancak kaydın yanındaki dosya güncellenemedi ve metni hâlâ içeriyor olabilir.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_device_title">Bu telefondaki kopya silinsin mi?</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_drive_title">Drive\'daki kopya silinsin mi?</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copies_changed">Bu pencere açıkken kaydın kopyaları değişti. Yeniden seçin.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copy_not_found">Bu kopya bulunamadı, bu yüzden hiçbir şey silinmedi.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="export_include_note_and_tags">Notumu ve etiketlerimi ekle</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="note_not_saved_retrying">Henüz kaydedilmedi. CallVault denemeye devam edecek.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="offline_toggle_result_unknown">CallVault bunun tamamlanıp tamamlanmadığını doğrulayamadı. Anahtarı kontrol edip tekrar deneyin.</string>
+</resources>

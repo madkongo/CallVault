@@ -51,7 +51,7 @@ class RecordingCopiesStreamTest {
     @Test
     fun stamping_a_drive_copy_emits_a_new_value() = runBlocking {
         // Arrange — one device-only recording, as it is the moment a merge finishes
-        db.recordingDao().upsert(RecordingEntry(name, localUri = "content://local/a", lastModified = 1L))
+        db.recordingDao().upsert(RecordingEntry(name, localUri = "content://local/a", lastModified = 1L, origin = RecordingOrigin.RECORDED))
         assertNull(db.recordingDao().observeCopies().first().single().driveUri)
 
         // Act — what RecordingCopyWorker does once the upload lands
@@ -68,7 +68,7 @@ class RecordingCopiesStreamTest {
     fun clearing_the_local_copy_is_visible_too() = runBlocking {
         // DRIVE-only mode deletes the device copy after syncing; the row has to stop claiming one.
         db.recordingDao().upsert(
-            RecordingEntry(name, localUri = "content://local/a", driveUri = "content://drive/a", lastModified = 1L)
+            RecordingEntry(name, localUri = "content://local/a", driveUri = "content://drive/a", lastModified = 1L, origin = RecordingOrigin.RECORDED)
         )
         db.recordingDao().clearLocal(name)
 
@@ -82,7 +82,7 @@ class RecordingCopiesStreamTest {
         // Three columns, not the whole row: this is compared on every table write, so it must stay
         // cheap. If it ever grows a field, that is a decision, not an accident.
         db.recordingDao().upsert(
-            RecordingEntry(name, localUri = "content://local/a", lastModified = 1L, durationSeconds = 312L)
+            RecordingEntry(name, localUri = "content://local/a", lastModified = 1L, durationSeconds = 312L, origin = RecordingOrigin.RECORDED)
         )
         val row = db.recordingDao().observeCopies().first().single()
         assertEquals(

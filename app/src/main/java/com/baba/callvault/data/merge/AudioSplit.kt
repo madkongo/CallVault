@@ -119,7 +119,7 @@ object AudioSplit {
                         info.offset = 0
                         info.size = size
                         info.presentationTimeUs = sampleUs - baseUs
-                        info.flags = extractor.sampleFlags
+                        info.flags = SampleFlags.toBufferFlags(extractor.sampleFlags)
                         muxer.writeSampleData(trackIndex, buffer, info)
                         written++
                     }

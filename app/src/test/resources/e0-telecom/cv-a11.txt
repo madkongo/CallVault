@@ -1,0 +1,69 @@
+boot_ok=1
+== sdk 30
+== shell perms
+      android.permission.MODIFY_PHONE_STATE
+      android.permission.CAPTURE_AUDIO_OUTPUT
+      android.permission.CAPTURE_AUDIO_OUTPUT: granted=true
+      android.permission.MODIFY_PHONE_STATE: granted=true
+      android.permission.CAPTURE_AUDIO_OUTPUT: granted=true
+      android.permission.MODIFY_PHONE_STATE: granted=true
+== telecom idle
+CallsManager: 
+  mCalls: 
+  mCallAudioManager:
+    All calls:
+    Active dialing, or connecting calls:
+    Ringing calls:
+    Holding calls:
+    Foreground call:
+    null
+    CallAudioModeStateMachine pending messages:
+      Looper (CallAudioModeStateMachine, tid 131) {a33b646}
+        (Total messages: 0, polling=true, quitting=false)
+    CallAudioRouteStateMachine pending messages:
+      Looper (com.android.server.telecom.CallAudioRouteStateMachine, tid 130) {9b22007}
+        (Total messages: 0, polling=true, quitting=false)
+    BluetoothDeviceManager:
+      2026-11-26T20:59:27.583 - Got BluetoothHeadset: com.android.server.telecom.BluetoothHeadsetProxy@510065c
+  mTtyManager:
+    mCurrentTtyMode: 0
+  mInCallController:
+    mInCallServices (InCalls registered):
+    ServiceConnections (InCalls bound):
+    CarModeTracker:
+      Current car mode apps:
+      Car mode history:
+  mDefaultDialerCache:
+    User 0: com.android.dialer
+  mConnectionServiceRepository:
+    mServiceCache:
+  mRoleManager:
+    DefaultCallRedirectionApp: 
+    DefaultCallScreeningApp: 
+    DefaultCallCompanionApps: (override ) 
+PhoneAccountRegistrar: 
+  xmlVersion: 9
+  defaultOutgoing: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, ***, UserHandle{0}
+  simCallManager: null
+  phoneAccounts:
+    [[X] PhoneAccount: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, ***, UserHandle{0} Capabilities: CallProvider MultiUser PlaceEmerg SimSub  Audio Routes: BESW Schemes: tel voicemail  Extras: Bundle[{android.telecom.extra.SUPPORTS_VIDEO_CALLING_FALLBACK=true}] GroupId: ***]
+    test emergency PhoneAccount filter: null
+Analytics:
+  Hardware Version: 
+  Past analytics dumps: 
+Historical Events:
+== telecom in call
+2:  mCalls: 
+3:    [Call id=TC@1, state=ACTIVE, tpac=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, ***, UserHandle{0}, cmgr=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, ***, UserHandle{0}, handle=tel:*****00, vidst=A, childs(0), has_parent(false), cap=[ hld sup_hld mut !v2a spd_aud], prop=[]]
+12:    [Call id=TC@1, state=ACTIVE, tpac=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, ***, UserHandle{0}, cmgr=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, ***, UserHandle{0}, handle=tel:*****00, vidst=A, childs(0), has_parent(false), cap=[ hld sup_hld mut !v2a spd_aud], prop=[]]
+25:      [ComponentInfo{com.android.dialer/com.android.incallui.InCallServiceImpl} supportsExternal? true supportsSelfMg?false]
+29:          Emergency: BindingConnection [connected, bound, [ComponentInfo{com.android.dialer/com.android.incallui.InCallServiceImpl} supportsExternal? true supportsSelfMg?false]
+31:        Car Mode: BindingConnection [not connected, not bound, [ComponentInfo{com.google.android.projection.gearhead/com.google.android.apps.auto.components.telecom.impl.LocalInCallServiceImpl} supportsExternal? false supportsSelfMg?true]
+40:        ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}
+47:    defaultOutgoing: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, ***, UserHandle{0}
+50:      [[X] PhoneAccount: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, ***, UserHandle{0} Capabilities: CallProvider MultiUser PlaceEmerg SimSub  Audio Routes: BESW Schemes: tel voicemail  Extras: Bundle[{android.telecom.extra.SUPPORTS_VIDEO_CALLING_FALLBACK=true}] GroupId: ***]
+53:    Call TC@1: {
+75:    	>>>Target PhoneAccount: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, ***, UserHandle{0} (Android)
+76:    	>>>Conn mgr: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, ***, UserHandle{0}
+79:      20:59:42.989 - BIND_CS (ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}):TSI.aNIC@AF8
+80:      20:59:43.002 - CS_BOUND (ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}):SBC.oSC(cap)@AGA

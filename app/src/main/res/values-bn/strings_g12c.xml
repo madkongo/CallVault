@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G12-C (rf/g12-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_short_alerts_off">কল ব্যর্থতার সতর্কতা বন্ধ আছে</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_line_alerts_off">কোনো কল রেকর্ড না হলে আপনাকে জানানো হবে না: CallVault-এর সতর্কতা চ্যানেল বন্ধ আছে।</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_fix_alerts_off">চালু করুন</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="notice_call_at">%1$s-এর কল</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="notice_also">এছাড়াও: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="notice_same_problem">%1$s থেকে প্রতিটি কলে একই সমস্যা (কল: %2$d)</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="library_text_drive_keeps_until_sync">Drive-এর কপি পরবর্তী সিঙ্ক পর্যন্ত মুছে ফেলা শব্দগুলো রেখে দেয়।</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="library_text_file_kept_title">টেক্সট ফাইল আপডেট হয়নি</string>
+</resources>

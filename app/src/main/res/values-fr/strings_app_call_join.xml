@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">Joindre les appels coupés</string>
+    <string name="app_call_join_title">Ces deux parties ressemblent à un seul appel %1$s</string>
+    <string name="app_call_join_text">Un appel téléphonique l\'a coupé en deux. Les joindre en un seul enregistrement ?</string>
+    <string name="app_call_join_action">Joindre</string>
+    <string name="app_call_join_failed">Les deux parties n\'ont pas pu être jointes. Rien n\'a été modifié.</string>
+</resources>

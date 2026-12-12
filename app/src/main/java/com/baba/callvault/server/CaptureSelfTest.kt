@@ -28,6 +28,8 @@ import kotlin.math.sqrt
  * reports each record's state and level. A host that can record app calls hears the tone on the
  * sink (well above −80 dB) and gets both records into RECORDING.
  *
+ * Runs only when the recorder knows it is idle ([CaptureSelfTestGate]); never during a call.
+ *
  * Written to settle `docs/dev-notes/2026-10-17-shizuku-voip-research.md`: the same test, run in the
  * Shizuku-hosted process before and after the attribution fix, is the before/after measurement.
  */
@@ -40,12 +42,11 @@ object CaptureSelfTest {
     private const val READ_MS = 1_000L
 
     @SuppressLint("MissingPermission")
-    fun run(): String {
+    fun run(stillIdle: () -> Boolean, captureRunning: () -> Boolean): String {
         val out = StringBuilder()
         out.append("pid=${Process.myPid()} uid=${Process.myUid()} ")
         out.append("attr=${AudioAttribution.describe()} ")
-        val armedHere = !VoipAudioPolicy.isArmed
-        val armed = VoipAudioPolicy.arm()
+        val (armedHere, armed) = CaptureSelfTestGate.armingStep { val here = !VoipAudioPolicy.isArmed; here to VoipAudioPolicy.arm() }
         out.append("arm=$armed ")
         if (!armed) return out.toString()
 
@@ -53,6 +54,8 @@ object CaptureSelfTest {
         var mic: AudioRecord? = null
         var track: AudioTrack? = null
         try {
+            // A call that begins while the test runs wins: nothing is opened, played or disarmed on its behalf.
+            if (!stillIdle()) { out.append("aborted=call-activity "); return out.toString() }
             sink = VoipAudioPolicy.createSink()
             out.append("sink=${stateOf(sink)} ")
             val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -66,6 +69,7 @@ object CaptureSelfTest {
             mic?.let { runCatching { it.startRecording() }.onFailure { e -> out.append("micStartErr=${e.message} ") } }
             out.append("sinkRec=${recState(sink)} micRec=${recState(mic)} ")
 
+            if (!stillIdle()) { out.append("aborted=call-activity "); return out.toString() }
             // Created only now: routing is fixed when a track is created, so it must post-date the policy.
             track = toneTrack()
             track.play()
@@ -79,7 +83,8 @@ object CaptureSelfTest {
             runCatching { track?.stop() }; runCatching { track?.release() }
             runCatching { sink?.stop() }; runCatching { sink?.release() }
             runCatching { mic?.stop() }; runCatching { mic?.release() }
-            if (armedHere) runCatching { VoipAudioPolicy.disarm() }
+            // Not when a real arm or a capture start came meanwhile: arm is idempotent, so this policy is now that call's.
+            runCatching { CaptureSelfTestGate.armingStep { if (CaptureSelfTestGate.mayDisarm(armedHere, captureRunning())) VoipAudioPolicy.disarm() } }
         }
         return out.toString()
     }

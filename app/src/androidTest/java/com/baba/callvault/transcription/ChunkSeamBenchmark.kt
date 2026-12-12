@@ -162,10 +162,10 @@ class ChunkSeamBenchmark {
 
         // ---- control: exactly what production does today ----
         val controlStart = SystemClock.elapsedRealtime()
-        val control = TranscriptionEngine.transcribe(
+        val control = TestRuns.onDevice { TranscriptionEngine.transcribe(
             context = context, uri = uri, modelPath = model.absolutePath,
             language = language, settings = settings,
-        )
+        ) }
         val controlMs = SystemClock.elapsedRealtime() - controlStart
         writeTranscript("chunkseam-whole.txt", control)
 
@@ -183,9 +183,9 @@ class ChunkSeamBenchmark {
                 val slice = AudioDecoder.decodeRange(
                     context, uri, fromMs = chunk.decodeFromMs, toMs = chunk.endMs,
                 )
-                val raw = TranscriptionEngine.transcribeBuffer(
-                    ptr, slice.audio, language, null, vadModelPath, settings,
-                )
+                val raw = TestRuns.onDevice { token -> TranscriptionEngine.transcribeBuffer(
+                    token, ptr, slice.audio, language, null, vadModelPath, settings,
+                ) }
                 val kept = ChunkPlan.stitch(raw, chunk.copy(decodeFromMs = slice.startMs))
                 chunked += kept
                 if (index > 0) seams += chunk.keepFromMs

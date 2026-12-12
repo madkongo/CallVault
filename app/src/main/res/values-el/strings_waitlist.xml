@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">Κλήσεις που περιμένουν την απόφασή σας</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">Εμφανίζεται %1$d από %2$d κλήση</item>
+        <item quantity="other">Εμφανίζονται %1$d από %2$d κλήσεις</item>
+    </plurals>
+    <string name="waitlist_explain_keep">Αν δεν απαντήσετε, κάθε κλήση διατηρείται %1$s μετά το τέλος της. Μπορείτε να το αλλάξετε στις Ρυθμίσεις.</string>
+    <string name="waitlist_explain_delete">Αν δεν απαντήσετε, κάθε κλήση διαγράφεται %1$s μετά την πρώτη ερώτηση, εκτός αν έχει αστέρι, σήμανση, ετικέτα, σημείωση ή απομαγνητοφώνηση. Μπορείτε να το αλλάξετε στις Ρυθμίσεις.</string>
+    <string name="waitlist_explain_waits">Οι κλήσεις που δεν απαντάτε περιμένουν εδώ μέχρι να αποφασίσετε. Μπορείτε να το αλλάξετε στις Ρυθμίσεις.</string>
+    <string name="waitlist_explain_frozen">Το αντίγραφο ασφαλείας και ο καθαρισμός έχουν παύσει, επειδή η λίστα επαφών προς παράλειψη δεν διαβάστηκε. Τίποτα δεν διατηρείται ούτε διαγράφεται μέχρι να αποφασίσετε.</string>
+    <string name="waitlist_search_hint">Αναζήτηση ονόματος ή αριθμού</string>
+    <string name="waitlist_filter_no_contact">Χωρίς επαφή</string>
+    <string name="waitlist_sort_newest">Πρώτα οι νεότερες</string>
+    <string name="waitlist_sort_oldest">Πρώτα οι παλαιότερες</string>
+    <string name="waitlist_sort_longest">Πρώτα οι μεγαλύτερες</string>
+    <string name="waitlist_sort_shortest">Πρώτα οι μικρότερες</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">Απόφαση σε %1$d λεπ.</item>
+        <item quantity="other">Απόφαση σε %1$d λεπ.</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">Απόφαση σε %1$d ώρ.</item>
+        <item quantity="other">Απόφαση σε %1$d ώρ.</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">Απόφαση σε %1$d ημέρα</item>
+        <item quantity="other">Απόφαση σε %1$d ημέρες</item>
+    </plurals>
+    <string name="waitlist_left_soon">Απόφαση σύντομα</string>
+    <string name="waitlist_left_waits">Περιμένει την απόφασή σας</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">Διατήρηση %1$d</item>
+        <item quantity="other">Διατήρηση %1$d</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">Διαγραφή %1$d</item>
+        <item quantity="other">Διαγραφή %1$d</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">Διατήρηση %1$d εμφανιζόμενων</item>
+        <item quantity="other">Διατήρηση %1$d εμφανιζόμενων</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">Διαγραφή %1$d εμφανιζόμενων</item>
+        <item quantity="other">Διαγραφή %1$d εμφανιζόμενων</item>
+    </plurals>
+    <string name="waitlist_kept_starred">Με αστέρι</string>
+    <string name="waitlist_kept_marked">Με σήμανση</string>
+    <string name="waitlist_kept_tagged">Με ετικέτα</string>
+    <string name="waitlist_kept_noted">Έχει σημείωση</string>
+    <string name="waitlist_kept_transcribed">Απομαγνητοφωνημένη</string>
+    <string name="waitlist_kept_unreadable">Δεν ελέγχθηκε αστέρι ή ετικέτες</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d κλήση με αστέρι, σήμανση, ετικέτα, σημείωση ή απομαγνητοφώνηση εξαιρείται και διατηρείται.</item>
+        <item quantity="other">%1$d κλήσεις με αστέρι, σήμανση, ετικέτα, σημείωση ή απομαγνητοφώνηση εξαιρούνται και διατηρούνται.</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">Περιλαμβάνεται %1$d κλήση με αστέρι, σήμανση, ετικέτα, σημείωση ή απομαγνητοφώνηση. Θα διαγραφεί κι αυτή.</item>
+        <item quantity="other">Περιλαμβάνονται %1$d κλήσεις με αστέρι, σήμανση, ετικέτα, σημείωση ή απομαγνητοφώνηση. Θα διαγραφούν κι αυτές.</item>
+    </plurals>
+    <string name="waitlist_no_match">Καμία κλήση σε αναμονή δεν ταιριάζει.</string>
+    <string name="waitlist_later_next_open">Την επόμενη φορά που θα ανοίξω το CallVault</string>
+    <string name="waitlist_later_one_hour">Σε 1 ώρα</string>
+    <string name="waitlist_later_tomorrow">Αύριο</string>
+</resources>

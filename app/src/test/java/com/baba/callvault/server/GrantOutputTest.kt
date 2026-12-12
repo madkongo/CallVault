@@ -55,6 +55,59 @@ class GrantOutputTest {
     }
 
     @Test
+    fun an_allow_with_a_last_used_time_is_read_as_allowed() {
+        // PIN-1 shape: after the op has been used the line carries `; time=…`.
+        val output = "Uid mode: RECORD_AUDIO: ignore\nRECORD_AUDIO: allow; time=+1h2m3s ago; duration=+3s\n"
+
+        assertTrue(GrantOutput.appOpAllowed(output, "RECORD_AUDIO"))
+    }
+
+    @Test
+    fun an_allow_that_is_running_is_read_as_allowed() {
+        assertTrue(GrantOutput.appOpAllowed("RECORD_AUDIO: allow (running)\n", "RECORD_AUDIO"))
+    }
+
+    @Test
+    fun an_allow_with_a_reject_time_is_read_as_allowed() {
+        val output = "RECORD_AUDIO: allow; rejectTime=+20d18h6m35s567ms ago\n"
+
+        assertTrue(GrantOutput.appOpAllowed(output, "RECORD_AUDIO"))
+    }
+
+    @Test
+    fun a_non_allow_mode_with_a_suffix_is_not_allowed() {
+        for (mode in listOf("ignore", "deny", "default", "foreground")) {
+            assertFalse(mode, GrantOutput.appOpAllowed("RECORD_AUDIO: $mode; time=+1s ago\n", "RECORD_AUDIO"))
+        }
+    }
+
+    @Test
+    fun an_op_whose_name_only_starts_with_ours_is_not_ours() {
+        assertFalse(GrantOutput.appOpAllowed("RECORD_AUDIO_X: allow\n", "RECORD_AUDIO"))
+    }
+
+    @Test
+    fun a_line_without_the_space_after_the_colon_is_not_allowed() {
+        assertFalse(GrantOutput.appOpAllowed("RECORD_AUDIO:allow\n", "RECORD_AUDIO"))
+    }
+
+    @Test
+    fun conflicting_package_lines_make_no_claim() {
+        val output = "RECORD_AUDIO: allow\nRECORD_AUDIO: ignore\n"
+
+        assertFalse(GrantOutput.appOpAllowed(output, "RECORD_AUDIO"))
+    }
+
+    @Test
+    fun the_all_ops_listing_with_no_record_audio_line_is_not_allowed() {
+        // Measured on the OP9 (PIN-1): the app's own uid never records, so there is no op line at all.
+        val output = "No operations.\nDefault mode: allow\nUid mode: READ_EXTERNAL_STORAGE: ignore\n" +
+            "VIBRATE: allow; time=+23h22m19s956ms ago; duration=+753ms\n"
+
+        assertFalse(GrantOutput.appOpAllowed(output, "RECORD_AUDIO"))
+    }
+
+    @Test
     fun empty_output_is_not_allowed() {
         assertFalse(GrantOutput.appOpAllowed("", "RECORD_AUDIO"))
     }

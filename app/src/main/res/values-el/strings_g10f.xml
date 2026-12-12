@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G10-F (rf/g10f) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_title">Διαγραφή του μοντέλου ομιλίας (%1$d MB);</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_body">Οι αυτόματες μεταγραφές σταματούν μέχρι να ληφθεί ξανά.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_confirm">Διαγραφή</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_connection">Αναμονή για σύνδεση</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_server">Σφάλμα διακομιστή, νέα προσπάθεια</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_lost">Η σύνδεση χάθηκε, νέα προσπάθεια</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_pending">Αναμονή για λήψη</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">Η νέα μεταγραφή ακυρώνεται.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_failed_drive_only">Μόνο στο Drive, οπότε δεν μπορεί ακόμα να μεταγραφεί σε αυτό το τηλέφωνο.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_model_drive">Η μεταγραφή δεν μπορεί να εκτελεστεί: το μοντέλο ομιλίας δεν υπάρχει σε αυτό το τηλέφωνο. Οι κλήσεις που μεταφέρονται στο μεταξύ μόνο στο Drive δεν μεταγράφονται αυτόματα.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_cloud_drive">Η μεταγραφή δεν μπορεί να εκτελεστεί: η υπηρεσία cloud δεν έχει ρυθμιστεί. Οι κλήσεις που μεταφέρονται στο μεταξύ μόνο στο Drive δεν μεταγράφονται αυτόματα.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_wifi_drive">Η μεταγραφή δεν μπορεί ακόμα να εκτελεστεί: η λήψη του μοντέλου ομιλίας περιμένει Wi-Fi. Οι κλήσεις που μεταφέρονται στο μεταξύ μόνο στο Drive δεν μεταγράφονται αυτόματα.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_retry_drive">Η μεταγραφή δεν μπορεί ακόμα να εκτελεστεί: η λήψη του μοντέλου ομιλίας αποτυγχάνει συνεχώς και επαναλαμβάνεται. Οι κλήσεις που μεταφέρονται στο μεταξύ μόνο στο Drive δεν μεταγράφονται αυτόματα.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">Η νέα μεταγραφή του %1$s απέτυχε και η προηγούμενη μεταγραφή δεν μπόρεσε να επανέλθει. Μπορείτε να τη μεταγράψετε ξανά από τις Μεταγραφές.</string>
+</resources>

@@ -10,6 +10,7 @@ package com.baba.callvault.services.recording
 
 import com.baba.callvault.data.AppPreferences.IgnoreContactsMode
 import com.baba.callvault.services.call.ContactIgnoreRule
+import com.baba.callvault.utils.NumberMatch
 import java.text.Normalizer
 import java.util.Locale
 
@@ -35,6 +36,8 @@ object VoipIgnoreRule {
         selectedNames: Set<String>,
         isKnownNumber: (String) -> Boolean,
         isKnownName: (String) -> Boolean,
+        /** #192: the region-aware matcher; a listed number is ignored only on SAME (never the old 9-digit tail). */
+        matcher: ContactIgnoreRule.Matcher,
     ): Boolean {
         if (!enabled) return false
         val who = caller?.trim().orEmpty()
@@ -42,7 +45,7 @@ object VoipIgnoreRule {
         val ignoreSelected = IgnoreContactsMode.SELECTED in modes
         val ignoreAll = IgnoreContactsMode.ALL in modes
         if (looksLikeNumber(who)) {
-            if (ignoreSelected && selectedNumbers.any { ContactIgnoreRule.sameNumber(it, who) }) return true
+            if (ignoreSelected && selectedNumbers.any { matcher.match(it, who).result == NumberMatch.Result.SAME }) return true
             return ignoreAll && runCatching { isKnownNumber(who) }.getOrDefault(false)
         }
         val name = foldName(who)

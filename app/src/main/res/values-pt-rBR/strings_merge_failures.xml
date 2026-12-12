@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">Escolha pelo menos duas chamadas diferentes para juntar.</string>
+    <string name="merge_failed_missing">Uma destas chamadas não está mais no celular nem no Drive.</string>
+    <string name="merge_failed_drive">Não foi possível baixar uma chamada do Drive. Verifique sua conexão e tente de novo.</string>
+    <string name="merge_failed_no_folder">Nenhuma pasta de gravações foi definida. Escolha uma nas Configurações.</string>
+    <string name="merge_failed_save">A chamada unida não pôde ser salva na sua pasta, então nada foi alterado.</string>
+    <string name="merge_failed_format">Estas chamadas foram gravadas em formatos diferentes, então não podem ser unidas.</string>
+    <string name="merge_failed_channels">Em uma chamada cada lado ficou em seu próprio canal e na outra não, então não podem ser unidas.</string>
+    <string name="merge_failed_join">Não foi possível unir as chamadas, então nada foi alterado.</string>
+    <string name="merge_failed_unmerge">Não foi possível separar a gravação, então nada foi alterado.</string>
+    <string name="merge_failed_unmerge_partial">Não foi possível separar a gravação. A chamada unida foi mantida, mas uma chamada restaurada pela metade pode ter ficado na sua pasta.</string>
+</resources>

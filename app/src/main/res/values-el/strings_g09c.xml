@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_select_shown">Επιλογή όλων των εμφανιζόμενων</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_unselect_shown">Αποεπιλογή όλων των εμφανιζόμενων</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_auto_approve_marked">Το είχατε ενεργοποιημένο. Απενεργοποιήθηκε όταν περάσατε στο Shizuku και τώρα λειτουργεί στη λειτουργία Shizuku. Ενεργοποιήστε το για να το χρησιμοποιήσετε.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on">Να ενεργοποιείται ξανά αν το απενεργοποιήσω</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on_desc">Το CallVault ενεργοποιεί ξανά τον ασύρματο εντοπισμό σφαλμάτων αν τον απενεργοποιήσετε, ώστε οι κλήσεις να συνεχίσουν να εγγράφονται. Μπορεί να τον απενεργοποιήσει μόνο του όταν δεν χρειάζεται. Η θύρα εντοπισμού σφαλμάτων είναι ανοιχτή στο Wi-Fi σας όσο είναι ενεργός.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_source">Δεν χρησιμοποιείται με την πηγή ήχου σας: οι κλήσεις εγγράφονται με τον συνήθη τρόπο.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_paused">Προς το παρόν δεν χρησιμοποιείται: αυτό το τηλέφωνο διέκοψε πρόσφατα το CallVault, οπότε η διεργασία εγγραφής καταγράφει τις κλήσεις.</string>
+</resources>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G05-A (rf/g05a) strings: the mode switch as one transaction (W3-G05 §7, §14.7, §15.2, §15.4). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_call">Триває дзвінок. Нічого не змінено. Перемкніться знову після завершення дзвінка.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_unknown">CallVault не зміг перевірити, чи записується дзвінок, а телефон не підтвердив, що дзвінка немає. Нічого не змінено.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_busy">Рекордер CallVault ще запускався, тому нічого не змінено.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_title">Вбудований режим ще не налаштовано</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_text">Власний рекордер CallVault ще не спарено на цьому телефоні. Якщо перемкнутися зараз, рекордер Shizuku зупиниться, і дзвінки не записуватимуться, доки ви не завершите спарювання в налаштуванні.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_go">Усе одно перемкнути</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_stay">Залишитися на Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_listener_left_open">Порт налагодження CallVault для запису без Wi-Fi залишається відкритим до перезавантаження телефона. У цій мережі до нього може підключитися лише комп’ютер, якому ви дозволили налагодження через USB.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_shizuku_failed">Shizuku не запустив рекордер CallVault (%1$s). CallVault знову використовує власний рекордер, тож дзвінки записуються.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_builtin_failed">Власний рекордер CallVault не запустився (%1$s). CallVault знову використовує Shizuku, тож дзвінки записуються.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_both_down">Новий режим не запустився (%1$s), а попередній ще не повернувся. Зараз дзвінки не записуються.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_voip">Новий рекордер не відповів на налаштування дзвінків у застосунках, тож CallVault повернувся до попереднього режиму. Дзвінки записуються.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_builtin">Залишити вбудований</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_shizuku">Залишити Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_try_again">Спробувати ще раз</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_shizuku_anyway">Усе одно використати Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_builtin_anyway">Усе одно використати вбудований</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_shizuku">Ви вибрали режим Shizuku. Дзвінки не записуються, доки це не виправлено: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_builtin">Ви вибрали вбудований режим. Дзвінки не записуються, доки це не виправлено: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_recording">Рекордер нового режиму запустився із запізненням і записує дзвінок, тож CallVault залишив його.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_unknown">Рекордер нового режиму запустився із запізненням і не відповів, тож CallVault залишив його.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_did_not_stop">Поточний рекордер не відповів, тож перемикання не було. CallVault запускає його знову.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_timed_out">Перемикання триває довше, ніж має. Статус на головному екрані показує, який рекордер працює.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_no_answer">він не відповів вчасно</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_start_refused">Shizuku не прийняв запит на запуск</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_not_ready">Shizuku зупинено або він більше не дозволяє доступ CallVault</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_call_started">дзвінок почався раніше, ніж він був готовий</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_voip_no_answer">новий рекордер не відповів на налаштування дзвінків у застосунках</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a r2), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_may_be_recording">Поточний рекордер не відповів і, можливо, ще записує, тож перемикання не було.</string>
+</resources>

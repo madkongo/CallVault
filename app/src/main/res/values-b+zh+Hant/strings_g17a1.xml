@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-A1 (rf/g17-a1) strings, in a group-owned file: the "tap to finish the update" notice. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g17-a1), needs a native-speaker check -->
+    <string name="update_confirm_notif_title">點一下以完成更新</string>
+    <string name="update_confirm_notif_text">Android 需要你確認。</string>
+    <string name="update_confirm_after_call">請先結束通話，然後再點一次通知。</string>
+</resources>

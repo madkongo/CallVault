@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_force_stop_text">
+        <item quantity="one">গত ২৪ ঘণ্টায় CallVault %1$d বার জোর করে বন্ধ করা হয়েছে, তাই আপনি অ্যাপ খোলার আগে পর্যন্ত কল রেকর্ড হয়নি। আপনি না করে থাকলে অন্য কোনো অ্যাপ CallVault বন্ধ করছে হতে পারে।</item>
+        <item quantity="other">গত ২৪ ঘণ্টায় CallVault %1$d বার জোর করে বন্ধ করা হয়েছে, তাই আপনি অ্যাপ খোলার আগে পর্যন্ত কল রেকর্ড হয়নি। আপনি না করে থাকলে অন্য কোনো অ্যাপ CallVault বন্ধ করছে হতে পারে।</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_named">%1$s ইনস্টল করা আছে এবং অ্যাপ বন্ধ করতে পারে: CallVault-কে এর ব্যতিক্রমে যোগ করুন।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_many">এমন অ্যাপ ইনস্টল করা আছে যা অন্য অ্যাপ বন্ধ করতে পারে: তাদের ব্যতিক্রম পরীক্ষা করুন।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_kill_text">
+        <item quantity="one">এই ফোন আজ %1$d বার ব্যাকগ্রাউন্ডে CallVault বন্ধ করেছে (%2$s)। বন্ধ থাকার সময় কল মিস হতে পারে। ফোনের ব্যাটারি বা অটোস্টার্ট সেটিংসে CallVault-কে ব্যাকগ্রাউন্ডে চলতে দিন।</item>
+        <item quantity="other">এই ফোন আজ %1$d বার ব্যাকগ্রাউন্ডে CallVault বন্ধ করেছে (%2$s)। বন্ধ থাকার সময় কল মিস হতে পারে। ফোনের ব্যাটারি বা অটোস্টার্ট সেটিংসে CallVault-কে ব্যাকগ্রাউন্ডে চলতে দিন।</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_low_memory">কম মেমরি</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_battery">ফোনের ব্যাটারি ম্যানেজার</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_resources">অতিরিক্ত রিসোর্স ব্যবহার</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_several">একাধিক কারণ</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="keepalive_down_text_killed">এই ফোন আজ কয়েকবার ব্যাকগ্রাউন্ডে CallVault বন্ধ করেছে এবং এর ব্যাকগ্রাউন্ড সার্ভিস চলছে না। “এখনই রিস্টার্ট করুন” চাপুন। এটি আটকাতে ফোনের ব্যাটারি বা অটোস্টার্ট সেটিংসে CallVault-কে ব্যাকগ্রাউন্ডে চলতে দিন।</string>
+</resources>

@@ -40,10 +40,12 @@ import androidx.compose.runtime.setValue
 import com.baba.callvault.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.scrcpy.AUDIO_BIT_RATE_OPTIONS
 import com.baba.callvault.integrations.scrcpy.RECOMMENDED_AUDIO_BIT_RATE
+import com.baba.callvault.integrations.scrcpy.AudioSettingResolver
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioSource
 import com.baba.callvault.ui.common.ContactSelectionDialog
@@ -110,10 +112,12 @@ internal fun AudioSection(preferences: AppPreferences, updateTrigger: Int, actio
                 )
             }
 
-        val selectedAudio = audioSourceOptions.find { it.key == audioSource }
+        // The row shows what the engine records: a stored key this version does not know reads as the default, and says so (G09-A N3).
+        val resolvedSource = AudioSettingResolver.source(audioSource, currentSdk)
+        val selectedAudio = audioSourceOptions.find { it.key == resolvedSource.value.cliKey }
             ?: audioSourceOptions.first()
 
-        WithInfo(stringResource(R.string.settings_audio_source), selectedAudio.description) {
+        WithInfo(stringResource(R.string.settings_audio_source), joinExplanations(selectedAudio.description, if (resolvedSource.kind == AudioSettingResolver.Kind.UNKNOWN) stringResource(R.string.g09_audio_source_unknown) else null)) {
         DropdownRow {
             M3DropdownField(
                 label    = stringResource(R.string.settings_audio_source),
@@ -125,20 +129,22 @@ internal fun AudioSection(preferences: AppPreferences, updateTrigger: Int, actio
             selectedAudio.description?.let { desc ->
                 HintExplanation(desc)
             }
+            if (resolvedSource.kind == AudioSettingResolver.Kind.UNKNOWN) HintExplanation(stringResource(R.string.g09_audio_source_unknown))
         }
         }
 
         val codecOptions = ScrcpyAudioCodec.entries
             .map { OptionItem(it.cliKey, stringResource(it.titleResId)) }
 
+        val resolvedCodec = AudioSettingResolver.codec(audioCodec)
         val showsAacAdvice = !LocalInspectionMode.current && audioCodec != ScrcpyAudioCodec.AAC.cliKey
         val aacAdvice = stringResource(R.string.settings_audio_bitrate_recommendation)
-        WithInfo(stringResource(R.string.settings_audio_codec), aacAdvice.takeIf { showsAacAdvice }) {
+        WithInfo(stringResource(R.string.settings_audio_codec), joinExplanations(aacAdvice.takeIf { showsAacAdvice }, if (resolvedCodec.kind == AudioSettingResolver.Kind.UNKNOWN) stringResource(R.string.g09_audio_format_unknown) else null)) {
 
         DropdownRow {
             M3DropdownField(
                 label    = stringResource(R.string.settings_audio_codec),
-                selected = codecOptions.find { it.key == audioCodec }
+                selected = codecOptions.find { it.key == resolvedCodec.value.cliKey }
                     ?: codecOptions.first(),
                 options  = codecOptions,
                 onOptionSelected = { actions.setAudioCodec(it.key) },
@@ -148,6 +154,7 @@ internal fun AudioSection(preferences: AppPreferences, updateTrigger: Int, actio
             if (showsAacAdvice) {
                 HintExplanation(aacAdvice)
             }
+            if (resolvedCodec.kind == AudioSettingResolver.Kind.UNKNOWN) HintExplanation(stringResource(R.string.g09_audio_format_unknown))
         }
         }
 
@@ -178,12 +185,14 @@ internal fun AudioSection(preferences: AppPreferences, updateTrigger: Int, actio
                 OptionItem(bps.toString(), label)
             }
 
+        // A stored rate that is not in the list is shown as its own number, never as the first option (N2-023).
+        val bitrateShown = if (bitrateOptions.any { it.key == savedBitRate.toString() }) bitrateOptions
+            else StoredOption.withStored(bitrateOptions, savedBitRate.toString(), stringResource(R.string.audio_bitrate_kbps, savedBitRate / 1000))
         DropdownRow {
             M3DropdownField(
                 label    = stringResource(R.string.settings_audio_bitrate),
-                selected = bitrateOptions.find { it.key == savedBitRate.toString() }
-                    ?: bitrateOptions.first(), // fallback gracefully if bitrate was removed from expected options
-                options  = bitrateOptions,
+                selected = StoredOption.selected(bitrateShown, savedBitRate.toString()),
+                options  = bitrateShown,
                 onOptionSelected = { actions.setAudioBitRate(it.key.toInt()) }
             )
         }
@@ -276,72 +285,6 @@ internal fun IgnoreContactsOptions(
                     .fillMaxWidth(),
                 shape = MaterialTheme.shapes.small
             ) { Text(stringResource(R.string.settings_select_contacts, selectedCount)) }
-        }
-    }
-}
-
-/**
- * Which apps' calls get recorded — one switch per installed app that could place a call.
- *
- * Every switch is ON by default. Underneath, only the apps switched OFF are stored: an allow-list
- * kept literally would start empty, and an empty allow-list means "record nothing", so every
- * existing user would silently stop recording app calls the moment they upgraded. See
- * [com.baba.callvault.data.voip.VoipAppPolicy].
- *
- * The list is loaded off the main thread. Enumerating installed packages with their permissions is
- * tens of milliseconds on a full phone, which is enough to stutter a screen that is opening.
- */
-@Composable
-internal fun VoipAppPicker(prefs: AppPreferences) {
-    val context = LocalContext.current
-    var apps by remember { mutableStateOf<List<CallingApp>?>(null) }
-    var excluded by remember { mutableStateOf(prefs.getVoipExcludedPackages()) }
-    var expanded by remember { mutableStateOf(false) }
-
-    // Re-read on coming back: a calling app installed while away should be in the list.
-    val resumes = rememberResumeCount()
-    LaunchedEffect(resumes) {
-        apps = withContext(Dispatchers.IO) { VoipAppList.installedCallingApps(context) }
-    }
-
-    val loaded = apps
-    SettingsToggleRow(
-        label = stringResource(R.string.settings_voip_apps_label),
-        description = when {
-            loaded == null -> stringResource(R.string.settings_voip_apps_loading)
-            excluded.isEmpty() -> stringResource(R.string.settings_voip_apps_all)
-            // pluralStringResource, not stringResource: the English text used to read "app(s)",
-            // which four translators copied verbatim and Polish and Russian could not express at all
-            // — they need three and four forms respectively for the same sentence.
-            else -> pluralStringResource(
-                R.plurals.settings_voip_apps_some, excluded.size, excluded.size
-            )
-        },
-        checked = expanded,
-        enabled = loaded != null,
-        onCheckedChange = { expanded = it },
-        // Which apps are recorded: a value, not an explanation.
-        keepDescriptionInline = true,
-        infoExtra = stringResource(R.string.settings_voip_apps_hint),
-    )
-
-    AnimatedVisibility(
-        visible = expanded && loaded != null,
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically()
-    ) {
-        NestedGroup {
-            SettingsExplanation(stringResource(R.string.settings_voip_apps_hint))
-            loaded?.forEach { app ->
-                SettingsToggleRow(
-                    label = app.label,
-                    checked = app.packageName !in excluded,
-                    onCheckedChange = { record ->
-                        excluded = VoipAppPolicy.withRecording(excluded, app.packageName, record)
-                        prefs.setVoipExcludedPackages(excluded)
-                    }
-                )
-            }
         }
     }
 }

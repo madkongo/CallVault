@@ -6,6 +6,7 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
@@ -17,6 +18,10 @@ import com.baba.callvault.utils.AppLogger
 import io.github.muntashirakon.adb.AdbStream
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
+import com.baba.callvault.utils.safelog.templates.LogTemplate
+import com.baba.callvault.utils.safelog.templates.ShizukuLines
 
 /**
  * Starts a Shizuku server again after CallVault's own `adbd` restart killed it, and says so.
@@ -59,49 +64,131 @@ object ShizukuRestarter {
      */
     private val healing = AtomicBoolean(false)
 
+    /** What a heal is asked for; requests that arrive while one runs are merged into one (sweep M3). */
+    private data class HealRequest(val what: String, val underDialog: Boolean, val origin: ShizukuOrigin)
+
+    /**
+     * Sweep M3: the requests not yet run. A request that came while a heal was running used to be dropped, and when it came after
+     * that heal had released the heavy lock and told the user, Shizuku stayed down after "restarted". Now the running heal runs
+     * once more for them, however many came. The second run decides afresh: a Shizuku that answers gets no notice.
+     */
+    private val queued = AtomicReference<HealRequest?>(null)
+
     /**
      * Puts Shizuku back after [what] restarted `adbd`. Call only when a server **was** answering before.
      *
-     * Returns immediately: the work runs on a daemon thread that takes [AdbShell.heavyOperationLock]
+     * Returns immediately: the work runs on a daemon thread that takes [AdbShell.heavyAdbLock]
      * first, so it queues behind whatever ADB operation is still in flight instead of racing it. That is
      * the "never at the cost of a call" rule expressed as a lock — the heal can only ever run *after*
      * the ADB work that needed `adbd`, and can never delay it.
      *
      * @param underDialog true when a dialog already warned the user before the restart.
      */
-    fun healAfterAdbdRestart(context: Context, what: String, underDialog: Boolean) {
+    internal fun healAfterAdbdRestart(context: Context, what: String, underDialog: Boolean, origin: ShizukuOrigin) {
         val appContext = context.applicationContext
+        // Queued BEFORE the flag is tried: a heal that is ending looks at the queue again after it clears the flag, so a request
+        // is either run by that heal or wins the flag and runs here; it is never lost between the two (M3).
+        queued.getAndUpdate { old ->
+            // Under a dialog only when every merged request was: otherwise the user is told as for a request with no dialog.
+            if (old == null) HealRequest(what, underDialog, origin) else HealRequest("${old.what}; $what", old.underDialog && underDialog, ShizukuOrigin.merge(old.origin, origin))
+        }
         if (!healing.compareAndSet(false, true)) {
-            AppLogger.i(TAG, "A Shizuku restart is already running; not starting a second for $what")
+            AppLogger.i(TAG, "A Shizuku restart is already running; it runs once more when it ends, for $what")
+            runCatching { TransportTimeline.event(appContext, SafeLine.of(ShizukuLines.SZR_ALREADY_RUNNING)) }
             return
         }
-        Thread {
+        healThread = Thread {
             try {
-                healNow(appContext, what, underDialog)
+                healQueued(appContext)
             } catch (t: Throwable) {
-                // A heal that throws must not take anything with it: by here the ADB work the user asked
-                // for has already succeeded, and this is a courtesy to another app.
-                AppLogger.e(TAG, "Restarting Shizuku after $what failed outright: ${t.message}", t)
-                runCatching { SilentFailureNotifier.warnShizukuRestartFailed(appContext) }
-            } finally {
+                // Never leave the flag held: every later request would be queued behind a heal that no longer runs. Nor a request
+                // orphaned in the queue (Kotlin r1 LOW 2): it is dropped here, said always-on, and the next adbd restart asks again.
+                val orphaned = queued.getAndSet(null) != null
                 healing.set(false)
+                AppLogger.e(TAG, "The Shizuku restart loop ended by ${t.javaClass.simpleName}", t)
+                runCatching {
+                    TransportTimeline.event(
+                        appContext,
+                        SafeLine.of(if (orphaned) ShizukuLines.SZR_LOOP_ENDED_DROPPED else ShizukuLines.SZR_LOOP_ENDED),
+                    )
+                }
             }
-        }.apply { isDaemon = true; name = "cv-shizuku-heal" }.start()
+        }.apply { isDaemon = true; name = "cv-shizuku-heal" }
+        healThread?.start()
     }
 
-    private fun healNow(context: Context, what: String, underDialog: Boolean) {
+    /** Runs the queued heals until none is left, then lets go of [healing] (M3). Bounded: each pass consumes the requests made so far. */
+    private fun healQueued(context: Context) {
+        var pass = 0
+        do {
+            val request = queued.getAndSet(null) ?: continue
+            if (pass++ > 0) AppLogger.i(TAG, "Running the Shizuku restart once more, for requests that came in during the last one")
+            healOne(context, request)
+        } while (queued.get() != null || claimForLateRequest())
+    }
+
+    /** Lets go of the flag; takes it back when a request queued in the meantime and no new heal took it first. */
+    private fun claimForLateRequest(): Boolean {
+        healing.set(false)
+        return queued.get() != null && healing.compareAndSet(false, true)
+    }
+
+    private fun healOne(context: Context, request: HealRequest) {
+        try {
+            healNow(context, request.what, request.underDialog, request.origin)
+        } catch (t: Throwable) {
+            // A heal that throws must not take anything with it: by here the ADB work the user asked
+            // for has already succeeded, and this is a courtesy to another app.
+            AppLogger.e(TAG, "Restarting Shizuku after ${request.what} failed outright: ${t.javaClass.simpleName} at ${t.stackTrace.firstOrNull()}")
+            runCatching { SilentFailureNotifier.warnShizukuRestartFailed(context) }
+        }
+    }
+
+    /** Where the candidate manager installs come from; a seam so the decoy cases run through the real heal. */
+    @Volatile internal var managerInstalls: (Context) -> List<ManagerInstall> = { ShizukuBackend.managerInstalls(it) }
+
+    /** The running heal thread, kept only so a test can wait for it to end (no other reader). */
+    @Volatile private var healThread: Thread? = null
+
+    /** Waits (bounded) for a heal thread from the last test to end, then clears the flag and the queue (Kotlin r1 LOW 3). */
+    @androidx.annotation.VisibleForTesting
+    internal fun resetForTest() {
+        runCatching { healThread?.join(RESET_JOIN_MS) }
+        healThread = null
+        healing.set(false)
+        queued.set(null)
+    }
+
+    private const val RESET_JOIN_MS = 10_000L
+
+    @androidx.annotation.VisibleForTesting
+    internal fun healNow(context: Context, what: String, underDialog: Boolean, origin: ShizukuOrigin) {
         var verified = false
-        val heal = synchronized(AdbShell.heavyOperationLock) {
-            val decision = ShizukuHealPolicy.decide(
+        val heal = AdbShell.heavyAdbLock.withLockBlocking("restarting Shizuku") {
+            val wanted = ShizukuHealPolicy.decide(
                 wasRunningBefore = true,
-                answersNow = shizukuAnswers(),
+                answersNow = answersForHeal(context),
                 recordingLive = isRecordingLive(),
             )
+            // N2-044: START only from the proven install dir of the real manager. Anything unproven is the told STOPPED state.
+            var decision = ShizukuHealPolicy.withOrigin(wanted, origin)
+            val provenDir = (origin as? ShizukuOrigin.Proven)?.dir
+            if (decision == ShizukuHeal.START && provenDir != null && startersFor(context, provenDir).isEmpty()) {
+                said(context, ShizukuLines.SZR_NO_STARTER)
+                decision = ShizukuHeal.NOT_PROVEN
+            }
             AppLogger.i(TAG, "After $what: $decision")
-            if (decision == ShizukuHeal.START) {
+            // Only when the origin itself is the reason: a proven origin with no starter has said SZR_NO_STARTER already.
+            if (decision == ShizukuHeal.NOT_PROVEN && wanted == ShizukuHeal.START && origin !is ShizukuOrigin.Proven) {
+                said(context, ShizukuLines.SZR_NOT_STARTED)
+                said(context, origin.whyNot?.word ?: AdbLines.OW_NO_MATCH)
+            }
+            if (decision == ShizukuHeal.START && provenDir != null) {
                 // Under the ADB lease like every other connection user, or this one turns Wireless
                 // debugging on and leaves it on — the leak asAdbUser exists to stop.
-                verified = AdbShell.asAdbUser(context, "restarting Shizuku") { startAndVerify(context) }
+                val result = AdbShell.asAdbUser(context, "restarting Shizuku") { startAndVerify(context, provenDir) }
+                verified = result == StartResult.STARTED
+                if (result == StartResult.REFUSED) decision = ShizukuHeal.NOT_PROVEN
             }
             decision
         }
@@ -113,29 +200,59 @@ object ShizukuRestarter {
         }
     }
 
-    /** Runs the starter and waits for a server to actually answer. False means "could not start it". */
-    private fun startAndVerify(context: Context): Boolean {
+    /** One line, on the timeline and in the log, built from a closed template (no names, no numbers). */
+    private fun said(context: Context, line: LogTemplate) {
+        runCatching { TransportTimeline.event(context, SafeLine.of(line)) }
+        AppLogger.i(TAG, SafeLine.of(line).render())
+    }
+
+    /**
+     * What is said about the starter's output. Never the output: it prints the apk path (the package name and the random install
+     * dir) and the server pid.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal fun starterNote(output: String?): String =
+        if (output.isNullOrBlank()) "The starter returned no output; waiting to see whether it worked anyway"
+        else "The starter answered; waiting to see whether the server came up"
+
+    /** A failed shell is said by its class only: its message can carry a path. */
+    @androidx.annotation.VisibleForTesting
+    internal fun shellFailureNote(t: Throwable): String = "a shell round trip failed: ${t.javaClass.simpleName}"
+
+    /** How a start ended: [REFUSED] means nothing was run because the proof no longer held right before the exec. */
+    private enum class StartResult { STARTED, FAILED, REFUSED }
+
+    /**
+     * The starters of the managers whose install dir IS [provenDir], read now: another package that declares the permission has
+     * another dir and yields nothing, and a package updated into a new dir since the proof yields nothing (the update race).
+     */
+    private fun startersFor(context: Context, provenDir: String): List<String> =
+        managerInstalls(context)
+            .flatMap {
+                ShizukuStarterPaths.startersWithin(provenDir, it.nativeLibraryDir, it.sourceDir, Build.SUPPORTED_ABIS?.toList().orEmpty())
+            }
+            .filter(ShizukuStarterPaths::isShellSafe)
+            .distinct()
+
+    /** Runs the starter from [provenDir] and waits for a server to actually answer. */
+    private fun startAndVerify(context: Context, provenDir: String): StartResult {
         if (!AdbShell.ensureConnected(context)) {
             AppLogger.w(TAG, "No ADB connection to start Shizuku through")
-            return false
+            return StartResult.FAILED
         }
-        val manager = ShizukuBackend.managerPackage(context)
-        if (manager == null) {
-            // Sui lands here by design: it installs no manager app, and it is root-hosted rather than
-            // adbd-hosted, so it was never ours to stop or to start.
-            AppLogger.i(TAG, "No Shizuku manager to start — nothing installed that declares the API permission")
-            return false
-        }
-        val candidates = starterCandidates(context, manager)
+        val candidates = startersFor(context, provenDir)
         if (candidates.isEmpty()) {
-            // A fork that lays its APK out in a way the package manager will not describe ends here, and
-            // that is the intended landing: "could not start it", not a path CallVault made up.
-            AppLogger.w(TAG, "Could not work out where $manager keeps its starter")
-            return false
+            said(context, ShizukuLines.SZR_NO_STARTER)
+            return StartResult.REFUSED
         }
         val startedAt = System.currentTimeMillis()
         for (starter in candidates) {
-            AppLogger.i(TAG, "Starting Shizuku again via $starter")
+            // Right before each exec (package-update race): the starter must still sit in the proven dir.
+            if (starter !in startersFor(context, provenDir)) {
+                said(context, ShizukuLines.SZR_DIR_CHANGED)
+                return StartResult.REFUSED
+            }
+            AppLogger.i(TAG, "Starting Shizuku again from the proven install dir")
             // What the starter PRINTS is a log line, never the verdict. It forks the server and exits, and
             // on the emulator on 2026-09-18 that closed the stream mid-read while the server came up
             // perfectly — reading that as a failure posted "could not start it" over a running Shizuku.
@@ -146,49 +263,28 @@ object ShizukuRestarter {
             // the starter has already run. Measured on the emulator, retrying it spent 12 s on a reconnect
             // that could not succeed while the server it had just started was answering all along.
             val output = shellOnce(context, "'$starter'")
-            AppLogger.i(
-                TAG,
-                output?.trim()?.replace('\n', ' ')?.take(240)
-                    ?.let { "Shizuku starter said: $it" }
-                    ?: "The starter returned no output; waiting to see whether it worked anyway",
-            )
+            AppLogger.i(TAG, starterNote(output))
             // A candidate for an ABI this phone does not have costs one short look, not the whole budget.
-            if (waitForPing(FIRST_LOOK_MS)) return answered(startedAt)
+            if (waitForPing(context, FIRST_LOOK_MS)) return answered(startedAt)
         }
-        if (waitForPing(BACK_TIMEOUT_MS)) return answered(startedAt)
+        if (waitForPing(context, BACK_TIMEOUT_MS)) return answered(startedAt)
         // Last resort, and a weaker claim: the binder reaches us through Shizuku's own delivery, which we
         // do not drive, so a server that is up but has not sent it yet would otherwise read as a failure.
-        if (serverProcessIsUp(context)) return true
+        if (serverProcessIsUp(context)) return StartResult.STARTED
         AppLogger.w(TAG, "Shizuku did not come back within ${BACK_TIMEOUT_MS}ms")
-        return false
+        return StartResult.FAILED
     }
 
-    private fun answered(startedAt: Long): Boolean {
+    private fun answered(startedAt: Long): StartResult {
         AppLogger.i(TAG, "Shizuku answered again ${System.currentTimeMillis() - startedAt}ms after the starter ran")
-        return true
-    }
-
-    /**
-     * Every path worth trying for [manager], best first.
-     *
-     * Asks the package manager — `nativeLibraryDir` already names the one ABI Android installed, which
-     * settles the several-ABIs case without guessing — and falls back to `pm path` over the shell for a
-     * manager the package manager will not describe to us.
-     */
-    private fun starterCandidates(context: Context, manager: String): List<String> {
-        val info = runCatching { context.packageManager.getApplicationInfo(manager, 0) }.getOrNull()
-        val apkLine = info?.sourceDir
-            ?: shell(context, "pm path $manager")?.lineSequence()?.firstOrNull { it.startsWith("package:") }
-        return ShizukuStarterPaths
-            .candidates(info?.nativeLibraryDir, apkLine, Build.SUPPORTED_ABIS?.toList().orEmpty())
-            .filter(ShizukuStarterPaths::isShellSafe)
+        return StartResult.STARTED
     }
 
     /** Polls the binder until a server answers us, or [timeoutMs] runs out. */
-    private fun waitForPing(timeoutMs: Long): Boolean {
+    private fun waitForPing(context: Context, timeoutMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            if (shizukuAnswers()) return true
+            if (shizukuAnswers(context)) return true
             Thread.sleep(BACK_POLL_MS)
         }
         return false
@@ -203,7 +299,19 @@ object ShizukuRestarter {
         return true
     }
 
-    private fun shizukuAnswers(): Boolean = runCatching { ShizukuBackend.isRunning() }.getOrDefault(false)
+    /** Bounded (BabApps #505): a hung server is "does not answer", never a wait on the binder. */
+    /**
+     * Whether a server is there that must not be started over. A server that does not answer in time (hung, stopped by a signal) is still
+     * a server: starting a second one beside it is the two-hosts hazard, so it counts as "there" and is told, never started over (BabApps #505 r3).
+     */
+    @androidx.annotation.VisibleForTesting
+    internal fun answersForHeal(context: Context): Boolean = when (val r = com.baba.callvault.server.ShizukuStatusRead.read(context)) {
+        is com.baba.callvault.server.ShizukuStatusReading.Known ->
+            r.status != com.baba.callvault.server.ShizukuStatus.NOT_RUNNING && r.status != com.baba.callvault.server.ShizukuStatus.NOT_INSTALLED
+        else -> { said(context, ShizukuLines.SZR_NOT_ANSWERING_NO_START); true }
+    }
+
+    private fun shizukuAnswers(context: Context): Boolean = runCatching { com.baba.callvault.server.ShizukuStatusRead.isRunning(context) }.getOrDefault(false)
 
     /**
      * Whether the daemon says it is recording. A daemon we cannot reach answers "no" — it is not
@@ -228,7 +336,7 @@ object ShizukuRestarter {
     private fun shell(context: Context, command: String): String? {
         shellOnce(context, command)?.let { return it }
         if (!AdbShell.forceReconnect(context)) {
-            AppLogger.w(TAG, "Could not rebuild the ADB connection to retry '$command'")
+            AppLogger.w(TAG, "Could not rebuild the ADB connection to retry a shell question")
             return null
         }
         return shellOnce(context, command)
@@ -242,14 +350,14 @@ object ShizukuRestarter {
                 val s = AdbShell.openShell(context, command)
                 stream.set(s)
                 s.use { out.set(String(it.openInputStream().readBytes())) }
-            }.onFailure { AppLogger.d(TAG, "shell '$command' failed: ${it.message}") }
+            }.onFailure { AppLogger.d(TAG, shellFailureNote(it)) }
         }.apply { isDaemon = true; name = "cv-shizuku-shell" }
         worker.start()
         runCatching { worker.join(SHELL_CAP_MS) }
         if (worker.isAlive) {
             runCatching { stream.get()?.close() } // unblocks the hung read so the abandoned thread dies
             worker.interrupt()
-            AppLogger.w(TAG, "shell '$command' did not answer within ${SHELL_CAP_MS}ms")
+            AppLogger.w(TAG, "a shell round trip did not answer within ${SHELL_CAP_MS}ms")
             return null
         }
         return out.get()

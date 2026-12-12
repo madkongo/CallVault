@@ -100,8 +100,17 @@ class ReleaseHighlightsTest {
      */
     @Test
     fun `newest card is for the version being built`() {
-        val base = BuildConfig.VERSION_NAME.substringBefore('-')
-        assertEquals(base, ReleaseHighlights.recent().first().version)
+        assertEquals(ReleaseHighlights.releaseOf(BuildConfig.VERSION_NAME), ReleaseHighlights.recent().first().version)
+    }
+
+    @Test
+    fun `a release is its first three numbers, whatever suffix or extra number the test name carries`() {
+        assertEquals("2.5.2", ReleaseHighlights.releaseOf("2.5.2"))
+        assertEquals("2.5.2", ReleaseHighlights.releaseOf("2.5.2-rc4"))
+        assertEquals("2.5.2", ReleaseHighlights.releaseOf("2.5.2.0-a17"))
+        assertEquals("2.5.2", ReleaseHighlights.releaseOf("2.5.2.0-vivo17b"))
+        assertEquals("2.5.10", ReleaseHighlights.releaseOf("2.5.10-w0-dbg"))
+        assertEquals("junk", ReleaseHighlights.releaseOf("junk"))
     }
 
     @Test

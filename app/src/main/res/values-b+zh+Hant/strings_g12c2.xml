@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G12-C (rf/g12-c) strings for the first-start http OK card, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_short_http_ok">伺服器需要您的同意</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_line_http_ok">您的轉錄伺服器使用一般 http。在您同意之前不會傳送任何內容。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_fix_http_ok">同意</string>
+</resources>

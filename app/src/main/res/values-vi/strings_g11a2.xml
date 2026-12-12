@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A2 (rf/g11a2) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_deleted_result">
+        <item quantity="one">Đã xóa %d văn bản.</item>
+        <item quantity="other">Đã xóa %d văn bản.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_not_deleted_result">
+        <item quantity="one">Không thể xóa %d văn bản; chúng vẫn được chọn.</item>
+        <item quantity="other">Không thể xóa %d văn bản; chúng vẫn được chọn.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <string name="library_text_sidecars_updating">Đang cập nhật các tệp bên cạnh bản ghi âm…</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_sidecars_stale_notice">
+        <item quantity="one">Tệp bên cạnh %d bản ghi âm vẫn còn chứa văn bản đã xóa. CallVault vẫn đang thử lại.</item>
+        <item quantity="other">Tệp bên cạnh %d bản ghi âm vẫn còn chứa văn bản đã xóa. CallVault vẫn đang thử lại.</item>
+    </plurals>
+</resources>

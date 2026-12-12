@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls">Лише під час дзвінків (лише Wi-Fi)</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls_desc">Бездротове налагодження вимкнене між дзвінками. CallVault вмикає його, коли починається дзвінок, і вимикає після. Дзвінки записуються лише в дозволених вами мережах Wi-Fi, а перші секунди телефонної розмови можуть бути втрачені.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_apps">Дзвінки в застосунках (WhatsApp, Telegram та інших) у цьому режимі можуть не записуватися.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_title">Бездротове налагодження лише під час дзвінків?</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_confirm">Використати</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_offline">Запис поза Wi-Fi буде вимкнено, бо йому потрібно, щоб служба налагодження залишалася ввімкненою.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_usb">Налагодження USB увімкнене, тому служба налагодження й так залишається активною.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_blocked">Ця версія Android не дозволяє застосункам перемикати бездротове налагодження.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_text">Готово: записує дзвінки через Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_no_wifi_text">Очікування Wi-Fi: дзвінки записуються лише через Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_title">Дзвінок не записано</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_text">Не записано: режиму «лише під час дзвінків» потрібен Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_title">Дозволити цю мережу Wi-Fi для налагодження</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_text">Цей дзвінок не записано. CallVault не може записувати в цій мережі, доки ви не торкнетеся «Завжди дозволяти», коли Android спитає про бездротове налагодження.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_title">CallVault ще не може записувати</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_text">CallVault не може записувати дзвінки, доки ви не розблокуєте цей телефон.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_title">Дзвінки не записано</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wizard_wd_hint">Хочете, щоб налагодження було вимкнене між дзвінками? Виберіть це пізніше в Налаштування ▸ Підключення.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_offline_blocked_by_mode">Недоступно, поки бездротове налагодження ввімкнене лише під час дзвінків.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Перевірка цієї мережі Wi-Fi для запису дзвінків</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Дозвольте цю мережу Wi-Fi: торкніться «Завжди дозволяти», коли Android спитає про бездротове налагодження</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Якщо приблизно тиждень не здійснювати дзвінків, Android може забути сполучення CallVault. Тоді наступний дзвінок не буде записано, доки ви не сполучите знову.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">Цю мережу Wi-Fi неможливо перевірити, тому дзвінки тут можуть не записуватися</string>
+</resources>

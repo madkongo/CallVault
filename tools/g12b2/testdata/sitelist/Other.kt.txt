@@ -1,0 +1,5 @@
+package com.baba.callvault.x
+
+object Other {
+    fun a() { AppLogger.i(TAG, SafeLine.of(Lines.A).render()) }
+}

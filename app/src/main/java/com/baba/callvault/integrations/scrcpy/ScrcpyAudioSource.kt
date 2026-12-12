@@ -9,6 +9,7 @@
 
 package com.baba.callvault.integrations.scrcpy
 
+import com.baba.callvault.utils.safelog.LogKeyed
 import com.baba.callvault.R
 
 /**
@@ -43,7 +44,7 @@ enum class ScrcpyAudioSource(
     val minApi: Int,
     val maxApi: Int?,
     val isDebugOnly: Boolean
-) {
+) : LogKeyed {
 
     /**
      * Uses the Android `VOICE_COMMUNICATION` audio source.
@@ -197,6 +198,9 @@ enum class ScrcpyAudioSource(
         maxApi            = null,
         isDebugOnly       = true
     );
+
+    /** A call-end line prints the source by its CLI key (BabApps #484 F0c). */
+    override val logKey: String get() = cliKey
 
     companion object {
         /**

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-A2 (rf/g08-a2) strings, in a group-owned file: the fix button of the lost-Phone-permission reason. -->
+<resources>
+    <string name="risk_fix_phone_permission">Open permissions</string>
+</resources>

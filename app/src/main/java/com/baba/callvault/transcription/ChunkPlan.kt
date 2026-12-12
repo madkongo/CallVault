@@ -103,6 +103,15 @@ object ChunkPlan {
     }
 
     /**
+     * Where pass [index] of a SEQUENTIAL run (a recording that cannot be sought, cut while it is read front to back) is
+     * planned to start, run-up included: 0 for the first, then `index × passMs − overlapMs` (G10 §4.4 r2 M4, §5.1). The
+     * cloud's [com.baba.callvault.transcription.cloud.SequentialRemux] cuts its pieces exactly here, and G10-C's pass
+     * checkpoint checks a sequential pass against the same number, so there is one rule, not two.
+     */
+    fun plannedFromMs(index: Int, overlapMs: Long, passMs: Long = TARGET_CHUNK_MS): Long =
+        if (index <= 0) 0L else maxOf(0L, index * passMs - overlapMs)
+
+    /**
      * Moves [segments] from chunk-relative time into the call's timeline, dropping what the run-up
      * already produced.
      *

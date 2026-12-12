@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">CallVault kann den Ordner mit der Kopie auf diesem Telefon nicht lesen, daher wurde diese Kopie nicht gelöscht. Die Aufnahme und ihre Notizen bleiben erhalten. Wähle den Ordner erneut aus, dann schließt CallVault das Löschen ab.</string>
+    <string name="delete_choose_folder">Ordner auswählen</string>
+</resources>

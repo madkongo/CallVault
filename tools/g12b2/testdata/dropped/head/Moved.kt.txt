@@ -1,0 +1,19 @@
+package com.baba.callvault.x
+
+object Moved {
+    fun kept(n: Int) {
+        AppLogger.i(TAG, "unchanged $n")
+    }
+
+    fun keepsAll(n: Int, reason: String) {
+        SetupLog.i(Tag.X, SafeLine.of(Lines.RETRY, Arg.count(n), Arg.code(reason)))
+    }
+
+    fun dropsOne(n: Int, state: String, who: String) {
+        SetupLog.w(Tag.X, SafeLine.of(Lines.GAVE_UP, Arg.count(n)))
+    }
+
+    fun typesAreNotValues(n: Int) {
+        SetupLog.i(Tag.X, SafeLine.of(Lines.AT, Arg.count(n)))
+    }
+}

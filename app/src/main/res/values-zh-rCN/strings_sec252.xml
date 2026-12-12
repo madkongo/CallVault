@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="after_call_tap_obscured">有其他应用显示在 CallVault 上方，因此已忽略这次点按。请关闭该应用的窗口，或从通知中回答。</string>
+    <string name="hide_recordings_suggest_title">要对其他应用隐藏录音吗？</string>
+    <string name="hide_recordings_suggest_text">可以读取您音乐和音频的应用，也能读取您的通话。</string>
+    <string name="hide_recordings_suggest_turn_on">开启</string>
+    <string name="hide_recordings_suggest_not_now">暂不</string>
+</resources>

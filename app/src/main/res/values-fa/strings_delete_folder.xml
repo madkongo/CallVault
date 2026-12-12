@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">CallVault نمی‌تواند پوشه‌ای را که نسخهٔ روی این تلفن در آن است بخواند، پس آن نسخه حذف نشد. ضبط و یادداشت‌هایش نگه داشته شد. پوشه را دوباره انتخاب کنید تا CallVault حذف را کامل کند.</string>
+    <string name="delete_choose_folder">انتخاب پوشه</string>
+</resources>

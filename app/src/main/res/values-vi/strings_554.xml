@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">Sau khi điện thoại khởi động lại, tính năng này chỉ hoạt động trở lại khi điện thoại nằm trong mạng Wi-Fi mà Android cho phép gỡ lỗi không dây. Lần đầu Android hỏi \"Cho phép gỡ lỗi không dây trên mạng này?\", hãy đánh dấu \"Luôn cho phép trên mạng này\". Bật \"Tin cậy mọi Wi-Fi bạn kết nối\" để CallVault làm việc này giúp bạn.</string>
+    <string name="settings_wd_auto_approve_off_note">Các mạng đã thêm vẫn nằm trong danh sách của Android. Chỉ \"Thu hồi quyền gỡ lỗi qua USB\" trong \"Tùy chọn cho nhà phát triển\" mới xóa chúng, và thao tác đó cũng hủy ghép nối CallVault.</string>
+    <string name="readiness_restart_title">Ghi âm đã tắt kể từ lần khởi động lại</string>
+    <string name="readiness_restart_text">Ghi âm không cần Wi-Fi phải được thiết lập lại sau khi khởi động lại. Hãy kết nối vào mạng Wi-Fi bạn đã dùng trước đây. Không cần internet.</string>
+    <string name="readiness_until_wifi_title">Ghi âm tắt cho đến khi có Wi-Fi</string>
+    <string name="readiness_until_wifi_text">Trình ghi đã dừng và chỉ có thể khởi động lại qua Wi-Fi. Hãy kết nối vào mạng Wi-Fi bạn đã dùng trước đây. Không cần internet.</string>
+    <string name="readiness_wifi_card_body">Các cuộc gọi không được ghi âm. 1. Kết nối vào mạng Wi-Fi bạn đã dùng trước đây. Điểm phát sóng của điện thoại khác cũng được; điểm phát sóng của chính điện thoại này thì không. 2. Nếu Android hỏi \"Cho phép gỡ lỗi không dây trên mạng này?\", hãy đánh dấu \"Luôn cho phép trên mạng này\" và nhấn \"Cho phép\". Việc ghi âm sẽ tự bắt đầu lại trong vòng một phút.</string>
+    <string name="readiness_action_wifi_settings">Cài đặt Wi-Fi</string>
+    <string name="recording_error_start_failed_no_wifi">Cuộc gọi này không được ghi âm. Trình ghi đã dừng và chỉ có thể khởi động lại qua Wi-Fi.</string>
+    <string name="recording_error_start_failed_allow_wifi">Cuộc gọi này không được ghi âm. Android chưa cho phép gỡ lỗi không dây trên Wi-Fi này. Hãy nhấn \"Cho phép Wi-Fi này\" trong thông báo của CallVault.</string>
+    <string name="outage_app_calls_missed">Cuộc gọi ứng dụng bị lỡ: %1$d, lần gần nhất lúc %2$s.</string>
+    <string name="outage_app_call_missed_text">Một cuộc gọi ứng dụng lúc %1$s không được ghi âm vì trình ghi đã dừng. %2$s</string>
+    <string name="readiness_allow_wifi_title">Cho phép Wi-Fi này để bắt đầu ghi âm</string>
+    <string name="readiness_allow_wifi_text">Android chưa cho phép gỡ lỗi không dây trên Wi-Fi này nên trình ghi không thể khởi động. Hãy nhấn \"Cho phép Wi-Fi này\", sau đó đánh dấu \"Luôn cho phép trên mạng này\" và nhấn \"Cho phép\".</string>
+    <string name="readiness_action_allow_wifi">Cho phép Wi-Fi này</string>
+    <string name="readiness_action_open_wireless_debugging">Mở Gỡ lỗi không dây</string>
+    <string name="readiness_allow_wifi_card_body">Các cuộc gọi không được ghi âm. 1. Nhấn \"Cho phép Wi-Fi này\". 2. Android hỏi \"Cho phép gỡ lỗi không dây trên mạng này?\": hãy đánh dấu \"Luôn cho phép trên mạng này\" và nhấn \"Cho phép\". Nếu Android không hỏi, hãy nhấn \"Mở Gỡ lỗi không dây\" và bật lên; câu hỏi tương tự sẽ xuất hiện. Đây không phải câu hỏi \"Cho phép gỡ lỗi qua USB?\" hiển thị khóa RSA của máy tính: chỉ cho phép câu hỏi đó với máy tính của chính bạn.</string>
+    <string name="onboarding_offline_trust_sentence">Sau khi khởi động lại, trình ghi sẽ khởi động lại trên mọi Wi-Fi mà điện thoại này đã kết nối khi CallVault đang chạy.</string>
+    <string name="outage_calls_may_have_been_missed">Có thể đã lỡ một số cuộc gọi trong lúc trình ghi bị dừng.</string>
+</resources>

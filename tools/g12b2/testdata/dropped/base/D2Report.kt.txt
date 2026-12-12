@@ -1,0 +1,6 @@
+package com.baba.callvault.x
+
+object D2Report {
+    fun changeLines(profile: D2Profile, salt: String): List<String> =
+        listOf("profile: ${SaltedKey.render(profile.hash(), salt)} ${profile.logLine()}")
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G06-B (rf/g06b) strings: BabApps #469, an app call handed to the app-call recorder that did not take it. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g06b), needs a native-speaker check -->
+    <string name="voip_missed_handoff_not_taken">有一通 App 通話未被錄音 — App 通話錄音器沒有及時啟動。如果再次發生，請從設定分享一份偵錯報告。</string>
+</resources>

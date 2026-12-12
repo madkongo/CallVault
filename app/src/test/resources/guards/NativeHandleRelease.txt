@@ -1,0 +1,12 @@
+# G-10: a native handle created in a function that neither uses .use {} nor releases it in a finally block.
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+data/merge/MergeFormat.kt 1 # openAudio() hands the extractor to its caller (AudioSplit, ClipCutter, this file's frameCount), which owns releasing it; this guard cannot see across functions
+integrations/scrcpy/ScrcpyAudioMuxer.kt 1 # the muxer is a field, released in close() (muxer?.release())
+server/DirectAudioRecorderSession.kt 1 # the muxer is a field of the session; the encoder thread stops and releases it through EncoderPump.finish (BabApps #432)
+server/HostAudioRecord.kt 1 # the AudioRecord is built inside a factory lambda and returned to AudioRecordHandle.track; its owner releases it (RecordRelease), not this function
+server/VoipCaptureSession.kt 1 # the muxer is a field; the capture thread stops and releases it through EncoderPump.finish (BabApps #432); a record is released through releaseRecord()
+services/recording/handoff/HandoffReceiver.kt 1 # the pipe ends are handed on: the write end by detachFd() to the native drain (or HandoffPipeOwner), the read end to an AutoCloseInputStream owned by the encoder
+services/recording/handoff/HandoffTakeoverPorts.kt 3 # createPipes closes both pipes in its catch and hands the survivors to TakeoverSegment, which closes every end on every path; newRelay's adopted wrapper is detached in a finally and its dup is closed in its catch or by the relay's own finally; this guard cannot see across functions
+system/storage/SafHelper.kt 1 # the descriptor is returned inside the staged-file object; the caller closes it (MergeService does: staged.descriptor.close())
+system/storage/WaitingRecordings.kt 1 # the descriptor of the waiting file is returned to the recording engine, which writes the call into it and closes it at the end of the call
+services/recording/callwatch/CallWatchArming.kt 1 # CallWatchSpares.open returns the fds to its caller (CallWatchArming.arm), which closes every one in a finally after the binder call; open() itself closes them all when one open fails

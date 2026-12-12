@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-B (rf/g08-b) strings, in a group-owned file: the optional-permission Home card and the repair form. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log">Die Anrufliste-Berechtigung ist aus, daher sieht CallVault keine Rufnummern und erkennt keine verpassten Anrufe.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log_rules">Die Anrufliste-Berechtigung ist aus, daher sieht CallVault keine Rufnummern und erkennt keine verpassten Anrufe. Deine Regeln nach Nummer werden nicht angewendet, deshalb werden diese Anrufe aufgenommen.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts">Die Kontakte-Berechtigung ist aus, daher zeigen Anrufe Nummern statt Namen.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts_skip">Die Kontakte-Berechtigung ist aus, daher zeigen Anrufe Nummern statt Namen. Kontakte, die du überspringen wolltest, werden aufgenommen.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_allow">Erlauben</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_dont_ask">Nicht mehr fragen</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_title">Wieder nötig</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_line">CallVault wurde mit diesen Berechtigungen eingerichtet, und einige sind jetzt aus. Deine Aufnahmen bleiben erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_done">Fertig</string>
+</resources>

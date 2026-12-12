@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">پیوستن تماس‌های تقسیم‌شده</string>
+    <string name="app_call_join_title">این دو بخش شبیه یک تماس %1$s هستند</string>
+    <string name="app_call_join_text">یک تماس تلفنی آن را دو تکه کرد. آیا در یک ضبط به هم وصل شوند؟</string>
+    <string name="app_call_join_action">پیوستن</string>
+    <string name="app_call_join_failed">دو بخش به هم وصل نشدند. چیزی تغییر نکرد.</string>
+</resources>

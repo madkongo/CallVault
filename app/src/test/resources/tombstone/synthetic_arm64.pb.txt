@@ -1,0 +1,10 @@
+SYNTHETIC tombstone, not from a device (G12-B, BabApps #442, design W3-G12 §3.4).
+
+synthetic_arm64.pb was encoded by hand from the public AOSP schema
+platform/system/core/debuggerd/proto/tombstone.proto (field numbers identical at android-12.0.0_r1,
+android-16.0.0_r4 and android-17.0.0_r1). It holds made-up private values (a contact name, a phone number,
+paths, registers, a memory dump, a log buffer, an open file, another thread) in the parts the report must drop,
+so TombstoneProtoTest and CrashTraceUpgradeTest can prove they never reach it.
+
+The coordinator's device run B1 (cv-a14, root) pulls a real /data/tombstones/tombstone_*.pb, which is added
+beside this file with a test of its own.

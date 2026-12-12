@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_title">Samsung Auto Blocker peut arrêter l\'enregistrement</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_text">Les appels sont encore enregistrés pour l\'instant. Samsung Auto Blocker est activé, ou réglé pour se réactiver tout seul (« Activer automatiquement », 30 minutes après sa désactivation). Quand il agit, il désactive le débogage USB et le débogage sans fil, et les appels ne peuvent plus être enregistrés. Ouvrez Auto Blocker et désactivez à la fois Auto Blocker et « Activer automatiquement ».</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android a arrêté son service de débogage (adbd), et seul le Wi-Fi peut le redémarrer. Connectez-vous à un Wi-Fi pour enregistrer de nouveau les appels.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b r3), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_down_text">CallVault ne peut pas savoir qui l\'a désactivé et n\'a donc rien modifié. Les appels ne sont pas enregistrés tant que le débogage sans fil n\'est pas réactivé. Si ce n\'était pas vous, réactivez-le ici.</string>
+</resources>

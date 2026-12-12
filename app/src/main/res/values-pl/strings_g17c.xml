@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">Ta wersja CallVault jest starsza niż twoje dane</string>
+    <string name="newer_data_body">Twoje nagrania i notatki zapisał CallVault %1$s. Ta wersja nie może ich odczytać. Nic nie zostało usunięte. Zainstaluj CallVault %1$s lub nowszy, aby znów je zobaczyć. Rozmowy są nadal nagrywane do twojego folderu.</string>
+    <string name="newer_data_body_no_version">Twoje nagrania i notatki zapisała nowsza wersja CallVault. Ta wersja nie może ich odczytać. Nic nie zostało usunięte. Zainstaluj nowszą wersję CallVault, aby znów je zobaczyć. Rozmowy są nadal nagrywane do twojego folderu.</string>
+    <string name="newer_data_releases">Otwórz stronę wydań</string>
+    <string name="newer_data_check">Sprawdź aktualizacje</string>
+    <string name="newer_data_check_started">Sprawdzanie aktualizacji. Nowsza wersja, jeśli jest, jest też na stronie wydań.</string>
+    <string name="newer_data_check_off">Sprawdzanie aktualizacji jest wyłączone w Ustawieniach, więc zamiast tego otwiera się strona wydań.</string>
+    <string name="newer_data_report">Wyślij raport</string>
+    <string name="newer_data_notif_title">CallVault nie może pokazać twoich nagrań</string>
+    <string name="newer_data_notif_text">Jest starszy niż twoje zapisane dane. Nic nie zostało usunięte. Dotknij, aby zobaczyć, co zrobić.</string>
+    <string name="newer_data_set_aside">Odłóż te dane i zacznij nową bibliotekę</string>
+    <string name="newer_data_set_aside_title">Odłożyć te dane?</string>
+    <string name="newer_data_set_aside_body">Dane, których ta wersja nie może odczytać, są odkładane pod nową nazwą w pamięci CallVault. Nic nie jest usuwane. Zależnie od tego, która część jest nowsza, ukrywa to twoje notatki, gwiazdki, tagi, transkrypcje, podsumowania i dane scaleń. Potem CallVault zaczyna nową bibliotekę i ponownie wyświetla nagrania z twojego folderu.\n\nAby je odzyskać, otwórz CallVault, który potrafi je odczytać: przy uruchomieniu zaproponuje przywrócenie danych. Do tego czasu są zachowane, dopóki nie wyczyścisz pamięci CallVault ani go nie odinstalujesz.</string>
+    <string name="newer_data_set_aside_confirm">Odłóż</string>
+    <string name="newer_data_set_aside_failed">Nie udało się jeszcze odłożyć danych. Nic nie zostało usunięte. Wyślij raport, abyśmy zobaczyli dlaczego.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r2), needs a native-speaker check -->
+    <string name="newer_data_held_title">CallVault zatrzymał się przed otwarciem twojej biblioteki</string>
+    <string name="newer_data_held_body">CallVault nie mógł bezpiecznie otworzyć swojej biblioteki, więc zostawił pliki dokładnie takie, jakie są. Nic nie zostało usunięte. Spróbuj ponownie lub wyślij raport, abyśmy zobaczyli dlaczego.</string>
+    <string name="aside_offer_title">Wcześniej odłożone dane można przywrócić</string>
+    <string name="aside_offer_body">Przy przywracaniu biblioteka używana teraz zostaje najpierw odłożona pod nową nazwą, więc nic nie jest usuwane.</string>
+    <string name="aside_corrupt_title">CallVault rozpoczął nową bibliotekę</string>
+    <string name="aside_corrupt_body">Android zgłosił, że plik biblioteki jest uszkodzony, więc CallVault odłożył go pod nową nazwą i rozpoczął nowy. Nic nie zostało usunięte. Nagrania w twoim folderze są wyświetlane ponownie. Jeśli zgłoszenie było błędne, możesz przywrócić starą bibliotekę.</string>
+    <string name="aside_corrupt_notif_text">Plik biblioteki zgłoszono jako uszkodzony i odłożono. Nic nie zostało usunięte. Dotknij, aby zobaczyć więcej.</string>
+    <string name="aside_bring_back">Przywróć dane odłożone %1$s</string>
+    <string name="aside_part_recordings">Lista nagrań: scalenia, oczekujące usunięcia i naprawy</string>
+    <string name="aside_part_transcripts">Notatki, gwiazdki, tagi, transkrypcje i podsumowania</string>
+    <string name="aside_restore_confirm_body">Biblioteka używana teraz zostanie najpierw odłożona pod nową nazwą, a dane odłożone %1$s zajmą jej miejsce. Nic nie jest usuwane i w ten sam sposób możesz je zamienić z powrotem.</string>
+    <string name="aside_restore_confirm">Przywróć</string>
+    <string name="aside_restore_done">Dane wróciły.</string>
+    <string name="aside_restore_later">Wrócą przy następnym uruchomieniu CallVault, na przykład po ponownym uruchomieniu telefonu. Nic nie zostało usunięte.</string>
+    <string name="aside_restore_failed">Nie udało się przywrócić danych. Nic nie zostało usunięte. Wyślij raport, abyśmy zobaczyli dlaczego.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Pliki biblioteki zostały pozostawione bez zmian. Transkrypcja i kopie na Dysku czekają, aż to zostanie rozwiązane. Nic nie usunięto. Dotknij, aby zobaczyć, co zrobić.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">Uruchom CallVault ponownie teraz</string>
+    <string name="aside_restart_body">CallVault zamknie się i sam otworzy ponownie, a dane wrócą przy starcie. To potrwa kilka sekund. Jeśli się nie otworzy, otwórz go samodzielnie.</string>
+    <string name="aside_restart_wait_call">Najpierw zakończ rozmowę.</string>
+    <string name="aside_restart_wait_recording">Nagranie jest jeszcze zapisywane lub kopiowane. Poczekaj, aż się skończy.</string>
+    <string name="aside_restart_wait_unknown">CallVault nie może teraz sprawdzić, czy trwa rozmowa lub nagrywanie, więc nie uruchamia się ponownie. Dane wrócą przy następnym uruchomieniu CallVault.</string>
+    <string name="aside_restart_failed">CallVault nie mógł przygotować ponownego uruchomienia, więc działa dalej. Dane wrócą przy następnym uruchomieniu CallVault.</string>
+</resources>

@@ -1,0 +1,113 @@
+boot_ok=1
+== sdk 37
+== shell perms
+      android.permission.MODIFY_AUDIO_ROUTING
+      android.permission.CAPTURE_AUDIO_OUTPUT
+      android.permission.MODIFY_PHONE_STATE
+      android.permission.MODIFY_AUDIO_ROUTING: granted=true
+      android.permission.CAPTURE_AUDIO_OUTPUT: granted=true
+      android.permission.MODIFY_PHONE_STATE: granted=true
+      android.permission.MODIFY_AUDIO_ROUTING: granted=true
+      android.permission.CAPTURE_AUDIO_OUTPUT: granted=true
+      android.permission.MODIFY_PHONE_STATE: granted=true
+== telecom idle
+Init Path: On mainline
+TelecomUI package: com.google.android.telecomui
+CallsManager: 
+  mCalls: 
+  mCallAudioManager:
+    All calls:
+    Active dialing, or connecting calls:
+    Ringing calls:
+    Holding calls:
+    Foreground call:
+    null
+    CallAudioModeStateMachine:
+      History:
+      2026-11-26T21:03:58.844497 - Enter UNFOCUSED
+      Pending Msg:
+      Looper (CallAudioModeStateMachine, tid 229) {25d60d}
+        (MessageQueue is using DeliQueue implementation)
+        (Total messages: 0, polling=true, quitting=false)
+    mCallAudioRouteAdapter:
+    BluetoothDeviceManager:
+  mTtyManager:
+    mCurrentTtyMode: 0
+  mInCallController:
+    combinedInCallServiceMap (InCalls registered):
+    ServiceConnections (InCalls bound):
+    CarModeTracker:
+      Current car mode apps:
+      Car mode history:
+  mCallDiagnosticServiceController:
+    activeCallDiagnosticService: 
+    isConnected: false
+  mAudioModeTracker:
+    Audio Mode History:
+  mLocalVoicemailController:
+    Current call: <none>
+    Service pkg: 
+    Bound: N
+    Local voicemail History:
+  mCallAnomalyWatchdog:
+    Anomaly log:
+    Pending timeouts: 
+    Pending destruction: 
+  mEmergencyCallDiagnosticLogger:
+      PERSISTED DIAGNOSTIC DATA FROM DROP BOX
+      END OF PERSISTED DIAGNOSTIC DATA FROM DROP BOX
+  mDefaultDialerCache:
+    System Dialer: ComponentInfo{com.google.android.dialer/com.android.incallui.InCallServiceImpl}
+    User 0: com.google.android.dialer
+  mConnectionServiceRepository:
+    mServiceCache:
+  mRoleManager:
+    DefaultCallRedirectionApp: null
+    DefaultCallScreeningApp: null
+    DefaultCallCompanionApps: 
+  mConnectionSvrFocusMgr:
+    Call Focus History:
+  CallAudioWatchdog:
+    Active Sessions:
+    Audio sessions Sessions:
+PhoneAccountRegistrar: 
+  xmlVersion: 10
+  defaultOutgoing: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}
+  outgoingPhoneAccountForTelScheme: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}
+  defaultVoiceSubId: 1
+  simCallManager: null
+  phoneAccounts:
+    [[X] PhoneAccount: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0} Capabilities: CallProvider MultiUser PlaceEmerg SimSub  Audio Routes: BESW Schemes: tel voicemail  Extras: Bundle[{android.telecom.extra.SUPPORTS_VIDEO_CALLING_FALLBACK=true}] GroupId: *** SC Restrictions: [ ]]
+    test emergency PhoneAccount filter: []
+  localVoicemailTimeouts:
+Flag Configurations (framework - com.android.server.telecom): 
+  	[✅]: addCallUriForMissedCalls                     add_call_uri_for_missed_calls
+  	[✅]: bulkStateUpdateCall                          bulk_state_update_call
+  	[✅]: businessCallComposer                         business_call_composer
+  	[✅]: callDetailsIdChanges                         call_details_id_changes
+  	[✅]: callSequencingCallResumeFailed               call_sequencing_call_resume_failed
+  	[❌]: callSequencingMetrics                        call_sequencing_metrics
+  	[✅]: cleanupVerifyCallState                       cleanup_verify_call_state
+  	[✅]: conferenceModifyMergeFail                    conference_modify_merge_fail
+  	[✅]: doNotSendCallToNullIcs                       do_not_send_call_to_null_ics
+  	[✅]: ensureAudioModeUpdatesOnForegroundCallChange ensure_audio_mode_updates_on_foreground_call_change
+== telecom in call
+4:  mCalls: 
+5:    [Call id=TC@1, state=RINGING, tpac=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}, cmgr=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}, handle=tel:*****00, vidst=A, childs(0), has_parent(false), cap=[ sup_hld mutsep_cnfdis_cnf !v2a spd_aud], prop=[]], voip=false
+14:    [Call id=TC@1, state=RINGING, tpac=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}, cmgr=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}, handle=tel:*****00, vidst=A, childs(0), has_parent(false), cap=[ sup_hld mutsep_cnfdis_cnf !v2a spd_aud], prop=[]], voip=false
+31:        [ComponentInfo{android/com.android.ecm.EnhancedConfirmationCallTrackerService} supportsExternal? false supportsSelfMg?true]
+32:        [ComponentInfo{com.google.android.as/com.google.android.apps.miphone.aiai.captions.tulip.audiosource.impl.CIS} supportsExternal? false supportsSelfMg?false]
+33:        [ComponentInfo{com.google.android.dialer/com.android.incallui.InCallServiceImpl} supportsExternal? false supportsSelfMg?false]
+34:        [ComponentInfo{com.google.android.gms/com.google.android.gms.bankscamwarning.services.BankScamCallDetectionService} supportsExternal? false supportsSelfMg?false]
+35:        [ComponentInfo{android/android.net.ConnectivityCallListenerService} supportsExternal? false supportsSelfMg?true]
+39:          Emergency: BindingConnection [connected, bound, [ComponentInfo{com.google.android.dialer/com.android.incallui.InCallServiceImpl} supportsExternal? false supportsSelfMg?false]
+63:      System Dialer: ComponentInfo{com.google.android.dialer/com.android.incallui.InCallServiceImpl}
+67:        ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}
+79:    defaultOutgoing: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}
+80:    outgoingPhoneAccountForTelScheme: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}
+84:      [[X] PhoneAccount: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0} Capabilities: CallProvider MultiUser PlaceEmerg SimSub  Audio Routes: BESW Schemes: tel voicemail  Extras: Bundle[{android.telecom.extra.SUPPORTS_VIDEO_CALLING_FALLBACK=true}] GroupId: *** SC Restrictions: [ ]]
+163:    	>>>Target PhoneAccount: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0} (T-Mobile)
+164:    	>>>Conn mgr: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}
+167:      21:04:18.473 - BIND_CS (ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}):TSI.aNIC(cap)@AG0
+168:      21:04:19.166 - CS_BOUND (ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}):SBC.oSC(cap)@AG4
+178:      21:04:23.783 - SCREENING_BOUND (ComponentInfo{com.google.android.dialer/com.android.dialer.externals.androidapis.telecom.callscreeningservice.DialerCallScreeningService})

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">Fazer backup também de outros áudios desta pasta</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d arquivo aqui não foi gravado pelo CallVault. Ative para fazer backup dele no Drive também.</item>
+        <item quantity="other">%d arquivos aqui não foram gravados pelo CallVault. Ative para fazer backup deles no Drive também.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d arquivo aqui não foi gravado pelo CallVault. Ative para enviá-lo ao Drive e removê-lo deste celular.</item>
+        <item quantity="other">%d arquivos aqui não foram gravados pelo CallVault. Ative para enviá-los ao Drive e removê-los deste celular.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Estes arquivos serão enviados ao Drive e depois apagados deste celular. Continuar?</string>
+    <string name="settings_other_audio_confirm_ok">Enviar e remover</string>
+    <string name="settings_other_audio_needs_confirm">Confirme para removê-los deste celular</string>
+    <string name="drive_marked_deleted_title">Chamadas apagadas do Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d chamada foi apagada do Drive, então o CallVault não vai enviá-la de novo. Ela ainda está neste celular. Configurações → Salvar e sincronizar → Enviar de novo.</item>
+        <item quantity="other">%d chamadas foram apagadas do Drive, então o CallVault não vai enviá-las de novo. Elas ainda estão neste celular. Configurações → Salvar e sincronizar → Enviar de novo.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d chamada apagada do Drive não é enviada de novo.</item>
+        <item quantity="other">%d chamadas apagadas do Drive não são enviadas de novo.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Enviar de novo</string>
+    <string name="settings_drive_upload_again_scheduled">Será enviado no próximo backup agendado.</string>
+    <string name="settings_drive_wifi_only_label">Backup no Drive só em Wi-Fi não limitado</string>
+    <string name="settings_drive_wifi_only_desc">As chamadas esperam no celular até você estar em um Wi-Fi não limitado. Uma cópia já em andamento termina. Um ponto de acesso de celular pode contar como dados móveis.</string>
+    <string name="drive_waiting_wifi_title">Aguardando Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">O backup no Drive aguarda um Wi-Fi não limitado: %d chamada</item>
+        <item quantity="other">O backup no Drive aguarda um Wi-Fi não limitado: %d chamadas</item>
+    </plurals>
+    <string name="drive_checking_copies">Verificando cópias no Drive</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Gravação antiga mantida no celular: cópia no Drive não confirmada (%d)</item>
+        <item quantity="other">Gravações antigas mantidas no celular: cópias no Drive não confirmadas (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Suas configurações de limpeza removeriam estas gravações do celular. O CallVault verificou as cópias no Google Drive e não conseguiu confirmá-las, então elas ficam aqui. Ele verifica de novo mais tarde; não é preciso mudar nada nas configurações.</string>
+</resources>

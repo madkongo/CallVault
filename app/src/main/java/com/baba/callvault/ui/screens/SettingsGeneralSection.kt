@@ -30,6 +30,7 @@ import com.baba.callvault.ui.common.CvCard
 import com.baba.callvault.ui.common.CvSectionHeader
 import com.baba.callvault.ui.common.M3DropdownField
 import com.baba.callvault.ui.common.OptionItem
+import com.baba.callvault.ui.navigation.HomeSection
 import com.baba.callvault.ui.viewmodels.SettingsActions
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -62,8 +63,9 @@ internal fun PrivacySubSection(preferences: AppPreferences, updateTrigger: Int) 
             enabled = it
             preferences.setAppLockEnabled(it)
             // The secure flag is derived from the lock being on; re-apply so turning the lock off also
-            // lifts the screenshot block straight away rather than on the next visit.
-            (context as? com.baba.callvault.MainActivity)?.applySecureFlag()
+            // lifts the screenshot block straight away rather than on the next visit. The activity also
+            // makes the lock take hold now rather than at the next restart (C76).
+            (context as? com.baba.callvault.MainActivity)?.onAppLockChanged()
         },
         // Disabled rather than hidden when the phone has no screen lock: hiding it would leave
         // someone looking for a feature they have read about with no idea why it is absent.
@@ -97,6 +99,21 @@ internal fun PrivacySubSection(preferences: AppPreferences, updateTrigger: Int) 
  * The app's look: its language, theme, dynamic colour and toasts. Shared with the new Settings screen's
  * "App" group; vibration, the last row of Visual on the classic screen, is [VibrationRow].
  */
+/**
+ * What the app-language picker shows for [tag]. The Traditional Chinese screens (values-b+zh+Hant,
+ * PR #91) are named 繁體中文 explicitly, the name Traditional Chinese readers expect, instead of the
+ * platform's "中文 (繁體)". Every other locale, zh-CN included, keeps the platform's name.
+ */
+internal fun appLanguageDisplayName(tag: String): String = when (tag) {
+    "zh-Hant" -> "繁體中文"
+    else -> {
+        val locale = Locale.forLanguageTag(tag)
+        locale.getDisplayName(locale).replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase(locale) else it.toString()
+        }
+    }
+}
+
 @Composable
 internal fun AppearanceRows(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
     val currentThemeMode = remember(updateTrigger) { preferences.getThemeMode() }
@@ -127,11 +144,7 @@ internal fun AppearanceRows(preferences: AppPreferences, updateTrigger: Int, act
                 if (eventType == XmlPullParser.START_TAG && parser.name == "locale") {
                     val localeName = parser.getAttributeValue("http://schemas.android.com/apk/res/android", "name")
                     if (localeName != null) {
-                        val locale = Locale.forLanguageTag(localeName)
-                        val displayName = locale.getDisplayName(locale).replaceFirstChar {
-                            if (it.isLowerCase()) it.titlecase(locale) else it.toString()
-                        }
-                        options.add(OptionItem(localeName, displayName))
+                        options.add(OptionItem(localeName, appLanguageDisplayName(localeName)))
                     }
                 }
                 eventType = parser.next()
@@ -170,6 +183,29 @@ internal fun AppearanceRows(preferences: AppPreferences, updateTrigger: Int, act
                     ?: themeOptions.first(),
                 options  = themeOptions,
                 onOptionSelected = { actions.setThemeMode(AppPreferences.ThemeMode.fromKey(it.key)) }
+            )
+        }
+
+        // BabApps item 133: the page the app opens on. Unknown stored values show as the hub, which is
+        // also what HomeSection.opening opens on for them.
+        val startOptions = HomeSection.entries.map { section ->
+            val labelRes = when (section) {
+                HomeSection.Hub -> R.string.settings_start_page_hub
+                HomeSection.Recordings -> R.string.home_recordings_title
+                HomeSection.Transcripts -> R.string.home_transcripts_title
+                HomeSection.Summaries -> R.string.home_summaries_title
+            }
+            OptionItem(section.key, stringResource(labelRes))
+        }
+        val currentStartKey = remember(updateTrigger) { preferences.getStartPageKey() }
+        DropdownRow {
+            M3DropdownField(
+                label    = stringResource(R.string.settings_start_page),
+                selected = startOptions.find { it.key == currentStartKey } ?: startOptions.first(),
+                options  = startOptions,
+                onOptionSelected = { option ->
+                    HomeSection.entries.firstOrNull { it.key == option.key }?.let { actions.setStartPage(it) }
+                }
             )
         }
 
@@ -221,6 +257,10 @@ internal fun ConnectionRows() {
     SettingsDivider()
     UsbDefaultConfigRow()
     PairAgainRow()
+    KeepPairedToggle()
+    // G08-C (#365): the maker's background steps, always here; the Home tip can be dismissed, this row cannot go.
+    SettingsDivider()
+    MakerStepsRow()
 }
 
 /** A branded, collapsible section: a tappable [CvSectionHeader] (with a rotating chevron) above a

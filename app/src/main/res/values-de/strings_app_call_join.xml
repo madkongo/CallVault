@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">Geteilte Anrufe verbinden</string>
+    <string name="app_call_join_title">Diese beiden Teile sehen wie ein %1$s-Anruf aus</string>
+    <string name="app_call_join_text">Ein Telefonanruf hat ihn in zwei Teile geteilt. Zu einer Aufnahme verbinden?</string>
+    <string name="app_call_join_action">Verbinden</string>
+    <string name="app_call_join_failed">Die beiden Teile konnten nicht verbunden werden. Es wurde nichts geändert.</string>
+</resources>

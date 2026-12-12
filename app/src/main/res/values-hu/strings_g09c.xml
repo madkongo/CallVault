@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_select_shown">Az összes megjelenített kijelölése</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_unselect_shown">Az összes megjelenített kijelölésének törlése</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_auto_approve_marked">Ezt bekapcsolta. A Shizukura váltáskor kikapcsolták, és most már működik Shizuku módban. Kapcsolja be a használatához.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on">Kapcsolja vissza, ha kikapcsolom</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on_desc">A CallVault visszakapcsolja a vezeték nélküli hibakeresést, ha kikapcsolja, így a hívások továbbra is rögzítésre kerülnek. Maga is kikapcsolhatja, ha nincs rá szükség. Bekapcsolt állapotban a hibakeresési port nyitva van a Wi-Fi hálózaton.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_source">A hangforrásával nem használatos: a hívások a megszokott módon készülnek.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_paused">Egyelőre nem használatos: ez a telefon nemrég szüneteltette a CallVaultot, ezért a hívásokat a rögzítő folyamat veszi fel.</string>
+</resources>

@@ -61,6 +61,13 @@ class WizardViewModel(application: Application) : AndroidViewModel(application) 
     /** Persists the user-selected device/recording folder URI. */
     fun setRecordingFolderUri(uri: Uri?) {
         preferences.setRecordingFolderUri(uri)
+        // Calls kept while the folder was not usable are saved into it (review N5).
+        if (uri != null) com.baba.callvault.system.storage.FolderProtection.onFolderChosen(getApplication<Application>())
+        // A new folder starts unhidden; "Hide recordings" (ON for a new install, E1) is carried over to it now, not at the next start.
+        if (uri != null) {
+            preferences.setNomediaCreatedByUs(false)
+            com.baba.callvault.system.storage.HideRecordings.applyAsync(getApplication<Application>())
+        }
         bump()
     }
 
@@ -102,6 +109,8 @@ class WizardViewModel(application: Application) : AndroidViewModel(application) 
     /** Persists whether CallVault handles carrier calls at all; false is "app calls only". */
     fun setCarrierRecording(enabled: Boolean) {
         preferences.setCarrierRecordingEnabled(enabled)
+        // D3-1: carrier recording is one of the two things that make the loopback policy wanted.
+        com.baba.callvault.services.recording.VoipToggleEffects.resync(appContext)
         bump()
     }
 

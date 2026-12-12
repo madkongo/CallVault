@@ -56,6 +56,16 @@ internal fun SettingsHint(text: String) {
     )
 }
 
+/**
+ * A live status computed at run time (measured numbers, not a fixed sentence), drawn inline on both screens like [SettingsHint].
+ * Its own name so the inline-hint rule (ScopedSettingsScreenTest) can tell it from an explanation: only measured, current state
+ * goes here, never text that explains a setting. First user: the storage usage line (G16 §5.1).
+ */
+@Composable
+internal fun SettingsLiveStatus(text: String) {
+    SettingsHint(text)
+}
+
 /** Small label separating groups of related rows inside one collapsible section. */
 @Composable
 internal fun SettingsSubHeader(text: String, nested: Boolean = false, modifier: Modifier = Modifier) {
@@ -94,11 +104,10 @@ internal val LocalSettingsDescriptionsAsInfo = staticCompositionLocalOf { false 
 /** Size of the ⓘ touch target: big enough to hit beside a switch. */
 private val INFO_BUTTON_SIZE = 44.dp
 
-/** The ⓘ button that replaces a row's description in the new Settings screen; tapping it explains the row. */
+/** Just the ⓘ icon, for a caller that opens something other than the plain explanation dialog. */
 @Composable
-internal fun SettingsInfoButton(label: String, explanation: String) {
-    var showing by remember { mutableStateOf(false) }
-    IconButton(onClick = { showing = true }, modifier = Modifier.size(INFO_BUTTON_SIZE)) {
+internal fun SettingsInfoIconButton(label: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(INFO_BUTTON_SIZE)) {
         Icon(
             imageVector = Icons.Outlined.Info,
             contentDescription = stringResource(R.string.settings_info_about, label),
@@ -106,6 +115,13 @@ internal fun SettingsInfoButton(label: String, explanation: String) {
             modifier = Modifier.size(20.dp),
         )
     }
+}
+
+/** The ⓘ button that replaces a row's description in the new Settings screen; tapping it explains the row. */
+@Composable
+internal fun SettingsInfoButton(label: String, explanation: String) {
+    var showing by remember { mutableStateOf(false) }
+    SettingsInfoIconButton(label = label, onClick = { showing = true })
     if (showing) {
         AlertDialog(
             onDismissRequest = { showing = false },
@@ -363,8 +379,7 @@ internal fun NavigationRow(
 
 /**
  * A switch row styled for the Signal cards: optional leading icon, label + supporting text, and a
- * teal [Switch]. Tapping anywhere on the row toggles it. Mirrors the behavior of the shared
- * ToggleListItem while matching the redesigned row anatomy.
+ * teal [Switch]. Tapping anywhere on the row toggles it.
  */
 @Composable
 internal fun SettingsToggleRow(

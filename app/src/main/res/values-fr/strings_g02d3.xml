@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
+    <string name="wifi_call_not_recorded">Cet appel Wi-Fi n\'a pas pu être enregistré : aucun des deux côtés n\'est arrivé. Seul ce qui a été capté, le cas échéant, est conservé.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">Enregistrer les appels Wi-Fi des deux côtés</string>
+    <string name="settings_wifi_both_sides_description">Permet à CallVault d\'atteindre l\'autre côté des appels Wi-Fi. Rien n\'est enregistré en dehors des appels que vous enregistrez. Désactivé, un appel Wi-Fi dont l\'autre côté manque est conservé avec votre côté seulement.</string>
+    <string name="wifi_call_one_sided_setting_off">Cet appel Wi-Fi a été conservé avec votre côté seulement : l\'autre côté n\'est pas parvenu, et « Enregistrer les appels Wi-Fi des deux côtés » est désactivé dans les réglages.</string>
+</resources>

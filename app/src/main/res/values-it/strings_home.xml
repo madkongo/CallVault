@@ -5,7 +5,7 @@
     <string name="home_date_yesterday">Ieri</string>
     <string name="home_health_call_not_recorded">Una chiamata non è stata registrata — %1$s, %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">Una chiamata non è stata registrata — %1$s.</string>
-    <string name="home_health_call_not_recorded_force_stopped">CallVault era stato arrestato forzatamente, dal telefono o da un’altra app, quindi non ha potuto rilevare la chiamata. Controlla che le impostazioni della batteria del telefono non mettano CallVault in sospensione.</string>
+    <string name="home_health_call_not_recorded_force_stopped">CallVault era stato arrestato, da te (App attive o Arresto forzato), dal telefono o da un’altra app, quindi non ha potuto rilevare la chiamata. Controlla che le impostazioni della batteria del telefono non mettano CallVault in sospensione.</string>
     <string name="home_health_failed_daemon">La registrazione si è interrotta durante la tua ultima chiamata.</string>
     <string name="home_health_failed_empty">La tua ultima chiamata ha prodotto una registrazione vuota (0 byte).</string>
     <string name="home_health_failed_no_audio">L\'ultima chiamata è stata salvata, ma non contiene audio.</string>
@@ -22,6 +22,10 @@
     <string name="home_health_missed_secure_settings_unnamed">Una chiamata non è stata registrata — CallVault aveva perso l\'autorizzazione per avviare la registrazione.</string>
     <string name="home_health_setup_changed">La configurazione è cambiata dalla tua ultima chiamata — la prossima confermerà se funziona ancora.</string>
     <string name="home_health_unverified">La tua prossima chiamata confermerà che la registrazione funziona.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">La tua ultima chiamata è stata registrata, ma non è stato possibile verificarla automaticamente.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Le chiamate vengono registrate. Il metodo di registrazione di questo telefono non può ancora essere verificato automaticamente.</string>
     <string name="home_health_verified">Ultima verifica %1$s.</string>
     <string name="home_health_verified_just_now">Verificato proprio ora.</string>
     <string name="home_hero_pill_dev_options_off">Registrazione non disponibile</string>
@@ -130,6 +134,20 @@
     <string name="merge_note_will_keep">Le altre chiamate restano anche sul telefono.</string>
     <string name="home_scroll_to_top">Su</string>
     <string name="home_whatsnew_full_notes">Note di rilascio complete</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Un nuovo aspetto, e un avviso chiaro quando una chiamata non viene registrata</string>
+    <string-array name="whatsnew_252_items">
+        <item>Un nuovo aspetto: schede di registrazione con la foto del contatto e una freccia in entrata/uscita, ricerca in alto, scorrimento tra le schede, una scheda dal vivo durante la chiamata, pagina iniziale a scelta e colori di sistema predefiniti (Impostazioni ▸ App)</item>
+        <item>Una sola ricerca: trova una chiamata per nome, numero, etichette, riassunto o ciò che è stato detto, prima i risultati migliori</item>
+        <item>Più lingue: CallVault in turco e in cinese tradizionale (grazie a junyou1998), e trascrizione in turco, cantonese e hindi</item>
+        <item>Chiamate interrotte: se CallVault viene chiuso durante una chiamata e il file non si apre, CallVault prova a ripararlo e conserva l\'originale finché non lo elimini</item>
+        <item>Sai quando una chiamata non è stata registrata: un avviso chiaro quando il registratore non funziona, ogni chiamata fallita nel Centro con la causa probabile e una scheda \"Pronto, ma a rischio\"</item>
+        <item>I tuoi dati restano: unire, separare e rinominare mantengono stella, note, etichette e trascrizione di una chiamata; CallVault chiede prima di togliere una stella o prima che una pulizia più breve elimini qualcosa; un CallVault più vecchio installato su uno più nuovo lascia intatta la tua libreria</item>
+        <item>Trascrizione e riassunti: la trascrizione automatica attende durante una chiamata, quando il telefono è caldo o con il Risparmio energetico, e può limitarsi a una SIM; le chiamate presenti solo su Drive si possono trascrivere; i riassunti possono suggerire fino a tre etichette</item>
+        <item>Debug wireless: CallVault può impedire ad Android di dimenticare l\'associazione dopo 7 giorni, ti avvisa quando Samsung Auto Blocker o Android 17 bloccano il debug wireless e cosa toccare, e prova a riportare su il registratore quando il Wi-Fi si collega dopo un riavvio</item>
+        <item>Chiamate via app e Wi-Fi: scegli quali app contano come app di chiamata; le chiamate LINE vengono registrate sui telefoni in cui LINE non entra mai in modalità chiamata; da Android 14 CallVault prova a registrare il lato mancante di una chiamata Wi-Fi su più telefoni, non solo Samsung (Impostazioni ▸ Registrazione)</item>
+        <item>Dati mobili e roaming: il backup su Drive può attendere un Wi-Fi senza limiti di dati, un aggiornamento su dati mobili mostra la sua dimensione e chiede prima, e Drive, aggiornamenti, download e trascrizione cloud attendono mentre sei in roaming</item>
+    </string-array>
     <string name="whatsnew_251_title">Conservazione più lunga, registrazione stereo e chiamate Wi-Fi Samsung</string>
     <string-array name="whatsnew_251_items">
         <item>L\'eliminazione automatica ora può conservare le registrazioni per 60, 90 o 120 giorni</item>
@@ -215,7 +233,7 @@
         <item>Corretto — niente più falso «Una chiamata è stata interrotta»</item>
     </string-array>
     <string name="whatsnew_244_title">Registrazione più affidabile, riassociazione facile e avvisi di aggiornamento</string>
-    <string name="whatsnew_244_where">Impostazioni ▸ Affidabilità ▸ Riassocia</string>
+    <string name="whatsnew_244_where">Impostazioni ▸ Connessione ▸ Associa di nuovo</string>
     <string-array name="whatsnew_244_items">
         <item>Nuovo — Se il telefono chiude CallVault durante una chiamata, la parte registrata fino a quel momento viene salvata e te lo diciamo</item>
         <item>Nuovo — Riassocia dalle Impostazioni se si perde la connessione con il registratore, senza reinstallare</item>
@@ -366,4 +384,41 @@
     <string name="share_import_kept_body">È fra le tue registrazioni. Puoi avviare la trascrizione da lì quando vuoi.</string>
     <string name="share_import_kept_only_body">È in attesa in Trascrizioni. Avvialo da lì quando vuoi, oppure eliminalo dallo stesso posto.</string>
     <string name="share_import_no_model">Non è ancora installato alcun modello di trascrizione, perciò CallVault non può leggerlo. L\'audio è stato salvato: installa un modello nelle Impostazioni, poi avvialo da Trascrizioni.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">Nell’ultima chiamata non è stato registrato alcun suono. Il file viene conservato.</string>
+    <string name="home_health_failed_daemon_at">La registrazione si è interrotta durante la tua chiamata (%1$s).</string>
+    <string name="home_health_failed_empty_at">La tua chiamata (%1$s) ha prodotto una registrazione vuota (0 byte).</string>
+    <string name="home_health_failed_no_audio_at">La tua chiamata (%1$s) è stata salvata, ma non contiene audio.</string>
+    <string name="home_health_failed_no_sound_at">Nella tua chiamata (%1$s) non è stato registrato alcun suono. Il file è conservato.</string>
+    <string name="home_health_failed_no_sound_other_app">Nessun suono è stato registrato durante la tua ultima chiamata. Un’altra app potrebbe aver usato il microfono durante la chiamata (filtro chiamate, assistente chiamate o assistente vocale). Il file è conservato.</string>
+    <string name="home_health_failed_no_sound_other_app_at">Nessun suono è stato registrato durante la tua chiamata (%1$s). Un’altra app potrebbe aver usato il microfono durante la chiamata (filtro chiamate, assistente chiamate o assistente vocale). Il file è conservato.</string>
+    <string name="home_health_failed_no_sound_mic_off">Nessun suono è stato registrato durante la tua ultima chiamata. L’accesso al microfono è disattivato nelle impostazioni rapide, quindi il microfono è spento per le app. Il file è conservato.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">Nessun suono è stato registrato durante la tua chiamata (%1$s). L’accesso al microfono è disattivato nelle impostazioni rapide, quindi il microfono è spento per le app. Il file è conservato.</string>
+    <string name="home_health_failed_no_sound_bluetooth">Nessun suono è stato registrato durante la tua ultima chiamata. L’audio potrebbe essere andato a un dispositivo Bluetooth, che i telefoni spesso non riescono a registrare. Il file è conservato.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">Nessun suono è stato registrato durante la tua chiamata (%1$s). L’audio potrebbe essere andato a un dispositivo Bluetooth, che i telefoni spesso non riescono a registrare. Il file è conservato.</string>
+    <string name="home_health_failed_part_silent">La tua ultima chiamata è diventata silenziosa e non è più tornata: la parte finale non ha suono. Il file è conservato.</string>
+    <string name="home_health_failed_part_silent_at">La tua chiamata (%1$s) è diventata silenziosa e non è più tornata: la parte finale non ha suono. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Il tuo lato della tua ultima chiamata è silenzioso per tutta la chiamata. È stata registrata solo l’altra persona. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Il tuo lato della tua chiamata (%1$s) è silenzioso per tutta la chiamata. È stata registrata solo l’altra persona. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Il tuo lato della tua chiamata (%1$s) è silenzioso perché l’accesso al microfono era disattivato nelle impostazioni rapide. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Il tuo lato della tua ultima chiamata è silenzioso perché l’accesso al microfono era disattivato nelle impostazioni rapide. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">Il lato dell’altra persona della tua chiamata (%1$s) è silenzioso per tutta la chiamata. È stato registrato solo il tuo lato. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Uno dei due lati della tua ultima chiamata è silenzioso per tutta la chiamata. È stata registrata una sola voce. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">Uno dei due lati della tua chiamata (%1$s) è silenzioso per tutta la chiamata. È stata registrata una sola voce. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Il lato dell’altra persona della tua ultima chiamata è silenzioso per tutta la chiamata. È stato registrato solo il tuo lato. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Una parte della tua ultima chiamata è silenziosa perché l’accesso al microfono era disattivato nelle impostazioni rapide. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Una parte della tua chiamata (%1$s) è silenziosa perché l’accesso al microfono era disattivato nelle impostazioni rapide. Il file è conservato.</string>
+    <string name="home_health_failed_one_sided_at">Nella tua chiamata da app (%1$s) è stato registrato solo il tuo lato.</string>
+    <string name="home_health_failed_one_sided_vivo_at">Nella tua chiamata da app (%1$s) è stato registrato solo il tuo lato. Su vivo: apri l\'app Registratore → Registrazione delle chiamate nelle app e attivala (con Avvio automatico).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">Nella tua chiamata da app (%1$s) è stato registrato solo il tuo lato. Questo telefono vivo impedisce alle app di registrare l\'altra persona nelle chiamate tramite app, senza alcuna opzione per consentirlo. Le normali chiamate telefoniche vengono registrate da entrambi i lati.</string>
 </resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <string name="g04e2_usb_off_button">Choose this mode and turn off USB debugging</string>
+    <string name="g04e2_usb_off_not_ours">You can turn it off in Settings ▸ Connection ▸ USB debugging.</string>
+    <string name="g04e2_usb_off_wait">You can turn off USB debugging here once off-Wi-Fi recording is off.</string>
+    <string name="g04e2_pairing_notice_title">CallVault can\'t refresh its pairing</string>
+    <string name="g04e2_pairing_notice_text">Android forgets the pairing around %1$s, and calls aren\'t recorded until you pair again. Tap to choose to stay paired for good.</string>
+    <string name="g04e2_pairing_notice_may_text">Android may forget the pairing around %1$s, and calls aren\'t recorded until you pair again. CallVault\'s last refresh couldn\'t be confirmed. Tap to choose to stay paired for good.</string>
+    <string name="g04e2_pairing_notice_may_skipped_text">Android may forget the pairing around %1$s, and calls aren\'t recorded until you pair again. CallVault isn\'t able to refresh it right now. Tap to choose to stay paired for good.</string>
+    <string name="g04e2_pairing_notice_undated_text">Android may forget CallVault\'s pairing within a week, and calls aren\'t recorded until you pair again. CallVault isn\'t able to refresh it right now. Tap to choose to stay paired for good.</string>
+    <string name="g04e2_stay_paired_offer">Android forgets CallVault\'s pairing about a week after its last full connection. Stay paired for good keeps every paired computer trusted, like the existing setting.</string>
+    <string name="g04e2_stay_paired_button">Choose this mode, then ask me about staying paired</string>
+    <string name="g04e2_listener_stuck_title">CallVault left a debugging port open</string>
+    <string name="g04e2_listener_stuck_text">A short connection that CallVault opened could not be closed yet, and CallVault keeps trying. To close it for certain, restart the phone. Turning Wireless debugging off may not be enough while USB debugging is on.</string>
+</resources>

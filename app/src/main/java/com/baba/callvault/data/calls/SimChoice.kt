@@ -103,10 +103,17 @@ data class SimCard(
 enum class SimHit { CHOSEN, OTHER, UNKNOWN }
 
 /**
- * A call we could identify, from the live slot and/or the call log's phone-account id.
+ * A call we could identify, from the call log's phone-account id and/or its slot.
  * Either field may be null. Both null means the call's SIM is unknown.
  */
-data class CallSim(val accountId: String?, val slot: Int?)
+data class CallSim(
+    val accountId: String?,
+    val slot: Int?,
+    /** The call-log DURATION in seconds; 0 for a call never answered (a dial cancelled before it connected). */
+    val durationSeconds: Long? = null,
+    /** The call-log DATE (ms): when the call started ringing or dialling. Null when not read. */
+    val dateMillis: Long? = null,
+)
 
 object SimMatch {
 
@@ -137,32 +144,20 @@ object SimMatch {
         return if (installed.any { id.matches(it) }) SimHit.UNKNOWN else SimHit.OTHER
     }
 
-    /** [call] null means the call log had no row yet. */
+    /**
+     * [call] null means the call log had no row yet. Only a call that positively matches a DIFFERENT installed SIM
+     * is [SimHit.OTHER]; no row, a row with no account, or an account that matches no installed SIM is
+     * [SimHit.UNKNOWN], so the call is transcribed.
+     */
     fun afterCall(choice: SimChoice, call: CallSim?, installed: List<SimCard>): SimHit {
         val id = (choice as? SimChoice.Only)?.id ?: return SimHit.CHOSEN
-        if (call == null || (call.accountId == null && call.slot == null)) {
-            return if (installed.any { id.matches(it) }) SimHit.UNKNOWN else SimHit.OTHER
-        }
-        val card = installed.find { it.sameCall(call) }
-        if (card != null) return if (id.matches(card)) SimHit.CHOSEN else SimHit.OTHER
-        return when (id) {
-            is SimId.Slot -> when (call.slot) {
-                null -> SimHit.UNKNOWN
-                id.value -> SimHit.CHOSEN
-                else -> SimHit.OTHER
-            }
-            is SimId.Sub -> when (call.accountId) {
-                null -> SimHit.UNKNOWN
-                id.value.toString() -> SimHit.CHOSEN
-                else -> SimHit.OTHER
-            }
-            is SimId.Icc -> when (call.accountId) {
-                null -> SimHit.UNKNOWN
-                id.value -> SimHit.CHOSEN
-                else -> SimHit.OTHER
-            }
-        }
+        if (call == null || (call.accountId == null && call.slot == null)) return SimHit.UNKNOWN
+        val card = installed.find { it.sameCall(call) } ?: return SimHit.UNKNOWN
+        return if (id.matches(card)) SimHit.CHOSEN else SimHit.OTHER
     }
+
+    /** Whether [call] names a SIM that is in the phone now. */
+    fun recognised(call: CallSim, installed: List<SimCard>): Boolean = installed.any { it.sameCall(call) }
 
     private fun SimCard.sameCall(call: CallSim): Boolean {
         val account = call.accountId

@@ -1,0 +1,3 @@
+# BabApps #470: a test WorkManager or a shared Room database (RecordingDatabase, TranscriptDatabase) used without its isolation rule.
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+

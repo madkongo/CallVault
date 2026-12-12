@@ -5,7 +5,7 @@
     <string name="home_date_yesterday">Wczoraj</string>
     <string name="home_health_call_not_recorded">Połączenie nie zostało nagrane — %1$s, %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">Połączenie nie zostało nagrane — %1$s.</string>
-    <string name="home_health_call_not_recorded_force_stopped">CallVault został wymuszenie zatrzymany przez telefon lub inną aplikację, więc nie mógł wykryć połączenia. Sprawdź, czy ustawienia baterii telefonu nie usypiają CallVault.</string>
+    <string name="home_health_call_not_recorded_force_stopped">CallVault został zatrzymany przez Ciebie (Aktywne aplikacje lub Wymuś zatrzymanie), przez telefon lub inną aplikację, więc nie mógł wykryć połączenia. Sprawdź, czy ustawienia baterii telefonu nie usypiają CallVault.</string>
     <string name="home_health_failed_daemon">Nagrywanie zatrzymało się podczas twojego ostatniego połączenia.</string>
     <string name="home_health_failed_empty">Twoje ostatnie połączenie dało puste nagranie (0 bajtów).</string>
     <string name="home_health_failed_no_audio">Ostatnia rozmowa została zapisana, ale nie zawiera dźwięku.</string>
@@ -22,6 +22,10 @@
     <string name="home_health_missed_secure_settings_unnamed">Połączenie nie zostało nagrane — CallVault utracił uprawnienie do uruchomienia nagrywania.</string>
     <string name="home_health_setup_changed">Konfiguracja zmieniła się od twojego ostatniego połączenia — następne potwierdzi, czy nadal działa.</string>
     <string name="home_health_unverified">Twoje następne połączenie potwierdzi, że nagrywanie działa.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">Ostatnia rozmowa została nagrana, ale nie dało się jej automatycznie sprawdzić.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Rozmowy są nagrywane. Metody nagrywania w tym telefonie nie można jeszcze sprawdzić automatycznie.</string>
     <string name="home_health_verified">Ostatnio potwierdzono %1$s.</string>
     <string name="home_health_verified_just_now">Potwierdzono przed chwilą.</string>
     <string name="home_hero_pill_dev_options_off">Nagrywanie niemożliwe</string>
@@ -105,12 +109,18 @@
     <string name="whatsnew_210_where">Każda rozmowa nagrana od teraz, w jej transkrypcji</string>
     <string name="whatsnew_211_body">Transkrypcja pomija teraz ciszę, zanim model przeczyta rozmowę, i waży kilka możliwych transkrypcji zamiast brać pierwsze słowo, jakie przyjdzie jej do głowy. Mimo że robi więcej, wyszła nieco szybsza niż wcześniej, a w rozmowie testowej odzyskała całe zdanie, które poprzednia wersja zgubiła.\n\nPodsumowania już się nie powtarzają — brało się to stąd, że lista punktów nie miała prawdziwego limitu. Mogą też powiedzieć więcej: punktów mogło być najwyżej pięć, a każdy miał zmieścić się w jednym krótkim wierszu, i model trzymał się obu tych rzeczy kosztem treści. Długie podsumowanie w języku, który potrzebuje więcej słów — a polski do takich należy — nie jest już wyrzucane z powodu braku miejsca.\n\nNagrania były też po cichu pogarszane po drodze: sprowadzanie ich do częstotliwości próbkowania, jakiej oczekuje model, dodawało szum do mowy zamiast go odfiltrowywać. Najbardziej cierpiały na tym rozmowy wychodzące, bo to w nich jest najwięcej twojego własnego głosu.</string>
     <string name="whatsnew_211_title">Lepsze transkrypcje, lepsze podsumowania</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="merge_row_badge">
         <item quantity="one">%1$d rozmowa</item>
+        <item quantity="few">%1$d rozmowy</item>
+        <item quantity="many">%1$d rozmów</item>
         <item quantity="other">%1$d rozmowy</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="merge_summary">
         <item quantity="one">%1$d rozmowa · %2$s</item>
+        <item quantity="few">%1$d rozmowy · %2$s</item>
+        <item quantity="many">%1$d rozmów · %2$s</item>
         <item quantity="other">%1$d rozmowy · %2$s</item>
     </plurals>
     <string name="merge_confirm">Połącz</string>
@@ -130,6 +140,20 @@
     <string name="merge_note_will_keep">Pozostałe rozmowy zostaną też zachowane w telefonie.</string>
     <string name="home_scroll_to_top">Do góry</string>
     <string name="home_whatsnew_full_notes">Pełne informacje o wydaniu</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Nowy wygląd i jasna informacja, gdy rozmowa nie została nagrana</string>
+    <string-array name="whatsnew_252_items">
+        <item>Nowy wygląd – karty nagrań ze zdjęciem kontaktu i strzałką przychodzące/wychodzące, wyszukiwanie na górze, przesuwanie między kartami, karta na żywo w trakcie rozmowy, wybór strony startowej i domyślnie kolory systemowe (Ustawienia ▸ Aplikacja)</item>
+        <item>Jedno wyszukiwanie – znajduje rozmowę po nazwie, numerze, tagach, podsumowaniu lub tym, co powiedziano, najlepsze wyniki najpierw</item>
+        <item>Więcej języków – CallVault po turecku i w chińskim tradycyjnym (dzięki junyou1998) oraz transkrypcja po turecku, kantońsku i w hindi</item>
+        <item>Przerwane rozmowy – jeśli CallVault zostanie zamknięty w trakcie rozmowy, a plik się nie otwiera, CallVault próbuje go naprawić i zachowuje oryginał, dopóki go nie usuniesz</item>
+        <item>Wiesz, gdy rozmowa nie została nagrana – jedno wyraźne ostrzeżenie, gdy rejestrator nie działa, każda nieudana rozmowa w Hubie z prawdopodobną przyczyną i karta „Gotowe, ale zagrożone”</item>
+        <item>Twoje dane zostają – scalanie, rozdzielanie i zmiana nazwy zachowują gwiazdkę, notatki, tagi i transkrypcję rozmowy; CallVault pyta, zanim usunie gwiazdkę lub zanim krótszy okres czyszczenia cokolwiek usunie; starszy CallVault zainstalowany na nowszym zostawia twoją bibliotekę w spokoju</item>
+        <item>Transkrypcja i podsumowania – automatyczna transkrypcja czeka w trakcie rozmowy, gdy telefon jest gorący lub włączony jest Oszczędzanie baterii, i można ją ograniczyć do jednej karty SIM; rozmowy tylko na Dysku można transkrybować; podsumowania mogą proponować do trzech tagów</item>
+        <item>Debugowanie bezprzewodowe – CallVault może sprawić, że Android nie zapomni parowania po 7 dniach, mówi, gdy Samsung Auto Blocker lub Android 17 blokuje debugowanie bezprzewodowe i co kliknąć, oraz próbuje przywrócić rejestrator, gdy po restarcie połączy się Wi-Fi</item>
+        <item>Rozmowy przez aplikacje i Wi-Fi – wybierz, które aplikacje liczą się jako aplikacje do rozmów; rozmowy w LINE są nagrywane na telefonach, na których LINE nigdy nie włącza trybu rozmowy; od Androida 14 CallVault próbuje nagrać brakującą drugą stronę rozmowy przez Wi-Fi na większej liczbie telefonów, nie tylko Samsung (Ustawienia ▸ Nagrywanie)</item>
+        <item>Dane komórkowe i roaming – kopia na Dysku może czekać na Wi-Fi bez limitu, aktualizacja przez dane komórkowe podaje swój rozmiar i najpierw pyta, a Dysk, aktualizacje, pobieranie i transkrypcja w chmurze czekają, gdy jesteś w roamingu</item>
+    </string-array>
     <string name="whatsnew_251_title">Dłuższe przechowywanie, nagrywanie stereo i połączenia Wi-Fi na Samsungu</string>
     <string-array name="whatsnew_251_items">
         <item>Automatyczne usuwanie może teraz zachować nagrania przez 60, 90 lub 120 dni</item>
@@ -215,7 +239,7 @@
         <item>Naprawiono — koniec z fałszywym „Połączenie zostało przerwane“</item>
     </string-array>
     <string name="whatsnew_244_title">Pewniejsze nagrywanie, łatwe ponowne parowanie i powiadomienia o aktualizacjach</string>
-    <string name="whatsnew_244_where">Ustawienia ▸ Niezawodność ▸ Sparuj ponownie</string>
+    <string name="whatsnew_244_where">Ustawienia ▸ Łączność ▸ Sparuj ponownie</string>
     <string-array name="whatsnew_244_items">
         <item>Nowość — Jeśli telefon zamknie CallVault w trakcie połączenia, nagrana do tego momentu część zostaje zapisana, a Ty dostajesz informację</item>
         <item>Nowość — Sparuj ponownie z Ustawień, gdy połączenie z rejestratorem zostanie utracone, bez ponownej instalacji</item>
@@ -366,4 +390,41 @@
     <string name="share_import_kept_body">Jest wśród Twoich nagrań. Transkrypcję możesz stamtąd uruchomić, kiedy zechcesz.</string>
     <string name="share_import_kept_only_body">Czeka w Transkrypcjach. Uruchom ją tam, kiedy zechcesz, albo usuń plik w tym samym miejscu.</string>
     <string name="share_import_no_model">Nie zainstalowano jeszcze żadnego modelu transkrypcji, więc CallVault nie może tego odczytać. Dźwięk został zapisany — zainstaluj model w Ustawieniach, a potem uruchom go w Transkrypcjach.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">W ostatniej rozmowie nie zarejestrowano dźwięku. Plik został zachowany.</string>
+    <string name="home_health_failed_daemon_at">Nagrywanie zatrzymało się podczas twojego połączenia (%1$s).</string>
+    <string name="home_health_failed_empty_at">Twoje połączenie (%1$s) dało puste nagranie (0 bajtów).</string>
+    <string name="home_health_failed_no_audio_at">Połączenie (%1$s) zostało zapisane, ale nie zawiera dźwięku.</string>
+    <string name="home_health_failed_no_sound_at">W twoim połączeniu (%1$s) nie nagrano żadnego dźwięku. Plik został zachowany.</string>
+    <string name="home_health_failed_no_sound_other_app">Podczas ostatniej rozmowy nie nagrano dźwięku. Mikrofonu mogła w tym czasie używać inna aplikacja (filtrowanie połączeń, asystent połączeń lub asystent głosowy). Plik został zachowany.</string>
+    <string name="home_health_failed_no_sound_other_app_at">Podczas rozmowy (%1$s) nie nagrano dźwięku. Mikrofonu mogła w tym czasie używać inna aplikacja (filtrowanie połączeń, asystent połączeń lub asystent głosowy). Plik został zachowany.</string>
+    <string name="home_health_failed_no_sound_mic_off">Podczas ostatniej rozmowy nie nagrano dźwięku. Dostęp do mikrofonu jest wyłączony w szybkich ustawieniach, więc mikrofon jest wyłączony dla aplikacji. Plik został zachowany.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">Podczas rozmowy (%1$s) nie nagrano dźwięku. Dostęp do mikrofonu jest wyłączony w szybkich ustawieniach, więc mikrofon jest wyłączony dla aplikacji. Plik został zachowany.</string>
+    <string name="home_health_failed_no_sound_bluetooth">Podczas ostatniej rozmowy nie nagrano dźwięku. Dźwięk mógł trafić do urządzenia Bluetooth, którego telefony często nie potrafią nagrywać. Plik został zachowany.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">Podczas rozmowy (%1$s) nie nagrano dźwięku. Dźwięk mógł trafić do urządzenia Bluetooth, którego telefony często nie potrafią nagrywać. Plik został zachowany.</string>
+    <string name="home_health_failed_part_silent">Ostatnia rozmowa ucichła i dźwięk nie wrócił: końcówka nie ma dźwięku. Plik został zachowany.</string>
+    <string name="home_health_failed_part_silent_at">Rozmowa (%1$s) ucichła i dźwięk nie wrócił: końcówka nie ma dźwięku. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Twoja strona ostatniej rozmowy jest cicha przez całą rozmowę. Nagrano tylko drugą osobę. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Twoja strona rozmowy (%1$s) jest cicha przez całą rozmowę. Nagrano tylko drugą osobę. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Twoja strona rozmowy (%1$s) jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Twoja strona ostatniej rozmowy jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">Strona drugiej osoby w rozmowie (%1$s) jest cicha przez całą rozmowę. Nagrano tylko Twoją stronę. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Jedna z dwóch stron ostatniej rozmowy jest cicha przez całą rozmowę. Nagrano tylko jeden głos. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">Jedna z dwóch stron rozmowy (%1$s) jest cicha przez całą rozmowę. Nagrano tylko jeden głos. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Strona drugiej osoby w ostatniej rozmowie jest cicha przez całą rozmowę. Nagrano tylko Twoją stronę. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Część ostatniej rozmowy jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Część rozmowy (%1$s) jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach. Plik został zachowany.</string>
+    <string name="home_health_failed_one_sided_at">W twoim połączeniu w aplikacji (%1$s) nagrano tylko twoją stronę.</string>
+    <string name="home_health_failed_one_sided_vivo_at">W twoim połączeniu w aplikacji (%1$s) nagrano tylko twoją stronę. Na vivo: otwórz aplikację Dyktafon → Nagrywanie rozmów w aplikacjach i włącz je (wraz z automatycznym startem).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">W twoim połączeniu w aplikacji (%1$s) nagrano tylko twoją stronę. Ten telefon vivo blokuje aplikacjom nagrywanie drugiej osoby w rozmowach przez aplikacje i nie ma opcji, by na to zezwolić. Zwykłe rozmowy telefoniczne są nagrywane z obu stron.</string>
 </resources>

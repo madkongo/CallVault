@@ -1,0 +1,30 @@
+Current AppOps Service state:
+  Uid 0:
+    state=pers
+    Package root:
+      RECORD_AUDIO (allow): 
+        null=[
+          Access: [pers-s] 2026-12-01 09:10:11.001 (-2d3h) duration=+5ms
+        ]
+  Uid 1000:
+    Package android:
+      RECORD_AUDIO (allow): 
+        null=[
+          Access: [pers-s] 2026-12-08 08:00:00.100 (-1h) duration=+20ms
+        ]
+  Uid 2000:
+    state=cch
+    Package com.android.shell:
+      RECORD_AUDIO (allow): 
+        null=[
+          Access: [cch-s] 2026-12-08 14:39:43.486 (-53ms) duration=+78ms
+          Running start at: +1m41s110ms
+        ]
+  Uid u0a137:
+    state=top
+    Package com.example.voicenotes:
+      RECORD_AUDIO (allow): 
+        null=[
+          Access: [top-s] 2026-12-08 14:40:01.000 (-3s) duration=+1s
+          Running start at: +2s
+        ]

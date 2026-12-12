@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Names of the recording notification channels, shown in Android's notification settings (BabApps #444, N2-143). -->
+    <string name="recording_channel_group_name">Recording</string>
+    <string name="recording_channel_service_name">Recording service</string>
+    <string name="recording_channel_error_name">Recording errors</string>
+    <string name="recording_channel_quiet_name">Calls not recorded by your rules</string>
+</resources>

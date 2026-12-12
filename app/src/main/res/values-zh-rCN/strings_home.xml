@@ -5,7 +5,7 @@
     <string name="home_date_yesterday">昨天</string>
     <string name="home_health_call_not_recorded">有一通通话未被录音 — %1$s，%2$s。</string>
     <string name="home_health_call_not_recorded_unnamed">有一通通话未被录音 — %1$s。</string>
-    <string name="home_health_call_not_recorded_force_stopped">CallVault 已被手机或其他应用强行停止，因此无法察觉这通电话。请确认手机的电池设置不会让 CallVault 进入休眠。</string>
+    <string name="home_health_call_not_recorded_force_stopped">CallVault 已被你（在“正在运行的应用”或“强行停止”中）、手机或其他应用停止，因此无法察觉这通电话。请确认手机的电池设置不会让 CallVault 进入休眠。</string>
     <string name="home_health_failed_daemon">上一通通话期间录音已停止。</string>
     <string name="home_health_failed_empty">你上一通通话生成了空录音（0 字节）。</string>
     <string name="home_health_failed_no_audio">上次通话已保存，但不含音频。</string>
@@ -22,6 +22,10 @@
     <string name="home_health_missed_secure_settings_unnamed">有一通通话未被录音 — CallVault 已失去启动录音的权限。</string>
     <string name="home_health_setup_changed">自上一通通话以来设置已更改 — 下一通通话将确认它是否仍然有效。</string>
     <string name="home_health_unverified">你的下一通通话将确认录音功能正常。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">你上一通通话已录制，但无法自动检查。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">通话正在录制中。这部手机的录音方式目前还无法自动检查。</string>
     <string name="home_health_verified">上次验证于 %1$s。</string>
     <string name="home_health_verified_just_now">刚刚验证过。</string>
     <string name="home_hero_pill_dev_options_off">无法录音</string>
@@ -130,6 +134,20 @@
     <string name="merge_note_will_keep">其余通话也会保留在手机上。</string>
     <string name="home_scroll_to_top">回到顶部</string>
     <string name="home_whatsnew_full_notes">完整发行说明</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">全新外观，未录到通话时清楚告诉你</string>
+    <string-array name="whatsnew_252_items">
+        <item>全新外观——录音卡片带联系人照片和呼入/呼出箭头，搜索在顶部，可在标签页间滑动，通话时有实时卡片，可选择启动页面，并默认使用系统颜色（设置 ▸ 应用）</item>
+        <item>一次搜索——按名称、号码、标签、摘要或通话内容查找通话，最匹配的排在前面</item>
+        <item>更多语言——CallVault 现有土耳其语和繁体中文（感谢 junyou1998），并可用土耳其语、粤语和印地语转写</item>
+        <item>中断的通话——如果 CallVault 在通话中被关闭且文件无法打开，CallVault 会尝试修复，并保留原文件直到你删除</item>
+        <item>未录到通话时你会知道——录音器停止时只发一条清楚的提醒，每通失败的通话都会在主页列出可能的原因，还有一张“已就绪，但有风险”卡片</item>
+        <item>你的数据会保留——合并、取消合并和重命名都会保留通话的星标、笔记、标签和转写；取消星标前或更短的清理期限要删除任何内容前，CallVault 都会先询问；在较新版本上安装较旧的 CallVault 不会动你的资料库</item>
+        <item>转写和摘要——通话中、手机过热或开启省电模式时，自动转写会等待，并可限定为一张 SIM 卡；只存在 Drive 中的通话也能转写；摘要最多可建议三个标签</item>
+        <item>无线调试——CallVault 可防止 Android 在 7 天后忘记配对，在 Samsung Auto Blocker 或 Android 17 阻止无线调试时告诉你该点哪里，并在重启后连上 Wi-Fi 时尝试让录音器恢复</item>
+        <item>应用和 Wi-Fi 通话——自行选择哪些应用算作通话应用；在 LINE 从不进入通话模式的手机上也能录制 LINE 通话；在 Android 14 及以上版本，CallVault 会在更多手机上（不只三星）尝试录下 Wi-Fi 通话中缺失的对方声音（设置 ▸ 录音）</item>
+        <item>移动数据和漫游——Drive 备份可等待不限流量的 Wi-Fi，用移动数据更新时会显示大小并先询问，漫游时 Drive、更新、下载和云端转写都会等待</item>
+    </string-array>
     <string name="whatsnew_251_title">保留更久、立体声录音，以及三星 Wi-Fi 通话</string>
     <string-array name="whatsnew_251_items">
         <item>自动删除现在可以将录音保留 60、90 或 120 天</item>
@@ -215,7 +233,7 @@
         <item>修复 — 不再误报“一次通话被中断”</item>
     </string-array>
     <string name="whatsnew_244_title">录音更可靠、轻松重新配对，以及更新提醒</string>
-    <string name="whatsnew_244_where">设置 ▸ 可靠性 ▸ 重新配对</string>
+    <string name="whatsnew_244_where">设置 ▸ 连接 ▸ 重新配对</string>
     <string-array name="whatsnew_244_items">
         <item>新增 — 如果手机在通话中关闭 CallVault，此前录下的部分会被保存并通知你</item>
         <item>新增 — 若与录音器的连接断开，可在设置中重新配对，无需重装</item>
@@ -366,4 +384,41 @@
     <string name="share_import_kept_body">它已在你的录音里。你随时可以从那里开始转写。</string>
     <string name="share_import_kept_only_body">它正在“转写”中等待。你可以随时从那里开始转写，也可以在同一处删除它。</string>
     <string name="share_import_no_model">还没有安装转写模型，CallVault 读不了这个文件。音频已保存——请先在设置中安装模型，再从“转写”中开始。</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">上一通电话没有录到声音。文件已保留。</string>
+    <string name="home_health_failed_daemon_at">你的通话（%1$s）期间录音已停止。</string>
+    <string name="home_health_failed_empty_at">你的通话（%1$s）生成了空录音（0 字节）。</string>
+    <string name="home_health_failed_no_audio_at">你的通话（%1$s）已保存，但不含音频。</string>
+    <string name="home_health_failed_no_sound_at">你的通话（%1$s）没有录到任何声音。文件已保留。</string>
+    <string name="home_health_failed_no_sound_other_app">你的上一通通话没有录到任何声音。通话期间可能有其他应用在使用麦克风（来电筛选、通话助手或语音助手）。文件已保留。</string>
+    <string name="home_health_failed_no_sound_other_app_at">你的通话（%1$s）没有录到任何声音。通话期间可能有其他应用在使用麦克风（来电筛选、通话助手或语音助手）。文件已保留。</string>
+    <string name="home_health_failed_no_sound_mic_off">你的上一通通话没有录到任何声音。快捷设置中的麦克风权限已关闭，因此应用无法使用麦克风。文件已保留。</string>
+    <string name="home_health_failed_no_sound_mic_off_at">你的通话（%1$s）没有录到任何声音。快捷设置中的麦克风权限已关闭，因此应用无法使用麦克风。文件已保留。</string>
+    <string name="home_health_failed_no_sound_bluetooth">你的上一通通话没有录到任何声音。声音可能进入了蓝牙设备，而手机通常无法录制蓝牙设备的声音。文件已保留。</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">你的通话（%1$s）没有录到任何声音。声音可能进入了蓝牙设备，而手机通常无法录制蓝牙设备的声音。文件已保留。</string>
+    <string name="home_health_failed_part_silent">你的上一通通话变为静音后再未恢复：结尾部分没有声音。文件已保留。</string>
+    <string name="home_health_failed_part_silent_at">你的通话（%1$s）变为静音后再未恢复：结尾部分没有声音。文件已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">你上一通通话中，你这一方在整通通话中都是静音，只录到了对方。文件已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">你的通话（%1$s）中，你这一方在整通通话中都是静音，只录到了对方。文件已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">你的通话（%1$s）中你这一方是静音，因为快捷设置中的麦克风权限已关闭。文件已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">你上一通通话中你这一方是静音，因为快捷设置中的麦克风权限已关闭。文件已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">你的通话（%1$s）中，对方在整通通话中都是静音，只录到了你这一方。文件已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">你上一通通话其中一方在整通通话中都是静音，只录到了一个人的声音。文件已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">你的通话（%1$s）其中一方在整通通话中都是静音，只录到了一个人的声音。文件已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">你上一通通话中，对方在整通通话中都是静音，只录到了你这一方。文件已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">你的上一通通话有一部分是静音，因为快捷设置中的麦克风权限已关闭。文件已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">你的通话（%1$s）有一部分是静音，因为快捷设置中的麦克风权限已关闭。文件已保留。</string>
+    <string name="home_health_failed_one_sided_at">你的应用内通话（%1$s）只录到了你这一方。</string>
+    <string name="home_health_failed_one_sided_vivo_at">你的应用内通话（%1$s）只录到了你这一方。在 vivo 手机上：打开“录音机”应用 → 应用内通话录音并开启（同时开启自动开始录音）。</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">你的应用内通话（%1$s）只录到了你这一方。这台 vivo 手机不允许应用在应用通话中录制对方的声音，且没有可开启此功能的选项。普通电话通话会录下双方。</string>
 </resources>

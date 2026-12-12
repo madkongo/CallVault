@@ -56,8 +56,11 @@ object AudioAttribution {
 
     /** The process's SELinux context, which decides what the audio HAL will talk to. */
     fun seLinuxContext(): String = runCatching {
-        java.io.File("/proc/self/attr/current").readText().trim()
+        cleanContext(java.io.File("/proc/self/attr/current").readText())
     }.getOrDefault("<unreadable>")
+
+    /** The kernel ends the context with a NUL, which `trim()` keeps (it printed as a stray byte in the identity line, BabApps #519). Nothing left reads as unreadable. */
+    internal fun cleanContext(raw: String): String = raw.trim { it.isWhitespace() || it == '\u0000' }.ifEmpty { "<unreadable>" }
 
     /**
      * The package `AudioRecord` would attribute a capture to, or null when the process has none.

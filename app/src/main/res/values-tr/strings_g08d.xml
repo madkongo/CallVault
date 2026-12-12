@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-D (rf/g08-d) strings, in a group-owned file: the honest cause of a lost grant and the ring-listener row (#405, N2-076). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="home_status_grant_missing_suggestion">CallVault’un kaydı yeniden başlatması için gereken bir izin eksik. Şimdilik hâlâ çalışabilir — buraya dokunun, sonra geri yüklemek için Kablosuz hata ayıklamayı bir kez açın. Yeniden yüklemeye gerek yok.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="voip_ring_left_off_label">Uygulama aramalarını algılama kapalı</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="voip_ring_left_off_value">CallVault’un bildirim erişimini kapattınız, bu yüzden uygulama aramalarını çalma sesinden algılamıyor. Yeniden izin vermek için dokunun.</string>
+</resources>

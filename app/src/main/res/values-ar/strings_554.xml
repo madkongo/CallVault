@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">بعد إعادة تشغيل الهاتف، لا يعمل هذا مجددًا إلا عندما يكون الهاتف على شبكة Wi-Fi يسمح فيها Android بالتصحيح اللاسلكي. عندما يسألك Android لأول مرة «السماح بالتصحيح اللاسلكي على هذه الشبكة؟»، فعّل «السماح دائمًا على هذه الشبكة». شغّل «الوثوق بكل شبكة Wi-Fi تتصل بها» ليقوم CallVault بذلك نيابةً عنك.</string>
+    <string name="settings_wd_auto_approve_off_note">تبقى الشبكات التي أُضيفت بالفعل في قائمة Android. لا يزيلها إلا «إلغاء عمليات تفويض تصحيح أخطاء USB» في «خيارات المطوّرين»، وهو يلغي أيضًا اقتران CallVault.</string>
+    <string name="readiness_restart_title">التسجيل متوقف منذ إعادة التشغيل</string>
+    <string name="readiness_restart_text">يجب إعداد التسجيل بدون Wi-Fi من جديد بعد إعادة التشغيل. اتصل بشبكة Wi-Fi استخدمتها من قبل. لا حاجة إلى إنترنت.</string>
+    <string name="readiness_until_wifi_title">التسجيل متوقف حتى تتوفر شبكة Wi-Fi</string>
+    <string name="readiness_until_wifi_text">توقف المسجّل ولا يمكنه البدء من جديد إلا عبر Wi-Fi. اتصل بشبكة Wi-Fi استخدمتها من قبل. لا حاجة إلى إنترنت.</string>
+    <string name="readiness_wifi_card_body">لا تُسجَّل المكالمات. 1. اتصل بشبكة Wi-Fi استخدمتها من قبل. تصلح أيضًا نقطة اتصال هاتف آخر؛ أما نقطة اتصال هذا الهاتف نفسه فلا. 2. إذا سألك Android «السماح بالتصحيح اللاسلكي على هذه الشبكة؟»، فعّل «السماح دائمًا على هذه الشبكة» واضغط على «السماح». يبدأ التسجيل من جديد من تلقاء نفسه خلال دقيقة.</string>
+    <string name="readiness_action_wifi_settings">إعدادات Wi-Fi</string>
+    <string name="recording_error_start_failed_no_wifi">لا تُسجَّل هذه المكالمة. المسجّل متوقف ولا يمكنه البدء من جديد إلا عبر Wi-Fi.</string>
+    <string name="recording_error_start_failed_allow_wifi">لا تُسجَّل هذه المكالمة. لم يسمح Android بالتصحيح اللاسلكي على شبكة Wi-Fi هذه. اضغط على «السماح بشبكة Wi-Fi هذه» في إشعار CallVault.</string>
+    <string name="outage_app_calls_missed">مكالمات التطبيقات الفائتة: %1$d، وآخرها في %2$s.</string>
+    <string name="outage_app_call_missed_text">لم تُسجَّل مكالمة تطبيق في %1$s لأن المسجّل متوقف. %2$s</string>
+    <string name="readiness_allow_wifi_title">اسمح بشبكة Wi-Fi هذه لبدء التسجيل</string>
+    <string name="readiness_allow_wifi_text">لم يسمح Android بالتصحيح اللاسلكي على شبكة Wi-Fi هذه، لذا لا يمكن للمسجّل أن يبدأ. اضغط على «السماح بشبكة Wi-Fi هذه»، ثم فعّل «السماح دائمًا على هذه الشبكة» واضغط على «السماح».</string>
+    <string name="readiness_action_allow_wifi">السماح بشبكة Wi-Fi هذه</string>
+    <string name="readiness_action_open_wireless_debugging">فتح التصحيح اللاسلكي</string>
+    <string name="readiness_allow_wifi_card_body">لا تُسجَّل المكالمات. 1. اضغط على «السماح بشبكة Wi-Fi هذه». 2. يسأل Android «السماح بالتصحيح اللاسلكي على هذه الشبكة؟»: فعّل «السماح دائمًا على هذه الشبكة» واضغط على «السماح». إذا لم يسأل Android، فاضغط على «فتح التصحيح اللاسلكي» وشغّله؛ يظهر السؤال نفسه. هذا ليس السؤال «السماح بتصحيح أخطاء USB؟» الذي يعرض مفتاح RSA لحاسوب: اسمح به لحاسوبك أنت فقط.</string>
+    <string name="onboarding_offline_trust_sentence">بعد إعادة التشغيل يبدأ من جديد على أي شبكة Wi-Fi اتصل بها هذا الهاتف أثناء تشغيل CallVault.</string>
+    <string name="outage_calls_may_have_been_missed">ربما فاتتك مكالمات أثناء توقف المسجّل.</string>
+</resources>

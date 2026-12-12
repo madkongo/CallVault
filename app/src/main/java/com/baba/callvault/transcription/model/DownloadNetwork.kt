@@ -24,7 +24,7 @@ enum class DownloadNetwork(val networkType: NetworkType) {
     WIFI_ONLY(NetworkType.UNMETERED),
 
     /** The user said yes to mobile data for this one download. */
-    ANY(NetworkType.CONNECTED)
+    ANY(NetworkType.NOT_ROAMING)
 }
 
 /**
@@ -49,6 +49,17 @@ object DownloadNetworkChoice {
      */
     fun decide(hasInternet: Boolean, isMetered: Boolean): Decision =
         if (hasInternet && isMetered) Decision.ASK else Decision.QUEUE_UNMETERED
+
+    /**
+     * True on an unmetered network with internet (what WorkManager's UNMETERED waits for), false on a metered one or none, null when
+     * the connectivity service cannot be asked. The download row (G10 §7.4) and the transcription can-run check (r4) read it.
+     */
+    fun onUnmeteredNow(context: Context): Boolean? = runCatching {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return@runCatching null
+        val caps = connectivity.activeNetwork?.let(connectivity::getNetworkCapabilities) ?: return@runCatching false
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }.getOrNull()
 
     /** The decision for the phone's network right now. */
     fun current(context: Context): Decision {

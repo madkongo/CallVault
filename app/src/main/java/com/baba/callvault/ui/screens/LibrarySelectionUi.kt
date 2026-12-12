@@ -73,9 +73,9 @@ data class LibrarySelectionUi(
  * The two bulk actions, in the app bar where the page's own actions were.
  *
  * Share and Delete and nothing else. **Save is deliberately not here**, and the reason is
- * mechanical rather than a matter of taste: the export cache holds exactly one file and is emptied
+ * mechanical rather than a matter of taste: the export cache holds one share's files and is emptied
  * on every write, so that a share still being read when the chooser closes cannot be deleted out
- * from under it — several files at once would need that rule changed, on the path where a race
+ * from under it — a Save keeping its files beside a share's would need that rule changed, on the path where a race
  * destroys a user's export. Bulk Share already answers "get all of this out of the app", and turns
  * itself into a single file when there is too much of it to hand over as text.
  */

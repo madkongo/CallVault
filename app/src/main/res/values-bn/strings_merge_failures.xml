@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">যুক্ত করতে অন্তত দুটি আলাদা কল বেছে নিন।</string>
+    <string name="merge_failed_missing">এই কলগুলোর একটি আর ফোনে বা Drive-এ নেই।</string>
+    <string name="merge_failed_drive">Drive থেকে একটি কল ডাউনলোড করা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।</string>
+    <string name="merge_failed_no_folder">কোনো রেকর্ডিং ফোল্ডার সেট করা নেই। সেটিংসে একটি বেছে নিন।</string>
+    <string name="merge_failed_save">যুক্ত করা কলটি আপনার ফোল্ডারে সংরক্ষণ করা যায়নি, তাই কিছুই বদলায়নি।</string>
+    <string name="merge_failed_format">এই কলগুলো আলাদা ফরম্যাটে রেকর্ড হয়েছে, তাই যুক্ত করা যাবে না।</string>
+    <string name="merge_failed_channels">একটি কলে প্রতিটি পক্ষ নিজের চ্যানেলে ছিল আর অন্যটিতে ছিল না, তাই যুক্ত করা যাবে না।</string>
+    <string name="merge_failed_join">কলগুলো যুক্ত করা যায়নি, তাই কিছুই বদলায়নি।</string>
+    <string name="merge_failed_unmerge">রেকর্ডিংটি আলাদা করা যায়নি, তাই কিছুই বদলায়নি।</string>
+    <string name="merge_failed_unmerge_partial">রেকর্ডিংটি আলাদা করা যায়নি। যুক্ত করা কলটি রাখা হয়েছে, তবে আপনার ফোল্ডারে আংশিকভাবে ফেরানো একটি কল থেকে যেতে পারে।</string>
+</resources>

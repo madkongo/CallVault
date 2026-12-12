@@ -11,10 +11,21 @@ package com.baba.callvault.services.recording
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaRecorder
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.templates.VoipLines
 
 /**
- * DIAGNOSTIC ONLY (#53): writes what the app can see of an app call's audio to the debug log, and
- * decides nothing.
+ * Snapshots what the app can see of an app call's audio, and writes it to the debug log (#53). It began as
+ * a diagnostic; changing a field now changes call decisions, not only logs. The snapshot is read by:
+ *  - [VoipCallDetector]: `handBackToPairWatchIfLive` and `pairLiveNow` (keep a normal-mode call alive),
+ *    `watchNormalMode` / `watchNormalModeCall`, `normalConfirmRunnable` and `judgeNormalCandidate` (start
+ *    and end of normal-mode app calls), the `END` branch and `vcPlayersNow` (voice-player evidence and
+ *    the extra start);
+ *  - `OrphanRecorderSession`: whether a call is still in progress;
+ *  - `WifiCallRoute`: the Wi-Fi-call route inputs (#45).
  *
  * On one Honor phone WhatsApp keeps the audio mode after the far side hangs up, so our recording runs
  * on until the user leaves the chat. The mode is the only end signal we trust (muting must never end a
@@ -58,6 +69,31 @@ object VoipEndProbe {
         val kinds = if (s.playerKinds.isEmpty()) "" else s.playerKinds.joinToString(",", " [", "]")
         return "mode=${modeName(s.mode)} vcPlay=${s.voiceCallPlayers} " +
             "players=${s.playerKinds.size}$kinds vcRec=${s.voiceCommRecorders}"
+    }
+
+    /** [describe] as a typed line: the mode is a closed word (or `mode<n>`), the rest are counts and the players' usage:contentType pairs. */
+    fun line(s: Snapshot): SafeLine {
+        val mode = when (s.mode) {
+            AudioManager.MODE_NORMAL -> VoipLines.PROBE_MODE_NORMAL
+            AudioManager.MODE_RINGTONE -> VoipLines.PROBE_MODE_RINGTONE
+            AudioManager.MODE_IN_CALL -> VoipLines.PROBE_MODE_IN_CALL
+            AudioManager.MODE_IN_COMMUNICATION -> VoipLines.PROBE_MODE_IN_COMMUNICATION
+            AudioManager.MODE_CALL_SCREENING -> VoipLines.PROBE_MODE_CALL_SCREENING
+            else -> null
+        }
+        val modeArg = if (mode != null) Arg.line(SafeLine.of(mode)) else Arg.line(SafeLine.of(VoipLines.PROBE_MODE_OTHER, Arg.status(s.mode)))
+        val kinds = if (s.playerKinds.isEmpty()) SafeLine.of(CallLines.WORD_EMPTY)
+        else SafeLine.of(VoipLines.PROBE_KINDS, Arg.list(s.playerKinds.map { kind -> kindArg(kind) }, ListSep.COMMA_TIGHT))
+        return SafeLine.of(VoipLines.PROBE_LINE, modeArg, Arg.count(s.voiceCallPlayers), Arg.count(s.playerKinds.size), Arg.line(kinds), Arg.count(s.voiceCommRecorders))
+    }
+
+    /** A player's `usage:contentType` pair: two platform ints; anything that is not that pair is foreign text, a skeleton. */
+    private fun kindArg(kind: String): Arg {
+        val parts = kind.split(':')
+        val usage = parts.getOrNull(0)?.toIntOrNull()
+        val content = parts.getOrNull(1)?.toIntOrNull()
+        return if (parts.size == 2 && usage != null && content != null) Arg.line(SafeLine.of(VoipLines.PROBE_KIND, Arg.status(usage), Arg.status(content)))
+        else Arg.skeleton(kind)
     }
 
     fun modeName(mode: Int): String = when (mode) {

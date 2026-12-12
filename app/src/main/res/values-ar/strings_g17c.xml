@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">إصدار CallVault هذا أقدم من بياناتك</string>
+    <string name="newer_data_body">حُفظت تسجيلاتك وملاحظاتك بواسطة CallVault %1$s. لا يستطيع هذا الإصدار قراءتها. لم يُحذف شيء. ثبّت CallVault %1$s أو أحدث لتراها مجددًا. لا تزال المكالمات تُسجَّل في مجلدك.</string>
+    <string name="newer_data_body_no_version">حُفظت تسجيلاتك وملاحظاتك بواسطة إصدار أحدث من CallVault. لا يستطيع هذا الإصدار قراءتها. لم يُحذف شيء. ثبّت الإصدار الأحدث من CallVault لتراها مجددًا. لا تزال المكالمات تُسجَّل في مجلدك.</string>
+    <string name="newer_data_releases">فتح صفحة الإصدارات</string>
+    <string name="newer_data_check">التحقق من التحديثات</string>
+    <string name="newer_data_check_started">جارٍ التحقق من التحديثات. الإصدار الأحدث، إن وُجد، موجود أيضًا في صفحة الإصدارات.</string>
+    <string name="newer_data_check_off">التحقق من التحديثات متوقف في الإعدادات، لذا تُفتح صفحة الإصدارات بدلًا منه.</string>
+    <string name="newer_data_report">إرسال تقرير</string>
+    <string name="newer_data_notif_title">لا يستطيع CallVault عرض تسجيلاتك</string>
+    <string name="newer_data_notif_text">إنه أقدم من بياناتك المحفوظة. لم يُحذف شيء. انقر لترى ما يجب فعله.</string>
+    <string name="newer_data_set_aside">وضع هذه البيانات جانبًا وبدء مكتبة جديدة</string>
+    <string name="newer_data_set_aside_title">وضع هذه البيانات جانبًا؟</string>
+    <string name="newer_data_set_aside_body">تُوضع البيانات التي لا يستطيع هذا الإصدار قراءتها جانبًا باسم جديد داخل مساحة تخزين CallVault. لا يُحذف شيء. بحسب الجزء الأحدث، يُخفي ذلك ملاحظاتك والنجوم والوسوم والنصوص المفرَّغة والملخصات وبيانات الدمج. ثم يبدأ CallVault مكتبة جديدة ويعرض تسجيلات مجلدك من جديد.\n\nلاستعادتها افتح إصدارًا من CallVault يستطيع قراءتها: عند بدئه يعرض إعادة البيانات. حتى ذلك الحين تبقى محفوظة ما دمت لا تمسح مساحة تخزين CallVault ولا تزيل تثبيته.</string>
+    <string name="newer_data_set_aside_confirm">ضعها جانبًا</string>
+    <string name="newer_data_set_aside_failed">تعذّر وضع البيانات جانبًا حتى الآن. لم يُحذف شيء. أرسل تقريرًا لنعرف السبب.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r2), needs a native-speaker check -->
+    <string name="newer_data_held_title">توقف CallVault قبل فتح مكتبتك</string>
+    <string name="newer_data_held_body">تعذّر على CallVault فتح مكتبته بأمان، لذا ترك الملفات كما هي تمامًا. لم يُحذف شيء. حاول مرة أخرى، أو أرسل تقريرًا لنعرف السبب.</string>
+    <string name="aside_offer_title">يمكن استعادة بيانات وُضعت جانبًا من قبل</string>
+    <string name="aside_offer_body">عند الاستعادة توضع المكتبة المستخدمة الآن جانبًا أولًا باسم جديد، فلا يُحذف شيء.</string>
+    <string name="aside_corrupt_title">بدأ CallVault مكتبة جديدة</string>
+    <string name="aside_corrupt_body">أبلغ Android أن ملف المكتبة تالف، لذا وضعه CallVault جانبًا باسم جديد وبدأ ملفًا جديدًا. لم يُحذف شيء. تُعرض التسجيلات في مجلدك من جديد. إن كان البلاغ خاطئًا يمكنك استعادة المكتبة القديمة.</string>
+    <string name="aside_corrupt_notif_text">أُبلغ أن ملف المكتبة تالف فوُضع جانبًا. لم يُحذف شيء. انقر لمعرفة المزيد.</string>
+    <string name="aside_bring_back">استعادة البيانات التي وُضعت جانبًا في %1$s</string>
+    <string name="aside_part_recordings">قائمة التسجيلات: الدمج والحذف المنتظر والإصلاحات</string>
+    <string name="aside_part_transcripts">الملاحظات والنجوم والوسوم والنصوص والملخصات</string>
+    <string name="aside_restore_confirm_body">توضع المكتبة المستخدمة الآن جانبًا أولًا باسم جديد، وتحل محلها البيانات التي وُضعت جانبًا في %1$s. لا يُحذف شيء، ويمكنك التبديل مرة أخرى بالطريقة نفسها.</string>
+    <string name="aside_restore_confirm">استعادتها</string>
+    <string name="aside_restore_done">عادت البيانات.</string>
+    <string name="aside_restore_later">ستعود في المرة القادمة التي يبدأ فيها CallVault، مثلًا بعد إعادة تشغيل الهاتف. لم يُحذف شيء.</string>
+    <string name="aside_restore_failed">تعذّرت استعادة البيانات. لم يُحذف شيء. أرسل تقريرًا لنعرف السبب.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">ترك ملفات مكتبته كما هي. ينتظر التفريغ النصي والنسخ إلى Drive حتى تُحل المشكلة. لم يُحذف شيء. انقر لمعرفة ما يجب فعله.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">إعادة تشغيل CallVault الآن</string>
+    <string name="aside_restart_body">يُغلق CallVault ويفتح من جديد تلقائيًا، وتعود البيانات عند بدء تشغيله. يستغرق ذلك بضع ثوانٍ. إذا لم يُفتح من جديد، فافتحه بنفسك.</string>
+    <string name="aside_restart_wait_call">أنهِ المكالمة أولًا.</string>
+    <string name="aside_restart_wait_recording">لا يزال تسجيل قيد الحفظ أو النسخ. انتظر حتى ينتهي.</string>
+    <string name="aside_restart_wait_unknown">لا يستطيع CallVault الآن التحقق من وجود مكالمة أو تسجيل، لذلك لا يعيد التشغيل. تعود البيانات في المرة القادمة التي يبدأ فيها CallVault.</string>
+    <string name="aside_restart_failed">تعذّر على CallVault تجهيز إعادة تشغيله، لذلك يستمر في العمل. تعود البيانات في المرة القادمة التي يبدأ فيها CallVault.</string>
+</resources>

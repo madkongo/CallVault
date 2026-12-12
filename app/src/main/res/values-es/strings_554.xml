@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">Tras reiniciar el teléfono, esto vuelve a funcionar solo cuando el teléfono está en una red Wi-Fi donde Android permite la depuración inalámbrica. La primera vez que Android pregunte «¿Permitir la depuración inalámbrica en esta red?», marca «Permitir siempre en esta red». Activa «Confiar en cada Wi-Fi al que te conectes» para que CallVault lo haga por ti.</string>
+    <string name="settings_wd_auto_approve_off_note">Las redes ya añadidas siguen en la lista de Android. Solo «Revocar autorizaciones de depuración por USB» en «Opciones de desarrollador» las elimina, y también desvincula CallVault.</string>
+    <string name="readiness_restart_title">La grabación está desactivada desde el reinicio</string>
+    <string name="readiness_restart_text">La grabación sin Wi-Fi hay que configurarla de nuevo tras un reinicio. Conéctate a una red Wi-Fi que ya hayas usado. No hace falta internet.</string>
+    <string name="readiness_until_wifi_title">La grabación está desactivada hasta que haya Wi-Fi</string>
+    <string name="readiness_until_wifi_text">El grabador se detuvo y solo puede volver a arrancar con Wi-Fi. Conéctate a una red Wi-Fi que ya hayas usado. No hace falta internet.</string>
+    <string name="readiness_wifi_card_body">No se están grabando las llamadas. 1. Conéctate a una red Wi-Fi que ya hayas usado. La zona Wi-Fi de otro teléfono también sirve; la de este teléfono, no. 2. Si Android pregunta «¿Permitir la depuración inalámbrica en esta red?», marca «Permitir siempre en esta red» y toca «Permitir». La grabación se reanuda sola en menos de un minuto.</string>
+    <string name="readiness_action_wifi_settings">Ajustes de Wi-Fi</string>
+    <string name="recording_error_start_failed_no_wifi">Esta llamada no se está grabando. El grabador está detenido y solo puede volver a arrancar con Wi-Fi.</string>
+    <string name="recording_error_start_failed_allow_wifi">Esta llamada no se está grabando. Android no ha permitido la depuración inalámbrica en este Wi-Fi. Toca «Permitir este Wi-Fi» en la notificación de CallVault.</string>
+    <string name="outage_app_calls_missed">Llamadas de apps perdidas: %1$d, la última a las %2$s.</string>
+    <string name="outage_app_call_missed_text">Una llamada de app a las %1$s no se grabó porque el grabador está detenido. %2$s</string>
+    <string name="readiness_allow_wifi_title">Permite este Wi-Fi para empezar a grabar</string>
+    <string name="readiness_allow_wifi_text">Android no ha permitido la depuración inalámbrica en este Wi-Fi, así que el grabador no puede arrancar. Toca «Permitir este Wi-Fi», marca «Permitir siempre en esta red» y toca «Permitir».</string>
+    <string name="readiness_action_allow_wifi">Permitir este Wi-Fi</string>
+    <string name="readiness_action_open_wireless_debugging">Abrir Depuración inalámbrica</string>
+    <string name="readiness_allow_wifi_card_body">No se están grabando las llamadas. 1. Toca «Permitir este Wi-Fi». 2. Android pregunta «¿Permitir la depuración inalámbrica en esta red?»: marca «Permitir siempre en esta red» y toca «Permitir». Si Android no pregunta, toca «Abrir Depuración inalámbrica» y actívala; aparece la misma pregunta. No es la pregunta «¿Permitir la depuración por USB?», que muestra la clave RSA de un ordenador: acepta esa solo para tu propio ordenador.</string>
+    <string name="onboarding_offline_trust_sentence">Tras un reinicio vuelve a arrancar en cualquier Wi-Fi al que este teléfono se haya conectado mientras CallVault estaba en marcha.</string>
+    <string name="outage_calls_may_have_been_missed">Es posible que se hayan perdido llamadas mientras el grabador estaba detenido.</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Full phone during calls: review R2. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_title">Ο αποθηκευτικός χώρος του τηλεφώνου είναι σχεδόν γεμάτος</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_text">Απομένουν μόνο %1$d MB. Η εγγραφή κλήσεων μπορεί να σταματήσει όταν τελειώσει ο χώρος. Ελευθερώστε χώρο.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_title">Ο αποθηκευτικός χώρος του τηλεφώνου είναι γεμάτος</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_not_recorded_text">Δεν έχει μείνει χώρος στο τηλέφωνο, οπότε οι νέες κλήσεις δεν μπορούν να διατηρηθούν. Ελευθερώστε χώρο.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_empty_text">Η εγγραφή είναι κενή επειδή ο αποθηκευτικός χώρος του τηλεφώνου είναι γεμάτος. Ελευθερώστε χώρο και οι κλήσεις θα καταγράφονται ξανά.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_cut_short_text">Ο αποθηκευτικός χώρος του τηλεφώνου είναι σχεδόν γεμάτος. Αν αυτή η κλήση ακούγεται κομμένη, ελευθερώστε χώρο.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="waiting_calls_storage_full_text">Ο αποθηκευτικός χώρος του τηλεφώνου είναι γεμάτος, οπότε αυτές οι κλήσεις κρατούνται προς το παρόν μέσα στο CallVault. Ελευθερώστε χώρο και θα αποθηκευτούν στον φάκελό σας. Χάνονται αν απεγκαταστήσετε το CallVault.</string>
+</resources>

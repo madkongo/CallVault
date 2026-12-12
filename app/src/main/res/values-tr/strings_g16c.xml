@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">Bu klasördeki diğer sesleri de yedekle</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">Buradaki %d dosya CallVault tarafından kaydedilmedi. Drive\'a da yedeklemek için açın.</item>
+        <item quantity="other">Buradaki %d dosya CallVault tarafından kaydedilmedi. Drive\'a da yedeklemek için açın.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">Buradaki %d dosya CallVault tarafından kaydedilmedi. Drive\'a yükleyip bu telefondan kaldırmak için açın.</item>
+        <item quantity="other">Buradaki %d dosya CallVault tarafından kaydedilmedi. Drive\'a yükleyip bu telefondan kaldırmak için açın.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Bu dosyalar Drive\'a yüklenecek ve ardından bu telefondan silinecek. Devam edilsin mi?</string>
+    <string name="settings_other_audio_confirm_ok">Yükle ve kaldır</string>
+    <string name="settings_other_audio_needs_confirm">Bu telefondan kaldırmak için onaylayın</string>
+    <string name="drive_marked_deleted_title">Drive\'dan silinen aramalar</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d arama Drive\'dan silindi, bu yüzden CallVault onu yeniden yüklemeyecek. Hâlâ bu telefonda. Ayarlar → Kaydet ve eşitle → Yeniden yükle.</item>
+        <item quantity="other">%d arama Drive\'dan silindi, bu yüzden CallVault onları yeniden yüklemeyecek. Hâlâ bu telefondalar. Ayarlar → Kaydet ve eşitle → Yeniden yükle.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">Drive\'dan silinen %d arama yeniden yüklenmez.</item>
+        <item quantity="other">Drive\'dan silinen %d arama yeniden yüklenmez.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Yeniden yükle</string>
+    <string name="settings_drive_upload_again_scheduled">Bir sonraki planlı yedeklemede yüklenecek.</string>
+    <string name="settings_drive_wifi_only_label">Drive\'a yalnızca sınırsız Wi-Fi\'da yedekle</string>
+    <string name="settings_drive_wifi_only_desc">Aramalar, sınırsız bir Wi-Fi\'a bağlanana kadar telefonda bekler. Zaten çalışan bir kopyalama tamamlanır. Bir telefon erişim noktası mobil veri sayılabilir.</string>
+    <string name="drive_waiting_wifi_title">Wi-Fi bekleniyor</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Drive yedeklemesi sınırsız Wi-Fi bekliyor: %d arama</item>
+        <item quantity="other">Drive yedeklemesi sınırsız Wi-Fi bekliyor: %d arama</item>
+    </plurals>
+    <string name="drive_checking_copies">Drive kopyaları denetleniyor</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Eski kayıtlar telefonda tutuldu: Drive kopyası doğrulanamadı (%d)</item>
+        <item quantity="other">Eski kayıtlar telefonda tutuldu: Drive kopyası doğrulanamadı (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Temizlik ayarlarınız bunları bu telefondan kaldırırdı. CallVault Google Drive\'daki kopyalarını denetledi ancak doğrulayamadı, bu yüzden burada kalıyorlar. Daha sonra yeniden denetleyecek; ayarlarınızda bir şey değiştirmeniz gerekmez.</string>
+</resources>

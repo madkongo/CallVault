@@ -36,5 +36,6 @@
     <string name="share_clip_not_set_up">ট্রান্সক্রিপশন এখনো সেটআপ হয়নি। সেটিংসে একটি মডেল ডাউনলোড করুন বা আপনার সার্ভিস যোগ করুন।</string>
     <string name="share_clip_transcribe_failed">এবার ট্রান্সক্রিপশন কাজ করেনি। লেখা ছাড়া শেয়ার করবেন?</string>
     <string name="share_clip_unsupported">শুধু CallVault-এর নিজের রেকর্ডিং থেকেই অংশ শেয়ার করা যায়, এই ইমপোর্ট করা ফাইল থেকে নয়।</string>
+    <string name="share_clip_unseekable">এই রেকর্ডিং থেকে অংশ কাটা যায় না, কারণ ফাইলে এর দৈর্ঘ্য লেখা নেই।</string>
     <string name="share_clip_chooser">রেকর্ডিংয়ের অংশ শেয়ার করুন</string>
 </resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">Nach einem Neustart funktioniert das erst wieder, wenn sich das Telefon in einem WLAN befindet, in dem Android WLAN-Debugging zulässt. Wenn Android zum ersten Mal „WLAN-Debugging in diesem Netzwerk zulassen?“ fragt, setze ein Häkchen bei „In diesem Netzwerk immer zulassen“. Schalte „Jedem verbundenen WLAN vertrauen“ ein, damit CallVault das für dich erledigt.</string>
+    <string name="settings_wd_auto_approve_off_note">Bereits hinzugefügte Netzwerke bleiben in der Liste von Android. Nur „Berechtigungen für USB-Debugging aufheben“ in den „Entwickleroptionen“ entfernt sie, und das hebt auch die Kopplung mit CallVault auf.</string>
+    <string name="readiness_restart_title">Aufnahme ist seit dem Neustart aus</string>
+    <string name="readiness_restart_text">Die Aufnahme ohne WLAN muss nach einem Neustart neu eingerichtet werden. Verbinde dich mit einem WLAN, das du schon einmal benutzt hast. Internet ist nicht nötig.</string>
+    <string name="readiness_until_wifi_title">Aufnahme ist aus, bis WLAN da ist</string>
+    <string name="readiness_until_wifi_text">Der Rekorder wurde gestoppt und kann nur über WLAN wieder starten. Verbinde dich mit einem WLAN, das du schon einmal benutzt hast. Internet ist nicht nötig.</string>
+    <string name="readiness_wifi_card_body">Anrufe werden nicht aufgenommen. 1. Verbinde dich mit einem WLAN, das du schon einmal benutzt hast. Der Hotspot eines anderen Telefons funktioniert auch; der Hotspot dieses Telefons nicht. 2. Wenn Android „WLAN-Debugging in diesem Netzwerk zulassen?“ fragt, setze ein Häkchen bei „In diesem Netzwerk immer zulassen“ und tippe auf „Zulassen“. Die Aufnahme startet innerhalb einer Minute von selbst wieder.</string>
+    <string name="readiness_action_wifi_settings">WLAN-Einstellungen</string>
+    <string name="recording_error_start_failed_no_wifi">Dieser Anruf wird nicht aufgenommen. Der Rekorder ist gestoppt und kann nur über WLAN wieder starten.</string>
+    <string name="recording_error_start_failed_allow_wifi">Dieser Anruf wird nicht aufgenommen. Android hat WLAN-Debugging in diesem WLAN nicht zugelassen. Tippe in der Benachrichtigung von CallVault auf „Dieses WLAN zulassen“.</string>
+    <string name="outage_app_calls_missed">Verpasste App-Anrufe: %1$d, zuletzt um %2$s.</string>
+    <string name="outage_app_call_missed_text">Ein App-Anruf um %1$s wurde nicht aufgenommen, weil der Rekorder gestoppt ist. %2$s</string>
+    <string name="readiness_allow_wifi_title">Dieses WLAN zulassen, um die Aufnahme zu starten</string>
+    <string name="readiness_allow_wifi_text">Android hat WLAN-Debugging in diesem WLAN nicht zugelassen, daher kann der Rekorder nicht starten. Tippe auf „Dieses WLAN zulassen“, setze dann ein Häkchen bei „In diesem Netzwerk immer zulassen“ und tippe auf „Zulassen“.</string>
+    <string name="readiness_action_allow_wifi">Dieses WLAN zulassen</string>
+    <string name="readiness_action_open_wireless_debugging">WLAN-Debugging öffnen</string>
+    <string name="readiness_allow_wifi_card_body">Anrufe werden nicht aufgenommen. 1. Tippe auf „Dieses WLAN zulassen“. 2. Android fragt „WLAN-Debugging in diesem Netzwerk zulassen?“: Setze ein Häkchen bei „In diesem Netzwerk immer zulassen“ und tippe auf „Zulassen“. Wenn Android nicht fragt, tippe auf „WLAN-Debugging öffnen“ und schalte es ein; dieselbe Frage erscheint dann. Das ist nicht die Frage „USB-Debugging zulassen?“, bei der der RSA-Schlüssel eines Computers angezeigt wird: Lass diese nur für deinen eigenen Computer zu.</string>
+    <string name="onboarding_offline_trust_sentence">Nach einem Neustart startet sie wieder in jedem WLAN, mit dem sich dieses Telefon verbunden hat, während CallVault lief.</string>
+    <string name="outage_calls_may_have_been_missed">Möglicherweise wurden Anrufe verpasst, während der Rekorder gestoppt war.</string>
+</resources>

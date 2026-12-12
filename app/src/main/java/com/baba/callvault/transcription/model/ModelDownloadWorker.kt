@@ -28,8 +28,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import com.baba.callvault.system.net.HttpsOnly
 import java.net.HttpURLConnection
-import java.net.URL
+import com.baba.callvault.utils.workerStopReason
 
 /**
  * Downloads a model, resumably, and installs it only once it hashes correctly.
@@ -72,7 +73,14 @@ class ModelDownloadWorker(
         // a blocking read when the new one begins, both used to append to the same .part — a duplicated
         // chunk, a file that fails its digest, "the download was damaged" (report 2026-09-28). The new
         // attempt now waits here until the old one has let go of the file.
-        ModelWriters.forModel(model).withLock { downloadAndInstall(dir, model) }
+        ModelWriters.forModel(model).withLock { downloadAndInstall(dir, model) }.also {
+            // A transcription that waited for this model starts now, not after its back-off (G10-B r2, H1: MODEL_MISSING).
+            if (ModelRepository.isInstalled(dir, model)) {
+                // Installed: no failure is left to explain (G10 §7.4).
+                ModelDownloadFailures.clear(applicationContext, model.id)
+                com.baba.callvault.transcription.TranscriptionKick.request(applicationContext, com.baba.callvault.transcription.TranscriptionKick.Reason.MODEL_READY)
+            }
+        }
     }
 
     /** Settles what an earlier attempt left, downloads the rest, verifies, installs. Runs under [ModelWriters.forModel]. */
@@ -96,20 +104,33 @@ class ModelDownloadWorker(
             val remaining = model.sizeBytes - resumeFrom
             if (!ModelDownloadPolicy.hasRoomFor(dir.usableSpace, remaining)) {
                 AppLogger.w(TAG, "Not enough free space for ${model.id}: needs ${ModelDownloadPolicy.mb(remaining)} plus headroom, has ${ModelDownloadPolicy.mb(dir.usableSpace)}")
+                ModelDownloadFailures.record(applicationContext, model.id, ModelDownloadFailures.Kind.SPACE)
                 return Result.failure(workDataOf(KEY_ERROR to ERROR_NO_SPACE, KEY_FINISHED_AT to System.currentTimeMillis()))
             }
 
             val part = ModelRepository.partFileFor(dir, model)
             val outcome = runCatching { download(model, part, resumeFrom) }.getOrElse { error ->
                 AppLogger.w(TAG, "Download of ${model.id} failed: ${error.message}")
+                noteRetryCause(model, if (error is ServerReplyException) ModelDownloadFailures.Kind.SERVER else ModelDownloadFailures.Kind.NETWORK)
                 return Result.retry()
             }
             when (outcome) {
-                // Stopped mid-flight. The partial file stays, so the retry resumes.
-                Outcome.STOPPED -> return Result.retry()
+                // Stopped mid-flight. The partial file stays, so the retry resumes. Android's stop is no failure; a server that
+                // closed early is a broken connection.
+                Outcome.STOPPED -> {
+                    noteRetryCause(model, ModelDownloadFailures.Kind.NETWORK)
+                    return Result.retry()
+                }
                 // The server continued from the wrong place; the leftover is gone, start again from nothing.
                 Outcome.RESTART -> continue
-                Outcome.COMPLETE -> Unit
+                Outcome.COMPLETE -> ModelResumeRestarts.reset(applicationContext, model.id)
+                // The server keeps answering a resume with the whole file, so every stop would throw the
+                // banked bytes away and start again for ever (R27). Say so instead of looping.
+                Outcome.NO_RESUME -> {
+                    ModelResumeRestarts.reset(applicationContext, model.id)
+                    AppLogger.w(TAG, "${model.id}: the server answered ${ModelDownloadPolicy.MAX_RESTARTS_ON_RESUME} resumes in a row with the whole file; giving up")
+                    return Result.failure(workDataOf(KEY_ERROR to ERROR_NO_RESUME, KEY_FINISHED_AT to System.currentTimeMillis()))
+                }
             }
             if (ModelRepository.finalizeDownload(dir, model)) return Result.success()
             // Digest mismatch: finalizeDownload has already deleted the file. One clean download from
@@ -124,8 +145,22 @@ class ModelDownloadWorker(
         }
     }
 
+    /**
+     * What the row says while the retry waits (G10 §7.4): [kind], or nothing when Android stopped the attempt (that is no
+     * failure, so an older cause must not be shown for it). Committed before the retry is returned.
+     */
+    private fun noteRetryCause(model: DownloadableModel, kind: ModelDownloadFailures.Kind) {
+        if (isStopped) ModelDownloadFailures.clear(applicationContext, model.id)
+        else ModelDownloadFailures.record(applicationContext, model.id, kind)
+    }
+
+    /** The server answered with an error status: retried, and told as a server error (G10 §7.4). */
+    private class ServerReplyException(what: String) : IOException(what) {
+        constructor(status: Int) : this("HTTP $status")
+    }
+
     /** How one pass over the network ended. */
-    private enum class Outcome { COMPLETE, STOPPED, RESTART }
+    private enum class Outcome { COMPLETE, STOPPED, RESTART, NO_RESUME }
 
     /**
      * The model this request is for, assembled from the work's own input.
@@ -165,24 +200,45 @@ class ModelDownloadWorker(
      * for as long as the socket stays up.
      */
     private suspend fun download(model: DownloadableModel, part: File, resumeFrom: Long): Outcome = coroutineScope {
-        val connection = (URL(model.url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            if (resumeFrom > 0L) setRequestProperty("Range", "bytes=$resumeFrom-")
-        }
+        // Every hop's connection, so a cancel drops whichever one is open (W3-G13 §2.5: redirects are followed by hand,
+        // https only; the Range header travels with the GET to the CDN on another origin, §17.5 amendment, so a resume stays
+        // a 206 and a 200 still means the server ignored it).
+        val current = java.util.concurrent.atomic.AtomicReference<HttpURLConnection?>(null)
         val dropOnCancel = launch {
-            try { awaitCancellation() } finally { connection.disconnect() }
+            try { awaitCancellation() } finally { current.get()?.disconnect() }
         }
         val startedAt = android.os.SystemClock.elapsedRealtime()
         var written = resumeFrom
         var why = "error"
         try {
-            val status = connection.responseCode
+            val headers = if (resumeFrom > 0L) mapOf("Range" to "bytes=$resumeFrom-") else emptyMap()
+            val request = HttpsOnly.Request(model.url, headers, null, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS)
+            val opened = HttpsOnly.open(request, HttpsOnly.HTTPS) { current.set(it) }
+            if (opened is HttpsOnly.Result.Refused) {
+                why = "refused before sending (${opened.cause})"
+                throw ServerReplyException(why)
+            }
+            val connection = (opened as HttpsOnly.Result.Opened).connection
+            val status = opened.status
             AppLogger.i(TAG, ModelDownloadPolicy.attemptStartLine(
                 model.id, runAttemptCount + 1, resumeFrom, model.sizeBytes, status, connection.getHeaderField("Content-Range"),
             ))
-            val append = when (ModelDownloadPolicy.reply(status, resumeFrom, connection.getHeaderField("Content-Range"))) {
-                ModelDownloadPolicy.Reply.APPEND -> true
+            val reply = ModelDownloadPolicy.reply(status, resumeFrom, connection.getHeaderField("Content-Range"))
+            if (ModelDownloadPolicy.isRestartOfResume(reply, resumeFrom)) {
+                val restarts = ModelResumeRestarts.recordRestart(applicationContext, model.id)
+                AppLogger.w(TAG, "${model.id}: asked to resume at ${ModelDownloadPolicy.mb(resumeFrom)} and got the whole file (restart $restarts in a row)")
+                if (ModelDownloadPolicy.shouldGiveUpOnResume(restarts)) {
+                    part.delete()
+                    why = "the server does not support resuming"
+                    return@coroutineScope Outcome.NO_RESUME
+                }
+            }
+            val append = when (reply) {
+                ModelDownloadPolicy.Reply.APPEND -> {
+                    // The server continued properly, so an earlier whole-file reply was a one-off.
+                    ModelResumeRestarts.reset(applicationContext, model.id)
+                    true
+                }
                 // A server that ignores the Range header replies 200 with the whole file, so anything
                 // already written has to go or the two would be concatenated into garbage.
                 ModelDownloadPolicy.Reply.START_OVER -> { part.delete(); false }
@@ -192,7 +248,7 @@ class ModelDownloadWorker(
                     why = "the server resumed from the wrong place; leftover deleted"
                     return@coroutineScope Outcome.RESTART
                 }
-                ModelDownloadPolicy.Reply.ERROR -> { why = "HTTP $status"; throw IOException("HTTP $status") }
+                ModelDownloadPolicy.Reply.ERROR -> { why = "HTTP $status"; throw ServerReplyException(status) }
             }
 
             written = if (append) resumeFrom else 0L
@@ -233,7 +289,7 @@ class ModelDownloadWorker(
             throw e
         } finally {
             dropOnCancel.cancel()
-            connection.disconnect()
+            current.get()?.disconnect()
             AppLogger.i(TAG, ModelDownloadPolicy.attemptEndLine(
                 model.id, why, (written - resumeFrom).coerceAtLeast(0L), written, model.sizeBytes,
                 android.os.SystemClock.elapsedRealtime() - startedAt,
@@ -242,7 +298,7 @@ class ModelDownloadWorker(
     }
 
     /** Android's reason for stopping this attempt, readable in a log. The 10-minute limit reads "timeout". */
-    private fun stopReasonName(): String = when (stopReason) {
+    private fun stopReasonName(): String = when (val reason = workerStopReason()) {
         WorkInfo.STOP_REASON_TIMEOUT -> "timeout"
         WorkInfo.STOP_REASON_CONSTRAINT_CONNECTIVITY -> "network lost or no longer unmetered"
         WorkInfo.STOP_REASON_CONSTRAINT_STORAGE_NOT_LOW -> "storage low"
@@ -254,7 +310,7 @@ class ModelDownloadWorker(
         WorkInfo.STOP_REASON_DEVICE_STATE -> "device state"
         WorkInfo.STOP_REASON_PREEMPT -> "preempted"
         WorkInfo.STOP_REASON_SYSTEM_PROCESSING -> "system processing"
-        else -> "reason $stopReason"
+        else -> "reason $reason"
     }
 
     companion object {
@@ -282,6 +338,9 @@ class ModelDownloadWorker(
 
         /** There was not enough free space, so nothing was fetched. */
         const val ERROR_NO_SPACE = "insufficient-storage"
+
+        /** The server answered resumes with the whole file twice in a row, so the download cannot finish in pieces. */
+        const val ERROR_NO_RESUME = "server-cannot-resume"
 
         private const val CONNECT_TIMEOUT_MS = 30_000
         private const val READ_TIMEOUT_MS = 60_000
@@ -326,7 +385,9 @@ class ModelDownloadWorker(
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(network.networkType)
-                        .setRequiresStorageNotLow(true)
+                        // No storage-not-low constraint (C163): it left a download silently "waiting" with
+                        // no reason on a full phone. The worker checks the room itself before fetching and
+                        // fails with ERROR_NO_SPACE, which the row says in words.
                         .build()
                 )
                 .build()

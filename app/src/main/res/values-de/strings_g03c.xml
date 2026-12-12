@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G03-C (rf/g03-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g03-c), needs a native-speaker check -->
+    <string name="g03c_voip_user_call_apps_label">Als Anruf-Apps behandelte Apps</string>
+    <string name="g03c_search_apps">Apps suchen</string>
+    <string name="g03c_search_none">Keine App passt zu deiner Suche</string>
+    <string name="g03c_group_calling_apps">Anruf-Apps</string>
+    <string name="g03c_group_other_apps">Andere Apps, die das Mikrofon nutzen können</string>
+    <string name="g03c_turn_all_on">Alle einschalten</string>
+    <string name="g03c_turn_all_off">Alle ausschalten</string>
+    <string name="g03c_turn_all_off_title">Diese Apps ausschalten?</string>
+    <string name="g03c_turn_all_off_confirm">Ausschalten</string>
+    <string name="g03c_turn_all_off_protected">Diese bleiben an, weil sie auf diesem Telefon für Anrufe genutzt wurden oder für Anrufe registriert sind: %1$s. Schalte sie einzeln aus.</string>
+    <string name="g03c_mark_calling_app">Als Anruf-App behandeln</string>
+    <string name="g03c_unmark_calling_app">Nicht mehr als Anruf-App behandeln</string>
+    <string name="g03c_voice_seen">Sprachaudio gesehen, nicht als Anruf aufgenommen · %1$s</string>
+</resources>

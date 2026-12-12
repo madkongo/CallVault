@@ -55,15 +55,24 @@ class SettingsSearchTest {
         val rows = SettingsGroup.entries.flatMap { SettingsGroups.rowsOf(it) }.toSet()
         assertEquals(emptySet<String>(), rows - SettingsSearchIndex.rows.keys)
         val empty = SettingsSearchIndex.rows.filter { (name, e) -> name in rows && e.strings.isEmpty() && e.words.isEmpty() }.keys
-        assertEquals("rows with nothing to find them by", setOf("TranscriptionModeNote"), empty)
+        assertEquals("rows with nothing to find them by", emptySet<String>(), empty)
     }
 
     @Test
     fun `every file-name preset can be found by its name`() {
-        // The presets live in utils/, outside what tools/settings-search-index.py reads, so "honor" found nothing.
+        // The presets live in utils/, outside ui/, which SettingsSearchScan reads, so "honor" found nothing.
         val strings = SettingsSearchIndex.rows.getValue("FileNameTemplateRow").strings
         val missing = FILE_NAME_TEMPLATE_PRESETS.map { it.labelRes }.filterNot { it in strings }
         assertEquals(emptyList<Int>(), missing)
         assertTrue("honor" in SettingsSearchIndex.rows.getValue("FileNameTemplateRow").words)
+    }
+
+    @Test
+    fun `a search for shizuku or sui finds the mode row, and the app list is found as a calling-app list`() {
+        val texts = SettingsSearchIndex.rows.mapValues { (_, e) -> SettingsSearch.normalize(e.words.joinToString(" ")) }
+        assertTrue(SettingsSearchIndex.MODE_ROW in SettingsSearch.matchingRows(texts, "Shizuku"))
+        assertTrue(SettingsSearchIndex.MODE_ROW in SettingsSearch.matchingRows(texts, "sui"))
+        assertTrue("VoipAppPicker" in SettingsSearch.matchingRows(texts, "treat as calling"))
+        assertTrue("VoipAppPicker" in SettingsSearch.matchingRows(texts, "voice audio not recorded"))
     }
 }

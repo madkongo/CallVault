@@ -77,7 +77,9 @@ internal fun ReliabilityStep() {
                     }
                 } else null,
                 showChevron = canApply,
-                infoExtra = stringResource(R.string.wizard_reliability_usb_desc),
+                // G04-E (#124, design §7.5): the one line that points to "debugging off between calls" rides this step's (i), never a step of its own; the
+                // step exists only in built-in mode ([wizardSteps]), so it never shows in Shizuku mode.
+                infoExtra = stringResource(R.string.wizard_reliability_usb_desc) + "\n\n" + stringResource(R.string.g04e_wizard_wd_hint),
             )
         }
 
@@ -87,5 +89,8 @@ internal fun ReliabilityStep() {
         // embedded ADB to arm and the next mode switch turns it straight back off. Sharing the
         // composable is what stops that drift from happening again — as the experimental step already does.
         CvCard { OfflineRecordingToggle() }
+        // BabApps #554 S-14: no step of its own; "Trust each Wi-Fi you join" follows offline recording by default.
+        com.baba.callvault.ui.screens.SettingsExplanation(stringResource(R.string.onboarding_offline_trust_sentence))
+
     }
 }

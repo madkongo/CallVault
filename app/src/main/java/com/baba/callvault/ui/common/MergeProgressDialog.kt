@@ -34,9 +34,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.baba.callvault.R
@@ -149,19 +152,22 @@ fun MergeProgressBody(state: MergeProgressState) {
             } else {
                 // The count lives inside the ring: it is the one number worth reading, and putting it
                 // here means the ring is not decoration wrapped around empty space.
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = state.current.toString(),
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "/${state.total}",
-                        fontSize = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 3.dp)
-                    )
+                // A count is a clock-like reading: it never mirrors, so "3 / 10" stays in that order in Arabic and Hebrew (N2-146).
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = state.current.toString(),
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "/${state.total}",
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 3.dp)
+                        )
+                    }
                 }
             }
         }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-C (rf/g07-c) strings, in a group-owned file: the calls that started between the restart and the first unlock, told after it (N2-019, W3-G07 §4.3). The argument is a string: a count, or "200+" when the read stopped at its row cap. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-c), needs a native-speaker check -->
+    <plurals name="g07c_notif_missed_text">
+        <item quantity="one">Звонки между перезагрузкой и вашей первой разблокировкой не записаны: %1$s. Android не позволяет CallVault запускаться, пока телефон не разблокирован.</item>
+        <item quantity="few">Звонки между перезагрузкой и вашей первой разблокировкой не записаны: %1$s. Android не позволяет CallVault запускаться, пока телефон не разблокирован.</item>
+        <item quantity="many">Звонки между перезагрузкой и вашей первой разблокировкой не записаны: %1$s. Android не позволяет CallVault запускаться, пока телефон не разблокирован.</item>
+        <item quantity="other">Звонки между перезагрузкой и вашей первой разблокировкой не записаны: %1$s. Android не позволяет CallVault запускаться, пока телефон не разблокирован.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g07-c), needs a native-speaker check -->
+    <string name="g07c_notif_missed_earlier_text">Звонки до первой разблокировки после перезагрузки %2$s не были записаны: %1$s. Android не позволяет CallVault запускаться, пока телефон не разблокирован.</string>
+</resources>

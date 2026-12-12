@@ -29,6 +29,14 @@ class SummaryQueueTest {
     }
 
     @Test
+    fun `a paused distribution blocks the summary before any other reason`() {
+        // G09-A F2: the card says why; a call with no transcript is told the pause, not "transcribe first".
+        assertEquals(SummaryBlocker.FROZEN, blocker(isFrozen = true))
+        assertEquals(SummaryBlocker.FROZEN, blocker(isFrozen = true, state = null, isModelInstalled = false))
+        assertNull(blocker(isFrozen = false))
+    }
+
+    @Test
     fun `refuses a recording that has never been transcribed`() {
         // The summary is read from the transcript, so there is nothing to read.
         assertEquals(SummaryBlocker.NO_TRANSCRIPT, blocker(state = null))
@@ -100,8 +108,10 @@ class SummaryQueueTest {
         isModelInstalled: Boolean = true,
         isTranscribing: Boolean = false,
         isSummarising: Boolean = false,
-        isAlreadySummarised: Boolean = false
+        isAlreadySummarised: Boolean = false,
+        isFrozen: Boolean = false
     ): SummaryBlocker? = SummaryQueue.blocker(
+        isFrozen = isFrozen,
         state = state,
         segmentCount = segmentCount,
         isModelInstalled = isModelInstalled,

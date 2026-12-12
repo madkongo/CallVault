@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G10-B (rf/g10b) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g10b), needs a native-speaker check -->
+    <string name="transcribing_sheet_stop_note">المكالمات المنتظرة لتحويلها إلى نص بعد انتهائها ستُنفَّذ رغم ذلك.</string>
+</resources>

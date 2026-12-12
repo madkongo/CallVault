@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">Эта запись оборвалась, когда CallVault закрылся, поэтому она не открывается.</string>
+    <string name="repair_it_action">Восстановить</string>
+    <string name="repair_it_queued">Поставлено в очередь на восстановление. Восстановленная копия сохраняется рядом с оригиналом; см. главный экран.</string>
+    <string name="original_row_unverified">%1$s восстановлена только по звуку и сохранена как %2$s, со звёздочкой, тегами, заметками и расшифровкой. Пожалуйста, прослушайте её. Оригинал хранится, пока вы его не удалите.</string>
+    <string name="original_row_partial">%1$s восстановлена как %2$s, но часть не удалось прочитать. Оригинал хранится, пока вы его не удалите.</string>
+    <string name="original_row_confirmed">%1$s: восстановленная копия %2$s звучит правильно. Невоспроизводимый оригинал всё ещё в папке.</string>
+    <string name="original_row_failed">%1$s не удалось восстановить. Оригинал сохранён как есть.</string>
+    <string name="original_row_kept_both">%1$s восстановлена, но у восстановленной копии уже были свои заметки, поэтому звёздочка, теги, заметки и расшифровка остались у оригинала. Оба файла сохранены.</string>
+    <string name="original_action_delete">Удалить невоспроизводимый оригинал</string>
+    <string name="original_delete_body">Будет удалён только невоспроизводимый оригинальный файл, на этом телефоне и в Drive. Восстановленная запись сохранит звёздочку, теги, заметки и расшифровку.</string>
+    <string name="original_sounds_right_body">Восстановленная запись остаётся. Затем можно удалить невоспроизводимый оригинал.</string>
+</resources>

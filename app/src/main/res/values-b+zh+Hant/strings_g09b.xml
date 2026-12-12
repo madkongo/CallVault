@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-B (rf/g09-b) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_shorten_title">要更早刪除錄音嗎？</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_lower_cap_title">要降低空間上限嗎？</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_unanswered_delete_title">要刪除未回應的通話嗎？</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_unanswered_delete_message">開啟「詢問我」並選擇「刪除」後，在所選時間內未回應的通話將從本手機刪除；若其 Drive 副本仍是本手機上傳的原檔，也會從 Drive 刪除。已在等待中的通話會從現在起獲得完整時間。此操作無法復原。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_change_confirm">是，變更</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <plurals name="g09_retention_days">
+        <item quantity="one">%d 天</item>
+        <item quantity="other">%d 天</item>
+    </plurals>
+    <string name="g09_shorter_delay_title">要更早刪除未回應的通話嗎？</string>
+    <string name="g09_shorter_delay_message">已在等待中的通話會套用這個較短的時間，並從現在開始計算。未回應的通話會在該時間到達時刪除。此操作無法復原。</string>
+</resources>

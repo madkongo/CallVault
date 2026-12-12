@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G05-A (rf/g05a) strings: the mode switch as one transaction (W3-G05 §7, §14.7, §15.2, §15.4). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_call">Μια κλήση είναι σε εξέλιξη. Δεν άλλαξε τίποτα. Κάντε ξανά την εναλλαγή όταν τελειώσει η κλήση.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_unknown">Το CallVault δεν μπόρεσε να ελέγξει αν καταγράφεται κλήση και το τηλέφωνο δεν επιβεβαίωσε ότι δεν υπάρχει κλήση σε εξέλιξη. Δεν άλλαξε τίποτα.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_busy">Η συσκευή εγγραφής του CallVault ξεκινούσε ακόμη, οπότε δεν άλλαξε τίποτα.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_title">Η ενσωματωμένη λειτουργία δεν έχει ρυθμιστεί ακόμη</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_text">Η δική συσκευή εγγραφής του CallVault δεν έχει συζευχθεί ακόμη σε αυτό το τηλέφωνο. Αν αλλάξετε τώρα, η εγγραφή του Shizuku σταματά και οι κλήσεις δεν καταγράφονται μέχρι να ολοκληρώσετε τη σύζευξη στη Ρύθμιση.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_go">Εναλλαγή παρ’ όλα αυτά</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_stay">Παραμονή στο Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_listener_left_open">Η θύρα εντοπισμού σφαλμάτων του CallVault για εγγραφή χωρίς Wi-Fi μένει ανοιχτή μέχρι την επανεκκίνηση του τηλεφώνου. Σε αυτό το δίκτυο μπορεί να συνδεθεί μόνο ένας υπολογιστής στον οποίο έχετε επιτρέψει τον εντοπισμό σφαλμάτων USB.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_shizuku_failed">Το Shizuku δεν ξεκίνησε τη συσκευή εγγραφής του CallVault (%1$s). Το CallVault χρησιμοποιεί ξανά τη δική του συσκευή εγγραφής, οπότε οι κλήσεις καταγράφονται.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_builtin_failed">Η δική συσκευή εγγραφής του CallVault δεν ξεκίνησε (%1$s). Το CallVault χρησιμοποιεί ξανά το Shizuku, οπότε οι κλήσεις καταγράφονται.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_both_down">Η νέα λειτουργία δεν ξεκίνησε (%1$s) και η προηγούμενη δεν έχει επανέλθει ακόμη. Οι κλήσεις δεν καταγράφονται αυτή τη στιγμή.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_voip">Η νέα συσκευή εγγραφής δεν απάντησε στη ρύθμιση των κλήσεων εφαρμογών, οπότε το CallVault επέστρεψε στη λειτουργία που χρησιμοποιούσε πριν. Οι κλήσεις καταγράφονται.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_builtin">Διατήρηση ενσωματωμένης</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_shizuku">Διατήρηση Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_try_again">Δοκιμή ξανά</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_shizuku_anyway">Χρήση Shizuku παρ’ όλα αυτά</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_builtin_anyway">Χρήση ενσωματωμένης παρ’ όλα αυτά</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_shizuku">Επιλέξατε τη λειτουργία Shizuku. Οι κλήσεις δεν καταγράφονται μέχρι να διορθωθεί αυτό: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_builtin">Επιλέξατε την ενσωματωμένη λειτουργία. Οι κλήσεις δεν καταγράφονται μέχρι να διορθωθεί αυτό: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_recording">Η συσκευή εγγραφής της νέας λειτουργίας ξεκίνησε με καθυστέρηση και καταγράφει μια κλήση, οπότε το CallVault την κράτησε.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_unknown">Η συσκευή εγγραφής της νέας λειτουργίας ξεκίνησε με καθυστέρηση και δεν απάντησε, οπότε το CallVault την κράτησε.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_did_not_stop">Η τρέχουσα συσκευή εγγραφής δεν απάντησε, οπότε δεν έγινε εναλλαγή. Το CallVault την ξεκινά ξανά.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_timed_out">Η εναλλαγή διαρκεί περισσότερο απ’ όσο θα έπρεπε. Η κατάσταση στην αρχική οθόνη δείχνει ποια συσκευή εγγραφής λειτουργεί.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_no_answer">δεν απάντησε εγκαίρως</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_start_refused">το Shizuku δεν αποδέχτηκε το αίτημα εκκίνησης</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_not_ready">το Shizuku σταμάτησε ή δεν επιτρέπει πλέον το CallVault</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_call_started">μια κλήση ξεκίνησε πριν να είναι έτοιμη</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_voip_no_answer">η νέα συσκευή εγγραφής δεν απάντησε στη ρύθμιση των κλήσεων εφαρμογών</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a r2), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_may_be_recording">Η τρέχουσα συσκευή εγγραφής δεν απάντησε και ίσως καταγράφει ακόμη, οπότε δεν έγινε εναλλαγή.</string>
+</resources>

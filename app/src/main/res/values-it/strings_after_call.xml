@@ -13,4 +13,21 @@
     <string name="after_call_undo">Annulla</string>
     <string name="after_call_popup_title">Tenere questa registrazione?</string>
     <string name="after_call_popup_call">Chiamata</string>
+    <string name="after_call_auto_keep_after">Se non rispondi, viene tenuta %1$s dopo la prima volta che questa domanda è stata mostrata.</string>
+    <string name="after_call_auto_delete_after">Se non rispondi, viene eliminata %1$s dopo la prima volta che questa domanda è stata mostrata.</string>
+    <string name="after_call_not_backed_up">Nessun backup finché non decidi.</string>
+    <string name="after_call_waiting_keep_all">Tieni tutto</string>
+    <string name="after_call_waiting_delete_all">Elimina tutto</string>
+    <string name="after_call_waiting_later">Più tardi</string>
+    <string name="after_call_waiting_undo_all">Annulla tutto</string>
+    <string name="after_call_waiting_delete_all_message">Vengono eliminate da questo telefono e da Drive.</string>
+    <string name="after_call_waiting_deleted_row">Registrazione eliminata</string>
+    <string name="after_call_already_deleted_by_timeout">Questa chiamata era già stata eliminata quando il tempo è scaduto.</string>
+    <string name="after_call_undo_too_late">Troppo tardi per annullare: questa chiamata è in fase di eliminazione.</string>
+    <string name="waiting_answer_label">In attesa della tua risposta</string>
+    <string name="waiting_answer_label_not_backed_up">In attesa della tua risposta · nessun backup finché non decidi</string>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">Eliminare %1$d registrazione?</item>
+        <item quantity="other">Eliminare %1$d registrazioni?</item>
+    </plurals>
 </resources>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">檔案中的設定會取代您的設定。檔案中沒有的設定維持不變。配對、資料夾和此手機本身的設定不會改變。</string>
+    <string name="g09_import_deleting_heading">它還會變更會刪除錄音的設定：</string>
+    <string name="g09_import_name_keep_local">在此手機上保留錄音（天）</string>
+    <string name="g09_import_name_keep_drive">在雲端硬碟中保留錄音（天）</string>
+    <string name="g09_import_name_space_limit">空間上限</string>
+    <string name="g09_import_name_min_length">略過短於以下時間的通話（秒）</string>
+    <string name="g09_import_pair_line">通話後：保留 → 詢問，如果我在所選時間內未回答則刪除</string>
+    <string name="g09_import_apply_all">全部匯入</string>
+    <string name="g09_import_apply_without">不含這些匯入</string>
+    <string name="g09_import_skipped">檔案中有 %1$d 項設定被略過；此版本無法使用它們的值。</string>
+    <string name="g09_import_changed_meanwhile">此視窗開啟期間您的設定已變更。未匯入任何內容；請重試。</string>
+    <string name="g09_import_write_failed">無法儲存匯入的設定；未做任何變更。</string>
+    <string name="g09_transfer_deleting_text">您的舊手機還有會自動刪除錄音的設定。要在此手機上使用嗎？</string>
+    <string name="g09_transfer_deleting_use">使用舊手機的設定</string>
+    <string name="g09_transfer_deleting_keep">保留此手機的設定</string>
+    <string name="g09_transfer_expired">未使用舊手機的清理設定。已保留此手機的設定；您可以在「設定」中變更。</string>
+    <string name="g09_transfer_deleting_unreadable">無法讀取舊手機的清理設定；已保留此手機的設定。</string>
+    <string name="g09_import_unreadable_value">無法讀取</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">部分設定無法讀取</string>
+    <string name="g09_unreadable_row">%1$s：已儲存的值無法讀取，因此正在使用安全值</string>
+    <string name="g09_unreadable_use">使用已儲存的值</string>
+    <string name="g09_unreadable_keep">保留安全值</string>
+    <string name="g09_unreadable_confirm">此值會比安全值更早刪除錄音。要使用嗎？</string>
+    <string name="g09_freeze_filter_text">無法讀取您要略過的聯絡人或應用程式清單。通話仍會錄音並保存在此手機上。備份、轉寫和自動清理將暫停，直到您回覆。</string>
+    <string name="g09_freeze_record_everyone">錄製所有人</string>
+    <string name="g09_freeze_reviewed_text">略過清單又可以讀取了。期間錄製的通話會保留。確認後，備份、轉寫和清理將恢復，並涵蓋暫停之前的通話。</string>
+    <string name="g09_freeze_keep_all">全部保留並恢復</string>
+    <string name="g09_freeze_corrupt_text">備份和清理已暫停：點按以檢視並恢復</string>
+    <string name="g09_frozen_toast">在您檢視略過清單之前已暫停。請查看首頁。</string>
+    <string name="g09_frozen_question_text">無法讀取您要略過的聯絡人清單，因此備份和清理已暫停。保留此通話，還是現在刪除？</string>
+    <string name="g09_review_summary">在您的清單無法讀取期間錄製了 %1$d 個通話。其中 %2$d 個現在在略過清單中，或無法核對。</string>
+    <string name="g09_review_none">在您的清單無法讀取期間錄製了 %1$d 個通話。其中沒有一個在略過清單中。</string>
+    <string name="g09_review_button">檢視</string>
+    <string name="g09_review_title">需要檢視的通話</string>
+    <string name="g09_review_done">完成，保留其餘</string>
+    <string name="g09_review_done_note">其餘通話照常備份和轉寫。</string>
+    <string name="g09_review_done_only">完成</string>
+    <string name="g09_review_delete">刪除</string>
+    <string name="g09_review_tag_skip">現在在您的略過清單中</string>
+    <string name="g09_review_tag_unsure">無法核對</string>
+    <string name="g09_audio_format_unknown">此版本不認識已儲存的音訊格式，因此使用預設值。</string>
+    <string name="g09_audio_source_unknown">此版本不認識已儲存的音訊來源，因此使用預設值。</string>
+    <string name="g09_card_write_failed">無法儲存；未做任何變更。</string>
+</resources>

@@ -49,8 +49,27 @@ object TranscriptNotice {
         /** The run ended in failure and the recording still has no transcript. */
         Failed,
 
+        /**
+         * The run ended with a transcript that was not words (one word repeated, or only non-speech tags),
+         * so nothing was stored (BabApps item 139). Says why: the language setting may be wrong, or the
+         * audio is empty.
+         */
+        FailedNoSpeech,
+
+        /**
+         * Nothing was sent: plain http to the custom server waits for the user's OK on this network (W3-G13 §16.5; general r1
+         * M1). Its own notice says where the OK is given, and the OK re-queues the recording ([HttpOkRequeue]).
+         */
+        FailedNeedsHttpOk,
+
         /** A "transcribe again" (#72) failed; the transcript it was to replace is back, unchanged. */
         FailedPreviousKept,
+
+        /**
+         * A "transcribe again" failed AND its earlier transcript could not be put back (the write failed, G10-F r4): the user is
+         * told both, never "kept" when it was not.
+         */
+        FailedPreviousNotRestored,
     }
 
     /**

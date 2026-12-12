@@ -4,8 +4,9 @@ import android.os.Process
 
 /**
  * Who may call [RecorderBinderProvider]. The provider has to be exported so the shell-uid daemon can
- * reach it, which means any app can call it too. Only our own recorder hosts may hand us anything:
- * the daemon (shell), the system, root, or this app itself. Any other app is refused.
+ * reach it; the manifest's INTERACT_ACROSS_USERS_FULL keeps normal apps out, and this is the in-code check behind it.
+ * Only our own recorder hosts may hand us anything: the daemon (shell), root, or this app itself. Any other caller,
+ * the system uid included (W3-G13 §2.4: 3907971ec gave no use for it), is refused.
  *
  * Without this check on `sendBinder`, any app could hand us its own recorder and receive the output
  * file of every new recording.
@@ -17,7 +18,6 @@ object RecorderCallerPolicy {
 
     fun isTrusted(callingUid: Int, ownUid: Int = Process.myUid()): Boolean =
         callingUid == Process.SHELL_UID ||
-            callingUid == Process.SYSTEM_UID ||
             callingUid == ROOT_UID ||
             callingUid == ownUid
 }

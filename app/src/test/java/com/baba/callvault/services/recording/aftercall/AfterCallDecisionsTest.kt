@@ -130,4 +130,64 @@ class AfterCallDecisionsTest {
 
         assertNull(AfterCallDecisions.peek(context, name))
     }
+
+    @Test
+    fun `a question is posted only while its entry still waits`() {
+        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        var posted = 0
+
+        val first = AfterCallDecisions.postIfStillWaiting(context, name) { posted++ }
+        AfterCallDecisions.release(context, name) // answered between the snapshot and the post
+        val second = AfterCallDecisions.postIfStillWaiting(context, name) { posted++ }
+
+        assertTrue(first)
+        assertFalse("an answered question must not come back", second)
+        assertEquals(1, posted)
+    }
+
+    @Test
+    fun `a swiped or deleted question is not posted again`() {
+        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.setDismissed(context, name)
+        var posted = 0
+
+        assertFalse(AfterCallDecisions.postIfStillWaiting(context, name) { posted++ })
+
+        AfterCallDecisions.hold(context, "b.ogg", uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.setDeleteRequested(context, "b.ogg", true)
+        assertFalse(AfterCallDecisions.postIfStillWaiting(context, "b.ogg") { posted++ })
+        assertEquals(0, posted)
+    }
+
+    @Test
+    fun `a post that throws is reported as not posted and does not escape`() {
+        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+
+        assertFalse(AfterCallDecisions.postIfStillWaiting(context, name) { error("notify failed") })
+    }
+
+    @Test
+    fun `a held recording starts never shown, and the first showing is remembered once (C104)`() {
+        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false, askedAt = 10L)
+        assertEquals(0L, AfterCallDecisions.peek(context, name)?.shownAt)
+
+        AfterCallDecisions.markShown(context, name, now = 500L)
+        AfterCallDecisions.markShown(context, name, now = 900L)
+
+        assertEquals("the first showing stands", 500L, AfterCallDecisions.peek(context, name)?.shownAt)
+    }
+
+    @Test
+    fun `an entry written before the field existed reads as never shown`() {
+        context.getSharedPreferences("cv_after_call_decisions", Context.MODE_PRIVATE).edit()
+            .putString(name, """{"uri":"$uri","mime":"audio/ogg","askedAt":5,"voip":false,"notificationId":6001}""")
+            .commit()
+
+        assertEquals(0L, AfterCallDecisions.peek(context, name)?.shownAt)
+    }
+
+    @Test
+    fun `marking an entry that is not held does nothing`() {
+        assertNull(AfterCallDecisions.markShown(context, "nobody.ogg", now = 5L))
+    }
 }

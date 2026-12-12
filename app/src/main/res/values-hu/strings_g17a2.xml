@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-A2 (rf/g17-a2) strings, in a group-owned file: the mobile-data question, the waiting banner and the "downloaded" notice. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g17-a2), needs a native-speaker check -->
+    <string name="update_mobile_data_body">A frissítés mérete %1$s. Letöltöd most mobiladattal, vagy megvárod, hogy Wi-Fi-n magától letöltődjön?</string>
+    <string name="update_mobile_data_body_no_size">A frissítés nagy letöltés. Letöltöd most mobiladattal, vagy megvárod, hogy Wi-Fi-n magától letöltődjön?</string>
+    <string name="home_update_banner_waiting_wifi">Várakozás korlátlan Wi-Fi hálózatra.</string>
+    <string name="home_update_banner_waiting_roaming">Várakozás nem barangoló hálózatra.</string>
+    <string name="home_update_banner_use_mobile">Mobiladat használata</string>
+    <string name="home_update_banner_downloaded">Letöltve. A telepítéshez koppints a Frissítés gombra.</string>
+    <string name="update_notif_downloaded_title">A CallVault %1$s letöltődött</string>
+    <string name="update_notif_downloaded_text">Koppints az alkalmazás megnyitásához és a telepítéshez.</string>
+</resources>

@@ -12,7 +12,11 @@ import android.content.Context
 import android.os.Build
 import android.util.Base64
 import android.util.Log
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import io.github.muntashirakon.adb.AbsAdbConnectionManager
 import io.github.muntashirakon.adb.AdbStream
 import org.bouncycastle.asn1.x509.X509Name
@@ -97,16 +101,46 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
      */
     override fun getCertificate(): Certificate = certificate
 
+    /** BabApps #554 M-1: the port of the last connect that succeeded (the loopback tcpip listener, or a Wireless-debugging one). */
+    @Volatile
+    internal var lastConnectedPort: Int? = null
+        private set
+
+    /** The host of that connect; null for [connect] by port alone (the library's own host, loopback). */
+    @Volatile
+    internal var lastConnectedHost: String? = null
+        private set
+
+    /** Our own public key (BabApps #434: a TLS connect carrying it is ours, not another tool's). */
+    internal fun ownPublicKey(): java.security.PublicKey = certificate.publicKey
+
     /** Human-readable device name shown in the ADB authorisation dialog on the target device. */
     override fun getDeviceName(): String = DEVICE_NAME
 
     // ---- Bounded stream opens ----
 
-    override fun openStream(destination: String): AdbStream =
-        openBounded(destination) { super.openStream(destination) }
+    override fun openStream(destination: String): AdbStream {
+        // What we send is remembered, so a command line in the system log that is not ours is evidence of another tool (BabApps #434).
+        OwnAdbTraffic.noteCommand(destination)
+        return openBounded(destination, null) { super.openStream(destination) }
+    }
+
+    override fun connect(host: String, port: Int): Boolean {
+        OwnAdbTraffic.noteConnect()
+        lastConnectedPort = null
+        lastConnectedHost = host
+        try { return super.connect(host, port).also { ok -> if (ok) lastConnectedPort = port } } finally { OwnAdbTraffic.noteConnect() }
+    }
+
+    override fun connect(port: Int): Boolean {
+        OwnAdbTraffic.noteConnect()
+        lastConnectedPort = null
+        lastConnectedHost = null
+        try { return super.connect(port).also { ok -> if (ok) lastConnectedPort = port } } finally { OwnAdbTraffic.noteConnect() }
+    }
 
     override fun openStream(service: Int, vararg args: String): AdbStream =
-        openBounded("service $service") { super.openStream(service, *args) }
+        openBounded("service $service", service) { super.openStream(service, *args) }
 
     /**
      * Runs a library stream open under [openBudgetMs], interrupting the caller if adbd never answers.
@@ -122,7 +156,7 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
      * and every queued caller proceeds. The connection that swallowed an OPEN is not trusted again — it is
      * dropped before the failure is reported, so the next caller builds a fresh one.
      */
-    private fun openBounded(what: String, open: () -> AdbStream): AdbStream {
+    private fun openBounded(what: String, serviceId: Int?, open: () -> AdbStream): AdbStream {
         val caller = Thread.currentThread()
         val state = AtomicInteger(OPEN_RUNNING)
         val budget = openBudgetMs
@@ -134,7 +168,11 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
         val watchdog = openWatchdog.scheduleWithFixedDelay({
             if (caller.state != Thread.State.BLOCKED) waitedMs += tickMs
             if (waitedMs >= budget && state.compareAndSet(OPEN_RUNNING, OPEN_TIMED_OUT)) {
-                AppLogger.w(TAG, "adbd did not answer an open of '$what' within ${budget}ms — interrupting ${caller.name} to release the connection lock")
+                SetupLog.w(
+                    SetupTag.ADB_CONNECTION_MGR,
+                    if (serviceId == null) SafeLine.of(SetupLines.OPEN_UNANSWERED_DESTINATION, Arg.code(OpenDestination.of(what)), Arg.ms(budget), Arg.threadName(caller))
+                    else SafeLine.of(SetupLines.OPEN_UNANSWERED_SERVICE, Arg.count(serviceId), Arg.ms(budget), Arg.threadName(caller)),
+                )
                 caller.interrupt()
             }
         }, tickMs, tickMs, TimeUnit.MILLISECONDS)
@@ -161,7 +199,7 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
     private fun dropUnansweredConnection() {
         val dropper = Thread {
             runCatching { disconnect() }
-                .onFailure { AppLogger.d(TAG, "Dropping the unanswered connection failed: ${it.message}") }
+                .onFailure { SetupLog.d(SetupTag.ADB_CONNECTION_MGR, SafeLine.of(SetupLines.DROP_UNANSWERED_FAILED, Arg.failure(it))) }
         }.apply { isDaemon = true; name = "cv-adb-drop-unanswered" }
         dropper.start()
         runCatching { dropper.join(DROP_UNANSWERED_BUDGET_MS) }
@@ -222,6 +260,17 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
          * @param context Any [Context] — applicationContext is used internally.
          * @throws Exception if key/cert generation fails on first call.
          */
+        /**
+         * A short-lived manager for ONE pairing handshake (N2-035). `pair()` takes the library's lock for as long as the handshake
+         * runs, so on the singleton every connect and shell call would queue behind a pairing that never answers. A manager of its own
+         * has a lock of its own, and the same identity (the singleton is made first, so a first run has written the key files).
+         * Never connected, never kept: it is dropped when the pairing ends.
+         */
+        fun forPairing(context: Context): AdbConnectionManager {
+            getInstance(context)
+            return AdbConnectionManager(context)
+        }
+
         fun getInstance(context: Context): AdbConnectionManager =
             instance ?: synchronized(this) {
                 instance ?: AdbConnectionManager(context.applicationContext).also { instance = it }

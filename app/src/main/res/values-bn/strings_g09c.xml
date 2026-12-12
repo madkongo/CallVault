@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_select_shown">দেখানো সবগুলো বেছে নিন</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_unselect_shown">দেখানো সবগুলোর নির্বাচন বাতিল করুন</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_auto_approve_marked">এটি আপনি চালু রেখেছিলেন। Shizuku-তে যাওয়ার সময় এটি বন্ধ হয়ে গিয়েছিল, আর এখন এটি Shizuku মোডে কাজ করে। ব্যবহার করতে চালু করুন।</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on">আমি বন্ধ করলে আবার চালু করো</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on_desc">আপনি ওয়্যারলেস ডিবাগিং বন্ধ করলে CallVault সেটি আবার চালু করে, যাতে কল রেকর্ড হতে থাকে। প্রয়োজন না হলে এটি নিজেও বন্ধ করতে পারে। চালু থাকলে ডিবাগিং পোর্ট আপনার Wi-Fi-তে খোলা থাকে।</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_source">আপনার অডিও উৎসের সঙ্গে ব্যবহৃত হয় না: কল সাধারণ পদ্ধতিতে রেকর্ড হয়।</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_paused">আপাতত ব্যবহৃত হচ্ছে না: এই ফোন সম্প্রতি CallVault থামিয়ে দিয়েছে, তাই রেকর্ডার প্রসেস কল ধারণ করছে।</string>
+</resources>

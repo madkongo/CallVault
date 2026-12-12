@@ -82,10 +82,14 @@
     <string name="home_health_verified">آخر تحقق %1$s.</string>
     <string name="home_health_verified_just_now">آخر تحقق الآن.</string>
     <string name="home_health_unverified">ستؤكد مكالمتك التالية أن التسجيل يعمل.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">تم تسجيل مكالمتك الأخيرة، لكن تعذّر التحقق منها تلقائيًا.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">تُسجَّل المكالمات. لا يمكن التحقق من طريقة التسجيل في هذا الهاتف تلقائيًا حتى الآن.</string>
     <string name="home_health_setup_changed">تغير الإعداد منذ مكالمتك الأخيرة؛ ستؤكد مكالمتك التالية أنها لا تزال تعمل.</string>
     <string name="home_health_call_not_recorded">لم يتم تسجيل مكالمة؛ %1$s، %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">لم يتم تسجيل مكالمة؛ %1$s.</string>
-    <string name="home_health_call_not_recorded_force_stopped">كان CallVault متوقفًا إجباريًا، بواسطة الهاتف أو تطبيق آخر، لذا لم يتمكن من رصد المكالمة. تأكد من أن إعدادات البطارية في هاتفك لا تضع CallVault في وضع السكون.</string>
+    <string name="home_health_call_not_recorded_force_stopped">كان CallVault متوقفًا، بواسطة إيقافك له (التطبيقات النشطة أو «إيقاف إجباري») أو بواسطة الهاتف أو تطبيق آخر، لذا لم يتمكن من رصد المكالمة. تأكد من أن إعدادات البطارية في هاتفك لا تضع CallVault في وضع السكون.</string>
     <string name="home_health_missed_recording_folder">لم يتم تسجيل مكالمة: لم يتم تعيين مجلد تسجيلات في ذلك الوقت، %1$s.</string>
     <string name="home_health_missed_recording_folder_unnamed">لم يتم تسجيل مكالمة: لم يتم تعيين مجلد تسجيلات في ذلك الوقت.</string>
     <string name="home_health_missed_adb_pairing">لم يتم تسجيل مكالمة: لم يكتمل الإعداد في ذلك الوقت، %1$s.</string>
@@ -182,6 +186,20 @@
     <string name="merge_note_will_keep">يتم الاحتفاظ بالمكالمات الأخرى على الهاتف أيضًا.</string>
     <string name="home_scroll_to_top">الأعلى</string>
     <string name="home_whatsnew_full_notes">ملاحظات الإصدار الكاملة</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">مظهر جديد، وتنبيه واضح عندما لا تُسجَّل مكالمة</string>
+    <string-array name="whatsnew_252_items">
+        <item>مظهر جديد — بطاقات تسجيل بصورة جهة الاتصال وسهم للواردة/الصادرة، والبحث في الأعلى، والتمرير بين علامات التبويب، وبطاقة مباشرة أثناء المكالمة، واختيار صفحة البدء، وألوان النظام افتراضيًا (الإعدادات ▸ التطبيق)</item>
+        <item>بحث واحد — يجد المكالمة باسمها أو رقمها أو علاماتها أو ملخصها أو بما قيل فيها، والأفضل تطابقًا أولًا</item>
+        <item>لغات أكثر — CallVault بالتركية والصينية التقليدية (شكرًا لـ junyou1998)، والتفريغ النصي بالتركية والكانتونية والهندية</item>
+        <item>المكالمات المقطوعة — إذا أُغلق CallVault أثناء المكالمة ولم يُفتح الملف، يحاول CallVault إصلاحه ويحتفظ بالأصل حتى تحذفه</item>
+        <item>تعرف متى لم تُسجَّل مكالمة — تنبيه واحد واضح عندما يتوقف المسجّل، وكل مكالمة فاشلة في المركز مع سببها المرجّح، وبطاقة \"جاهز، لكنه في خطر\"</item>
+        <item>بياناتك تبقى — الدمج وفك الدمج وإعادة التسمية تحافظ على نجمة المكالمة وملاحظاتها وعلاماتها وتفريغها النصي؛ ويسأل CallVault قبل إزالة نجمة أو قبل أن تحذف مدة تنظيف أقصر أي شيء؛ ونسخة أقدم من CallVault مثبّتة فوق نسخة أحدث تترك مكتبتك كما هي</item>
+        <item>التفريغ النصي والملخصات — ينتظر التفريغ التلقائي أثناء المكالمة، وعندما يكون الهاتف ساخنًا أو في وضع توفير البطارية، ويمكن قصره على شريحة SIM واحدة؛ ويمكن تفريغ المكالمات الموجودة في Drive فقط؛ ويمكن للملخصات اقتراح ما يصل إلى ثلاث علامات</item>
+        <item>تصحيح الأخطاء اللاسلكي — يمكن لـ CallVault منع Android من نسيان الاقتران بعد 7 أيام، ويخبرك عندما يحظر Samsung Auto Blocker أو Android 17 تصحيح الأخطاء اللاسلكي وأين تنقر، ويحاول إعادة المسجّل عند اتصال الواي فاي بعد إعادة التشغيل</item>
+        <item>مكالمات التطبيقات والواي فاي — اختر التطبيقات التي تُعدّ تطبيقات اتصال؛ وتُسجَّل مكالمات LINE على الهواتف التي لا يدخل فيها LINE وضع المكالمة أبدًا؛ ومن Android 14 فما فوق يحاول CallVault تسجيل الطرف الآخر المفقود في مكالمة الواي فاي على هواتف أكثر، وليس سامسونج فقط (الإعدادات ▸ التسجيل)</item>
+        <item>بيانات الجوال والتجوال — يمكن للنسخ الاحتياطي إلى Drive انتظار شبكة واي فاي غير محدودة، ويعرض التحديث عبر بيانات الجوال حجمه ويسأل أولًا، وتنتظر Drive والتحديثات والتنزيلات والتفريغ السحابي أثناء التجوال</item>
+    </string-array>
     <string name="whatsnew_251_title">مدد حفظ أطول، وتسجيل ستيريو، ومكالمات Wi-Fi على سامسونج</string>
     <string-array name="whatsnew_251_items">
         <item>يمكن للحذف التلقائي الآن الاحتفاظ بالتسجيلات 60 أو 90 أو 120 يومًا</item>
@@ -267,7 +285,7 @@
         <item>تم الإصلاح: لا مزيد من إشعار «قُطِعت مكالمة» الخاطئ</item>
     </string-array>
     <string name="whatsnew_244_title">تسجيل أكثر موثوقية، وإعادة اقتران سهلة، وتنبيهات التحديث</string>
-    <string name="whatsnew_244_where">الإعدادات ▸ الموثوقية ▸ إعادة الاقتران</string>
+    <string name="whatsnew_244_where">الإعدادات ▸ الاتصال ▸ إعادة الاقتران</string>
     <string-array name="whatsnew_244_items">
         <item>جديد: إذا أغلق هاتفك CallVault في منتصف مكالمة، يتم حفظ الجزء الذي سُجِّل قبل ذلك، ويتم إبلاغك</item>
         <item>جديد: أعد الاقتران من الإعدادات إذا فُقد اتصال المسجل، دون إعادة تثبيت</item>
@@ -407,4 +425,41 @@
     <string name="share_import_kept_body">تم حفظ الملف في تسجيلاتك، ويمكنك بدء تفريغه صوتيًا في أي وقت.</string>
     <string name="share_import_kept_only_body">الملف بانتظارك في تبويب التفريغات الصوتية. يمكنك بدء تفريغه متى شئت، أو حذفه من نفس المكان.</string>
     <string name="share_import_no_model">لم يتم تثبيت نموذج تفريغ صوتي بعد، لذا لا يمكن لـ CallVault قراءة هذا الملف. تم حفظ الصوت؛ ثبّت نموذجًا من الإعدادات، ثم ابدأ التفريغ من تبويب التفريغات.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">لم يُلتقط أي صوت في آخر مكالمة لك. تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_daemon_at">توقف مسجل الصوت أثناء مكالمتك (%1$s).</string>
+    <string name="home_health_failed_empty_at">أنتجت مكالمتك (%1$s) تسجيلًا فارغًا (0 بايت).</string>
+    <string name="home_health_failed_no_audio_at">تم حفظ مكالمتك (%1$s) ولكنها لا تحتوي على صوت.</string>
+    <string name="home_health_failed_no_sound_at">لم يُلتقط أي صوت في مكالمتك (%1$s). تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_no_sound_other_app">لم يُسجَّل أي صوت في مكالمتك الأخيرة. ربما استخدم تطبيق آخر الميكروفون أثناءها (فرز المكالمات أو مساعد المكالمات أو المساعد الصوتي). تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_no_sound_other_app_at">لم يُسجَّل أي صوت في مكالمتك (%1$s). ربما استخدم تطبيق آخر الميكروفون أثناءها (فرز المكالمات أو مساعد المكالمات أو المساعد الصوتي). تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_no_sound_mic_off">لم يُسجَّل أي صوت في مكالمتك الأخيرة. الوصول إلى الميكروفون متوقف في الإعدادات السريعة، لذا فالميكروفون مغلق للتطبيقات. تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">لم يُسجَّل أي صوت في مكالمتك (%1$s). الوصول إلى الميكروفون متوقف في الإعدادات السريعة، لذا فالميكروفون مغلق للتطبيقات. تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_no_sound_bluetooth">لم يُسجَّل أي صوت في مكالمتك الأخيرة. ربما ذهب الصوت إلى جهاز بلوتوث، وغالبًا لا تستطيع الهواتف تسجيله. تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">لم يُسجَّل أي صوت في مكالمتك (%1$s). ربما ذهب الصوت إلى جهاز بلوتوث، وغالبًا لا تستطيع الهواتف تسجيله. تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_part_silent">صمتت مكالمتك الأخيرة ولم يعد الصوت: نهايتها بلا صوت. تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_part_silent_at">صمتت مكالمتك (%1$s) ولم يعد الصوت: نهايتها بلا صوت. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">صوتك في مكالمتك الأخيرة صامت طوال المكالمة. تم تسجيل الطرف الآخر فقط. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">صوتك في مكالمتك (%1$s) صامت طوال المكالمة. تم تسجيل الطرف الآخر فقط. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">صوتك في مكالمتك (%1$s) صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">صوتك في مكالمتك الأخيرة صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">صوت الطرف الآخر في مكالمتك (%1$s) صامت طوال المكالمة. تم تسجيل صوتك فقط. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">أحد طرفَي مكالمتك الأخيرة صامت طوال المكالمة. تم تسجيل صوت واحد فقط. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">أحد طرفَي مكالمتك (%1$s) صامت طوال المكالمة. تم تسجيل صوت واحد فقط. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">صوت الطرف الآخر في مكالمتك الأخيرة صامت طوال المكالمة. تم تسجيل صوتك فقط. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">جزء من مكالمتك الأخيرة صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">جزء من مكالمتك (%1$s) صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة. تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_one_sided_at">تم تسجيل جانبك فقط في مكالمة تطبيقك (%1$s).</string>
+    <string name="home_health_failed_one_sided_vivo_at">تم تسجيل جانبك فقط في مكالمة تطبيقك (%1$s). على هواتف vivo: افتح تطبيق المسجّل ▸ «In-app call recording» وشغّله (مع «Auto-start recording»).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">تم تسجيل جانبك فقط في مكالمة تطبيقك (%1$s). يمنع هاتف vivo هذا التطبيقات من تسجيل الطرف الآخر في مكالمات التطبيقات، ولا يوجد خيار للسماح بذلك. المكالمات الهاتفية العادية تُسجَّل من الجانبين.</string>
 </resources>

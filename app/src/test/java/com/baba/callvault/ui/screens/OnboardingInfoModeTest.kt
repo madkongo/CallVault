@@ -146,7 +146,6 @@ class OnboardingInfoModeTest {
      * by permission_status_devmode_off_tap_build, permission_wd_off and the "Not connected" chip, so the paragraphs go behind (i).
      */
     private val allowedInline: Map<String, String> = mapOf(
-        "PermissionsScreen.kt:permission_battery_oem_hint" to "Toast after a refused battery exemption: a transient status, not a card",
         "WizardScreen.kt:wizard_storage_subtitle" to "stepInfo(): every step subtitle (this key stands for all of " +
             "stepSubtitleRes) is returned into the header (i); the scan cannot follow a value returned from a function",
         // The Auto-record 'nothing will record' WarningCard and the Storage 'pick a folder' label carry no

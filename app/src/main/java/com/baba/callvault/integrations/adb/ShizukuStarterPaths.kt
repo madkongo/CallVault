@@ -80,4 +80,26 @@ object ShizukuStarterPaths {
      */
     fun isShellSafe(path: String): Boolean =
         path.isNotBlank() && path.startsWith('/') && path.none { it == '\'' || it == '\n' || it == '\r' }
+
+    /** The install dir an APK path (a `sourceDir` or a `package:` line) lives in: its parent. Null when there is none. */
+    fun installDirOf(apkPath: String?): String? =
+        apkPath?.trim()?.removePrefix("package:")?.substringBeforeLast('/', "")?.takeIf { it.startsWith('/') && it.length > 1 }
+
+    /** Whether [path] is strictly inside [dir]: a whole path segment boundary and no `..` anywhere (a dir sharing only a prefix is not inside). */
+    fun isUnder(dir: String, path: String): Boolean {
+        val base = dir.trimEnd('/')
+        if (base.isEmpty() || !path.startsWith("$base/") || path.length == base.length + 1) return false
+        return path.split('/').none { it == ".." }
+    }
+
+    /**
+     * The starters of one manager that sit inside the PROVEN install dir (N2-044): [candidates], kept only when under [provenDir].
+     * A package that declares the permission but was not the server's origin yields nothing, however its paths look.
+     */
+    fun startersWithin(provenDir: String, nativeLibraryDir: String?, apkPath: String?, abis: List<String>): List<String> =
+        if (installDirOf(apkPath) != provenDir.trimEnd('/')) emptyList()
+        else candidates(nativeLibraryDir, apkPath, abis).filter { isUnder(provenDir, it) }
 }
+
+/** One installed package that declares a Shizuku permission, as the package manager describes it (W3-G13 §4.3). */
+internal data class ManagerInstall(val pkg: String, val sourceDir: String?, val nativeLibraryDir: String?)

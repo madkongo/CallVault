@@ -18,7 +18,13 @@ import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.services.recording.DaemonKeepAliveService
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderServerLauncher
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
+import com.baba.callvault.utils.safelog.templates.SystemLines
 
 /**
  * Fires after THIS app was replaced by an update. When the updater initiated that install (the
@@ -42,18 +48,20 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val preferences = AppPreferences(context)
         val pendingTag = preferences.getPendingUpdateTag()
-        AppLogger.i(TAG, "Package replaced; now ${BuildConfig.VERSION_NAME} (pending update tag: $pendingTag)")
+        // The tag text is not printed (it is a release name from the network); whether it names THIS version is the fact that matters.
+        val namesThisVersion = pendingTag != null && pendingTag.removePrefix("v") == BuildConfig.VERSION_NAME.removePrefix("v")
+        SetupLog.i(LOG, SafeLine.of(SetupLines.UPDATE_PACKAGE_REPLACED, Arg.appVersion(), Arg.flag(pendingTag != null), Arg.flag(namesThisVersion)))
 
         if (pendingTag != null) {
             UpdateNotifications.showUpdateSuccess(context, BuildConfig.VERSION_NAME)
         }
         preferences.setPendingUpdateTag(null)
-        preferences.setAvailableUpdateTag(null)
+        preferences.clearAvailableUpdate()
         preferences.setLastNotifiedUpdateTag(null)
         UpdateNotifications.cancelAvailable(context)
         UpdateManager.cleanupDownloadCache(context)
 
-        recoverAfterReplace(context.applicationContext)
+        recoverAfterReplace(context.applicationContext, installerOurs = pendingTag != null)
     }
 
     /**
@@ -75,54 +83,109 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
      * [RecorderBackend.ensureRunning] is a no-op when the daemon is already connected, and it also
      * starts the keep-alive service, which is the other thing the replace stopped.
      */
-    private fun recoverAfterReplace(context: Context) {
+    private fun recoverAfterReplace(context: Context, installerOurs: Boolean) {
         val mode = AppPreferences(context).getPrivilegedMode()
         val grantSurvived = !mode.needsShizuku && AdbShell.hasWriteSecureSettings(context)
         val plan = PostUpdateRecovery.plan(mode, grantSurvived, AppPreferences(context).isVoipRecordingEnabled())
-        AppLogger.i(TAG, "App replaced (mode=$mode, grant survived=$grantSurvived): $plan")
+        SetupLog.i(
+            LOG,
+            SafeLine.of(
+                SetupLines.UPDATE_APP_REPLACED, Arg.code(mode), Arg.flag(grantSurvived),
+                Arg.line(
+                    SafeLine.of(
+                        SetupLines.UPDATE_PLAN, Arg.flag(plan.healGrant), Arg.flag(plan.ensureRecorder), Arg.flag(plan.restartShizukuService),
+                        Arg.flag(plan.restartKeepAlive),
+                    ),
+                ),
+            ),
+        )
 
-        // FIRST, and on this thread: the keep-alive is a foreground service, and from Android 12 an app
-        // in the background may only start one inside a short exemption window — which MY_PACKAGE_REPLACED
-        // grants while the broadcast is being processed. Starting it after the daemon work below (which
-        // took ~6 s when measured) would fall outside that window and be refused.
-        if (plan.restartKeepAlive) {
-            runCatching { DaemonKeepAliveService.start(context) }
-                .onFailure { AppLogger.w(TAG, "Could not restart the keep-alive after the replace: ${it.message}") }
-        }
-
-        Thread {
+        val ports = ReplacePorts(
+            startKeepAlive = {
+                runCatching { DaemonKeepAliveService.start(context) }
+                    .onFailure { SetupLog.w(LOG, SafeLine.of(SetupLines.UPDATE_KEEP_ALIVE_FAILED, Arg.failure(it))) }
+            },
+            // The spinner or the confirm notice (4731) always goes: an outside installer replacing us mid-spinner clears it too (W3-G17 2.3).
+            cancelSpinner = { UpdateNotifications.cancelProgress(context) },
             // Shizuku's user service survives the replace holding a path to an APK that no longer
             // exists. It keeps answering, so nothing looks wrong, until a call needs the scrcpy jar and
             // there is nothing to extract it from — measured on the OP9 as a call that recorded 0 bytes
             // and reported success. Shizuku only restarts a service whose version changed, so a
             // same-version reinstall (every development install) needs this too.
-            if (plan.restartShizukuService) {
-                // NOT a bare `ShizukuBackend.stop(remove = true)`, which is what this was. Shizuku does
-                // not kill the process when asked to remove it, a live binder is never dropped by a
-                // plain stop, and the ensureRunning below then "reused" the stale service and had it
-                // kill the fresh one. Measured on the OP9 on 2026-09-20; the call that followed the
-                // update recorded nothing.
-                //
-                // Only a host running from the replaced APK. A blind retire could tear down the fresh recorder
-                // that the app start or the keep-alive brought up a moment earlier (OP9, 2026-11-03). A stale
-                // host that is not connected yet is caught by ensureRunning's own check when it arrives.
+            //
+            // NOT a bare `ShizukuBackend.stop(remove = true)`, which is what this was. Shizuku does
+            // not kill the process when asked to remove it, a live binder is never dropped by a
+            // plain stop, and the ensureRunning below then "reused" the stale service and had it
+            // kill the fresh one. Measured on the OP9 on 2026-09-20; the call that followed the
+            // update recorded nothing.
+            //
+            // Only a host running from the replaced APK. A blind retire could tear down the fresh recorder
+            // that the app start or the keep-alive brought up a moment earlier (OP9, 2026-11-03). A stale
+            // host that is not connected yet is caught by ensureRunning's own check when it arrives.
+            retireStale = {
                 runCatching { RecorderBackend.retireIfStale(context.applicationInfo.sourceDir) }
-                    .onFailure { AppLogger.w(TAG, "Could not retire the stale Shizuku service: ${it.message}") }
-            }
-            val healed = if (plan.healGrant) {
-                runCatching { AdbShell.tryHealWriteSecureSettings(context) }.getOrDefault(false)
-            } else {
-                false
-            }
-            if (plan.ensureRecorder) {
+                    .onFailure { SetupLog.w(LOG, SafeLine.of(SetupLines.UPDATE_RETIRE_FAILED, Arg.failure(it))) }
+            },
+            heal = { runCatching { AdbShell.tryHealWriteSecureSettings(context) }.getOrDefault(false) },
+            ensureRunning = {
                 runCatching { RecorderBackend.ensureRunning(context) }
-                    .onFailure { AppLogger.w(TAG, "Post-replace recorder restart failed: ${it.message}") }
-            }
-            AppLogger.i(TAG, "Post-replace recovery done (grant regranted=$healed)")
-        }.apply { isDaemon = true; name = "cv-post-update-recover" }.start()
+                    .onFailure { SetupLog.w(LOG, SafeLine.of(SetupLines.UPDATE_RESTART_FAILED, Arg.failure(it))) }
+            },
+            abandonStaleSessions = {
+                runCatching {
+                    UpdateInstaller.abandonOwnSessions(context, context.packageName, context.packageManager.packageInstaller) { CallEndLog.record(context, it) }
+                }
+            },
+            readCall = { UpdateCallGate.read(context) },
+            say = { line -> SetupLog.i(LOG, line) },
+        )
+        runFirst(plan, ports)
+        Thread { runThen(plan, installerOurs, ports) }.apply { isDaemon = true; name = "cv-post-update-recover" }.start()
     }
 
-    companion object {
-        private const val TAG = "CV:UpdateReplacedRecv"
+    /** What recovery touches, as a seam so the ORDER is testable with a recording fake (W3-G17 14.7 L3). */
+    internal class ReplacePorts(
+        val startKeepAlive: () -> Unit,
+        val cancelSpinner: () -> Unit,
+        val retireStale: () -> Unit,
+        val heal: () -> Boolean,
+        val ensureRunning: () -> Unit,
+        val abandonStaleSessions: () -> Unit,
+        val readCall: () -> UpdateCallGate.Verdict,
+        val say: (SafeLine) -> Unit,
+    )
+
+    private enum class InstallerKind { OURS, OUTSIDE }
+    private enum class CallAtReplace { UP, NONE, UNKNOWN }
+
+    internal companion object Order {
+        /**
+         * On the broadcast thread, FIRST: the keep-alive is a foreground service, and from Android 12 an app
+         * in the background may only start one inside a short exemption window — which MY_PACKAGE_REPLACED
+         * grants while the broadcast is being processed. Starting it after the daemon work below (which
+         * took ~6 s when measured) would fall outside that window and be refused. The spinner cancel is a local
+         * NotificationManager call and follows it.
+         */
+        fun runFirst(plan: PostUpdateRecovery.Plan, ports: ReplacePorts) {
+            if (plan.restartKeepAlive) ports.startKeepAlive()
+            ports.cancelSpinner()
+        }
+
+        /** Off the broadcast thread: the recorder comes back FIRST; G17's additions (stale sessions, the call read, the line) run after it. */
+        fun runThen(plan: PostUpdateRecovery.Plan, installerOurs: Boolean, ports: ReplacePorts) {
+            if (plan.restartShizukuService) ports.retireStale()
+            val healed = if (plan.healGrant) ports.heal() else false
+            if (plan.ensureRecorder) ports.ensureRunning()
+            ports.say(SafeLine.of(SetupLines.UPDATE_RECOVERY_DONE, Arg.flag(healed)))
+            ports.abandonStaleSessions()
+            val call = when (ports.readCall()) {
+                UpdateCallGate.Verdict.UP -> CallAtReplace.UP
+                UpdateCallGate.Verdict.FREE -> CallAtReplace.NONE
+                UpdateCallGate.Verdict.UNKNOWN -> CallAtReplace.UNKNOWN
+            }
+            ports.say(SafeLine.of(SystemLines.UPDATE_REPLACED_CALL, Arg.code(if (installerOurs) InstallerKind.OURS else InstallerKind.OUTSIDE), Arg.code(call)))
+        }
+
+        private val LOG = SetupTag.UPDATE_REPLACED_RECV
     }
 }

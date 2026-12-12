@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">Telefon yeniden başladıktan sonra bu özellik, ancak telefon Android\'in kablosuz hata ayıklamaya izin verdiği bir Wi-Fi ağındayken yeniden çalışır. Android ilk kez \"Bu ağda kablosuz hata ayıklamaya izin verilsin mi?\" diye sorduğunda \"Bu ağda her zaman izin ver\" seçeneğini işaretle. Bunu CallVault\'un senin yerine yapması için \"Bağlandığın her Wi-Fi\'ye güven\" seçeneğini aç.</string>
+    <string name="settings_wd_auto_approve_off_note">Önceden eklenen ağlar Android\'in listesinde kalır. Onları yalnızca \"Geliştirici seçenekleri\" içindeki \"USB hata ayıklama yetkilerini iptal et\" seçeneği kaldırır ve bu işlem CallVault eşlemesini de kaldırır.</string>
+    <string name="readiness_restart_title">Kayıt, yeniden başlatmadan beri kapalı</string>
+    <string name="readiness_restart_text">Wi-Fi olmadan kayıt, yeniden başlatmadan sonra yeniden kurulmalıdır. Daha önce kullandığın bir Wi-Fi ağına bağlan. İnternet gerekmez.</string>
+    <string name="readiness_until_wifi_title">Kayıt, Wi-Fi gelene kadar kapalı</string>
+    <string name="readiness_until_wifi_text">Kaydedici durdu ve yalnızca Wi-Fi üzerinden yeniden başlayabilir. Daha önce kullandığın bir Wi-Fi ağına bağlan. İnternet gerekmez.</string>
+    <string name="readiness_wifi_card_body">Aramalar kaydedilmiyor. 1. Daha önce kullandığın bir Wi-Fi ağına bağlan. Başka bir telefonun hotspot\'u da olur; bu telefonun kendi hotspot\'u olmaz. 2. Android \"Bu ağda kablosuz hata ayıklamaya izin verilsin mi?\" diye sorarsa \"Bu ağda her zaman izin ver\" seçeneğini işaretle ve \"İzin ver\" öğesine dokun. Kayıt bir dakika içinde kendiliğinden yeniden başlar.</string>
+    <string name="readiness_action_wifi_settings">Wi-Fi ayarları</string>
+    <string name="recording_error_start_failed_no_wifi">Bu arama kaydedilmiyor. Kaydedici durdu ve yalnızca Wi-Fi üzerinden yeniden başlayabilir.</string>
+    <string name="recording_error_start_failed_allow_wifi">Bu arama kaydedilmiyor. Android bu Wi-Fi\'de kablosuz hata ayıklamaya izin vermedi. CallVault bildiriminde \"Bu Wi-Fi\'ye izin ver\" öğesine dokun.</string>
+    <string name="outage_app_calls_missed">Cevapsız uygulama aramaları: %1$d, sonuncusu %2$s.</string>
+    <string name="outage_app_call_missed_text">Saat %1$s\'deki bir uygulama araması kaydedilmedi, çünkü kaydedici durmuş durumda. %2$s</string>
+    <string name="readiness_allow_wifi_title">Kayda başlamak için bu Wi-Fi\'ye izin ver</string>
+    <string name="readiness_allow_wifi_text">Android bu Wi-Fi\'de kablosuz hata ayıklamaya izin vermedi, bu yüzden kaydedici başlayamıyor. \"Bu Wi-Fi\'ye izin ver\" öğesine dokun, ardından \"Bu ağda her zaman izin ver\" seçeneğini işaretle ve \"İzin ver\" öğesine dokun.</string>
+    <string name="readiness_action_allow_wifi">Bu Wi-Fi\'ye izin ver</string>
+    <string name="readiness_action_open_wireless_debugging">Kablosuz hata ayıklamayı aç</string>
+    <string name="readiness_allow_wifi_card_body">Aramalar kaydedilmiyor. 1. \"Bu Wi-Fi\'ye izin ver\" öğesine dokun. 2. Android \"Bu ağda kablosuz hata ayıklamaya izin verilsin mi?\" diye sorar: \"Bu ağda her zaman izin ver\" seçeneğini işaretle ve \"İzin ver\" öğesine dokun. Android sormazsa \"Kablosuz hata ayıklamayı aç\" öğesine dokun ve aç; aynı soru görünür. Bu, bir bilgisayarın RSA anahtarını gösteren \"USB hata ayıklamaya izin verilsin mi?\" sorusu değildir: onu yalnızca kendi bilgisayarın için kabul et.</string>
+    <string name="onboarding_offline_trust_sentence">Yeniden başlatmadan sonra, CallVault çalışırken bu telefonun bağlandığı her Wi-Fi\'de yeniden başlar.</string>
+    <string name="outage_calls_may_have_been_missed">Kaydedici durmuşken bazı aramalar kaçırılmış olabilir.</string>
+</resources>

@@ -1,0 +1,175 @@
+Init Path: On mainline
+TelecomUI package: com.google.android.telecomui
+CallsManager: 
+  mCalls: 
+    [Call id=TC@1, state=ACTIVE, tpac=ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}, cmgr=ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}, handle=null, vidst=A, childs(0), has_parent(false), cap=[], prop=[ self_mng]], voip=true
+  mCallAudioManager:
+    All calls:
+      TC@1
+    Active dialing, or connecting calls:
+      TC@1
+    Ringing calls:
+    Holding calls:
+    Foreground call:
+    [Call id=TC@1, state=ACTIVE, tpac=ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}, cmgr=ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}, handle=null, vidst=A, childs(0), has_parent(false), cap=[], prop=[ self_mng]], voip=true
+    CallAudioModeStateMachine:
+      History:
+      2026-11-27T01:41:48.633770 - Enter UNFOCUSED
+      2026-11-27T01:42:11.567160 - Enter VOIP_CALL
+      2026-11-27T01:42:11.571412 - Mode MODE_IN_COMMUNICATION
+      Pending Msg:
+      Looper (CallAudioModeStateMachine, tid 231) {e114fea}
+        (MessageQueue is using DeliQueue implementation)
+        (Total messages: 0, polling=true, quitting=false)
+    mCallAudioRouteAdapter:
+    BluetoothDeviceManager:
+  mTtyManager:
+    mCurrentTtyMode: 0
+  mInCallController:
+    combinedInCallServiceMap (InCalls registered):
+      User: UserHandle{0}
+        [ComponentInfo{android/com.android.ecm.EnhancedConfirmationCallTrackerService} supportsExternal? false supportsSelfMg?true]
+        [ComponentInfo{android/android.net.ConnectivityCallListenerService} supportsExternal? false supportsSelfMg?true]
+    ServiceConnections (InCalls bound):
+      Car Swapping ICS [not connected]
+        Dialer: Emergency ICS Connection [not proxying, connected]
+          Emergency: BindingConnection [not connected, not bound, [ComponentInfo{com.google.android.dialer/com.android.incallui.InCallServiceImpl} supportsExternal? false supportsSelfMg?false]
+          
+      CarModeTracker:
+        Current car mode apps:
+        Car mode history:
+    mCallDiagnosticServiceController:
+      activeCallDiagnosticService: 
+      isConnected: false
+    mAudioModeTracker:
+      Audio Mode History:
+        2026-11-27T01:42:10.871499 - MODE_NORMAL -> MODE_IN_COMMUNICATION
+    mLocalVoicemailController:
+      Current call: <none>
+      Service pkg: 
+      Bound: N
+      Local voicemail History:
+    mCallAnomalyWatchdog:
+      Anomaly log:
+      Pending timeouts: 
+      Pending destruction: 
+    mEmergencyCallDiagnosticLogger:
+        PERSISTED DIAGNOSTIC DATA FROM DROP BOX
+        END OF PERSISTED DIAGNOSTIC DATA FROM DROP BOX
+    mDefaultDialerCache:
+      System Dialer: ComponentInfo{com.google.android.dialer/com.android.incallui.InCallServiceImpl}
+      User 0: com.google.android.dialer
+    mConnectionServiceRepository:
+      mServiceCache:
+        ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}
+        ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}
+    mRoleManager:
+      DefaultCallRedirectionApp: null
+      DefaultCallScreeningApp: null
+      DefaultCallCompanionApps: 
+    mConnectionSvrFocusMgr:
+      Call Focus History:
+      2026-11-27T01:42:11.633674 - TC@1
+    CallAudioWatchdog:
+      Active Sessions:
+        CommSess{uid=10233, created=Nov 27, 2026 1:42:11 AM, attr=phac, ap, ar, comm, , callId=TC@1, duration=6}
+      Audio sessions Sessions:
+  PhoneAccountRegistrar: 
+    xmlVersion: 10
+    defaultOutgoing: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}
+    outgoingPhoneAccountForTelScheme: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}
+    defaultVoiceSubId: 1
+    simCallManager: null
+    phoneAccounts:
+      [[X] PhoneAccount: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0} Capabilities: CallProvider MultiUser PlaceEmerg SimSub  Audio Routes: BESW Schemes: tel voicemail  Extras: Bundle[{android.telecom.extra.SUPPORTS_VIDEO_CALLING_FALLBACK=true}] GroupId: *** SC Restrictions: [ ]]
+      [[X] PhoneAccount: ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0} Capabilities: SelfManaged  Audio Routes: BESW Schemes: sip  Extras: null GroupId: *** SC Restrictions: [NONE]]
+      test emergency PhoneAccount filter: []
+    localVoicemailTimeouts:
+  Flag Configurations (framework - com.android.server.telecom): 
+    	[✅]: addCallUriForMissedCalls                     add_call_uri_for_missed_calls
+    	[✅]: bulkStateUpdateCall                          bulk_state_update_call
+    	[✅]: businessCallComposer                         business_call_composer
+    	[✅]: callDetailsIdChanges                         call_details_id_changes
+    	[✅]: callSequencingCallResumeFailed               call_sequencing_call_resume_failed
+    	[❌]: callSequencingMetrics                        call_sequencing_metrics
+    	[✅]: cleanupVerifyCallState                       cleanup_verify_call_state
+    	[✅]: conferenceModifyMergeFail                    conference_modify_merge_fail
+    	[✅]: doNotSendCallToNullIcs                       do_not_send_call_to_null_ics
+    	[✅]: ensureAudioModeUpdatesOnForegroundCallChange ensure_audio_mode_updates_on_foreground_call_change
+    	[✅]: filterVoipCallLogs                           filter_voip_call_logs
+    	[✅]: getRegisteredPhoneAccounts                   get_registered_phone_accounts
+    	[✅]: hdPlusCall                                   hd_plus_call
+    	[✅]: integratedCallLogs                           integrated_call_logs
+    	[✅]: notifyAvailableEndpointsOnIcsConnected       notify_available_endpoints_on_ics_connected
+    	[✅]: preventIllegalAudioProcessingExit            prevent_illegal_audio_processing_exit
+    	[✅]: reuseOriginalConnRemoteConfApi               reuse_original_conn_remote_conf_api
+    	[✅]: revertDisconnectingDuringMerge               revert_disconnecting_during_merge
+    	[✅]: selectPhoneAccountBeforeMakingRoom           select_phone_account_before_making_room
+    	[✅]: setMuteState                                 set_mute_state
+    	[✅]: supportDisplayNameCallLog                    support_display_name_call_log
+    	[✅]: synchronizeConnState                         synchronize_conn_state
+    	[❌]: telecomAppLabelProxyHsumAware                telecom_app_label_proxy_hsum_aware
+    	[✅]: telecomMainUserInBlockCheck                  telecom_main_user_in_block_check
+    	[✅]: telecomMainUserInGetRespondMessageApp        telecom_main_user_in_get_respond_message_app
+    	[✅]: telecomMainlineBlockedNumbersManager         telecom_mainline_blocked_numbers_manager
+    	[✅]: telecomResolveHiddenDependencies             telecom_resolve_hidden_dependencies
+    	[✅]: telephonyHasDefaultButTelecomDoesNot         telephony_has_default_but_telecom_does_not
+    	[✅]: transactionalCsVerifier                      transactional_cs_verifier
+    	[✅]: transactionalVideoState                      transactional_video_state
+    	[✅]: unregisterUnresolvableAccounts               unregister_unresolvable_accounts
+    	[✅]: useDeviceProvidedSerializedRingerVibration   use_device_provided_serialized_ringer_vibration
+    	[❌]: vibrationAccountsForMainSetting              vibration_accounts_for_main_setting
+    	[✅]: voipAppActionsSupport                        voip_app_actions_support
+    	[❌]: voipDndFocus                                 voip_dnd_focus
+  Flag Configurations (module API - android.telecom): 
+    	[✅]: callConnectedIndicatorPreference    call_connected_indicator_preference
+    	[✅]: callDetailsGetAssociatedUserApi2    call_details_get_associated_user_api2
+    	[✅]: callEndpointRequestedApi            call_endpoint_requested_api
+    	[✅]: changeRttToAudio                    change_rtt_to_audio
+    	[✅]: deprecateSelfManagedCs              deprecate_self_managed_cs
+    	[✅]: enableAudioProcessingUseCase        enable_audio_processing_use_case
+    	[✅]: explicitCallTransfer                explicit_call_transfer
+    	[✅]: filterVoipCallLogs                  filter_voip_call_logs
+    	[✅]: getLastKnownCellIdentity            get_last_known_cell_identity
+    	[✅]: integratedCallLogsStage2            integrated_call_logs_stage2
+    	[✅]: isInExternalCall                    is_in_external_call
+    	[✅]: isUsingCrs                          is_using_crs
+    	[✅]: isUsingUnidirectionalVideoService   is_using_unidirectional_video_service
+    	[✅]: isUsingVideoRingback                is_using_video_ringback
+    	[✅]: localVoicemail                      local_voicemail
+    	[✅]: moveGetTtyModeToTelephonyManager    move_get_tty_mode_to_telephony_manager
+    	[✅]: multiPartyAnchorConf                multi_party_anchor_conf
+    	[❌]: optOutPremiumNetwork                opt_out_premium_network
+    	[✅]: phoneAccountChanged                 phone_account_changed
+    	[✅]: placeCallToAlternateNumber          place_call_to_alternate_number
+    	[✅]: promoteExtraDoNotLogCallToSystemApi promote_extra_do_not_log_call_to_system_api
+    	[✅]: releaseIconAsApi                    release_icon_as_api
+    	[✅]: remotelyHostedProperty              remotely_hosted_property
+    	[✅]: sendOriginalNumberOnPlaceCall       send_original_number_on_place_call
+    	[✅]: telecomMainlineApi                  telecom_mainline_api
+  Flag Configurations (module bugfix - com.android.internal.telecom): 
+    	[❌]: addEscapeHatchForStuckVoip            add_escape_hatch_for_stuck_voip
+    	[❌]: callAudioRouteRf                      call_audio_route_rf
+    	[❌]: cleanupCallsInSelectAccount           cleanup_calls_in_select_account
+    	[✅]: connectionServiceBal                  connection_service_bal
+    	[✅]: delayRequestedHandleSelection         delay_requested_handle_selection
+    	[✅]: disconnectOnTimeoutWhileDisconnecting disconnect_on_timeout_while_disconnecting
+    	[❌]: disconnectVoipOnHoldFail              disconnect_voip_on_hold_fail
+  TransactionManager: 
+    Pending Transactions:
+    Ongoing Transaction:
+    Completed Transactions:
+  Historical Events:
+    SelfMgd CallTC@1 [Nov 27, 2026 1:42:10 AM](MO - outgoing)(User=UserHandle{0})
+    	>>>Target PhoneAccount: ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0} (CallSim (CallVault test))
+    	>>>Conn mgr: ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}
+    	To address: null Presentation: Unknown
+      01:42:10.607 - CREATED (com.baba.callvault.testapp.callsim;requestedAcct:ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}, selfMgd:true):TSI.pC(cbctc)@AHU
+      01:42:10.607 - PROPERTY_CHANGE (Current: [[ self_mng]], Removed [[]], Added [[ self_mng]]):TSI.pC(cbctc)@AHU
+      01:42:10.607 - SET_VOIP_MODE (Y):TSI.pC(cbctc)@AHU
+      01:42:10.983 - SET_CONNECTING (ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}):TSI.pC->CM.fOCP->CM.sOCPA->CM.sOPA.iCA->CM.dSPA->CM.dMRFC->CM.mROC->CM.pASP(cbctc)@AHU
+      01:42:11.613 - AUDIO_ATTR (phac, ap, ar, comm, ):TSI.pC->CM.fOCP->CM.sOCPA->CM.sOPA.iCA->CM.dSPA->CM.dMRFC->CM.mROC->CM.pASP(cbctc)@AHU
+      01:42:11.673 - AUDIO_ROUTE (Entering audio route: AudioRoute[Type=TYPE_SPEAKER, Address=invalid, HA Pair Device=invalid] (active=true)):TSI.pC->CM.fOCP->CM.sOCPA->CM.sOPA.iCA->CM.dSPA->CM.dMRFC->CM.mROC->CM.pASP->CARC.pM_UPDATE_SYSTEM_AUDIO_ROUTE->CARC.pM_EXIT_PENDING_ROUTE(cbctc)@AHU
+      01:42:11.788 - START_CONNECTION (sip:************ via:com.baba.callvault.testapp.callsim):SBC.oSC(cbctc)@AIg
+      01:42:11.988 - SET_ACTIVE (skipping the dialing state and setting active):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC(cbctc/cast)@E-E-AIg
+      Timings (average for this call, milliseconds):

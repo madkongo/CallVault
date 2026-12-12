@@ -1,0 +1,6 @@
+CEILING-UP app/src/test/java/com/baba/callvault/guards/FooTest.kt SITE_CEILING 10 -> 12
+REMOVED-ASSERT app/src/test/java/com/baba/callvault/guards/FooTest.kt:9 assertEquals(1, x) => app/src/test/java/com/baba/callvault/guards/FooTest.kt:9 assertEquals(2, x)
+REMOVED-ASSERT app/src/test/java/com/baba/callvault/guards/FooTest.kt:11 assertFalse("dropped for good", z) => NONE
+REMOVED-SAMPLE app/src/test/java/com/baba/callvault/guards/FooTest.kt:17 val unsafeProbe = "worse"
+BASELINE-UP app/src/test/resources/guards/Foo.txt data/A.kt 2 -> 3
+BASELINE-UP app/src/test/resources/guards/Foo.txt data/C.kt new row (1)

@@ -41,5 +41,6 @@
     <string name="share_clip_not_set_up">Расшифровка ещё не настроена. Скачайте модель или добавьте свой сервис в настройках.</string>
     <string name="share_clip_transcribe_failed">В этот раз расшифровка не удалась. Отправить без текста?</string>
     <string name="share_clip_unsupported">Фрагментом можно поделиться только из собственных записей CallVault, а не из этого импортированного файла.</string>
+    <string name="share_clip_unseekable">Из этой записи нельзя вырезать фрагмент: в файле не указана его длительность.</string>
     <string name="share_clip_chooser">Поделиться частью записи</string>
 </resources>

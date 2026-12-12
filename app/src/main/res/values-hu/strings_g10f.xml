@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G10-F (rf/g10f) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_title">Törlöd a beszédmodellt (%1$d MB)?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_body">Az automatikus átiratok leállnak, amíg újra le nem töltöd.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_confirm">Törlés</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_connection">Kapcsolatra vár</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_server">Szerverhiba, újrapróbálás</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_lost">Megszakadt a kapcsolat, újrapróbálás</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_pending">Letöltésre vár</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">Az új átirat megszakad.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_failed_drive_only">Csak a Drive-on van, ezért ezen a telefonon még nem írható át.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_model_drive">Az átírás nem tud futni: a beszédmodell nincs ezen a telefonon. Az időközben csak a Drive-ra áthelyezett hívások nem íródnak át automatikusan.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_cloud_drive">Az átírás nem tud futni: a felhőszolgáltatás nincs beállítva. Az időközben csak a Drive-ra áthelyezett hívások nem íródnak át automatikusan.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_wifi_drive">Az átírás még nem tud futni: a beszédmodell letöltése Wi-Fi-re vár. Az időközben csak a Drive-ra áthelyezett hívások nem íródnak át automatikusan.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_retry_drive">Az átírás még nem tud futni: a beszédmodell letöltése folyamatosan sikertelen, és újrapróbálkozik. Az időközben csak a Drive-ra áthelyezett hívások nem íródnak át automatikusan.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">A(z) %1$s újbóli átírása sikertelen, és a korábbi átiratot nem sikerült visszaállítani. Az Átiratok között újra átírhatod.</string>
+</resources>

@@ -51,7 +51,12 @@ object PairingLoss {
         prefs.setPairingRefusals(after)
         if (isLost(after) && !isLost(before)) {
             AppLogger.w(TAG, "Android no longer trusts CallVault's pairing ($after refusals in a row) — the user must pair again")
-            SilentFailureNotifier.warnPairingLost(context)
+            // BabApps #538: a refusal from an adbd that has just started is what one boot can produce. Inside the start-up window the notice is held and
+            // re-judged at its end (the count goes on as always); a connect before then resets the count and nothing was ever shown.
+            val gate = com.baba.callvault.services.boot.StartupWindow.gate(
+                context, com.baba.callvault.services.boot.StartupWindowPolicy.Held.PAIRING_LOST, com.baba.callvault.services.recording.ReadinessNotice.PAIRING_LOST, "PAIRING",
+            )
+            if (!gate.held) SilentFailureNotifier.warnPairingLost(context)
         } else if (!isLost(after)) {
             AppLogger.w(TAG, "Wireless debugging refused CallVault's pairing ($after of $REFUSALS_BEFORE_LOST before it counts as lost)")
         }

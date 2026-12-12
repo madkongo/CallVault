@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_force_stop_text">
+        <item quantity="one">CallVault примусово зупинено за останні 24 години (%1$d×), тому дзвінки не записувалися, доки ви не відкрили застосунок. Якщо це зробили не ви, CallVault може зупиняти інший застосунок.</item>
+        <item quantity="few">CallVault примусово зупинено за останні 24 години (%1$d×), тому дзвінки не записувалися, доки ви не відкрили застосунок. Якщо це зробили не ви, CallVault може зупиняти інший застосунок.</item>
+        <item quantity="many">CallVault примусово зупинено за останні 24 години (%1$d×), тому дзвінки не записувалися, доки ви не відкрили застосунок. Якщо це зробили не ви, CallVault може зупиняти інший застосунок.</item>
+        <item quantity="other">CallVault примусово зупинено за останні 24 години (%1$d×), тому дзвінки не записувалися, доки ви не відкрили застосунок. Якщо це зробили не ви, CallVault може зупиняти інший застосунок.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_named">%1$s встановлено, і він може зупиняти застосунки: додайте CallVault до його винятків.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_many">Установлено застосунки, які можуть зупиняти інші застосунки: перевірте їхні винятки.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_kill_text">
+        <item quantity="one">Телефон зупинив CallVault у фоні сьогодні (%1$d×; причина: %2$s). Поки застосунок зупинено, дзвінки можуть бути пропущені. Дозвольте CallVault працювати у фоні в налаштуваннях батареї або автозапуску телефона.</item>
+        <item quantity="few">Телефон зупинив CallVault у фоні сьогодні (%1$d×; причина: %2$s). Поки застосунок зупинено, дзвінки можуть бути пропущені. Дозвольте CallVault працювати у фоні в налаштуваннях батареї або автозапуску телефона.</item>
+        <item quantity="many">Телефон зупинив CallVault у фоні сьогодні (%1$d×; причина: %2$s). Поки застосунок зупинено, дзвінки можуть бути пропущені. Дозвольте CallVault працювати у фоні в налаштуваннях батареї або автозапуску телефона.</item>
+        <item quantity="other">Телефон зупинив CallVault у фоні сьогодні (%1$d×; причина: %2$s). Поки застосунок зупинено, дзвінки можуть бути пропущені. Дозвольте CallVault працювати у фоні в налаштуваннях батареї або автозапуску телефона.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_low_memory">нестача пам’яті</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_battery">менеджер батареї телефона</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_resources">надмірне використання ресурсів</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_several">кілька причин</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="keepalive_down_text_killed">Телефон кілька разів зупинив CallVault у фоні сьогодні, і його фонова служба не працює. Торкніться «Перезапустити зараз». Щоб цього не повторювалося, дозвольте CallVault працювати у фоні в налаштуваннях батареї або автозапуску телефона.</string>
+</resources>

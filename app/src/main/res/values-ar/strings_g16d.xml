@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-D (rf/g16d) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16d), needs a native-speaker check -->
+    <plurals name="g16d_usage_about">
+        <item quantity="zero">تشغل التسجيلات نحو %1$s على هذا الهاتف (%2$d مكالمة).</item>
+        <item quantity="one">تشغل التسجيلات نحو %1$s على هذا الهاتف (مكالمة واحدة: %2$d).</item>
+        <item quantity="two">تشغل التسجيلات نحو %1$s على هذا الهاتف (مكالمتان: %2$d).</item>
+        <item quantity="few">تشغل التسجيلات نحو %1$s على هذا الهاتف (%2$d مكالمات).</item>
+        <item quantity="many">تشغل التسجيلات نحو %1$s على هذا الهاتف (%2$d مكالمة).</item>
+        <item quantity="other">تشغل التسجيلات نحو %1$s على هذا الهاتف (%2$d مكالمة).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least">
+        <item quantity="zero">تشغل التسجيلات %1$s على الأقل على هذا الهاتف (%2$d مكالمة، %3$d لم تُقَس بعد).</item>
+        <item quantity="one">تشغل التسجيلات %1$s على الأقل على هذا الهاتف (مكالمة واحدة: %2$d، %3$d لم تُقَس بعد).</item>
+        <item quantity="two">تشغل التسجيلات %1$s على الأقل على هذا الهاتف (مكالمتان: %2$d، %3$d لم تُقَس بعد).</item>
+        <item quantity="few">تشغل التسجيلات %1$s على الأقل على هذا الهاتف (%2$d مكالمات، %3$d لم تُقَس بعد).</item>
+        <item quantity="many">تشغل التسجيلات %1$s على الأقل على هذا الهاتف (%2$d مكالمة، %3$d لم تُقَس بعد).</item>
+        <item quantity="other">تشغل التسجيلات %1$s على الأقل على هذا الهاتف (%2$d مكالمة، %3$d لم تُقَس بعد).</item>
+    </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="zero">تشغل التسجيلات نحو %1$s في مجلد التسجيلات (%2$d مكالمة).</item>
+        <item quantity="one">تشغل التسجيلات نحو %1$s في مجلد التسجيلات (مكالمة واحدة: %2$d).</item>
+        <item quantity="two">تشغل التسجيلات نحو %1$s في مجلد التسجيلات (مكالمتان: %2$d).</item>
+        <item quantity="few">تشغل التسجيلات نحو %1$s في مجلد التسجيلات (%2$d مكالمات).</item>
+        <item quantity="many">تشغل التسجيلات نحو %1$s في مجلد التسجيلات (%2$d مكالمة).</item>
+        <item quantity="other">تشغل التسجيلات نحو %1$s في مجلد التسجيلات (%2$d مكالمة).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="zero">تشغل التسجيلات %1$s على الأقل في مجلد التسجيلات (%2$d مكالمة، %3$d لم تُقَس بعد).</item>
+        <item quantity="one">تشغل التسجيلات %1$s على الأقل في مجلد التسجيلات (مكالمة واحدة: %2$d، %3$d لم تُقَس بعد).</item>
+        <item quantity="two">تشغل التسجيلات %1$s على الأقل في مجلد التسجيلات (مكالمتان: %2$d، %3$d لم تُقَس بعد).</item>
+        <item quantity="few">تشغل التسجيلات %1$s على الأقل في مجلد التسجيلات (%2$d مكالمات، %3$d لم تُقَس بعد).</item>
+        <item quantity="many">تشغل التسجيلات %1$s على الأقل في مجلد التسجيلات (%2$d مكالمة، %3$d لم تُقَس بعد).</item>
+        <item quantity="other">تشغل التسجيلات %1$s على الأقل في مجلد التسجيلات (%2$d مكالمة، %3$d لم تُقَس بعد).</item>
+    </plurals>
+    <string name="g16d_usage_waiting">بالإضافة إلى %1$s في انتظار CallVault.</string>
+    <string name="g16d_usage_free_phone">المساحة الفارغة على هذا الهاتف: %1$s</string>
+    <string name="g16d_usage_free_folder">المساحة الفارغة حيث تُحفظ التسجيلات: %1$s</string>
+    <string name="g16d_usage_free_unknown">المساحة الفارغة: غير معروفة</string>
+    <plurals name="g16d_usage_move_progress">
+        <item quantity="zero">لا توجد مكالمات (%d) على هذا الهاتف بانتظار فحص نسخها على Drive.</item>
+        <item quantity="one">مكالمة واحدة (%d) لا تزال على هذا الهاتف بينما يتحقق CallVault من نسختها على Drive.</item>
+        <item quantity="two">مكالمتان (%d) لا تزالان على هذا الهاتف بينما يتحقق CallVault من نسختيهما على Drive.</item>
+        <item quantity="few">%d مكالمات لا تزال على هذا الهاتف بينما يتحقق CallVault من نسخها على Drive.</item>
+        <item quantity="many">%d مكالمة لا تزال على هذا الهاتف بينما يتحقق CallVault من نسخها على Drive.</item>
+        <item quantity="other">%d مكالمة لا تزال على هذا الهاتف بينما يتحقق CallVault من نسخها على Drive.</item>
+    </plurals>
+    <string name="g16d_storage_full_stopped_at">التخزين ممتلئ: توقف تسجيل هذه المكالمة عند %1$s.</string>
+    <string name="g16d_recording_stopped_writing_at">توقفت كتابة تسجيل هذه المكالمة عند %1$s.</string>
+    <string name="g16d_cleanup_title">جارٍ ترتيب التسجيلات</string>
+</resources>

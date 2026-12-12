@@ -41,5 +41,6 @@
     <string name="share_clip_not_set_up">Die Transkription ist noch nicht eingerichtet. Lade ein Modell herunter oder füge deinen Dienst in den Einstellungen hinzu.</string>
     <string name="share_clip_transcribe_failed">Die Transkription hat diesmal nicht geklappt. Ohne Text teilen?</string>
     <string name="share_clip_unsupported">Ein Ausschnitt lässt sich nur aus CallVaults eigenen Aufnahmen teilen, nicht aus dieser importierten Datei.</string>
+    <string name="share_clip_unseekable">Aus dieser Aufnahme lässt sich kein Ausschnitt schneiden, weil die Datei ihre Länge nicht angibt.</string>
     <string name="share_clip_chooser">Ausschnitt der Aufnahme teilen</string>
 </resources>

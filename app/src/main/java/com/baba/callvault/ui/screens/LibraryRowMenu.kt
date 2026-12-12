@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
 import com.baba.callvault.data.transcripts.LibraryRowActions
 import com.baba.callvault.data.transcripts.export.TranscriptFormat
+import com.baba.callvault.ui.common.NoteAndTagsTick
 
 /**
  * A library row's overflow menu: Share, Save, Delete.
@@ -57,9 +59,11 @@ internal fun LibraryRowMenu(
     menu: LibraryRowActions.Menu,
     formats: List<TranscriptFormat>,
     onShare: () -> Unit,
-    onSave: (TranscriptFormat) -> Unit,
+    onSave: (TranscriptFormat, Boolean) -> Unit,
     onDelete: () -> Unit,
     onTranscribeAgain: () -> Unit = {},
+    /** Whether the call has a note or tags; null on a page that never carries them (Summaries). G11-A, N2-085. */
+    hasNoteOrTags: (suspend () -> Boolean)? = null,
 ) {
     if (menu.isEmpty) return
 
@@ -67,10 +71,14 @@ internal fun LibraryRowMenu(
     // Reset whenever the menu closes, so reopening it starts at the actions rather than at the
     // format list somebody backed out of a minute ago.
     var showingFormats by remember { mutableStateOf(false) }
+    // "Include my note and tags": off each time the formats open, offered only when the call has either (N2-085).
+    var includeNote by remember { mutableStateOf(false) }
+    val noteOffered by produceState(false, showingFormats) { value = showingFormats && hasNoteOrTags?.invoke() == true }
 
     val close = {
         open = false
         showingFormats = false
+        includeNote = false
     }
 
     Box {
@@ -84,12 +92,14 @@ internal fun LibraryRowMenu(
         }
         DropdownMenu(expanded = open, onDismissRequest = close) {
             if (showingFormats) {
+                if (noteOffered) NoteAndTagsTick(checked = includeNote, onToggle = { includeNote = !includeNote })
                 formats.forEach { format ->
                     DropdownMenuItem(
                         text = { Text(format.label) },
                         onClick = {
+                            val withNote = noteOffered && includeNote
                             close()
-                            onSave(format)
+                            onSave(format, withNote)
                         },
                     )
                 }
@@ -144,3 +154,4 @@ internal fun LibraryRowMenu(
  * text in the same column.
  */
 private val MENU_BUTTON_SIZE = 40.dp
+

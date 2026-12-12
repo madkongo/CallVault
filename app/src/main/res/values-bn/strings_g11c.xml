@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-C (rf/g11-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="home_share_failed">শেয়ার শিট খোলা যায়নি</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_too_many_first_n">একসঙ্গে শেয়ার করার জন্য ফাইল অনেক বেশি। আগে প্রথম %1$dটি, তারপর বাকিগুলো শেয়ার করুন।</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_first_n_button">প্রথম %1$dটি শেয়ার করুন</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_too_many_short">একসঙ্গে শেয়ার করার জন্য ফাইল অনেক বেশি</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="recording_card_spoken_under_minute">এক মিনিটেরও কম</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <plurals name="recording_card_spoken_minutes">
+        <item quantity="one">%d মিনিট</item>
+        <item quantity="other">%d মিনিট</item>
+    </plurals>
+</resources>

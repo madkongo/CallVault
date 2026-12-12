@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A2 (rf/g11a2) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_deleted_result">
+        <item quantity="one">Видалено %d текст.</item>
+        <item quantity="few">Видалено %d тексти.</item>
+        <item quantity="many">Видалено %d текстів.</item>
+        <item quantity="other">Видалено %d тексту.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_not_deleted_result">
+        <item quantity="one">%d текст не вдалося видалити, він лишається вибраним.</item>
+        <item quantity="few">%d тексти не вдалося видалити, вони лишаються вибраними.</item>
+        <item quantity="many">%d текстів не вдалося видалити, вони лишаються вибраними.</item>
+        <item quantity="other">%d тексту не вдалося видалити, вони лишаються вибраними.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <string name="library_text_sidecars_updating">Оновлюються файли поруч із записами…</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_sidecars_stale_notice">
+        <item quantity="one">Файл поруч із %d записом досі містить видалений текст. CallVault продовжує спроби.</item>
+        <item quantity="few">Файли поруч із %d записами досі містять видалений текст. CallVault продовжує спроби.</item>
+        <item quantity="many">Файли поруч із %d записами досі містять видалений текст. CallVault продовжує спроби.</item>
+        <item quantity="other">Файли поруч із %d записами досі містять видалений текст. CallVault продовжує спроби.</item>
+    </plurals>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgotten_attach_channel">ضبط‌های تغییرنام‌یافته</string>
+    <string name="forgotten_attach_title">این شبیه ضبط شما با نام جدید است</string>
+    <string name="forgotten_attach_text">متن و یادداشت‌های آن به فایل تغییرنام‌یافته پیوست شود؟</string>
+    <string name="forgotten_attach_action">پیوست</string>
+    <string name="forgotten_attach_card">ممکن است متن یک ضبط تغییرنام‌یافته متعلق به اینجا باشد.</string>
+    <string name="forgotten_attach_decline">نه</string>
+</resources>

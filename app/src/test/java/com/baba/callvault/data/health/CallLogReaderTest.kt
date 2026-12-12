@@ -73,11 +73,37 @@ class CallLogReaderTest {
 
         assertEquals(
             listOf(
-                CallLogEntry(startedAt = 3_000L, durationSeconds = 45L, isIncoming = false, label = "Bob"),
-                CallLogEntry(startedAt = 2_000L, durationSeconds = 30L, isIncoming = true, label = "Alice")
+                CallLogEntry(startedAt = 3_000L, durationSeconds = 45L, isIncoming = false, label = "Bob", rowId = 2L),
+                CallLogEntry(startedAt = 2_000L, durationSeconds = 30L, isIncoming = true, label = "Alice", rowId = 1L)
             ),
             result
         )
+    }
+
+    @Test
+    fun `the null-on-failure reader tells an unreadable log from an empty one`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).denyPermissions(android.Manifest.permission.READ_CALL_LOG)
+        assertEquals(null, CallLogReader.entriesSinceOrNull(context, 0L))
+
+        shadowOf(app).grantPermissions(android.Manifest.permission.READ_CALL_LOG)
+        listOf<ContentProvider>(StubProvider { throw IllegalStateException("provider died") }, StubProvider { null }).forEach {
+            ShadowContentResolver.registerProviderInternal(CallLog.AUTHORITY, it.apply { attachInfo(context, null) })
+            assertEquals(null, CallLogReader.entriesSinceOrNull(context, 0L))
+        }
+
+        val empty = StubProvider { MatrixCursor(arrayOf(CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.CACHED_NAME)) }
+        ShadowContentResolver.registerProviderInternal(CallLog.AUTHORITY, empty.apply { attachInfo(context, null) })
+        assertEquals(emptyList<CallLogEntry>(), CallLogReader.entriesSinceOrNull(context, 0L))
+    }
+
+    private class StubProvider(private val answer: () -> Cursor?) : ContentProvider() {
+        override fun onCreate() = true
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = answer()
+        override fun getType(uri: Uri): String? = null
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
     }
 
     private data class Quadruple(val date: Long, val durationSeconds: Long, val type: Int, val name: String)
@@ -98,12 +124,22 @@ class CallLogReaderTest {
             sortOrder: String?
         ): Cursor {
             val watermark = selectionArgs?.firstOrNull()?.toLongOrNull() ?: Long.MIN_VALUE
-            val cursor = MatrixCursor(
-                arrayOf(CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.CACHED_NAME)
-            )
-            rows.filter { it.date > watermark }
-                .sortedByDescending { it.date }
-                .forEach { cursor.addRow(arrayOf<Any>(it.date, it.durationSeconds, it.type, it.name)) }
+            // Like the real provider, answers with exactly the columns asked for; _ID is the row's place in the table (1-based).
+            val columns = projection ?: arrayOf(CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.CACHED_NAME, CallLog.Calls._ID)
+            val cursor = MatrixCursor(columns)
+            rows.withIndex().filter { it.value.date > watermark }
+                .sortedByDescending { it.value.date }
+                .forEach { (index, row) ->
+                    cursor.addRow(columns.map<String, Any> { column ->
+                        when (column) {
+                            CallLog.Calls.DATE -> row.date
+                            CallLog.Calls.DURATION -> row.durationSeconds
+                            CallLog.Calls.TYPE -> row.type
+                            CallLog.Calls.CACHED_NAME -> row.name
+                            else -> (index + 1).toLong()
+                        }
+                    })
+                }
             return cursor
         }
 

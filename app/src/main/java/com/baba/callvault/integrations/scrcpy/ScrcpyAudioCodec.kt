@@ -9,6 +9,7 @@
 
 package com.baba.callvault.integrations.scrcpy
 
+import com.baba.callvault.utils.safelog.LogKeyed
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import com.baba.callvault.R
@@ -55,7 +56,7 @@ enum class ScrcpyAudioCodec(
     val mimeType: String,
     val containerExtension: String,
     val titleResId: Int
-) {
+) : LogKeyed {
 
     /**
      * Opus codec — preferred for call recording because it delivers intelligible voice quality
@@ -91,6 +92,9 @@ enum class ScrcpyAudioCodec(
         containerExtension = ".m4a",
         titleResId         = R.string.audio_codec_aac
     );
+
+    /** A call-end line prints the codec by its CLI key (BabApps #484 F0c). */
+    override val logKey: String get() = cliKey
 
     companion object {
         /**

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">Döntésedre váró hívások</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">%2$d hívásból %1$d látható</item>
+        <item quantity="other">%2$d hívásból %1$d látható</item>
+    </plurals>
+    <string name="waitlist_explain_keep">Ha nem válaszolsz, minden hívás megmarad a vége után %1$s elteltével. Ezt a Beállításokban módosíthatod.</string>
+    <string name="waitlist_explain_delete">Ha nem válaszolsz, minden hívás törlődik az első kérdés után %1$s elteltével, kivéve ha csillaga, jelölése, címkéje, jegyzete vagy átirata van. Ezt a Beállításokban módosíthatod.</string>
+    <string name="waitlist_explain_waits">A megválaszolatlan hívások itt várnak, amíg döntesz. Ezt a Beállításokban módosíthatod.</string>
+    <string name="waitlist_explain_frozen">A biztonsági mentés és a takarítás szünetel, mert a kihagyandó névjegyek listája nem olvasható. Semmi sem marad meg és semmi sem törlődik, amíg nem döntesz.</string>
+    <string name="waitlist_search_hint">Név vagy szám keresése</string>
+    <string name="waitlist_filter_no_contact">Nem névjegy</string>
+    <string name="waitlist_sort_newest">Legújabb elöl</string>
+    <string name="waitlist_sort_oldest">Legrégebbi elöl</string>
+    <string name="waitlist_sort_longest">Leghosszabb elöl</string>
+    <string name="waitlist_sort_shortest">Legrövidebb elöl</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">Döntés %1$d perc múlva</item>
+        <item quantity="other">Döntés %1$d perc múlva</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">Döntés %1$d óra múlva</item>
+        <item quantity="other">Döntés %1$d óra múlva</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">Döntés %1$d nap múlva</item>
+        <item quantity="other">Döntés %1$d nap múlva</item>
+    </plurals>
+    <string name="waitlist_left_soon">Döntés hamarosan</string>
+    <string name="waitlist_left_waits">Vár a döntésedre</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">%1$d megtartása</item>
+        <item quantity="other">%1$d megtartása</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">%1$d törlése</item>
+        <item quantity="other">%1$d törlése</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">%1$d látható megtartása</item>
+        <item quantity="other">%1$d látható megtartása</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">%1$d látható törlése</item>
+        <item quantity="other">%1$d látható törlése</item>
+    </plurals>
+    <string name="waitlist_kept_starred">Csillagozott</string>
+    <string name="waitlist_kept_marked">Jelölt</string>
+    <string name="waitlist_kept_tagged">Címkézett</string>
+    <string name="waitlist_kept_noted">Van jegyzete</string>
+    <string name="waitlist_kept_transcribed">Átírt</string>
+    <string name="waitlist_kept_unreadable">A csillag vagy a címkék nem ellenőrizhetők</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d csillagozott, jelölt, címkézett, jegyzetelt vagy átírt hívás kimarad és megmarad.</item>
+        <item quantity="other">%1$d csillagozott, jelölt, címkézett, jegyzetelt vagy átírt hívás kimarad és megmarad.</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">Ebben %1$d csillagozott, jelölt, címkézett, jegyzetelt vagy átírt hívás is szerepel. Ezek is törlődnek.</item>
+        <item quantity="other">Ebben %1$d csillagozott, jelölt, címkézett, jegyzetelt vagy átírt hívás is szerepel. Ezek is törlődnek.</item>
+    </plurals>
+    <string name="waitlist_no_match">Egy várakozó hívás sem egyezik.</string>
+    <string name="waitlist_later_next_open">Amikor legközelebb megnyitom a CallVaultot</string>
+    <string name="waitlist_later_one_hour">1 óra múlva</string>
+    <string name="waitlist_later_tomorrow">Holnap</string>
+</resources>

@@ -8,17 +8,17 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.templates.AdbLines
+import com.baba.callvault.utils.safelog.Arg
 import android.app.KeyguardManager
 import android.content.Context
+import com.baba.callvault.utils.safelog.SafeLine
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.PowerManager
 import android.provider.Settings
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.baba.callvault.system.diagnostics.AlwaysOnFile
 
 /**
  * The phone's state at the moment USB debugging went off, so a report can say what caused it.
@@ -35,9 +35,14 @@ data class UsbOffSnapshot(
     val wifi: WifiState,
     val chargingAdb: Int?,
 ) {
-    override fun toString(): String =
-        "screen=${if (screenOn) "on" else "off"} locked=$locked power=$plugged usb=[$usb] wifi=$wifi " +
-            "allow_charging_adb=${chargingAdb ?: "absent"}"
+    /** The snapshot as a typed line; every part is a closed word, a flag or a number. */
+    fun line(): SafeLine = SafeLine.of(
+        AdbLines.USB_OFF_SNAPSHOT,
+        AdbWords.onOff(screenOn), Arg.flag(locked), AdbWords.power(plugged), AdbWords.usbState(usb), Arg.code(wifi),
+        chargingAdb?.let { Arg.status(it) } ?: AdbWords.word(AdbLines.WORD_ABSENT),
+    )
+
+    override fun toString(): String = line().render()
 
     companion object {
         fun capture(context: Context): UsbOffSnapshot {
@@ -103,28 +108,25 @@ object UsbDebuggingEvents {
     private const val PREFS = "cv_usb_debugging_events"
     private const val KEY_PENDING = "pending_capture"
     private const val KEY_RESTORES = "restores"
-    private const val MAX_BYTES = 128 * 1024
+
+    /** 256 KB since G12-A1 (design §2.1): the trim runs on `cv-always-on`, never on a caller's path, so a larger cap costs a call nothing. */
+    private const val MAX_BYTES = 256 * 1024
     private const val MAX_PENDING = 5
     private const val KEEP_LIST = 10
 
-    private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+    /** Guards the two pending lists below; the file has its own lock ([AlwaysOnFile]). */
     private val lock = Any()
 
-    fun record(context: Context, line: String) = synchronized(lock) {
-        runCatching {
-            val file = File(context.filesDir, FILE_NAME)
-            file.appendText("${stamp.format(Date())} $line\n")
-            if (file.length() > MAX_BYTES) {
-                val text = file.readText()
-                file.writeText(text.substring(text.length / 2).substringAfter('\n'))
-            }
-        }
-        Unit
-    }
+    private val alwaysOnFile = AlwaysOnFile(FILE_NAME, MAX_BYTES, com.baba.callvault.system.diagnostics.AlwaysOnWriter.LINE_QUEUE_MAX)
 
-    fun readForReport(context: Context): String? = runCatching {
-        File(context.filesDir, FILE_NAME).takeIf { it.exists() && it.length() > 0 }?.readText()
-    }.getOrNull()
+    /** Tests: the file's append lock. */
+    internal val fileLockForTest: java.util.concurrent.locks.ReentrantLock get() = alwaysOnFile.lockForTest
+
+    /** [record] for a [SafeLine] (BabApps #484, F0b): posted unbuilt from the main thread, built and cleaned on `cv-always-on`. */
+    fun record(context: Context, line: SafeLine, atMs: Long = System.currentTimeMillis()) = alwaysOnFile.record(context, line, atMs)
+
+    /** The file, after a bounded flush of everything still queued (G12-A1). */
+    fun readForReport(context: Context): String? = alwaysOnFile.readForReport(context)
 
     fun addPending(context: Context, atMs: Long) = edit(context, KEY_PENDING) { (it + atMs).takeLast(MAX_PENDING) }
 

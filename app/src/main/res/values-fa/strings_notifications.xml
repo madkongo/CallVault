@@ -13,6 +13,7 @@
     <string name="notif_pairing_searching_text">پنجرهٔ «Pair device with pairing code» را در گوشی باز کنید.</string>
     <string name="notif_pairing_waiting_wd_title">در انتظار اشکال‌زدایی بی‌سیم…</string>
     <string name="notif_pairing_waiting_wd_text">برای شروع مرتبط‌سازی، اشکال‌زدایی بی‌سیم را روشن کنید.</string>
+    <string name="notif_pairing_waiting_wd_text_path">اشکال‌زدایی بی‌سیم را باز کنید ← «Pair device with pairing code»</string>
     <string name="notif_pairing_found_title">سرویس مرتبط‌سازی پیدا شد</string>
     <string name="notif_pairing_found_text">کد ۶ رقمی مرتبط‌سازی را وارد کنید.</string>
     <string name="notif_pairing_working_title">در حال مرتبط‌سازی…</string>
@@ -42,8 +43,13 @@
     <string name="notif_readiness_no_debugging_text">اشکال‌زدایی USB و اشکال‌زدایی بی‌سیم هر دو خاموش هستند. یکی را در گزینه‌های توسعه‌دهنده دوباره روشن کنید.</string>
     <string name="notif_readiness_needs_wifi_text">اشکال‌زدایی USB خاموش است و Wi-Fi هم وجود ندارد. به Wi-Fi وصل شوید یا اشکال‌زدایی USB را روشن کنید.</string>
     <string name="notif_readiness_stuck_text">ضبط‌کننده مدام در راه‌اندازی ناموفق است. برای دیدن علت، CallVault را باز کنید.</string>
+    <string name="notif_readiness_mic_off_text">دسترسی به میکروفون در تنظیمات سریع خاموش است، بنابراین میکروفون برای برنامه‌ها خاموش شده است و CallVault نمی‌تواند صدای شما را ضبط کند.</string>
+    <string name="home_status_mic_off_title">دسترسی به میکروفون خاموش است</string>
+    <string name="home_status_mic_off_suggestion">دسترسی به میکروفون در تنظیمات سریع خاموش است، بنابراین میکروفون برای برنامه‌ها خاموش شده است و CallVault نمی‌تواند صدای شما را ضبط کند. آن را دوباره روشن کنید.</string>
     <string name="notif_readiness_needs_wifi_restart_text">ضبط‌کننده متوقف شد و برای راه‌اندازی دوباره به Wi-Fi نیاز دارد. روشن کردن «ادامه ضبط بدون Wi-Fi» در زمان اتصال به Wi-Fi از این مشکل جلوگیری می‌کند.</string>
     <string name="notif_readiness_wd_off_by_user_text">شما اشکال‌زدایی بی‌سیم را خاموش کرده‌اید و راه دیگری برای راه‌اندازی مجدد ضبط‌کننده توسط CallVault وجود ندارد. آن را دوباره روشن کنید یا اشکال‌زدایی USB را روشن کنید.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">اشکال‌زدایی بی‌سیم خاموش شد و CallVault نتوانست تشخیص دهد چه کسی این کار را کرده است، بنابراین آن را دست‌نخورده گذاشت. اگر شما نبودید، دوباره روشنش کنید؛ اگر شما بودید، به اعلان پاسخ دهید.</string>
     <string name="notif_readiness_offline_paused_text">ضبط بدون Wi-Fi متوقف شده است: به اشکال‌زدایی USB نیاز دارد. تماس‌ها در حالت اتصال به Wi-Fi همچنان ضبط می‌شوند.</string>
     <string name="notif_action_turn_wd_on">روشن کردن اشکال‌زدایی بی‌سیم</string>
     <string name="notif_action_turn_usb_on">روشن کردن اشکال‌زدایی USB</string>
@@ -55,7 +61,28 @@
     <string name="transcript_notice_ready_many_text">برای خواندن آن‌ها ضربه بزنید.</string>
     <string name="transcript_notice_failed_title">رونویسی کامل نشد</string>
     <string name="transcript_notice_failed_text">%1$s. برای تلاش دوباره ضربه بزنید.</string>
+    <string name="transcript_notice_failed_nospeech_text">%1$s. رونویسی ممکن نشد: شاید تنظیم زبان نادرست باشد یا صدا خالی باشد.</string>
     <string name="transcript_notice_failed_many_title">رونویسی‌های ناتمام: %1$d</string>
     <string name="transcript_notice_failed_many_text">برای دیدن آن‌ها ضربه بزنید.</string>
     <string name="transcript_notice_failed_kept_text">%1$s. رونوشت قبلی حفظ شد.</string>
+    <string name="home_status_needs_wifi_title">برای ضبط به Wi-Fi نیاز است</string>
+    <string name="home_status_needs_wifi_suggestion">ضبط‌کننده متوقف شده و بدون Wi-Fi نمی‌تواند راه‌اندازی شود، بنابراین تماس‌ها ضبط نمی‌شوند. به Wi-Fi وصل شوید یا در تنظیمات «ادامه ضبط بدون Wi-Fi» را روشن کنید.</string>
+    <string name="notif_stopped_by_user_title">شما CallVault را متوقف کردید</string>
+    <string name="notif_stopped_by_user_text">تماس‌ها در مدتی که برنامه متوقف بود ضبط نشدند. CallVault دوباره باز است و تماس‌های جدید را ضبط می‌کند.</string>
+    <string name="home_stopped_by_user_text">شما CallVault را متوقف کردید — تماس‌ها در مدتی که برنامه متوقف بود ضبط نشدند.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">اجازه استفاده بدون محدودیت از باتری</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">در این پیکربندی، Android فقط وقتی اجازه می‌دهد CallVault ضبط تماس را در پس‌زمینه شروع کند که استفاده بدون محدودیت از باتری داشته باشد. ضربه بزنید و «مجاز کردن» را انتخاب کنید. در برخی گوشی‌ها این تنظیم «بدون محدودیت» یا «بهینه نشود» نام دارد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">این تماس ضبط نشد چون Android جلوی راه‌اندازی ضبط‌کننده در پس‌زمینه توسط CallVault را گرفت. برای باز کردن تنظیم ضربه بزنید و «اجازه استفاده بدون محدودیت CallVault از باتری» را انتخاب کنید.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">تماس ضبط نشد</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">اجازه استفاده بدون محدودیت از باتری</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">بدون استفاده بدون محدودیت از باتری، Android ممکن است وقتی تماسی می‌رسد جلوی راه‌اندازی ضبط‌کننده توسط CallVault را بگیرد. ضربه بزنید و «مجاز کردن» را انتخاب کنید. در برخی گوشی‌ها این تنظیم «بدون محدودیت» یا «بهینه نشود» نام دارد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">تنظیم باتری لازم است</string>
+    <string name="notif_readiness_wifi_allow_text">Wi-Fi وصل است اما ضبط‌کننده متوقف است. اگر Android درباره اشکال‌زدایی بی‌سیم در این شبکه پرسید، «اجازه» را بزنید.</string>
 </resources>

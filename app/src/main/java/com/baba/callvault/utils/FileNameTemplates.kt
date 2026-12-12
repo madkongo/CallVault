@@ -10,6 +10,9 @@ package com.baba.callvault.utils
 
 import androidx.annotation.StringRes
 import com.baba.callvault.R
+import java.util.Calendar
+import java.util.Date
+import java.util.TimeZone
 
 /**
  * A predefined file-name template offered to the user as a single dropdown choice.
@@ -58,29 +61,39 @@ val FILE_NAME_TEMPLATE_PRESETS = listOf(
 fun presetForTemplateOrFirst(template: String): FileNameTemplatePreset =
     FILE_NAME_TEMPLATE_PRESETS.firstOrNull { it.template == template } ?: FILE_NAME_TEMPLATE_PRESETS.first()
 
+/** The moment every preview is rendered at: 2026-06-11 14:30:52.850 in [timeZone], so the zone shown is the phone's. */
+internal fun fileNamePreviewSampleStart(timeZone: TimeZone = TimeZone.getDefault()): Date =
+    Calendar.getInstance(timeZone).apply {
+        clear()
+        set(2026, Calendar.JUNE, 11, 14, 30, 52)
+        set(Calendar.MILLISECOND, 850)
+    }.time
+
 /**
- * Renders a small, realistic, deterministic example for a template using fixed sample values
- * (e.g. "{date}_{direction}_{contact_name}" -> "20260611_143052_in_John Doe"). Intentionally a
- * lightweight local substitution so the preview is stable and free of the live timestamp/contacts
- * lookup the real formatter performs — and free of the raw "yyyyMMdd_HHmmss.SSSZ" date pattern.
- * No raw "{token}" should ever leak into the result.
+ * The example shown for a template: the name [RecordingFileNameFormatter.renderTemplate] would write, with fixed
+ * sample values for the call (e.g. "{date}_{direction}_{contact_name}" -> "20260611_143052.850+0200_in_John Doe").
+ * Built by the formatter's own renderer, so the date carries its milliseconds and the phone's time zone exactly as
+ * in a real name and the two cannot drift (BabApps #464). Free of the live timestamp and the contacts lookup.
  */
-fun fileNameTemplateExample(template: String): String = template
-    .replace(RecordingFileNameFormatter.DATE_COMPACT_TAG, "20260611143052")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.DATE.tag, "20260611_143052")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.DIRECTION.tag, "in")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.PHONE_NUMBER.tag, "+15551234")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.CONTACT_NAME.tag, "John Doe")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.CROSS_COUNTRY.tag, "false")
+fun fileNameTemplateExample(template: String, timeZone: TimeZone = TimeZone.getDefault()): String =
+    RecordingFileNameFormatter.renderTemplate(
+        template = template,
+        startedAt = fileNamePreviewSampleStart(timeZone),
+        direction = "in",
+        phone = "+15551234",
+        contact = "John Doe",
+        crossCountry = "false",
+        timeZone = timeZone,
+    )
 
 /**
  * A file-name template the user typed, as ShizuCallRecorder allowed (removed here in June 2026 for the presets,
  * brought back for 2.5.0 on request). Checked before it is saved, because other parts of the app read names back:
- * the list and merging find the date in the name, so `{date}` is required.
+ * the list and merging find the date in the name, so `{date}` is required, or a day and a time together (#82).
  */
 object CustomFileNameTemplate {
 
-    enum class Problem { EMPTY, NEEDS_DATE, BAD_CHARACTER, UNKNOWN_TAG, TOO_LONG }
+    enum class Problem { EMPTY, NEEDS_DATE, DAY_AND_TIME, BAD_CHARACTER, UNKNOWN_TAG, TOO_LONG }
 
     /** Long enough for any sensible pattern; the filled-in name (contact names) must stay under 255 bytes. */
     const val MAX_LENGTH = 120
@@ -101,10 +114,24 @@ object CustomFileNameTemplate {
             trimmed.length > MAX_LENGTH -> Problem.TOO_LONG
             BAD_CHARACTERS.containsMatchIn(trimmed) -> Problem.BAD_CHARACTER
             hasUnknownTag(trimmed) -> Problem.UNKNOWN_TAG
-            !trimmed.contains(RecordingFileNameFormatter.FileNamePlaceholder.DATE.tag) -> Problem.NEEDS_DATE
-            else -> null
+            hasDate(trimmed) -> null
+            usesDayOrTime(trimmed) -> Problem.DAY_AND_TIME
+            else -> Problem.NEEDS_DATE
         }
     }
+
+    /**
+     * The name carries a date the app can read back (#82): `{date}`, or a `{day}`/`{day-}` straight followed by one
+     * joiner (`_`, `-`, a space or `T`) and a `{time}`/`{time-}`. The pair is what the list, the merge naming and the
+     * log redaction find again, and day-then-time keeps the names sorted; a day alone, or a time alone, reads back
+     * as nothing, so it is refused ([Problem.DAY_AND_TIME]) instead of saved.
+     */
+    private fun hasDate(template: String): Boolean =
+        template.contains(RecordingFileNameFormatter.FileNamePlaceholder.DATE.tag) || FileNameStamp.pairInTemplate(template) != null
+
+    private fun usesDayOrTime(template: String): Boolean = listOf(
+        FileNameStamp.DAY_TAG, FileNameStamp.DAY_DASHED_TAG, FileNameStamp.TIME_TAG, FileNameStamp.TIME_DASHED_TAG
+    ).any { template.contains(it) }
 
     /** The first `{…}` the app does not know, for the error message; null when there is none. */
     fun firstUnknownTag(template: String): String? = TAG.findAll(template).map { it.value }.firstOrNull { it !in KNOWN_TAGS }

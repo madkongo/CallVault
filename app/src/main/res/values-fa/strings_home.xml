@@ -85,10 +85,14 @@
     <string name="home_health_verified">آخرین تأیید %1$s.</string>
     <string name="home_health_verified_just_now">آخرین تأیید همین حالا.</string>
     <string name="home_health_unverified">تماس بعدی شما درست کار کردن ضبط را تأیید خواهد کرد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">آخرین تماس شما ضبط شد، اما به‌طور خودکار قابل بررسی نبود.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">تماس‌ها ضبط می‌شوند. روش ضبط این گوشی هنوز به‌طور خودکار قابل بررسی نیست.</string>
     <string name="home_health_setup_changed">راه‌اندازی از زمان آخرین تماس شما تغییر کرده است — تماس بعدی شما تأیید می‌کند که هنوز کار می‌کند.</string>
     <string name="home_health_call_not_recorded">یک تماس ضبط نشد — %1$s، %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">یک تماس ضبط نشد — %1$s.</string>
-    <string name="home_health_call_not_recorded_force_stopped">CallVault به‌اجبار متوقف شده بود (توسط گوشی یا برنامه‌ای دیگر)، برای همین نتوانست تماس را تشخیص دهد. مطمئن شوید تنظیمات باتری گوشی، CallVault را به خواب نمی‌برد.</string>
+    <string name="home_health_call_not_recorded_force_stopped">CallVault متوقف شده بود (توسط شما از «برنامه‌های فعال» یا «توقف اجباری»، توسط گوشی یا برنامه‌ای دیگر)، برای همین نتوانست تماس را تشخیص دهد. مطمئن شوید تنظیمات باتری گوشی، CallVault را به خواب نمی‌برد.</string>
     <!-- A call missed while a specific, user-owned prerequisite was missing — named precisely rather
          than reading as the unexplained daemon-died case above. One pair (labelled/unnamed) per
          Prerequisite, mirroring home_health_call_not_recorded / _unnamed. -->
@@ -152,6 +156,20 @@
     <string name="merge_note_will_keep">تماس‌های دیگر نیز روی گوشی نگه داشته می‌شوند.</string>
     <string name="home_scroll_to_top">بالا</string>
     <string name="home_whatsnew_full_notes">یادداشت‌های کامل نسخه</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">ظاهری تازه، و پیامی روشن وقتی تماسی ضبط نشده است</string>
+    <string-array name="whatsnew_252_items">
+        <item>ظاهری تازه — کارت‌های ضبط با عکس مخاطب و پیکان ورودی/خروجی، جست‌وجو در بالا، کشیدن بین زبانه‌ها، کارت زنده هنگام تماس، انتخاب صفحهٔ شروع و رنگ‌های سیستم به‌طور پیش‌فرض (تنظیمات ▸ برنامه)</item>
+        <item>یک جست‌وجو — تماس را با نام، شماره، برچسب‌ها، خلاصه یا آنچه گفته شده پیدا می‌کند، بهترین نتایج اول</item>
+        <item>زبان‌های بیشتر — CallVault به ترکی و چینی سنتی (با سپاس از junyou1998)، و رونویسی به ترکی، کانتونی و هندی</item>
+        <item>تماس‌های قطع‌شده — اگر CallVault وسط تماس بسته شود و فایل باز نشود، CallVault تلاش می‌کند آن را تعمیر کند و نسخهٔ اصلی را تا وقتی خودتان پاکش کنید نگه می‌دارد</item>
+        <item>می‌فهمید کِی تماسی ضبط نشده — یک هشدار روشن وقتی ضبط‌کننده از کار افتاده، هر تماس ناموفق در مرکز با دلیل احتمالی‌اش، و کارت «آماده، اما در معرض خطر»</item>
+        <item>داده‌هایتان می‌ماند — ادغام، جداکردن و تغییر نام، ستاره، یادداشت‌ها، برچسب‌ها و رونویسی تماس را نگه می‌دارند؛ CallVault پیش از برداشتن ستاره یا پیش از آنکه دورهٔ پاک‌سازی کوتاه‌تری چیزی را پاک کند می‌پرسد؛ نسخهٔ قدیمی‌تر CallVault که روی نسخهٔ جدیدتر نصب شود به کتابخانهٔ شما دست نمی‌زند</item>
+        <item>رونویسی و خلاصه‌ها — رونویسی خودکار هنگام تماس، وقتی گوشی داغ است یا صرفه‌جویی باتری روشن است صبر می‌کند و می‌توان آن را به یک سیم‌کارت محدود کرد؛ تماس‌هایی که فقط در Drive هستند را می‌توان رونویسی کرد؛ خلاصه‌ها می‌توانند تا سه برچسب پیشنهاد دهند</item>
+        <item>اشکال‌زدایی بی‌سیم — CallVault می‌تواند نگذارد Android جفت‌سازی را پس از ۷ روز فراموش کند، به شما می‌گوید کِی Samsung Auto Blocker یا Android 17 اشکال‌زدایی بی‌سیم را مسدود می‌کند و کجا را بزنید، و پس از راه‌اندازی مجدد وقتی وای‌فای وصل شد تلاش می‌کند ضبط‌کننده را برگرداند</item>
+        <item>تماس‌های برنامه‌ای و وای‌فای — انتخاب کنید کدام برنامه‌ها برنامهٔ تماس حساب شوند؛ تماس‌های LINE روی گوشی‌هایی که LINE هرگز به حالت تماس نمی‌رود ضبط می‌شوند؛ از Android 14 به بعد CallVault تلاش می‌کند طرف مقابلِ گمشدهٔ یک تماس وای‌فای را روی گوشی‌های بیشتری، نه فقط سامسونگ، ضبط کند (تنظیمات ▸ ضبط)</item>
+        <item>دادهٔ همراه و رومینگ — پشتیبان‌گیری Drive می‌تواند منتظر وای‌فای بدون محدودیت بماند، به‌روزرسانی روی دادهٔ همراه حجمش را نشان می‌دهد و اول می‌پرسد، و Drive، به‌روزرسانی‌ها، دانلودها و رونویسی ابری هنگام رومینگ صبر می‌کنند</item>
+    </string-array>
     <string name="whatsnew_251_title">نگهداری طولانی‌تر، ضبط استریو و تماس Wi-Fi سامسونگ</string>
     <string-array name="whatsnew_251_items">
         <item>حذف خودکار اکنون می‌تواند ضبط‌ها را ۶۰، ۹۰ یا ۱۲۰ روز نگه دارد</item>
@@ -237,7 +255,7 @@
         <item>برطرف شد — دیگر اعلان نادرست «تماس قطع شد» نمایش داده نمی‌شود</item>
     </string-array>
     <string name="whatsnew_244_title">ضبط مطمئن‌تر، مرتبط‌سازی مجدد آسان، و هشدارهای به‌روزرسانی</string>
-    <string name="whatsnew_244_where">تنظیمات ▸ قابلیت اطمینان ▸ مرتبط‌سازی مجدد</string>
+    <string name="whatsnew_244_where">تنظیمات ▸ اتصال ▸ مرتبط‌سازی دوباره</string>
     <string-array name="whatsnew_244_items">
         <item>جدید — اگر گوشی‌تان CallVault را در میانه تماس ببندد، بخشی که پیش از آن ضبط شده ذخیره می‌شود و به شما اطلاع داده می‌شود</item>
         <item>جدید — اگر اتصال ضبط‌کننده قطع شد، بدون نصب مجدد از تنظیمات دوباره مرتبط‌سازی کنید</item>
@@ -384,4 +402,41 @@
     <string name="share_import_kept_body">در فایل‌های ضبط‌شده شماست. هر وقت خواستید می‌توانید رونوشت را از همان‌جا آغاز کنید.</string>
     <string name="share_import_kept_only_body">در بخش رونوشت‌ها در انتظار است. هر وقت خواستید آن را همان‌جا آغاز کنید، یا از همان‌جا حذفش کنید.</string>
     <string name="share_import_no_model">هنوز هیچ مدل رونویسی نصب نشده است، بنابراین CallVault نمی‌تواند این را بخواند. صدا ذخیره شد — یک مدل را در تنظیمات نصب کنید، سپس از بخش رونوشت‌ها آن را آغاز کنید.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">در آخرین تماس شما صدایی ضبط نشد. فایل نگه داشته شده است.</string>
+    <string name="home_health_failed_daemon_at">ضبط‌کننده در حین تماس شما (%1$s) متوقف شد.</string>
+    <string name="home_health_failed_empty_at">تماس شما (%1$s) یک فایل ضبط‌شده خالی تولید کرد (۰ بایت).</string>
+    <string name="home_health_failed_no_audio_at">تماس شما (%1$s) ذخیره شد اما هیچ صدایی ندارد.</string>
+    <string name="home_health_failed_no_sound_at">در تماس شما (%1$s) هیچ صدایی ضبط نشد. فایل نگه داشته شد.</string>
+    <string name="home_health_failed_no_sound_other_app">در آخرین تماس شما صدایی ضبط نشد. ممکن است برنامه‌ای دیگر در طول آن از میکروفون استفاده کرده باشد (غربال‌گری تماس، دستیار تماس یا دستیار صوتی). فایل نگه داشته شد.</string>
+    <string name="home_health_failed_no_sound_other_app_at">در تماس شما (%1$s) صدایی ضبط نشد. ممکن است برنامه‌ای دیگر در طول آن از میکروفون استفاده کرده باشد (غربال‌گری تماس، دستیار تماس یا دستیار صوتی). فایل نگه داشته شد.</string>
+    <string name="home_health_failed_no_sound_mic_off">در آخرین تماس شما صدایی ضبط نشد. دسترسی به میکروفون در تنظیمات سریع خاموش است، بنابراین میکروفون برای برنامه‌ها خاموش شده است. فایل نگه داشته شد.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">در تماس شما (%1$s) صدایی ضبط نشد. دسترسی به میکروفون در تنظیمات سریع خاموش است، بنابراین میکروفون برای برنامه‌ها خاموش شده است. فایل نگه داشته شد.</string>
+    <string name="home_health_failed_no_sound_bluetooth">در آخرین تماس شما صدایی ضبط نشد. ممکن است صدا به یک دستگاه بلوتوث رفته باشد که گوشی‌ها اغلب نمی‌توانند آن را ضبط کنند. فایل نگه داشته شد.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">در تماس شما (%1$s) صدایی ضبط نشد. ممکن است صدا به یک دستگاه بلوتوث رفته باشد که گوشی‌ها اغلب نمی‌توانند آن را ضبط کنند. فایل نگه داشته شد.</string>
+    <string name="home_health_failed_part_silent">آخرین تماس شما بی‌صدا شد و صدا برنگشت: انتهای آن صدا ندارد. فایل نگه داشته شد.</string>
+    <string name="home_health_failed_part_silent_at">تماس شما (%1$s) بی‌صدا شد و صدا برنگشت: انتهای آن صدا ندارد. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">سمت شما در آخرین تماس در تمام مدت تماس بی‌صداست. فقط طرف مقابل ضبط شد. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">سمت شما در تماس (%1$s) در تمام مدت تماس بی‌صداست. فقط طرف مقابل ضبط شد. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">سمت شما در تماس (%1$s) بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">سمت شما در آخرین تماس بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">سمت طرف مقابل در تماس (%1$s) در تمام مدت تماس بی‌صداست. فقط سمت شما ضبط شد. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">یکی از دو طرف آخرین تماس شما در تمام مدت تماس بی‌صداست. فقط یک صدا ضبط شد. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">یکی از دو طرف تماس شما (%1$s) در تمام مدت تماس بی‌صداست. فقط یک صدا ضبط شد. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">سمت طرف مقابل در آخرین تماس در تمام مدت تماس بی‌صداست. فقط سمت شما ضبط شد. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">بخشی از آخرین تماس شما بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">بخشی از تماس شما (%1$s) بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود. فایل نگه داشته شد.</string>
+    <string name="home_health_failed_one_sided_at">در تماس درون‌برنامه‌ای شما (%1$s) فقط صدای شما ضبط شد.</string>
+    <string name="home_health_failed_one_sided_vivo_at">در تماس درون‌برنامه‌ای شما (%1$s) فقط صدای شما ضبط شد. در vivo: برنامه ضبط صدا را باز کنید، گزینه «In-app call recording» را پیدا کرده و آن را روشن کنید (به‌همراه «Auto-start recording»).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">در تماس درون‌برنامه‌ای شما (%1$s) فقط صدای شما ضبط شد. این گوشی vivo اجازه نمی‌دهد برنامه‌ها صدای طرف مقابل را در تماس‌های درون‌برنامه‌ای ضبط کنند و گزینه‌ای برای اجازه دادن ندارد. تماس‌های تلفنی معمولی از هر دو طرف ضبط می‌شوند.</string>
 </resources>

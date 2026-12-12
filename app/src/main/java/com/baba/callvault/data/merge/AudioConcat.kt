@@ -124,7 +124,7 @@ object AudioConcat {
                 info.offset = 0
                 info.size = size
                 info.presentationTimeUs = startTimeUs + (sampleUs - firstSampleUs)
-                info.flags = extractor.sampleFlags
+                info.flags = SampleFlags.toBufferFlags(extractor.sampleFlags)
                 muxer.writeSampleData(trackIndex, buffer, info)
 
                 frames++

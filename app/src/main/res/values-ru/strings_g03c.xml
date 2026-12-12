@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G03-C (rf/g03-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g03-c), needs a native-speaker check -->
+    <string name="g03c_voip_user_call_apps_label">Приложения, считаемые приложениями для звонков</string>
+    <string name="g03c_search_apps">Поиск приложений</string>
+    <string name="g03c_search_none">Нет приложений по вашему запросу</string>
+    <string name="g03c_group_calling_apps">Приложения для звонков</string>
+    <string name="g03c_group_other_apps">Другие приложения, которые могут использовать микрофон</string>
+    <string name="g03c_turn_all_on">Включить все</string>
+    <string name="g03c_turn_all_off">Выключить все</string>
+    <string name="g03c_turn_all_off_title">Выключить эти приложения?</string>
+    <string name="g03c_turn_all_off_confirm">Выключить</string>
+    <string name="g03c_turn_all_off_protected">Эти остаются включёнными, так как использовались для звонков на этом телефоне или зарегистрированы для звонков: %1$s. Выключайте их по одному.</string>
+    <string name="g03c_mark_calling_app">Считать приложением для звонков</string>
+    <string name="g03c_unmark_calling_app">Больше не считать приложением для звонков</string>
+    <string name="g03c_voice_seen">Голосовое аудио замечено, но не записано как звонок · %1$s</string>
+</resources>

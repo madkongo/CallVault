@@ -1,0 +1,77 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.system.updates
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.NetworkType
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.testing.SynchronousExecutor
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.testing.IsolatedWorkManagerRule
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** W3-G17 3.4: the banner says what a job that has not started waits for, and "Use mobile data" changes that same job. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class UpdateBannerStateTest {
+
+    @get:Rule val workManagerRule = IsolatedWorkManagerRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Before fun setUp() {
+        workManagerRule.start(Configuration.Builder().setExecutor(SynchronousExecutor()).build())
+        AppPreferences(context).setAvailableUpdate("v9.9.9", 70_000_000L)
+        AppPreferences(context).setUpdateInstallConsent(null)
+    }
+
+    private fun infos(): List<WorkInfo> =
+        WorkManager.getInstance(context).getWorkInfosForUniqueWork(UpdateScheduler.INSTALL_WORK_NAME).get()
+
+    @Test fun `no job is no wait`() {
+        assertEquals(UpdateWait.NONE, UpdateBannerState.wait(emptyList()))
+    }
+
+    @Test fun `a queued job that needs an unmetered network says waiting for Wi-Fi`() {
+        UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.WIFI_ONLY)
+        assertEquals(WorkInfo.State.ENQUEUED, infos().single().state)
+        assertEquals(UpdateWait.WIFI, UpdateBannerState.wait(infos()))
+    }
+
+    @Test fun `a queued job that may use mobile data says waiting for a network that is not roaming`() {
+        UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.ANY)
+        assertEquals(UpdateWait.ROAMING, UpdateBannerState.wait(infos()))
+    }
+
+    @Test fun `use mobile data changes the waiting job in place and grants a fresh consent`() {
+        UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.WIFI_ONLY)
+        val id = infos().single().id
+        assertEquals(UseMobileResult.CHANGED, UpdateTap.useMobileData(context))
+        val after = infos().single()
+        assertEquals("same job", id, after.id)
+        assertEquals(NetworkType.NOT_ROAMING, after.constraints.requiredNetworkType)
+        assertNotNull(AppPreferences(context).getUpdateInstallConsent())
+    }
+
+    @Test fun `use mobile data with no waiting job does nothing and leaves no consent`() {
+        assertEquals(UseMobileResult.NOT_WAITING, UpdateTap.useMobileData(context))
+        assertNull(AppPreferences(context).getUpdateInstallConsent())
+    }
+}

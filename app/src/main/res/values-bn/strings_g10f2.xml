@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g10-f2), needs a native-speaker check -->
+    <string name="transcript_failed_drive_download">Drive থেকে কলটি ডাউনলোড করা যায়নি</string>
+    <string name="drive_only_transcribe_title">Drive থেকে ট্রান্সক্রাইব করবেন?</string>
+    <string name="drive_only_transcribe_message">এই কলটি শুধু Drive-এ আছে। ট্রান্সক্রাইব করতে এটি এই কাজের জন্য ডাউনলোড (%1$s) হবে এবং পরে ডাউনলোডটি মুছে ফেলা হবে।</string>
+    <string name="drive_only_transcribe_message_unknown_size">এই কলটি শুধু Drive-এ আছে। ট্রান্সক্রাইব করতে এটি এই কাজের জন্য ডাউনলোড হবে এবং পরে ডাউনলোডটি মুছে ফেলা হবে।</string>
+    <string name="drive_only_transcribe_cloud">এরপর এটি %1$s-এ পাঠানো হবে।</string>
+</resources>

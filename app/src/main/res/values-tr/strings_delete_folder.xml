@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">CallVault, bu telefondaki kopyanın bulunduğu klasörü okuyamıyor, bu yüzden o kopya silinmedi. Kayıt ve notları korundu. Klasörü yeniden seçin, CallVault silme işlemini tamamlayacak.</string>
+    <string name="delete_choose_folder">Klasör seç</string>
+</resources>

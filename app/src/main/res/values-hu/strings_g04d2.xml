@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-d2), needs a native-speaker check -->
+    <string name="home_status_handover_wifi_title">Csatlakozz Wi-Fi-hez a rögzítés újraindításához</string>
+    <string name="home_status_handover_wifi_suggestion">A CallVault frissült, de Wi-Fi nélkül nem tudta újraindítani a rögzítőt. A hívások nem kerülnek rögzítésre, amíg nem csatlakozol Wi-Fi-hez.</string>
+</resources>

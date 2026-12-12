@@ -16,10 +16,11 @@ import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -35,13 +36,15 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class ModelDownloadEnqueueTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val model = TranscriptionModel.DEFAULT
 
     @Before
     fun setUp() {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+        workManagerRule.start(
             Configuration.Builder()
                 .setMinimumLoggingLevel(Log.DEBUG)
                 .setExecutor(SynchronousExecutor())
@@ -62,7 +65,7 @@ class ModelDownloadEnqueueTest {
 
         val queued = liveWork().single()
         assertEquals(NetworkType.UNMETERED, queued.constraints.requiredNetworkType)
-        assertTrue(queued.constraints.requiresStorageNotLow())
+        assertFalse("the worker checks free space itself and says why (C163)", queued.constraints.requiresStorageNotLow())
     }
 
     @Test
@@ -77,8 +80,8 @@ class ModelDownloadEnqueueTest {
         ModelDownloadWorker.enqueue(context, model, DownloadNetwork.ANY)
 
         val queued = liveWork().single()
-        assertEquals(NetworkType.CONNECTED, queued.constraints.requiredNetworkType)
-        assertTrue(queued.constraints.requiresStorageNotLow())
+        assertEquals(NetworkType.NOT_ROAMING, queued.constraints.requiredNetworkType)
+        assertFalse("the worker checks free space itself and says why (C163)", queued.constraints.requiresStorageNotLow())
     }
 
     @Test
@@ -90,7 +93,7 @@ class ModelDownloadEnqueueTest {
 
         ModelDownloadWorker.enqueue(context, model, DownloadNetwork.ANY)
 
-        assertEquals(NetworkType.CONNECTED, liveWork().single().constraints.requiredNetworkType)
+        assertEquals(NetworkType.NOT_ROAMING, liveWork().single().constraints.requiredNetworkType)
     }
 
     @Test

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">বিভক্ত কল জোড়া দিন</string>
+    <string name="app_call_join_title">এই দুটি অংশ একটি %1$s কল বলে মনে হচ্ছে</string>
+    <string name="app_call_join_text">একটি ফোন কল এটিকে দুই ভাগ করেছে। একটি রেকর্ডিংয়ে জোড়া দেবেন?</string>
+    <string name="app_call_join_action">জোড়া দিন</string>
+    <string name="app_call_join_failed">দুটি অংশ জোড়া দেওয়া যায়নি। কিছুই বদলায়নি।</string>
+</resources>

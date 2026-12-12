@@ -9,6 +9,7 @@
 package com.baba.callvault.summary
 
 import android.content.Context
+import com.baba.callvault.data.settings.DistributionFreeze
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.transcription.TranscriptionEngine
@@ -16,6 +17,9 @@ import kotlinx.coroutines.flow.first
 
 /** Why a call cannot be summarised right now. Each maps to something the user can be told. */
 enum class SummaryBlocker {
+    /** The distribution is paused until the skip list is reviewed (G09-A F2); the Home card says why. Wins over every other reason. */
+    FROZEN,
+
     /** No transcript at all. The summary is read from one, so there is nothing to read. */
     NO_TRANSCRIPT,
 
@@ -55,6 +59,7 @@ object SummaryQueue {
         displayName: String,
         isModelInstalled: Boolean
     ): SummaryBlocker? {
+        if (DistributionFreeze.active(context)) return SummaryBlocker.FROZEN
         if (!TranscriptDatabase.exists(context)) return SummaryBlocker.NO_TRANSCRIPT
 
         val db = TranscriptDatabase.get(context)
@@ -88,6 +93,7 @@ object SummaryQueue {
      *   because the first attempt was not good enough.
      */
     fun blocker(
+        isFrozen: Boolean = false,
         state: TranscriptState?,
         segmentCount: Int,
         isModelInstalled: Boolean,
@@ -95,6 +101,7 @@ object SummaryQueue {
         isSummarising: Boolean,
         @Suppress("UNUSED_PARAMETER") isAlreadySummarised: Boolean
     ): SummaryBlocker? = when {
+        isFrozen -> SummaryBlocker.FROZEN
         state == null -> SummaryBlocker.NO_TRANSCRIPT
         state != TranscriptState.DONE -> SummaryBlocker.TRANSCRIPT_UNFINISHED
         // A done transcript with no segments is not a theoretical case: a language auto-detect bug

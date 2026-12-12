@@ -52,7 +52,7 @@ class RecordingDurationCacheTest {
     @Test
     fun a_newly_catalogued_recording_has_no_remembered_duration() = runBlocking {
         // Arrange
-        dao.upsert(RecordingEntry(displayName = "call-a.ogg", localUri = "content://x/a"))
+        dao.upsert(RecordingEntry(displayName = "call-a.ogg", localUri = "content://x/a", origin = RecordingOrigin.RECORDED))
 
         // Act
         val entry = dao.findByName("call-a.ogg")
@@ -64,7 +64,7 @@ class RecordingDurationCacheTest {
     @Test
     fun a_remembered_duration_is_returned_on_the_next_read() = runBlocking {
         // Arrange
-        dao.upsert(RecordingEntry(displayName = "call-a.ogg", localUri = "content://x/a"))
+        dao.upsert(RecordingEntry(displayName = "call-a.ogg", localUri = "content://x/a", origin = RecordingOrigin.RECORDED))
 
         // Act
         dao.setDuration("call-a.ogg", 137L)
@@ -84,6 +84,7 @@ class RecordingDurationCacheTest {
                 driveUri = "content://drive/a",
                 localSizeBytes = 4096L,
                 lastModified = 1_700_000_000_000L,
+                origin = RecordingOrigin.RECORDED,
             )
         )
 

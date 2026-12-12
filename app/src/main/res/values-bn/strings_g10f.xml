@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G10-F (rf/g10f) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_title">স্পিচ মডেলটি মুছবেন (%1$d MB)?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_body">আবার ডাউনলোড না হওয়া পর্যন্ত স্বয়ংক্রিয় ট্রান্সক্রিপশন বন্ধ থাকবে।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_confirm">মুছুন</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_connection">সংযোগের অপেক্ষায়</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_server">সার্ভার ত্রুটি, আবার চেষ্টা করা হচ্ছে</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_lost">সংযোগ বিচ্ছিন্ন, আবার চেষ্টা করা হচ্ছে</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_pending">ডাউনলোডের অপেক্ষায়</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">নতুন ট্রান্সক্রিপশন বাতিল করা হবে।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_failed_drive_only">শুধু Drive-এ আছে, তাই এখনও এই ফোনে ট্রান্সক্রাইব করা যাবে না।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_model_drive">ট্রান্সক্রিপশন চালানো যাচ্ছে না: এই ফোনে স্পিচ মডেল নেই। এর মধ্যে শুধু Drive-এ সরানো কলগুলো স্বয়ংক্রিয়ভাবে ট্রান্সক্রাইব হবে না।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_cloud_drive">ট্রান্সক্রিপশন চালানো যাচ্ছে না: ক্লাউড পরিষেবা সেট আপ করা হয়নি। এর মধ্যে শুধু Drive-এ সরানো কলগুলো স্বয়ংক্রিয়ভাবে ট্রান্সক্রাইব হবে না।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_wifi_drive">ট্রান্সক্রিপশন এখনও চালানো যাচ্ছে না: স্পিচ মডেলের ডাউনলোড Wi-Fi-এর অপেক্ষায়। এর মধ্যে শুধু Drive-এ সরানো কলগুলো স্বয়ংক্রিয়ভাবে ট্রান্সক্রাইব হবে না।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_retry_drive">ট্রান্সক্রিপশন এখনও চালানো যাচ্ছে না: স্পিচ মডেলের ডাউনলোড বারবার ব্যর্থ হচ্ছে এবং আবার চেষ্টা করা হচ্ছে। এর মধ্যে শুধু Drive-এ সরানো কলগুলো স্বয়ংক্রিয়ভাবে ট্রান্সক্রাইব হবে না।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">%1$s আবার ট্রান্সক্রাইব করা ব্যর্থ হয়েছে, এবং আগের ট্রান্সক্রিপ্ট ফিরিয়ে আনা যায়নি। আপনি ট্রান্সক্রিপ্ট থেকে আবার ট্রান্সক্রাইব করতে পারেন।</string>
+</resources>

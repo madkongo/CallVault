@@ -1,0 +1,16 @@
+# G12-B2 F0b: a file that appends to a file or posts a Sink to the always-on writer, outside the reasoned list.
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+data/recordings/OwnPublishLedger.kt 1 # the own-publish ledger: a store of hashes appended with O_APPEND after a call, not log text
+integrations/adb/UsbDebuggingEvents.kt 1 # constructs the shared always-on file (a typed sink)
+server/WdWatchLog.kt 2 # the Wireless debugging watch log: its own rotating file, written by the app side
+system/diagnostics/AlwaysOnFile.kt 7 # the always-on file: its append, its trim chore and the posts of its lines to the writer
+system/diagnostics/AlwaysOnWriter.kt 1 # the writer: declares the Sink interface
+system/diagnostics/CallDecisionJournal.kt 1 # constructs the decisions always-on file (a typed sink)
+system/diagnostics/CrashJournal.kt 1 # the crash journal: appends a crash entry from the uncaught-exception path
+system/storage/DriveCopyJournal.kt 1 # the Drive copy journal: appends under its own lock (the copier process has no writer)
+system/storage/repair/ClockChangeLog.kt 1 # the clock-change store: one O_APPEND record of numbers per time change, not log text
+utils/AppLogger.kt 4 # the ordinary log writer and the export (it redacts every line itself)
+utils/DebugLogFile.kt 1 # the ordinary log rotation: copies the old log into the new one
+utils/SetupJournal.kt 1 # the setup journal: appends its own filtered lines (SJ1 and SJ2 move it onto typed lines)
+integrations/adb/SwitchLog.kt 1 # posts the ordinary-log copy of a typed line to the writer, so it is built there (BabApps #484, F0b r2)
+system/diagnostics/CallEndLog.kt 1 # posts the ordinary-log copy of a typed line to the writer, so it is built there (BabApps #484, F0b r2)

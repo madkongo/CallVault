@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">انقطع هذا التسجيل عندما أُغلق CallVault، لذلك لا يفتح.</string>
+    <string name="repair_it_action">إصلاحه</string>
+    <string name="repair_it_queued">في قائمة الانتظار للإصلاح. تُحفظ نسخة مُصلحة بجانب الأصل؛ راجع الشاشة الرئيسية.</string>
+    <string name="original_row_unverified">أُصلح %1$s من الصوت وحده وحُفظ باسم %2$s، مع نجمته ووسومه وملاحظاته ونصّه. يُرجى الاستماع إليه. يبقى الأصل حتى تحذفه.</string>
+    <string name="original_row_partial">أُصلح %1$s باسم %2$s، لكن تعذّرت قراءة جزء منه. يبقى الأصل حتى تحذفه.</string>
+    <string name="original_row_confirmed">%1$s: النسخة المُصلحة %2$s تبدو صحيحة. الأصل الذي لا يعمل ما زال في المجلد.</string>
+    <string name="original_row_failed">تعذّر إصلاح %1$s. يبقى الأصل كما هو.</string>
+    <string name="original_row_kept_both">أُصلح %1$s، لكن النسخة المُصلحة كانت لها ملاحظات خاصة بها، لذلك بقيت النجمة والوسوم والملاحظات والنص مع الأصل. يُحتفظ بالملفين.</string>
+    <string name="original_action_delete">حذف الأصل الذي لا يعمل</string>
+    <string name="original_delete_body">يحذف هذا ملف الأصل الذي لا يعمل فقط، على هذا الهاتف وفي Drive. يحتفظ التسجيل المُصلح بنجمته ووسومه وملاحظاته ونصّه.</string>
+    <string name="original_sounds_right_body">يبقى التسجيل المُصلح. يمكنك بعدها حذف الأصل الذي لا يعمل.</string>
+</resources>

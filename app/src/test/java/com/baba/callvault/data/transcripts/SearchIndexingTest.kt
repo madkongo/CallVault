@@ -10,9 +10,11 @@ package com.baba.callvault.data.transcripts
 
 import com.baba.callvault.data.transcripts.db.TranscriptSearchHit
 import com.baba.callvault.summary.CallSummary
+import com.baba.callvault.testing.IsolatedDbRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,6 +30,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SearchIndexingTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val summary = CallSummary(
         intent = "Chasing an unpaid invoice",

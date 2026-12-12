@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G13-A (rf/g13a) strings, in a group-owned file: plain http to the custom server needs an OK per network (N2-151), refused redirects, and the share-import refusal (N2-152). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_title">Отправлять звонки без шифрования?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body">Звонки и ваш ключ отправляются на %1$s по незашифрованному http. Любой на сетевом пути может прочитать то, что отправляется. Используйте https, если только этот сервер не находится в вашей собственной сети или VPN.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body_private">Звонки и ваш ключ отправляются на %1$s в этой сети по незашифрованному http. Любой в этой сети может прочитать то, что отправляется. В другой сети тот же адрес может быть другим устройством, поэтому CallVault спросит там снова.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_once">CallVault не может отличить эту сеть от других, поэтому не может запомнить ваше согласие. Оно действует только для этой одной отправки, и в следующий раз CallVault спросит снова.</string>
+    <string name="g13a_http_notice_refused">На этот адрес нельзя отправлять по http. Используйте адрес https или адрес в вашей собственной сети.</string>
+    <string name="g13a_http_notice_unresolved">Имя сервера не удалось определить, поэтому ничего не отправлено. Проверьте адрес и сеть.</string>
+    <string name="g13a_http_consent_send_anyway">Всё равно отправить</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_cause">Ожидается ваше согласие на отправку на %1$s без шифрования</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_other_address">Сервер расшифровки перенаправил звонок на другой адрес, поэтому CallVault его не отправил.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_unencrypted_or_looping">Сервер попытался перенести передачу на незашифрованный или зацикленный адрес, поэтому CallVault остановился.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="share_import_not_another_apps_file">CallVault может импортировать только файл, которым с ним делится другое приложение.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">Расшифровка ждёт вашего согласия</string>
+    <string name="g13a_http_ok_many_title">Расшифровки, ждущие вашего согласия: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: отправляется на ваш сервер только с вашего согласия, потому что его адрес использует http без шифрования. Нажмите, чтобы дать его в разделе %2$s.</string>
+    <string name="g13a_http_ok_many_text">Эти звонки отправляются на ваш сервер только с вашего согласия, потому что его адрес использует http без шифрования. Нажмите, чтобы дать его в разделе %1$s.</string>
+    <string name="g13a_http_ok_row">Ожидается ваше согласие на отправку без шифрования: %1$s</string>
+</resources>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">Chamadas aguardando sua decisão</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">%1$d de %2$d chamada exibida</item>
+        <item quantity="other">%1$d de %2$d chamadas exibidas</item>
+    </plurals>
+    <string name="waitlist_explain_keep">Se você não responder, cada chamada é mantida %1$s depois de terminar. Você pode mudar isso nas Configurações.</string>
+    <string name="waitlist_explain_delete">Se você não responder, cada chamada é excluída %1$s depois da primeira pergunta, a menos que tenha estrela, marca, etiqueta, nota ou transcrição. Você pode mudar isso nas Configurações.</string>
+    <string name="waitlist_explain_waits">As chamadas que você não responder esperam aqui até você decidir. Você pode mudar isso nas Configurações.</string>
+    <string name="waitlist_explain_frozen">O backup e a limpeza estão pausados porque não foi possível ler sua lista de contatos a ignorar. Nada é mantido ou excluído até você decidir.</string>
+    <string name="waitlist_search_hint">Pesquisar nome ou número</string>
+    <string name="waitlist_filter_no_contact">Sem contato</string>
+    <string name="waitlist_sort_newest">Mais recentes primeiro</string>
+    <string name="waitlist_sort_oldest">Mais antigas primeiro</string>
+    <string name="waitlist_sort_longest">Mais longas primeiro</string>
+    <string name="waitlist_sort_shortest">Mais curtas primeiro</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">Decidido em %1$d min</item>
+        <item quantity="other">Decidido em %1$d min</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">Decidido em %1$d h</item>
+        <item quantity="other">Decidido em %1$d h</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">Decidido em %1$d dia</item>
+        <item quantity="other">Decidido em %1$d dias</item>
+    </plurals>
+    <string name="waitlist_left_soon">Decidido em breve</string>
+    <string name="waitlist_left_waits">Aguarda sua decisão</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">Manter %1$d</item>
+        <item quantity="other">Manter %1$d</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">Excluir %1$d</item>
+        <item quantity="other">Excluir %1$d</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">Manter %1$d exibida</item>
+        <item quantity="other">Manter %1$d exibidas</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">Excluir %1$d exibida</item>
+        <item quantity="other">Excluir %1$d exibidas</item>
+    </plurals>
+    <string name="waitlist_kept_starred">Com estrela</string>
+    <string name="waitlist_kept_marked">Marcada</string>
+    <string name="waitlist_kept_tagged">Com etiqueta</string>
+    <string name="waitlist_kept_noted">Tem uma nota</string>
+    <string name="waitlist_kept_transcribed">Transcrita</string>
+    <string name="waitlist_kept_unreadable">Não foi possível verificar estrela ou etiquetas</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d chamada com estrela, marca, etiqueta, nota ou transcrição fica de fora e é mantida.</item>
+        <item quantity="other">%1$d chamadas com estrela, marca, etiqueta, nota ou transcrição ficam de fora e são mantidas.</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">Inclui %1$d chamada com estrela, marca, etiqueta, nota ou transcrição. Ela também será excluída.</item>
+        <item quantity="other">Inclui %1$d chamadas com estrela, marca, etiqueta, nota ou transcrição. Elas também serão excluídas.</item>
+    </plurals>
+    <string name="waitlist_no_match">Nenhuma chamada em espera corresponde.</string>
+    <string name="waitlist_later_next_open">Na próxima vez que eu abrir o CallVault</string>
+    <string name="waitlist_later_one_hour">Em 1 hora</string>
+    <string name="waitlist_later_tomorrow">Amanhã</string>
+</resources>

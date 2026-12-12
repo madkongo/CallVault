@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A2 (rf/g11a2) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_deleted_result">
+        <item quantity="one">Usunięto %d tekst.</item>
+        <item quantity="few">Usunięto %d teksty.</item>
+        <item quantity="many">Usunięto %d tekstów.</item>
+        <item quantity="other">Usunięto %d tekstu.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_not_deleted_result">
+        <item quantity="one">Nie udało się usunąć %d tekstu; pozostaje zaznaczony.</item>
+        <item quantity="few">Nie udało się usunąć %d tekstów; pozostają zaznaczone.</item>
+        <item quantity="many">Nie udało się usunąć %d tekstów; pozostają zaznaczone.</item>
+        <item quantity="other">Nie udało się usunąć %d tekstu; pozostają zaznaczone.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <string name="library_text_sidecars_updating">Aktualizowanie plików obok nagrań…</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_sidecars_stale_notice">
+        <item quantity="one">Plik obok %d nagrania nadal zawiera usunięty tekst. CallVault próbuje dalej.</item>
+        <item quantity="few">Pliki obok %d nagrań nadal zawierają usunięty tekst. CallVault próbuje dalej.</item>
+        <item quantity="many">Pliki obok %d nagrań nadal zawierają usunięty tekst. CallVault próbuje dalej.</item>
+        <item quantity="other">Pliki obok %d nagrania nadal zawierają usunięty tekst. CallVault próbuje dalej.</item>
+    </plurals>
+</resources>

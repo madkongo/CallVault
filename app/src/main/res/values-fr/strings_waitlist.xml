@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">Appels en attente de votre choix</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">%1$d appel affiché sur %2$d</item>
+        <item quantity="other">%1$d appels affichés sur %2$d</item>
+    </plurals>
+    <string name="waitlist_explain_keep">Sans réponse de votre part, chaque appel est conservé %1$s après sa fin. Vous pouvez changer cela dans les Paramètres.</string>
+    <string name="waitlist_explain_delete">Sans réponse de votre part, chaque appel est supprimé %1$s après la première demande, sauf s\'il a une étoile, une marque, une étiquette, une note ou une transcription. Vous pouvez changer cela dans les Paramètres.</string>
+    <string name="waitlist_explain_waits">Les appels sans réponse attendent ici jusqu\'à votre décision. Vous pouvez changer cela dans les Paramètres.</string>
+    <string name="waitlist_explain_frozen">La sauvegarde et le nettoyage sont en pause, car votre liste de contacts à ignorer n\'a pas pu être lue. Rien n\'est conservé ni supprimé avant votre décision.</string>
+    <string name="waitlist_search_hint">Rechercher un nom ou un numéro</string>
+    <string name="waitlist_filter_no_contact">Sans contact</string>
+    <string name="waitlist_sort_newest">Plus récents d\'abord</string>
+    <string name="waitlist_sort_oldest">Plus anciens d\'abord</string>
+    <string name="waitlist_sort_longest">Plus longs d\'abord</string>
+    <string name="waitlist_sort_shortest">Plus courts d\'abord</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">Décidé dans %1$d min</item>
+        <item quantity="other">Décidé dans %1$d min</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">Décidé dans %1$d h</item>
+        <item quantity="other">Décidé dans %1$d h</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">Décidé dans %1$d jour</item>
+        <item quantity="other">Décidé dans %1$d jours</item>
+    </plurals>
+    <string name="waitlist_left_soon">Décidé bientôt</string>
+    <string name="waitlist_left_waits">Attend votre décision</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">Garder %1$d</item>
+        <item quantity="other">Garder %1$d</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">Supprimer %1$d</item>
+        <item quantity="other">Supprimer %1$d</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">Garder %1$d affiché</item>
+        <item quantity="other">Garder %1$d affichés</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">Supprimer %1$d affiché</item>
+        <item quantity="other">Supprimer %1$d affichés</item>
+    </plurals>
+    <string name="waitlist_kept_starred">Étoilé</string>
+    <string name="waitlist_kept_marked">Marqué</string>
+    <string name="waitlist_kept_tagged">Étiqueté</string>
+    <string name="waitlist_kept_noted">A une note</string>
+    <string name="waitlist_kept_transcribed">Transcrit</string>
+    <string name="waitlist_kept_unreadable">Étoile ou étiquettes illisibles</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d appel avec étoile, marque, étiquette, note ou transcription est exclu et conservé.</item>
+        <item quantity="other">%1$d appels avec étoile, marque, étiquette, note ou transcription sont exclus et conservés.</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">Cela inclut %1$d appel avec étoile, marque, étiquette, note ou transcription. Il sera aussi supprimé.</item>
+        <item quantity="other">Cela inclut %1$d appels avec étoile, marque, étiquette, note ou transcription. Ils seront aussi supprimés.</item>
+    </plurals>
+    <string name="waitlist_no_match">Aucun appel en attente ne correspond.</string>
+    <string name="waitlist_later_next_open">À la prochaine ouverture de CallVault</string>
+    <string name="waitlist_later_one_hour">Dans 1 heure</string>
+    <string name="waitlist_later_tomorrow">Demain</string>
+</resources>

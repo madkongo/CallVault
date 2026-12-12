@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">O CallVault não consegue ler a pasta que contém a cópia neste telefone, por isso essa cópia não foi excluída. A gravação e as notas foram mantidas. Escolha a pasta novamente e o CallVault terminará de excluí-la.</string>
+    <string name="delete_choose_folder">Escolher pasta</string>
+</resources>

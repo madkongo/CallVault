@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/fix-554, BabApps #554), needs a native-speaker check -->
+<resources>
+    <string name="settings_offline_recording_reboot_note_no_trust">Dopo il riavvio del telefono, questo funziona di nuovo solo quando il telefono è su una rete Wi-Fi in cui Android consente il debug wireless. La prima volta che Android chiede «Consentire il debug wireless su questa rete?», seleziona «Consenti sempre su questa rete». Attiva «Considera attendibile ogni Wi-Fi a cui ti colleghi» per far fare questo a CallVault al posto tuo.</string>
+    <string name="settings_wd_auto_approve_off_note">Le reti già aggiunte restano nell\'elenco di Android. Solo «Revoca autorizzazioni di debug USB» in «Opzioni sviluppatore» le rimuove, e dissocia anche CallVault.</string>
+    <string name="readiness_restart_title">La registrazione è disattivata dal riavvio</string>
+    <string name="readiness_restart_text">La registrazione senza Wi-Fi va configurata di nuovo dopo un riavvio. Collegati a una rete Wi-Fi che hai già usato. Non serve internet.</string>
+    <string name="readiness_until_wifi_title">La registrazione è disattivata finché non c\'è il Wi-Fi</string>
+    <string name="readiness_until_wifi_text">Il registratore si è fermato e può ripartire solo con il Wi-Fi. Collegati a una rete Wi-Fi che hai già usato. Non serve internet.</string>
+    <string name="readiness_wifi_card_body">Le chiamate non vengono registrate. 1. Collegati a una rete Wi-Fi che hai già usato. Funziona anche l\'hotspot di un altro telefono; quello di questo telefono no. 2. Se Android chiede «Consentire il debug wireless su questa rete?», seleziona «Consenti sempre su questa rete» e tocca «Consenti». La registrazione riparte da sola entro un minuto.</string>
+    <string name="readiness_action_wifi_settings">Impostazioni Wi-Fi</string>
+    <string name="recording_error_start_failed_no_wifi">Questa chiamata non viene registrata. Il registratore è fermo e può ripartire solo con il Wi-Fi.</string>
+    <string name="recording_error_start_failed_allow_wifi">Questa chiamata non viene registrata. Android non ha consentito il debug wireless su questo Wi-Fi. Tocca «Consenti questo Wi-Fi» nella notifica di CallVault.</string>
+    <string name="outage_app_calls_missed">Chiamate da app perse: %1$d, l\'ultima alle %2$s.</string>
+    <string name="outage_app_call_missed_text">Una chiamata da app alle %1$s non è stata registrata perché il registratore è fermo. %2$s</string>
+    <string name="readiness_allow_wifi_title">Consenti questo Wi-Fi per avviare la registrazione</string>
+    <string name="readiness_allow_wifi_text">Android non ha consentito il debug wireless su questo Wi-Fi, quindi il registratore non può partire. Tocca «Consenti questo Wi-Fi», poi seleziona «Consenti sempre su questa rete» e tocca «Consenti».</string>
+    <string name="readiness_action_allow_wifi">Consenti questo Wi-Fi</string>
+    <string name="readiness_action_open_wireless_debugging">Apri Debug wireless</string>
+    <string name="readiness_allow_wifi_card_body">Le chiamate non vengono registrate. 1. Tocca «Consenti questo Wi-Fi». 2. Android chiede «Consentire il debug wireless su questa rete?»: seleziona «Consenti sempre su questa rete» e tocca «Consenti». Se Android non lo chiede, tocca «Apri Debug wireless» e attivalo; compare la stessa domanda. Non è la domanda «Consentire il debug USB?», che mostra la chiave RSA di un computer: consentila solo per il tuo computer.</string>
+    <string name="onboarding_offline_trust_sentence">Dopo un riavvio riparte su qualsiasi Wi-Fi a cui questo telefono si è collegato mentre CallVault era in esecuzione.</string>
+    <string name="outage_calls_may_have_been_missed">Potresti aver perso delle chiamate mentre il registratore era fermo.</string>
+</resources>

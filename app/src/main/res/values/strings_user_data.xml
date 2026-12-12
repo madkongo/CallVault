@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_note_heading">From the merged call</string>
+    <string name="unmerge_keeps_user_data">Star, tags and note stay with the parts.</string>
+    <string name="attach_refused_transcribing">This recording is being transcribed. Try again when it has finished.</string>
+    <string name="attach_refused_record_gone">The earlier recording\'s transcript and notes are no longer there.</string>
+    <string name="attach_refused_has_data">This recording already has a transcript or notes of its own, so nothing was attached.</string>
+    <string name="delete_drive_copy_failed">The Drive copy could not be deleted. The recording and its notes are kept.</string>
+    <string name="delete_device_copy_failed">The copy on this phone or SD card could not be deleted. The recording and its notes are kept.</string>
+    <string name="delete_retry">Retry</string>
+    <string name="settings_details_file_user_block">Starred and tagged calls always keep a small file beside them so the star survives a reinstall.</string>
+    <string name="transfer_card_text">Settings from your old phone were found. Use them?</string>
+    <string name="transfer_card_use">Use them</string>
+    <string name="transfer_card_dismiss">No</string>
+    <string name="paused_card_drive">Clean-up is paused to protect your starred calls. The Drive folder cannot be read. Calls waiting: %1$d. Reconnect the folder or remove it.</string>
+    <string name="paused_card_device">Clean-up is paused to protect your starred calls. The recordings folder cannot be read. Calls waiting: %1$d. Choose the folder again.</string>
+    <string name="paused_choose_again">Choose folder again</string>
+    <string name="paused_remove">Remove folder</string>
+    <string name="paused_channel_name">Clean-up paused</string>
+    <string name="paused_notif_title">Clean-up is paused</string>
+    <string name="paused_notif_text">A folder cannot be read, so starred calls stay protected. Open CallVault to reconnect it.</string>
+    <string name="delete_failed_generic">The recording could not be deleted completely. Some of it may remain. The app tries again the next time it starts.</string>
+    <string name="delete_drive_copy_unreachable">The Drive copy could not be reached. CallVault will finish deleting it when the folder can be read.</string>
+    <string name="delete_device_copy_unreachable">The device copy could not be reached. CallVault will finish deleting it when the folder can be read.</string>
+</resources>

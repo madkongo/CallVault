@@ -22,3 +22,11 @@ docs/superpowers/
 # Native (CMake/NDK) build cache
 .cxx/
 app/.cxx/
+
+# Kotlin compiler session files
+.kotlin/
+
+# Security review 2.5.2, N4: local junk at the repo root (a real-device logcat, Telegram logs, a settings dump). Never committed.
+/daabf34f/
+/Telegram_Group_Logs/
+/s2.json

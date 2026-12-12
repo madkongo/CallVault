@@ -14,6 +14,7 @@
     <string name="notif_pairing_success_text">Debugowanie bezprzewodowe sparowane. Dotknij, aby dokończyć konfigurację CallVault.</string>
     <string name="notif_pairing_success_title">Sparowano ✓</string>
     <string name="notif_pairing_waiting_wd_text">Włącz Debugowanie bezprzewodowe, aby rozpocząć parowanie.</string>
+    <string name="notif_pairing_waiting_wd_text_path">Otwórz Debugowanie bezprzewodowe → Sparuj urządzenie za pomocą kodu parowania</string>
     <string name="notif_pairing_waiting_wd_title">Oczekiwanie na Debugowanie bezprzewodowe…</string>
     <string name="notif_pairing_working_text">Konfigurowanie CallVault. Potrwa to kilka sekund.</string>
     <string name="notif_pairing_working_title">Parowanie…</string>
@@ -42,8 +43,13 @@
     <string name="notif_readiness_no_debugging_text">Debugowanie USB i debugowanie bezprzewodowe są wyłączone. Włącz jedno z nich w Opcjach programisty.</string>
     <string name="notif_readiness_needs_wifi_text">Debugowanie USB jest wyłączone i nie ma Wi-Fi. Połącz się z Wi-Fi lub włącz debugowanie USB.</string>
     <string name="notif_readiness_stuck_text">Rejestrator nie może się uruchomić. Otwórz CallVault, aby zobaczyć przyczynę.</string>
+    <string name="notif_readiness_mic_off_text">Dostęp do mikrofonu jest wyłączony w szybkich ustawieniach, więc mikrofon jest wyłączony dla aplikacji, a CallVault nie może nagrać Twojego głosu.</string>
+    <string name="home_status_mic_off_title">Dostęp do mikrofonu jest wyłączony</string>
+    <string name="home_status_mic_off_suggestion">Dostęp do mikrofonu jest wyłączony w szybkich ustawieniach, więc mikrofon jest wyłączony dla aplikacji, a CallVault nie może nagrać Twojego głosu. Włącz go ponownie.</string>
     <string name="notif_readiness_needs_wifi_restart_text">Rejestrator zatrzymał się i potrzebuje Wi-Fi, aby uruchomić się ponownie. Włącz „Nagrywaj także bez Wi-Fi”, gdy jesteś w sieci Wi-Fi, aby tego uniknąć.</string>
     <string name="notif_readiness_wd_off_by_user_text">Wyłączyłeś debugowanie bezprzewodowe, a CallVault nie ma innego sposobu na ponowne uruchomienie rejestratora. Włącz je z powrotem albo włącz debugowanie USB.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">Debugowanie bezprzewodowe zostało wyłączone, a CallVault nie mógł ustalić przez kogo, więc go nie ruszył. Jeśli to nie Ty, włącz je ponownie; jeśli Ty, odpowiedz na powiadomienie.</string>
     <string name="notif_readiness_offline_paused_text">Nagrywanie bez Wi-Fi jest wstrzymane: wymaga debugowania USB. Połączenia przez Wi-Fi są nadal nagrywane.</string>
     <string name="notif_action_turn_wd_on">Włącz debugowanie bezprzewodowe</string>
     <string name="notif_action_turn_usb_on">Włącz debugowanie USB</string>
@@ -56,7 +62,28 @@
     <string name="transcript_notice_ready_many_text">Dotknij, aby je przeczytać.</string>
     <string name="transcript_notice_failed_title">Transkrypcja nie została ukończona</string>
     <string name="transcript_notice_failed_text">%1$s. Dotknij, aby spróbować ponownie.</string>
+    <string name="transcript_notice_failed_nospeech_text">%1$s. Nie udało się przepisać: ustawienie języka może być błędne albo nagranie jest puste.</string>
     <string name="transcript_notice_failed_many_title">Nieukończone transkrypcje: %1$d</string>
     <string name="transcript_notice_failed_many_text">Dotknij, aby je zobaczyć.</string>
     <string name="transcript_notice_failed_kept_text">%1$s. Poprzednia transkrypcja została zachowana.</string>
+    <string name="home_status_needs_wifi_title">Do nagrywania potrzebne jest Wi-Fi</string>
+    <string name="home_status_needs_wifi_suggestion">Rejestrator jest zatrzymany i bez Wi-Fi nie może się uruchomić, więc rozmowy nie są nagrywane. Połącz się z Wi-Fi lub włącz w Ustawieniach „Nagrywaj także bez Wi-Fi”.</string>
+    <string name="notif_stopped_by_user_title">Zatrzymano CallVault</string>
+    <string name="notif_stopped_by_user_text">Gdy aplikacja była zatrzymana, rozmowy nie były nagrywane. CallVault jest znów otwarty i nagrywa nowe rozmowy.</string>
+    <string name="home_stopped_by_user_text">Zatrzymano CallVault — gdy aplikacja była zatrzymana, rozmowy nie były nagrywane.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">Zezwól na użycie baterii bez ograniczeń</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">W tej konfiguracji Android pozwala CallVault zacząć nagrywać rozmowę w tle tylko wtedy, gdy ma użycie baterii bez ograniczeń. Dotknij i wybierz „Zezwalaj”. Na niektórych telefonach to ustawienie nazywa się „Bez ograniczeń” lub „Nie optymalizuj”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">Ta rozmowa nie została nagrana, bo Android zablokował CallVault uruchomienie rejestratora w tle. Dotknij, aby otworzyć ustawienie, i wybierz „Zezwól CallVault na użycie baterii bez ograniczeń”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">Rozmowa nie została nagrana</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">Zezwól na użycie baterii bez ograniczeń</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">Bez użycia baterii bez ograniczeń Android może uniemożliwić CallVault uruchomienie rejestratora, gdy nadejdzie rozmowa. Dotknij i wybierz „Zezwalaj”. Na niektórych telefonach to ustawienie nazywa się „Bez ograniczeń” lub „Nie optymalizuj”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">Potrzebne ustawienie baterii</string>
+    <string name="notif_readiness_wifi_allow_text">Wi-Fi jest połączone, ale rejestrator nie działa. Kliknij „Zezwól”, jeśli Android zapyta o debugowanie bezprzewodowe w tej sieci.</string>
 </resources>

@@ -34,6 +34,9 @@ import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
 import kotlin.math.max
 import kotlin.math.roundToInt
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 /**
  * The recording, drawn from its own audio, with the played part filled in.
@@ -71,76 +74,79 @@ fun WaveformBar(
     val seek by rememberUpdatedState(onSeekTo)
     val label = stringResource(R.string.home_player_seek)
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(HEIGHT)
-            // focusable: setProgress makes the node scrollable, and TalkBack 17 then treats it as a
-            // container and will not land on it ("failed all focusability tests", OP9 2026-10-31).
-            // Compose's own Slider is focusable for the same reason.
-            .focusable()
-            // An adjustable control to TalkBack, like the other seek bars: the drawn bars are not
-            // focusable on their own, so without this the scrubber did not exist for a screen reader.
-            .semantics {
-                contentDescription = label
-                if (stateText != null) stateDescription = stateText
-                progressBarRangeInfo = ProgressBarRangeInfo(SeekSemantics.fractionFor(spokenProgress), 0f..1f)
-                setProgress { target ->
-                    seek(SeekSemantics.fractionFor(target))
-                    true
-                }
-            }
-            .pointerInput(Unit) {
-                detectTapGestures { offset -> seek((offset.x / size.width).coerceIn(0f, 1f)) }
-            }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures { change, _ ->
-                    seek((change.position.x / size.width).coerceIn(0f, 1f))
-                }
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        if (peaks.isEmpty()) {
-            // A resting line, never a spinner. The shape has to be read off the audio, which takes a
-            // moment on a long call — but a spinner turns that moment into something the user is made
-            // to wait for, and it replaces the control rather than filling it in. The line is the same
-            // width and in the same place as the bars that arrive, so nothing jumps when they do, and it
-            // is just as seekable (the gesture is on the Box above).
-            Canvas(modifier = Modifier.fillMaxWidth().height(HEIGHT)) {
-                val centre = size.height / 2f
-                drawRoundedBar(
-                    left = 0f,
-                    top = centre - MIN_BAR_PX / 2f,
-                    width = size.width,
-                    height = MIN_BAR_PX,
-                    color = remaining
-                )
-            }
-            return@Box
-        }
-
-        Canvas(
-            modifier = Modifier
+    // A media timeline runs left to right in every language (Material bidi guidance for media progress, N2-137).
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(
+            modifier = modifier
                 .fillMaxWidth()
                 .height(HEIGHT)
+                // focusable: setProgress makes the node scrollable, and TalkBack 17 then treats it as a
+                // container and will not land on it ("failed all focusability tests", OP9 2026-10-31).
+                // Compose's own Slider is focusable for the same reason.
+                .focusable()
+                // An adjustable control to TalkBack, like the other seek bars: the drawn bars are not
+                // focusable on their own, so without this the scrubber did not exist for a screen reader.
+                .semantics {
+                    contentDescription = label
+                    if (stateText != null) stateDescription = stateText
+                    progressBarRangeInfo = ProgressBarRangeInfo(SeekSemantics.fractionFor(spokenProgress), 0f..1f)
+                    setProgress { target ->
+                        seek(SeekSemantics.fractionFor(target))
+                        true
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures { offset -> seek((offset.x / size.width).coerceIn(0f, 1f)) }
+                }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures { change, _ ->
+                        seek((change.position.x / size.width).coerceIn(0f, 1f))
+                    }
+                },
+            contentAlignment = Alignment.Center
         ) {
-            val slot = size.width / peaks.size
-            val barWidth = max(1f, slot * BAR_FILL)
-            val playedBars = (peaks.size * progress.coerceIn(0f, 1f)).roundToInt()
-            val centre = size.height / 2f
+            if (peaks.isEmpty()) {
+                // A resting line, never a spinner. The shape has to be read off the audio, which takes a
+                // moment on a long call — but a spinner turns that moment into something the user is made
+                // to wait for, and it replaces the control rather than filling it in. The line is the same
+                // width and in the same place as the bars that arrive, so nothing jumps when they do, and it
+                // is just as seekable (the gesture is on the Box above).
+                Canvas(modifier = Modifier.fillMaxWidth().height(HEIGHT)) {
+                    val centre = size.height / 2f
+                    drawRoundedBar(
+                        left = 0f,
+                        top = centre - MIN_BAR_PX / 2f,
+                        width = size.width,
+                        height = MIN_BAR_PX,
+                        color = remaining
+                    )
+                }
+                return@Box
+            }
 
-            peaks.forEachIndexed { index, peak ->
-                // A floor, so silence still draws a line: gaps in the bar would read as damage to the
-                // recording rather than as quiet.
-                val barHeight = max(MIN_BAR_PX, peak * size.height)
-                val left = index * slot + (slot - barWidth) / 2f
-                drawRoundedBar(
-                    left = left,
-                    top = centre - barHeight / 2f,
-                    width = barWidth,
-                    height = barHeight,
-                    color = if (index < playedBars) played else remaining
-                )
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(HEIGHT)
+            ) {
+                val slot = size.width / peaks.size
+                val barWidth = max(1f, slot * BAR_FILL)
+                val playedBars = (peaks.size * progress.coerceIn(0f, 1f)).roundToInt()
+                val centre = size.height / 2f
+
+                peaks.forEachIndexed { index, peak ->
+                    // A floor, so silence still draws a line: gaps in the bar would read as damage to the
+                    // recording rather than as quiet.
+                    val barHeight = max(MIN_BAR_PX, peak * size.height)
+                    val left = index * slot + (slot - barWidth) / 2f
+                    drawRoundedBar(
+                        left = left,
+                        top = centre - barHeight / 2f,
+                        width = barWidth,
+                        height = barHeight,
+                        color = if (index < playedBars) played else remaining
+                    )
+                }
             }
         }
     }

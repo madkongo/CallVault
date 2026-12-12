@@ -15,6 +15,7 @@
     <string name="notif_pairing_searching_text">Open the phone\'s \'Pair device with pairing code\' dialog.</string>
     <string name="notif_pairing_waiting_wd_title">Waiting for Wireless debugging…</string>
     <string name="notif_pairing_waiting_wd_text">Turn on Wireless debugging to start pairing.</string>
+    <string name="notif_pairing_waiting_wd_text_path">Open Wireless debugging → Pair device with pairing code</string>
     <string name="notif_pairing_found_title">Pairing service found</string>
     <string name="notif_pairing_found_text">Enter the 6-digit pairing code.</string>
     <string name="notif_pairing_working_title">Pairing…</string>
@@ -44,8 +45,12 @@
     <string name="notif_readiness_no_debugging_text">USB debugging and Wireless debugging are both off. Turn one back on in Developer options.</string>
     <string name="notif_readiness_needs_wifi_text">USB debugging is off and there\'s no Wi-Fi. Connect to Wi-Fi, or turn USB debugging on.</string>
     <string name="notif_readiness_stuck_text">The recorder keeps failing to start. Open CallVault to see why.</string>
+    <string name="notif_readiness_mic_off_text">Microphone access is off in quick settings, so the microphone is switched off for apps and CallVault cannot record your voice.</string>
+    <string name="home_status_mic_off_title">Microphone access is off</string>
+    <string name="home_status_mic_off_suggestion">Microphone access is off in quick settings, so the microphone is switched off for apps and CallVault cannot record your voice. Turn it back on.</string>
     <string name="notif_readiness_needs_wifi_restart_text">The recorder stopped and needs Wi-Fi to start again. Turning on \"Keep recording off Wi-Fi\" while on Wi-Fi avoids this.</string>
     <string name="notif_readiness_wd_off_by_user_text">You turned Wireless debugging off, and nothing else lets CallVault restart the recorder. Turn it back on, or turn on USB debugging.</string>
+    <string name="notif_readiness_wd_off_asking_text">Wireless debugging was turned off and CallVault couldn\'t tell by whom, so it left it alone. If it wasn\'t you, turn it back on; if it was, answer the notification.</string>
     <string name="notif_readiness_offline_paused_text">Off-Wi-Fi recording is paused: it needs USB debugging. Calls on Wi-Fi still record.</string>
     <string name="notif_action_turn_wd_on">Turn Wireless debugging on</string>
     <string name="notif_action_turn_usb_on">Turn USB debugging on</string>
@@ -58,7 +63,21 @@
     <string name="transcript_notice_ready_many_text">Tap to read them.</string>
     <string name="transcript_notice_failed_title">Transcription didn\'t finish</string>
     <string name="transcript_notice_failed_text">%1$s. Tap to try again.</string>
+    <string name="transcript_notice_failed_nospeech_text">%1$s. Could not transcribe: the language setting may be wrong, or the audio is empty.</string>
     <string name="transcript_notice_failed_many_title">Transcriptions that didn\'t finish: %1$d</string>
     <string name="transcript_notice_failed_many_text">Tap to see them.</string>
     <string name="transcript_notice_failed_kept_text">%1$s. The previous transcript was kept.</string>
+    <string name="home_status_needs_wifi_title">Needs Wi-Fi to record</string>
+    <string name="home_status_needs_wifi_suggestion">The recorder is stopped and can’t start without Wi-Fi, so calls are not being recorded. Connect to Wi-Fi to bring it back. Settings has “Keep recording off Wi-Fi”, which avoids this next time.</string>
+    <string name="notif_stopped_by_user_title">You stopped CallVault</string>
+    <string name="notif_stopped_by_user_text">Calls weren’t recorded while it was stopped. CallVault is open again and records new calls.</string>
+    <string name="home_stopped_by_user_text">You stopped CallVault — calls weren’t recorded while it was stopped.</string>
+    <string name="home_status_battery_title">Allow unrestricted battery use</string>
+    <string name="home_status_battery_suggestion">In this set-up Android only lets CallVault start recording a call in the background when it has unrestricted battery use. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
+    <string name="recording_error_start_refused">This call wasn’t recorded because Android blocked CallVault from starting the recorder in the background. Tap to open the setting, then choose “Allow CallVault unrestricted battery use”.</string>
+    <string name="recording_error_start_refused_title">Call not recorded</string>
+    <string name="recording_error_start_refused_action">Allow unrestricted battery use</string>
+    <string name="home_status_battery_advised_suggestion">Without unrestricted battery use, Android may stop CallVault from starting the recorder when a call comes in. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
+    <string name="home_hero_pill_battery_setting">Battery setting needed</string>
+    <string name="notif_readiness_wifi_allow_text">Wi-Fi is connected but the recorder is down. Tap Allow if Android asks about wireless debugging on this network.</string>
 </resources>

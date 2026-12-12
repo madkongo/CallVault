@@ -5,7 +5,7 @@
     <string name="home_date_yesterday">Ayer</string>
     <string name="home_health_call_not_recorded">Una llamada no se grabó: %1$s, %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">Una llamada no se grabó: %1$s.</string>
-    <string name="home_health_call_not_recorded_force_stopped">CallVault se había forzado a detener, por el teléfono u otra app, así que no pudo detectar la llamada. Comprueba que los ajustes de batería del teléfono no pongan CallVault en suspensión.</string>
+    <string name="home_health_call_not_recorded_force_stopped">CallVault se había detenido, por ti (Apps activas o Forzar detención), por el teléfono u otra app, así que no pudo detectar la llamada. Comprueba que los ajustes de batería del teléfono no pongan CallVault en suspensión.</string>
     <string name="home_health_failed_daemon">La grabación se detuvo durante tu última llamada.</string>
     <string name="home_health_failed_empty">Tu última llamada produjo una grabación vacía (0 bytes).</string>
     <string name="home_health_failed_no_audio">Tu última llamada se guardó, pero no contiene audio.</string>
@@ -22,6 +22,10 @@
     <string name="home_health_missed_secure_settings_unnamed">Una llamada no se grabó: CallVault había perdido el permiso para iniciar la grabación.</string>
     <string name="home_health_setup_changed">La configuración cambió desde tu última llamada: la próxima confirmará si sigue funcionando.</string>
     <string name="home_health_unverified">Tu próxima llamada confirmará que la grabación funciona.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">Tu última llamada se grabó, pero no se pudo comprobar automáticamente.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Las llamadas se están grabando. El método de grabación de este teléfono aún no se puede comprobar automáticamente.</string>
     <string name="home_health_verified">Verificado por última vez %1$s.</string>
     <string name="home_health_verified_just_now">Verificado ahora mismo.</string>
     <string name="home_hero_pill_dev_options_off">Grabación no disponible</string>
@@ -130,6 +134,20 @@
     <string name="merge_note_will_keep">Las demás llamadas también se conservan en el teléfono.</string>
     <string name="home_scroll_to_top">Arriba</string>
     <string name="home_whatsnew_full_notes">Notas de versión completas</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Un aspecto nuevo, y aviso claro cuando una llamada no se graba</string>
+    <string-array name="whatsnew_252_items">
+        <item>Un aspecto nuevo: tarjetas de grabación con la foto del contacto y una flecha de entrante o saliente, búsqueda arriba, deslizar entre pestañas, una tarjeta en vivo durante la llamada, página de inicio a elegir y colores del sistema por defecto (Ajustes ▸ App)</item>
+        <item>Una sola búsqueda: encuentra una llamada por su nombre, número, etiquetas, resumen o lo que se dijo, con los mejores resultados primero</item>
+        <item>Más idiomas: CallVault en turco y en chino tradicional (gracias a junyou1998), y transcripción en turco, cantonés e hindi</item>
+        <item>Llamadas cortadas: si CallVault se cierra a mitad de una llamada y el archivo no se abre, CallVault intenta repararlo y conserva el original hasta que lo borres</item>
+        <item>Te enteras cuando una llamada no se graba: un aviso claro cuando el grabador no funciona, cada llamada fallida en el Centro con su causa probable y una tarjeta \"Listo, pero en riesgo\"</item>
+        <item>Tus datos se conservan: unir, separar y renombrar mantienen la estrella, las notas, las etiquetas y la transcripción de la llamada; CallVault pregunta antes de quitar una estrella o de que un plazo de limpieza más corto borre algo; un CallVault más antiguo instalado sobre uno más nuevo no toca tu biblioteca</item>
+        <item>Transcripción y resúmenes: la transcripción automática espera durante una llamada, cuando el teléfono está caliente o con Ahorro de batería, y puede limitarse a una SIM; las llamadas que solo están en Drive se pueden transcribir; los resúmenes pueden sugerir hasta tres etiquetas</item>
+        <item>Depuración inalámbrica: CallVault puede evitar que Android olvide su vinculación a los 7 días, te avisa cuando Samsung Auto Blocker o Android 17 bloquean la depuración inalámbrica y qué tocar, e intenta recuperar el grabador cuando se conecta el Wi-Fi tras un reinicio</item>
+        <item>Llamadas por apps y por Wi-Fi: elige qué apps cuentan como apps de llamadas; las llamadas de LINE se graban en teléfonos donde LINE nunca entra en modo llamada; desde Android 14, CallVault intenta grabar el otro lado que falta en una llamada por Wi-Fi en más teléfonos, no solo Samsung (Ajustes ▸ Grabación)</item>
+        <item>Datos móviles e itinerancia: la copia en Drive puede esperar a un Wi-Fi sin límite de datos, una actualización por datos móviles muestra su tamaño y pregunta antes, y Drive, las actualizaciones, las descargas y la transcripción en la nube esperan mientras estás en itinerancia</item>
+    </string-array>
     <string name="whatsnew_251_title">Más tiempo de conservación, grabación estéreo y llamadas Wi-Fi en Samsung</string>
     <string-array name="whatsnew_251_items">
         <item>El borrado automático ahora puede conservar las grabaciones 60, 90 o 120 días</item>
@@ -215,7 +233,7 @@
         <item>Corregido — no más falso «Una llamada se cortó»</item>
     </string-array>
     <string name="whatsnew_244_title">Grabación más fiable, reemparejamiento fácil y avisos de actualización</string>
-    <string name="whatsnew_244_where">Ajustes ▸ Fiabilidad ▸ Volver a emparejar</string>
+    <string name="whatsnew_244_where">Ajustes ▸ Conexión ▸ Emparejar de nuevo</string>
     <string-array name="whatsnew_244_items">
         <item>Nuevo — Si tu teléfono cierra CallVault durante una llamada, se guarda la parte grabada hasta entonces y se te avisa</item>
         <item>Nuevo — Vuelve a emparejar desde Ajustes si se pierde la conexión con la grabadora, sin reinstalar</item>
@@ -366,4 +384,41 @@
     <string name="share_import_kept_body">Está en tus grabaciones. Puedes iniciar la transcripción desde ahí cuando quieras.</string>
     <string name="share_import_kept_only_body">Está esperando en Transcripciones. Inícialo ahí cuando quieras, o bórralo desde el mismo sitio.</string>
     <string name="share_import_no_model">Aún no hay ningún modelo de transcripción instalado, así que CallVault no puede leer esto. El audio se guardó: instala un modelo en Ajustes y luego inícialo desde Transcripciones.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">No se captó sonido en tu última llamada. El archivo se conserva.</string>
+    <string name="home_health_failed_daemon_at">La grabación se detuvo durante tu llamada (%1$s).</string>
+    <string name="home_health_failed_empty_at">Tu llamada (%1$s) produjo una grabación vacía (0 bytes).</string>
+    <string name="home_health_failed_no_audio_at">Tu llamada (%1$s) se guardó, pero no contiene audio.</string>
+    <string name="home_health_failed_no_sound_at">No se captó ningún sonido en tu llamada (%1$s). El archivo se conserva.</string>
+    <string name="home_health_failed_no_sound_other_app">No se captó sonido en tu última llamada. Puede que otra app estuviera usando el micrófono durante la llamada (filtro de llamadas, un asistente de llamadas o un asistente de voz). El archivo se conserva.</string>
+    <string name="home_health_failed_no_sound_other_app_at">No se captó sonido en tu llamada (%1$s). Puede que otra app estuviera usando el micrófono durante la llamada (filtro de llamadas, un asistente de llamadas o un asistente de voz). El archivo se conserva.</string>
+    <string name="home_health_failed_no_sound_mic_off">No se captó sonido en tu última llamada. El acceso al micrófono está desactivado en los ajustes rápidos, así que el micrófono está apagado para las apps. El archivo se conserva.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">No se captó sonido en tu llamada (%1$s). El acceso al micrófono está desactivado en los ajustes rápidos, así que el micrófono está apagado para las apps. El archivo se conserva.</string>
+    <string name="home_health_failed_no_sound_bluetooth">No se captó sonido en tu última llamada. Es posible que su audio fuera a un dispositivo Bluetooth, que los teléfonos a menudo no pueden grabar. El archivo se conserva.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">No se captó sonido en tu llamada (%1$s). Es posible que su audio fuera a un dispositivo Bluetooth, que los teléfonos a menudo no pueden grabar. El archivo se conserva.</string>
+    <string name="home_health_failed_part_silent">Tu última llamada se quedó en silencio y no volvió: el final no tiene sonido. El archivo se conserva.</string>
+    <string name="home_health_failed_part_silent_at">Tu llamada (%1$s) se quedó en silencio y no volvió: el final no tiene sonido. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Tu lado de tu última llamada está en silencio durante toda la llamada. Solo se grabó a la otra persona. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Tu lado de tu llamada (%1$s) está en silencio durante toda la llamada. Solo se grabó a la otra persona. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Tu lado de tu llamada (%1$s) está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Tu lado de tu última llamada está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">El lado de la otra persona de tu llamada (%1$s) está en silencio durante toda la llamada. Solo se grabó tu lado. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Uno de los dos lados de tu última llamada está en silencio durante toda la llamada. Solo se grabó una voz. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">Uno de los dos lados de tu llamada (%1$s) está en silencio durante toda la llamada. Solo se grabó una voz. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">El lado de la otra persona de tu última llamada está en silencio durante toda la llamada. Solo se grabó tu lado. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Una parte de tu última llamada está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Una parte de tu llamada (%1$s) está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos. El archivo se conserva.</string>
+    <string name="home_health_failed_one_sided_at">En tu llamada de app (%1$s) solo se grabó tu lado.</string>
+    <string name="home_health_failed_one_sided_vivo_at">En tu llamada de app (%1$s) solo se grabó tu lado. En teléfonos vivo: abre la app Grabadora → Grabación de llamadas en apps y actívala (con Inicio automático).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">En tu llamada de app (%1$s) solo se grabó tu lado. Este teléfono vivo impide que las apps graben a la otra persona en llamadas de apps, sin ninguna opción para permitirlo. Las llamadas telefónicas normales se graban por ambos lados.</string>
 </resources>

@@ -1,0 +1,10 @@
+package com.baba.callvault.x
+
+object Sj1Snapshot {
+    fun format(f: Facts): String =
+        "wifi=${f.wifi} | rom=${f.romDisplay} (${f.romId}) ${f.android} | " +
+            "mode=${f.mode}"
+
+    fun pairingDevice(): String =
+        "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MODEL}"
+}

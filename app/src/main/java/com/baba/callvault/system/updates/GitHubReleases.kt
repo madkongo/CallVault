@@ -8,11 +8,11 @@
 
 package com.baba.callvault.system.updates
 
+import com.baba.callvault.system.net.HttpsOnly
 import com.baba.callvault.utils.AppLogger
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Minimal GitHub Releases client for the in-app updater. Unauthenticated (public repo; the
@@ -49,25 +49,50 @@ object GitHubReleases {
      *                    prerelease/draft target. Null in normal use.
      * @return The release info, or null on any failure (network, parse, no APK asset).
      */
-    fun fetchLatestRelease(overrideUrl: String? = null): ReleaseInfo? = runCatching {
-        val connection = (URL(overrideUrl ?: LATEST_RELEASE_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("Accept", "application/vnd.github+json")
+    fun fetchLatestRelease(overrideUrl: String? = null, cache: ReleaseEtagCache? = null): ReleaseInfo? {
+        val url = overrideUrl ?: LATEST_RELEASE_URL
+        val body = runCatching { fetchBody(url, cache) }.getOrElse { e ->
+            AppLogger.w(TAG, "Latest-release query failed: ${e.message}")
+            null
         }
+        return body?.let { parseLatestRelease(it, allowPrerelease = overrideUrl != null) }
+    }
+
+    /**
+     * The release reply as text. With a [cache], sends If-None-Match; a 304 returns the stored body, so the caller
+     * cannot tell it from a fresh reply (review R26). Any other status than 200/304 is a failed check.
+     */
+    private fun fetchBody(url: String, cache: ReleaseEtagCache?): String? {
+        val cached = cache?.get(url)
+        val headers = buildMap {
+            put("Accept", "application/vnd.github+json")
+            if (cached != null) put("If-None-Match", cached.etag)
+        }
+        // https only (or this phone's loopback, for the test override): W3-G13 §2.5. Redirects are followed by hand.
+        val opened = HttpsOnly.open(HttpsOnly.Request(url, headers, null, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS), HttpsOnly.HTTPS)
+        if (opened is HttpsOnly.Result.Refused) {
+            AppLogger.w(TAG, "Latest-release query refused before sending: ${opened.cause}")
+            return null
+        }
+        val connection = (opened as HttpsOnly.Result.Opened).connection
         try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                AppLogger.w(TAG, "Latest-release query failed: HTTP ${connection.responseCode}")
+            val code = opened.status
+            if (code == HttpURLConnection.HTTP_NOT_MODIFIED && cached != null) {
+                AppLogger.d(TAG, "Latest release unchanged (304)")
+                return cached.body
+            }
+            if (code != HttpURLConnection.HTTP_OK) {
+                AppLogger.w(TAG, "Latest-release query failed: HTTP $code")
                 return null
             }
-            connection.inputStream.bufferedReader().use { it.readText() }
+            val text = connection.inputStream.bufferedReader().use { it.readText() }
+            val etag = connection.getHeaderField("ETag")
+            if (cache != null && !etag.isNullOrBlank()) cache.put(url, etag, text)
+            return text
         } finally {
             connection.disconnect()
         }
-    }.getOrElse { e ->
-        AppLogger.w(TAG, "Latest-release query failed: ${e.message}")
-        null
-    }?.let { parseLatestRelease(it, allowPrerelease = overrideUrl != null) }
+    }
 
     /**
      * Parses a GitHub release JSON payload. Drafts and prereleases return null unless
@@ -154,14 +179,17 @@ object GitHubReleases {
         total: Long,
         onProgress: (Int) -> Unit
     ): Boolean {
-        val connection = (URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            instanceFollowRedirects = true
-            if (alreadyHave > 0L) setRequestProperty("Range", "bytes=$alreadyHave-")
+        // The asset URL redirects to a CDN: followed by hand, https only. The Range header travels to the CDN with the GET
+        // (W3-G13 §17.5 amendment, round 2), so a resume stays a 206; a CDN that ignores it answers 200 and the file starts over.
+        val headers = if (alreadyHave > 0L) mapOf("Range" to "bytes=$alreadyHave-") else emptyMap()
+        val opened = HttpsOnly.open(HttpsOnly.Request(release.apkUrl, headers, null, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS), HttpsOnly.HTTPS)
+        if (opened is HttpsOnly.Result.Refused) {
+            AppLogger.w(TAG, "APK download refused before sending: ${opened.cause}")
+            return false
         }
+        val connection = (opened as HttpsOnly.Result.Opened).connection
         try {
-            val code = connection.responseCode
+            val code = opened.status
             // 206 = server honoured the Range (append); 200 = full body (must restart from 0).
             val resuming = code == HttpURLConnection.HTTP_PARTIAL
             if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {

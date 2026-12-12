@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">Diesen Modus wählen und USB-Debugging ausschalten</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">Sie können es unter Einstellungen ▸ Verbindung ▸ USB-Debugging ausschalten.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">Sie können das USB-Debugging hier ausschalten, sobald die Aufnahme außerhalb von WLAN aus ist.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault kann die Kopplung nicht erneuern</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android vergisst die Kopplung etwa am %1$s, und Anrufe werden erst nach erneutem Koppeln aufgezeichnet. Tippen, um dauerhaft gekoppelt zu bleiben.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android könnte die Kopplung etwa am %1$s vergessen, und Anrufe werden erst nach erneutem Koppeln aufgezeichnet. Die letzte Erneuerung von CallVault ließ sich nicht bestätigen. Tippen, um dauerhaft gekoppelt zu bleiben.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_skipped_text">Android könnte die Kopplung etwa am %1$s vergessen, und Anrufe werden erst nach erneutem Koppeln aufgezeichnet. CallVault kann sie im Moment nicht erneuern. Tippen, um dauerhaft gekoppelt zu bleiben.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_undated_text">Android könnte die Kopplung von CallVault innerhalb einer Woche vergessen, und Anrufe werden erst nach erneutem Koppeln aufgezeichnet. CallVault kann sie im Moment nicht erneuern. Tippen, um dauerhaft gekoppelt zu bleiben.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android vergisst die Kopplung von CallVault etwa eine Woche nach der letzten vollständigen Verbindung. „Dauerhaft gekoppelt bleiben“ hält jeden gekoppelten Computer vertrauenswürdig, wie die vorhandene Einstellung.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Diesen Modus wählen, dann nach dem Gekoppelt-Bleiben fragen</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault hat einen Debugging-Port offen gelassen</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Eine kurze Verbindung, die CallVault geöffnet hat, ließ sich noch nicht schließen. CallVault versucht es weiter. Zum sicheren Schließen starten Sie das Telefon neu. „Drahtloses Debugging“ auszuschalten reicht möglicherweise nicht, solange USB-Debugging an ist.</string>
+</resources>

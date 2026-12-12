@@ -14,6 +14,7 @@
     <string name="notif_pairing_success_text">Depuração sem fio pareada. Toque para terminar de configurar o CallVault.</string>
     <string name="notif_pairing_success_title">Pareado ✓</string>
     <string name="notif_pairing_waiting_wd_text">Ative a Depuração sem fio para iniciar o pareamento.</string>
+    <string name="notif_pairing_waiting_wd_text_path">Abra Depuração sem fio → Parear dispositivo com código de pareamento</string>
     <string name="notif_pairing_waiting_wd_title">Aguardando a Depuração sem fio…</string>
     <string name="notif_pairing_working_text">Configurando o CallVault. Isso leva alguns segundos.</string>
     <string name="notif_pairing_working_title">Pareando…</string>
@@ -42,8 +43,13 @@
     <string name="notif_readiness_no_debugging_text">A depuração USB e a depuração por Wi-Fi estão desativadas. Ative uma delas de novo nas Opções do desenvolvedor.</string>
     <string name="notif_readiness_needs_wifi_text">A depuração USB está desativada e não há Wi-Fi. Conecte-se a uma rede Wi-Fi ou ative a depuração USB.</string>
     <string name="notif_readiness_stuck_text">O gravador não está conseguindo iniciar. Abra o CallVault para ver o motivo.</string>
+    <string name="notif_readiness_mic_off_text">O acesso ao microfone está desativado nas configurações rápidas, então o microfone está desligado para os apps e o CallVault não consegue gravar sua voz.</string>
+    <string name="home_status_mic_off_title">O acesso ao microfone está desativado</string>
+    <string name="home_status_mic_off_suggestion">O acesso ao microfone está desativado nas configurações rápidas, então o microfone está desligado para os apps e o CallVault não consegue gravar sua voz. Ative-o novamente.</string>
     <string name="notif_readiness_needs_wifi_restart_text">O gravador parou e precisa de Wi-Fi para iniciar de novo. Ative “Continuar gravando sem Wi-Fi” enquanto estiver no Wi-Fi para evitar isso.</string>
     <string name="notif_readiness_wd_off_by_user_text">Você desativou a depuração por Wi-Fi, e o CallVault não tem outro jeito de reiniciar o gravador. Ative-a de novo ou ative a depuração USB.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">A depuração sem fio foi desativada e o CallVault não conseguiu saber por quem, então não mexeu nela. Se não foi você, ative-a novamente; se foi, responda à notificação.</string>
     <string name="notif_readiness_offline_paused_text">A gravação sem Wi-Fi está pausada: ela precisa da depuração USB. Chamadas no Wi-Fi continuam sendo gravadas.</string>
     <string name="notif_action_turn_wd_on">Ativar a depuração por Wi-Fi</string>
     <string name="notif_action_turn_usb_on">Ativar a depuração USB</string>
@@ -56,7 +62,28 @@
     <string name="transcript_notice_ready_many_text">Toque para lê-las.</string>
     <string name="transcript_notice_failed_title">A transcrição não foi concluída</string>
     <string name="transcript_notice_failed_text">%1$s. Toque para tentar de novo.</string>
+    <string name="transcript_notice_failed_nospeech_text">%1$s. Não foi possível transcrever: a configuração de idioma pode estar errada, ou o áudio está vazio.</string>
     <string name="transcript_notice_failed_many_title">Transcrições não concluídas: %1$d</string>
     <string name="transcript_notice_failed_many_text">Toque para vê-las.</string>
     <string name="transcript_notice_failed_kept_text">%1$s. A transcrição anterior foi mantida.</string>
+    <string name="home_status_needs_wifi_title">Precisa de Wi-Fi para gravar</string>
+    <string name="home_status_needs_wifi_suggestion">O gravador está parado e não consegue iniciar sem Wi-Fi, então as chamadas não estão sendo gravadas. Conecte-se a uma rede Wi-Fi ou ative “Continuar gravando sem Wi-Fi” nas Configurações.</string>
+    <string name="notif_stopped_by_user_title">Você parou o CallVault</string>
+    <string name="notif_stopped_by_user_text">As chamadas não foram gravadas enquanto ele estava parado. O CallVault está aberto de novo e grava as novas chamadas.</string>
+    <string name="home_stopped_by_user_text">Você parou o CallVault — as chamadas não foram gravadas enquanto ele estava parado.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">Permitir uso da bateria sem restrições</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">Nesta configuração, o Android só deixa o CallVault começar a gravar uma chamada em segundo plano quando ele tem uso da bateria sem restrições. Toque e escolha “Permitir”. Em alguns celulares a opção se chama “Sem restrições” ou “Não otimizar”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">Esta chamada não foi gravada porque o Android impediu o CallVault de iniciar o gravador em segundo plano. Toque para abrir a configuração e escolha “Permitir que o CallVault use a bateria sem restrições”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">Chamada não gravada</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">Permitir uso da bateria sem restrições</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">Sem o uso da bateria sem restrições, o Android pode impedir o CallVault de iniciar o gravador quando uma chamada chega. Toque e escolha “Permitir”. Em alguns celulares a opção se chama “Sem restrições” ou “Não otimizar”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">Ajuste de bateria necessário</string>
+    <string name="notif_readiness_wifi_allow_text">O Wi-Fi está conectado, mas o gravador está parado. Toque em Permitir se o Android perguntar sobre a depuração sem fio nesta rede.</string>
 </resources>

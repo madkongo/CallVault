@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">请至少选择两通不同的通话来合并。</string>
+    <string name="merge_failed_missing">其中一通通话已不在手机或 Drive 上。</string>
+    <string name="merge_failed_drive">无法从 Drive 下载一通通话。请检查网络连接后重试。</string>
+    <string name="merge_failed_no_folder">尚未设置录音文件夹。请在设置中选择一个。</string>
+    <string name="merge_failed_save">无法将合并后的通话保存到你的文件夹，因此没有做任何更改。</string>
+    <string name="merge_failed_format">这些通话以不同格式录制，因此无法合并。</string>
+    <string name="merge_failed_channels">其中一通通话的双方各在独立声道上，另一通则不是，因此无法合并。</string>
+    <string name="merge_failed_join">无法合并这些通话，因此没有做任何更改。</string>
+    <string name="merge_failed_unmerge">无法拆分此录音，因此没有做任何更改。</string>
+    <string name="merge_failed_unmerge_partial">无法拆分此录音。合并后的通话已保留，但你的文件夹中可能留有部分恢复的通话。</string>
+</resources>

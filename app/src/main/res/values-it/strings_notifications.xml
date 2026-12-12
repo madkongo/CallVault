@@ -14,6 +14,7 @@
     <string name="notif_pairing_success_text">Debug wireless associato. Tocchi per completare la configurazione di CallVault.</string>
     <string name="notif_pairing_success_title">Associato ✓</string>
     <string name="notif_pairing_waiting_wd_text">Attivi il Debug wireless per avviare l\'associazione.</string>
+    <string name="notif_pairing_waiting_wd_text_path">Apra Debug wireless → Associa dispositivo con codice di associazione</string>
     <string name="notif_pairing_waiting_wd_title">In attesa del Debug wireless…</string>
     <string name="notif_pairing_working_text">Configurazione di CallVault in corso. Richiede qualche secondo.</string>
     <string name="notif_pairing_working_title">Associazione in corso…</string>
@@ -42,8 +43,13 @@
     <string name="notif_readiness_no_debugging_text">Il debug USB e il debug wireless sono entrambi disattivati. Riattivane uno nelle Opzioni sviluppatore.</string>
     <string name="notif_readiness_needs_wifi_text">Il debug USB è disattivato e non c\'è Wi-Fi. Connettiti a una rete Wi-Fi o attiva il debug USB.</string>
     <string name="notif_readiness_stuck_text">Il registratore non riesce ad avviarsi. Apri CallVault per vedere il motivo.</string>
+    <string name="notif_readiness_mic_off_text">L’accesso al microfono è disattivato nelle impostazioni rapide, quindi il microfono è spento per le app e CallVault non può registrare la tua voce.</string>
+    <string name="home_status_mic_off_title">L’accesso al microfono è disattivato</string>
+    <string name="home_status_mic_off_suggestion">L’accesso al microfono è disattivato nelle impostazioni rapide, quindi il microfono è spento per le app e CallVault non può registrare la tua voce. Riattivalo.</string>
     <string name="notif_readiness_needs_wifi_restart_text">Il registratore si è fermato e ha bisogno del Wi-Fi per ripartire. Attiva «Continua a registrare senza Wi-Fi» mentre sei in Wi-Fi per evitarlo.</string>
     <string name="notif_readiness_wd_off_by_user_text">Hai disattivato il debug wireless e CallVault non ha altri modi per riavviare il registratore. Riattivalo, oppure attiva il debug USB.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">Il debug wireless è stato disattivato e CallVault non ha potuto capire da chi, quindi non l\'ha toccato. Se non sei stato tu, riattivalo; se sei stato tu, rispondi alla notifica.</string>
     <string name="notif_readiness_offline_paused_text">La registrazione senza Wi-Fi è in pausa: richiede il debug USB. Le chiamate in Wi-Fi vengono ancora registrate.</string>
     <string name="notif_action_turn_wd_on">Attiva il debug wireless</string>
     <string name="notif_action_turn_usb_on">Attiva il debug USB</string>
@@ -56,7 +62,28 @@
     <string name="transcript_notice_ready_many_text">Tocca per leggerle.</string>
     <string name="transcript_notice_failed_title">La trascrizione non è stata completata</string>
     <string name="transcript_notice_failed_text">%1$s. Tocca per riprovare.</string>
+    <string name="transcript_notice_failed_nospeech_text">%1$s. Impossibile trascrivere: l\'impostazione della lingua potrebbe essere sbagliata, oppure l\'audio è vuoto.</string>
     <string name="transcript_notice_failed_many_title">Trascrizioni non completate: %1$d</string>
     <string name="transcript_notice_failed_many_text">Tocca per vederle.</string>
     <string name="transcript_notice_failed_kept_text">%1$s. La trascrizione precedente è stata mantenuta.</string>
+    <string name="home_status_needs_wifi_title">Serve il Wi-Fi per registrare</string>
+    <string name="home_status_needs_wifi_suggestion">Il registratore è fermo e non può ripartire senza Wi-Fi, quindi le chiamate non vengono registrate. Connettiti a una rete Wi-Fi o attiva «Continua a registrare senza Wi-Fi» nelle Impostazioni.</string>
+    <string name="notif_stopped_by_user_title">Hai arrestato CallVault</string>
+    <string name="notif_stopped_by_user_text">Le chiamate non sono state registrate mentre era arrestato. CallVault è di nuovo aperto e registra le nuove chiamate.</string>
+    <string name="home_stopped_by_user_text">Hai arrestato CallVault: le chiamate non sono state registrate mentre era arrestato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">Consenti uso batteria senza restrizioni</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">In questa configurazione Android lascia che CallVault avvii la registrazione di una chiamata in background solo se ha l’uso della batteria senza restrizioni. Tocca e scegli “Consenti”. Su alcuni telefoni l’impostazione si chiama “Senza restrizioni” o “Non ottimizzare”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">Questa chiamata non è stata registrata perché Android ha impedito a CallVault di avviare il registratore in background. Tocca per aprire l’impostazione e scegli “Consenti a CallVault l’uso della batteria senza restrizioni”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">Chiamata non registrata</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">Consenti uso batteria senza restrizioni</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">Senza uso della batteria senza restrizioni, Android può impedire a CallVault di avviare il registratore quando arriva una chiamata. Tocca e scegli “Consenti”. Su alcuni telefoni l’impostazione si chiama “Senza restrizioni” o “Non ottimizzare”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">Serve un’impostazione della batteria</string>
+    <string name="notif_readiness_wifi_allow_text">Il Wi-Fi è connesso ma il registratore è fermo. Tocca Consenti se Android chiede del debug wireless su questa rete.</string>
 </resources>

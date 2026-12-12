@@ -43,17 +43,27 @@ internal class RecorderSession(
     private val bitRate: Int,
     /** The daemon's received fd copy. Muxer writes through it; closed by [stop] after muxer.close(). */
     private val outFd: ParcelFileDescriptor,
-    private val scrcpyJarPath: String
+    private val scrcpyJarPath: String,
+    /** This capture's number in the recorder, carried by its finish line (BabApps #432). */
+    private val finishId: Long = 0L,
+    /** The AAC sample journal (G02-E §2b); None for Opus, an old app or no journal file. */
+    private val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
+    /** Ends OUR leftover scrcpy servers (W3-G13 §4.2): the host's bounded in-process clear, never a kill by name. */
+    private val clearStaleServers: () -> Unit = {},
 ) : RecordingSession {
 
+    /** Set by [stop] once it has decided (BabApps #432, §2e): null while not stopped or still undecided. */
+    @Volatile private var finishReading: com.baba.callvault.server.encoder.FinishLine.Reading? = null
+
+    override fun finishLine(): String {
+        val r = finishReading ?: return com.baba.callvault.server.encoder.FinishLine.line(finishId, com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED, null, null)
+        return com.baba.callvault.server.encoder.FinishLine.line(r.id, r.state, r.muxOk, r.eosOk)
+    }
+
+    override fun captureDiagnostics(): String = finishLine()
+
     private companion object {
-    /** Absolute path, so the binary cannot be picked from a PATH we do not control. */
-    private const val PKILL = "/system/bin/pkill"
-
         private const val TAG = "CV:RecorderServer"
-
-        /** scrcpy-server main-class needle, used to pkill stale servers locally (NOT over ADB). */
-        private const val SERVER_MAIN_CLASS_NEEDLE = "com.genymobile.scrcpy.Server"
 
         /** Grace given to the scrcpy child to flush its final audio frame after destroy(). */
         private const val PROCESS_STOP_GRACE_MS = 2000L
@@ -100,7 +110,7 @@ internal class RecorderSession(
 
         // 1. Output muxer over the APP-provided fd (the app made the SAF file + pfd and passed it over
         // binder; the privileged daemon writes through it). "recording" is just the log display name.
-        val audioMuxer = ScrcpyAudioMuxer(outFd.fileDescriptor, "recording")
+        val audioMuxer = ScrcpyAudioMuxer(outFd.fileDescriptor, "recording", journal = journal)
         muxer = audioMuxer
 
         // 2. Launch scrcpy-server child (shell→shell, NOT over ADB). CLASSPATH = the extracted scrcpy bin.
@@ -109,11 +119,12 @@ internal class RecorderSession(
         launchCommand.addAll(serverArgs)
         AppLogger.i(TAG, "Launching scrcpy child: CLASSPATH=$scrcpyJarPath ${launchCommand.joinToString(" ")}")
 
-        val process = ProcessBuilder(launchCommand).apply {
+        val process = ChildEnv.of(ProcessBuilder(launchCommand)).apply {
             environment()["CLASSPATH"] = scrcpyJarPath
             redirectErrorStream(true)
         }.start()
         scrcpyProcess = process
+        ScrcpyChildren.add(process)
 
         // 3. Drain the child's stdout on a daemon thread (REQUIRED — mirrors ShellService's log
         // consumer; an undrained pipe back-pressures and stalls the child).
@@ -167,7 +178,7 @@ internal class RecorderSession(
      * Tears the session down. Order mirrors `ShellService.stopRecording` / `AudioCaptureDaemon.onShutdown`
      * / `AudioRecordingEngine.release`: stop the client → destroy the scrcpy child with grace → wait the
      * read thread briefly for late bytes → close the muxer (writes the container trailer) → close the
-     * socket → close the daemon's received outFd copy → pkill stale. Best-effort throughout. Idempotent
+     * socket → close the daemon's received outFd copy → clear our stale servers. Best-effort throughout. Idempotent
      * (the caller's AtomicBoolean ensures one invocation; each step is independently guarded anyway).
      */
     override fun stop() {
@@ -179,18 +190,38 @@ internal class RecorderSession(
         // Destroy the scrcpy child and give it a moment to flush its final audio frame.
         runCatching { scrcpyProcess?.destroy() }
         runCatching { scrcpyProcess?.waitFor(PROCESS_STOP_GRACE_MS, TimeUnit.MILLISECONDS) }
+        scrcpyProcess?.let { ScrcpyChildren.removeIfDead(it) }
 
         // Wait briefly for the read thread to drain any late bytes before we finalise the muxer.
         runCatching { readThread?.join(READ_DRAIN_WAIT_MS) }
-
-        // Close the muxer LAST among writers — MediaMuxer.stop() writes the container trailer, without
-        // which the file is structurally incomplete and may not play.
-        runCatching { muxer?.close() }
+        if (readThread?.isAlive == true) {
+            // Still inside a read (N2-058): closing the socket unblocks it. Only after it has left may the muxer be finished:
+            // MediaMuxer is not thread-safe, and stop() under a writeSampleData loses the trailer or crashes the recorder.
+            runCatching { clientConnection?.close() }
+            runCatching { readThread?.join(READ_DRAIN_WAIT_MS) }
+        }
+        val readEnded = readThread?.isAlive != true
+        val m = muxer
+        if (!readEnded) {
+            AppLogger.e(TAG, "scrcpy read thread still running after the socket was closed; finishing the muxer anyway (its writes are locked out once closed)")
+        }
+        // Close the muxer LAST among writers — MediaMuxer.stop() writes the container trailer, without which the file is
+        // structurally incomplete and may not play. Closed even when the read thread outlived the socket close (round 2, L1): close()
+        // and writePacket() share one lock, and a closed muxer drops every later packet, so there is no write after close and no
+        // leaked muxer or descriptor in this long-lived recorder.
+        runCatching { m?.close() }
         runCatching { clientConnection?.close() }
-
         // Close the daemon's OWN received pfd copy. The app closes its own copy separately (proven: the
         // pfd survives the binder hop as an independent fd per process).
         runCatching { outFd.close() }
+        // FINALISED when the muxer's stop returned; eos=ok only when the read thread had ended, so a stream cut under a live read
+        // is never confirmed (BabApps #432, §2e).
+        val muxOk = m?.stopOk
+        finishReading = com.baba.callvault.server.encoder.FinishLine.Reading(
+            finishId,
+            if (muxOk == true) com.baba.callvault.server.encoder.FinishLine.State.FINALISED else com.baba.callvault.server.encoder.FinishLine.State.FAILED,
+            muxOk, readEnded,
+        )
 
         // Clear any lingering server so it doesn't hold the audio source for the next run.
         killStaleServersLocally()
@@ -216,17 +247,12 @@ internal class RecorderSession(
     }
 
     /**
-     * Kills stale scrcpy-server processes LOCALLY via [Runtime.exec] (we are already shell uid, so no
-     * ADB needed). Mirrors `ScrcpyLauncher.killStaleServers` semantics. Best-effort.
+     * Ends OUR leftover scrcpy servers (W3-G13 §4.2, N2-045): the host's in-process, bounded clear
+     * ([StaleRecorderScan.clearScrcpy]) reads each server's own `CLASSPATH` and ends only one whose jar we put there. It never
+     * ends a desktop-style scrcpy the user started. Best-effort: a clear that cannot run leaves the next start as it was.
      */
     private fun killStaleServersLocally() {
-        runCatching {
-            // Absolute path so the lookup cannot go through PATH. This whole call is best-effort
-            // (wrapped in runCatching), so a ROM without it degrades exactly as one without pkill
-            // on PATH already does: stale-server cleanup no-ops.
-            val p = Runtime.getRuntime().exec(arrayOf(PKILL, "-f", SERVER_MAIN_CLASS_NEEDLE))
-            p.waitFor(2, TimeUnit.SECONDS)
-            AppLogger.d(TAG, "pkill stale scrcpy-server done (exit=${runCatching { p.exitValue() }.getOrNull()})")
-        }.onFailure { AppLogger.w(TAG, "killStaleServersLocally failed: ${it.message}") }
+        runCatching { clearStaleServers() }
+            .onFailure { AppLogger.w(TAG, "killStaleServersLocally failed: ${it.javaClass.simpleName}") }
     }
 }

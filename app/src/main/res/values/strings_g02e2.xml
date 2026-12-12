@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- G02-E2 (BabApps #432): 2.5.1 recordings cut off when CallVault was closed, repaired as a new copy beside the original. -->
+    <string name="repair_it_title">This recording was cut off when CallVault was closed, so it does not open.</string>
+    <string name="repair_it_action">Repair it</string>
+    <string name="repair_it_queued">Queued for repair. A repaired copy is saved next to the original; see Home.</string>
+    <string name="original_row_unverified">%1$s was repaired from the audio alone and saved as %2$s, with its star, tags, notes and transcript. Please listen to it. The original is kept until you delete it.</string>
+    <string name="original_row_partial">%1$s was repaired as %2$s, but part of it could not be read. The original is kept until you delete it.</string>
+    <string name="original_row_confirmed">%1$s: the repaired copy %2$s sounds right. The unplayable original is still in the folder.</string>
+    <string name="original_row_failed">%1$s could not be repaired. The original is kept as it is.</string>
+    <string name="original_row_kept_both">%1$s was repaired, but the repaired copy already had notes of its own, so the star, tags, notes and transcript stayed with the original. Both files are kept.</string>
+    <string name="original_action_delete">Delete the unplayable original</string>
+    <string name="original_delete_body">This deletes only the unplayable original file, on this phone and on Drive. The repaired recording keeps its star, tags, notes and transcript.</string>
+    <string name="original_sounds_right_body">The repaired recording stays. You can then delete the unplayable original.</string>
+</resources>

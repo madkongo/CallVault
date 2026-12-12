@@ -8,6 +8,8 @@
 
 package com.baba.callvault.server;
 
+import android.os.Bundle;
+
 /**
  * CallVault Plan 5 — PRODUCTION recorder command channel.
  *
@@ -121,11 +123,8 @@ interface IRecorderService {
     String voipCallerName(String packageName);
 
     /**
-     * Creates a capture track and hands it over **stopped**, for the app to start itself.
-     *
-     * Track A: capture permission is checked when the track is created, not when it is started, so a
-     * track created once here may be run per call by the app with no daemon alive. Whether AudioFlinger
-     * accepts a start from the app's uid is the open question this exists to answer.
+     * Unsupported since 2.5.2: always returns false and touches nothing. The slot is kept (see RecorderTransactionCodesTest).
+     * It was Track A's held track, declined research; check out the commit before the removal to see it.
      */
     boolean startHandoffHeld(String source, int sampleRate, int channels);
 
@@ -308,7 +307,8 @@ interface IRecorderService {
     /**
      * Call-free capture self-test: arms the VoIP policy, opens the far-side sink and a MIC record,
      * plays a short USAGE_VOICE_COMMUNICATION tone and reports states and levels as one line.
-     * Diagnostic only. Appended last for the same transaction-code reason as above.
+     * Diagnostic only. Since 2.5.2 it answers "refused: <reason>" and does nothing when a capture is running, the policy is armed,
+     * the audio mode is a call mode or cannot be read. Appended last for the same transaction-code reason as above.
      */
     String captureSelfTest();
 
@@ -339,4 +339,239 @@ interface IRecorderService {
      * falls back to voipCallAppUid and rejects the uid itself.
      */
     int voipCallAppUidSkipping(in int[] skipUids);
+
+    /**
+     * The structural facts of the given package's call notification (category, action count,
+     * android.callType, call timer, ongoing, an incoming flag), as one `key=value;` line, or "" when
+     * it has no call-like notification. Read once at the start of an app call to tell in from out
+     * (BabApps item 113); no text of the notification crosses, so no name or number.
+     *
+     * Appended last: transaction codes are positional. A daemon from an older APK lacks it; the app
+     * then reads no direction, which is how it always was.
+     */
+    String voipCallFacts(String packageName);
+
+    /**
+     * Approves ({@code allow}) or removes a notification listener component for the given user, as
+     * {@code cmd notification allow_listener} does, and returns what it answered. Used to switch the
+     * ring listener on (BabApps item 113). Appended last: transaction codes are positional.
+     */
+    String notificationListenerAccess(String component, boolean allow, int userId);
+
+    /**
+     * Shizuku mode (review N15): approves the current Wi-Fi access point for Wireless debugging, always-allow,
+     * unless its key (salted with [salt]) is in [knownKeys], and puts Wireless debugging back off when it was off
+     * before. Only in Shizuku's tcp mode. Returns an encoded KeptSwitchResult. Appended last: transaction codes are
+     * positional. A daemon from an older APK lacks it; the app reads no answer and approves nothing.
+     */
+    String approveWifiNetworkKeepingSwitch(in String[] knownKeys, String salt);
+
+    /**
+     * Shizuku mode (review N15): starts ({@code on}) or stops the recorder's own Wi-Fi join watch, which approves each
+     * access point the phone joins as approveWifiNetworkKeepingSwitch does. One registration per recorder process,
+     * however often this is called; the app calls it on every recorder connection. [knownKeys] and [salt] as above.
+     * Returns whether the recorder is watching afterwards. Appended last: transaction codes are positional. A
+     * daemon from an older APK lacks it and answers false; the app then checks the current network itself.
+     */
+    boolean armWifiJoinWatch(boolean on, in String[] knownKeys, String salt);
+
+    /**
+     * The watch's always-on log lines not yet handed to the app, each an encoded WifiJoinEvent, oldest first; the
+     * recorder forgets them once returned. Appended last: transaction codes are positional.
+     */
+    String[] drainWifiJoinEvents();
+
+    /**
+     * Stops and releases every capture this recorder ever opened that is still open, force-kills a scrcpy child it
+     * remembers, and reports what it did and which recordings the audio service listed before and after, as one encoded
+     * StrayReleaseReport line. Refuses (a report that says so) while a recording is running. Used to clear a stuck
+     * microphone indicator without ending the recorder (GitHub #92). Appended last: transaction codes are positional.
+     * A daemon from an older APK lacks it; the app then goes on to the next step.
+     */
+    String releaseStrayCaptures();
+
+    /**
+     * Standalone daemon only: starts a successor recorder process (the way the launcher starts one, no ADB), carrying
+     * the one-time [nonce]. The successor delivers its binder like a fresh daemon; the app, seeing the nonce, ends this
+     * recorder before the successor is armed. Refuses (answer starts with "refused:") while recording, when
+     * [expectedApk] is not the apk this recorder runs from, or in a Shizuku-hosted recorder. Answers "started ..." once
+     * the successor process was started. Appended last: transaction codes are positional. A daemon from an older APK
+     * lacks it; the call then answers null.
+     */
+    String respawnSuccessor(String expectedApk, String nonce);
+
+    /**
+     * Writes one allow-listed `adb_*` global setting as the shell (uid 2000), the way `settings put global` does, and
+     * answers `ok`, `refused: ...` (key or value not on the list, or a recording is running) or `failed: ...`.
+     * Android 17 QPR3 Beta 3 and later no longer lets an app write these keys (MANAGE_DEBUGGING), but the shell can; the
+     * app asks its live recorder first (BabApps #407). Present in both recorder hosts, as RecorderServiceImpl is shared.
+     * Appended last: transaction codes are positional. A daemon from an older APK lacks it; the app then goes on to
+     * its next way of writing.
+     */
+    String setDebuggingSetting(String key, String value);
+
+    /**
+     * Puts CallVault itself on the battery allow-list as the shell (uid 2000), the way `cmd deviceidle whitelist
+     * +<package>` does, so Android lets the app start its foreground service from the background (BabApps #421). Only the
+     * recorder's own package, never one the caller names. Answers `ok`, `refused: call in progress (...)` while a
+     * recording runs, or `failed: ...`. Present in both recorder hosts, as RecorderServiceImpl is shared. Appended last:
+     * transaction codes are positional. A daemon from an older APK lacks it; the app then leaves the setting alone.
+     */
+    String allowBatteryUse();
+
+    /**
+     * The direct capture's CURRENT run of exact digital zeros in ms (after the first sound), or -1 when no capture is
+     * running (BabApps #416). Read once a second during a carrier call so the app asks for the call-hold state only while
+     * the capture is zero for a while. Present in both recorder hosts, as RecorderServiceImpl is shared. Appended last:
+     * transaction codes are positional. A daemon from an older APK lacks it; the app then never judges a call part silent.
+     */
+    long liveZeroRunMs();
+
+    /**
+     * The direct capture's CURRENT run of windows in which ANY channel is exact digital zero, in ms (after the first sound), or -1
+     * when no capture is running (BabApps #432). Read once a second during a carrier call: when one side of a two-channel capture
+     * goes to zeros the app reads the Microphone access toggle, even while the other side still has sound. Present in both
+     * recorder hosts, as RecorderServiceImpl is shared. Appended last: transaction codes are positional. A daemon from an older
+     * APK lacks it; the app then reads the toggle only at the start and six seconds in.
+     */
+    long liveAnyChannelZeroRunMs();
+
+    /**
+     * Both live zero runs in ONE transaction (BabApps #432): [0] the run in which every channel is exact zero, [1] the run in
+     * which any channel is, each in ms or -1 when no capture is running. Read once a second during a carrier call, so the app
+     * makes one binder call per tick instead of two. A daemon from an older APK lacks it; the app then asks the two single getters.
+     */
+    long[] liveZeroRunsMs();
+
+    /**
+     * Who is on the app call, from every source the audio system and Telecom give (G03-A, BabApps #433 and #450): the live
+     * recording configurations (uid, source, silenced), the call-voice players, the audio-mode owner, and, only when one of
+     * [excludedUids] captures or plays call voice or [readTelecom] is set, the mode owner from the dump and the Telecom calls.
+     * Answers one `v1;`-prefixed line (see VoipCallCandidates); never empty. Bounded inside the recorder to 750 ms. Telecom's
+     * text never crosses: only package names. Appended last: transaction codes are positional. A daemon from an older APK
+     * lacks it; the proxy then reads an empty reply, which the app treats as every source unread (record, never skip).
+     */
+    String voipCallCandidates(in int[] excludedUids, boolean readTelecom);
+
+    /**
+     * G02-E (BabApps #432): startRecording with the AAC sample journal's fd (opened by the app, append-only, preamble written).
+     * The app calls it only when recorderApiLevel() >= 1, chosen before the start; never as a retry.
+     */
+    void startRecording2(String source, String codec, int bitRate, in ParcelFileDescriptor outFd, in ParcelFileDescriptor journalFd);
+
+    /** G02-E: startVoipRecording with the journal fd. A false is a real refusal, never "old recorder". */
+    boolean startVoipRecording2(String codec, int bitRate, in ParcelFileDescriptor outFd, in ParcelFileDescriptor journalFd);
+
+    /**
+     * G02-E: 1 for a recorder that knows the two methods above. A recorder built before them does not know this transaction:
+     * its onTransact returns false and the proxy reads 0 from the empty reply, so 0 means "old recorder". Appended last of all.
+     */
+    int recorderApiLevel();
+
+    /**
+     * What the recorder (as the shell user) saw around a change of Wireless debugging at wall-clock [atEpochMs], within a few seconds
+     * either way (BabApps #434): the access point's hash, whether the system logged a network change, an ADB TLS connect or a new
+     * shell-uid process that is not ours, a Shizuku server that has just started, and which window has the focus. One short line
+     * (`v1;key=value;...`), verdict-sized: never raw log text, names or SSIDs. Every read is bounded; a probe that cannot run answers
+     * `na`. Present in both recorder hosts, as RecorderServiceImpl is shared. Appended last: transaction codes are positional. A daemon
+     * from an older APK lacks it; the app then holds the change as unknown, never as "no".
+     */
+    String wdEvidence(long atEpochMs);
+
+    /**
+     * What the recorder saw of Wireless debugging while the app may have been dead (BabApps #454, G04-A round 6): FACTS only, as versioned lines, at most 64.
+     * The first line is a header `v1;H;<boot>;<lastSeq>;<mode>`, then this boot's records after the cursor ([bootId], [seq]), oldest first, a PAGE of at most 64 (the caller pages
+     * with the last seq it got, until it reaches the header's lastSeq); with a negative [bootId], the newest 64 records of any boot. Answered from memory, never from a file.
+     * Null, empty or another version means "unknown" to the app, never "nothing happened". Present in both recorder hosts, as RecorderServiceImpl is shared.
+     * Appended last: transaction codes are positional.
+     */
+    String[] wdWatchSince(int bootId, long seq);
+
+    /**
+     * G04-D2 (BabApps #492, #116 part b): asks THIS (possibly stale, after an install-over) recorder to start a successor from the
+     * INSTALLED apk [installedApk], with the one-time [nonce] the app made itself. Answers `started` or a closed refusal
+     * `refused:<CODE>` (see HandoverRefusal); never starts anything while a recording runs. A daemon from an older APK lacks this
+     * transaction: its onTransact returns false and the proxy reads null, so null means "not supported", never "refused".
+     * Slot first+48 (AIDL-SLOTS.md). Appended last: transaction codes are positional.
+     */
+    String handoverToInstalled(String installedApk, String nonce);
+
+    /**
+     * G02-D2 (BabApps #400, design W5-G02-D2 r3.1): the app's handoff capture ended while the call is still up. Release the delivered
+     * old input, prove it gone from audio policy and AudioFlinger, open a NEW VOICE_CALL capture and stream it as raw PCM-16 into
+     * [pcmOut], with control events (FIRST, GAP, RESTORED, END; fixed 24-byte records, written before the PCM they refer to) into
+     * [ctlOut]. [callToken] is unique per call across app restarts and never 0. Answers one `v1;`-prefixed line (TakeoverReply),
+     * bounded by the app to 4 s: an answer that does not parse, or none, is UNKNOWN to the app, which then calls stopHandoff.
+     * The app calls it only when recorderApiLevel() >= 3 (slot first+49, AIDL-SLOTS.md 2026-12-03: G04-D2's handoverToInstalled is first+48 at level 2). Appended last: transaction codes are positional.
+     */
+    String takeOverCapture(in ParcelFileDescriptor pcmOut, in ParcelFileDescriptor ctlOut, String source, int sampleRate, int channels, long callToken);
+    /**
+     * G02-D3 (BabApps #393, design W5-G02-D3 r1.1 §5): changes WHICH source the far side of a carrier recording comes from, or probes whether a
+     * change is safe. [target] is `SINK`, `VC_FAR` or `MIC_NEAR`, optionally followed by `;uids=<csv>;ims=<0|1>` (the carrier uid set, built by the app).
+     * [flags]: CHECK 1, PROBE 2, PROBE_CANCEL 4, CANDIDATE_OPEN 8, CANDIDATE_CLOSE 16; 0 is the switch itself; never two at once. [seq] grows per call
+     * on [callToken]; a repeated or older one answers REFUSED_STALE_SEQ, so a binder retry never repeats an action. Every answer is one `v1;`-prefixed
+     * line that carries `far=`, `near=` and `seq=`. A recorder built with the feature off answers REFUSED_DISABLED to everything.
+     * The app calls it only when recorderApiLevel() >= 4 (slot first+50, AIDL-SLOTS.md 2026-12-03). Appended last: transaction codes are positional.
+     */
+    String switchCallSource(String target, long callToken, int seq, int flags);
+
+    /**
+     * BabApps #522: the app saw an accessibility setting change during an app call (ENABLED_ACCESSIBILITY_SERVICES or ACCESSIBILITY_ENABLED). Android
+     * rewrites the audio policy's accessibility-uid list on every such change, which drops the recorder's uid from it; the recorder puts it back and,
+     * if it had to write it, re-takes its near capture once. [reason] is a versioned payload, `v1;<call_start|app_observer>[;apps=<uid>,...]`: the uids of the
+     * enabled accessibility services as AudioService computes them (the recorder merges them into the list and drops the ones that are no longer enabled);
+     * without `apps=` the recorder works from the list it reads. The recorder caps and validates it and never trusts other text.
+     * Answers at once with `v1;queued` (the list work runs on the recorder's worker), `v1;no-call` (nothing is recording); null from a recorder that lacks
+     * the transaction (an older APK answers an empty reply), which the app reads as "nothing to do": such a recorder keeps no list.
+     * Slot first+51, recorded in the coordinator's slot ledger outside the repo. The recorder API level is NOT raised: the answer's own `v1;` prefix and the
+     * null of an old recorder carry the version, so no other level check moves. Appended last: transaction codes are positional.
+     */
+    String reassertA11yUid(String reason);
+
+    /**
+     * BabApps #554 (design 2026-12-09-design-554-trusted-wifi.md): the trusted-Wi-Fi ops the app's TrustJoinRunner asks the shell for, one
+     * slot for all of them: [op] is `snapshot`, `identity`, `allow` ([args]: `bssid/hexname` entries, at most 8), `disableProven` or `guard`.
+     * Every answer is one `v1;`-prefixed line (WifiTrustWire); only `allow` acts, and it only calls `allowWirelessDebugging` (never a write of the
+     * switch). Refused with `busy` while a recording runs. A recorder from an older APK lacks the transaction and answers null: "unknown", never "no".
+     * Slot first+52. Appended last: transaction codes are positional.
+     */
+    String wifiTrust(String op, in String[] args);
+
+    // ---- Call watch (design 2026-12-10-research-clear-all-return.md §5, r4; RECORDER_API_LEVEL 5, slots first+53..first+61) ----
+    // The app calls none of these while the call-watch kill switch is off (BuildConfig.CALL_WATCH and the beta setting), and none on a
+    // recorder below level 5. A recorder from an older APK lacks them: its onTransact returns false and the proxy reads null / false.
+    // Appended last: transaction codes are positional.
+
+    /**
+     * Arms the watch with [spares] (per spare: audio, journal and facts fds, in that order) and the versioned [policy] (CallWatchPolicy).
+     * Answers `OK`, `LOCK_BUSY` (another recorder host holds the watch lock) or `REFUSED:<why>`. First+53.
+     */
+    String armCallWatch(in ParcelFileDescriptor[] spares, String policy);
+
+    /** Disarms: a live watch session is stopped by its own id, every listener unregistered, the lock closed before the answer. First+54. */
+    String disarmCallWatch(String why);
+
+    /**
+     * [startRecording2] with an answer: `STARTED:<sessionId>`, `BUSY`, or `WATCH_HAS_IT:<sessionId>` when a live watch session holds the
+     * recorder (the app then neither starts nor stops anything; the watch ends its own session). [callKey] names the app's call. First+55.
+     */
+    String startRecording3(String source, String codec, int bitRate, in ParcelFileDescriptor outFd, in ParcelFileDescriptor journalFd, long callKey);
+
+    /** Stops the session named [sessionId] only: `STOPPED`, `NOT_RUNNING` or `REFUSED:<why>`. Blocks like [stopRecording]. First+56. */
+    String stopRecording2(String sessionId);
+
+    /** The app's decision for its call (`RECORDING`, `SKIP`, `OFFER`, `DEFER_ANSWER`), fire-and-forget. First+57. */
+    oneway void noteCallDecision(long callKey, String decision);
+
+    /** The watch sessions this recorder holds, one `v1;` line (CallWatchSessions): live and ended, never a number. First+58. */
+    String callWatchSession();
+
+    /** Hands an ENDED session over (facts + dup'd fds); `refused` set for a live or unknown id. First+59. */
+    Bundle adoptSession(String id);
+
+    /** The app skipped the call a live watch session records: the recorder stops its own session and marks it `discard`. First+60. */
+    String discardWatchSession(String id);
+
+    /** The spare ids this recorder holds or reports, one `v1;` line. First+61. */
+    String listSpares();
 }

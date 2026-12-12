@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-A1 (rf/g17-a1) strings, in a group-owned file: the "tap to finish the update" notice. -->
+<resources>
+    <string name="update_confirm_notif_title">Tap to finish the update</string>
+    <string name="update_confirm_notif_text">Android needs you to confirm it.</string>
+    <string name="update_confirm_after_call">Finish your call first, then tap the notice again.</string>
+</resources>

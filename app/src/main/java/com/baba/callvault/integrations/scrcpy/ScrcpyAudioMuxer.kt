@@ -26,10 +26,11 @@ import java.nio.ByteBuffer
  *   CONFIG packet -> addAudioTrack() (one-time muxer setup with CSD)
  *   Audio packet  -> writeSampleData() with wall-clock PTS
  *
- * Timestamp strategy: PTS is derived from [System.nanoTime] instead of scrcpy's stream PTS so
- * that real-time silences in discontinuous sources (VOICE_CALL, MIC) produce correct gaps rather
- * than a squashed and or corrupted files.
- * See https://github.com/Genymobile/scrcpy/pull/5870 for more info
+ * Timestamp strategy (BabApps #432, N2-057, corrected): the stream's own PTS made monotonic ([ScrcpyTimeline]), minus only
+ * the time the user paused (the engine's total; the recorder's path has no pause). It used to be the arrival clock with
+ * every gap over 400 ms squashed, which this comment then described as "real silences produce real gaps": they did not.
+ * A stream whose PTS does not advance falls back to the arrival clock for that packet.
+ * See https://github.com/Genymobile/scrcpy/pull/5870 for background.
  *
  * Maintainer's guide — when updating scrcpy-server, check the server files below to see if
  * CSD formats or MIME types have changed:
@@ -41,8 +42,25 @@ import java.nio.ByteBuffer
  */
 class ScrcpyAudioMuxer(
     private val outputFileDescriptor: java.io.FileDescriptor,
-    private val outputDisplayPath: String
+    private val outputDisplayPath: String,
+    /** The engine's running total of paused time, in ns; the only time taken out of the timeline (N2-057). */
+    pausedNanos: () -> Long = { 0L },
+    /** The AAC sample journal (G02-E §2b): records only samples the muxer accepted, after the write. Closed with the muxer. */
+    private val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
 ) : Closeable {
+
+    /** Packet time → file time (BabApps #432, N2-057): the stream's own PTS minus the user's pauses, never an arrival gap. */
+    private val timeline = ScrcpyTimeline(pausedNanos)
+
+    /**
+     * Whether [close] wrote the trailer: true when the muxer's stop returned, false when it threw or the muxer never started
+     * (nothing written), null before [close]. The finish line and the engine's finish state read it (BabApps #432).
+     */
+    @Volatile var stopOk: Boolean? = null
+        private set
+
+    /** The dropped-frame warning is said once per muxer, not per packet (round 3). */
+    private var notReadyLogged = false
 
     companion object {
         private const val TAG = "CV:ScrcpyAudioMuxer"
@@ -66,13 +84,6 @@ class ScrcpyAudioMuxer(
     private var isMuxerStarted = false
 
     /**
-     * Wall-clock timestamp (from [System.nanoTime]) captured when the first audio frame
-     * is written.  Used as the origin for the Linear Wall-Clock Mapper.
-     * -1L means no frame has been written yet.
-     */
-    private var firstPacketTimeNanos: Long = -1L
-
-    /**
      * PTS of the most recently written sample.
      * Used to enforce the strictly-monotonic-PTS requirement of [MediaMuxer]:
      * if the wall clock returns the same nanosecond twice (unlikely but theoretically possible),
@@ -80,26 +91,6 @@ class ScrcpyAudioMuxer(
      */
     private var lastWrittenPtsUs: Long = -1L
 
-    /**
-     * Wall-clock timestamp (from [System.nanoTime]) of the last processed frame.
-     * Used to detect large gaps in the stream (e.g., when packets are dropped during a pause).
-     */
-    private var lastPacketWallClockNanos: Long = -1L
-
-    /** Accumulated duration of large gaps (in nanoseconds) that we have stripped from the timeline. */
-    private var totalIgnoredGapNanos: Long = 0L
-
-    /**
-     * The threshold for detecting a "pause" or severe frame drop (400 ms in nanoseconds).
-     * Ordinary packet intervals are ~20ms. If we wait more than 400ms for a frame, we assume
-     * recording was paused or significantly interrupted, and we squash the timeline.
-     */
-    private val GAP_THRESHOLD_NANOS = 400_000_000L
-
-    /**
-     * The natural gap (25 ms in nanoseconds) we leave behind when squashing a large gap.
-     */
-    private val GAP_SLACK_NANOS = 25_000_000L
 
     /**
      * Creates the [MediaMuxer] instance for the container format matching [codec].
@@ -126,6 +117,7 @@ class ScrcpyAudioMuxer(
      * @param packet  The decoded packet from [ScrcpyClient.AudioPacketListener.onAudioPacket].
      * @param codec   The active [ScrcpyAudioCodec], used to determine the MIME type for the track.
      */
+    @Synchronized
     fun writePacket(packet: ScrcpyClient.AudioPacket, codec: ScrcpyAudioCodec) {
         if (packet.isConfigPacket) {
             // Config packet: set up the audio track if we haven't yet.
@@ -138,36 +130,13 @@ class ScrcpyAudioMuxer(
 
         // Guard: only write if the muxer is fully started and we have a valid track.
         if (!isMuxerStarted || audioTrackIndex < 0) {
-            AppLogger.w(TAG, "writePacket(): muxer not ready – dropping frame")
+            if (!notReadyLogged) { notReadyLogged = true; AppLogger.w(TAG, "writePacket(): muxer not ready or closed; dropping frames (said once)") }
             return
         }
 
-        val nowNanos = System.nanoTime()
-
-        // Missing/Large Gap detection: if the gap between this packet and the last one is huge,
-        // it means we paused the recording or dropped a massive amount of packets. We subtract this
-        // dead time from our internal timeline so the final output file doesn't have a huge silence.
-        if (firstPacketTimeNanos == -1L) {
-            firstPacketTimeNanos = nowNanos
-            lastPacketWallClockNanos = nowNanos
-            AppLogger.d(TAG, "First audio frame: wall-clock origin set, pts=0")
-        } else {
-            val gapNanos = nowNanos - lastPacketWallClockNanos
-            if (gapNanos > GAP_THRESHOLD_NANOS) {
-                val ignoredNanos = gapNanos - GAP_SLACK_NANOS
-                totalIgnoredGapNanos += ignoredNanos
-                AppLogger.d(TAG, "Detected huge gap silence/pause of ${gapNanos / 1_000_000} ms. Squashing ${ignoredNanos / 1_000_000} ms.")
-            }
-            lastPacketWallClockNanos = nowNanos
-        }
-
-        // Wall-clock PTS: derive from System.nanoTime so real silences produce real gaps.
-        val wallClockPtsUs = (nowNanos - firstPacketTimeNanos - totalIgnoredGapNanos) / 1000L
-
-        // Safety check: MediaMuxer requires strictly increasing PTS values.
-        // System.nanoTime() is guaranteed monotonically non-decreasing, but integer
-        // truncation to microseconds can produce equal values for back-to-back packets.
-        val normalizedPtsUs = if (wallClockPtsUs > lastWrittenPtsUs) wallClockPtsUs else lastWrittenPtsUs + 1L
+        // The stream's own PTS made monotonic, minus only the user's paused time (BabApps #432, N2-057). The old arrival-clock
+        // PTS squashed every gap over 400 ms to 25 ms, which shortened the file and put a burst after a stall 1 µs apart.
+        val normalizedPtsUs = timeline.ptsUs(packet.pts, System.nanoTime())
 
         val bufferInfo = MediaCodec.BufferInfo().apply {
             offset             = 0
@@ -177,7 +146,10 @@ class ScrcpyAudioMuxer(
         lastWrittenPtsUs = normalizedPtsUs
 
         // ByteBuffer.wrap() creates a view over the existing array with no copy.
-        muxer?.writeSampleData(audioTrackIndex, ByteBuffer.wrap(packet.data), bufferInfo)
+        val m = muxer ?: return
+        journal.beforeSample()
+        m.writeSampleData(audioTrackIndex, ByteBuffer.wrap(packet.data), bufferInfo)
+        journal.afterSample(packet.data.size, normalizedPtsUs) // only after the muxer accepted it
     }
 
     /**
@@ -187,21 +159,22 @@ class ScrcpyAudioMuxer(
      * the output file is structurally incomplete and some media players will refuse to open it.
      * [close] must therefore be called even if only a single audio frame was written.
      */
+    @Synchronized
     override fun close() {
         if (isMuxerStarted) {
             AppLogger.d(TAG, "Finalising muxer for '$outputDisplayPath'")
-            runCatching { muxer?.stop() }.onFailure { e ->
+            stopOk = runCatching { muxer?.stop() }.onFailure { e ->
                 AppLogger.e(TAG, "Muxer stop failed (file may be incomplete): ${e.message}")
-            }
+            }.isSuccess
+        } else if (stopOk == null) {
+            stopOk = false // nothing was ever written: not a finished file
         }
         runCatching { muxer?.release() }
+        journal.close()
         muxer                  = null
         isMuxerStarted         = false
         audioTrackIndex        = -1
-        firstPacketTimeNanos   = -1L
         lastWrittenPtsUs       = -1L
-        lastPacketWallClockNanos = -1L
-        totalIgnoredGapNanos     = 0L
         AppLogger.d(TAG, "Muxer closed")
     }
 
@@ -237,6 +210,10 @@ class ScrcpyAudioMuxer(
 
         muxer?.start()
         isMuxerStarted = audioTrackIndex >= 0
+        if (isMuxerStarted && codec.mimeType == MediaFormat.MIMETYPE_AUDIO_AAC) {
+            val rate = ScrcpyConfig.AUDIO_SAMPLE_RATE
+            journal.format(rate, ScrcpyConfig.AUDIO_CHANNELS, csdBytes, (1024L * 1_000_000L / rate).toInt())
+        }
         AppLogger.d(TAG, "Audio track added (index=$audioTrackIndex mime=${codec.mimeType}) – muxer started")
     }
 }

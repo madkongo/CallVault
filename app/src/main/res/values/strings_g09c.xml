@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <string name="g09_contact_select_shown">Select all shown</string>
+    <string name="g09_contact_unselect_shown">Unselect all shown</string>
+    <string name="g09_wd_auto_approve_marked">You had this on. It was turned off when you switched to Shizuku, and it works in Shizuku mode now. Turn it on to use it.</string>
+    <string name="g09_wd_mode_turn_back_on">Turn it back on if I switch it off</string>
+    <string name="g09_wd_mode_turn_back_on_desc">CallVault turns Wireless debugging back on if you switch it off, so calls keep recording. It may switch it off itself when it is not needed. The debugging port is open on your Wi-Fi while it is on.</string>
+    <string name="g09_handoff_not_used_source">Not used with your audio source: calls are recorded the usual way.</string>
+    <string name="g09_handoff_not_used_paused">Not used for now: this phone paused CallVault recently, so the recorder process captures calls instead.</string>
+</resources>

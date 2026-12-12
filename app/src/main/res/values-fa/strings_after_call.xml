@@ -13,4 +13,21 @@
     <string name="after_call_undo">واگرد</string>
     <string name="after_call_popup_title">این ضبط را نگه می‌دارید؟</string>
     <string name="after_call_popup_call">تماس</string>
+    <string name="after_call_auto_keep_after">اگر پاسخ ندهید، %1$s پس از اولین نمایش این پرسش نگه داشته می‌شود.</string>
+    <string name="after_call_auto_delete_after">اگر پاسخ ندهید، %1$s پس از اولین نمایش این پرسش حذف می‌شود.</string>
+    <string name="after_call_not_backed_up">تا وقتی تصمیم نگیرید پشتیبان‌گیری نمی‌شود.</string>
+    <string name="after_call_waiting_keep_all">نگه داشتن همه</string>
+    <string name="after_call_waiting_delete_all">حذف همه</string>
+    <string name="after_call_waiting_later">بعداً</string>
+    <string name="after_call_waiting_undo_all">واگرد همه</string>
+    <string name="after_call_waiting_delete_all_message">از این گوشی و از Drive حذف می‌شوند.</string>
+    <string name="after_call_waiting_deleted_row">ضبط حذف شد</string>
+    <string name="after_call_already_deleted_by_timeout">این تماس هنگام تمام شدن مهلتش از قبل حذف شده بود.</string>
+    <string name="after_call_undo_too_late">برای واگرد دیر شده است: این تماس در حال حذف شدن است.</string>
+    <string name="waiting_answer_label">در انتظار پاسخ شما</string>
+    <string name="waiting_answer_label_not_backed_up">در انتظار پاسخ شما · تا وقتی تصمیم نگیرید پشتیبان‌گیری نمی‌شود</string>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">%1$d ضبط حذف شود؟</item>
+        <item quantity="other">%1$d ضبط حذف شوند؟</item>
+    </plurals>
 </resources>

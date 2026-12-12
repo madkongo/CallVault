@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-D (rf/g08-d) strings, in a group-owned file: the honest cause of a lost grant and the ring-listener row (#405, N2-076). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="home_status_grant_missing_suggestion">O CallVault está sem uma permissão de que precisa para reiniciar a gravação. Pode ser que ainda funcione por enquanto — toque aqui e ative a depuração sem fio uma vez para restaurá-la. Não é preciso reinstalar.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="voip_ring_left_off_label">A detecção de chamadas de apps está desativada</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="voip_ring_left_off_value">Você desativou o acesso do CallVault às notificações, então ele não detecta as chamadas de apps pelo toque. Toque para permitir de novo.</string>
+</resources>

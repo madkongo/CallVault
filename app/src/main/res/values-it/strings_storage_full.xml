@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Full phone during calls: review R2. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_title">La memoria del telefono è quasi piena</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_text">Restano solo %1$d MB. Le chiamate possono smettere di registrarsi quando finisce lo spazio. Libera spazio.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_title">La memoria del telefono è piena</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_not_recorded_text">Non c’è più spazio sul telefono, quindi le nuove chiamate non possono essere conservate. Libera spazio.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_empty_text">La registrazione è vuota perché la memoria del telefono è piena. Libera spazio e le chiamate verranno registrate di nuovo.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_cut_short_text">La memoria del telefono è quasi piena. Se questa chiamata sembra tagliata, libera spazio.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="waiting_calls_storage_full_text">La memoria del telefono è piena, quindi per ora queste chiamate restano dentro CallVault. Libera spazio e verranno salvate nella tua cartella. Vanno perse se disinstalli CallVault.</string>
+</resources>

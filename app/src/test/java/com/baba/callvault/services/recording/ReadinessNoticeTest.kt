@@ -11,6 +11,7 @@ package com.baba.callvault.services.recording
 import com.baba.callvault.integrations.adb.UsbDebuggingState
 import com.baba.callvault.integrations.adb.WifiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -34,12 +35,17 @@ class ReadinessNoticeTest {
         enforced: Boolean = false,
         offlineOn: Boolean = false,
         pairingLost: Boolean = false,
+        noService: Boolean = false,
+        autoBlocked: Boolean = false,
+        micOff: Boolean = false,
+        phoneOff: Boolean = false,
     ) = ReadinessNotice.of(
         ready, stuck,
         // The tests were written when this was a boolean. `true` is a proven ON and `false` a proven OFF,
         // which is exactly what those cases meant; the unreadable third state gets its own tests below.
         if (usbOn) UsbDebuggingState.ON else UsbDebuggingState.OFF,
-        wdOn, wifi, loopbackArmed, hasGrant, wdOffByUser, enforced, offlineOn, pairingLost,
+        wdOn, wifi, loopbackArmed, hasGrant, wdOffByUser, enforced, offlineOn, pairingLost, noService, autoBlocked, micOff,
+        phonePermissionOff = phoneOff,
     )
 
     private fun ofUnknownUsb(
@@ -52,6 +58,7 @@ class ReadinessNoticeTest {
         offlineOn: Boolean = false,
     ) = ReadinessNotice.of(
         ready, false, UsbDebuggingState.UNKNOWN, wdOn, wifi, loopbackArmed, hasGrant, wdOffByUser, false, offlineOn,
+        phonePermissionOff = false,
     )
 
     @Test
@@ -198,5 +205,196 @@ class ReadinessNoticeTest {
     @Test
     fun `no Wi-Fi is said first, because pairing again needs Wi-Fi`() {
         assertEquals(ReadinessNotice.NEEDS_WIFI, of(usbOn = false, wifi = WifiState.NOT_CONNECTED, pairingLost = true))
+    }
+
+    @Test
+    fun `the user-off text names the real fix for the state of USB debugging`() {
+        assertEquals(
+            com.baba.callvault.R.string.notif_readiness_wd_off_by_user_text,
+            ReadinessNoticeText.text(ReadinessNotice.WD_OFF_BY_USER),
+        )
+        assertEquals(
+            com.baba.callvault.R.string.notif_readiness_wd_off_by_user_text,
+            ReadinessNoticeText.text(ReadinessNotice.WD_OFF_BY_USER, usbDebuggingOn = false),
+        )
+        assertEquals(
+            com.baba.callvault.R.string.notif_readiness_wd_off_by_user_usb_on_text,
+            ReadinessNoticeText.text(ReadinessNotice.WD_OFF_BY_USER, usbDebuggingOn = true),
+        )
+        // Other notices ignore USB state.
+        assertEquals(
+            ReadinessNoticeText.text(ReadinessNotice.STUCK),
+            ReadinessNoticeText.text(ReadinessNotice.STUCK, usbDebuggingOn = true),
+        )
+    }
+
+    // BabApps item 143: a Pixel 8 sat on Wi-Fi for three hours with the recorder down and Wireless debugging
+    // publishing no connect service, and the notice said "starting up". Name the one thing a person can do.
+
+    @Test
+    fun `Wi-Fi up, Wireless debugging on, recorder down and no connect service asks for the Allow tap`() {
+        assertEquals(ReadinessNotice.WIFI_UP_ALLOW_PROMPT, of(wdOn = true, wifi = WifiState.CONNECTED, noService = true))
+    }
+
+    @Test
+    fun `the Allow notice outranks the generic stuck notice`() {
+        assertEquals(ReadinessNotice.WIFI_UP_ALLOW_PROMPT, of(wdOn = true, stuck = true, noService = true))
+    }
+
+    @Test
+    fun `without a run of no-service failures the ordinary notice stays`() {
+        assertEquals(ReadinessNotice.STARTING, of(wdOn = true, wifi = WifiState.CONNECTED, noService = false))
+    }
+
+    @Test
+    fun `no Wi-Fi is still said as no Wi-Fi, not as an Allow tap`() {
+        assertEquals(ReadinessNotice.NEEDS_WIFI_TO_RESTART, of(wdOn = true, wifi = WifiState.NOT_CONNECTED, noService = true))
+    }
+
+    @Test
+    fun `an unreadable Wi-Fi state is not evidence for the Allow notice`() {
+        assertEquals(ReadinessNotice.STARTING, of(wdOn = true, wifi = WifiState.UNKNOWN, noService = true))
+    }
+
+    @Test
+    fun `the user's own Wireless debugging off is named before the Allow notice`() {
+        assertEquals(ReadinessNotice.WD_OFF_BY_USER, of(wdOn = false, wdOffByUser = true, noService = true))
+    }
+
+    @Test
+    fun `a working recorder is ready whatever the no-service run says`() {
+        assertEquals(ReadinessNotice.READY, of(ready = true, wdOn = true, noService = true))
+    }
+
+    @Test
+    fun `with the off-Wi-Fi listener armed the Allow notice does not apply`() {
+        assertEquals(ReadinessNotice.STARTING, of(wdOn = true, loopbackArmed = true, noService = true))
+    }
+
+    @Test
+    fun `Samsung Auto Blocker is named when the recorder is down, ahead of the switch and Wi-Fi notices (BabApps 418)`() {
+        assertEquals(ReadinessNotice.AUTO_BLOCKER, of(autoBlocked = true))
+        assertEquals(ReadinessNotice.AUTO_BLOCKER, of(autoBlocked = true, usbOn = false, wifi = WifiState.NOT_CONNECTED))
+        assertEquals(ReadinessNotice.AUTO_BLOCKER, of(autoBlocked = true, wdOffByUser = true, stuck = true, pairingLost = true))
+    }
+
+    @Test
+    fun `a ready recorder is never called blocked`() {
+        assertEquals(ReadinessNotice.READY, of(ready = true, autoBlocked = true))
+    }
+
+    @Test
+    fun `a ready recorder with Microphone access off says so (BabApps 409)`() {
+        assertEquals(ReadinessNotice.MIC_OFF, of(ready = true, micOff = true))
+        assertEquals(ReadinessNotice.MIC_OFF, of(ready = true, micOff = true, offlineOn = true, usbOn = false))
+    }
+
+    @Test
+    fun `a recorder that is down keeps its own more actionable notice over the microphone one`() {
+        assertEquals(ReadinessNotice.NEEDS_WIFI, of(ready = false, micOff = true, usbOn = false, wifi = WifiState.NOT_CONNECTED))
+        assertEquals(ReadinessNotice.READY, of(ready = true, micOff = false))
+    }
+
+    @Test
+    fun `while nobody knows who switched it off the words ask, they do not say you turned it off`() {
+        assertEquals(
+            com.baba.callvault.R.string.notif_readiness_wd_off_asking_text,
+            ReadinessNoticeText.text(ReadinessNotice.WD_OFF_BY_USER, usbDebuggingOn = false, askingWho = true),
+        )
+        assertEquals(
+            com.baba.callvault.R.string.notif_readiness_wd_off_asking_text,
+            ReadinessNoticeText.text(ReadinessNotice.WD_OFF_BY_USER, usbDebuggingOn = true, askingWho = true),
+        )
+    }
+
+    // --- G04-B, #391 off Wi-Fi (design W1-G04 §2.2: the default until D5) ---
+
+    @Test fun `off Wi-Fi with the listener armed and adbd stopped says only Wi-Fi can restart adbd`() {
+        fun n(adbdStopped: Boolean, usbOn: Boolean = true, armed: Boolean = true) = ReadinessNotice.of(
+            ready = false, recoveryStuck = false, usbDebugging = if (usbOn) UsbDebuggingState.ON else UsbDebuggingState.OFF,
+            wirelessDebuggingOn = false, wifi = WifiState.NOT_CONNECTED, loopbackArmed = armed, hasGrant = true,
+            wirelessDebuggingOffByUser = false, enforced = false, offlineRecordingOn = true, adbdStopped = adbdStopped, phonePermissionOff = false,
+        )
+        assertEquals(ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED, n(adbdStopped = true))
+        assertEquals("adbd running keeps the old answer", ReadinessNotice.STARTING, n(adbdStopped = false))
+        assertEquals("USB off is the plain NEEDS_WIFI", ReadinessNotice.NEEDS_WIFI, n(adbdStopped = true, usbOn = false))
+        assertEquals(ReadinessNotice.NEEDS_WIFI_TO_RESTART, n(adbdStopped = true, armed = false))
+        assertEquals(com.baba.callvault.R.string.notif_readiness_needs_wifi_adbd_stopped_text, ReadinessNoticeText.text(ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED))
+    }
+
+    // ---- G04-E (#124, design §7.4): "only during calls" idle between calls is ready, not a fault ----
+
+    private fun armed(
+        ready: Boolean = false, wifi: WifiState = WifiState.CONNECTED, pairingLost: Boolean = false, hasGrant: Boolean = true,
+        wdOffByUser: Boolean = false, autoBlocked: Boolean = false, stuck: Boolean = false, usbOn: Boolean = false,
+        trust: com.baba.callvault.integrations.adb.DuringCallsWdPolicy.Trust? = com.baba.callvault.integrations.adb.DuringCallsWdPolicy.Trust.TRUSTED,
+        unreadable: Boolean = false,
+    ) = ReadinessNotice.of(
+        ready, stuck, if (usbOn) UsbDebuggingState.ON else UsbDebuggingState.OFF, false, wifi, false, hasGrant, wdOffByUser, false, false,
+        pairingLost = pairingLost, autoBlocked = autoBlocked, phonePermissionOff = false, duringCalls = true, duringCallsTrust = trust,
+        duringCallsNetworkUnreadable = unreadable,
+    )
+
+    @Test
+    fun `the mode idle with a down recorder reads ready for calls, with no relaunch or alert cause`() {
+        assertEquals(ReadinessNotice.ARMED_FOR_CALLS, armed())
+        assertEquals(ReadinessNotice.ARMED_FOR_CALLS, armed(stuck = true))
+    }
+
+    @Test
+    fun `ready is said only on a network known to allow it (a claim about now)`() {
+        val trust = com.baba.callvault.integrations.adb.DuringCallsWdPolicy.Trust.entries.associateBy { it.name }
+        assertEquals(ReadinessNotice.ARMED_FOR_CALLS, armed(trust = trust.getValue("TRUSTED")))
+        assertEquals("never judged: being checked, not ready", ReadinessNotice.ARMED_CHECKING, armed(trust = trust.getValue("NEVER_PROBED")))
+        assertEquals("not known (or its identity cannot be read): being checked, not ready", ReadinessNotice.ARMED_CHECKING, armed(trust = null))
+        assertEquals("refused: the user has to allow it", ReadinessNotice.ARMED_NEEDS_ALLOW, armed(trust = trust.getValue("REFUSED")))
+    }
+
+    @Test
+    fun `a network whose identity cannot be read is said so, never checking and never ready`() {
+        assertEquals(ReadinessNotice.ARMED_NETWORK_UNREADABLE, armed(trust = null, unreadable = true))
+        assertEquals("what is known of a network we cannot read is nothing", ReadinessNotice.ARMED_NETWORK_UNREADABLE, armed(trust = com.baba.callvault.integrations.adb.DuringCallsWdPolicy.Trust.TRUSTED, unreadable = true))
+        assertEquals(com.baba.callvault.R.string.g04e_notif_armed_unreadable_text, ReadinessNoticeText.text(ReadinessNotice.ARMED_NETWORK_UNREADABLE))
+        assertEquals(com.baba.callvault.R.string.notif_readiness_down_title, ReadinessNoticeText.title(ReadinessNotice.ARMED_NETWORK_UNREADABLE))
+        assertTrue(ReadinessNotice.DURING_CALLS_IDLE.contains(ReadinessNotice.ARMED_NETWORK_UNREADABLE))
+        assertEquals("no Wi-Fi is still the no-Wi-Fi notice", ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI, armed(wifi = WifiState.NOT_CONNECTED, unreadable = true))
+    }
+
+    @Test
+    fun `without the grant the mode is never ready, with or without Wi-Fi`() {
+        assertEquals(ReadinessNotice.NO_DEBUGGING, armed(hasGrant = false, wifi = WifiState.NOT_CONNECTED))
+        assertEquals(ReadinessNotice.NO_DEBUGGING, armed(hasGrant = false))
+        assertEquals("a restored choice on a phone with the grant still works", ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI, armed(wifi = WifiState.NOT_CONNECTED))
+    }
+
+    @Test
+    fun `the checking and allow notices have their own words and no recorder-down alert`() {
+        assertEquals(com.baba.callvault.R.string.g04e_notif_armed_checking_text, ReadinessNoticeText.text(ReadinessNotice.ARMED_CHECKING))
+        assertEquals(com.baba.callvault.R.string.g04e_notif_armed_allow_text, ReadinessNoticeText.text(ReadinessNotice.ARMED_NEEDS_ALLOW))
+        assertEquals(com.baba.callvault.R.string.notif_readiness_down_title, ReadinessNoticeText.title(ReadinessNotice.ARMED_NEEDS_ALLOW))
+        assertTrue(ReadinessNotice.DURING_CALLS_IDLE.containsAll(listOf(ReadinessNotice.ARMED_CHECKING, ReadinessNotice.ARMED_NEEDS_ALLOW)))
+    }
+
+    @Test
+    fun `the mode off Wi-Fi says so instead of needing Wi-Fi`() {
+        assertEquals(ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI, armed(wifi = WifiState.NOT_CONNECTED))
+    }
+
+    @Test
+    fun `what makes arming impossible still outranks it`() {
+        assertEquals(ReadinessNotice.AUTO_BLOCKER, armed(autoBlocked = true))
+        assertEquals(ReadinessNotice.PAIRING_LOST, armed(pairingLost = true))
+        assertEquals(ReadinessNotice.NO_DEBUGGING, armed(hasGrant = false))
+        assertEquals(ReadinessNotice.WD_OFF_BY_USER, armed(wdOffByUser = true))
+    }
+
+    @Test
+    fun `a live recorder is plain ready in the mode too`() {
+        assertEquals(ReadinessNotice.READY, armed(ready = true))
+    }
+
+    @Test
+    fun `without the mode nothing changes`() {
+        assertEquals(ReadinessNotice.STARTING, of())
     }
 }

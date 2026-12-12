@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">Виберіть щонайменше два різні дзвінки для об’єднання.</string>
+    <string name="merge_failed_missing">Одного з цих дзвінків більше немає ні на телефоні, ні на Drive.</string>
+    <string name="merge_failed_drive">Не вдалося завантажити дзвінок із Drive. Перевірте з’єднання й спробуйте ще раз.</string>
+    <string name="merge_failed_no_folder">Теку записів не вибрано. Виберіть її в налаштуваннях.</string>
+    <string name="merge_failed_save">Об’єднаний дзвінок не вдалося зберегти у вашу теку, тому нічого не змінено.</string>
+    <string name="merge_failed_format">Ці дзвінки записано в різних форматах, тому їх не можна об’єднати.</string>
+    <string name="merge_failed_channels">В одному дзвінку кожна сторона була на своєму каналі, в іншому ні, тому їх не можна об’єднати.</string>
+    <string name="merge_failed_join">Дзвінки не вдалося об’єднати, тому нічого не змінено.</string>
+    <string name="merge_failed_unmerge">Запис не вдалося розділити, тому нічого не змінено.</string>
+    <string name="merge_failed_unmerge_partial">Запис не вдалося розділити. Об’єднаний дзвінок збережено, але у вашій теці міг залишитися частково відновлений дзвінок.</string>
+</resources>

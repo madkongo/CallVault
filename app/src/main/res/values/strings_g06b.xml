@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G06-B (rf/g06b) strings: BabApps #469, an app call handed to the app-call recorder that did not take it. -->
+<resources>
+    <string name="voip_missed_handoff_not_taken">An app call was not recorded — the app-call recorder did not start in time for it. If it happens again, please share a debug report from Settings.</string>
+</resources>

@@ -74,4 +74,19 @@ class LoopbackPortsTest {
         assertFalse(LoopbackPorts.isOurs(ourPort = 47279, adbdPort = 5555))
         assertFalse(LoopbackPorts.isOurs(ourPort = 47279, adbdPort = null))
     }
+
+    @Test
+    fun `a blank or missing port property is unknown, never a positive not-ours`() {
+        assertNull(LoopbackPorts.isOursOrUnknown(5555, ""))
+        assertNull(LoopbackPorts.isOursOrUnknown(5555, "  "))
+        assertNull(LoopbackPorts.isOursOrUnknown(5555, null))
+    }
+
+    @Test
+    fun `a present property decides`() {
+        assertEquals(true, LoopbackPorts.isOursOrUnknown(5555, "5555"))
+        assertEquals(false, LoopbackPorts.isOursOrUnknown(5555, "5556"))
+        assertEquals(false, LoopbackPorts.isOursOrUnknown(5555, "0"))
+        assertEquals(false, LoopbackPorts.isOursOrUnknown(5555, "-1"))
+    }
 }

@@ -63,6 +63,8 @@ class PermissionsViewModel(application: Application) : AndroidViewModel(applicat
             // invisible and "Setup ADB" appears to do nothing. Gate ADB behind notifications.
             !status.notificationsGranted     -> requestRuntimePermission(Manifest.permission.POST_NOTIFICATIONS)
             !status.adbConnected             -> setupAdb(onPermissionGranted)
+            // After setup the REQUIRED Phone permission is asked first, before the optional contacts (N2-132).
+            status.wizardCompleted && !status.phoneStateGranted -> requestRuntimePermission(Manifest.permission.READ_PHONE_STATE)
             !status.contactsGranted          -> requestRuntimePermission(Manifest.permission.READ_CONTACTS)
             !status.phoneStateGranted        -> requestRuntimePermission(Manifest.permission.READ_PHONE_STATE)
             !status.callLogGranted           -> requestRuntimePermission(Manifest.permission.READ_CALL_LOG)

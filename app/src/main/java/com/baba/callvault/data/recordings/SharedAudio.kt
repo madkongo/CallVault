@@ -77,6 +77,27 @@ object SharedAudio {
          * file silently and leave the user in a setup flow they did not ask for. Told instead.
          */
         NOT_SET_UP,
+
+        /**
+         * W3-G13 §2.6 (N2-152): the shared address is not another app's file. CallVault reads a share with its OWN rights
+         * (the system skips the sender check when the target already holds access), and it holds READ_CONTACTS and
+         * READ_CALL_LOG. So a share of our own files, of a provider guarded by a permission we hold, of `file://`,
+         * `android.resource://` or anything not `content://` is refused: it could make CallVault import data only
+         * CallVault may read.
+         */
+        NOT_ANOTHER_APPS_FILE,
+    }
+
+    /**
+     * Whose rights a shared address would be read with (W3-G13 §2.6), decided by [SharedSource.kindOf] off the main thread.
+     * Null in [verdictFor] means the share carried no file.
+     */
+    enum class SourceKind {
+        /** `content://` of another app that only its grant (or no permission at all) opens: the sender could read it too. */
+        ANOTHER_APPS_FILE,
+
+        /** Ours, readable with a permission we hold, not `content://`, or a provider that could not be read. */
+        NOT_ANOTHER_APPS_FILE,
     }
 
     /**
@@ -87,13 +108,14 @@ object SharedAudio {
      * wrong with *the app*, which is a confusing thing to be told about a file we were never given.
      *
      * @param action       the Intent's action, or null when it carries none.
-     * @param hasStream    whether the Intent carries an `EXTRA_STREAM`.
+     * @param source       what the `EXTRA_STREAM` is ([SourceKind]), or null when the Intent carries none.
      * @param isAppSetUp   whether onboarding has finished — the router's own answer, passed in, so
      *                     there is one place that decides what "set up" means.
      */
-    fun verdictFor(action: String?, hasStream: Boolean, isAppSetUp: Boolean): Verdict = when {
+    fun verdictFor(action: String?, source: SourceKind?, isAppSetUp: Boolean): Verdict = when {
         action != Intent.ACTION_SEND -> Verdict.Refuse(Reason.NOT_A_SHARE)
-        !hasStream -> Verdict.Refuse(Reason.NOTHING_SHARED)
+        source == null -> Verdict.Refuse(Reason.NOTHING_SHARED)
+        source != SourceKind.ANOTHER_APPS_FILE -> Verdict.Refuse(Reason.NOT_ANOTHER_APPS_FILE)
         !isAppSetUp -> Verdict.Refuse(Reason.NOT_SET_UP)
         else -> Verdict.Import
     }

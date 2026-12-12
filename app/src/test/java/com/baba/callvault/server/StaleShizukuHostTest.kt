@@ -50,12 +50,12 @@ class StaleShizukuHostTest {
     fun setUp() {
         mockkObject(ShizukuBackend)
         every { ShizukuBackend.stop(any()) } answers { RecorderConnection.onBinderDied() }
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         unmockkAll()
     }
 

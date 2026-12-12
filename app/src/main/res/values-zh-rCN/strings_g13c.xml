@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G13-C (rf/g13-c) strings: what Home tells about the recorder's trust checks (W3-G13 §17.3). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_blocked_recorder_notice">并非由 CallVault 启动的录音程序尝试连接，已被拦截。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_key_channel_failed_row">录音程序在没有启动密钥的情况下启动，因为此手机上的 ADB 没有传递密钥。录音可正常使用；CallVault 只接受它刚刚启动的录音程序。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_identity_timeout_notice">录音程序未能及时确认此应用，因此录音没有开始。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_recorder_refused_caller">CallVault 的录音程序无法识别此应用。请关闭再开启录音以重新启动。</string>
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_force_stop_text">
+        <item quantity="one">CallVault se detuvo a la fuerza %1$d veces en las últimas 24 horas, por lo que las llamadas no se grabaron hasta que abriste la app. Si no lo hiciste tú, puede que otra app esté deteniendo CallVault.</item>
+        <item quantity="other">CallVault se detuvo a la fuerza %1$d veces en las últimas 24 horas, por lo que las llamadas no se grabaron hasta que abriste la app. Si no lo hiciste tú, puede que otra app esté deteniendo CallVault.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_named">%1$s está instalada y puede detener apps: añade CallVault a sus excepciones.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_many">Hay apps instaladas que pueden detener otras apps: revisa sus excepciones.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_kill_text">
+        <item quantity="one">Este teléfono detuvo CallVault en segundo plano %1$d veces hoy (%2$s). Se pueden perder llamadas mientras está detenido. Permite que CallVault se ejecute en segundo plano en los ajustes de batería o de inicio automático del teléfono.</item>
+        <item quantity="other">Este teléfono detuvo CallVault en segundo plano %1$d veces hoy (%2$s). Se pueden perder llamadas mientras está detenido. Permite que CallVault se ejecute en segundo plano en los ajustes de batería o de inicio automático del teléfono.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_low_memory">poca memoria</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_battery">el administrador de batería del teléfono</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_resources">uso excesivo de recursos</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_several">varios motivos</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="keepalive_down_text_killed">Este teléfono detuvo CallVault en segundo plano varias veces hoy y su servicio en segundo plano no se está ejecutando. Toca «Reiniciar ahora». Para evitarlo, permite que CallVault se ejecute en segundo plano en los ajustes de batería o de inicio automático del teléfono.</string>
+</resources>

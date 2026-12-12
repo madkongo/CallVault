@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">Ustawienia z pliku zastępują Twoje. Ustawienia, których w nim nie ma, pozostają bez zmian. Parowanie, foldery i własna konfiguracja tego telefonu nie są zmieniane.</string>
+    <string name="g09_import_deleting_heading">Zmienia też ustawienia, które usuwają nagrania:</string>
+    <string name="g09_import_name_keep_local">Przechowuj nagrania na tym telefonie (dni)</string>
+    <string name="g09_import_name_keep_drive">Przechowuj nagrania na Dysku (dni)</string>
+    <string name="g09_import_name_space_limit">Limit miejsca</string>
+    <string name="g09_import_name_min_length">Pomijaj rozmowy krótsze niż (sekundy)</string>
+    <string name="g09_import_pair_line">Po rozmowie: zachowaj → pytaj, i usuń, jeśli nie odpowiem w wybranym czasie</string>
+    <string name="g09_import_apply_all">Importuj wszystko</string>
+    <string name="g09_import_apply_without">Importuj bez tych</string>
+    <string name="g09_import_skipped">Pominięto ustawienia z pliku: %1$d; ta wersja nie może użyć ich wartości.</string>
+    <string name="g09_import_changed_meanwhile">Ustawienia zmieniły się, gdy to okno było otwarte. Nic nie zaimportowano; spróbuj ponownie.</string>
+    <string name="g09_import_write_failed">Nie udało się zapisać zaimportowanych ustawień; nic nie zmieniono.</string>
+    <string name="g09_transfer_deleting_text">Stary telefon miał też ustawienia, które same usuwają nagrania. Użyć ich na tym telefonie?</string>
+    <string name="g09_transfer_deleting_use">Użyj ustawień starego telefonu</string>
+    <string name="g09_transfer_deleting_keep">Zachowaj ustawienia tego telefonu</string>
+    <string name="g09_transfer_expired">Ustawienia czyszczenia ze starego telefonu nie zostały użyte. Ustawienia tego telefonu zostały zachowane; możesz je zmienić w Ustawieniach.</string>
+    <string name="g09_transfer_deleting_unreadable">Nie udało się odczytać ustawień czyszczenia ze starego telefonu; ustawienia tego telefonu zostały zachowane.</string>
+    <string name="g09_import_unreadable_value">nieczytelne</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">Nie udało się odczytać niektórych ustawień</string>
+    <string name="g09_unreadable_row">%1$s: zapisanej wartości nie można odczytać, więc używana jest bezpieczna</string>
+    <string name="g09_unreadable_use">Użyj zapisanej wartości</string>
+    <string name="g09_unreadable_keep">Zachowaj bezpieczną wartość</string>
+    <string name="g09_unreadable_confirm">Ta wartość usuwa nagrania wcześniej niż bezpieczna. Użyć?</string>
+    <string name="g09_freeze_filter_text">Nie udało się odczytać listy osób lub aplikacji do pominięcia. Rozmowy są nadal nagrywane i zachowywane na tym telefonie. Kopia zapasowa, transkrypcja i automatyczne czyszczenie są wstrzymane do czasu Twojej odpowiedzi.</string>
+    <string name="g09_freeze_record_everyone">Nagrywaj wszystkich</string>
+    <string name="g09_freeze_reviewed_text">Lista pominięć jest znów czytelna. Rozmowy nagrane w międzyczasie są zachowane. Kopia, transkrypcja i czyszczenie wznowią się po potwierdzeniu i obejmą też rozmowy sprzed wstrzymania.</string>
+    <string name="g09_freeze_keep_all">Zachowaj wszystko i wznów</string>
+    <string name="g09_freeze_corrupt_text">Kopie i czyszczenie wstrzymane: dotknij, aby sprawdzić i wznowić</string>
+    <string name="g09_frozen_toast">Wstrzymano do czasu sprawdzenia listy pominięć. Zobacz ekran główny.</string>
+    <string name="g09_frozen_question_text">Nie udało się odczytać listy kontaktów do pominięcia, więc kopia i czyszczenie są wstrzymane. Zachować tę rozmowę czy usunąć ją teraz?</string>
+    <string name="g09_review_summary">Nagrano %1$d rozmów, gdy lista była nieczytelna. %2$d z nich jest teraz na liście pominięć albo nie dało się ich sprawdzić.</string>
+    <string name="g09_review_none">Nagrano %1$d rozmów, gdy lista była nieczytelna. Żadna nie jest na liście pominięć.</string>
+    <string name="g09_review_button">Sprawdź</string>
+    <string name="g09_review_title">Rozmowy do przejrzenia</string>
+    <string name="g09_review_done">Gotowe, zachowaj resztę</string>
+    <string name="g09_review_done_note">Pozostałe są kopiowane i transkrybowane jak zwykle.</string>
+    <string name="g09_review_done_only">Gotowe</string>
+    <string name="g09_review_delete">Usuń</string>
+    <string name="g09_review_tag_skip">Teraz na liście pominięć</string>
+    <string name="g09_review_tag_unsure">Nie dało się sprawdzić</string>
+    <string name="g09_audio_format_unknown">Zapisany format dźwięku jest nieznany tej wersji, więc używany jest domyślny.</string>
+    <string name="g09_audio_source_unknown">Zapisane źródło dźwięku jest nieznane tej wersji, więc używane jest domyślne.</string>
+    <string name="g09_card_write_failed">Nie udało się zapisać; nic nie zmieniono.</string>
+</resources>

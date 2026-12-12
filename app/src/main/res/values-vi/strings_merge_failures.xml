@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">Hãy chọn ít nhất hai cuộc gọi khác nhau để ghép.</string>
+    <string name="merge_failed_missing">Một trong các cuộc gọi này không còn trên điện thoại hoặc trong Drive.</string>
+    <string name="merge_failed_drive">Không thể tải một cuộc gọi từ Drive. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="merge_failed_no_folder">Chưa đặt thư mục bản ghi. Hãy chọn một thư mục trong Cài đặt.</string>
+    <string name="merge_failed_save">Không thể lưu cuộc gọi đã ghép vào thư mục của bạn, nên không có gì bị thay đổi.</string>
+    <string name="merge_failed_format">Các cuộc gọi này được ghi ở định dạng khác nhau nên không thể ghép.</string>
+    <string name="merge_failed_channels">Ở một cuộc gọi, mỗi bên có kênh riêng còn cuộc gọi kia thì không, nên không thể ghép.</string>
+    <string name="merge_failed_join">Không thể ghép các cuộc gọi, nên không có gì bị thay đổi.</string>
+    <string name="merge_failed_unmerge">Không thể tách bản ghi, nên không có gì bị thay đổi.</string>
+    <string name="merge_failed_unmerge_partial">Không thể tách bản ghi. Cuộc gọi đã ghép vẫn được giữ, nhưng một cuộc gọi khôi phục dở có thể còn lại trong thư mục của bạn.</string>
+</resources>

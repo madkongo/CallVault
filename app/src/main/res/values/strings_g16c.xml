@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <string name="settings_other_audio_label">Also back up other audio in this folder</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d file here was not recorded by CallVault. Turn on to back it up to Drive too.</item>
+        <item quantity="other">%d files here were not recorded by CallVault. Turn on to back them up to Drive too.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d file here was not recorded by CallVault. Turn on to upload it to Drive and remove it from this phone.</item>
+        <item quantity="other">%d files here were not recorded by CallVault. Turn on to upload them to Drive and remove them from this phone.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">These files will be uploaded to Drive and then deleted from this phone. Continue?</string>
+    <string name="settings_other_audio_confirm_ok">Upload and remove</string>
+    <string name="settings_other_audio_needs_confirm">Confirm to remove them from this phone</string>
+    <string name="drive_marked_deleted_title">Calls deleted from Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d call was deleted from Drive, so CallVault will not upload it again. It is still on this phone. Settings → Save and sync → Upload again.</item>
+        <item quantity="other">%d calls were deleted from Drive, so CallVault will not upload them again. They are still on this phone. Settings → Save and sync → Upload again.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d call deleted from Drive is not uploaded again.</item>
+        <item quantity="other">%d calls deleted from Drive are not uploaded again.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Upload again</string>
+    <string name="settings_drive_upload_again_scheduled">Will upload at the next scheduled backup.</string>
+    <string name="settings_drive_wifi_only_label">Back up to Drive only on unmetered Wi-Fi</string>
+    <string name="settings_drive_wifi_only_desc">Calls wait on the phone until you are on Wi-Fi that is not metered. A copy already running finishes. A phone hotspot may count as mobile data.</string>
+    <string name="drive_waiting_wifi_title">Waiting for Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Drive backup is waiting for unmetered Wi-Fi: %d call</item>
+        <item quantity="other">Drive backup is waiting for unmetered Wi-Fi: %d calls</item>
+    </plurals>
+    <string name="drive_checking_copies">Checking Drive copies</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Old recording kept on the phone: its Drive copy could not be confirmed (%d)</item>
+        <item quantity="other">Old recordings kept on the phone: their Drive copies could not be confirmed (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Your clean-up settings would remove these from this phone. CallVault checked their copies in Google Drive and could not confirm them, so they stay here. It checks again later; nothing needs changing in your settings.</string>
+</resources>

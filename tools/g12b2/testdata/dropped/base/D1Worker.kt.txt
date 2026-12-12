@@ -1,0 +1,13 @@
+package com.baba.callvault.x
+
+class D1Worker {
+    fun start(model: Model): Result {
+        if (model.missing) return retryLater("model ${model.id} not installed", Cause.MODEL_MISSING)
+        return retryLater("a summary is running", Cause.SUMMARY)
+    }
+
+    private fun retryLater(reason: String, cause: Cause?): Result {
+        AppLogger.i(TAG, "Nightly run cannot finish now ($reason); queueing a one-time retry")
+        return Result.success()
+    }
+}

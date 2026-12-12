@@ -35,6 +35,12 @@ object LogRedaction {
     private const val PHONE_PLACEHOLDER = "[PHONE_REDACTED]"
 
     /**
+     * What a contact name becomes when there is no salt (G12-B0: the always-on target, and the recorder process, have
+     * none). Removed rather than pseudonymised; a token is never made from a guessable salt.
+     */
+    const val NAME_PLACEHOLDER = "[name]"
+
+    /**
      * How many hex digits of the salted digest a contact token carries.
      *
      * Four (16 bits) is a deliberate readability/collision trade. Two distinct contacts collide with
@@ -43,7 +49,7 @@ object LogRedaction {
      * window is a few days of calls rather than a whole contact list. Widen this constant if that
      * ever bites; nothing else needs to change, and only token *width* changes with it.
      */
-    private const val TOKEN_HEX_DIGITS = 4
+    internal const val TOKEN_HEX_DIGITS = 4
 
     /**
      * Longest run accepted as the contact field of a filename: the file-name limit, since a typed-in
@@ -76,14 +82,67 @@ object LogRedaction {
      */
     private const val MEASUREMENT_UNITS = "frames|samples|bytes|ms|Hz|kHz|KB|MB|GB"
 
+    /**
+     * Keys we log a measurement under (`initialDelayMs=3600000`, `size=1234567`, `pid: 4242`): a number right after
+     * one is not a person (review N12). Matched as the END of the key so camelCase and snake_case keys count; the
+     * key must start at a word or camelCase boundary (`initialDelayMs`, `frame_count`), so `account=`, `phoneAccount=` and `discount=` are still redacted.
+     * Deliberately short: `number`, `phone`, `from`, `to`, `id` are not here, and an unknown key still redacts.
+     *
+     * Only ever used INSIDE a look-behind, so it consumes the boundary itself: the start of the text or a character that
+     * is not a letter or digit (`_` included) before a lower-case key, a lower-case letter or digit before a camelCase one.
+     * No nested look-around and no `*` or `+`: Android's ICU engine needs a look-behind with a bounded maximum length and
+     * threw at class load on the nested form (2026-11-26, a startup crash on the OP9). RegexLookBehindIcuGuardTest holds it.
+     */
+    private const val MEASUREMENT_KEYS =
+        "(?:(?:^|[^A-Za-z0-9])(?i:ms|millis|bytes|size|elapsed|pid|uid|version|length|duration|delay|timeout|count|frames|samples)" +
+            "|[a-z0-9](?:Ms|Millis|Bytes|Size|Elapsed|Pid|Uid|Version|Length|Duration|Delay|Timeout|Count|Frames|Samples))"
+
+    /**
+     * Keys whose value is a plain whole number we log (`uptime=1234567890`, `ppid=4242`, `tail0=…`, `gap0=…`). The exemption is
+     * narrower than for [MEASUREMENT_KEYS]: only a value with no leading 0 and no separator inside, so `ppid=0541234567` and
+     * `uptime=541-234-5678` are still hidden as numbers. Consumes its boundary, like [MEASUREMENT_KEYS].
+     */
+    private const val WHOLE_NUMBER_KEYS =
+        "(?:(?:^|[^A-Za-z0-9])(?i:ppid|uptime|tail0|gap0)|[a-z0-9](?:Ppid|Uptime))"
+
+    /**
+     * `pid 4242` and `(pid 4242)`: a process id after the word `pid` and a space, the form several templates print (the `pid=` and
+     * `pid:` forms are in [MEASUREMENT_KEYS]). Same narrow rule as [WHOLE_NUMBER_KEYS]: only a whole number with no leading 0 and no
+     * separator inside is exempt, so `pid 0541234567` is still hidden. A 7-digit pid is long enough to match the phone rule otherwise.
+     */
+    private const val PID_WORD_KEY = "(?:^|[^A-Za-z0-9])(?i:pid) "
+
+    /** The value after a [WHOLE_NUMBER_KEYS] key that stays unhidden: starts with 1-9, then digits, and no separator-and-digit after. */
+    private const val WHOLE_NUMBER_VALUE = "[1-9][0-9]*(?![-.\\s]?[0-9])"
+
+    /** `…At=<epoch ms>` (`startedAt=1700000000000`): unhidden only when the value is exactly 13 digits. */
+    private const val EPOCH_MS_KEY = "[a-z0-9]At"
+    private const val EPOCH_MS_VALUE = "[0-9]{13}(?![0-9])"
+
+    /*
+     * "Not (after KEY and followed by VALUE)" below is written as two zero-width tests at the same place: not after the key,
+     * or not followed by the value, `(?>(?<!KEY)|(?!VALUE))`. ICU rejects the one-piece form `(?<!KEY(?=VALUE))`: it counts
+     * the look-ahead's `*` into the look-behind's length. Atomic, so a failed match does not try the second test again after
+     * the first passed; both consume nothing, so the result is the same. Kept as literals so RegexLookBehindIcuGuardTest
+     * reads the whole rule.
+     */
     private val PHONE_REGEX = Regex(
         "(?<!\\d)" +                      // Negative Lookbehind: Don't start in the middle of another number
-            "(?:\\+?\\d{1,3}[-.\\s]?)?" + // Optional Country Code (e.g., +1 or 33)
+            "(?<!$MEASUREMENT_KEYS[=:]\\s?)" + // ...nor right after a measurement key
+            "(?>(?<!$WHOLE_NUMBER_KEYS[=:]\\s?)|(?!$WHOLE_NUMBER_VALUE))" + // ...nor a whole number after uptime, ppid, tail0, gap0
+            "(?>(?<!$PID_WORD_KEY)|(?!$WHOLE_NUMBER_VALUE))" +               // ...nor a whole number after the word pid and one space
+            "(?>(?<!$EPOCH_MS_KEY[=:]\\s?)|(?!$EPOCH_MS_VALUE))" +           // ...nor an epoch-ms value after an ...At key
+            // G12-B0 (security H2, R2-3): up to three separators from [-.\s/_] between groups ("054 - 455 7278",
+            // "054/455/7278", "054_4557278"), and an optional (0) trunk after a country code ("+972 (0)54 …"). Bounded,
+            // and disjoint from the digit classes on both sides, so still linear (RegexCostGuardTest). `,` and `·` are
+            // not separators, so a pid or uid list ("pids: 4242, 4300, 4301") is never joined into a number (R3-2).
+            "(?:\\+?\\d{1,3}[-.\\s/_]{0,3}(?:\\(0\\)[-.\\s/_]{0,3})?)?" + // Optional Country Code (+1, 33, +972 (0))
             "(?:\\(\\d{1,4}\\)|\\d{1,4})" + // Area code (with or without parentheses)
-            "[-.\\s]?\\d{3,4}" +          // Prefix
-            "[-.\\s]?\\d{3,4}" +          // Line number
+            "[-.\\s/_]{0,3}\\d{3,4}" +          // Prefix
+            "[-.\\s/_]{0,3}\\d{3,4}" +          // Line number
             "(?!\\d)" +                   // Negative Lookahead: Don't end in the middle of another number
-            "(?!\\s*(?:$MEASUREMENT_UNITS)\\b)" // ...and it is a measurement, not a number to hide
+            "(?!\\s*(?:$MEASUREMENT_UNITS)\\b)" + // ...and it is a measurement, not a number to hide
+            "(?![sB]\\b)"                    // ...or carries a short unit stuck to it (4096000B, 1234567s)
     )
 
     /**
@@ -93,7 +152,13 @@ object LogRedaction {
      */
     internal val NAME_EXTENSIONS = listOf("ogg", "m4a", "opus", "oga", "mp4", "aac", "mp3", "wav")
 
-    private val EXTENSION_PATTERN = "\\.(?i:${NAME_EXTENSIONS.joinToString("|")})"
+    /** Sidecar files beside a recording (.md notes, .json details) carry the same name, so they are redacted too. */
+    private val SIDECAR_EXTENSIONS = listOf("md", "json")
+
+    /** Built once: the pre-filter below runs on every line, and a list per `.` was its largest cost (G12-B0 budget). */
+    private val ALL_EXTENSIONS = NAME_EXTENSIONS + SIDECAR_EXTENSIONS
+
+    private val EXTENSION_PATTERN = "\\.(?i:${(NAME_EXTENSIONS + SIDECAR_EXTENSIONS).joinToString("|")})"
 
     /**
      * A recording filename, split into the parts that identify a call and the one part that
@@ -126,7 +191,8 @@ object LogRedaction {
      * the contact run need no special handling — they are just characters in the run.
      */
     private val RECORDING_NAME_REGEX = Regex(
-        "(\\d{8}_\\d{6}\\.\\d{3}(?:[+-]|%2[BbDd])\\d{4})" +             // 1: {date}, raw or URI-encoded
+        "(\\d{8}_\\d{6}\\.\\d{3}(?:[+-]|%2[BbDd])\\d{4}" +                // 1: {date}, raw or URI-encoded,
+            "|(?<!\\d)${FileNameStamp.DAY_PATTERN}(?:[_ T-]|%20)${FileNameStamp.TIME_PATTERN}(?!\\d))" + // or {day}+{time} (#82)
             "((?:_(?:in|out|import(?:_transcribeonly)?|voip(?:-[^_\\s.]+)?)" +
             "(?=[_.\\s-]|%20))?)" +                                     // 2: direction / voip[-App] / import
             "(?:((?:[_\\s-]|%20)+)([^/\\\\\\n]{1,$MAX_NAME_RUN}?))?" +      // 3: joiner, 4: contact or number
@@ -134,17 +200,27 @@ object LogRedaction {
     )
 
     /** A token this class has already produced. Matching it again must be a no-op — see [redact]. */
-    private val CONTACT_TOKEN_REGEX = Regex("\\[C:[0-9a-f]+]")
+    private val CONTACT_TOKEN_REGEX = Regex("\\[C:[0-9a-f]{$TOKEN_HEX_DIGITS}]")
 
     /**
-     * Cheap pre-filter for [RECORDING_NAME_REGEX].
+     * Cheap pre-filter for [RECORDING_NAME_REGEX] and [HONOR_NAME_REGEX].
      *
-     * [redact] runs on **every** log write, so the second regex has to earn its place. Every recording
-     * filename contains the `_` inside `yyyyMMdd_HHmmss`, so a message with no underscore cannot
-     * possibly contain one. That is a single linear character scan with no regex machinery, and it
-     * skips the majority of lines (prose, `->` state changes, exception messages).
+     * [redact] runs on **every** log write, so the name regexes have to earn their place. Both end in
+     * [EXTENSION_PATTERN] — a literal `.` and one of [NAME_EXTENSIONS], any case — so a line holding no such
+     * extension cannot hold a name either. Looking for the extension is a linear scan with no regex machinery.
+     * (2.5.2 first passed any line with a `_` or a `.`, which is most lines.) The test is derived from the part
+     * both regexes require, so it cannot hide a name they would have matched.
      */
-    private fun mayContainRecordingName(message: String) = message.indexOf('_') >= 0
+    internal fun mayContainRecordingName(message: String): Boolean {
+        var dot = message.indexOf('.')
+        while (dot >= 0) {
+            for (ext in ALL_EXTENSIONS) {
+                if (message.regionMatches(dot + 1, ext, 0, ext.length, ignoreCase = true)) return true
+            }
+            dot = message.indexOf('.', dot + 1)
+        }
+        return false
+    }
 
     /**
      * Redacts a single log line: phone numbers out, contact names pseudonymised.
@@ -161,25 +237,40 @@ object LogRedaction {
      * wrote them. Re-tokenising an existing token would give the same contact two different tokens in
      * one report and destroy the correlation this exists to provide.
      *
-     * @param salt this install's random salt, from `AppPreferences.getLogPseudonymSalt`.
+     * @param salt this install's random salt, from `AppPreferences.getLogPseudonymSalt`; null where there is none (the
+     *   always-on target, the recorder process), and then a name becomes [NAME_PLACEHOLDER].
      * @param namesAroundDate the user's file-name template puts text both before and after `{date}`
      *   ([namesAroundDate] of the template). Then nothing in the line tells "Mom Cohen {date} in.ogg"
      *   from "Transcribed {date}_in_….ogg", so any text in front of a date is hidden, prose included.
      */
-    fun redact(message: String, salt: String, namesAroundDate: Boolean = false): String =
-        redactPeople(redactApiKeys(message), salt, namesAroundDate)
+    fun redact(message: String, salt: String?, namesAroundDate: Boolean = false): String =
+        redactPeople(redactEmails(redactApiKeys(message)), salt, namesAroundDate)
+
+    /**
+     * E-mail addresses — the Google account above all, which a Drive or sign-in exception can quote, and which the
+     * always-on crash journal and ANR traces carry into every report. Before the phone rule, so the digits of an
+     * address are not read as a number. Needs a dot and a letter-only top-level part after the `@`, so
+     * `java.lang.Object@1a2b3c4d` and the Honor `@{number}_{stamp}` names are not addresses. Idempotent.
+     */
+    fun redactEmails(message: String): String =
+        if (!message.contains('@')) message else EMAIL_REGEX.replace(message, EMAIL_PLACEHOLDER)
+
+    private const val EMAIL_PLACEHOLDER = "[EMAIL_REDACTED]"
+
+    private val EMAIL_REGEX =
+        Regex("""(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?![A-Za-z0-9-])""")
+
+    private val DATE_IN_TEMPLATE = Regex("""\{date\}|\{day-?\}[_ T-]\{time-?\}""")
 
     /**
      * True when [template] has text both before and after `{date}` ("{contact_name} {date} {direction}").
      * A template with nothing after the date needs no help: a name that ends at its date is caught anyway.
      */
     fun namesAroundDate(template: String): Boolean {
-        val date = template.indexOf(DATE_TAG)
-        if (date < 0) return false
-        return template.substring(0, date).isNotBlank() && template.substring(date + DATE_TAG.length).isNotBlank()
+        // The date is `{date}`, or the `{day}` + `{time}` pair that stands for it (#82).
+        val span = DATE_IN_TEMPLATE.find(template)?.range ?: return false
+        return template.substring(0, span.first).isNotBlank() && template.substring(span.last + 1).isNotBlank()
     }
-
-    private const val DATE_TAG = "{date}"
 
     /**
      * API keys for cloud transcription (issue #48), in case one ever reaches a line: Groq's `gsk_…`,
@@ -198,8 +289,8 @@ object LogRedaction {
         "(?i)(?:\\bbearer\\s+[A-Za-z0-9._~+/=-]{8,}|\\b(?:gsk_|sk-or-v1-|sk-proj-|sk-)[A-Za-z0-9_-]{12,})"
     )
 
-    private fun redactPeople(message: String, salt: String, namesAroundDate: Boolean): String {
-        if (!mayContainRecordingName(message)) return PHONE_REGEX.replace(message, PHONE_PLACEHOLDER)
+    private fun redactPeople(message: String, salt: String?, namesAroundDate: Boolean): String {
+        if (!mayContainRecordingName(message)) return redactNumbers(message)
 
         val out = StringBuilder(message.length + 16)
         var cursor = 0
@@ -211,12 +302,12 @@ object LogRedaction {
             if (match.range.first < cursor) continue
             if (isHonor) {
                 val prefixStart = nameStart(message, match.range.first, cursor)
-                out.append(PHONE_REGEX.replace(message.substring(cursor, prefixStart), PHONE_PLACEHOLDER))
+                out.append(redactNumbers(message.substring(cursor, prefixStart)))
                 out.append(safeHonorName(message.substring(prefixStart, match.range.first), match, salt))
             } else {
                 val prefix = personPrefix(message, match, cursor, namesAroundDate)
                 val prefixStart = prefix?.first ?: match.range.first
-                out.append(PHONE_REGEX.replace(message.substring(cursor, prefixStart), PHONE_PLACEHOLDER))
+                out.append(redactNumbers(message.substring(cursor, prefixStart)))
                 if (prefix != null) {
                     // The joiner between the prefix and the date is kept; only the fields before it change.
                     out.append(safePersonPrefix(message.substring(prefix.first, prefix.last), salt))
@@ -226,8 +317,61 @@ object LogRedaction {
             }
             cursor = match.range.last + 1
         }
-        out.append(PHONE_REGEX.replace(message.substring(cursor), PHONE_PLACEHOLDER))
+        out.append(redactNumbers(message.substring(cursor)))
         return out.toString()
+    }
+
+    /** The fewest digits the phone rule can match: a 1-digit area code, then 3 and 3. */
+    private const val PHONE_MIN_DIGITS = 7
+
+    /**
+     * [PHONE_REGEX] over [text], skipped when [text] holds fewer than [PHONE_MIN_DIGITS] ASCII digits, which it then cannot
+     * match (G12-B0 cost budget: the redactor runs on every write, and most lines hold few digits).
+     */
+    private fun redactNumbers(text: String): String {
+        var digits = 0
+        for (c in text) if (c in '0'..'9' && ++digits >= PHONE_MIN_DIGITS) return PHONE_REGEX.replace(text) { phoneOrValueList(text, it) }
+        return text
+    }
+
+    /**
+     * Security R5/S1 (G12-B0 r2-r3): a match is a phone number, except a slash list of values we log (audio buffer and
+     * rate lists): every separator is `/`, it does not start with `0`, `+` or `(`, it has 3 or more groups, and the
+     * groups double each time (each ratio 1.9-2.1: `480/960/1920`, `1024/2048/4096`) or are all equal
+     * (`4800/4800/4800`). Anything else with a slash is a number: `415/555/1234`, `1/415/555/1234`, `415/555-1234`.
+     * A random number passes the progression test about 0.3 % of the time (security review r2).
+     */
+    private fun phoneOrValueList(text: String, match: MatchResult): String =
+        if (isValueList(match.value) || isDumpColumns(text, match)) match.value else PHONE_PLACEHOLDER
+
+    /**
+     * An audio dump's record row prints `SRate  Source Server`: `48000      1 00000000`. Source (1-2 digits) and Server (8 hex digits that
+     * happen to be all digits), with the FrmCnt after them, are columns, not a number (BabApps #523). Only a match of exactly that shape, right after a sample rate and
+     * at least two spaces of column padding, is kept; a number after a rate is still redacted.
+     */
+    private val DUMP_COLUMNS = Regex("""\d{1,2} \d{8}(?: {1,3}\d{1,5})?""")
+    private val DUMP_RATES = listOf("8000", "11025", "16000", "22050", "24000", "32000", "44100", "48000", "96000")
+
+    private fun isDumpColumns(text: String, match: MatchResult): Boolean {
+        if (!DUMP_COLUMNS.matches(match.value)) return false
+        var i = match.range.first
+        var spaces = 0
+        while (i > 0 && text[i - 1] == ' ') { i--; spaces++ }
+        if (spaces < 2) return false
+        return DUMP_RATES.any { r -> i >= r.length && text.regionMatches(i - r.length, r, 0, r.length) && (i == r.length || !text[i - r.length - 1].isDigit()) }
+    }
+
+    private const val MIN_LIST_GROUPS = 3
+    private const val RATIO_LOW = 1.9
+    private const val RATIO_HIGH = 2.1
+
+    private fun isValueList(value: String): Boolean {
+        if (!value.contains('/') || value[0] == '0' || value[0] == '+' || value[0] == '(') return false
+        if (value.any { it != '/' && it !in '0'..'9' }) return false
+        val groups = value.split('/').map { it.toLongOrNull() ?: return false }
+        if (groups.size < MIN_LIST_GROUPS || groups.any { it == 0L }) return false
+        if (groups.all { it == groups[0] }) return true
+        return groups.zipWithNext().all { (a, b) -> b.toDouble() / a in RATIO_LOW..RATIO_HIGH }
     }
 
     /**
@@ -235,13 +379,13 @@ object LogRedaction {
      * caller, whose number stands in for the name), the number becomes [PHONE_PLACEHOLDER], and the `@` — plain
      * or `%40` — the time and the extension are kept.
      */
-    private fun safeHonorName(name: String, match: MatchResult, salt: String): String {
+    private fun safeHonorName(name: String, match: MatchResult, salt: String?): String {
         val (at, number, stamp, extension) = match.destructured
         val decodedName = percentDecode(name).trim()
         val safeName = when {
-            name.isEmpty() || CONTACT_TOKEN_REGEX.matches(name) || name == PHONE_PLACEHOLDER -> name
+            name.isEmpty() || isRedactedToken(name) -> name
             PHONE_REGEX.matches(decodedName) -> PHONE_PLACEHOLDER
-            else -> contactToken(name, salt)
+            else -> personToken(name, salt)
         }
         val safeNumber = if (number.isEmpty()) "" else PHONE_PLACEHOLDER
         return safeName + at + safeNumber + "_" + stamp + extension
@@ -346,16 +490,16 @@ object LogRedaction {
      * [PHONE_PLACEHOLDER], anything else a contact token, and an empty field (no contact for that call)
      * stays empty so the shape of the name survives.
      */
-    private fun safePersonPrefix(prefix: String, salt: String): String =
+    private fun safePersonPrefix(prefix: String, salt: String?): String =
         PREFIX_FIELD_REGEX.findAll(prefix).joinToString("") { field ->
             val value = field.value
             val decoded = percentDecode(value).trim()
             when {
                 value == "_" -> value
-                CONTACT_TOKEN_REGEX.matches(value) || value == PHONE_PLACEHOLDER -> value
+                isRedactedToken(value) -> value
                 decoded.isEmpty() -> value
                 PHONE_REGEX.matches(decoded) -> PHONE_PLACEHOLDER
-                else -> contactToken(value, salt)
+                else -> personToken(value, salt)
             }
         }
 
@@ -366,7 +510,7 @@ object LogRedaction {
     private val NAME_BOUNDARY_CHARS = setOf('\'', '"', '`', '/', '\\', '\n', '\r', '\t', ':', '=', '(', '<', '>', ';')
 
     /** A redaction token ending the text, so the backward walk can step over it in one move. */
-    private val REDACTED_TOKEN_SUFFIX = Regex("(?:\\[C:[0-9a-f]+]|\\[PHONE_REDACTED])$")
+    private val REDACTED_TOKEN_SUFFIX = Regex("(?:\\[C:[0-9a-f]{$TOKEN_HEX_DIGITS}]|\\[PHONE_REDACTED]|\\[name])$")
 
     /**
      * The tail of an Honor-preset name (#56), from its `@` on: `@{number}_{yyyyMMddHHmmss}.{ext}`. The `@` and
@@ -381,21 +525,28 @@ object LogRedaction {
     )
 
     /** One field of a contact-first prefix: an existing token, a `_`, or a run of anything else. */
-    private val PREFIX_FIELD_REGEX = Regex("\\[C:[0-9a-f]+]|\\[PHONE_REDACTED]|_|[^_\\[]+|\\[")
+    private val PREFIX_FIELD_REGEX = Regex("\\[C:[0-9a-f]{$TOKEN_HEX_DIGITS}]|\\[PHONE_REDACTED]|\\[name]|_|[^_\\[]+|\\[")
 
     /** Rebuilds one filename match with only its person-identifying field replaced. */
-    private fun safeRecordingName(match: MatchResult, salt: String): String {
+    private fun safeRecordingName(match: MatchResult, salt: String?): String {
         val (stamp, marker, joiner, who, extension) = match.destructured
         val safeWho = when {
             who.isEmpty() -> ""
             // Already redacted — a second pass over the same line must not move the token.
-            CONTACT_TOKEN_REGEX.matches(who) || who == PHONE_PLACEHOLDER -> who
+            isRedactedToken(who) -> who
             // No contact for this call, so the filename carries the number instead. Still a number.
             PHONE_REGEX.matches(who.trim()) -> PHONE_PLACEHOLDER
-            else -> contactToken(who, salt)
+            else -> personToken(who, salt)
         }
         return stamp + marker + (if (safeWho.isEmpty()) "" else joiner + safeWho) + extension
     }
+
+    /** A token this class already wrote, which a second pass leaves exactly as it is. */
+    private fun isRedactedToken(value: String): Boolean =
+        CONTACT_TOKEN_REGEX.matches(value) || value == PHONE_PLACEHOLDER || value == NAME_PLACEHOLDER
+
+    /** [contactToken] with a salt; [NAME_PLACEHOLDER] without one. */
+    private fun personToken(name: String, salt: String?): String = if (salt == null) NAME_PLACEHOLDER else contactToken(name, salt)
 
     /**
      * The stable pseudonym for one contact name: `[C:7f3a]`.

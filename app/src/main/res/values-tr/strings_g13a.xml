@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G13-A (rf/g13a) strings, in a group-owned file: plain http to the custom server needs an OK per network (N2-151), refused redirects, and the share-import refusal (N2-152). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_title">Aramalar şifrelemeden gönderilsin mi?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body">Aramalar ve anahtarınız şifresiz http ile %1$s adresine gider. Ağ yolundaki herkes gönderileni okuyabilir. Bu sunucu kendi ağınızda veya VPN\'inizde değilse https kullanın.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body_private">Aramalar ve anahtarınız bu ağda şifresiz http ile %1$s adresine gider. Bu ağdaki herkes gönderileni okuyabilir. Başka bir ağda aynı adres başka bir cihaz olabilir, bu yüzden CallVault orada yeniden sorar.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_once">CallVault bu ağı diğerlerinden ayırt edemiyor, bu yüzden onayını hatırlayamaz. Yalnızca bu tek gönderim için geçerlidir ve CallVault bir sonraki sefer yeniden sorar.</string>
+    <string name="g13a_http_notice_refused">Bu adrese http ile gönderilemez. Bir https adresi ya da kendi ağındaki bir adres kullan.</string>
+    <string name="g13a_http_notice_unresolved">Sunucu adı çözümlenemedi, bu yüzden hiçbir şey gönderilmedi. Adresi ve ağı kontrol et.</string>
+    <string name="g13a_http_consent_send_anyway">Yine de gönder</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_cause">%1$s adresine şifresiz göndermek için onayınız bekleniyor</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_other_address">Döküm sunucusu aramayı başka bir adrese yönlendirdi, bu yüzden CallVault göndermedi.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_unencrypted_or_looping">Sunucu aktarımı şifresiz veya döngüye giren bir adrese taşımaya çalıştı, bu yüzden CallVault durdu.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="share_import_not_another_apps_file">CallVault yalnızca başka bir uygulamanın kendisiyle paylaştığı bir dosyayı içe aktarabilir.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">Döküm onayınızı bekliyor</string>
+    <string name="g13a_http_ok_many_title">Onayınızı bekleyen dökümler: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: adresi şifresiz http kullandığı için sunucunuza yalnızca onayınızla gönderilir. Onayı %2$s içinde vermek için dokunun.</string>
+    <string name="g13a_http_ok_many_text">Bu aramalar, adresi şifresiz http kullandığı için sunucunuza yalnızca onayınızla gönderilir. Onayı %1$s içinde vermek için dokunun.</string>
+    <string name="g13a_http_ok_row">Şifrelemeden göndermek için onayınız bekleniyor: %1$s</string>
+</resources>

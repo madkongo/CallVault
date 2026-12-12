@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g10-f2), needs a native-speaker check -->
+    <string name="transcript_failed_drive_download">Não foi possível baixar a chamada do Drive</string>
+    <string name="drive_only_transcribe_title">Transcrever do Drive?</string>
+    <string name="drive_only_transcribe_message">Esta chamada está apenas no Drive. A transcrição a baixa (%1$s) para esta execução e remove o download depois.</string>
+    <string name="drive_only_transcribe_message_unknown_size">Esta chamada está apenas no Drive. A transcrição a baixa para esta execução e remove o download depois.</string>
+    <string name="drive_only_transcribe_cloud">Depois ela é enviada para %1$s.</string>
+</resources>

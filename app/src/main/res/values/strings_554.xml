@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #554 (design 2026-12-09-design-554-trusted-wifi.md §6). English only; the owner translates. -->
+<resources>
+    <!-- S-2 -->
+    <string name="settings_offline_recording_reboot_note_no_trust">After the phone restarts, this works again only once the phone is on a Wi-Fi network where Android allows wireless debugging. The first time Android asks \"Allow wireless debugging on this network?\", tick \"Always allow on this network\". Turn on \"Trust each Wi-Fi you join\" to have CallVault do this for you.</string>
+    <!-- S-3b -->
+    <string name="settings_wd_auto_approve_off_note">Networks already added stay on Android\'s list. Only \"Revoke USB debugging authorizations\" in Developer options removes them, and it also unpairs CallVault.</string>
+    <!-- S-4 -->
+    <string name="readiness_restart_title">Recording is off since the restart</string>
+    <string name="readiness_restart_text">Recording without Wi-Fi has to be set up again after a restart. Connect to a Wi-Fi network you have used before. Internet is not needed.</string>
+    <!-- S-5 -->
+    <string name="readiness_until_wifi_title">Recording is off until Wi-Fi</string>
+    <string name="readiness_until_wifi_text">The recorder stopped and can only start again on Wi-Fi. Connect to a Wi-Fi network you have used before. Internet is not needed.</string>
+    <!-- S-6 / S-7 (the title is S-4's or S-5's) -->
+    <string name="readiness_wifi_card_body">Calls are not being recorded. 1. Connect to a Wi-Fi network you have used before. Another phone\'s hotspot works too; this phone\'s own hotspot does not. 2. If Android asks \"Allow wireless debugging on this network?\", tick \"Always allow on this network\" and tap Allow. Recording starts again by itself within a minute.</string>
+    <string name="readiness_action_wifi_settings">Wi-Fi settings</string>
+    <!-- S-8 -->
+    <string name="recording_error_start_failed_no_wifi">This call isn\'t being recorded. The recorder is stopped and can only start again on Wi-Fi.</string>
+    <!-- S-9 -->
+    <string name="recording_error_start_failed_allow_wifi">This call isn\'t being recorded. Android has not allowed wireless debugging on this Wi-Fi. Tap \"Allow this Wi-Fi\" in CallVault\'s notification.</string>
+    <!-- S-10 -->
+    <string name="outage_app_calls_missed">App calls missed: %1$d, last at %2$s.</string>
+    <!-- S-11 -->
+    <string name="outage_app_call_missed_text">An app call at %1$s was not recorded because the recorder is stopped. %2$s</string>
+    <!-- S-12 -->
+    <string name="readiness_allow_wifi_title">Allow this Wi-Fi to start recording</string>
+    <string name="readiness_allow_wifi_text">Android has not allowed wireless debugging on this Wi-Fi, so the recorder cannot start. Tap Allow this Wi-Fi, then tick \"Always allow on this network\" and tap Allow.</string>
+    <string name="readiness_action_allow_wifi">Allow this Wi-Fi</string>
+    <string name="readiness_action_open_wireless_debugging">Open Wireless debugging</string>
+    <!-- S-13 -->
+    <string name="readiness_allow_wifi_card_body">Calls are not being recorded. 1. Tap Allow this Wi-Fi. 2. Android asks \"Allow wireless debugging on this network?\": tick \"Always allow on this network\" and tap Allow. If Android does not ask, tap Open Wireless debugging and switch it on; the same question appears. This is not the \"Allow USB debugging?\" question that shows a computer\'s RSA key: only allow that one for your own computer.</string>
+    <!-- S-14 -->
+    <string name="onboarding_offline_trust_sentence">After a restart it starts again on any Wi-Fi this phone has joined while CallVault was running.</string>
+    <!-- S-15 -->
+    <string name="outage_calls_may_have_been_missed">Calls may have been missed while the recorder was stopped.</string>
+</resources>

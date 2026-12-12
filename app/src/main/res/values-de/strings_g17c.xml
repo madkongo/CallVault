@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">Diese CallVault-Version ist älter als deine Daten</string>
+    <string name="newer_data_body">Deine Aufnahmen und Notizen wurden von CallVault %1$s gespeichert. Diese Version kann sie nicht lesen. Es wurde nichts gelöscht. Installiere CallVault %1$s oder neuer, um sie wieder zu sehen. Anrufe werden weiterhin in deinem Ordner aufgenommen.</string>
+    <string name="newer_data_body_no_version">Deine Aufnahmen und Notizen wurden von einer neueren CallVault-Version gespeichert. Diese Version kann sie nicht lesen. Es wurde nichts gelöscht. Installiere die neuere CallVault-Version, um sie wieder zu sehen. Anrufe werden weiterhin in deinem Ordner aufgenommen.</string>
+    <string name="newer_data_releases">Release-Seite öffnen</string>
+    <string name="newer_data_check">Nach Updates suchen</string>
+    <string name="newer_data_check_started">Es wird nach Updates gesucht. Eine neuere Version, falls vorhanden, steht auch auf der Release-Seite.</string>
+    <string name="newer_data_check_off">Die Update-Suche ist in den Einstellungen aus, darum wird stattdessen die Release-Seite geöffnet.</string>
+    <string name="newer_data_report">Bericht senden</string>
+    <string name="newer_data_notif_title">CallVault kann deine Aufnahmen nicht anzeigen</string>
+    <string name="newer_data_notif_text">Es ist älter als deine gespeicherten Daten. Es wurde nichts gelöscht. Tippe, um zu sehen, was zu tun ist.</string>
+    <string name="newer_data_set_aside">Diese Daten beiseitelegen und eine neue Bibliothek beginnen</string>
+    <string name="newer_data_set_aside_title">Diese Daten beiseitelegen?</string>
+    <string name="newer_data_set_aside_body">Die Daten, die diese Version nicht lesen kann, werden unter einem neuen Namen im Speicher von CallVault beiseitegelegt. Es wird nichts gelöscht. Je nachdem, welcher Teil neuer ist, werden damit deine Notizen, Sterne, Tags, Transkripte, Zusammenfassungen und Zusammenführungsdaten ausgeblendet. CallVault beginnt dann eine neue Bibliothek und listet die Aufnahmen in deinem Ordner erneut auf.\n\nUm sie zurückzubekommen, öffne eine CallVault-Version, die sie lesen kann: Sie bietet beim Start an, die Daten zurückzuholen. Bis dahin bleiben sie erhalten, solange du den Speicher von CallVault nicht löschst und die App nicht deinstallierst.</string>
+    <string name="newer_data_set_aside_confirm">Beiseitelegen</string>
+    <string name="newer_data_set_aside_failed">Die Daten konnten noch nicht beiseitegelegt werden. Es wurde nichts gelöscht. Sende einen Bericht, damit wir sehen, warum.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r2), needs a native-speaker check -->
+    <string name="newer_data_held_title">CallVault hat vor dem Öffnen deiner Bibliothek angehalten</string>
+    <string name="newer_data_held_body">CallVault konnte seine Bibliothek nicht sicher öffnen und hat die Dateien darum genau so gelassen, wie sie sind. Es wurde nichts gelöscht. Versuche es noch einmal oder sende einen Bericht, damit wir sehen, warum.</string>
+    <string name="aside_offer_title">Früher beiseitegelegte Daten können zurückgeholt werden</string>
+    <string name="aside_offer_body">Beim Zurückholen wird die jetzt genutzte Bibliothek zuerst unter einem neuen Namen beiseitegelegt, es wird also nichts gelöscht.</string>
+    <string name="aside_corrupt_title">CallVault hat eine neue Bibliothek begonnen</string>
+    <string name="aside_corrupt_body">Android hat die Bibliotheksdatei als beschädigt gemeldet. CallVault hat sie darum unter einem neuen Namen beiseitegelegt und eine neue begonnen. Es wurde nichts gelöscht. Die Aufnahmen in deinem Ordner werden erneut aufgelistet. Falls die Meldung falsch war, kannst du die alte Bibliothek zurückholen.</string>
+    <string name="aside_corrupt_notif_text">Die Bibliotheksdatei wurde als beschädigt gemeldet und beiseitegelegt. Es wurde nichts gelöscht. Tippe für mehr.</string>
+    <string name="aside_bring_back">Die am %1$s beiseitegelegten Daten zurückholen</string>
+    <string name="aside_part_recordings">Aufnahmeliste: Zusammenführungen, wartende Löschungen und Reparaturen</string>
+    <string name="aside_part_transcripts">Notizen, Sterne, Tags, Transkripte und Zusammenfassungen</string>
+    <string name="aside_restore_confirm_body">Die jetzt genutzte Bibliothek wird zuerst unter einem neuen Namen beiseitegelegt, und die am %1$s beiseitegelegten Daten treten an ihre Stelle. Es wird nichts gelöscht, und du kannst auf dieselbe Weise zurücktauschen.</string>
+    <string name="aside_restore_confirm">Zurückholen</string>
+    <string name="aside_restore_done">Die Daten sind zurück.</string>
+    <string name="aside_restore_later">Sie kommen zurück, wenn CallVault das nächste Mal startet, zum Beispiel nach einem Neustart des Telefons. Es wurde nichts gelöscht.</string>
+    <string name="aside_restore_failed">Die Daten konnten nicht zurückgeholt werden. Es wurde nichts gelöscht. Sende einen Bericht, damit wir sehen, warum.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Es hat die Dateien seiner Bibliothek so gelassen, wie sie sind. Transkription und Drive-Kopien warten, bis das gelöst ist. Es wurde nichts gelöscht. Tippe, um zu sehen, was zu tun ist.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">CallVault jetzt neu starten</string>
+    <string name="aside_restart_body">CallVault schließt sich und öffnet sich von selbst wieder, und die Daten kommen beim Start zurück. Das dauert einige Sekunden. Wenn es sich nicht wieder öffnet, öffne es selbst.</string>
+    <string name="aside_restart_wait_call">Beende zuerst den Anruf.</string>
+    <string name="aside_restart_wait_recording">Eine Aufnahme wird noch gespeichert oder kopiert. Warte, bis das fertig ist.</string>
+    <string name="aside_restart_wait_unknown">CallVault kann gerade nicht prüfen, ob ein Anruf oder eine Aufnahme läuft, und startet deshalb nicht neu. Die Daten kommen zurück, wenn CallVault das nächste Mal startet.</string>
+    <string name="aside_restart_failed">CallVault konnte seinen Neustart nicht einrichten und läuft weiter. Die Daten kommen zurück, wenn CallVault das nächste Mal startet.</string>
+</resources>

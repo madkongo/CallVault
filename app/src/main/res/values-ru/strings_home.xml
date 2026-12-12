@@ -5,7 +5,7 @@
     <string name="home_date_yesterday">Вчера</string>
     <string name="home_health_call_not_recorded">Вызов не был записан — %1$s, %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">Вызов не был записан — %1$s.</string>
-    <string name="home_health_call_not_recorded_force_stopped">CallVault был принудительно остановлен — телефоном или другим приложением, — поэтому не смог заметить звонок. Проверьте, что настройки батареи телефона не переводят CallVault в спящий режим.</string>
+    <string name="home_health_call_not_recorded_force_stopped">CallVault был остановлен — вами (в списке активных приложений или кнопкой «Остановить»), телефоном или другим приложением, — поэтому не смог заметить звонок. Проверьте, что настройки батареи телефона не переводят CallVault в спящий режим.</string>
     <string name="home_health_failed_daemon">Запись остановилась во время вашего последнего вызова.</string>
     <string name="home_health_failed_empty">Ваш последний вызов дал пустую запись (0 байт).</string>
     <string name="home_health_failed_no_audio">Последний звонок сохранён, но не содержит звука.</string>
@@ -22,6 +22,10 @@
     <string name="home_health_missed_secure_settings_unnamed">Вызов не был записан — CallVault потерял разрешение на запуск записи.</string>
     <string name="home_health_setup_changed">Настройка изменилась после вашего последнего вызова — следующий вызов подтвердит, что всё ещё работает.</string>
     <string name="home_health_unverified">Ваш следующий вызов подтвердит, что запись работает.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">Ваш последний звонок записан, но его не удалось проверить автоматически.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Звонки записываются. Способ записи на этом телефоне пока нельзя проверить автоматически.</string>
     <string name="home_health_verified">Последняя проверка: %1$s.</string>
     <string name="home_health_verified_just_now">Проверено только что.</string>
     <string name="home_hero_pill_dev_options_off">Запись невозможна</string>
@@ -105,12 +109,18 @@
     <string name="whatsnew_210_where">Любой звонок, записанный начиная с этого момента, в его расшифровке</string>
     <string name="whatsnew_211_body">Расшифровка теперь пропускает тишину, прежде чем модель прочитает звонок, и взвешивает несколько возможных вариантов вместо того, чтобы брать первое пришедшее слово. Работы стало больше, а получилось при этом немного быстрее, чем раньше; на пробном звонке расшифровка вернула целое предложение, которое прошлая версия потеряла.\n\nСводки больше не повторяются — так выходило потому, что у списка пунктов не было настоящего предела. И они могут сказать больше: пунктов было не более пяти, и каждый должен был уместиться в одну короткую строку, а модель соблюдала оба требования в ущерб содержанию. Длинную сводку на языке, которому нужно больше слов — а русскому нужно, — больше не выбрасывают из-за нехватки места.\n\nКроме того, записи незаметно ухудшались по дороге: приведение их к частоте дискретизации, которую ожидает модель, добавляло к речи шум вместо того, чтобы его отфильтровать. Сильнее всего страдали исходящие звонки, потому что в них больше всего вашего собственного голоса.</string>
     <string name="whatsnew_211_title">Расшифровки точнее, сводки полнее</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="merge_row_badge">
         <item quantity="one">Звонков: %1$d</item>
+        <item quantity="few">Звонков: %1$d</item>
+        <item quantity="many">Звонков: %1$d</item>
         <item quantity="other">Звонков: %1$d</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="merge_summary">
         <item quantity="one">Звонков: %1$d · %2$s</item>
+        <item quantity="few">Звонков: %1$d · %2$s</item>
+        <item quantity="many">Звонков: %1$d · %2$s</item>
         <item quantity="other">Звонков: %1$d · %2$s</item>
     </plurals>
     <string name="merge_confirm">Объединить</string>
@@ -130,6 +140,20 @@
     <string name="merge_note_will_keep">Остальные звонки также останутся на телефоне.</string>
     <string name="home_scroll_to_top">Наверх</string>
     <string name="home_whatsnew_full_notes">Полный список изменений</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Новый вид и понятное сообщение, если звонок не записан</string>
+    <string-array name="whatsnew_252_items">
+        <item>Новый вид — карточки записей с фото контакта и стрелкой входящего/исходящего, поиск сверху, перелистывание вкладок, живая карточка во время звонка, выбор стартовой страницы и системные цвета по умолчанию (Настройки ▸ Приложение)</item>
+        <item>Один поиск — находит звонок по имени, номеру, меткам, сводке или по сказанному, лучшие совпадения первыми</item>
+        <item>Больше языков — CallVault на турецком и традиционном китайском (спасибо junyou1998), а также транскрипция на турецком, кантонском и хинди</item>
+        <item>Оборванные звонки — если CallVault закрылся посреди звонка и файл не открывается, CallVault пытается его восстановить и хранит оригинал, пока вы его не удалите</item>
+        <item>Вы узнаёте, если звонок не записан — одно понятное предупреждение, когда запись не работает, каждый неудачный звонок на Главной с вероятной причиной и карточка «Готово, но есть риск»</item>
+        <item>Ваши данные сохраняются — объединение, разделение и переименование сохраняют звезду, заметки, метки и транскрипт звонка; CallVault спрашивает, прежде чем снять звезду или прежде чем более короткий срок очистки что-то удалит; более старый CallVault, установленный поверх нового, не трогает вашу библиотеку</item>
+        <item>Транскрипция и сводки — автоматическая транскрипция ждёт во время звонка, при перегреве телефона или в режиме энергосбережения и может ограничиваться одной SIM; звонки, которые есть только в Drive, можно транскрибировать; сводки могут предлагать до трёх меток</item>
+        <item>Отладка по Wi-Fi — CallVault может не дать Android забыть сопряжение через 7 дней, сообщает, когда Samsung Auto Blocker или Android 17 блокирует отладку по Wi-Fi и что нажать, и пытается вернуть запись, когда после перезагрузки подключается Wi-Fi</item>
+        <item>Звонки в приложениях и по Wi-Fi — выберите, какие приложения считаются приложениями для звонков; звонки LINE записываются на телефонах, где LINE никогда не включает режим звонка; на Android 14 и новее CallVault пытается записать недостающую сторону звонка по Wi-Fi на большем числе телефонов, не только Samsung (Настройки ▸ Запись)</item>
+        <item>Мобильные данные и роуминг — резервное копирование в Drive может ждать безлимитного Wi-Fi, обновление по мобильной сети показывает свой размер и сначала спрашивает, а Drive, обновления, загрузки и облачная транскрипция ждут, пока вы в роуминге</item>
+    </string-array>
     <string name="whatsnew_251_title">Дольше хранить записи, стереозапись и звонки по Wi-Fi на Samsung</string>
     <string-array name="whatsnew_251_items">
         <item>Автоудаление теперь может хранить записи 60, 90 или 120 дней</item>
@@ -215,7 +239,7 @@
         <item>Исправлено — больше нет ложного «Звонок был прерван»</item>
     </string-array>
     <string name="whatsnew_244_title">Более надёжная запись, простое повторное сопряжение и уведомления об обновлениях</string>
-    <string name="whatsnew_244_where">Настройки ▸ Надёжность ▸ Повторное сопряжение</string>
+    <string name="whatsnew_244_where">Настройки ▸ Подключение ▸ Выполнить сопряжение заново</string>
     <string-array name="whatsnew_244_items">
         <item>Новое — Если телефон закрыл CallVault во время звонка, записанная до этого часть сохраняется, и вы получаете уведомление</item>
         <item>Новое — Повторное сопряжение из настроек, если связь с диктофоном потеряна, без переустановки</item>
@@ -366,4 +390,41 @@
     <string name="share_import_kept_body">Файл среди ваших записей. Расшифровку можно запустить оттуда в любой момент.</string>
     <string name="share_import_kept_only_body">Файл ждёт в разделе «Расшифровки». Запустите его там когда угодно или удалите там же.</string>
     <string name="share_import_no_model">Модель расшифровки ещё не установлена, поэтому CallVault не может это прочитать. Аудио сохранено — установите модель в настройках и запустите расшифровку из раздела «Расшифровки».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">В последнем звонке не записан звук. Файл сохранён.</string>
+    <string name="home_health_failed_daemon_at">Запись остановилась во время вашего звонка (%1$s).</string>
+    <string name="home_health_failed_empty_at">Ваш звонок (%1$s) дал пустую запись (0 байт).</string>
+    <string name="home_health_failed_no_audio_at">Звонок (%1$s) сохранён, но не содержит звука.</string>
+    <string name="home_health_failed_no_sound_at">В вашем звонке (%1$s) не записан звук. Файл сохранён.</string>
+    <string name="home_health_failed_no_sound_other_app">Во время вашего последнего звонка звук не записался. Возможно, во время звонка микрофон использовало другое приложение (фильтр звонков, помощник по звонкам или голосовой помощник). Файл сохранён.</string>
+    <string name="home_health_failed_no_sound_other_app_at">Во время вашего звонка (%1$s) звук не записался. Возможно, во время звонка микрофон использовало другое приложение (фильтр звонков, помощник по звонкам или голосовой помощник). Файл сохранён.</string>
+    <string name="home_health_failed_no_sound_mic_off">Во время вашего последнего звонка звук не записался. Доступ к микрофону отключён в быстрых настройках, поэтому микрофон выключен для приложений. Файл сохранён.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">Во время вашего звонка (%1$s) звук не записался. Доступ к микрофону отключён в быстрых настройках, поэтому микрофон выключен для приложений. Файл сохранён.</string>
+    <string name="home_health_failed_no_sound_bluetooth">Во время вашего последнего звонка звук не записался. Звук мог уйти на устройство Bluetooth, которое телефоны часто не могут записывать. Файл сохранён.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">Во время вашего звонка (%1$s) звук не записался. Звук мог уйти на устройство Bluetooth, которое телефоны часто не могут записывать. Файл сохранён.</string>
+    <string name="home_health_failed_part_silent">Ваш последний звонок стал беззвучным и звук не вернулся: в конце записи нет звука. Файл сохранён.</string>
+    <string name="home_health_failed_part_silent_at">Ваш звонок (%1$s) стал беззвучным и звук не вернулся: в конце записи нет звука. Файл сохранён.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Ваша сторона вашего последнего звонка беззвучна на протяжении всего звонка. Записан только собеседник. Файл сохранён.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Ваша сторона вашего звонка (%1$s) беззвучна на протяжении всего звонка. Записан только собеседник. Файл сохранён.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Ваша сторона вашего звонка (%1$s) беззвучна, потому что доступ к микрофону был отключён в быстрых настройках. Файл сохранён.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Ваша сторона вашего последнего звонка беззвучна, потому что доступ к микрофону был отключён в быстрых настройках. Файл сохранён.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">Сторона собеседника в вашем звонке (%1$s) беззвучна на протяжении всего звонка. Записана только ваша сторона. Файл сохранён.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Одна из двух сторон вашего последнего звонка беззвучна на протяжении всего звонка. Записан только один голос. Файл сохранён.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">Одна из двух сторон вашего звонка (%1$s) беззвучна на протяжении всего звонка. Записан только один голос. Файл сохранён.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Сторона собеседника в вашем последнем звонке беззвучна на протяжении всего звонка. Записана только ваша сторона. Файл сохранён.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Часть вашего последнего звонка беззвучна, потому что доступ к микрофону был отключён в быстрых настройках. Файл сохранён.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Часть вашего звонка (%1$s) беззвучна, потому что доступ к микрофону был отключён в быстрых настройках. Файл сохранён.</string>
+    <string name="home_health_failed_one_sided_at">В вашем звонке в приложении (%1$s) записана только ваша сторона.</string>
+    <string name="home_health_failed_one_sided_vivo_at">В вашем звонке в приложении (%1$s) записана только ваша сторона. На vivo: откройте приложение «Диктофон» → Запись звонков в приложениях и включите её (вместе с автозапуском).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">В вашем звонке в приложении (%1$s) записана только ваша сторона. Этот телефон vivo не даёт приложениям записывать собеседника в звонках через приложения, и разрешить это нельзя. Обычные телефонные звонки записываются с обеих сторон.</string>
 </resources>

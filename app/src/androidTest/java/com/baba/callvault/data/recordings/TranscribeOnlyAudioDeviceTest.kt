@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -156,7 +157,7 @@ class TranscribeOnlyAudioDeviceTest {
             is SafHelper.CopyResult.Failed -> error("could not stage the fixture: ${copied.reason}")
         }
         created += name
-        RecordingCatalog.recordLocal(context, name, uri, source.length(), System.currentTimeMillis())
+        RecordingCatalog.recordLocal(context, name, uri, source.length(), System.currentTimeMillis(), origin = RecordingOrigin.RECORDED)
         assertNotNull("the fixture is not in the folder, so nothing below means anything", documentFor(name))
         return name
     }

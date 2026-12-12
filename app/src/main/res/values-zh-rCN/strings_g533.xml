@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #533 -->
+<resources>
+    <string name="oem_kill_title">手机关闭了 CallVault</string>
+    <string name="oem_kill_honor">荣耀的电源管理（%1$s）关闭了 CallVault%2$s。CallVault 已自动重新启动，但在它关闭期间可能会漏掉通话。要避免这种情况，请打开“应用启动管理”，找到 CallVault，关闭“自动管理”，并保持“自启动”“关联启动”和“后台活动”开启。然后在最近任务中锁定 CallVault。</string>
+    <string name="oem_kill_memory">手机内存不足，关闭了 CallVault%1$s。CallVault 已自动重新启动。这不是可以关闭的设置；在最近任务中锁定 CallVault 可能有帮助。</string>
+    <string name="oem_kill_lock_clean">小米的清理功能在锁屏时关闭了 CallVault%1$s。CallVault 已自动重新启动。要避免这种情况，请在最近任务中锁定 CallVault（打开最近任务，按住 CallVault 卡片，点按锁图标），并允许自启动。</string>
+    <string name="oem_kill_recents_clean">清理最近任务关闭了 CallVault%1$s。请在最近任务中锁定 CallVault，这样“全部清除”就会跳过它（打开最近任务，按住 CallVault 卡片，点按锁图标）。</string>
+    <string name="oem_kill_vivo">vivo 的后台清理关闭了 CallVault%1$s。CallVault 已自动重新启动。请在“后台耗电管理”中允许 CallVault，并在最近任务中锁定它。</string>
+    <string name="oem_kill_generic">手机的电源管理关闭了 CallVault%1$s。CallVault 已自动重新启动，但在它关闭期间可能会漏掉通话。请在手机的电池设置中允许 CallVault 在后台运行，并在最近任务中锁定它。</string>
+    <string name="oem_kill_where">查看位置：%1$s</string>
+    <string name="oem_kill_where_magicos">设置 › 应用 › 应用启动管理</string>
+    <string name="oem_kill_where_emui">设置 › 电池 › 应用启动管理</string>
+    <string name="oem_kill_where_emui_old">手机管家 › 受保护的应用</string>
+    <string name="oem_kill_where_unknown">在设置中搜索“启动”</string>
+    <string name="oem_kill_again">您更改设置后，CallVault 又被关闭了。设置可能没有保存，或者手机出于其他原因关闭了它。</string>
+    <string name="oem_kill_capped">手机今天已关闭 CallVault %1$d 次。今天 CallVault 不会再自动重新启动，因此在您打开它之前可能会漏掉通话。请现在打开 CallVault，然后更改手机提供的设置。</string>
+    <string name="oem_kill_notif_text">手机关闭了 CallVault，它已自动重新启动。打开 CallVault 查看如何避免这种情况。</string>
+    <string name="oem_kill_unconfirmed">手机关闭了 CallVault%1$s，在它关闭期间可能会漏掉通话。请在手机的电池设置中允许 CallVault 在后台运行，并在最近任务中锁定它。</string>
+    <string name="oem_kill_notif_unconfirmed">手机关闭了 CallVault。打开 CallVault 查看如何避免这种情况。</string>
+    <string name="home_health_call_not_recorded_oem">CallVault 当时已被手机关闭，因此没能听到这通电话。</string>
+    <string name="oem_kill_recents_clear_all">最近任务中的“全部清除”在 %1$s 关闭了 CallVault%2$s。在它恢复之前可能会漏掉通话。要避免这种情况，请在最近任务中锁定 CallVault，这样“全部清除”就会跳过它（打开最近任务，按住 CallVault 卡片，点按锁图标）。</string>
+    <string name="oem_kill_recents_swipe">在最近任务中划掉 CallVault，在 %1$s 关闭了它%2$s。在它恢复之前可能会漏掉通话。要避免这种情况，请在最近任务中锁定 CallVault（打开最近任务，按住 CallVault 卡片，点按锁图标）。</string>
+    <string name="oem_kill_unconfirmed_exempt">手机关闭了 CallVault%1$s，在它关闭期间可能会漏掉通话。CallVault 的电池使用已不受限制，所以这是手机自己的管理程序所为：请在最近任务中锁定 CallVault，如果手机有“自启动”或“应用启动管理”设置，也请允许它自行启动。</string>
+    <string name="oem_kill_generic_exempt">手机自己的管理程序关闭了 CallVault%1$s。CallVault 已自行恢复，但在它关闭期间可能会漏掉通话。CallVault 的电池使用已不受限制，请在最近任务中锁定 CallVault，如果手机有“自启动”或“应用启动管理”设置，也请允许它自行启动。</string>
+    <string name="oem_kill_notif_recents">清理最近任务关闭了 CallVault。打开 CallVault 查看如何避免它被关闭。</string>
+</resources>

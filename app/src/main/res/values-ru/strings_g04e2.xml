@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">Выбрать этот режим и отключить отладку по USB</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">Отключить её можно в разделе «Настройки ▸ Подключение ▸ Отладка по USB».</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">Отключить отладку по USB здесь можно будет после выключения записи вне Wi‑Fi.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault не может обновить сопряжение</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android забудет сопряжение примерно %1$s, и звонки не будут записываться, пока вы не выполните сопряжение заново. Нажмите, чтобы сохранить сопряжение навсегда.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android может забыть сопряжение примерно %1$s, и звонки не будут записываться, пока вы не выполните сопряжение снова. Не удалось подтвердить последнее обновление, выполненное CallVault. Нажмите, чтобы выбрать постоянное сопряжение.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_skipped_text">Android может забыть сопряжение примерно %1$s, и звонки не будут записываться, пока вы не выполните сопряжение снова. CallVault сейчас не может его обновить. Нажмите, чтобы выбрать постоянное сопряжение.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_undated_text">Android может забыть сопряжение CallVault в течение недели, и звонки не будут записываться, пока вы не выполните сопряжение снова. CallVault сейчас не может его обновить. Нажмите, чтобы выбрать постоянное сопряжение.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android забывает сопряжение CallVault примерно через неделю после последнего полного соединения. «Оставаться сопряжённым» сохраняет доверие к каждому сопряжённому компьютеру, как существующая настройка.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Выбрать этот режим, затем спросить меня о сохранении сопряжения</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault оставил открытым порт отладки</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Короткое соединение, открытое CallVault, пока не удалось закрыть, и CallVault продолжает пытаться. Чтобы закрыть его наверняка, перезагрузите телефон. Отключения отладки по Wi-Fi может быть недостаточно, пока включена отладка по USB.</string>
+</resources>

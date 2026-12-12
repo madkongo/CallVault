@@ -26,10 +26,7 @@ class WirelessDebuggingOwnershipTest {
     @Test
     fun what_we_switched_on_we_may_switch_off() {
         assertTrue(
-            WirelessDebuggingPolicy.mayRelease(
-                plan = WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD,
-                weEnabledIt = true,
-            )
+            WirelessDebuggingPolicy.releaseDecision(plan = WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD, weEnabledIt = true, neverTurnOff = false) == WirelessDebuggingRelease.SWITCH_OFF
         )
     }
 
@@ -37,10 +34,7 @@ class WirelessDebuggingOwnershipTest {
     fun what_the_user_switched_on_is_left_alone() {
         // The bug in #30, in one line.
         assertFalse(
-            WirelessDebuggingPolicy.mayRelease(
-                plan = WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD,
-                weEnabledIt = false,
-            )
+            WirelessDebuggingPolicy.releaseDecision(plan = WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD, weEnabledIt = false, neverTurnOff = false) == WirelessDebuggingRelease.SWITCH_OFF
         )
     }
 
@@ -49,20 +43,14 @@ class WirelessDebuggingOwnershipTest {
         // Ownership does not override the rule that kept the daemon alive: dropping adbd's last
         // transport kills it, and that is true whoever turned the switch on.
         assertFalse(
-            WirelessDebuggingPolicy.mayRelease(
-                plan = WirelessDebuggingPlan.KEEP_ONLY_TRANSPORT,
-                weEnabledIt = true,
-            )
+            WirelessDebuggingPolicy.releaseDecision(plan = WirelessDebuggingPlan.KEEP_ONLY_TRANSPORT, weEnabledIt = true, neverTurnOff = false) == WirelessDebuggingRelease.SWITCH_OFF
         )
     }
 
     @Test
     fun neither_ours_nor_droppable_is_still_left_alone() {
         assertFalse(
-            WirelessDebuggingPolicy.mayRelease(
-                plan = WirelessDebuggingPlan.KEEP_ONLY_TRANSPORT,
-                weEnabledIt = false,
-            )
+            WirelessDebuggingPolicy.releaseDecision(plan = WirelessDebuggingPlan.KEEP_ONLY_TRANSPORT, weEnabledIt = false, neverTurnOff = false) == WirelessDebuggingRelease.SWITCH_OFF
         )
     }
 }

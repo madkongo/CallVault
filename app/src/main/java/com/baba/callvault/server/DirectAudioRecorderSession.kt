@@ -11,7 +11,6 @@ package com.baba.callvault.server
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaCodec
-import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.media.MediaMuxer
@@ -25,6 +24,11 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.server.speakers.SpeakerTurnCodec
 import com.baba.callvault.server.speakers.SpeakerTurnDetector
 import com.baba.callvault.utils.PcmDownmix
+import com.baba.callvault.server.encoder.EncoderOpener
+import com.baba.callvault.server.encoder.EncoderPump
+import com.baba.callvault.server.encoder.FinishLine
+import com.baba.callvault.server.encoder.MediaEncoderIo
+import com.baba.callvault.server.encoder.StopBudget
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -53,7 +57,37 @@ internal class DirectAudioRecorderSession(
      * back stereo and the encoder accepts it — see [StereoBitRate.encodeChannels]; otherwise mono.
      */
     private val keepStereo: Boolean = false,
+    /** This capture's number in the recorder, carried by its finish line so the app never reads another capture's (BabApps #432). */
+    private val finishId: Long = 0L,
+    /** The AAC sample journal (G02-E §2b); None for Opus, an old app or no journal file. */
+    private val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
+    /**
+     * G02-D3 (BabApps #393): builds the composite of a STEREO VOICE_CALL carrier capture (the recorder's own, with the sink host and the live runs it is given); null in a
+     * build with the feature off or for any other source, which leaves this capture byte for byte as it was.
+     */
+    private val compositeFactory: ((rate: Int, liveRun: LiveCaptureZeroRun.Session) -> CallComposite)? = null,
+    private val compositeHolder: CompositeHolder? = null,
 ) : RecordingSession {
+
+    /** Set at start when this capture is composed; the one live-run session of this capture (see [encodeLoop]). */
+    @Volatile private var composite: CallComposite? = null
+    @Volatile private var compositeDriver: CompositeDriver? = null
+    @Volatile private var liveRunSession: LiveCaptureZeroRun.Session? = null
+
+    /**
+     * How the encoder thread ended (BabApps #432, §2c); null while it is still finishing the file. Written once by the encoder
+     * thread after it stopped the muxer and closed the descriptor, read by any binder thread.
+     */
+    @Volatile private var finishEnd: EncoderPump.End? = null
+
+    /** The debug fault hooks, read once for this capture (always none in a release build). */
+    private val faults = DebugFaults.current()
+
+    /** The recorder's own word on this file: UNFINALISED until the encoder thread has stopped the muxer. */
+    override fun finishLine(): String {
+        val end = finishEnd ?: return FinishLine.line(finishId, FinishLine.State.UNFINALISED, null, null)
+        return FinishLine.line(finishId, end.state, end.muxStopOk, end.eosReached)
+    }
 
     private val stopRequested = AtomicBoolean(false)
     @Volatile private var audioRecord: AudioRecord? = null
@@ -84,7 +118,25 @@ internal class DirectAudioRecorderSession(
      */
     @Volatile private var captureDiagnosticsLine: String = ""
 
-    override fun captureDiagnostics(): String = captureDiagnosticsLine
+    /** What the capture measured, published as the encode loop ends (review N28); read after [stop] joined it. */
+    @Volatile private var captureLevelsLine: String = ""
+
+    /**
+     * What went wrong inside the capture (review C38): reads that failed, or a thread that died. Empty on a clean call.
+     * Kept apart from [captureDiagnosticsLine], which only exists once the reader has left its loop normally.
+     */
+    @Volatile private var readFaultLine: String = ""
+    @Volatile private var threadFailureLine: String = ""
+
+    /** Says a fault where the app will read it: the capture health, and the always-on summary an app call carries. */
+    private fun reportFault(line: String) {
+        AppLogger.w(TAG, line)
+        runCatching { CaptureRecoveryLog.current.note("capture fault", line) }
+    }
+
+    override fun captureDiagnostics(): String =
+        listOf(captureDiagnosticsLine, readFaultLine, threadFailureLine, captureLevelsLine, finishLine())
+            .filter { it.isNotEmpty() }.joinToString("\n")
 
     override fun start() {
         try {
@@ -98,6 +150,8 @@ internal class DirectAudioRecorderSession(
     }
 
     private fun startInternal() {
+        // G13-D1 (PIN-2): debug-only; forces the scrcpy fallback before any AudioRecord exists. Fixed message, nothing about the call.
+        if (faults.has(DebugFaults.Fault.DIRECT_START_THROW)) throw IllegalStateException("debug fault: direct start refused")
         val androidSource = source.androidAudioSource
             ?: throw UnsupportedOperationException("source ${source.cliKey} is not a mic-type source")
         val mime = encoderMimeFor(codec)
@@ -107,6 +161,15 @@ internal class DirectAudioRecorderSession(
         val (record, captureChannels) = openAudioRecord(androidSource)
         auditId = CaptureAudit.opened("direct capture (source=$androidSource, ch=$captureChannels)")
         audioRecord = record
+        if (compositeFactory != null && captureChannels == 2 && source == ScrcpyAudioSource.VOICE_CALL) {
+            // One live-run session for this capture, made here so the composite's runs and the meter's share it (a later capture makes it stale, N2-066).
+            val live = LiveCaptureZeroRun.begin()
+            liveRunSession = live
+            val c = compositeFactory.invoke(SAMPLE_RATE, live)
+            composite = c
+            compositeDriver = CompositeDriver(c, SAMPLE_RATE)
+            compositeHolder?.set(c)
+        }
 
         // ...but ENCODE MONO unless the user asked for stereo (#74). Encoding the captured stereo at the
         // user's mono bit rate splits it across the two channels — at the default 24 kbps that leaves
@@ -149,13 +212,31 @@ internal class DirectAudioRecorderSession(
         chunks = queue
 
         val finalEncodeChannels = encodeChannels
-        encodeThread = Thread { runCatching { encodeLoop(queue, enc, mux, captureChannels, finalEncodeChannels) }
-            .onFailure { AppLogger.w(TAG, "Direct encode loop ended: ${it.message}") } }
+        val pump = EncoderPump(MediaEncoderIo(enc, mux, journal))
+        encodeThread = Thread {
+            runCatching { encodeLoop(queue, pump, captureChannels, finalEncodeChannels) }
+                .onFailure {
+                    AppLogger.w(TAG, "Direct encode loop ended: ${it.message}")
+                    threadFailureLine = CaptureFaultLines.threadFailed("direct encode", it.message)
+                    reportFault(threadFailureLine)
+                }
+            // The file is finished HERE, on the encoder's own thread, whatever the loop did (BabApps #432, #256, N2-048): EOS
+            // (bounded), codec stop, muxer stop (the trailer), release, then the descriptor. stop() never touches any of them,
+            // so a stop that gives up waiting no longer leaves the file without its trailer; the finish line says when it is done.
+            finishOnEncoderThread(pump)
+        }
             .apply { isDaemon = true; name = "direct-capture-encode" }
             .also { it.start() }
 
         readThread = Thread { runCatching { readLoop(record, queue, captureChannels) }
-            .onFailure { AppLogger.w(TAG, "Direct capture loop ended: ${it.message}") } }
+            .onFailure {
+                AppLogger.w(TAG, "Direct capture loop ended: ${it.message}")
+                // After stop was asked the call was already captured whole: a read that throws then (a wedged HAL read let go by stop) is not a fault of the call (review i7-b1 L5).
+                if (threadFailureLine.isEmpty() && !stopRequested.get()) {
+                    threadFailureLine = CaptureFaultLines.threadFailed("direct capture read", it.message)
+                    reportFault(threadFailureLine)
+                }
+            } }
             .apply { isDaemon = true; name = "direct-capture-read" }
             .also { it.start() }
     }
@@ -175,52 +256,8 @@ internal class DirectAudioRecorderSession(
      * The codec is created BY NAME, so the encoder that runs is the one whose limits were read — see
      * [EncoderLimits.encoderNameFor].
      */
-    private fun openEncoder(mime: String, channels: Int): MediaCodec {
-        // Mono: the user's rate, clamped, then the codec's own default — exactly as before #74.
-        // Stereo: the same two, each lifted to the stereo floor so the retry is not a starved file either.
-        val requestedBitRate = EncoderLimits.resolveBitRate(
-            mime, StereoBitRate.requestedRate(codec, bitRate, channels), SAMPLE_RATE, channels,
-        )
-        val encoderName = EncoderLimits.encoderNameFor(mime, SAMPLE_RATE, channels)
-        val rates = listOf(requestedBitRate, StereoBitRate.requestedRate(codec, codec.defaultBitRate, channels)).distinct()
-        var lastFailure: Throwable? = null
-
-        for ((attempt, rate) in rates.withIndex()) {
-            val created = runCatching {
-                val c = if (encoderName != null) MediaCodec.createByCodecName(encoderName)
-                        else MediaCodec.createEncoderByType(mime)
-                runCatching { c.configure(formatFor(mime, rate, channels), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE) }
-                    .onFailure { runCatching { c.release() } } // a refused configure leaves it unusable
-                    .getOrThrow()
-                c
-            }
-            created.getOrNull()?.let { codecInstance ->
-                if (attempt > 0) {
-                    AppLogger.w(
-                        TAG,
-                        "Encoder ${encoderName ?: mime} refused $requestedBitRate bps; recording at " +
-                            "$rate bps (${codec.cliKey}'s recommended rate) instead",
-                    )
-                }
-                return codecInstance
-            }
-            lastFailure = created.exceptionOrNull()
-            AppLogger.w(TAG, "Encoder ${encoderName ?: mime} would not configure at $rate bps: ${lastFailure?.message}")
-        }
-        throw IllegalStateException(
-            "No encoder for $mime would configure at ${rates.joinToString(" or ")} bps",
-            lastFailure,
-        )
-    }
-
-    private fun formatFor(mime: String, bitRate: Int, channels: Int): MediaFormat =
-        MediaFormat.createAudioFormat(mime, SAMPLE_RATE, channels).apply {
-            setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
-            if (mime == MediaFormat.MIMETYPE_AUDIO_AAC) {
-                setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-            }
-            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_INPUT_SIZE)
-        }
+    private fun openEncoder(mime: String, channels: Int): MediaCodec =
+        EncoderOpener.open(mime, SAMPLE_RATE, channels, codec, bitRate, MAX_INPUT_SIZE) { AppLogger.w(TAG, it) }
 
     /**
      * Empties the `AudioRecord` ring and does nothing else — issue #28b.
@@ -247,29 +284,58 @@ internal class DirectAudioRecorderSession(
         val ringFrames = runCatching { record.bufferSizeInFrames }.getOrDefault(0)
         val ledger = RingOverrunLedger(SAMPLE_RATE, maxOf(ringFrames, MIN_TOLERANCE_FRAMES))
         val startNanos = System.nanoTime()
+        // #422, measure first: each routing change is set beside each new loss. Registration failing changes nothing about the capture.
+        val routeLoss = RouteLossTally()
+        val routeListener = android.media.AudioRouting.OnRoutingChangedListener { routeLoss.noteRouteChange(android.os.SystemClock.elapsedRealtime()) }
+        val listening = runCatching { record.addOnRoutingChangedListener(routeListener, null) }
+            .onFailure { AppLogger.d(TAG, "routing listener not registered: ${it.javaClass.simpleName}") }.isSuccess
         var framesRead = 0L
+        var chunksRead = 0L
         var sinceSample = 0
+        // Counts failed reads and says the first; it never waits and never ends the loop, so the capture behaves as before.
+        val faults = ReadFaultTally()
 
-        while (!stopRequested.get()) {
-            val read = record.read(pcm, 0, pcm.size)
-            if (read <= 0) continue
-            framesRead += read / captureBytesPerFrame
-            queue.offer(pcm, read) // counted inside; never blocks
+        try {
+            while (!stopRequested.get()) {
+                val read = record.read(pcm, 0, pcm.size)
+                if (faults.onRead(read)) {
+                    AppLogger.w(TAG, "Direct capture read failed: $read (${CaptureFaultLines.codeName(read)}); further failures are counted, not logged")
+                }
+                if (read <= 0) continue
+                framesRead += read / captureBytesPerFrame
+                val driver = compositeDriver
+                if (driver == null) {
+                    queue.offer(pcm, read) // counted inside; never blocks
+                } else {
+                    if (chunksRead++ % COMPOSITE_STAMP_EVERY == 0L) driver.refreshClock(runCatching { timestampOf(record) }.getOrNull())
+                    offerComposed(queue, driver.push(pcm, read))
+                }
 
-            if (++sinceSample < LEDGER_SAMPLE_CHUNKS) continue
-            sinceSample = 0
-            if (ledger.sample(framesRead, System.nanoTime() - startNanos)) {
-                AppLogger.w(TAG, "Capture fell behind: ${ledger.lostMillis} ms of audio lost so far to ring overrun")
+                if (++sinceSample < LEDGER_SAMPLE_CHUNKS) continue
+                sinceSample = 0
+                if (ledger.sample(framesRead, System.nanoTime() - startNanos)) {
+                    routeLoss.noteNewLoss(android.os.SystemClock.elapsedRealtime())
+                    AppLogger.w(TAG, "Capture fell behind: ${ledger.lostMillis} ms of audio lost so far to ring overrun")
+                }
             }
+        } finally {
+            if (listening) runCatching { record.removeOnRoutingChangedListener(routeListener) }
+            faults.summary()?.let { line ->
+                readFaultLine = line
+                reportFault("direct capture read faults: $line")
+            }
+            // The composite's tail leaves before the queue closes (everything held is verified or zeroed), and its sink goes with it.
+            finishComposite(queue)
+            // In the finally (BabApps #432, S3 note): a read loop that threw must still tell the encoder that nothing more is coming.
+            readerFinished.set(true)
+            queue.close()
         }
-
-        readerFinished.set(true)
-        queue.close()
 
         // Published for the app to read after stop(), because the log below only survives in a bug
         // report if the reporter had debug logging on before the call — see IRecorderService.
         captureDiagnosticsLine = listOfNotNull(
             ledger.summary()?.let { "overrunMs=${ledger.lostMillis} overruns=${ledger.overrunEvents}" },
+            "routeChanges=${routeLoss.routeChanges} overrunsOnRoute=${routeLoss.onRoute} overrunsElsewhere=${routeLoss.elsewhere}".takeIf { routeLoss.routeChanges > 0 },
             "droppedChunks=${queue.droppedChunks}".takeIf { queue.droppedChunks > 0 },
             "peakBacklog=${queue.peakDepth}".takeIf { queue.peakDepth > QUEUE_DEPTH_WORTH_REPORTING },
         ).joinToString(" ")
@@ -287,6 +353,38 @@ internal class DirectAudioRecorderSession(
         }
     }
 
+    /** The composite's output into the queue: PCM in chunk-sized pieces; a lost span as zeros (the timeline stays whole); a far change needs nothing here (the zeros of its gap are already in the PCM). */
+    private fun offerComposed(queue: CaptureChunkQueue, parts: List<DrivenPart>) {
+        for (part in parts) when (part) {
+            is DrivenPart.Pcm -> {
+                var off = 0
+                while (off < part.bytes.size) {
+                    val n = minOf(READ_CHUNK_BYTES, part.bytes.size - off)
+                    queue.offer(if (off == 0 && n == part.bytes.size) part.bytes else part.bytes.copyOfRange(off, off + n), n)
+                    off += n
+                }
+            }
+            is DrivenPart.Gap -> {
+                var left = part.frames * 4
+                while (left > 0) { val n = minOf(left, READ_CHUNK_BYTES.toLong()).toInt(); queue.offer(ByteArray(n), n); left -= n }
+            }
+            is DrivenPart.Swap -> {}
+        }
+    }
+
+    private fun finishComposite(queue: CaptureChunkQueue) {
+        val c = composite ?: return
+        runCatching { c.sinkHostFinalPoll() }
+        runCatching { compositeDriver?.finish()?.let { offerComposed(queue, it) } }
+        if (compositeHolder != null) compositeHolder.clear(c) else c.closeCandidate()
+        composite = null
+    }
+
+    private fun timestampOf(record: AudioRecord): Pair<Long, Long>? {
+        val ts = android.media.AudioTimestamp()
+        return if (record.getTimestamp(ts, android.media.AudioTimestamp.TIMEBASE_BOOTTIME) == AudioRecord.SUCCESS) ts.nanoTime to ts.framePosition else null
+    }
+
     /**
      * Takes PCM from [queue], feeds it to [enc], and muxes the encoded output into [mux] until the reader
      * has finished and the queue is drained. Standard synchronous MediaCodec drive: queue input with a
@@ -297,8 +395,7 @@ internal class DirectAudioRecorderSession(
      */
     private fun encodeLoop(
         queue: CaptureChunkQueue,
-        enc: MediaCodec,
-        mux: MediaMuxer,
+        pump: EncoderPump,
         captureChannels: Int,
         encodeChannels: Int,
     ) {
@@ -310,12 +407,13 @@ internal class DirectAudioRecorderSession(
         // separate channels here. Keyed on the CAPTURE, not on the downmix, so stereo output keeps its
         // labels too. Only a stereo capture carries it — a mono route has nothing to compare.
         val speakers = if (stereoCapture) SpeakerTurnDetector(SAMPLE_RATE) else null
-        val info = MediaCodec.BufferInfo()
-        var muxerStarted = false
+        // Loudness per channel, from the same buffer and before the same downmix (review N28): whether the call
+        // was heard at all. One pass over bytes already in memory.
+        // One live-run session per capture: a later capture makes this one's publishes stale (N2-066).
+        val liveRun = liveRunSession ?: LiveCaptureZeroRun.begin()
+        val meter = CaptureLevelMeter.forLiveRun(captureChannels, SAMPLE_RATE, liveRun)
         var totalFrames = 0L
-        // Counted so a device that cannot keep up is visible in a bug report rather than silent.
-        var recoveredChunks = 0L
-        var droppedChunks = 0L
+        if (faults.has(DebugFaults.Fault.ENC_FEED_STALL)) runCatching { Thread.sleep(faults.ms(DebugFaults.Fault.ENC_FEED_STALL)) }
         // PCM-16: 2 bytes per sample per channel, matching what we feed the encoder. Getting this wrong
         // for stereo would run the timestamps at twice real time.
         val bytesPerFrame = 2 * encodeChannels
@@ -329,6 +427,9 @@ internal class DirectAudioRecorderSession(
             val pcm = chunk.bytes
             val read = chunk.length
 
+            runCatching { meter.accept(pcm, read) }
+                .onFailure { AppLogger.w(TAG, "Level measurement failed; continuing without it: ${it.message}") }
+
             // Read the channels BEFORE the downmix averages them away. Guarded: a recording that works
             // is worth more than a label, so a fault here must cost the turns and nothing else.
             if (speakers != null) {
@@ -340,91 +441,45 @@ internal class DirectAudioRecorderSession(
             // goes to the encoder as captured.
             val (buf, len) = if (downmix) mono to PcmDownmix.stereoToMono(pcm, read, mono) else pcm to read
 
-            // Never drop a chunk just because the encoder was momentarily busy. Draining frees an
-            // input buffer, so a retry after a drain almost always succeeds.
-            //
-            // The old code discarded it — and because it did NOT advance totalFrames, the timeline
-            // stayed continuous. So the file was not gappy, it was SPLICED: 21 ms of waveform cut
-            // out with the two ends joined. A splice in silence is inaudible; a splice mid-vowel is
-            // a step discontinuity whose click scales with the signal level, which is exactly what
-            // issue #28 reported — "popping when audio is present… silence doesn't have it".
-            //
-            // BOUNDED, unlike the equivalent loop in HandoffEncoder. An encoder that is genuinely
-            // wedged would spin that one forever; here that no longer starves the ring (the reader
-            // is on its own thread), but it would still back the queue up until chunks are dropped.
-            // Past the budget we give up, but we COUNT it.
-            var inIdx = enc.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
-            var attempts = 0
-            while (inIdx < 0 && attempts < MAX_FEED_ATTEMPTS) {
-                attempts++
-                muxerStarted = drainEncoder(enc, mux, info, muxerStarted)
-                inIdx = enc.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
-            }
-            if (inIdx >= 0) {
-                if (attempts > 0) recoveredChunks++
-                val inBuf = enc.getInputBuffer(inIdx)!!
-                inBuf.clear(); inBuf.put(buf, 0, len)
-                val ptsUs = totalFrames * 1_000_000L / SAMPLE_RATE
-                enc.queueInputBuffer(inIdx, 0, len, ptsUs, 0)
-                totalFrames += len / bytesPerFrame
-            } else {
-                droppedChunks++
-            }
+            // Never drop a chunk just because the encoder was momentarily busy: the pump drains (which frees an input
+            // buffer) and retries, MAX_FEED_ATTEMPTS times, then drops this one chunk and counts it (issue #28: a drop must
+            // not splice the timeline, so totalFrames moves only for a queued chunk). A codec that frees nothing for
+            // EncoderPump.FEED_WEDGE_MS is wedged: later chunks are dropped at once, and the finish says the tail is unconfirmed.
+            val fed = pump.feed(buf, len, totalFrames * 1_000_000L / SAMPLE_RATE, maxAttempts = MAX_FEED_ATTEMPTS)
+            if (fed == EncoderPump.Feed.QUEUED || fed == EncoderPump.Feed.RECOVERED) totalFrames += len / bytesPerFrame
             queue.recycle(chunk)
-            muxerStarted = drainEncoder(enc, mux, info, muxerStarted)
         }
 
         // Silent when nothing went wrong, which is the normal case on every device we have.
-        if (recoveredChunks > 0 || droppedChunks > 0) {
+        if (pump.recoveredChunks > 0 || pump.droppedChunks > 0) {
             AppLogger.i(
                 TAG,
-                "Encoder feed: recovered $recoveredChunks chunk(s) by draining and retrying, " +
-                    "dropped $droppedChunks after $MAX_FEED_ATTEMPTS attempts",
+                "Encoder feed: recovered ${pump.recoveredChunks} chunk(s) by draining and retrying, " +
+                    "dropped ${pump.droppedChunks} after $MAX_FEED_ATTEMPTS attempts (wedged=${pump.isWedged})",
             )
         }
 
+        // Published like the turns, and for the same reason; the app reads it from captureDiagnostics().
+        captureLevelsLine = runCatching { CaptureLevels.wireText(meter.levels()) }.getOrDefault("")
         // Publish the turns before finalising, so stop() finds them once it has joined this thread.
         if (speakers != null) {
             runCatching { speakerTurnsEncoded = SpeakerTurnCodec.encode(speakers.finish()) }
                 .onFailure { AppLogger.w(TAG, "Could not encode speaker turns: ${it.message}") }
         }
-        // Signal end-of-stream so the encoder flushes its tail, then drain what's left.
-        val inIdx = enc.dequeueInputBuffer(END_OF_STREAM_TIMEOUT_US)
-        if (inIdx >= 0) enc.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-        drainEncoder(enc, mux, info, muxerStarted, drainToEos = true)
     }
 
-    /** Drains available encoder output into the muxer. Returns whether the muxer is (now) started. */
-    private fun drainEncoder(
-        enc: MediaCodec, mux: MediaMuxer, info: MediaCodec.BufferInfo,
-        muxerStartedIn: Boolean, drainToEos: Boolean = false,
-    ): Boolean {
-        var muxerStarted = muxerStartedIn
-        var track = if (muxerStarted) 0 else -1
-        while (true) {
-            val outIdx = enc.dequeueOutputBuffer(info, if (drainToEos) END_OF_STREAM_TIMEOUT_US else 0)
-            when {
-                outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    track = mux.addTrack(enc.outputFormat) // format carries codec-specific data (CSD)
-                    mux.start()
-                    muxerStarted = true
-                }
-                outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> {
-                    if (drainToEos) continue else return muxerStarted // no output ready right now
-                }
-                outIdx >= 0 -> {
-                    val outBuf = enc.getOutputBuffer(outIdx)!!
-                    val isConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
-                    if (!isConfig && info.size > 0 && muxerStarted) {
-                        outBuf.position(info.offset)
-                        outBuf.limit(info.offset + info.size)
-                        mux.writeSampleData(track, outBuf, info)
-                    }
-                    enc.releaseOutputBuffer(outIdx, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return muxerStarted
-                }
-            }
-        }
+    /**
+     * Ends the file on the encoder's own thread: EOS and the drain to it (both bounded by [EncoderPump]), codec and muxer
+     * stopped and released, then [outFd] closed. Publishes [finishEnd] only after all of that, so the finish line never says
+     * FINALISED before the trailer was written. Never throws.
+     */
+    private fun finishOnEncoderThread(pump: EncoderPump) {
+        if (faults.has(DebugFaults.Fault.ENC_SLOW_EOS)) runCatching { Thread.sleep(faults.ms(DebugFaults.Fault.ENC_SLOW_EOS)) }
+        val end = runCatching { pump.finish() }.getOrElse { EncoderPump.End(eosReached = false, muxStopOk = false, wedged = pump.isWedged) }
+        runCatching { outFd.close() }
+        if (!end.confirmed) reportFault("direct capture finish: eos=${end.eosReached} mux=${if (end.muxStopOk) "ok" else "threw"} wedged=${end.wedged}")
+        finishEnd = end
+        AppLogger.i(TAG, "Direct capture file finished: ${finishLine()}")
     }
 
     override fun stop() {
@@ -432,7 +487,7 @@ internal class DirectAudioRecorderSession(
         stopRequested.set(true)
         // The reader leaves its loop on the flag and closes the queue, which is what tells the encoder
         // nothing more is coming.
-        runCatching { readThread?.join(READ_JOIN_MS) }
+        runCatching { readThread?.join(StopBudget.READ_JOIN_MS) }
         // Releasing the record also unblocks a read wedged in the HAL, which is the only way the reader
         // can miss the flag.
         runCatching { audioRecord?.stop() }
@@ -448,27 +503,16 @@ internal class DirectAudioRecorderSession(
         readerFinished.set(true)
         runCatching { chunks?.close() }
 
-        // The encoder now finishes the backlog, writes EOS and finalises the track. Joining it before
-        // touching the encoder, the muxer or the fd is not optional: releasing any of them under a live
-        // writer crashes the daemon, which loses the whole recording rather than the tail of it.
-        runCatching { encodeThread?.join(ENCODE_JOIN_MS) }
+        // The encoder now finishes the backlog, writes EOS and finalises the file on its own thread, closing the descriptor
+        // last. This join only decides how long the stop waits for it: an encoder still at it after the join keeps going
+        // (bounded by EncoderPump) and its finish line flips from UNFINALISED when it is done. Nothing here touches the
+        // encoder, the muxer or the descriptor, so nothing is released under a live writer.
+        runCatching { encodeThread?.join(StopBudget.ENCODE_JOIN_MS) }
         if (encodeThread?.isAlive == true) {
-            AppLogger.e(
-                TAG,
-                "Encode thread still running after $ENCODE_JOIN_MS ms — leaving the encoder, muxer and " +
-                    "fd to the process. The file may lack its trailer, but the daemon survives to record " +
-                    "the next call.",
-            )
+            AppLogger.e(TAG, "Encode thread still finishing after ${StopBudget.ENCODE_JOIN_MS} ms; it finishes the file on its own, and the finish line says when")
             return
         }
-
-        runCatching { encoder?.stop() }
-        runCatching { encoder?.release() }
-        // Muxer LAST among writers — stop() writes the container trailer (without it the file won't play).
-        runCatching { muxer?.stop() }
-        runCatching { muxer?.release() }
-        runCatching { outFd.close() }
-        AppLogger.i(TAG, "Direct capture session stopped")
+        AppLogger.i(TAG, "Direct capture session stopped: ${finishLine()}")
     }
 
     /** Releases capture resources on a failed [start] WITHOUT closing [outFd] (the caller retries scrcpy). */
@@ -479,6 +523,8 @@ internal class DirectAudioRecorderSession(
         runCatching { muxer?.release() }
         CaptureAudit.assertNoneLive("after stopping direct capture") // MediaMuxer.release() does NOT close the fd — outFd stays usable
         audioRecord = null; encoder = null; muxer = null
+        composite?.let { compositeHolder?.clear(it) }
+        composite = null; compositeDriver = null
     }
 
     /** Ledger id for the capture this session holds, so a leak names itself in the report. */
@@ -508,10 +554,10 @@ internal class DirectAudioRecorderSession(
         private const val SAMPLE_RATE = 48_000
 
         private const val READ_CHUNK_BYTES = 4096
+        private const val COMPOSITE_STAMP_EVERY = 25L
 
         private const val MAX_INPUT_SIZE = 16_384
         private const val BUFFER_FACTOR = 4
-        private const val DEQUEUE_TIMEOUT_US = 10_000L
 
         /**
          * How many drain-and-retry attempts a chunk gets before it is given up on.
@@ -529,17 +575,8 @@ internal class DirectAudioRecorderSession(
          * (p = 0.92). See docs/dev-notes/2026-09-05-github-issues-25-28-triage.md.
          */
         private const val MAX_FEED_ATTEMPTS = 3
-        private const val END_OF_STREAM_TIMEOUT_US = 100_000L
-        private const val READ_JOIN_MS = 2_000L
 
-        /**
-         * How long [stop] waits for the encoder to finish the backlog and finalise the container.
-         *
-         * Generous on purpose: at this point the reader has stopped, so the only work left is encoding
-         * whatever is queued, and encoding runs far faster than real time. Anything past this is an
-         * encoder that has wedged, and then the daemon matters more than the tail of one file.
-         */
-        private const val ENCODE_JOIN_MS = 5_000L
+        // The stop joins live in StopBudget (READ_JOIN_MS, ENCODE_JOIN_MS), with the EOS drain bound they must exceed.
 
         /**
          * Chunks the reader may run ahead of the encoder — ~5 seconds at 21.3 ms a chunk, under 1 MB.

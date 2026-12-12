@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-A1 (rf/g08-a1) strings, in a group-owned file: the lost Phone permission on 4720, the Home card and its pill. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-a1), needs a native-speaker check -->
+    <string name="notif_readiness_phone_off_title">As chamadas telefônicas não estão sendo gravadas</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-a1), needs a native-speaker check -->
+    <string name="notif_readiness_phone_off_text">A permissão de Telefone do CallVault está desativada, então ele não consegue ver as chamadas telefônicas. Ative-a novamente nas configurações do app CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-a1), needs a native-speaker check -->
+    <string name="home_hero_pill_phone_off">Precisa de permissão</string>
+</resources>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">等你決定的通話</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">顯示 %1$d / %2$d 個通話</item>
+        <item quantity="other">顯示 %1$d / %2$d 個通話</item>
+    </plurals>
+    <string name="waitlist_explain_keep">如果你不回答，每個通話會在結束 %1$s 後保留。你可以在設定中變更。</string>
+    <string name="waitlist_explain_delete">如果你不回答，每個通話會在首次詢問 %1$s 後刪除，除非它有星號、標記、標籤、備註或轉錄。你可以在設定中變更。</string>
+    <string name="waitlist_explain_waits">你沒有回答的通話會在這裡等你決定。你可以在設定中變更。</string>
+    <string name="waitlist_explain_frozen">由於無法讀取要略過的聯絡人清單，備份和清理已暫停。在你決定之前，不會保留或刪除任何內容。</string>
+    <string name="waitlist_search_hint">搜尋姓名或號碼</string>
+    <string name="waitlist_filter_no_contact">非聯絡人</string>
+    <string name="waitlist_sort_newest">最新在前</string>
+    <string name="waitlist_sort_oldest">最舊在前</string>
+    <string name="waitlist_sort_longest">最長在前</string>
+    <string name="waitlist_sort_shortest">最短在前</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">%1$d 分鐘後決定</item>
+        <item quantity="other">%1$d 分鐘後決定</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">%1$d 小時後決定</item>
+        <item quantity="other">%1$d 小時後決定</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">%1$d 天後決定</item>
+        <item quantity="other">%1$d 天後決定</item>
+    </plurals>
+    <string name="waitlist_left_soon">即將決定</string>
+    <string name="waitlist_left_waits">等你決定</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">保留 %1$d 個</item>
+        <item quantity="other">保留 %1$d 個</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">刪除 %1$d 個</item>
+        <item quantity="other">刪除 %1$d 個</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">保留顯示的 %1$d 個</item>
+        <item quantity="other">保留顯示的 %1$d 個</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">刪除顯示的 %1$d 個</item>
+        <item quantity="other">刪除顯示的 %1$d 個</item>
+    </plurals>
+    <string name="waitlist_kept_starred">已加星號</string>
+    <string name="waitlist_kept_marked">已標記</string>
+    <string name="waitlist_kept_tagged">有標籤</string>
+    <string name="waitlist_kept_noted">有備註</string>
+    <string name="waitlist_kept_transcribed">已轉錄</string>
+    <string name="waitlist_kept_unreadable">無法檢查星號或標籤</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d 個帶星號、標記、標籤、備註或轉錄的通話被排除並保留。</item>
+        <item quantity="other">%1$d 個帶星號、標記、標籤、備註或轉錄的通話被排除並保留。</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">其中包括 %1$d 個帶星號、標記、標籤、備註或轉錄的通話，它們也會被刪除。</item>
+        <item quantity="other">其中包括 %1$d 個帶星號、標記、標籤、備註或轉錄的通話，它們也會被刪除。</item>
+    </plurals>
+    <string name="waitlist_no_match">沒有符合的等待通話。</string>
+    <string name="waitlist_later_next_open">下次開啟 CallVault 時</string>
+    <string name="waitlist_later_one_hour">1 小時後</string>
+    <string name="waitlist_later_tomorrow">明天</string>
+</resources>

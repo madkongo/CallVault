@@ -29,6 +29,16 @@ object LoopbackPorts {
     /** The port in `service.adb.tcp.port`, or null when it is unset, off (0 / -1) or not a number. */
     fun parse(property: String?): Int? = property?.trim()?.toIntOrNull()?.takeIf { it in 1..MAX_PORT }
 
+    /**
+     * Whether the listener on [rawProperty] is ours, for a decision that CLEARS state: null (unknown) when the property is null or BLANK (an
+     * unreadable property, which Android may block, reads as the empty string, and so does an unset one: neither is a positive "not ours").
+     * Only a value that is present decides: a port that is not ours, or an explicit 0 / -1 (off), reads false.
+     */
+    fun isOursOrUnknown(armedPort: Int, rawProperty: String?): Boolean? {
+        if (rawProperty == null || rawProperty.isBlank()) return null
+        return isOurs(armedPort, parse(rawProperty))
+    }
+
     /** Ports to try, in order. A port another app set comes first; ours stays as the fallback. */
     fun candidates(ourPort: Int, adbdPort: Int?): List<Int> =
         if (adbdPort == null || adbdPort == ourPort) listOf(ourPort) else listOf(adbdPort, ourPort)

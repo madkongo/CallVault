@@ -10,6 +10,7 @@
 package com.baba.callvault.system
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -27,6 +28,11 @@ import androidx.core.net.toUri
 import com.baba.callvault.BuildConfig
 import com.baba.callvault.R
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import java.io.File
 
 /**
@@ -61,6 +67,16 @@ const val TELEGRAM_GROUP_URL = "https://t.me/+GmXjAcXxXh42Y2I8"
  * their site, no payment SDK ships in the app.
  */
 const val PAYPAL_SUPPORT_URL = "https://paypal.me/MadKongo"
+
+/** The maintainer's Buy Me a Coffee page. Opens in the browser like [KOFI_SUPPORT_URL] and [PAYPAL_SUPPORT_URL]. */
+const val BUYMEACOFFEE_SUPPORT_URL = "https://buymeacoffee.com/madkongo"
+
+/**
+ * The maintainer's wallet for USDT on the TON network. Copy character for character: it contains a
+ * capital I ("adqIiJ") and a zero ("Fi09"). A wrong character sends money to nobody, so
+ * SupportOptionsTest pins it.
+ */
+const val USDT_TON_ADDRESS = "UQBmQTlgwFi09QZAnwgyDFv_6OL9qqXVt-JZDxcD2adqIiJ-"
 
 /**
  * A folder-picker that asks for long-term read and write access to the chosen folder.
@@ -144,6 +160,28 @@ fun Context.openDeviceInfoSettings() {
     }
 }
 
+/** Developer options scrolled to, and highlighting, the Wireless-debugging row (the key every AOSP-based Settings uses). */
+internal fun developerOptionsHighlightingWirelessDebugging(): Intent {
+    val highlightKey = "toggle_adb_wireless"
+    return Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
+        putExtra(":settings:fragment_args_key", highlightKey)
+        putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", highlightKey) })
+    }
+}
+
+/**
+ * A tap target for a notification that opens the Wireless-debugging row ([developerOptionsHighlightingWirelessDebugging]).
+ * Not the direct AOSP activity of [openWirelessDebugging]: whether that resolves cannot be asked from here on Android 11+
+ * (package visibility), and Developer options exists on every phone that has the switch.
+ */
+fun Context.wirelessDebuggingRowPendingIntent(requestCode: Int): android.app.PendingIntent =
+    android.app.PendingIntent.getActivity(
+        this,
+        requestCode,
+        developerOptionsHighlightingWirelessDebugging().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+    )
+
 /**
  * Opens the system Wireless-debugging screen as directly as the device allows, with layered
  * fallbacks (devices differ — e.g. OxygenOS has no direct activity):
@@ -153,39 +191,73 @@ fun Context.openDeviceInfoSettings() {
  * Each candidate is tried until one launches.
  */
 fun Context.openWirelessDebugging() {
-    val highlightKey = "toggle_adb_wireless"
+    // Each candidate with the closed word the journal names it by (BabApps #484 SJ1: no component or action text from the intent).
     val candidates = listOf(
-        Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AdbWirelessSettingsActivity"),
-        Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
-            putExtra(":settings:fragment_args_key", highlightKey)
-            putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", highlightKey) })
-        },
-        Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
-        Intent(Settings.ACTION_SETTINGS),
+        SetupLines.OPEN_WD_DIRECT to Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AdbWirelessSettingsActivity"),
+        SetupLines.OPEN_WD_DEV_HIGHLIGHT to developerOptionsHighlightingWirelessDebugging(),
+        SetupLines.OPEN_WD_DEV_OPTIONS to Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+        SetupLines.OPEN_WD_SETTINGS to Intent(Settings.ACTION_SETTINGS),
     )
-    for (intent in candidates) {
-        if (runCatching { launchSmartIntent(intent) }.isSuccess) return
+    for ((index, candidate) in candidates.withIndex()) {
+        val (screenWord, intent) = candidate
+        val result = runCatching { launchSmartIntent(intent) }
+        // Always-on journal line (tag is on the setup journal list): which system screen the user was sent to.
+        // BabApps item 92: on an Android 17 beta the direct screen may not exist, and the log never said.
+        val placed = listOf(Arg.count(index + 1), Arg.count(candidates.size), Arg.line(SafeLine.of(screenWord)))
+        SetupLog.i(
+            SetupTag.SETUP_SCREEN,
+            result.fold(
+                onSuccess = { SafeLine.of(SetupLines.OPEN_WD_LAUNCHED, *placed.toTypedArray()) },
+                onFailure = { SafeLine.of(SetupLines.OPEN_WD_FAILED, *placed.toTypedArray(), Arg.cls(it)) },
+            ),
+        )
+        if (result.isSuccess) return
     }
+}
+
+/**
+ * Opens [url] in whatever handles it. On a phone with no browser (or one that refuses) it does not
+ * crash (C140): the link is copied to the clipboard, which also shows the "copied" toast, and the
+ * failure is logged. Returns whether something opened it.
+ *
+ * Only for the browser links; [launchSmartIntent] still throws so the settings fallback chains work.
+ */
+fun Context.openUrl(url: String): Boolean = try {
+    launchSmartIntent(Intent(Intent.ACTION_VIEW).apply { data = url.toUri() })
+    true
+} catch (e: ActivityNotFoundException) {
+    AppLogger.w(TAG, "No app can open a link: ${e.javaClass.simpleName}")
+    copyToClipboard("link", url)
+    false
+} catch (e: SecurityException) {
+    AppLogger.w(TAG, "Opening a link was refused: ${e.javaClass.simpleName}")
+    copyToClipboard("link", url)
+    false
 }
 
 /** Opens the upstream project repository (required fork attribution, GPLv3 §7). */
 fun Context.openOriginalProjectRepo() {
-    launchSmartIntent(Intent(Intent.ACTION_VIEW).apply { data = ORIGINAL_PROJECT_URL.toUri() })
+    openUrl(ORIGINAL_PROJECT_URL)
 }
 
 /** Opens the project's Telegram group, in the Telegram app when it is installed, else the browser. */
 fun Context.openTelegramGroup() {
-    launchSmartIntent(Intent(Intent.ACTION_VIEW).apply { data = TELEGRAM_GROUP_URL.toUri() })
+    openUrl(TELEGRAM_GROUP_URL)
 }
 
 /** Opens the maintainer's Ko-fi page in the browser so the user can support development. */
 fun Context.openKofi() {
-    launchSmartIntent(Intent(Intent.ACTION_VIEW).apply { data = KOFI_SUPPORT_URL.toUri() })
+    openUrl(KOFI_SUPPORT_URL)
 }
 
 /** Opens the maintainer's PayPal page in the browser. The alternative to [openKofi], not a successor. */
 fun Context.openPayPal() {
-    launchSmartIntent(Intent(Intent.ACTION_VIEW).apply { data = PAYPAL_SUPPORT_URL.toUri() })
+    openUrl(PAYPAL_SUPPORT_URL)
+}
+
+/** Opens the maintainer's Buy Me a Coffee page in the browser. */
+fun Context.openBuyMeACoffee() {
+    openUrl(BUYMEACOFFEE_SUPPORT_URL)
 }
 
 /**
@@ -201,6 +273,7 @@ fun Context.openPayPal() {
  * to its own cache sub-folder rather than anywhere else.
  */
 fun Context.shareTranscriptFile(file: File, mimeType: String) {
+    if (shareIsFrozen()) return
     val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = mimeType
@@ -264,14 +337,15 @@ fun Context.shareLogFiles(files: List<File>) {
  * Copies [text] to the clipboard and shows a short confirmation message.
  * Safe to call from any thread.
  *
- * @param label A short name for the copied item (shown in clipboard managers).
- * @param text  The text to copy.
+ * @param label   A short name for the copied item (shown in clipboard managers).
+ * @param text    The text to copy.
+ * @param message The confirmation to show; null shows the general "copied to clipboard" text.
  */
-fun Context.copyToClipboard(label: String, text: String) {
+fun Context.copyToClipboard(label: String, text: String, message: String? = null) {
     val clipboard = getSystemService(ClipboardManager::class.java)
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
     Handler(Looper.getMainLooper()).post {
-        Toast.makeText(this, getString(R.string.general_copied_to_clipboard), Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, message ?: getString(R.string.general_copied_to_clipboard), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -285,6 +359,7 @@ fun Context.copyToClipboard(label: String, text: String) {
  * @param text    The body to share.
  */
 fun Context.sharePlainText(subject: String, text: String) {
+    if (shareIsFrozen()) return
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, subject)

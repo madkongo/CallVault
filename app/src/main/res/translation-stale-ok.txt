@@ -1,0 +1,1 @@
+# Strings whose English changed on purpose but whose translation is still right. One line each: <values-dir|*> <key> # reason. Emptied at every release.

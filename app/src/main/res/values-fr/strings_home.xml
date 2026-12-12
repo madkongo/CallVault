@@ -6,7 +6,7 @@
     <string name="home_date_yesterday">Hier</string>
     <string name="home_health_call_not_recorded">Un appel n\'a pas été enregistré — %1$s, %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">Un appel n\'a pas été enregistré — %1$s.</string>
-    <string name="home_health_call_not_recorded_force_stopped">CallVault avait été arrêté de force, par le téléphone ou une autre app, et n’a donc pas pu détecter l’appel. Vérifiez que les réglages de batterie du téléphone ne mettent pas CallVault en veille.</string>
+    <string name="home_health_call_not_recorded_force_stopped">CallVault avait été arrêté, par vous (Applis actives ou Forcer l’arrêt), par le téléphone ou une autre app, et n’a donc pas pu détecter l’appel. Vérifiez que les réglages de batterie du téléphone ne mettent pas CallVault en veille.</string>
     <string name="home_health_failed_daemon">L\'enregistreur s\'est arrêté pendant votre dernier appel.</string>
     <string name="home_health_failed_empty">Votre dernier appel a produit un enregistrement vide (0 octet).</string>
     <string name="home_health_failed_no_audio">Votre dernier appel a été enregistré, mais ne contient aucun son.</string>
@@ -23,6 +23,10 @@
     <string name="home_health_missed_secure_settings_unnamed">Un appel n\'a pas été enregistré — CallVault avait perdu la permission de démarrer l\'enregistreur.</string>
     <string name="home_health_setup_changed">La configuration a changé depuis votre dernier appel — le prochain confirmera qu\'elle fonctionne toujours.</string>
     <string name="home_health_unverified">Votre prochain appel confirmera que l\'enregistrement fonctionne.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">Votre dernier appel a été enregistré, mais n’a pas pu être vérifié automatiquement.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Les appels sont enregistrés. La méthode d’enregistrement de ce téléphone ne peut pas encore être vérifiée automatiquement.</string>
     <string name="home_health_verified">Dernière vérification %1$s.</string>
     <string name="home_health_verified_just_now">Dernière vérification à l\'instant.</string>
     <string name="home_hero_pill_dev_options_off">Enregistrement impossible</string>
@@ -131,6 +135,20 @@
     <string name="merge_note_will_keep">Les autres appels sont également conservés sur le téléphone.</string>
     <string name="home_scroll_to_top">Haut</string>
     <string name="home_whatsnew_full_notes">Notes de version complètes</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Un nouveau look, et un message clair quand un appel n\'est pas enregistré</string>
+    <string-array name="whatsnew_252_items">
+        <item>Un nouveau look : des cartes d\'enregistrement avec la photo du contact et une flèche entrant/sortant, la recherche en haut, le balayage entre onglets, une carte en direct pendant l\'appel, une page de démarrage au choix et les couleurs du système par défaut (Réglages ▸ Application)</item>
+        <item>Une seule recherche : trouve un appel par son nom, son numéro, ses étiquettes, son résumé ou ce qui a été dit, les meilleurs résultats d\'abord</item>
+        <item>Plus de langues : CallVault en turc et en chinois traditionnel (merci à junyou1998), et la transcription en turc, cantonais et hindi</item>
+        <item>Appels coupés : si CallVault est fermé en plein appel et que le fichier ne s\'ouvre pas, CallVault essaie de le réparer et garde l\'original jusqu\'à ce que vous le supprimiez</item>
+        <item>Vous savez quand un appel n\'est pas enregistré : une alerte claire quand l\'enregistreur est arrêté, chaque appel manqué affiché sur le Hub avec sa cause probable, et une carte « Prêt, mais à risque »</item>
+        <item>Vos données restent : fusionner, séparer et renommer conservent l\'étoile, les notes, les étiquettes et la transcription d\'un appel ; CallVault demande avant de retirer une étoile ou avant qu\'un nettoyage plus court supprime quoi que ce soit ; un CallVault plus ancien installé sur un plus récent laisse votre bibliothèque intacte</item>
+        <item>Transcription et résumés : la transcription automatique attend pendant un appel, quand le téléphone est chaud ou en économiseur de batterie, et peut se limiter à une SIM ; les appels présents seulement sur Drive peuvent être transcrits ; les résumés peuvent proposer jusqu\'à trois étiquettes</item>
+        <item>Débogage sans fil : CallVault peut empêcher Android d\'oublier son association après 7 jours, vous prévient quand Samsung Auto Blocker ou Android 17 bloque le débogage sans fil et où appuyer, et essaie de relancer l\'enregistreur quand le Wi-Fi se connecte après un redémarrage</item>
+        <item>Appels par appli et par Wi-Fi : choisissez quelles applis comptent comme applis d\'appel ; les appels LINE sont enregistrés sur les téléphones où LINE ne passe jamais en mode appel ; à partir d\'Android 14, CallVault essaie d\'enregistrer le côté manquant d\'un appel Wi-Fi sur plus de téléphones, pas seulement Samsung (Réglages ▸ Enregistrement)</item>
+        <item>Données mobiles et itinérance : la sauvegarde Drive peut attendre un Wi-Fi non limité, une mise à jour sur données mobiles indique sa taille et demande d\'abord, et Drive, les mises à jour, les téléchargements et la transcription en ligne attendent pendant l\'itinérance</item>
+    </string-array>
     <string name="whatsnew_251_title">Conservation plus longue, enregistrement stéréo et appels Wi-Fi Samsung</string>
     <string-array name="whatsnew_251_items">
         <item>La suppression automatique peut désormais garder les enregistrements 60, 90 ou 120 jours</item>
@@ -216,7 +234,7 @@
         <item>Corrigé — fini le faux « Un appel a été interrompu »</item>
     </string-array>
     <string name="whatsnew_244_title">Enregistrement plus fiable, réassociation facile et alertes de mise à jour</string>
-    <string name="whatsnew_244_where">Réglages ▸ Fiabilité ▸ Réassocier</string>
+    <string name="whatsnew_244_where">Réglages ▸ Connexion ▸ Associer à nouveau</string>
     <string-array name="whatsnew_244_items">
         <item>Nouveau — Si votre téléphone ferme CallVault pendant un appel, la partie déjà enregistrée est sauvegardée et vous êtes prévenu</item>
         <item>Nouveau — Réassociez depuis les Réglages si la connexion à l\'enregistreur est perdue, sans réinstaller</item>
@@ -367,4 +385,41 @@
     <string name="share_import_kept_body">Il est dans vos enregistrements. Vous pouvez lancer la transcription depuis là quand vous voulez.</string>
     <string name="share_import_kept_only_body">Il attend dans Transcriptions. Lancez-le là quand vous voulez, ou supprimez-le au même endroit.</string>
     <string name="share_import_no_model">Aucun modèle de transcription n\'est encore installé, CallVault ne peut donc pas le lire. L\'audio a été enregistré — installez un modèle dans les Réglages, puis lancez-le depuis Transcriptions.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">Aucun son n’a été capté pendant votre dernier appel. Le fichier est conservé.</string>
+    <string name="home_health_failed_daemon_at">L\'enregistreur s\'est arrêté pendant votre appel (%1$s).</string>
+    <string name="home_health_failed_empty_at">Votre appel (%1$s) a produit un enregistrement vide (0 octet).</string>
+    <string name="home_health_failed_no_audio_at">Votre appel (%1$s) a été enregistré, mais ne contient aucun son.</string>
+    <string name="home_health_failed_no_sound_at">Aucun son n\'a été enregistré lors de votre appel (%1$s). Le fichier est conservé.</string>
+    <string name="home_health_failed_no_sound_other_app">Aucun son n’a été capté lors de votre dernier appel. Une autre application a peut-être utilisé le microphone pendant l’appel (filtrage d’appels, assistant d’appel ou assistant vocal). Le fichier est conservé.</string>
+    <string name="home_health_failed_no_sound_other_app_at">Aucun son n’a été capté lors de votre appel (%1$s). Une autre application a peut-être utilisé le microphone pendant l’appel (filtrage d’appels, assistant d’appel ou assistant vocal). Le fichier est conservé.</string>
+    <string name="home_health_failed_no_sound_mic_off">Aucun son n’a été capté lors de votre dernier appel. L’accès au microphone est désactivé dans les réglages rapides ; le microphone est donc coupé pour les applications. Le fichier est conservé.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">Aucun son n’a été capté lors de votre appel (%1$s). L’accès au microphone est désactivé dans les réglages rapides ; le microphone est donc coupé pour les applications. Le fichier est conservé.</string>
+    <string name="home_health_failed_no_sound_bluetooth">Aucun son n’a été capté lors de votre dernier appel. Le son est peut-être passé par un appareil Bluetooth, que les téléphones ne peuvent souvent pas enregistrer. Le fichier est conservé.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">Aucun son n’a été capté lors de votre appel (%1$s). Le son est peut-être passé par un appareil Bluetooth, que les téléphones ne peuvent souvent pas enregistrer. Le fichier est conservé.</string>
+    <string name="home_health_failed_part_silent">Votre dernier appel est devenu silencieux et ne l’est pas redevenu : la fin n’a pas de son. Le fichier est conservé.</string>
+    <string name="home_health_failed_part_silent_at">Votre appel (%1$s) est devenu silencieux et ne l’est pas redevenu : la fin n’a pas de son. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Votre côté de votre dernier appel est silencieux pendant tout l’appel. Seule l’autre personne a été enregistrée. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Votre côté de votre appel (%1$s) est silencieux pendant tout l’appel. Seule l’autre personne a été enregistrée. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Votre côté de votre appel (%1$s) est silencieux, car l’accès au microphone était désactivé dans les réglages rapides. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Votre côté de votre dernier appel est silencieux, car l’accès au microphone était désactivé dans les réglages rapides. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">Le côté de l’autre personne de votre appel (%1$s) est silencieux pendant tout l’appel. Seul votre côté a été enregistré. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">L’un des deux côtés de votre dernier appel est silencieux pendant tout l’appel. Une seule voix a été enregistrée. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">L’un des deux côtés de votre appel (%1$s) est silencieux pendant tout l’appel. Une seule voix a été enregistrée. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Le côté de l’autre personne de votre dernier appel est silencieux pendant tout l’appel. Seul votre côté a été enregistré. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Une partie de votre dernier appel est silencieuse, car l’accès au microphone était désactivé dans les réglages rapides. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Une partie de votre appel (%1$s) est silencieuse, car l’accès au microphone était désactivé dans les réglages rapides. Le fichier est conservé.</string>
+    <string name="home_health_failed_one_sided_at">Seul votre côté a été enregistré lors de votre appel via une application (%1$s).</string>
+    <string name="home_health_failed_one_sided_vivo_at">Seul votre côté a été enregistré lors de votre appel via une application (%1$s). Sur vivo : ouvrez l\'application Enregistreur → Enregistrement des appels dans les applications et activez-la (avec le démarrage automatique).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">Seul votre côté a été enregistré lors de votre appel via une application (%1$s). Ce téléphone vivo empêche les applications d\'enregistrer l\'autre personne lors des appels via une application, sans option pour l\'autoriser. Les appels téléphoniques normaux sont enregistrés des deux côtés.</string>
 </resources>

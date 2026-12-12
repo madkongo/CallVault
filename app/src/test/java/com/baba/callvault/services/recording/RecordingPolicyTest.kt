@@ -8,6 +8,7 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.services.call.AutoRecord
 import com.baba.callvault.services.recording.RecordingPolicy.CarrierAction
 import com.baba.callvault.services.recording.RecordingPolicy.VoipAction
 import org.junit.Assert.assertEquals
@@ -28,7 +29,7 @@ class RecordingPolicyTest {
     fun `records a carrier call when the rules say so`() {
         assertEquals(
             CarrierAction.RECORD,
-            RecordingPolicy.forCarrierCall(carrierEnabled = true, autoRecord = true)
+            RecordingPolicy.forCarrierCall(carrierEnabled = true, autoRecord = AutoRecord(true))
         )
     }
 
@@ -38,7 +39,23 @@ class RecordingPolicyTest {
         // auto-record off does NOT stop CallVault from prompting on every call.
         assertEquals(
             CarrierAction.OFFER,
-            RecordingPolicy.forCarrierCall(carrierEnabled = true, autoRecord = false)
+            RecordingPolicy.forCarrierCall(carrierEnabled = true, autoRecord = AutoRecord(false))
+        )
+    }
+
+    @Test
+    fun `a call a rule skipped while auto-record is on gets the quiet standby (#375)`() {
+        assertEquals(
+            CarrierAction.OFFER_QUIET,
+            RecordingPolicy.forCarrierCall(carrierEnabled = true, autoRecord = AutoRecord(false, AutoRecord.RULE_CONTACTS))
+        )
+    }
+
+    @Test
+    fun `a rule-skipped call with phone recording off is still ignored entirely`() {
+        assertEquals(
+            CarrierAction.IGNORE,
+            RecordingPolicy.forCarrierCall(carrierEnabled = false, autoRecord = AutoRecord(false, AutoRecord.RULE_ANONYMOUS))
         )
     }
 
@@ -46,7 +63,7 @@ class RecordingPolicyTest {
     fun `ignores a carrier call entirely when phone recording is off`() {
         assertEquals(
             CarrierAction.IGNORE,
-            RecordingPolicy.forCarrierCall(carrierEnabled = false, autoRecord = false)
+            RecordingPolicy.forCarrierCall(carrierEnabled = false, autoRecord = AutoRecord(false))
         )
     }
 
@@ -57,7 +74,7 @@ class RecordingPolicyTest {
         // getting recordings they switched off.
         assertEquals(
             CarrierAction.IGNORE,
-            RecordingPolicy.forCarrierCall(carrierEnabled = false, autoRecord = true)
+            RecordingPolicy.forCarrierCall(carrierEnabled = false, autoRecord = AutoRecord(true))
         )
     }
 
@@ -133,7 +150,7 @@ class RecordingPolicyTest {
     @Test
     fun `stands down when an app call is already being recorded`() {
         assertTrue(
-            RecordingPolicy.standsDownForAppCall(
+            RecordingPolicy.appCallLooksActive(
                 voipEnabled = true,
                 voipRecording = true,
                 carrierCallUp = false,
@@ -147,7 +164,7 @@ class RecordingPolicyTest {
         // The ~230 ms in which telephony fires before the app call is detected. Without this the
         // carrier path creates a second, empty recording named from an unrelated call-log entry.
         assertTrue(
-            RecordingPolicy.standsDownForAppCall(
+            RecordingPolicy.appCallLooksActive(
                 voipEnabled = true,
                 voipRecording = false,
                 carrierCallUp = false,
@@ -161,7 +178,7 @@ class RecordingPolicyTest {
         // An IMS or Wi-Fi call can use MODE_IN_COMMUNICATION. Standing down for one would lose the
         // recording entirely, which is far worse than the spurious notification this rule prevents.
         assertFalse(
-            RecordingPolicy.standsDownForAppCall(
+            RecordingPolicy.appCallLooksActive(
                 voipEnabled = true,
                 voipRecording = false,
                 carrierCallUp = true,
@@ -171,10 +188,32 @@ class RecordingPolicyTest {
     }
 
     @Test
+    fun `records a carrier call answered while an app call is still being recorded`() {
+        // Review C1: a phone call answered during a recorded WhatsApp call. The app-call recording is ended
+        // for it; standing down as well left the phone call recorded by nobody.
+        assertFalse(
+            RecordingPolicy.appCallLooksActive(
+                voipEnabled = true,
+                voipRecording = true,
+                carrierCallUp = true,
+                modeIsInCommunication = true
+            )
+        )
+        assertFalse(
+            RecordingPolicy.appCallLooksActive(
+                voipEnabled = true,
+                voipRecording = true,
+                carrierCallUp = true,
+                modeIsInCommunication = false
+            )
+        )
+    }
+
+    @Test
     fun `never stands down while app-call recording is switched off`() {
         // Inert unless the feature is on: the behaviour of every build before app calls existed.
         assertFalse(
-            RecordingPolicy.standsDownForAppCall(
+            RecordingPolicy.appCallLooksActive(
                 voipEnabled = false,
                 voipRecording = true,
                 carrierCallUp = false,
@@ -186,12 +225,77 @@ class RecordingPolicyTest {
     @Test
     fun `records an ordinary carrier call`() {
         assertFalse(
-            RecordingPolicy.standsDownForAppCall(
+            RecordingPolicy.appCallLooksActive(
                 voipEnabled = true,
                 voipRecording = false,
                 carrierCallUp = true,
                 modeIsInCommunication = false
             )
         )
+    }
+
+    // N29: with app calls off, the carrier recording still starts for a self-managed call (Meet, Slack). It is NOT
+    // suppressed (that could lose a real carrier call on a phone whose Telecom answers wrongly); it is only named.
+    @Test
+    fun `app calls off and a self-managed call is named`() {
+        assertTrue(RecordingPolicy.startsForSelfManagedCall(voipEnabled = false, telecomReadable = true, managedCallUp = false, modeIsInCommunication = true))
+    }
+
+    @Test
+    fun `a managed carrier call is never named a self-managed one`() {
+        assertFalse(RecordingPolicy.startsForSelfManagedCall(voipEnabled = false, telecomReadable = true, managedCallUp = true, modeIsInCommunication = true))
+    }
+
+    @Test
+    fun `an unreadable Telecom names nothing`() {
+        assertFalse(RecordingPolicy.startsForSelfManagedCall(voipEnabled = false, telecomReadable = false, managedCallUp = false, modeIsInCommunication = true))
+    }
+
+    @Test
+    fun `an ordinary call mode or app calls on names nothing`() {
+        assertFalse(RecordingPolicy.startsForSelfManagedCall(voipEnabled = false, telecomReadable = true, managedCallUp = false, modeIsInCommunication = false))
+        assertFalse(RecordingPolicy.startsForSelfManagedCall(voipEnabled = true, telecomReadable = true, managedCallUp = false, modeIsInCommunication = true))
+    }
+
+    @Test
+    fun `the stand-down rule itself is unchanged with app calls off`() {
+        assertFalse(RecordingPolicy.appCallLooksActive(voipEnabled = false, voipRecording = false, carrierCallUp = false, modeIsInCommunication = true))
+    }
+
+    // Audit #9 (N29): the recording is still started (no real carrier call is ever lost), but at the end a silent
+    // recording of a call Telecom called self-managed is discarded quietly.
+
+    private fun discards(
+        selfManaged: Boolean = true,
+        verdict: com.baba.callvault.server.CaptureSilence.Verdict = com.baba.callvault.server.CaptureSilence.Verdict.NOTHING_HEARD,
+        daemonLost: Boolean = false,
+        row: SelfManagedCallLogCheck.Row = SelfManagedCallLogCheck.Row.ABSENT,
+    ) = RecordingPolicy.discardsSilentSelfManagedCall(selfManaged, verdict, daemonLost, row)
+
+    @Test
+    fun `a self-managed start with nothing heard is discarded at the end`() {
+        assertTrue(discards())
+    }
+
+    @Test
+    fun `anything heard, an unmeasured call or a call not named self-managed is kept`() {
+        assertFalse(discards(verdict = com.baba.callvault.server.CaptureSilence.Verdict.SOUND))
+        assertFalse(discards(verdict = com.baba.callvault.server.CaptureSilence.Verdict.UNKNOWN))
+        assertFalse("a real carrier call that records silent keeps its notice", discards(selfManaged = false))
+    }
+
+    @Test
+    fun `a matching carrier row in the call log keeps it and keeps the silent notice`() {
+        assertFalse(discards(row = SelfManagedCallLogCheck.Row.PRESENT))
+    }
+
+    @Test
+    fun `an unreadable call log keeps it`() {
+        assertFalse(discards(row = SelfManagedCallLogCheck.Row.UNKNOWN))
+    }
+
+    @Test
+    fun `a lost recorder is its own failure and is never discarded here`() {
+        assertFalse(discards(daemonLost = true))
     }
 }

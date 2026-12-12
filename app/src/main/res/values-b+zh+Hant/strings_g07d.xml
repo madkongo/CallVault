@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_force_stop_text">
+        <item quantity="one">過去 24 小時內，CallVault 被強制停止了 %1$d 次，因此在您開啟應用程式之前通話沒有被錄音。如果不是您操作的，可能是其他應用程式在停止 CallVault。</item>
+        <item quantity="other">過去 24 小時內，CallVault 被強制停止了 %1$d 次，因此在您開啟應用程式之前通話沒有被錄音。如果不是您操作的，可能是其他應用程式在停止 CallVault。</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_named">已安裝 %1$s，它可以停止應用程式：請將 CallVault 加入它的例外。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_many">已安裝可以停止其他應用程式的應用程式：請檢查它們的例外設定。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_kill_text">
+        <item quantity="one">今天此手機已在背景停止 CallVault %1$d 次（%2$s）。停止期間可能會漏掉通話。請在手機的電池或自動啟動設定中允許 CallVault 在背景執行。</item>
+        <item quantity="other">今天此手機已在背景停止 CallVault %1$d 次（%2$s）。停止期間可能會漏掉通話。請在手機的電池或自動啟動設定中允許 CallVault 在背景執行。</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_low_memory">記憶體不足</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_battery">手機的電池管理員</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_resources">資源使用過多</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_several">多種原因</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="keepalive_down_text_killed">今天此手機已多次在背景停止 CallVault，其背景服務未執行。請點按「立即重新啟動」。為避免再次發生，請在手機的電池或自動啟動設定中允許 CallVault 在背景執行。</string>
+</resources>

@@ -1,0 +1,15 @@
+{
+  "uniqueId": "org.ggml.llama.cpp",
+  "developers": [
+    {
+      "name": "The ggml authors",
+      "organisationUrl": "https://github.com/ggml-org"
+    }
+  ],
+  "description": "Language model inference in C/C++, used for on-device summaries. Built into the app as native code.",
+  "name": "llama.cpp",
+  "website": "https://github.com/ggml-org/llama.cpp",
+  "licenses": [
+    "MIT"
+  ]
+}

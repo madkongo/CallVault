@@ -56,7 +56,8 @@ class UsbOffLogWindowTest {
             u0_a1         9999 other
         """.trimIndent()
         assertEquals(
-            mapOf(2250 to "system_server", 5555 to "com.example.security"),
+            // G12-B: a known base name only; another app's process is [other].
+            mapOf(2250 to "system_server", 5555 to "[other]"),
             UsbOffLogWindow.processNames(ps, pids),
         )
     }

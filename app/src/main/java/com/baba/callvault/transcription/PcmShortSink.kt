@@ -60,6 +60,18 @@ internal class PcmShortSink(initialCapacity: Int) {
         size += samples
     }
 
+    /**
+     * Forgets the first [samples] samples, moving the rest to the front. For a sequential decode (C122) that hands
+     * out a window and keeps only the run-up of the next one: the buffer stays one window long however long the
+     * call is.
+     */
+    fun dropFront(samples: Int) {
+        val dropped = samples.coerceIn(0, size)
+        if (dropped == 0) return
+        System.arraycopy(array, dropped, array, 0, size - dropped)
+        size -= dropped
+    }
+
     private fun ensureCapacity(needed: Int) {
         if (needed <= array.size) return
         // 1.5x rather than 2x. At these sizes the difference is tens of megabytes of slack on a heap

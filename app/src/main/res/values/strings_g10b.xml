@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G10-B (rf/g10b) strings, in a group-owned file. -->
+<resources>
+    <string name="transcribing_sheet_stop_note">Calls waiting to be transcribed after they ended will still run.</string>
+</resources>

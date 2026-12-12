@@ -1,0 +1,175 @@
+           sampling rates: 44100, 48000, 88200, 96000
+           channel masks: 0x0003
+           AUDIO_ENCAPSULATION_TYPE_NONE
+    3. "BT A2DP Speaker"; {AUDIO_DEVICE_OUT_BLUETOOTH_A2DP_SPEAKER, @:}
+       Encapsulation modes: 0, metadata types: 0
+     - Profiles (1):
+        1. ""; AUDIO_FORMAT_PCM_16_BIT (0x1)
+           sampling rates: 44100, 48000, 88200, 96000
+           channel masks: 0x0003
+           AUDIO_ENCAPSULATION_TYPE_NONE
+    4. "BT Hearing Aid Out"; {AUDIO_DEVICE_OUT_HEARING_AID, @:}
+       Encapsulation modes: 0, metadata types: 0
+     - Profiles (1):
+        1. ""; [dynamic format][dynamic channels][dynamic rates]; AUDIO_FORMAT_DEFAULT (0x0)
+           AUDIO_ENCAPSULATION_TYPE_NONE
+   - Audio Routes (4):
+      1. Mix; Sink: "BT A2DP Out"
+         Sources: "a2dp output"
+      2. Mix; Sink: "BT A2DP Headphones"
+         Sources: "a2dp output"
+      3. Mix; Sink: "BT A2DP Speaker"
+         Sources: "a2dp output"
+      4. Mix; Sink: "BT Hearing Aid Out"
+         Sources: "hearing aid output"
+
+ Outputs (2):
+  1. Port ID: 1; I/O handle: 13; IOProfile name:primary output; Latency: 91; 0x0002 (AUDIO_OUTPUT_FLAG_PRIMARY)
+     AUDIO_FORMAT_PCM_16_BIT; 48000; Channel mask: 0x3
+     Devices: {AUDIO_DEVICE_OUT_SPEAKER, @:}
+     Global active count: 1
+   - Product Strategies (1):
+      id 15: - ActivityCount: 1, StopTime: 0, 
+   - Volume Activities (12):
+      id 1: - ActivityCount: 0, StopTime: 0, , Volume: -30.800, MuteCount: 00
+      id 2: - ActivityCount: 0, StopTime: 0, , Volume: -8.879, MuteCount: 00
+      id 3: - ActivityCount: 0, StopTime: 0, , Volume: -32.525, MuteCount: 00
+      id 5: - ActivityCount: 0, StopTime: 0, , Volume: -11.152, MuteCount: 00
+      id 7: - ActivityCount: 0, StopTime: 0, , Volume: -32.525, MuteCount: 00
+      id 9: - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+      id 10: - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+      id 11: - ActivityCount: 0, StopTime: 0, , Volume: -8.879, MuteCount: 00
+      id 12: - ActivityCount: 0, StopTime: 0, , Volume: -11.118, MuteCount: 00
+      id 13: - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 01
+      id 14: - ActivityCount: 1, StopTime: 0, , Volume: -11.879, MuteCount: 00
+      id 23: - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+   - AudioTrack clients (2):
+      1. Port ID: 15; Session ID: 81; uid 1000; State: Inactive
+         AUDIO_FORMAT_PCM_16_BIT; 0; Channel mask: 0x1
+         Attributes: { Content type: AUDIO_CONTENT_TYPE_UNKNOWN Usage: AUDIO_USAGE_VOICE_COMMUNICATION_SIGNALLING Source: AUDIO_SOURCE_INVALID Flags: 0x100 Tags:  }
+         Stream: 8; Flags: 00000004; Refcount: 0; InternalMute: No
+         DAP Primary Mix: 0x0
+      2. Port ID: 16; Session ID: 0; uid 0; State: Active
+         AUDIO_FORMAT_DEFAULT; 0; Channel mask: 0x0
+         Attributes: { Content type: AUDIO_CONTENT_TYPE_UNKNOWN Usage: AUDIO_USAGE_VOICE_COMMUNICATION Source: AUDIO_SOURCE_INVALID Flags: 0x0 Tags:  }
+         Stream: 0; Flags: 00000000; Refcount: 1; InternalMute: No
+         DAP Primary Mix: 0x0
+         Device: Port ID: 10; "Telephony Rx"; {AUDIO_DEVICE_IN_TELEPHONY_RX, @:}
+                 Encapsulation modes: 0, metadata types: 0
+               - Profiles (2):
+                  1. ""; [dynamic format][dynamic channels][dynamic rates]; AUDIO_FORMAT_DEFAULT (0x0)
+                     AUDIO_ENCAPSULATION_TYPE_NONE
+                  2. ""; AUDIO_FORMAT_PCM_16_BIT (0x1)
+                     sampling rates: 8000, 11025, 16000, 32000, 44100, 48000
+                     channel masks: 0x000c, 0x0010
+                     AUDIO_ENCAPSULATION_TYPE_NONE
+   - AudioTrack active (stream) clients (1):
+      id 1: Port ID: 16; Session ID: 0; uid 0; State: Active
+            AUDIO_FORMAT_DEFAULT; 0; Channel mask: 0x0
+            Attributes: { Content type: AUDIO_CONTENT_TYPE_UNKNOWN Usage: AUDIO_USAGE_VOICE_COMMUNICATION Source: AUDIO_SOURCE_INVALID Flags: 0x0 Tags:  }
+            Stream: 0; Flags: 00000000; Refcount: 1; InternalMute: No
+            DAP Primary Mix: 0x0
+            Device: Port ID: 10; "Telephony Rx"; {AUDIO_DEVICE_IN_TELEPHONY_RX, @:}
+                    Encapsulation modes: 0, metadata types: 0
+                  - Profiles (2):
+                     1. ""; [dynamic format][dynamic channels][dynamic rates]; AUDIO_FORMAT_DEFAULT (0x0)
+                        AUDIO_ENCAPSULATION_TYPE_NONE
+                     2. ""; AUDIO_FORMAT_PCM_16_BIT (0x1)
+                        sampling rates: 8000, 11025, 16000, 32000, 44100, 48000
+                        channel masks: 0x000c, 0x0010
+                        AUDIO_ENCAPSULATION_TYPE_NONE
+  2. Port ID: 4; I/O handle: 21; IOProfile name:telephony_tx; Latency: 1; 0x0000 (AUDIO_OUTPUT_FLAG_NONE)
+     AUDIO_FORMAT_PCM_16_BIT; 48000; Channel mask: 0x3
+     Devices: {AUDIO_DEVICE_OUT_TELEPHONY_TX, @:}
+     Global active count: 1
+   - Product Strategies (1):
+      id 15: - ActivityCount: 1, StopTime: 0, 
+   - Volume Activities (10):
+      id 2: - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+      id 3: - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+      id 7: - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+      id 9: - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+      id 10: - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+      id 11: - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+      id 12: - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+      id 13: - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 01
+      id 14: - ActivityCount: 1, StopTime: 0, , Volume: 0.000, MuteCount: 00
+      id 23: - ActivityCount: 0, StopTime: 0, , Volume: 0.000, MuteCount: 00
+   - AudioTrack clients (1):
+      1. Port ID: 18; Session ID: 0; uid 1041; State: Active
+         AUDIO_FORMAT_PCM_16_BIT; 48000; Channel mask: 0xc
+         Attributes: { Content type: AUDIO_CONTENT_TYPE_UNKNOWN Usage: AUDIO_USAGE_VOICE_COMMUNICATION Source: AUDIO_SOURCE_INVALID Flags: 0x0 Tags:  }
+         Preferred Device Port ID: 5;
+         Stream: 13; Flags: 00000000; Refcount: 1; InternalMute: No
+         DAP Primary Mix: 0x0
+         Device: Port ID: 8; "Built-In Mic"; {AUDIO_DEVICE_IN_BUILTIN_MIC, @:bottom}
+                 Encapsulation modes: 0, metadata types: 0
+               - Profiles (2):
+                  1. ""; [dynamic format][dynamic channels][dynamic rates]; AUDIO_FORMAT_DEFAULT (0x0)
+                     AUDIO_ENCAPSULATION_TYPE_NONE
+                  2. ""; AUDIO_FORMAT_PCM_16_BIT (0x1)
+                     sampling rates: 8000, 11025, 16000, 32000, 44100, 48000
+                     channel masks: 0x000c, 0x0010
+                     AUDIO_ENCAPSULATION_TYPE_NONE
+   - AudioTrack active (stream) clients (1):
+      id 1: Port ID: 18; Session ID: 0; uid 1041; State: Active
+            AUDIO_FORMAT_PCM_16_BIT; 48000; Channel mask: 0xc
+            Attributes: { Content type: AUDIO_CONTENT_TYPE_UNKNOWN Usage: AUDIO_USAGE_VOICE_COMMUNICATION Source: AUDIO_SOURCE_INVALID Flags: 0x0 Tags:  }
+            Preferred Device Port ID: 5;
+            Stream: 13; Flags: 00000000; Refcount: 1; InternalMute: No
+            DAP Primary Mix: 0x0
+            Device: Port ID: 8; "Built-In Mic"; {AUDIO_DEVICE_IN_BUILTIN_MIC, @:bottom}
+                    Encapsulation modes: 0, metadata types: 0
+                  - Profiles (2):
+                     1. ""; [dynamic format][dynamic channels][dynamic rates]; AUDIO_FORMAT_DEFAULT (0x0)
+                        AUDIO_ENCAPSULATION_TYPE_NONE
+                     2. ""; AUDIO_FORMAT_PCM_16_BIT (0x1)
+                        sampling rates: 8000, 11025, 16000, 32000, 44100, 48000
+                        channel masks: 0x000c, 0x0010
+                        AUDIO_ENCAPSULATION_TYPE_NONE
+
+ Inputs (1):
+  1. Port ID: 20; 0x0000 (AUDIO_INPUT_FLAG_NONE); I/O handle: 62
+     AUDIO_FORMAT_PCM_16_BIT; 48000; Channel mask: 0xc
+     Devices: AUDIO_DEVICE_IN_TELEPHONY_RX, @:
+     AudioRecord Clients (1):
+      1. Port ID: 21; Session ID: 89; uid 2000; State: Active
+         AUDIO_FORMAT_PCM_16_BIT; 48000; Channel mask: 0xc
+         Attributes: { Content type: AUDIO_CONTENT_TYPE_UNKNOWN Usage: AUDIO_USAGE_UNKNOWN Source: AUDIO_SOURCE_VOICE_CALL Flags: 0x800 Tags:  }
+         Source: 4; Flags: 00000000; is soundtrigger: 0
+
+
+ Total Effects CPU: 0.000000 MIPS, Total Effects memory: 0 KB, Max memory used: 0 KB
+
+ Audio Patches (5):
+  1. owner uid 1041; handle  3; af handle 12
+     [src  1] Mix Port ID: 1; I/O handle: 13;
+     [sink 1] Device Port ID: 2; {AUDIO_DEVICE_OUT_SPEAKER, @:}
+  2. owner uid 1041; handle  6; af handle 20
+     [src  1] Mix Port ID: 4; I/O handle: 21;
+     [sink 1] Device Port ID: 5; {AUDIO_DEVICE_OUT_TELEPHONY_TX, @:}
+  3. owner uid 1041; handle 17; af handle 44
+     [src  1] Device Port ID: 10; {AUDIO_DEVICE_IN_TELEPHONY_RX, @:}
+     [src  2] Mix Port ID: 1; I/O handle: 13;
+     [sink 1] Device Port ID: 2; {AUDIO_DEVICE_OUT_SPEAKER, @:}
+  4. owner uid 1041; handle 19; af handle 68
+     [src  1] Device Port ID: 8; {AUDIO_DEVICE_IN_BUILTIN_MIC, @:bottom}
+     [src  2] Mix Port ID: 4; I/O handle: 21;
+     [sink 1] Device Port ID: 5; {AUDIO_DEVICE_OUT_TELEPHONY_TX, @:}
+  5. owner uid 1041; handle 22; af handle 76
+     [src  1] Device Port ID: 10; {AUDIO_DEVICE_IN_TELEPHONY_RX, @:}
+     [sink 1] Mix Port ID: 20; I/O handle: 62;
+
+ Audio Policy Mix:
+
+ Audio sources (2):
+  1. Port ID: 16; Session ID: 0; uid 0; State: Active
+     AUDIO_FORMAT_DEFAULT; 0; Channel mask: 0x0
+     Attributes: { Content type: AUDIO_CONTENT_TYPE_UNKNOWN Usage: AUDIO_USAGE_VOICE_COMMUNICATION Source: AUDIO_SOURCE_INVALID Flags: 0x0 Tags:  }
+     Stream: 0; Flags: 00000000; Refcount: 1; InternalMute: No
+     DAP Primary Mix: 0x0
+     Device: Port ID: 10; "Telephony Rx"; {AUDIO_DEVICE_IN_TELEPHONY_RX, @:}
+             Encapsulation modes: 0, metadata types: 0
+           - Profiles (2):
+              1. ""; [dynamic format][dynamic channels][dynamic rates]; AUDIO_FORMAT_DEFAULT (0x0)
+                 AUDIO_ENCAPSULATION_TYPE_NONE

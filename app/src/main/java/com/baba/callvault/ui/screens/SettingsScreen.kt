@@ -35,6 +35,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import com.baba.callvault.R
+import com.baba.callvault.data.settings.SettingsImportPlan
+import com.baba.callvault.ui.navigation.HomeSection
 import com.baba.callvault.system.PersistentFolderPickerContract
 import com.baba.callvault.system.diagnostics.SystemLogCollector
 import com.baba.callvault.system.shareLogFiles
@@ -58,6 +60,7 @@ import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.system.storage.FolderOverlap
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.takePersistableFolderPermission
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.baba.callvault.ui.common.ContactSelectionDialog
 import com.baba.callvault.ui.common.CvCard
@@ -78,6 +81,7 @@ import android.net.Uri
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.ui.platform.LocalResources
 
 /**
  * Stateful wrapper for the Settings screen that connects [SettingsViewModel] to [ScopedSettingsContent].
@@ -96,8 +100,11 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     settingsScope: SettingsScope = SettingsScope.ALL,
     onScopeChange: (SettingsScope) -> Unit = {},
+    openGroupRequest: SettingsGroup? = null,
+    onOpenGroupHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     // Shown while the debug report is being built. Building it makes several ADB round-trips, and on
@@ -148,11 +155,11 @@ fun SettingsScreen(
     }
 
     // Trigger recomposition when settings change by viewmodel.refresh()
-    val updateTrigger by viewModel.updateTrigger.collectAsState()
+    val updateTrigger by viewModel.updateTrigger.collectAsStateWithLifecycle()
 
     // ContactPickerViewModel owns the contact-loading logic and dialog state.
     val contactPickerViewModel: ContactPickerViewModel = viewModel()
-    val contactPickerState by contactPickerViewModel.contactPickerState.collectAsState()
+    val contactPickerState by contactPickerViewModel.contactPickerState.collectAsStateWithLifecycle()
 
     // Folder picker — PersistentFolderPickerContract keeps access alive after a reboot.
     val folderPickerLauncher = rememberLauncherForActivityResult(PersistentFolderPickerContract()) { uri ->
@@ -160,12 +167,14 @@ fun SettingsScreen(
             if (SafHelper.isCloudFolder(uri)) {
                 // Cloud folders (Google Drive, …) reject "rw" and report length asynchronously, which
                 // breaks live capture. Refuse it here; the Drive backup option handles cloud copies.
-                Toast.makeText(context, context.getString(R.string.folder_cloud_rejected), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, resources.getString(R.string.folder_cloud_rejected), Toast.LENGTH_LONG).show()
             } else if (FolderOverlap.overlaps(uri, viewModel.preferences.getDriveFolderUri())) {
-                Toast.makeText(context, context.getString(R.string.folder_drive_overlaps_recordings), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, resources.getString(R.string.folder_drive_overlaps_recordings), Toast.LENGTH_LONG).show()
             } else {
                 context.takePersistableFolderPermission(uri)
                 viewModel.preferences.setRecordingFolderUri(uri)
+                // Calls kept while the folder was not usable are saved into it (review N5).
+                com.baba.callvault.system.storage.FolderProtection.onFolderChosen(context)
                 // A new folder starts unhidden; carry the setting over to it.
                 viewModel.preferences.setNomediaCreatedByUs(false)
                 com.baba.callvault.system.storage.HideRecordings.applyAsync(context)
@@ -179,7 +188,7 @@ fun SettingsScreen(
         if (uri != null && FolderOverlap.overlaps(viewModel.preferences.getRecordingFolderUri(), uri)) {
             // The recording folder (or one inside/around it) as "Drive": Drive-only would delete every
             // recording right after saving it (2.4.9 Xiaomi report). See [FolderOverlap].
-            Toast.makeText(context, context.getString(R.string.folder_drive_overlaps_recordings), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, resources.getString(R.string.folder_drive_overlaps_recordings), Toast.LENGTH_LONG).show()
         } else if (uri != null) {
             context.takePersistableFolderPermission(uri)
             viewModel.setDriveFolderUri(uri)
@@ -207,8 +216,8 @@ fun SettingsScreen(
         }
     }
 
-    // Import settings: pick a JSON file, read it, then confirm before overwriting.
-    var pendingImportJson by remember { mutableStateOf<String?>(null) }
+    // Import settings: pick a JSON file, read it, work out what it would do, then confirm (G09-A).
+    var pendingImport by remember { mutableStateOf<Pair<String, SettingsImportPlan>?>(null) }
     val importSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
@@ -216,10 +225,11 @@ fun SettingsScreen(
                 runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }
                     .getOrNull()
             }
-            if (text.isNullOrBlank()) {
+            val plan = if (text.isNullOrBlank()) null else viewModel.buildImportPlan(text)
+            if (text == null || plan == null || plan.parseFailed) {
                 Toast.makeText(context, R.string.settings_import_failed, Toast.LENGTH_LONG).show()
             } else {
-                pendingImportJson = text
+                pendingImport = text to plan
             }
         }
     }
@@ -243,7 +253,7 @@ fun SettingsScreen(
     }
     val onDismissContacts = { contactPickerViewModel.dismissContactPicker() }
     // Build the report off the main thread, then hand it to the system share-sheet. The Share
-    // entry point is only shown when a valid log file exists, so the null branch is a safety net.
+    // entry point is offered in every state; the null branch is a safety net.
     val onShareLogs: () -> Unit = {
         if (!preparingReport) scope.launch {
             preparingReport = true
@@ -290,6 +300,8 @@ fun SettingsScreen(
             onImportSettings = onImportSettings,
             scope = settingsScope,
             onScopeChange = onScopeChange,
+            openGroupRequest = openGroupRequest,
+            onOpenGroupHandled = onOpenGroupHandled,
             modifier = modifier
         )
     }
@@ -310,27 +322,30 @@ fun SettingsScreen(
         )
     }
 
-    // Confirm before overwriting the current settings with an imported file.
-    pendingImportJson?.let { json ->
-        AlertDialog(
-            onDismissRequest = { pendingImportJson = null },
-            title = { Text(stringResource(R.string.settings_import_confirm_title)) },
-            text = { Text(stringResource(R.string.settings_import_confirm_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingImportJson = null
-                    val applied = viewModel.importSettings(json)
-                    Toast.makeText(
-                        context,
-                        if (applied >= 0) context.getString(R.string.settings_import_done, applied)
-                        else context.getString(R.string.settings_import_failed),
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }) { Text(stringResource(R.string.settings_import_confirm_apply)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingImportJson = null }) {
-                    Text(stringResource(R.string.general_cancel))
+    // Confirm before changing the current settings with an imported file. The write runs on Main.immediate, the thread the rows
+    // write on, so nothing can land between the check that nothing moved and the write.
+    pendingImport?.let { (json, plan) ->
+        SettingsImportDialog(
+            plan = plan,
+            onCancel = { pendingImport = null },
+            onImport = { skipKeys ->
+                pendingImport = null
+                scope.launch(Dispatchers.Main.immediate) {
+                    when (val outcome = viewModel.applyImportPlan(plan, skipKeys)) {
+                        is SettingsImportPlan.Outcome.Applied -> {
+                            val done = resources.getString(R.string.settings_import_done, outcome.count)
+                            val skipped = if (plan.skipped.isEmpty()) "" else "\n" + resources.getString(R.string.g09_import_skipped, plan.skipped.size)
+                            Toast.makeText(context, done + skipped, Toast.LENGTH_LONG).show()
+                        }
+                        SettingsImportPlan.Outcome.Changed -> {
+                            Toast.makeText(context, R.string.g09_import_changed_meanwhile, Toast.LENGTH_LONG).show()
+                            pendingImport = json to viewModel.buildImportPlan(json)
+                        }
+                        SettingsImportPlan.Outcome.Unreadable ->
+                            Toast.makeText(context, R.string.settings_import_failed, Toast.LENGTH_LONG).show()
+                        SettingsImportPlan.Outcome.WriteFailed ->
+                            Toast.makeText(context, R.string.g09_import_write_failed, Toast.LENGTH_LONG).show()
+                    }
                 }
             },
         )
@@ -365,11 +380,10 @@ private fun SettingsScreenPreview() {
             override fun setAudioBitRate(bitRate: Int) {}
             override fun setThemeMode(mode: AppPreferences.ThemeMode) {}
             override fun setDynamicColorEnabled(enabled: Boolean) {}
+            override fun setStartPage(section: HomeSection) {}
             override fun setShowToastsEnabled(enabled: Boolean) {}
             override fun setAppLanguage(languageCode: String) {}
             override fun setLoggingEnabled(enabled: Boolean) {}
-            override fun setSkipMdnsConnectForTest(enabled: Boolean) {}
-            override fun setForceWifiRouteForTest(enabled: Boolean) {}
             override fun getAppVersion(): String = "Version 1.0.0 (Mock)"
             override fun setFileNameTemplate(template: String) {}
             override fun setStorageTarget(target: StorageTarget) {}
@@ -377,12 +391,17 @@ private fun SettingsScreenPreview() {
             override fun setRetentionLinked(linked: Boolean) {}
             override fun setMinDurationSeconds(seconds: Int) {}
             override fun setWriteMetadataFileEnabled(enabled: Boolean) {}
+            override fun setBackupOtherAudio(enabled: Boolean, confirmDrive: Boolean) {}
+            override fun setDriveWifiOnly(enabled: Boolean) {}
+            override fun uploadAgain(snapshot: com.baba.callvault.system.storage.DriveUploadAgain.Snapshot) {}
             override fun setShowSimLabelEnabled(enabled: Boolean) {}
             override fun setRecordStereoEnabled(enabled: Boolean) {}
             override fun setHideRecordingsEnabled(enabled: Boolean) {}
             override fun setWriteTranscriptSidecarEnabled(enabled: Boolean) {}
             override fun exportSettingsJson(): String = "{}"
             override fun importSettings(json: String): Int = 0
+            override suspend fun buildImportPlan(json: String) = SettingsImportPlan.EMPTY_FAILED
+            override fun applyImportPlan(plan: SettingsImportPlan, skipKeys: Set<String>) = SettingsImportPlan.Outcome.Unreadable
             override fun setStorageCapBytes(bytes: Long) {}
             override fun setRetentionLocalDays(days: Int) {}
             override fun setRetentionDriveDays(days: Int) {}

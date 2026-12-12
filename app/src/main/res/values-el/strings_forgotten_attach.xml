@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgotten_attach_channel">Εγγραφές με νέο όνομα</string>
+    <string name="forgotten_attach_title">Αυτό μοιάζει με την εγγραφή σας που άλλαξε όνομα</string>
+    <string name="forgotten_attach_text">Να επισυναφθούν η απομαγνητοφώνηση και οι σημειώσεις στο αρχείο;</string>
+    <string name="forgotten_attach_action">Επισύναψη</string>
+    <string name="forgotten_attach_card">Μια απομαγνητοφώνηση από εγγραφή με νέο όνομα μπορεί να ανήκει εδώ.</string>
+    <string name="forgotten_attach_decline">Όχι</string>
+</resources>

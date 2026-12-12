@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G03-C (rf/g03-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g03-c), needs a native-speaker check -->
+    <string name="g03c_voip_user_call_apps_label">برنامه‌های در نظر گرفته‌شده به‌عنوان برنامه تماس</string>
+    <string name="g03c_search_apps">جستجوی برنامه‌ها</string>
+    <string name="g03c_search_none">هیچ برنامه‌ای با جستجوی شما مطابقت ندارد</string>
+    <string name="g03c_group_calling_apps">برنامه‌های تماس</string>
+    <string name="g03c_group_other_apps">برنامه‌های دیگری که می‌توانند از میکروفون استفاده کنند</string>
+    <string name="g03c_turn_all_on">روشن کردن همه</string>
+    <string name="g03c_turn_all_off">خاموش کردن همه</string>
+    <string name="g03c_turn_all_off_title">این برنامه‌ها خاموش شوند؟</string>
+    <string name="g03c_turn_all_off_confirm">خاموش کردن</string>
+    <string name="g03c_turn_all_off_protected">این‌ها روشن می‌مانند چون در این گوشی برای تماس استفاده شده‌اند یا برای تماس ثبت شده‌اند: %1$s. آن‌ها را یکی‌یکی خاموش کنید.</string>
+    <string name="g03c_mark_calling_app">به‌عنوان برنامه تماس در نظر بگیر</string>
+    <string name="g03c_unmark_calling_app">دیگر به‌عنوان برنامه تماس در نظر نگیر</string>
+    <string name="g03c_voice_seen">صدای گفتار دیده شد، به‌عنوان تماس ضبط نشد · %1$s</string>
+</resources>

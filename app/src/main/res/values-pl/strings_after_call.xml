@@ -13,4 +13,23 @@
     <string name="after_call_undo">Cofnij</string>
     <string name="after_call_popup_title">Zachować to nagranie?</string>
     <string name="after_call_popup_call">Rozmowa</string>
+    <string name="after_call_auto_keep_after">Jeśli nie odpowiesz, nagranie zostanie zachowane. Czas od pierwszego wyświetlenia tego pytania: %1$s.</string>
+    <string name="after_call_auto_delete_after">Jeśli nie odpowiesz, nagranie zostanie usunięte. Czas od pierwszego wyświetlenia tego pytania: %1$s.</string>
+    <string name="after_call_not_backed_up">Brak kopii, dopóki nie zdecydujesz.</string>
+    <string name="after_call_waiting_keep_all">Zachowaj wszystkie</string>
+    <string name="after_call_waiting_delete_all">Usuń wszystkie</string>
+    <string name="after_call_waiting_later">Później</string>
+    <string name="after_call_waiting_undo_all">Cofnij wszystkie</string>
+    <string name="after_call_waiting_delete_all_message">Zostaną usunięte z tego telefonu i z Drive.</string>
+    <string name="after_call_waiting_deleted_row">Nagranie usunięte</string>
+    <string name="after_call_already_deleted_by_timeout">Ta rozmowa została już usunięta, gdy minął jej czas.</string>
+    <string name="after_call_undo_too_late">Za późno na cofnięcie: ta rozmowa jest usuwana.</string>
+    <string name="waiting_answer_label">Czeka na Twoją odpowiedź</string>
+    <string name="waiting_answer_label_not_backed_up">Czeka na Twoją odpowiedź · brak kopii, dopóki nie zdecydujesz</string>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">Usunąć %1$d nagranie?</item>
+        <item quantity="few">Usunąć %1$d nagrania?</item>
+        <item quantity="many">Usunąć %1$d nagrań?</item>
+        <item quantity="other">Usunąć %1$d nagrania?</item>
+    </plurals>
 </resources>

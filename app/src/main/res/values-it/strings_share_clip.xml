@@ -41,5 +41,6 @@
     <string name="share_clip_not_set_up">La trascrizione non è ancora configurata. Scarica un modello o aggiungi il tuo servizio nelle Impostazioni.</string>
     <string name="share_clip_transcribe_failed">Questa volta la trascrizione non ha funzionato. Condividere senza testo?</string>
     <string name="share_clip_unsupported">Una parte si può condividere solo dalle registrazioni di CallVault, non da questo file importato.</string>
+    <string name="share_clip_unseekable">Da questa registrazione non si può ritagliare una parte, perché il file non indica la sua durata.</string>
     <string name="share_clip_chooser">Condividi parte della registrazione</string>
 </resources>

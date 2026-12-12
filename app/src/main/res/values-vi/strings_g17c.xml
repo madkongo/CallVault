@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">Bản CallVault này cũ hơn dữ liệu của bạn</string>
+    <string name="newer_data_body">Bản ghi âm và ghi chú của bạn được lưu bởi CallVault %1$s. Phiên bản này không đọc được chúng. Không có gì bị xóa. Hãy cài CallVault %1$s trở lên để xem lại. Cuộc gọi vẫn được ghi vào thư mục của bạn.</string>
+    <string name="newer_data_body_no_version">Bản ghi âm và ghi chú của bạn được lưu bởi một CallVault mới hơn. Phiên bản này không đọc được chúng. Không có gì bị xóa. Hãy cài CallVault mới hơn để xem lại. Cuộc gọi vẫn được ghi vào thư mục của bạn.</string>
+    <string name="newer_data_releases">Mở trang phát hành</string>
+    <string name="newer_data_check">Kiểm tra bản cập nhật</string>
+    <string name="newer_data_check_started">Đang kiểm tra bản cập nhật. Nếu có phiên bản mới hơn, nó cũng có trên trang phát hành.</string>
+    <string name="newer_data_check_off">Kiểm tra cập nhật đang tắt trong Cài đặt, nên trang phát hành được mở thay vào đó.</string>
+    <string name="newer_data_report">Gửi báo cáo</string>
+    <string name="newer_data_notif_title">CallVault không thể hiển thị bản ghi âm của bạn</string>
+    <string name="newer_data_notif_text">Nó cũ hơn dữ liệu đã lưu của bạn. Không có gì bị xóa. Chạm để xem cần làm gì.</string>
+    <string name="newer_data_set_aside">Để riêng dữ liệu này và bắt đầu thư viện mới</string>
+    <string name="newer_data_set_aside_title">Để riêng dữ liệu này?</string>
+    <string name="newer_data_set_aside_body">Dữ liệu mà phiên bản này không đọc được sẽ được để riêng với tên mới trong bộ nhớ của CallVault. Không có gì bị xóa. Tùy phần nào mới hơn, việc này ẩn ghi chú, dấu sao, thẻ, bản chép lời, bản tóm tắt và thông tin gộp của bạn. Sau đó CallVault bắt đầu thư viện mới và liệt kê lại các bản ghi âm trong thư mục của bạn.\n\nĐể lấy lại, hãy mở một CallVault có thể đọc dữ liệu này: khi khởi động, nó sẽ đề nghị lấy lại dữ liệu. Cho đến lúc đó, dữ liệu vẫn được giữ miễn là bạn không xóa bộ nhớ của CallVault hay gỡ cài đặt ứng dụng.</string>
+    <string name="newer_data_set_aside_confirm">Để riêng</string>
+    <string name="newer_data_set_aside_failed">Chưa thể để riêng dữ liệu. Không có gì bị xóa. Hãy gửi báo cáo để chúng tôi xem lý do.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r2), needs a native-speaker check -->
+    <string name="newer_data_held_title">CallVault đã dừng trước khi mở thư viện của bạn</string>
+    <string name="newer_data_held_body">CallVault không thể mở thư viện một cách an toàn nên đã để nguyên các tệp như hiện có. Không có gì bị xóa. Hãy thử lại hoặc gửi báo cáo để chúng tôi xem lý do.</string>
+    <string name="aside_offer_title">Có thể lấy lại dữ liệu đã để riêng trước đó</string>
+    <string name="aside_offer_body">Khi lấy lại, thư viện đang dùng sẽ được để riêng trước dưới tên mới, nên không có gì bị xóa.</string>
+    <string name="aside_corrupt_title">CallVault đã bắt đầu một thư viện mới</string>
+    <string name="aside_corrupt_body">Android báo tệp thư viện bị hỏng, nên CallVault đã để riêng nó dưới tên mới và bắt đầu một tệp mới. Không có gì bị xóa. Các bản ghi trong thư mục của bạn được liệt kê lại. Nếu báo cáo đó sai, bạn có thể lấy lại thư viện cũ.</string>
+    <string name="aside_corrupt_notif_text">Tệp thư viện bị báo hỏng và đã được để riêng. Không có gì bị xóa. Nhấn để xem thêm.</string>
+    <string name="aside_bring_back">Lấy lại dữ liệu đã để riêng vào %1$s</string>
+    <string name="aside_part_recordings">Danh sách bản ghi: gộp, lệnh xóa đang chờ và sửa chữa</string>
+    <string name="aside_part_transcripts">Ghi chú, sao, thẻ, bản chép lời và tóm tắt</string>
+    <string name="aside_restore_confirm_body">Thư viện đang dùng sẽ được để riêng trước dưới tên mới, và dữ liệu đã để riêng vào %1$s sẽ thay vào chỗ của nó. Không có gì bị xóa, và bạn có thể đổi lại theo cách tương tự.</string>
+    <string name="aside_restore_confirm">Lấy lại</string>
+    <string name="aside_restore_done">Dữ liệu đã trở lại.</string>
+    <string name="aside_restore_later">Dữ liệu sẽ trở lại vào lần tới CallVault khởi động, ví dụ sau khi khởi động lại điện thoại. Không có gì bị xóa.</string>
+    <string name="aside_restore_failed">Không thể lấy lại dữ liệu. Không có gì bị xóa. Hãy gửi báo cáo để chúng tôi xem lý do.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Ứng dụng giữ nguyên các tệp thư viện. Việc chép lời và sao chép lên Drive sẽ chờ đến khi vấn đề được giải quyết. Không có gì bị xóa. Chạm để xem cần làm gì.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">Khởi động lại CallVault ngay</string>
+    <string name="aside_restart_body">CallVault sẽ đóng và tự mở lại, dữ liệu sẽ trở lại khi khởi động. Việc này mất vài giây. Nếu ứng dụng không tự mở lại, hãy tự mở nó.</string>
+    <string name="aside_restart_wait_call">Hãy kết thúc cuộc gọi trước.</string>
+    <string name="aside_restart_wait_recording">Một bản ghi âm vẫn đang được lưu hoặc sao chép. Hãy đợi đến khi xong.</string>
+    <string name="aside_restart_wait_unknown">CallVault hiện không thể kiểm tra có cuộc gọi hay bản ghi âm nào không, nên sẽ không khởi động lại. Dữ liệu sẽ trở lại vào lần tới CallVault khởi động.</string>
+    <string name="aside_restart_failed">CallVault không thể chuẩn bị việc khởi động lại, nên vẫn tiếp tục chạy. Dữ liệu sẽ trở lại vào lần tới CallVault khởi động.</string>
+</resources>

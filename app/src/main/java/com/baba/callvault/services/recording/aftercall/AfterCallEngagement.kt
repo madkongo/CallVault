@@ -19,24 +19,34 @@ import com.baba.callvault.utils.AppLogger
  */
 internal object AfterCallEngagement {
 
+    /** Why a held recording counts as engaged. */
+    enum class Kind { STARRED, MARKED, TAGGED, NOTED, TRANSCRIBED, UNREADABLE }
+
     private const val TAG = "CV:AfterCall"
 
+    /** True when engaged; see [kind]. */
+    suspend fun isEngaged(context: Context, displayName: String): Boolean = kind(context, displayName) != null
+
     /**
-     * True when engaged. Never creates the database: before the first transcript, star or tag none of these
-     * can exist. A lookup that fails reads as engaged — the failure must fall towards keeping.
+     * How the user engaged with [displayName], or null when they did not. Never creates the database: before the first transcript,
+     * star or tag none of these can exist. A lookup that fails reads as engaged ([Kind.UNREADABLE]): the failure must fall towards
+     * keeping.
      */
-    suspend fun isEngaged(context: Context, displayName: String): Boolean {
-        if (!TranscriptDatabase.exists(context)) return false
+    suspend fun kind(context: Context, displayName: String): Kind? {
+        if (!TranscriptDatabase.exists(context)) return null
         return runCatching {
             val db = TranscriptDatabase.get(context)
-            db.favouriteDao().isFavourite(displayName) ||
-                db.flagDao().flagsFor(displayName).isNotEmpty() ||
-                db.tagDao().tagsFor(displayName).isNotEmpty() ||
-                db.noteDao().note(displayName) != null ||
-                db.transcriptDao().findTranscript(displayName) != null
+            when {
+                db.favouriteDao().isFavourite(displayName) -> Kind.STARRED
+                db.flagDao().flagsFor(displayName).isNotEmpty() -> Kind.MARKED
+                db.tagDao().tagsFor(displayName).isNotEmpty() -> Kind.TAGGED
+                db.noteDao().note(displayName) != null -> Kind.NOTED
+                db.transcriptDao().findTranscript(displayName) != null -> Kind.TRANSCRIBED
+                else -> null
+            }
         }.getOrElse {
             AppLogger.w(TAG, "Could not read how a held recording was used; keeping it: ${it.message}")
-            true
+            Kind.UNREADABLE
         }
     }
 }

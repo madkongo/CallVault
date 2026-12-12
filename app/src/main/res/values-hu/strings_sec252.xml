@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="after_call_tap_obscured">Egy másik alkalmazás a CallVault fölött jelenik meg, ezért ezt a koppintást figyelmen kívül hagytuk. Zárd be annak az alkalmazásnak az ablakát, vagy válaszolj az értesítésből.</string>
+    <string name="hide_recordings_suggest_title">Elrejted a felvételeket a többi alkalmazás elől?</string>
+    <string name="hide_recordings_suggest_text">Azok az alkalmazások, amelyek olvashatják a zenéidet és hangfájljaidat, a hívásaidat is olvashatják.</string>
+    <string name="hide_recordings_suggest_turn_on">Bekapcsolás</string>
+    <string name="hide_recordings_suggest_not_now">Most nem</string>
+</resources>

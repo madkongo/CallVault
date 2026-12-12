@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-A (rf/g07a) strings, in a group-owned file: the keep-alive-down notice (4741) and its actions, also on 4733. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_title">As chamadas podem não ser gravadas</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text">O serviço em segundo plano do CallVault não está em execução e não pôde ser iniciado em segundo plano. Toque em “Reiniciar agora”. Para ajudá-lo a reiniciar sozinho, permita que o CallVault use a bateria sem restrições.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_restart">Reiniciar agora</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_allow">Permitir em segundo plano</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text_exempt">O serviço em segundo plano do CallVault não está em execução e não pôde ser iniciado em segundo plano. Toque em “Reiniciar agora”.</string>
+</resources>

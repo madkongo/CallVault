@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="after_call_tap_obscured">Une autre app s\'affiche par-dessus CallVault, cet appui a donc été ignoré. Fermez la fenêtre de cette app ou répondez depuis la notification.</string>
+    <string name="hide_recordings_suggest_title">Masquer les enregistrements aux autres apps ?</string>
+    <string name="hide_recordings_suggest_text">Les apps qui peuvent lire votre musique et vos fichiers audio peuvent aussi lire vos appels.</string>
+    <string name="hide_recordings_suggest_turn_on">Activer</string>
+    <string name="hide_recordings_suggest_not_now">Pas maintenant</string>
+</resources>

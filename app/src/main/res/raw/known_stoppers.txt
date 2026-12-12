@@ -1,0 +1,6 @@
+# Apps that can stop other apps (force-stop, "freeze", "hibernate"), by package id, one per line: "<package>  # <source>".
+# Read by ForceStopReport's glue (system/health/ExitReports): an INSTALLED entry is named on the repeated-force-stop card. The list grows
+# only from reports, each entry with where it came from; a guessed id would name an app that is not the stopper. Each package is also
+# declared in AndroidManifest.xml <queries> (a test holds the two together).
+#
+# (no entries yet: the first one comes from the #71 reporter's log, not from a guess)

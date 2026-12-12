@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_device_folder_unreadable">Το CallVault δεν μπορεί να διαβάσει τον φάκελο με το αντίγραφο σε αυτό το τηλέφωνο, οπότε το αντίγραφο δεν διαγράφηκε. Η εγγραφή και οι σημειώσεις της διατηρούνται. Επιλέξτε ξανά τον φάκελο και το CallVault θα ολοκληρώσει τη διαγραφή.</string>
+    <string name="delete_choose_folder">Επιλογή φακέλου</string>
+</resources>

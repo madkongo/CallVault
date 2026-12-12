@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_select_shown">Seleziona tutti i mostrati</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_unselect_shown">Deseleziona tutti i mostrati</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_auto_approve_marked">Lo avevi attivato. È stato disattivato quando sei passato a Shizuku e ora funziona in modalità Shizuku. Attivalo per usarlo.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on">Riattivalo se lo disattivo</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on_desc">CallVault riattiva il debug wireless se lo disattivi, così le chiamate continuano a essere registrate. Può disattivarlo da sé quando non serve. La porta di debug è aperta sul tuo Wi-Fi finché è attivo.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_source">Non usata con la tua sorgente audio: le chiamate sono registrate nel modo consueto.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_paused">Non usata per ora: questo telefono ha messo in pausa CallVault di recente, quindi il processo registratore acquisisce le chiamate.</string>
+</resources>

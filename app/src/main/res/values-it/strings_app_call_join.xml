@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">Unisci chiamate divise</string>
+    <string name="app_call_join_title">Queste due parti sembrano una sola chiamata %1$s</string>
+    <string name="app_call_join_text">Una telefonata l\'ha divisa in due. Unirle in una sola registrazione?</string>
+    <string name="app_call_join_action">Unisci</string>
+    <string name="app_call_join_failed">Non è stato possibile unire le due parti. Non è cambiato nulla.</string>
+</resources>

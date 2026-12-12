@@ -42,6 +42,7 @@ import com.baba.callvault.ui.theme.CallVaultTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.baba.callvault.R
+import com.baba.callvault.ui.viewmodels.ContactPickerEdits
 
 /**
  * A single device contact entry shown in [ContactSelectionDialog].
@@ -61,7 +62,7 @@ data class ContactEntry(
  *
  * @param title            Heading text shown at the top of the dialog.
  * @param contacts         Full list of device contacts to display.
- * @param initialSelection Numbers that should be pre-checked when the dialog opens.
+ * @param edits            The ticks and search of this open picker, held by the ViewModel (N2-139).
  * @param onConfirm        Called with the final [Set] of selected numbers when the user taps OK.
  * @param onDismiss        Called when the user taps Cancel or dismisses the dialog.
  * @param modifier         Optional layout modifier for the dialog [Surface].
@@ -71,7 +72,7 @@ data class ContactEntry(
 fun ContactSelectionDialog(
     title: String,
     contacts: List<ContactEntry>,
-    initialSelection: Set<String>,
+    edits: ContactPickerEdits,
     onConfirm: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
@@ -83,7 +84,7 @@ fun ContactSelectionDialog(
         ContactSelectionContent(
             title = title,
             contacts = contacts,
-            initialSelection = initialSelection,
+            edits = edits,
             onConfirm = onConfirm,
             onDismiss = onDismiss,
             modifier = modifier
@@ -99,7 +100,7 @@ fun ContactSelectionDialog(
  *
  * @param title            Heading text shown at the top of the dialog.
  * @param contacts         Full list of device contacts to display.
- * @param initialSelection Numbers that should be pre-checked when the dialog opens.
+ * @param edits            The ticks and search of this open picker, held by the ViewModel (N2-139).
  * @param onConfirm        Called with the final [Set] of selected numbers when the user taps OK.
  * @param onDismiss        Called when the user taps Cancel or dismisses the dialog.
  * @param modifier         Optional layout modifier for the root [Surface].
@@ -108,27 +109,16 @@ fun ContactSelectionDialog(
 fun ContactSelectionContent(
     title: String,
     contacts: List<ContactEntry>,
-    initialSelection: Set<String>,
+    edits: ContactPickerEdits,
     onConfirm: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var searchQuery by remember { mutableStateOf("") }
+    // The ticks and the search live in the ViewModel's open picker (N2-139), so a rotation keeps them.
+    val searchQuery = edits.query
+    val selectedNumbers = edits.ticks
 
-    // mutableStateListOf gives Compose per-item granularity: toggling one row only
-    // triggers a refresh (recompose) for that row, not the entire list.
-    // Keyed on initialSelection so the checked state resets if the dialog re-opens with new data.
-    val selectedNumbers = remember(initialSelection) {
-        mutableStateListOf<String>().apply { addAll(initialSelection) }
-    }
-
-    val filteredContacts = remember(searchQuery, contacts) {
-        if (searchQuery.isBlank()) contacts
-        else contacts.filter {
-            it.name.contains(searchQuery, ignoreCase = true) ||
-                    it.number.contains(searchQuery)
-        }
-    }
+    val filteredContacts = remember(searchQuery, contacts) { PickerBulk.shown(contacts, searchQuery) }
 
     Surface(
         modifier = modifier
@@ -146,7 +136,7 @@ fun ContactSelectionContent(
 
             OutlinedTextField(
                 value = searchQuery,
-                onValueChange = { searchQuery = it },
+                onValueChange = { edits.query = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 8.dp),
@@ -195,21 +185,22 @@ fun ContactSelectionContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val isAllSelected = contacts.isNotEmpty() && contacts.all { selectedNumbers.contains(it.number) }
+                // N2-025: the button acts on the contacts the search shows, never on the hidden ones.
+                val shownNumbers = remember(filteredContacts) { filteredContacts.map { it.number } }
+                val isAllSelected = PickerBulk.allShownSelected(selectedNumbers, shownNumbers)
+                val searching = searchQuery.isNotBlank()
                 TextButton(
-                    onClick = {
-                        if (isAllSelected) {
-                            selectedNumbers.clear()
-                        } else {
-                            selectedNumbers.clear()
-                            selectedNumbers.addAll(contacts.map { it.number })
-                        }
-                    }
+                    enabled = PickerBulk.canToggle(shownNumbers),
+                    onClick = { edits.toggleShown(shownNumbers) }
                 ) {
                     Text(
                         stringResource(
-                            if (isAllSelected) R.string.contact_unselect_all
-                            else R.string.contact_select_all
+                            when {
+                                searching && isAllSelected -> R.string.g09_contact_unselect_shown
+                                searching -> R.string.g09_contact_select_shown
+                                isAllSelected -> R.string.contact_unselect_all
+                                else -> R.string.contact_select_all
+                            }
                         )
                     )
                 }
@@ -217,13 +208,8 @@ fun ContactSelectionContent(
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        )
-                    ) {
+                    // Cancel is the plain, safe choice, as in ConfirmDialog (N2-140).
+                    TextButton(onClick = onDismiss) {
                         Text(stringResource(R.string.general_cancel))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -354,7 +340,7 @@ fun PreviewContactSelectionDialog() {
         ContactSelectionContent(
             title = stringResource(R.string.settings_select_contacts, selectedContacts.count()),
             contacts = dummyContacts,
-            initialSelection = selectedContacts,
+            edits = ContactPickerEdits(selectedContacts),
             onConfirm = {},
             onDismiss = {}
         )

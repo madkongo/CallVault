@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 🧪 machine translation 2026-12-09 (rf/feat-waitlist), needs a native-speaker check -->
+<resources>
+    <string name="waitlist_title">Anrufe, die auf dich warten</string>
+    <plurals name="waitlist_count">
+        <item quantity="one">%1$d von %2$d Anruf angezeigt</item>
+        <item quantity="other">%1$d von %2$d Anrufen angezeigt</item>
+    </plurals>
+    <string name="waitlist_explain_keep">Wenn du nicht antwortest, wird jeder Anruf %1$s nach seinem Ende behalten. Du kannst das in den Einstellungen ändern.</string>
+    <string name="waitlist_explain_delete">Wenn du nicht antwortest, wird jeder Anruf %1$s nach der ersten Nachfrage gelöscht, außer er hat einen Stern, eine Markierung, einen Tag, eine Notiz oder ein Transkript. Du kannst das in den Einstellungen ändern.</string>
+    <string name="waitlist_explain_waits">Anrufe, auf die du nicht antwortest, warten hier, bis du entscheidest. Du kannst das in den Einstellungen ändern.</string>
+    <string name="waitlist_explain_frozen">Sicherung und Aufräumen sind pausiert, weil deine Liste der auszulassenden Kontakte nicht gelesen werden konnte. Nichts wird behalten oder gelöscht, bis du entscheidest.</string>
+    <string name="waitlist_search_hint">Name oder Nummer suchen</string>
+    <string name="waitlist_filter_no_contact">Kein Kontakt</string>
+    <string name="waitlist_sort_newest">Neueste zuerst</string>
+    <string name="waitlist_sort_oldest">Älteste zuerst</string>
+    <string name="waitlist_sort_longest">Längste zuerst</string>
+    <string name="waitlist_sort_shortest">Kürzeste zuerst</string>
+    <plurals name="waitlist_left_minutes">
+        <item quantity="one">Entscheidung in %1$d Min.</item>
+        <item quantity="other">Entscheidung in %1$d Min.</item>
+    </plurals>
+    <plurals name="waitlist_left_hours">
+        <item quantity="one">Entscheidung in %1$d Std.</item>
+        <item quantity="other">Entscheidung in %1$d Std.</item>
+    </plurals>
+    <plurals name="waitlist_left_days">
+        <item quantity="one">Entscheidung in %1$d Tag</item>
+        <item quantity="other">Entscheidung in %1$d Tagen</item>
+    </plurals>
+    <string name="waitlist_left_soon">Entscheidung bald</string>
+    <string name="waitlist_left_waits">Wartet, bis du entscheidest</string>
+    <plurals name="waitlist_keep_selected">
+        <item quantity="one">%1$d behalten</item>
+        <item quantity="other">%1$d behalten</item>
+    </plurals>
+    <plurals name="waitlist_delete_selected">
+        <item quantity="one">%1$d löschen</item>
+        <item quantity="other">%1$d löschen</item>
+    </plurals>
+    <plurals name="waitlist_keep_shown">
+        <item quantity="one">%1$d angezeigte behalten</item>
+        <item quantity="other">%1$d angezeigte behalten</item>
+    </plurals>
+    <plurals name="waitlist_delete_shown">
+        <item quantity="one">%1$d angezeigte löschen</item>
+        <item quantity="other">%1$d angezeigte löschen</item>
+    </plurals>
+    <string name="waitlist_kept_starred">Mit Stern</string>
+    <string name="waitlist_kept_marked">Markiert</string>
+    <string name="waitlist_kept_tagged">Mit Tag</string>
+    <string name="waitlist_kept_noted">Hat eine Notiz</string>
+    <string name="waitlist_kept_transcribed">Transkribiert</string>
+    <string name="waitlist_kept_unreadable">Stern oder Tags nicht prüfbar</string>
+    <plurals name="waitlist_confirm_spared">
+        <item quantity="one">%1$d Anruf mit Stern, Markierung, Tag, Notiz oder Transkript wird ausgelassen und behalten.</item>
+        <item quantity="other">%1$d Anrufe mit Stern, Markierung, Tag, Notiz oder Transkript werden ausgelassen und behalten.</item>
+    </plurals>
+    <plurals name="waitlist_confirm_engaged">
+        <item quantity="one">Darunter ist %1$d Anruf mit Stern, Markierung, Tag, Notiz oder Transkript. Er wird ebenfalls gelöscht.</item>
+        <item quantity="other">Darunter sind %1$d Anrufe mit Stern, Markierung, Tag, Notiz oder Transkript. Sie werden ebenfalls gelöscht.</item>
+    </plurals>
+    <string name="waitlist_no_match">Kein wartender Anruf passt.</string>
+    <string name="waitlist_later_next_open">Wenn ich CallVault das nächste Mal öffne</string>
+    <string name="waitlist_later_one_hour">In 1 Stunde</string>
+    <string name="waitlist_later_tomorrow">Morgen</string>
+</resources>

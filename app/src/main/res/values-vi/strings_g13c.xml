@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G13-C (rf/g13-c) strings: what Home tells about the recorder's trust checks (W3-G13 §17.3). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_blocked_recorder_notice">Một trình ghi âm không do CallVault khởi chạy đã cố kết nối và bị chặn.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_key_channel_failed_row">Trình ghi âm đã khởi chạy mà không có khóa khởi động, vì ADB trên điện thoại này không chuyển khóa. Việc ghi âm vẫn hoạt động; CallVault chỉ chấp nhận trình ghi âm mà nó vừa khởi chạy.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_identity_timeout_notice">Trình ghi âm không xác nhận được ứng dụng này kịp thời nên bản ghi không bắt đầu.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_recorder_refused_caller">Trình ghi âm của CallVault không nhận ra ứng dụng này. Hãy tắt rồi bật lại tính năng ghi âm để khởi động lại.</string>
+</resources>

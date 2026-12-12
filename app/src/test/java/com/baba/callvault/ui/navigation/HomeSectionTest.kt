@@ -76,6 +76,8 @@ class HomeSectionTest {
             HomeSection.Transcripts,
             forNotification(AppScreen.Home, NotificationDestination.TranscriptFailed)
         )
+        // The http OK notice (W3-G13 §16.5): the waiting rows are on Transcripts, under the Settings panel it opens.
+        assertEquals(HomeSection.Transcripts, forNotification(AppScreen.Home, NotificationDestination.HttpOk))
     }
 
     @Test

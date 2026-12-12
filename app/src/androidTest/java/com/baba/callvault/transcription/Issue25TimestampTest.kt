@@ -54,14 +54,15 @@ class Issue25TimestampTest {
         val ptr = WhisperNative.initContext(model.absolutePath, context.applicationInfo.nativeLibraryDir)
         check(ptr != 0L) { "whisper would not load the model" }
         val segments = try {
-            TranscriptionEngine.transcribeBuffer(
+            TestRuns.onDeviceBlocking { token -> TranscriptionEngine.transcribeBuffer(
+                token = token,
                 ptr = ptr,
                 audio = audio,
                 language = "en",
                 prompt = null,
                 vadModelPath = VadModel.ensureExtracted(context),
                 settings = DecodeSettings(),      // exactly what the app ships with
-            )
+            ) }
         } finally {
             WhisperNative.freeContext(ptr)
         }

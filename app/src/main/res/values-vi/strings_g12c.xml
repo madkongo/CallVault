@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G12-C (rf/g12-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_short_alerts_off">Cảnh báo cuộc gọi lỗi đang tắt</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_line_alerts_off">Bạn sẽ không được báo khi một cuộc gọi không được ghi âm: kênh cảnh báo của CallVault đang tắt.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_fix_alerts_off">Bật</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="notice_call_at">Cuộc gọi lúc %1$s</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="notice_also">Ngoài ra: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="notice_same_problem">Cùng một vấn đề ở mọi cuộc gọi kể từ %1$s (số cuộc gọi: %2$d)</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="library_text_drive_keeps_until_sync">Bản sao trên Drive giữ các từ đã xóa cho đến lần đồng bộ tiếp theo.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="library_text_file_kept_title">Tệp văn bản chưa được cập nhật</string>
+</resources>

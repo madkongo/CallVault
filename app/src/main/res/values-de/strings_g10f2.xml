@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g10-f2), needs a native-speaker check -->
+    <string name="transcript_failed_drive_download">Der Anruf konnte nicht von Drive heruntergeladen werden</string>
+    <string name="drive_only_transcribe_title">Aus Drive transkribieren?</string>
+    <string name="drive_only_transcribe_message">Dieser Anruf ist nur in Drive. Zum Transkribieren wird er für diesen Durchlauf heruntergeladen (%1$s) und der Download danach entfernt.</string>
+    <string name="drive_only_transcribe_message_unknown_size">Dieser Anruf ist nur in Drive. Zum Transkribieren wird er für diesen Durchlauf heruntergeladen und der Download danach entfernt.</string>
+    <string name="drive_only_transcribe_cloud">Danach wird er an %1$s gesendet.</string>
+</resources>

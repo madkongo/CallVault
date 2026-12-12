@@ -12,7 +12,11 @@ import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.system.health.SilentFailureNotifier
+import com.baba.callvault.services.recording.CauseHint
+import com.baba.callvault.services.recording.DownSource
+import com.baba.callvault.services.recording.ShizukuDownDiagnosis
 import com.baba.callvault.utils.AppLogger
+import android.os.SystemClock
 import rikka.shizuku.Shizuku
 
 /**
@@ -54,8 +58,14 @@ object ShizukuLifecycleWatcher {
         ShizukuBackend.onShizukuDied()
         if (!inShizukuMode(context)) return
         AppLogger.w(TAG, "Shizuku stopped; calls will not be recorded until it is started again")
-        SilentFailureNotifier.warnRecorderUnavailable(context)
+        // The binder-death event is positive and newer than any read: Shizuku's server is gone now (design W3-G07 §3.2).
+        ShizukuStatusCache.record(ShizukuStatus.NOT_RUNNING, SystemClock.elapsedRealtime())
+        // Shizuku's own death takes our recorder with it: never counted as the phone killing the recorder (r2 L5).
+        ShizukuRecorderHealth.onShizukuDied(SystemClock.elapsedRealtime())
         Thread {
+            runCatching { SilentFailureNotifier.warnRecorderDownNow(context, DownSource.SHIZUKU_DIED, CauseHint.SHIZUKU_DIED) }
+                .onFailure { AppLogger.w(TAG, "Could not post the Shizuku-stopped alert: ${it.javaClass.simpleName}") }
+            runCatching { ShizukuDownDiagnosis.logCause(context, hint = CauseHint.SHIZUKU_DIED) }
             runCatching { AdbShell.reviveAdbdIfStopped(context, "Shizuku stopped", mayEnable = false) }
                 .onFailure { AppLogger.w(TAG, "Could not check adbd after Shizuku stopped: ${it.message}") }
         }.apply { isDaemon = true; name = "cv-shizuku-dead" }.start()
@@ -64,10 +74,25 @@ object ShizukuLifecycleWatcher {
     private fun onReceived(context: Context) {
         if (!inShizukuMode(context)) return
         AppLogger.i(TAG, "Shizuku is running")
-        SilentFailureNotifier.clearRecorderUnavailable(context)
+        // Not cleared yet: Shizuku being up says nothing about our recorder having bound. The warning goes only when a
+        // recorder is actually there, and stays (or returns) when it is not (C68).
         Thread {
-            runCatching { RecorderBackend.ensureRunning(context) }
+            val up = runCatching { RecorderBackend.ensureRunning(context) }
                 .onFailure { AppLogger.w(TAG, "Could not start the recorder after Shizuku returned: ${it.message}") }
+                .getOrDefault(false)
+            // Read after the attempt, on this thread: the freshest status for the cause (the bind outcome is already counted).
+            val takenAt = SystemClock.elapsedRealtime() // dated before the read (G07-B r2 L4)
+            runCatching { ShizukuStatusRead.statusFresh(context) }.getOrNull()
+                ?.takeIf { it != ShizukuStatus.NOT_ANSWERING } // unknown names no cause
+                ?.let { ShizukuStatusCache.record(it, takenAt) }
+            if (up) {
+                SilentFailureNotifier.clearRecorderUnavailable(context)
+                com.baba.callvault.services.boot.StartupNotices.onRecorderReady(context, com.baba.callvault.services.boot.StartupNotices.ReadySource.SHIZUKU_BOUND)
+            } else {
+                AppLogger.w(TAG, "Shizuku is running but no recorder bound; the warning stays")
+                SilentFailureNotifier.warnRecorderDownNow(context, DownSource.SHIZUKU_NO_BIND)
+            }
+            runCatching { ShizukuDownDiagnosis.logCause(context) }
         }.apply { isDaemon = true; name = "cv-shizuku-back" }.start()
     }
 }
