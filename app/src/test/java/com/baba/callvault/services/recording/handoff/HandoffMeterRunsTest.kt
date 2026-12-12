@@ -54,7 +54,7 @@ class HandoffMeterRunsTest {
     @Test fun `both capture paths build their meter through the one wiring`() {
         val dir = listOf(File("src/main/java"), File("app/src/main/java")).first { it.exists() }
         val base = "com/baba/callvault"
-        for (f in listOf("services/recording/handoff/HandoffEncoder.kt", "server/DirectAudioRecorderSession.kt")) {
+        for (f in listOf("services/recording/handoff/HandoffEncoder.kt", "server/DirectEncodeLoop.kt")) {
             val src = File(dir, "$base/$f").readText()
             assertTrue("$f builds its meter with CaptureLevelMeter.forLiveRun", src.contains("CaptureLevelMeter.forLiveRun("))
             assertTrue("$f does not build a meter with its own, shorter wiring", !Regex("""[^.]CaptureLevelMeter\(""").containsMatchIn(src))
