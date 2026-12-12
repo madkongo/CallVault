@@ -167,7 +167,7 @@ object GitHubReleases {
         cancel: DownloadCancel = DownloadCancel(),
         retryDelayMs: Long = RETRY_DELAY_MS,
         writerWaitMs: Long = WRITER_WAIT_MS,
-        onEvent: (DownloadEvent, Int) -> Unit = { _, _ -> },
+        onEvent: (DownloadEvent, Int, DownloadCause?) -> Unit = { _, _, _ -> },
     ): Boolean {
         val slot = writerSlot(destination)
         if (!acquireSlot(slot, cancel, writerWaitMs)) {
@@ -191,7 +191,7 @@ object GitHubReleases {
         onProgress: (Int) -> Unit,
         cancel: DownloadCancel,
         retryDelayMs: Long,
-        onEvent: (DownloadEvent, Int) -> Unit,
+        onEvent: (DownloadEvent, Int, DownloadCause?) -> Unit,
     ): Boolean {
         val total = release.apkSizeBytes
         destination.parentFile?.mkdirs()
@@ -234,8 +234,8 @@ object GitHubReleases {
     private fun discard(destination: File): Boolean = destination.delete() || destination.length() == 0L
 
     /** A report must never break the download it describes. */
-    private fun emit(onEvent: (DownloadEvent, Int) -> Unit, event: DownloadEvent, attempt: Int) {
-        runCatching { onEvent(event, attempt) }
+    private fun emit(onEvent: (DownloadEvent, Int, DownloadCause?) -> Unit, event: DownloadEvent, attempt: Int, cause: DownloadCause? = null) {
+        runCatching { onEvent(event, attempt, cause) }
     }
 
     private fun stopped(): Boolean {
@@ -397,3 +397,6 @@ enum class DownloadEvent {
     /** Every attempt failed. */
     GAVE_UP,
 }
+
+/** Why the last attempt failed, for the give-up line (#563): an HTTP status or an exception class, never a URL or a message. */
+data class DownloadCause(val httpStatus: Int? = null, val error: Class<out Throwable>? = null)

@@ -19,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,11 +54,14 @@ class StoppedUpdateRunTest {
         val valid: Boolean = true,
         val onVerify: () -> Unit = {},
         val onHold: () -> Unit = {},
+        val onEvent: ((DownloadEvent, Int, DownloadCause?) -> Unit) -> Unit = {},
     ) : UpdateManager.Steps {
         var verified = 0
         var installs = 0
-        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int) -> Unit) =
-            onDownload(apk, cancel)
+        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int, DownloadCause?) -> Unit): Boolean {
+            this.onEvent(onEvent)
+            return onDownload(apk, cancel)
+        }
         override fun verify(context: Context, apk: File): Boolean { verified++; onVerify(); return valid }
         override fun offWifiHold(context: Context, tag: String): Boolean { onHold(); return false }
         override fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult {
@@ -142,7 +146,7 @@ class StoppedUpdateRunTest {
     }
 
     @Test fun `a download paused because the network no longer fits is a stop, not a failure`() {
-        val cancel = DownloadCancel(networkAllowed = { false })
+        val cancel = DownloadCancel(networkAllowed = { false }, recheckDelayMs = 1L)
         val fake = Fake({ _, c -> c.stopIfNetworkNotAllowed(); false })
 
         assertEquals(InstallOutcome.STOPPED, run(fake, cancel))
@@ -180,5 +184,35 @@ class StoppedUpdateRunTest {
 
         assertFalse("the corrupt file is gone", apkFile.exists())
         assertNotNull(nm.getNotification(4730))
+    }
+
+    @Test fun `an earlier download still running is no failure of this run - no notice, no verify, a retry`() {
+        val fake = Fake({ _, _ -> false }, onEvent = { it(DownloadEvent.WRITER_WAIT_TIMEOUT, 0, null) })
+
+        assertEquals(InstallOutcome.EARLIER_DOWNLOAD_RUNNING, run(fake, DownloadCancel()))
+
+        assertNull("no 'update failed' notice", nm.getNotification(4730))
+        assertNull("no spinner left behind", nm.getNotification(4731))
+        assertEquals(0, fake.verified)
+        assertEquals(0, fake.installs)
+    }
+
+    @Test fun `an earlier download still running writes its own always-on line`() {
+        com.baba.callvault.system.diagnostics.AlwaysOnWriter.resetForTest()
+        val fake = Fake({ _, _ -> false }, onEvent = { it(DownloadEvent.WRITER_WAIT_TIMEOUT, 0, null) })
+
+        run(fake, DownloadCancel())
+
+        com.baba.callvault.system.diagnostics.AlwaysOnWriter.drainForTest()
+        val text = File(context.filesDir, "usb_debugging_events.txt").readText()
+        assertTrue(text, text.contains("an earlier download of this file is still running"))
+        com.baba.callvault.system.diagnostics.AlwaysOnWriter.resetForTest()
+    }
+
+    @Test fun `a wait timeout that was also a stop is still just a stop`() {
+        val cancel = DownloadCancel()
+        val fake = Fake({ _, c -> c.cancel(); false }, onEvent = { it(DownloadEvent.WRITER_WAIT_TIMEOUT, 0, null) })
+
+        assertEquals(InstallOutcome.STOPPED, run(fake, cancel))
     }
 }

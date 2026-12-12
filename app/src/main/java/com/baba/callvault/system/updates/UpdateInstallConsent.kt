@@ -29,7 +29,7 @@ object UpdateInstallConsent {
     private const val UNREADABLE = -1
 
     /** What the tap recorded: the boot it happened in, the elapsed clock then, and the release it asked for. */
-    data class Record(val bootCount: Int, val tapElapsedMs: Long, val tag: String)
+    data class Record(val bootCount: Int, val tapElapsedMs: Long, val tag: String, val continued: Boolean = false)
 
     /** Why the worker may or may not install; the typed log line prints the name. */
     enum class Verdict { INSTALL, NO_RECORD, OTHER_TAG, OTHER_BOOT, EXPIRED }
@@ -66,6 +66,12 @@ object UpdateInstallConsent {
         val record = Record(bootCount(context), SystemClock.elapsedRealtime(), tag)
         AppPreferences(context).setUpdateInstallConsent(encode(record))
     }
+
+    /** STUB */
+    fun begin(context: Context): Record? = take(context)
+
+    /** STUB */
+    fun settle(context: Context, outcome: InstallOutcome) {}
 
     /** Reads the record and clears it: the worker's first step, so a re-run of the same job finds no consent. */
     fun take(context: Context): Record? {

@@ -24,7 +24,10 @@ import java.util.concurrent.TimeUnit
  * flag the download loop reads, and it disconnects whatever connection is open right now, so a blocked read or connect throws.
  * Every field is touched under [lock] or is a latch, so either thread may call anything.
  */
-class DownloadCancel(private val networkAllowed: () -> Boolean = { true }) {
+class DownloadCancel(
+    private val networkAllowed: () -> Boolean = { true },
+    private val recheckDelayMs: Long = NETWORK_RECHECK_MS,
+) {
     private val lock = Any()
     private val latch = CountDownLatch(1)
     private var connection: HttpURLConnection? = null
@@ -104,3 +107,6 @@ internal suspend fun <T> DownloadCancel.whileBlocking(block: () -> T): T = withC
         }
     }
 }
+
+/** How long a bad network reading waits for a second look: a handover between Wi-Fi and mobile data leaves a gap of a moment (#563). */
+internal const val NETWORK_RECHECK_MS = 1_000L

@@ -132,7 +132,7 @@ object UpdateManager {
 
     /** The five things [downloadAndInstall] does that touch the outside, as a seam so every outcome is testable (W3-G17 10). */
     internal interface Steps {
-        fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int) -> Unit): Boolean
+        fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int, DownloadCause?) -> Unit): Boolean
         fun verify(context: Context, apk: File): Boolean
         fun offWifiHold(context: Context, tag: String): Boolean
         fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult
@@ -140,7 +140,7 @@ object UpdateManager {
     }
 
     private object RealSteps : Steps {
-        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int) -> Unit) =
+        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int, DownloadCause?) -> Unit) =
             GitHubReleases.downloadApk(release, apk, onProgress, cancel, onEvent = onEvent)
         override fun verify(context: Context, apk: File) = ApkVerifier.isValidUpdate(context, apk)
         override fun offWifiHold(context: Context, tag: String) =
@@ -215,7 +215,7 @@ object UpdateManager {
         val downloaded = steps.download(release, apk, { percent ->
             UpdateNotifications.showDownloadProgress(context, percent)
             onProgress(percent)
-        }, cancel) { event, attempt -> recordDownloadEvent(context, event, attempt) }
+        }, cancel) { event, attempt, cause -> recordDownloadEvent(context, event, attempt, cause) }
         // #563: stopped means stopped, whatever the download returned: no failure notice, no verify, no install. A file that
         // did complete is picked up by the rerun, which finds it whole.
         if (cancel.isCancelled) return stopped(context, cancel)
@@ -284,7 +284,7 @@ object UpdateManager {
     }
 
     /** One always-on line for a download recovery or give-up (#563): the event word and the attempt number, nothing else. */
-    internal fun recordDownloadEvent(context: Context, event: DownloadEvent, attempt: Int) {
+    internal fun recordDownloadEvent(context: Context, event: DownloadEvent, attempt: Int, cause: DownloadCause? = null) {
         CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_EVENT, Arg.code(event), Arg.count(attempt)))
     }
 

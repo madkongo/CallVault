@@ -20,9 +20,14 @@ object UpdateBannerState {
      * Read from the job's own constraint, so the banner says what the job really waits for instead of "Downloading… 0%".
      * Only an ENQUEUED job waits; a running, finished or absent job is [UpdateWait.NONE].
      */
-    fun wait(infos: List<WorkInfo>): UpdateWait {
+    fun wait(infos: List<WorkInfo>, networkNow: UpdateNetworkRead): UpdateWait {
         val waiting = infos.firstOrNull { it.state == WorkInfo.State.ENQUEUED } ?: return UpdateWait.NONE
-        return when (waiting.constraints.requiredNetworkType) {
+        return waitFor(waiting.constraints.requiredNetworkType, waiting.runAttemptCount, networkNow)
+    }
+
+    /** The pure rule: [required] is the job's network constraint, [runAttempts] how many runs it has already had. */
+    internal fun waitFor(required: NetworkType, runAttempts: Int, networkNow: UpdateNetworkRead): UpdateWait {
+        return when (required) {
             NetworkType.UNMETERED -> UpdateWait.WIFI
             NetworkType.NOT_ROAMING -> UpdateWait.ROAMING
             else -> UpdateWait.NONE

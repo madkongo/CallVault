@@ -47,7 +47,7 @@ class DownloadOnlyRunTest {
     private class Fake : UpdateManager.Steps {
         var installerCalls = 0
         var downloads = 0
-        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int) -> Unit): Boolean { downloads++; return true }
+        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int, DownloadCause?) -> Unit): Boolean { downloads++; return true }
         override fun verify(context: Context, apk: File) = true
         override fun offWifiHold(context: Context, tag: String) = false
         override fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult {

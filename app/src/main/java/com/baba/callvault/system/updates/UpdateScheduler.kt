@@ -13,6 +13,7 @@ import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -104,12 +105,17 @@ object UpdateScheduler {
      * may use mobile data but never while roaming (R25). Runs in WorkManager so it outlives the UI.
      */
     fun enqueueInstallNow(context: Context, network: UpdateDownloadNetwork) {
-        val request = OneTimeWorkRequestBuilder<UpdateInstallWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(network.networkType).build())
-            .setInputData(androidx.work.workDataOf(UpdateInstallWorker.KEY_NETWORK to network.name))
-            .build()
         WorkManager.getInstance(context)
-            .enqueueUniqueWork(INSTALL_WORK_NAME, ExistingWorkPolicy.KEEP, request)
+            .enqueueUniqueWork(INSTALL_WORK_NAME, ExistingWorkPolicy.KEEP, installRequest(network))
+    }
+
+    /** The install job for [network]. */
+    internal fun installRequest(network: UpdateDownloadNetwork, id: java.util.UUID? = null): OneTimeWorkRequest {
+        val builder = OneTimeWorkRequestBuilder<UpdateInstallWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(network.networkType).build())
+        if (id == null) builder.setInputData(androidx.work.workDataOf(UpdateInstallWorker.KEY_NETWORK to network.name)) // TEMP-RED
+        if (id != null) builder.setId(id)
+        return builder.build()
     }
 
     /**
@@ -125,10 +131,7 @@ object UpdateScheduler {
             .getOrNull() ?: return UseMobileResult.FAILED
         val waiting = infos.firstOrNull { it.state == WorkInfo.State.ENQUEUED } ?: return UseMobileResult.NOT_WAITING
         UpdateInstallConsent.grant(context, tag)
-        val request = OneTimeWorkRequestBuilder<UpdateInstallWorker>()
-            .setId(waiting.id)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(UpdateDownloadNetwork.ANY.networkType).build())
-            .build()
+        val request = installRequest(UpdateDownloadNetwork.ANY, waiting.id)
         val result = runCatching { manager.updateWork(request).get(WORK_CALL_TIMEOUT_S, TimeUnit.SECONDS) }.getOrNull()
         if (result == WorkManager.UpdateResult.APPLIED_IMMEDIATELY) return UseMobileResult.CHANGED
         UpdateInstallConsent.clear(context)

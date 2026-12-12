@@ -24,6 +24,8 @@ enum class InstallOutcome {
     DOWNLOADED_ONLY,
     /** The job was stopped by the system (Wi-Fi lost, constraints, quota; #563): nothing is reported, WorkManager reruns it. */
     STOPPED,
+    /** An older download of the same file is still running (#563): this run wrote nothing and says nothing; WorkManager reruns it. */
+    EARLIER_DOWNLOAD_RUNNING,
     FAILED_DOWNLOAD,
     FAILED_VERIFY,
     FAILED_INSTALL,
@@ -34,6 +36,9 @@ enum class InstallOutcome {
 
     /** The spinner stays only while the install is under way. */
     val leavesSpinner: Boolean get() = this == COMMITTED
+
+    /** The job is not finished: it asks WorkManager for another run, and the tap's install consent stays for it. */
+    val retriesLater: Boolean get() = this == STOPPED
 }
 
 /** Which install path held or failed, for the always-on line. */

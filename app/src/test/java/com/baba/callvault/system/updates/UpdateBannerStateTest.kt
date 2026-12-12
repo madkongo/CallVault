@@ -46,18 +46,18 @@ class UpdateBannerStateTest {
         WorkManager.getInstance(context).getWorkInfosForUniqueWork(UpdateScheduler.INSTALL_WORK_NAME).get()
 
     @Test fun `no job is no wait`() {
-        assertEquals(UpdateWait.NONE, UpdateBannerState.wait(emptyList()))
+        assertEquals(UpdateWait.NONE, UpdateBannerState.wait(emptyList(), UpdateNetworkRead.UNMETERED))
     }
 
     @Test fun `a queued job that needs an unmetered network says waiting for Wi-Fi`() {
         UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.WIFI_ONLY)
         assertEquals(WorkInfo.State.ENQUEUED, infos().single().state)
-        assertEquals(UpdateWait.WIFI, UpdateBannerState.wait(infos()))
+        assertEquals(UpdateWait.WIFI, UpdateBannerState.wait(infos(), UpdateNetworkRead.NONE))
     }
 
     @Test fun `a queued job that may use mobile data says waiting for a network that is not roaming`() {
         UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.ANY)
-        assertEquals(UpdateWait.ROAMING, UpdateBannerState.wait(infos()))
+        assertEquals(UpdateWait.ROAMING, UpdateBannerState.wait(infos(), UpdateNetworkRead.NONE))
     }
 
     @Test fun `use mobile data changes the waiting job in place and grants a fresh consent`() {
@@ -73,5 +73,34 @@ class UpdateBannerStateTest {
     @Test fun `use mobile data with no waiting job does nothing and leaves no consent`() {
         assertEquals(UseMobileResult.NOT_WAITING, UpdateTap.useMobileData(context))
         assertNull(AppPreferences(context).getUpdateInstallConsent())
+    }
+
+    @Test fun `a job that already ran and waits for its retry is not said to wait for Wi-Fi while on Wi-Fi`() {
+        val wifi = UpdateNetworkRead.UNMETERED
+        assertEquals(UpdateWait.WIFI, UpdateBannerState.waitFor(NetworkType.UNMETERED, 0, wifi))
+        assertEquals("on Wi-Fi after a self-pause the job is only waiting out its back-off", UpdateWait.NONE, UpdateBannerState.waitFor(NetworkType.UNMETERED, 1, wifi))
+        assertEquals("off Wi-Fi it does wait for Wi-Fi, and the button offers mobile data", UpdateWait.WIFI, UpdateBannerState.waitFor(NetworkType.UNMETERED, 1, UpdateNetworkRead.METERED))
+        assertEquals(UpdateWait.WIFI, UpdateBannerState.waitFor(NetworkType.UNMETERED, 3, UpdateNetworkRead.NONE))
+        assertEquals(UpdateWait.ROAMING, UpdateBannerState.waitFor(NetworkType.NOT_ROAMING, 0, UpdateNetworkRead.NONE))
+        assertEquals("a retried mobile-data job waits out a delay, not roaming", UpdateWait.NONE, UpdateBannerState.waitFor(NetworkType.NOT_ROAMING, 2, UpdateNetworkRead.NONE))
+    }
+
+    @Test fun `the install job backs off linearly from thirty seconds, so a pause never stalls for hours`() {
+        val spec = UpdateScheduler.installRequest(UpdateDownloadNetwork.WIFI_ONLY).workSpec
+
+        assertEquals(androidx.work.BackoffPolicy.LINEAR, spec.backoffPolicy)
+        assertEquals(30_000L, spec.backoffDelayDuration)
+    }
+
+    @Test fun `the mobile-data change names its network explicitly and backs off the same way`() {
+        UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.WIFI_ONLY)
+        val id = infos().single().id
+        assertEquals(UseMobileResult.CHANGED, UpdateTap.useMobileData(context))
+
+        val stored = androidx.work.impl.WorkManagerImpl.getInstance(context).workDatabase.workSpecDao().getWorkSpec(id.toString())!!
+
+        assertEquals("ANY", stored.input.getString(UpdateInstallWorker.KEY_NETWORK))
+        assertEquals(androidx.work.BackoffPolicy.LINEAR, stored.backoffPolicy)
+        assertEquals(30_000L, stored.backoffDelayDuration)
     }
 }

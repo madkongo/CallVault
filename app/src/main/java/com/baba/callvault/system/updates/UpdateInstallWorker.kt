@@ -29,10 +29,10 @@ class UpdateInstallWorker(context: Context, params: WorkerParameters) : Coroutin
      * but a coroutine cancel never reaches a `read()` that is blocked in HttpURLConnection; [DownloadCancel] drops the connection, so
      * the old download ends and cannot write beside the rerun, nor report a failure for a job that was stopped.
      */
-    private val downloadCancel = DownloadCancel {
+    private val downloadCancel = DownloadCancel(networkAllowed = {
         // The constraint held when the job started; this holds it for every attempt after (Wi-Fi gone, mobile data in its place).
         UpdateDownloadNetwork.fromWork(inputData.getString(KEY_NETWORK)).allows(UpdateNetworkChoice.read(applicationContext))
-    }
+    })
 
     override suspend fun doWork(): Result = downloadCancel.whileBlocking {
         // The tap's consent (W3-G17 14.2): read and cleared FIRST, so a WorkManager re-run of this job finds none. It is judged later,

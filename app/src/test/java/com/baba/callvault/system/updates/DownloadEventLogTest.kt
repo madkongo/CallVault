@@ -80,7 +80,7 @@ class DownloadEventLogTest {
     private fun download(cancel: DownloadCancel = DownloadCancel(), writerWaitMs: Long = 5_000L) =
         GitHubReleases.downloadApk(
             release, dest, cancel = cancel, retryDelayMs = 1L, writerWaitMs = writerWaitMs,
-            onEvent = { event, attempt -> UpdateManager.recordDownloadEvent(app, event, attempt) },
+            onEvent = { event, attempt, cause -> UpdateManager.recordDownloadEvent(app, event, attempt, cause) },
         )
 
     /** The always-on file's lines with the time prefix taken off. */
@@ -152,11 +152,31 @@ class DownloadEventLogTest {
 
         assertFalse(download())
 
+        assertLine("update download: GAVE_UP (attempt 6, last HTTP 500)")
+    }
+
+    @Test fun `a give-up after connection errors names the exception class and nothing else`() {
+        handler = { ex -> ex.close() } // the server hangs up without a reply
+
+        assertFalse(download())
+
+        val line = lines().single { it.contains("GAVE_UP") }
+        assertTrue("expected the class of the last failure in: $line", Regex("""GAVE_UP \(attempt 6, last error \w*(Exception|Error)\)""").containsMatchIn(line))
+        assertFalse("no address in the line: $line", line.contains("127.0.0.1"))
+    }
+
+    @Test fun `a give-up after a refused request has no cause to name`() {
+        val cancel = DownloadCancel()
+        dest.parentFile!!.mkdirs()
+        val bad = GitHubReleases.ReleaseInfo("v9.9.9", "ftp://127.0.0.1/apk", total.toLong())
+
+        assertFalse(GitHubReleases.downloadApk(bad, dest, cancel = cancel, retryDelayMs = 1L, onEvent = { e, a, c -> UpdateManager.recordDownloadEvent(app, e, a, c) }))
+
         assertLine("update download: GAVE_UP (attempt 6)")
     }
 
     @Test fun `a download whose network is not allowed never connects and is paused, not failed`() {
-        val cancel = DownloadCancel(networkAllowed = { false })
+        val cancel = DownloadCancel(networkAllowed = { false }, recheckDelayMs = 1L)
 
         assertFalse(download(cancel))
 
@@ -168,7 +188,7 @@ class DownloadEventLogTest {
 
     @Test fun `a network that stops fitting mid-download ends it within a couple of seconds and no further attempt is made`() {
         var allowed = true
-        val cancel = DownloadCancel(networkAllowed = { allowed })
+        val cancel = DownloadCancel(networkAllowed = { allowed }, recheckDelayMs = 1L)
         handler = { ex ->
             hits++
             ex.sendResponseHeaders(200, total.toLong())
@@ -197,14 +217,14 @@ class DownloadEventLogTest {
         assertFalse(UpdateDownloadNetwork.WIFI_ONLY.allows(UpdateNetworkRead.NONE))
         assertTrue(UpdateDownloadNetwork.ANY.allows(UpdateNetworkRead.METERED))
         assertTrue(UpdateDownloadNetwork.ANY.allows(UpdateNetworkRead.UNMETERED))
-        assertFalse(UpdateDownloadNetwork.ANY.allows(UpdateNetworkRead.NONE))
+        assertTrue("mobile data is allowed: one empty reading in a handover is not a reason to stop", UpdateDownloadNetwork.ANY.allows(UpdateNetworkRead.NONE))
         assertEquals(UpdateDownloadNetwork.WIFI_ONLY, UpdateDownloadNetwork.fromWork("WIFI_ONLY"))
         assertEquals("a job without the key (the 'use mobile data' change) is ANY", UpdateDownloadNetwork.ANY, UpdateDownloadNetwork.fromWork(null))
         assertEquals(UpdateDownloadNetwork.ANY, UpdateDownloadNetwork.fromWork("garbage"))
     }
 
     @Test fun `a network check that throws counts as not allowed`() {
-        val cancel = DownloadCancel(networkAllowed = { error("no connectivity service") })
+        val cancel = DownloadCancel(networkAllowed = { error("no connectivity service") }, recheckDelayMs = 1L)
 
         assertTrue(cancel.stopIfNetworkNotAllowed())
         assertTrue(cancel.pausedForNetwork)

@@ -108,13 +108,16 @@ class ApkDownloadRaceTest {
 
     private fun latch() = CountDownLatch(1).also { releasables += it }
 
+    /** A thread that waits with a timeout (a back-off, or the wait for another download's file slot) shows it as TIMED_WAITING. */
+    private fun awaitTimedWait(thread: Thread) = waitUntil("the thread to reach its timed wait") { thread.state == Thread.State.TIMED_WAITING }
+
     private fun onThread(block: () -> Unit): Thread = Thread(block, "test-download").also { it.isDaemon = true; it.start() }
 
     private fun waitUntil(what: String, condition: () -> Boolean) {
         val deadline = System.nanoTime() + 10_000_000_000L
         while (!condition()) {
             check(System.nanoTime() < deadline) { "timed out waiting for $what" }
-            Thread.sleep(10)
+            java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L)
         }
     }
 
@@ -249,11 +252,13 @@ class ApkDownloadRaceTest {
     private class BlockingConnection(url: java.net.URL, private val body: ByteArray, private val sentFirst: Int) : java.net.HttpURLConnection(url) {
         val disconnected = CountDownLatch(1)
         val started = CountDownLatch(1)
+        private val connected = AtomicBoolean(false)
         override fun connect() {}
         override fun usingProxy() = false
-        override fun getResponseCode() = 200
+        override fun getResponseCode(): Int { connected.set(true); return 200 }
         override fun getHeaderField(name: String?): String? = null
-        override fun disconnect() { disconnected.countDown() }
+        // Android: disconnect() on a connection that has not connected yet does nothing.
+        override fun disconnect() { if (connected.get()) disconnected.countDown() }
         override fun getInputStream(): java.io.InputStream = object : java.io.InputStream() {
             private var pos = 0
             override fun read() = error("unused")
@@ -323,7 +328,7 @@ class ApkDownloadRaceTest {
         val result = AtomicBoolean(true)
         val thread = onThread { result.set(GitHubReleases.downloadApk(release, dest, cancel = cancel, retryDelayMs = 60_000L)) }
         waitUntil("the first attempt") { requests.size >= 1 }
-        Thread.sleep(500) // the attempt has failed and the loop is now inside its 60 s back-off
+        awaitTimedWait(thread) // the attempt has failed and the loop is now inside its 60 s back-off
 
         cancel.cancel()
         thread.join(5_000)
@@ -354,7 +359,7 @@ class ApkDownloadRaceTest {
         waitUntil("the 100 bytes on disk") { dest.length() >= 100L }
 
         val t2 = onThread { secondResult.set(GitHubReleases.downloadApk(release, dest, retryDelayMs = 5L)) }
-        Thread.sleep(400)
+        awaitTimedWait(t2) // it is parked on the file's slot
         assertEquals("the second run has not even asked the server", 1, requests.size)
         assertTrue(t2.isAlive)
         assertEquals("and has not touched the file", 100L, dest.length())
@@ -399,7 +404,7 @@ class ApkDownloadRaceTest {
         val secondCancel = DownloadCancel()
         val secondResult = AtomicBoolean(true)
         val t2 = onThread { secondResult.set(GitHubReleases.downloadApk(release, dest, cancel = secondCancel)) }
-        Thread.sleep(200)
+        awaitTimedWait(t2)
 
         secondCancel.cancel()
         t2.join(5_000)
@@ -423,6 +428,123 @@ class ApkDownloadRaceTest {
 
         assertTrue(GitHubReleases.downloadApk(release, other, writerWaitMs = 2_000L))
 
+        first.cancel()
+        hold.countDown()
+        t1.join(5_000)
+    }
+
+    // --- a stop that lands while a connection is being made (round 3) ----------------------------------------------------
+
+    /** A connection that answers [status] at once; [onResponse] runs at the moment the reply is read (a stop can land there). */
+    private class ScriptedConnection(
+        url: java.net.URL,
+        private val status: Int,
+        private val body: ByteArray = ByteArray(0),
+        private val headers: Map<String, String> = emptyMap(),
+        private val onResponse: () -> Unit = {},
+    ) : java.net.HttpURLConnection(url) {
+        val sent = AtomicBoolean(false)
+        override fun connect() {}
+        override fun usingProxy() = false
+        override fun disconnect() {} // Android: nothing to drop before or after the reply here
+        override fun getResponseCode(): Int { sent.set(true); onResponse(); return status }
+        override fun getHeaderField(name: String?): String? = headers[name]
+        override fun getInputStream(): java.io.InputStream = body.inputStream()
+    }
+
+    private fun withConnector(connector: (java.net.URL) -> java.net.HttpURLConnection, block: () -> Unit) {
+        val previous = com.baba.callvault.system.net.HttpsOnly.connector
+        com.baba.callvault.system.net.HttpsOnly.connector = connector
+        try { block() } finally { com.baba.callvault.system.net.HttpsOnly.connector = previous }
+    }
+
+    @Test fun `a connection made just after the stop is never sent on`() {
+        val cancel = DownloadCancel()
+        val made = CopyOnWriteArrayList<ScriptedConnection>()
+        withConnector({ url -> cancel.cancel().let { ScriptedConnection(url, 200, payload).also { made += it } } }) {
+            assertFalse(GitHubReleases.downloadApk(release, dest, cancel = cancel, retryDelayMs = 5L))
+        }
+
+        assertEquals(1, made.size)
+        assertFalse("a disconnect before the connect does nothing, so the request must never have gone out", made[0].sent.get())
+        assertFalse(dest.exists())
+    }
+
+    @Test fun `a 200 that arrives after the stop does not truncate the kept partial`() {
+        dest.writeBytes(payload.copyOf(100))
+        val cancel = DownloadCancel()
+        withConnector({ url -> ScriptedConnection(url, 200, payload, onResponse = { cancel.cancel() }) }) {
+            assertFalse(GitHubReleases.downloadApk(release, dest, cancel = cancel, retryDelayMs = 5L))
+        }
+
+        assertArrayEquals("the partial is exactly as it was", payload.copyOf(100), dest.readBytes())
+    }
+
+    @Test fun `a 416 that arrives after the stop does not delete the kept partial`() {
+        dest.writeBytes(payload.copyOf(100))
+        val cancel = DownloadCancel()
+        withConnector({ url -> ScriptedConnection(url, 416, onResponse = { cancel.cancel() }) }) {
+            assertFalse(GitHubReleases.downloadApk(release, dest, cancel = cancel, retryDelayMs = 5L))
+        }
+
+        assertEquals(100L, dest.length())
+    }
+
+    @Test fun `a mismatched 206 that arrives after the stop does not delete the kept partial`() {
+        dest.writeBytes(payload.copyOf(100))
+        val cancel = DownloadCancel()
+        withConnector({ url -> ScriptedConnection(url, 206, payload, onResponse = { cancel.cancel() }) }) {
+            assertFalse(GitHubReleases.downloadApk(release, dest, cancel = cancel, retryDelayMs = 5L))
+        }
+
+        assertEquals(100L, dest.length())
+    }
+
+    @Test fun `a redirect hop after the stop is never sent`() {
+        val cancel = DownloadCancel()
+        val made = CopyOnWriteArrayList<ScriptedConnection>()
+        withConnector({ url ->
+            val hop = made.size
+            ScriptedConnection(
+                url, if (hop == 0) 302 else 200, payload,
+                headers = mapOf("Location" to "http://127.0.0.1:${server.address.port}/other"),
+                onResponse = { if (hop == 0) cancel.cancel() },
+            ).also { made += it }
+        }) {
+            assertFalse(GitHubReleases.downloadApk(release, dest, cancel = cancel, retryDelayMs = 5L))
+        }
+
+        assertTrue("the second hop was refused before it sent anything", made.drop(1).none { it.sent.get() })
+        assertFalse(dest.exists())
+    }
+
+    // --- an interrupt is a stop (round 3) ---------------------------------------------------------------------------------
+
+    @Test fun `an interrupt while waiting for the earlier download is a stop, not a writer-wait timeout, and is consumed`() {
+        val hold = latch()
+        val started = latch()
+        handler = { ex, _ -> stall(ex, hold, started) }
+        val first = DownloadCancel()
+        val t1 = onThread { GitHubReleases.downloadApk(release, dest, cancel = first) }
+        assertTrue(started.await(10, TimeUnit.SECONDS))
+        val secondCancel = DownloadCancel()
+        val events = CopyOnWriteArrayList<DownloadEvent>()
+        val secondResult = AtomicBoolean(true)
+        val interruptedAfter = AtomicBoolean(true)
+        val t2 = onThread {
+            secondResult.set(GitHubReleases.downloadApk(release, dest, cancel = secondCancel, onEvent = { e, _, _ -> events += e }))
+            interruptedAfter.set(Thread.currentThread().isInterrupted)
+        }
+        awaitTimedWait(t2)
+
+        t2.interrupt()
+        t2.join(5_000)
+
+        assertFalse(t2.isAlive)
+        assertFalse(secondResult.get())
+        assertTrue("the interrupt stopped the run", secondCancel.isCancelled)
+        assertEquals("not reported as a writer-wait timeout", emptyList<DownloadEvent>(), events.toList())
+        assertFalse("the interrupt is not left set", interruptedAfter.get())
         first.cancel()
         hold.countDown()
         t1.join(5_000)

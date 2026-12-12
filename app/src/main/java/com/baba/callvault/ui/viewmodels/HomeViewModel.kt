@@ -84,6 +84,7 @@ import com.baba.callvault.system.updates.UpdateInstallWorker
 import com.baba.callvault.system.updates.UpdateBannerState
 import com.baba.callvault.system.updates.UpdateDownloadNetwork
 import com.baba.callvault.system.updates.UpdateManager
+import com.baba.callvault.system.updates.UpdateNetworkChoice
 import com.baba.callvault.system.updates.UpdateScheduler
 import com.baba.callvault.system.updates.UpdateTap
 import com.baba.callvault.system.updates.UpdateWait
@@ -1269,11 +1270,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     val running = infos.firstOrNull { info -> !info.state.isFinished }
                     val percent = running?.progress?.getInt(UpdateInstallWorker.KEY_PROGRESS, -1) ?: -1
                     val downloaded = readUpdateDownloaded()
+                    val networkNow = withContext(Dispatchers.IO) { UpdateNetworkChoice.read(appContext) }
                     _uiState.update {
                         it.copy(
                             isUpdateInstalling = UpdateInstallWorker.isBannerBusy(infos.map { it.state }),
                             updateProgressPercent = percent,
-                            updateWait = UpdateBannerState.wait(infos),
+                            updateWait = UpdateBannerState.wait(infos, networkNow),
                             updateDownloaded = downloaded,
                             availableUpdateTag = preferences.getAvailableUpdateTag(),
                             updatePopupTag = updatePopupTag()
