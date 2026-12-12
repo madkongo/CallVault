@@ -69,6 +69,8 @@ class VoipOwnersLookupCostTest {
         RecorderConnection.onDaemonReady = null
         RecorderConnection.resetReadyForTest() // a binder delivered with no hook is parked; none may be left for the next test
         ownersCalls.set(0)
+        liveCalls.set(0)
+        com.baba.callvault.integrations.adb.BoundedCall.forgetForTest()
     }
 
     @After
@@ -87,12 +89,24 @@ class VoipOwnersLookupCostTest {
         "  riid 1; active? true\n" +
         "    rec ... source client=VOICE_COMMUNICATION -- uid:$lineUid -- pack:$lineApp -- session:1\n"
 
-    private fun hostAnswers() {
+    private fun hostAnswers() = host()
+
+    private val liveCalls = AtomicInteger(0)
+    private val liveOk = "v1;cap=10321:VC:false;play=10321;mode=not-read;tel=not-read;filtered=0;ms=3"
+    private val liveSdk30 = "v1;cap=unread;play=unread;mode=not-read;tel=not-read;filtered=0;ms=3"
+
+    /** A recorder host with BOTH owners paths stubbed (a relaxed mock would answer the live read with "", an old recorder's stub). */
+    private fun host(live: () -> String? = { "" }, dump: () -> String? = { ownersDump }): IRecorderService {
         val service = mockk<IRecorderService>(relaxed = true)
-        every { service.diagnosticDump("voip_owners", any()) } answers { ownersCalls.incrementAndGet(); ownersDump }
+        every { service.voipCallCandidates(any(), any()) } answers { liveCalls.incrementAndGet(); live() }
+        every { service.diagnosticDump("voip_owners", any()) } answers { ownersCalls.incrementAndGet(); dump() }
         every { service.asBinder() } returns mockk(relaxed = true)
         RecorderConnection.onBinderReceived(service)
+        return service
     }
+
+    /** A dump that lists the player but a NON-voice recording only: the judge's answer is NO_VOICE_RECORDING while the app sees the pair. */
+    private val blindDump = ownersDump.replace("source client=VOICE_COMMUNICATION", "source client=MIC")
 
     private fun voicePlayers(count: Int) = shadowOf(am).setActivePlaybackConfigurationsFor(
         List(count) { AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build() },
@@ -106,14 +120,18 @@ class VoipOwnersLookupCostTest {
 
     private fun log() = UsbDebuggingEvents.readForReport(context).orEmpty()
 
-    private fun run(ms: Long, done: () -> Boolean = { false }) {
+    /** Runs the looper in [stepMs] steps until [done] or [ms] of simulated time; returns the simulated time used. */
+    private fun run(ms: Long, stepMs: Long = 250, done: () -> Boolean = { false }): Long {
         var simulated = 0L
         while (!done() && simulated < ms) {
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250))
-            simulated += 250
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(stepMs))
+            simulated += stepMs
             Thread.sleep(10)
         }
+        return simulated
     }
+
+    private fun detected() = log().contains("normal-mode app call detected")
 
     private fun startDetector(): VoipCallDetector {
         am.mode = AudioManager.MODE_NORMAL
@@ -138,9 +156,10 @@ class VoipOwnersLookupCostTest {
         voicePlayers(1)
         run(500)
         voiceRecording(true)
-        run(30_000) { log().contains("normal-mode app call detected") }
+        val took = run(30_000) { log().contains("normal-mode app call detected") }
         assertEquals(log(), 1, ownersCalls.get())
         assertTrue(log(), log().contains("normal-mode app call detected"))
+        assertTrue("the fast path is unchanged: detected within HOLD_MS + 1 s of the pair (took $took ms)\n${log()}", took <= VoipNormalModePolicy.HOLD_MS + 1_000)
         assertEquals(log(), 1, log().lines().count { it.contains("normal-mode voice audio:") })
     }
 
@@ -176,5 +195,115 @@ class VoipOwnersLookupCostTest {
         val retries = log().lines().count { it.contains("gave no answer") }
         assertTrue("the judge must keep retrying: $retries\n${log()}", retries >= 2)
         assertEquals(log(), 1, log().lines().count { it.contains("recorder host not connected") })
+    }
+
+    // ---- BabApps #579: the judge reads the live lists first; the dump is the fallback and is paced ----
+
+    @Test
+    fun a_live_read_that_answers_starts_the_call_with_no_dump_inside_the_same_time() {
+        host(live = { liveOk }, dump = { "" })   // the dump would be blind: only the live lists can start this call
+        startDetector()
+        voicePlayers(1); voiceRecording(true)
+        val took = run(30_000) { detected() }
+        assertTrue(log(), detected())
+        assertEquals("no dumpsys audio on the live path", 0, ownersCalls.get())
+        assertEquals(1, liveCalls.get())
+        assertTrue("detected within HOLD_MS + 1 s (took $took ms)", took <= VoipNormalModePolicy.HOLD_MS + 1_000)
+        assertEquals(log(), 1, log().lines().count { it.contains("owners read from live") })
+    }
+
+    @Test
+    fun a_live_read_the_phone_cannot_make_goes_to_the_dump_once_per_binder_and_says_so_once() {
+        host(live = { liveSdk30 }, dump = { if (ownersCalls.get() < 4) blindDump else ownersDump })
+        startDetector()
+        voicePlayers(1); voiceRecording(true)
+        run(120_000) { detected() }
+        assertTrue(log(), detected())
+        assertTrue("the dump answered the later judges: ${ownersCalls.get()}", ownersCalls.get() >= 4)
+        assertEquals("the live read is asked once, the binder is remembered as unread", 1, liveCalls.get())
+        assertEquals(log(), 1, log().lines().count { it.contains("owners read from") })
+        assertEquals(log(), 1, log().lines().count { it.contains("owners read from dump (both_unread)") })
+    }
+
+    @Test
+    fun twenty_minutes_of_a_dump_that_never_agrees_cost_at_most_15_dumps() {
+        host(live = { liveSdk30 }, dump = { blindDump })
+        startDetector()
+        voicePlayers(1); voiceRecording(true)
+        run(1_200_000, stepMs = 1_000)
+        assertTrue(log(), !detected())
+        assertTrue("dumps in 20 minutes: ${ownersCalls.get()}", ownersCalls.get() <= 15)
+        assertTrue("it keeps judging, never gives up: ${ownersCalls.get()}", ownersCalls.get() >= 8)
+    }
+
+    @Test
+    fun an_idle_track_that_starts_with_the_same_counts_is_judged_at_once_not_after_the_backed_off_wait() {
+        var healed = false
+        host(live = { liveSdk30 }, dump = { if (healed) ownersDump else blindDump })
+        startDetector()
+        voicePlayers(1); voiceRecording(true)
+        run(400_000, stepMs = 1_000) { ownersCalls.get() >= 10 }   // 5 fast judges and the slow ones up to the 160 s wait
+        run(20_000, stepMs = 1_000)                                  // the next dump is a long way off now
+        val before = ownersCalls.get()
+        healed = true                                                // the track starts: the dump now lists it, the counts do not change
+        voicePlayers(1)
+        val took = run(15_000, stepMs = 250) { detected() }
+        assertTrue(log(), detected())
+        assertTrue("judged within 3 s of the audio change, not at the backed-off wait (took $took ms, dumps $before -> ${ownersCalls.get()})", took <= 3_000)
+        assertTrue("a pull line says why the judge ran early:\n${log()}", log().contains("pulled forward (new_audio)"))
+    }
+
+    @Test
+    fun a_recorder_that_connects_during_the_slow_phase_is_judged_within_two_seconds() {
+        RecorderConnection.onDaemonReady = { VoipJudgePull.hostConnected() }   // the part of the app's ready step that matters here
+        startDetector()   // no recorder host
+        voicePlayers(1); voiceRecording(true)
+        run(60_000) { log().contains("not started yet") }
+        assertTrue("the fast tries are spent: ${log()}", log().contains("not started yet"))
+        run(1_000)
+        host(live = { liveOk }, dump = { ownersDump })
+        val took = run(10_000, stepMs = 250) { detected() }
+        assertTrue(log(), detected())
+        assertTrue("judged within 2 s of the binder (took $took ms)", took <= 2_000)
+        assertTrue(log(), log().contains("pulled forward (host_back)"))
+    }
+
+    @Test
+    fun a_recorder_that_connects_while_a_lookup_runs_is_judged_within_two_seconds_of_that_lookup_ending() {
+        RecorderConnection.onDaemonReady = { VoipJudgePull.hostConnected() }
+        val release = java.util.concurrent.CountDownLatch(1)
+        var block = false
+        host(live = { liveSdk30 }, dump = {
+            if (block) { release.await(20, java.util.concurrent.TimeUnit.SECONDS); throw android.os.DeadObjectException() }
+            blindDump
+        })
+        startDetector()
+        voicePlayers(1); voiceRecording(true)
+        run(60_000) { log().contains("not started yet") }
+        block = true
+        run(30_000) { ownersCalls.get() >= 6 }                       // the next slow judge is running now, held inside the old host
+        assertTrue("a lookup is running: ${ownersCalls.get()}", ownersCalls.get() >= 6)
+        host(live = { liveOk }, dump = { ownersDump })                // the new recorder arrives during that lookup
+        run(500)
+        assertTrue("not judged while the old lookup holds the slot", !detected())
+        release.countDown()                                           // the old host finally answers: it threw, its binder was dead
+        val took = run(10_000, stepMs = 250) { detected() }
+        assertTrue(log(), detected())
+        assertTrue("judged within 2 s of the lookup ending (took $took ms)", took <= 2_000)
+    }
+
+    @Test
+    fun a_new_binder_is_asked_the_live_lists_again_even_when_the_old_one_could_not_answer() {
+        RecorderConnection.onDaemonReady = { VoipJudgePull.hostConnected() }
+        host(live = { liveSdk30 }, dump = { blindDump })
+        startDetector()
+        voicePlayers(1); voiceRecording(true)
+        run(60_000) { log().contains("not started yet") }
+        val dumpsBefore = ownersCalls.get()
+        host(live = { liveOk }, dump = { "" })
+        run(5_000) { detected() }
+        assertTrue(log(), detected())
+        assertEquals("the new host started it from the live lists, with no further dump", dumpsBefore, ownersCalls.get())
+        assertTrue(log(), log().contains("owners read from live"))
     }
 }

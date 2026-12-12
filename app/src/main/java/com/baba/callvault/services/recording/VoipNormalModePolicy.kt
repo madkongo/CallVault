@@ -186,6 +186,57 @@ object VoipNormalModePolicy {
     /** The wait between judges once the fast tries are spent. */
     const val JUDGE_SLOW_RETRY_MS = 10_000L
 
+    /** The longest wait between two dump-sourced slow judges whose answer did not change. */
+    const val JUDGE_SLOW_MAX_MS = 300_000L
+
+    /** How many times a changed dump answer may take the gap back to [JUDGE_SLOW_RETRY_MS] in one candidate; after that the gap only grows. */
+    const val MAX_GAP_RESETS = 8
+
+    /** Why a waiting judge is run early. [HOST_BACK] outranks [NEW_AUDIO]. */
+    enum class PullReason { NEW_AUDIO, HOST_BACK }
+
+    /** What the lookup behind a judge was, for the slow pacer. */
+    enum class LookupKind {
+        /** No lookup ran (host not connected, another lookup running). */
+        NONE,
+
+        /** The recorder's live lists answered: no dump ran. */
+        LIVE,
+
+        /** `dumpsys audio` ran (an answer, or none because it failed or timed out). */
+        DUMP,
+
+        /** The binder call threw: the host is dying, no dump ran. */
+        BINDER_THREW,
+    }
+
+    /** The slow phase's pacing for one candidate. Immutable: every step returns a new value. */
+    data class SlowPacer(
+        val gapMs: Long = JUDGE_SLOW_RETRY_MS,
+        val lastDumpAnswer: String? = null,
+        val gapResets: Int = 0,
+        val lastDumpAtMs: Long? = null,
+        val lastJudgeAtMs: Long? = null,
+        val pendingPull: PullReason? = null,
+        val pullCounts: Map<PullReason, Int> = emptyMap(),
+    )
+
+    /** The pacer after a slow judge, the wait before the next one, and the pull (if any) that shortened it. */
+    data class Paced(val pacer: SlowPacer, val delayMs: Long, val pulled: PullReason? = null, val logPull: Boolean = false)
+
+    /** Skeleton: the flat wait of before. */
+    fun afterSlowJudge(pacer: SlowPacer, kind: LookupKind, answerKey: String?, nowMs: Long): Paced =
+        Paced(pacer, JUDGE_SLOW_RETRY_MS)
+
+    /** Skeleton. */
+    fun pullDelayMs(pacer: SlowPacer, reason: PullReason, nowMs: Long): Long = JUDGE_SLOW_RETRY_MS
+
+    /** Skeleton. */
+    fun withPendingPull(pacer: SlowPacer, reason: PullReason): SlowPacer = pacer
+
+    /** Skeleton. */
+    fun afterPull(pacer: SlowPacer, reason: PullReason): Pair<SlowPacer, Boolean> = pacer to false
+
     /** Unchanged checks before the first repeat line (a minute at the slow pace); the gap then doubles each time. */
     const val SLOW_CHECKS_PER_LOG_LINE = 6
 
