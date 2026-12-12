@@ -37,8 +37,17 @@ object HeavyWorkNotification {
 
     private const val CHANNEL_ID = "heavy_work"
 
-    /** Distinct from the recording notifications, which must never be crowded out by this. */
+    /** Distinct from the recording notifications, which must never be crowded out by this. The transcription run's own id. */
     internal const val NOTIFICATION_ID = 42
+
+    /**
+     * One id per foreground worker (BabApps #576, round 2): WorkManager keys a foreground start by notification id, and a worker that
+     * ended used to take down the notice of another that shared its id (and a wait for "my notification" could be satisfied by the
+     * other's). The summary run, the model copy and the Drive catch-up each have their own; the Drive copy keeps 43, the clean-up 4748.
+     */
+    internal const val SUMMARY_NOTIFICATION_ID = 4764
+    internal const val MODEL_TRANSFER_NOTIFICATION_ID = 4765
+    internal const val DRIVE_CATCH_UP_NOTIFICATION_ID = 4766
 
     /**
      * A [ForegroundInfo] describing the running job, for `setForeground`.
@@ -47,7 +56,7 @@ object HeavyWorkNotification {
      *   busy" invites the reader to guess, and the honest answer — their own recording is being turned
      *   into text — is also the reassuring one.
      */
-    fun forWork(base: Context, titleRes: Int): ForegroundInfo {
+    fun forWork(base: Context, titleRes: Int, notificationId: Int = NOTIFICATION_ID): ForegroundInfo {
         val context = LocalizedContext.of(base)
         ensureChannel(context)
 
@@ -65,7 +74,7 @@ object HeavyWorkNotification {
         // The type must match what the manifest declares for WorkManager's service, or Android 14+
         // refuses to start it at all.
         return ForegroundInfo(
-            NOTIFICATION_ID,
+            notificationId,
             notification,
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
         )
@@ -103,10 +112,10 @@ object HeavyWorkNotification {
     }
 
     /**
-     * "Checking Drive copies" (G16 §4.3): the move proofs' foreground notice, on the Drive copy's id. No Stop action: the catch-up
+     * "Checking Drive copies" (G16 §4.3): the move proofs' foreground notice, on the Drive copy's id by default (the catch-up worker passes its own). No Stop action: the catch-up
      * stops on its own `isStopped` and never touches the sweep's DriveCopyStop (checklist 1).
      */
-    fun forDriveCheck(base: Context): ForegroundInfo {
+    fun forDriveCheck(base: Context, notificationId: Int = DRIVE_COPY_NOTIFICATION_ID): ForegroundInfo {
         val context = LocalizedContext.of(base)
         ensureChannel(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -119,7 +128,7 @@ object HeavyWorkNotification {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .build()
-        return ForegroundInfo(DRIVE_COPY_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        return ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     }
 
     /**

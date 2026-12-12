@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
 
 /**
  * BabApps #576 (F-2a): picking a model file that is already installed ends the transfer within milliseconds of its foreground
- * start. The return must wait for that start, or WorkManager's stop beats startForeground and Android kills the app.
+ * start. The return waits for that start (see ForegroundPromotion for what the 2.10 code does).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -71,7 +71,7 @@ class ModelTransferFastExitTest {
         assertEquals(ListenableWorker.Result.success(), worker.doWork())
 
         assertEquals("returned before the notification was seen", 3, polls.get())
-        assertEquals(setOf(HeavyWorkNotification.NOTIFICATION_ID), ids)
+        assertEquals(setOf(HeavyWorkNotification.MODEL_TRANSFER_NOTIFICATION_ID), ids)
     }
 
     @Test

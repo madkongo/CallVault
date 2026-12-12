@@ -5,14 +5,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * BabApps #576: a worker that goes foreground and then returns at once makes WorkManager start its foreground service and stop it
- * again within milliseconds; about one run in a hundred the stop beats `startForeground` and Android kills the app with
- * ForegroundServiceDidNotStartInTimeException. A run that retries every second turns that into a crash loop. So every quick
- * early exit of a worker that goes foreground (a mode, a held run, a missing model, nothing to do) comes BEFORE the call.
+ * BabApps #576: a worker that goes foreground and then ends at once makes WorkManager start its foreground service and stop it
+ * again; a loop of such runs queues a new START behind a STOP, and Android kills the app with ForegroundServiceDidNotStartInTime
+ * Exception (the mechanism is in the KDoc of [com.baba.callvault.utils.ForegroundPromotion]). So every quick early exit of a worker
+ * that goes foreground (a mode, a held run, a missing model, nothing to do) comes BEFORE the call.
  *
- * Three parts: the workers whose order is checked (the call must come after the named early exits); no `setForeground(` or
- * `setForegroundAsync(` outside [com.baba.callvault.utils.ForegroundPromotion], which holds a worker's return until the foreground
- * start has settled; and every worker that promotes runs its whole doWork inside `promotion.settling`.
+ * Parts: the workers whose order is checked (the call must come after the named early exits; for the transcription worker the CALL
+ * of `lastingPreconditionExit`, not the text of a `when` branch); no `setForeground(` or `setForegroundAsync(` outside
+ * [com.baba.callvault.utils.ForegroundPromotion]; every worker that promotes runs its whole doWork inside `promotion.settling`; and
+ * the call-end check builds no engine.
  */
 class ForegroundAfterEarlyExitsGuardTest {
 
@@ -29,14 +30,23 @@ class ForegroundAfterEarlyExitsGuardTest {
             Rule(
                 "transcription/TranscriptionWorker.kt", PROMOTE_CALL,
                 listOf(
-                    "TranscriptionEngineChoice.WaitForModel ->",
-                    "TranscriptionEngineChoice.CloudNotSetUp ->",
-                    "UnattendedRunPolicy.mustWaitForUnmetered(",
+                    // The CALL of the exit that holds a run for a missing model, a cloud engine not set up or a metered network (the
+                    // `when` text of its branches is not a call, and sits in the function's own body).
+                    "lastingPreconditionExit(early",
+                    "TranscriptionRunGate.tryEnter(",
                     "names.isEmpty()",
                 ),
             ),
             Rule("summary/SummaryWorker.kt", PROMOTION_PROMOTE, listOf("preflight(queued")),
         )
+
+        val EXIT_CALL = Regex("""(?<!fun )(?<![\w.])lastingPreconditionExit\(""")
+
+        /** Problems of the order "an exit call first, every promote call after it" in one source. */
+        fun exitBeforePromoteProblems(masked: String): List<String> {
+            val firstExit = EXIT_CALL.find(masked)?.range?.first ?: return listOf("no call of lastingPreconditionExit")
+            return PROMOTE_CALL.findAll(masked).map { it.range.first }.filter { it < firstExit }.map { "promote() at offset $it comes before the first call of lastingPreconditionExit at $firstExit" }.toList()
+        }
 
         fun offsets(masked: String, call: Regex): List<Int> = call.findAll(masked).map { it.range.first }.toList()
 
@@ -72,6 +82,35 @@ class ForegroundAfterEarlyExitsGuardTest {
         val gate = src.indexOf("TranscriptionRunGate.tryEnter(")
         assertTrue("the lasting-precondition exit is gone", exit > 0 && gate > 0)
         assertTrue("BabApps #576 (A-1): no model / no cloud set-up / metered must end the run before it takes the gate", exit < gate)
+    }
+
+    @Test
+    fun everyPromoteCallOfTheTranscriptionWorkerFollowsACallOfTheLastingPreconditionExit() {
+        val cleaned = GuardKit.clean(GuardKit.mainSources().toMap().getValue("transcription/TranscriptionWorker.kt"))
+        val problems = exitBeforePromoteProblems(cleaned.masked)
+        assertEquals("BabApps #576: call lastingPreconditionExit before every promote()", emptyList<String>(), problems)
+    }
+
+    @Test
+    fun anExitDefinedButCalledAfterPromoteTrips() {
+        val late = "suspend fun promote() { setForeground(x) }\n" +
+            "fun lastingPreconditionExit() { when (c) { WaitForModel -> return } }\n" +
+            "fun run() {\n  promote()\n  lastingPreconditionExit()\n}\n"
+        val early = "suspend fun promote() { setForeground(x) }\n" +
+            "fun lastingPreconditionExit() { when (c) { WaitForModel -> return } }\n" +
+            "fun run() {\n  lastingPreconditionExit()\n  promote()\n}\n"
+        assertEquals(1, exitBeforePromoteProblems(GuardKit.clean(late).masked).size)
+        assertEquals(emptyList<String>(), exitBeforePromoteProblems(GuardKit.clean(early).masked))
+    }
+
+    @Test
+    fun theCallEndCheckBuildsNoEngineAndDecryptsNoKey() {
+        val src = GuardKit.clean(GuardKit.mainSources().toMap().getValue("transcription/TranscriptionScheduler.kt")).masked
+        val start = src.indexOf("val realNothingCanTranscribe")
+        assertTrue("realNothingCanTranscribe is gone; update the guard with the change", start > 0)
+        val body = src.substring(start, src.indexOf("internal var nothingCanTranscribe", start))
+        val banned = listOf("choose(", "CloudKeyStore", "CloudTranscriber", "CloudTranscriptionClient").filter { it in body }
+        assertEquals("BabApps #576: the call-end check runs on every call: no engine, no key decrypt, no client", emptyList<String>(), banned)
     }
 
     @Test

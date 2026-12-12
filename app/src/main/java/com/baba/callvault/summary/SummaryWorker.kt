@@ -86,7 +86,7 @@ class SummaryWorker(
      * which is exactly the shape Android reclaims first at cached-process priority.
      */
     override suspend fun getForegroundInfo(): ForegroundInfo =
-        HeavyWorkNotification.forWork(applicationContext, R.string.heavy_work_summarising)
+        HeavyWorkNotification.forWork(applicationContext, R.string.heavy_work_summarising, HeavyWorkNotification.SUMMARY_NOTIFICATION_ID)
 
     /** What the checks before the notification decided. */
     private sealed interface Preflight {

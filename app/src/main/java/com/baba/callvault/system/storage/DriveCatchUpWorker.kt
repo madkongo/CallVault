@@ -62,7 +62,7 @@ class DriveCatchUpWorker(context: Context, params: WorkerParameters) : Coroutine
         val report = DriveCatchUp.run(
             applicationContext, System.currentTimeMillis(), minAge, ignoreBackoff,
             isStopped = { isStopped },
-            onFirstProof = { promotion.promote(com.baba.callvault.transcription.HeavyWorkNotification.forDriveCheck(applicationContext)) },
+            onFirstProof = { promotion.promote(com.baba.callvault.transcription.HeavyWorkNotification.forDriveCheck(applicationContext, com.baba.callvault.transcription.HeavyWorkNotification.DRIVE_CATCH_UP_NOTIFICATION_ID)) },
         ) ?: return Result.retry()
         AppLogger.i(TAG, "Catch-up: requeued=${report.requeued} backoff=${report.backoff} gone_by_user=${report.goneByUser}")
         return Result.success()

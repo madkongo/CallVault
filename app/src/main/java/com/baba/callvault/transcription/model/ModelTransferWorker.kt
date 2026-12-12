@@ -69,7 +69,8 @@ class ModelTransferWorker(
         HeavyWorkNotification.forWork(
             applicationContext,
             if (inputData.getString(KEY_OP) == OP_BACKUP) R.string.heavy_work_backing_up_model
-            else R.string.heavy_work_importing_model
+            else R.string.heavy_work_importing_model,
+            HeavyWorkNotification.MODEL_TRANSFER_NOTIFICATION_ID,
         )
 
     /** The one owner of this run's foreground start (BabApps #576): see [com.baba.callvault.utils.ForegroundPromotion]. */

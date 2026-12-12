@@ -162,4 +162,109 @@ class ForegroundPromotionTest {
 
         assertEquals("a long run waited at its end", 1, polls.get())
     }
+
+    /** A probe whose foreground update never completes by itself: the setForeground call hangs until released. */
+    private fun hangingProbe(release: java.util.concurrent.atomic.AtomicReference<SettableFuture<Void>>): Probe =
+        TestListenableWorkerBuilder<Probe>(context)
+            .setForegroundUpdater(ForegroundUpdater { _, _, _ ->
+                updates.incrementAndGet()
+                SettableFuture.create<Void>().also { release.set(it) }
+            })
+            .build()
+
+    @Test
+    fun `a cancel inside setForeground still settles, since the service may already be starting`() = runBlocking {
+        val polls = AtomicInteger()
+        ForegroundPromotion.isShown = { _, _ -> polls.incrementAndGet() >= 2 }
+        val future = java.util.concurrent.atomic.AtomicReference<SettableFuture<Void>>()
+        val inside = CompletableDeferred<Unit>()
+        Probe.body = { p -> inside.complete(Unit); p.promotion.promote(info); ListenableWorker.Result.success() }
+        val run = async(Dispatchers.Default) { hangingProbe(future).doWork() }
+        inside.await()
+        while (updates.get() == 0) kotlinx.coroutines.delay(10)
+
+        run.cancelAndJoin()
+
+        assertTrue("a run cancelled while setForeground was pending did not settle", polls.get() >= 1)
+    }
+
+    @Test
+    fun `a promotion waits while an earlier promoted run is ending, then goes ahead`() = runBlocking {
+        var shown = false
+        ForegroundPromotion.isShown = { _, _ -> shown }
+        val aPromoted = CompletableDeferred<Unit>()
+        Probe.body = { p -> p.promotion.promote(info); aPromoted.complete(Unit); ListenableWorker.Result.success() }
+        val a = async(Dispatchers.Default) { probe().doWork() }
+        aPromoted.await()
+        val updatesAfterA = updates.get()
+        val b = async(Dispatchers.Default) {
+            Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
+            probe().doWork()
+        }
+
+        kotlinx.coroutines.delay(400)
+        assertEquals("B started its foreground while A was still ending (its STOP is on its way)", updatesAfterA, updates.get())
+        shown = true
+        a.await()
+        b.await()
+
+        assertEquals(updatesAfterA + 1, updates.get())
+    }
+
+    @Test
+    fun `a promotion joins a worker that is still running, at once`() = runBlocking {
+        ForegroundPromotion.isShown = { _, _ -> true }
+        val aPromoted = CompletableDeferred<Unit>()
+        Probe.body = { p -> p.promotion.promote(info); aPromoted.complete(Unit); awaitCancellation() }
+        val a = async(Dispatchers.Default) { probe().doWork() }
+        aPromoted.await()
+        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
+
+        val started = System.nanoTime()
+        probe().doWork()
+        val tookMs = (System.nanoTime() - started) / 1_000_000
+
+        assertTrue("waited ${tookMs} ms for a worker that is still running", tookMs < 500)
+        assertEquals(2, updates.get())
+        a.cancelAndJoin()
+    }
+
+    @Test
+    fun `a promotion long after the last run ended does not wait`() = runBlocking {
+        var now = 0L
+        ForegroundPromotion.clock = { now }
+        ForegroundPromotion.isShown = { _, _ -> true }
+        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
+        probe().doWork()
+        now += ForegroundPromotion.QUIET_MS
+
+        probe().doWork()
+
+        assertEquals(2, updates.get())
+    }
+
+    @Test
+    fun `with notifications blocked there is nothing to see and nothing is waited for`() = runBlocking {
+        val polls = AtomicInteger()
+        ForegroundPromotion.notificationsEnabled = { false }
+        ForegroundPromotion.isShown = { _, _ -> polls.incrementAndGet(); false }
+        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
+
+        probe().doWork()
+
+        assertEquals(0, polls.get())
+    }
+
+    @Test
+    fun `a wait that timed out is said in the always-on log, and a wait for an earlier run too`() = runBlocking {
+        var now = 0L
+        ForegroundPromotion.clock = { now }
+        ForegroundPromotion.isShown = { _, _ -> now += 1_000L; false }
+        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
+
+        probe().doWork()
+
+        val log = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty()
+        assertTrue(log, log.contains("foreground start not seen within 3000 ms"))
+    }
 }

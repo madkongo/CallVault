@@ -134,7 +134,7 @@ class SummaryWorkerOrderTest {
         assertEquals(ListenableWorker.Result.success(), worker.doWork())
 
         assertTrue("returned before the notification was seen: $asked", asked.size >= 3)
-        assertEquals(setOf(com.baba.callvault.transcription.HeavyWorkNotification.NOTIFICATION_ID), asked.toSet())
+        assertEquals(setOf(com.baba.callvault.transcription.HeavyWorkNotification.SUMMARY_NOTIFICATION_ID), asked.toSet())
     }
 
     @Test
