@@ -12,18 +12,18 @@ package com.baba.callvault.data.transcripts
  * The pure half of the one search line on the Recordings page: why a recording matched, and in
  * what order the matches come.
  *
- * The line searches four places. They are ranked, best first: the recording's own name or number,
- * then its tags, then its summary, then its transcript. A recording found in several places is
+ * The line searches five places. They are ranked, best first: the recording's own name or number,
+ * then its tags, then the note the user wrote, then its summary, then its transcript. A recording found in several places is
  * listed once, under the best of them, so the order never repeats a call and the reason shown is
  * always the strongest one.
  *
  * Kept free of the database and of Android so the ranking is tested on plain strings; the two
- * full-text lookups that feed it are [TranscriptRepository.searchContent].
+ * full-text lookups (summaries, transcripts and notes) that feed it are [TranscriptRepository.searchContent].
  */
 object RecordingSearch {
 
     /** Where a recording matched. The declaration order IS the ranking: earlier is better. */
-    enum class Kind { NAME, TAG, SUMMARY, TRANSCRIPT }
+    enum class Kind { NAME, TAG, NOTE, SUMMARY, TRANSCRIPT }
 
     /**
      * Why one recording is in the result: the [kind] of place, and for everything but the name an
@@ -32,7 +32,7 @@ object RecordingSearch {
     data class Why(val kind: Kind, val excerpt: PageSearch.Excerpt?)
 
     /** What the full-text indexes found for one recording; a null side means that index did not match. */
-    data class ContentHit(val summary: PageSearch.Excerpt?, val transcript: PageSearch.Excerpt?)
+    data class ContentHit(val summary: PageSearch.Excerpt?, val transcript: PageSearch.Excerpt?, val note: PageSearch.Excerpt? = null)
 
     /**
      * The best reason [displayName] matches [query], or null when it does not match at all.
@@ -58,6 +58,7 @@ object RecordingSearch {
                 return Why(Kind.TAG, PageSearch.Excerpt(tag, at, at + typed.length))
             }
         }
+        content?.note?.let { return Why(Kind.NOTE, it) }
         content?.summary?.let { return Why(Kind.SUMMARY, it) }
         content?.transcript?.let { return Why(Kind.TRANSCRIPT, it) }
         return null

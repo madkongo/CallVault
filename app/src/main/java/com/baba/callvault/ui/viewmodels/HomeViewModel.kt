@@ -365,7 +365,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
          */
         val tagsByRecording: Map<String, Set<String>> = emptyMap(),
         /**
-         * What the summary and transcript indexes found for [contactQuery], by display name; empty
+         * What the summary, transcript and note indexes found for [contactQuery], by display name; empty
          * for a blank query. Filled a moment after typing (see [setContactQuery]), so the list
          * first narrows by name and tag and then gains the content hits.
          */
@@ -1339,7 +1339,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(contactQuery = query, contentHits = if (query.isBlank()) emptyMap() else it.contentHits) }
         contentSearchJob?.cancel()
         if (query.isBlank()) return
-        // The summary and transcript indexes, one pause after the last keystroke rather than one
+        // The summary, transcript and note indexes, one pause after the last keystroke rather than one
         // query per key. Name and tag matches show at once; these join when the indexes answer.
         contentSearchJob = viewModelScope.launch {
             delay(CONTENT_SEARCH_DEBOUNCE_MS)

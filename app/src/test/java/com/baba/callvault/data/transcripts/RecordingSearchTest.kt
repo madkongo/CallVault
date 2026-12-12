@@ -14,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.transcripts.RecordingSearch.ContentHit
 import com.baba.callvault.data.transcripts.RecordingSearch.Kind
 import com.baba.callvault.data.transcripts.db.CallSummaryEntry
+import com.baba.callvault.data.transcripts.db.RecordingNoteEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptSegmentEntry
 import com.baba.callvault.summary.CallSummary
@@ -186,5 +187,43 @@ class RecordingSearchTest {
         // Must not throw: a quote typed naturally is not an FTS syntax error.
         TranscriptRepository.searchContent(db, "it's \"invoice")
         assertTrue(TranscriptRepository.searchContent(db, "   ").isEmpty())
+    }
+
+    @Test
+    fun `a note hit ranks below a tag and above a summary or transcript`() {
+        val note = PageSearch.excerpt("call him about the invoice", "invoice")
+        val content = ContentHit(summary = excerpt("invoice"), transcript = excerpt("invoice"), note = note)
+
+        val why = RecordingSearch.classify("invoice", nameMatches = false, tags = null, content = content)!!
+        assertEquals(Kind.NOTE, why.kind)
+        assertEquals(note, why.excerpt)
+
+        val withTag = RecordingSearch.classify("invoice", false, setOf("invoice"), content)!!
+        assertEquals(Kind.TAG, withTag.kind)
+        assertTrue(Kind.TAG.ordinal < Kind.NOTE.ordinal && Kind.NOTE.ordinal < Kind.SUMMARY.ordinal)
+    }
+
+    @Test
+    fun `content search finds a recording that only its note mentions`() = runBlocking {
+        db.noteDao().upsertNote(RecordingNoteEntry(displayName = "noted.ogg", text = "remember the zebrafish deposit", updatedAt = 1L))
+        db.noteDao().upsertNote(RecordingNoteEntry(displayName = "other.ogg", text = "nothing to see", updatedAt = 1L))
+
+        val found = TranscriptRepository.searchContent(db, "zebrafi")
+
+        assertEquals(setOf("noted.ogg"), found.keys)
+        val line = found["noted.ogg"]!!.note!!
+        assertEquals("zebrafi", line.text.substring(line.matchStart, line.matchEnd))
+        assertNull(found["noted.ogg"]!!.summary)
+        assertNull(found["noted.ogg"]!!.transcript)
+    }
+
+    @Test
+    fun `a note that was emptied or edited no longer matches the old words`() = runBlocking {
+        db.noteDao().upsertNote(RecordingNoteEntry(displayName = "a.ogg", text = "old zebrafish words", updatedAt = 1L))
+        db.noteDao().upsertNote(RecordingNoteEntry(displayName = "a.ogg", text = "new words", updatedAt = 2L))
+        assertTrue(TranscriptRepository.searchContent(db, "zebrafish").isEmpty())
+
+        db.noteDao().deleteNote("a.ogg")
+        assertTrue(TranscriptRepository.searchContent(db, "words").isEmpty())
     }
 }
