@@ -8,6 +8,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.guards.GuardKit
 import com.baba.callvault.data.PrivilegedMode
 import java.io.File
 import org.junit.Assert.assertFalse
@@ -36,8 +37,11 @@ class CallStartAdbPolicyTest {
     fun `the local ADB fallback at a call start asks the policy before it may write the switch`() {
         val a = engine.indexOf("falling back to local ADB recording path")
         assertTrue(a >= 0)
-        val body = engine.substring(a, a + 900)
-        assertTrue(body.contains("CallStartAdbPolicy.mayWriteWirelessDebugging"))
+        val body = GuardKit.restOfBlock(engine, a)
+        val asked = body.indexOf("CallStartAdbPolicy.mayWriteWirelessDebugging")
+        assertTrue(asked >= 0)
         assertTrue(body.contains("AdbShell.withoutEnablingWirelessDebugging"))
+        // The policy is asked before the first connect, so no path writes the switch ahead of the answer.
+        assertTrue("the policy is asked after a connect", asked < body.indexOf("ensureConnected("))
     }
 }

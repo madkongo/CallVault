@@ -8,6 +8,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.guards.GuardKit
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,10 +35,10 @@ class LinkChangeAttributionTest {
     @Test fun `the observer reads the screen at the moment of the off and the settle step applies the rule`() {
         val svc = src("services/recording/DaemonKeepAliveService.kt") + src("services/recording/WdChangeHandler.kt") + src("services/recording/WdOffSettler.kt")
         val handler = src("services/recording/WdChangeHandler.kt")
-        val off = handler.substring(handler.indexOf("WirelessDebuggingOffCause.USER, WirelessDebuggingOffCause.UNKNOWN -> {")).take(2500)
+        val off = GuardKit.blockFrom(handler, handler.indexOf("WirelessDebuggingOffCause.USER, WirelessDebuggingOffCause.UNKNOWN -> {"))
         assertTrue(off.contains("OffMoment("))
         val settleSrc = src("services/recording/WdOffSettler.kt")
-        val settle = settleSrc.substring(settleSrc.indexOf("override fun run() {")).take(6000)
+        val settle = GuardKit.blockFrom(settleSrc, settleSrc.indexOf("override fun run() {"))
         assertTrue(settle.contains("LinkChangeAttribution.decide("))
         assertTrue(settle.contains("OffAttribution.ASK_USER"))
         // The question goes up once per off through WdAsking (BabApps #434), which posts it with the notifier.

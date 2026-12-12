@@ -149,6 +149,61 @@ object GuardKit {
         return -1
     }
 
+    // ---- blocks for source-text tests ----
+
+    /**
+     * The block that starts at the first [open] bracket at or after [from] in [src], by bracket matching on the comment- and string-blanked
+     * text ([clean], same offsets). Returned as code: comments blanked, strings kept, so a call that is only mentioned in a comment does not
+     * count and a growing function never moves the check out of a fixed window (BabApps #470, #477). Fails when [from] is not a position, or
+     * the bracket is missing or never closes: a window that silently shrank to nothing would pass for the wrong reason.
+     */
+    fun blockFrom(src: String, from: Int, open: Char = '{'): String {
+        require(from in 0 until src.length) { "marker not found (offset $from)" }
+        val cl = clean(src)
+        val start = cl.masked.indexOf(open, from)
+        require(start >= 0) { "no '$open' after offset $from" }
+        val end = matching(cl.masked, start)
+        require(end >= 0) { "'$open' at offset $start never closes" }
+        return cl.code.substring(start, end + 1)
+    }
+
+    /** The innermost `{ }` block that holds offset [at] in [src], as code (see [blockFrom]), and where it starts. */
+    fun enclosingBlock(src: String, at: Int): Pair<Int, String> {
+        require(at in 0 until src.length) { "marker not found (offset $at)" }
+        val cl = clean(src)
+        var depth = 0
+        var i = at - 1
+        while (i >= 0) {
+            when (cl.masked[i]) {
+                '}' -> depth++
+                '{' -> if (depth-- == 0) {
+                    val end = matching(cl.masked, i)
+                    require(end >= 0) { "block at offset $i never closes" }
+                    return i to cl.code.substring(i, end + 1)
+                }
+            }
+            i--
+        }
+        error("offset $at is not inside a block")
+    }
+
+    /** The innermost block that holds both [first] and [second] (the smallest branch around two markers), as code. */
+    fun blockHolding(src: String, first: Int, second: Int): String {
+        var (start, block) = enclosingBlock(src, maxOf(first, second))
+        while (start > minOf(first, second)) {
+            val up = enclosingBlock(src, start)
+            start = up.first
+            block = up.second
+        }
+        return block
+    }
+
+    /** From offset [at] to the end of the innermost block that holds it, as code: "the rest of this function after the marker". */
+    fun restOfBlock(src: String, at: Int): String {
+        val (start, block) = enclosingBlock(src, at)
+        return block.substring(at - start)
+    }
+
     private val FUN = Regex("""\bfun\b[^(){}=;]*?\b(\w+)\s*\(""")
 
     /** Every function with a body, in source order. Interface and abstract declarations without a body are skipped. */

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.guards.GuardKit
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -81,8 +82,7 @@ class AdbdEarlyCheckTest {
 
     @Test
     fun `the early check is gated, logged, revives through the guarded path and confirms once`() {
-        val fn = svc.substring(svc.indexOf("private fun requestEarlyAdbdCheck("))
-        val body = fn.take(4500)
+        val body = GuardKit.blockFrom(svc, svc.indexOf("private fun requestEarlyAdbdCheck("))
         assertTrue(body.contains("AdbdEarlyCheckPolicy.shouldRun("))
         assertTrue(body.contains("earlyAdbdGate.admit("))
         assertTrue(body.contains("TransportTimeline.event("))
@@ -96,7 +96,7 @@ class AdbdEarlyCheckTest {
         assertFalse(AdbdEarlyCheckPolicy.mayEnableWirelessDebugging(usesAdb = true, refusalStands = true))
         assertTrue(AdbdEarlyCheckPolicy.mayEnableWirelessDebugging(usesAdb = true, refusalStands = false))
         assertFalse(AdbdEarlyCheckPolicy.mayEnableWirelessDebugging(usesAdb = false, refusalStands = false))
-        val body = svc.substring(svc.indexOf("private fun requestEarlyAdbdCheck(")).take(4500)
+        val body = GuardKit.blockFrom(svc, svc.indexOf("private fun requestEarlyAdbdCheck("))
         assertTrue(body.contains("refusalLatch.blocks("))
         assertTrue(body.contains("mayEnable = AdbdEarlyCheckPolicy.mayEnableWirelessDebugging("))
     }
