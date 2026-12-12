@@ -124,4 +124,22 @@ class RecorderReadyStepsTest {
         org.junit.Assert.assertEquals(1, told.size)
         org.junit.Assert.assertTrue(told.single().render(), told.single().render().contains("TRUST_JOIN"))
     }
+
+    // BabApps #562 round 2, fix 3: only a recorder that was not armed is stamped as "came up now" on a replay; a live delivery always is.
+    private fun deliver(answer: String?, replayed: Boolean): Boolean {
+        com.baba.callvault.services.recording.VoipStartRecovery.resetFreshBinderForTest()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(60))
+        val svc = recorder()
+        every { svc.diagnosticDump(com.baba.callvault.server.VoipAudioPolicy.ARMED_DUMP_KEY, null) } returns answer
+        val rec = RecorderConnection.ReadyRecord(svc, arrivedAt = 0L, byHandover = false).also { it.replayed = replayed }
+        com.baba.callvault.onDaemonReady(app, rec)
+        awaitThread("cv-voip-rearm")
+        verify(exactly = 1) { svc.armVoipCapture() }
+        return com.baba.callvault.services.recording.VoipStartRecovery.isLateStart(episode = 1, callDetectedAtMs = 1L)
+    }
+
+    @Test fun `a replay of a recorder that was already armed leaves no late mark`() = org.junit.Assert.assertFalse(deliver("1", replayed = true))
+    @Test fun `a replay of a recorder that was not armed leaves a late mark`() = org.junit.Assert.assertTrue(deliver("0", replayed = true))
+    @Test fun `a replay of a recorder that cannot say keeps today's late mark`() = org.junit.Assert.assertTrue(deliver(null, replayed = true))
+    @Test fun `a live delivery is stamped without asking`() = org.junit.Assert.assertTrue(deliver("1", replayed = false))
 }
