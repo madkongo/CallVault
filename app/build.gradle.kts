@@ -448,7 +448,10 @@ android {
                 it.forkEvery = (project.findProperty("cvTestForkEvery") as String?)?.toLong() ?: 150L
                 // GitHub's runners take well over 15 minutes for the ~15,000 tests (CI run 48779942502 timed out with no failure),
                 // so CI gets 45; on the shared Mac a hung test must still fail fast.
-                it.timeout.set(Duration.ofMinutes(if (isEnvironmentGithubCI) 45L else 15L))
+                // -PcvTestTimeoutMin=N lets the merge gate (callvault-gate-and-merge gate.sh) allow more time when other sessions load
+                // the shared Mac (2026-12-13: every gate cut off at 15 min with 0 failures). Plain local runs keep 15 to fail a hang fast.
+                it.timeout.set(Duration.ofMinutes((project.findProperty("cvTestTimeoutMin") as String?)?.toLong()
+                    ?: if (isEnvironmentGithubCI) 45L else 15L))
                 it.inputs.dir("src/main/java/com/baba/callvault/ui")
                 // The guard tests scan the whole main source tree, the notice and licence files and the lint exceptions
                 // (BabApps #402): a change to any of them must re-run the tests instead of being skipped as up to date.
