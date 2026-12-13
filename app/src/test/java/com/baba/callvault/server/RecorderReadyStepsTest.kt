@@ -45,7 +45,10 @@ class RecorderReadyStepsTest {
         return svc
     }
 
+    private var threadsBefore: Set<Thread> = emptySet()
+
     @Before fun setUp() {
+        threadsBefore = Thread.getAllStackTraces().keys.toSet()
         com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(true)
         prefs.setPrivilegedMode(PrivilegedMode.STANDALONE)
         prefs.setVoipRecordingEnabled(true)
@@ -54,6 +57,8 @@ class RecorderReadyStepsTest {
     }
 
     @After fun tearDown() {
+        // The real hook starts its own threads (call-watch arm, bounded host reads, the battery pass); none may outlive the test and write into the next one.
+        Thread.getAllStackTraces().keys.filter { it !in threadsBefore && it.name.startsWith("cv-") }.forEach { it.join(10_000) }
         RecorderConnection.forceClear(TestDropReason.R)
         unmockkAll()
         // The real hook stamps the fresh-binder time; a later test in this JVM must not read it as its own recorder's arrival.
