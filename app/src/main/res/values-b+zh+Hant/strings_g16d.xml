@@ -27,7 +27,7 @@
         <item quantity="other">CallVault 檢查 Drive 副本期間，仍有 %d 通通話保留在此手機上。</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="other">錄音資料夾中有 %1$d 個檔案不被 CallVault 視為自己的錄音，因此自動刪除不會處理它們，它們也不計入空間上限。請檢查哪些是你的，或在錄音清單中自行刪除。</item>
+        <item quantity="other">錄音資料夾中有 %1$d 個檔案被保留，因為 CallVault 無法證明它們是自己建立的。自動刪除不會處理它們，它們也不計入空間上限。你可以在錄音清單中自行刪除。</item>
     </plurals>
     <string name="g16d_usage_unproven_size">它們在這支手機上共佔 %1$s。</string>
     <string name="g16d_storage_full_stopped_at">儲存空間已滿：此通話的錄音在 %1$s 處停止。</string>

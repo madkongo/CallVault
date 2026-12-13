@@ -27,9 +27,9 @@
         <item quantity="other">%d chiamate sono ancora su questo telefono mentre CallVault controlla le loro copie su Drive.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%1$d file nelle tue cartelle delle registrazioni non è noto a CallVault come proprio, quindi l’eliminazione automatica lo lascia stare e non conta per il limite di spazio. Controllalo per dire se è tuo, oppure eliminalo tu nell’elenco delle registrazioni.</item>
-        <item quantity="many">%1$d file nelle tue cartelle delle registrazioni non sono noti a CallVault come propri, quindi l’eliminazione automatica li lascia stare e non contano per il limite di spazio. Controllali per dire quali sono tuoi, oppure eliminali tu nell’elenco delle registrazioni.</item>
-        <item quantity="other">%1$d file nelle tue cartelle delle registrazioni non sono noti a CallVault come propri, quindi l’eliminazione automatica li lascia stare e non contano per il limite di spazio. Controllali per dire quali sono tuoi, oppure eliminali tu nell’elenco delle registrazioni.</item>
+        <item quantity="one">%1$d file nelle tue cartelle delle registrazioni viene conservato perché CallVault non può dimostrare di averlo creato. L’eliminazione automatica lo lascia stare e non conta per il limite di spazio. Puoi eliminarlo tu nell’elenco delle registrazioni.</item>
+        <item quantity="many">%1$d file nelle tue cartelle delle registrazioni vengono conservati perché CallVault non può dimostrare di averli creati. L’eliminazione automatica li lascia stare e non contano per il limite di spazio. Puoi eliminarli tu nell’elenco delle registrazioni.</item>
+        <item quantity="other">%1$d file nelle tue cartelle delle registrazioni vengono conservati perché CallVault non può dimostrare di averli creati. L’eliminazione automatica li lascia stare e non contano per il limite di spazio. Puoi eliminarli tu nell’elenco delle registrazioni.</item>
     </plurals>
     <string name="g16d_usage_unproven_size">Insieme occupano %1$s su questo telefono.</string>
     <string name="g16d_storage_full_stopped_at">Memoria piena: la registrazione di questa chiamata si è fermata a %1$s.</string>

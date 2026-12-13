@@ -27,9 +27,9 @@
         <item quantity="other">%d chamadas ainda estão neste telefone enquanto o CallVault verifica as cópias no Drive.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%1$d arquivo nas suas pastas de gravações não é conhecido pelo CallVault como seu, então a exclusão automática o deixa em paz e ele não conta para o limite de espaço. Revise-o para dizer se é seu, ou exclua-o você mesmo na lista de gravações.</item>
-        <item quantity="many">%1$d arquivos nas suas pastas de gravações não são conhecidos pelo CallVault como seus, então a exclusão automática os deixa em paz e eles não contam para o limite de espaço. Revise-os para dizer quais são seus, ou exclua-os você mesmo na lista de gravações.</item>
-        <item quantity="other">%1$d arquivos nas suas pastas de gravações não são conhecidos pelo CallVault como seus, então a exclusão automática os deixa em paz e eles não contam para o limite de espaço. Revise-os para dizer quais são seus, ou exclua-os você mesmo na lista de gravações.</item>
+        <item quantity="one">%1$d arquivo nas suas pastas de gravações é mantido porque o CallVault não consegue provar que o criou. A exclusão automática o deixa em paz e ele não conta para o limite de espaço. Você pode excluí-lo você mesmo na lista de gravações.</item>
+        <item quantity="many">%1$d arquivos nas suas pastas de gravações são mantidos porque o CallVault não consegue provar que os criou. A exclusão automática os deixa em paz e eles não contam para o limite de espaço. Você pode excluí-los você mesmo na lista de gravações.</item>
+        <item quantity="other">%1$d arquivos nas suas pastas de gravações são mantidos porque o CallVault não consegue provar que os criou. A exclusão automática os deixa em paz e eles não contam para o limite de espaço. Você pode excluí-los você mesmo na lista de gravações.</item>
     </plurals>
     <string name="g16d_usage_unproven_size">Juntos, ocupam %1$s neste telefone.</string>
     <string name="g16d_storage_full_stopped_at">Armazenamento cheio: a gravação desta chamada parou em %1$s.</string>

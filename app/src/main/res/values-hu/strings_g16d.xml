@@ -27,8 +27,8 @@
         <item quantity="other">%d hívás még ezen a telefonon van, amíg a CallVault ellenőrzi a Drive-másolataikat.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%1$d fájl a felvételi mappáidban nem ismert a CallVault számára sajátként, ezért az automatikus törlés békén hagyja, és nem számít bele a tárhelykorlátba. Nézd át, hogy a tiéd-e, vagy töröld magad a felvételek listájában.</item>
-        <item quantity="other">%1$d fájl a felvételi mappáidban nem ismert a CallVault számára sajátként, ezért az automatikus törlés békén hagyja őket, és nem számítanak bele a tárhelykorlátba. Nézd át, melyek a tieid, vagy töröld őket magad a felvételek listájában.</item>
+        <item quantity="one">%1$d fájl a felvételi mappáidban megmarad, mert a CallVault nem tudja bizonyítani, hogy ő hozta létre. Az automatikus törlés békén hagyja, és nem számít bele a tárhelykorlátba. Törölheted magad a felvételek listájában.</item>
+        <item quantity="other">%1$d fájl a felvételi mappáidban megmarad, mert a CallVault nem tudja bizonyítani, hogy ő hozta létre őket. Az automatikus törlés békén hagyja őket, és nem számítanak bele a tárhelykorlátba. Törölheted őket magad a felvételek listájában.</item>
     </plurals>
     <string name="g16d_usage_unproven_size">Együtt %1$s helyet foglalnak ezen a telefonon.</string>
     <string name="g16d_storage_full_stopped_at">Megtelt a tárhely: a hívás felvétele itt állt le: %1$s.</string>

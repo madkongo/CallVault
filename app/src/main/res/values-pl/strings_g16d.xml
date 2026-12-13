@@ -37,10 +37,10 @@
         <item quantity="other">%d połączenia jest jeszcze na tym telefonie, gdy CallVault sprawdza ich kopie na Dysku.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%1$d plik w folderach nagrań nie jest znany CallVault jako jego własny, więc automatyczne usuwanie go nie rusza i nie wlicza się do limitu miejsca. Sprawdź, czy jest Twój, albo usuń go sam na liście nagrań.</item>
-        <item quantity="few">%1$d pliki w folderach nagrań nie są znane CallVault jako jego własne, więc automatyczne usuwanie ich nie rusza i nie wliczają się do limitu miejsca. Sprawdź, które są Twoje, albo usuń je sam na liście nagrań.</item>
-        <item quantity="many">%1$d plików w folderach nagrań nie jest znanych CallVault jako jego własne, więc automatyczne usuwanie ich nie rusza i nie wliczają się do limitu miejsca. Sprawdź, które są Twoje, albo usuń je sam na liście nagrań.</item>
-        <item quantity="other">%1$d pliku w folderach nagrań nie są znane CallVault jako jego własne, więc automatyczne usuwanie ich nie rusza i nie wliczają się do limitu miejsca. Sprawdź, które są Twoje, albo usuń je sam na liście nagrań.</item>
+        <item quantity="one">%1$d plik w folderach nagrań zostaje, bo CallVault nie może udowodnić, że go utworzył. Automatyczne usuwanie go nie rusza i nie wlicza się on do limitu miejsca. Możesz go usunąć sam na liście nagrań.</item>
+        <item quantity="few">%1$d pliki w folderach nagrań zostają, bo CallVault nie może udowodnić, że je utworzył. Automatyczne usuwanie ich nie rusza i nie wliczają się do limitu miejsca. Możesz je usunąć sam na liście nagrań.</item>
+        <item quantity="many">%1$d plików w folderach nagrań zostaje, bo CallVault nie może udowodnić, że je utworzył. Automatyczne usuwanie ich nie rusza i nie wliczają się do limitu miejsca. Możesz je usunąć sam na liście nagrań.</item>
+        <item quantity="other">%1$d pliku w folderach nagrań zostaje, bo CallVault nie może udowodnić, że je utworzył. Automatyczne usuwanie ich nie rusza i nie wliczają się do limitu miejsca. Możesz je usunąć sam na liście nagrań.</item>
     </plurals>
     <string name="g16d_usage_unproven_size">Razem zajmują %1$s na tym telefonie.</string>
     <string name="g16d_storage_full_stopped_at">Pamięć pełna: nagrywanie tego połączenia zatrzymało się na %1$s.</string>
