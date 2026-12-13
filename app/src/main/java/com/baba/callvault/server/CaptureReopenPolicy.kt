@@ -11,8 +11,37 @@ package com.baba.callvault.server
 /** Whether every sample of a span said Telecom still had the managed call: all true, any false, or some unreadable and none false. */
 internal enum class ManagedSpan { TRUE, FALSE, UNKNOWN }
 
-/** What the gate says about the span it was paused for, once a fresh IN_CALL (or an allowed IN_COMMUNICATION) ends it (a revoke, design §3.3). */
-internal class GateResume(val managed: ManagedSpan, val wasEnded: Boolean, val pauseStartMs: Long)
+/**
+ * What the gate says about the span it was paused for, once a fresh IN_CALL (or an allowed IN_COMMUNICATION) ends it (a revoke, design §3.3).
+ * [evidence] is E of the down span the resume ended (design D3, D7); [endOfFirstMs] is L as it stood when that down span began (null before the
+ * first IN_CALL); [resumeSampleMs] is when the resuming sample finished.
+ */
+internal class GateResume(
+    val managed: ManagedSpan,
+    val wasEnded: Boolean,
+    val pauseStartMs: Long,
+    val evidence: ManagedSpan = managed,
+    val endOfFirstMs: Long? = null,
+    val resumeSampleMs: Long = pauseStartMs,
+)
+
+/** A sample's class for the missing-span rule (BabApps #569 r7, design D3): the call is shown up, may be up, or is shown down. */
+internal enum class SampleClass { UP, MAYBE, DOWN }
+
+/**
+ * What the gate knows about the call being up, for marking time missing from the file (design D3), as the reader sees it at one act. [lastUpMs] is
+ * L: nothing after it is marked unless the call is shown up again; null before the session's first IN_CALL. [upCount] counts UP samples, and
+ * [upEvidence] is E of the down span the latest UP sample ended (TRUE when it ended none), so the held-back ledger is settled once per UP.
+ */
+internal class UpFacts(
+    val lastUpMs: Long?,
+    val firstInCallMs: Long?,
+    val upCount: Int,
+    val upEvidence: ManagedSpan,
+    val blind: Boolean = false,
+) {
+    companion object { val NONE = UpFacts(null, null, 0, ManagedSpan.TRUE) }
+}
 
 /** What the gate knew after its last sample: immutable, published with the sample (design §1.4). */
 internal class GateState(
@@ -31,6 +60,16 @@ internal class GateState(
     val lastResume: GateResume?,
     /** Set when a witness rule (W-c) refused an open: `managed`, `foreign` or `player`. */
     val witnessRefusal: String?,
+    /** The up facts after this sample (design D3); the watch applies the blind rule at the act ([DirectModeWatch.upFacts]). */
+    val up: UpFacts = UpFacts.NONE,
+    /** E over the samples after L: what the down span says so far (TRUE when there is none). */
+    val downEvidence: ManagedSpan = ManagedSpan.TRUE,
+    /** The class of the last sample: a blind stretch after a DOWN sample leaves L frozen (design D3, r6 H1). */
+    val lastClass: SampleClass? = null,
+    /** True from the first DOWN sample after the last UP until the next UP. */
+    val inDownSpan: Boolean = false,
+    /** What the samples of the current pause said about Telecom's managed call (design D6); null when no pause is open. */
+    val pauseManaged: ManagedSpan? = null,
 )
 
 /**
@@ -72,6 +111,7 @@ internal class CallModeGate(private val hasComposite: Boolean) {
     private var mode: Int? = null
     private var why = whyOf(Verdict.NOT_YET, null)
     private var refusal: String? = null
+    private val upTrack = UpTrack()
 
     /** What a sample taken at [startedAtMs] in [mode] must also read, given that the reader's demand is [demand] and a pre-open is waiting for it. */
     fun needs(mode: Int?, startedAtMs: Long, preopen: Boolean, demand: Boolean): Need {
@@ -106,7 +146,7 @@ internal class CallModeGate(private val hasComposite: Boolean) {
                 trackPause(managed)
             }
             CallMode.IN_CALL -> {
-                resumeIfPaused()
+                resumeIfPaused(s)
                 inCallSeen = true; continuous = true
                 clearEnding()
                 lastInCallDoneMs = s.doneAtMs
@@ -119,12 +159,32 @@ internal class CallModeGate(private val hasComposite: Boolean) {
                 set(if (ended) Verdict.ENDED else Verdict.MODE_REFUSED)
             }
         }
+        if (inCallSeen) upTrack.observe(classOf(m, managed), evidenceOf(m, managed), s)
         return state()
     }
 
+    /** The sample's class (design D3), after the verdict it gave: IN_CALL and an allowed IN_COMMUNICATION are UP; RINGTONE is DOWN (D16). */
+    private fun classOf(m: Int?, managed: Boolean?): SampleClass = when {
+        m == CallMode.IN_CALL -> SampleClass.UP
+        m == CallMode.IN_COMMUNICATION && verdict == Verdict.OPEN -> SampleClass.UP
+        m == CallMode.RINGTONE -> SampleClass.DOWN
+        managed == true -> SampleClass.UP
+        managed == false -> SampleClass.DOWN
+        m == CallMode.NORMAL -> SampleClass.DOWN
+        m == CallMode.IN_COMMUNICATION && ended -> SampleClass.DOWN // another app's call after this one ended (r6 L1 route b)
+        else -> SampleClass.MAYBE // another mode, or an unreadable one, with no answer from Telecom: no evidence is not DOWN (r6 H1)
+    }
+
+    /** What one sample says about a new call (design D3 E, D16): only `managed == false` shows one; RINGTONE or no answer leaves it unknown. */
+    private fun evidenceOf(m: Int?, managed: Boolean?): ManagedSpan = when {
+        managed == false -> ManagedSpan.FALSE
+        m == CallMode.RINGTONE || managed == null -> ManagedSpan.UNKNOWN
+        else -> ManagedSpan.TRUE
+    }
+
     private fun inCommunication(s: ModeSample) {
-        if (!inCallSeen || !hasComposite) { set(refused()); return }
-        if (continuous) { resumeIfPaused(); clearEndingKeepPause(); set(Verdict.OPEN); return }
+        if (!inCallSeen || !hasComposite) { trackPause(s.witness?.managed); set(refused()); return }
+        if (continuous) { resumeIfPaused(s); clearEndingKeepPause(); set(Verdict.OPEN); return }
         val w = s.witness
         val why = when {
             w?.managed != true -> "managed"
@@ -132,23 +192,25 @@ internal class CallModeGate(private val hasComposite: Boolean) {
             w.voiceCommPlayer != false -> "player"
             else -> null
         }
-        if (why == null) { resumeIfPaused(); clearEndingKeepPause(); set(Verdict.OPEN); return }
+        if (why == null) { resumeIfPaused(s); clearEndingKeepPause(); set(Verdict.OPEN); return }
         refusal = why
         set(refused(), whyText = if (why == "managed") null else "witness-refused($why)")
     }
 
     private fun normalOrRing(s: ModeSample, managed: Boolean?) {
         if (!inCallSeen) { set(Verdict.NOT_YET); return }
-        if (managed != true) continuous = false
+        val ring = s.mode == CallMode.RINGTONE
+        // A RINGTONE may be a second call ringing beside a held one: it breaks the continuity and never lets a pause fill (design D16).
+        if (managed != true || ring) continuous = false
         if (pauseSinceMs == null) { pauseSinceMs = s.startedAtMs; pauseManaged = ManagedSpan.TRUE }
-        trackPause(managed)
+        trackPause(managed, ring)
         if (managed != true) {
             count++
             if (count == 1) endingSinceMs = s.startedAtMs
         }
         val since = endingSinceMs
         if (ended || (count >= CaptureReopenPolicy.ENDED_CONFIRM_SAMPLES && since != null && s.startedAtMs - since >= CaptureReopenPolicy.ENDED_CONFIRM_MS)) {
-            if (!ended) { ended = true; callEndedAtMs = lastInCallDoneMs }
+            if (!ended) { ended = true; callEndedAtMs = upTrack.lastUpMs ?: lastInCallDoneMs }
             set(Verdict.ENDED)
         } else {
             set(Verdict.ENDING)
@@ -157,19 +219,19 @@ internal class CallModeGate(private val hasComposite: Boolean) {
 
     private fun refused() = if (ended) Verdict.ENDED else Verdict.MODE_REFUSED
 
-    private fun trackPause(managed: Boolean?) {
+    private fun trackPause(managed: Boolean?, ring: Boolean = false) {
         if (pauseSinceMs == null) return
         pauseManaged = when {
             pauseManaged == ManagedSpan.FALSE || managed == false -> ManagedSpan.FALSE
-            managed == null -> ManagedSpan.UNKNOWN
+            managed == null || ring -> ManagedSpan.UNKNOWN
             else -> pauseManaged
         }
     }
 
-    private fun resumeIfPaused() {
+    private fun resumeIfPaused(s: ModeSample) {
         val since = pauseSinceMs ?: return
         resumes++
-        lastResume = GateResume(pauseManaged, ended, since)
+        lastResume = GateResume(pauseManaged, ended, since, UpTrack.worse(pauseManaged, upTrack.evidenceAtResume()), upTrack.lastUpMs, s.doneAtMs)
         pauseSinceMs = null
         pauseManaged = ManagedSpan.TRUE
     }
@@ -183,7 +245,10 @@ internal class CallModeGate(private val hasComposite: Boolean) {
         why = whyText ?: whyOf(v, mode)
     }
 
-    fun state(): GateState = GateState(verdict, why, mode, inCallSeen, count, callEndedAtMs, witnessAnswered, resumes, lastResume, refusal)
+    fun state(): GateState = GateState(
+        verdict, why, mode, inCallSeen, count, callEndedAtMs, witnessAnswered, resumes, lastResume, refusal,
+        upTrack.facts(), upTrack.downEvidence, upTrack.lastClass, upTrack.inDown, pauseManaged.takeIf { pauseSinceMs != null },
+    )
 
     companion object {
         /** Reads come about once a second; a sample this long after the last one means reads were missed in between (a gap has no samples). */
@@ -300,6 +365,10 @@ internal class CaptureReopenPolicy {
         /** A kept record is read gently: 20 ms at first, then 250 ms once the run has lasted this long (design §4). */
         const val KEPT_FAST_MS = 1_000L
         const val KEPT_SLOW_MS = 250L
+
+        /** A kept negative-code record read for this long is read once a second until the gate changes or the stop (design D8). */
+        const val KEPT_SLOWER_AFTER_MS = 10_000L
+        const val KEPT_SLOWEST_MS = 1_000L
 
         /** The call is confirmed ended after this many NORMAL/RINGTONE samples that Telecom did not call managed, over [ENDED_CONFIRM_MS]. */
         const val ENDED_CONFIRM_SAMPLES = 4

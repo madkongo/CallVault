@@ -75,6 +75,10 @@ internal interface ModeWatch {
     /** A W-d' refusal at the pre-open whose sample started at [startedAtMs] (counted once per sample in the witness line). */
     fun noteRefusal(startedAtMs: Long) {}
 
+    /** The gate's up facts for an act at [nowMs], with the blind rule applied (design D3). Never blocks: a read of the published snapshot. */
+    fun upFacts(nowMs: Long): UpFacts = UpFacts.NONE
+    fun state(): GateState? = null
+
     /** The reader's last act: the final update of the always-on mode lines, then [close]. */
     fun finish() {}
 
@@ -302,7 +306,27 @@ internal class DirectModeWatch(
 
     override val callEndedAtMs: Long? get() = snapshot.get().state.callEndedAtMs
 
+    override fun state(): GateState {
+        ensureThread(clock())
+        return snapshot.get().state
+    }
+
     internal fun snapshotForTest(): WatchSnapshot = snapshot.get()
+
+    /**
+     * The blind rule (design D3, r6 H1): with no fresh sample at the act (the watch [died], or the latest sample started more than
+     * [CallModeGate.MAX_READ_GAP_MS] before it), the time since the last UP or MAYBE sample counts as MAYBE, so L advances to [nowMs]. The one
+     * exception is a down span still open (the last sample said the call went down): L stays frozen and the drop stands.
+     */
+    override fun upFacts(nowMs: Long): UpFacts {
+        val snap = snapshot.get()
+        val up = snap.state.up
+        val l = up.lastUpMs ?: return up
+        val s = snap.sample
+        val blind = died || s == null || nowMs - s.startedAtMs > CallModeGate.MAX_READ_GAP_MS
+        if (!blind || snap.state.lastClass == SampleClass.DOWN) return up
+        return UpFacts(maxOf(l, nowMs), up.firstInCallMs, up.upCount, up.upEvidence, blind = true)
+    }
 
     override fun demand(on: Boolean) {
         demandOn = on
