@@ -26,6 +26,7 @@ enum class MiscLines(override val text: String) : LogTemplate {
     BC_CAND_AUDIO("cv-cand-audio"),
     BC_CAND_TELECOM("cv-cand-telecom"),
     BC_CAND_TEL_GATE("cv-cand-tel-gate"),
+    BC_CAND_REC_OPS("cv-cand-rec-ops"),
     BC_WD_EVIDENCE("cv-wd-evidence"),
     BC_WD_RECORDS("cv-wd-records"),
     BC_SHUTDOWN_WD("cv-shutdown-wd"),

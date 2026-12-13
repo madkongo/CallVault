@@ -44,9 +44,12 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
      * ([VoipJudgeRead]). Never throws: any failure answers every source unread, never an empty reply an old recorder could give.
      */
     fun judgeAnswer(flags: Int, hostUid: Int): String =
-        runCatching { VoipJudgeRead.compose(flags, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current())) }
+        runCatching { VoipJudgeRead.compose(flags, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), recordOps) }
             .onFailure { AppLogger.w(TAG, "judge read failed: ${it.javaClass.simpleName}") }
             .getOrDefault(UNREAD_ANSWER)
+
+    /** The running RECORD_AUDIO holders for the judge's recorder check (BabApps #579 D17): one per host, push or poll. */
+    private val recordOps = RecordOps(AppOpsRecordSource()) { nowMs() }
 
     private const val UNREAD_ANSWER = "v1;cap=unread;play=unread;mode=unread;tel=unread;filtered=0;ms=0"
 

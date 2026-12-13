@@ -23,9 +23,18 @@ internal object VoipJudgeRead {
     /** The running RECORD_AUDIO holders. */
     const val REC_OPS = 4
 
-    fun compose(flags: Int, hostUid: Int, reads: VoipCallCandidates.Reads, faults: VoipCallCandidates.Faults = VoipCallCandidates.NO_FAULTS): String {
+    /** [recordOps] null: this host cannot read the holders, so a REC_OPS ask answers `rec=unread` (the app then dumps, never "no call"). */
+    fun compose(
+        flags: Int,
+        hostUid: Int,
+        reads: VoipCallCandidates.Reads,
+        faults: VoipCallCandidates.Faults = VoipCallCandidates.NO_FAULTS,
+        recordOps: RecordOps? = null,
+    ): String {
         val ask = if (flags and TELECOM_FRESH != 0) VoipCallCandidates.TelAsk.FRESH else VoipCallCandidates.TelAsk.GATED
         val telecom = flags and (TELECOM or TELECOM_FRESH) != 0
-        return VoipCallCandidates.collect(emptySet(), telecom, hostUid, reads, faults, ask = ask)
+        val base = VoipCallCandidates.collect(emptySet(), telecom, hostUid, reads, faults, ask = ask)
+        val rec = if (flags and REC_OPS == 0) "" else recordOps?.let { runCatching { it.field(hostUid) }.getOrNull() } ?: ";rec=unread"
+        return base + rec
     }
 }
