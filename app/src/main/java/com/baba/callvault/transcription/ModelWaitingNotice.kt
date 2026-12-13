@@ -10,8 +10,10 @@ package com.baba.callvault.transcription
 
 import android.content.Context
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.templates.MiscLines
 
 /**
  * The one-time notice that transcription waits for a speech model (BabApps #576).
@@ -26,7 +28,21 @@ internal object ModelWaitingNotice {
     const val FILE = "cv_transcription_model_notice"
     private const val KEY_TOLD = "told"
 
-    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    /** Test seam: the notice's preferences (a test makes `commit()` fail, as a full disk does). */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var prefsFor: (Context) -> android.content.SharedPreferences = { context ->
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    }
+
+    private fun prefs(context: Context) = prefsFor(context)
+
+    /**
+     * Set when a [clear] could not be committed (BabApps #576 L4): the stored mark may still say "told", so this process ignores it and
+     * tells the next missing model anyway. Cleared by a later commit that succeeds.
+     */
+    @Volatile
+    private var clearRefused = false
 
     /**
      * Posts the notice unless it was already told since the last [clear]. Returns whether it posted. The told mark is written only
@@ -35,18 +51,39 @@ internal object ModelWaitingNotice {
      */
     fun tellOnce(context: Context): Boolean {
         val app = context.applicationContext
-        if (prefs(app).getBoolean(KEY_TOLD, false)) return false
+        if (!clearRefused && prefs(app).getBoolean(KEY_TOLD, false)) return false
         if (!TranscriptNotifier.modelNeeded(app)) {
             CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_MODEL_NOTICE_SKIPPED))
             return false
         }
-        prefs(app).edit().putBoolean(KEY_TOLD, true).commit()
+        if (prefs(app).edit().putBoolean(KEY_TOLD, true).commit()) clearRefused = false else tellNotKept(app)
         return true
     }
 
     /** A model (or an engine) is there: takes the notice down and lets the next missing model be told again. */
     fun clear(context: Context) {
-        prefs(context).edit().remove(KEY_TOLD).commit()
-        TranscriptNotifier.clearModelNeeded(context.applicationContext)
+        val app = context.applicationContext
+        if (prefs(app).edit().remove(KEY_TOLD).commit()) {
+            clearRefused = false
+        } else {
+            clearRefused = true
+            tellNotKept(app)
+        }
+        TranscriptNotifier.clearModelNeeded(app)
+    }
+
+    /** The app start with a model present (BabApps #576 L4): a stale told mark (an earlier clear was refused) is cleared again. */
+    fun clearStaleMark(context: Context) {
+        if (prefs(context.applicationContext).getBoolean(KEY_TOLD, false)) clear(context)
+    }
+
+    private fun tellNotKept(app: Context) {
+        CallEndLog.record(app, SafeLine.of(MiscLines.TRANSCRIPTION_MODEL_NOTICE_MARK_NOT_KEPT, Arg.failure(IllegalStateException("commit refused"))))
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun resetForTest() {
+        clearRefused = false
+        prefsFor = { context -> context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE) }
     }
 }

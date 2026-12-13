@@ -29,7 +29,9 @@ object SharedStateReset {
         // BabApps #576: most tests queue after-call runs and need them queued; the hold tests switch the real check back on.
         com.baba.callvault.transcription.TranscriptionScheduler.nothingCanTranscribe = { _, _ -> false }
         com.baba.callvault.transcription.TranscriptionHolds.existingRecordings = { null }
-        com.baba.callvault.utils.ForegroundPromotion.resetForTest()
+        // BabApps #576 r6: every promotion seam back to its default, then the permissive test world (no real Processor, no real STOP).
+        com.baba.callvault.utils.ForegroundTestWorld.reset()
+        com.baba.callvault.transcription.ModelWaitingNotice.resetForTest()
         // BabApps #576 M4: the model hold log's cache is process-wide (its file is per test sandbox).
         com.baba.callvault.transcription.ModelHoldLog.resetForTest()
         com.baba.callvault.transcription.TranscriptionEngineChoice.resetKeyCheckForTest()

@@ -55,6 +55,9 @@ internal object TranscriptionAppStart {
             .onFailure { AppLogger.w(TAG, "Dropping the holds of deleted recordings failed: ${it.javaClass.simpleName}") }
         runCatchingSuspend { TranscriptionHolds.onAppStart(context) }
             .onFailure { AppLogger.w(TAG, "The app-start held-run check failed: ${it.javaClass.simpleName}") }
+        // BabApps #576 L4: with a model present, a told mark left by a refused clear would silence the next missing-model notice.
+        runCatchingSuspend { if (com.baba.callvault.transcription.model.ModelRepository.installedModels(context).isNotEmpty()) ModelWaitingNotice.clearStaleMark(context) }
+            .onFailure { AppLogger.w(TAG, "The model notice mark check failed: ${it.javaClass.simpleName}") }
         runCatchingSuspend { TranscriptionKick.kick(context, TranscriptionKick.Reason.APP_START) }
             .onFailure { AppLogger.w(TAG, "The app-start kick failed: ${it.javaClass.simpleName}") }
         return released
