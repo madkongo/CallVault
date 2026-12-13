@@ -128,7 +128,7 @@ class SummaryWorker(
         foregroundHook()
         val started = promotion.promote(getForegroundInfo())
             .onFailure { AppLogger.w(TAG, "Could not run summarisation in the foreground: ${it.javaClass.simpleName}") }
-        // Deferred: the previous foreground service is still winding down. Nothing was loaded, so the summary is retried after the back-off.
+        // Deferred: no start could be queued safely yet (ForegroundPromotion logs why). Nothing was loaded, so the summary is retried after the back-off.
         if (started.isDeferredPromotion()) return@withContext deferred(queued, TranscriptionDeferrals.Cause.SYSTEM_STOP)
 
         val runner = runnerFactory(applicationContext)

@@ -210,14 +210,14 @@ class TranscriptionWorker(
         // Promote out of cached-process priority before allocating anything. Best-effort: a phone that
         // refuses the foreground service should still transcribe, just more vulnerable to being killed
         // — failing the whole job here would be a worse outcome than the risk it guards against.
-        // True when the start was DEFERRED (the previous foreground service is still winding down): nothing was started, nothing was loaded,
+        // True when the start was DEFERRED (no start could be queued safely yet: ForegroundPromotion says why): nothing was started, nothing was loaded,
         // and the run ends with a retry (below), so a start is never queued behind that service's stop (BabApps #576).
         suspend fun promote(): Boolean = promotion.promote(getForegroundInfo())
             .onFailure { AppLogger.w(TAG, "Could not run transcription in the foreground: ${it.javaClass.simpleName}") }
             .isDeferredPromotion()
 
         fun foregroundDeferred(): Result =
-            retryLater("the foreground service is still winding down", Arg.line(SafeLine.of(MiscLines.RETRY_REASON_FOREGROUND)), TranscriptionDeferrals.Cause.SYSTEM_STOP)
+            retryLater("the foreground start was deferred", Arg.line(SafeLine.of(MiscLines.RETRY_REASON_FOREGROUND)), TranscriptionDeferrals.Cause.SYSTEM_STOP)
 
         // An automatic run is promoted below, once every quick early exit has passed (BabApps #576: a run promoted and then
         // ended at once makes WorkManager start and stop its foreground service, and a stop queued before the next run's start kills

@@ -295,7 +295,7 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     TRANSCRIPTION_HELD_RUNS_DROPPED_DELETED("held transcription runs dropped: {} recording(s) no longer exist"),
     TRANSCRIPTION_MODEL_NOTICE_SKIPPED("model notice not shown: notifications are off or the post failed; told again at the next held call or app start"),
     FOREGROUND_START_NOT_SEEN("foreground start not seen within {} ms of its promotion; the run returned anyway"),
-    FOREGROUND_START_DEFERRED("foreground start deferred after {} ms: the previous foreground service was still up, so no start was queued behind its stop"),
+    FOREGROUND_START_DEFERRED("foreground start deferred after {} ms (cause={}): no start was queued, the run retries or goes on without the foreground"),
     FOREGROUND_NOTIFICATION_NOT_SHOWN("foreground notification not on screen (reason={}): the run returned without the wait"),
     FOREGROUND_WAITED_FOR_STOP("foreground start waited {} ms for the previous foreground service to wind down"),
     KICK_DELAY_NOT_QUEUED("gate-leave kick NOT delayed: the delayed kick could not be queued ({} ms to the end of the gap); the next leave tries again"),
