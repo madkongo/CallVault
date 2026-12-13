@@ -117,11 +117,12 @@ class StorageUsageLineTest {
     @Test
     fun `files retention leaves alone for want of proof are told with their size and what to do, and not when there are none (BabApps #157)`() {
         val lines = StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(3, 40_000_000L)))
-        val expected = "3 files in your recording folders aren't known to CallVault as its own, so automatic deletion leaves them alone and " +
-            "they don't count toward the space limit. Review them to say which are yours, or delete them yourself in the recordings list."
+        val expected = "3 files in your recording folders are kept because CallVault can't prove it made them. Automatic deletion leaves them alone " +
+            "and they don't count toward the space limit. You can delete them yourself in the recordings list."
         assertTrue(lines.toString(), expected in lines)
         assertTrue(lines.toString(), "Together they take ${size(40_000_000L)} on this phone." in lines)
         assertTrue(StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(1, 5L))).any { it.startsWith("1 file in") })
+        assertTrue("no review action is offered (it moved to #594)", lines.none { "Review" in it || "review" in it })
         assertTrue("no size line when nothing is on the phone (L6)", StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(2, 0L))).none { "take" in it || "(0" in it })
         assertTrue(StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(0, 0L))).none { "leave" in it })
         assertTrue(StorageUsageText.lines(context, usage(unproven = null)).none { "leave" in it })
@@ -139,6 +140,35 @@ class StorageUsageLineTest {
         prefs.setRetentionLocalDays(7)
         assertEquals(UnprovenKept.Counts(5, 1234L), read().unprovenKept)
         prefs.setRetentionLocalDays(0)
+    }
+
+    @Test
+    fun `a count that cannot be read is told in the always-on log, not dropped silently (BabApps #157, LOW-2)`(): Unit = runBlocking {
+        val told = mutableListOf<String>()
+        io.mockk.mockkObject(com.baba.callvault.system.diagnostics.CallEndLog)
+        io.mockk.every { com.baba.callvault.system.diagnostics.CallEndLog.record(any(), any()) } answers { told += secondArg<com.baba.callvault.utils.safelog.SafeLine>().render() }
+        io.mockk.mockkObject(RecordingDatabase.Companion)
+        io.mockk.every { RecordingDatabase.get(any()) } throws IllegalStateException("database is locked")
+        try {
+            assertNull(UnprovenKept.read(context))
+        } finally {
+            io.mockk.unmockkAll()
+        }
+        assertEquals(1, told.size)
+        assertTrue(told.toString(), told.single().startsWith("retention: the count of files left alone could not be read"))
+    }
+
+    @Test
+    fun `a count that was never written is not an error and tells nothing`(): Unit = runBlocking {
+        val told = mutableListOf<String>()
+        io.mockk.mockkObject(com.baba.callvault.system.diagnostics.CallEndLog)
+        io.mockk.every { com.baba.callvault.system.diagnostics.CallEndLog.record(any(), any()) } answers { told += secondArg<com.baba.callvault.utils.safelog.SafeLine>().render() }
+        try {
+            assertNull(UnprovenKept.read(context))
+        } finally {
+            io.mockk.unmockkAll()
+        }
+        assertEquals(emptyList<String>(), told)
     }
 
     @Test

@@ -172,6 +172,17 @@ class UnstarRiskTest {
     @Test fun `an UNKNOWN row asks by name, because the drain can upgrade it to a swept origin (BabApps #157)`() =
         assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = listOf(entry().copy(origin = RecordingOrigin.UNKNOWN))).kind)
 
+    @Test fun `a LEGACY row with a name only a custom template fits asks by name, because an own writer can upgrade it later (LOW-4)`() {
+        val custom = "{contact_name}_{day-}_{time-}"
+        val customName = "Dana_2026-08-04_10-10-10.ogg"
+        val legacy = entry(customName).copy(origin = RecordingOrigin.LEGACY)
+        val v = judge(90.0, UnstarRisk.Rules(30, 0, 0L, StorageTarget.LOCAL, custom, emptySet()), n = customName, catalogue = listOf(legacy))
+        assertEquals(Kind.ASK, v.kind)
+    }
+
+    @Test fun `a LEGACY row whose name no template fits stays safe to unstar (LOW-4)`() =
+        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30), n = strangerName, catalogue = listOf(entry(strangerName).copy(origin = RecordingOrigin.LEGACY))).kind)
+
     @Test fun `a confirmed row asks`() =
         assertEquals(Kind.ASK, judge(90.0, rules(local = 30), n = strangerName, started = ago(90.0), catalogue = listOf(entry(strangerName).copy(origin = RecordingOrigin.CONFIRMED))).kind)
 
