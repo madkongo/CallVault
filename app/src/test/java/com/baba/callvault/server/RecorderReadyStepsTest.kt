@@ -183,7 +183,7 @@ class RecorderReadyStepsTest {
 
     @Test fun `a replay arms the recorder once whatever the armed read answers`() {
         listOf<() -> String?>({ "1" }, { "0" }, { null }, { throw SecurityException("not ours") }).forEachIndexed { i, answer ->
-            val (svc, _) = replayHeld(answer)
+            val (svc, _) = replayHeld(answer = answer)
             try {
                 verify(exactly = 1) { svc.armVoipCapture() }
             } catch (e: AssertionError) {
