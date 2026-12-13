@@ -82,7 +82,7 @@ internal interface ReadLoopHost {
  *
  * **A dead record is never read in a spin.** Each failed read parks 20 ms; five failed reads in a row (a negative code) are a death, and a run
  * of reads that return 0 for 2 s is suspect. The dead record is released first (so there are never two voice captures), then the reader waits
- * on [time]'s latch (a burst back-off, then slow probes), asks [modeReader] before every attempt whether a call is up ([CallModeGate]), and
+ * on [time]'s latch (a burst back-off, then slow probes), asks [modeReader] before every attempt whether a call is up ([LegacyModeGate]), and
  * accrues the lost time as silence once per tick while it is. See [CaptureReopenPolicy] for the schedule and its rates.
  */
 internal class DirectReadLoop(
@@ -109,7 +109,7 @@ internal class DirectReadLoop(
     private val converted = ByteArray(2 * DirectCaptureConfig.READ_CHUNK_BYTES)
     private val tally = ReadFaultTally()
     private val policy = CaptureReopenPolicy()
-    private val gate = CallModeGate(hasComposite = driver != null)
+    private val gate = LegacyModeGate(hasComposite = driver != null)
     private val routeLoss = RouteLossTally()
 
     private lateinit var held: Held
@@ -129,7 +129,7 @@ internal class DirectReadLoop(
     private var heldKey: String? = null
     private var heldCheckedMs = Long.MIN_VALUE
     private var routeChangesAtSegment = 0
-    private var lastVerdict = CallModeGate.Verdict.NOT_YET
+    private var lastVerdict = LegacyModeGate.Verdict.NOT_YET
 
     private var incidents = 0
     private var incidentsNotKeyed = 0
@@ -232,7 +232,7 @@ internal class DirectReadLoop(
         } else {
             if (chunksRead++ % DirectCaptureConfig.COMPOSITE_STAMP_EVERY == 0L) driver.refreshClock(runCatching { held.port.timestamp() }.getOrNull())
             offerComposed(driver.push(buf, n))
-            // A composite session reads the mode once a second for the whole call: the gate's continuity depends on it (see CallModeGate).
+            // A composite session reads the mode once a second for the whole call: the gate's continuity depends on it (see LegacyModeGate).
             if (now - lastModeMs >= CaptureReopenPolicy.TICK_MS) { lastModeMs = now; observeMode(now) }
         }
 
@@ -258,7 +258,7 @@ internal class DirectReadLoop(
         // The stall is not a ring overrun as well: the ledger counts again from the next sample.
         ledger.rebaseline()
         val verdict = observeMode(now)
-        if (verdict != CallModeGate.Verdict.OPEN) {
+        if (verdict != LegacyModeGate.Verdict.OPEN) {
             recoveryLog.noteKeyed("direct short gap", "at=${lastGoodMs - loopStartMs} lostMs=$lostMs outcome=unfilled gate=${gate.why(verdict)}")
             return
         }
@@ -302,9 +302,9 @@ internal class DirectReadLoop(
         if (!modeWanted) { modeWanted = true; modeNeeded(true) }
         val verdict = observeMode(now)
         val yes = when (verdict) {
-            CallModeGate.Verdict.OPEN -> true
-            CallModeGate.Verdict.NOT_YET, CallModeGate.Verdict.ENDED -> kind == "error"
-            CallModeGate.Verdict.OTHER_MODE, CallModeGate.Verdict.UNKNOWN -> false
+            LegacyModeGate.Verdict.OPEN -> true
+            LegacyModeGate.Verdict.NOT_YET, LegacyModeGate.Verdict.ENDED -> kind == "error"
+            LegacyModeGate.Verdict.OTHER_MODE, LegacyModeGate.Verdict.UNKNOWN -> false
         }
         if (yes) { heldKey = null; return true }
         heldCheckedMs = now
@@ -345,9 +345,9 @@ internal class DirectReadLoop(
             val probe = !free && policy.isProbeNext
             if (!wait(if (free) 0L else policy.nextWaitMs(), span)) return false
             // The attempt is pending until the call mode says a call is up; a closed gate is not an attempt and wakes nothing else.
-            var noted: CallModeGate.Verdict? = null
-            while (lastVerdict != CallModeGate.Verdict.OPEN) {
-                if (lastVerdict == CallModeGate.Verdict.ENDED) { gateEnded(incident, attempts); return false }
+            var noted: LegacyModeGate.Verdict? = null
+            while (lastVerdict != LegacyModeGate.Verdict.OPEN) {
+                if (lastVerdict == LegacyModeGate.Verdict.ENDED) { gateEnded(incident, attempts); return false }
                 if (lastVerdict != noted) {
                     noted = lastVerdict // said once per change of reason, so a long wait costs one line, not one per second
                     keyedIncident("direct reopen#$incident", "attempts=$attempts/${CaptureReopenPolicy.BURST_ATTEMPTS} last=gate(${gate.why(lastVerdict)}) outcome=waiting deadMs=${span.coveredMs}")
@@ -384,8 +384,8 @@ internal class DirectReadLoop(
         val now = time.nowMs()
         lastVerdict = observeMode(now)
         when (lastVerdict) {
-            CallModeGate.Verdict.ENDED -> Unit // the call ended here: the run stops growing, nothing more is filled
-            CallModeGate.Verdict.OPEN -> { tally.noteNoAudio(now); accrue(span, now) }
+            LegacyModeGate.Verdict.ENDED -> Unit // the call ended here: the run stops growing, nothing more is filled
+            LegacyModeGate.Verdict.OPEN -> { tally.noteNoAudio(now); accrue(span, now) }
             else -> tally.noteNoAudio(now) // the call may still be up: the unrecovered run goes on, nothing is filled until the mode says a call is up
         }
     }
@@ -399,7 +399,7 @@ internal class DirectReadLoop(
         if (driver == null) queue.addGap(frames, CaptureChunkQueue.GapKind.DEAD) else offerComposed(driver.gap(frames))
     }
 
-    private fun observeMode(now: Long): CallModeGate.Verdict {
+    private fun observeMode(now: Long): LegacyModeGate.Verdict {
         if (inCallEver()) gate.noteInCallSeen()
         val mode = runCatching { modeReader() }.getOrNull()
         lastVerdict = gate.observe(mode, now)
@@ -437,7 +437,7 @@ internal class DirectReadLoop(
     }
 
     private fun gateEnded(incident: Int, attempts: Int) {
-        keyedIncident("direct reopen#$incident", "attempts=$attempts/${CaptureReopenPolicy.BURST_ATTEMPTS} last=gate(${gate.why(CallModeGate.Verdict.ENDED)}) outcome=ended")
+        keyedIncident("direct reopen#$incident", "attempts=$attempts/${CaptureReopenPolicy.BURST_ATTEMPTS} last=gate(${gate.why(LegacyModeGate.Verdict.ENDED)}) outcome=ended")
         // Nothing more to do for this session's call; parked until the stop, at no cost.
         while (!time.park(PARK_AFTER_END_MS)) { /* waiting for the stop */ }
     }

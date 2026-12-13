@@ -36,9 +36,9 @@ class ModeCacheTest {
     fun `a sample older than the read gap is no answer, like a missed read`() {
         val c = cache()
         c.refreshIfDue()
-        now = CallModeGate.MAX_READ_GAP_MS
+        now = LegacyModeGate.MAX_READ_GAP_MS
         assertEquals(CallMode.IN_CALL, c.modeNow())
-        now = CallModeGate.MAX_READ_GAP_MS + 1
+        now = LegacyModeGate.MAX_READ_GAP_MS + 1
         assertNull(c.modeNow())
     }
 

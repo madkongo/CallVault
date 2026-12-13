@@ -42,12 +42,15 @@ class CarrierSignals {
         fun voipOf(managed: Boolean?, isInCall: () -> Boolean?): Boolean = managed == false && isInCall() == true
 
         /** `ITelecomService.isInManagedCall(callingPackage[, featureId])` as the shell; null when absent or unreadable (never `isInCall`). */
-        fun managedUp(service: Any?): Boolean? = call(service, "isInManagedCall")
+        fun managedUp(service: Any?, pkg: String = SHELL_PACKAGE): Boolean? = call(service, "isInManagedCall", pkg)
 
-        private fun call(service: Any?, name: String): Boolean? = runCatching {
+        /** The calling package every call-watch read passes; a root host needs `root` instead (see the direct capture's managed-call witness). */
+        private const val SHELL_PACKAGE = "com.android.shell"
+
+        private fun call(service: Any?, name: String, pkg: String = SHELL_PACKAGE): Boolean? = runCatching {
             val m = service?.javaClass?.methods?.firstOrNull { m -> m.name == name && m.parameterTypes.all { it == String::class.java } }
                 ?: return@runCatching null
-            m.invoke(service, *Array<Any?>(m.parameterTypes.size) { if (it == 0) "com.android.shell" else null }) as? Boolean
+            m.invoke(service, *Array<Any?>(m.parameterTypes.size) { if (it == 0) pkg else null }) as? Boolean
         }.getOrNull()
     }
 }

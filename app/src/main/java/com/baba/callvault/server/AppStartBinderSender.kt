@@ -482,6 +482,28 @@ internal object AppStartBinderSender {
                 usage == USAGE_VOICE_COMMUNICATION && active
             }
         }.getOrNull()
+
+        /** The active recordings as (uid, audio source) facts for the direct capture's managed-call witness; null when unreadable. A uid that cannot be read is -1. */
+        fun recordingFacts(): List<com.baba.callvault.server.callwatch.ManagedCallWitness.AudioFact>? = runCatching {
+            val list = getRecording?.invoke(service) as? List<*> ?: return@runCatching null
+            list.filterNotNull().map { config ->
+                val source = method(config.javaClass, "getClientAudioSource")?.invoke(config) as? Int ?: -1
+                val uid = method(config.javaClass, "getClientUid")?.invoke(config) as? Int ?: -1
+                com.baba.callvault.server.callwatch.ManagedCallWitness.AudioFact(uid, source)
+            }
+        }.getOrNull()
+
+        /** The active playback configurations as (uid, usage, active) facts for the same witness; null when unreadable. A uid that cannot be read is -1. */
+        fun playbackFacts(): List<com.baba.callvault.server.callwatch.ManagedCallWitness.AudioFact>? = runCatching {
+            val list = getPlayback?.invoke(service) as? List<*> ?: return@runCatching null
+            list.filterNotNull().map { config ->
+                val attrs = method(config.javaClass, "getAudioAttributes")?.invoke(config)
+                val usage = attrs?.let { method(it.javaClass, "getUsage")?.invoke(it) } as? Int ?: -1
+                val uid = method(config.javaClass, "getClientUid")?.invoke(config) as? Int ?: -1
+                val active = runCatching { method(config.javaClass, "isActive")?.invoke(config) as? Boolean }.getOrNull() ?: true
+                com.baba.callvault.server.callwatch.ManagedCallWitness.AudioFact(uid, usage, active)
+            }
+        }.getOrNull()
     }
 
     /** The ITelecomService binder proxy the shell may read, or null when it cannot be had (shared with the call watch's carrier signals). */

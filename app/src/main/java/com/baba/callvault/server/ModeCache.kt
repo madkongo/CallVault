@@ -17,9 +17,9 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * - The first sample is taken at once, so the call's first state is known before anything needs it.
  * - After that it is refreshed about once a second, but only while somebody [want]s it (the reader has a dead record to decide about) or
- *   the session [alwaysWanted] (a composite session needs a read every second for the whole call, for [CallModeGate]'s continuity).
+ *   the session [alwaysWanted] (a composite session needs a read every second for the whole call, for [LegacyModeGate]'s continuity).
  *   An ordinary healthy call therefore costs one binder read in total, as before.
- * - A sample older than [CallModeGate.MAX_READ_GAP_MS] is no answer (null), exactly like a read that was missed: the gate breaks continuity
+ * - A sample older than [LegacyModeGate.MAX_READ_GAP_MS] is no answer (null), exactly like a read that was missed: the gate breaks continuity
  *   on it and an unreadable mode never lets go of the only record.
  * - If the binder stalls, only the encode thread waits: the queue in front of it holds about 5 s, and what it could not take is written as
  *   silence (#571), so the file stays on the call's clock; the reader keeps emptying the ring.
@@ -46,7 +46,7 @@ internal class ModeCache(
     /** The last mode, or null when none was read yet, the read failed, or the sample is older than the gate's read gap. Never blocks. */
     fun modeNow(): Int? {
         val s = latest.get() ?: return null
-        return if (nowMs() - s.atMs > CallModeGate.MAX_READ_GAP_MS) null else s.mode
+        return if (nowMs() - s.atMs > LegacyModeGate.MAX_READ_GAP_MS) null else s.mode
     }
 
     /** Reads the mode when the first sample is missing, or when it is wanted and the last one is a tick old. Called from the encode thread only. */

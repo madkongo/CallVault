@@ -8,7 +8,7 @@
 
 package com.baba.callvault.server
 
-import com.baba.callvault.server.CallModeGate.Verdict
+import com.baba.callvault.server.LegacyModeGate.Verdict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -71,7 +71,7 @@ class CaptureReopenPolicyTest {
 
     // ---- the call-mode gate ----
 
-    private fun gate(composite: Boolean = false) = CallModeGate(hasComposite = composite)
+    private fun gate(composite: Boolean = false) = LegacyModeGate(hasComposite = composite)
 
     @Test
     fun `IN_CALL opens, NORMAL after IN_CALL ends the call for good`() {

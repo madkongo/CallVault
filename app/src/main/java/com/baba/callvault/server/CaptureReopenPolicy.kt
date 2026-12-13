@@ -22,7 +22,7 @@ package com.baba.callvault.server
  *   Without a composite the gate is `IN_CALL` only.
  * - unreadable (null): no open, no fill.
  */
-internal class CallModeGate(private val hasComposite: Boolean) {
+internal class LegacyModeGate(private val hasComposite: Boolean) {
 
     enum class Verdict { OPEN, NOT_YET, ENDED, UNKNOWN, OTHER_MODE }
 
@@ -74,6 +74,223 @@ internal class CallModeGate(private val hasComposite: Boolean) {
     }
 }
 
+/** Whether every sample of a span said Telecom still had the managed call: all true, any false, or some unreadable and none false. */
+internal enum class ManagedSpan { TRUE, FALSE, UNKNOWN }
+
+/** What the gate says about the span it was paused for, once a fresh IN_CALL (or an allowed IN_COMMUNICATION) ends it (a revoke, design §3.3). */
+internal class GateResume(val managed: ManagedSpan, val wasEnded: Boolean, val pauseStartMs: Long)
+
+/** What the gate knew after its last sample: immutable, published with the sample (design §1.4). */
+internal class GateState(
+    val verdict: CallModeGate.Verdict,
+    /** The fixed words an always-on line gives for this verdict (numbers and fixed words only). */
+    val why: String,
+    val mode: Int?,
+    val inCallSeen: Boolean,
+    val endingCount: Int,
+    /** The `doneAt` of the last IN_CALL sample once the call is confirmed ended; null before, and again after a revoke. */
+    val callEndedAtMs: Long?,
+    /** True once any sample of this session carried a non-null `managed` answer (rule W-d'). */
+    val witnessAnswered: Boolean,
+    /** How many times a pause ended in an open (a revoke). */
+    val resumes: Int,
+    val lastResume: GateResume?,
+    /** Set when a witness rule (W-c) refused an open: `managed`, `foreign` or `player`. */
+    val witnessRefusal: String?,
+)
+
+/**
+ * Whether a carrier call is up, for the direct capture's reopen and its dead-span fill (BabApps #569 r4, design §1.5 and §1.6). Fed by the mode
+ * watch's thread only; it is not thread-safe, and its readers see [GateState] copies. Nothing is opened and nothing is filled outside a call.
+ *
+ * Verdicts: OPEN (a call is up), NOT_YET (the session started at ring; no IN_CALL yet), ENDING (a NORMAL or RINGTONE after IN_CALL, not yet
+ * confirmed), ENDED (confirmed: [CaptureReopenPolicy.ENDED_CONFIRM_SAMPLES] samples over [CaptureReopenPolicy.ENDED_CONFIRM_MS] that Telecom did
+ * not call managed) and MODE_REFUSED (a mode this app may not reopen in).
+ *
+ * The witness rules, applied to each sample:
+ * - **W-a** a flicker (a NORMAL/RINGTONE, unreadable or other sample after IN_CALL) keeps the continuity only if its `managed` is true; a read
+ *   gap of more than [MAX_READ_GAP_MS] always breaks it.
+ * - **W-b** the ending count advances on a NORMAL/RINGTONE only when `managed != true`.
+ * - **W-c** IN_COMMUNICATION after a break is OPEN only with `managed == true` and no foreign recorder and no foreign player, from one sample.
+ *   Without a break (a composite session) it is OPEN as before; without a composite it is never OPEN.
+ */
+internal class CallModeGate(private val hasComposite: Boolean) {
+
+    enum class Verdict { OPEN, NOT_YET, ENDING, ENDED, MODE_REFUSED }
+
+    /** What the next read must also read (design §1.2: only when a rule needs it). */
+    class Need(val managed: Boolean, val foreign: Boolean)
+
+    private var inCallSeen = false
+    private var continuous = false
+    private var lastStartedMs: Long? = null
+    private var lastInCallDoneMs: Long? = null
+    private var count = 0
+    private var endingSinceMs: Long? = null
+    private var ended = false
+    private var callEndedAtMs: Long? = null
+    private var pauseSinceMs: Long? = null
+    private var pauseManaged = ManagedSpan.TRUE
+    private var witnessAnswered = false
+    private var resumes = 0
+    private var lastResume: GateResume? = null
+    private var verdict = Verdict.NOT_YET
+    private var mode: Int? = null
+    private var why = whyOf(Verdict.NOT_YET, null)
+    private var refusal: String? = null
+
+    /** What a sample taken at [startedAtMs] in [mode] must also read, given that the reader's demand is [demand] and a pre-open is waiting for it. */
+    fun needs(mode: Int?, startedAtMs: Long, preopen: Boolean, demand: Boolean): Need {
+        var managed = preopen
+        var foreign = false
+        if (inCallSeen) {
+            val broken = !continuous || gapBreaks(startedAtMs)
+            when (mode) {
+                CallMode.IN_CALL -> Unit
+                CallMode.IN_COMMUNICATION -> if (hasComposite && broken) { managed = true; foreign = true }
+                else -> managed = true
+            }
+            if (ended && !demand && !preopen) managed = false
+            if (preopen && mode == CallMode.IN_COMMUNICATION && hasComposite && broken) foreign = true
+        }
+        return Need(managed, foreign)
+    }
+
+    private fun gapBreaks(startedAtMs: Long): Boolean = lastStartedMs?.let { startedAtMs - it > MAX_READ_GAP_MS } ?: false
+
+    fun observe(s: ModeSample): GateState {
+        val managed = s.witness?.managed
+        if (managed != null) witnessAnswered = true
+        if (inCallSeen && gapBreaks(s.startedAtMs)) continuous = false
+        lastStartedMs = s.startedAtMs
+        refusal = null
+        val m = s.mode
+        if (m != null) mode = m
+        when (m) {
+            null -> {
+                if (inCallSeen && managed != true) continuous = false
+                trackPause(managed)
+            }
+            CallMode.IN_CALL -> {
+                resumeIfPaused()
+                inCallSeen = true; continuous = true
+                clearEnding()
+                lastInCallDoneMs = s.doneAtMs
+                set(Verdict.OPEN)
+            }
+            CallMode.IN_COMMUNICATION -> inCommunication(s)
+            CallMode.NORMAL, CallMode.RINGTONE -> normalOrRing(s, managed)
+            else -> {
+                if (inCallSeen) { continuous = false; count = 0; endingSinceMs = null }
+                set(if (ended) Verdict.ENDED else Verdict.MODE_REFUSED)
+            }
+        }
+        return state()
+    }
+
+    private fun inCommunication(s: ModeSample) {
+        if (!inCallSeen || !hasComposite) { set(refused()); return }
+        if (continuous) { resumeIfPaused(); clearEndingKeepPause(); set(Verdict.OPEN); return }
+        val w = s.witness
+        val why = when {
+            w?.managed != true -> "managed"
+            w.foreignCallRecorder != false -> "foreign"
+            w.voiceCommPlayer != false -> "player"
+            else -> null
+        }
+        if (why == null) { resumeIfPaused(); clearEndingKeepPause(); set(Verdict.OPEN); return }
+        refusal = why
+        set(refused(), whyText = if (why == "managed") null else "witness-refused($why)")
+    }
+
+    private fun normalOrRing(s: ModeSample, managed: Boolean?) {
+        if (!inCallSeen) { set(Verdict.NOT_YET); return }
+        if (managed != true) continuous = false
+        if (pauseSinceMs == null) { pauseSinceMs = s.startedAtMs; pauseManaged = ManagedSpan.TRUE }
+        trackPause(managed)
+        if (managed != true) {
+            count++
+            if (count == 1) endingSinceMs = s.startedAtMs
+        }
+        val since = endingSinceMs
+        if (ended || (count >= CaptureReopenPolicy.ENDED_CONFIRM_SAMPLES && since != null && s.startedAtMs - since >= CaptureReopenPolicy.ENDED_CONFIRM_MS)) {
+            if (!ended) { ended = true; callEndedAtMs = lastInCallDoneMs }
+            set(Verdict.ENDED)
+        } else {
+            set(Verdict.ENDING)
+        }
+    }
+
+    private fun refused() = if (ended) Verdict.ENDED else Verdict.MODE_REFUSED
+
+    private fun trackPause(managed: Boolean?) {
+        if (pauseSinceMs == null) return
+        pauseManaged = when {
+            pauseManaged == ManagedSpan.FALSE || managed == false -> ManagedSpan.FALSE
+            managed == null -> ManagedSpan.UNKNOWN
+            else -> pauseManaged
+        }
+    }
+
+    private fun resumeIfPaused() {
+        val since = pauseSinceMs ?: return
+        resumes++
+        lastResume = GateResume(pauseManaged, ended, since)
+        pauseSinceMs = null
+        pauseManaged = ManagedSpan.TRUE
+    }
+
+    private fun clearEnding() { clearEndingKeepPause(); callEndedAtMs = null }
+
+    private fun clearEndingKeepPause() { count = 0; endingSinceMs = null; if (ended) { ended = false; callEndedAtMs = null } }
+
+    private fun set(v: Verdict, whyText: String? = null) {
+        verdict = v
+        why = whyText ?: whyOf(v, mode)
+    }
+
+    fun state(): GateState = GateState(verdict, why, mode, inCallSeen, count, callEndedAtMs, witnessAnswered, resumes, lastResume, refusal)
+
+    companion object {
+        /** Reads come about once a second; a sample this long after the last one means reads were missed in between (a gap has no samples). */
+        const val MAX_READ_GAP_MS = 3_000L
+
+        /** The words an always-on line gives for [verdict] (numbers and fixed words only). */
+        fun whyOf(verdict: Verdict, mode: Int?): String = when (verdict) {
+            Verdict.OPEN -> "open"
+            Verdict.ENDED -> "call-ended"
+            Verdict.ENDING -> "call-ending(mode=${mode ?: "?"})"
+            Verdict.NOT_YET -> "not-yet(mode=${mode ?: "?"})"
+            Verdict.MODE_REFUSED -> "mode-refused(mode=${mode ?: "?"})"
+        }
+    }
+}
+
+/**
+ * Rule W-d' (design §1.5): every pre-open, in every mode, also needs `managed != false` from its own sample. A null refuses once the witness has
+ * answered in this session (a transient failure on a phone where it works), for at most [WITNESS_NULL_WAIT_MS]; it passes while the witness has
+ * never answered (Telecom refuses this host: refusing would mean this phone never reopens), and the mode rule decides.
+ */
+internal object PreopenCheck {
+    /** How long a null from a witness that has answered before refuses, before the mode rule decides alone. */
+    const val WITNESS_NULL_WAIT_MS = 120_000L
+
+    enum class Result { ALLOW, REFUSE_FALSE, WAIT_NULL, ALLOW_NEVER_ANSWERED, ALLOW_NULL_TIMEOUT }
+
+    /** [nullWaitedMs]: how long this wait for the witness has lasted so far (0 at its first refusal). */
+    fun decide(f: ModeAnswer.Fresh, nullWaitedMs: Long): Result {
+        return when (f.witness?.managed) {
+            true -> Result.ALLOW
+            false -> Result.REFUSE_FALSE
+            null -> when {
+                !f.state.witnessAnswered -> Result.ALLOW_NEVER_ANSWERED
+                nullWaitedMs >= WITNESS_NULL_WAIT_MS -> Result.ALLOW_NULL_TIMEOUT
+                else -> Result.WAIT_NULL
+            }
+        }
+    }
+}
+
 /**
  * When the direct capture may reopen a dead record, and how long it waits first (BabApps #569, design §2.2). Pure: the reader owns the
  * clock and the parking. Back-off after a death: a burst of [BURST_ATTEMPTS] attempts, then slow probes for as long as the call is up.
@@ -118,6 +335,10 @@ internal class CaptureReopenPolicy {
 
     companion object {
         const val DEATH_ERROR_READS = 5
+
+        /** The call is confirmed ended after this many NORMAL/RINGTONE samples that Telecom did not call managed, over [ENDED_CONFIRM_MS]. */
+        const val ENDED_CONFIRM_SAMPLES = 4
+        const val ENDED_CONFIRM_MS = 3_000L
 
         /** A failed read parks this long: about one chunk (21.3 ms), well inside the ring of 80 ms or more. */
         const val FAILED_READ_PARK_MS = 20L
