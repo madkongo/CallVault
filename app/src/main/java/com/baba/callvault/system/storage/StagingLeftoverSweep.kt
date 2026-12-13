@@ -46,6 +46,12 @@ class StagingLeftoverSweep(private val env: Env) {
         fun privateSize(path: String): Long?
         /** Whether the catalog has a row for [name]; null when it cannot be read. */
         suspend fun catalogued(name: String): Boolean?
+
+        /**
+         * BabApps #582 D11 (F1): whether a merge or un-merge holds [finalName] now (HELD or UNKNOWN), asked under the delete lock. The
+         * default keeps: an Env that cannot ask never lets a merge's hidden copy be finished or removed under its run.
+         */
+        suspend fun mergeHeld(finalName: String): Boolean = true
         /** Catalogues and hands on a finished leftover; see the finish row. */
         suspend fun finish(row: StagingRegister.Row, uri: String, name: String, size: Long)
         fun removeRow(row: StagingRegister.Row)
@@ -131,6 +137,15 @@ class StagingLeftoverSweep(private val env: Env) {
             val merged = env.catalogued(row.finalName) ?: return Action.KEEP
             val inputs = row.mergeInputs.map { env.catalogued(it) }
             if (!merged && row.mergeInputs.isNotEmpty() && inputs.all { it == true }) return deleteByUri(row, uri)
+        }
+        // BabApps #582 D11 (F1): a merge's hidden copy is never finished here (that would catalogue a duplicate merged call or un-hide a
+        // part). Held by a run (or unknown): kept, the run or its resume removes it by URI; free: removed by its URI.
+        if (row.caller == StagingRegister.Caller.MERGE) {
+            if (env.mergeHeld(row.finalName)) {
+                env.record(SafeLine.of(com.baba.callvault.utils.safelog.templates.UnMergeLines.SWEEP_KEPT_MERGE_HELD))
+                return Action.KEEP
+            }
+            return deleteByUri(row, uri)
         }
         val complete = doc.size == row.expectedSize && row.expectedSize > 0L
         val otherCopyGone = if (row.caller == StagingRegister.Caller.MERGE) {

@@ -44,6 +44,7 @@ class HiddenLeftoverByRegisterTest {
         override fun handBackRepair(row: StagingRegister.Row) { handedBack += row.publishId }
         override fun privateSize(path: String) = privateFiles[path]
         override suspend fun catalogued(name: String) = catalog[name] ?: false
+        override suspend fun mergeHeld(finalName: String) = finalName in mergeHeldNames
         override suspend fun finish(row: StagingRegister.Row, uri: String, name: String, size: Long) { finished += name }
         override fun removeRow(row: StagingRegister.Row) { rows.remove(row.publishId) }
         override fun stageRow(row: StagingRegister.Row, uri: String) { rows[row.publishId] = row.copy(state = StagingRegister.State.STAGED, uri = uri) }
@@ -54,6 +55,7 @@ class HiddenLeftoverByRegisterTest {
     }
 
     private var ids = 0
+    private val mergeHeldNames = HashSet<String>()
 
     private fun leftover(bytes: ByteArray?, caller: StagingRegister.Caller = StagingRegister.Caller.CALL, ageH: Long = 25, inputs: List<String> = emptyList()): StagingRegister.Row {
         val uri = bytes?.let { saf.put(".call.cvpart.ogg", it) }
@@ -158,13 +160,27 @@ class HiddenLeftoverByRegisterTest {
     }
 
     @Test
-    fun `a complete merge leftover whose input is gone is finished as merged`() {
-        leftover(full.copyOf(), StagingRegister.Caller.MERGE, inputs = listOf("a.ogg"))
+    fun `T33 a complete merge leftover is never finished - kept while its run holds the name, removed by its URI once free`() {
+        val row = leftover(full.copyOf(), StagingRegister.Caller.MERGE, inputs = listOf("a.ogg"))
         catalog["a.ogg"] = false
         catalog["call.ogg"] = false
-        val r = sweep()
-        assertEquals(1, r.finished)
-        assertTrue(lines.any { it.contains("without its merge manifest") })
+        mergeHeldNames += "call.ogg"
+
+        val held = sweep()
+
+        assertEquals(0, held.finished)
+        assertTrue(finished.isEmpty())
+        assertTrue(saf.deleted.isEmpty())
+        assertTrue("$lines", lines.any { it.contains("merge") && it.contains("kept") })
+        mergeHeldNames.clear()
+        rows[row.publishId] = row
+
+        val free = runBlocking { StagingLeftoverSweep(env).run(listOf(row), now + 2 * 60 * 60_000L) }
+
+        assertEquals(0, free.finished)
+        assertTrue("removed by its URI, never renamed to the final name", saf.deleted.contains(row.uri!!))
+        assertTrue(finished.isEmpty())
+        assertTrue(saf.docs.values.none { it.name == "call.ogg" })
     }
 
     @Test

@@ -430,6 +430,8 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                 null // gone: no other copy; any other error throws, and the row is kept
             }
             override suspend fun catalogued(name: String): Boolean? = RecordingCatalog.contains(context, name)
+            override suspend fun mergeHeld(finalName: String): Boolean =
+                com.baba.callvault.data.merge.MergeGuard.verdict(context, finalName) != com.baba.callvault.data.merge.MergeGuard.Verdict.FREE
             override suspend fun finish(row: StagingRegister.Row, uri: String, name: String, size: Long) {
                 // The origin from the register's caller; the URI in our own register is the proof we wrote it (G16 §4.2).
                 RecordingCatalog.recordLocal(
