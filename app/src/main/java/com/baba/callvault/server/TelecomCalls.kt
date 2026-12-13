@@ -23,7 +23,14 @@ package com.baba.callvault.server
  */
 internal object TelecomCalls {
 
-    data class Call(val pkg: String, val state: String)
+    /**
+     * [selfManaged]: the line's `prop=[…]` holds `self_mng` (true) or not (false); null when the line prints no `prop=` word (BabApps #579 D6:
+     * the judge then falls back to "not the telephony package"). Read by its own optional match, so a line without it parses as before.
+     */
+    data class Call(val pkg: String, val state: String, val selfManaged: Boolean? = null) {
+        /** CallsManager's ONGOING_CALL_STATES, the states `isInCall` counts (design F3): never NEW, CONNECTING or SELECT_PHONE_ACCOUNT. */
+        val ongoing: Boolean get() = state in ONGOING
+    }
 
     sealed class Result {
         /** At least one live call, owner and state. */
@@ -46,6 +53,15 @@ internal object TelecomCalls {
     /** States in which a call is over. Every other state (ACTIVE, RINGING, DIALING, CONNECTING, ON_HOLD, NEW, ...) is live. */
     private val ENDED = setOf("DISCONNECTED", "DISCONNECTING", "ABORTED")
 
+    /** AOSP android-11.0.0_r1 CallsManager.java:237 ONGOING_CALL_STATES, read not run (BabApps #579 design F3). */
+    private val ONGOING = setOf("DIALING", "PULLING", "ACTIVE", "ON_HOLD", "RINGING", "SIMULATED_RINGING", "ANSWERED")
+
+    /** The line's property list; optional, never part of [CALL_LINE]. */
+    private val PROPS = Regex("""prop=\[([^\]]*)\]""")
+
+    private fun selfManaged(line: String): Boolean? =
+        PROPS.find(line)?.groupValues?.get(1)?.split(' ')?.any { it == "self_mng" }
+
     /**
      * The first line that is exactly `mCalls:` (any indentation), then every following line that holds `[Call id=`, up to
      * the first non-blank line that does not. A call line that does not match the measured shape makes the whole read
@@ -62,7 +78,7 @@ internal object TelecomCalls {
             if (!line.contains(CALL_MARK)) break
             val m = CALL_LINE.find(line) ?: return Parsed(Result.Unread, true)
             val state = m.groupValues[2]
-            if (state !in ENDED) live += Call(m.groupValues[3], state)
+            if (state !in ENDED) live += Call(m.groupValues[3], state, selfManaged(line))
         }
         return Parsed(if (live.isEmpty()) Result.Empty else Result.Read(live.distinct()), false)
     }

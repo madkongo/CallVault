@@ -1,0 +1,31 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.server
+
+/**
+ * `voipJudgeRead(flags)` in the recorder (BabApps #579, design D23): the `v1;` live lists with nothing excluded, plus what [flags] ask for.
+ * Pure over its reads, so a test gives it fakes; [VoipCallCandidatesReads.judgeAnswer] gives it the phone's.
+ */
+internal object VoipJudgeRead {
+
+    /** Telecom through its gate: a dump only when the gate says a call is up or cannot be read. */
+    const val TELECOM = 1
+
+    /** Telecom from a fresh dump whatever the gate says (the gate is still read and reported). */
+    const val TELECOM_FRESH = 2
+
+    /** The running RECORD_AUDIO holders. */
+    const val REC_OPS = 4
+
+    fun compose(flags: Int, hostUid: Int, reads: VoipCallCandidates.Reads, faults: VoipCallCandidates.Faults = VoipCallCandidates.NO_FAULTS): String {
+        val ask = if (flags and TELECOM_FRESH != 0) VoipCallCandidates.TelAsk.FRESH else VoipCallCandidates.TelAsk.GATED
+        val telecom = flags and (TELECOM or TELECOM_FRESH) != 0
+        return VoipCallCandidates.collect(emptySet(), telecom, hostUid, reads, faults, ask = ask)
+    }
+}

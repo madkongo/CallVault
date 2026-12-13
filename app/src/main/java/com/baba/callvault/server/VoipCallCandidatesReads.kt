@@ -40,11 +40,13 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
             .getOrDefault(UNREAD_ANSWER)
 
     /**
-     * The normal-mode judge's read (BabApps #579, `voipJudgeRead`): the live lists with nothing excluded. Never throws: any failure answers
-     * every source unread, never an empty reply an old recorder could give.
+     * The normal-mode judge's read (BabApps #579, `voipJudgeRead`): the live lists with nothing excluded, plus what [flags] ask for
+     * ([VoipJudgeRead]). Never throws: any failure answers every source unread, never an empty reply an old recorder could give.
      */
     fun judgeAnswer(flags: Int, hostUid: Int): String =
-        runCatching { answer(emptySet(), false, hostUid) }.getOrDefault(UNREAD_ANSWER)
+        runCatching { VoipJudgeRead.compose(flags, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current())) }
+            .onFailure { AppLogger.w(TAG, "judge read failed: ${it.javaClass.simpleName}") }
+            .getOrDefault(UNREAD_ANSWER)
 
     private const val UNREAD_ANSWER = "v1;cap=unread;play=unread;mode=unread;tel=unread;filtered=0;ms=0"
 
@@ -76,6 +78,12 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
     override fun telecomInCall(capMs: Long): Boolean? =
         (BoundedCall.run(BoundedName.CAND_TEL_GATE, capMs, log = { AppLogger.d(TAG, it.render()) }) {
             com.baba.callvault.server.callwatch.CarrierSignals.inCall(AppStartBinderSender.telecomService())
+        } as? BoundedResult.Done)?.value
+
+    /** Telecom's `isInManagedCall` as the shell (BabApps #579 D6), under the gate's own name: read only after the gate answered, never beside it. */
+    override fun telecomManaged(capMs: Long): Boolean? =
+        (BoundedCall.run(BoundedName.CAND_TEL_GATE, capMs, log = { AppLogger.d(TAG, it.render()) }) {
+            com.baba.callvault.server.callwatch.CarrierSignals.managedUp(AppStartBinderSender.telecomService())
         } as? BoundedResult.Done)?.value
 
     /**

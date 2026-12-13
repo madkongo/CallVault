@@ -82,6 +82,9 @@ internal object VoipCallCandidates {
         /** Telecom's cheap `isInCall` (BabApps #579 round 4, D1): null = unreadable (absent, threw, timed out). A fake that does not say is unreadable. */
         fun telecomInCall(capMs: Long): Boolean? = null
 
+        /** Telecom's `isInManagedCall` as the shell (BabApps #579 D6, `tmanaged`): null = unreadable. A fake that does not say is unreadable. */
+        fun telecomManaged(capMs: Long): Boolean? = null
+
         fun nowMs(): Long
     }
 
@@ -167,6 +170,7 @@ internal object VoipCallCandidates {
         faults: Faults = NO_FAULTS,
         memo: ModeMemo? = null,
         telecomCache: TelecomCache? = null,
+        ask: TelAsk = TelAsk.OLD,
     ): String {
         val t0 = reads.nowMs()
         fun left(): Long = TOTAL_BUDGET_MS - (reads.nowMs() - t0)
@@ -215,8 +219,14 @@ internal object VoipCallCandidates {
             }
         }
         var gateWord: String? = null
-        if (readTelecom && !skipPossible) {
-            // The normal-mode judge's read (its only caller with readTelecom and nothing excluded): gated, cached (D1).
+        var judgeFields = ""
+        if (readTelecom && !skipPossible && ask != TelAsk.OLD) {
+            // voipJudgeRead (BabApps #579 D6): never a reused field; the gate, the ONGOING and self-managed calls, the managed-call read.
+            val judged = VoipJudgeTelecom.read(fresh = ask == TelAsk.FRESH, reads = reads, left = ::left)
+            tel = judged.tel
+            judgeFields = judged.fields
+        } else if (readTelecom && !skipPossible) {
+            // The normal-mode judge's read through voipCallCandidates (its only caller with readTelecom and nothing excluded): gated, cached (D1).
             val gated = gatedTelecom(reads, ::left, telecomCache)
             tel = gated.first
             gateWord = gated.second
@@ -226,8 +236,14 @@ internal object VoipCallCandidates {
         faults.modeOwner?.let { mode = Mode.Owner(it) }
 
         val gate = gateWord?.let { ";tgate=$it" }.orEmpty()
-        return "v1;cap=${capField(cap)};play=${playField(play)};mode=${modeField(mode)};tel=$tel;filtered=$filtered;ms=${reads.nowMs() - t0}$gate"
+        return "v1;cap=${capField(cap)};play=${playField(play)};mode=${modeField(mode)};tel=$tel;filtered=$filtered;ms=${reads.nowMs() - t0}$gate$judgeFields"
     }
+
+    /**
+     * How a Telecom read with nothing excluded is made. OLD: `voipCallCandidates`, gated and cached (round 4, D1; the cache goes with the app's switch to
+     * `voipJudgeRead`). GATED and FRESH: `voipJudgeRead` (BabApps #579 D6, D23), never cached; FRESH dumps whatever the gate says.
+     */
+    enum class TelAsk { OLD, GATED, FRESH }
 
     /**
      * Telecom for the normal-mode judge (D1). `isInCall` false: no call of any kind is up, so the field is EMPTY with no dump (a voice room
@@ -286,8 +302,10 @@ internal object VoipCallCandidates {
         return if (kept.isEmpty()) Src.Empty else Src.Read(kept)
     }
 
-    private fun telecomField(dump: String?): String {
-        val parsed = TelecomCalls.parse(dump)
+    private fun telecomField(dump: String?): String = telecomFieldOf(TelecomCalls.parse(dump))
+
+    /** The `tel=` value: every non-ended call's package (as before), `empty`, `unread` or `unread:format`. */
+    internal fun telecomFieldOf(parsed: TelecomCalls.Parsed): String {
         return when (val r = parsed.result) {
             is TelecomCalls.Result.Read -> r.calls.map { it.pkg }.distinct().joinToString(",")
             TelecomCalls.Result.Empty -> EMPTY
@@ -314,8 +332,8 @@ internal object VoipCallCandidates {
         Mode.NotRead -> NOT_READ
     }
 
-    private const val EMPTY = "empty"
-    private const val UNREAD = "unread"
+    internal const val EMPTY = "empty"
+    internal const val UNREAD = "unread"
     private const val NOT_READ = "not-read"
 
     private val SOURCE_NAMES = mapOf(
