@@ -12,8 +12,8 @@ import android.content.Intent
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 
-/** The sticky `BATTERY_CHANGED` as the table reads it. [batteryLow] null: the intent has no `EXTRA_BATTERY_LOW`. */
-data class BatteryReading(val plugged: Int, val status: Int, val batteryLow: Boolean?, val level: Int, val scale: Int) {
+/** The sticky `BATTERY_CHANGED` as the table reads it. */
+data class BatteryReading(val plugged: Int, val status: Int, val level: Int, val scale: Int) {
 
     /**
      * Plugged in, or charging or full. Deliberately not WorkManager's status-only rule: a phone with a charge limit reports
@@ -22,10 +22,13 @@ data class BatteryReading(val plugged: Int, val status: Int, val batteryLow: Boo
     val isCharging: Boolean
         get() = plugged != 0 || status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
 
-    /** `!EXTRA_BATTERY_LOW` when the intent has it (API 28+); otherwise WorkManager's own rule (BatteryNotLowTracker). */
+    /**
+     * WorkManager 2.10's own start rule (BatteryNotLowTracker): the rule that released the trigger, so a run it released never
+     * reads low at its start. `EXTRA_BATTERY_LOW` is not used: a ROM may warn at 20 % (r1 review L2). Mid-run, the
+     * BATTERY_LOW / OKAY broadcasts decide, as in WorkManager.
+     */
     val isNotLow: Boolean
-        get() = batteryLow?.not()
-            ?: (status == BatteryManager.BATTERY_STATUS_UNKNOWN || level.toFloat() / scale > ConditionReads.LOW_FRACTION)
+        get() = status == BatteryManager.BATTERY_STATUS_UNKNOWN || level.toFloat() / scale > ConditionReads.LOW_FRACTION
 }
 
 /** What one read of the world returned. A null field was unreadable (the read threw, or the sticky intent was null). */
@@ -81,7 +84,6 @@ object ConditionReads {
     fun battery(intent: Intent): BatteryReading = BatteryReading(
         plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0),
         status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1),
-        batteryLow = if (intent.hasExtra(BatteryManager.EXTRA_BATTERY_LOW)) intent.getBooleanExtra(BatteryManager.EXTRA_BATTERY_LOW, false) else null,
         level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
         scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1),
     )

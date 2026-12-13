@@ -56,13 +56,27 @@ class ConditionReadsTest {
     }
 
     @Test
-    fun `battery not low is EXTRA_BATTERY_LOW when present, and WorkManager's level rule when absent`() {
-        // EXTRA_BATTERY_LOW decides even where the level alone would say otherwise.
-        assertFalse(ConditionReads.battery(batteryIntent(0, BatteryManager.BATTERY_STATUS_DISCHARGING, level = 40, low = true)).isNotLow)
-        assertTrue(ConditionReads.battery(batteryIntent(0, BatteryManager.BATTERY_STATUS_DISCHARGING, level = 10, low = false)).isNotLow)
-        // No extra: level 15 of 100 is low, 16 is not.
-        assertFalse(ConditionReads.battery(batteryIntent(0, BatteryManager.BATTERY_STATUS_DISCHARGING, level = 15)).isNotLow)
-        assertTrue(ConditionReads.battery(batteryIntent(0, BatteryManager.BATTERY_STATUS_DISCHARGING, level = 16)).isNotLow)
+    fun `battery not low at the start is WorkManager's level rule from 15 to 20 percent, whatever EXTRA_BATTERY_LOW says`() {
+        val discharging = BatteryManager.BATTERY_STATUS_DISCHARGING
+        // A ROM that warns at 20 %: the low flag is set at 16 to 20 %, where WorkManager (level/scale > 0.15) released the run.
+        for (level in 16..20) assertTrue("$level %", ConditionReads.battery(batteryIntent(0, discharging, level = level, low = true)).isNotLow)
+        // 15 % is low for WorkManager, whatever the flag says; and so with no flag.
+        assertFalse(ConditionReads.battery(batteryIntent(0, discharging, level = 15, low = false)).isNotLow)
+        assertFalse(ConditionReads.battery(batteryIntent(0, discharging, level = 15)).isNotLow)
+        // WorkManager's UNKNOWN status is not low.
+        assertTrue(ConditionReads.battery(batteryIntent(0, BatteryManager.BATTERY_STATUS_UNKNOWN, level = 5)).isNotLow)
+    }
+
+    @Test
+    fun `a run started at 18 percent with the low flag set is stopped by a BATTERY_LOW broadcast after the start`() {
+        val notLow = RunNeeds(setOf(ConditionNeed.BATTERY_NOT_LOW))
+        val reading = ConditionReads.battery(batteryIntent(0, BatteryManager.BATTERY_STATUS_DISCHARGING, level = 18, low = true))
+        val read = ConditionReads.toEvent(notLow, SourceRead(battery = reading), null, 0L, isStart = true).event
+        var s = RunConditions.reduce(RunConditions.initial(notLow), read, 0L)
+        assertNull("WorkManager released it, so it starts", RunConditions.unmetAtStart(s))
+        s = RunConditions.reduce(s, ConditionEvent.Arm, 0L)
+        s = RunConditions.reduce(s, checkNotNull(ConditionReads.fromAction(Intent.ACTION_BATTERY_LOW)), 10L)
+        assertEquals(ConditionNeed.BATTERY_NOT_LOW, s.lost)
     }
 
     @Test

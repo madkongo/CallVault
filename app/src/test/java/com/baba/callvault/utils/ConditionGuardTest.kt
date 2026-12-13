@@ -40,7 +40,7 @@ class ConditionGuardTest {
 
     private val wifi = NetCaps(internet = true, validated = true, notMetered = true, notRoaming = true)
     private val mobile = wifi.copy(notMetered = false)
-    private val plugged = BatteryReading(plugged = 1, status = 2, batteryLow = false, level = 80, scale = 100)
+    private val plugged = BatteryReading(plugged = 1, status = 2, level = 80, scale = 100)
     private val unplugged = plugged.copy(plugged = 0, status = 3)
 
     private class FakeSources(
