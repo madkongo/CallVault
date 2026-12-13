@@ -12,7 +12,6 @@ import android.media.AudioManager
 import com.baba.callvault.data.voip.VoipCallApps
 import com.baba.callvault.data.voip.VoipCallApps.Standing
 import com.baba.callvault.services.recording.VoipNormalModePolicy.LookupKind
-import com.baba.callvault.services.recording.VoipNormalModePolicy.PullReason
 import com.baba.callvault.services.recording.VoipNormalModePolicy.SlowPacer
 import com.baba.callvault.services.recording.VoipNormalModePolicy.TelecomReading
 import com.baba.callvault.services.recording.VoipNormalModePolicy.Verdict
@@ -345,176 +344,92 @@ class VoipNormalModePolicyTest {
         assertFalse(VoipNormalModePolicy.handBackToPairWatch(startedNormal = true, mode = AudioManager.MODE_IN_CALL, vcPlayers = 1, vcRecorders = 1))
     }
 
-    // ---- BabApps #579: the slow phase paces itself; a live-read answer and a binder throw never back off ----
+    // ---- BabApps #579 round 3: one gap per kind of judge, doubling 10 -> 300 s; a pull never shortens it ----
 
     private val pacing = VoipNormalModePolicy
-    private fun dumpJudges(answer: String, count: Int, start: SlowPacer = SlowPacer(), startAt: Long = 0L): List<Long> {
-        var p = start
-        var now = startAt
+    private val allKinds = listOf(LookupKind.NONE, LookupKind.LIVE, LookupKind.DUMP, LookupKind.DUMP_NO_ANSWER, LookupKind.BINDER_THREW)
+
+    private fun judges(kind: LookupKind, count: Int, key: (Int) -> String? = { "same" }): List<Long> {
+        var p = SlowPacer()
         val gaps = ArrayList<Long>()
-        repeat(count) {
-            val paced = pacing.afterSlowJudge(p, LookupKind.DUMP, answer, now)
+        repeat(count) { n ->
+            val paced = pacing.afterSlowJudge(p, kind, key(n))
             p = paced.pacer
             gaps += paced.delayMs
-            now += paced.delayMs
         }
         return gaps
     }
 
     @Test
-    fun `an unchanged dump answer waits 10, 20, 40, 80, 160 then 300 seconds, and stays at 300`() {
-        assertEquals(listOf(10_000L, 20_000L, 40_000L, 80_000L, 160_000L, 300_000L, 300_000L, 300_000L), dumpJudges("no_voice_recording", 8))
-    }
-
-    @Test
-    fun `a changed dump answer takes the gap back to 10 seconds, but only eight times per candidate`() {
-        var p = SlowPacer()
-        var now = 0L
-        val gaps = ArrayList<Long>()
-        for (n in 1..14) {
-            val paced = pacing.afterSlowJudge(p, LookupKind.DUMP, "answer-$n", now)   // every answer is new
-            p = paced.pacer
-            gaps += paced.delayMs
-            now += paced.delayMs
+    fun `every kind of judge waits 10, 20, 40, 80, 160 then 300 seconds while nothing changes`() {
+        for (kind in allKinds) {
+            assertEquals(kind.name, listOf(10_000L, 20_000L, 40_000L, 80_000L, 160_000L, 300_000L, 300_000L, 300_000L), judges(kind, 8))
         }
-        // The first sight and eight resets keep 10 s; after that the gap only doubles, so a flapping dump cannot hold the flat rate.
-        assertEquals(List(9) { 10_000L } + listOf(20_000L, 40_000L, 80_000L, 160_000L, 300_000L), gaps)
     }
 
     @Test
-    fun `a live answer, no lookup and a binder throw wait a flat 10 seconds and never move the dump gap`() {
-        var p = SlowPacer()
-        for (kind in listOf(LookupKind.LIVE, LookupKind.NONE, LookupKind.NO_ANSWER)) {
-            repeat(50) { n ->
-                val paced = pacing.afterSlowJudge(p, kind, "same", 1_000L * n)
-                assertEquals(kind.name, 10_000L, paced.delayMs)
-                p = paced.pacer
-            }
+    fun `a changed answer takes the gap back to 10 seconds, but only eight times, for a live and a dump answer`() {
+        for (kind in listOf(LookupKind.LIVE, LookupKind.DUMP)) {
+            val gaps = judges(kind, 14, key = { "answer-$it" })   // every answer is new
+            // The first sight and eight resets keep 10 s; after that the gap only doubles, so a flapping answer cannot hold the flat rate.
+            assertEquals(kind.name, List(9) { 10_000L } + listOf(20_000L, 40_000L, 80_000L, 160_000L, 300_000L), gaps)
         }
-        assertEquals("the gap is untouched", 10_000L, p.gapMs)
-        assertEquals("a dump has not run", null, p.lastDumpAtMs)
-        // After 150 flat judges the first dump answer still starts the ramp from 10 s.
-        assertEquals(listOf(10_000L, 20_000L), dumpJudges("same", 2, p, startAt = 200_000L))
     }
 
     @Test
-    fun `a binder throw between two dump judges does not move the gap`() {
-        val first = pacing.afterSlowJudge(SlowPacer(), LookupKind.DUMP, "x", 0L)
-        val threw = pacing.afterSlowJudge(first.pacer, LookupKind.NO_ANSWER, null, 10_000L)
-        val second = pacing.afterSlowJudge(threw.pacer, LookupKind.DUMP, "x", 20_000L)
-        assertEquals(listOf(10_000L, 10_000L, 20_000L), listOf(first.delayMs, threw.delayMs, second.delayMs))
-    }
-
-    @Test
-    fun `new audio pulls a waiting judge to ten seconds after the last dump, never earlier, and never later than now`() {
-        var p = SlowPacer()
-        p = pacing.afterSlowJudge(p, LookupKind.DUMP, "x", 100_000L).pacer
-        assertEquals("3 s after a dump the pull waits for the 10 s floor", 7_000L, pacing.pullDelayMs(p, PullReason.NEW_AUDIO, 103_000L))
-        assertEquals("long after a dump it is now", 0L, pacing.pullDelayMs(p, PullReason.NEW_AUDIO, 400_000L))
-    }
-
-    @Test
-    fun `new audio after a live judge is pulled to now but not faster than the fast retry`() {
-        val p = pacing.afterSlowJudge(SlowPacer(), LookupKind.LIVE, null, 100_000L).pacer
-        assertEquals(VoipNormalModePolicy.JUDGE_RETRY_MS - 200L, pacing.pullDelayMs(p, PullReason.NEW_AUDIO, 100_200L))
-        assertEquals(0L, pacing.pullDelayMs(p, PullReason.NEW_AUDIO, 105_000L))
-    }
-
-    @Test
-    fun `a host that is back is judged at once, whatever the last dump was`() {
-        val p = pacing.afterSlowJudge(SlowPacer(), LookupKind.DUMP, "x", 100_000L).pacer
-        assertEquals(0L, pacing.pullDelayMs(p, PullReason.HOST_BACK, 100_001L))
-    }
-
-    @Test
-    fun `a pull that arrived during a lookup shortens the wait after it, once, and the stronger reason wins`() {
-        // A deep back-off: the 5th unchanged dump answer would wait 160 s.
-        var p = SlowPacer()
-        var now = 0L
-        repeat(4) { val paced = pacing.afterSlowJudge(p, LookupKind.DUMP, "x", now); p = paced.pacer; now += paced.delayMs }
-        val audio = pacing.withPendingPull(p, PullReason.NEW_AUDIO)
-        val afterAudio = pacing.afterSlowJudge(audio, LookupKind.DUMP, "x", now)
-        assertEquals("the lookup that just ended was a dump: the 10 s floor", 10_000L, afterAudio.delayMs)
-        assertEquals(PullReason.NEW_AUDIO, afterAudio.pulled)
-        assertEquals("the flag is spent", null, afterAudio.pacer.pendingPull)
-        assertEquals("the gap still doubled behind it", 160_000L, afterAudio.pacer.gapMs)
-        val both = pacing.withPendingPull(pacing.withPendingPull(p, PullReason.HOST_BACK), PullReason.NEW_AUDIO)
-        assertEquals(PullReason.HOST_BACK, both.pendingPull)
-        val back = pacing.afterSlowJudge(both, LookupKind.NO_ANSWER, null, now)
-        assertEquals(0L, back.delayMs)
-        assertEquals(PullReason.HOST_BACK, back.pulled)
-        val next = pacing.afterSlowJudge(back.pacer, LookupKind.LIVE, null, now + 1L)
-        assertEquals("only one judge is pulled by one pending flag", 10_000L, next.delayMs)
-    }
-
-    @Test
-    fun `pull lines are logged at the first, second, fourth, eighth pull of a reason, not every time`() {
-        var p = SlowPacer()
-        val logged = ArrayList<Int>()
-        for (n in 1..20) {
-            val (next, log) = pacing.afterPull(p, PullReason.NEW_AUDIO)
-            p = next
-            if (log) logged += n
+    fun `a judge that gave no answer has nothing to compare, so its gap only grows`() {
+        for (kind in listOf(LookupKind.DUMP_NO_ANSWER, LookupKind.BINDER_THREW, LookupKind.NONE)) {
+            assertEquals(kind.name, listOf(10_000L, 20_000L, 40_000L), judges(kind, 3, key = { null }))
         }
-        assertEquals(listOf(1, 2, 4, 8, 16), logged)
-        assertTrue("another reason has its own count", pacing.afterPull(p, PullReason.HOST_BACK).second)
     }
 
     @Test
-    fun `twenty minutes of an unchanged dump answer cost at most 15 dumps, and the first hour 20, then 12 an hour`() {
+    fun `each kind keeps its own gap, so a live judge between two failed dumps does not take the failed one back`() {
+        var p = SlowPacer()
+        fun next(kind: LookupKind, key: String?): Long { val paced = pacing.afterSlowJudge(p, kind, key); p = paced.pacer; return paced.delayMs }
+        assertEquals(10_000L, next(LookupKind.DUMP_NO_ANSWER, null))
+        assertEquals(20_000L, next(LookupKind.DUMP_NO_ANSWER, null))
+        assertEquals("the live kind starts at 10 s", 10_000L, next(LookupKind.LIVE, "k"))
+        assertEquals("the failed dumps go on at 40 s", 40_000L, next(LookupKind.DUMP_NO_ANSWER, null))
+        assertEquals(20_000L, next(LookupKind.LIVE, "k"))
+    }
+
+    @Test
+    fun `a host that came back forgets the gaps of the host kinds and keeps the gaps of the answers`() {
+        var p = SlowPacer()
+        for (kind in allKinds) repeat(3) { p = pacing.afterSlowJudge(p, kind, "k").pacer }
+        val back = pacing.forgetHostGaps(p)
+        for (kind in listOf(LookupKind.NONE, LookupKind.DUMP_NO_ANSWER, LookupKind.BINDER_THREW)) {
+            assertEquals(kind.name, 10_000L, pacing.afterSlowJudge(back, kind, "k").delayMs)
+        }
+        for (kind in listOf(LookupKind.LIVE, LookupKind.DUMP)) {
+            assertEquals(kind.name, 80_000L, pacing.afterSlowJudge(back, kind, "k").delayMs)
+        }
+    }
+
+    @Test
+    fun `twenty minutes of an unchanged answer cost at most 12 judges, the first hour 20, then 12 an hour`() {
         var p = SlowPacer()
         var now = 8_000L   // the fifth fast judge
-        var dumps = 5
         val at = ArrayList<Long>()
         while (now < 3_600_000L * 2) {
-            val paced = pacing.afterSlowJudge(p, LookupKind.DUMP, "x", now)
+            val paced = pacing.afterSlowJudge(p, LookupKind.LIVE, "x")
             p = paced.pacer
             now += paced.delayMs
-            if (now < 3_600_000L * 2) { dumps++; at += now }
+            if (now < 3_600_000L * 2) at += now
         }
-        assertTrue("20 min: ${at.count { it <= 1_200_000L } + 5}", at.count { it <= 1_200_000L } + 5 <= 15)
+        assertEquals("20 minutes: the five fast judges and the slow ones", 12, at.count { it <= 1_200_000L } + 5)
         assertEquals("first hour", 20, 5 + at.count { it <= 3_600_000L })
         assertEquals("second hour", 12, at.count { it > 3_600_000L })
     }
 
     @Test
-    fun `a live answer that stops changing is pulled no faster than every 10 seconds, a changed one gets the fast retry again`() {
-        var p = pacing.afterSlowJudge(SlowPacer(), LookupKind.LIVE, "k", 100_000L).pacer
-        assertEquals("first sight of the answer", 1_400L, pacing.pullDelayMs(p, PullReason.NEW_AUDIO, 100_100L))
-        p = pacing.afterSlowJudge(p, LookupKind.LIVE, "k", 101_500L).pacer   // the pulled judge: the same answer
-        assertEquals("the answer did not change", 9_900L, pacing.pullDelayMs(p, PullReason.NEW_AUDIO, 101_600L))
-        assertEquals(0L, pacing.pullDelayMs(p, PullReason.NEW_AUDIO, 120_000L))
-        p = pacing.afterSlowJudge(p, LookupKind.LIVE, "other", 111_500L).pacer
-        assertEquals("a changed answer", 1_400L, pacing.pullDelayMs(p, PullReason.NEW_AUDIO, 111_600L))
-        assertEquals("a host that is back is never held back", 0L, pacing.pullDelayMs(pacing.afterSlowJudge(p, LookupKind.LIVE, "other", 113_000L).pacer, PullReason.HOST_BACK, 113_001L))
-    }
-
-    @Test
-    fun `a callback every 200 ms for 20 minutes with a pinned live answer costs at most 125 judges`() {
-        var p = SlowPacer()
-        var due = 8_000L
-        var judges = 0
-        var t = 0L
-        while (t < 1_200_000L) {
-            t += 200L
-            due = minOf(due, t + pacing.pullDelayMs(p, PullReason.NEW_AUDIO, t))
-            if (t >= due) {
-                judges++
-                val paced = pacing.afterSlowJudge(p, LookupKind.LIVE, "k", t)
-                p = paced.pacer
-                due = t + paced.delayMs
-            }
-        }
-        assertTrue("judges in 20 minutes: $judges", judges <= 125)
-        assertTrue("it keeps judging: $judges", judges >= 100)
-    }
-
-    @Test
-    fun `a lookup that gave no answer is flat and moves neither the gap nor the answer it compares with`() {
-        var p = pacing.afterSlowJudge(SlowPacer(), LookupKind.DUMP, "x", 0L).pacer
-        repeat(30) { p = pacing.afterSlowJudge(p, LookupKind.NO_ANSWER, null, 10_000L * (it + 1)).pacer }
-        assertEquals(10_000L, pacing.afterSlowJudge(p, LookupKind.NO_ANSWER, null, 400_000L).delayMs)
-        assertEquals("the gap is where the last real answer left it", 10_000L, p.gapMs)
-        assertEquals(20_000L, pacing.afterSlowJudge(p, LookupKind.DUMP, "x", 410_000L).delayMs)
+    fun `a telecom-less voice room is final after its own fifth judge, and is judged slowly while its candidate is new even on an old history`() {
+        val none = VoipNormalModePolicy.Verdict.NO_TELECOM_CALL
+        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_LATER, pacing.afterJudge(null, none, appSeesPair = true, triesUsed = 2))
+        assertEquals("the history is spent but the candidate is new: judged again, at the slow pace", VoipNormalModePolicy.JudgeNext.RETRY_SLOW,
+            pacing.afterJudge(null, none, appSeesPair = true, triesUsed = 9, candidateTries = 1))
+        assertEquals(VoipNormalModePolicy.JudgeNext.FINAL, pacing.afterJudge(null, none, appSeesPair = true, triesUsed = 9, candidateTries = 5))
+        assertEquals(VoipNormalModePolicy.JudgeNext.FINAL, pacing.afterJudge(null, none, appSeesPair = true, triesUsed = 5))
     }
 }

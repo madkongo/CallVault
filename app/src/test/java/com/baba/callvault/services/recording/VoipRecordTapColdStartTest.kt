@@ -58,6 +58,7 @@ class VoipRecordTapColdStartTest {
 
     @Before
     fun setUp() {
+        VoipJudgeHistory.forgetForTest()   // the judge history is process-wide: a test starts with none
         workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )

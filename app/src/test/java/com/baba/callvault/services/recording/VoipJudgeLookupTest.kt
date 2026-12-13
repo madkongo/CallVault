@@ -52,8 +52,8 @@ class VoipJudgeLookupTest {
 
     @Test
     fun `a lookup that gave no answer, however it failed, is a no-answer lookup and not a dump answer`() {
-        assertEquals(LookupKind.NO_ANSWER, kindOf(Host({ "" }, { null })))                       // the dump timed out or failed
-        assertEquals(LookupKind.NO_ANSWER, kindOf(Host({ "" }, { throw DeadObjectException() })))   // the binder threw
+        assertEquals(LookupKind.DUMP_NO_ANSWER, kindOf(Host({ "" }, { null })))                       // the dump timed out or failed
+        assertEquals(LookupKind.BINDER_THREW, kindOf(Host({ "" }, { throw DeadObjectException() })))   // the binder threw
         assertEquals(LookupKind.DUMP, kindOf(Host({ "" }, { dump })))
         assertEquals(LookupKind.LIVE, kindOf(Host({ live }, { null }), skipLive = false))
     }

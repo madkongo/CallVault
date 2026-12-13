@@ -42,7 +42,7 @@ class VoipJudgeLinesGoldenTest {
 
     @Test
     fun `the pulled line says why the judge ran early and how long it had waited`() {
-        assertEquals("normal-mode app call check pulled forward (new_audio) after waiting 25000 ms", VoipOwnersReader.pulledLine(VoipNormalModePolicy.PullReason.NEW_AUDIO, 25_000L).render())
+        assertEquals("normal-mode app call check pulled forward (signal) after waiting 25000 ms", VoipOwnersReader.pulledLine(VoipNormalModePolicy.PullReason.SIGNAL, 25_000L).render())
         assertEquals("normal-mode app call check pulled forward (host_back) after waiting 300000 ms", VoipOwnersReader.pulledLine(VoipNormalModePolicy.PullReason.HOST_BACK, 300_000L).render())
     }
 
@@ -68,5 +68,30 @@ class VoipJudgeLinesGoldenTest {
         val text = shared.readText()
         assertTrue(text, text.contains("pulled forward (host_back) after waiting 1234567 ms"))
         assertTrue(text, text.contains("normal-mode app call check 2: owners read from dump (both_unread)"))
+    }
+
+    @Test
+    fun `the round 3 lines say what was deferred, dropped or left unremembered, and why`() {
+        assertEquals("normal-mode app call check waits 30000 ms for the next pull token: the pull budget is spent", VoipOwnersReader.budgetSpentLine(30_000L).render())
+        assertEquals("normal-mode app call check waits 45000 ms: the next dumpsys audio is not due before then", VoipOwnersReader.dumpFloorLine(45_000L).render())
+        assertEquals("normal-mode app call check 7: the call audio changed while the owners were read, so this answer is not remembered", VoipOwnersReader.unstableLine(7).render())
+        assertEquals("normal-mode app call was judged final, but new call audio appeared: checking again", VoipOwnersReader.reopenFinalLine().render())
+        assertEquals("recorder host did not answer the audio dump in time, or is still busy with an earlier one: normal-mode app call checks wait for it", VoipOwnersReader.hostHungLine().render())
+        assertEquals("normal-mode app call check 3 dropped: its candidate ended before it finished", VoipOwnersReader.staleDropLine(3).render())
+        assertEquals("normal-mode app call audio: 2 call-voice players have no readable id, so only their count is watched", VoipOwnersReader.unparsedLine(2).render())
+    }
+
+    @Test
+    fun `the slow line says which kind of judge it was and the wait that follows`() {
+        val why = com.baba.callvault.utils.safelog.Arg.line(SafeLine.of(VoipLines.DET_WHY_NO_ANSWER))
+        val expected = mapOf(
+            VoipNormalModePolicy.LookupKind.LIVE to "live", VoipNormalModePolicy.LookupKind.DUMP to "dump", VoipNormalModePolicy.LookupKind.DUMP_NO_ANSWER to "dump_no_answer",
+            VoipNormalModePolicy.LookupKind.BINDER_THREW to "binder_threw", VoipNormalModePolicy.LookupKind.NONE to "none",
+        )
+        assertEquals(VoipNormalModePolicy.LookupKind.entries.toSet(), expected.keys)
+        for ((kind, word) in expected) {
+            assertEquals(kind.name, "normal-mode app call not started yet: no usable answer after 6 checks (last: no_answer; read: $word); still checking every 20000 ms while its audio is live",
+                VoipOwnersReader.slowLine(6, why, kind, 20_000L).render())
+        }
     }
 }

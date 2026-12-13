@@ -56,6 +56,7 @@ class VoipOwnersLookupCostTest {
 
     @Before
     fun setUp() {
+        VoipJudgeHistory.forgetForTest()   // the judge history is process-wide: a test starts with none
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val prefs = AppPreferences(context)
         prefs.setRecordingState(RecordingState.ACTIVE)
@@ -114,10 +115,17 @@ class VoipOwnersLookupCostTest {
     /** A dump that lists the player but a NON-voice recording only: the judge's answer is NO_VOICE_RECORDING while the app sees the pair. */
     private val blindDump = ownersDump.replace("source client=VOICE_COMMUNICATION", "source client=MIC")
 
-    private fun voicePlayers(count: Int) = shadowOf(am).setActivePlaybackConfigurationsFor(
-        List(count) { AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build() },
-        true,
-    )
+    private fun voicePlayers(count: Int, firstPiid: Int = 1) {
+        shadowOf(am).setActivePlaybackConfigurationsFor(
+            List(count) { AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build() },
+            false,
+        )
+        // The platform gives every player its own piid; the judge's signal is keyed on it. The callback is called here, after the piids are in.
+        val configs = am.activePlaybackConfigurations
+        configs.forEachIndexed { i, config -> org.robolectric.util.ReflectionHelpers.setField(config, "mPlayerIId", firstPiid + i) }
+        val trigger = VoipCallDetector::class.java.getDeclaredField("playbackTrigger").apply { isAccessible = true }
+        (detector?.let { trigger.get(it) } as? AudioManager.AudioPlaybackCallback)?.onPlaybackConfigChanged(configs)
+    }
 
     private fun voiceRecording(on: Boolean) = shadowOf(am).setActiveRecordingConfigurations(
         if (on) listOf(shadowOf(am).createActiveRecordingConfiguration(1, MediaRecorder.AudioSource.VOICE_COMMUNICATION, lineApp)) else emptyList(),
@@ -266,11 +274,11 @@ class VoipOwnersLookupCostTest {
         run(20_000, stepMs = 1_000)                                  // the next dump is a long way off now
         val before = ownersCalls.get()
         healed.set(true)                                              // the track starts: the dump now lists it, the counts do not change
-        voicePlayers(1)
+        voicePlayers(1, firstPiid = 2)                                // a new track is a new piid
         val took = run(15_000, stepMs = 250) { detected() }
         assertTrue(log(), detected())
         assertTrue("judged within 3 s of the audio change, not at the backed-off wait (took $took ms, dumps $before -> ${ownersCalls.get()})", took <= 3_000)
-        assertTrue("a pull line says why the judge ran early:\n${log()}", log().contains("pulled forward (new_audio)"))
+        assertTrue("a pull line says why the judge ran early:\n${log()}", log().contains("pulled forward (signal)"))
     }
 
     @Test
@@ -328,11 +336,11 @@ class VoipOwnersLookupCostTest {
     }
 
     @Test
-    fun a_failed_dump_never_backs_the_next_judge_off_past_the_flat_wait() {
+    fun a_failed_dump_backs_off_like_any_other_judge_and_never_stops() {
         host(live = { liveSdk30 }, dump = { null })
         startDetector()
         voicePlayers(1); voiceRecording(true)
         run(600_000, stepMs = 1_000)
-        assertTrue("a dump that gives nothing is asked again every 10 s, not every 5 min: ${ownersCalls.get()}", ownersCalls.get() >= 40)
+        assertTrue("a dump that gives nothing is asked 5 times fast and then at 10, 20, 40, 80, 160 s: ${ownersCalls.get()}", ownersCalls.get() in 9..11)
     }
 }

@@ -51,7 +51,7 @@ class VoipJudgePacingGuardTest {
         assertTrue(flatSlowPosts("handler.postDelayed(normalConfirmRunnable, VoipNormalModePolicy.JUDGE_SLOW_RETRY_MS)").isNotEmpty())
         assertTrue(directConfirmPosts("handler.post(normalConfirmRunnable)").isNotEmpty())
         assertTrue(directConfirmPosts("handler.postDelayed(normalConfirmRunnable, 5)").isNotEmpty())
-        assertTrue("every slow wait is the pacer's", detector.contains("judgeClock.afterSlowJudge("))
+        assertTrue("every slow wait is the pacer's", detector.contains("judge.slowJudged("))
     }
 
     @Test
@@ -70,16 +70,19 @@ class VoipJudgePacingGuardTest {
     }
 
     @Test
-    fun theDetectorCountsTheUnprovenPairOncePerCandidateAndDropsAResultOfAnEndedCandidate() {
+    fun theDetectorCountsTheUnprovenPairOncePerCandidate() {
         assertTrue(detector.contains("judgeMemo.mayNotePair()"))
         assertTrue(detector.contains("judgeMemo.pairWasNoted("))
-        assertTrue("the lookup carries the clock's generation and is dropped when it moved on", Regex("""candidate == judgeClock\.generation""").containsMatchIn(detector))
         assertTrue("every candidate starts a fresh memo", detector.contains("judgeMemo.reset()"))
     }
 
     @Test
     fun theLiveReadHasItsOwnBoundedNameAndTheDetectorNeverCallsTheRecorderForItDirectly() {
         assertTrue(reader.contains("BoundedName.JUDGE_LIVE_READ"))
+        assertTrue("the dump fallback is bounded under its own name", reader.contains("BoundedName.JUDGE_DUMP"))
+        val dumpUse = reader.indexOf("BoundedName.JUDGE_DUMP")
+        assertEquals("one dump call, inside the bounded call", 1, Regex("""diagnosticDump\(""").findAll(reader).count())
+        assertTrue(dumpUse in 0 until reader.indexOf("diagnosticDump(") && reader.indexOf("diagnosticDump(") - dumpUse < 300)
         assertFalse("the judge must not share the identity read's slot", reader.contains("CAND_REFLECT"))
         assertFalse(detector.contains("voipCallCandidates"))
         assertFalse(detector.contains("diagnosticDump(\"voip_owners\""))

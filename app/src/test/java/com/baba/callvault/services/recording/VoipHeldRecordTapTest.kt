@@ -66,6 +66,7 @@ class VoipHeldRecordTapTest {
 
     @Before
     fun setUp() {
+        VoipJudgeHistory.forgetForTest()   // the judge history is process-wide: a test starts with none
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val prefs = AppPreferences(context)
         prefs.setRecordingState(RecordingState.ACTIVE)

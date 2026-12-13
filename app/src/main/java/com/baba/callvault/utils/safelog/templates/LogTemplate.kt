@@ -36,6 +36,7 @@ object TemplateRegistry {
         RecorderLines::class.java,
         CallLines::class.java,
         VoipLines::class.java,
+        VoipJudgeLines::class.java,
         KeepAliveLines::class.java,
         DriveLines::class.java,
         RescueLines::class.java,

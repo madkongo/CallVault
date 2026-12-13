@@ -41,6 +41,7 @@ class VoipArmStateWiringTest {
 
     @Before
     fun setUp() {
+        VoipJudgeHistory.forgetForTest()   // the judge history is process-wide: a test starts with none
         VoipArmState.resetForTest()
         AppPreferences(context).setVoipRecordingEnabled(true)
         AppPreferences(context).setVoipAutoStartEnabled(true)

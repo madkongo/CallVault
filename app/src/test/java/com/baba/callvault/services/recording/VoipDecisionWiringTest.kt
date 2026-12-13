@@ -43,6 +43,7 @@ class VoipDecisionWiringTest {
 
     @Before
     fun setUp() {
+        VoipJudgeHistory.forgetForTest()   // the judge history is process-wide: a test starts with none
         VoipArmState.resetForTest()
         AlwaysOnWriter.resetForTest()
         File(context.filesDir, "call_decisions.txt").delete()

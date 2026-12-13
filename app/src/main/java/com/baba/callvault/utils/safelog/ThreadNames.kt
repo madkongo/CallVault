@@ -79,6 +79,7 @@ internal object ThreadNames {
         "cv-identity-read",
         "cv-idle-return",
         "cv-judge-live-read",
+        "cv-judge-dump",
         "cv-delivery-read",
         "cv-download-abort",
         "cv-keepalive-io",

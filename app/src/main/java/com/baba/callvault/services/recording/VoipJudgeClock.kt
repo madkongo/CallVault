@@ -10,14 +10,10 @@ package com.baba.callvault.services.recording
 
 import android.os.Handler
 import android.os.SystemClock
-import com.baba.callvault.services.recording.VoipNormalModePolicy.LookupKind
-import com.baba.callvault.services.recording.VoipNormalModePolicy.Paced
-import com.baba.callvault.services.recording.VoipNormalModePolicy.PullReason
-import com.baba.callvault.services.recording.VoipNormalModePolicy.SlowPacer
 
 /**
- * When the normal-mode judge's next confirm runs (BabApps #579): the one place the confirm is posted with a delay, so every wait goes
- * through the same bookkeeping, and the slow phase's pacing ([SlowPacer]) with it. Main thread only, like the detector that owns it.
+ * When the normal-mode judge's next confirm runs (BabApps #579): the one place the confirm is posted with a delay. The pacing of the
+ * waits is [VoipJudgeHistory]'s and the decisions are [VoipJudgeDriver]'s. Main thread only, like the detector that owns it.
  * One per detector; [reset] when a candidate forms or ends.
  */
 internal class VoipJudgeClock(private val handler: Handler, private val confirm: Runnable) {
@@ -32,9 +28,6 @@ internal class VoipJudgeClock(private val handler: Handler, private val confirm:
         confirm.run()
     }
 
-    var pacer = SlowPacer()
-        private set
-
     /** When the posted confirm is due (elapsedRealtime); [Long.MAX_VALUE] when none is posted. A pull only ever brings it forward. */
     private var dueAt = Long.MAX_VALUE
 
@@ -44,39 +37,17 @@ internal class VoipJudgeClock(private val handler: Handler, private val confirm:
         handler.postDelayed(fire, delayMs)
     }
 
-    /** The candidate formed or ended: no confirm is posted and the pacing starts over. */
+    /** Runs the confirm after [delayMs] only when that is sooner than the one already posted: a pull never delays a judge. True when it did. */
+    fun scheduleIfEarlier(delayMs: Long): Boolean {
+        if (SystemClock.elapsedRealtime() + delayMs >= dueAt) return false
+        schedule(delayMs)
+        return true
+    }
+
+    /** The candidate formed or ended: no confirm is posted, and a lookup that is out belongs to an older candidate. */
     fun reset() {
         handler.removeCallbacks(fire)
         dueAt = Long.MAX_VALUE
-        pacer = SlowPacer()
         generation++
-    }
-
-    /** A slow judge finished: posts the next one after the pacer's wait and returns the pacer's decision (for the pull line). */
-    fun afterSlowJudge(kind: LookupKind, answerKey: String): Paced {
-        val paced = VoipNormalModePolicy.afterSlowJudge(pacer, kind, answerKey, SystemClock.elapsedRealtime())
-        pacer = paced.pacer
-        schedule(paced.delayMs)
-        return paced
-    }
-
-    /** A pull arrived while a lookup runs: the judge after it runs early (the stronger reason is kept). */
-    fun pullAfterLookup(reason: PullReason) {
-        pacer = VoipNormalModePolicy.withPendingPull(pacer, reason)
-    }
-
-    /**
-     * A waiting judge is brought forward for [reason]. Returns how long it had waited and whether its line is written, or null when
-     * the confirm is already due as soon as the pull would make it.
-     */
-    fun pull(reason: PullReason, candidateSince: Long): Pair<Long, Boolean>? {
-        val now = SystemClock.elapsedRealtime()
-        val delay = VoipNormalModePolicy.pullDelayMs(pacer, reason, now)
-        if (now + delay >= dueAt) return null
-        val waited = now - (pacer.lastJudgeAtMs ?: candidateSince)
-        val (counted, log) = VoipNormalModePolicy.afterPull(pacer, reason)
-        pacer = counted
-        schedule(delay)
-        return waited to log
     }
 }

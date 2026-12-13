@@ -50,19 +50,31 @@ object VoipEndProbe {
         val playerKinds: List<String>,
         /** Recordings from the voice-call microphone source (WhatsApp's, and possibly ours). */
         val voiceCommRecorders: Int,
-    )
+    ) {
+        /**
+         * The call-voice audio the app sees, keyed for the judge's change signal (BabApps #579 round 3). Outside the constructor on purpose:
+         * the end-of-call probe compares snapshots, and a new piid must not make it write a line.
+         */
+        internal var vcSig: VoipJudgeSignal.Sig = VoipJudgeSignal.Sig.EMPTY
+    }
 
     fun capture(audioManager: AudioManager): Snapshot {
         val players = runCatching { audioManager.activePlaybackConfigurations }.getOrDefault(emptyList())
         val recorders = runCatching { audioManager.activeRecordingConfigurations }.getOrDefault(emptyList())
+        val voicePlayers = players.filter { it.audioAttributes.usage == AudioAttributes.USAGE_VOICE_COMMUNICATION }
+        val voiceRecordings = recorders.filter { it.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION }
         return Snapshot(
             mode = audioManager.mode,
-            voiceCallPlayers = players.count { it.audioAttributes.usage == AudioAttributes.USAGE_VOICE_COMMUNICATION },
+            voiceCallPlayers = voicePlayers.size,
             playerKinds = players.map { "${it.audioAttributes.usage}:${it.audioAttributes.contentType}" }.sorted(),
-            voiceCommRecorders = recorders.count {
-                it.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION
-            },
-        )
+            voiceCommRecorders = voiceRecordings.size,
+        ).also { snap ->
+            // A player is read through its text (its piid is not in the public API); a text that cannot be read is an unparsed player, still counted.
+            snap.vcSig = VoipJudgeSignal.sigOf(
+                voicePlayers.map { runCatching { it.toString() }.getOrDefault("") },
+                voiceRecordings.map { it.clientAudioSessionId to it.clientAudioSource },
+            )
+        }
     }
 
     fun describe(s: Snapshot): String {

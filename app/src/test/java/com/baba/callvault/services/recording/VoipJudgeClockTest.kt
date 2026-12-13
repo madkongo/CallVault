@@ -10,10 +10,10 @@ package com.baba.callvault.services.recording
 
 import android.os.Handler
 import android.os.Looper
-import com.baba.callvault.services.recording.VoipNormalModePolicy.PullReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -39,9 +39,36 @@ class VoipJudgeClockTest {
         clock.schedule(2_000L)
         shadowOf(looper).idleFor(Duration.ofMillis(2_500))
         assertEquals(1, ran)
-        assertNotNull("nothing is posted now: a host that is back is pulled in", clock.pull(PullReason.HOST_BACK, 0L))
+        assertTrue("nothing is posted now: a pull posts the next one", clock.scheduleIfEarlier(0L))
         shadowOf(looper).idleFor(Duration.ofMillis(10))
         assertEquals(2, ran)
+    }
+
+    @Test
+    fun `a pull only ever brings the posted confirm forward, never later`() {
+        var ran = 0
+        val clock = VoipJudgeClock(handler, Runnable { ran++ })
+        clock.reset()
+        clock.schedule(5_000L)
+        assertFalse("a pull that would run it later changes nothing", clock.scheduleIfEarlier(8_000L))
+        shadowOf(looper).idleFor(Duration.ofMillis(5_100))
+        assertEquals("it still ran at its own time", 1, ran)
+        clock.schedule(5_000L)
+        assertTrue(clock.scheduleIfEarlier(1_000L))
+        shadowOf(looper).idleFor(Duration.ofMillis(1_100))
+        assertEquals(2, ran)
+        shadowOf(looper).idleFor(Duration.ofMillis(10_000))
+        assertEquals("the later post was replaced, not kept", 2, ran)
+    }
+
+    @Test
+    fun `a candidate that ends takes its posted confirm with it`() {
+        var ran = 0
+        val clock = VoipJudgeClock(handler, Runnable { ran++ })
+        clock.schedule(2_000L)
+        clock.reset()
+        shadowOf(looper).idleFor(Duration.ofMillis(10_000))
+        assertEquals(0, ran)
     }
 
     @Test

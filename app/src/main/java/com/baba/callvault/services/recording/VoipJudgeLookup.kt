@@ -46,9 +46,10 @@ internal object VoipJudgeLookup {
         val note: LookupNote
             get() = LookupNote(
                 when {
-                    owners == null -> VoipNormalModePolicy.LookupKind.NO_ANSWER   // threw, timed out or came back empty: nothing was learned
-                    read.source == VoipOwnersReader.Source.Live -> VoipNormalModePolicy.LookupKind.LIVE
-                    else -> VoipNormalModePolicy.LookupKind.DUMP
+                    owners != null && read.source == VoipOwnersReader.Source.Live -> VoipNormalModePolicy.LookupKind.LIVE
+                    owners != null -> VoipNormalModePolicy.LookupKind.DUMP
+                    read.binderThrew -> VoipNormalModePolicy.LookupKind.BINDER_THREW   // no dump ran
+                    else -> VoipNormalModePolicy.LookupKind.DUMP_NO_ANSWER             // the dump ran (or its slot was taken) and gave nothing
                 },
                 players, recorders,
             )
