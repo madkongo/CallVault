@@ -849,7 +849,7 @@ fun HomeScreen(
             // Its own screen, which is where the file's length, its player and Transcribe all are.
             // A toast saying "imported" would be the app telling the user something happened
             // somewhere else; this shows them the thing itself.
-            playbackFor = pending
+            if (com.baba.callvault.ui.common.OpenByName.mayOpen(context, pending)) playbackFor = pending // #582 D17: never a held call
             openWhenListed = null
         }
     }

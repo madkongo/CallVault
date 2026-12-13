@@ -42,7 +42,7 @@ object MergeGuard {
     enum class Verdict { FREE, HELD, UNKNOWN }
 
     /** What a caller is about to do; the held line carries it as a word. Only [STAMP] may pass a draining claim, with its lease (F7). */
-    enum class Act { STAMP, DEVICE_DELETE, TRASH, DELETE, RENAME, RETENTION, RESCAN, UPLOAD, WORK }
+    enum class Act { STAMP, DEVICE_DELETE, TRASH, DELETE, RENAME, RETENTION, RESCAN, UPLOAD, WORK, OPEN }
 
     internal const val RETRY_MS = 5_000L
     internal const val TELL_AFTER_MS = 10 * 60_000L
