@@ -71,6 +71,9 @@ object CallWatchArming {
         CallWatchPolicyWatch.install(app) // review C1: from now on every policy write re-arms (or disarms) the recorder
         // §5.7: the ENDED watch recordings are adopted first (judged, then published, deleted or held), then the spares are re-armed.
         // A session still live or ending when the app came back is adopted by the bounded post-call tries (emulator journey 2026-12-10).
+        // BabApps #562 round 3 (F8): the adoption is NOT held to the held-recorder check the arm below has. When a replay reaches here and [svc] has been
+        // replaced since, adopting [svc]'s ENDED sessions is intended: they are recordings of calls that already happened, and the newer recorder's own
+        // delivery does not know them. Only the arm (live state) belongs to the held recorder alone.
         Thread({
             CallWatchAdoption.run(app, svc); armUntilLockFree(app, svc); CallWatchDecisions.adoptAfterCall(app, svc)
         }, "cv-callwatch-arm").start()
