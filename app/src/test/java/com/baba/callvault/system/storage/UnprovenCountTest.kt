@@ -20,6 +20,7 @@ import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -136,5 +137,89 @@ class UnprovenCountTest {
             io.mockk.unmockkAll()
         }
         assertEquals(UnprovenKept.Counts(7, 70L), UnprovenKept.read(context))
+    }
+
+    // ---- a refresh that does not happen is told in the always-on log, with its reason (BabApps #157)
+
+    private fun told(block: suspend () -> Unit): List<String> {
+        val lines = mutableListOf<String>()
+        io.mockk.mockkObject(com.baba.callvault.system.diagnostics.CallEndLog)
+        io.mockk.every { com.baba.callvault.system.diagnostics.CallEndLog.record(any(), any()) } answers { lines += secondArg<com.baba.callvault.utils.safelog.SafeLine>().render() }
+        try {
+            runBlocking { block() }
+        } finally {
+            io.mockk.unmockkAll()
+        }
+        return lines
+    }
+
+    @Test
+    fun `a refresh that works tells nothing`() {
+        val lines = told { UnprovenCount.recordCurrent(context) }
+
+        assertEquals(emptyList<String>(), lines)
+    }
+
+    @Test
+    fun `merged names that cannot be read are told with the reason, and the last count stays`(): Unit = runBlocking {
+        UnprovenKept.record(context, 7, 70L)
+        val lines = told {
+            io.mockk.mockkObject(com.baba.callvault.data.recordings.RecordingCatalog)
+            io.mockk.coEvery { com.baba.callvault.data.recordings.RecordingCatalog.mergedNamesOrNull(any()) } returns null
+            UnprovenCount.recordCurrent(context)
+        }
+
+        assertEquals(1, lines.size)
+        assertTrue(lines.toString(), lines.single().startsWith("retention: the count of files left alone was not refreshed (MERGED_NAMES_UNREADABLE)"))
+        assertEquals(UnprovenKept.Counts(7, 70L), UnprovenKept.read(context))
+    }
+
+    @Test
+    fun `a catalogue that cannot be read is told with the reason`() {
+        val lines = told {
+            io.mockk.mockkObject(com.baba.callvault.data.recordings.RecordingCatalog)
+            io.mockk.coEvery { com.baba.callvault.data.recordings.RecordingCatalog.allOrNull(any()) } returns null
+            UnprovenCount.recordCurrent(context)
+        }
+
+        assertEquals(1, lines.size)
+        assertTrue(lines.toString(), lines.single().startsWith("retention: the count of files left alone was not refreshed (CATALOGUE_UNREADABLE)"))
+    }
+
+    @Test
+    fun `a trash that cannot be read is told with the reason`() {
+        val lines = told {
+            io.mockk.mockkObject(com.baba.callvault.data.trash.TrashedKeys)
+            io.mockk.coEvery { com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(any()) } returns null
+            UnprovenCount.recordCurrent(context)
+        }
+
+        assertEquals(1, lines.size)
+        assertTrue(lines.toString(), lines.single().startsWith("retention: the count of files left alone was not refreshed (TRASH_UNREADABLE)"))
+    }
+
+    @Test
+    fun `a refresh that fails is told with the failure class`() {
+        val lines = told {
+            io.mockk.mockkObject(com.baba.callvault.data.recordings.RecordingCatalog)
+            io.mockk.coEvery { com.baba.callvault.data.recordings.RecordingCatalog.mergedNamesOrNull(any()) } throws IllegalStateException("boom")
+            UnprovenCount.recordCurrent(context)
+        }
+
+        assertEquals(1, lines.size)
+        assertTrue(lines.toString(), lines.single().startsWith("retention: the count of files left alone could not be refreshed ("))
+        assertTrue(lines.toString(), "IllegalStateException" in lines.single())
+    }
+
+    @Test
+    fun `a count that cannot be written is told`() {
+        val lines = told {
+            io.mockk.mockkObject(RecordingDatabase.Companion)
+            io.mockk.every { RecordingDatabase.get(any()) } throws IllegalStateException("database is locked")
+            UnprovenKept.record(context, 1, 1L)
+        }
+
+        assertEquals(1, lines.size)
+        assertTrue(lines.toString(), lines.single().startsWith("retention: the count of files left alone could not be written ("))
     }
 }

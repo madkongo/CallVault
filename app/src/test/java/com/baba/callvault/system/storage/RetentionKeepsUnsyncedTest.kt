@@ -150,15 +150,17 @@ class RetentionKeepsUnsyncedTest {
         assertTrue(deleted(unsynced))
     }
 
-    // ---- the untracked pass (review C7, second pass)
+    // ---- a file with no catalogue row is never deleted (review C7, BabApps #157)
 
     private val untrackedName = "20240101_131010.000+0200_in_0504444444.ogg"
     private val untrackedUri = Uri.parse(local(untrackedName))
 
-    private fun withUntrackedDeviceFile(): DocumentFile {
+    private fun withUntrackedDeviceFile(asDeletable: Boolean = false): DocumentFile {
         val item = RecordingItem(untrackedUri, untrackedName, 500L, old, null, null, old, number = null)
         mockkObject(UntrackedRecordings)
-        coEvery { UntrackedRecordings.find(any()) } returns UntrackedRecordings.Found(device = listOf(item), drive = emptyList())
+        coEvery { UntrackedRecordings.find(any()) } returns
+            if (asDeletable) UntrackedRecordings.Found(device = listOf(item), drive = emptyList())
+            else UntrackedRecordings.Found(device = emptyList(), drive = emptyList(), leftAlone = listOf(item))
         val doc = mockk<DocumentFile>()
         every { doc.delete() } returns true
         mockkStatic(DocumentFile::class)
@@ -167,7 +169,7 @@ class RetentionKeepsUnsyncedTest {
     }
 
     @Test
-    fun `in Both mode an expired untracked device file is kept, having no proven Drive copy`() {
+    fun `in Both mode an expired file with no catalogue row is kept`() {
         prefs.setRetentionLocalDays(7)
         prefs.setStorageCapBytes(0L)
         val doc = withUntrackedDeviceFile()
@@ -178,7 +180,7 @@ class RetentionKeepsUnsyncedTest {
     }
 
     @Test
-    fun `in device-only mode an expired untracked device file still ages out`() {
+    fun `in device-only mode an expired file with no catalogue row is kept too (157)`() {
         prefs.setStorageTarget(StorageTarget.LOCAL)
         prefs.setRetentionLocalDays(7)
         prefs.setStorageCapBytes(0L)
@@ -186,7 +188,19 @@ class RetentionKeepsUnsyncedTest {
 
         sweep()
 
-        verify(exactly = 1) { doc.delete() }
+        verify(exactly = 0) { doc.delete() }
+    }
+
+    @Test
+    fun `the sweep deletes nothing from the untracked lists even if the listing filled them (157, guard against a deletion pass coming back)`() {
+        prefs.setStorageTarget(StorageTarget.LOCAL)
+        prefs.setRetentionLocalDays(7)
+        prefs.setStorageCapBytes(0L)
+        val doc = withUntrackedDeviceFile(asDeletable = true)
+
+        sweep()
+
+        verify(exactly = 0) { doc.delete() }
     }
 
     // ---- the one-time clear of pre-C7 Drive sizes has not succeeded yet

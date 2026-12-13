@@ -85,7 +85,6 @@ system/storage/HideRecordings.kt	File.delete	apply	our own staging or waiting fi
 system/storage/MoveProof.kt	SafHelper.deleteDocument	delete	runs only under the copy worker, the sweep or retention, which check FreezeGate first
 system/storage/RecordingCopyWorker.kt	DriveCopyClient	copy	copy() runs only from doWork, which checks FreezeGate first
 system/storage/RecordingCopyWorker.kt	SafHelper.deleteDocument	finish	copy() runs only from doWork, which checks FreezeGate first
-system/storage/RetentionSweepWorker.kt	File.delete	deleteExpired	the sweep helpers run only from doWork, which checks FreezeGate first
 system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
 system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
 system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them

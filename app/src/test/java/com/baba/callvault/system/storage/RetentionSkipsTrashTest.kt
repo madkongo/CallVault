@@ -78,7 +78,8 @@ class RetentionSkipsTrashTest {
         coEvery { RecordingsRepository.deleteCopy(any(), any(), any()) } returns true
         val item = RecordingItem(trashedUri, trashedName, 500L, old, null, null, old, number = null)
         mockkObject(UntrackedRecordings)
-        coEvery { UntrackedRecordings.find(any()) } returns UntrackedRecordings.Found(device = listOf(item), drive = emptyList())
+        // As production gives it: a file with no row is listed as left alone, never as deletable.
+        coEvery { UntrackedRecordings.find(any()) } returns UntrackedRecordings.Found(device = emptyList(), drive = emptyList(), leftAlone = listOf(item))
         doc = mockk()
         every { doc.delete() } returns true
         mockkStatic(DocumentFile::class)
@@ -140,12 +141,12 @@ class RetentionSkipsTrashTest {
     }
 
     @Test
-    fun `with nothing in the trash the untracked copy ages out as before`() {
+    fun `with nothing in the trash a file with no catalogue row is still never deleted by age`() {
         coEvery { TrashedKeys.snapshotOrNull(any()) } returns TrashedKeys.Snapshot.EMPTY
 
         sweep()
 
-        verify(exactly = 1) { doc.delete() }
+        verify(exactly = 0) { doc.delete() }
     }
 
     // ---- round 2: a trash that lands after the run's start snapshot still wins, under the delete lock

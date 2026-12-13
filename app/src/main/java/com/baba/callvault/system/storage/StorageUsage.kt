@@ -23,6 +23,7 @@ import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.RescueLines
 
@@ -36,6 +37,7 @@ import com.baba.callvault.utils.safelog.templates.RescueLines
  * - [movePending]: DRIVE mode only, the last move-candidate count a sweep wrote (display only, never a proof source); null otherwise.
  * - [unprovenKept]: how many files (and bytes) the last complete sweep left alone because nothing proves CallVault wrote them
  *   (BabApps #157); null when never written, or when retention and the cap are both off. Display only.
+ * - [spaceLimitSet]: a space limit is set, so the line may say the unproven files do not count toward it.
  */
 data class StorageUsage(
     val calls: Int,
@@ -45,6 +47,7 @@ data class StorageUsage(
     val free: Free,
     val movePending: Int?,
     val unprovenKept: UnprovenKept.Counts? = null,
+    val spaceLimitSet: Boolean = false,
 ) {
     sealed interface Free {
         /** The phone's own storage (the app's files, and a folder on the phone's shared storage). */
@@ -78,8 +81,9 @@ object StorageUsageText {
             val unproven = usage.unprovenKept
             if (unproven != null && unproven.files > 0) {
                 add(res.getQuantityString(R.plurals.g16d_usage_unproven, unproven.files, unproven.files))
-                // Phone bytes only, and no "(0 B)": a size line only when something is on this phone.
+                // Phone bytes only ("X of that is on this phone": some may be on Drive only), and no "0 B": a size line only when something is on this phone.
                 if (unproven.bytes > 0L) add(res.getString(R.string.g16d_usage_unproven_size, size(unproven.bytes)))
+                if (usage.spaceLimitSet) add(res.getString(R.string.g16d_usage_unproven_limit))
             }
             add(
                 when (val free = usage.free) {
@@ -103,6 +107,7 @@ object StorageUsageReader {
         free: () -> StorageUsage.Free = { RecordingVolume.free(context) },
         movePending: suspend () -> Int? = { MovePending.readForDriveMode(context) },
         unprovenKept: suspend () -> UnprovenKept.Counts? = { UnprovenKept.readIfRetentionOn(context) },
+        spaceLimitSet: () -> Boolean = { AppPreferences(context).getStorageCapBytes() > 0L },
         log: (SafeLine) -> Unit = { CallEndLog.record(context, it) },
     ): StorageUsage? {
         val row = runCatchingSuspend { localUsage() }.getOrElse {
@@ -118,6 +123,7 @@ object StorageUsageReader {
             free = runCatching(free).getOrDefault(StorageUsage.Free.Unknown),
             movePending = movePending(),
             unprovenKept = unprovenKept(),
+            spaceLimitSet = spaceLimitSet(),
         )
     }
 }
@@ -141,7 +147,10 @@ object UnprovenKept {
             val now = System.currentTimeMillis()
             dao.put(CatalogMetaEntry(KEY_BYTES, bytes.toString(), now))
             dao.put(CatalogMetaEntry(KEY, files.toString(), now))
-        }.onFailure { AppLogger.w(TAG, "The unproven count could not be written: ${it.javaClass.simpleName}") }
+        }.onFailure {
+            AppLogger.w(TAG, "The unproven count could not be written: ${it.javaClass.simpleName}")
+            runCatchingSuspend { CallEndLog.record(context, SafeLine.of(RescueLines.RETENTION_UNPROVEN_COUNT_NOT_WRITTEN, Arg.failure(it))) }
+        }
     }
 
     /** [read], but null while retention and the size cap are both off: nothing is being kept alone then (BabApps #157). */

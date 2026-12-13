@@ -24,8 +24,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * BabApps #157 round 3: a file the user confirmed as theirs is OWN for uploads and the Drive-only move too, whatever its name. Without
- * it "These are mine" would stop the file's Drive upload (its name does not fit the template, so it read FOREIGN).
+ * BabApps #157: a row with the CONFIRMED origin (the user's own, from a later build) is OWN for uploads and the Drive-only move too,
+ * whatever its name. Without it the file's Drive upload would stop (its name does not fit the template, so it read FOREIGN).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])

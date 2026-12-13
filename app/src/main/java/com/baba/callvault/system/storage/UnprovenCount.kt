@@ -16,7 +16,11 @@ import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.trash.TrashedKeys
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 
 /**
  * How many catalogued files, and how many phone bytes, retention leaves alone for want of proof that CallVault wrote them (BabApps #157):
@@ -51,12 +55,24 @@ object UnprovenCount {
     suspend fun recordCurrent(context: Context) {
         runCatchingSuspend {
             if (AppPreferences(context).cleanUpIsOff()) return@runCatchingSuspend UnprovenKept.record(context, 0, 0L)
-            val merged = RecordingCatalog.mergedNamesOrNull(context) ?: return@runCatchingSuspend
+            val merged = RecordingCatalog.mergedNamesOrNull(context) ?: return@runCatchingSuspend notRefreshed(context, NotRefreshed.MERGED_NAMES_UNREADABLE)
             val rows = RecordingCatalog.allOrNull(context)
-                ?.let { SupersededOriginals.withoutOrNull(context, it) { e -> e.displayName } } ?: return@runCatchingSuspend
-            val trash = TrashedKeys.snapshotOrNull(context) ?: return@runCatchingSuspend
+                ?.let { SupersededOriginals.withoutOrNull(context, it) { e -> e.displayName } }
+                ?: return@runCatchingSuspend notRefreshed(context, NotRefreshed.CATALOGUE_UNREADABLE)
+            val trash = TrashedKeys.snapshotOrNull(context) ?: return@runCatchingSuspend notRefreshed(context, NotRefreshed.TRASH_UNREADABLE)
             val left = leftAlone(rows, merged, excluded = trash.names)
             UnprovenKept.record(context, left.size, phoneBytes(left))
-        }.onFailure { AppLogger.w(TAG, "The unproven count could not be refreshed: ${it.javaClass.simpleName}") }
+        }.onFailure {
+            AppLogger.w(TAG, "The unproven count could not be refreshed: ${it.javaClass.simpleName}")
+            runCatchingSuspend { CallEndLog.record(context, SafeLine.of(RescueLines.RETENTION_UNPROVEN_COUNT_REFRESH_FAILED, Arg.failure(it))) }
+        }
+    }
+
+    /** Why the stored count was left as it was (always-on line, a code only). */
+    internal enum class NotRefreshed { MERGED_NAMES_UNREADABLE, CATALOGUE_UNREADABLE, TRASH_UNREADABLE }
+
+    private suspend fun notRefreshed(context: Context, why: NotRefreshed) {
+        AppLogger.w(TAG, "The unproven count was not refreshed: $why")
+        runCatchingSuspend { CallEndLog.record(context, SafeLine.of(RescueLines.RETENTION_UNPROVEN_COUNT_NOT_REFRESHED, Arg.code(why))) }
     }
 }

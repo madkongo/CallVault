@@ -48,12 +48,12 @@ class UnprovenReviewActionRemovedTest {
     }
 
     @Test
-    fun `no locale keeps a string only the removed review used, and the storage line keeps its two`() {
+    fun `no locale keeps a string only the removed review used, and the storage line keeps its three`() {
         val files = res.listFiles { f -> f.isDirectory && f.name.startsWith("values") }!!.map { File(it, "strings_g16d.xml") }.filter { it.exists() }
         assertEquals("the 18 locales", 18, files.size)
         files.forEach { f ->
             val names = Regex("name=\"(g16d_(?:unproven|usage_unproven)[a-z_]*)\"").findAll(f.readText()).map { it.groupValues[1] }.toSet()
-            assertEquals(f.parentFile.name, setOf("g16d_usage_unproven", "g16d_usage_unproven_size"), names)
+            assertEquals(f.parentFile.name, setOf("g16d_usage_unproven", "g16d_usage_unproven_size", "g16d_usage_unproven_limit"), names)
         }
     }
 }

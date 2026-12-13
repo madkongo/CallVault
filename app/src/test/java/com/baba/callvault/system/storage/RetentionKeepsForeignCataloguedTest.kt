@@ -23,6 +23,7 @@ import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.testing.IsolatedDbRule
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.coVerify
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
@@ -210,7 +211,7 @@ class RetentionKeepsForeignCataloguedTest {
     }
 
     @Test
-    fun `a rowless file seen in both folders is not in the count the review cannot show (157, L5)`(): Unit = runBlocking {
+    fun `a rowless file seen in both folders is not in the count the storage line cannot show (157, L5)`(): Unit = runBlocking {
         fun item(n: String) = RecordingsRepository.RecordingItem(
             uri = Uri.parse("content://x/$n"), displayName = n, sizeBytes = 70L, lastModified = 1L, direction = null, displayDate = null, startedAtMillis = 1L, number = null,
         )
@@ -223,7 +224,51 @@ class RetentionKeepsForeignCataloguedTest {
 
         sweep()
 
-        assertEquals("only the found row the review lists; strays are not in the number (L5)", UnprovenKept.Counts(1, 500L), UnprovenKept.read(context))
+        assertEquals("only the found row; strays are not in the number (L5)", UnprovenKept.Counts(1, 500L), UnprovenKept.read(context))
+    }
+
+    private fun nightlyLines(block: () -> Unit): List<String> {
+        val lines = mutableListOf<String>()
+        mockkObject(com.baba.callvault.integrations.adb.UsbDebuggingEvents)
+        every { com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(any(), any(), any()) } answers { lines += secondArg<com.baba.callvault.utils.safelog.SafeLine>().render() }
+        block()
+        return lines.filter { it.startsWith("retention: left ") }
+    }
+
+    @Test
+    fun `the nightly line is written when a catalogued file was left alone (157)`() {
+        prefs.setRetentionLocalDays(7)
+
+        val lines = nightlyLines { sweep() }
+
+        assertEquals(lines.toString(), 1, lines.size)
+    }
+
+    @Test
+    fun `the nightly line is written when only a rowless file was left alone (157)`() {
+        runBlocking { dao.deleteByName(foreign) }
+        mockkObject(UntrackedRecordings)
+        val stray = RecordingsRepository.RecordingItem(
+            uri = Uri.parse("content://x/stray.ogg"), displayName = "stray.ogg", sizeBytes = 70L, lastModified = 1L, direction = null, displayDate = null, startedAtMillis = 1L, number = null,
+        )
+        coEvery { UntrackedRecordings.find(any()) } returns UntrackedRecordings.Found(device = emptyList(), drive = emptyList(), leftAlone = listOf(stray))
+        prefs.setRetentionLocalDays(7)
+
+        val lines = nightlyLines { sweep() }
+
+        assertEquals(lines.toString(), 1, lines.size)
+    }
+
+    @Test
+    fun `a night with nothing left alone writes no nightly line but still resets a stale count (157)`(): Unit = runBlocking {
+        dao.deleteByName(foreign)
+        UnprovenKept.record(context, 4, 99L)
+        prefs.setRetentionLocalDays(7)
+
+        val lines = nightlyLines { sweep() }
+
+        assertEquals(emptyList<String>(), lines)
+        assertEquals(UnprovenKept.Counts(0, 0L), UnprovenKept.read(context))
     }
 
     @Test
