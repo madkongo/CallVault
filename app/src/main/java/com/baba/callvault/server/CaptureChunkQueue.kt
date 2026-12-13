@@ -50,7 +50,14 @@ class CaptureChunkQueue(
      * One PCM chunk. [bytes] is pooled and valid only until it is handed back with [recycle]. [gapBefore] is the number of frames lost
      * right before it (always 0 unless [carryGaps]); a gap-only entry has [length] 0.
      */
-    class Chunk(val bytes: ByteArray, val length: Int, val gapBefore: Long = 0L, val ticket: GapTicket? = null)
+    class Chunk(
+        val bytes: ByteArray,
+        val length: Int,
+        val gapBefore: Long = 0L,
+        val ticket: GapTicket? = null,
+        /** Frames of call time that are NOT in the file, marked before this entry's audio (GAP windows only; BabApps #569 r7, design D17). */
+        val splice: Long = 0L,
+    )
 
     /**
      * A gap whose size is not known yet (BabApps #569 r4, design §5.2): the reader queues it when audio returns on the same record and decides
@@ -102,6 +109,10 @@ class CaptureChunkQueue(
     private val gapLock = Any()
     private var pendingGap = 0L // guarded by gapLock
     private val gapTotals = LongArray(GapKind.entries.size) // guarded by gapLock
+    private var pendingSplice = 0L // guarded by gapLock
+
+    /** Test seam (design T53): runs inside [offer]'s locked section, after the closed check. Null in production. */
+    @Volatile internal var offerHookForTest: (() -> Unit)? = null
 
     /** Chunks the reader had to throw away because the encoder was too far behind. */
     @Volatile var droppedChunks: Long = 0L
@@ -113,6 +124,10 @@ class CaptureChunkQueue(
 
     /** Frames still pending when the queue closed (0 before that, and always 0 without [carryGaps]). */
     @Volatile var tailGap: Long = 0L
+        private set
+
+    /** Splice frames that arrived after [close] or were still pending at it: marked by the encoder after the drain (design D17). */
+    @Volatile var tailSplice: Long = 0L
         private set
 
     /** True once [close] ran. */
@@ -128,8 +143,12 @@ class CaptureChunkQueue(
      * Copies [len] bytes of [src] into the queue. Returns false when the chunk was dropped — either the
      * encoder is too far behind, or the queue is closed. NEVER blocks. Call from the reader thread only.
      */
-    fun offer(src: ByteArray, len: Int): Boolean {
+    // The closed check and the enqueue share the lock [close] takes, so no chunk can land behind the poison (design D11).
+    fun offer(src: ByteArray, len: Int): Boolean = synchronized(gapLock) { offerLocked(src, len) }
+
+    private fun offerLocked(src: ByteArray, len: Int): Boolean {
         if (closed) return false
+        offerHookForTest?.invoke()
         if (depth >= capacity) {
             droppedChunks++
             noteDropped(len)
@@ -138,16 +157,34 @@ class CaptureChunkQueue(
         val buf = pool.poll() ?: ByteArray(chunkBytes)
         System.arraycopy(src, 0, buf, 0, len)
         val carried = takePending()
-        if (!ready.offer(Chunk(buf, len, carried))) {
+        val splice = pendingSplice
+        if (!ready.offer(Chunk(buf, len, carried, splice = splice))) {
             pool.offer(buf)
             returnPending(carried)
             droppedChunks++
             noteDropped(len)
             return false
         }
+        pendingSplice = 0L
         val d = depth
         if (d > peakDepth) peakDepth = d
         return true
+    }
+
+    /**
+     * [frames] frames of call time that are not in the file (BabApps #569 r7, design D17): the encoder marks them as GAP windows at this place in
+     * the stream and writes nothing. An entry of its own when nothing is pending and there is room; otherwise it rides on the next entry; on a
+     * closed queue it joins [tailSplice]. NEVER blocks and never drops. Needs [carryGaps].
+     */
+    fun addSplice(frames: Long) {
+        if (!carryGaps || frames <= 0L) return
+        synchronized(gapLock) {
+            when {
+                closed -> tailSplice += frames
+                pendingGap == 0L && pendingSplice == 0L && depth < capacity && ready.offer(Chunk(NO_BYTES, 0, 0L, splice = frames)) -> {}
+                else -> pendingSplice += frames
+            }
+        }
     }
 
     /**
@@ -161,7 +198,7 @@ class CaptureChunkQueue(
             gapTotals[kind.ordinal] += frames
             when {
                 closed -> tailGap += frames
-                pendingGap == 0L && depth < capacity && ready.offer(Chunk(NO_BYTES, 0, frames)) -> {}
+                pendingGap == 0L && depth < capacity && ready.offer(Chunk(NO_BYTES, 0, frames, splice = pendingSplice)) -> pendingSplice = 0L
                 else -> pendingGap += frames
             }
         }
@@ -176,8 +213,9 @@ class CaptureChunkQueue(
         val ticket = GapTicket(lostMs, padFrames)
         synchronized(gapLock) {
             if (closed || depth >= capacity) return null
-            if (!ready.offer(Chunk(NO_BYTES, 0, pendingGap, ticket))) return null
+            if (!ready.offer(Chunk(NO_BYTES, 0, pendingGap, ticket, splice = pendingSplice))) return null
             pendingGap = 0L
+            pendingSplice = 0L
         }
         return ticket
     }
@@ -221,12 +259,14 @@ class CaptureChunkQueue(
         pool.offer(chunk.bytes)
     }
 
-    /** Stops further offers and releases a taker that is waiting on an empty queue; whatever gap is pending becomes [tailGap]. */
+    /** Stops further offers and releases a taker that is waiting on an empty queue; whatever gap or splice is pending becomes [tailGap] or [tailSplice]. */
     fun close() {
         synchronized(gapLock) {
             closed = true
             tailGap += pendingGap
             pendingGap = 0L
+            tailSplice += pendingSplice
+            pendingSplice = 0L
         }
         ready.offer(poison)
     }

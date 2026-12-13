@@ -528,7 +528,6 @@ internal class DirectReadLoop(
             if (!wait(if (free) 0L else policy.nextWaitMs(), span)) return false
             // The attempt is pending until a read that started after this decision says a call is up; a closed gate is not an attempt and wakes nothing else.
             if (!gateWait(n, span, attempts)) return false
-            if (stopped()) return false
             if (!free) policy.attemptMade()
             free = false
             attempts++
@@ -674,18 +673,24 @@ internal class DirectReadLoop(
 
     /** One open, install, start. Whoever takes the record out of the slot releases it, exactly once. */
     private fun attempt(n: Int, span: DeadSpan, attempts: Int, probe: Boolean): Attempt {
-        val opened = runCatching { opener.open(firstChannels) }
-            .onFailure { AppLogger.w(TAG, "Direct capture reopen: open threw ${it.javaClass.simpleName}") }.getOrNull()
-        if (opened == null) return failed(n, attempts, "open", span, probe)
+        // A stop that landed after the gate opened nothing yet: no open at all (design D12). One that lands during the open is refused at the install.
+        if (stopped()) return Attempt.EXIT
+        val openResult = runCatching { opener.open(firstChannels) }
+        val openError = openResult.exceptionOrNull()
+        if (openError != null) AppLogger.w(TAG, "Direct capture reopen: open threw ${openError.javaClass.simpleName}")
+        val opened = openResult.getOrNull() ?: return failed(n, attempts, stepWord("open", openError), span, probe)
         val fresh = Held(opened.port, CaptureAudit.opened("direct capture reopen (ch=${opened.channels})"), opened.channels)
         // Installed only while no stop has begun; a refused record is released by the slot, and start is never called on it.
         if (!slot.install(fresh) { !stopped() }) return Attempt.EXIT
-        val started = runCatching { opener.start(opened.port) }.isSuccess
-        if (!started) return failedAfterInstall(fresh, n, attempts, "start", span, probe)
+        val startError = runCatching { opener.start(opened.port) }.exceptionOrNull()
+        if (startError != null) return failedAfterInstall(fresh, n, attempts, stepWord("start", startError), span, probe)
         if (!opened.port.isRecording) return failedAfterInstall(fresh, n, attempts, "state", span, probe)
         recovered(fresh, n, span, attempts, probe)
         return Attempt.RECOVERED
     }
+
+    /** L2's `last=` for a failed step: the step, and the class of what it threw (a simple name, never a message; design D10). */
+    private fun stepWord(step: String, error: Throwable?): String = if (error == null) step else "$step(${error.javaClass.simpleName})"
 
     private fun failedAfterInstall(fresh: Held, n: Int, attempts: Int, why: String, span: DeadSpan, probe: Boolean): Attempt {
         // Null: the stop won and released it (or will); this is not a failed attempt.
@@ -756,6 +761,7 @@ internal class DirectReadLoop(
                     }
                 }
                 is DrivenPart.Gap -> queue.addGap(part.frames, CaptureChunkQueue.GapKind.COMPOSITE)
+                is DrivenPart.Splice -> queue.addSplice(part.frames)
                 is DrivenPart.Swap -> {}
             }
         }

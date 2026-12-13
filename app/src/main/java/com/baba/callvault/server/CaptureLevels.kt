@@ -61,12 +61,20 @@ class CaptureLevelMeter(
      * [frames] frames of a span that was NOT captured (G02-D2, a takeover's gap): the window they fall in is closed as a GAP window when the
      * gap fills at least half of it, else judged by the audio in it. Publishes no live zero run and starts or ends no run of zeros.
      */
-    fun acceptGap(frames: Int) {
+    fun acceptGap(frames: Int) = addGapWindows(frames.toLong(), inFile = true)
+
+    /**
+     * [frames] frames of call time that are NOT in the file (BabApps #569 r7, design D3/D17): the same GAP-window rule as [acceptGap], but the
+     * file length ([CaptureLevels.millis]) does not move, so the track says how much of the call is missing while the length stays the file's.
+     */
+    fun acceptSplice(frames: Long) = addGapWindows(frames, inFile = false)
+
+    private fun addGapWindows(frames: Long, inFile: Boolean) {
         var left = frames
-        while (left > 0) {
-            val n = minOf(left, windowFrames - windowFilled)
+        while (left > 0L) {
+            val n = minOf(left, (windowFrames - windowFilled).toLong()).toInt()
             windowFilled += n; windowGapFrames += n; left -= n
-            this.frames += n
+            if (inFile) this.frames += n
             if (windowFilled >= windowFrames) closeWindow()
         }
     }

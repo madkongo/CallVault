@@ -35,6 +35,8 @@ internal class GapFill(
     private val onSilence: (frames: Int) -> Unit,
     private val expired: () -> Boolean,
     private val rate: Int = DirectCaptureConfig.SAMPLE_RATE,
+    /** Owed silence nobody had seen was given up on (a wedged codec, the budget gone): it is call time missing from the file (design D14). */
+    private val onSpliced: (unseenFrames: Long) -> Unit = {},
 ) {
     private val zeros = ByteArray(PIECE_FRAMES * encodeBytesPerFrame)
     private var owedSeen = 0L
@@ -97,9 +99,11 @@ internal class GapFill(
     }
 
     private fun splice() {
+        val unseen = owedUnseen
         splicedFrames += owedFrames
         owedSeen = 0L
         owedUnseen = 0L
+        if (unseen > 0L) onSpliced(unseen)
     }
 
     private fun noteSpan(frames: Int) {

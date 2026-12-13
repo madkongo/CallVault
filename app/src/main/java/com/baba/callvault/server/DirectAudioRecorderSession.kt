@@ -125,7 +125,7 @@ internal class DirectAudioRecorderSession(
     private val modeSource by lazy { SystemAudioReader() }
 
     /** The mode watch: its own thread reads the mode (and the managed-call witness when a rule needs it); the reader only asks it (BabApps #569 r4). */
-    private val modeWatch: DirectModeWatch by lazy {
+    private val modeWatchLazy = lazy {
         DirectModeWatch(
             readMode = DirectFaultHooks.modeRead({ modeSource.modeRead() }, faults, readerTime::nowMs),
             readWitness = { needForeign -> witnessSource.read(needForeign) },
@@ -134,6 +134,7 @@ internal class DirectAudioRecorderSession(
             log = CaptureRecoveryLog.current,
         )
     }
+    private val modeWatch: DirectModeWatch by modeWatchLazy
     private val witnessSource by lazy { com.baba.callvault.server.callwatch.ManagedCallWitness.forHost() }
     @Volatile private var encoder: MediaCodec? = null
     @Volatile private var muxer: MediaMuxer? = null
@@ -393,6 +394,8 @@ internal class DirectAudioRecorderSession(
 
     /** Releases capture resources on a failed [start] WITHOUT closing [outFd] (the caller retries scrcpy). */
     private fun cleanupPartial() {
+        // A start that failed after the watch's thread started must not leave it reading for the rest of the process (design D13).
+        if (modeWatchLazy.isInitialized()) runCatching { modeWatch.close() }
         slot.take()?.let { disposeHeld(it) }
         runCatching { encoder?.release() }
         runCatching { muxer?.release() }

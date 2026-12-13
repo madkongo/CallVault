@@ -160,6 +160,7 @@ internal class TakeoverFeed(
                 }
                 is DrivenPart.Swap -> events.add(TakeoverCtl.Event.Swapped(framesQueued, part.gapFrames, part.far == FarSrc.SINK, 1 - (composite?.nearCh ?: 0), part.carryHeard))
                 is DrivenPart.Gap -> events.add(TakeoverCtl.Event.Gap(framesQueued, part.frames, TakeoverCtl.GapKind.OVERRUN))
+                is DrivenPart.Splice -> Unit // the takeover never splices: it carries no gaps of its own (design D3)
             }
         }
 

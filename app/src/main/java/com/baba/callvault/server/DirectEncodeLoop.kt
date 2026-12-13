@@ -77,6 +77,7 @@ internal class DirectEncodeLoop(
                     .onFailure { AppLogger.w(TAG, "Speaker detection failed; continuing without turns: ${it.message}") }
             },
             expired = { readerDoneAtMs?.let { nowMs() - it >= POST_STOP_FILL_BUDGET_MS } ?: false },
+            onSpliced = { frames -> markMissing(meter, frames) },
         )
 
         while (true) {
@@ -89,6 +90,7 @@ internal class DirectEncodeLoop(
             fill.oweUnseen(chunk.gapBefore)
             chunk.ticket?.let { fill.oweUnseen(settleTicket(it, queue.depth)) }
             fill.pay()
+            markMissing(meter, chunk.splice) // call time not in the file, marked before this entry's audio (design D17)
             if (chunk.length > 0) feedChunk(chunk, fill, meter, speakers, downmix, mono, bytesPerFrame)
             queue.recycle(chunk)
         }
@@ -96,6 +98,7 @@ internal class DirectEncodeLoop(
         if (readerDoneAtMs == null) readerDoneAtMs = nowMs()
         fill.oweUnseen(queue.tailGap)
         fill.pay()
+        markMissing(meter, queue.tailSplice)
 
         // Silent when nothing went wrong, which is the normal case on every device we have.
         if (pump.recoveredChunks > 0 || pump.droppedChunks > 0) {
@@ -142,6 +145,12 @@ internal class DirectEncodeLoop(
             }
         }
         return if (ticket.isResolved) ticket.frames else 0L
+    }
+
+    /** GAP windows for [frames] of call time that are not in the file; a meter fault costs the levels, never the file. */
+    private fun markMissing(meter: CaptureLevelMeter, frames: Long) {
+        if (frames <= 0L) return
+        runCatching { meter.acceptSplice(frames) }.onFailure { AppLogger.w(TAG, "Level measurement failed; continuing without it: ${it.message}") }
     }
 
     private fun feedChunk(

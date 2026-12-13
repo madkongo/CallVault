@@ -15,6 +15,9 @@ internal sealed class DrivenPart {
     class Pcm(val bytes: ByteArray) : DrivenPart()
     class Swap(val far: FarSrc, val gapFrames: Long, val carryHeard: Boolean) : DrivenPart()
     class Gap(val frames: Long) : DrivenPart()
+
+    /** [frames] frames of call time that are not in the stream at this point: GAP windows only, no bytes (BabApps #569 r7, design D3). */
+    class Splice(val frames: Long) : DrivenPart()
 }
 
 /**
@@ -34,7 +37,11 @@ internal class CompositeDriver(
     private val carry = ByteArray(slotBytes)
     private var carryLen = 0
     private var framesIn = 0L
+    private var framesOut = 0L
     private var untrusted = 0
+
+    /** Splice markers not yet out: (the stream frame they belong at, their frames), oldest first. */
+    private val markers = ArrayDeque<LongArray>()
 
     /** How many chunks were placed by the read moment because `getTimestamp` failed (the pairing is then flagged GAP_UNTRUSTED once per stream). */
     val untrustedChunks: Int get() = untrusted
@@ -106,19 +113,38 @@ internal class CompositeDriver(
     /** A new record starts (a reopen): its frame positions count from 0 again, so the clock's frame origin moves to where the stream is now. */
     fun newRecord() { clock.rebase(framesIn) }
 
-    /** The end: the sink's last player read has been taken (bounded); everything still held leaves, unverified far slots as zeros. */
-    fun finish(): List<DrivenPart> = take(composite.finish())
+    /**
+     * [frames] frames of call time are missing from the stream at its current position (design D3). The marker waits here until the composite's
+     * output has reached this stream frame (it lags by the composite's delay), so its GAP windows land where the time was lost; [finish] lets out
+     * the rest. Returns what the composite has drained by now.
+     */
+    fun splice(frames: Long): List<DrivenPart> {
+        if (frames > 0L) markers.addLast(longArrayOf(framesIn, frames))
+        return take(composite.drain())
+    }
+
+    /** The end: the sink's last player read has been taken (bounded); everything still held leaves, unverified far slots as zeros, then every marker. */
+    fun finish(): List<DrivenPart> {
+        val parts = ArrayList(take(composite.finish()))
+        while (markers.isNotEmpty()) parts += DrivenPart.Splice(markers.removeFirst()[1])
+        return parts
+    }
 
     private fun take(outs: List<CompositeOut>): List<DrivenPart> {
-        if (outs.isEmpty()) return emptyList()
+        if (outs.isEmpty() && markers.isEmpty()) return emptyList()
         val parts = ArrayList<DrivenPart>()
         var pending = java.io.ByteArrayOutputStream()
-        fun flush() { if (pending.size() > 0) { parts += DrivenPart.Pcm(pending.toByteArray()); pending = java.io.ByteArrayOutputStream() } }
-        for (o in outs) when (o) {
-            is CompositeOut.Pcm -> { val b = toBytes(o.stereo); pending.write(b, 0, b.size) }
-            is CompositeOut.Swap -> { flush(); parts += DrivenPart.Swap(o.far, o.gapFrames, o.carryHeard) }
-            is CompositeOut.Gap -> { flush(); parts += DrivenPart.Gap(o.frames) }
+        fun flush() { if (pending.size() > 0) { parts += DrivenPart.Pcm(pending.toByteArray()); framesOut += pending.size() / 4L; pending = java.io.ByteArrayOutputStream() } }
+        fun dueMarkers() { while (markers.isNotEmpty() && markers.first()[0] <= framesOut + pending.size() / 4L) { flush(); parts += DrivenPart.Splice(markers.removeFirst()[1]) } }
+        for (o in outs) {
+            dueMarkers()
+            when (o) {
+                is CompositeOut.Pcm -> { val b = toBytes(o.stereo); pending.write(b, 0, b.size) }
+                is CompositeOut.Swap -> { flush(); parts += DrivenPart.Swap(o.far, o.gapFrames, o.carryHeard) }
+                is CompositeOut.Gap -> { flush(); parts += DrivenPart.Gap(o.frames); framesOut += o.frames }
+            }
         }
+        dueMarkers()
         flush()
         return parts
     }
