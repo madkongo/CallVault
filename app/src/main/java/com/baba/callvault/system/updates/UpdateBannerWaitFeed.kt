@@ -12,6 +12,7 @@ import android.content.Context
 import androidx.work.WorkInfo
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +48,9 @@ class UpdateBannerWaitFeed(
     @Volatile private var watchFed = false
 
     init {
-        scope.launch(Dispatchers.IO) {
+        // ATOMIC: a scope cancelled before this coroutine is dispatched still runs it up to its first suspension, so the watch is closed
+        // (and a later onJobs registers nothing) whichever way the race between the scope's end and the dispatch goes.
+        scope.launch(Dispatchers.IO, start = CoroutineStart.ATOMIC) {
             try {
                 awaitCancellation()
             } finally {

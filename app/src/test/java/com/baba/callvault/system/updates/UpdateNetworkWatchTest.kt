@@ -183,4 +183,19 @@ class UpdateNetworkWatchTest {
         scope.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
         scope.coroutineContext[kotlinx.coroutines.Job]!!.children.forEach { it.join() }
     }
+
+    @Test fun `a scope that ended before the feed's unregister was dispatched still closes the feed, so a later job registers nothing`() = kotlinx.coroutines.runBlocking {
+        workManagerRule.start(androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build())
+        val scope = feedScope()
+        scope.coroutineContext[kotlinx.coroutines.Job]!!.cancel() // the view model is cleared before the feed's coroutine ever ran
+        val feed = UpdateBannerWaitFeed(app, scope) { }
+        UpdateScheduler.enqueueInstallNow(app, UpdateDownloadNetwork.WIFI_ONLY)
+
+        feed.onJobs(jobs())
+
+        // The close runs on the IO dispatcher: wait (bounded) for it. A feed whose close never ran leaves its callback registered for good.
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (connectivity.networkCallbacks.size != 0 && System.nanoTime() < deadline) kotlinx.coroutines.delay(20)
+        assertEquals("no callback is left behind", 0, connectivity.networkCallbacks.size)
+    }
 }

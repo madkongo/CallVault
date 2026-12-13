@@ -18,8 +18,10 @@ import androidx.work.testing.SynchronousExecutor
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -62,12 +64,12 @@ class UpdateBannerStateTest {
         assertEquals(UpdateWait.NETWORK, UpdateBannerState.wait(infos(), UpdateNetworkRead.NONE))
     }
 
-    @Test fun `use mobile data changes the waiting job in place and grants a fresh consent`() {
+    @Test fun `use mobile data replaces the waiting job under the same unique name and grants a fresh consent`() {
         UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.WIFI_ONLY)
         val id = infos().single().id
         assertEquals(UseMobileResult.CHANGED, UpdateTap.useMobileData(context))
-        val after = infos().single()
-        assertEquals("same job", id, after.id)
+        val after = infos().single { !it.state.isFinished }
+        assertNotEquals("a fresh job, so WorkManager's run count starts at 0", id, after.id)
         assertEquals(NetworkType.NOT_ROAMING, after.constraints.requiredNetworkType)
         assertNotNull(AppPreferences(context).getUpdateInstallConsent())
     }
@@ -135,8 +137,8 @@ class UpdateBannerStateTest {
 
     @Test fun `the mobile-data change names its network explicitly and backs off the same way`() {
         UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.WIFI_ONLY)
-        val id = infos().single().id
         assertEquals(UseMobileResult.CHANGED, UpdateTap.useMobileData(context))
+        val id = infos().single { !it.state.isFinished }.id
 
         val stored = androidx.work.impl.WorkManagerImpl.getInstance(context).workDatabase.workSpecDao().getWorkSpec(id.toString())!!
 
@@ -155,6 +157,57 @@ class UpdateBannerStateTest {
         assertEquals(UseMobileResult.CHANGED, UpdateTap.useMobileData(context))
 
         assertEquals("the record of the running job is not replaced by a ten-minute one", kept, AppPreferences(context).getUpdateInstallConsent())
+    }
+
+    // --- #563 final: the tap's consent window and the real continuation -------------------------------------------------------------
+
+    private fun specs() = androidx.work.impl.WorkManagerImpl.getInstance(context).workDatabase.workSpecDao()
+
+    @Test fun `use mobile data on a job that already ran many times starts at once, inside the ten-minute window, and keeps the tap`() {
+        android.provider.Settings.Global.putInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7)
+        UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.WIFI_ONLY)
+        val old = infos().single().id
+        repeat(25) { specs().incrementWorkSpecRunAttemptCount(old.toString()) }
+        val oldDelayMs = specs().getWorkSpec(old.toString())!!.calculateNextRunTime() - System.currentTimeMillis()
+        assertTrue("the old job's own back-off would start it past the window: $oldDelayMs ms", oldDelayMs > UpdateInstallConsent.WINDOW_MS)
+
+        assertEquals(UseMobileResult.CHANGED, UpdateTap.useMobileData(context))
+
+        val fresh = specs().getWorkSpec(infos().single { !it.state.isFinished }.id.toString())!!
+        assertEquals(0, fresh.runAttemptCount)
+        val delayMs = fresh.calculateNextRunTime() - System.currentTimeMillis()
+        assertTrue("the fresh job starts at once, inside the window: $delayMs ms", delayMs < UpdateInstallConsent.WINDOW_MS)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(maxOf(0L, delayMs)))
+        val record = UpdateInstallConsent.begin(context)
+        assertNotNull("the tap is not judged expired", record)
+        assertTrue("it starts in time, so the job may install", record!!.continued)
+        assertNotNull(AppPreferences(context).getUpdateInstallConsent())
+    }
+
+    @Test fun `the real Wi-Fi-only continuation of a job stores Wi-Fi-only constraints and input`() {
+        UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.ANY)
+        val id = infos().single().id
+
+        assertTrue(UpdateInstallWorker.continueAsWifiOnly(context, id))
+
+        val stored = specs().getWorkSpec(id.toString())!!
+        assertEquals(NetworkType.UNMETERED, stored.constraints.requiredNetworkType)
+        assertEquals("WIFI_ONLY", stored.input.getString(UpdateInstallWorker.KEY_NETWORK))
+        assertEquals("same job", id, infos().single().id)
+    }
+
+    @Test fun `the real Wi-Fi-only continuation of a job that does not exist says no`() {
+        assertEquals(false, UpdateInstallWorker.continueAsWifiOnly(context, java.util.UUID.randomUUID()))
+    }
+
+    @Test fun `only an applied change lets the job go on as Wi-Fi only`() {
+        val results = androidx.work.WorkManager.UpdateResult.values().associateWith { UpdateInstallWorker.acceptsContinuation(it) }
+
+        assertEquals(true, results[androidx.work.WorkManager.UpdateResult.APPLIED_IMMEDIATELY])
+        assertEquals("the running job's change applies to its next run", true, results[androidx.work.WorkManager.UpdateResult.APPLIED_FOR_NEXT_RUN])
+        assertEquals(false, results[androidx.work.WorkManager.UpdateResult.NOT_APPLIED])
+        assertEquals("an exception or a timeout gives no answer", false, UpdateInstallWorker.acceptsContinuation(null))
+        assertEquals("every result is judged here", 3, results.size)
     }
 
     // --- #563 close-out: a job with nothing to show never reads "Downloading 0%" ------------------------------------------------------

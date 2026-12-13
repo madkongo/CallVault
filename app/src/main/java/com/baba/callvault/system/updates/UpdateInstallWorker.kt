@@ -183,7 +183,11 @@ class UpdateInstallWorker(context: Context, params: WorkerParameters) : Coroutin
     }
 
     companion object {
-        /** Failed release checks in a row before the job stops retrying: 5 requests over about 5 minutes (30 + 60 + 90 + 120 s of back-off). */
+        /**
+         * Failed release checks in a row before the job stops retrying: 5 requests. The wait after run number r is 30 s * r (WorkManager's own
+         * count of every run the job ever had), so the 4 waits between them are 30 * (4 * m + 10) s after m earlier runs: 300 s (about 5
+         * minutes) for a fresh job, 6,300 s (1.75 h) for m = 50. (📐 CALCULATED from the back-off, never measured.)
+         */
         const val MAX_FAILED_CHECKS = 5
 
         /** One always-on line: the HTTP status or the exception class (or the named reason), never an address or a message. */
@@ -212,9 +216,16 @@ class UpdateInstallWorker(context: Context, params: WorkerParameters) : Coroutin
             val result = runCatching {
                 androidx.work.WorkManager.getInstance(context).updateWork(request).get(WORK_CALL_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)
             }.getOrNull()
-            return result == androidx.work.WorkManager.UpdateResult.APPLIED_IMMEDIATELY ||
-                result == androidx.work.WorkManager.UpdateResult.APPLIED_FOR_NEXT_RUN
+            return acceptsContinuation(result)
         }
+
+        /**
+         * Whether WorkManager's answer to the change means the job goes on as Wi-Fi only: applied now, or applied to the next run (the job is
+         * running, which is the usual case here). Anything else, and no answer in time (an exception or a timeout, [result] null), ends the job.
+         */
+        internal fun acceptsContinuation(result: androidx.work.WorkManager.UpdateResult?): Boolean =
+            result == androidx.work.WorkManager.UpdateResult.APPLIED_IMMEDIATELY ||
+                result == androidx.work.WorkManager.UpdateResult.APPLIED_FOR_NEXT_RUN
 
         /** Whether the Home banner shows "installing": only while an install job is still queued or running (C3). */
         fun isBannerBusy(states: List<androidx.work.WorkInfo.State>): Boolean = states.any { !it.isFinished }

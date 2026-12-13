@@ -37,13 +37,87 @@ class UpdateNoProgressTest {
         } as SharedPreferences
     }
 
-    @Test fun `the cap ends a job inside a day of linear back-off`() {
-        val n = UpdateNoProgress.MAX_RUNS
-        val waitedSeconds = (1..n).sumOf { 30L * it }
+    /** One run of the job that stalled: WorkManager's own run number is [prior] + [stalledRun], and the wait after it is 30 s times that. */
+    private fun backoffMs(prior: Int, stalledRun: Int) = 30_000L * (prior + stalledRun)
 
-        assertEquals("15 * n * (n + 1)", 15L * n * (n + 1), waitedSeconds)
-        assertTrue("$waitedSeconds s is under 24 h", waitedSeconds < 24 * 3600)
-        assertTrue("and most of the day, not a few hours", waitedSeconds > 18 * 3600)
+    /** Runs a stall that starts after [prior] earlier runs, on a clock that moves by each back-off; returns the stalled run that was given up on and the elapsed ms since the first. */
+    private fun stallEnd(prior: Int): Pair<Int, Long> {
+        var clock = 1_000_000L
+        val counter = UpdateNoProgress(app, prefs = app.getSharedPreferences("stall-$prior", android.content.Context.MODE_PRIVATE), now = { clock })
+        counter.reset()
+        counter.afterRun(100) // grew from 0
+        val first = clock
+        var run = 1
+        while (true) {
+            if (counter.afterRun(100) == RunVerdict.GIVE_UP) return run to (clock - first)
+            clock += backoffMs(prior, run)
+            run++
+        }
+    }
+
+    @Test fun `the count alone ends a fresh job at the 70th stalled run, 20 hours in`() {
+        val (run, elapsedMs) = stallEnd(prior = 0)
+
+        assertEquals(UpdateNoProgress.MAX_RUNS, run)
+        assertEquals("30 * (1 + ... + 69) = 15 * 69 * 70 s", 15L * 69 * 70 * 1000, elapsedMs)
+        assertTrue("under a day", elapsedMs < UpdateNoProgress.MAX_STALL_MS)
+    }
+
+    @Test fun `a stall that starts after 50 earlier runs ends by time at 24 hours, long before 70 runs`() {
+        val (run, elapsedMs) = stallEnd(prior = 50)
+
+        assertTrue("ended at run $run, before the count cap", run < UpdateNoProgress.MAX_RUNS)
+        assertEquals("the 42nd stalled run, 30 * 2911 s", 42, run)
+        assertTrue("not before 24 h", elapsedMs >= UpdateNoProgress.MAX_STALL_MS)
+        assertTrue("and at most one back-off after it", elapsedMs < UpdateNoProgress.MAX_STALL_MS + backoffMs(50, run))
+        val without = 30L * (50 * 69 + 69 * 70 / 2) // what the 70-run cap alone would have waited, in seconds
+        assertTrue("the old arithmetic said a day, it was $without s", without > 2 * 24 * 3600)
+    }
+
+    @Test fun `the time bound is what ends a job once there were 8 or more earlier runs, and the count up to 7`() {
+        assertEquals("7 earlier runs: the count binds (the clock ties it)", UpdateNoProgress.MAX_RUNS, stallEnd(prior = 7).first)
+        assertTrue("8 earlier runs: the clock binds first", stallEnd(prior = 8).first < UpdateNoProgress.MAX_RUNS)
+    }
+
+    @Test fun `a reset clears the time of the stall, so the next stall counts a new day`() {
+        var clock = 5_000_000L
+        val counter = UpdateNoProgress(app, prefs = app.getSharedPreferences("reset-time", android.content.Context.MODE_PRIVATE), now = { clock })
+        counter.reset()
+        counter.afterRun(100)
+        counter.afterRun(100)
+        assertEquals(5_000_000L, counter.stalledSince())
+
+        counter.reset()
+        assertEquals(0L, counter.stalledSince())
+        clock += 25 * 3600_000L
+        counter.afterRun(100) // grew from 0 again
+        assertEquals("the first stalled run of the new job is not 25 h old", RunVerdict.RETRY, counter.afterRun(100))
+        assertEquals(clock, counter.stalledSince())
+    }
+
+    @Test fun `a file that grew clears the time of the stall`() {
+        var clock = 1_000L
+        val counter = UpdateNoProgress(app, prefs = app.getSharedPreferences("grew-time", android.content.Context.MODE_PRIVATE), now = { clock })
+        counter.reset(); counter.afterRun(100); counter.afterRun(100)
+        assertEquals(1_000L, counter.stalledSince())
+
+        clock += UpdateNoProgress.MAX_STALL_MS - 1
+        assertEquals(RunVerdict.RETRY, counter.afterRun(101))
+
+        assertEquals(0L, counter.stalledSince())
+        clock += UpdateNoProgress.MAX_STALL_MS * 2
+        assertEquals("a new stall starts its own day", RunVerdict.RETRY, counter.afterRun(101))
+    }
+
+    @Test fun `a clock that went back moves the start of the stall to now instead of waiting for it`() {
+        var clock = 10_000_000L
+        val counter = UpdateNoProgress(app, prefs = app.getSharedPreferences("clock-back", android.content.Context.MODE_PRIVATE), now = { clock })
+        counter.reset(); counter.afterRun(100); counter.afterRun(100)
+
+        clock = 1_000L // the clock was set back
+        assertEquals(RunVerdict.RETRY, counter.afterRun(100))
+
+        assertEquals(1_000L, counter.stalledSince())
     }
 
     @Test fun `runs with the same bytes on disk are counted up to the cap`() {
