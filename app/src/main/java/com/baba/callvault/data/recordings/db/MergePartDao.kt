@@ -72,8 +72,7 @@ interface MergePartDao {
     @Query(
         "SELECT DISTINCT partName FROM merge_parts WHERE mergedName = :mergedName " +
             "AND partName NOT IN (SELECT displayName FROM recordings) " +
-            "AND partName NOT IN (SELECT p.partName FROM merge_parts AS p WHERE p.mergedName != :mergedName " +
-            "AND p.mergedName IN (SELECT displayName FROM recordings))"
+            "AND partName NOT IN (SELECT p.partName FROM merge_parts AS p WHERE p.mergedName != :mergedName)"
     )
     suspend fun hiddenPartsOf(mergedName: String): List<String>
 

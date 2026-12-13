@@ -8,22 +8,24 @@
 
 package com.baba.callvault.data.trash
 
+import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.RecordingDeleter
+import com.baba.callvault.data.recordings.db.MergePartEntry
+import com.baba.callvault.data.transcripts.CascadeReason
+import com.baba.callvault.data.transcripts.db.RecordingNoteEntry
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
-import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.recordings.db.RecordingOrigin
-import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.data.transcripts.db.CallSummaryEntry
 import com.baba.callvault.data.transcripts.LibraryRowActions.Page
 import com.baba.callvault.data.transcripts.db.LocalPlacement
-import com.baba.callvault.data.transcripts.db.RecordingNoteEntry
 import com.baba.callvault.data.transcripts.db.RecordingTagEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TrashEntry
@@ -179,5 +181,16 @@ class TrashHeldCallTest {
         assertEquals(listOf(a, b), outcome.trashed)
         assertTrue(outcome.held.isEmpty())
         assertTrue(outcome.isComplete)
+    }
+
+    @Test
+    fun heldHiddenChildKeepsNote() = runBlocking<Unit> {
+        catalog.deleteByName(a)
+        tdb.noteDao().upsertNote(RecordingNoteEntry(a, "held"))
+        RecordingDatabase.get(context).mergePartDao().insertAll(listOf(MergePartEntry(b, 1, a, 0, 5, 0, 5, 1, 0, 0)))
+        whileBusy(a) {
+            runBlocking { RecordingDeleter.withDeleteLock { RecordingCatalog.removeName(context, b, CascadeReason.USER_DELETE) } }
+        }
+        assertEquals("held", tdb.noteDao().note(a)?.text)
     }
 }

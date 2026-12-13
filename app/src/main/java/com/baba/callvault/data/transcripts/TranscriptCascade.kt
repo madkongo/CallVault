@@ -62,7 +62,7 @@ object TranscriptCascade {
     suspend fun deleteFor(context: Context, requested: Collection<String>, reason: CascadeReason): Boolean {
         if (requested.isEmpty()) return true
         // A merged recording holds its parts' data, hidden, for un-merge (N2). Deleting it for good takes that too.
-        val expanded = HiddenMergeParts.withHiddenPartsOf(context, requested)
+        val expanded = HiddenMergeParts.withHiddenPartsOf(context, requested) ?: return false
         // The clean-up never takes a star's data: starred calls are protected before they get here, and this is the last
         // line if one slips through (BabApps #431).
         val displayNames = if (reason == CascadeReason.RETENTION_DELETE) withoutStarred(context, expanded) ?: return false else expanded

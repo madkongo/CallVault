@@ -8,6 +8,12 @@
 
 package com.baba.callvault.data.trash
 
+import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.RecordingDeleter
+import com.baba.callvault.data.recordings.OwnPublishDrain
+import com.baba.callvault.data.recordings.OwnPublishLedger
+import com.baba.callvault.data.recordings.db.MergePartEntry
+import com.baba.callvault.data.transcripts.CascadeReason
 import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
@@ -189,5 +195,61 @@ class TrashFixRound3Test {
 
         RecordingsRepository.seedBatchUnlessTrashed(context, listOf(leftover.copy(lastModified = now + day)))
         assertNotNull("a document changed after the empty is a new call", catalog.findByName(a))
+    }
+
+    private suspend fun trashChildOfJoin(): String {
+        seed(drive = false)
+        val join = "joined.ogg"
+        RecordingDatabase.get(context).mergePartDao().insertAll(listOf(MergePartEntry(join, 1, a, 0, 5, 0, 5, 1, 0, 0)))
+        trash.trash(listOf(item()))
+        assertNull(catalog.findByName(a))
+        assertEquals(TrashState.IN_TRASH, entry()!!.state)
+        return join
+    }
+
+    @Test
+    fun parentExpiryPreservesRestorableChild() = runBlocking<Unit> {
+        val join = trashChildOfJoin()
+        RecordingDeleter.withDeleteLock { RecordingCatalog.removeName(context, join, CascadeReason.USER_DELETE) }
+        assertTrue(trash.restore(listOf(key)).results[key] is RestoreResult.Restored)
+        assertEquals("note for $a", tdb.noteDao().note(a)?.text)
+        assertTrue(p.files.keys.containsAll(listOf("dev/$a", "dev/$base.md", "dev/$base.json")))
+    }
+
+    @Test
+    fun childExpiryStillOwnsDeletion() = runBlocking<Unit> {
+        val join = trashChildOfJoin()
+        assertTrue(key in trash.deleteForever(listOf(key)).emptied)
+        assertNull(tdb.noteDao().note(a))
+        assertFalse(p.files.containsKey("$trashDir/$base.md"))
+        assertEquals(1, RecordingDatabase.get(context).mergePartDao().partsOf(join).size)
+        RecordingDeleter.withDeleteLock { RecordingCatalog.removeName(context, join, CascadeReason.USER_DELETE) }
+        assertTrue(RecordingDatabase.get(context).mergePartDao().partsOf(join).isEmpty())
+    }
+
+    @Test
+    fun textAloneDoesNotOwnHiddenChild() = runBlocking<Unit> {
+        val join = trashChildOfJoin()
+        val child = entry()!!
+        assertTrue(store.remove(key))
+        store.put(child.copy(kind = TrashKind.TRANSCRIPT, hidesName = false))
+        RecordingDeleter.withDeleteLock { RecordingCatalog.removeName(context, join, CascadeReason.USER_DELETE) }
+        assertNull(tdb.noteDao().note(a))
+    }
+
+    @Test
+    fun ledgerCannotRelistTrashedChild() = runBlocking<Unit> {
+        seed(drive = false)
+        trash.trash(listOf(item()))
+        assertNull(catalog.findByName(a))
+        try {
+            assertTrue(OwnPublishLedger.append(context, a, RecordingOrigin.RECORDED, p.uri("dev/$a").toString()))
+            OwnPublishDrain.lookupForTest = { OwnPublishDrain.Doc.Found(a, 100, 1000) }
+            assertEquals(0, OwnPublishDrain.drain(context).recorded)
+            assertNull(catalog.findByName(a))
+        } finally {
+            OwnPublishDrain.lookupForTest = null
+            OwnPublishLedger.file(context).delete()
+        }
     }
 }

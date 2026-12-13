@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.merge.MergeGuard
 import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import com.baba.callvault.data.recordings.db.RecordingDatabase
@@ -67,36 +68,39 @@ object DriveCatalogRepair {
             var kept = 0
             var settled = 0
             for ((row, driveUri) in stale) {
-                when (repairFor(row, live.keys)) {
-                    Repair.REPOINT -> {
-                        val match = live.getValue(row.displayName)
-                        RecordingCatalog.markDrive(
-                            context = context,
-                            displayName = row.displayName,
-                            driveUri = match.uri,
-                            driveSizeBytes = match.sizeBytes.takeIf { it > 0L },
-                            deleteLocalAfter = false,
-                            origin = RecordingOrigin.DRIVE_SEEN,
-                            lastModified = row.lastModified,
-                        )
-                        // markDrive clears both Drive-gone marks with the new copy (carry b): a doubted row is judged afresh (L1).
-                        if (row.driveGoneFirstAt != null || row.driveGoneAt != null) settled++
-                        repointed++
+                MergeGuard.unlessHeld(context, row.displayName, MergeGuard.Act.RESCAN) {
+                    if (RecordingDatabase.get(context).recordingDao().findByName(row.displayName) != row) return@unlessHeld
+                    when (repairFor(row, live.keys)) {
+                        Repair.REPOINT -> {
+                            val match = live.getValue(row.displayName)
+                            RecordingCatalog.markDrive(
+                                context = context,
+                                displayName = row.displayName,
+                                driveUri = match.uri,
+                                driveSizeBytes = match.sizeBytes.takeIf { it > 0L },
+                                deleteLocalAfter = false,
+                                origin = RecordingOrigin.DRIVE_SEEN,
+                                lastModified = row.lastModified,
+                            )
+                            // markDrive clears both Drive-gone marks with the new copy (carry b): a doubted row is judged afresh (L1).
+                            if (row.driveGoneFirstAt != null || row.driveGoneAt != null) settled++
+                            repointed++
+                        }
+                        // The device copy keeps the row (and its transcript); only the dead reference goes, and
+                        // the sync sweep sends the device copy to the current folder.
+                        Repair.DROP_REFERENCE -> {
+                            RecordingCatalog.removeCopyByUri(context, driveUri.toUri(), reason = null)
+                            // L1 (rv-g16b L1(b)): the marks were evidence about the OLD folder's copy; with its reference gone they are
+                            // dropped, so the row is judged against the new folder (re-uploaded there by the normal path) and retention no
+                            // longer keeps its device copy on a doubt nothing can ever settle.
+                            if ((row.driveGoneFirstAt != null || row.driveGoneAt != null) &&
+                                RecordingDatabase.get(context).recordingDao().clearDriveGoneMarks(row.displayName) > 0
+                            ) settled++
+                            forgotten++
+                        }
+                        Repair.KEEP -> kept++
                     }
-                    // The device copy keeps the row (and its transcript); only the dead reference goes, and
-                    // the sync sweep sends the device copy to the current folder.
-                    Repair.DROP_REFERENCE -> {
-                        RecordingCatalog.removeCopyByUri(context, driveUri.toUri(), reason = null)
-                        // L1 (rv-g16b L1(b)): the marks were evidence about the OLD folder's copy; with its reference gone they are
-                        // dropped, so the row is judged against the new folder (re-uploaded there by the normal path) and retention no
-                        // longer keeps its device copy on a doubt nothing can ever settle.
-                        if ((row.driveGoneFirstAt != null || row.driveGoneAt != null) &&
-                            RecordingDatabase.get(context).recordingDao().clearDriveGoneMarks(row.displayName) > 0
-                        ) settled++
-                        forgotten++
-                    }
-                    Repair.KEEP -> kept++
-                }
+                } ?: run { kept++ }
             }
             if (kept > 0) {
                 AppLogger.i(

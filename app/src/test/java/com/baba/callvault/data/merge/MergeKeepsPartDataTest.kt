@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.merge
 
+import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
@@ -290,5 +291,23 @@ class MergeKeepsPartDataTest {
         assertEquals(MergeService.Outcome.UnMerged(2), MergeService.unMerge(context, m1))
         hasEverything(partA)
         RecordingCatalog.removeName(context, partC, CascadeReason.USER_DELETE)
+    }
+
+    @Test
+    fun rowlessParentRetainsLegacyDataUntilLastManifestGoes() = runBlocking<Unit> {
+        val (sidecars, _) = sidecarsInBothFolders()
+        val manifests = RecordingDatabase.get(context).mergePartDao()
+        dao.deleteByName(partA)
+        val parents = listOf("first.m4a", "second.m4a")
+        manifests.insertAll(parents.map { MergePartEntry(it, 1, partA, 0, 10, 0, 10, 1, 0, 0) })
+        RecordingCatalog.removeName(context, parents.first(), CascadeReason.USER_DELETE)
+        hasEverything(partA)
+        sidecars.forEach { verify(exactly = 0) { it.delete() } }
+        RecordingCatalog.removeName(context, parents.last(), CascadeReason.USER_DELETE)
+        assertNull(tdb.noteDao().note(partA))
+        sidecars.filter { it.name!!.startsWith(partA.substringBeforeLast('.')) }.also { owned ->
+            assertEquals(4, owned.size)
+            owned.forEach { verify(exactly = 1) { it.delete() } }
+        }
     }
 }

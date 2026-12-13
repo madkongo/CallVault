@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.merge.TestHolds
 import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.os.ParcelFileDescriptor
@@ -231,5 +232,22 @@ class DriveGoneMarkTest {
         assertEquals(Presence.UNKNOWN, DriveCopyHandler.classifyOpen({ null }) { true })
         val f = File.createTempFile("presence", ".bin").apply { writeText("x"); deleteOnExit() }
         assertEquals(Presence.PRESENT, DriveCopyHandler.classifyOpen({ ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY) }) { false })
+    }
+
+    @Test
+    fun heldRowSurvivesSecondGone() = runBlocking<Unit> {
+        copier.listing = listOf(listedOther)
+        pass().run()
+        clock += 24 * hour
+        val before = dao.findByName(call)!!
+        assertTrue(before.driveGoneFirstAt != null)
+        val claim = TestHolds.hold(context, listOf(call))
+        try {
+            assertEquals(0, pass().run().marked)
+            assertEquals(before, dao.findByName(call))
+        } finally {
+            TestHolds.release(context, claim)
+            TestHolds.reset()
+        }
     }
 }

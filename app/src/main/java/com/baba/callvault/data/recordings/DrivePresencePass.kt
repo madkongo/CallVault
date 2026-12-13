@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.merge.MergeGuard
 import android.content.Context
 import androidx.core.net.toUri
 import com.baba.callvault.data.AppPreferences
@@ -194,7 +195,10 @@ internal class DrivePresencePass(
                         when (DriveCopyProtocol.readPresence(outcome.data)) {
                             Presence.GONE -> {
                                 if (row.displayName in backoff) backoffDao.delete(row.displayName, KIND)
-                                val marked = applyGone(row, uri, listedPass)
+                                val marked = MergeGuard.unlessHeld(context, row.displayName, MergeGuard.Act.RESCAN) {
+                                    if (db.recordingDao().findByName(row.displayName) != row) null
+                                    else applyGone(row, uri, listedPass)
+                                } ?: continue
                                 r = r.copy(gone = r.gone + 1, marked = r.marked + if (marked) 1 else 0)
                             }
                             Presence.PRESENT -> {

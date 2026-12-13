@@ -8,6 +8,10 @@
 
 package com.baba.callvault.data.merge
 
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.recordings.DriveCatalogRepair
+import com.baba.callvault.data.recordings.OwnPublishDrain
+import com.baba.callvault.data.recordings.OwnPublishLedger
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -379,5 +383,54 @@ class RunHoldTest {
         assertEquals(listOf(y, x), cancelled)
         verify(exactly = 1) { StorageRouter.route(any(), any(), y, any()) }
         verify(exactly = 0) { StorageRouter.route(any(), any(), x, any()) }
+    }
+
+    @Test
+    fun heldLedgerStaysPending() = runBlocking<Unit> {
+        val uri = "content://dev/$x"
+        val claim = TestHolds.hold(context, listOf(x))
+        try {
+            assertTrue(OwnPublishLedger.append(context, x, RecordingOrigin.RECORDED, uri))
+            OwnPublishDrain.lookupForTest = { OwnPublishDrain.Doc.Found(x, 100, 1000) }
+            assertEquals(1, OwnPublishDrain.drain(context).kept)
+            assertNull(dao.findByName(x))
+        } finally {
+            TestHolds.release(context, claim)
+            OwnPublishDrain.lookupForTest = null
+            OwnPublishLedger.file(context).delete()
+        }
+    }
+
+    @Test
+    fun ledgerNeverOverwritesReplacement() = runBlocking<Unit> {
+        val replacement = RecordingEntry(x, localUri = "content://dev/new", origin = RecordingOrigin.RECORDED)
+        dao.upsert(replacement)
+        try {
+            assertTrue(OwnPublishLedger.append(context, x, RecordingOrigin.RECORDED, "content://dev/old"))
+            OwnPublishDrain.lookupForTest = { OwnPublishDrain.Doc.Found(x, 100, 1000) }
+            assertEquals(0, OwnPublishDrain.drain(context).recorded)
+            assertEquals(replacement, dao.findByName(x))
+        } finally {
+            OwnPublishDrain.lookupForTest = null
+            OwnPublishLedger.file(context).delete()
+        }
+    }
+
+    @Test
+    fun heldDoubtedReferenceSurvivesFolderRepair() = runBlocking<Unit> {
+        val prefs = AppPreferences(context)
+        val old = prefs.getDriveFolderUri()
+        val row = RecordingEntry(x, localUri = "content://dev/$x", driveUri = "content://drive.test/tree/OLD/document/$x",
+            driveGoneFirstAt = 1L, origin = RecordingOrigin.RECORDED)
+        dao.upsert(row)
+        val claim = TestHolds.hold(context, listOf(x))
+        try {
+            prefs.setDriveFolderUri(Uri.parse("content://drive.test/tree/NEW"))
+            DriveCatalogRepair.reconcile(context)
+            assertEquals(row, dao.findByName(x))
+        } finally {
+            TestHolds.release(context, claim)
+            prefs.setDriveFolderUri(old)
+        }
     }
 }
