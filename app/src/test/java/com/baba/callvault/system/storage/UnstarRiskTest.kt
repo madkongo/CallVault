@@ -255,6 +255,12 @@ class UnstarRiskTest {
         assertEquals(Kind.SAFE, judge(2.0, rules(cap = 1_000L), catalogue = listOf(e, import)).kind)
     }
 
+    @Test fun `a pending own call the drain has not proven yet still counts as headroom, the safe direction (BabApps #599 A-5)`() {
+        val e = entry(ageDays = 2.0, size = 300L)
+        val pending = entry(second, ageDays = 1.0, size = 800L).copy(origin = RecordingOrigin.UNKNOWN)
+        assertEquals(Kind.ASK, judge(2.0, rules(cap = 1_000L), catalogue = listOf(e, pending)).kind)
+    }
+
     @Test fun `a corrupt negative size cannot raise the effective cap`() {
         val e = entry(ageDays = 2.0, size = -500L)
         assertEquals(Kind.SAFE, judge(2.0, rules(cap = 100L), catalogue = listOf(e)).kind)

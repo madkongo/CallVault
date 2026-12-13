@@ -156,6 +156,10 @@ object UnstarRisk {
     /**
      * The largest size among rows that are, or may yet prove to be, CallVault calls (the [isSweepable] row test, one row at a time): what
      * one more call could add before the sweep (BabApps #599). A row judged by name counts, the safe direction. Never below zero.
+     *
+     * Accepted narrow limit (#599 review A-4): a pending own call (UNKNOWN until the drain upgrades it) whose name fits only an OLDER
+     * template is left out, as [isSweepable] leaves it out for the unstarred file itself. It needs a failed catalogue write and a
+     * template change inside the drain's window; the headroom is one call's size, so at worst a question is not asked that once.
      */
     private fun ownCallHeadroom(catalogue: List<RecordingEntry>, rules: Rules): Long =
         (catalogue.filter { mayBeOwnCall(it, rules) }.maxOfOrNull { it.localSizeBytes ?: 0L } ?: 0L).coerceAtLeast(0L)
