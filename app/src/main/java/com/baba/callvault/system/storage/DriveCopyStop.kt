@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import com.baba.callvault.utils.AppLogger
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.sync.Mutex
 
 /**
  * "Stop for now" on the Drive copy notification.
@@ -25,6 +26,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 object DriveCopyStop {
 
     private val requested = AtomicBoolean(false)
+
+    /**
+     * Serialises the Drive workers' re-holds after a lost run condition (BabApps #597, design r2 §3.5): the sweep's re-hold and
+     * its Stop re-check run under it. The notification's Stop never takes it (a receiver cannot suspend); the re-check covers that.
+     */
+    val order = Mutex()
 
     /** Called at the very start of every sweep run, before any copier call, so an old press never stops a later one. */
     fun reset() = requested.set(false)
