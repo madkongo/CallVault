@@ -16,6 +16,12 @@ import org.junit.Test
 class TakeoverSegmentTest {
     private val rate = 48_000
 
+    /** Waits (bounded) for the claim `resumed` the test asserts, then returns: a fixed sleep stops the call before a slow runner's gate has passed. On timeout it returns anyway, so the test fails on its assertion instead of hanging. */
+    private fun awaitResumed(p: Ports, timeoutMs: Long = 10_000) {
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000
+        while (synchronized(p.resumed) { p.resumed.isEmpty() } && System.nanoTime() < deadline) Thread.sleep(10)
+    }
+
     private class Ports(val replyText: String?, val reference: CaptureShape = CaptureShape.MIXED, val reroute: () -> CaptureShape? = { null }, val count: () -> CountState = { CountState.COUNT }) : TakeoverSegment.Ports {
         val ctl = BlockingBytes(); val pcm = BlockingBytes(); val sink = RecordingSink()
         val pipes = TakeoverSegment.Pipes(mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
@@ -104,7 +110,7 @@ class TakeoverSegmentTest {
         val (seg, signal) = segment(p)
         p.ctl.push(first(boottimeNs = 1_500_000_000L)) // 500 ms after part 1's last audio
         p.pcm.push(patternMono(144_000)) // 3 s of sound: the gate (reference MIXED) passes
-        Thread { Thread.sleep(400); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(144_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
+        Thread { awaitResumed(p); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(144_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
         val r = seg.run()
         assertEquals(listOf(24_000L), p.gapNext) // 500 ms at 48 kHz, asked of the encoder BEFORE its zeros were written
         assertEquals(listOf(500L), p.resumed)
@@ -217,7 +223,7 @@ class TakeoverSegmentTest {
         p.ctl.push(TakeoverCtl.Event.Restored(144_000L))
         p.pcm.push(ByteArray(120_000 * 2)) // 2.5 s of digital zero while the route settles
         p.pcm.push(patternMono(144_000, from = 7)) // then sound
-        Thread { Thread.sleep(700); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(408_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
+        Thread { awaitResumed(p); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(408_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
         val r = seg.run()
         assertTrue("resumed and stopped normally, not ended loudly: $r", r is TakeoverResult.Stopped && r.resumed)
         assertTrue("the gate never failed: ${p.gates}", p.gates.none { it is GateVerdict.Fail })
@@ -235,7 +241,7 @@ class TakeoverSegmentTest {
             Thread.sleep(1_300) // well past the segment's bound (400 ms), still muted
             mode.set(CountState.COUNT)
             p.pcm.push(patternMono(144_000, from = 7))
-            Thread.sleep(700); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(206_400, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof()
+            awaitResumed(p); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(206_400, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof()
         }.start()
         val r = seg.run()
         assertTrue("muted time never ends the takeover, and the sound after it is resumed: $r", r is TakeoverResult.Stopped && r.resumed)
@@ -263,7 +269,7 @@ class TakeoverSegmentTest {
             Thread.sleep(1_300) // three bounds of 400 ms, still muted (stand-in for 40 s)
             mode.set(CountState.COUNT)
             p.pcm.push(patternMono(144_000, from = 7))
-            Thread.sleep(700); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(192_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof()
+            awaitResumed(p); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(192_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof()
         }.start()
         val r = seg.run()
         assertTrue("$r", r is TakeoverResult.Stopped && r.resumed)
@@ -291,7 +297,7 @@ class TakeoverSegmentTest {
         val p = Ports(taken(ch = 2), count = { CountState.UNREADABLE }); p.audioEndNs = 1_000_000_000L
         val (seg, signal) = segment(p, gateMs = 400)
         p.ctl.push(TakeoverCtl.Event.First(1_500_000_000L, true, rate, 2)); p.pcm.push(stereoSeparated(3_000))
-        Thread { Thread.sleep(700); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(144_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
+        Thread { awaitResumed(p); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(144_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
         val r = seg.run()
         assertTrue("$r", r is TakeoverResult.Stopped && r.resumed)
     }
@@ -328,7 +334,7 @@ class TakeoverSegmentTest {
         p.pcm.push(stereoSeparated(4_000))
         p.ctl.push(TakeoverCtl.Event.Restored(192_000L)) // earbuds connected: the new route is MIXED
         p.pcm.push(stereoMixed(4_000))
-        Thread { Thread.sleep(900); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(384_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
+        Thread { awaitResumed(p); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(384_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
         val r = seg.run()
         assertTrue("a route change is judged by the new route's own reference: $r", r is TakeoverResult.Stopped && r.resumed)
     }
@@ -338,7 +344,7 @@ class TakeoverSegmentTest {
         val p = Ports(taken()); p.audioEndNs = 1_000_000_000L
         val (seg, signal) = segment(p)
         p.ctl.push(first()); p.pcm.push(patternMono(144_000))
-        Thread { Thread.sleep(300); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(144_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
+        Thread { awaitResumed(p); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(144_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
         val r = seg.run()
         assertTrue("$r", r is TakeoverResult.Stopped && r.resumed)
     }
@@ -374,7 +380,7 @@ class TakeoverSegmentTest {
         val p = Ports(taken()); p.audioEndNs = 1_000_000_000L
         val (seg, signal) = segment(p)
         p.ctl.push(first()); p.pcm.push(patternMono(144_000))
-        Thread { Thread.sleep(400); signal.set(TakeoverSignal.STOP); p.pcm.eof(); p.ctl.eof() }.start()
+        Thread { awaitResumed(p); signal.set(TakeoverSignal.STOP); p.pcm.eof(); p.ctl.eof() }.start()
         seg.run()
         assertEquals("a MIXED reference proves on levels alone", listOf(true), p.resumedProven)
     }
