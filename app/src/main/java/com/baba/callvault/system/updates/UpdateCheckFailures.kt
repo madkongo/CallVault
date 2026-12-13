@@ -20,9 +20,8 @@ class UpdateCheckFailures(context: Context) {
 
     fun get(): Int = prefs.getInt(KEY_COUNT, 0)
 
-    fun set(count: Int) {
-        prefs.edit().putInt(KEY_COUNT, count).apply()
-    }
+    /** Keeps [count] with a commit (the caller is the worker's own thread); false when the write was lost. */
+    fun set(count: Int): Boolean = prefs.edit().putInt(KEY_COUNT, count).commit()
 
     private companion object {
         const val FILE = "update_check_failures"

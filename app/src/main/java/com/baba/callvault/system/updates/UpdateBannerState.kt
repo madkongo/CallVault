@@ -20,7 +20,27 @@ enum class UpdateWait(@androidx.annotation.StringRes val textRes: Int) {
     NETWORK(com.baba.callvault.R.string.home_update_banner_waiting_network),
 }
 
+/** What the banner's second line says while a job is unfinished. */
+enum class UpdateSubtitle { WAITING, INSTALLING, DOWNLOADING, PREPARING }
+
 object UpdateBannerState {
+
+    /** The string for [subtitle] of a job, or null when it is a download with a percent to show (the caller formats it). Never "0%" for a job with nothing. */
+    @androidx.annotation.StringRes
+    fun subtitleRes(waiting: UpdateWait, percent: Int): Int? = when (subtitle(waiting, percent)) {
+        UpdateSubtitle.WAITING -> waiting.textRes
+        UpdateSubtitle.INSTALLING -> com.baba.callvault.R.string.home_update_banner_installing
+        UpdateSubtitle.PREPARING -> com.baba.callvault.R.string.update_notif_downloading_title // neutral: nothing is known yet
+        UpdateSubtitle.DOWNLOADING -> null
+    }
+
+    /** The line for a job that [waiting] on something, or has [percent] done (-1: nothing reported and nothing on disk). */
+    fun subtitle(waiting: UpdateWait, percent: Int): UpdateSubtitle = when {
+        waiting != UpdateWait.NONE -> UpdateSubtitle.WAITING
+        percent >= 100 -> UpdateSubtitle.INSTALLING
+        percent < 0 -> UpdateSubtitle.PREPARING
+        else -> UpdateSubtitle.DOWNLOADING
+    }
 
     /**
      * Read from the job's own constraint, so the banner says what the job really waits for instead of "Downloading… 0%".
@@ -50,8 +70,8 @@ object UpdateBannerState {
 
     /**
      * The percent the banner shows (#563). The unfinished job's own progress when it has reported one; otherwise, for a job that is
-     * queued (a rerun, a pause) and has not reported yet, the share already on disk ([onDiskPercent]); otherwise -1 (the caller never
-     * writes "Downloading 0%" for a job that has nothing).
+     * queued (a rerun, a pause) and has not reported yet, the share already on disk ([onDiskPercent]); otherwise -1: nothing is known, and
+     * [subtitle] then says what the job waits for, or the neutral "Downloading update…", never "Downloading… 0%".
      */
     fun percent(infos: List<WorkInfo>, onDiskPercent: Int): Int {
         val job = infos.firstOrNull { !it.state.isFinished } ?: return -1

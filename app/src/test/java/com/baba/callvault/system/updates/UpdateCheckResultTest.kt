@@ -255,53 +255,254 @@ class UpdateCheckResultTest {
         assertEquals("the stopped run changes no count", 3, UpdateCheckFailures(app).get())
     }
 
-    // --- BabApps #563 round 5: a consent that ran out ends a mobile-data job; it never goes on by itself -----------------------------
+    // --- #563 close-out: a consent that ran out, with bytes still to fetch, turns a mobile-data job into a Wi-Fi-only one ----------------------
 
     private fun later(d: java.time.Duration) = org.robolectric.shadows.ShadowSystemClock.advanceBy(d)
 
-    @Test fun `a mobile-data job that wakes after its day ends with a line, asks no server and installs nothing`() {
-        UpdateInstallConsent.grant(app, "v99.0.0")
-        UpdateInstallConsent.begin(app) // it started in time: its consent is for a day
-        later(java.time.Duration.ofHours(25))
+    private val cacheFile get() = File(File(app.cacheDir, "updates"), "CallVault-v99.0.0.apk")
+    private val continued = mutableListOf<java.util.UUID>()
+    private var downloads = 0
+
+    /** A phone whose steps all work: the download writes the whole (10-byte) file, the check passes, the install is dispatched. */
+    private class WorkingSteps : UpdateManager.Steps {
+        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int, DownloadCause?) -> Unit): Boolean {
+            if (!apk.exists()) { apk.parentFile!!.mkdirs(); apk.writeBytes(ByteArray(10)) }
+            return true
+        }
+        override fun verify(context: android.content.Context, apk: File) = true
+        override fun offWifiHold(context: android.content.Context, tag: String) = false
+        override fun installViaShell(context: android.content.Context, apk: File) = UpdateInstaller.ShellResult.DISPATCHED
+        override fun installViaSession(context: android.content.Context, apk: File) = UpdateInstaller.SessionResult.COMMITTED
+        override fun isOffline(context: android.content.Context) = false
+    }
+
+    private fun realRunWithWorkingSteps() {
+        UpdateInstallWorker.Seams.download = { ctx, rel, cancel, progress, judge ->
+            downloads++
+            UpdateManager.downloadAndInstall(ctx, rel, true, progress, WorkingSteps(), cancel, judge)
+        }
+    }
+
+    private fun continuationAccepted() { UpdateInstallWorker.Seams.continueWifiOnly = { _, id -> continued += id; true } }
+
+    @After fun clearSeams() {
+        UpdateInstallWorker.Seams.download = null
+        UpdateInstallWorker.Seams.continueWifiOnly = null
+    }
+
+    private fun lapsedBeforeStart() { UpdateInstallConsent.grant(app, "v99.0.0"); later(java.time.Duration.ofMinutes(11)) }
+    private fun lapsedAfterItsDay() { UpdateInstallConsent.grant(app, "v99.0.0"); UpdateInstallConsent.begin(app); later(java.time.Duration.ofHours(25)) }
+    private fun lapsedByReboot() {
+        UpdateInstallConsent.grant(app, "v99.0.0"); UpdateInstallConsent.begin(app)
+        android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 8)
+    }
+    private fun noRecord() { prefs.setUpdateInstallConsent(null) }
+
+    private fun assertContinuedAsWifiOnly(result: ListenableWorker.Result, line: String) {
+        assertEquals("another run, with the changed job", ListenableWorker.Result.retry(), result)
+        assertEquals("the waiting job is changed once", 1, continued.size)
+        assertEquals("no download or install was attempted", 0, downloads)
+        assertEquals("only the release check was asked", 1, hits)
+        assertTrue("$line in ${lines()}", lines().any { it.contains(line) })
+        assertNull("no notice: the banner says what it waits for", nm.getNotification(4730))
+    }
+
+    private val before = "ran out before the job started"
+    private val mid = "ran out while the download was under way"
+
+    @Test fun `a mobile-data job whose first start came after the ten minutes goes on as Wi-Fi only and says it lapsed before the start`() {
+        continuationAccepted(); realRunWithWorkingSteps(); lapsedBeforeStart()
+        assertContinuedAsWifiOnly(runWorker(network = UpdateDownloadNetwork.ANY), before)
+    }
+
+    @Test fun `a mobile-data job that wakes after its day goes on as Wi-Fi only and says it lapsed mid-download`() {
+        continuationAccepted(); realRunWithWorkingSteps(); lapsedAfterItsDay()
+        assertContinuedAsWifiOnly(runWorker(network = UpdateDownloadNetwork.ANY), mid)
+    }
+
+    @Test fun `a mobile-data job after a reboot goes on as Wi-Fi only and says it lapsed mid-download`() {
+        continuationAccepted(); realRunWithWorkingSteps(); lapsedByReboot()
+        assertContinuedAsWifiOnly(runWorker(network = UpdateDownloadNetwork.ANY), mid)
+    }
+
+    @Test fun `a mobile-data job with no consent record goes on as Wi-Fi only and says it lapsed before the start`() {
+        continuationAccepted(); realRunWithWorkingSteps(); noRecord()
+        assertContinuedAsWifiOnly(runWorker(network = UpdateDownloadNetwork.ANY), before)
+    }
+
+    @Test fun `a mobile-data job whose consent is for another release goes on as Wi-Fi only`() {
+        continuationAccepted(); realRunWithWorkingSteps()
+        UpdateInstallConsent.grant(app, "v98.0.0"); UpdateInstallConsent.begin(app)
+        assertContinuedAsWifiOnly(runWorker(network = UpdateDownloadNetwork.ANY), mid)
+    }
+
+    @Test fun `a lapsed job that could not be changed ends with its line and the banner offers the update again`() {
+        UpdateInstallWorker.Seams.continueWifiOnly = { _, _ -> false }
+        realRunWithWorkingSteps(); lapsedAfterItsDay()
 
         val result = runWorker(network = UpdateDownloadNetwork.ANY)
 
         assertEquals(ListenableWorker.Result.success(), result)
-        assertEquals("no request, so no mobile data", 0, hits)
+        assertEquals(0, downloads)
         assertNull("the used-up consent is dropped", prefs.getUpdateInstallConsent())
-        assertTrue(lines().toString(), lines().any { it.contains("mobile-data update download ended") })
-        assertNull("nothing to tell the user: the banner offers the update again", nm.getNotification(4730))
+        assertTrue(lines().toString(), lines().any { it.contains("could not be changed to Wi-Fi only") })
     }
 
-    @Test fun `a mobile-data job whose first start came after the ten minutes ends as well`() {
-        UpdateInstallConsent.grant(app, "v99.0.0")
-        later(java.time.Duration.ofMinutes(11)) // it waited for a network
+    @Test fun `a fully cached file with a lapsed consent goes the normal way - downloaded only, with the tap-to-install notice`() {
+        continuationAccepted(); realRunWithWorkingSteps()
+        cacheFile.parentFile!!.mkdirs(); cacheFile.writeBytes(ByteArray(10))
+        lapsedAfterItsDay()
 
-        assertEquals(ListenableWorker.Result.success(), runWorker(network = UpdateDownloadNetwork.ANY))
+        val result = runWorker(network = UpdateDownloadNetwork.ANY)
 
-        assertEquals(0, hits)
-        assertNull(prefs.getUpdateInstallConsent())
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertEquals("not turned into a Wi-Fi-only job: nothing to fetch", 0, continued.size)
+        assertEquals("the normal path ran", 1, downloads)
+        assertNotNull("the 'downloaded, tap to install' notice (4729)", nm.getNotification(4729))
+        assertTrue(lines().toString(), lines().any { it.contains("update downloaded, not installed") })
     }
 
-    @Test fun `a mobile-data job inside its day goes on`() {
-        body = release("v0.0.1")
-        UpdateInstallConsent.grant(app, "v99.0.0")
-        UpdateInstallConsent.begin(app)
+    @Test fun `a fully cached file with no record is downloaded only too`() {
+        continuationAccepted(); realRunWithWorkingSteps()
+        cacheFile.parentFile!!.mkdirs(); cacheFile.writeBytes(ByteArray(10))
+        noRecord()
+
+        runWorker(network = UpdateDownloadNetwork.ANY)
+
+        assertEquals(0, continued.size)
+        assertNotNull(nm.getNotification(4729))
+    }
+
+    @Test fun `a mobile-data job inside its day goes on and installs`() {
+        continuationAccepted(); realRunWithWorkingSteps()
+        UpdateInstallConsent.grant(app, "v99.0.0"); UpdateInstallConsent.begin(app)
         later(java.time.Duration.ofHours(23))
 
         runWorker(network = UpdateDownloadNetwork.ANY)
 
-        assertEquals(1, hits)
+        assertEquals(0, continued.size)
+        assertEquals(1, downloads)
+        assertNull("it installed: no downloaded-only notice", nm.getNotification(4729))
     }
 
     @Test fun `a Wi-Fi-only job after its day still runs, download-only, because it spends no mobile data`() {
-        body = release("v0.0.1")
-        UpdateInstallConsent.grant(app, "v99.0.0")
-        UpdateInstallConsent.begin(app)
-        later(java.time.Duration.ofHours(25))
+        continuationAccepted(); realRunWithWorkingSteps()
+        lapsedAfterItsDay()
 
         runWorker(network = UpdateDownloadNetwork.WIFI_ONLY)
 
-        assertEquals(1, hits)
+        assertEquals(0, continued.size)
+        assertEquals(1, downloads)
+        assertNotNull(nm.getNotification(4729))
+    }
+
+    @Test fun `the Wi-Fi-only continuation builds a Wi-Fi-only request that keeps the job's id`() {
+        val id = java.util.UUID.randomUUID()
+        val request = UpdateScheduler.installRequest(UpdateDownloadNetwork.WIFI_ONLY, id)
+
+        assertEquals(id, request.id)
+        assertEquals(androidx.work.NetworkType.UNMETERED, request.workSpec.constraints.requiredNetworkType)
+        assertEquals(UpdateDownloadNetwork.WIFI_ONLY.name, request.workSpec.input.getString(UpdateInstallWorker.KEY_NETWORK))
+    }
+
+    // --- #563 close-out: one counter of runs without progress ----------------------------------------------------------------------
+
+    private fun ends(outcome: InstallOutcome, network: UpdateDownloadNetwork?) {
+        UpdateInstallWorker.Seams.download = { _, _, _, _, _ -> downloads++; outcome }
+        UpdateInstallConsent.grant(app, "v99.0.0")
+        repeat(UpdateNoProgress.MAX_RUNS - 1) {
+            assertEquals("run ${it + 1} asks again", ListenableWorker.Result.retry(), runWorker(network = network))
+        }
+        assertNull("no notice while it retries", nm.getNotification(4730))
+        assertNotNull("the tap's consent is kept", prefs.getUpdateInstallConsent())
+
+        assertEquals(ListenableWorker.Result.success(), runWorker(network = network))
+
+        assertNotNull("the user is told", nm.getNotification(4730))
+        assertTrue(lines().toString(), lines().any { it.contains("gave up after ${UpdateNoProgress.MAX_RUNS} runs in a row without a byte more on disk") })
+        assertEquals("the count starts again", 0, UpdateNoProgress(app).count())
+        assertNull("the consent is used up", prefs.getUpdateInstallConsent())
+    }
+
+    @Test fun `runs stopped by the system with nothing more on disk end at the cap with the notice`() = ends(InstallOutcome.STOPPED, UpdateDownloadNetwork.ANY)
+    @Test fun `runs that find an older download still running end at the cap with the notice`() = ends(InstallOutcome.EARLIER_DOWNLOAD_RUNNING, UpdateDownloadNetwork.ANY)
+    @Test fun `runs paused for no network end at the cap with the notice`() = ends(InstallOutcome.PAUSED_OFFLINE, UpdateDownloadNetwork.ANY)
+    @Test fun `a Wi-Fi-only job that never progresses ends at the cap with the notice`() = ends(InstallOutcome.STOPPED, UpdateDownloadNetwork.WIFI_ONLY)
+
+    @Test fun `a run that adds bytes never trips the counter, however many there are`() {
+        var written = 0L
+        UpdateInstallWorker.Seams.download = { _, _, _, _, _ ->
+            written += 1000
+            cacheFile.parentFile!!.mkdirs(); cacheFile.writeBytes(ByteArray(written.toInt()))
+            InstallOutcome.STOPPED // the system's ten-minute limit, over and over
+        }
+        UpdateInstallConsent.grant(app, "v99.0.0")
+
+        repeat(UpdateNoProgress.MAX_RUNS * 3) { assertEquals(ListenableWorker.Result.retry(), runWorker()) }
+
+        assertNull(nm.getNotification(4730))
+        assertEquals(0, UpdateNoProgress(app).count())
+    }
+
+    @Test fun `progress in the middle resets the count`() {
+        var grow = false
+        UpdateInstallWorker.Seams.download = { _, _, _, _, _ ->
+            if (grow) { cacheFile.parentFile!!.mkdirs(); cacheFile.appendBytes(ByteArray(5)) }
+            InstallOutcome.STOPPED
+        }
+        UpdateInstallConsent.grant(app, "v99.0.0")
+        repeat(UpdateNoProgress.MAX_RUNS - 2) { runWorker() }
+        assertEquals(UpdateNoProgress.MAX_RUNS - 2, UpdateNoProgress(app).count())
+
+        grow = true
+        runWorker()
+        grow = false
+
+        assertEquals("a run that grew the file starts the count again", 0, UpdateNoProgress(app).count())
+        repeat(UpdateNoProgress.MAX_RUNS - 2) { assertEquals(ListenableWorker.Result.retry(), runWorker()) }
+        assertNull(nm.getNotification(4730))
+    }
+
+    @Test fun `a job that ends for any other reason starts the count again`() {
+        UpdateInstallWorker.Seams.download = { _, _, _, _, _ -> InstallOutcome.STOPPED }
+        UpdateInstallConsent.grant(app, "v99.0.0")
+        repeat(5) { runWorker() }
+        assertEquals(5, UpdateNoProgress(app).count())
+        UpdateInstallWorker.Seams.download = { _, _, _, _, _ -> InstallOutcome.COMMITTED }
+
+        runWorker()
+
+        assertEquals(0, UpdateNoProgress(app).count())
+    }
+
+    @Test fun `a fresh tap starts the count again`() {
+        UpdateInstallConsent.grant(app, "v99.0.0")
+        repeat(7) { UpdateNoProgress(app).afterRun(0L) }
+        assertEquals(7, UpdateNoProgress(app).count())
+        prefs.setUpdateInstallConsent(null) // the earlier job is over
+
+        UpdateInstallConsent.grant(app, "v99.0.0")
+
+        assertEquals(0, UpdateNoProgress(app).count())
+    }
+
+    @Test fun `a second tap on a job that has already started keeps its day and its counts`() {
+        UpdateInstallWorker.Seams.download = { _, _, _, _, _ -> InstallOutcome.STOPPED }
+        UpdateInstallConsent.grant(app, "v99.0.0")
+        repeat(7) { runWorker() } // the first run started the job
+
+        assertEquals("the first tap's record stands", false, UpdateInstallConsent.grant(app, "v99.0.0"))
+
+        assertEquals(7, UpdateNoProgress(app).count())
+    }
+
+    @Test fun `a stop during the release check counts as a run without progress`() {
+        status = 500
+        UpdateInstallConsent.grant(app, "v99.0.0")
+
+        runWorkerStoppedDuringCheck()
+
+        assertEquals(1, UpdateNoProgress(app).count())
+        assertEquals("the failed-check counter is still left alone", 0, UpdateCheckFailures(app).get())
     }
 }

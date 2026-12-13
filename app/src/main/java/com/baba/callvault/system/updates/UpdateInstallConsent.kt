@@ -12,6 +12,10 @@ import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 
 /**
  * The install consent (W3-G17 14.2, N2): the user's tap that asks for an install counts for [WINDOW_MS], on the same boot and the
@@ -84,8 +88,11 @@ object UpdateInstallConsent {
         val existing = parse(preferences.getUpdateInstallConsent())
         if (existing != null && existing.continued && decide(existing, tag, boot, now) == Verdict.INSTALL) return false
         preferences.setUpdateInstallConsent(encode(Record(boot, now, tag)))
-        UpdateCheckFailures(context).set(0) // a new job: its failed checks and its pauses are counted from here
-        UpdateOfflinePauses(context).set(0)
+        // A new job: its failed checks and its runs without progress are counted from here. The tap runs on an IO thread, so the write is a commit;
+        // a lost reset leaves an old count, which can only end the job earlier with the notice (the partial is kept, the next tap resumes it).
+        if (!UpdateCheckFailures(context).set(0) || !UpdateNoProgress(context).reset()) {
+            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_COUNTER_WRITE_FAILED, Arg.code(CounterKind.RESET)))
+        }
         return true
     }
 
@@ -126,11 +133,11 @@ object UpdateInstallConsent {
     /**
      * True when the tap's yes no longer holds for [record] (what [begin] returned): the job starts later than [WINDOW_MS] after its tap, a
      * job that did start has outlived [CONTINUED_WINDOW_MS], the phone has restarted since the tap (elapsed time means nothing across a
-     * boot), or there is no readable record at all. Only a record that still says INSTALL is a yes; used to keep a mobile-data job
+     * boot), the record is for another release than [tag] (the one about to be fetched), or there is no readable record at all. Only a record that still says INSTALL is a yes; used to keep a mobile-data job
      * from spending data without a fresh one.
      */
-    fun hasLapsed(context: Context, record: Record?): Boolean =
-        record == null || decideNow(context, record, record.tag) != Verdict.INSTALL
+    fun hasLapsed(context: Context, record: Record?, tag: String? = record?.tag): Boolean =
+        record == null || tag == null || decideNow(context, record, tag) != Verdict.INSTALL
 
     /** The verdict for [record] taken at the worker's start, judged now. */
     fun decideNow(context: Context, record: Record?, tag: String): Verdict =

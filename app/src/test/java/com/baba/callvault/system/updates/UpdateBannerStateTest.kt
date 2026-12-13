@@ -156,4 +156,21 @@ class UpdateBannerStateTest {
 
         assertEquals("the record of the running job is not replaced by a ten-minute one", kept, AppPreferences(context).getUpdateInstallConsent())
     }
+
+    // --- #563 close-out: a job with nothing to show never reads "Downloading 0%" ------------------------------------------------------
+
+    @Test fun `a waiting job says what it waits for, whatever the percent`() {
+        assertEquals(UpdateSubtitle.WAITING, UpdateBannerState.subtitle(UpdateWait.WIFI, -1))
+        assertEquals(UpdateSubtitle.WAITING, UpdateBannerState.subtitle(UpdateWait.NETWORK, 40))
+    }
+
+    @Test fun `a job with no percent and no waiting reason is preparing, not zero percent`() {
+        assertEquals(UpdateSubtitle.PREPARING, UpdateBannerState.subtitle(UpdateWait.NONE, -1))
+    }
+
+    @Test fun `a job with a percent shows it, and a finished download shows installing`() {
+        assertEquals(UpdateSubtitle.DOWNLOADING, UpdateBannerState.subtitle(UpdateWait.NONE, 0))
+        assertEquals(UpdateSubtitle.DOWNLOADING, UpdateBannerState.subtitle(UpdateWait.NONE, 99))
+        assertEquals(UpdateSubtitle.INSTALLING, UpdateBannerState.subtitle(UpdateWait.NONE, 100))
+    }
 }

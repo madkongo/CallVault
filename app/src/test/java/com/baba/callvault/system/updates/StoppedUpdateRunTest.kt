@@ -252,43 +252,34 @@ class StoppedUpdateRunTest {
         assertNull(nm.getNotification(4730))
     }
 
-    @Test fun `the pauses in a row are counted and the last allowed one ends in the failure notice`() {
-        com.baba.callvault.system.diagnostics.AlwaysOnWriter.resetForTest()
+    @Test fun `a run that pauses for the network counts nothing itself - the worker judges runs by the bytes on disk`() {
         val fake = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(error = java.net.UnknownHostException::class.java)), offline = true)
 
-        repeat(UpdateOfflinePauses.MAX_PAUSES - 1) { assertEquals("pause ${it + 1}", InstallOutcome.PAUSED_OFFLINE, run(fake, DownloadCancel())) }
-        assertNull("no notice while pausing", nm.getNotification(4730))
-        assertEquals(UpdateOfflinePauses.MAX_PAUSES - 1, UpdateOfflinePauses(context).get())
+        repeat(UpdateNoProgress.MAX_RUNS + 5) { assertEquals(InstallOutcome.PAUSED_OFFLINE, run(fake, DownloadCancel())) }
 
-        assertEquals(InstallOutcome.FAILED_DOWNLOAD, run(fake, DownloadCancel()))
-
-        assertNotNull("the user is told", nm.getNotification(4730))
-        assertEquals("the count starts again for the next job", 0, UpdateOfflinePauses(context).get())
-        com.baba.callvault.system.diagnostics.AlwaysOnWriter.drainForTest()
-        val text = File(app.filesDir, "usb_debugging_events.txt").readText()
-        assertTrue(text, text.contains("update download: gave up after ${UpdateOfflinePauses.MAX_PAUSES} pauses"))
-        com.baba.callvault.system.diagnostics.AlwaysOnWriter.resetForTest()
+        assertNull("the manager never ends the pauses by itself", nm.getNotification(4730))
+        assertEquals(0, UpdateNoProgress(context).count())
     }
 
-    @Test fun `a real outage pauses, and the rerun that finds the network downloads and installs and resets the count`() {
+    @Test fun `a real outage pauses, and the rerun that finds the network downloads and installs`() {
         val offline = Fake({ _, _ -> false }, onEvent = gaveUp(DownloadCause(error = java.net.UnknownHostException::class.java)), offline = true)
         assertEquals(InstallOutcome.PAUSED_OFFLINE, run(offline, DownloadCancel()))
-        assertEquals(1, UpdateOfflinePauses(context).get())
 
         val back = Fake({ apk, _ -> apk.parentFile!!.mkdirs(); apk.writeBytes(ByteArray(8)); true })
 
         assertEquals(InstallOutcome.COMMITTED, run(back, DownloadCancel()))
-        assertEquals(0, UpdateOfflinePauses(context).get())
         assertEquals(1, back.installs)
     }
 
-    @Test fun `a fresh tap starts the count of pauses again`() {
-        UpdateOfflinePauses(context).set(5)
+    @Test fun `a fresh tap starts the count of runs without progress again`() {
+        UpdateNoProgress(context).afterRun(0L)
+        UpdateNoProgress(context).afterRun(0L)
+        assertEquals(2, UpdateNoProgress(context).count())
         android.provider.Settings.Global.putInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7)
 
         UpdateInstallConsent.grant(context, "v9.9.9")
 
-        assertEquals(0, UpdateOfflinePauses(context).get())
+        assertEquals(0, UpdateNoProgress(context).count())
     }
 
     @Test fun `a give-up on a server answer while the network is there is still a failure with its notice`() {

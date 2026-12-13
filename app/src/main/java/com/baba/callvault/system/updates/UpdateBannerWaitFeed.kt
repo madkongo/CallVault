@@ -10,6 +10,7 @@ package com.baba.callvault.system.updates
 
 import android.content.Context
 import androidx.work.WorkInfo
+import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -18,6 +19,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private const val TAG = "CV:UpdateBannerWaitFeed"
 
 /**
  * What the Home banner says it waits for (#563), refreshed from the two things it depends on: the install job's state and the phone's
@@ -31,6 +34,7 @@ import kotlinx.coroutines.withContext
 class UpdateBannerWaitFeed(
     private val context: Context,
     scope: CoroutineScope,
+    private val readNetwork: () -> UpdateNetworkRead = { UpdateNetworkChoice.read(context) },
     private val onWait: (UpdateWait) -> Unit,
 ) {
     private val infos = MutableStateFlow<List<WorkInfo>>(emptyList())
@@ -38,6 +42,9 @@ class UpdateBannerWaitFeed(
     private val lock = Any()
     private var watch: UpdateNetworkWatch? = null
     private var closed = false
+
+    /** True once the registered watch has delivered a reading: from then on it stands in for the binder read of [readNetwork]. */
+    @Volatile private var watchFed = false
 
     init {
         scope.launch(Dispatchers.IO) {
@@ -66,12 +73,18 @@ class UpdateBannerWaitFeed(
             if (final) closed = true
             if (busy && !final) {
                 if (watch == null) {
-                    watch = runCatching { UpdateNetworkWatch(context) { read -> network.value = read } }.getOrNull()
+                    watch = try {
+                        UpdateNetworkWatch(context) { read -> network.value = read; watchFed = true }
+                    } catch (e: RuntimeException) {
+                        AppLogger.w(TAG, "Could not build the network watch for the update banner: ${e.javaClass.simpleName}")
+                        null
+                    }
                     toStart = watch
                 }
             } else {
                 toStop = watch
                 watch = null
+                watchFed = false
             }
         }
         toStart?.start()
@@ -84,7 +97,8 @@ class UpdateBannerWaitFeed(
      */
     suspend fun onJobs(jobs: List<WorkInfo>): UpdateWait = withContext(Dispatchers.IO) {
         setWatching(busy = jobs.any { !it.state.isFinished })
-        val net = UpdateNetworkChoice.read(context)
+        // A registered watch that has already reported knows the network: no binder call per change of the job.
+        val net = if (watchFed && synchronized(lock) { watch != null }) network.value else readNetwork()
         network.value = net
         infos.value = jobs
         UpdateBannerState.wait(jobs, net)

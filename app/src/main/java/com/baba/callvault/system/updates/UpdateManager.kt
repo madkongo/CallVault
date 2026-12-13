@@ -73,6 +73,14 @@ object UpdateManager {
         return if (cached > sizeBytes) null else sizeBytes - cached
     }
 
+    /**
+     * Bytes the update cache holds now, whatever release or part (at most one release's file is kept, see [pruneStalePartials]): the
+     * job's measure of progress between runs ([UpdateNoProgress]). 0 when the folder is missing or cannot be listed.
+     */
+    fun downloadedBytes(context: Context): Long = runCatching {
+        File(context.cacheDir, DOWNLOAD_DIR).listFiles().orEmpty().sumOf { it.length() }
+    }.getOrDefault(0L)
+
     /** Deletes any partial/complete downloads in the cache other than [keep]. */
     private fun pruneStalePartials(context: Context, keep: File) {
         runCatching {
@@ -256,22 +264,14 @@ object UpdateManager {
             CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_EARLIER_RUNNING))
             return InstallOutcome.EARLIER_DOWNLOAD_RUNNING
         }
-        val pauses = UpdateOfflinePauses(context)
-        if (downloaded) pauses.set(0) // bytes are in: the next outage counts from the start
         if (!downloaded && pausedForNoNetwork(context, steps)) {
             // A lift or a tunnel: the phone reads as having NO network when the attempts ran out (a positive reading, not just a failed
             // connect: a blocked download host with the network up is a failure below). Not a failure and nothing to tell the user: the
-            // partial is kept, the consent stays, and the job's network constraint holds the rerun until a network is back. The pauses in
-            // a row are counted, so a reading that stays "none" while WorkManager keeps running the job (a VPN or a network without
-            // the internet flag) ends with the notice after MAX_PAUSES runs, about the consent window.
-            val count = pauses.get() + 1
-            if (count < UpdateOfflinePauses.MAX_PAUSES) {
-                pauses.set(count)
-                CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_PAUSED_OFFLINE))
-                return InstallOutcome.PAUSED_OFFLINE
-            }
-            pauses.set(0)
-            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_PAUSES_GAVE_UP, Arg.count(count)))
+            // partial is kept, the consent stays, and the job's network constraint holds the rerun until a network is back. The runs in a
+            // row that end without a byte more on disk are counted by the worker ([UpdateNoProgress]), so a reading that stays "none"
+            // while WorkManager keeps running the job (a VPN or a network without the internet flag) ends with the notice.
+            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_PAUSED_OFFLINE))
+            return InstallOutcome.PAUSED_OFFLINE
         }
         if (!downloaded) {
             if (allowInteractiveFallback) {

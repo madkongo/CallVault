@@ -106,6 +106,25 @@ class UpdateNetworkWatchTest {
         assertEquals(0, changes.get())
     }
 
+    @Test fun `the loss of a network that is no longer the default says nothing`() {
+        val watch = watch()
+        watch.start()
+        val callback = connectivity.networkCallbacks.single()
+        val wifi = org.robolectric.shadows.ShadowNetwork.newInstance(101)
+        val mobile = org.robolectric.shadows.ShadowNetwork.newInstance(102)
+        val internet = android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
+
+        callback.onCapabilitiesChanged(wifi, caps(internet, android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+        callback.onAvailable(mobile) // the handover: the new default is announced first
+        callback.onCapabilitiesChanged(mobile, caps(internet))
+        callback.onLost(wifi) // the old one goes away after
+
+        assertEquals(listOf(UpdateNetworkRead.UNMETERED, UpdateNetworkRead.METERED), reads.toList())
+
+        callback.onLost(mobile)
+        assertEquals("the loss of the current default reads as none", UpdateNetworkRead.NONE, reads.last())
+    }
+
     // --- the banner's feed: registered only while an install job is unfinished ----------------------------------------------------
 
     @get:Rule val workManagerRule = IsolatedWorkManagerRule()
@@ -141,5 +160,27 @@ class UpdateNetworkWatchTest {
         scope.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
         scope.coroutineContext[kotlinx.coroutines.Job]!!.children.forEach { it.join() }
         assertEquals("clearing the view model leaves no callback", 0, connectivity.networkCallbacks.size)
+    }
+
+    @Test fun `once the watch has delivered a reading, the job's change does not read the network again`() = kotlinx.coroutines.runBlocking {
+        workManagerRule.start(androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build())
+        val scope = feedScope()
+        val reads = AtomicInteger()
+        val feed = UpdateBannerWaitFeed(app, scope, readNetwork = { reads.incrementAndGet(); UpdateNetworkRead.UNMETERED }) { }
+        UpdateScheduler.enqueueInstallNow(app, UpdateDownloadNetwork.WIFI_ONLY)
+
+        feed.onJobs(jobs())
+        assertEquals("no callback delivered yet: asked once", 1, reads.get())
+
+        connectivity.networkCallbacks.single().onCapabilitiesChanged(
+            org.robolectric.shadows.ShadowNetwork.newInstance(7),
+            caps(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET),
+        )
+        feed.onJobs(jobs())
+        feed.onJobs(jobs())
+
+        assertEquals("the watch's reading stands in for the binder call", 1, reads.get())
+        scope.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+        scope.coroutineContext[kotlinx.coroutines.Job]!!.children.forEach { it.join() }
     }
 }

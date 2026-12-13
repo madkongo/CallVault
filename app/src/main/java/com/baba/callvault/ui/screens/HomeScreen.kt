@@ -9,6 +9,7 @@
 package com.baba.callvault.ui.screens
 
 import com.baba.callvault.system.permissions.GrantObservations
+import com.baba.callvault.system.updates.UpdateBannerState
 import com.baba.callvault.system.updates.UpdateDownloadNetwork
 import com.baba.callvault.system.updates.UpdateWait
 import com.baba.callvault.ui.common.CallShareSheet
@@ -3033,9 +3034,8 @@ private fun UpdateBannerCard(
     // A job that has not started says what it waits for (W3-G17 3.4), never "Downloading 0%".
     val subtitle = when {
         !isInstalling -> stringResource(if (downloaded) R.string.home_update_banner_downloaded else R.string.home_update_banner_text)
-        waiting != UpdateWait.NONE -> stringResource(waiting.textRes)
-        progressPercent >= 100 -> stringResource(R.string.home_update_banner_installing)
-        else -> stringResource(R.string.home_update_banner_downloading, progressPercent.coerceAtLeast(0))
+        else -> UpdateBannerState.subtitleRes(waiting, progressPercent)?.let { stringResource(it) } // null: a percent to show
+            ?: stringResource(R.string.home_update_banner_downloading, progressPercent)
     }
     CvCard(color = tinted, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

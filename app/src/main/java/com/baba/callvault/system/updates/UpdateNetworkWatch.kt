@@ -32,15 +32,24 @@ class UpdateNetworkWatch(context: Context, private val onChange: (UpdateNetworkR
     private var callback: ConnectivityManager.NetworkCallback? = null
     private var stopped = false
 
+    /** The network the phone is using now, as the callback last said (under [lock]). A loss of any other network says nothing. */
+    private var current: Network? = null
+
     fun start() {
         synchronized(lock) {
             if (stopped || callback != null) return
             val manager = connectivity ?: return
             val next = object : ConnectivityManager.NetworkCallback() {
                 // onAvailable says nothing: the capabilities of a new default network follow at once in onCapabilitiesChanged.
-                override fun onLost(network: Network) = changed(UpdateNetworkRead.NONE)
-                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) =
+                override fun onAvailable(network: Network) = setCurrent(network)
+                // A handover (Wi-Fi to mobile data) announces the new default before the old one is lost: that loss is not "no network".
+                override fun onLost(network: Network) {
+                    if (clearIfCurrent(network)) changed(UpdateNetworkRead.NONE)
+                }
+                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                    setCurrent(network)
                     changed(UpdateNetworkChoice.readFrom(capabilities))
+                }
             }
             try {
                 manager.registerDefaultNetworkCallback(next)
@@ -62,6 +71,15 @@ class UpdateNetworkWatch(context: Context, private val onChange: (UpdateNetworkR
         } catch (e: RuntimeException) {
             AppLogger.w(TAG, "Could not stop watching the network for the update banner: ${e.javaClass.simpleName}")
         }
+    }
+
+    private fun setCurrent(network: Network) = synchronized(lock) { current = network }
+
+    /** True when [network] is the current default (or none is known): only then is its loss the loss of the phone's network. */
+    private fun clearIfCurrent(network: Network): Boolean = synchronized(lock) {
+        val isCurrent = current == null || current == network
+        if (isCurrent) current = null
+        isCurrent
     }
 
     private fun changed(read: UpdateNetworkRead) {
