@@ -25,6 +25,8 @@ enum class VoipJudgeLines(override val text: String) : LogTemplate {
     DET_SIG_UNKNOWN_STATE("normal-mode app call audio: a call-voice player has an unknown state word ({} letters), so it is counted as playing"),
     DET_SIG_FREE_DUMP_CAP("normal-mode app call check waits {} ms for the next dumpsys audio: this hour's early dumps are spent"),
     DET_TEL_GATE_UNREAD("normal-mode app call check {}: whether Telecom has a call could not be read, so the full Telecom dump was read"),
+    DET_TEL_GATE_TRUSTED("normal-mode app call check: Telecom's in-call answer counted an app's own call on this system build, so it is trusted until the next system update"),
+    DET_TEL_GATE_DISTRUSTED("normal-mode app call check: Telecom's in-call answer said no call twice, at least 10 s apart, while an app's call was listed, so every check on this system build reads the full Telecom list"),
     DET_JUDGE_LINES_UNSAID("{} ({} earlier normal-mode check lines not written)"),
     ;
     override val area get() = "VOIP_JUDGE"
