@@ -160,10 +160,10 @@ class VoipNormalModePolicyTest {
     }
 
     @Test
-    fun `a declared app with no Telecom call is judged again for the fast tries only, then final`() {
+    fun `a declared app with no Telecom call is judged again fast for the own tries of its candidate, then slowly, never final`() {
         val tries = VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES
         assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_LATER, VoipNormalModePolicy.afterJudge(null, Verdict.NO_TELECOM_CALL, true, 1))
-        assertEquals(VoipNormalModePolicy.JudgeNext.FINAL, VoipNormalModePolicy.afterJudge(null, Verdict.NO_TELECOM_CALL, true, tries))
+        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW, VoipNormalModePolicy.afterJudge(null, Verdict.NO_TELECOM_CALL, true, tries))
     }
 
     @Test
@@ -244,9 +244,12 @@ class VoipNormalModePolicyTest {
     }
 
     @Test
-    fun `no recorder host or no answer from it is tried again a little later`() {
-        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_LATER, next(VoipNormalModePolicy.JudgeFailure.HOST_NOT_CONNECTED, null))
-        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_LATER, next(VoipNormalModePolicy.JudgeFailure.NO_ANSWER, null))
+    fun `no recorder host waits for the slow timer and the host, a read with no answer gets its one retry, then the slow timer`() {
+        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW, next(VoipNormalModePolicy.JudgeFailure.HOST_NOT_CONNECTED, null))
+        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_LATER,
+            VoipNormalModePolicy.afterJudge(VoipNormalModePolicy.JudgeFailure.NO_ANSWER, null, appSeesPair = true, triesUsed = 1, retryAvailable = true))
+        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW,
+            VoipNormalModePolicy.afterJudge(VoipNormalModePolicy.JudgeFailure.NO_ANSWER, null, appSeesPair = true, triesUsed = 1, retryAvailable = false))
     }
 
     @Test
@@ -276,12 +279,13 @@ class VoipNormalModePolicyTest {
         // Review C9 rework: a recorder host that reconnects after ~10 s (the app restarted mid-call, Q25) must still
         // get the call recorded; a permanent give-up after 7.5 s lost it.
         val max = VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES
-        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_LATER, next(VoipNormalModePolicy.JudgeFailure.HOST_NOT_CONNECTED, null, tries = max - 1))
         for (tries in listOf(max, max + 1, 50, 10_000)) {
             assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW, next(VoipNormalModePolicy.JudgeFailure.HOST_NOT_CONNECTED, null, tries = tries))
             assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW, next(VoipNormalModePolicy.JudgeFailure.NO_ANSWER, null, tries = tries))
-            assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW, next(VoipNormalModePolicy.JudgeFailure.LOOKUP_BUSY, null, tries = tries))
+            assertEquals("I4a: a busy lookup is waited for in every phase", VoipNormalModePolicy.JudgeNext.RETRY_AFTER_LOOKUP,
+                next(VoipNormalModePolicy.JudgeFailure.LOOKUP_BUSY, null, tries = tries))
             assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW, next(null, Verdict.NO_VOICE_PLAYER, pair = true, tries = tries))
+            assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW, next(null, Verdict.NO_TELECOM_CALL, pair = true, tries = tries))
         }
         assertTrue(VoipNormalModePolicy.JudgeNext.entries.none { it.name == "GIVE_UP" })
         assertTrue(VoipNormalModePolicy.JUDGE_SLOW_RETRY_MS > VoipNormalModePolicy.JUDGE_RETRY_MS)
@@ -351,13 +355,25 @@ class VoipNormalModePolicyTest {
 
     private fun judges(kind: LookupKind, count: Int, key: (Int) -> String? = { "same" }): List<Long> {
         var p = SlowPacer()
+        var resets = 0   // the candidate's own count (round 4, I5)
         val gaps = ArrayList<Long>()
         repeat(count) { n ->
-            val paced = pacing.afterSlowJudge(p, kind, key(n))
+            val paced = pacing.afterSlowJudge(p, kind, key(n), resets)
             p = paced.pacer
+            if (paced.usedReset) resets++
             gaps += paced.delayMs
         }
         return gaps
+    }
+
+    @Test
+    fun `the eight gap resets belong to the candidate, so a new candidate starts with all eight`() {
+        var p = SlowPacer()
+        repeat(3) { p = pacing.afterSlowJudge(p, LookupKind.LIVE, "a$it", resetsUsed = 8).pacer }
+        assertEquals("a candidate that used its eight grows", 80_000L, pacing.afterSlowJudge(p, LookupKind.LIVE, "new", resetsUsed = 8).delayMs)
+        val fresh = pacing.afterSlowJudge(p, LookupKind.LIVE, "new", resetsUsed = 0)
+        assertEquals("a new candidate may reset", 10_000L, fresh.delayMs)
+        assertTrue(fresh.usedReset)
     }
 
     @Test
@@ -395,14 +411,14 @@ class VoipNormalModePolicyTest {
     }
 
     @Test
-    fun `a host that came back forgets the gaps of the host kinds and keeps the gaps of the answers`() {
+    fun `a host that came back forgets the gaps of the presence kinds and keeps the gaps of the answers and of the dumps`() {
         var p = SlowPacer()
         for (kind in allKinds) repeat(3) { p = pacing.afterSlowJudge(p, kind, "k").pacer }
         val back = pacing.forgetHostGaps(p)
-        for (kind in listOf(LookupKind.NONE, LookupKind.DUMP_NO_ANSWER, LookupKind.BINDER_THREW)) {
+        for (kind in listOf(LookupKind.NONE, LookupKind.BINDER_THREW)) {
             assertEquals(kind.name, 10_000L, pacing.afterSlowJudge(back, kind, "k").delayMs)
         }
-        for (kind in listOf(LookupKind.LIVE, LookupKind.DUMP)) {
+        for (kind in listOf(LookupKind.LIVE, LookupKind.DUMP, LookupKind.DUMP_NO_ANSWER)) {
             assertEquals(kind.name, 80_000L, pacing.afterSlowJudge(back, kind, "k").delayMs)
         }
     }
@@ -424,12 +440,12 @@ class VoipNormalModePolicyTest {
     }
 
     @Test
-    fun `a telecom-less voice room is final after its own fifth judge, and is judged slowly while its candidate is new even on an old history`() {
+    fun `a telecom-less voice room gets the own fast tries of the candidate even on an old history, then the slow timer, never final`() {
         val none = VoipNormalModePolicy.Verdict.NO_TELECOM_CALL
         assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_LATER, pacing.afterJudge(null, none, appSeesPair = true, triesUsed = 2))
-        assertEquals("the history is spent but the candidate is new: judged again, at the slow pace", VoipNormalModePolicy.JudgeNext.RETRY_SLOW,
+        assertEquals("I5: the history is spent but the candidate is new: judged again fast", VoipNormalModePolicy.JudgeNext.RETRY_LATER,
             pacing.afterJudge(null, none, appSeesPair = true, triesUsed = 9, candidateTries = 1))
-        assertEquals(VoipNormalModePolicy.JudgeNext.FINAL, pacing.afterJudge(null, none, appSeesPair = true, triesUsed = 9, candidateTries = 5))
-        assertEquals(VoipNormalModePolicy.JudgeNext.FINAL, pacing.afterJudge(null, none, appSeesPair = true, triesUsed = 5))
+        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW, pacing.afterJudge(null, none, appSeesPair = true, triesUsed = 9, candidateTries = 5))
+        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_LATER, pacing.afterJudge(null, VoipNormalModePolicy.Verdict.NOT_YET, appSeesPair = true, triesUsed = 9, candidateTries = 4))
     }
 }

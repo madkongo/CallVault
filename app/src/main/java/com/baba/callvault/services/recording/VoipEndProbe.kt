@@ -40,7 +40,7 @@ import com.baba.callvault.utils.safelog.templates.VoipLines
  * [VoipCallDetector]'s header says — and it vanished 27 ms before the mode left IN_COMMUNICATION.
  * Each player's usage:contentType is logged too, in case another ROM labels it differently.
  */
-object VoipEndProbe {
+internal object VoipEndProbe {
 
     data class Snapshot(
         val mode: Int,
@@ -50,13 +50,12 @@ object VoipEndProbe {
         val playerKinds: List<String>,
         /** Recordings from the voice-call microphone source (WhatsApp's, and possibly ours). */
         val voiceCommRecorders: Int,
-    ) {
         /**
-         * The call-voice audio the app sees, keyed for the judge's change signal (BabApps #579 round 3). Outside the constructor on purpose:
-         * the end-of-call probe compares snapshots, and a new piid must not make it write a line.
+         * The call-voice audio the app sees, keyed for the judge's change signal (BabApps #579 round 3; a constructor value since round 4, L10).
+         * The end-of-call probe leaves it out when it compares snapshots ([isWorthLogging]): a new piid must not make it write a line.
          */
-        internal var vcSig: VoipJudgeSignal.Sig = VoipJudgeSignal.Sig.EMPTY
-    }
+        internal val vcSig: VoipJudgeSignal.Sig = VoipJudgeSignal.Sig.EMPTY,
+    )
 
     fun capture(audioManager: AudioManager): Snapshot {
         val players = runCatching { audioManager.activePlaybackConfigurations }.getOrDefault(emptyList())
@@ -68,13 +67,12 @@ object VoipEndProbe {
             voiceCallPlayers = voicePlayers.size,
             playerKinds = players.map { "${it.audioAttributes.usage}:${it.audioAttributes.contentType}" }.sorted(),
             voiceCommRecorders = voiceRecordings.size,
-        ).also { snap ->
             // A player is read through its text (its piid is not in the public API); a text that cannot be read is an unparsed player, still counted.
-            snap.vcSig = VoipJudgeSignal.sigOf(
+            vcSig = VoipJudgeSignal.sigOf(
                 voicePlayers.map { runCatching { it.toString() }.getOrDefault("") },
                 voiceRecordings.map { it.clientAudioSessionId to it.clientAudioSource },
-            )
-        }
+            ),
+        )
     }
 
     fun describe(s: Snapshot): String {
@@ -118,5 +116,5 @@ object VoipEndProbe {
     }
 
     /** Only changes are logged; the heartbeat covers "nothing changed for a while". */
-    fun isWorthLogging(previous: Snapshot?, current: Snapshot): Boolean = previous != current
+    fun isWorthLogging(previous: Snapshot?, current: Snapshot): Boolean = previous?.copy(vcSig = current.vcSig) != current
 }

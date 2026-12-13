@@ -104,7 +104,7 @@ class VoipJudgeStormTest : VoipJudgeRigBase() {
     }
 
     @Test
-    fun `T2c live path, the pair re-forms every 5 seconds with a new signature each time, at most 32 plus 120 live reads in the hour and no dump`() {
+    fun `T2c live path, the pair re-forms every 5 seconds with a new signature each time, at most 720 live reads plus the racy retries in the hour and no dump`() {
         host(live = { lineRecordingOnly })
         startDetector()
         var t = 0L
@@ -116,7 +116,12 @@ class VoipJudgeStormTest : VoipJudgeRigBase() {
         })
         rate("re-form 5 s, NEW sig each time, 1 h: live reads", liveCalls.get())
         assertEquals(0, dumpCalls.get())
-        assertTrue("live reads: ${liveCalls.get()}", liveCalls.get() <= 32 + 120 + fastJudges)
+        // Round 4, R1 table "re-form 5 s NEW sig" row and ruling D1: every new signature is a new candidate with its own first judge (I1):
+        // 720 an hour. On top of them, the racy fast retry of a missing side (NO_VOICE_* while the app sees the pair) is a WHOLE-PROCESS
+        // allowance: it runs only while the process-wide try count is under MAX_FAST_JUDGE_TRIES, so it adds at most
+        // MAX_FAST_JUDGE_TRIES - 1 reads in the life of the history, not per hour and not per candidate (coordinator ruling on T2c).
+        val bound = 720 + (VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES - 1)
+        assertTrue("live reads: ${liveCalls.get()} (bound $bound)", liveCalls.get() <= bound)
     }
 
     private fun dumpHours(label: String, hostDump: () -> String?, newSigEveryMs: Long, maxHour1: Int = 19, maxHour2: Int = 12, minHour2: Int = 8) {

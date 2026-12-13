@@ -122,17 +122,11 @@ class VoipCallDetector(private val context: Context) {
     /** Recorder binders whose live audio lists could not be read: later judges on such a binder go straight to the dump (BabApps #579). */
     private val liveUnread = VoipJudgeLookup.LiveUnreadMemory()
 
-    /** Keeps the judge's owners lines for one candidate to changes and a few "still checking" lines (merge gate). */
-    private var judgeLogGate = VoipNormalModePolicy.JudgeLogGate()
-
     /** The candidate's check already logged a failed audio read (merge gate: logged once, re-armed every time). */
     private var confirmReadFailureLogged = false
 
     /** The last "voice audio in normal mode" counts that were written to the DEBUG log, so a line is written once per change (BabApps #325). */
     private var lastNormalVoiceKey: String? = null
-
-    /** "Recorder host not connected" was said for this candidate already (BabApps #325: once per episode, not once per judge try). */
-    private var hostNotConnectedLogged = false
 
     private val ownersLookupBusy = java.util.concurrent.atomic.AtomicBoolean(false)
 
@@ -817,13 +811,12 @@ class VoipCallDetector(private val context: Context) {
         if (normalCandidateSince == 0L) {
             normalCandidateSince = android.os.SystemClock.elapsedRealtime()
             normalCandidateJudged = false
-            normalJudgeTries = 0
             normalJudgePending = false
-            judgeLogGate = VoipNormalModePolicy.JudgeLogGate()
             confirmReadFailureLogged = false
-            hostNotConnectedLogged = false
-            judgeMemo.reset()
-            judge.candidateFormed()
+            // C1: a flap of the candidate that just ended carries on with its tries and its once-per-candidate notes.
+            val flapTries = judge.candidateFormed()
+            normalJudgeTries = flapTries ?: 0
+            if (flapTries == null) judgeMemo.reset()
             return
         }
         // New call audio (a piid or a recording no read has answered) brings the waiting judge forward, for a token; a repeat never does (BabApps #579).
@@ -837,7 +830,7 @@ class VoipCallDetector(private val context: Context) {
     /** The candidate is gone: a tap held for it goes too (no app call found), unless its own start takes it ([keepTap]). */
     private fun clearNormalCandidate(keepTap: Boolean = false, dropWhy: TapDrop = TapDrop.CALL_ENDED) {
         if (!keepTap) dropHeldTap(dropWhy)
-        judge.candidateEnded(normalCandidateSince != 0L)
+        judge.candidateEnded(normalCandidateSince != 0L, normalJudgeTries)
         normalCandidateSince = 0L
         normalCandidateJudged = false
         normalJudgeTries = 0
@@ -875,15 +868,23 @@ class VoipCallDetector(private val context: Context) {
             return@Runnable
         }
         normalCandidateJudged = true
-        normalJudgeTries++
-        judge.judgeStarted()
+        // I1b: the first judge of a candidate whose audio the memo answers (audio-only, within its TTL) costs no lookup.
+        val memo = judge.firstJudgeMemo()
+        if (memo != null) { judgeFromMemo(memo); return@Runnable }
         lookUpOwners(snap)
     }
+
+    /** The memo's answer for a first judge (BabApps #579 round 4, I1b): final for a pair no rule lets start, else the slow timer's real read. */
+    private fun judgeFromMemo(verdict: VoipNormalModePolicy.Verdict) {
+        AppLogger.i(TAG, "normal-mode voice audio verdict from the memo: $verdict")
+        if (verdict == VoipNormalModePolicy.Verdict.NOT_ON_ALLOW_LIST) afterJudge(null, verdict, appSeesPair = true) else { normalCandidateJudged = false; judge.memoWait() }
+    }
+
 
     /** The next confirm's timing and the slow phase's pacing (BabApps #579), and the hook that tells it a fresh recorder binder is here. */
     private val judgeClock = VoipJudgeClock(handler, normalConfirmRunnable)
     private val judge = VoipJudgeDriver(judgeClock) { CallEndLog.record(context, it) }
-    private val hostBackHook: () -> Unit = { handler.post { judge.hostBackPull(judgeView()) } }
+    private val hostBackHook: () -> Unit = { handler.post { judge.hostBackNow(judgeView()) } }
 
     /**
      * The judge's lookup (BabApps #325): asks the recorder host who owns the call-voice audio, off the main thread, logs the answer
@@ -895,11 +896,8 @@ class VoipCallDetector(private val context: Context) {
     private fun lookUpOwners(snap: VoipEndProbe.Snapshot) {
         val service = com.baba.callvault.server.RecorderConnection.service
         if (service == null) {
-            // Said once for this candidate; the judge's own "gave no answer" line says why it retries, every try.
-            if (!hostNotConnectedLogged) {
-                hostNotConnectedLogged = true
-                CallEndLog.record(context, SafeLine.of(VoipLines.DET_VOICE_AUDIO_HOST_NOT_CONNECTED, Arg.line(VoipEndProbe.line(snap)), Arg.flag(callActive)))
-            }
+            // Said once for this candidate (BabApps #325: once per episode, not once per judge try).
+            judge.sayHostMissingOnce(SafeLine.of(VoipLines.DET_VOICE_AUDIO_HOST_NOT_CONNECTED, Arg.line(VoipEndProbe.line(snap)), Arg.flag(callActive)))
             afterJudge(VoipNormalModePolicy.JudgeFailure.HOST_NOT_CONNECTED, null, pairLiveNow())
             return
         }
@@ -910,16 +908,25 @@ class VoipCallDetector(private val context: Context) {
         }
         val callWasActive = callActive   // main thread: the lookup thread must not read the live field
         val rememberedWhy = liveUnread.whyFor(service)
+        val plan = judge.beforeLookup()
+        if (!plan.dumpAllowed && rememberedWhy != null) {   // only the dump answers on this binder, its floor is not reached: no lookup, no try (r4)
+            ownersLookupBusy.set(false); normalCandidateJudged = false; judge.dumpDeferred(plan); return
+        }
         val tag = judge.tag()   // a result for a candidate that has ended since is dropped, and one read while the audio moved is not remembered
+        normalJudgeTries++
+        judge.lookupStarted(tag.sig)   // a try only now, after the host and busy checks (I4a)
+        val slot = VoipOwnersReader.slotOf(service)
         val noteUnproven = judgeMemo.mayNotePair()
         val faults = judgeMemo.liveFaultGate
         Thread {
-            // BabApps #579: the recorder's live lists first (no dump), the dump only when they are unread.
-            val a = VoipJudgeLookup.lookup(context, service, rememberedWhy, snap.voiceCommRecorders > 0, callWasActive, noteUnproven) { if (faults.admit()) CallEndLog.record(context, it) }
+            // BabApps #579: the recorder's live lists first (no dump), the dump only when they are unread (and its floor allows it).
+            val a = VoipJudgeLookup.lookup(context, service, rememberedWhy, snap.voiceCommRecorders > 0, callWasActive, noteUnproven,
+                trace = { line -> if (faults.admit()) handler.post { judge.sayDaily(line) } }, dumpAllowed = plan.dumpAllowed, slot = slot)
             handler.post {
                 ownersLookupBusy.set(false)
                 liveUnread.note(service, a.read)
-                if (tag.generation == judgeClock.generation) lookedUp(a, snap, tag) else judge.staleDrop(a.note.kind, normalJudgeTries)
+                judge.lookupEnded(plan, a.read.dump, slot)
+                if (tag.generation == judgeClock.generation) lookedUp(a, snap, tag, plan) else judge.staleDrop(a.note.kind, normalJudgeTries)
                 var rejudge = false
                 if (normalJudgePending) {
                     // A judge waited for this lookup (C9): run it now, if its candidate is still there.
@@ -936,19 +943,14 @@ class VoipCallDetector(private val context: Context) {
     }
 
     /** Main thread: the finished lookup of the candidate that is still there is logged and judged. */
-    private fun lookedUp(a: VoipJudgeLookup.Answer, snap: VoipEndProbe.Snapshot, tag: VoipJudgeDriver.Tag) {
+    private fun lookedUp(a: VoipJudgeLookup.Answer, snap: VoipEndProbe.Snapshot, tag: VoipJudgeDriver.Tag, plan: VoipJudgeDriver.LookupPlan) {
         judgeMemo.pairWasNoted(a.evidence)
-        judge.noteDump(a.read.dump)
-        if (a.owners != null && judgeMemo.admitSource(a.read.source)) CallEndLog.record(context, VoipOwnersReader.sourceLine(normalJudgeTries, a.read.source))
-        recordOwnersLine(SafeLine.of(VoipLines.DET_VOICE_AUDIO, Arg.line(VoipEndProbe.line(snap)), Arg.flag(callActive), Arg.line(a.line())))
-        if (a.owners == null) afterJudge(VoipNormalModePolicy.JudgeFailure.NO_ANSWER, null, pairLiveNow(), a.note)
+        if (a.dumpDeferred) { normalCandidateJudged = false; judge.dumpDeferred(plan); return }   // the live read gave nothing; the dump waits for its floor
+        if (a.evidence?.telecomGateUnread == true) judge.noteTelGateUnread(normalJudgeTries)
+        if (a.owners != null && judgeMemo.admitSource(a.read.source)) judge.sayDaily(VoipOwnersReader.sourceLine(normalJudgeTries, a.read.source))
+        judge.sayOwners(SafeLine.of(VoipLines.DET_VOICE_AUDIO, Arg.line(VoipEndProbe.line(snap)), Arg.flag(callActive), Arg.line(a.line())))
+        if (a.owners == null) afterJudge(VoipNormalModePolicy.JudgeFailure.NO_ANSWER, null, pairLiveNow(), a.note, retrySig = tag.sig)
         else judgeNormalCandidate(a.players, a.recorders, a.evidence, a.note, tag)
-    }
-
-    /** A judge's owners line goes through the candidate's [judgeLogGate]: written when it changes, then "still checking" at doubling gaps. */
-    private fun recordOwnersLine(line: SafeLine) {
-        val admitted = judgeLogGate.admit(line)
-        if (admitted != null) CallEndLog.record(context, admitted) else AppLogger.d(TAG, line.render())
     }
 
     /** Main thread: the policy's verdict, on the audio as it is now. */
@@ -956,7 +958,7 @@ class VoipCallDetector(private val context: Context) {
         val am = audioManager ?: return
         val snap = runCatching { VoipEndProbe.capture(am) }.getOrNull()
         if (snap == null) {
-            afterJudge(VoipNormalModePolicy.JudgeFailure.NO_ANSWER, null, appSeesPair = true, note = note)
+            afterJudge(VoipNormalModePolicy.JudgeFailure.NO_ANSWER, null, appSeesPair = true, note = note, retrySig = tag.sig)
             return
         }
         val now = android.os.SystemClock.elapsedRealtime()
@@ -972,7 +974,7 @@ class VoipCallDetector(private val context: Context) {
             evidence = evidence,
         )
         AppLogger.i(TAG, "normal-mode voice audio verdict: $verdict (held ${heldMs}ms, try $normalJudgeTries)")
-        judge.memoIfStable(tag, verdict.name, snap.vcSig, normalJudgeTries)
+        judge.memoIfStable(tag, verdict, snap.vcSig, normalJudgeTries)
         afterJudge(null, verdict, appSeesPair = stillBoth && snap.mode == AudioManager.MODE_NORMAL, note = note)
     }
 
@@ -986,11 +988,15 @@ class VoipCallDetector(private val context: Context) {
      * Carries out [VoipNormalModePolicy.afterJudge] for the current candidate (review C9): start, stop judging,
      * judge again, or give up and say so in the always-on log. Never drops a live candidate without a line.
      */
-    private fun afterJudge(failure: VoipNormalModePolicy.JudgeFailure?, verdict: VoipNormalModePolicy.Verdict?, appSeesPair: Boolean, note: VoipJudgeLookup.LookupNote = VoipJudgeLookup.LookupNote.NONE) {
+    private fun afterJudge(failure: VoipNormalModePolicy.JudgeFailure?, verdict: VoipNormalModePolicy.Verdict?, appSeesPair: Boolean, note: VoipJudgeLookup.LookupNote = VoipJudgeLookup.LookupNote.NONE, retrySig: String? = null) {
         if (normalCandidateSince == 0L || callActive) return
         val why = Arg.line(VoipJudgeLookup.whyLine(failure, verdict))
-        if (failure != VoipNormalModePolicy.JudgeFailure.LOOKUP_BUSY) judge.judged(note.kind)
-        when (VoipNormalModePolicy.afterJudge(failure, verdict, appSeesPair, VoipJudgeHistory.state.tries, normalJudgeTries)) {
+        // I4b: a read that gave no answer gets one retry of the audio it read; the next failure of the same audio waits for the slow timer.
+        val retry = failure == VoipNormalModePolicy.JudgeFailure.NO_ANSWER && retrySig != null && judge.takeRetry(retrySig)
+        val next = VoipNormalModePolicy.afterJudge(failure, verdict, appSeesPair, VoipJudgeHistory.state.tries, normalJudgeTries, retry)
+        // A slow judge is recorded by its pacer (slowJudged), so its dump grows its gap once (C2).
+        if (failure != VoipNormalModePolicy.JudgeFailure.LOOKUP_BUSY && next != VoipNormalModePolicy.JudgeNext.RETRY_SLOW) judge.judged(note.kind)
+        when (next) {
             VoipNormalModePolicy.JudgeNext.STARTED -> {
                 val tapForThis = heldTap
                 clearNormalCandidate(keepTap = true)
@@ -1000,12 +1006,12 @@ class VoipCallDetector(private val context: Context) {
             VoipNormalModePolicy.JudgeNext.RETRY_AFTER_LOOKUP -> {
                 normalCandidateJudged = false
                 normalJudgePending = true
-                CallEndLog.record(context, SafeLine.of(VoipLines.DET_JUDGE_BUSY, Arg.count(normalJudgeTries)))
+                judge.sayDaily(SafeLine.of(VoipLines.DET_JUDGE_BUSY, Arg.count(normalJudgeTries)))
             }
             VoipNormalModePolicy.JudgeNext.RETRY_LATER -> {
                 normalCandidateJudged = false
                 judgeClock.schedule(VoipNormalModePolicy.JUDGE_RETRY_MS)
-                CallEndLog.record(context, SafeLine.of(VoipLines.DET_JUDGE_NO_ANSWER, Arg.count(normalJudgeTries), why, Arg.ms(VoipNormalModePolicy.JUDGE_RETRY_MS)))
+                judge.sayDaily(SafeLine.of(VoipLines.DET_JUDGE_NO_ANSWER, Arg.count(normalJudgeTries), why, Arg.ms(VoipNormalModePolicy.JUDGE_RETRY_MS)))
             }
             VoipNormalModePolicy.JudgeNext.RETRY_SLOW -> {
                 // Never given up while the pair is live (C9 rework): the host may come back (Q25). The wait is the pacer's, per kind of judge.

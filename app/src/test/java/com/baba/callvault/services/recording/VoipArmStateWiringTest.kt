@@ -35,6 +35,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class VoipArmStateWiringTest {
 
+    @get:org.junit.Rule
+    val judgeState = VoipJudgeStateRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val audio = context.getSystemService(AudioManager::class.java)
     private var detector: VoipCallDetector? = null

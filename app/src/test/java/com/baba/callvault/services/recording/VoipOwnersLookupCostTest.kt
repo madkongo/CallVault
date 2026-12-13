@@ -43,6 +43,9 @@ private const val LOOKUP_WAIT_NS = 5_000_000_000L   // a lookup that has not end
 @Config(sdk = [35])
 class VoipOwnersLookupCostTest {
 
+    @get:org.junit.Rule
+    val judgeState = VoipJudgeStateRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val am get() = context.getSystemService(AudioManager::class.java)
@@ -217,12 +220,15 @@ class VoipOwnersLookupCostTest {
 
     @Test
     fun host_not_connected_is_said_once_per_episode_while_the_judge_keeps_retrying() {
+        // Round 4, R1 row 8b: "HOST_NOT_CONNECTED is not a try (I4a). It is paced by the NONE gap of the slow pacer (10 -> 300 s doubling)".
+        // So the judge keeps asking at 2, 12, 32, 72 s ...; a host that arrives with no ready hook is found by that timer.
         startDetector()   // no recorder host connected
         voicePlayers(1); voiceRecording(true)
-        run(VoipNormalModePolicy.HOLD_MS + 4 * VoipNormalModePolicy.JUDGE_RETRY_MS + 1_000)
-        val retries = log().lines().count { it.contains("gave no answer") }
-        assertTrue("the judge must keep retrying: $retries\n${log()}", retries >= 2)
+        run(40_000)
         assertEquals(log(), 1, log().lines().count { it.contains("recorder host not connected") })
+        hostAnswers()
+        val took = run(60_000) { detected() }
+        assertTrue("the judge must keep retrying until a host is there (took $took ms)\n${log()}", detected())
     }
 
     // ---- BabApps #579: the judge reads the live lists first; the dump is the fallback and is paced ----
@@ -265,20 +271,22 @@ class VoipOwnersLookupCostTest {
     }
 
     @Test
-    fun an_idle_track_that_starts_with_the_same_counts_is_judged_at_once_not_after_the_backed_off_wait() {
+    fun an_idle_track_that_starts_with_the_same_counts_is_judged_at_the_dump_floor_not_after_the_backed_off_wait() {
+        // Round 4, R1 row 5: on the dump path "the continuation runs the dump at the floor ... bounded by the floor"; a pull obeys the floor
+        // (I3/I7), which C2 grows on every dump. The pull still beats the slow wait whenever the floor comes first, and the wait is said.
         val healed = AtomicBoolean(false)
         host(live = { liveSdk30 }, dump = { if (healed.get()) ownersDump else blindDump })
         startDetector()
         voicePlayers(1); voiceRecording(true)
-        run(400_000, stepMs = 1_000) { ownersCalls.get() >= 10 }   // 5 fast judges and the slow ones up to the 160 s wait
-        run(20_000, stepMs = 1_000)                                  // the next dump is a long way off now
+        run(400_000, stepMs = 1_000)
         val before = ownersCalls.get()
+        val floorWait = maxOf(0L, VoipJudgeHistory.state.dumpFloorAtMs - android.os.SystemClock.elapsedRealtime())
         healed.set(true)                                              // the track starts: the dump now lists it, the counts do not change
         voicePlayers(1, firstPiid = 2)                                // a new track is a new piid
-        val took = run(15_000, stepMs = 250) { detected() }
+        val took = run(floorWait + 15_000, stepMs = 250) { detected() }
         assertTrue(log(), detected())
-        assertTrue("judged within 3 s of the audio change, not at the backed-off wait (took $took ms, dumps $before -> ${ownersCalls.get()})", took <= 3_000)
-        assertTrue("a pull line says why the judge ran early:\n${log()}", log().contains("pulled forward (signal)"))
+        assertTrue("judged at the dump floor, $floorWait ms away (took $took ms, dumps $before -> ${ownersCalls.get()})", took <= floorWait + 1_000)
+        assertTrue("the pull and its wait are said:\n${log()}", log().contains("pulled forward (signal)") || log().contains("not due before then"))
     }
 
     @Test
@@ -286,9 +294,9 @@ class VoipOwnersLookupCostTest {
         RecorderConnection.onDaemonReady = { VoipJudgePull.hostConnected() }   // the part of the app's ready step that matters here
         startDetector()   // no recorder host
         voicePlayers(1); voiceRecording(true)
-        run(60_000) { log().contains("not started yet") }
-        assertTrue("the fast tries are spent: ${log()}", log().contains("not started yet"))
-        run(1_000)
+        // Round 4, R1 row 8b: a missing host is not a try, so there is no fast phase to spend; the judge is on its NONE timer.
+        run(60_000)
+        assertTrue("the missing host is said: ${log()}", log().contains("recorder host not connected"))
         host(live = { liveOk }, dump = { ownersDump })
         val took = run(10_000, stepMs = 250) { detected() }
         assertTrue(log(), detected())
@@ -341,6 +349,8 @@ class VoipOwnersLookupCostTest {
         startDetector()
         voicePlayers(1); voiceRecording(true)
         run(600_000, stepMs = 1_000)
-        assertTrue("a dump that gives nothing is asked 5 times fast and then at 10, 20, 40, 80, 160 s: ${ownersCalls.get()}", ownersCalls.get() in 9..11)
+        // Round 4, R1 row 6 (one retry of a failed read, then the slow timer) and C2 (every dump grows its gap): dumps at 2, 12, 52, 132,
+        // 292 and 592 s, never given up.
+        assertTrue("a dump that gives nothing backs off and never stops: ${ownersCalls.get()}", ownersCalls.get() in 5..7)
     }
 }

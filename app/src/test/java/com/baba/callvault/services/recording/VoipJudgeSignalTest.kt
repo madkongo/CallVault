@@ -43,12 +43,35 @@ class VoipJudgeSignalTest {
     }
 
     @Test
-    fun `a config whose state token is not started is not live, one with no state token is`() {
-        for (state in listOf("idle", "paused", "stopped", "released", "unknown")) {
+    fun `a config whose state word is a known non-playing word is not live, one with no state token is`() {
+        for (state in listOf("idle", "paused", "stopped", "released")) {
             assertFalse(state, VoipJudgeSignal.readPlayer(sdk34.replace("state:started", "state:$state")).live)
         }
         assertTrue(VoipJudgeSignal.readPlayer(sdk34.replace(" state:started", "")).live)
         assertEquals(87, VoipJudgeSignal.readPlayer(sdk34.replace(" state:started", "")).piid)
+    }
+
+    @Test
+    fun `I6 the state word is compared without case, so an upper-case OEM word is read like the AOSP one`() {
+        assertTrue(VoipJudgeSignal.readPlayer(sdk34.replace("state:started", "state:STARTED")).live)
+        assertNull(VoipJudgeSignal.readPlayer(sdk34.replace("state:started", "state:STARTED")).unknownWord)
+        for (state in listOf("PAUSED", "Stopped", "IDLE", "Released")) {
+            assertFalse(state, VoipJudgeSignal.readPlayer(sdk34.replace("state:started", "state:$state")).live)
+        }
+    }
+
+    @Test
+    fun `I6 an unknown state word fails open, the player counts as live and the word is reported for its one line`() {
+        for (word in listOf("ducked", "muted", "unknown", "Playing")) {
+            val read = VoipJudgeSignal.readPlayer(sdk34.replace("state:started", "state:$word"))
+            assertTrue(word, read.live)
+            assertEquals(word.lowercase(), read.unknownWord)
+        }
+        val sig = VoipJudgeSignal.sigOf(listOf(sdk34.replace("state:started", "state:ducked")), listOf(1 to 7))
+        assertEquals(1, sig.players)
+        assertTrue("a call whose player shows an unknown word is still a pair", sig.pullWorthy)
+        assertEquals(setOf("ducked"), sig.unknownWords)
+        assertTrue(VoipJudgeSignal.sigOf(listOf(sdk34), listOf(1 to 7)).unknownWords.isEmpty())
     }
 
     @Test
@@ -127,7 +150,7 @@ class VoipJudgeSignalTest {
         val next = VoipJudgeSignal.reserve(bucket, 1_000_000L)
         assertEquals("the 33rd waits for a refill", 1_030_000L, next.readyAtMs)
         val after = VoipJudgeSignal.reserve(next.bucket, 1_000_000L)
-        assertEquals("a reservation made while one is outstanding waits behind it", 1_060_000L, after.readyAtMs)
+        assertEquals("I2: a reservation made while one is outstanding waits at most one token, never behind a debt", 1_030_000L, after.readyAtMs)
     }
 
     @Test

@@ -39,6 +39,12 @@ internal object VoipOwnersReader {
     /** The dump's cap in force; a test shortens it. */
     @Volatile internal var dumpCapMs = DUMP_CAP_MS
 
+    /** Stuck dump threads allowed in all (I9): one per binder, and never more than this, so binders that keep coming back cannot pile them up. */
+    const val MAX_STUCK_DUMPS = 2
+
+    /** The dump slot of a recorder binder (I9): its identity, so a rebound binder gets a fresh slot. Never said in a line. */
+    fun slotOf(service: IRecorderService): String? = runCatching { System.identityHashCode(service.asBinder()).toString() }.getOrNull()
+
     sealed interface Source {
         object Live : Source
         data class Dump(val why: VoipLiveOwners.Why) : Source
@@ -59,14 +65,23 @@ internal object VoipOwnersReader {
         val dump: DumpOutcome? = null,
     )
 
-    /** How the dump fallback ended; null in a [Result] when the live lists answered. */
-    enum class DumpOutcome { ANSWERED, NO_ANSWER, THREW, TIMED_OUT, BUSY }
+    /**
+     * How the dump fallback ended; null in a [Result] when the live lists answered. [DEFERRED]: the dump was needed but its floor is not
+     * reached (round 4: the judge started on time, its dump waits), so no dump ran.
+     */
+    enum class DumpOutcome { ANSWERED, NO_ANSWER, THREW, TIMED_OUT, BUSY, DEFERRED }
 
+    /**
+     * [dumpAllowed]: false when the dump floor holds the dump back; a judge that needs the dump then ends [DumpOutcome.DEFERRED].
+     * [slot]: the binder's dump slot ([slotOf]); null shares one slot (a binder whose identity could not be read).
+     */
     fun read(
         service: IRecorderService,
         skipLive: Boolean,
         rememberedWhy: VoipLiveOwners.Why = VoipLiveOwners.Why.UNKNOWN_ANSWER,
         trace: (SafeLine) -> Unit = {},
+        dumpAllowed: Boolean = true,
+        slot: String? = slotOf(service),
     ): Result {
         var why = rememberedWhy
         var remember = false
@@ -80,11 +95,16 @@ internal object VoipOwnersReader {
                 else -> why = VoipLiveOwners.Why.NOT_ANSWERED
             }
         }
+        if (!dumpAllowed) return Result(null, Source.Dump(why), binderThrew = false, rememberUnread = remember, dump = DumpOutcome.DEFERRED)
         // Its own name and its own cap (BabApps #579 round 3): the host's dump gives up at about 21 s, so a null before this is the host's own answer.
-        // A hung binder takes the slot: every later judge finds it busy, and one dump is all a hung host ever costs.
+        // A hung binder takes its own slot (round 4, I9): every later judge on THAT binder finds it busy, a rebound binder gets a fresh one,
+        // and no more than MAX_STUCK_DUMPS threads are ever stuck.
+        if (dumpSlotsFull(slot)) {
+            return Result(null, Source.Dump(why), binderThrew = false, rememberUnread = remember, dump = DumpOutcome.BUSY)
+        }
         val outcome: DumpOutcome
         var text: String? = null
-        when (val r = BoundedCall.run(BoundedName.JUDGE_DUMP, dumpCapMs, log = trace) { service.diagnosticDump("voip_owners", null) }) {
+        when (val r = BoundedCall.run(BoundedName.JUDGE_DUMP, dumpCapMs, log = trace, slot = slot) { service.diagnosticDump("voip_owners", null) }) {
             is BoundedResult.Done -> { text = r.value; outcome = DumpOutcome.ANSWERED }
             BoundedResult.NoValue -> outcome = DumpOutcome.NO_ANSWER
             is BoundedResult.Threw -> outcome = DumpOutcome.THREW
@@ -114,8 +134,21 @@ internal object VoipOwnersReader {
     /** A signal pull was deferred to the next token. */
     fun budgetSpentLine(waitMs: Long): SafeLine = SafeLine.of(VoipJudgeLines.DET_SIG_BUDGET_SPENT, Arg.ms(waitMs))
 
-    /** A signal pull was deferred to the dump floor. */
+    /** A signal pull, or the dump of a judge that started, was deferred to the dump floor. */
     fun dumpFloorLine(waitMs: Long): SafeLine = SafeLine.of(VoipJudgeLines.DET_SIG_DUMP_FLOOR, Arg.ms(waitMs))
+
+    /** A first judge's dump waits for the floor: the early dumps of this hour are spent (I3). */
+    fun freeDumpCapLine(waitMs: Long): SafeLine = SafeLine.of(VoipJudgeLines.DET_SIG_FREE_DUMP_CAP, Arg.ms(waitMs))
+
+    /** A call-voice player's state word is not one we know: it is counted as playing (I6). Only its length is said. */
+    fun unknownStateLine(length: Int): SafeLine = SafeLine.of(VoipJudgeLines.DET_SIG_UNKNOWN_STATE, Arg.count(length))
+
+    /** The host could not read Telecom's cheap "is a call up" answer, so it read the full Telecom dump (D1). */
+    fun telGateUnreadLine(tries: Int): SafeLine = SafeLine.of(VoipJudgeLines.DET_TEL_GATE_UNREAD, Arg.count(tries))
+
+    /** [line] carries the count of the judge's lines the gates kept back since the last one written (I8). */
+    fun withUnsaid(line: SafeLine, unsaid: Int): SafeLine =
+        if (unsaid <= 0) line else SafeLine.of(VoipJudgeLines.DET_JUDGE_LINES_UNSAID, Arg.line(line), Arg.count(unsaid))
 
     /** An answer was read while the call audio changed, so it was judged but not remembered. */
     fun unstableLine(tries: Int): SafeLine = SafeLine.of(VoipJudgeLines.DET_SIG_UNSTABLE, Arg.count(tries))
@@ -152,4 +185,11 @@ internal object VoipOwnersReader {
         VoipLiveOwners.Why.BOTH_UNREAD -> VoipLines.DET_SRC_WHY_BOTH_UNREAD
         VoipLiveOwners.Why.NOT_ANSWERED -> VoipLines.DET_SRC_WHY_NOT_ANSWERED
     }
+
+    /**
+     * I9: MAX_STUCK_DUMPS dump threads are stuck, and none of them is on [slot]: no thread is started. Kept below [read] so the bounded dump
+     * call stays the first use of its name in this file (the pacing guard reads it there).
+     */
+    private fun dumpSlotsFull(slot: String?): Boolean =
+        BoundedCall.runningCount(BoundedName.JUDGE_DUMP) >= MAX_STUCK_DUMPS && !BoundedCall.isRunning(BoundedName.JUDGE_DUMP, slot)
 }

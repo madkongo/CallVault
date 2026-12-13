@@ -50,6 +50,9 @@ import java.time.Duration
 @Config(sdk = [35])
 class VoipHeldRecordTapTest {
 
+    @get:org.junit.Rule
+    val judgeState = VoipJudgeStateRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val nm get() = context.getSystemService(NotificationManager::class.java)
@@ -179,14 +182,14 @@ class VoipHeldRecordTapTest {
 
     @Test
     fun `N2, a start after the deadline still uses the tap the user gave, with no new prompt`() {
-        silentJudges = VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES // the host answers only at the first slow check
+        silentJudges = 2 // round 4, R1 row 6: the read and its one retry stay silent; the host answers only at the first slow check
         lineCallUp()
         VoipRecordPrompt.show(context, null)
         val d = VoipCallDetector(context).also { detector = it }
         d.sync()
         d.startNow()
 
-        runUntil(60_000) { log().contains(TAP_RECORDS) }
+        runUntil(120_000) { log().contains(TAP_RECORDS) }
 
         assertTrue(log(), log().contains("record tap: the app-call check had no answer by its deadline; the tap stays held while this call's audio lasts"))
         assertTrue("the slow check's start must use the held tap:\n${log()}", log().contains(TAP_RECORDS))

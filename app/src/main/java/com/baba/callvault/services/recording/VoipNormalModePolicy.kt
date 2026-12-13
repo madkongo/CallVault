@@ -192,7 +192,7 @@ object VoipNormalModePolicy {
     /** The longest wait between two dump-sourced slow judges whose answer did not change. */
     const val JUDGE_SLOW_MAX_MS = 300_000L
 
-    /** How many times a changed dump answer may take the gap back to [JUDGE_SLOW_RETRY_MS] in one candidate; after that the gap only grows. */
+    /** How many times a changed answer may take the gap back to [JUDGE_SLOW_RETRY_MS] in one candidate (counted per candidate); after that the gap only grows. */
     const val MAX_GAP_RESETS = 8
 
     /** Why a waiting judge is run early. */
@@ -219,41 +219,55 @@ object VoipNormalModePolicy {
     /**
      * The slow phase's pacing (BabApps #579 round 3). Immutable: every step returns a new value. One gap per [LookupKind]; each doubles
      * 10, 20, 40 ... 300 s while the judge of that kind learns nothing new, and a changed owners answer (live or dump) takes that kind back to
-     * 10 s, [MAX_GAP_RESETS] times in all. A pull never shortens a gap: it only runs a judge, and the next wait is the gap after it.
+     * 10 s, [MAX_GAP_RESETS] times per CANDIDATE (round 4, I5: the count is the candidate's, the caller keeps it). A pull never shortens a gap:
+     * it only runs a judge, and the next wait is the gap after it.
      */
     data class SlowPacer(
         /** The wait the last judge of each kind was given; a kind with no entry has not judged yet. */
         val gaps: Map<LookupKind, Long> = emptyMap(),
         /** The answer key of the last answered judge of a kind (live, dump). */
         val lastKeys: Map<LookupKind, String> = emptyMap(),
-        val gapResets: Int = 0,
     )
 
-    /** The pacer after a slow judge and the wait before the next one. */
-    data class Paced(val pacer: SlowPacer, val delayMs: Long)
+    /** The pacer after a slow judge, the wait before the next one, and whether a gap reset was used. */
+    data class Paced(val pacer: SlowPacer, val delayMs: Long, val usedReset: Boolean = false)
 
     /**
      * What waits after a slow judge ([JudgeNext.RETRY_SLOW]). [answerKey] identifies an answered judge's answer (failure, verdict, who owns
-     * what), so an unchanged one is told from a changed one; it is ignored for a kind that gave no answer.
+     * what), so an unchanged one is told from a changed one; it is ignored for a kind that gave no answer. [resetsUsed]: the gap resets this
+     * candidate has used.
      */
-    fun afterSlowJudge(pacer: SlowPacer, kind: LookupKind, answerKey: String?): Paced {
+    fun afterSlowJudge(pacer: SlowPacer, kind: LookupKind, answerKey: String?, resetsUsed: Int = 0): Paced {
         val answered = kind == LookupKind.LIVE || kind == LookupKind.DUMP
         val key = answerKey.orEmpty()
         val previous = pacer.gaps[kind]
         val grown = minOf((previous ?: JUDGE_SLOW_RETRY_MS) * 2, JUDGE_SLOW_MAX_MS)
-        var resets = pacer.gapResets
+        var reset = false
         val delay = when {
             previous == null -> JUDGE_SLOW_RETRY_MS
-            answered && pacer.lastKeys[kind] != key && resets < MAX_GAP_RESETS -> { resets++; JUDGE_SLOW_RETRY_MS }
+            answered && pacer.lastKeys[kind] != key && resetsUsed < MAX_GAP_RESETS -> { reset = true; JUDGE_SLOW_RETRY_MS }
             else -> grown
         }
         val keys = if (answered) pacer.lastKeys + (kind to key) else pacer.lastKeys
-        return Paced(SlowPacer(pacer.gaps + (kind to delay), keys, resets), delay)
+        return Paced(SlowPacer(pacer.gaps + (kind to delay), keys), delay, reset)
     }
 
-    /** A fresh recorder binder: what was learnt about the old host (no host, a binder that threw, a dump that gave nothing) is forgotten. */
+    /**
+     * A dump ran outside the slow phase (a first judge, its retry, a pulled judge): its kind's gap grows on the slow curve all the same
+     * (BabApps #579 round 4, C2: 10 s, then doubling to [JUDGE_SLOW_MAX_MS]), so dumps pulled by new call audio cannot hold the floor at 10 s.
+     */
+    fun growDumpGap(pacer: SlowPacer, kind: LookupKind): SlowPacer {
+        val previous = pacer.gaps[kind]
+        val gap = if (previous == null) JUDGE_SLOW_RETRY_MS else minOf(previous * 2, JUDGE_SLOW_MAX_MS)
+        return pacer.copy(gaps = pacer.gaps + (kind to gap))
+    }
+
+    /**
+     * A fresh recorder binder: what was learnt about the old host's presence (no host, a binder that threw) is forgotten. The dump gaps are
+     * kept (round 4, I7 / D3): they set the dump floor, and a host that respawns in a loop must not reset it to 10 s each time.
+     */
     fun forgetHostGaps(pacer: SlowPacer): SlowPacer =
-        pacer.copy(gaps = pacer.gaps - LookupKind.NONE - LookupKind.DUMP_NO_ANSWER - LookupKind.BINDER_THREW)
+        pacer.copy(gaps = pacer.gaps - LookupKind.NONE - LookupKind.BINDER_THREW)
 
     /** Unchanged checks before the first repeat line (a minute at the slow pace); the gap then doubles each time. */
     const val SLOW_CHECKS_PER_LOG_LINE = 6
@@ -321,35 +335,44 @@ object VoipNormalModePolicy {
     }
 
     /**
-     * What follows a judge of a normal-mode candidate (review C9). The judge used to be one-shot: a lookup already
-     * running, a missing recorder host or a failed dump left the candidate judged for the rest of the call, so a
-     * LINE call that stayed live was neither recorded nor reported. Only a verdict from a successful dump that
-     * rules the call out is final; a dump that misses audio the app itself still sees ([appSeesPair]) is racy and
-     * retried. [triesUsed] counts the judges of this candidate so far, this one included.
+     * What follows a judge of a normal-mode candidate (review C9, BabApps #579 round 4). Only a verdict that rules the call out is final;
+     * a missing side the app itself still sees ([appSeesPair]) is racy and retried.
+     * - A busy lookup is judged again the moment it ends, in every phase (I4a). A missing host waits on the slow timer (its NONE gap) and
+     *   for the host to come back; neither is a try.
+     * - A read that gave no answer gets ONE retry of its audio ([retryAvailable], I4b); after that the slow timer, never a give-up (C9).
+     * - NO_TELECOM_CALL and NOT_YET get the candidate's own fast retries ([candidateTries] below [MAX_FAST_JUDGE_TRIES]), then the slow timer:
+     *   never final (I5 / D2), since Telecom follows the audio by a moment and the Telecom gate keeps a voice room cheap.
+     * [triesUsed] is the process-wide count of judges: it decides how fast a racy missing side is judged again.
      */
-    fun afterJudge(failure: JudgeFailure?, verdict: Verdict?, appSeesPair: Boolean, triesUsed: Int, candidateTries: Int = triesUsed): JudgeNext {
-        if (failure == null) {
-            when (verdict) {
-                Verdict.START -> return JudgeNext.STARTED
-                Verdict.NOT_ON_ALLOW_LIST, Verdict.CARRIER_CALL, Verdict.CALL_ALREADY_ACTIVE, Verdict.MODE_IS_NOT_NORMAL ->
-                    return JudgeNext.FINAL
-                // Telecom follows the audio by a moment, so a missing call is judged again for the fast tries only. A voice
-                // room of a Telecom-declaring app must not cost a `dumpsys audio` every 10 s for as long as it lives.
-                // [candidateTries] decides when it is final; [triesUsed] (the process-wide count) decides how fast it is judged again: a pair
-                // that re-forms is not given fresh fast judges, but its Telecom may still be a moment behind its audio.
-                Verdict.NO_TELECOM_CALL ->
-                    return when {
-                        candidateTries >= MAX_FAST_JUDGE_TRIES -> JudgeNext.FINAL
-                        triesUsed >= MAX_FAST_JUDGE_TRIES -> JudgeNext.RETRY_SLOW
-                        else -> JudgeNext.RETRY_LATER
-                    }
-                Verdict.NO_VOICE_PLAYER, Verdict.NO_VOICE_RECORDING, Verdict.NOT_YET, null ->
-                    if (!appSeesPair) return JudgeNext.FINAL
+    fun afterJudge(
+        failure: JudgeFailure?,
+        verdict: Verdict?,
+        appSeesPair: Boolean,
+        triesUsed: Int,
+        candidateTries: Int = triesUsed,
+        retryAvailable: Boolean = false,
+    ): JudgeNext {
+        when (failure) {
+            JudgeFailure.LOOKUP_BUSY -> return JudgeNext.RETRY_AFTER_LOOKUP
+            JudgeFailure.HOST_NOT_CONNECTED -> return JudgeNext.RETRY_SLOW
+            JudgeFailure.NO_ANSWER -> return if (retryAvailable) JudgeNext.RETRY_LATER else JudgeNext.RETRY_SLOW
+            null -> Unit
+        }
+        return when (verdict) {
+            Verdict.START -> JudgeNext.STARTED
+            Verdict.NOT_ON_ALLOW_LIST, Verdict.CARRIER_CALL, Verdict.CALL_ALREADY_ACTIVE, Verdict.MODE_IS_NOT_NORMAL -> JudgeNext.FINAL
+            Verdict.NO_TELECOM_CALL, Verdict.NOT_YET ->
+                if (candidateTries < MAX_FAST_JUDGE_TRIES) JudgeNext.RETRY_LATER else JudgeNext.RETRY_SLOW
+            Verdict.NO_VOICE_PLAYER, Verdict.NO_VOICE_RECORDING, null -> when {
+                !appSeesPair -> JudgeNext.FINAL
+                triesUsed >= MAX_FAST_JUDGE_TRIES -> JudgeNext.RETRY_SLOW
+                else -> JudgeNext.RETRY_LATER
             }
         }
-        if (triesUsed >= MAX_FAST_JUDGE_TRIES) return JudgeNext.RETRY_SLOW
-        return if (failure == JudgeFailure.LOOKUP_BUSY) JudgeNext.RETRY_AFTER_LOOKUP else JudgeNext.RETRY_LATER
     }
+
+    /** The verdicts that depend on the audio alone (who plays, who records, who is allowed): the only ones the judge memo keeps (I5). */
+    val AUDIO_ONLY_VERDICTS: Set<Verdict> = setOf(Verdict.NO_VOICE_PLAYER, Verdict.NO_VOICE_RECORDING, Verdict.NOT_ON_ALLOW_LIST)
 
     /**
      * Whether a call started by this path is over: the mode is still NORMAL and neither a call-voice

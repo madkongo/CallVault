@@ -82,6 +82,16 @@ class VoipJudgeLinesGoldenTest {
     }
 
     @Test
+    fun `the round 4 lines say a word length, the spent early dumps, the unread Telecom gate and the lines not written`() {
+        assertEquals("normal-mode app call audio: a call-voice player has an unknown state word (6 letters), so it is counted as playing", VoipOwnersReader.unknownStateLine(6).render())
+        assertEquals("normal-mode app call check waits 240000 ms for the next dumpsys audio: this hour's early dumps are spent", VoipOwnersReader.freeDumpCapLine(240_000L).render())
+        assertEquals("normal-mode app call check 2: whether Telecom has a call could not be read, so the full Telecom dump was read", VoipOwnersReader.telGateUnreadLine(2).render())
+        assertEquals("normal-mode app call check 7: the call audio changed while the owners were read, so this answer is not remembered (12 earlier normal-mode check lines not written)",
+            VoipOwnersReader.withUnsaid(VoipOwnersReader.unstableLine(7), 12).render())
+        assertEquals(VoipOwnersReader.unstableLine(7).render(), VoipOwnersReader.withUnsaid(VoipOwnersReader.unstableLine(7), 0).render())
+    }
+
+    @Test
     fun `the slow line says which kind of judge it was and the wait that follows`() {
         val why = SafeLine.of(VoipLines.DET_WHY_NO_ANSWER)
         val expected = mapOf(

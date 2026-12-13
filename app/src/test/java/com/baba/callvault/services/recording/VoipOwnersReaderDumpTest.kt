@@ -85,4 +85,34 @@ class VoipOwnersReaderDumpTest {
         Thread.sleep(150)
         assertEquals("the slot is free again once the host answers", VoipOwnersReader.DumpOutcome.NO_ANSWER, readDump(service { null }).dump)
     }
+
+    private fun hangingService(): IRecorderService = service {
+        while (hang.count > 0) try { hang.await() } catch (_: InterruptedException) { /* a binder call is not interruptible */ }
+        null
+    }
+
+    @Test
+    fun `I9 a rebound binder gets a fresh dump slot while the old one still hangs, and no more than two threads are ever stuck`() {
+        val first = hangingService()
+        assertEquals(VoipOwnersReader.DumpOutcome.TIMED_OUT, readDump(first).dump)
+        assertEquals("the hung binder finds its own slot taken", VoipOwnersReader.DumpOutcome.BUSY, readDump(first).dump)
+        val second = hangingService()
+        assertEquals("a new binder is asked: its slot is its own", VoipOwnersReader.DumpOutcome.TIMED_OUT, readDump(second).dump)
+        assertEquals(2, calls.get())
+        val third = service { dumpText }
+        assertEquals("two are stuck: a third binder is not given a thread", VoipOwnersReader.DumpOutcome.BUSY, readDump(third).dump)
+        assertEquals("no third dump was started", 2, calls.get())
+        hang.countDown()
+        Thread.sleep(150)
+        assertEquals(VoipOwnersReader.DumpOutcome.ANSWERED, readDump(third).dump)
+    }
+
+    @Test
+    fun `a dump held back by its floor runs nothing and says DEFERRED`() {
+        val s = service { dumpText }
+        val r = VoipOwnersReader.read(s, skipLive = true, dumpAllowed = false)
+        assertEquals(VoipOwnersReader.DumpOutcome.DEFERRED, r.dump)
+        assertNull(r.owners)
+        assertEquals(0, calls.get())
+    }
 }

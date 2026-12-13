@@ -31,6 +31,9 @@ internal class VoipJudgeClock(private val handler: Handler, private val confirm:
     /** When the posted confirm is due (elapsedRealtime); [Long.MAX_VALUE] when none is posted. A pull only ever brings it forward. */
     private var dueAt = Long.MAX_VALUE
 
+    /** The posted confirm's due time, or null when none is posted (BabApps #579 round 4, C1: a flap keeps its candidate's timer). */
+    fun dueAtOrNull(): Long? = dueAt.takeIf { it != Long.MAX_VALUE }
+
     fun schedule(delayMs: Long) {
         handler.removeCallbacks(fire)
         dueAt = SystemClock.elapsedRealtime() + delayMs

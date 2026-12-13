@@ -49,6 +49,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class VoipRecordTapColdStartTest {
 
+    @get:org.junit.Rule
+    val judgeState = VoipJudgeStateRule()
+
     @get:Rule
     val workManagerRule = IsolatedWorkManagerRule()
 

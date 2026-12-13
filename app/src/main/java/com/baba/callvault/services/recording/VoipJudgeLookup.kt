@@ -43,11 +43,15 @@ internal object VoipJudgeLookup {
     ) {
         val owners: VoipNormalModePolicy.Owners? get() = read.owners
 
+        /** The judge started on time but its dump waits for the floor (round 4): not an answer, not a failure. */
+        val dumpDeferred: Boolean get() = read.dump == VoipOwnersReader.DumpOutcome.DEFERRED
+
         val note: LookupNote
             get() = LookupNote(
                 when {
                     owners != null && read.source == VoipOwnersReader.Source.Live -> VoipNormalModePolicy.LookupKind.LIVE
                     owners != null -> VoipNormalModePolicy.LookupKind.DUMP
+                    dumpDeferred -> VoipNormalModePolicy.LookupKind.NONE                // no dump ran: it waits for the floor
                     read.binderThrew -> VoipNormalModePolicy.LookupKind.BINDER_THREW   // no dump ran
                     else -> VoipNormalModePolicy.LookupKind.DUMP_NO_ANSWER             // the dump ran (or its slot was taken) and gave nothing
                 },
@@ -79,8 +83,13 @@ internal object VoipJudgeLookup {
         callWasActive: Boolean,
         noteUnproven: Boolean = true,
         trace: (SafeLine) -> Unit = {},
+        dumpAllowed: Boolean = true,
+        slot: String? = VoipOwnersReader.slotOf(service),
     ): Answer {
-        val read = VoipOwnersReader.read(service, skipLive = rememberedWhy != null, rememberedWhy = rememberedWhy ?: VoipLiveOwners.Why.UNKNOWN_ANSWER, trace = trace)
+        val read = VoipOwnersReader.read(
+            service, skipLive = rememberedWhy != null, rememberedWhy = rememberedWhy ?: VoipLiveOwners.Why.UNKNOWN_ANSWER, trace = trace,
+            dumpAllowed = dumpAllowed, slot = slot,
+        )
         val pm = context.packageManager
         val packagesFor = { uid: Int -> runCatching { pm.getPackagesForUid(uid) }.getOrNull().orEmpty().toList() }
         val owners = read.owners

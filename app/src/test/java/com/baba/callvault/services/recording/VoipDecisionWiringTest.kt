@@ -36,6 +36,9 @@ import java.io.File
 @Config(sdk = [35])
 class VoipDecisionWiringTest {
 
+    @get:org.junit.Rule
+    val judgeState = VoipJudgeStateRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val audio = context.getSystemService(AudioManager::class.java)
     private val prefs = AppPreferences(context)

@@ -45,6 +45,9 @@ private const val RIG_LOOKUP_WAIT_NS = 5_000_000_000L   // a lookup that has not
  */
 abstract class VoipJudgeRigBase {
 
+    @get:org.junit.Rule
+    val judgeState = VoipJudgeStateRule()
+
     protected val context: Context = ApplicationProvider.getApplicationContext()
     protected val app: Application = ApplicationProvider.getApplicationContext()
     protected val am: AudioManager get() = context.getSystemService(AudioManager::class.java)
@@ -57,6 +60,8 @@ abstract class VoipJudgeRigBase {
     protected val startsHeld = AtomicInteger(0)
     protected val release = CountDownLatch(1)          // opened in tearDown: a held lookup never outlives its test
     protected val held = AtomicBoolean(false)          // a lookup is held on purpose, so awaitLookup does not wait for it
+    /** When the held lookup ends in simulated time: from then on a step waits for it, so its end is seen in the step it falls in. */
+    private val heldUntil = java.util.concurrent.atomic.AtomicLong(Long.MAX_VALUE)
     protected var detector: VoipCallDetector? = null
     private var savedReady: (() -> Unit)? = null
 
@@ -127,10 +132,13 @@ abstract class VoipJudgeRigBase {
      */
     protected fun dumpTakes(ms: Long, answer: () -> String?): () -> String? = {
         val start = SystemClock.elapsedRealtime()
+        heldUntil.set(start + ms)
         held.set(true)
         while (SystemClock.elapsedRealtime() - start < ms && release.count > 0) Thread.sleep(1)
+        val a = answer()
+        heldUntil.set(Long.MAX_VALUE)
         held.set(false)
-        answer()
+        a
     }
 
     protected val lookups: Int get() = liveCalls.get() + dumpCalls.get()
@@ -185,12 +193,16 @@ abstract class VoipJudgeRigBase {
         return simulated
     }
 
-    /** Waits until the lookup thread the step started has finished and its result ran on the looper. A lookup held on purpose is left alone. */
+    /**
+     * Waits until the lookup thread the step started has finished and its result ran on the looper. A lookup held on purpose is left alone
+     * until its simulated end has passed; then the step waits for it too, so simulated time never runs ahead of a held lookup that is over
+     * (round 4: without this the end of a held read was seen up to seconds late, the LOOKUP_BUSY "tail").
+     */
     private fun awaitLookup() {
         val flag = VoipCallDetector::class.java.getDeclaredField("ownersLookupBusy").apply { isAccessible = true }
             .get(detector ?: return) as AtomicBoolean
         val deadline = System.nanoTime() + RIG_LOOKUP_WAIT_NS
-        while (flag.get() && !held.get() && System.nanoTime() < deadline) {
+        while (flag.get() && (!held.get() || now() >= heldUntil.get()) && System.nanoTime() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
             Thread.onSpinWait()
         }
