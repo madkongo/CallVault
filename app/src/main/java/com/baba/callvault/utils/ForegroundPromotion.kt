@@ -13,7 +13,6 @@ import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
-import androidx.work.impl.model.WorkSpec
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.ForegroundRegistry.Entry
 import com.baba.callvault.utils.ForegroundRegistry.StartState
@@ -93,9 +92,14 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
     private suspend fun later(info: ForegroundInfo, first: Result<Unit>): Result<Unit> {
         if (first.isFailure) return first
         val mine = entry ?: return first
-        if (mine.ending || worker.isStopped || !ForegroundRegistry.owes(context, mine)) return Result.failure(NotPromoted(NotPromotedCause.STOPPED))
+        // As in S2, read Processor outside joinLock. Recheck ownership and marks atomically with enqueue.
+        val owes = ForegroundRegistry.readOwes(context, mine)
         return try {
-            awaitVoid(worker.setForegroundAsync(info))
+            val update = synchronized(ForegroundRegistry.joinLock) {
+                if (!owes || !ForegroundRegistry.canUpdateLocked(mine)) return Result.failure(NotPromoted(NotPromotedCause.STOPPED))
+                worker.setForegroundAsync(info)
+            }
+            awaitVoid(update)
             Result.success(Unit)
         } catch (c: CancellationException) {
             currentCoroutineContext().ensureActive()
@@ -112,7 +116,7 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
             is SpecRead.Found -> read.spec
             is SpecRead.Missing -> return notPromoted(read.cause)
         }
-        val constrained = spec.hasConstraints()
+        val constrained = WorkManagerInternals.hasConstraints(spec)
         val startedAt = clock()
         tryJoin(info, spec, constrained)?.let { return awaitStart(it) }
         return when (val step = firstPromotion(info, spec, constrained, startedAt)) {
@@ -122,7 +126,7 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
     }
 
     private sealed interface SpecRead {
-        class Found(val spec: WorkSpec) : SpecRead
+        class Found(val spec: Any) : SpecRead
         class Missing(val cause: NotPromotedCause) : SpecRead
     }
 
@@ -147,7 +151,7 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
      * S2: joins a run whose own START reached Processor's map. Its owes read comes first, outside any lock; the in-memory conditions,
      * `!isStopped` (load-bearing, §8 F27) included, are checked again under the join lock, in the same section as our START.
      */
-    private suspend fun tryJoin(info: ForegroundInfo, spec: WorkSpec, constrained: Boolean): Entry? {
+    private suspend fun tryJoin(info: ForegroundInfo, spec: Any, constrained: Boolean): Entry? {
         for (candidate in ForegroundRegistry.joinCandidates()) {
             if (!ForegroundRegistry.readOwes(context, candidate)) continue
             beforeJoinLockForTest()
@@ -168,7 +172,7 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
     }
 
     /** S3-S6: one first promotion at a time, each wait inside [ATTEMPT_BUDGET_MS] from [startedAt]. */
-    private suspend fun firstPromotion(info: ForegroundInfo, spec: WorkSpec, constrained: Boolean, startedAt: Long): Step {
+    private suspend fun firstPromotion(info: ForegroundInfo, spec: Any, constrained: Boolean, startedAt: Long): Step {
         val deadline = startedAt + ATTEMPT_BUDGET_MS
         val lock = promotionLock
         withTimeoutOrNull((deadline - clock()).coerceAtLeast(1L)) { lock.lock() } ?: return Step.Done(defer(DeferCause.LOCK_BUSY, startedAt))
@@ -191,7 +195,7 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
      * S4: waits until no entry owes, retrying the join each poll (an owing entry that is joinable is joined, never probed past). Null: none
      * owes, go to the probe.
      */
-    private suspend fun awaitNoBlocker(info: ForegroundInfo, spec: WorkSpec, constrained: Boolean, startedAt: Long, deadline: Long): Step? {
+    private suspend fun awaitNoBlocker(info: ForegroundInfo, spec: Any, constrained: Boolean, startedAt: Long, deadline: Long): Step? {
         while (true) {
             tryJoin(info, spec, constrained)?.let { return Step.Started(it) }
             val owing = ForegroundRegistry.firstOwing(context) ?: return null
@@ -204,7 +208,7 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
     }
 
     /** Makes this run's entry. Under the join lock, in the same section as [queueStart] (D1). */
-    private fun registerLocked(spec: WorkSpec, constrained: Boolean): Entry =
+    private fun registerLocked(spec: Any, constrained: Boolean): Entry =
         Entry(worker, spec, constrained).also {
             ForegroundRegistry.addLocked(it)
             entry = it

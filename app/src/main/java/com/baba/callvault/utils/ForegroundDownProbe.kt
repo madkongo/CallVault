@@ -55,32 +55,35 @@ internal object ForegroundDownProbe {
     }
 
     /** Runs the probe; every wait ends at [deadline] (on [ForegroundPromotion.clock]). */
-    suspend fun prove(context: Context, deadline: Long): Report {
+    suspend fun prove(context: Context, deadline: Long): Report = begin(context, deadline)()
+
+    /** Serialize all STOP sends with START. Only a cleanup sweep can await the observations outside promotionLock. */
+    fun begin(context: Context, deadline: Long): suspend () -> Report {
         val state = State()
-        val outcome = probe(context, deadline, state)
-        return Report(outcome, state.queued, state.refusal, state.firstSentAt)
+        val observe = sendProbes(context, deadline, state)
+        return { Report(observe(), state.queued, state.refusal, state.firstSentAt) }
     }
 
-    private suspend fun probe(context: Context, deadline: Long, s: State): Outcome {
+    private fun sendProbes(context: Context, deadline: Long, s: State): suspend () -> Outcome {
         repeat(maxProbes) {
             if (s.firstSentAt == Long.MIN_VALUE) s.firstSentAt = ForegroundPromotion.clock()
             when (val sent = ForegroundServiceStop.trySend(context)) {
                 is ForegroundServiceStop.Sent.Unknown -> {
                     ForegroundServiceStop.tellProbeUnreadable(context, sent.failure)
-                    return Outcome.Defer(DeferCause.PROBE_UNKNOWN)
+                    return { Outcome.Defer(DeferCause.PROBE_UNKNOWN) }
                 }
                 is ForegroundServiceStop.Sent.Refused -> {
                     s.refusal = sent.failure
-                    return afterRefusal(context, deadline)
+                    return { afterRefusal(context, deadline) }
                 }
                 ForegroundServiceStop.Sent.Queued -> {
                     s.queued++
-                    val listed = ForegroundServiceStop.listed(context) ?: return Outcome.Defer(DeferCause.PROBE_UNKNOWN)
-                    if (listed) return untilGone(context, deadline)
+                    val listed = ForegroundServiceStop.listed(context) ?: return { Outcome.Defer(DeferCause.PROBE_UNKNOWN) }
+                    if (listed) return { untilGone(context, deadline) }
                 }
             }
         }
-        return listedThenGone(context, deadline, s)
+        return { listedThenGone(context, deadline, s) }
     }
 
     private suspend fun afterRefusal(context: Context, deadline: Long): Outcome {

@@ -467,4 +467,30 @@ class ForegroundJoinTest {
         world.run(w).await()
         assertEquals(1, ForegroundPromotion.deferralsInRowForTest())
     }
+
+    @Test
+    fun cancelDuringOwesReadBlocksUpdate() = runTest {
+        val world = world()
+        val gate = CompletableDeferred<Unit>()
+        val run = world.promoted(gate)
+        val wm = mockk<WorkManager>()
+        val cancel = FakeOperation()
+        every { wm.cancelWorkById(run.worker.id) } returns cancel
+        val read = ForegroundServiceStop.runningSpec
+        ForegroundServiceStop.runningSpec = { c, id ->
+            val spec = read(c, id)
+            ForegroundServiceStop.runningSpec = read
+            PromotedWork.cancelWorkById(wm, id)
+            spec
+        }
+
+        run.worker.promotion.promote(info)
+        assertEquals(1, world.updates)
+        assertEquals(1, world.sent.count { it == Cmd.NOTIFY })
+        cancel.done()
+        assertTrue(run.worker.promotion.promote(info).isSuccess)
+        assertEquals(2, world.updates)
+        gate.complete(Unit)
+        run.result.await()
+    }
 }

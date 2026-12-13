@@ -97,4 +97,54 @@ class ForegroundOrphanSweepTest {
         assertTrue(log(), log().contains("(trigger=LAST_RUN_END)"))
         assertEquals(emptyList<String>(), world.crashes)
     }
+
+    private suspend fun TestScope.endWithPendingStop(): ForegroundFakeWorld {
+        val world = world()
+        val gate = CompletableDeferred<Unit>()
+        val run = world.promoted(gate)
+        world.mainPaused = true
+        world.serialPaused = true
+        gate.complete(Unit)
+        run.await()
+        advanceTimeBy(1)
+        world.releaseSerial()
+        advanceTimeBy(ForegroundPromotion.POLL_MS)
+        assertTrue(ForegroundFakeWorld.Cmd.STOP in world.pending)
+        return world
+    }
+
+    @Test
+    fun ownStopClearsWithoutOrphanProbe() = runTest {
+        val world = endWithPendingStop()
+        advanceTimeBy(50)
+        world.mainPaused = false
+        world.handleAll()
+        advanceTimeBy(ForegroundFakeWorld.SETTLE_MS)
+        assertEquals(1, world.probeSends) // only the first promotion
+        assertFalse(log(), log().contains("(trigger=LAST_RUN_END)"))
+    }
+
+    @Test
+    fun stuckSweepReportsOutcome() = runTest {
+        endWithPendingStop()
+        advanceTimeBy(ForegroundFakeWorld.SETTLE_MS)
+        assertTrue(log(), log().contains("(trigger=LAST_RUN_END)"))
+        assertTrue(log(), log().contains("STOP_NOT_HANDLED"))
+    }
+
+    @Test
+    fun successorCanPromoteWhileSweepWaits() = runTest {
+        val world = endWithPendingStop()
+        // Keep the cleanup STOP pending regardless of when the sweep first sends. Only B's own
+        // probe releases the service thread, so a sweep holding the lock consumes B's budget.
+        advanceTimeBy(ForegroundPromotion.POLL_MS)
+        assertTrue(world.probeSends > 1)
+        assertTrue(world.live)
+        world.beforeProbeSend = { world.mainPaused = false }
+        val started = testScheduler.currentTime
+        val outcome = world.promoteOnce(info)
+        assertTrue(outcome.toString(), outcome.isSuccess)
+        assertTrue(testScheduler.currentTime - started < 3 * ForegroundPromotion.POLL_MS)
+        assertTrue(world.crashes.isEmpty())
+    }
 }

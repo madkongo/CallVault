@@ -11,7 +11,6 @@ package com.baba.callvault.utils
 import android.content.Context
 import androidx.work.ListenableWorker
 import androidx.work.Operation
-import androidx.work.impl.model.WorkSpec
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.UUID
@@ -37,7 +36,7 @@ internal object ForegroundRegistry {
     enum class StartState { PENDING, IN_MAP, NOT_IN_MAP }
 
     /** One run that called `setForegroundAsync`. Fields other than [spec] are written under [joinLock]. */
-    class Entry(val worker: ListenableWorker, val spec: WorkSpec, val constrained: Boolean) {
+    class Entry(val worker: ListenableWorker, val spec: Any, val constrained: Boolean) {
         val id: UUID get() = worker.id
 
         @Volatile
@@ -70,6 +69,10 @@ internal object ForegroundRegistry {
     fun addLocked(entry: Entry) {
         entries += entry
     }
+
+    /** The Processor read precedes joinLock. A concurrent cleanup may already have removed the entry. */
+    fun canUpdateLocked(entry: Entry): Boolean =
+        entry in entries && !entry.ending && !entry.worker.isStopped && entry.marks.isEmpty()
 
     fun snapshot(): List<Entry> = synchronized(joinLock) { entries.toList() }
 

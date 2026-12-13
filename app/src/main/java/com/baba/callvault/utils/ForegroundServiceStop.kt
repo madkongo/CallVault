@@ -8,10 +8,8 @@
 
 package com.baba.callvault.utils
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import androidx.work.impl.model.WorkSpec
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
@@ -119,25 +117,12 @@ internal object ForegroundServiceStop {
      */
     @androidx.annotation.VisibleForTesting
     @Volatile
-    internal var runningSpec: (Context, UUID) -> WorkSpec? = ::defaultRunningSpec
-
-    @SuppressLint("RestrictedApi")
-    private fun defaultRunningSpec(context: Context, id: UUID): WorkSpec? {
-        val workManager = try {
-            androidx.work.impl.WorkManagerImpl.getInstance(context.applicationContext)
-        } catch (e: IllegalStateException) {
-            throw SeamMissing(e)
-        }
-        return workManager.processor.getRunningWorkSpec(id.toString())
-    }
+    internal var runningSpec: (Context, UUID) -> Any? = WorkManagerInternals::runningSpec
 
     /** Test seam: whether WorkManager's foreground service instance is set (read only by the settle diagnostic and the app-start watch). */
     @androidx.annotation.VisibleForTesting
     @Volatile
-    internal var instanceUp: () -> Boolean = ::defaultInstanceUp
-
-    @SuppressLint("RestrictedApi")
-    private fun defaultInstanceUp(): Boolean = androidx.work.impl.foreground.SystemForegroundService.getInstance() != null
+    internal var instanceUp: () -> Boolean = WorkManagerInternals::instanceUp
 
     private val told: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
@@ -148,10 +133,10 @@ internal object ForegroundServiceStop {
         record(context, SafeLine.of(MiscLines.FOREGROUND_PROBE_UNREADABLE, Arg.failure(failure)))
     }
 
-    /** Once per process per trigger: the orphan sweep sent a stop, and the record went (or not) [waitedMs] after it. */
-    fun tellOrphanSent(context: Context, trigger: Enum<*>, waitedMs: Long) {
-        if (!told.add("sent:" + trigger.name)) return
-        record(context, SafeLine.of(MiscLines.FOREGROUND_ORPHAN_STOP_SENT, Arg.code(trigger), Arg.count(waitedMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())))
+    /** Once per process per trigger and outcome: the orphan sweep sent a stop, and the record went (or not) [waitedMs] after it. */
+    fun tellOrphanSent(context: Context, trigger: Enum<*>, waitedMs: Long, outcome: Enum<*>) {
+        if (!told.add("sent:" + trigger.name + ":" + outcome.name)) return
+        record(context, SafeLine.of(MiscLines.FOREGROUND_ORPHAN_STOP_SENT, Arg.code(trigger), Arg.code(outcome), Arg.count(waitedMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())))
     }
 
     /** Once per process: the orphan sweep's stop was refused in the background ([failure]). */
@@ -174,8 +159,8 @@ internal object ForegroundServiceStop {
         restrictedRead = { context ->
             context.getSystemService(android.app.ActivityManager::class.java)?.isBackgroundRestricted ?: throw IllegalStateException("no activity manager")
         }
-        runningSpec = ::defaultRunningSpec
-        instanceUp = ::defaultInstanceUp
+        runningSpec = WorkManagerInternals::runningSpec
+        instanceUp = WorkManagerInternals::instanceUp
         told.clear()
     }
 }

@@ -25,28 +25,35 @@ internal object ForegroundOrphanSweep {
     /** What started the sweep; the always-on line names it. */
     enum class Trigger { APP_START, LAST_RUN_END }
 
-    /**
-     * S11: under the promotion lock (waited for at most ATTEMPT_BUDGET_MS; a holder is a promoter whose own probe covers the orphan), and
-     * only with an empty registry and a listed record, runs the DOWN probe. Returns the probe's report, or null when it did not run.
-     */
+    /** The run's own cleanup STOP can still be pending. Give it a poll before checking again under the lock. */
     suspend fun sweep(context: Context, trigger: Trigger): ForegroundDownProbe.Report? {
+        if (trigger == Trigger.LAST_RUN_END) {
+            if (ForegroundServiceStop.listed(context) != true) return null
+            delay(ForegroundPromotion.POLL_MS)
+        }
         val lock = ForegroundPromotion.promotionLock
         withTimeoutOrNull(ForegroundPromotion.ATTEMPT_BUDGET_MS) { lock.lock() } ?: return null
-        try {
-            if (!ForegroundRegistry.isEmpty()) return null
-            if (ForegroundServiceStop.listed(context) != true) return null
-            val started = ForegroundPromotion.clock()
-            val report = ForegroundDownProbe.prove(context, started + ForegroundPromotion.ATTEMPT_BUDGET_MS)
-            tell(context, trigger, report)
-            return report
+        val observe = try {
+            if (!ForegroundRegistry.isEmpty() || ForegroundServiceStop.listed(context) != true) return null
+            ForegroundDownProbe.begin(context, ForegroundPromotion.clock() + ForegroundPromotion.ATTEMPT_BUDGET_MS)
         } finally {
             lock.unlock()
         }
+        // No more sends. The report is diagnostic only and cannot authorize another run's START.
+        return observe().also { tell(context, trigger, it) }
     }
+
+    private enum class ResultCode { DOWN, RESTRICTED }
 
     private fun tell(context: Context, trigger: Trigger, report: ForegroundDownProbe.Report) {
         report.refusal?.let { ForegroundServiceStop.tellOrphanRefused(context, it) }
-        if (report.queued > 0) ForegroundServiceStop.tellOrphanSent(context, trigger, ForegroundPromotion.clock() - report.firstSentAtMs)
+        if (report.queued == 0) return
+        val code = when (val outcome = report.outcome) {
+            ForegroundDownProbe.Outcome.Down -> ResultCode.DOWN
+            ForegroundDownProbe.Outcome.Restricted -> ResultCode.RESTRICTED
+            is ForegroundDownProbe.Outcome.Defer -> outcome.cause
+        }
+        ForegroundServiceStop.tellOrphanSent(context, trigger, ForegroundPromotion.clock() - report.firstSentAtMs, code)
     }
 
     /**
