@@ -52,7 +52,7 @@ class VoipCaptureExpectedTest {
         every { newer.armVoipCapture() } returns true
     }
 
-    @After fun tearDown() { unmockkObject(RecorderConnection, RecorderBackend) }
+    @After fun tearDown() { unmockkObject(RecorderConnection, RecorderBackend, com.baba.callvault.system.diagnostics.CallEndLog) }
 
     @Test fun `the held recorder is armed, and without launching anything`() {
         every { RecorderConnection.service } returns expected
