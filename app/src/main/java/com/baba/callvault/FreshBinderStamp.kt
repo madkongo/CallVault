@@ -9,6 +9,7 @@
 package com.baba.callvault
 
 import android.content.Context
+import android.os.SystemClock
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedName
 import com.baba.callvault.integrations.adb.BoundedResult
@@ -29,8 +30,9 @@ internal object FreshBinderStamp {
 
     enum class Armed { YES, NO, UNKNOWN }
 
-    fun readArmed(service: IRecorderService): Armed {
-        val answer = (BoundedCall.run(BoundedName.VOIP_ARMED_READ, READ_CAP_MS) {
+    /** Bounded by [READ_CAP_MS]; a read that hangs, is busy behind a hung one, throws or finds no thread is UNKNOWN, and BoundedCall says why on [log]. */
+    fun readArmed(service: IRecorderService, log: (SafeLine) -> Unit): Armed {
+        val answer = (BoundedCall.run(BoundedName.VOIP_ARMED_READ, READ_CAP_MS, log) {
             service.diagnosticDump(VoipAudioPolicy.ARMED_DUMP_KEY, null)
         } as? BoundedResult.Done)?.value
         return when (answer) {
@@ -40,11 +42,16 @@ internal object FreshBinderStamp {
         }
     }
 
-    /** Stamps through [stamp] at [now] unless [service] was already armed. Never throws: a failed read is an unknown one. */
-    fun noteReplay(context: Context, service: IRecorderService, now: Long, stamp: (Long) -> Unit) {
-        val armed = runCatching { readArmed(service) }.getOrDefault(Armed.UNKNOWN)
+    /**
+     * Stamps through [stamp] unless [service] was already armed. The time is read from [clock] AFTER the read (round 3, F5), right before the arm that
+     * follows, so the stamp is never earlier than that arm: a call detected while the read ran is still judged against it. Never throws for the read:
+     * a failed read is an unknown one.
+     */
+    fun noteReplay(context: Context, service: IRecorderService, clock: () -> Long = { SystemClock.elapsedRealtime() }, stamp: (Long) -> Unit) {
+        val tell: (SafeLine) -> Unit = { line -> runCatching { CallEndLog.record(context, line) } }
+        val armed = runCatching { readArmed(service, tell) }.getOrDefault(Armed.UNKNOWN)
         if (armed == Armed.YES) return
-        if (armed == Armed.UNKNOWN) runCatching { CallEndLog.record(context, SafeLine.of(CallEndLines.RC_VOIP_ARMED_UNKNOWN)) }
-        stamp(now)
+        if (armed == Armed.UNKNOWN) tell(SafeLine.of(CallEndLines.RC_VOIP_ARMED_UNKNOWN))
+        stamp(clock())
     }
 }

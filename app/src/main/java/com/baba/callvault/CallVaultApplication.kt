@@ -527,16 +527,24 @@ internal fun onDaemonReady(applicationContext: android.content.Context, rec: Rec
     // below (a throw, a slow bounded read) may be the reason a recorder stays unarmed for its whole life (BabApps #562 round 2).
     // D3-1: re-armed on every fresh binder when app calls are on, or when carrier recording wants the loopback policy for Wi-Fi calls (never at call time).
     step(ReadySteps.Step.VOIP_REARM) {
-        if (com.baba.callvault.services.recording.LoopbackArmPolicy.read(applicationContext).wanted) {
-            Thread {
-                if (rec.replayed) ReadySteps.run(applicationContext, ReadySteps.Step.FRESH_BINDER) {
-                    FreshBinderStamp.noteReplay(applicationContext, svc, android.os.SystemClock.elapsedRealtime()) { stampNow() }
-                }
-                runCatching { VoipCaptureController.sync(applicationContext, svc) }
-                    .onFailure { setupFailure('w', SetupLines.APP_VOIP_REARM_FAILED, it) }
-            }.apply { isDaemon = true; name = "cv-voip-rearm" }.start()
-        } else if (rec.replayed) {
-            stampNow() // nothing arms here, so there is no arm state to ask about: stamped as before
+        // On a replay the stamp is this step's to write: by the arm thread after its armed read, or here (round 3, F6) when no thread was handed it (nothing
+        // to arm, the policy read threw, the thread did not start). Whatever the reason, a replayed recorder is never left with no stamp at all.
+        var stampHandedOff = false
+        try {
+            if (com.baba.callvault.services.recording.LoopbackArmPolicy.read(applicationContext).wanted) {
+                Thread {
+                    // The stamp time is read after the armed read, right before the arm (round 3, F5).
+                    if (rec.replayed) ReadySteps.run(applicationContext, ReadySteps.Step.FRESH_BINDER) {
+                        FreshBinderStamp.noteReplay(applicationContext, svc) { com.baba.callvault.services.recording.VoipStartRecovery.noteFreshBinder(it) }
+                    }
+                    runCatching { VoipCaptureController.sync(applicationContext, svc) }
+                        .onFailure { setupFailure('w', SetupLines.APP_VOIP_REARM_FAILED, it) }
+                }.apply { isDaemon = true; name = "cv-voip-rearm" }.start()
+                stampHandedOff = true
+            }
+        } finally {
+            // Nothing arms here, so there is no arm state to ask about: stamped as before (the strict side).
+            if (rec.replayed && !stampHandedOff) stampNow()
         }
     }
     // Design 2026-12-10 §5.6: arm the recorder's call watch on every fresh binder; nothing at all while the kill switch is off.

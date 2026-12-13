@@ -44,6 +44,7 @@ class FreshBinderStampTest {
 
     @Before fun setUp() {
         VoipStartRecovery.resetFreshBinderForTest()
+        com.baba.callvault.integrations.adb.BoundedCall.forgetForTest()
         mockkObject(CallEndLog)
         every { CallEndLog.record(any(), capture(told)) } returns Unit
     }
@@ -57,7 +58,7 @@ class FreshBinderStampTest {
         every { diagnosticDump(VoipAudioPolicy.ARMED_DUMP_KEY, null) } answers { answer() }
     }
 
-    private fun replay(svc: IRecorderService) = FreshBinderStamp.noteReplay(app, svc, now = 5_000L) { stamps += it }
+    private fun replay(svc: IRecorderService) = FreshBinderStamp.noteReplay(app, svc, clock = { 5_000L }) { stamps += it }
 
     private fun unknownTold() = told.count { it.template == CallEndLines.RC_VOIP_ARMED_UNKNOWN }
 
@@ -94,11 +95,11 @@ class FreshBinderStampTest {
     @Test fun `a call that rang before a fresh arm is judged late, one that rang before an old arm is not`() {
         val ringAt = 1_000L
         val armed = recorderAnswering { "1" }
-        FreshBinderStamp.noteReplay(app, armed, now = 5_000L) { VoipStartRecovery.noteFreshBinder(it) }
+        FreshBinderStamp.noteReplay(app, armed, clock = { 5_000L }) { VoipStartRecovery.noteFreshBinder(it) }
         assertFalse("already armed: no late mark", VoipStartRecovery.isLateStart(episode = 1, callDetectedAtMs = ringAt))
 
         val fresh = recorderAnswering { "0" }
-        FreshBinderStamp.noteReplay(app, fresh, now = 5_000L) { VoipStartRecovery.noteFreshBinder(it) }
+        FreshBinderStamp.noteReplay(app, fresh, clock = { 5_000L }) { VoipStartRecovery.noteFreshBinder(it) }
         assertTrue("armed after the ring: a late mark", VoipStartRecovery.isLateStart(episode = 1, callDetectedAtMs = ringAt))
     }
 
@@ -135,6 +136,32 @@ class FreshBinderStampTest {
             VoipAudioPolicy.setArmedForTest(false)
         }
         assertEquals("0", recorderAnswer())
+    }
+
+    // F5: the stamp is the time AFTER the read (right before the arm), never the time the read began.
+    @Test fun `the stamp time is read after the recorder answered`() {
+        var clock = 1_000L
+        val svc = recorderAnswering { clock = 9_000L; "0" }
+        FreshBinderStamp.noteReplay(app, svc, clock = { clock }) { stamps += it }
+        assertEquals(listOf(9_000L), stamps)
+    }
+
+    // Kotlin review MEDIUM: the bounded read says why it gave up on the always-on log; a read still hung makes the next one busy, also told.
+    @Test fun `a hung read is stamped and told, and the next read while it hangs is busy, stamped and told`() {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val hung = recorderAnswering { release.await(); "1" }
+        try {
+            replay(hung)
+            replay(recorderAnswering { "1" })
+        } finally {
+            release.countDown()
+        }
+        assertEquals(listOf(5_000L, 5_000L), stamps)
+        assertEquals(2, unknownTold())
+        val said = told.map { it.render() }
+        assertTrue(said.toString(), told.any { it.template == com.baba.callvault.utils.safelog.templates.MiscLines.BC_HUNG })
+        assertTrue(said.toString(), told.any { it.template == com.baba.callvault.utils.safelog.templates.MiscLines.BC_BUSY })
+        assertTrue(said.toString(), said.any { it.contains("cv-voip-armed-read") })
     }
 
     @Test fun `an unknown key is still refused as before so an older recorder answers null`() {
