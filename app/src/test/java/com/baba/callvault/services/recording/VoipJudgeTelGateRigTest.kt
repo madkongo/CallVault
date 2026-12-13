@@ -173,6 +173,10 @@ class VoipJudgeTelGateRigTest : VoipJudgeRigBase() {
         startDetector()
         players(1); recordings(10)
         run(60_000, stepMs = 250)
+        // End it right after a slow judge posted a gap of 20 s or more: a candidate wrongly resumed after the window would then read at that
+        // due time, at least 9 s after re-forming, well past the start bound; a new candidate reads at the hold (2 s).
+        run(600_000, stepMs = 250) { dueAt()?.minus(now())?.let { it >= 20_000L } == true }
+        assertTrue("a slow judge is posted 20 s or more ahead\n${diag()}", (dueAt() ?: 0L) - now() >= 20_000L)
         players(); recordings()
         run(VoipJudgeDriver.FLAP_COALESCE_MS + 1_000L, stepMs = 250)
         readsAt.clear()
