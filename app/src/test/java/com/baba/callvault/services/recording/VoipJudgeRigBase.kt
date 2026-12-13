@@ -63,7 +63,7 @@ abstract class VoipJudgeRigBase {
     /** When the held lookup ends in simulated time: from then on a step waits for it, so its end is seen in the step it falls in. */
     private val heldUntil = java.util.concurrent.atomic.AtomicLong(Long.MAX_VALUE)
     protected var detector: VoipCallDetector? = null
-    private var savedReady: (() -> Unit)? = null
+    private var savedReady: ((RecorderConnection.ReadyRecord) -> Unit)? = null
 
     @Before
     fun rigSetUp() {
