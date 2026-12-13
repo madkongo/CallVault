@@ -638,7 +638,12 @@ dependencies {
     implementation(libs.libphonenumber)
 
     // WorkManager: reliable background task execution for post-call Drive copy.
-    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    // Pinned STRICTLY (BabApps #576 D11): ForegroundPromotion relies on the 2.10.0 bytecode of Processor, WorkForegroundUpdater and
+    // SystemForegroundService (redesign §8). A dependency that asks for another version fails the build; re-read the bytecode before a bump.
+    implementation("androidx.work:work-runtime-ktx") { version { strictly("2.10.0") } }
+    constraints {
+        implementation("androidx.work:work-runtime") { version { strictly("2.10.0") } }
+    }
     // The compiler needs the supertype of WorkManager's foreground service to call its getInstance() (ForegroundPromotion, BabApps #576
     // M2). compileOnly: the APK already carries this artifact through work-runtime, so nothing is added to it.
     compileOnly("androidx.lifecycle:lifecycle-service:2.10.0")
@@ -673,7 +678,7 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     // Lets tests exercise code that enqueues work. Without it WorkManager throws "not initialized"
     // the moment a test touches a scheduler, which would otherwise push that code out of test reach.
-    testImplementation("androidx.work:work-testing:2.10.0")
+    testImplementation("androidx.work:work-testing") { version { strictly("2.10.0") } }
     // Virtual time for the few pieces that debounce: a note draft's save can be asserted without
     // sleeping through it. Same version as the runtime coroutines.
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")

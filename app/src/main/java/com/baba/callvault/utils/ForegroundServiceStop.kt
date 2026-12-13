@@ -11,23 +11,21 @@ package com.baba.callvault.utils
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import androidx.work.impl.model.WorkSpec
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.MiscLines
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The STOP that [ForegroundPromotion] sends itself to an ORPHANED WorkManager foreground service (BabApps #576 round 5): the instance is
- * up, no run of ours holds it, and no STOP of ours is coming. The instance is nulled only in the service's `stop()`, never in `onDestroy`,
- * so it stays up for good after a STOP that Processor swallowed, a START_REDELIVER_INTENT restart after a crash, or a service the system
- * stopped before it went foreground. Waiting for it would defer every promotion for ever; sending WorkManager's own STOP brings it down.
+ * The world seams of the foreground start (BabApps #576 redesign r8): WorkManager's own STOP of its foreground service, Android's record of
+ * that service, the background restriction, and WorkManager's Processor. Every one is a test seam, so the JVM tests run on a fake world.
  *
- * WorkManager 2.10.0 (`javap -c -constants` of SystemForegroundDispatcher and SystemForegroundService): the action is
- * `ACTION_STOP_FOREGROUND`, sent to `SystemForegroundService` (exactly `createStopForegroundIntent`); `handleStop` calls the service's
- * `stop()`. ForegroundServiceStopTest pins both against the library, so a WorkManager bump fails the build.
+ * WorkManager 2.10.0 (`javap -c -constants` of SystemForegroundDispatcher and SystemForegroundService, pinned strictly in build.gradle.kts):
+ * the action is `ACTION_STOP_FOREGROUND`, sent to `SystemForegroundService` (exactly `createStopForegroundIntent`); `handleStop` calls the
+ * service's `stop()`, which calls `stopSelf()`. ForegroundServiceStopTest pins both against the library.
  */
 internal object ForegroundServiceStop {
 
@@ -40,106 +38,131 @@ internal object ForegroundServiceStop {
     /** WorkManager's own stop intent, built here so the action and the component are ours to pin. */
     fun stopIntent(context: Context): Intent = Intent().setClassName(context.packageName, SERVICE_CLASS).setAction(ACTION_STOP_FOREGROUND)
 
-    /** Why the STOP was not queued: startService answered with no service. */
+    /** Why the STOP was not queued: startService answered with no service (the silent-abort path, §8 F10). */
     class NotQueued : IllegalStateException("startService found no service to deliver the stop to")
 
+    /** WorkManager's Processor cannot be read in this process (not initialised): the seam is missing for the process (D9). */
+    class SeamMissing(cause: Throwable) : IllegalStateException("WorkManager's Processor cannot be read", cause)
+
     /**
-     * Test seam: sends the stop. Throws when it was NOT queued: IllegalStateException (a background start of a service that is not
-     * started), SecurityException, or [NotQueued].
+     * Test seam: sends the stop. Throws when it was NOT queued: IllegalStateException (a background start of a service with no start
+     * requested, §8 F10), SecurityException, or [NotQueued].
      */
     @androidx.annotation.VisibleForTesting
     @Volatile
     internal var send: (Context, Intent) -> Unit = { context, intent -> context.startService(intent) ?: throw NotQueued() }
 
-    /** Sends the stop. Null when it was queued; the failure when it was not (a cancellation is never caught here: none can happen). */
-    fun trySend(context: Context): Throwable? = try {
-        send(context.applicationContext, stopIntent(context))
-        null
-    } catch (e: IllegalStateException) {
-        e
-    } catch (e: SecurityException) {
-        e
+    /** What one send did: queued, refused in the background (a refusal proves no start is requested), or unknown. */
+    sealed interface Sent {
+        object Queued : Sent
+        class Refused(val failure: Throwable) : Sent
+        class Unknown(val failure: Throwable) : Sent
     }
 
-    /** What the drain found: every task queued before our marker ran, the wait ran out, or it could not be made at all. */
-    enum class Drain { DONE, TIMED_OUT, UNAVAILABLE }
+    /** Sends the stop and says what it did. Never throws (a cancellation cannot happen here). */
+    fun trySend(context: Context): Sent = try {
+        send(context.applicationContext, stopIntent(context))
+        Sent.Queued
+    } catch (e: NotQueued) {
+        Sent.Unknown(e)
+    } catch (e: IllegalStateException) {
+        Sent.Refused(e)
+    } catch (e: SecurityException) {
+        Sent.Unknown(e)
+    } catch (e: RuntimeException) {
+        Sent.Unknown(e)
+    }
 
     /**
-     * Test seam: waits, at most [timeoutMs], until WorkManager's serial task executor has run a marker queued now. Every run of ours that
-     * returned before this call had its result handled on that executor before the marker, and its `Processor.onExecuted` (which sends
-     * its STOP) is then already posted to the main thread, ahead of our STOP's `onStartCommand`.
+     * Test seam: whether Android lists the service's record for our process right now (`getRunningServices`: only a record attached to a
+     * running process is listed, §8 F8). Null when it cannot be read (told by [listed]).
      */
     @androidx.annotation.VisibleForTesting
     @Volatile
-    internal var drain: suspend (Context, Long) -> Drain = ::defaultDrain
+    internal var listedRead: (Context) -> Boolean? = ::defaultListed
+
+    private fun defaultListed(context: Context): Boolean? {
+        @Suppress("DEPRECATION")
+        val services = context.getSystemService(android.app.ActivityManager::class.java)?.getRunningServices(Int.MAX_VALUE) ?: return null
+        return services.any { it.service.packageName == context.packageName && it.service.className == SERVICE_CLASS }
+    }
+
+    /** Whether the record is listed; null (UNKNOWN, told once per process per failure) when the read failed. */
+    fun listed(context: Context): Boolean? = try {
+        listedRead(context).also { if (it == null) tellProbeUnreadable(context, IllegalStateException("no running-services answer")) }
+    } catch (e: SecurityException) {
+        tellProbeUnreadable(context, e)
+        null
+    } catch (e: RuntimeException) {
+        tellProbeUnreadable(context, e)
+        null
+    }
+
+    /** Test seam: whether the app is background-restricted ("Restricted" battery). Throws when it cannot be read. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var restrictedRead: (Context) -> Boolean = { context ->
+        context.getSystemService(android.app.ActivityManager::class.java)?.isBackgroundRestricted ?: throw IllegalStateException("no activity manager")
+    }
+
+    /** Whether the app is background-restricted; null (UNKNOWN, told) when it cannot be read. */
+    fun restricted(context: Context): Boolean? = try {
+        restrictedRead(context)
+    } catch (e: RuntimeException) {
+        tellProbeUnreadable(context, e)
+        null
+    }
+
+    /**
+     * Test seam: the WorkSpec instance WorkManager's Processor holds for the running run [UUID] (one instance per run, §8 F5), or null
+     * when it holds none. Throws [SeamMissing] when WorkManager is not initialised, LinkageError when the library changed.
+     */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var runningSpec: (Context, UUID) -> WorkSpec? = ::defaultRunningSpec
 
     @SuppressLint("RestrictedApi")
-    private suspend fun defaultDrain(context: Context, timeoutMs: Long): Drain {
-        val marker = CompletableDeferred<Unit>()
-        val queued = try {
-            androidx.work.impl.WorkManagerImpl.getInstance(context.applicationContext).workTaskExecutor.serialTaskExecutor.execute { marker.complete(Unit) }
-            true
+    private fun defaultRunningSpec(context: Context, id: UUID): WorkSpec? {
+        val workManager = try {
+            androidx.work.impl.WorkManagerImpl.getInstance(context.applicationContext)
         } catch (e: IllegalStateException) {
-            tellDrainUnavailable(context, e)
-            false
-        } catch (e: LinkageError) {
-            tellDrainUnavailable(context, e)
-            false
+            throw SeamMissing(e)
         }
-        if (!queued) return Drain.UNAVAILABLE
-        return if (withTimeoutOrNull(timeoutMs) { marker.await() } != null) Drain.DONE else Drain.TIMED_OUT
+        return workManager.processor.getRunningWorkSpec(id.toString())
     }
 
-    /**
-     * Test seam: whether Android holds a record of the service (created, started, or with a start pending). Null when it cannot be read.
-     * `getRunningServices` is deprecated for other apps' services but still returns the caller's own (API docs, Android 8+).
-     */
+    /** Test seam: whether WorkManager's foreground service instance is set (read only by the settle diagnostic and the app-start watch). */
     @androidx.annotation.VisibleForTesting
     @Volatile
-    internal var recordPresent: (Context) -> Boolean? = ::defaultRecordPresent
+    internal var instanceUp: () -> Boolean = ::defaultInstanceUp
 
-    private fun defaultRecordPresent(context: Context): Boolean? = try {
-        @Suppress("DEPRECATION")
-        context.getSystemService(android.app.ActivityManager::class.java)?.getRunningServices(Int.MAX_VALUE)
-            ?.any { it.service.packageName == context.packageName && it.service.className == SERVICE_CLASS }
-            .also { if (it == null) tellRecordUnreadable(context, null) }
-    } catch (e: SecurityException) {
-        tellRecordUnreadable(context, e)
-        null
-    }
-
-    private fun tellRecordUnreadable(context: Context, failure: Throwable?) {
-        AppLogger.w(TAG, "The running-services list cannot be read: ${failure?.javaClass?.simpleName ?: "no answer"}")
-        if (!told.add("record")) return
-        record(context, SafeLine.of(MiscLines.FOREGROUND_ORPHAN_RECORD_UNREADABLE, Arg.failure(failure ?: IllegalStateException("no answer"))))
-    }
-
-    /** What the instance read right after a refused stop. */
-    enum class ReadAfter { UP, DOWN, UNREADABLE }
+    @SuppressLint("RestrictedApi")
+    private fun defaultInstanceUp(): Boolean = androidx.work.impl.foreground.SystemForegroundService.getInstance() != null
 
     private val told: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    /** Once per process: a stop was sent and the service went down [waitedMs] after it. */
-    fun tellSent(context: Context, waitedMs: Long) {
-        if (!told.add("sent")) return
-        record(context, SafeLine.of(MiscLines.FOREGROUND_ORPHAN_STOP_SENT, Arg.count(waitedMs.toInt())))
+    /** Once per process per failure class: a read or a send of the probe could not answer. */
+    fun tellProbeUnreadable(context: Context, failure: Throwable) {
+        AppLogger.w(TAG, "A foreground probe read could not answer: ${failure.javaClass.simpleName}")
+        if (!told.add("unreadable:" + failure.javaClass.name)) return
+        record(context, SafeLine.of(MiscLines.FOREGROUND_PROBE_UNREADABLE, Arg.failure(failure)))
     }
 
-    /** Once per process: the stop could not be sent ([failure]); the instance read [after] right after. */
-    fun tellRefused(context: Context, failure: Throwable, after: ReadAfter) {
-        AppLogger.w(TAG, "The orphan stop could not be sent: ${failure.javaClass.simpleName}; the service read $after after it")
+    /** Once per process per trigger: the orphan sweep sent a stop, and the record went (or not) [waitedMs] after it. */
+    fun tellOrphanSent(context: Context, trigger: Enum<*>, waitedMs: Long) {
+        if (!told.add("sent:" + trigger.name)) return
+        record(context, SafeLine.of(MiscLines.FOREGROUND_ORPHAN_STOP_SENT, Arg.code(trigger), Arg.count(waitedMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())))
+    }
+
+    /** Once per process: the orphan sweep's stop was refused in the background ([failure]). */
+    fun tellOrphanRefused(context: Context, failure: Throwable) {
+        AppLogger.w(TAG, "The orphan stop was refused: ${failure.javaClass.simpleName}")
         if (!told.add("refused")) return
-        record(context, SafeLine.of(MiscLines.FOREGROUND_ORPHAN_STOP_REFUSED, Arg.failure(failure), Arg.code(after)))
-    }
-
-    private fun tellDrainUnavailable(context: Context, failure: Throwable) {
-        AppLogger.w(TAG, "WorkManager's task executor cannot be reached: ${failure.javaClass.simpleName}")
-        if (!told.add("drain")) return
-        record(context, SafeLine.of(MiscLines.FOREGROUND_ORPHAN_DRAIN_UNAVAILABLE, Arg.failure(failure)))
+        record(context, SafeLine.of(MiscLines.FOREGROUND_ORPHAN_STOP_REFUSED, Arg.failure(failure)))
     }
 
     private fun record(context: Context, line: SafeLine) {
-        runCatching { CallEndLog.record(context, line) }.onFailure { AppLogger.w(TAG, "An orphan stop line was not written: ${it.javaClass.simpleName}") }
+        runCatching { CallEndLog.record(context, line) }.onFailure { AppLogger.w(TAG, "A foreground probe line was not written: ${it.javaClass.simpleName}") }
     }
 
     private const val TAG = "CV:ForegroundServiceStop"
@@ -147,8 +170,12 @@ internal object ForegroundServiceStop {
     @androidx.annotation.VisibleForTesting
     internal fun resetForTest() {
         send = { context, intent -> context.startService(intent) ?: throw NotQueued() }
-        drain = ::defaultDrain
-        recordPresent = ::defaultRecordPresent
+        listedRead = ::defaultListed
+        restrictedRead = { context ->
+            context.getSystemService(android.app.ActivityManager::class.java)?.isBackgroundRestricted ?: throw IllegalStateException("no activity manager")
+        }
+        runningSpec = ::defaultRunningSpec
+        instanceUp = ::defaultInstanceUp
         told.clear()
     }
 }

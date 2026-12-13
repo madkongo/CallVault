@@ -55,7 +55,7 @@ class ModelTransferFastExitTest {
     @After
     fun tearDown() {
         modelFile.delete()
-        ForegroundPromotion.resetForTest()
+        com.baba.callvault.utils.ForegroundTestWorld.reset()
         TranscriptionKick.uninstallForTest()
     }
 
@@ -76,9 +76,7 @@ class ModelTransferFastExitTest {
 
     @Test
     fun `a transfer whose foreground start is deferred is retried, and copies nothing`() = runBlocking {
-        var now = 0L
-        ForegroundPromotion.clock = { now += 400L; now }
-        ForegroundPromotion.serviceUp = { true }
+        com.baba.callvault.utils.ForegroundTestWorld.deferEveryPromotion()
         val worker = TestListenableWorkerBuilder<ModelTransferWorker>(context)
             .setInputData(workDataOf(ModelTransferWorker.KEY_MODEL_ID to model.id, "op" to "import", "uri" to "content://picked/model.bin"))
             .build()

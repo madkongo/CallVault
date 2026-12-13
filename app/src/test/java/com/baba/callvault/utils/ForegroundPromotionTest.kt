@@ -35,7 +35,8 @@ import org.robolectric.annotation.Config
 
 /**
  * BabApps #576: [ForegroundPromotion] holds a worker's return until the foreground start has settled, on every exit (a result, a
- * throw, a cancellation), for a bounded time, and never for a worker that did not go foreground or whose promotion failed.
+ * throw, a cancellation), for a bounded time, and never for a worker that did not go foreground or whose promotion failed. The START
+ * decision itself (join, DOWN probe, deferral) is tested on the fake world in ForegroundJoinTest and ForegroundDownProbeTest (r6).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -61,7 +62,7 @@ class ForegroundPromotionTest {
 
     @After
     fun tearDown() {
-        ForegroundPromotion.resetForTest()
+        ForegroundTestWorld.reset()
         Probe.body = { ListenableWorker.Result.success() }
     }
 
@@ -202,61 +203,6 @@ class ForegroundPromotionTest {
     }
 
     @Test
-    fun `a promotion waits while an earlier promoted run is ending, then goes ahead`() = runBlocking {
-        var shown = false
-        ForegroundPromotion.isShown = { _, _ -> shown }
-        val aPromoted = CompletableDeferred<Unit>()
-        Probe.body = { p -> p.promotion.promote(info); aPromoted.complete(Unit); ListenableWorker.Result.success() }
-        val a = async(Dispatchers.Default) { probe().doWork() }
-        aPromoted.await()
-        val updatesAfterA = updates.get()
-        val b = async(Dispatchers.Default) {
-            Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
-            probe().doWork()
-        }
-
-        kotlinx.coroutines.delay(400)
-        assertEquals("B started its foreground while A was still ending (its STOP is on its way)", updatesAfterA, updates.get())
-        shown = true
-        a.await()
-        b.await()
-
-        assertEquals(updatesAfterA + 1, updates.get())
-    }
-
-    @Test
-    fun `a promotion joins a worker that is still running, at once`() = runBlocking {
-        ForegroundPromotion.isShown = { _, _ -> true }
-        val aPromoted = CompletableDeferred<Unit>()
-        Probe.body = { p -> p.promotion.promote(info); aPromoted.complete(Unit); awaitCancellation() }
-        val a = async(Dispatchers.Default) { probe().doWork() }
-        aPromoted.await()
-        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
-
-        val started = System.nanoTime()
-        probe().doWork()
-        val tookMs = (System.nanoTime() - started) / 1_000_000
-
-        assertTrue("waited ${tookMs} ms for a worker that is still running", tookMs < 500)
-        assertEquals(2, updates.get())
-        a.cancelAndJoin()
-    }
-
-    @Test
-    fun `a promotion long after the last run ended does not wait`() = runBlocking {
-        var now = 0L
-        ForegroundPromotion.clock = { now }
-        ForegroundPromotion.isShown = { _, _ -> true }
-        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
-        probe().doWork()
-        now += ForegroundPromotion.QUIET_MS
-
-        probe().doWork()
-
-        assertEquals(2, updates.get())
-    }
-
-    @Test
     fun `with notifications blocked there is nothing to see and nothing is waited for`() = runBlocking {
         val polls = AtomicInteger()
         ForegroundPromotion.notificationsEnabled = { false }
@@ -285,195 +231,11 @@ class ForegroundPromotionTest {
 
     private fun log() = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty()
 
-    /** Run A: promotes, settles at once (its notification is shown) and ends. */
-    private fun runAtoEnd() = runBlocking {
-        ForegroundPromotion.isShown = { _, _ -> true }
-        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
-        probe().doWork()
-    }
-
     @Test
     fun `WorkManager's service instance exists with the meaning the wait relies on`() {
         val method = androidx.work.impl.foreground.SystemForegroundService::class.java.getMethod("getInstance")
         assertTrue("getInstance is no longer public static", java.lang.reflect.Modifier.isStatic(method.modifiers))
         assertEquals("no service has been started in a unit test", false, ForegroundPromotion.serviceUp())
-    }
-
-    @Test
-    fun `a promotion waits while the service is up with no run holding it, and goes ahead when it is down`() = runBlocking {
-        runAtoEnd()
-        val updatesAfterA = updates.get()
-        var up = true
-        ForegroundPromotion.serviceUp = { up }
-        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
-        val b = async(Dispatchers.Default) { probe().doWork() }
-
-        kotlinx.coroutines.delay(300)
-        assertEquals("B queued its START while the service was still going down", updatesAfterA, updates.get())
-        up = false
-        b.await()
-
-        assertEquals(updatesAfterA + 1, updates.get())
-    }
-
-    @Test
-    fun `a service that stays up costs a bounded wait, then the promotion is deferred, nothing is started and the always-on line says so`() = runBlocking {
-        runAtoEnd()
-        var now = 0L
-        ForegroundPromotion.clock = { now += 400L; now }
-        ForegroundPromotion.serviceUp = { true }
-        var outcome: kotlin.Result<Unit>? = null
-        Probe.body = { p -> outcome = p.promotion.promote(info); ListenableWorker.Result.success() }
-        val before = updates.get()
-
-        probe().doWork()
-
-        assertEquals("a START was queued behind the STOP that was still on its way", before, updates.get())
-        assertTrue("the deferral was not returned as one: $outcome", outcome?.isDeferredPromotion() == true)
-        assertTrue(log(), log().contains("foreground start deferred after"))
-        assertEquals("a deferred run stayed in the registry", 0, ForegroundPromotion.liveCountForTest())
-    }
-
-    @Test
-    fun `a refusal is not a deferral, and a deferral is not a refusal`() = runBlocking {
-        updateFails = true
-        var outcome: kotlin.Result<Unit>? = null
-        Probe.body = { p -> outcome = p.promotion.promote(info); ListenableWorker.Result.success() }
-
-        probe().doWork()
-
-        assertTrue(outcome?.isFailure == true)
-        assertTrue("a refusal was reported as a deferral", outcome?.isDeferredPromotion() == false)
-    }
-
-    @Test
-    fun `after a deferral the run's next promotion looks once without waiting, goes ahead when the service is down, and says nothing more`() = runBlocking {
-        runAtoEnd()
-        var now = 0L
-        ForegroundPromotion.clock = { now += 400L; now }
-        var up = true
-        val reads = AtomicInteger()
-        ForegroundPromotion.serviceUp = { reads.incrementAndGet(); up }
-        val results = mutableListOf<kotlin.Result<Unit>>()
-        Probe.body = { p ->
-            results += p.promotion.promote(info)
-            val readsAfterFirst = reads.get()
-            results += p.promotion.promote(info)
-            assertTrue("a later promotion waited again: ${reads.get() - readsAfterFirst} reads", reads.get() - readsAfterFirst <= 2)
-            up = false
-            results += p.promotion.promote(info)
-            ListenableWorker.Result.success()
-        }
-        val before = updates.get()
-
-        probe().doWork()
-
-        assertTrue(results[0].isDeferredPromotion())
-        assertTrue(results[1].isDeferredPromotion())
-        assertTrue("the third promotion did not go ahead with the service down: ${results[2]}", results[2].isSuccess)
-        assertEquals(before + 1, updates.get())
-        assertEquals("told for every attempt", 1, Regex("foreground start deferred after").findAll(log()).count())
-    }
-
-    @Test
-    fun `a service that reads down once after it was seen up is read again before the run goes ahead`() = runBlocking {
-        runAtoEnd()
-        readCount.set(0)
-        // up, then ONE down read (a stale static), then up again, and only then down for good.
-        ForegroundPromotion.serviceUp = { readCount.incrementAndGet().let { n -> n <= 1 || n == 3 } }
-        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
-
-        probe().doWork()
-
-        assertTrue("went ahead on the first down read (reads at that moment: $readsAtUpdate)", readsAtUpdate >= 5)
-    }
-
-    @Test
-    fun `with the service down a promotion does not wait at all, whatever the quiet period`() = runBlocking {
-        runAtoEnd()
-        ForegroundPromotion.serviceUp = { false }
-        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
-        val started = System.nanoTime()
-
-        probe().doWork()
-
-        assertTrue("waited for a quiet period although the service was down", (System.nanoTime() - started) / 1_000_000 < 500)
-    }
-
-    @Test
-    fun `when the service state cannot be read the quiet period after the last return is the fallback`() = runBlocking {
-        var now = 0L
-        ForegroundPromotion.clock = { now }
-        ForegroundPromotion.serviceUp = { null }
-        runAtoEnd()
-        val updatesAfterA = updates.get()
-        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
-        val b = async(Dispatchers.Default) { probe().doWork() }
-
-        kotlinx.coroutines.delay(300)
-        assertEquals("the quiet period was ignored", updatesAfterA, updates.get())
-        now += ForegroundPromotion.QUIET_MS
-        b.await()
-
-        assertEquals(updatesAfterA + 1, updates.get())
-    }
-
-    @Test
-    fun `a run stamps its end before it leaves the registry, so a promoter never sees neither`() = runBlocking {
-        var liveWhenStamped = -1
-        ForegroundPromotion.isShown = { _, _ -> true }
-        var stamping = false
-        ForegroundPromotion.clock = { if (stamping) liveWhenStamped = ForegroundPromotion.liveCountForTest(); 0L }
-        Probe.body = { p ->
-            p.promotion.promote(info)
-            stamping = true
-            ListenableWorker.Result.success()
-        }
-
-        probe().doWork()
-
-        assertEquals("the end was stamped after the run had left the registry", 1, liveWhenStamped)
-    }
-
-    @Test
-    fun `a run promoted before our own cancel is not joined until it winds down`() = runBlocking {
-        ForegroundPromotion.isShown = { _, _ -> true }
-        val aPromoted = CompletableDeferred<Unit>()
-        Probe.body = { p -> p.promotion.promote(info); aPromoted.complete(Unit); awaitCancellation() }
-        val a = async(Dispatchers.Default) { probe().doWork() }
-        aPromoted.await()
-        val updatesAfterA = updates.get()
-        // The cancel is issued (queued on WorkManager's executor) but the worker has not been told yet.
-        ForegroundPromotion.stopIssued()
-        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
-        val b = async(Dispatchers.Default) { probe().doWork() }
-
-        kotlinx.coroutines.delay(300)
-        assertEquals("B joined a run whose cancel was already queued", updatesAfterA, updates.get())
-        a.cancelAndJoin()
-        b.await()
-
-        assertEquals(updatesAfterA + 1, updates.get())
-    }
-
-    @Test
-    fun `a cancel that never reaches a run does not keep a promotion waiting past the bound`() = runBlocking {
-        var now = 0L
-        ForegroundPromotion.clock = { now }
-        ForegroundPromotion.isShown = { _, _ -> true }
-        val aPromoted = CompletableDeferred<Unit>()
-        Probe.body = { p -> p.promotion.promote(info); aPromoted.complete(Unit); awaitCancellation() }
-        val a = async(Dispatchers.Default) { probe().doWork() }
-        aPromoted.await()
-        ForegroundPromotion.stopIssued()
-        now += ForegroundPromotion.CANCEL_TASK_MS + 1
-        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
-        val before = updates.get()
-
-        probe().doWork()
-
-        assertEquals("an unrelated cancel held the promotion", before + 1, updates.get())
-        a.cancelAndJoin()
     }
 
     @Test

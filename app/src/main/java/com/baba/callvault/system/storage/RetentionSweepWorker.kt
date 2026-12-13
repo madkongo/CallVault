@@ -449,7 +449,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         /** What the freeze line says of the promotion: on, deferred (said as one, never as a refusal: round 5, A4), or refused. */
         internal fun foregroundOutcomeLine(outcome: kotlin.Result<Unit>): SafeLine = when {
             outcome.isSuccess -> SafeLine.of(RescueLines.RETENTION_FOREGROUND_ON)
-            outcome.isDeferredPromotion() -> SafeLine.of(RescueLines.RETENTION_FOREGROUND_DEFERRED)
+            outcome.isDeferredPromotion() -> SafeLine.of(RescueLines.RETENTION_FOREGROUND_DEFERRED, Arg.code((outcome.exceptionOrNull() as com.baba.callvault.utils.PromotionDeferred).reason))
             else -> SafeLine.of(RescueLines.RETENTION_FOREGROUND_REFUSED, Arg.failure(outcome.exceptionOrNull()!!))
         }
     }

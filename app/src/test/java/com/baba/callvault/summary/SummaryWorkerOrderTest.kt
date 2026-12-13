@@ -127,9 +127,7 @@ class SummaryWorkerOrderTest {
 
     @Test
     fun `a foreground start that is deferred defers the summary as a retry, before the model is loaded`() = runBlocking {
-        var now = 0L
-        com.baba.callvault.utils.ForegroundPromotion.clock = { now += 400L; now }
-        com.baba.callvault.utils.ForegroundPromotion.serviceUp = { true }
+        com.baba.callvault.utils.ForegroundTestWorld.deferEveryPromotion()
         try {
             val worker = SummaryTestKit.worker(context, CALL)
 
@@ -138,7 +136,7 @@ class SummaryWorkerOrderTest {
             assertEquals("the summary was generated behind a deferred start", 0, host.generates)
             assertEquals(TranscriptionDeferrals.Cause.SYSTEM_STOP, TranscriptionDeferrals.summaryLastCause(context, worker.id))
         } finally {
-            com.baba.callvault.utils.ForegroundPromotion.resetForTest()
+            com.baba.callvault.utils.ForegroundTestWorld.reset()
         }
     }
 

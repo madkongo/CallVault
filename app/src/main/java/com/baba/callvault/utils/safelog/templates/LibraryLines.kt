@@ -297,7 +297,7 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     FOREGROUND_START_NOT_SEEN("foreground start not seen within {} ms of its promotion; the run returned anyway"),
     FOREGROUND_START_DEFERRED("foreground start deferred after {} ms (cause={}): no start was queued, the run retries or goes on without the foreground"),
     FOREGROUND_NOTIFICATION_NOT_SHOWN("foreground notification not on screen (reason={}): the run returned without the wait"),
-    FOREGROUND_WAITED_FOR_STOP("foreground start waited {} ms for the previous foreground service to wind down"),
+    FOREGROUND_NOT_PROMOTED("foreground start not made (cause={}): the run goes on without the foreground (told once per process per cause)"),
     KICK_DELAY_NOT_QUEUED("gate-leave kick NOT delayed: the delayed kick could not be queued ({} ms to the end of the gap); the next leave tries again"),
     KICK_DELAYED_BY_GAP("gate-leave kick delayed {} ms to the end of the minimum gap"),
     TRANSCRIPTION_KEY_NOT_READY("held transcription runs stay held: the saved cloud key is not usable now, reason={}"),

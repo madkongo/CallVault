@@ -15,10 +15,8 @@ import android.content.ContextWrapper
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.impl.foreground.SystemForegroundDispatcher
-import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,8 +24,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * BabApps #576 round 5: the orphan STOP is WorkManager's own (the action and the component, checked against the library itself, so a
- * WorkManager bump that changes them fails here), and a send that was not queued is returned, never thrown.
+ * BabApps #576: the probe's STOP is WorkManager's own (the action and the component, checked against the library itself, so a WorkManager
+ * bump that changes them fails here), and what a send did is returned (queued, refused, unknown), never thrown.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -36,7 +34,7 @@ class ForegroundServiceStopTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @After
-    fun tearDown() = ForegroundServiceStop.resetForTest()
+    fun tearDown() = ForegroundTestWorld.reset()
 
     @SuppressLint("RestrictedApi")
     @Test
@@ -57,21 +55,26 @@ class ForegroundServiceStopTest {
         assertEquals("ACTION_STOP_FOREGROUND", ForegroundServiceStop.ACTION_STOP_FOREGROUND)
     }
 
+    /** T17 (D11): the resolved WorkManager is the one whose bytecode the redesign read (§8), whatever a dependency asks for. */
     @Test
-    fun the_WorkManager_version_is_the_one_whose_bytecode_was_read() {
-        val module = listOf(File("."), File("app")).first { File(it, "src/main/java/com/baba/callvault").isDirectory }
-        val gradle = File(module, "build.gradle.kts").readText()
+    fun the_WorkManager_on_the_classpath_is_the_one_whose_bytecode_was_read() {
+        val loader = androidx.work.WorkManager::class.java.classLoader ?: ClassLoader.getSystemClassLoader()
+        val found = loader.getResources("META-INF/androidx.work_work-runtime.version").toList().map { it.readText().trim() }
 
-        assertTrue("WorkManager changed: re-read SystemForegroundService/Dispatcher and Processor (javap) before changing this pin", gradle.contains("\"androidx.work:work-runtime-ktx:2.10.0\""))
+        assertTrue("no WorkManager version file on the test classpath", found.isNotEmpty())
+        assertEquals("WorkManager changed: re-read Processor, WorkForegroundUpdater and SystemForegroundService (javap) before moving the pin", setOf("2.10.0"), found.toSet())
     }
 
     @Test
-    fun a_refused_send_is_returned_and_not_thrown() {
+    fun a_refused_send_is_returned_as_refused_and_not_thrown() {
         ForegroundServiceStop.send = { _, _ -> throw IllegalStateException("Not allowed to start service") }
-        assertTrue(ForegroundServiceStop.trySend(context) is IllegalStateException)
+        assertTrue(ForegroundServiceStop.trySend(context) is ForegroundServiceStop.Sent.Refused)
+    }
 
+    @Test
+    fun a_send_that_cannot_answer_is_unknown_never_refused() {
         ForegroundServiceStop.send = { _, _ -> throw SecurityException("no") }
-        assertTrue(ForegroundServiceStop.trySend(context) is SecurityException)
+        assertTrue(ForegroundServiceStop.trySend(context) is ForegroundServiceStop.Sent.Unknown)
     }
 
     @Test
@@ -82,12 +85,13 @@ class ForegroundServiceStopTest {
             override fun startService(service: Intent?): ComponentName? = null
         }
 
-        assertTrue(ForegroundServiceStop.trySend(noService) is ForegroundServiceStop.NotQueued)
+        val sent = ForegroundServiceStop.trySend(noService)
+        assertTrue(sent is ForegroundServiceStop.Sent.Unknown && sent.failure is ForegroundServiceStop.NotQueued)
     }
 
     @Test
-    fun a_send_that_was_queued_reports_nothing() {
+    fun a_send_that_was_queued_says_so() {
         ForegroundServiceStop.send = { _, _ -> }
-        assertNull(ForegroundServiceStop.trySend(context))
+        assertTrue(ForegroundServiceStop.trySend(context) === ForegroundServiceStop.Sent.Queued)
     }
 }

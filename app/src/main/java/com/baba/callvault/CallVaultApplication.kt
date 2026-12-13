@@ -110,6 +110,9 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // :restart, :lockedboot and :drive returns above); nothing plays at process start, so any 4755 on screen is stale.
         com.baba.callvault.services.playback.PlaybackSession.init(applicationContext)
         com.baba.callvault.services.playback.PlaybackSession.clearStaleNotice(applicationContext)
+        // BabApps #576 (S10): a WorkManager foreground service the system restarted into this new process, with no run of ours behind it,
+        // gets one STOP probe of our own. Main process only (the returns above); the watch only reads a static, for at most 10 s.
+        com.baba.callvault.utils.ForegroundOrphanSweep.watchAppStart(applicationContext, ProcessScope.scope)
         // G17-C: the schema guard's once-per-process verdict, read on IO before anything asks on Main; and, only when the data is
         // usable, the newest version that opened it, which the "newer data" card of an OLDER build names. Never throws.
         ProcessScope.scope.launch {

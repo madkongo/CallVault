@@ -692,7 +692,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
          * the sweep goes on without the foreground.
          */
         internal fun notShownLine(failure: Throwable, kind: NoticeKind): SafeLine = when {
-            failure is com.baba.callvault.utils.PromotionDeferred -> SafeLine.of(DriveLines.SWEEP_FOREGROUND_DEFERRED, Arg.code(kind))
+            failure is com.baba.callvault.utils.PromotionDeferred -> SafeLine.of(DriveLines.SWEEP_FOREGROUND_DEFERRED, Arg.code(kind), Arg.code(failure.reason))
             kind == NoticeKind.COPY -> SafeLine.of(DriveLines.SWEEP_NOTIFICATION_FAILED, Arg.failure(failure))
             else -> SafeLine.of(DriveLines.SWEEP_CHECKING_NOTIFICATION_FAILED, Arg.failure(failure))
         }

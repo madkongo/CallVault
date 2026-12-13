@@ -9,6 +9,7 @@
 package com.baba.callvault.system.storage
 
 import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.utils.ForegroundPromotion
 import com.baba.callvault.utils.PromotionDeferred
 import java.io.File
 import org.junit.Assert.assertFalse
@@ -30,11 +31,14 @@ class StorageForegroundDeferralTest {
     @get:Rule val isolatedDb = IsolatedDbRule()
 
     @Test
-    fun a_deferred_retention_promotion_is_said_as_deferred_and_never_as_refused() {
-        val line = RetentionSweepWorker.foregroundOutcomeLine(Result.failure(PromotionDeferred())).render()
+    fun a_deferred_retention_promotion_is_said_as_deferred_with_its_cause_and_never_as_refused() {
+        for (cause in ForegroundPromotion.DeferCause.entries) {
+            val line = RetentionSweepWorker.foregroundOutcomeLine(Result.failure(PromotionDeferred(cause))).render()
 
-        assertTrue(line, line.contains("deferred"))
-        assertFalse(line, line.contains("refused"))
+            assertTrue(line, line.contains("deferred"))
+            assertTrue("T22: the cause is not said: $line", line.contains("cause=${cause.name}"))
+            assertFalse(line, line.contains("refused"))
+        }
     }
 
     @Test
@@ -47,11 +51,14 @@ class StorageForegroundDeferralTest {
     @Test
     fun a_deferred_sweep_notice_is_said_as_deferred_for_both_notices() {
         for (kind in SyncSweepWorker.Companion.NoticeKind.entries) {
-            val line = SyncSweepWorker.notShownLine(PromotionDeferred(), kind).render()
+            for (cause in ForegroundPromotion.DeferCause.entries) {
+                val line = SyncSweepWorker.notShownLine(PromotionDeferred(cause), kind).render()
 
-            assertTrue(line, line.contains("its foreground start was deferred"))
-            assertTrue(line, line.contains(kind.name))
-            assertFalse(line, line.contains("could not be shown"))
+                assertTrue(line, line.contains("its foreground start was deferred"))
+                assertTrue("T22: the cause is not said: $line", line.contains("cause=${cause.name}"))
+                assertTrue(line, line.contains(kind.name))
+                assertFalse(line, line.contains("could not be shown"))
+            }
         }
     }
 

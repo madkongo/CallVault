@@ -190,10 +190,10 @@ enum class MiscLines(override val text: String) : LogTemplate {
     MODEL_HOLD_LOG_READ_PARTIAL("model hold log read only in part ({}) after {} line(s): it is not kept in memory, not compacted, no hold is added to it, and it is read again at the next use (told once per process for this failure)"),
     MODEL_HOLD_LOG_LINES_UNREADABLE("model hold log: {} unreadable line(s) skipped"),
     MODEL_HOLD_LOG_NOT_COMPACTED("model hold log not compacted ({}): it stays whole, only longer"),
-    FOREGROUND_ORPHAN_STOP_SENT("foreground service was up with no run of ours: a stop was sent and the service went down after {} ms, then the start was made (told once per process)"),
-    FOREGROUND_ORPHAN_STOP_REFUSED("foreground service was up with no run of ours: the stop could not be sent ({}), the service read {} after it; up means the start goes ahead (told once per process)"),
-    FOREGROUND_ORPHAN_DRAIN_UNAVAILABLE("foreground orphan stop sent without the work-queue check: WorkManager's task executor could not be reached ({}) (told once per process)"),
-    FOREGROUND_ORPHAN_RECORD_UNREADABLE("foreground orphan stop: the running-services list could not be read ({}), so the start waits for the next attempt (told once per process)"),
+    FOREGROUND_ORPHAN_STOP_SENT("foreground service record listed with no run of ours (trigger={}): a stop was sent, the probe ended {} ms after it (told once per process per trigger)"),
+    FOREGROUND_ORPHAN_STOP_REFUSED("foreground service record listed with no run of ours: the stop was refused in the background ({}) (told once per process)"),
+    FOREGROUND_PROBE_UNREADABLE("foreground probe: a read or a send could not answer ({}), so no start is made on it (told once per process per failure)"),
+    TRANSCRIPTION_MODEL_NOTICE_MARK_NOT_KEPT("model notice mark not kept: storage refused the write ({}); this process still tells a missing model"),
     RETRY_REASON_FOREGROUND("its foreground start was deferred (the foreground line says why)"),
     ;
     override val area get() = "MISC"

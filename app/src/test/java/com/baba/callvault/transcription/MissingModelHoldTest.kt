@@ -295,9 +295,7 @@ class MissingModelHoldTest {
     @Test
     fun `an after-call run whose foreground start is deferred retries, starts no service and loads nothing`() = runBlocking {
         installModelFile()
-        var now = 0L
-        com.baba.callvault.utils.ForegroundPromotion.clock = { now += 400L; now }
-        com.baba.callvault.utils.ForegroundPromotion.serviceUp = { true }
+        com.baba.callvault.utils.ForegroundTestWorld.deferEveryPromotion()
         try {
             val w = worker("a.ogg", afterCall = true)
 
@@ -306,19 +304,14 @@ class MissingModelHoldTest {
             assertEquals("the foreground service was started behind a stop that was on its way", 0, foregrounds)
             assertTrue(QueueTestKit.timeline(context), QueueTestKit.timeline(context).contains("foreground start deferred after"))
         } finally {
-            com.baba.callvault.utils.ForegroundPromotion.resetForTest()
+            com.baba.callvault.utils.ForegroundTestWorld.reset()
         }
     }
 
     // ---- BabApps #576 round 5: each worker's handling of a deferral (A6), and a hold log that reads only in part (A3)
 
-    /** Every first promotion is deferred at once: the service reads up and WorkManager's queue never drains, so no STOP is sent. */
-    private fun deferEveryPromotion() {
-        var now = 0L
-        com.baba.callvault.utils.ForegroundPromotion.clock = { now += 400L; now }
-        com.baba.callvault.utils.ForegroundPromotion.serviceUp = { true }
-        com.baba.callvault.utils.ForegroundServiceStop.drain = { _, _ -> com.baba.callvault.utils.ForegroundServiceStop.Drain.TIMED_OUT }
-    }
+    /** Every first promotion is deferred: the probe's STOP is never seen handled (r6 test world). */
+    private fun deferEveryPromotion() = com.baba.callvault.utils.ForegroundTestWorld.deferEveryPromotion()
 
     @Test
     fun `a tapped run whose foreground start is deferred retries, starts no service and loads nothing`() = runBlocking {
@@ -332,7 +325,7 @@ class MissingModelHoldTest {
             assertEquals("the foreground service was started for a deferred run", 0, foregrounds)
             assertTrue(QueueTestKit.timeline(context), QueueTestKit.timeline(context).contains("foreground start deferred after"))
         } finally {
-            com.baba.callvault.utils.ForegroundPromotion.resetForTest()
+            com.baba.callvault.utils.ForegroundTestWorld.reset()
         }
     }
 
@@ -349,7 +342,7 @@ class MissingModelHoldTest {
             assertEquals(0, foregrounds)
             assertEquals(1, QueueTestKit.infos(context, TranscriptionScheduler.SWEEP_RETRY_WORK_NAME).size)
         } finally {
-            com.baba.callvault.utils.ForegroundPromotion.resetForTest()
+            com.baba.callvault.utils.ForegroundTestWorld.reset()
         }
     }
 
