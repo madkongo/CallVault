@@ -30,6 +30,7 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.templates.MiscLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -216,7 +217,7 @@ class TranscriptionWorker(
             .isDeferredPromotion()
 
         fun foregroundDeferred(): Result =
-            retryLater("the foreground service is still winding down", LibraryWords.word(LibraryLines.RETRY_REASON_FOREGROUND), TranscriptionDeferrals.Cause.SYSTEM_STOP)
+            retryLater("the foreground service is still winding down", LibraryWords.word(MiscLines.RETRY_REASON_FOREGROUND), TranscriptionDeferrals.Cause.SYSTEM_STOP)
 
         // An automatic run is promoted below, once every quick early exit has passed (BabApps #576: a run promoted and then
         // ended at once makes WorkManager start and stop its foreground service, and a stop queued before the next run's start kills

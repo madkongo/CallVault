@@ -184,6 +184,13 @@ enum class MiscLines(override val text: String) : LogTemplate {
     DBG_MH_RESPAWN("mic heal debug: forced respawn (armFirst={}) → {} {}"),
     DBG_UNKNOWN_ACTION("unknown action"),
     DBG_MH_UNKNOWN("mic heal debug: unknown action"),
+    TRANSCRIPTION_HELD_CHECK_FAILED("held run check failed: {}; its record is kept and the other held runs go on"),
+    TRANSCRIPTION_PARKED_RENAME_FAILED("renamed recording's held run not moved: {}; its old record is kept"),
+    TRANSCRIPTION_HOLD_TOMBSTONE_PENDING("transcription hold moved out of the model log, its old line there is not yet removed: the newer record is read and the removal is tried again"),
+    MODEL_HOLD_LOG_READ_PARTIAL("model hold log read only in part ({}): it is not kept in memory, not compacted, and read again at the next use"),
+    MODEL_HOLD_LOG_LINES_UNREADABLE("model hold log: {} unreadable line(s) skipped"),
+    MODEL_HOLD_LOG_NOT_COMPACTED("model hold log not compacted ({}): it stays whole, only longer"),
+    RETRY_REASON_FOREGROUND("the foreground service was still winding down"),
     ;
     override val area get() = "MISC"
 }

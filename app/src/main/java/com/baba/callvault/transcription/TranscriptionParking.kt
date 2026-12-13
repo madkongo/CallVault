@@ -13,6 +13,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.templates.MiscLines
 import org.json.JSONObject
 
 /**
@@ -158,7 +159,7 @@ internal object TranscriptionParking {
         // this is a hold whatever the tombstone does: a failed one is told, kept to be tried again, and the newer record is the one read.
         if (!ModelHoldLog.remove(context, listOf(key))) {
             tombstonePending += key
-            CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_HOLD_TOMBSTONE_PENDING))
+            CallEndLog.record(context, SafeLine.of(MiscLines.TRANSCRIPTION_HOLD_TOMBSTONE_PENDING))
         }
         return true
     }

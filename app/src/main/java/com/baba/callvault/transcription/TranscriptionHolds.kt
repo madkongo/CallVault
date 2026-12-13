@@ -28,6 +28,7 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.templates.MiscLines
 import java.util.concurrent.TimeUnit
 
 /**
@@ -277,7 +278,7 @@ internal object TranscriptionHolds {
             readyBy.getOrPut(record.service) {
                 runCatching { engineReadyNow(app, record) }.onFailure {
                     AppLogger.w(TAG, "The engine readiness check failed: ${it.javaClass.simpleName}")
-                    CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HELD_CHECK_FAILED, Arg.failure(it)))
+                    CallEndLog.record(app, SafeLine.of(MiscLines.TRANSCRIPTION_HELD_CHECK_FAILED, Arg.failure(it)))
                 }.getOrDefault(false)
             }
         }
@@ -286,7 +287,7 @@ internal object TranscriptionHolds {
             // goes on, so the others are released, the notice and the listeners are looked after and the 15 minute chain is kept.
             val due = runCatching { isDue(app, record, trigger, saverOver, ready) }.onFailure {
                 AppLogger.w(TAG, "A held run could not be checked: ${it.javaClass.simpleName}")
-                CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HELD_CHECK_FAILED, Arg.failure(it)))
+                CallEndLog.record(app, SafeLine.of(MiscLines.TRANSCRIPTION_HELD_CHECK_FAILED, Arg.failure(it)))
             }.getOrDefault(false)
             if (!due) continue
             if (runCatching { releaseOne(app, record) }.onFailure {

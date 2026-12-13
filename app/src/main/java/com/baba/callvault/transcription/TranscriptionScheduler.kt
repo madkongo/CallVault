@@ -33,6 +33,7 @@ import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.templates.MiscLines
 import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -651,7 +652,7 @@ object TranscriptionScheduler {
                 runCatching { PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), PARKED_WORK_PREFIX + old.key) }
             }.onFailure {
                 AppLogger.w(TAG, "A held run could not be moved to the new name: ${it.javaClass.simpleName}")
-                CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_PARKED_RENAME_FAILED, Arg.failure(it)))
+                CallEndLog.record(context, SafeLine.of(MiscLines.TRANSCRIPTION_PARKED_RENAME_FAILED, Arg.failure(it)))
             }
         }
     }

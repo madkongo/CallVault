@@ -13,7 +13,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
-import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.templates.MiscLines
 import java.io.File
 import java.io.FileOutputStream
 import org.json.JSONObject
@@ -138,11 +138,11 @@ internal object ModelHoldLog {
                 readFailure = e
             }
         }
-        if (unreadable > 0) CallEndLog.record(context, SafeLine.of(LibraryLines.MODEL_HOLD_LOG_LINES_UNREADABLE, Arg.count(unreadable)))
+        if (unreadable > 0) CallEndLog.record(context, SafeLine.of(MiscLines.MODEL_HOLD_LOG_LINES_UNREADABLE, Arg.count(unreadable)))
         if (readFailure != null) {
             // Only the start of the log was read: not kept (the next use reads it again), never compacted from, and every write is an append.
             AppLogger.w(TAG, "The model hold log could not be read in full: ${readFailure.javaClass.simpleName}")
-            CallEndLog.record(context, SafeLine.of(LibraryLines.MODEL_HOLD_LOG_READ_PARTIAL, Arg.failure(readFailure)))
+            CallEndLog.record(context, SafeLine.of(MiscLines.MODEL_HOLD_LOG_READ_PARTIAL, Arg.failure(readFailure)))
             return Snapshot(map, degraded = true)
         }
         lines = count
@@ -179,7 +179,7 @@ internal object ModelHoldLog {
             // at every write), and told in the always-on log.
             compactRetryAtLines = lines + COMPACT_MIN_LINES
             AppLogger.w(TAG, "The model hold log could not be compacted: ${it.javaClass.simpleName}")
-            CallEndLog.record(context, SafeLine.of(LibraryLines.MODEL_HOLD_LOG_NOT_COMPACTED, Arg.failure(it)))
+            CallEndLog.record(context, SafeLine.of(MiscLines.MODEL_HOLD_LOG_NOT_COMPACTED, Arg.failure(it)))
         }
     }
 
