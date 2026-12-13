@@ -29,27 +29,7 @@
     <plurals name="g16d_usage_unproven">
         <item quantity="other">錄音資料夾中有 %1$d 個檔案不被 CallVault 視為自己的錄音，因此自動刪除不會處理它們，它們也不計入空間上限。請檢查哪些是你的，或在錄音清單中自行刪除。</item>
     </plurals>
-    <string name="g16d_unproven_sure_phone">下次清理時將從這支手機移除的副本（Drive 副本保留）：%1$d。</string>
-    <string name="g16d_unproven_sure_backup">標記的檔案在 Drive 備份中會被視為 CallVault 自己的檔案：它們會上傳，在僅 Drive 模式下，Drive 副本確認後會移除手機上的副本。</string>
-    <string name="g16d_unproven_sure_unknown">CallVault 目前無法判斷下次清理會刪除什麼，因此暫時無法標記這些檔案。請稍後再試。</string>
-    <string name="g16d_unproven_sure_partial">已將 %2$d 個檔案中的 %1$d 個標記為你的；其餘的已在期間變更。</string>
     <string name="g16d_usage_unproven_size">它們在這支手機上共佔 %1$s。</string>
-    <string name="g16d_unproven_review">檢查這些檔案</string>
-    <string name="g16d_unproven_title">其中哪些是你的？</string>
-    <string name="g16d_unproven_explain">CallVault 無法確定這些檔案是否由它錄製。請勾選屬於你的 CallVault 錄音：自動刪除和空間上限之後會包含它們。未勾選的檔案永遠不會被自動刪除。</string>
-    <string name="g16d_unproven_select_all">全選</string>
-    <string name="g16d_unproven_select_none">全不選</string>
-    <string name="g16d_unproven_confirm">這些是我的</string>
-    <string name="g16d_unproven_none">沒有需要檢查的檔案了。</string>
-    <string name="g16d_unproven_unreadable">無法讀取清單。請稍後再試。</string>
-    <string name="g16d_unproven_sure_title">將這些檔案標記為你的？</string>
-    <string name="g16d_unproven_sure_ticked">已勾選的檔案：%1$d。</string>
-    <string name="g16d_unproven_sure_delete">下次清理時將永久刪除的錄音（因為沒有其他副本）：%1$d。</string>
-    <string name="g16d_unproven_sure_none">現在不會刪除任何檔案。</string>
-    <string name="g16d_unproven_sure_cap">標記的檔案也會計入空間上限。</string>
-    <string name="g16d_unproven_sure_yes">這些是我的</string>
-    <string name="g16d_unproven_sure_done">已標記為你的檔案：%1$d。</string>
-    <string name="g16d_unproven_sure_failed">無法標記這些檔案，也沒有任何變更。請稍後再試。</string>
     <string name="g16d_storage_full_stopped_at">儲存空間已滿：此通話的錄音在 %1$s 處停止。</string>
     <string name="g16d_recording_stopped_writing_at">此通話的錄音在 %1$s 處停止寫入。</string>
     <string name="g16d_cleanup_title">正在整理錄音</string>

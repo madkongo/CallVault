@@ -255,9 +255,9 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             val rowNames = catalogue.mapTo(HashSet()) { it.displayName }
             val rowless = untracked.leftAlone.filter { it.displayName !in rowNames }.distinctBy { it.displayName }
             RescueLog.usb(applicationContext, SafeLine.of(RescueLines.RETENTION_KEPT_UNPROVEN, Arg.count(keptForeign), Arg.count(rowless.size)))
-            // The number the storage line shows is the review list's, read from the catalogue NOW: the user may have confirmed files while this run
-            // was walking, and a count taken at the start would put them back. Strays without a row are in the log line only (the list cannot show them).
-            UnprovenReview.recordCurrent(applicationContext)
+            // The number the storage line shows is read from the catalogue NOW, so a row an own writer upgraded while this run was walking is not
+            // counted from a stale start. Strays without a row are in the log line only (the count cannot show them).
+            UnprovenCount.recordCurrent(applicationContext)
         }
         if (keptUnproven > 0) {
             AppLogger.i(TAG, "Kept $keptUnproven expired device copies whose Drive copy is not proven yet; retried next run")

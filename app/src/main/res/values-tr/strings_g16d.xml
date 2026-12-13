@@ -30,27 +30,7 @@
         <item quantity="one">Kayıt klasörlerinizdeki %1$d dosya CallVault tarafından kendisine ait olarak bilinmiyor, bu yüzden otomatik silme ona dokunmaz ve alan sınırına sayılmaz. Sizin olup olmadığını belirtmek için inceleyin veya kayıt listesinde kendiniz silin.</item>
         <item quantity="other">Kayıt klasörlerinizdeki %1$d dosya CallVault tarafından kendisine ait olarak bilinmiyor, bu yüzden otomatik silme onlara dokunmaz ve alan sınırına sayılmazlar. Hangilerinin sizin olduğunu belirtmek için inceleyin veya kayıt listesinde kendiniz silin.</item>
     </plurals>
-    <string name="g16d_unproven_sure_phone">Sonraki temizlikte bu telefondan kaldırılacak kopyalar (Drive kopyası kalır): %1$d.</string>
-    <string name="g16d_unproven_sure_backup">İşaretlenen dosyalar Drive yedeklemesinde CallVault’un kendi dosyaları sayılır: yüklenirler ve yalnızca Drive modunda Drive kopyası doğrulanınca telefondaki kopya kaldırılır.</string>
-    <string name="g16d_unproven_sure_unknown">CallVault şu anda sonraki temizliğin neyi sileceğini söyleyemiyor, bu yüzden bu dosyalar henüz işaretlenemez. Daha sonra tekrar deneyin.</string>
-    <string name="g16d_unproven_sure_partial">%2$d dosyadan %1$d tanesi sizin olarak işaretlendi; geri kalanlar bu arada değişti.</string>
     <string name="g16d_usage_unproven_size">Birlikte bu telefonda %1$s yer kaplarlar.</string>
-    <string name="g16d_unproven_review">Bu dosyaları incele</string>
-    <string name="g16d_unproven_title">Bunlardan hangileri sizin?</string>
-    <string name="g16d_unproven_explain">CallVault bu dosyaları kendisinin kaydedip kaydetmediğini bilemiyor. CallVault kayıtlarınız olanları işaretleyin: otomatik silme ve alan sınırı bunları da kapsayacak. İşaretlemediğiniz dosyalar asla otomatik silinmez.</string>
-    <string name="g16d_unproven_select_all">Tümünü seç</string>
-    <string name="g16d_unproven_select_none">Hiçbirini seçme</string>
-    <string name="g16d_unproven_confirm">Bunlar benim</string>
-    <string name="g16d_unproven_none">İncelenecek bir şey kalmadı.</string>
-    <string name="g16d_unproven_unreadable">Liste okunamadı. Daha sonra tekrar deneyin.</string>
-    <string name="g16d_unproven_sure_title">Bu dosyalar sizin olarak işaretlensin mi?</string>
-    <string name="g16d_unproven_sure_ticked">Seçilen dosyalar: %1$d.</string>
-    <string name="g16d_unproven_sure_delete">Başka kopyası olmadığı için sonraki temizlikte kalıcı olarak silinecek kayıtlar: %1$d.</string>
-    <string name="g16d_unproven_sure_none">Şimdi hiçbir şey silinmeyecek.</string>
-    <string name="g16d_unproven_sure_cap">İşaretlenen dosyalar alan sınırına da sayılır.</string>
-    <string name="g16d_unproven_sure_yes">Bunlar benim</string>
-    <string name="g16d_unproven_sure_done">Sizin olarak işaretlenen dosyalar: %1$d.</string>
-    <string name="g16d_unproven_sure_failed">Dosyalar işaretlenemedi ve hiçbir şey değişmedi. Daha sonra tekrar deneyin.</string>
     <string name="g16d_storage_full_stopped_at">Depolama dolu: bu aramanın kaydı %1$s noktasında durdu.</string>
     <string name="g16d_recording_stopped_writing_at">Bu aramanın kaydı %1$s noktasında yazılmayı bıraktı.</string>
     <string name="g16d_cleanup_title">Kayıtlar düzenleniyor</string>

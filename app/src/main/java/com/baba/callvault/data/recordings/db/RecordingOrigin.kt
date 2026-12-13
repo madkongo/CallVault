@@ -19,8 +19,9 @@ import androidx.room.TypeConverter
  * - [FOUND] (the device rescan or seed found it) and [DRIVE_SEEN] (first seen in the Drive folder): no proof that CallVault wrote it.
  * - [LEGACY] is AMBIGUOUS: before v9 the rescan and the first-run seed catalogued every audio file in the folder, other apps' included
  *   (BabApps #157), so a LEGACY row proves nothing about who wrote the file.
- * - [CONFIRMED]: the USER said "this file is mine" in the storage review (BabApps #157). Written only by that action, never by a
- *   writer or a scan; retention treats it like an own recording. Not an own writer ([isOwnWriter] is false).
+ * - [CONFIRMED]: the USER said "this file is mine" (BabApps #157). NOTHING writes it in 2.5.3: the storage review that did was moved to #594
+ *   for 2.6. It is still READ (retention treats it like an own recording, the merge keeps it, the trash catalogue decodes it), so a row a
+ *   later build writes is understood. Not an own writer ([isOwnWriter] is false).
  * - [UNKNOWN]: an own writer's catalog write failed and the own-publish ledger names it; copied to Drive, never moved or deleted.
  *
  * Stored as the constant's name. A name this build does not know (a newer build's value read after a downgrade, which RollbackFloor

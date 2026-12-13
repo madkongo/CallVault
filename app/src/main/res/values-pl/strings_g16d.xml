@@ -42,27 +42,7 @@
         <item quantity="many">%1$d plików w folderach nagrań nie jest znanych CallVault jako jego własne, więc automatyczne usuwanie ich nie rusza i nie wliczają się do limitu miejsca. Sprawdź, które są Twoje, albo usuń je sam na liście nagrań.</item>
         <item quantity="other">%1$d pliku w folderach nagrań nie są znane CallVault jako jego własne, więc automatyczne usuwanie ich nie rusza i nie wliczają się do limitu miejsca. Sprawdź, które są Twoje, albo usuń je sam na liście nagrań.</item>
     </plurals>
-    <string name="g16d_unproven_sure_phone">Kopie usunięte z tego telefonu przy następnym porządkowaniu (kopia na Drive zostaje): %1$d.</string>
-    <string name="g16d_unproven_sure_backup">Oznaczone pliki są traktowane jako własne CallVault w kopii zapasowej na Drive: są wysyłane, a w trybie tylko Drive kopia na telefonie jest usuwana po potwierdzeniu kopii na Drive.</string>
-    <string name="g16d_unproven_sure_unknown">CallVault nie może teraz stwierdzić, co usunęłoby następne porządkowanie, więc tych plików nie można jeszcze oznaczyć. Spróbuj ponownie później.</string>
-    <string name="g16d_unproven_sure_partial">Oznaczono jako Twoje %1$d z %2$d plików; reszta zmieniła się w międzyczasie.</string>
     <string name="g16d_usage_unproven_size">Razem zajmują %1$s na tym telefonie.</string>
-    <string name="g16d_unproven_review">Sprawdź te pliki</string>
-    <string name="g16d_unproven_title">Które z nich są Twoje?</string>
-    <string name="g16d_unproven_explain">CallVault nie wie, czy nagrał te pliki. Zaznacz te, które są Twoimi nagraniami CallVault: automatyczne usuwanie i limit miejsca będą je wtedy obejmować. Niezaznaczone pliki nigdy nie są usuwane automatycznie.</string>
-    <string name="g16d_unproven_select_all">Zaznacz wszystko</string>
-    <string name="g16d_unproven_select_none">Odznacz wszystko</string>
-    <string name="g16d_unproven_confirm">To moje</string>
-    <string name="g16d_unproven_none">Nie ma już nic do sprawdzenia.</string>
-    <string name="g16d_unproven_unreadable">Nie udało się odczytać listy. Spróbuj ponownie później.</string>
-    <string name="g16d_unproven_sure_title">Oznaczyć te pliki jako Twoje?</string>
-    <string name="g16d_unproven_sure_ticked">Zaznaczone pliki: %1$d.</string>
-    <string name="g16d_unproven_sure_delete">Nagrania trwale usunięte przy następnym porządkowaniu, bo nie istnieje inna kopia: %1$d.</string>
-    <string name="g16d_unproven_sure_none">Teraz nic nie zostanie usunięte.</string>
-    <string name="g16d_unproven_sure_cap">Oznaczone pliki będą też liczone do limitu miejsca.</string>
-    <string name="g16d_unproven_sure_yes">To moje</string>
-    <string name="g16d_unproven_sure_done">Pliki oznaczone jako Twoje: %1$d.</string>
-    <string name="g16d_unproven_sure_failed">Nie udało się oznaczyć plików i nic się nie zmieniło. Spróbuj ponownie później.</string>
     <string name="g16d_storage_full_stopped_at">Pamięć pełna: nagrywanie tego połączenia zatrzymało się na %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Nagranie tego połączenia przestało być zapisywane na %1$s.</string>
     <string name="g16d_cleanup_title">Porządkowanie nagrań</string>

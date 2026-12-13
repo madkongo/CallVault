@@ -25,7 +25,7 @@ import com.baba.callvault.data.recordings.db.RecordingOrigin
  *   ([AuthoredName.isCallVaultName], which knows the recovered and "(repaired)" grammars). NOTE: this is deliberately NOT retention's rule
  *   ([RetentionPolicy.isOursToSweep]): LEGACY is ambiguous and a name proves nothing, so a LEGACY row or a FOUND row with a template-shaped
  *   name can read OWN here (uploaded without the "other audio" switch; phone copy removed in Drive-only mode after a proven Drive copy).
- *   Aligning it would stop uploads of a whole pre-2.5.2 library until the user confirms it, so it is a separate item (BabApps #157 round 2).
+ *   Aligning it would stop uploads of a whole pre-2.5.2 library, so it is a separate item (BabApps #157 round 2).
  * - [Ownership.FOREIGN]: everything else, FOUND and DRIVE_SEEN rows and files with no row included. A star, tag or sidecar is never
  *   a signal (r3 N6).
  */

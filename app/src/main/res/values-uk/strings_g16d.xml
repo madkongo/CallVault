@@ -42,27 +42,7 @@
         <item quantity="many">%1$d файлів у теках записів невідомі CallVault як власні, тому автоматичне видалення їх не чіпає, і вони не враховуються в ліміті місця. Перевірте, які з них ваші, або видаліть їх самі в списку записів.</item>
         <item quantity="other">%1$d файла у теках записів невідомі CallVault як власні, тому автоматичне видалення їх не чіпає, і вони не враховуються в ліміті місця. Перевірте, які з них ваші, або видаліть їх самі в списку записів.</item>
     </plurals>
-    <string name="g16d_unproven_sure_phone">Копії, які буде видалено з цього телефона під час наступного очищення (копія на Drive залишається): %1$d.</string>
-    <string name="g16d_unproven_sure_backup">Позначені файли вважаються власними файлами CallVault для резервної копії на Drive: вони завантажуються, а в режимі лише Drive копія на телефоні видаляється після перевірки копії на Drive.</string>
-    <string name="g16d_unproven_sure_unknown">CallVault зараз не може сказати, що видалить наступне очищення, тому ці файли поки не можна позначити. Спробуйте пізніше.</string>
-    <string name="g16d_unproven_sure_partial">Позначено як ваші %1$d із %2$d файлів; решта тим часом змінилися.</string>
     <string name="g16d_usage_unproven_size">Разом вони займають %1$s на цьому телефоні.</string>
-    <string name="g16d_unproven_review">Перевірити ці файли</string>
-    <string name="g16d_unproven_title">Які з них ваші?</string>
-    <string name="g16d_unproven_explain">CallVault не може визначити, чи він записував ці файли. Позначте ті, що є вашими записами CallVault: автоматичне видалення та ліміт місця враховуватимуть і їх. Непозначені файли ніколи не видаляються автоматично.</string>
-    <string name="g16d_unproven_select_all">Вибрати всі</string>
-    <string name="g16d_unproven_select_none">Зняти вибір</string>
-    <string name="g16d_unproven_confirm">Це мої</string>
-    <string name="g16d_unproven_none">Більше нічого перевіряти.</string>
-    <string name="g16d_unproven_unreadable">Не вдалося прочитати список. Спробуйте пізніше.</string>
-    <string name="g16d_unproven_sure_title">Позначити ці файли як ваші?</string>
-    <string name="g16d_unproven_sure_ticked">Позначено файлів: %1$d.</string>
-    <string name="g16d_unproven_sure_delete">Записи, які буде остаточно видалено під час наступного очищення, бо іншої копії немає: %1$d.</string>
-    <string name="g16d_unproven_sure_none">Зараз нічого не буде видалено.</string>
-    <string name="g16d_unproven_sure_cap">Позначені файли також враховуватимуться в ліміті місця.</string>
-    <string name="g16d_unproven_sure_yes">Це мої</string>
-    <string name="g16d_unproven_sure_done">Файлів позначено як ваші: %1$d.</string>
-    <string name="g16d_unproven_sure_failed">Не вдалося позначити файли, нічого не змінилося. Спробуйте пізніше.</string>
     <string name="g16d_storage_full_stopped_at">Пам’ять заповнена: запис цього дзвінка зупинився на %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Запис цього дзвінка перестав зберігатися на %1$s.</string>
     <string name="g16d_cleanup_title">Упорядковуємо записи</string>

@@ -30,27 +30,7 @@
         <item quantity="one">%1$d Datei in Ihren Aufnahmeordnern ist CallVault nicht als eigene bekannt, daher lässt das automatische Löschen sie in Ruhe und sie zählen nicht zum Speicherlimit. Prüfen Sie, ob sie Ihnen gehört, oder löschen Sie sie selbst in der Aufnahmeliste.</item>
         <item quantity="other">%1$d Dateien in Ihren Aufnahmeordnern sind CallVault nicht als eigene bekannt, daher lässt das automatische Löschen sie in Ruhe und sie zählen nicht zum Speicherlimit. Prüfen Sie, welche Ihnen gehören, oder löschen Sie sie selbst in der Aufnahmeliste.</item>
     </plurals>
-    <string name="g16d_unproven_sure_phone">Kopien, die bei der nächsten Bereinigung von diesem Telefon entfernt werden (die Drive-Kopie bleibt): %1$d.</string>
-    <string name="g16d_unproven_sure_backup">Markierte Dateien gelten für die Drive-Sicherung als CallVaults eigene: Sie werden hochgeladen, und im Nur-Drive-Modus wird die Telefonkopie entfernt, sobald die Drive-Kopie bestätigt ist.</string>
-    <string name="g16d_unproven_sure_unknown">CallVault kann gerade nicht sagen, was die nächste Bereinigung löschen würde, daher lassen sich diese Dateien noch nicht markieren. Versuchen Sie es später erneut.</string>
-    <string name="g16d_unproven_sure_partial">%1$d von %2$d Dateien als Ihre markiert; der Rest hat sich inzwischen geändert.</string>
     <string name="g16d_usage_unproven_size">Zusammen belegen sie %1$s auf diesem Telefon.</string>
-    <string name="g16d_unproven_review">Diese Dateien prüfen</string>
-    <string name="g16d_unproven_title">Welche davon gehören Ihnen?</string>
-    <string name="g16d_unproven_explain">CallVault kann nicht erkennen, ob es diese Dateien aufgenommen hat. Haken Sie die an, die Ihre CallVault-Aufnahmen sind: Das automatische Löschen und das Speicherlimit gelten dann auch für sie. Nicht angehakte Dateien werden nie automatisch gelöscht.</string>
-    <string name="g16d_unproven_select_all">Alle auswählen</string>
-    <string name="g16d_unproven_select_none">Keine auswählen</string>
-    <string name="g16d_unproven_confirm">Diese gehören mir</string>
-    <string name="g16d_unproven_none">Nichts mehr zu prüfen.</string>
-    <string name="g16d_unproven_unreadable">Die Liste konnte nicht gelesen werden. Versuchen Sie es später erneut.</string>
-    <string name="g16d_unproven_sure_title">Diese Dateien als Ihre markieren?</string>
-    <string name="g16d_unproven_sure_ticked">Angekreuzte Dateien: %1$d.</string>
-    <string name="g16d_unproven_sure_delete">Aufnahmen, die bei der nächsten Bereinigung endgültig gelöscht werden, weil keine andere Kopie existiert: %1$d.</string>
-    <string name="g16d_unproven_sure_none">Jetzt wird nichts gelöscht.</string>
-    <string name="g16d_unproven_sure_cap">Markierte Dateien zählen außerdem zum Speicherlimit.</string>
-    <string name="g16d_unproven_sure_yes">Das sind meine</string>
-    <string name="g16d_unproven_sure_done">Als Ihre markierte Dateien: %1$d.</string>
-    <string name="g16d_unproven_sure_failed">Die Dateien konnten nicht markiert werden, es wurde nichts geändert. Versuchen Sie es später erneut.</string>
     <string name="g16d_storage_full_stopped_at">Speicher voll: Die Aufnahme dieses Anrufs endete bei %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Die Aufnahme dieses Anrufs wurde ab %1$s nicht mehr geschrieben.</string>
     <string name="g16d_cleanup_title">Aufnahmen werden aufgeräumt</string>

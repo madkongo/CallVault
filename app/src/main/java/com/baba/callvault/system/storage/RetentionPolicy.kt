@@ -110,7 +110,7 @@ object RetentionPolicy {
      *
      * - The five writer origins (RECORDED, MERGED, RESCUED, WAITING, REPAIRED): CallVault published this document, proven by its own
      *   publish URI ([RecordingOrigin.merge]). Whatever the name.
-     * - CONFIRMED: the user said "this file is mine" in the storage review.
+     * - CONFIRMED: the user said "this file is mine". Nothing writes it in 2.5.3 (BabApps #594), but a row that has it is the user's own.
      * - A merge output (in [mergedNames], from the merge parts table CallVault wrote).
      * - LEGACY: AMBIGUOUS, since before v9 the rescan and the seed catalogued other apps' audio too. Only with a built-in `{date}` name,
      *   never the active template.

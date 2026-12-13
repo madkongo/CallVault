@@ -30,27 +30,7 @@
         <item quantity="one">%1$d فایل در پوشه‌های ضبط شما برای CallVault به‌عنوان فایل خودش شناخته نیست، پس حذف خودکار به آن دست نمی‌زند و در محدودیت فضا حساب نمی‌شود. آن را بررسی کنید تا بگویید مال شماست، یا خودتان در فهرست ضبط‌ها پاکش کنید.</item>
         <item quantity="other">%1$d فایل در پوشه‌های ضبط شما برای CallVault به‌عنوان فایل خودش شناخته نیستند، پس حذف خودکار به آن‌ها دست نمی‌زند و در محدودیت فضا حساب نمی‌شوند. آن‌ها را بررسی کنید تا بگویید کدام مال شماست، یا خودتان در فهرست ضبط‌ها پاک کنید.</item>
     </plurals>
-    <string name="g16d_unproven_sure_phone">نسخه‌هایی که در پاکسازی بعدی از این گوشی برداشته می‌شوند (نسخهٔ Drive می‌ماند): %1$d.</string>
-    <string name="g16d_unproven_sure_backup">فایل‌های علامت‌گذاری‌شده برای پشتیبان‌گیری در Drive فایل خود CallVault به حساب می‌آیند: آپلود می‌شوند و در حالت فقط Drive، نسخهٔ گوشی پس از تأیید نسخهٔ Drive برداشته می‌شود.</string>
-    <string name="g16d_unproven_sure_unknown">CallVault اکنون نمی‌تواند بگوید پاکسازی بعدی چه چیزی را حذف می‌کند، پس هنوز نمی‌توان این فایل‌ها را علامت زد. بعداً دوباره امتحان کنید.</string>
-    <string name="g16d_unproven_sure_partial">%1$d از %2$d فایل به‌عنوان فایل شما علامت‌گذاری شد؛ بقیه در این بین تغییر کردند.</string>
     <string name="g16d_usage_unproven_size">روی هم %1$s از فضای این گوشی را اشغال می‌کنند.</string>
-    <string name="g16d_unproven_review">بررسی این فایل‌ها</string>
-    <string name="g16d_unproven_title">کدام‌یک از این‌ها مال شماست؟</string>
-    <string name="g16d_unproven_explain">CallVault نمی‌تواند بفهمد این فایل‌ها را خودش ضبط کرده یا نه. آن‌هایی را که ضبط‌های CallVault شما هستند علامت بزنید: حذف خودکار و محدودیت فضا از آن پس آن‌ها را هم شامل می‌شود. فایل‌های بدون علامت هرگز خودکار حذف نمی‌شوند.</string>
-    <string name="g16d_unproven_select_all">انتخاب همه</string>
-    <string name="g16d_unproven_select_none">انتخاب هیچ‌کدام</string>
-    <string name="g16d_unproven_confirm">این‌ها مال من است</string>
-    <string name="g16d_unproven_none">چیزی برای بررسی نمانده است.</string>
-    <string name="g16d_unproven_unreadable">فهرست خوانده نشد. بعداً دوباره امتحان کنید.</string>
-    <string name="g16d_unproven_sure_title">این فایل‌ها به‌عنوان فایل شما علامت‌گذاری شوند؟</string>
-    <string name="g16d_unproven_sure_ticked">فایل‌های انتخاب‌شده: %1$d.</string>
-    <string name="g16d_unproven_sure_delete">ضبط‌هایی که در پاکسازی بعدی برای همیشه حذف می‌شوند چون نسخهٔ دیگری وجود ندارد: %1$d.</string>
-    <string name="g16d_unproven_sure_none">اکنون چیزی حذف نخواهد شد.</string>
-    <string name="g16d_unproven_sure_cap">فایل‌های علامت‌گذاری‌شده در محدودیت فضا هم حساب می‌شوند.</string>
-    <string name="g16d_unproven_sure_yes">این‌ها مال من است</string>
-    <string name="g16d_unproven_sure_done">فایل‌های علامت‌گذاری‌شده به‌عنوان فایل شما: %1$d.</string>
-    <string name="g16d_unproven_sure_failed">فایل‌ها علامت‌گذاری نشدند و چیزی تغییر نکرد. بعداً دوباره امتحان کنید.</string>
     <string name="g16d_storage_full_stopped_at">حافظه پر است: ضبط این تماس در %1$s متوقف شد.</string>
     <string name="g16d_recording_stopped_writing_at">نوشتن ضبط این تماس در %1$s متوقف شد.</string>
     <string name="g16d_cleanup_title">مرتب کردن ضبط‌ها</string>

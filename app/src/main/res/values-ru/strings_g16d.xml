@@ -42,27 +42,7 @@
         <item quantity="many">%1$d файлов в папках записей не известны CallVault как его собственные, поэтому автоматическое удаление их не трогает, и они не учитываются в лимите места. Проверьте, какие из них ваши, или удалите их сами в списке записей.</item>
         <item quantity="other">%1$d файла в папках записей не известны CallVault как его собственные, поэтому автоматическое удаление их не трогает, и они не учитываются в лимите места. Проверьте, какие из них ваши, или удалите их сами в списке записей.</item>
     </plurals>
-    <string name="g16d_unproven_sure_phone">Копии, которые будут удалены с этого телефона при следующей очистке (копия в Drive остаётся): %1$d.</string>
-    <string name="g16d_unproven_sure_backup">Отмеченные файлы считаются собственными файлами CallVault для резервной копии в Drive: они загружаются, а в режиме только Drive копия на телефоне удаляется после проверки копии в Drive.</string>
-    <string name="g16d_unproven_sure_unknown">CallVault сейчас не может сказать, что удалит следующая очистка, поэтому эти файлы пока нельзя отметить. Попробуйте позже.</string>
-    <string name="g16d_unproven_sure_partial">Отмечено как ваши %1$d из %2$d файлов; остальные тем временем изменились.</string>
     <string name="g16d_usage_unproven_size">Вместе они занимают %1$s на этом телефоне.</string>
-    <string name="g16d_unproven_review">Проверить эти файлы</string>
-    <string name="g16d_unproven_title">Какие из них ваши?</string>
-    <string name="g16d_unproven_explain">CallVault не может определить, записывал ли он эти файлы. Отметьте те, что являются вашими записями CallVault: автоматическое удаление и лимит места будут учитывать и их. Неотмеченные файлы никогда не удаляются автоматически.</string>
-    <string name="g16d_unproven_select_all">Выбрать все</string>
-    <string name="g16d_unproven_select_none">Снять выбор</string>
-    <string name="g16d_unproven_confirm">Это мои</string>
-    <string name="g16d_unproven_none">Больше нечего проверять.</string>
-    <string name="g16d_unproven_unreadable">Не удалось прочитать список. Повторите позже.</string>
-    <string name="g16d_unproven_sure_title">Отметить эти файлы как ваши?</string>
-    <string name="g16d_unproven_sure_ticked">Отмечено файлов: %1$d.</string>
-    <string name="g16d_unproven_sure_delete">Записи, которые будут удалены навсегда при следующей очистке, так как другой копии нет: %1$d.</string>
-    <string name="g16d_unproven_sure_none">Сейчас ничего не будет удалено.</string>
-    <string name="g16d_unproven_sure_cap">Отмеченные файлы также будут учитываться в лимите места.</string>
-    <string name="g16d_unproven_sure_yes">Это мои</string>
-    <string name="g16d_unproven_sure_done">Файлов отмечено как ваши: %1$d.</string>
-    <string name="g16d_unproven_sure_failed">Не удалось отметить файлы, ничего не изменилось. Попробуйте позже.</string>
     <string name="g16d_storage_full_stopped_at">Память заполнена: запись этого звонка остановилась на %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Запись этого звонка перестала сохраняться на %1$s.</string>
     <string name="g16d_cleanup_title">Наводим порядок в записях</string>

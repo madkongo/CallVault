@@ -31,27 +31,7 @@
         <item quantity="many">%1$d arquivos nas suas pastas de gravações não são conhecidos pelo CallVault como seus, então a exclusão automática os deixa em paz e eles não contam para o limite de espaço. Revise-os para dizer quais são seus, ou exclua-os você mesmo na lista de gravações.</item>
         <item quantity="other">%1$d arquivos nas suas pastas de gravações não são conhecidos pelo CallVault como seus, então a exclusão automática os deixa em paz e eles não contam para o limite de espaço. Revise-os para dizer quais são seus, ou exclua-os você mesmo na lista de gravações.</item>
     </plurals>
-    <string name="g16d_unproven_sure_phone">Cópias removidas deste telefone na próxima limpeza (a cópia no Drive fica): %1$d.</string>
-    <string name="g16d_unproven_sure_backup">Os arquivos marcados são tratados como do próprio CallVault no backup no Drive: são enviados e, no modo só Drive, a cópia do telefone é removida depois que a cópia no Drive for comprovada.</string>
-    <string name="g16d_unproven_sure_unknown">O CallVault não consegue dizer agora o que a próxima limpeza excluiria, então esses arquivos ainda não podem ser marcados. Tente novamente mais tarde.</string>
-    <string name="g16d_unproven_sure_partial">%1$d de %2$d arquivos marcados como seus; o resto mudou nesse meio-tempo.</string>
     <string name="g16d_usage_unproven_size">Juntos, ocupam %1$s neste telefone.</string>
-    <string name="g16d_unproven_review">Revisar estes arquivos</string>
-    <string name="g16d_unproven_title">Quais destes são seus?</string>
-    <string name="g16d_unproven_explain">O CallVault não consegue saber se gravou estes arquivos. Marque os que são suas gravações do CallVault: a exclusão automática e o limite de espaço passarão a incluí-los. Arquivos não marcados nunca são excluídos automaticamente.</string>
-    <string name="g16d_unproven_select_all">Selecionar tudo</string>
-    <string name="g16d_unproven_select_none">Não selecionar nada</string>
-    <string name="g16d_unproven_confirm">Estes são meus</string>
-    <string name="g16d_unproven_none">Nada mais para revisar.</string>
-    <string name="g16d_unproven_unreadable">Não foi possível ler a lista. Tente novamente mais tarde.</string>
-    <string name="g16d_unproven_sure_title">Marcar estes arquivos como seus?</string>
-    <string name="g16d_unproven_sure_ticked">Arquivos marcados: %1$d.</string>
-    <string name="g16d_unproven_sure_delete">Gravações excluídas permanentemente na próxima limpeza por não existir outra cópia: %1$d.</string>
-    <string name="g16d_unproven_sure_none">Nada será excluído agora.</string>
-    <string name="g16d_unproven_sure_cap">Os arquivos marcados também contarão para o limite de espaço.</string>
-    <string name="g16d_unproven_sure_yes">São meus</string>
-    <string name="g16d_unproven_sure_done">Arquivos marcados como seus: %1$d.</string>
-    <string name="g16d_unproven_sure_failed">Não foi possível marcar os arquivos e nada mudou. Tente novamente mais tarde.</string>
     <string name="g16d_storage_full_stopped_at">Armazenamento cheio: a gravação desta chamada parou em %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">A gravação desta chamada parou de ser gravada em %1$s.</string>
     <string name="g16d_cleanup_title">Organizando as gravações</string>

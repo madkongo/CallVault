@@ -31,27 +31,7 @@
         <item quantity="many">%1$d archivos de tus carpetas de grabaciones no son conocidos por CallVault como propios, así que el borrado automático los deja en paz y no cuentan para el límite de espacio. Revísalos para indicar cuáles son tuyos, o bórralos tú mismo en la lista de grabaciones.</item>
         <item quantity="other">%1$d archivos de tus carpetas de grabaciones no son conocidos por CallVault como propios, así que el borrado automático los deja en paz y no cuentan para el límite de espacio. Revísalos para indicar cuáles son tuyos, o bórralos tú mismo en la lista de grabaciones.</item>
     </plurals>
-    <string name="g16d_unproven_sure_phone">Copias que se quitarán de este teléfono en la próxima limpieza (la copia de Drive se queda): %1$d.</string>
-    <string name="g16d_unproven_sure_backup">Los archivos marcados se tratan como propios de CallVault para la copia de seguridad en Drive: se suben y, en el modo solo Drive, la copia del teléfono se quita cuando la de Drive está comprobada.</string>
-    <string name="g16d_unproven_sure_unknown">CallVault no puede saber ahora qué borraría la próxima limpieza, así que estos archivos aún no se pueden marcar. Inténtalo de nuevo más tarde.</string>
-    <string name="g16d_unproven_sure_partial">%1$d de %2$d archivos marcados como tuyos; el resto cambió entretanto.</string>
     <string name="g16d_usage_unproven_size">Juntos ocupan %1$s en este teléfono.</string>
-    <string name="g16d_unproven_review">Revisar estos archivos</string>
-    <string name="g16d_unproven_title">¿Cuáles son tuyos?</string>
-    <string name="g16d_unproven_explain">CallVault no puede saber si grabó estos archivos. Marca los que son tus grabaciones de CallVault: el borrado automático y el límite de espacio los incluirán. Los archivos sin marcar nunca se borran automáticamente.</string>
-    <string name="g16d_unproven_select_all">Seleccionar todo</string>
-    <string name="g16d_unproven_select_none">No seleccionar ninguno</string>
-    <string name="g16d_unproven_confirm">Son míos</string>
-    <string name="g16d_unproven_none">No queda nada por revisar.</string>
-    <string name="g16d_unproven_unreadable">No se pudo leer la lista. Inténtalo más tarde.</string>
-    <string name="g16d_unproven_sure_title">¿Marcar estos archivos como tuyos?</string>
-    <string name="g16d_unproven_sure_ticked">Archivos marcados: %1$d.</string>
-    <string name="g16d_unproven_sure_delete">Grabaciones que se borrarán de forma permanente en la próxima limpieza porque no existe otra copia: %1$d.</string>
-    <string name="g16d_unproven_sure_none">Ahora no se borrará nada.</string>
-    <string name="g16d_unproven_sure_cap">Los archivos marcados también contarán para el límite de espacio.</string>
-    <string name="g16d_unproven_sure_yes">Son míos</string>
-    <string name="g16d_unproven_sure_done">Archivos marcados como tuyos: %1$d.</string>
-    <string name="g16d_unproven_sure_failed">No se pudieron marcar los archivos y no cambió nada. Inténtalo de nuevo más tarde.</string>
     <string name="g16d_storage_full_stopped_at">Almacenamiento lleno: la grabación de esta llamada se detuvo en %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">La grabación de esta llamada dejó de escribirse en %1$s.</string>
     <string name="g16d_cleanup_title">Ordenando las grabaciones</string>
