@@ -198,7 +198,7 @@ class DirectReadLoopWatchTest {
 
         h.run()
 
-        assertEquals(1, h.openCalls)
+        assertEquals(h.recoveryText(), 1, h.openCalls)
         val text = h.recoveryText()
         assertTrue(text, Regex("direct mode=read=slow state=\\w[\\w-]* count=\\d+ slowestMs=2000").containsMatchIn(text))
         assertFalse(text, text.contains("read=timeout"))

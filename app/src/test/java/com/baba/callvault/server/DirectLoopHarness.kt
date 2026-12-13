@@ -155,12 +155,22 @@ internal class LoopHarness(
         manual = true,
     )
 
+    /** True right after a step that took time: its sample has not been looked at yet (the real watch thread's reader sees it within one park). */
+    private var unseenSlowRead = false
+
+    private fun stepWatch() {
+        val before = clock.now
+        watch.step(clock.now)
+        unseenSlowRead = clock.now > before
+    }
+
     val time = object : ReaderTime {
-        override fun nowMs(): Long { watch.step(clock.now); return clock.now }
+        // A slow read is one atomic step here. The loop must get to look at a finished sample before the next read starts, as it does beside a real thread.
+        override fun nowMs(): Long { if (unseenSlowRead) unseenSlowRead = false else stepWatch(); return clock.now }
         override fun park(ms: Long): Boolean {
             if (stopped()) return true
             clock.now += ms
-            watch.step(clock.now)
+            stepWatch()
             return stopped()
         }
     }
