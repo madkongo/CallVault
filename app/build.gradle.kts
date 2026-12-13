@@ -500,6 +500,11 @@ android {
     }
 }
 
+// Opt in to debug lint alongside Android test compilation in targeted verification jobs.
+if (providers.gradleProperty("lintWithAndroidTests").orNull == "true") {
+    tasks.matching { it.name == "compileDebugAndroidTestKotlin" }.configureEach { dependsOn("lintDebug") }
+}
+
 // Guard baselines (app/src/test/resources/guards/*.txt, BabApps #402). Fixers never lower a count by hand: the wave
 // merger runs `./gradlew tightenGuardBaselines` once after each wave, which re-runs the guard tests in tighten mode and
 // rewrites every count down to the current hit count (a count is never raised, a file with no hits is dropped).
@@ -639,7 +644,8 @@ dependencies {
 
     // WorkManager: reliable background task execution for post-call Drive copy.
     // Pinned STRICTLY (BabApps #576 D11): ForegroundPromotion relies on the 2.10.0 bytecode of Processor, WorkForegroundUpdater and
-    // SystemForegroundService (redesign §8). A dependency that asks for another version fails the build; re-read the bytecode before a bump.
+    // SystemForegroundService (redesign §8). Gradle can downgrade a higher transitive request to 2.10.0. Check dependency
+    // compatibility before adding a WorkManager consumer and re-read the bytecode before moving the pin.
     implementation("androidx.work:work-runtime-ktx") { version { strictly("2.10.0") } }
     constraints {
         implementation("androidx.work:work-runtime") { version { strictly("2.10.0") } }
