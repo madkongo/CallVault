@@ -55,20 +55,50 @@ class RecorderReadyStepsTest {
         com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(true)
         prefs.setPrivilegedMode(PrivilegedMode.STANDALONE)
         prefs.setVoipRecordingEnabled(true)
+        // #562 r4: the real call watch and trust join start threads that live for minutes (the adoption tries sleep 1 min, then 3, 10 and 30; the trust
+        // join runs a whole pairing pass). They are not what these tests check, and a leftover one wakes inside a later test with that test's state.
+        // The tests that need a throwing call watch or trust join stub it themselves.
+        prefs.setCallWatchEnabled(false)
+        mockkObject(com.baba.callvault.integrations.adb.TrustJoinWiring)
+        every { com.baba.callvault.integrations.adb.TrustJoinWiring.connected(any()) } returns Unit
         mockkObject(RecorderBackend)
         every { RecorderBackend.ensureRunning(any(), any(), any()) } returns true
     }
 
     @After fun tearDown() {
         releaseHung.countDown()
-        // The real hook starts its own threads (call-watch arm, bounded host reads, the battery pass); none may outlive the test and write into the next one.
-        Thread.getAllStackTraces().keys.filter { it !in threadsBefore && it.name.startsWith("cv-") }.forEach { it.join(10_000) }
+        // The real hook starts its own threads (VoIP re-arm, bounded host reads, the battery pass); none may outlive the test and write into the next one.
+        val stillRunning = awaitOwnThreads()
         RecorderConnection.forceClear(TestDropReason.R)
         unmockkAll()
         // The real hook stamps the fresh-binder time; a later test in this JVM must not read it as its own recorder's arrival.
         com.baba.callvault.services.recording.VoipStartRecovery.resetFreshBinderForTest()
         // The real hook writes always-on lines on the shared writer thread; leave its queues empty for the next test.
         com.baba.callvault.system.diagnostics.AlwaysOnWriter.resetForTest()
+        // Said last, so the clean-up above still runs for the next test.
+        assertTrue("threads this test started are still running: $stillRunning", stillRunning.isEmpty())
+    }
+
+    /** A pool worker waiting for its next task (the always-on writer, the Wi-Fi join watch) lives for the process and holds no work of this test. */
+    private fun isIdlePoolWorker(t: Thread): Boolean =
+        (t.state == Thread.State.WAITING || t.state == Thread.State.TIMED_WAITING) &&
+            t.stackTrace.any { it.className == "java.util.concurrent.ThreadPoolExecutor" && it.methodName == "getTask" }
+
+    private fun ownBusyThreads(): List<Thread> =
+        Thread.getAllStackTraces().keys.filter { it !in threadsBefore && it.name.startsWith("cv-") && it.isAlive && !isIdlePoolWorker(it) }
+
+    /**
+     * #562 r4: every thread this test started must end within [OWN_THREADS_CAP_MS]; the ones that did not are returned by name and fail the test.
+     * Joining each one for 10 s (round 3) cost 10 s per long-lived thread per test, 145 s for this class, and let the threads go on into the next test.
+     */
+    private fun awaitOwnThreads(): List<String> {
+        val deadline = System.nanoTime() + OWN_THREADS_CAP_MS * 1_000_000L
+        var left = ownBusyThreads()
+        while (left.isNotEmpty() && System.nanoTime() < deadline) {
+            left.first().join(JOIN_SLICE_MS)
+            left = ownBusyThreads()
+        }
+        return left.map { "${it.name} ${it.state}" }
     }
 
     private fun awaitThread(name: String) {
@@ -233,5 +263,10 @@ class RecorderReadyStepsTest {
         val told = lines.filter { it.template == com.baba.callvault.utils.safelog.templates.CallEndLines.RC_READY_STEP_FAILED }.map { it.render() }
         assertEquals(told.toString(), 2, told.size)
         assertTrue(told.toString(), told.any { it.contains("IllegalStateException") } && told.any { it.contains("IllegalArgumentException") })
+    }
+
+    private companion object {
+        const val OWN_THREADS_CAP_MS = 5_000L
+        const val JOIN_SLICE_MS = 50L
     }
 }
