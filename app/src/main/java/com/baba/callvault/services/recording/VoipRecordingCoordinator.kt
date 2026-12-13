@@ -879,6 +879,7 @@ object VoipRecordingCoordinator {
         val job = VoipIdentityJob(start, manual)
         identityJob = job
         val gate = DeepReadGate { android.os.SystemClock.elapsedRealtime() }
+        val calibration = VoipTelGateCalibration.forCall()   // BabApps #579 D25: after this job's own read (L2)
         return ioLaunch {
             var elapsed = 0L
             var lastKey = identityKey(start)
@@ -889,6 +890,7 @@ object VoipRecordingCoordinator {
                 for (round in 0..MAX_CONFIRM_READS) {
                     if (!recording || pending !== call) return@ioLaunch
                     val read = VoipIdentityReader.read(context, RecorderConnection.service, slot = VoipIdentityReader.JOB_SLOT, gate = gate)
+                    calibration.afterIdentityRead(context, RecorderConnection.service, read)
                     if (read.identity.kind == CallAppIdentity.Kind.UNKNOWN) job.onReadMissed()
                     val key = identityKey(read)
                     if (key != lastKey) {

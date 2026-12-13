@@ -23,6 +23,9 @@ internal object VoipJudgeRead {
     /** The running RECORD_AUDIO holders. */
     const val REC_OPS = 4
 
+    /** The first RECORDER_API_LEVEL that has `voipJudgeRead`. */
+    const val SINCE_LEVEL = 6
+
     /**
      * [recordOps] null: this host cannot read the holders, so a REC_OPS ask answers `rec=unread` (the app then dumps, never "no call").
      * [epoch] is stamped last, after every read (addendum r7a L3); null only in tests that do not look at it.

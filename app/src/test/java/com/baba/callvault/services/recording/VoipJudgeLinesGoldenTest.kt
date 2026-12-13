@@ -20,6 +20,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import com.baba.callvault.utils.safelog.templates.VoipJudgeLines
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -103,5 +104,21 @@ class VoipJudgeLinesGoldenTest {
             assertEquals(kind.name, "normal-mode app call not started yet: no usable answer after 6 checks (last: no_answer; read: $word); still checking every 20000 ms while its audio is live",
                 VoipOwnersReader.slowLine(6, why, kind, 20_000L).render())
         }
+    }
+
+    @Test
+    fun `the round 5 lines say the gate trust, the recorder check and the calibration read`() {
+        assertEquals("normal-mode app call check: Telecom's in-call answer counted an app's own call on this system build, so it is trusted until the next system update",
+            SafeLine.of(VoipJudgeLines.DET_TEL_GATE_TRUSTED).render())
+        assertEquals("normal-mode app call check: Telecom's in-call answer said no call twice, at least 10 s apart, while an app's call was listed, so every check on this system build reads the full Telecom list",
+            SafeLine.of(VoipJudgeLines.DET_TEL_GATE_DISTRUSTED).render())
+        assertEquals("normal-mode app call check: the recorder host's microphone-use list missed a VOICE_COMMUNICATION recording its audio dump showed, so dumps are no longer skipped for this host",
+            SafeLine.of(VoipJudgeLines.DET_REC_CHECK_OFF, Arg.code(VoipRecorderCheck.Source.VOICE_COMMUNICATION)).render())
+        assertEquals("normal-mode app call check: the recorder host's watched microphone-use list disagreed with a fresh read, so the host reads it on every check from now on",
+            SafeLine.of(VoipJudgeLines.DET_REC_CHECK_PUSH_DRIFT).render())
+        assertEquals("Telecom gate calibration read after the app call started: INELIGIBLE_OLD_HOST",
+            SafeLine.of(VoipJudgeLines.DET_TEL_GATE_CAL_READ, Arg.code(VoipTelGateCalibration.Word.INELIGIBLE_OLD_HOST)).render())
+        assertEquals("Telecom gate calibration read after the app call started: IN",
+            SafeLine.of(VoipJudgeLines.DET_TEL_GATE_CAL_READ, Arg.code(VoipTelGateCalibration.Word.IN)).render())
     }
 }

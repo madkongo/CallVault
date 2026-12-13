@@ -29,6 +29,7 @@ enum class VoipJudgeLines(override val text: String) : LogTemplate {
     DET_TEL_GATE_DISTRUSTED("normal-mode app call check: Telecom's in-call answer said no call twice, at least 10 s apart, while an app's call was listed, so every check on this system build reads the full Telecom list"),
     DET_REC_CHECK_OFF("normal-mode app call check: the recorder host's microphone-use list missed a {} recording its audio dump showed, so dumps are no longer skipped for this host"),
     DET_REC_CHECK_PUSH_DRIFT("normal-mode app call check: the recorder host's watched microphone-use list disagreed with a fresh read, so the host reads it on every check from now on"),
+    DET_TEL_GATE_CAL_READ("Telecom gate calibration read after the app call started: {}"),
     DET_JUDGE_LINES_UNSAID("{} ({} earlier normal-mode check lines not written)"),
     ;
     override val area get() = "VOIP_JUDGE"
