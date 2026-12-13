@@ -119,7 +119,7 @@ class GateLeaveKickPolicyTest {
         val b = waitingTap("B.ogg")
         script.next = { Outcome.SUCCESS }
         val delayed = mutableListOf<Long>()
-        TranscriptionKick.delayedRequester = { _, ms -> delayed += ms }
+        TranscriptionKick.delayedRequester = { _, ms -> delayed += ms; true }
 
         assertEquals(1, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))
         now += TranscriptionKick.GATE_KICK_MIN_GAP_MS - 1_000
@@ -132,13 +132,84 @@ class GateLeaveKickPolicyTest {
         assertEquals("both woken in the end", 2, wokenOf("A.ogg" to a, "B.ogg" to b).size)
     }
 
+    /** Stands in for the delayed kick while it is RUNNING: it asks for its successor, as a late kick that found the gap taken does, then stays running until released. */
+    class RunningDelayedKick(context: Context, params: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(context, params) {
+        override suspend fun doWork(): Result {
+            asked = TranscriptionKick.enqueueDelayed(applicationContext, 5_000L)
+            enqueued.countDown()
+            release.await(20, java.util.concurrent.TimeUnit.SECONDS)
+            return Result.success()
+        }
+
+        companion object {
+            @Volatile var asked = false
+            @Volatile var enqueued = java.util.concurrent.CountDownLatch(1)
+            @Volatile var release = java.util.concurrent.CountDownLatch(1)
+        }
+    }
+
+    @Test
+    fun `a delayed kick that asks for its successor while it is RUNNING gets it, queued behind itself, never dropped`() {
+        RunningDelayedKick.enqueued = java.util.concurrent.CountDownLatch(1)
+        RunningDelayedKick.release = java.util.concurrent.CountDownLatch(1)
+        val running = androidx.work.OneTimeWorkRequestBuilder<RunningDelayedKick>().setInitialDelay(1, java.util.concurrent.TimeUnit.SECONDS).build()
+        androidx.work.WorkManager.getInstance(context)
+            .enqueueUniqueWork(TranscriptionKick.JOB_NAME_DELAYED, androidx.work.ExistingWorkPolicy.KEEP, running)
+
+        // Doze: it starts late, and while it runs it asks for its successor. Driven from its own thread so a synchronous test executor cannot block this one.
+        val driver = Thread { workManagerRule.testDriver.setInitialDelayMet(running.id) }.apply { isDaemon = true; start() }
+        try {
+            assertTrue(RunningDelayedKick.enqueued.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            val members = QueueTestKit.infos(context, TranscriptionKick.JOB_NAME_DELAYED)
+            assertTrue("the successor was dropped while the delayed kick ran: ${members.map { it.state }}", members.any { it.id != running.id && !it.state.isFinished })
+        } finally {
+            RunningDelayedKick.release.countDown()
+            driver.join(10_000)
+        }
+    }
+
+    @Test
+    fun `the delayed kick, when it starts, is no longer waiting, so the next leave inside the gap queues the next one`() = runBlocking {
+        waitingTap("A.ogg")
+        waitingTap("B.ogg")
+        script.next = { Outcome.SUCCESS }
+        var asked = 0
+        TranscriptionKick.delayedRequester = { _, _ -> asked++; true }
+        TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE)
+        TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE)
+        assertEquals(1, asked)
+
+        TranscriptionKick.delayedKickStarted()
+        TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE)
+
+        assertEquals("the stale mark of a kick that already started suppressed its successor", 2, asked)
+    }
+
+    @Test
+    fun `a delayed kick that could not be queued is told, leaves the mark unset, and the next leave tries again`() = runBlocking {
+        waitingTap("A.ogg")
+        waitingTap("B.ogg")
+        script.next = { Outcome.SUCCESS }
+        var asked = 0
+        TranscriptionKick.delayedRequester = { _, _ -> asked++; false }
+        TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE)
+
+        TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE)
+        TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE)
+
+        assertEquals("a failed enqueue suppressed the next attempt", 2, asked)
+        val log = QueueTestKit.timeline(context)
+        assertTrue(log.contains("gate-leave kick NOT delayed"))
+        assertTrue("said delayed although nothing was queued", !log.contains("gate-leave kick delayed"))
+    }
+
     @Test
     fun `several leaves inside one gap queue one delayed kick, not one each`() = runBlocking {
         waitingTap("A.ogg")
         waitingTap("B.ogg")
         script.next = { Outcome.SUCCESS }
         val delayed = mutableListOf<Long>()
-        TranscriptionKick.delayedRequester = { _, ms -> delayed += ms }
+        TranscriptionKick.delayedRequester = { _, ms -> delayed += ms; true }
         TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE)
 
         repeat(5) { TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE) }
@@ -152,7 +223,7 @@ class GateLeaveKickPolicyTest {
         waitingTap("B.ogg")
         waitingTap("C.ogg")
         script.next = { Outcome.SUCCESS }
-        TranscriptionKick.delayedRequester = { _, _ -> }
+        TranscriptionKick.delayedRequester = { _, _ -> true }
 
         val woken = (1..4).map { async(Dispatchers.Default) { TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE) } }
             .map { it.await() }

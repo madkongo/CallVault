@@ -260,27 +260,51 @@ internal object TranscriptionKick {
     @Volatile
     private var delayedUntilMs = Long.MIN_VALUE
 
+    /**
+     * Queues the one delayed kick for the end of the gap. Synchronised, so two leaves cannot both queue one. [delayedUntilMs] is set only
+     * after an enqueue that really queued, and the always-on line is written after it too: a failed enqueue says so, leaves the mark
+     * unset and the next leave tries again (BabApps #576 M1, a kick is never dropped and never reported as delayed when it is not).
+     */
+    @Synchronized
     private fun delayGateKick(context: Context, remainingMs: Long) {
         val now = gateClock()
         if (now < delayedUntilMs) return
+        val queued = runCatching { delayedRequester(context.applicationContext, remainingMs) }
+            .onFailure { AppLogger.w(TAG, "The delayed kick could not be queued: ${it.javaClass.simpleName}") }
+            .getOrDefault(false)
+        if (!queued) {
+            CallEndLog.record(context, SafeLine.of(LibraryLines.KICK_DELAY_NOT_QUEUED, Arg.count(remainingMs.toInt())))
+            return
+        }
         delayedUntilMs = now + remainingMs
         CallEndLog.record(context, SafeLine.of(LibraryLines.KICK_DELAYED_BY_GAP, Arg.count(remainingMs.toInt())))
-        runCatching { delayedRequester(context.applicationContext, remainingMs) }
-            .onFailure { AppLogger.w(TAG, "The delayed kick could not be queued: ${it.javaClass.simpleName}") }
     }
 
-    /** Test seam: queues one GATE_LEAVE kick to run after the given delay (ms). */
-    @VisibleForTesting
-    internal var delayedRequester: (Context, Long) -> Unit = ::enqueueDelayed
+    /** The delayed kick has started: it is no longer waiting, so a leave inside the gap that follows queues the next one. */
+    @Synchronized
+    internal fun delayedKickStarted() {
+        delayedUntilMs = Long.MIN_VALUE
+    }
 
-    private fun enqueueDelayed(context: Context, delayMs: Long) {
+    /** Test seam: queues one GATE_LEAVE kick to run after the given delay (ms); true when it was really queued. */
+    @VisibleForTesting
+    internal var delayedRequester: (Context, Long) -> Boolean = ::enqueueDelayed
+
+    @VisibleForTesting
+    internal fun enqueueDelayed(context: Context, delayMs: Long): Boolean {
         val job = OneTimeWorkRequestBuilder<TranscriptionKickWorker>()
             .setInitialDelay(delayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
-            .setInputData(workDataOf(KEY_REASON to Reason.GATE_LEAVE.name))
+            .setInputData(workDataOf(KEY_REASON to Reason.GATE_LEAVE.name, KEY_DELAYED to true))
             .build()
-        // KEEP: one delayed kick waits at a time; it runs after the gap and wakes the next waiter then.
-        WorkManager.getInstance(context).enqueueUniqueWork(JOB_NAME_DELAYED, ExistingWorkPolicy.KEEP, job)
+        // APPEND_OR_REPLACE, never KEEP: the delayed kick that calls this may itself be RUNNING (it ran late, in Doze, after an immediate
+        // leave took the gap), and KEEP would drop the new one with the old one still in the queue. Appended, it starts its delay when
+        // the running one ends, and a waiting one is simply followed by it.
+        WorkManager.getInstance(context).enqueueUniqueWork(JOB_NAME_DELAYED, ExistingWorkPolicy.APPEND_OR_REPLACE, job)
+        return true
     }
+
+    /** Marks the input of the delayed kick, which clears [delayedUntilMs] when it starts. */
+    const val KEY_DELAYED = "delayed"
 
     /** The delayed gate kick's own unique name (its own queue: it must not wait behind, or replace, an immediate kick). */
     const val JOB_NAME_DELAYED = "cv_transcription_kick_delayed"
@@ -430,6 +454,7 @@ class TranscriptionKickWorker(context: Context, params: WorkerParameters) : Coro
         val reason = inputData.getString(TranscriptionKick.KEY_REASON)
             ?.let { r -> TranscriptionKick.Reason.entries.firstOrNull { it.name == r } }
             ?: return Result.success()
+        if (inputData.getBoolean(TranscriptionKick.KEY_DELAYED, false)) TranscriptionKick.delayedKickStarted()
         val self = inputData.getString(TranscriptionKick.KEY_SELF)?.let { com.baba.callvault.utils.runCatchingSuspend { java.util.UUID.fromString(it) }.getOrNull() }
         com.baba.callvault.utils.runCatchingSuspend { TranscriptionKick.kick(applicationContext, reason, self) }
             .onFailure { AppLogger.w("CV:TranscriptionKick", "A kick failed: ${it.javaClass.simpleName}") }
