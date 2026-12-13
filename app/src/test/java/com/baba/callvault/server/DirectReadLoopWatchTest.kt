@@ -226,14 +226,17 @@ class DirectReadLoopWatchTest {
 
     @Test
     fun `T22 a mode read of five seconds, every read, is too stale for a pre-open, so no reopen, and the line says timeout`() {
+        // Each park of this harness lets the watch start a 5 s read, so the loop needs room: at 40 s the stop came before the first pre-open had
+        // its answer, and T22 passed on the clock, not on the limit (M22 survived round 4).
         val h = LoopHarness(
-            stopAtMs = 40_000, firstScript = Script.diesAt(10_000), opens = mutableListOf(OpenPlan.Ok()),
+            stopAtMs = 120_000, firstScript = Script.diesAt(10_000), opens = mutableListOf(OpenPlan.Ok()),
             modeReadMs = { 5_000L },
         )
 
         h.run()
 
-        assertEquals(0, h.openCalls)
+        assertEquals(h.recoveryText(), 0, h.openCalls)
+        assertTrue("a pre-open was reached and refused on its limit: ${h.recoveryText()}", h.recoveryText().contains("gate(mode-unreadable(timeout))"))
         // A read cannot be seen in flight in this single-threaded harness (it is one atomic step), so the word is slow or timeout; the in-flight timeout is the real-thread tests'.
         val text = h.recoveryText()
         assertTrue(text, text.contains("slowestMs=5000") && (text.contains("read=timeout") || text.contains("read=slow")))
