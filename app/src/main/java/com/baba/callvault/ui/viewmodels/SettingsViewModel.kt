@@ -37,7 +37,6 @@ import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.system.interop.TranscriptSidecarBackfillWorker
 import com.baba.callvault.system.storage.RetentionScheduler
 import com.baba.callvault.system.storage.SyncScheduler
-import com.baba.callvault.system.storage.UnprovenCount
 import com.baba.callvault.system.updates.UpdateScheduler
 import com.baba.callvault.data.settings.SettingsImportPlan
 import kotlinx.coroutines.Dispatchers
@@ -497,23 +496,24 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
      * periods, and that job is cancelled when there is nothing to sweep for — so a cap set on a
      * device with no age period would never run at all without this call.
      */
-    override fun setStorageCapBytes(bytes: Long) = saveCleanUpSetting { preferences.setStorageCapBytes(bytes) }
-    /** Saves the on-device retention (days; 0 = keep forever) and reconciles the periodic sweep. */
-    override fun setRetentionLocalDays(days: Int) = saveCleanUpSetting { preferences.setRetentionLocalDays(days) }
-    /** Saves the Drive retention (days; 0 = keep forever) and reconciles the periodic sweep. */
-    override fun setRetentionDriveDays(days: Int) = saveCleanUpSetting { preferences.setRetentionDriveDays(days) }
-
-    /** The last unproven-count refresh a clean-up setting started (tests join it). */
-    @androidx.annotation.VisibleForTesting internal var unprovenRefresh: kotlinx.coroutines.Job? = null
-
-    /** Saves one clean-up setting; one that turns retention and the cap all off or back on refreshes the unproven count, then the line (#599). */
-    private fun saveCleanUpSetting(save: () -> Unit) {
-        val wasOff = UnprovenCount.cleanUpIsOff(appContext)
-        save()
+    override fun setStorageCapBytes(bytes: Long) {
+        preferences.setStorageCapBytes(bytes)
         RetentionScheduler.apply(appContext)
         refresh()
-        // refresh() only bumps a StateFlow, so it is safe from IO.
-        unprovenRefresh = viewModelScope.launch(Dispatchers.IO) { if (UnprovenCount.refreshIfSwitched(appContext, wasOff)) refresh() }
+    }
+
+    /** Saves the on-device retention (days; 0 = keep forever) and reconciles the periodic sweep. */
+    override fun setRetentionLocalDays(days: Int) {
+        preferences.setRetentionLocalDays(days)
+        RetentionScheduler.apply(appContext)
+        refresh()
+    }
+
+    /** Saves the Drive retention (days; 0 = keep forever) and reconciles the periodic sweep. */
+    override fun setRetentionDriveDays(days: Int) {
+        preferences.setRetentionDriveDays(days)
+        RetentionScheduler.apply(appContext)
+        refresh()
     }
 
     /** Saves the retention sweep hour (0-23, local) and re-anchors the periodic sweep. */

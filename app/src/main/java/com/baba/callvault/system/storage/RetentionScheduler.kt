@@ -57,10 +57,13 @@ object RetentionScheduler {
         val capBytes = prefs.getStorageCapBytes()
         val workManager = WorkManager.getInstance(context)
         val state = context.applicationContext.getSharedPreferences(STATE_FILE, Context.MODE_PRIVATE)
+        // The signature is kept exactly while the clean-up is on, so its presence before this apply is the old on/off (BabApps #599).
+        val wasOn = state.contains(KEY_SIGNATURE)
 
         if (maxDays <= 0 && capBytes <= 0L) {
             workManager.cancelUniqueWork(WORK_NAME)
             state.edit().remove(KEY_SIGNATURE).apply()
+            if (wasOn) UnprovenSwitchRefresh.refreshAfterSwitch(context)
             AppLogger.i(TAG, "Retention sweep cancelled (no age period and no size cap).")
             RescueLog.usb(context, SafeLine.of(RescueLines.RETENTION_CANCELLED))
             return
@@ -87,6 +90,7 @@ object RetentionScheduler {
         val decision = decide(oldSignature, newSignature, forceReanchor)
         workManager.enqueueUniquePeriodicWork(WORK_NAME, decision.policy, request)
         state.edit().putString(KEY_SIGNATURE, newSignature).apply()
+        if (!wasOn) UnprovenSwitchRefresh.refreshAfterSwitch(context)
         // N2-144: left alone, each day's run starts later than the last (WorkManager dates a period from the end of the
         // previous run). An unchanged schedule is checked and put back on the chosen time, as the sync sweep's is.
         if (decision.policy == ExistingPeriodicWorkPolicy.KEEP) reanchorInBackground(context, hour, minute)

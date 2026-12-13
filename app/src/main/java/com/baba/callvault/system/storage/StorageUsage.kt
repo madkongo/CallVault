@@ -106,7 +106,7 @@ object StorageUsageReader {
         waitingBytes: () -> Long = { WaitingRecordings.totalBytes(context) },
         free: () -> StorageUsage.Free = { RecordingVolume.free(context) },
         movePending: suspend () -> Int? = { MovePending.readForDriveMode(context) },
-        unprovenKept: suspend () -> UnprovenKept.Counts? = { UnprovenKept.readIfRetentionOn(context) },
+        unprovenKept: suspend () -> UnprovenKept.Counts? = { UnprovenSwitchRefresh.awaitSwitchRefresh(); UnprovenKept.readIfRetentionOn(context) },
         spaceLimitSet: () -> Boolean = { AppPreferences(context).getStorageCapBytes() > 0L },
         log: (SafeLine) -> Unit = { CallEndLog.record(context, it) },
     ): StorageUsage? {
