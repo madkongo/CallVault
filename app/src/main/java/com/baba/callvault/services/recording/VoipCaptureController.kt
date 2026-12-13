@@ -17,6 +17,9 @@ import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.services.recording.callswitch.CallSwitchLog
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallEndLines
 
 /**
  * Keeps the daemon's loopback capture policy armed whenever it is wanted (app calls on, or carrier recording with Wi-Fi calls recorded with both sides).
@@ -63,14 +66,29 @@ object VoipCaptureController {
         }
         // The held one may have changed while the start-up check ran: a recorder named by [expected] is armed only while it is still the held one.
         if (!isHeld(expected)) return replaced(context)
-        val armed = runCatching { (expected ?: RecorderConnection.service)?.armVoipCapture() == true }
-            .onFailure { AppLogger.w(TAG, "armVoipCapture failed: ${it.message}") }
+        val armed = runCatching { (expected ?: RecorderConnection.service)?.let { armOnce(it) } == true }
+            .onFailure { armFailed(context, it) }
             .getOrDefault(false)
         if (!armed) {
             AppLogger.w(TAG, "VoIP capture unavailable on this device (policy refused)")
         }
         tell(context, answer.why, armed)
         return armed
+    }
+
+    /**
+     * The arm itself. BabApps #562 round 3, F1: on a fresh binder the arm is now the FIRST transaction (it runs before the host pid read that used to warm
+     * the recorder's proof of who we are), so the recorder may answer "identity check timed out" while its package read is still pending. That answer is
+     * asked once more after a short pause, the same retry the host pid read and the starts use; a second timeout fails the arm as before (told by the
+     * caller's arm-state line). Not told on Home ([RecorderIdentityRetry.call] tell = false): an arm is not a start.
+     */
+    private fun armOnce(service: IRecorderService): Boolean =
+        com.baba.callvault.server.RecorderIdentityRetry.call(tell = false) { service.armVoipCapture() }
+
+    /** Why an arm threw (a second identity timeout, a dead binder), on the always-on log: the arm-state line after it says only that it failed. */
+    private fun armFailed(context: Context, t: Throwable) {
+        AppLogger.w(TAG, "armVoipCapture failed: ${t.message}")
+        runCatching { CallEndLog.record(context, SafeLine.of(CallEndLines.VOIP_ARM_FAILED, Arg.failure(t))) }
     }
 
     /** True when no recorder is named, or the named one is still the held one (by binder, so a wrapper of the same recorder counts). */
@@ -102,8 +120,8 @@ object VoipCaptureController {
         }
         armDeferred.set(false)
         if (!isHeld(expected)) return replaced(context)
-        val armed = runCatching { service.armVoipCapture() }
-            .onFailure { AppLogger.w(TAG, "armVoipCapture failed: ${it.message}") }
+        val armed = runCatching { armOnce(service) }
+            .onFailure { armFailed(context, it) }
             .getOrDefault(false)
         tell(context, LoopbackArmPolicy.Why.WIFI_BOTH_SIDES, armed)
         return armed

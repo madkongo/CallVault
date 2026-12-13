@@ -543,8 +543,10 @@ internal fun onDaemonReady(applicationContext: android.content.Context, rec: Rec
     step(ReadySteps.Step.CALL_WATCH) { com.baba.callvault.services.recording.callwatch.CallWatchArming.onDaemonReady(applicationContext, svc) }
     step(ReadySteps.Step.TRUST_JOIN) { com.baba.callvault.integrations.adb.TrustJoinWiring.connected(applicationContext) } // BabApps #554 trigger CONNECT
     step(ReadySteps.Step.OUTAGE) { com.baba.callvault.services.recording.OutageNoticeLedger.orNull(applicationContext)?.let { runCatching { it.onLive() } } } // M-8: a live recorder ends the outage
-    // W3-G13 §3.4, §17.4: the first transaction on a fresh binder is the host pid read. It warms the recorder's caller-identity proof for our uid
-    // (off the call path, once per binder) and gives a Shizuku-hosted recorder's pid (a standalone one was recorded by the delivery).
+    // W3-G13 §3.4, §17.4: the host pid read. It warms the recorder's caller-identity proof for our uid (off the call path, once per binder) and gives a
+    // Shizuku-hosted recorder's pid (a standalone one was recorded by the delivery). Since BabApps #562 round 2 it is no longer the first transaction on a
+    // fresh binder: the VoIP arm (and on a replay its armed read) and the call watch may reach the recorder first, so the arm asks again on an identity
+    // timeout itself (VoipCaptureController.armOnce, round 3 F1) rather than relying on this warm-up.
     step(ReadySteps.Step.HOST_PID) {
         com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.RECORDER_LEVEL, com.baba.callvault.server.RecorderApiLevel.PREFETCH_CAP_MS, { SetupLog.w(SetupTag.CALLVAULT_APPLICATION, it) }) {
             val pid = runCatching {

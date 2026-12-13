@@ -131,4 +131,45 @@ class VoipCaptureExpectedTest {
         every { RecorderConnection.service } returns newer
         assertTrue(skipTold().contains("REPLACED"))
     }
+
+    // BabApps #562 round 3, F1: the arm is now the first transaction on a fresh binder, so the recorder may still be checking who we are. Its
+    // "identity check timed out" is asked once more, as the host pid read does; a missed arm would be lost for the recorder's whole life.
+    private fun timesOutOnce(svc: IRecorderService) {
+        var calls = 0
+        every { svc.armVoipCapture() } answers {
+            if (calls++ == 0) throw SecurityException(com.baba.callvault.server.RecorderClientPolicy.TIMED_OUT_MESSAGE) else true
+        }
+    }
+
+    @Test fun `an arm answered with an identity timeout is asked once more and arms`() {
+        every { RecorderConnection.service } returns expected
+        timesOutOnce(expected)
+        assertTrue(VoipCaptureController.sync(app, expected))
+        verify(exactly = 2) { expected.armVoipCapture() }
+    }
+
+    @Test fun `for Wi-Fi calls alone an arm answered with an identity timeout is asked once more and arms`() {
+        prefs.setVoipRecordingEnabled(false)
+        prefs.setCarrierRecordingEnabled(true)
+        prefs.setWifiBothSidesEnabled(true)
+        every { RecorderConnection.service } returns expected
+        timesOutOnce(expected)
+        VoipCaptureController.callUp = { false }
+        try {
+            assertTrue(VoipCaptureController.sync(app, expected))
+        } finally { VoipCaptureController.callUp = { c -> VoipTelephonyGate.managedCallInProgress(c) } }
+        verify(exactly = 2) { expected.armVoipCapture() }
+    }
+
+    @Test fun `an arm refused for who we are is not asked again`() {
+        every { RecorderConnection.service } returns expected
+        every { expected.armVoipCapture() } throws SecurityException(com.baba.callvault.server.RecorderClientPolicy.REFUSED_MESSAGE)
+        mockkObject(com.baba.callvault.system.diagnostics.CallEndLog)
+        val lines = mutableListOf<com.baba.callvault.utils.safelog.SafeLine>()
+        every { com.baba.callvault.system.diagnostics.CallEndLog.record(any(), capture(lines)) } returns Unit
+        assertFalse(VoipCaptureController.sync(app, expected))
+        verify(exactly = 1) { expected.armVoipCapture() }
+        // Why it failed reaches the always-on log, not only that it did.
+        assertTrue(lines.toString(), lines.any { it.template == com.baba.callvault.utils.safelog.templates.CallEndLines.VOIP_ARM_FAILED })
+    }
 }
