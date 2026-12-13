@@ -309,4 +309,47 @@ class MissingModelHoldTest {
             com.baba.callvault.utils.ForegroundPromotion.resetForTest()
         }
     }
+
+    // ---- BabApps #576 round 5: each worker's handling of a deferral (A6)
+
+    /** Every first promotion is deferred at once: the service reads up and WorkManager's queue never drains, so no STOP is sent. */
+    private fun deferEveryPromotion() {
+        var now = 0L
+        com.baba.callvault.utils.ForegroundPromotion.clock = { now += 400L; now }
+        com.baba.callvault.utils.ForegroundPromotion.serviceUp = { true }
+        com.baba.callvault.utils.ForegroundServiceStop.drain = { _, _ -> com.baba.callvault.utils.ForegroundServiceStop.Drain.TIMED_OUT }
+    }
+
+    @Test
+    fun `a tapped run whose foreground start is deferred retries, starts no service and loads nothing`() = runBlocking {
+        installModelFile()
+        deferEveryPromotion()
+        try {
+            val w = worker("a.ogg", afterCall = false, tap = true)
+
+            assertEquals(androidx.work.ListenableWorker.Result.retry(), w.doWork())
+
+            assertEquals("the foreground service was started for a deferred run", 0, foregrounds)
+            assertTrue(QueueTestKit.timeline(context), QueueTestKit.timeline(context).contains("foreground start deferred after"))
+        } finally {
+            com.baba.callvault.utils.ForegroundPromotion.resetForTest()
+        }
+    }
+
+    @Test
+    fun `the nightly sweep whose foreground start is deferred succeeds and queues its one-time retry`() = runBlocking {
+        installModelFile()
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.AUTOMATIC)
+        deferEveryPromotion()
+        try {
+            val w = worker("a.ogg", afterCall = false, tap = false, TranscriptionScheduler.TAG_PERIODIC)
+
+            assertEquals(ListenableWorker.Result.success(), w.doWork())
+
+            assertEquals(0, foregrounds)
+            assertEquals(1, QueueTestKit.infos(context, TranscriptionScheduler.SWEEP_RETRY_WORK_NAME).size)
+        } finally {
+            com.baba.callvault.utils.ForegroundPromotion.resetForTest()
+        }
+    }
 }

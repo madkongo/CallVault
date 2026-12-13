@@ -27,6 +27,7 @@ import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.isDeferredPromotion
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.RescueLines
@@ -317,16 +318,8 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
     private suspend fun goForegroundIfFrozen(now: Long) {
         if (!WorkerGapLog.foregroundDue(WorkerGapLog.PrefsFreezeStore(applicationContext), "retention", now)) return
         val outcome = promotion.promote(com.baba.callvault.transcription.HeavyWorkNotification.forCleanUp(applicationContext))
-        RescueLog.usb(
-            applicationContext,
-            SafeLine.of(
-                RescueLines.RETENTION_FREEZE,
-                Arg.line(
-                    outcome.exceptionOrNull()?.let { SafeLine.of(RescueLines.RETENTION_FOREGROUND_REFUSED, Arg.failure(it)) }
-                        ?: SafeLine.of(RescueLines.RETENTION_FOREGROUND_ON),
-                ),
-            ),
-        )
+        // Whatever the outcome, the clean-up goes on (a deferral or a refusal only leaves it without the foreground).
+        RescueLog.usb(applicationContext, SafeLine.of(RescueLines.RETENTION_FREEZE, Arg.line(foregroundOutcomeLine(outcome))))
     }
 
     /**
@@ -452,5 +445,12 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
 
     companion object {
         private const val TAG = "CV:RetentionSweep"
+
+        /** What the freeze line says of the promotion: on, deferred (said as one, never as a refusal: round 5, A4), or refused. */
+        internal fun foregroundOutcomeLine(outcome: kotlin.Result<Unit>): SafeLine = when {
+            outcome.isSuccess -> SafeLine.of(RescueLines.RETENTION_FOREGROUND_ON)
+            outcome.isDeferredPromotion() -> SafeLine.of(RescueLines.RETENTION_FOREGROUND_DEFERRED)
+            else -> SafeLine.of(RescueLines.RETENTION_FOREGROUND_REFUSED, Arg.failure(outcome.exceptionOrNull()!!))
+        }
     }
 }

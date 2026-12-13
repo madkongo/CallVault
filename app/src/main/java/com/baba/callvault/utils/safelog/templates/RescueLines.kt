@@ -186,6 +186,7 @@ enum class RescueLines(override val text: String) : LogTemplate {
     RETENTION_FREEZE("retention: freeze seen in the last 30 days; foreground {}"),
     RETENTION_FOREGROUND_ON("on"),
     RETENTION_FOREGROUND_REFUSED("refused ({})"),
+    RETENTION_FOREGROUND_DEFERRED("deferred: the previous foreground service was still stopping, the clean-up goes on without it"),
     RETENTION_SWEEP_RAN("retention: sweep ran (deletedLocal={} deletedDrive={} deletedByCap={}, kept for Drive={})"),
     REGISTER_BROKEN_MOVED("publish: the staging register could not be read {} times; it was moved aside and a new one started with {} rows it could still read"),
     REGISTER_BROKEN_NOT_MOVED("publish: the staging register could not be read {} times and could not be moved aside"),

@@ -638,7 +638,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         ).onFailure {
             if (done == 0) {
                 AppLogger.w(TAG, "Could not show the Drive copy notification: ${it.message}")
-                journal(SafeLine.of(DriveLines.SWEEP_NOTIFICATION_FAILED, Arg.failure(it)))
+                journal(notShownLine(it, NoticeKind.COPY))
             }
         }
     }
@@ -646,7 +646,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
     /** The move proofs' foreground notice ("Checking Drive copies"), best-effort (r4 L2). */
     private suspend fun showChecking() {
         promotion.promote(HeavyWorkNotification.forDriveCheck(applicationContext))
-            .onFailure { journal(SafeLine.of(DriveLines.SWEEP_CHECKING_NOTIFICATION_FAILED, Arg.failure(it))) }
+            .onFailure { journal(notShownLine(it, NoticeKind.CHECKING)) }
     }
 
     private fun describe(result: SafHelper.CopyResult): SafeLine = when (result) {
@@ -683,6 +683,19 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         @Volatile internal var proofDeviceForTest: MoveProof.DeviceSide? = null
 
         private const val TAG = "CV:SyncSweep"
+
+        /** Which of the sweep's two foreground notices was not shown. */
+        internal enum class NoticeKind { COPY, CHECKING }
+
+        /**
+         * The line for a notice that was not shown. A deferred start is said as one (round 5, A4), never as a failure to show; either way
+         * the sweep goes on without the foreground.
+         */
+        internal fun notShownLine(failure: Throwable, kind: NoticeKind): SafeLine = when {
+            failure is com.baba.callvault.utils.PromotionDeferred -> SafeLine.of(DriveLines.SWEEP_FOREGROUND_DEFERRED, Arg.code(kind))
+            kind == NoticeKind.COPY -> SafeLine.of(DriveLines.SWEEP_NOTIFICATION_FAILED, Arg.failure(failure))
+            else -> SafeLine.of(DriveLines.SWEEP_CHECKING_NOTIFICATION_FAILED, Arg.failure(failure))
+        }
 
         /** Names already reported as a skipped no-audio stub (N10), so each is journalled once per process. */
         private val loggedSkips: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
