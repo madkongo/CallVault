@@ -75,6 +75,18 @@ class ModelTransferFastExitTest {
     }
 
     @Test
+    fun `a transfer whose foreground start is deferred is retried, and copies nothing`() = runBlocking {
+        var now = 0L
+        ForegroundPromotion.clock = { now += 400L; now }
+        ForegroundPromotion.serviceUp = { true }
+        val worker = TestListenableWorkerBuilder<ModelTransferWorker>(context)
+            .setInputData(workDataOf(ModelTransferWorker.KEY_MODEL_ID to model.id, "op" to "import", "uri" to "content://picked/model.bin"))
+            .build()
+
+        assertEquals(ListenableWorker.Result.retry(), worker.doWork())
+    }
+
+    @Test
     fun `a transfer that never started anything does not wait`() = runBlocking {
         val polls = AtomicInteger()
         ForegroundPromotion.isShown = { _, _ -> polls.incrementAndGet(); false }

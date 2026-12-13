@@ -105,10 +105,41 @@ internal object TranscriptionParking {
             .put("heldAtMs", parked.heldAtMs ?: JSONObject.NULL)
             .put("toldAtMs", parked.toldAtMs ?: JSONObject.NULL)
             .put("driveOnly", parked.driveOnly)
+            // Which of two records of one key is newer (the old place and the log can both hold one for a while).
+            .put(WRITTEN_AT, nextStamp())
         // Committed: a parked run that a process kill forgets is a run nobody ever starts. Callers are on a worker or IO thread.
         val written = if (parked.holdReason == HoldReason.MODEL) parkInLog(context, parked.key, json) else parkInPrefs(context, parked.key, json)
         if (!written) CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_HOLD_RECORD_NOT_WRITTEN))
         return written
+    }
+
+    private const val WRITTEN_AT = "writtenAt"
+
+    private val lastStamp = java.util.concurrent.atomic.AtomicLong(0L)
+
+    /** A write stamp that never goes back or repeats in this process, whatever the wall clock does. */
+    private fun nextStamp(): Long {
+        while (true) {
+            val before = lastStamp.get()
+            val next = maxOf(System.currentTimeMillis(), before + 1)
+            if (lastStamp.compareAndSet(before, next)) return next
+        }
+    }
+
+    private fun writtenAtOf(raw: String): Long = runCatching { JSONObject(raw).optLong(WRITTEN_AT, 0L) }.getOrDefault(0L)
+
+    /** Keys whose record moved out of the model log but whose old line there could not be removed yet (this process): tried again. */
+    private val tombstonePending: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    private fun retryTombstones(context: Context) {
+        if (tombstonePending.isEmpty()) return
+        val keys = tombstonePending.toList()
+        if (ModelHoldLog.remove(context, keys)) tombstonePending.removeAll(keys.toSet())
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun resetForTest() {
+        tombstonePending.clear()
     }
 
     private fun parkInPrefs(context: Context, key: String, json: JSONObject): Boolean {
@@ -123,12 +154,19 @@ internal object TranscriptionParking {
             restore.apply()
             return false
         }
-        // A record that moved from a model hold to another reason leaves the log, so it is not read twice.
-        return ModelHoldLog.remove(context, listOf(key))
+        // A record that moved from a model hold to another reason leaves the log, so it is not read twice. The new record is on disk, so
+        // this is a hold whatever the tombstone does: a failed one is told, kept to be tried again, and the newer record is the one read.
+        if (!ModelHoldLog.remove(context, listOf(key))) {
+            tombstonePending += key
+            CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_HOLD_TOMBSTONE_PENDING))
+        }
+        return true
     }
 
     private fun parkInLog(context: Context, key: String, json: JSONObject): Boolean {
         if (!ModelHoldLog.put(context, key, json)) return false
+        // The log's record is the newest now: a removal of the older line that was still to be retried must not remove it.
+        tombstonePending -= key
         // An older build's record of the same run is replaced, not duplicated. Its removal failing leaves two records of one run, and the
         // release of either queues the same unique work: reported as written (the hold is durable), the leftover is removed by the next clear.
         if (!removeFromPrefs(context, setOf(key))) CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_HOLD_RECORD_NOT_REMOVED))
@@ -145,12 +183,17 @@ internal object TranscriptionParking {
         return remove(context, keys)
     }
 
-    /** Every record: the preferences file's (every reason but a model hold, and an older build's model holds) and the model hold log's. */
+    /**
+     * Every record: the preferences file's (every reason but a model hold, and an older build's model holds) and the model hold log's. A key
+     * present in both places has two records (a hold that moved, whose old copy could not be removed yet): the newer one is read.
+     */
     fun all(context: Context): List<Parked> {
-        val fromPrefs = prefs(context).all.mapNotNull { (key, raw) -> parse(key, raw as? String) }
+        retryTombstones(context)
+        val inPrefs = prefs(context).all.mapNotNull { (key, raw) -> (raw as? String)?.let { key to it } }.toMap()
         val inLog = ModelHoldLog.readAll(context)
-        // One record per key; a record present in both places (a run written again by this build) is the log's.
-        return fromPrefs.filter { it.key !in inLog } + inLog.mapNotNull { (key, raw) -> parse(key, raw) }
+        val fromPrefs = inPrefs.filter { (key, raw) -> key !in inLog || writtenAtOf(raw) > writtenAtOf(inLog.getValue(key)) }
+        val fromLog = inLog.filter { (key, raw) -> key !in inPrefs || writtenAtOf(raw) >= writtenAtOf(inPrefs.getValue(key)) }
+        return fromPrefs.mapNotNull { (key, raw) -> parse(key, raw) } + fromLog.mapNotNull { (key, raw) -> parse(key, raw) }
     }
 
     private fun parse(key: String, raw: String?): Parked? = runCatching {
@@ -186,7 +229,7 @@ internal object TranscriptionParking {
 
     private fun remove(context: Context, keys: Set<String>): Boolean {
         var removed = removeFromPrefs(context, keys)
-        if (!ModelHoldLog.remove(context, keys)) removed = false
+        if (ModelHoldLog.remove(context, keys)) tombstonePending -= keys else removed = false
         if (!removed) CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_HOLD_RECORD_NOT_REMOVED))
         return removed
     }

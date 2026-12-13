@@ -55,6 +55,10 @@ class ForegroundPromotionTest {
     private val updates = AtomicInteger()
     private var updateFails = false
 
+    /** How many times the service state had been read when the last foreground start was made. */
+    @Volatile private var readsAtUpdate = -1
+    private val readCount = AtomicInteger()
+
     @After
     fun tearDown() {
         ForegroundPromotion.resetForTest()
@@ -73,6 +77,7 @@ class ForegroundPromotionTest {
         .setForegroundUpdater(
             ForegroundUpdater { _, _, _ ->
                 updates.incrementAndGet()
+                readsAtUpdate = readCount.get()
                 SettableFuture.create<Void>().also { if (updateFails) it.setException(IllegalStateException("refused")) else it.set(null) }
             },
         )
@@ -312,18 +317,75 @@ class ForegroundPromotionTest {
     }
 
     @Test
-    fun `a service that stays up costs a bounded wait, and the run goes ahead with an always-on line`() = runBlocking {
+    fun `a service that stays up costs a bounded wait, then the promotion is deferred, nothing is started and the always-on line says so`() = runBlocking {
         runAtoEnd()
         var now = 0L
         ForegroundPromotion.clock = { now += 400L; now }
         ForegroundPromotion.serviceUp = { true }
-        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
+        var outcome: kotlin.Result<Unit>? = null
+        Probe.body = { p -> outcome = p.promotion.promote(info); ListenableWorker.Result.success() }
         val before = updates.get()
 
         probe().doWork()
 
-        assertEquals("the run never went ahead", before + 1, updates.get())
-        assertTrue(log(), log().contains("foreground start went ahead after"))
+        assertEquals("a START was queued behind the STOP that was still on its way", before, updates.get())
+        assertTrue("the deferral was not returned as one: $outcome", outcome?.isDeferredPromotion() == true)
+        assertTrue(log(), log().contains("foreground start deferred after"))
+        assertEquals("a deferred run stayed in the registry", 0, ForegroundPromotion.liveCountForTest())
+    }
+
+    @Test
+    fun `a refusal is not a deferral, and a deferral is not a refusal`() = runBlocking {
+        updateFails = true
+        var outcome: kotlin.Result<Unit>? = null
+        Probe.body = { p -> outcome = p.promotion.promote(info); ListenableWorker.Result.success() }
+
+        probe().doWork()
+
+        assertTrue(outcome?.isFailure == true)
+        assertTrue("a refusal was reported as a deferral", outcome?.isDeferredPromotion() == false)
+    }
+
+    @Test
+    fun `after a deferral the run's next promotion looks once without waiting, goes ahead when the service is down, and says nothing more`() = runBlocking {
+        runAtoEnd()
+        var now = 0L
+        ForegroundPromotion.clock = { now += 400L; now }
+        var up = true
+        val reads = AtomicInteger()
+        ForegroundPromotion.serviceUp = { reads.incrementAndGet(); up }
+        val results = mutableListOf<kotlin.Result<Unit>>()
+        Probe.body = { p ->
+            results += p.promotion.promote(info)
+            val readsAfterFirst = reads.get()
+            results += p.promotion.promote(info)
+            assertTrue("a later promotion waited again: ${reads.get() - readsAfterFirst} reads", reads.get() - readsAfterFirst <= 2)
+            up = false
+            results += p.promotion.promote(info)
+            ListenableWorker.Result.success()
+        }
+        val before = updates.get()
+
+        probe().doWork()
+
+        assertTrue(results[0].isDeferredPromotion())
+        assertTrue(results[1].isDeferredPromotion())
+        assertTrue("the third promotion did not go ahead with the service down: ${results[2]}", results[2].isSuccess)
+        assertEquals(before + 1, updates.get())
+        assertEquals("told for every attempt", 1, Regex("foreground start deferred after").findAll(log()).count())
+    }
+
+    @Test
+    fun `a service that reads down once after it was seen up is read again before the run goes ahead`() = runBlocking {
+        runAtoEnd()
+        readCount.set(0)
+        // up, then ONE down read (a stale static), then up again, and only then down for good.
+        ForegroundPromotion.serviceUp = { readCount.incrementAndGet().let { n -> n <= 1 || n == 3 } }
+        Probe.body = { p -> p.promotion.promote(info); ListenableWorker.Result.success() }
+
+        probe().doWork()
+
+        assertTrue("went ahead on the first down read (reads at that moment: $readsAtUpdate)", readsAtUpdate >= 5)
     }
 
     @Test

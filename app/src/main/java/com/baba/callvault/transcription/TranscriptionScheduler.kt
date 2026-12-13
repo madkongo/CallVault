@@ -569,10 +569,15 @@ object TranscriptionScheduler {
     }
 
     /**
-     * Queues [parked] under its own unique name with REPLACE, under the current rules. [forceCharging]: a Saver hold waits
-     * for a charger whatever the setting (G10-C §4.2: zero wakes until one).
+     * Queues [parked] under its own unique name (REPLACE unless [policy] says otherwise), under the current rules. [forceCharging]: a
+     * Saver hold waits for a charger whatever the setting (G10-C §4.2: zero wakes until one).
      */
-    internal fun enqueueParked(context: Context, parked: TranscriptionParking.Parked, forceCharging: Boolean = false) {
+    internal fun enqueueParked(
+        context: Context,
+        parked: TranscriptionParking.Parked,
+        forceCharging: Boolean = false,
+        policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE,
+    ) {
         val prefs = AppPreferences(context)
         val request = oneTimeRequest(
             context,
@@ -592,7 +597,7 @@ object TranscriptionScheduler {
             },
             driveOnly = parked.driveOnly && parked.displayName != null,
         )
-        PromotedWork.enqueueUnique(WorkManager.getInstance(context), PARKED_WORK_PREFIX + parked.key, ExistingWorkPolicy.REPLACE, request)
+        PromotedWork.enqueueUnique(WorkManager.getInstance(context), PARKED_WORK_PREFIX + parked.key, policy, request)
     }
 
     /**
@@ -629,13 +634,24 @@ object TranscriptionScheduler {
      * call or heat hold has no work until its release (G10-C, §4.2).
      */
     internal fun renameParked(context: Context, from: String, to: String) {
+        // Each record on its own: the new record is written FIRST and the old one cleared only once it is on disk, so a refused write loses no
+        // held run; one record's failure is told and the loop goes on to the next (BabApps #576 round 4).
         TranscriptionParking.all(context).filter { it.displayName == from }.forEach { old ->
-            TranscriptionParking.clear(context, old.key)
-            runCatching { PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), PARKED_WORK_PREFIX + old.key) }
-            val moved = old.copy(displayName = to, storageKey = null)
-            when (moved.holdReason) {
-                TranscriptionParking.HoldReason.MOBILE_DATA -> parkForMobileData(context, moved)
-                else -> TranscriptionHolds.rehold(context, moved)
+            runCatching {
+                val moved = old.copy(displayName = to, storageKey = null)
+                when (moved.holdReason) {
+                    TranscriptionParking.HoldReason.MOBILE_DATA -> {
+                        check(TranscriptionParking.park(context, moved)) { "the hold record was not committed" }
+                        enqueueParked(context, moved)
+                        journal(context, SafeLine.of(LibraryLines.TRANSCRIPTION_CLOUD_RUN_PARKED))
+                    }
+                    else -> TranscriptionHolds.rehold(context, moved)
+                }
+                TranscriptionParking.clear(context, old.key)
+                runCatching { PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), PARKED_WORK_PREFIX + old.key) }
+            }.onFailure {
+                AppLogger.w(TAG, "A held run could not be moved to the new name: ${it.javaClass.simpleName}")
+                CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_PARKED_RENAME_FAILED, Arg.failure(it)))
             }
         }
     }

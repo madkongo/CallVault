@@ -8,6 +8,7 @@
 
 package com.baba.callvault.summary
 
+import com.baba.callvault.utils.isDeferredPromotion
 import com.baba.callvault.data.settings.FreezeGate
 import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
@@ -125,8 +126,10 @@ class SummaryWorker(
         // Best-effort: a phone that refuses the foreground service should still summarise, just more vulnerable to being
         // killed — failing outright here would be worse than the risk it guards against.
         foregroundHook()
-        promotion.promote(getForegroundInfo())
+        val started = promotion.promote(getForegroundInfo())
             .onFailure { AppLogger.w(TAG, "Could not run summarisation in the foreground: ${it.javaClass.simpleName}") }
+        // Deferred: the previous foreground service is still winding down. Nothing was loaded, so the summary is retried after the back-off.
+        if (started.isDeferredPromotion()) return@withContext deferred(queued, TranscriptionDeferrals.Cause.SYSTEM_STOP)
 
         val runner = runnerFactory(applicationContext)
         val summary = summarise(go.displayName, model, go.modelPath, go.language, requestSeq, watch, runner)

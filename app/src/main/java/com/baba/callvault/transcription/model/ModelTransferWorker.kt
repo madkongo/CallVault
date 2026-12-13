@@ -9,6 +9,7 @@
 
 package com.baba.callvault.transcription.model
 
+import com.baba.callvault.utils.isDeferredPromotion
 import android.content.Context
 import com.baba.callvault.utils.PromotedWork
 import android.content.Intent
@@ -91,8 +92,10 @@ class ModelTransferWorker(
         // provider can take longer — the stop deletes the partial copy and the re-run starts from zero,
         // so without this a big import could never finish. Best-effort, like the transcription and
         // summary workers: a phone that refuses the foreground service still gets the copy attempted.
-        promotion.promote(getForegroundInfo())
+        val started = promotion.promote(getForegroundInfo())
             .onFailure { AppLogger.w(TAG, "Could not run the ${model.id} transfer in the foreground: ${it.javaClass.simpleName}") }
+        // Deferred: the previous foreground service is still winding down. Nothing was copied yet, so the transfer is tried again (the same input).
+        if (started.isDeferredPromotion()) return@withContext Result.retry()
         when (inputData.getString(KEY_OP)) {
             OP_IMPORT -> importModel(model, uri).also {
                 // A restored model resolves MODEL_MISSING exactly like a finished download (G10-B r2b): the run that

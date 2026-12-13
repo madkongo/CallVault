@@ -126,4 +126,78 @@ class EngineReadyKeyTest {
 
         assertFalse(decrypted)
     }
+
+    /** A decrypt that ignores an interrupt, as a Keystore call stuck in the system does: it ends only when [release] opens. */
+    private fun uninterruptibleHang(release: CountDownLatch, started: java.util.concurrent.atomic.AtomicInteger): (Context, TranscriptionService) -> String? = { _, _ ->
+        started.incrementAndGet()
+        while (release.count > 0) {
+            try {
+                release.await()
+            } catch (_: InterruptedException) {
+                // swallowed: the thread is stuck for good
+            }
+        }
+        "late"
+    }
+
+    @Test
+    fun `a decrypt that is stuck for good does not block the checks after it, a fresh thread answers`() {
+        val release = CountDownLatch(1)
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        TranscriptionEngineChoice.keyCheckTimeoutMs = 150
+        TranscriptionEngineChoice.keyDecrypt = { c, s ->
+            if (calls.incrementAndGet() == 1) uninterruptibleHang(release, java.util.concurrent.atomic.AtomicInteger())(c, s) else "key"
+        }
+        try {
+            assertFalse(readyOffMain())
+
+            assertTrue("the next check queued behind the stuck decrypt", readyOffMain())
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun `each check a stuck decrypt blocks is told in the always-on log, not once per process`() {
+        val release = CountDownLatch(1)
+        TranscriptionEngineChoice.keyCheckTimeoutMs = 100
+        TranscriptionEngineChoice.keyDecrypt = uninterruptibleHang(release, java.util.concurrent.atomic.AtomicInteger())
+        try {
+            repeat(4) { assertFalse(readyOffMain()) }
+        } finally {
+            release.countDown()
+        }
+
+        val log = QueueTestKit.timeline(context)
+        val told = Regex("saved cloud key is not usable now, reason=(TIMED_OUT|STILL_STUCK)").findAll(log).count()
+        assertEquals(log, 4, told)
+    }
+
+    @Test
+    fun `stuck decrypts are bounded, a hung Keystore does not collect a thread per check`() {
+        val release = CountDownLatch(1)
+        val started = java.util.concurrent.atomic.AtomicInteger()
+        TranscriptionEngineChoice.keyCheckTimeoutMs = 100
+        TranscriptionEngineChoice.keyDecrypt = uninterruptibleHang(release, started)
+        try {
+            repeat(8) { assertFalse(readyOffMain()) }
+            assertTrue("a thread per check: ${started.get()}", started.get() <= 2)
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun `once the stuck decrypt ends, checks work again`() {
+        val release = CountDownLatch(1)
+        val gate = java.util.concurrent.atomic.AtomicBoolean(true)
+        TranscriptionEngineChoice.keyCheckTimeoutMs = 100
+        TranscriptionEngineChoice.keyDecrypt = { c, s -> if (gate.get()) uninterruptibleHang(release, java.util.concurrent.atomic.AtomicInteger())(c, s) else "key" }
+        repeat(3) { assertFalse(readyOffMain()) }
+        gate.set(false)
+        release.countDown()
+        Thread.sleep(200)
+
+        assertTrue(readyOffMain())
+    }
 }

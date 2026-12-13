@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.utils.isDeferredPromotion
 import com.baba.callvault.data.settings.FreezeGate
 import com.baba.callvault.data.settings.FrozenConsumer
 import com.baba.callvault.data.LibraryWords
@@ -208,10 +209,14 @@ class TranscriptionWorker(
         // Promote out of cached-process priority before allocating anything. Best-effort: a phone that
         // refuses the foreground service should still transcribe, just more vulnerable to being killed
         // — failing the whole job here would be a worse outcome than the risk it guards against.
-        suspend fun promote() {
-            promotion.promote(getForegroundInfo())
-                .onFailure { AppLogger.w(TAG, "Could not run transcription in the foreground: ${it.javaClass.simpleName}") }
-        }
+        // True when the start was DEFERRED (the previous foreground service is still winding down): nothing was started, nothing was loaded,
+        // and the run ends with a retry (below), so a start is never queued behind that service's stop (BabApps #576).
+        suspend fun promote(): Boolean = promotion.promote(getForegroundInfo())
+            .onFailure { AppLogger.w(TAG, "Could not run transcription in the foreground: ${it.javaClass.simpleName}") }
+            .isDeferredPromotion()
+
+        fun foregroundDeferred(): Result =
+            retryLater("the foreground service is still winding down", LibraryWords.word(LibraryLines.RETRY_REASON_FOREGROUND), TranscriptionDeferrals.Cause.SYSTEM_STOP)
 
         // An automatic run is promoted below, once every quick early exit has passed (BabApps #576: a run promoted and then
         // ended at once makes WorkManager start and stop its foreground service, and a stop queued before the next run's start kills
@@ -244,7 +249,7 @@ class TranscriptionWorker(
 
         // Every early exit is behind us (a mode, a hold, the gate, the engine, the network, an empty list): only now is the run
         // worth a foreground service (ForegroundAfterEarlyExitsGuardTest).
-        if (!userRequested) promote()
+        if (!userRequested && promote()) return@withContext foregroundDeferred()
 
         AppLogger.i(TAG, "Transcribing ${names.size} recording(s) with ${engine.modelId}")
 
@@ -254,7 +259,7 @@ class TranscriptionWorker(
             val estimatedMs = single?.let { estimatedMsFor(it, prefs, serviceOverride) } ?: 0L
             if (TranscriptionNoticePolicy.showsNotification(userRequested = true, estimatedMs = estimatedMs)) {
                 AppLogger.i(TAG, "Showing the notification: this run may outlast Android's job limit (~${estimatedMs / 1000}s)")
-                promote()
+                if (promote()) return@withContext foregroundDeferred()
             } else {
                 AppLogger.i(TAG, "No notification: the user just confirmed this run and it is short (~${estimatedMs / 1000}s)")
             }

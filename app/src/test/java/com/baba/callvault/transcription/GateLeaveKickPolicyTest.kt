@@ -132,40 +132,19 @@ class GateLeaveKickPolicyTest {
         assertEquals("both woken in the end", 2, wokenOf("A.ogg" to a, "B.ogg" to b).size)
     }
 
-    /** Stands in for the delayed kick while it is RUNNING: it asks for its successor, as a late kick that found the gap taken does, then stays running until released. */
-    class RunningDelayedKick(context: Context, params: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(context, params) {
-        override suspend fun doWork(): Result {
-            asked = TranscriptionKick.enqueueDelayed(applicationContext, 5_000L)
-            enqueued.countDown()
-            release.await(20, java.util.concurrent.TimeUnit.SECONDS)
-            return Result.success()
-        }
-
-        companion object {
-            @Volatile var asked = false
-            @Volatile var enqueued = java.util.concurrent.CountDownLatch(1)
-            @Volatile var release = java.util.concurrent.CountDownLatch(1)
-        }
-    }
+    // The thread-driven version of the next test (a stand-in worker held RUNNING while it asked for its successor) was removed in round 4:
+    // its explicit precondition showed the stand-in had already SUCCEEDED when the successor was checked (the successor was ENQUEUED, not
+    // BLOCKED), so it never decided KEEP against APPEND_OR_REPLACE. The test below needs no thread and fails under KEEP.
 
     @Test
-    fun `a delayed kick that asks for its successor while it is RUNNING gets it, queued behind itself, never dropped`() {
-        RunningDelayedKick.enqueued = java.util.concurrent.CountDownLatch(1)
-        RunningDelayedKick.release = java.util.concurrent.CountDownLatch(1)
-        val running = androidx.work.OneTimeWorkRequestBuilder<RunningDelayedKick>().setInitialDelay(1, java.util.concurrent.TimeUnit.SECONDS).build()
-        androidx.work.WorkManager.getInstance(context)
-            .enqueueUniqueWork(TranscriptionKick.JOB_NAME_DELAYED, androidx.work.ExistingWorkPolicy.KEEP, running)
+    fun `two delayed kicks are two queued kicks, the first waiting and the second behind it (no thread, no timing)`() {
+        assertTrue(TranscriptionKick.enqueueDelayed(context, 5_000L))
+        assertTrue(TranscriptionKick.enqueueDelayed(context, 5_000L))
 
-        // Doze: it starts late, and while it runs it asks for its successor. Driven from its own thread so a synchronous test executor cannot block this one.
-        val driver = Thread { workManagerRule.testDriver.setInitialDelayMet(running.id) }.apply { isDaemon = true; start() }
-        try {
-            assertTrue(RunningDelayedKick.enqueued.await(10, java.util.concurrent.TimeUnit.SECONDS))
-            val members = QueueTestKit.infos(context, TranscriptionKick.JOB_NAME_DELAYED)
-            assertTrue("the successor was dropped while the delayed kick ran: ${members.map { it.state }}", members.any { it.id != running.id && !it.state.isFinished })
-        } finally {
-            RunningDelayedKick.release.countDown()
-            driver.join(10_000)
-        }
+        val members = QueueTestKit.infos(context, TranscriptionKick.JOB_NAME_DELAYED)
+
+        assertEquals("a second delayed kick was dropped or replaced the first: ${members.map { it.state }}", 2, members.size)
+        assertEquals(listOf(WorkInfo.State.BLOCKED, WorkInfo.State.ENQUEUED), members.map { it.state }.sortedBy { it.name })
     }
 
     @Test

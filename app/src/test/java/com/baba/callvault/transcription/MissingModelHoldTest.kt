@@ -289,4 +289,24 @@ class MissingModelHoldTest {
         assertTrue(TranscriptionParking.all(context).isEmpty())
         assertEquals(1, QueueTestKit.infos(context, TranscriptionScheduler.SWEEP_RETRY_WORK_NAME).size)
     }
+
+    // ---- BabApps #576 round 4: a promotion that is deferred ends the run with a retry, before anything is loaded
+
+    @Test
+    fun `an after-call run whose foreground start is deferred retries, starts no service and loads nothing`() = runBlocking {
+        installModelFile()
+        var now = 0L
+        com.baba.callvault.utils.ForegroundPromotion.clock = { now += 400L; now }
+        com.baba.callvault.utils.ForegroundPromotion.serviceUp = { true }
+        try {
+            val w = worker("a.ogg", afterCall = true)
+
+            assertEquals(androidx.work.ListenableWorker.Result.retry(), w.doWork())
+
+            assertEquals("the foreground service was started behind a stop that was on its way", 0, foregrounds)
+            assertTrue(QueueTestKit.timeline(context), QueueTestKit.timeline(context).contains("foreground start deferred after"))
+        } finally {
+            com.baba.callvault.utils.ForegroundPromotion.resetForTest()
+        }
+    }
 }

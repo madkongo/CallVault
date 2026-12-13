@@ -54,7 +54,10 @@ import kotlinx.coroutines.withContext
  * **The real signal (BabApps #576 M2).** `SystemForegroundService.getInstance()` is set in the service's `onCreate` and set to null in its
  * `stop()`, right before `stopSelf()` (WorkManager 2.10.0 bytecode, `javap -c` of the class). So while no earlier promoted run is live and
  * not ending, a non-null instance means the service is up with a STOP queued or being handled: this start waits until it is null, for at
- * most [MAX_WIND_DOWN_MS], and says so in the always-on log when the bound ran out. The [QUIET_MS] after the last return stays as the
+ * most [MAX_WIND_DOWN_MS]. When the bound runs out the promotion is DEFERRED, not made (round 4: a START queued behind a STOP is the
+ * crash, so going ahead after a time would only move it): [promote] returns [PromotionDeferred], the always-on log says so, and the
+ * worker retries or holds its run (see each worker); its own later promotions look once, without waiting. A static read of the
+ * instance on another thread may be stale, so a read that goes from up to down is read once more one [POLL_MS] later. The [QUIET_MS] after the last return stays as the
  * fallback for the two cases the instance cannot answer: it cannot be read (a changed WorkManager), or the last run ended before its
  * service was ever seen up, so its own START may still be queued.
  *
@@ -80,14 +83,22 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
     @Volatile
     private var ending = false
 
+    /** Set once this run's promotion was deferred: its later promotions look once and do not wait again. */
+    private var deferredBefore = false
+    private var deferralTold = false
+
+    /** True once a read of the service instance said "up" during this run's waits (the stale-read check needs to know). */
+    private var serviceSeenUp = false
+
     /**
      * Goes foreground with [info]. A failure (a refusal on Android 12+, a notification problem) is returned, never thrown; a cancellation
      * propagates. Only the FIRST call of a run waits for the earlier runs: a later call (a progress update) only refreshes the
-     * notification of a service this run already holds up (BabApps #576 L3).
+     * notification of a service this run already holds up (BabApps #576 L3). A wait that ran out returns a [PromotionDeferred] failure
+     * and starts nothing: see [isDeferredPromotion].
      */
     suspend fun promote(info: ForegroundInfo): Result<Unit> {
         val first = promotedId == null
-        if (first) awaitWindDown()
+        if (first && !awaitWindDown()) return Result.failure(PromotionDeferred())
         if (first) {
             promotedId = info.notificationId
             promotedChannelId = info.notification.channelId
@@ -130,41 +141,59 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
         !ending && !worker.isStopped && !(cancelWindow && promotedAtMs <= stopIssuedAtMs)
 
     /**
-     * Waits (at most [MAX_WIND_DOWN_MS]) while an earlier promoted run is ending, stopped or about to be stopped by a cancel of ours, or
-     * while the service is up with no run holding it (its STOP is queued or being handled): this run's START must not be queued behind a
-     * STOP. A running run that holds the service is joined at once. After the bound the run goes ahead and an always-on line says so.
+     * Waits (at most [MAX_WIND_DOWN_MS]; not at all after a first deferral of this run) while an earlier promoted run is ending, stopped or
+     * about to be stopped by a cancel of ours, or while the service is up with no run holding it (its STOP is queued or being handled):
+     * this run's START must not be queued behind a STOP. A running run that holds the service is joined at once. Returns true when it is
+     * safe to start; false when the wait ran out: the promotion is deferred (one always-on line per run) and nothing is started.
      */
-    private suspend fun awaitWindDown() {
+    private suspend fun awaitWindDown(): Boolean {
+        val budget = if (deferredBefore) 0L else MAX_WIND_DOWN_MS
         val startedAt = clock()
-        var timedOut = false
+        var downConfirmed = false
+        var go = true
         while (true) {
             val others = live.filter { it !== this }
             val cancelWindow = stopIssuedAtMs != Long.MIN_VALUE && clock() - stopIssuedAtMs < CANCEL_TASK_MS
             if (others.any { it.holdsServiceUp(cancelWindow) }) break
-            val mustWait = others.isNotEmpty() || serviceStillGoingDown()
-            if (!mustWait) break
-            val waited = clock() - startedAt
-            if (waited >= MAX_WIND_DOWN_MS) {
-                timedOut = true
+            val up = serviceUp()
+            if (up == true) serviceSeenUp = true
+            val mustWait = others.isNotEmpty() || serviceStillGoingDown(up)
+            if (!mustWait) {
+                // The instance is a static read on this thread: a "down" that follows an "up" is read once more before it is believed.
+                if (serviceSeenUp && up == false && !downConfirmed) {
+                    downConfirmed = true
+                    delay(POLL_MS)
+                    continue
+                }
                 break
             }
-            delay(minOf(POLL_MS, MAX_WIND_DOWN_MS - waited))
+            downConfirmed = false
+            val waited = clock() - startedAt
+            if (waited >= budget) {
+                go = false
+                break
+            }
+            delay(minOf(POLL_MS, budget - waited))
         }
         val waited = clock() - startedAt
-        if (timedOut) {
-            runCatchingSuspend { CallEndLog.record(worker.applicationContext, SafeLine.of(LibraryLines.FOREGROUND_WAIT_TIMED_OUT, Arg.count(waited.toInt()))) }
+        if (!go) {
+            deferredBefore = true
+            if (!deferralTold) {
+                deferralTold = true
+                runCatchingSuspend { CallEndLog.record(worker.applicationContext, SafeLine.of(LibraryLines.FOREGROUND_START_DEFERRED, Arg.count(waited.toInt()))) }
+            }
         } else if (waited >= POLL_MS) {
             runCatchingSuspend { CallEndLog.record(worker.applicationContext, SafeLine.of(LibraryLines.FOREGROUND_WAITED_FOR_STOP, Arg.count(waited.toInt()))) }
         }
+        return go
     }
 
     /**
-     * No promoted run holds the service. True while its STOP may still be ahead of a START made now: the service is up (the real signal),
-     * or the signal cannot say (unreadable), or the last run ended before its own start was seen, and in both of those the quiet period
-     * after its end has not passed.
+     * No promoted run holds the service. True while its STOP may still be ahead of a START made now: the service is up (the real signal,
+     * [up]), or the signal cannot say (unreadable), or the last run ended before its own start was seen, and in both of those the quiet
+     * period after its end has not passed.
      */
-    private fun serviceStillGoingDown(): Boolean {
-        val up = serviceUp()
+    private fun serviceStillGoingDown(up: Boolean?): Boolean {
         if (up == true) return true
         val lastEnd = lastEndAtMs
         if (lastEnd == Long.MIN_VALUE) return false
@@ -234,7 +263,7 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
         /** How long a notification may lag behind its service being up before it counts as not shown. */
         const val SHOWN_GRACE_MS = 300L
 
-        /** The most a promotion waits for the earlier ones to wind down; after it the run goes ahead (an always-on line says so). */
+        /** The most a promotion waits for the earlier ones to wind down; after it the promotion is deferred (an always-on line says so). */
         const val MAX_WIND_DOWN_MS = 3_000L
 
         /** Promoted runs of this process that have not returned yet. */
@@ -349,3 +378,12 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
         }
     }
 }
+
+/**
+ * What [ForegroundPromotion.promote] returns when the wait for the previous foreground service ran out: no start was queued, so the run
+ * is not promoted and must retry or hold its work (a worker that cannot, carries on without the foreground, as after a refusal).
+ */
+internal class PromotionDeferred : IllegalStateException("the foreground start is deferred: the previous foreground service is still winding down")
+
+/** True when this outcome of [ForegroundPromotion.promote] is a deferral (the run must not go on as if promoted). */
+internal fun Result<Unit>.isDeferredPromotion(): Boolean = exceptionOrNull() is PromotionDeferred

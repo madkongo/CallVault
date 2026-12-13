@@ -33,6 +33,9 @@ object SharedStateReset {
         // BabApps #576 M4: the model hold log's cache is process-wide (its file is per test sandbox).
         com.baba.callvault.transcription.ModelHoldLog.resetForTest()
         com.baba.callvault.transcription.TranscriptionEngineChoice.resetKeyCheckForTest()
+        // BabApps #576 round 4: the release's "clear pending" keys and the parking's pending tombstones are process-wide.
+        com.baba.callvault.transcription.TranscriptionHolds.resetForTest()
+        com.baba.callvault.transcription.TranscriptionParking.resetForTest()
         com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(null)
         com.baba.callvault.integrations.adb.AdbShell.forgetTraceGatesForTest()
         com.baba.callvault.integrations.adb.FirstUnlock.forgetForTest()

@@ -98,6 +98,8 @@ internal object TranscriptionHolds {
     /** Writes a held record as it is (a hold, or a rename of one) and arms its release. */
     fun rehold(context: Context, held: Parked) {
         val app = context.applicationContext
+        // A call held again is a new hold: its run is queued as a new one the next time.
+        clearPending -= held.key
         // A record the disk refused is no hold: thrown, so the caller keeps its run (holdForMissingModel returns false, hold() logs).
         check(TranscriptionParking.park(app, held)) { "the hold record was not committed" }
         when (held.holdReason) {
@@ -268,20 +270,24 @@ internal object TranscriptionHolds {
         if (saverOver && Listeners.sweepOnCharger) swapChargerSweep(app)
         var released = 0
         var modelReleased = 0
-        for (record in held) {
-            val due = when (trigger) {
-                Trigger.CALL_END -> record.holdReason == HoldReason.CALL || (record.holdReason == HoldReason.SAVER && saverOver)
-                // The listener reports the status it is registered with: only a phone no longer hot releases (r1 L1, E5).
-                Trigger.COOLED -> record.holdReason == HoldReason.HOT && yieldsNow(app, kindOf(record)) != YieldReason.HOT
-                Trigger.SAVER_OFF -> record.holdReason == HoldReason.SAVER && saverOver
-                // The model hold has one release besides the event: the app start, which finds a model that arrived while the app was dead.
-                Trigger.MODEL_READY -> record.holdReason == HoldReason.MODEL && engineReadyNow(app, record)
-                Trigger.APP_START, Trigger.HELD_CHECK -> when (record.holdReason) {
-                    HoldReason.SAVER -> saverOver
-                    HoldReason.MODEL -> trigger == Trigger.APP_START && engineReadyNow(app, record)
-                    else -> recheck(app, record, trigger)
-                }
+        // One readiness answer per service for this whole release: the key check is a Keystore decrypt, and this runs under the lock (BabApps #576 L1).
+        val readyBy = HashMap<String?, Boolean>()
+        // A check that throws counts as not ready for the rest of this release (told once here), so it is not repeated for every held call.
+        val ready: (Parked) -> Boolean = { record ->
+            readyBy.getOrPut(record.service) {
+                runCatching { engineReadyNow(app, record) }.onFailure {
+                    AppLogger.w(TAG, "The engine readiness check failed: ${it.javaClass.simpleName}")
+                    CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HELD_CHECK_FAILED, Arg.failure(it)))
+                }.getOrDefault(false)
             }
+        }
+        for (record in held) {
+            // One record's check can fail (a refused re-hold, a readiness check that throws): that record stays as it is, told, and the loop
+            // goes on, so the others are released, the notice and the listeners are looked after and the 15 minute chain is kept.
+            val due = runCatching { isDue(app, record, trigger, saverOver, ready) }.onFailure {
+                AppLogger.w(TAG, "A held run could not be checked: ${it.javaClass.simpleName}")
+                CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HELD_CHECK_FAILED, Arg.failure(it)))
+            }.getOrDefault(false)
             if (!due) continue
             if (runCatching { releaseOne(app, record) }.onFailure {
                     AppLogger.w(TAG, "A held run could not be queued again: ${it.javaClass.simpleName}")
@@ -293,7 +299,7 @@ internal object TranscriptionHolds {
         if (released > 0) CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HELD_RUNS_RELEASED, Arg.count(released), Arg.code(trigger)))
         // The notice is taken down only when something became ready (a run was released, or the chosen engine is ready now), so a
         // release that found nothing ready does not clear it, and it is not posted again afterwards (BabApps #576). A later loss is told again.
-        val engineReady = trigger == Trigger.MODEL_READY && runCatching { engineReadyNow(app, Parked(null, null, false, null, false)) }.getOrDefault(false)
+        val engineReady = trigger == Trigger.MODEL_READY && ready(Parked(null, null, false, null, false))
         if (modelReleased > 0 || engineReady) {
             ModelWaitingNotice.clear(app)
         } else if (trigger == Trigger.APP_START && held.any { it.holdReason == HoldReason.MODEL }) {
@@ -303,6 +309,21 @@ internal object TranscriptionHolds {
         }
         rearm(app)
         return released
+    }
+
+    /** Whether [record] is released by [trigger]. May throw (a refused re-hold, a readiness check): [release] answers for each record on its own. */
+    private fun isDue(app: Context, record: Parked, trigger: Trigger, saverOver: Boolean, ready: (Parked) -> Boolean): Boolean = when (trigger) {
+        Trigger.CALL_END -> record.holdReason == HoldReason.CALL || (record.holdReason == HoldReason.SAVER && saverOver)
+        // The listener reports the status it is registered with: only a phone no longer hot releases (r1 L1, E5).
+        Trigger.COOLED -> record.holdReason == HoldReason.HOT && yieldsNow(app, kindOf(record)) != YieldReason.HOT
+        Trigger.SAVER_OFF -> record.holdReason == HoldReason.SAVER && saverOver
+        // The model hold has one release besides the event: the app start, which finds a model that arrived while the app was dead.
+        Trigger.MODEL_READY -> record.holdReason == HoldReason.MODEL && ready(record)
+        Trigger.APP_START, Trigger.HELD_CHECK -> when (record.holdReason) {
+            HoldReason.SAVER -> saverOver
+            HoldReason.MODEL -> trigger == Trigger.APP_START && ready(record)
+            else -> recheck(app, record, trigger)
+        }
     }
 
     /**
@@ -321,12 +342,28 @@ internal object TranscriptionHolds {
         return StaleCallSignal.verify(context, record, nowMs())
     }
 
+    /**
+     * Keys whose run [releaseOne] queued but whose record could not be removed (this process): the record stays, so the next release finds it
+     * again, and it must not queue the run a second time with REPLACE, which restarts a run that may be RUNNING by now. They are queued
+     * with KEEP: the run already there stays. Left when the clear works, or when the call is held again ([rehold]).
+     */
+    private val clearPending: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     /** Queued first, then forgotten: a process death in between leaves the record, which the next release queues again. */
     private fun releaseOne(context: Context, record: Parked) {
-        TranscriptionScheduler.enqueueParked(context, record.copy(holdReason = HoldReason.MOBILE_DATA))
+        val key = record.key
+        val policy = if (key in clearPending) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
+        TranscriptionScheduler.enqueueParked(context, record.copy(holdReason = HoldReason.MOBILE_DATA), policy = policy)
+        clearPending += key
         // A record that could not be removed is not "released": it stays, and the next release queues it again (the same unique name,
-        // so one run, never two).
-        check(TranscriptionParking.clear(context, record.key)) { "the released hold record was not removed" }
+        // so one run, never two: KEEP leaves the first alone).
+        check(TranscriptionParking.clear(context, key)) { "the released hold record was not removed" }
+        clearPending -= key
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun resetForTest() {
+        clearPending.clear()
     }
 
     /** The sweep's charger retry is swapped for a plain one once Saver is off (§4.2). */
