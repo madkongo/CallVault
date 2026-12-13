@@ -306,10 +306,18 @@ object GuardKit {
         }
     }
 
-    /** `{...}` blocks that follow any of [names] (`launch {`, `withTimeout(5) {`): the open-brace offsets. */
+    /**
+     * `{...}` blocks that follow any of [names] (`launch {`, `withTimeout(5) {`): the open-brace offsets.
+     *
+     * The whitespace runs are possessive (`\s*+`) and each one sits after the token before it. With three plain `\s*` in a
+     * row (around the optional `(..)` and `<..>`), a name followed by a long whitespace run and no `{` (an
+     * `import ...withContext` line before a file KDoc, which [clean] blanks to spaces) tried every three-way split of that
+     * run: cubic, minutes per suite run (BabApps #601). The `(..)` and `<..>` tokens start with a non-space character, so
+     * giving whitespace back never helps a match: the possessive form matches exactly the same blocks.
+     */
     fun lambdaBlocksAfter(masked: String, names: Regex): List<IntRange> {
         val out = mutableListOf<IntRange>()
-        val pattern = Regex("""\b(?:$names)\s*(\([^{}]*\))?\s*(?:<[^>{}]*>)?\s*\{""")
+        val pattern = Regex("""\b(?:$names)\s*+(\([^{}]*\)\s*+)?(?:<[^>{}]*>\s*+)?\{""")
         for (m in pattern.findAll(masked)) {
             val open = m.range.last
             val close = matching(masked, open)
