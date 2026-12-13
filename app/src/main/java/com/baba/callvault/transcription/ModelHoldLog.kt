@@ -78,6 +78,10 @@ internal object ModelHoldLog {
     @Synchronized
     fun contains(context: Context, key: String): Boolean = load(context).map.containsKey(key)
 
+    /** Every live record when the log was read in full; null after a partial read (BabApps #576 L3: no seed from part of the log). */
+    @Synchronized
+    fun readWhole(context: Context): Map<String, String>? = load(context).takeUnless { it.degraded }?.map?.toMap()
+
     /**
      * Appends the record for [key] (its JSON in [json]); true only when the line is on disk. A failure changes nothing here. After a
      * partial read nothing is appended and false is returned (round 5, A3): the caller keeps its run (the MODEL_MISSING retry) instead of

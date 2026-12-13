@@ -138,12 +138,30 @@ internal object TranscriptionParking {
      */
     private fun nextStamp(context: Context): Long? = synchronized(seqLock) {
         val store = seqPrefsFor(context)
-        val before = store.getLong(SEQ_KEY, 0L)
+        val seeded = !store.contains(SEQ_KEY)
+        // BabApps #576 L3: a phone that ran a branch build has records stamped with the wall clock; the first sequence starts above them.
+        val before = if (seeded) seedStamp(context) ?: return null else store.getLong(SEQ_KEY, 0L)
         val next = before + 1
         if (store.edit().putLong(SEQ_KEY, next).commit()) return next
-        store.edit().putLong(SEQ_KEY, before).apply()
+        if (seeded) store.edit().remove(SEQ_KEY).apply() else store.edit().putLong(SEQ_KEY, before).apply()
         AppLogger.w(TAG, "The hold write sequence could not be committed")
         null
+    }
+
+    /** Test seam: the wall clock the first sequence is seeded from. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var wallClock: () -> Long = System::currentTimeMillis
+
+    /**
+     * The seed of a missing sequence: above every readable stored stamp and the wall clock. Null when the model hold log reads only in part
+     * (a stamp may sit in the part not read): the caller writes no record and says so.
+     */
+    private fun seedStamp(context: Context): Long? {
+        val inLog = ModelHoldLog.readWhole(context) ?: return null
+        val inPrefs = prefs(context).all.values.mapNotNull { it as? String }
+        val stored = (inPrefs + inLog.values).maxOfOrNull(::writtenAtOf) ?: 0L
+        return maxOf(stored, wallClock())
     }
 
     private fun writtenAtOf(raw: String): Long = runCatching { JSONObject(raw).optLong(WRITTEN_AT, 0L) }.getOrDefault(0L)
@@ -160,6 +178,7 @@ internal object TranscriptionParking {
     @androidx.annotation.VisibleForTesting
     internal fun resetForTest() {
         tombstonePending.clear()
+        wallClock = System::currentTimeMillis
     }
 
     private fun parkInPrefs(context: Context, key: String, json: JSONObject): Boolean {
