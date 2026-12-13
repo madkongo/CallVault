@@ -459,6 +459,8 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
     override fun voipCallCandidates(excludedUids: IntArray?, readTelecom: Boolean): String =
         VoipCallCandidatesReads.answer(excludedUids?.toSet().orEmpty(), readTelecom, android.os.Process.myUid())
 
+    override fun voipJudgeRead(flags: Int): String = VoipCallCandidatesReads.judgeAnswer(flags, android.os.Process.myUid())
+
     override fun voipCallerName(packageName: String?): String? =
         runCatching { packageName?.let { VoipCallerName.resolve(it) } }
             .onFailure { AppLogger.d(TAG, "voipCallerName failed: ${it.message}") }
@@ -1058,9 +1060,9 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
 
         /**
          * What [recorderApiLevel] answers: 1 = startRecording2 / startVoipRecording2 exist (G02-E §2c); 2 = handoverToInstalled (G04-D2, first+48);
-         * 3 = takeOverCapture (first+49); 4 = switchCallSource (first+50); 5 = the nine call-watch slots (first+53..first+61). Assigned together with the AIDL slot (AIDL-SLOTS.md, 2026-12-03).
+         * 3 = takeOverCapture (first+49); 4 = switchCallSource (first+50); 5 = the nine call-watch slots (first+53..first+61); 6 = voipJudgeRead (first+62, BabApps #579). Assigned together with the AIDL slot (AIDL-SLOTS.md).
          */
-        const val RECORDER_API_LEVEL = 5
+        const val RECORDER_API_LEVEL = 6
 
         private const val TAG = "CV:RecorderServer"
 

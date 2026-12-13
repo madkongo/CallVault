@@ -116,6 +116,8 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 59, IRecorderService.Stub.TRANSACTION_adoptSession)
         assertEquals(first + 60, IRecorderService.Stub.TRANSACTION_discardWatchSession)
         assertEquals(first + 61, IRecorderService.Stub.TRANSACTION_listSpares)
+        // BabApps #579 (design 579-redesign r7 D23, RECORDER_API_LEVEL 6, AIDL-SLOTS.md 2026-12-13): the normal-mode judge's read.
+        assertEquals(first + 62, IRecorderService.Stub.TRANSACTION_voipJudgeRead)
     }
 
     @Test

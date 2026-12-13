@@ -37,7 +37,16 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
             VoipCallCandidates.collect(excludedUids, readTelecom, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), modeMemo, telecomCache)
         }.onFailure { AppLogger.w(TAG, "candidates read failed: ${it.javaClass.simpleName}") }
             // Never empty, so the app cannot mistake a failure here for an old recorder's stub: every source unread.
-            .getOrDefault("v1;cap=unread;play=unread;mode=unread;tel=unread;filtered=0;ms=0")
+            .getOrDefault(UNREAD_ANSWER)
+
+    /**
+     * The normal-mode judge's read (BabApps #579, `voipJudgeRead`): the live lists with nothing excluded. Never throws: any failure answers
+     * every source unread, never an empty reply an old recorder could give.
+     */
+    fun judgeAnswer(flags: Int, hostUid: Int): String =
+        runCatching { answer(emptySet(), false, hostUid) }.getOrDefault(UNREAD_ANSWER)
+
+    private const val UNREAD_ANSWER = "v1;cap=unread;play=unread;mode=unread;tel=unread;filtered=0;ms=0"
 
     /** The mode owner read from the dump, kept for one VoIP call: [endCall] (and the next call's start) clears it (BabApps #545 S1-M3). */
     private val modeMemo = VoipCallCandidates.ModeMemo()
