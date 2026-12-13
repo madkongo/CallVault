@@ -28,19 +28,27 @@ class VoipJudgeTelGateRigTest : VoipJudgeRigBase() {
     private var gates = 0
     private val fp = VoipTelGateTrust.buildKey(android.os.Build.FINGERPRINT, android.os.Build.VERSION.INCREMENTAL, android.os.Build.TIME)
 
-    private fun room(trusted: Boolean = false, dump: Boolean = false) {
+    private fun room(trusted: Boolean = false, dump: Boolean = false, epoch: String = "aa:0") {
         io.mockk.mockkObject(com.baba.callvault.data.voip.VoipTelecomDeclared)
         every { com.baba.callvault.data.voip.VoipTelecomDeclared.declares(any(), otherApp) } returns true
         every { VoipTelephonyGate.managedCallInProgress(any()) } returns false
         if (trusted) VoipTelGateTrust.PrefsStore(context).writeTrusted(fp)
         val owners = lineDump.replace(lineUid.toString(), otherUid.toString()).replace(lineApp, otherApp)
-        modern({ (if (dump) oldRecorderLive else otherLive) + ";rec=unread;aepoch=aa:0" }, { "$owners;aepoch=aa:0" }) { flags ->
+        // Bound a broken scheduler too. If two reads start in the same looper instant,
+        // let the second one finish live so the test can report the excess read.
+        var lastReadAt = Long.MIN_VALUE
+        modern({
+            val at = now()
+            val answer = if (dump && at != lastReadAt) oldRecorderLive else otherLive
+            lastReadAt = at
+            "$answer;rec=unread;aepoch=$epoch"
+        }, { "$owners;aepoch=$epoch" }) { flags ->
             gates++
             val fresh = flags and VoipJudgeRead.TELECOM_FRESH != 0 || gate != "none"
             if (fresh) freshAt += now()
             val app = if (fresh && registered) otherApp else "empty"
             val self = if (app == otherApp) app else "-"
-            otherLive.replace("tel=not-read", "tel=$app") + ";tgate=$gate;tongoing=$self;tself=$self;tmanaged=0;aepoch=aa:0"
+            otherLive.replace("tel=not-read", "tel=$app") + ";tgate=$gate;tongoing=$self;tself=$self;tmanaged=0;aepoch=$epoch"
         }
         startDetector()
         pair()
@@ -92,6 +100,21 @@ class VoipJudgeTelGateRigTest : VoipJudgeRigBase() {
         gate = "in"
         expectStart(11000)
         assertEquals(1, dumpCalls.get())
+    }
+
+    @Test fun deferredRecheckWaitsForDumpFloor() {
+        room(trusted = true, dump = true, epoch = "aa:unlinked")
+        run(19_500)
+        assertEquals(2, dumpCalls.get())
+        val before = liveCalls.get()
+        run(11_500)
+        // The check at 20 s needs owners, but the second dump at 12 s set a 20 s floor.
+        assertEquals(before + 1, liveCalls.get())
+        assertEquals(2, dumpCalls.get())
+        assertTrue(freshAt.isEmpty())
+        run(1500)
+        assertEquals(3, dumpCalls.get())
+        assertEquals(1, freshAt.size)
     }
 
     @Test fun unreadGateLag() {

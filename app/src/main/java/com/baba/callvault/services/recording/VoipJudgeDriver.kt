@@ -339,6 +339,9 @@ internal class VoipJudgeDriver(
         }
         if (a.dumpDeferred) {
             c.slowAt = maxOf(now, c.dumpFloorAtMs)
+            // Without reusable owners a due Telecom recheck needs this same dump.
+            // Leaving its deadline in the past would immediately repost the lookup.
+            if (c.recheckAt <= now) c.recheckAt = c.slowAt
             say("floor", VoipOwnersReader.dumpFloorLine(c.slowAt - now))
             schedule()
             return false
