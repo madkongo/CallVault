@@ -19,16 +19,23 @@ class PromotedWorkGuardTest {
     private companion object {
         const val HELPER = "utils/PromotedWork.kt"
 
-        /** Files that cancel work, none of which goes foreground. */
+        // Exact calls only. A second call, even in a plain worker, needs review. The two controls invoke
+        // local callbacks whose production implementations delegate to PromotedWork.
         val RAW_CANCEL_ALLOWED = mapOf(
-            "data/waveform/WaveformDrawWorker.kt" to "page-draw work, a plain worker",
-            "services/recording/KeepAliveRetry.kt" to "the keep-alive retry, a plain worker",
-            "services/recording/aftercall/AfterCallWork.kt" to "the after-call copy work, a plain worker",
-            "system/storage/StorageRouter.kt" to "the per-recording Drive copy, a plain worker",
-            "system/storage/DriveCopyRequeue.kt" to "queued Drive copies, plain workers",
-            "system/storage/WaitingRecordingsWorker.kt" to "its own periodic check, a plain worker",
-            "system/updates/UpdateScheduler.kt" to "the update check and install: not foreground yet; BabApps #563 wires it to the helper and moves these calls",
-            "transcription/model/ModelDownloadWorker.kt" to "the model download, a plain worker with its own notification",
+            "data/waveform/WaveformDrawWorker.kt" to listOf("cancelUniqueWork(pageWorkName(displayName))"),
+            "services/recording/KeepAliveRetry.kt" to listOf("cancelUniqueWork(WORK_NAME)"),
+            "services/recording/aftercall/AfterCallWork.kt" to listOf("cancelUniqueWork(uniqueName)"),
+            "system/storage/StorageRouter.kt" to listOf("cancelUniqueWork(copyWorkName(displayName))"),
+            "system/storage/DriveCopyRequeue.kt" to listOf("cancelWorkById(it)"),
+            "system/storage/WaitingRecordingsWorker.kt" to listOf("cancelUniqueWork(PERIODIC_NAME)"),
+            "system/updates/UpdateScheduler.kt" to listOf("cancelUniqueWork(WORK_NAME)"),
+            "transcription/model/ModelDownloadWorker.kt" to listOf("cancelUniqueWork(workNameFor(model))"),
+            "summary/SummaryControl.kt" to listOf("cancelUniqueWork(context, RUN_WORK_PREFIX + name)"),
+            "transcription/TranscriptionControl.kt" to listOf(
+                "cancelUniqueWork(context, TAP_WORK_PREFIX + name)",
+                "cancelUniqueWork(context, TranscriptionScheduler.AFTER_CALL_WORK_PREFIX + name)",
+                "cancelUniqueWork(context, TranscriptionScheduler.PARKED_WORK_PREFIX + key)",
+            ),
         )
 
         /** Files with a REPLACE / CANCEL_AND_REENQUEUE enqueue (or a periodic enqueue) of work that never goes foreground. */
@@ -55,13 +62,18 @@ class PromotedWorkGuardTest {
             "system/storage/SyncScheduler.kt" to "the Drive network rule decides when the sweep may start; a lost network is a real stop of the run",
         )
 
-        val RAW_CANCEL = Regex("""(?<!PromotedWork)\.(?:cancelUniqueWork|cancelWorkById|cancelAllWorkByTag|cancelAllWork)\(""")
+        val RAW_CANCEL = Regex("""(?<!\bPromotedWork\.)\b(?:cancelUniqueWork|cancelWorkById|cancelAllWorkByTag|cancelAllWork|pruneWork|createCancelPendingIntent)\b""")
         val ENQUEUE = Regex("""\.(enqueueUniqueWork|enqueueUniquePeriodicWork)\(""")
         val EXPEDITED = Regex("""\bsetExpedited\(""")
         val PROMOTING_CLASS = Regex("""class\s+(\w+)\s*\([^)]*\)\s*:\s*\w*Worker\b""")
 
         /** Findings of one source: the raw cancels, the raw REPLACE enqueues, and the raw periodic enqueues. */
-        fun rawCancels(masked: String): List<Int> = RAW_CANCEL.findAll(masked).map { it.range.first }.toList()
+        fun rawCancels(masked: String): List<Int> = RAW_CANCEL.findAll(masked)
+            .filter { m ->
+                val end = m.range.last + 1
+                masked.substring(end).trimStart().startsWith("(") ||
+                    masked.substring(0, m.range.first).trimEnd().endsWith("::")
+            }.map { it.range.first }.toList()
 
         fun rawReplaces(masked: String): List<Int> = ENQUEUE.findAll(masked).mapNotNull { m ->
             val open = m.range.last
@@ -84,10 +96,22 @@ class PromotedWorkGuardTest {
 
     @Test
     fun everyCancelOfPossiblyForegroundWorkGoesThroughThePromotedWorkHelper() {
-        val found = GuardKit.mainSources()
-            .filter { (path, _) -> path != HELPER && path !in RAW_CANCEL_ALLOWED }
-            .flatMap { (path, src) -> GuardKit.clean(src).let { c -> rawCancels(c.masked).map { "$path:${c.lineOf(it)}" } } }
-        assertEquals("BabApps #576 M3: cancel through PromotedWork (it marks the stop before the cancel is queued)", emptyList<String>(), found)
+        val sources = GuardKit.mainSources().toMap()
+        val found = sources.filterKeys { it != HELPER }.mapValues { (_, src) ->
+            val masked = GuardKit.clean(src).masked
+            rawCancels(masked).map { offset ->
+                val open = masked.indexOf('(', offset)
+                if (open < 0 || masked.substring(0, offset).trimEnd().endsWith("::")) masked.substring(offset).take(60)
+                else masked.substring(offset, GuardKit.matching(masked, open) + 1)
+            }
+        }.filterValues { it.isNotEmpty() }
+        assertEquals("Cancel promoted work through PromotedWork", RAW_CANCEL_ALLOWED, found)
+        val helper = GuardKit.clean(sources.getValue(HELPER)).masked
+        val calls = rawCancels(helper).filterNot { helper.take(it).endsWith("fun ") }
+        assertEquals(3, calls.size)
+        for (offset in calls) {
+            assertTrue(helper.take(offset).trimEnd().endsWith("ForegroundRegistry.marking { workManager."))
+        }
     }
 
     @Test
@@ -163,5 +187,15 @@ class PromotedWorkGuardTest {
         val calls = Regex("""enqueueUniqueWork\(\s*JOB_NAME_DELAYED\s*,\s*([\w.]+)""").findAll(code).map { it.groupValues[1] }.toList()
         assertTrue("no enqueue of the delayed kick found", calls.isNotEmpty())
         assertTrue("the delayed kick is enqueued with $calls: a running one would drop its successor", calls.all { it.endsWith("APPEND_OR_REPLACE") })
+    }
+
+    @Test
+    fun everyCancelAndPruneFormTrips() {
+        for (method in listOf("cancelUniqueWork", "cancelWorkById", "cancelAllWorkByTag", "cancelAllWork", "pruneWork")) {
+            for (raw in listOf("wm.$method()", "wm?. $method ()", "with(wm) { $method() }", "wm::$method")) {
+                assertEquals(raw, 1, rawCancels(GuardKit.clean(raw).masked).size)
+            }
+            assertTrue(rawCancels("PromotedWork.$method(wm)").isEmpty())
+        }
     }
 }
