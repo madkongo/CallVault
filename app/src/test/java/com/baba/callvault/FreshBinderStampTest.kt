@@ -149,7 +149,7 @@ class FreshBinderStampTest {
     // Kotlin review MEDIUM: the bounded read says why it gave up on the always-on log; a read still hung makes the next one busy, also told.
     @Test fun `a hung read is stamped and told, and the next read while it hangs is busy, stamped and told`() {
         val release = java.util.concurrent.CountDownLatch(1)
-        val hung = recorderAnswering { release.await(); "1" }
+        val hung = recorderAnswering { awaitLikeABinder(release); "1" }
         try {
             replay(hung)
             replay(recorderAnswering { "1" })
@@ -166,5 +166,12 @@ class FreshBinderStampTest {
 
     @Test fun `an unknown key is still refused as before so an older recorder answers null`() {
         assertNull(RecorderServiceImpl("/nowhere.apk").diagnosticDump("voip_armed_but_older", null))
+    }
+}
+
+/** A real binder transaction does not end when its thread is interrupted (BoundedCall interrupts on giving up): wait like one, until [latch] opens. */
+internal fun awaitLikeABinder(latch: java.util.concurrent.CountDownLatch) {
+    while (true) {
+        try { latch.await(); return } catch (_: InterruptedException) { /* a binder call keeps waiting */ }
     }
 }

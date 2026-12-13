@@ -196,7 +196,7 @@ class RecorderReadyStepsTest {
     @Test fun `a hung armed read is unknown, stamped, and the arm still comes within about the read's cap`() {
         var armedAt = 0L
         val started = System.nanoTime()
-        val (svc, late) = replayHeld(onArm = { armedAt = System.nanoTime() }) { releaseHung.await(); "1" }
+        val (svc, late) = replayHeld(onArm = { armedAt = System.nanoTime() }) { com.baba.callvault.awaitLikeABinder(releaseHung); "1" }
         assertTrue("unknown is stamped", late)
         verify(exactly = 1) { svc.armVoipCapture() }
         val waitedMs = (armedAt - started) / 1_000_000
@@ -205,7 +205,7 @@ class RecorderReadyStepsTest {
 
     @Test fun `an armed read that finds the previous one still hung is unknown at once, stamped, and armed`() {
         val hung = recorder()
-        every { hung.diagnosticDump(VoipAudioPolicy.ARMED_DUMP_KEY, null) } answers { releaseHung.await(); "1" }
+        every { hung.diagnosticDump(VoipAudioPolicy.ARMED_DUMP_KEY, null) } answers { com.baba.callvault.awaitLikeABinder(releaseHung); "1" }
         assertEquals(com.baba.callvault.FreshBinderStamp.Armed.UNKNOWN, com.baba.callvault.FreshBinderStamp.readArmed(hung) {})
         val started = System.nanoTime()
         val (svc, late) = replayHeld { "1" }
