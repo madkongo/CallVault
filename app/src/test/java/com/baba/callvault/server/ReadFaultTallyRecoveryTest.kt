@@ -87,4 +87,77 @@ class ReadFaultTallyRecoveryTest {
         val line = t.summary()
         assertTrue(line, line != null && line.contains("recoveredMs=1500"))
     }
+
+    // ---- the sum of lost time and the hang-up clip (BabApps #569 r4, design §7, T16) ----
+
+    @Test
+    fun `T16 lost runs are summed, and a recovered one is not lost`() {
+        val t = ReadFaultTally(sumLost = true)
+        t.onRead(-6, 0L); t.noteNoAudio(1_000L); t.onRead(4096, 1_020L) // lost 1000 ms
+        t.onRead(-6, 5_000L); t.noteNoAudio(7_000L); t.onRead(4096, 7_020L) // lost 2000 ms
+        t.onRead(-6, 9_000L); t.noteNoAudio(12_000L); t.closeRunRecovered(12_000L) // recovered 3000 ms
+
+        val line = t.summary()!!
+
+        assertEquals(3_000L, t.lostMs)
+        assertTrue(line, line.endsWith(" recoveredMs=3000 lostMs=3000"))
+        assertEquals("the longest single run is still the longest, not the sum", 2_000L, ReadFaultTally.longestRunMsIn(line))
+        assertEquals(3_000L, ReadFaultTally.lostMsIn(line))
+    }
+
+    @Test
+    fun `T16b a tally that does not sum (the VoIP paths) says nothing about lostMs`() {
+        val t = ReadFaultTally()
+        t.onRead(-6, 0L); t.noteNoAudio(1_000L); t.onRead(4096, 1_020L)
+        assertFalse(t.summary()!!.contains("lostMs"))
+        assertEquals(0L, ReadFaultTally.lostMsIn(t.summary()))
+        assertEquals(0L, ReadFaultTally.lostMsIn(null))
+    }
+
+    @Test
+    fun `T16c a run that outlives the call is cut at the hang-up for both the longest run and the sum`() {
+        var endedAt: Long? = null
+        val t = ReadFaultTally(sumLost = true, clipAt = { endedAt })
+        t.onRead(-6, 10_000L)
+        endedAt = 12_000L
+        t.noteNoAudio(60_000L) // the phone sat dead for a minute after the hang-up
+
+        assertEquals("the open run counts only to the hang-up", 2_000L, t.longestRunMs)
+        t.onRead(4096, 61_000L)
+        assertEquals(2_000L, t.lostMs)
+        assertEquals(2_000L, t.longestRunMs)
+    }
+
+    @Test
+    fun `T16d a run that began after the hang-up is not a loss at all`() {
+        val t = ReadFaultTally(sumLost = true, clipAt = { 5_000L })
+        t.onRead(-6, 20_000L); t.noteNoAudio(30_000L); t.onRead(4096, 30_020L)
+        assertEquals(0L, t.lostMs)
+        assertEquals(0L, t.longestRunMs)
+    }
+
+    @Test
+    fun `T16e a run closed as recovered with an unfilled part counts that part as lost`() {
+        val t = ReadFaultTally(sumLost = true)
+        t.onRead(-6, 0L); t.noteNoAudio(10_000L)
+        t.closeRunRecovered(10_000L, unfilledMs = 4_000L)
+        assertEquals(6_000L, t.recoveredMs)
+        assertEquals(4_000L, t.lostMs)
+    }
+
+    @Test
+    fun `T16f a run awaiting its fill is recovered if filled and lost if not, once`() {
+        val filled = ReadFaultTally(sumLost = true)
+        filled.onRead(-6, 0L); filled.noteNoAudio(2_000L); filled.closeRunAwaitingFill(2_000L)
+        filled.onRead(4096, 2_020L) // the good read must not close it as lost
+        filled.settleFill(true)
+        assertEquals(2_000L, filled.recoveredMs); assertEquals(0L, filled.lostMs)
+
+        val unfilled = ReadFaultTally(sumLost = true)
+        unfilled.onRead(-6, 0L); unfilled.noteNoAudio(2_000L); unfilled.closeRunAwaitingFill(2_000L)
+        unfilled.onRead(4096, 2_020L)
+        unfilled.settleFill(false)
+        unfilled.settleFill(false) // a second call changes nothing
+        assertEquals(0L, unfilled.recoveredMs); assertEquals(2_000L, unfilled.lostMs); assertEquals(2_000L, unfilled.longestRunMs)
+    }
 }

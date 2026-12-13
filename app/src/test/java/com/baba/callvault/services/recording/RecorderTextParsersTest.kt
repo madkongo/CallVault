@@ -151,6 +151,7 @@ class RecorderTextParsersTest {
             "VoIP stop: 2 feeder thread(s) still reading after 1500ms; releasing the records anyway",
             "VoIP stop: the capture thread is still finishing the file after 3000ms; it finishes on its own",
             tally.summary()!!,
+            ReadFaultTally(sumLost = true).also { it.onRead(-6, 0); it.noteNoAudio(2_000); it.onRead(4096, 2_020); it.onRead(-6, 3_000); it.noteNoAudio(4_000); it.closeRunRecovered(4_000) }.summary()!!,
             FinishLine.line(42, FinishLine.State.FINALISED, true, true),
             FinishLine.previous(FinishLine.line(41, FinishLine.State.UNFINALISED, null, false)),
         )

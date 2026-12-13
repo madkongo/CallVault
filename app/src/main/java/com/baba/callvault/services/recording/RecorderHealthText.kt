@@ -191,7 +191,7 @@ internal object RecorderHealthText {
 
     // ---- read faults and the finish line ----
 
-    private val READ_FAULTS = Regex("""readErrors=(\d{1,9})(?: firstCode=(-?\d{1,6})\(([A-Z_]{1,24}|code -?\d{1,6})\))? longestRun=(\d{1,9}) longestRunMs=(\d{1,9})(?: emptyReads=(\d{1,9}))?(?: recoveredMs=(\d{1,9}))?""")
+    private val READ_FAULTS = Regex("""readErrors=(\d{1,9})(?: firstCode=(-?\d{1,6})\(([A-Z_]{1,24}|code -?\d{1,6})\))? longestRun=(\d{1,9}) longestRunMs=(\d{1,9})(?: emptyReads=(\d{1,9}))?(?: recoveredMs=(\d{1,9}))?(?: lostMs=(\d{1,9}))?""")
     private val FINISH_LINE = Regex("""(prev )?finish: id=(\d{1,7}) state=(FINALISED|UNFINALISED|FAILED) mux=(ok|threw|none) eos=(ok|no|none)""")
 
     fun readFaults(text: String): Arg? {
@@ -199,7 +199,7 @@ internal object RecorderHealthText {
         val first = if (g[2].isEmpty()) empty() else line(V.RT_READ_FIRST_CODE, Arg.status(g[2].toInt()), readName(g[3]) ?: return null)
         return line(
             V.RT_READ_FAULTS, count(g[1]), first, count(g[4]), ms(g[5]),
-            // g[7], the time of the runs the capture recovered from, is accepted and not shown: the call's `direct gaps` line carries what was filled.
+            // g[7] and g[8], the time of the runs the capture recovered from and the time it lost, are accepted and not shown here (the verdict reads lostMs): the call's `direct gaps` line carries what was filled.
             if (g[6].isEmpty()) empty() else line(V.RT_READ_EMPTY, count(g[6])),
         )
     }

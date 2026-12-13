@@ -15,7 +15,12 @@ package com.baba.callvault.server
  *
  * One reader thread owns one tally; it is not thread-safe on purpose.
  */
-internal class ReadFaultTally {
+internal class ReadFaultTally(
+    /** True for the direct capture: it also sums the time it lost (every closed run that was not recovered), not only the longest run. */
+    private val sumLost: Boolean = false,
+    /** The time the call is known to have ended (the mode watch's `callEndedAtMs`), or null: silence after the hang-up is not a loss. */
+    private val clipAt: () -> Long? = { null },
+) {
 
     /** Reads that returned a negative `AudioRecord` error code. */
     var errors = 0L
@@ -45,8 +50,18 @@ internal class ReadFaultTally {
     /** True while a run of failed reads is open. */
     val hasOpenRun: Boolean get() = runReads > 0L
 
-    /** How long the open run has lasted, to the last time it was extended; 0 when none is open. */
-    val openRunMs: Long get() = if (runReads > 0L) (runLastMs - runStartMs).coerceAtLeast(0L) else 0L
+    /** The time lost in runs that were not recovered (summed; only a tally built with `sumLost`); the open run counts while it is open. */
+    var lostMs = 0L
+        private set
+
+    /** A span from [startMs] to [lastMs], cut at the end of the call when that is known: time after the hang-up is not lost. */
+    private fun spanMs(startMs: Long, lastMs: Long): Long {
+        val end = clipAt()?.let { minOf(lastMs, it) } ?: lastMs
+        return (end - startMs).coerceAtLeast(0L)
+    }
+
+    /** How long the open run has lasted, to the last time it was extended (cut at the end of the call); 0 when none is open. */
+    val openRunMs: Long get() = if (runReads > 0L) spanMs(runStartMs, runLastMs) else 0L
 
     /**
      * The longest stretch of consecutive reads that gave no audio (errors and empties together) that was NOT closed as recovered, counting the
@@ -83,20 +98,30 @@ internal class ReadFaultTally {
         if (runReads > 0L && nowMs > runLastMs) runLastMs = nowMs
     }
 
-    /** The capture came back at [nowMs]: the open run moves into [recoveredMs] and does not count toward [longestRunMs]. */
-    fun closeRunRecovered(nowMs: Long) {
+    /**
+     * The capture came back at [nowMs]: the open run moves into [recoveredMs] and does not count toward [longestRunMs]. [unfilledMs] of it was
+     * NOT filled (a span the call did not own): that part is lost, not recovered.
+     */
+    fun closeRunRecovered(nowMs: Long, unfilledMs: Long = 0L) {
         if (runReads == 0L) return
+        val total = (maxOf(nowMs, runLastMs) - runStartMs).coerceAtLeast(0L)
+        val unfilled = unfilledMs.coerceIn(0L, total)
         closeRun(recovered = true, nowMs)
+        if (unfilled > 0L) { recoveredMs -= unfilled; if (sumLost) lostMs += unfilled }
     }
 
     // A run that audio ended whose fill is still being decided (a gap ticket is out): neither recovered nor lost yet.
     private var pendingMs = -1L
     private var pendingReads = 0L
+    private var pendingStartMs = 0L
+    private var pendingLastMs = 0L
 
     /** Audio ended the open run, but whether it is filled is not known yet: it waits in a bucket that [settleFill] empties. */
     fun closeRunAwaitingFill(nowMs: Long) {
         if (runReads == 0L) return
         pendingMs = (maxOf(nowMs, runLastMs) - runStartMs).coerceAtLeast(0L)
+        pendingStartMs = runStartMs
+        pendingLastMs = runLastMs
         pendingReads = runReads
         runReads = 0L
     }
@@ -104,7 +129,14 @@ internal class ReadFaultTally {
     /** The awaited fill was decided: [filled] moves the run into [recoveredMs], otherwise it is a lost run like any other. */
     fun settleFill(filled: Boolean) {
         if (pendingMs < 0L) return
-        if (filled) recoveredMs += pendingMs else { closedMaxReads = maxOf(closedMaxReads, pendingReads); closedMaxMs = maxOf(closedMaxMs, pendingMs) }
+        if (filled) {
+            recoveredMs += pendingMs
+        } else {
+            closedMaxReads = maxOf(closedMaxReads, pendingReads)
+            val ms = spanMs(pendingStartMs, maxOf(pendingLastMs, pendingStartMs + pendingMs))
+            closedMaxMs = maxOf(closedMaxMs, ms)
+            if (sumLost) lostMs += ms
+        }
         pendingMs = -1L
         pendingReads = 0L
     }
@@ -115,14 +147,16 @@ internal class ReadFaultTally {
             recoveredMs += (maxOf(nowMs, runLastMs) - runStartMs).coerceAtLeast(0L)
         } else {
             closedMaxReads = maxOf(closedMaxReads, runReads)
-            closedMaxMs = maxOf(closedMaxMs, (runLastMs - runStartMs).coerceAtLeast(0L))
+            val ms = spanMs(runStartMs, runLastMs)
+            closedMaxMs = maxOf(closedMaxMs, ms)
+            if (sumLost) lostMs += ms
         }
         runReads = 0L
     }
 
     /** The line for the capture health, or null when the capture read cleanly (the normal case on every phone we have). */
     fun summary(): String? {
-        if (errors == 0L && empties < EMPTY_READS_WORTH_SAYING && recoveredMs == 0L) return null
+        if (errors == 0L && empties < EMPTY_READS_WORTH_SAYING && recoveredMs == 0L && lostMs == 0L) return null
         return buildString {
             append("readErrors=").append(errors)
             firstCode?.let { append(" firstCode=").append(it).append('(').append(CaptureFaultLines.codeName(it)).append(')') }
@@ -130,6 +164,7 @@ internal class ReadFaultTally {
             append(" longestRunMs=").append(longestRunMs)
             if (empties > 0L) append(" emptyReads=").append(empties)
             if (recoveredMs > 0L) append(" recoveredMs=").append(recoveredMs)
+            if (lostMs > 0L) append(" lostMs=").append(lostMs)
         }
     }
 
@@ -139,6 +174,12 @@ internal class ReadFaultTally {
         /** The longest fault run in ms that a recorder's capture diagnostics report; 0 when none, or an older recorder's text. */
         fun longestRunMsIn(text: String?): Long =
             text?.let { LONGEST_RUN_MS.find(it) }?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+
+        private val LOST_MS = Regex("""lostMs=(\d+)""")
+
+        /** The time the direct capture lost, in ms, from its capture diagnostics; 0 when none, or an older recorder's text. */
+        fun lostMsIn(text: String?): Long =
+            text?.let { LOST_MS.find(it) }?.groupValues?.get(1)?.toLongOrNull() ?: 0L
 
         /** A blocking read returning 0 now and then is not a fault; this many in one call is. */
         const val EMPTY_READS_WORTH_SAYING = 100L

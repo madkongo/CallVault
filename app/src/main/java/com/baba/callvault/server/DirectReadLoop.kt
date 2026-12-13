@@ -116,7 +116,7 @@ internal class DirectReadLoop(
 
     private val pcm = ByteArray(DirectCaptureConfig.READ_CHUNK_BYTES)
     private val converted = ByteArray(2 * DirectCaptureConfig.READ_CHUNK_BYTES)
-    private val tally = ReadFaultTally()
+    private val tally = ReadFaultTally(sumLost = true, clipAt = { watch.callEndedAtMs })
     private val policy = CaptureReopenPolicy()
     private val routeLoss = RouteLossTally()
     private val incidents = DirectIncidents(recoveryLog)
@@ -134,6 +134,7 @@ internal class DirectReadLoop(
     private val freeLook = FreeLook()
     private var segmentUnproven = false
     private var audioRemainderFrames = 0L
+    private var skippedMs = 0L
     private var routeChangesAtSegment = 0
 
     // The decision about a dead or suspect record (design §1.3): its decision point stays while it is open, and a kept record is asked again after a pause.
@@ -177,7 +178,7 @@ internal class DirectReadLoop(
             }
         } finally {
             unlisten?.let { runCatching { it() } }
-            if (watch.callEndedAtMs == null) tally.noteNoAudio(time.nowMs())
+            tally.noteNoAudio(time.nowMs()) // the hang-up clip is in the tally: a run that outlives the call is cut at its end
             tally.summary()?.let { host.readFaults(it) }
             // A reader that threw must not leave its record open for the rest of the call: it takes it out itself (the stop path finds the slot empty).
             if (!stopped()) slot.take()?.let { runCatching { dispose(it) } }
@@ -288,7 +289,7 @@ internal class DirectReadLoop(
      * not let us fill stays UNRECOVERED (the good read that follows closes it as lost) and says so in a keyed line.
      */
     private fun endRunOnSameRecord(now: Long) {
-        if (segmentUnproven) { tally.closeRunRecovered(now); return } // the first audio of a reopened record: its start latency is not a gap
+        if (segmentUnproven) { tally.closeRunRecovered(now, skippedMs); skippedMs = 0L; return } // the first audio of a reopened record: its start latency is not a gap
         // A port that reports no ring still gets the loop's tolerance floor, or every pause would be filled whole.
         val ringMs = maxOf(held.port.bufferSizeInFrames, DirectCaptureConfig.MIN_TOLERANCE_FRAMES) * 1000L / DirectCaptureConfig.SAMPLE_RATE
         val lostMs = now - lastGoodMs
@@ -467,6 +468,7 @@ internal class DirectReadLoop(
         }
         newCallTag = ""
         resumeNote = false
+        skippedMs = 0L
         return recover(n, span, free)
     }
 
@@ -581,7 +583,7 @@ internal class DirectReadLoop(
             ManagedSpan.FALSE -> " new-call=yes"
             ManagedSpan.UNKNOWN -> " new-call=unknown"
         }
-        if (span != null && r.managed != ManagedSpan.TRUE) span.skipTo(now)
+        if (span != null && r.managed != ManagedSpan.TRUE) skippedMs += span.skipTo(now)
         hold?.let { incidents.hold(it.n, it.kind.word(), it.why, "call-resumed", "") }
     }
 
