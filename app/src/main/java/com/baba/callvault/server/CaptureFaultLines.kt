@@ -89,6 +89,26 @@ internal class ReadFaultTally {
         closeRun(recovered = true, nowMs)
     }
 
+    // A run that audio ended whose fill is still being decided (a gap ticket is out): neither recovered nor lost yet.
+    private var pendingMs = -1L
+    private var pendingReads = 0L
+
+    /** Audio ended the open run, but whether it is filled is not known yet: it waits in a bucket that [settleFill] empties. */
+    fun closeRunAwaitingFill(nowMs: Long) {
+        if (runReads == 0L) return
+        pendingMs = (maxOf(nowMs, runLastMs) - runStartMs).coerceAtLeast(0L)
+        pendingReads = runReads
+        runReads = 0L
+    }
+
+    /** The awaited fill was decided: [filled] moves the run into [recoveredMs], otherwise it is a lost run like any other. */
+    fun settleFill(filled: Boolean) {
+        if (pendingMs < 0L) return
+        if (filled) recoveredMs += pendingMs else { closedMaxReads = maxOf(closedMaxReads, pendingReads); closedMaxMs = maxOf(closedMaxMs, pendingMs) }
+        pendingMs = -1L
+        pendingReads = 0L
+    }
+
     private fun closeRun(recovered: Boolean, nowMs: Long) {
         if (runReads == 0L) return
         if (recovered) {

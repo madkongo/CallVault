@@ -50,7 +50,47 @@ class CaptureChunkQueue(
      * One PCM chunk. [bytes] is pooled and valid only until it is handed back with [recycle]. [gapBefore] is the number of frames lost
      * right before it (always 0 unless [carryGaps]); a gap-only entry has [length] 0.
      */
-    class Chunk(val bytes: ByteArray, val length: Int, val gapBefore: Long = 0L)
+    class Chunk(val bytes: ByteArray, val length: Int, val gapBefore: Long = 0L, val ticket: GapTicket? = null)
+
+    /**
+     * A gap whose size is not known yet (BabApps #569 r4, design §5.2): the reader queues it when audio returns on the same record and decides
+     * it from a fresh mode read a moment later. Exactly one of the reader's [tryResolve] and the encoder's [tryAbandon] wins (a CAS on [state]);
+     * the reader writes [frames] BEFORE its CAS and the encoder reads it only after seeing RESOLVED.
+     */
+    class GapTicket(val lostMs: Long, val padFrames: Long) {
+        private val state = java.util.concurrent.atomic.AtomicInteger(PENDING)
+        private val done = java.util.concurrent.CountDownLatch(1)
+        @Volatile private var framesValue = 0L
+
+        /** The frames the reader resolved it to; only meaningful once [isResolved]. */
+        val frames: Long get() = framesValue
+        val isResolved: Boolean get() = state.get() == RESOLVED
+        val isPending: Boolean get() = state.get() == PENDING
+
+        /** True when this call decided the ticket (the reader's side). */
+        fun tryResolve(frames: Long): Boolean {
+            framesValue = frames.coerceAtLeast(0L)
+            if (!state.compareAndSet(PENDING, RESOLVED)) return false
+            done.countDown()
+            return true
+        }
+
+        /** True when this call decided the ticket as nothing (the encoder's side, when it could wait no longer). */
+        fun tryAbandon(): Boolean {
+            if (!state.compareAndSet(PENDING, ABANDONED)) return false
+            done.countDown()
+            return true
+        }
+
+        /** Waits up to [ms] for either side to decide; true when decided. */
+        fun await(ms: Long): Boolean = done.await(ms, TimeUnit.MILLISECONDS)
+
+        private companion object {
+            const val PENDING = 0
+            const val RESOLVED = 1
+            const val ABANDONED = 2
+        }
+    }
 
     private val ready = ArrayBlockingQueue<Chunk>(capacityChunks + 1) // +1 so [close] can always signal
     private val pool = ArrayBlockingQueue<ByteArray>(capacityChunks + 1)
@@ -125,6 +165,28 @@ class CaptureChunkQueue(
                 else -> pendingGap += frames
             }
         }
+    }
+
+    /**
+     * Queues an undecided gap behind everything already queued; the encoder waits for it when it reaches it. Null (nothing queued) when the queue
+     * carries no gaps, is closed or is full: the caller then decides at once. NEVER blocks. Call from the reader thread only.
+     */
+    fun addPendingGap(lostMs: Long, padFrames: Long): GapTicket? {
+        if (!carryGaps) return null
+        val ticket = GapTicket(lostMs, padFrames)
+        synchronized(gapLock) {
+            if (closed || depth >= capacity) return null
+            if (!ready.offer(Chunk(NO_BYTES, 0, pendingGap, ticket))) return null
+            pendingGap = 0L
+        }
+        return ticket
+    }
+
+    /** The reader decided [ticket] to [frames] (counted in the dead total when it won); false when the encoder abandoned it first. */
+    fun resolveTicket(ticket: GapTicket, frames: Long, kind: GapKind = GapKind.DEAD): Boolean {
+        if (!ticket.tryResolve(frames)) return false
+        if (frames > 0L) synchronized(gapLock) { gapTotals[kind.ordinal] += frames }
+        return true
     }
 
     private fun noteDropped(len: Int) {

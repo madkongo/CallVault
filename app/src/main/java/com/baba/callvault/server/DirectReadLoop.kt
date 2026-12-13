@@ -139,6 +139,7 @@ internal class DirectReadLoop(
     // The decision about a dead or suspect record (design §1.3): its decision point stays while it is open, and a kept record is asked again after a pause.
     private var decisionSinceMs: Long? = null
     private var hold: Hold? = null
+    private var pendingRun: PendingRun? = null
     private var holdCheckedMs = Long.MIN_VALUE
     private var runKicked = false
     private var demanded = false
@@ -180,6 +181,7 @@ internal class DirectReadLoop(
             tally.summary()?.let { host.readFaults(it) }
             // A reader that threw must not leave its record open for the rest of the call: it takes it out itself (the stop path finds the slot empty).
             if (!stopped()) slot.take()?.let { runCatching { dispose(it) } }
+            pendingRun?.let { resolveRun(it, 0L, "mode-unreadable(closed)") }
             host.gaps(ReadGapStats(reopens, probes, deadFrames, tally.openRunMs, incidents.notKeyed))
             host.finishComposite()
             // The watch's last lines are written here, by the reader, and its thread is told to end (never joined).
@@ -220,6 +222,7 @@ internal class DirectReadLoop(
 
     /** One read and what follows from it. False when the loop must end (a stop, or a recovery that was stopped). */
     private fun step(): Boolean {
+        if (pendingRun != null) pollTicket(time.nowMs())
         val len = if (held.channels < firstChannels) DirectCaptureConfig.READ_CHUNK_BYTES / 2 else DirectCaptureConfig.READ_CHUNK_BYTES
         val read = held.port.read(pcm, len)
         val now = time.nowMs()
@@ -297,6 +300,15 @@ internal class DirectReadLoop(
         }
         // The stall is not a ring overrun as well: the ledger counts again from the next sample.
         ledger.rebaseline()
+        // A session without a composite queues an undecided gap (design §5.2): the answer may be a moment away, and this loop never waits for it.
+        val ticket = if (driver == null) queue.addPendingGap(lostMs, 0L) else null
+        if (ticket != null) {
+            pendingRun = PendingRun(ticket, lostMs, ringMs, now, lastGoodMs, kept)
+            hold = null
+            tally.closeRunAwaitingFill(now)
+            pollTicket(now)
+            return
+        }
         val answer = watch.ask(AskKind.RESUME, lastGoodMs + RUN_DEMAND_MS, now, now)
         val fresh = answer as? ModeAnswer.Fresh
         if (fresh != null) observeState(fresh.state, now, null)
@@ -318,14 +330,45 @@ internal class DirectReadLoop(
         tally.closeRunRecovered(now)
     }
 
+    /** A gap queued for the encoder and not decided yet: the reader decides it from the next fresh read, or at the limit, from every park tick. */
+    private class PendingRun(val ticket: CaptureChunkQueue.GapTicket, val lostMs: Long, val ringMs: Long, val resumeAtMs: Long, val lastGoodAtMs: Long, val kept: Hold?)
+
+    /** Decides the pending gap when a read that started after the run's start is in: filled less the ring on OPEN, nothing otherwise (and at the limit). */
+    private fun pollTicket(now: Long) {
+        val p = pendingRun ?: return
+        val answer = watch.ask(AskKind.RESUME, p.lastGoodAtMs + RUN_DEMAND_MS, now, p.resumeAtMs)
+        when (answer) {
+            ModeAnswer.Pending -> return
+            is ModeAnswer.Unreadable -> resolveRun(p, 0L, "mode-unreadable(${answer.why})")
+            is ModeAnswer.Fresh -> {
+                observeState(answer.state, now, null)
+                if (answer.verdict == CallModeGate.Verdict.OPEN) resolveRun(p, (p.lostMs - p.ringMs).coerceAtLeast(0L), "") else resolveRun(p, 0L, answer.state.why)
+            }
+        }
+    }
+
+    /** One resolution, by CAS: the line says what really happened, so a ticket the encoder abandoned first is `late-encoder`, never "filled". */
+    private fun resolveRun(p: PendingRun, filledMs: Long, why: String) {
+        pendingRun = null
+        val won = queue.resolveTicket(p.ticket, filledMs * DirectCaptureConfig.SAMPLE_RATE / 1000L)
+        val filled = won && filledMs > 0L
+        if (filled) deadFrames += filledMs * DirectCaptureConfig.SAMPLE_RATE / 1000L
+        tally.settleFill(filled)
+        when {
+            !won -> finishRun(p.kept, p.lostMs, null, "late-encoder", p.lastGoodAtMs)
+            filledMs > 0L || why.isEmpty() -> finishRun(p.kept, p.lostMs, filledMs, "", p.lastGoodAtMs)
+            else -> finishRun(p.kept, p.lostMs, null, why, p.lastGoodAtMs)
+        }
+    }
+
     /** Says what became of a run on the same record that a good read ended: the kept record's line (it returned), or a short-gap line. [filledMs] null = not filled, [why] says why. */
-    private fun finishRun(kept: Hold?, lostMs: Long, filledMs: Long?, why: String) {
+    private fun finishRun(kept: Hold?, lostMs: Long, filledMs: Long?, why: String, lastGoodAtMs: Long = lastGoodMs) {
         if (kept != null) {
             incidents.hold(kept.n, kept.kind.word(), kept.why, "returned", " lostMs=$lostMs filledMs=${filledMs ?: 0L}")
             hold = null
             return
         }
-        incidents.shortGap(incidents.next(), lastGoodMs - loopStartMs, lostMs, filledMs, why)
+        incidents.shortGap(incidents.next(), lastGoodAtMs - loopStartMs, lostMs, filledMs, why)
     }
 
     private fun Deaths.word() = if (this == Deaths.ERROR) "error" else "zero"
@@ -346,8 +389,12 @@ internal class DirectReadLoop(
         } else if (read == 0 && runMs >= CaptureReopenPolicy.ZERO_RUN_SUSPECT_MS && decide(now, Deaths.ZERO)) {
             return handleDeath(Deaths.ZERO, read, now)
         }
-        return !time.park(CaptureReopenPolicy.FAILED_READ_PARK_MS)
+        return !time.park(parkMs(read, runMs))
     }
+
+    /** A kept record is read gently (design §4): 20 ms for a read of 0 always, and for a negative read 20 ms for the first second of the run, then 250 ms. */
+    private fun parkMs(read: Int, runMs: Long): Long =
+        if (hold != null && read < 0 && runMs >= CaptureReopenPolicy.KEPT_FAST_MS) CaptureReopenPolicy.KEPT_SLOW_MS else CaptureReopenPolicy.FAILED_READ_PARK_MS
 
     /**
      * Whether a dead (or suspect) record may be decided about now (design §3.1). The watch is asked with a decision point that stays while it is
@@ -503,6 +550,7 @@ internal class DirectReadLoop(
         if (!pending) lastTickMs = now
         val state = (answer as? ModeAnswer.Fresh)?.state
         lastState = state
+        pollTicket(now)
         lastWhy = when {
             state != null -> state.why
             answer is ModeAnswer.Unreadable -> "mode-unreadable(${answer.why})"

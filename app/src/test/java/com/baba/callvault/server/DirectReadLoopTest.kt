@@ -507,4 +507,18 @@ class DirectReadLoopTest {
         assertEquals("slots are whole", 0L, beforeGap % 960L)
     }
 
+    @Test
+    fun `T31 a kept record is read every 20 ms for the first second and every 250 ms after, not in a spin`() {
+        val h = LoopHarness(
+            stopAtMs = 40_000, firstScript = Script.diesAt(22_000), opens = mutableListOf(OpenPlan.Ok()),
+            modeAt = { if (it < 10_000) CallMode.IN_CALL else CallMode.IN_COMMUNICATION },
+        )
+        val wrapped = h.first
+        h.run()
+
+        assertEquals("kept", 0, h.releasesWhenLoopEnded[1])
+        // About 50 reads in the first second of the run, then 4 a second for the remaining 17 s: well under what 20 ms parks would give (850 more).
+        assertTrue("dead reads: ${wrapped.deadReads}", wrapped.deadReads in 100..220)
+    }
+
 }

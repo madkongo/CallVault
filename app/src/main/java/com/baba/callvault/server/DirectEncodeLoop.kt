@@ -87,6 +87,7 @@ internal class DirectEncodeLoop(
                 continue
             }
             fill.oweUnseen(chunk.gapBefore)
+            chunk.ticket?.let { fill.oweUnseen(settleTicket(it, queue.depth)) }
             fill.pay()
             if (chunk.length > 0) feedChunk(chunk, fill, meter, speakers, downmix, mono, bytesPerFrame)
             queue.recycle(chunk)
@@ -118,6 +119,29 @@ internal class DirectEncodeLoop(
             levels, turns,
             GapStats(fill.filledUnseenFrames, fill.filledDroppedFrames, fill.zeroPiecesDropped, fill.splicedFrames, fill.spans()),
         )
+    }
+
+    /**
+     * Waits (in 100 ms steps, a bounded count) for the reader to decide a gap ticket, from the moment this loop reaches it. The cap keeps the
+     * queue from overflowing meanwhile: the reader goes on offering chunks behind the ticket, so the wait is at most the ticket's own limit plus
+     * a second, and less when the queue is already deep. It ends at once when the reader has finished or a stop has begun. On expiry the ticket
+     * is abandoned (the reader will say so in its line) and nothing is written for it. Returns the frames to owe as silence.
+     */
+    private fun settleTicket(ticket: CaptureChunkQueue.GapTicket, depth: Int): Long {
+        val room = (DirectCaptureConfig.QUEUE_CAPACITY_CHUNKS - depth - TICKET_QUEUE_MARGIN_CHUNKS).coerceAtLeast(0)
+        val capMs = minOf(DirectModeWatch.RESUME_LIMIT_MS + DirectModeWatch.RESUME_SLACK_MS, room * CHUNK_MS_X10 / 10L)
+        val steps = (capMs / TICKET_STEP_MS).toInt()
+        repeat(steps) {
+            if (!ticket.isPending || readerFinished() || stopping()) return@repeat
+            ticket.await(TICKET_STEP_MS)
+        }
+        if (ticket.isPending) {
+            if (ticket.tryAbandon()) {
+                AppLogger.w(TAG, "A gap was not decided in time and is written as nothing (queue depth $depth)")
+                return 0L
+            }
+        }
+        return if (ticket.isResolved) ticket.frames else 0L
     }
 
     private fun feedChunk(
@@ -177,6 +201,15 @@ internal class DirectEncodeLoop(
 
         /** How long the encoder waits for a chunk before re-checking whether the reader has finished. */
         const val TAKE_TIMEOUT_MS = 100L
+
+        /** A gap ticket is waited for in steps of this many ms. */
+        private const val TICKET_STEP_MS = 100L
+
+        /** Chunks of the queue kept free beside the one waiting for a ticket. */
+        private const val TICKET_QUEUE_MARGIN_CHUNKS = 24
+
+        /** One chunk is 21.3 ms of audio; kept in tenths of a ms so the cap stays an integer. */
+        private const val CHUNK_MS_X10 = 213L
 
         /**
          * After the reader has finished, the encoder writes the silence it still owes within this much wall-clock time; what is left is counted

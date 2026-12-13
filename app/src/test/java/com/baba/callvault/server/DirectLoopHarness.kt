@@ -220,7 +220,7 @@ internal class LoopHarness(
         val out = ArrayList<Entry>()
         while (true) {
             val c = queue.take(0) ?: break
-            out += Entry(c.length.coerceAtLeast(0) / frameBytes.toLong(), c.gapBefore)
+            out += Entry(c.length.coerceAtLeast(0) / frameBytes.toLong(), c.gapBefore + (c.ticket?.takeIf { it.isResolved }?.frames ?: 0L))
             queue.recycle(c)
         }
         return Drained(out, queue.tailGap)
