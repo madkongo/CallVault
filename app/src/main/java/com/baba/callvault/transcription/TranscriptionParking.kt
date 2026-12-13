@@ -94,6 +94,10 @@ internal object TranscriptionParking {
      * [ModelHoldLog] (one appended line, however many calls wait); every other hold stays in the preferences file, which stays small.
      */
     fun park(context: Context, parked: Parked): Boolean {
+        // The stamp is committed before the record is written: a stamp that could not be kept is a record that is not written (told).
+        val stamp = nextStamp(context) ?: return false.also {
+            CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_HOLD_RECORD_NOT_WRITTEN))
+        }
         val json = JSONObject()
             .put("name", parked.displayName ?: JSONObject.NULL)
             .put("language", parked.language ?: JSONObject.NULL)
@@ -107,7 +111,7 @@ internal object TranscriptionParking {
             .put("toldAtMs", parked.toldAtMs ?: JSONObject.NULL)
             .put("driveOnly", parked.driveOnly)
             // Which of two records of one key is newer (the old place and the log can both hold one for a while).
-            .put(WRITTEN_AT, nextStamp())
+            .put(WRITTEN_AT, stamp)
         // Committed: a parked run that a process kill forgets is a run nobody ever starts. Callers are on a worker or IO thread.
         val written = if (parked.holdReason == HoldReason.MODEL) parkInLog(context, parked.key, json) else parkInPrefs(context, parked.key, json)
         if (!written) CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_HOLD_RECORD_NOT_WRITTEN))
@@ -116,15 +120,30 @@ internal object TranscriptionParking {
 
     private const val WRITTEN_AT = "writtenAt"
 
-    private val lastStamp = java.util.concurrent.atomic.AtomicLong(0L)
+    private const val SEQ_FILE = "cv_transcription_parked_seq"
+    private const val SEQ_KEY = "seq"
+    private val seqLock = Any()
 
-    /** A write stamp that never goes back or repeats in this process, whatever the wall clock does. */
-    private fun nextStamp(): Long {
-        while (true) {
-            val before = lastStamp.get()
-            val next = maxOf(System.currentTimeMillis(), before + 1)
-            if (lastStamp.compareAndSet(before, next)) return next
-        }
+    /** Test seam: the preferences that keep the write sequence (a test makes `commit()` fail, as a full disk does). */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var seqPrefsFor: (Context) -> android.content.SharedPreferences = { context ->
+        context.applicationContext.getSharedPreferences(SEQ_FILE, Context.MODE_PRIVATE)
+    }
+
+    /**
+     * The next write stamp: a persisted sequence, read and bumped under [seqLock] and committed before it is used, so it never goes back or
+     * repeats, across processes and whatever the wall clock does (round 5, A7). Null when the commit was refused: the value is put back in
+     * this process too, and the caller writes nothing.
+     */
+    private fun nextStamp(context: Context): Long? = synchronized(seqLock) {
+        val store = seqPrefsFor(context)
+        val before = store.getLong(SEQ_KEY, 0L)
+        val next = before + 1
+        if (store.edit().putLong(SEQ_KEY, next).commit()) return next
+        store.edit().putLong(SEQ_KEY, before).apply()
+        AppLogger.w(TAG, "The hold write sequence could not be committed")
+        null
     }
 
     private fun writtenAtOf(raw: String): Long = runCatching { JSONObject(raw).optLong(WRITTEN_AT, 0L) }.getOrDefault(0L)
