@@ -27,9 +27,14 @@
         <item quantity="other">CallVault Drive কপিগুলো যাচাই করার সময় %dটি কল এখনও এই ফোনে আছে।</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">আপনার রেকর্ডিং ফোল্ডারে %1$dটি ফাইল (%2$s) CallVault নিজের বলে চেনে না, তাই স্বয়ংক্রিয় মুছে ফেলা ও স্থানের সীমা এটি ছুঁয়ে দেখে না। এটি আপনার কি না জানাতে দেখে নিন, অথবা রেকর্ডিং তালিকায় নিজেই মুছুন।</item>
-        <item quantity="other">আপনার রেকর্ডিং ফোল্ডারে %1$dটি ফাইল (%2$s) CallVault নিজের বলে চেনে না, তাই স্বয়ংক্রিয় মুছে ফেলা ও স্থানের সীমা সেগুলো ছুঁয়ে দেখে না। কোনগুলো আপনার তা জানাতে দেখে নিন, অথবা রেকর্ডিং তালিকায় নিজেই মুছুন।</item>
+        <item quantity="one">আপনার রেকর্ডিং ফোল্ডারে %1$dটি ফাইল CallVault নিজের বলে চেনে না, তাই স্বয়ংক্রিয় মুছে ফেলা এটি ছুঁয়ে দেখে না এবং এটি স্থানের সীমায় গণনা হয় না। এটি আপনার কি না জানাতে দেখে নিন, অথবা রেকর্ডিং তালিকায় নিজেই মুছুন।</item>
+        <item quantity="other">আপনার রেকর্ডিং ফোল্ডারে %1$dটি ফাইল CallVault নিজের বলে চেনে না, তাই স্বয়ংক্রিয় মুছে ফেলা সেগুলো ছুঁয়ে দেখে না এবং সেগুলো স্থানের সীমায় গণনা হয় না। কোনগুলো আপনার তা জানাতে দেখে নিন, অথবা রেকর্ডিং তালিকায় নিজেই মুছুন।</item>
     </plurals>
+    <string name="g16d_unproven_sure_phone">পরের পরিষ্কারে এই ফোন থেকে সরে যাবে এমন কপি (Drive কপি থাকবে): %1$d।</string>
+    <string name="g16d_unproven_sure_backup">চিহ্নিত ফাইলগুলো Drive ব্যাকআপে CallVault-এর নিজের বলে ধরা হয়: সেগুলো আপলোড হয়, আর শুধু-Drive মোডে Drive কপি যাচাই হলে ফোনের কপি সরানো হয়।</string>
+    <string name="g16d_unproven_sure_unknown">পরের পরিষ্কারে কী মুছবে তা CallVault এখন বলতে পারছে না, তাই ফাইলগুলো এখনই চিহ্নিত করা যাবে না। পরে আবার চেষ্টা করুন।</string>
+    <string name="g16d_unproven_sure_partial">%2$dটির মধ্যে %1$dটি ফাইল আপনার বলে চিহ্নিত হয়েছে; বাকিগুলো ইতিমধ্যে বদলে গেছে।</string>
+    <string name="g16d_usage_unproven_size">এগুলো এই ফোনে মোট %1$s জায়গা নেয়।</string>
     <string name="g16d_unproven_review">এই ফাইলগুলো দেখুন</string>
     <string name="g16d_unproven_title">এর মধ্যে কোনগুলো আপনার?</string>
     <string name="g16d_unproven_explain">CallVault এই ফাইলগুলো রেকর্ড করেছে কি না তা বুঝতে পারে না। যেগুলো আপনার CallVault রেকর্ডিং সেগুলো টিক দিন: স্বয়ংক্রিয় মুছে ফেলা ও স্থানের সীমা তখন সেগুলোকেও ধরবে। টিক না দেওয়া ফাইল কখনো স্বয়ংক্রিয়ভাবে মুছবে না।</string>
@@ -40,7 +45,7 @@
     <string name="g16d_unproven_unreadable">তালিকা পড়া যায়নি। পরে আবার চেষ্টা করুন।</string>
     <string name="g16d_unproven_sure_title">এই ফাইলগুলো কি আপনার বলে চিহ্নিত করবেন?</string>
     <string name="g16d_unproven_sure_ticked">টিক দেওয়া ফাইল: %1$d।</string>
-    <string name="g16d_unproven_sure_delete">ধরে রাখার সময়ের চেয়ে পুরোনো এবং পরের পরিষ্কারে চিরতরে মুছে যাবে: %1$d। তারা চিহ্নিত ফাইল থেকে যাবে।</string>
+    <string name="g16d_unproven_sure_delete">পরের পরিষ্কারে চিরতরে মুছে যাবে এমন রেকর্ডিং, কারণ অন্য কোনো কপি নেই: %1$d।</string>
     <string name="g16d_unproven_sure_none">এখন কিছুই মুছবে না।</string>
     <string name="g16d_unproven_sure_cap">চিহ্নিত ফাইলগুলোও স্থানের সীমায় গণনা হবে।</string>
     <string name="g16d_unproven_sure_yes">এগুলো আমার</string>

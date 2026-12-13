@@ -212,7 +212,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             }
             val ts = entry.lastModified
             val localUri = entry.localUri
-            if (localUri != null && sizesTrusted && RetentionPolicy.isExpired(ts, localCutoff) &&
+            if (localUri != null && RetentionPlan.localAgeDue(entry, sizesTrusted, localCutoff) &&
                 !gap.timed { isKept(keepDevice, entry, localUri, entry.localSizeBytes) }
             ) {
                 // In Both/Drive mode the device copy is the only one until Drive holds it at the same size (C7).
@@ -228,7 +228,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                 else if (gap.timed { lockedDelete(entry.displayName, localUri.toUri()) { RecordingsRepository.deleteCopy(applicationContext, localUri.toUri(), orphanedNames) } }) deletedLocal++
             }
             val driveUri = entry.driveUri
-            if (driveUri != null && RetentionPolicy.isExpired(ts, driveCutoff) &&
+            if (driveUri != null && RetentionPlan.driveAgeDue(entry, driveCutoff) &&
                 !gap.timed { isKept(keepDrive, entry, driveUri, entry.driveSizeBytes) } &&
                 !gap.timed { otherFolderKeeps(keepDevice, target, entry, driveUri, entry.driveSizeBytes) }
             ) {
@@ -396,11 +396,11 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             return null
         }
         val uriByName = entries.mapNotNull { e -> e.localUri?.let { e.displayName to it } }.toMap()
-        val candidates = entries.mapNotNull { entry ->
+        val candidates = RetentionPlan.capCandidates(entries, mergedNames, target) { entry ->
             val protectedByMark = gap.timed { keepDevice.protectsEntry(applicationContext, entry, entry.localUri, entry.localSizeBytes) } ||
                 // Row 27: every copy with a device URI is asked about the Drive folder, because the cap's candidates are only known after this; the logged count is of copies kept by that folder, not of evictions.
                 (entry.localUri != null && gap.timed { otherFolderKeeps(keepDrive, target, entry, entry.localUri, entry.localSizeBytes) })
-            StorageCapPolicy.candidateFor(entry, protectedByMark, target, mergedNames)
+            protectedByMark
         }
 
         keptForDrive += RetentionDriveNotice.keptByCap(candidates, capBytes).filter { it in proofFailed }

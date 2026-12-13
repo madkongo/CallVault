@@ -163,6 +163,9 @@ class UnstarRiskTest {
     @Test fun `a FOUND row asks by name too, because the drain can upgrade it later (L1)`() =
         assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = listOf(entry().copy(origin = RecordingOrigin.FOUND))).kind)
 
+    @Test fun `a DRIVE_SEEN row asks by name too (L4)`() =
+        assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = listOf(entry().copy(origin = RecordingOrigin.DRIVE_SEEN))).kind)
+
     @Test fun `a FOUND row whose name no template fits stays safe to unstar (L1)`() =
         assertEquals(Kind.SAFE, judge(90.0, rules(local = 30), n = strangerName, catalogue = listOf(entry(strangerName).copy(origin = RecordingOrigin.FOUND))).kind)
 

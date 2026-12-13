@@ -27,9 +27,15 @@
         <item quantity="other">%d appels sont encore sur ce téléphone pendant que CallVault vérifie leurs copies Drive.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%1$d fichier (%2$s) de vos dossiers d’enregistrements n’est pas connu de CallVault comme le sien, donc la suppression automatique et la limite d’espace le laissent tranquille. Vérifiez s’il est à vous, ou supprimez-le vous-même dans la liste des enregistrements.</item>
-        <item quantity="other">%1$d fichiers (%2$s) de vos dossiers d’enregistrements ne sont pas connus de CallVault comme les siens, donc la suppression automatique et la limite d’espace les laissent tranquilles. Vérifiez lesquels sont à vous, ou supprimez-les vous-même dans la liste des enregistrements.</item>
+        <item quantity="one">%1$d fichier de vos dossiers d’enregistrements n’est pas connu de CallVault comme le sien, donc la suppression automatique le laisse tranquille et il ne compte pas dans la limite d’espace. Vérifiez s’il est à vous, ou supprimez-le vous-même dans la liste des enregistrements.</item>
+        <item quantity="many">%1$d fichiers de vos dossiers d’enregistrements ne sont pas connus de CallVault comme les siens, donc la suppression automatique les laisse tranquilles et ils ne comptent pas dans la limite d’espace. Vérifiez lesquels sont à vous, ou supprimez-les vous-même dans la liste des enregistrements.</item>
+        <item quantity="other">%1$d fichiers de vos dossiers d’enregistrements ne sont pas connus de CallVault comme les siens, donc la suppression automatique les laisse tranquilles et ils ne comptent pas dans la limite d’espace. Vérifiez lesquels sont à vous, ou supprimez-les vous-même dans la liste des enregistrements.</item>
     </plurals>
+    <string name="g16d_unproven_sure_phone">Copies retirées de ce téléphone au prochain nettoyage (la copie Drive reste) : %1$d.</string>
+    <string name="g16d_unproven_sure_backup">Les fichiers marqués sont traités comme ceux de CallVault pour la sauvegarde Drive : ils sont envoyés et, en mode Drive seul, la copie du téléphone est retirée une fois la copie Drive vérifiée.</string>
+    <string name="g16d_unproven_sure_unknown">CallVault ne peut pas dire pour l’instant ce que le prochain nettoyage supprimerait, donc ces fichiers ne peuvent pas encore être marqués. Réessayez plus tard.</string>
+    <string name="g16d_unproven_sure_partial">%1$d fichiers sur %2$d marqués comme les vôtres ; les autres ont changé entre-temps.</string>
+    <string name="g16d_usage_unproven_size">Ensemble, ils occupent %1$s sur ce téléphone.</string>
     <string name="g16d_unproven_review">Examiner ces fichiers</string>
     <string name="g16d_unproven_title">Lesquels sont à vous ?</string>
     <string name="g16d_unproven_explain">CallVault ne peut pas savoir s’il a enregistré ces fichiers. Cochez ceux qui sont vos enregistrements CallVault : la suppression automatique et la limite d’espace les incluront. Les fichiers non cochés ne sont jamais supprimés automatiquement.</string>
@@ -40,7 +46,7 @@
     <string name="g16d_unproven_unreadable">La liste n’a pas pu être lue. Réessayez plus tard.</string>
     <string name="g16d_unproven_sure_title">Marquer ces fichiers comme les vôtres ?</string>
     <string name="g16d_unproven_sure_ticked">Fichiers cochés : %1$d.</string>
-    <string name="g16d_unproven_sure_delete">Plus anciens que votre durée de conservation et supprimés définitivement au prochain nettoyage : %1$d. Les fichiers favoris sont conservés.</string>
+    <string name="g16d_unproven_sure_delete">Enregistrements supprimés définitivement au prochain nettoyage, faute d’autre copie : %1$d.</string>
     <string name="g16d_unproven_sure_none">Rien ne sera supprimé maintenant.</string>
     <string name="g16d_unproven_sure_cap">Les fichiers marqués compteront aussi dans la limite d’espace.</string>
     <string name="g16d_unproven_sure_yes">Ce sont les miens</string>

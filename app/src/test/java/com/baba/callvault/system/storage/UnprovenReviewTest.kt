@@ -6,6 +6,9 @@ import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.recordings.db.RepairSupersededEntry
+import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -24,6 +27,17 @@ class UnprovenReviewTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val dao get() = RecordingDatabase.get(context).recordingDao()
+    @org.junit.Before
+    fun clean_up_is_on() {
+        // The storage line's count is written only while retention or the cap is on, as the sweep writes it.
+        AppPreferences(context).setRetentionLocalDays(30)
+    }
+
+    @org.junit.After
+    fun clean_up_off() {
+        AppPreferences(context).setRetentionLocalDays(0)
+    }
+
     private val builtIn = "20240101_101010.000+0200_in_0501111111.ogg"
 
     private fun row(name: String, origin: RecordingOrigin, size: Long = 100L) =
@@ -37,7 +51,7 @@ class UnprovenReviewTest {
             row("20260804_101010.123+0300_import_Standup.m4a", RecordingOrigin.FOUND),
         )
 
-        val names = UnprovenReview.unprovenOf(rows, mergedNames = setOf("merged.m4a")).map { it.displayName }
+        val names = UnprovenReview.unprovenOf(rows, mergedNames = setOf("merged.m4a"), excluded = emptySet()).map { it.displayName }
 
         assertEquals(setOf("a.ogg", "b.ogg", "Recording_20240305_142210.m4a"), names.toSet())
     }
@@ -71,7 +85,7 @@ class UnprovenReviewTest {
         assertTrue(UnprovenReview.list(context)!!.isEmpty())
     }
 
-    private fun item(name: String) = UnprovenReview.Item(name, 100L, 5L, localUri = "content://x/$name", driveUri = null, localBytes = 100L)
+    private fun item(name: String) = UnprovenReview.Item(name, 100L, 5L, localUri = "content://x/$name", driveUri = null, localSize = 100L)
 
     @Test
     fun `confirming recounts from the catalogue, so only rows that really changed leave the count (L4)`(): Unit = runBlocking {
@@ -80,21 +94,24 @@ class UnprovenReviewTest {
         UnprovenKept.record(context, 9, 9_999L) // a stale figure, as an old sweep wrote it
 
         // "gone.ogg" is not a row: nothing of its size may be subtracted.
-        UnprovenReview.confirm(context, listOf(item("a.ogg"), UnprovenReview.Item("gone.ogg", 5_000L, 5L, localUri = "content://x/gone.ogg", localBytes = 5_000L)))
+        UnprovenReview.confirm(context, listOf(item("a.ogg"), UnprovenReview.Item("gone.ogg", 5_000L, 5L, localUri = "content://x/gone.ogg", localSize = 5_000L)))
 
         assertEquals(UnprovenKept.Counts(1, 300L), UnprovenKept.read(context))
     }
 
     @Test
-    fun `a same-name file that replaced the listed one is not adopted (L4)`(): Unit = runBlocking {
-        dao.upsert(row("a.ogg", RecordingOrigin.FOUND))
+    fun `a file that replaced the listed one at the same URI, with another size or date, is not adopted (L2)`(): Unit = runBlocking {
+        dao.upsert(row("a.ogg", RecordingOrigin.FOUND, 100L))
+        dao.upsert(row("b.ogg", RecordingOrigin.FOUND, 100L))
         val listed = UnprovenReview.list(context)!!
-        // The listed file went and another file with the same name arrived: a different document.
-        dao.upsert(row("a.ogg", RecordingOrigin.FOUND).copy(localUri = "content://x/other-a"))
+        // SAF document ids are path-based: the same URI can be a different file. One has another size, the other another date.
+        dao.upsert(row("a.ogg", RecordingOrigin.FOUND, 999L))
+        dao.upsert(row("b.ogg", RecordingOrigin.FOUND, 100L).copy(lastModified = 77L))
 
         assertEquals(0, UnprovenReview.confirm(context, listed))
 
         assertEquals(RecordingOrigin.FOUND, dao.findByName("a.ogg")!!.origin)
+        assertEquals(RecordingOrigin.FOUND, dao.findByName("b.ogg")!!.origin)
     }
 
     @Test
@@ -147,35 +164,49 @@ class UnprovenReviewTest {
         assertEquals(false, reviewable("a.ogg", RecordingOrigin.RECORDED))
     }
 
-    private val day = 24L * 60L * 60L * 1000L
-    private val now = 1_754_300_000_000L
+    @Test
+    fun `the list leaves out trashed and superseded rows, as the sweep does (L1)`(): Unit = runBlocking {
+        dao.upsert(row("kept.ogg", RecordingOrigin.FOUND))
+        dao.upsert(row("trashed.ogg", RecordingOrigin.FOUND))
+        dao.upsert(row("original.ogg", RecordingOrigin.FOUND))
+        RecordingDatabase.get(context).repairDao().upsertSuperseded(RepairSupersededEntry("original.ogg", null, null, null, null, "fixed.ogg", "id", at = 1L))
+        TranscriptDatabase.get(context).trashDao().put(trashEntry("trashed.ogg"))
 
-    private fun aged(name: String, days: Int, local: Boolean = true) = UnprovenReview.Item(
-        name, 100L, now - days * day, localUri = if (local) "content://x/$name" else null, driveUri = if (local) null else "content://d/$name",
+        assertEquals(listOf("kept.ogg"), UnprovenReview.list(context)!!.map { it.displayName })
+        UnprovenReview.recordCurrent(context)
+        assertEquals(1, UnprovenKept.read(context)!!.files)
+    }
+
+    private fun trashEntry(name: String) = com.baba.callvault.data.transcripts.db.TrashEntry(
+        displayName = name, kind = com.baba.callvault.data.transcripts.db.TrashKind.RECORDING, state = com.baba.callvault.data.transcripts.db.TrashState.IN_TRASH,
+        hidesName = true, trashedAt = 1L, keepDays = 30, localPlacement = com.baba.callvault.data.transcripts.db.LocalPlacement.MARKED,
+        origLocalUri = "content://x/$name", localParentUri = null, trashLocalUri = null, localSize = 100L, localModified = 1L, driveUri = null,
+        driveSize = null, driveModified = null, sidecarUris = "", catalogJson = null, label = null, appKey = null, durationMs = null, bytes = 100L, lastTryAt = 0L,
     )
 
     @Test
-    fun `the preview counts the ticked files older than the retention period, the ones the next clean-up deletes`() {
-        val ticked = listOf(aged("old1.ogg", 90), aged("old2.ogg", 40), aged("new.ogg", 3))
+    fun `with retention and the cap both off the count written is zero, as the sweep writes it (L1)`(): Unit = runBlocking {
+        val prefs = AppPreferences(context)
+        prefs.setRetentionLocalDays(0); prefs.setRetentionDriveDays(0); prefs.setStorageCapBytes(0L)
+        dao.upsert(row("a.ogg", RecordingOrigin.FOUND))
+        dao.upsert(row("b.ogg", RecordingOrigin.FOUND))
 
-        assertEquals(UnprovenReview.Preview(ticked = 3, deletedNow = 2), UnprovenReview.previewOf(ticked, localDays = 30, driveDays = 0, now = now))
+        UnprovenReview.confirm(context, UnprovenReview.list(context)!!.filter { it.displayName == "a.ogg" })
+
+        assertEquals(UnprovenKept.Counts(0, 0L), UnprovenKept.read(context))
     }
 
     @Test
-    fun `the preview says nothing is deleted when retention is off or every ticked file is young`() {
-        val ticked = listOf(aged("old.ogg", 900))
-
-        assertEquals(0, UnprovenReview.previewOf(ticked, localDays = 0, driveDays = 0, now = now).deletedNow)
-        assertEquals(0, UnprovenReview.previewOf(listOf(aged("new.ogg", 2)), localDays = 30, driveDays = 30, now = now).deletedNow)
-    }
-
-    @Test
-    fun `the preview judges a Drive-only file by the Drive period and a phone file by the phone period`() {
-        val driveOnly = aged("d.ogg", 90, local = false)
-        val onPhone = aged("p.ogg", 90, local = true)
-
-        assertEquals(1, UnprovenReview.previewOf(listOf(driveOnly, onPhone), localDays = 0, driveDays = 30, now = now).deletedNow)
-        assertEquals(1, UnprovenReview.previewOf(listOf(driveOnly, onPhone), localDays = 30, driveDays = 0, now = now).deletedNow)
-        assertEquals("an undated file is never expired", 0, UnprovenReview.previewOf(listOf(aged("u.ogg", 0).copy(lastModified = 0L)), 30, 30, now).deletedNow)
+    fun `a confirmation that committed is reported as done even when the log line or the recount fails (9)`(): Unit = runBlocking {
+        dao.upsert(row("a.ogg", RecordingOrigin.FOUND))
+        val listed = UnprovenReview.list(context)!!
+        io.mockk.mockkObject(RescueLog)
+        io.mockk.every { RescueLog.usb(any(), any()) } throws IllegalStateException("log failed")
+        try {
+            assertEquals(1, UnprovenReview.confirm(context, listed))
+        } finally {
+            io.mockk.unmockkObject(RescueLog)
+        }
+        assertEquals(RecordingOrigin.CONFIRMED, dao.findByName("a.ogg")!!.origin)
     }
 }

@@ -93,7 +93,7 @@ object UnstarRisk {
 
     /**
      * Whether the sweep could ever delete [displayName] automatically (not an import, and proven CallVault's, BabApps #157). With the
-     * catalogue the sweep's own row test decides, so the verdict matches what the sweep does. A row that is missing, UNKNOWN or FOUND may be
+     * catalogue the sweep's own row test decides, so the verdict matches what the sweep does. A row that is missing, UNKNOWN, FOUND or DRIVE_SEEN may be
      * upgraded later (the own-publish drain), and then the sweep could delete it unwarned, so those, and an unreadable catalogue, are
      * answered by the name test: it over-asks, the safe direction (BabApps #157).
      */
@@ -102,8 +102,8 @@ object UnstarRisk {
         val byName = { RetentionPolicy.mayBeSweptByNameOnly(displayName, rules.template, rules.mergedNames) }
         if (catalogue == null) return byName()
         val row = catalogue.firstOrNull { it.displayName == displayName } ?: return byName()
-        // An UNKNOWN or FOUND row can be upgraded later (the own-publish drain), after which the sweep may delete it: ask now, by name (over-asking is safe).
-        if (row.origin == RecordingOrigin.UNKNOWN || row.origin == RecordingOrigin.FOUND) return byName()
+        // An UNKNOWN, FOUND or DRIVE_SEEN row can be upgraded later (the own-publish drain), after which the sweep may delete it: ask now, by name (over-asking is safe).
+        if (row.origin == RecordingOrigin.UNKNOWN || row.origin == RecordingOrigin.FOUND || row.origin == RecordingOrigin.DRIVE_SEEN) return byName()
         return RetentionPolicy.isOursToSweep(row, rules.mergedNames)
     }
 

@@ -27,9 +27,15 @@
         <item quantity="other">%d chamadas ainda estão neste telefone enquanto o CallVault verifica as cópias no Drive.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%1$d arquivo (%2$s) nas suas pastas de gravações não é conhecido pelo CallVault como seu, então a exclusão automática e o limite de espaço o deixam em paz. Revise-o para dizer se é seu, ou exclua-o você mesmo na lista de gravações.</item>
-        <item quantity="other">%1$d arquivos (%2$s) nas suas pastas de gravações não são conhecidos pelo CallVault como seus, então a exclusão automática e o limite de espaço os deixam em paz. Revise-os para dizer quais são seus, ou exclua-os você mesmo na lista de gravações.</item>
+        <item quantity="one">%1$d arquivo nas suas pastas de gravações não é conhecido pelo CallVault como seu, então a exclusão automática o deixa em paz e ele não conta para o limite de espaço. Revise-o para dizer se é seu, ou exclua-o você mesmo na lista de gravações.</item>
+        <item quantity="many">%1$d arquivos nas suas pastas de gravações não são conhecidos pelo CallVault como seus, então a exclusão automática os deixa em paz e eles não contam para o limite de espaço. Revise-os para dizer quais são seus, ou exclua-os você mesmo na lista de gravações.</item>
+        <item quantity="other">%1$d arquivos nas suas pastas de gravações não são conhecidos pelo CallVault como seus, então a exclusão automática os deixa em paz e eles não contam para o limite de espaço. Revise-os para dizer quais são seus, ou exclua-os você mesmo na lista de gravações.</item>
     </plurals>
+    <string name="g16d_unproven_sure_phone">Cópias removidas deste telefone na próxima limpeza (a cópia no Drive fica): %1$d.</string>
+    <string name="g16d_unproven_sure_backup">Os arquivos marcados são tratados como do próprio CallVault no backup no Drive: são enviados e, no modo só Drive, a cópia do telefone é removida depois que a cópia no Drive for comprovada.</string>
+    <string name="g16d_unproven_sure_unknown">O CallVault não consegue dizer agora o que a próxima limpeza excluiria, então esses arquivos ainda não podem ser marcados. Tente novamente mais tarde.</string>
+    <string name="g16d_unproven_sure_partial">%1$d de %2$d arquivos marcados como seus; o resto mudou nesse meio-tempo.</string>
+    <string name="g16d_usage_unproven_size">Juntos, ocupam %1$s neste telefone.</string>
     <string name="g16d_unproven_review">Revisar estes arquivos</string>
     <string name="g16d_unproven_title">Quais destes são seus?</string>
     <string name="g16d_unproven_explain">O CallVault não consegue saber se gravou estes arquivos. Marque os que são suas gravações do CallVault: a exclusão automática e o limite de espaço passarão a incluí-los. Arquivos não marcados nunca são excluídos automaticamente.</string>
@@ -40,7 +46,7 @@
     <string name="g16d_unproven_unreadable">Não foi possível ler a lista. Tente novamente mais tarde.</string>
     <string name="g16d_unproven_sure_title">Marcar estes arquivos como seus?</string>
     <string name="g16d_unproven_sure_ticked">Arquivos marcados: %1$d.</string>
-    <string name="g16d_unproven_sure_delete">Mais antigos que o seu período de retenção e excluídos permanentemente na próxima limpeza: %1$d. Arquivos com estrela são mantidos.</string>
+    <string name="g16d_unproven_sure_delete">Gravações excluídas permanentemente na próxima limpeza por não existir outra cópia: %1$d.</string>
     <string name="g16d_unproven_sure_none">Nada será excluído agora.</string>
     <string name="g16d_unproven_sure_cap">Os arquivos marcados também contarão para o limite de espaço.</string>
     <string name="g16d_unproven_sure_yes">São meus</string>

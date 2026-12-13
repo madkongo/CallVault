@@ -63,13 +63,21 @@ internal fun UnprovenReviewDialog(onClose: () -> Unit, onChanged: () -> Unit, mo
             title = { Text(stringResource(R.string.g16d_unproven_sure_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.g16d_unproven_sure_ticked, stage.preview.ticked))
-                    if (stage.preview.deletedNow > 0) Text(stringResource(R.string.g16d_unproven_sure_delete, stage.preview.deletedNow))
-                    else Text(stringResource(R.string.g16d_unproven_sure_none))
+                    val preview = stage.preview
+                    Text(stringResource(R.string.g16d_unproven_sure_ticked, preview?.ticked ?: ticked.size))
+                    when {
+                        preview == null -> Text(stringResource(R.string.g16d_unproven_sure_unknown))
+                        preview.phoneCopiesOnly == 0 && preview.permanent == 0 -> Text(stringResource(R.string.g16d_unproven_sure_none))
+                        else -> {
+                            if (preview.phoneCopiesOnly > 0) Text(stringResource(R.string.g16d_unproven_sure_phone, preview.phoneCopiesOnly))
+                            if (preview.permanent > 0) Text(stringResource(R.string.g16d_unproven_sure_delete, preview.permanent))
+                        }
+                    }
                     if (stage.capSet) Text(stringResource(R.string.g16d_unproven_sure_cap))
+                    Text(stringResource(R.string.g16d_unproven_sure_backup))
                 }
             },
-            confirmButton = { TextButton(onClick = model::confirm) { Text(stringResource(R.string.g16d_unproven_sure_yes)) } },
+            confirmButton = { TextButton(enabled = stage.preview != null, onClick = model::confirm) { Text(stringResource(R.string.g16d_unproven_sure_yes)) } },
             dismissButton = { TextButton(onClick = model::back) { Text(stringResource(R.string.general_back)) } },
         )
         Stage.Working -> AlertDialog(
@@ -81,7 +89,12 @@ internal fun UnprovenReviewDialog(onClose: () -> Unit, onChanged: () -> Unit, mo
         is Stage.Done -> AlertDialog(
             onDismissRequest = ::close,
             title = { Text(stringResource(R.string.g16d_unproven_title)) },
-            text = { Text(stringResource(R.string.g16d_unproven_sure_done, stage.marked)) },
+            text = {
+                Text(
+                    if (stage.marked < stage.ticked) stringResource(R.string.g16d_unproven_sure_partial, stage.marked, stage.ticked)
+                    else stringResource(R.string.g16d_unproven_sure_done, stage.marked),
+                )
+            },
             confirmButton = { TextButton(onClick = ::close) { Text(stringResource(R.string.general_ok)) } },
         )
         Stage.Failed -> AlertDialog(

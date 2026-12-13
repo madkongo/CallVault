@@ -29,9 +29,9 @@ class UnprovenReviewViewModel(application: Application) : AndroidViewModel(appli
     /** Where the dialog is: the list, the "are you sure" step, the write, and its result (a count, or a failure that changed nothing). */
     sealed interface Stage {
         data object Listing : Stage
-        data class Confirming(val preview: UnprovenReview.Preview, val capSet: Boolean) : Stage
+        data class Confirming(val preview: UnprovenReview.Preview?, val capSet: Boolean) : Stage
         data object Working : Stage
-        data class Done(val marked: Int) : Stage
+        data class Done(val marked: Int, val ticked: Int) : Stage
         data object Failed : Stage
     }
 
@@ -47,6 +47,9 @@ class UnprovenReviewViewModel(application: Application) : AndroidViewModel(appli
     /** The write, replaceable in a test. */
     internal var confirmFn: suspend (Context, Collection<UnprovenReview.Item>) -> Int? = { c, i -> UnprovenReview.confirm(c, i) }
 
+    /** The second step's numbers, replaceable in a test. */
+    internal var previewFn: suspend (Context, Collection<UnprovenReview.Item>) -> UnprovenReview.Preview? = { c, i -> UnprovenReview.preview(c, i) }
+
     /** Opens the list afresh: no tick from an earlier opening survives. */
     fun load() {
         _ticked.value = emptySet()
@@ -60,15 +63,19 @@ class UnprovenReviewViewModel(application: Application) : AndroidViewModel(appli
 
     fun tickNone() { _ticked.value = emptySet() }
 
+    /** The files the user saw when step two opened: a retry after a failed write is bound to these, not to a list read again meanwhile. */
+    private var pending: List<UnprovenReview.Item> = emptyList()
+
     private fun tickedItems() = _items.value.orEmpty().filter { it.displayName in _ticked.value }
 
     /** Step two: nothing is written. Shows how many of the ticked files the next clean-up deletes, and whether the space limit then counts them. */
     fun requestConfirm() {
         val chosen = tickedItems()
         if (chosen.isEmpty()) return
+        pending = chosen
         viewModelScope.launch(Dispatchers.IO) {
             val prefs = AppPreferences(getApplication())
-            val preview = UnprovenReview.previewOf(chosen, prefs.getRetentionLocalDays(), prefs.getRetentionDriveDays(), System.currentTimeMillis())
+            val preview = previewFn(getApplication(), chosen)
             _stage.value = Stage.Confirming(preview, capSet = prefs.getStorageCapBytes() > 0L)
         }
     }
@@ -82,16 +89,19 @@ class UnprovenReviewViewModel(application: Application) : AndroidViewModel(appli
         _stage.value = Stage.Listing
     }
 
-    /** Step three, only from step two: writes the ticked files and reports the result. A failed write keeps the ticks. */
+    /** Step three, only from step two: writes the ticked files and reports the result. A failed write keeps the ticks and the list the user saw. */
     fun confirm() {
-        if (_stage.value !is Stage.Confirming) return
-        val chosen = tickedItems()
+        val step = _stage.value as? Stage.Confirming ?: return
+        if (step.preview == null) return // a step that could not say what happens next cannot be confirmed
+        val chosen = pending
         _stage.value = Stage.Working
         viewModelScope.launch(Dispatchers.IO) {
             val marked = confirmFn(getApplication(), chosen)
-            _items.value = UnprovenReview.list(getApplication())
-            if (marked != null) _ticked.value = emptySet()
-            _stage.value = if (marked == null) Stage.Failed else Stage.Done(marked)
+            if (marked != null) {
+                _items.value = UnprovenReview.list(getApplication())
+                _ticked.value = emptySet()
+            }
+            _stage.value = if (marked == null) Stage.Failed else Stage.Done(marked, chosen.size)
         }
     }
 }

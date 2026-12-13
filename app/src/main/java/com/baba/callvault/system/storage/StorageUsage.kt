@@ -76,7 +76,9 @@ object StorageUsageText {
             if (move != null && move > 0) add(res.getQuantityString(R.plurals.g16d_usage_move_progress, move, move))
             val unproven = usage.unprovenKept
             if (unproven != null && unproven.files > 0) {
-                add(res.getQuantityString(R.plurals.g16d_usage_unproven, unproven.files, unproven.files, size(unproven.bytes)))
+                add(res.getQuantityString(R.plurals.g16d_usage_unproven, unproven.files, unproven.files))
+                // Phone bytes only, and no "(0 B)": a size line only when something is on this phone.
+                if (unproven.bytes > 0L) add(res.getString(R.string.g16d_usage_unproven_size, size(unproven.bytes)))
             }
             add(
                 when (val free = usage.free) {

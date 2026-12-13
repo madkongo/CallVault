@@ -27,9 +27,13 @@
         <item quantity="other">%d cuộc gọi vẫn còn trên điện thoại này trong khi CallVault kiểm tra các bản sao trên Drive.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%1$d tệp (%2$s) trong thư mục bản ghi của bạn không được CallVault biết là của mình, nên tính năng tự động xóa và giới hạn dung lượng bỏ qua nó. Hãy xem lại để cho biết nó có phải của bạn không, hoặc tự xóa trong danh sách bản ghi.</item>
-        <item quantity="other">%1$d tệp (%2$s) trong thư mục bản ghi của bạn không được CallVault biết là của mình, nên tính năng tự động xóa và giới hạn dung lượng bỏ qua chúng. Hãy xem lại để cho biết tệp nào là của bạn, hoặc tự xóa trong danh sách bản ghi.</item>
+        <item quantity="other">%1$d tệp trong thư mục bản ghi của bạn không được CallVault biết là của mình, nên tính năng tự động xóa bỏ qua chúng và chúng không tính vào giới hạn dung lượng. Hãy xem lại để cho biết tệp nào là của bạn, hoặc tự xóa trong danh sách bản ghi.</item>
     </plurals>
+    <string name="g16d_unproven_sure_phone">Các bản sao sẽ bị gỡ khỏi điện thoại này ở lần dọn dẹp tới (bản sao trên Drive vẫn còn): %1$d.</string>
+    <string name="g16d_unproven_sure_backup">Các tệp được đánh dấu được coi là của chính CallVault khi sao lưu lên Drive: chúng được tải lên, và ở chế độ chỉ Drive, bản sao trên điện thoại bị gỡ sau khi bản sao trên Drive được xác minh.</string>
+    <string name="g16d_unproven_sure_unknown">Hiện CallVault chưa thể cho biết lần dọn dẹp tới sẽ xóa gì, nên chưa thể đánh dấu các tệp này. Hãy thử lại sau.</string>
+    <string name="g16d_unproven_sure_partial">Đã đánh dấu %1$d trong %2$d tệp là của bạn; phần còn lại đã thay đổi trong lúc đó.</string>
+    <string name="g16d_usage_unproven_size">Tổng cộng chúng chiếm %1$s trên điện thoại này.</string>
     <string name="g16d_unproven_review">Xem lại các tệp này</string>
     <string name="g16d_unproven_title">Tệp nào trong số này là của bạn?</string>
     <string name="g16d_unproven_explain">CallVault không thể biết mình có ghi các tệp này hay không. Hãy chọn những tệp là bản ghi CallVault của bạn: tự động xóa và giới hạn dung lượng sẽ áp dụng cho chúng. Tệp không được chọn sẽ không bao giờ bị tự động xóa.</string>
@@ -40,7 +44,7 @@
     <string name="g16d_unproven_unreadable">Không đọc được danh sách. Hãy thử lại sau.</string>
     <string name="g16d_unproven_sure_title">Đánh dấu các tệp này là của bạn?</string>
     <string name="g16d_unproven_sure_ticked">Số tệp đã chọn: %1$d.</string>
-    <string name="g16d_unproven_sure_delete">Cũ hơn thời gian lưu giữ và sẽ bị xóa vĩnh viễn ở lần dọn dẹp tới: %1$d. Các tệp gắn sao được giữ lại.</string>
+    <string name="g16d_unproven_sure_delete">Các bản ghi sẽ bị xóa vĩnh viễn ở lần dọn dẹp tới vì không còn bản sao nào khác: %1$d.</string>
     <string name="g16d_unproven_sure_none">Bây giờ sẽ không xóa gì cả.</string>
     <string name="g16d_unproven_sure_cap">Các tệp được đánh dấu cũng sẽ tính vào giới hạn dung lượng.</string>
     <string name="g16d_unproven_sure_yes">Đây là của tôi</string>

@@ -27,9 +27,14 @@
         <item quantity="other">%d hívás még ezen a telefonon van, amíg a CallVault ellenőrzi a Drive-másolataikat.</item>
     </plurals>
     <plurals name="g16d_usage_unproven">
-        <item quantity="one">%1$d fájl (%2$s) a felvételi mappáidban nem ismert a CallVault számára sajátként, ezért az automatikus törlés és a tárhelykorlát békén hagyja. Nézd át, hogy a tiéd-e, vagy töröld magad a felvételek listájában.</item>
-        <item quantity="other">%1$d fájl (%2$s) a felvételi mappáidban nem ismert a CallVault számára sajátként, ezért az automatikus törlés és a tárhelykorlát békén hagyja őket. Nézd át, melyek a tieid, vagy töröld őket magad a felvételek listájában.</item>
+        <item quantity="one">%1$d fájl a felvételi mappáidban nem ismert a CallVault számára sajátként, ezért az automatikus törlés békén hagyja, és nem számít bele a tárhelykorlátba. Nézd át, hogy a tiéd-e, vagy töröld magad a felvételek listájában.</item>
+        <item quantity="other">%1$d fájl a felvételi mappáidban nem ismert a CallVault számára sajátként, ezért az automatikus törlés békén hagyja őket, és nem számítanak bele a tárhelykorlátba. Nézd át, melyek a tieid, vagy töröld őket magad a felvételek listájában.</item>
     </plurals>
+    <string name="g16d_unproven_sure_phone">A következő takarításkor eltávolított másolatok erről a telefonról (a Drive-másolat marad): %1$d.</string>
+    <string name="g16d_unproven_sure_backup">A megjelölt fájlokat a Drive-mentésnél a CallVault saját fájljainak tekinti: feltöltődnek, és csak Drive módban a telefonos másolat törlődik, amint a Drive-másolat igazolt.</string>
+    <string name="g16d_unproven_sure_unknown">A CallVault most nem tudja megmondani, mit törölne a következő takarítás, ezért ezeket a fájlokat még nem lehet megjelölni. Próbáld újra később.</string>
+    <string name="g16d_unproven_sure_partial">%2$d fájlból %1$d megjelölve a tiedként; a többi közben megváltozott.</string>
+    <string name="g16d_usage_unproven_size">Együtt %1$s helyet foglalnak ezen a telefonon.</string>
     <string name="g16d_unproven_review">Fájlok átnézése</string>
     <string name="g16d_unproven_title">Melyek a tieid?</string>
     <string name="g16d_unproven_explain">A CallVault nem tudja, hogy ő rögzítette-e ezeket a fájlokat. Jelöld be azokat, amelyek a te CallVault-felvételeid: az automatikus törlés és a tárhelykorlát ezekre is vonatkozik majd. A be nem jelölt fájlokat soha nem törli automatikusan.</string>
@@ -40,7 +45,7 @@
     <string name="g16d_unproven_unreadable">A listát nem sikerült beolvasni. Próbáld újra később.</string>
     <string name="g16d_unproven_sure_title">Megjelölöd ezeket a fájlokat a sajátodként?</string>
     <string name="g16d_unproven_sure_ticked">Kijelölt fájlok: %1$d.</string>
-    <string name="g16d_unproven_sure_delete">A megőrzési időnél régebbi, a következő takarításkor véglegesen törlődő fájlok: %1$d. A csillagozott fájlok megmaradnak.</string>
+    <string name="g16d_unproven_sure_delete">A következő takarításkor véglegesen törlődő felvételek, mert nincs más másolat: %1$d.</string>
     <string name="g16d_unproven_sure_none">Most semmi sem törlődik.</string>
     <string name="g16d_unproven_sure_cap">A megjelölt fájlok a tárhelykorlátba is beleszámítanak.</string>
     <string name="g16d_unproven_sure_yes">Ezek az enyémek</string>

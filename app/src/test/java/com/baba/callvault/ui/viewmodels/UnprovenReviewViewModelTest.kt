@@ -79,6 +79,7 @@ class UnprovenReviewViewModelTest {
 
     @Test
     fun `asking to confirm writes nothing and shows how many ticked files retention will delete`() = runBlocking<Unit> {
+        AppPreferences(app).setStorageTarget(com.baba.callvault.data.StorageTarget.LOCAL)
         AppPreferences(app).setRetentionLocalDays(30)
         AppPreferences(app).setStorageCapBytes(0L)
         val vm = loaded("a.ogg", "b.ogg")
@@ -87,9 +88,59 @@ class UnprovenReviewViewModelTest {
         vm.requestConfirm()
 
         val stage = awaited { vm.stage.first { it is Stage.Confirming } } as Stage.Confirming
-        assertEquals(UnprovenReview.Preview(ticked = 2, deletedNow = 2), stage.preview)
+        assertEquals(UnprovenReview.Preview(ticked = 2, phoneCopiesOnly = 0, permanent = 2), stage.preview)
         assertEquals(false, stage.capSet)
         assertEquals("nothing is written before the second step", RecordingOrigin.FOUND, dao.findByName("a.ogg")!!.origin)
+    }
+
+    @Test
+    fun `a second step that cannot be worked out is shown as unknown, so it cannot be confirmed blind`() = runBlocking<Unit> {
+        val vm = loaded("a.ogg")
+        vm.previewFn = { _, _ -> null }
+        vm.tickAll()
+
+        vm.requestConfirm()
+
+        assertEquals(null, (awaited { vm.stage.first { it is Stage.Confirming } } as Stage.Confirming).preview)
+        vm.confirm()
+        kotlinx.coroutines.delay(300)
+        assertEquals("an unknown preview cannot be confirmed", RecordingOrigin.FOUND, dao.findByName("a.ogg")!!.origin)
+    }
+
+    @Test
+    fun `fewer rows marked than ticked says so, with both numbers`() = runBlocking<Unit> {
+        val vm = loaded("a.ogg", "b.ogg")
+        vm.tickAll()
+        vm.requestConfirm()
+        awaited { vm.stage.first { it is Stage.Confirming } }
+        dao.upsert(found("b.ogg").copy(localSizeBytes = 555L)) // b changed meanwhile
+
+        vm.confirm()
+
+        assertEquals(Stage.Done(marked = 1, ticked = 2), awaited { vm.stage.first { it is Stage.Done } })
+    }
+
+    @Test
+    fun `after a failed write the ticks stay bound to the files the user saw, not to a reloaded list (L2)`() = runBlocking<Unit> {
+        val vm = loaded("a.ogg")
+        // The write fails, and meanwhile another file takes the name at another URI.
+        vm.confirmFn = { _, _ -> dao.upsert(found("a.ogg").copy(localUri = "content://x/other")); null }
+        vm.tickAll()
+        vm.requestConfirm()
+        awaited { vm.stage.first { it is Stage.Confirming } }
+        val seen = vm.items.value
+        vm.confirm()
+        awaited { vm.stage.first { it is Stage.Failed } }
+
+        vm.back()
+        vm.confirmFn = { c, i -> UnprovenReview.confirm(c, i) }
+        vm.requestConfirm()
+        awaited { vm.stage.first { it is Stage.Confirming } }
+        vm.confirm()
+
+        assertEquals(seen, vm.items.value)
+        assertEquals("the replaced file is not adopted", Stage.Done(marked = 0, ticked = 1), awaited { vm.stage.first { it is Stage.Done } })
+        assertEquals(RecordingOrigin.FOUND, dao.findByName("a.ogg")!!.origin)
     }
 
     @Test
@@ -126,7 +177,7 @@ class UnprovenReviewViewModelTest {
 
         vm.confirm()
 
-        assertEquals(Stage.Done(2), awaited { vm.stage.first { it is Stage.Done } })
+        assertEquals(Stage.Done(marked = 2, ticked = 2), awaited { vm.stage.first { it is Stage.Done } })
         assertEquals(RecordingOrigin.CONFIRMED, dao.findByName("a.ogg")!!.origin)
     }
 
