@@ -56,6 +56,10 @@ class RecorderReadyStepsTest {
     @After fun tearDown() {
         RecorderConnection.forceClear(TestDropReason.R)
         unmockkAll()
+        // The real hook stamps the fresh-binder time; a later test in this JVM must not read it as its own recorder's arrival.
+        com.baba.callvault.services.recording.VoipStartRecovery.resetFreshBinderForTest()
+        // The real hook writes always-on lines on the shared writer thread; leave its queues empty for the next test.
+        com.baba.callvault.system.diagnostics.AlwaysOnWriter.resetForTest()
     }
 
     private fun awaitThread(name: String) {
