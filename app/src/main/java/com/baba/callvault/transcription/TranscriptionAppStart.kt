@@ -11,6 +11,9 @@ package com.baba.callvault.transcription
 import android.content.Context
 import androidx.work.WorkInfo
 import com.baba.callvault.BuildConfig
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.transcription.model.ModelRepository
+import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.data.recordings.DriveTempCopy
 import com.baba.callvault.utils.AppLogger
@@ -55,8 +58,15 @@ internal object TranscriptionAppStart {
             .onFailure { AppLogger.w(TAG, "Dropping the holds of deleted recordings failed: ${it.javaClass.simpleName}") }
         runCatchingSuspend { TranscriptionHolds.onAppStart(context) }
             .onFailure { AppLogger.w(TAG, "The app-start held-run check failed: ${it.javaClass.simpleName}") }
-        // BabApps #576 L4: with a model present, a told mark left by a refused clear would silence the next missing-model notice.
-        runCatchingSuspend { if (com.baba.callvault.transcription.model.ModelRepository.installedModels(context).isNotEmpty()) ModelWaitingNotice.clearStaleMark(context) }
+        // A different installed model cannot release a hold for the selected model. A partial log cannot prove absence.
+        runCatchingSuspend {
+            val noModelHold = ModelHoldLog.readWhole(context) != null &&
+                TranscriptionParking.all(context).none { it.holdReason == TranscriptionParking.HoldReason.MODEL }
+            val selected = TranscriptionModel.fromId(AppPreferences(context).getTranscriptionModelId()) ?: TranscriptionModel.DEFAULT
+            if (noModelHold || ModelRepository.isInstalled(context, selected)) {
+                ModelWaitingNotice.clearStaleMark(context)
+            }
+        }
             .onFailure { AppLogger.w(TAG, "The model notice mark check failed: ${it.javaClass.simpleName}") }
         runCatchingSuspend { TranscriptionKick.kick(context, TranscriptionKick.Reason.APP_START) }
             .onFailure { AppLogger.w(TAG, "The app-start kick failed: ${it.javaClass.simpleName}") }

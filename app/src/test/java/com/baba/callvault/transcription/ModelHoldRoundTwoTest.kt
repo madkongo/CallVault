@@ -304,4 +304,21 @@ class ModelHoldRoundTwoTest {
 
         assertEquals("the call was lost", 1, QueueTestKit.afterCallInfos(context, "new.ogg").size)
     }
+
+    @Test
+    fun appStartKeepsNoticeForMissingSelection() = runBlocking {
+        install(model)
+        AppPreferences(context).setTranscriptionModelId(other.id)
+        worker("held.ogg").doWork()
+        val prefs = context.getSharedPreferences(ModelWaitingNotice.FILE, Context.MODE_PRIVATE)
+        assertEquals(HoldReason.MODEL, TranscriptionParking.all(context).single().holdReason)
+        assertTrue(prefs.getBoolean("told", false))
+        assertNotNull(manager.getNotification(TranscriptNotifier.ID_MODEL_NEEDED))
+
+        TranscriptionAppStart.run(context)
+
+        assertEquals(HoldReason.MODEL, TranscriptionParking.all(context).single().holdReason)
+        assertTrue(prefs.getBoolean("told", false))
+        assertNotNull(manager.getNotification(TranscriptNotifier.ID_MODEL_NEEDED))
+    }
 }
