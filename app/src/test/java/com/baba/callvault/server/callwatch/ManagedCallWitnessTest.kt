@@ -16,18 +16,28 @@ import org.junit.Test
 
 /** BabApps #569 r4, design §1.5 (T35): the managed-call witness's calling package, and the probes' uid filter. */
 class ManagedCallWitnessTest {
+    /** Telecom by calling package: a Boolean is a value, [REFUSED] a SecurityException, [MISSING] no such method, [TRANSPORT] a binder failure. */
     private class Telecom(val answers: Map<String, Any?>) {
         val calls = ArrayList<String>()
-        fun call(pkg: String): Boolean? {
+        fun call(pkg: String): ManagedAnswer {
             calls += pkg
-            val a = answers[pkg]
-            if (a is Throwable) throw a
-            return a as Boolean?
+            return when (val a = answers[pkg]) {
+                is Boolean -> ManagedAnswer.Value(a)
+                REFUSED -> ManagedAnswer.Refused
+                MISSING -> ManagedAnswer.Missing
+                else -> ManagedAnswer.Transport("RemoteException")
+            }
         }
     }
 
     private fun witness(uid: Int, telecom: Telecom, cache: ManagedCallWitness.PkgCache = ManagedCallWitness.PkgCache()) =
-        ManagedCallWitness(uid = uid, managedCall = telecom::call, recorders = { emptyList() }, players = { emptyList() }, appUid = null, cache = cache)
+        ManagedCallWitness(uid = uid, managedCall = telecom::call, recorders = { emptyList() }, players = { emptyList() }, cache = cache, backoff = TelecomBackoff())
+
+    private fun up(appUid: Int?, recorders: () -> List<ManagedCallWitness.AudioFact>? = { emptyList() }, players: () -> List<ManagedCallWitness.AudioFact>? = { emptyList() }) =
+        ManagedCallWitness(
+            uid = 2000, managedCall = { ManagedAnswer.Value(true) }, recorders = recorders, players = players, appUid = { appUid }, ownUid = 2000,
+            cache = ManagedCallWitness.PkgCache(), backoff = TelecomBackoff(),
+        )
 
     @Test
     fun `a shell host tries com android shell first, a root host tries root first`() {
@@ -42,9 +52,9 @@ class ManagedCallWitnessTest {
     }
 
     @Test
-    fun `a SecurityException or a null answer tries the other name once`() {
-        val t = Telecom(mapOf("com.android.shell" to SecurityException("no"), "root" to false))
-        val r = witness(0, Telecom(mapOf("root" to SecurityException("no"), "com.android.shell" to true))).managed()
+    fun `a refusal or a missing method tries the other name once, a transport failure stops the try`() {
+        val t = Telecom(mapOf("com.android.shell" to REFUSED, "root" to false))
+        val r = witness(0, Telecom(mapOf("root" to REFUSED, "com.android.shell" to true))).managed()
         assertEquals(true, r.value)
         assertEquals("shell", r.pkg)
         val r2 = witness(2000, t).managed()
@@ -52,14 +62,20 @@ class ManagedCallWitnessTest {
         assertEquals(listOf("com.android.shell", "root"), t.calls)
         assertEquals("root", r2.pkg)
 
-        val nullFirst = Telecom(mapOf("root" to null, "com.android.shell" to true))
-        assertEquals(true, witness(0, nullFirst).managed().value)
-        assertEquals(listOf("root", "com.android.shell"), nullFirst.calls)
+        val missingFirst = Telecom(mapOf("root" to MISSING, "com.android.shell" to true))
+        assertEquals(true, witness(0, missingFirst).managed().value)
+        assertEquals(listOf("root", "com.android.shell"), missingFirst.calls)
+
+        val transportFirst = Telecom(mapOf("root" to TRANSPORT, "com.android.shell" to true))
+        val tr = witness(0, transportFirst).managed()
+        assertNull(tr.value)
+        assertEquals("retry", tr.pkg)
+        assertEquals("a transport failure says nothing about the name", listOf("root"), transportFirst.calls)
     }
 
     @Test
     fun `the winner is cached, so the next read makes one call`() {
-        val t = Telecom(mapOf("root" to SecurityException("no"), "com.android.shell" to true))
+        val t = Telecom(mapOf("root" to REFUSED, "com.android.shell" to true))
         val cache = ManagedCallWitness.PkgCache()
         val w = witness(0, t, cache)
         w.managed()
@@ -74,12 +90,12 @@ class ManagedCallWitnessTest {
     }
 
     @Test
-    fun `a cached name that later answers null is a transient null, the other name is not tried again`() {
+    fun `a cached name that later fails in transport is a transient null, the other name is not tried again`() {
         val answers = mutableMapOf<String, Any?>("com.android.shell" to true)
         val t = Telecom(answers)
         val w = witness(2000, t)
         w.managed()
-        answers["com.android.shell"] = null
+        answers["com.android.shell"] = TRANSPORT
         t.calls.clear()
         assertNull(w.managed().value)
         assertEquals(listOf("com.android.shell"), t.calls)
@@ -87,7 +103,7 @@ class ManagedCallWitnessTest {
 
     @Test
     fun `when neither name answers the witness reads null with pkg none and never retries`() {
-        val t = Telecom(mapOf("root" to SecurityException("no"), "com.android.shell" to SecurityException("no")))
+        val t = Telecom(mapOf("root" to REFUSED, "com.android.shell" to REFUSED))
         val w = witness(0, t)
         val r = w.managed()
         assertNull(r.value)
@@ -99,9 +115,7 @@ class ManagedCallWitnessTest {
 
     @Test
     fun `the foreign recorder probe counts VOICE_COMMUNICATION and MIC recorders of another app only`() {
-        fun probe(facts: List<ManagedCallWitness.AudioFact>?, appUid: Int? = 10_999) =
-            ManagedCallWitness(uid = 2000, managedCall = { true }, recorders = { facts }, players = { emptyList() }, appUid = appUid, ownUid = 2000)
-                .read(needForeign = true).foreignCallRecorder
+        fun probe(facts: List<ManagedCallWitness.AudioFact>?, appUid: Int? = 10_999) = up(appUid, recorders = { facts }).read(needForeign = true).foreignCallRecorder
         val vc = ManagedCallWitness.SOURCE_VOICE_COMMUNICATION
         val mic = ManagedCallWitness.SOURCE_MIC
         assertEquals(true, probe(listOf(ManagedCallWitness.AudioFact(10_123, vc))))
@@ -117,9 +131,7 @@ class ManagedCallWitnessTest {
 
     @Test
     fun `the player probe counts active VOICE_COMMUNICATION players of another app, never a system uid`() {
-        fun probe(facts: List<ManagedCallWitness.AudioFact>?) =
-            ManagedCallWitness(uid = 2000, managedCall = { true }, recorders = { emptyList() }, players = { facts }, appUid = 10_999, ownUid = 2000)
-                .read(needForeign = true).voiceCommPlayer
+        fun probe(facts: List<ManagedCallWitness.AudioFact>?) = up(10_999, players = { facts }).read(needForeign = true).voiceCommPlayer
         val vc = ManagedCallWitness.USAGE_VOICE_COMMUNICATION
         assertEquals(true, probe(listOf(ManagedCallWitness.AudioFact(10_050, vc))))
         assertEquals(false, probe(listOf(ManagedCallWitness.AudioFact(10_050, vc, active = false))))
@@ -132,23 +144,28 @@ class ManagedCallWitnessTest {
     @Test
     fun `an unknown app uid fails the foreign probes closed and the witness line says so`() {
         val vc = ManagedCallWitness.SOURCE_VOICE_COMMUNICATION
-        val w = ManagedCallWitness(uid = 2000, managedCall = { true }, recorders = { listOf(ManagedCallWitness.AudioFact(10_123, vc)) }, players = { emptyList() }, appUid = null, ownUid = 2000)
-            .read(needForeign = true)
+        val w = up(null, recorders = { listOf(ManagedCallWitness.AudioFact(10_123, vc)) }).read(needForeign = true)
         assertNull("the app's own recorder could not be told from a foreign one", w.foreignCallRecorder)
         assertNull(w.voiceCommPlayer)
         assertFalse(w.appUidKnown)
-        assertTrue("a known uid says nothing extra", ManagedCallWitness(uid = 2000, managedCall = { true }, recorders = { emptyList() }, players = { emptyList() }, appUid = 10_999, ownUid = 2000).read(true).appUidKnown)
+        assertTrue("a known uid says nothing extra", up(10_999).read(true).appUidKnown)
     }
 
     @Test
     fun `the probes are read only when asked for`() {
         var recorderReads = 0
-        val w = ManagedCallWitness(uid = 2000, managedCall = { true }, recorders = { recorderReads++; emptyList() }, players = { emptyList() }, appUid = 10_999)
+        val w = up(10_999, recorders = { recorderReads++; emptyList() })
         val without = w.read(needForeign = false)
         assertEquals(0, recorderReads)
         assertFalse(without.probed)
         assertNull(without.foreignCallRecorder)
         assertTrue(w.read(needForeign = true).probed)
         assertEquals(1, recorderReads)
+    }
+
+    private companion object {
+        const val REFUSED = "refused"
+        const val MISSING = "missing"
+        const val TRANSPORT = "transport"
     }
 }

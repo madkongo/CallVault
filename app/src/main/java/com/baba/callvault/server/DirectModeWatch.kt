@@ -32,6 +32,8 @@ internal class Witness(
     val probed: Boolean = false,
     /** False when the app's uid could not be learned: the foreign probes then fail closed (null) and the witness line says so. */
     val appUidKnown: Boolean = true,
+    /** Telecom transport failures in this process so far (design D4): the witness line says ` transport=K` when non-zero. */
+    val transports: Int = 0,
 )
 
 /** One read of the audio mode: the mode, or null with the throwable when the call failed (so the line can say threw or null). */
@@ -176,8 +178,16 @@ internal class ModeLines(private val log: CaptureRecoveryLog) {
     private var firstWitness: Witness? = null
 
     private var lastTimeoutSample = Long.MIN_VALUE
+    private val watchThrows = AtomicInteger(0)
+    @Volatile private var watchDead = false
 
     fun timeoutWon() { timeouts.incrementAndGet() }
+
+    /** The watch thread ended on a throw (design D9); [died]: it will not be restarted again in this session. A count only: the asker writes the line. */
+    fun watchThrew(died: Boolean) {
+        watchThrows.incrementAndGet()
+        if (died) watchDead = true
+    }
 
     /** A read that completed after the limit of the ask that needed it: counted once per read, so two asks about one slow read say one timeout. */
     @Synchronized
@@ -203,7 +213,9 @@ internal class ModeLines(private val log: CaptureRecoveryLog) {
         if (w != null && !witnessWritten) { witnessWritten = true; firstWitness = w; writeWitness() }
         // Worse words replace milder ones: slow < null/threw < timeout < stuck/nothread; the count is that word's own.
         val candidates = listOf(
+            Triple(5, "died", if (watchDead) watchThrows.get() else 0),
             Triple(4, "nothread", noThreadCount.get()),
+            Triple(3, "restarted", if (watchDead) 0 else watchThrows.get()),
             Triple(4, "stuck", stuckCount.get()),
             Triple(3, "timeout", timeouts.get()),
             Triple(2, "threw", snap.threwReads),
@@ -223,7 +235,8 @@ internal class ModeLines(private val log: CaptureRecoveryLog) {
         log.noteKeyed(
             KEY_WITNESS,
             "managed=${w.managed?.toString() ?: "null"} pkg=${w.pkg} foreign=${tri(w.foreignCallRecorder, w.probed)} " +
-                "vcPlayer=${tri(w.voiceCommPlayer, w.probed)} refusals=${refusals.get()}" + if (w.probed && !w.appUidKnown) " appUid=unknown" else "",
+                "vcPlayer=${tri(w.voiceCommPlayer, w.probed)} refusals=${refusals.get()}" + (if (w.probed && !w.appUidKnown) " appUid=unknown" else "") +
+                if (w.transports > 0) " transport=${w.transports}" else "",
         )
     }
 
@@ -277,6 +290,10 @@ internal class DirectModeWatch(
     @Volatile private var lastStartAttemptMs = Long.MIN_VALUE
     @Volatile private var lastStartFailure: String? = null
     private val lines = ModeLines(log)
+    private val watchDeaths = AtomicInteger(0)
+
+    /** Set after the watch thread threw more than [WATCH_RESTARTS_MAX] times: no more threads in this session, every ask answers `died` (design D9). */
+    @Volatile private var died = false
 
     // Watch-thread state (manual tests: the test thread).
     private val gate = CallModeGate(hasComposite)
@@ -289,7 +306,9 @@ internal class DirectModeWatch(
 
     override fun demand(on: Boolean) {
         demandOn = on
-        if (on) wake()
+        if (!on) return
+        ensureThread(clock()) // a thread that ended on a throw is started again here too (design D9)
+        wake()
     }
 
     override fun noteRefusal(startedAtMs: Long) = lines.noteRefusal(startedAtMs)
@@ -310,6 +329,7 @@ internal class DirectModeWatch(
 
     override fun ask(kind: AskKind, notBeforeMs: Long, nowMs: Long, askedSinceMs: Long): ModeAnswer {
         if (closed.get()) return ModeAnswer.Unreadable("closed")
+        if (died) { lines.update(snapshot.get(), hasComposite, demandOn); return ModeAnswer.Unreadable("died") }
         requests[kind.ordinal].accumulateAndGet(notBeforeMs) { a, b -> maxOf(a, b) }
         val noThread = ensureThread(nowMs)
         wake()
@@ -346,6 +366,7 @@ internal class DirectModeWatch(
     private fun ensureThread(nowMs: Long): String? {
         if (manual || thread.get() != null) return null
         if (closed.get()) return null
+        if (died) return "died"
         // A thread that could not be created is retried at most once per DEMAND_PERIOD_MS; a full budget is re-checked on every ask (it is a few map reads).
         if (lastStartFailure == "nothread" && nowMs - lastStartAttemptMs < DEMAND_PERIOD_MS) return lastStartFailure
         lastStartAttemptMs = nowMs
@@ -365,12 +386,31 @@ internal class DirectModeWatch(
     }
 
     private fun runLoop() {
-        while (!closed.get()) {
-            val now = clock()
-            val next = step(now)
-            val waitMs = if (next == Long.MAX_VALUE) IDLE_PARK_MS else (next - now).coerceIn(0L, IDLE_PARK_MS)
-            if (waitMs > 0L) LockSupport.parkNanos(this, waitMs * 1_000_000L)
+        try {
+            while (!closed.get()) {
+                val now = clock()
+                val next = step(now)
+                val waitMs = if (next == Long.MAX_VALUE) IDLE_PARK_MS else (next - now).coerceIn(0L, IDLE_PARK_MS)
+                if (waitMs > 0L) LockSupport.parkNanos(this, waitMs * 1_000_000L)
+            }
+        } catch (t: Throwable) {
+            threadThrew()
         }
+    }
+
+    /**
+     * The watch thread threw (design D9): it ends here, never through the process's default handler. It is counted (the reader's next ask writes
+     * L5 `read=restarted`), a read it left in flight is cleared, and the next call into the watch starts a new thread, at most [WATCH_RESTARTS_MAX]
+     * times a session; past that the watch is [died] for good and every ask answers `died` (decisions then keep the record).
+     */
+    private fun threadThrew() {
+        if (watchDeaths.incrementAndGet() > WATCH_RESTARTS_MAX) died = true
+        lines.watchThrew(died)
+        val s = snapshot.get()
+        if (s.inFlight != null) {
+            snapshot.set(WatchSnapshot(s.sample, s.state, null, s.slowReads, s.slowestMs, s.threwReads, s.nullReads, s.firstWitness, s.firstWitnessAtMs))
+        }
+        thread.compareAndSet(Thread.currentThread(), null)
     }
 
     private fun wake() { thread.get()?.let { LockSupport.unpark(it) } }
@@ -459,6 +499,9 @@ internal class DirectModeWatch(
         const val ENDED_PROBE_MS = 10_000L
         const val SLOW_READ_MS = 300L
         const val RESUME_SLACK_MS = 1_000L
+
+        /** A watch thread that throws is started again at most this many times a session (design D9). */
+        const val WATCH_RESTARTS_MAX = 2
 
         /** Every park is timed: the thread looks again at least this often. */
         private const val IDLE_PARK_MS = 1_000L
