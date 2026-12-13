@@ -187,7 +187,7 @@ enum class MiscLines(override val text: String) : LogTemplate {
     TRANSCRIPTION_HELD_CHECK_FAILED("held run check failed: {}; its record is kept and the other held runs go on"),
     TRANSCRIPTION_PARKED_RENAME_FAILED("renamed recording's held run not moved: {}; its old record is kept"),
     TRANSCRIPTION_HOLD_TOMBSTONE_PENDING("transcription hold moved out of the model log, its old line there is not yet removed: the newer record is read and the removal is tried again"),
-    MODEL_HOLD_LOG_READ_PARTIAL("model hold log read only in part ({}): it is not kept in memory, not compacted, and read again at the next use"),
+    MODEL_HOLD_LOG_READ_PARTIAL("model hold log read only in part ({}) after {} line(s): it is not kept in memory, not compacted, no hold is added to it, and it is read again at the next use (told once per process for this failure)"),
     MODEL_HOLD_LOG_LINES_UNREADABLE("model hold log: {} unreadable line(s) skipped"),
     MODEL_HOLD_LOG_NOT_COMPACTED("model hold log not compacted ({}): it stays whole, only longer"),
     FOREGROUND_ORPHAN_STOP_SENT("foreground service was up with no run of ours: a stop was sent and the service went down after {} ms, then the start was made (told once per process)"),

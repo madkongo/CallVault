@@ -62,6 +62,9 @@ internal object ModelHoldLog {
     private var live: LinkedHashMap<String, String>? = null
     private var lines = 0
 
+    /** The kinds of partial-read failure already told in the always-on log in this process. */
+    private val partialTold = HashSet<String>()
+
     /** After a failed compaction: the line count at which it is tried again (so a full disk does not make every write retry and tell it). */
     private var compactRetryAtLines = 0
 
@@ -75,14 +78,17 @@ internal object ModelHoldLog {
     @Synchronized
     fun contains(context: Context, key: String): Boolean = load(context).map.containsKey(key)
 
-    /** Appends the record for [key] (its JSON in [json]); true only when the line is on disk. A failure changes nothing here. */
+    /**
+     * Appends the record for [key] (its JSON in [json]); true only when the line is on disk. A failure changes nothing here. After a
+     * partial read nothing is appended and false is returned (round 5, A3): the caller keeps its run (the MODEL_MISSING retry) instead of
+     * a hold in a log that cannot be read whole, and no line is left behind for a run that is also retried.
+     */
     @Synchronized
     fun put(context: Context, key: String, json: JSONObject): Boolean {
         val snapshot = load(context)
+        if (snapshot.degraded) return false
         val text = JSONObject(json.toString()).put(KEY, key).toString()
         if (!append(context, text)) return false
-        // A partial read is not the log: it is dropped, the line is only appended, and the next use reads the file again (with this line).
-        if (snapshot.degraded) return true
         snapshot.map[key] = text
         lines++
         compactIfDue(context)
@@ -138,13 +144,17 @@ internal object ModelHoldLog {
                 readFailure = e
             }
         }
-        if (unreadable > 0) CallEndLog.record(context, SafeLine.of(MiscLines.MODEL_HOLD_LOG_LINES_UNREADABLE, Arg.count(unreadable)))
         if (readFailure != null) {
-            // Only the start of the log was read: not kept (the next use reads it again), never compacted from, and every write is an append.
-            AppLogger.w(TAG, "The model hold log could not be read in full: ${readFailure.javaClass.simpleName}")
-            CallEndLog.record(context, SafeLine.of(MiscLines.MODEL_HOLD_LOG_READ_PARTIAL, Arg.failure(readFailure)))
+            // Only the start of the log was read: not kept (the next use reads it again), never compacted from, never added to. Told in the
+            // always-on log once per process for each kind of failure, with how far the read got (round 5, defect 2): a disk that keeps
+            // failing would otherwise add a line at every hold and release. Its unreadable lines are told by the first whole read.
+            AppLogger.w(TAG, "The model hold log could not be read in full after $count line(s): ${readFailure.javaClass.simpleName}")
+            if (partialTold.add(readFailure.javaClass.name)) {
+                CallEndLog.record(context, SafeLine.of(MiscLines.MODEL_HOLD_LOG_READ_PARTIAL, Arg.failure(readFailure), Arg.count(count)))
+            }
             return Snapshot(map, degraded = true)
         }
+        if (unreadable > 0) CallEndLog.record(context, SafeLine.of(MiscLines.MODEL_HOLD_LOG_LINES_UNREADABLE, Arg.count(unreadable)))
         lines = count
         compactRetryAtLines = 0
         live = map
@@ -189,6 +199,7 @@ internal object ModelHoldLog {
         live = null
         lines = 0
         compactRetryAtLines = 0
+        partialTold.clear()
         fileFor = { c -> File(c.applicationContext.filesDir, FILE) }
         readerFor = { file -> file.reader(Charsets.UTF_8) }
         // Emptied, not deleted: the file belongs to the test's own sandbox.

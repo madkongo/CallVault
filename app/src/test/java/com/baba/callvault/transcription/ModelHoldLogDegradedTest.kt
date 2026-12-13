@@ -29,7 +29,8 @@ import org.robolectric.annotation.Config
 /**
  * BabApps #576 round 4: a model hold log that could be read only in part is a DEGRADED load. It is not cached (read again next time),
  * never compacted from (that would write only what was read and lose the rest), and a removal of a key that was not read still reaches
- * the file. Each failure (a read that stopped, an unreadable line, a compaction that failed) is told in the always-on log.
+ * the file. Each failure (a read that stopped, an unreadable line, a compaction that failed) is told in the always-on log. Round 5: a put after
+ * a partial read appends nothing and returns false (A3), and the partial read is told once per process per failure (defect 2).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -85,16 +86,35 @@ class ModelHoldLogDegradedTest {
     private fun keysNow(): Set<String> = ModelHoldLog.readAll(context).keys
 
     @Test
-    fun `a put after a partial read never loses the holds that were not read`() {
+    fun `a put after a partial read adds nothing, says it did not, and never loses the holds that were not read`() {
         write("a:a.ogg", "a:b.ogg", "a:c.ogg")
         restart()
         failAfter(prefixLength(1))
+        val before = file.readText()
 
-        assertTrue(ModelHoldLog.put(context, "a:d.ogg", JSONObject().put("name", "d.ogg").put("afterCall", true).put("holdReason", "MODEL")))
+        assertFalse(
+            "a hold was reported in a log that could not be read whole",
+            ModelHoldLog.put(context, "a:d.ogg", JSONObject().put("name", "d.ogg").put("afterCall", true).put("holdReason", "MODEL")),
+        )
 
+        assertEquals("a line was appended for a hold that was reported as not written", before, file.readText())
         ModelHoldLog.readerFor = { it.reader(Charsets.UTF_8) }
         restart()
-        assertEquals(setOf("a:a.ogg", "a:b.ogg", "a:c.ogg", "a:d.ogg"), keysNow())
+        assertEquals(setOf("a:a.ogg", "a:b.ogg", "a:c.ogg"), keysNow())
+    }
+
+    @Test
+    fun `a read that keeps failing is told once per process with how far it got, however many holds come`() {
+        write("a:a.ogg", "a:b.ogg")
+        restart()
+        failAfter(prefixLength(1))
+
+        repeat(5) { keysNow() }
+        ModelHoldLog.put(context, "a:d.ogg", JSONObject().put("name", "d.ogg").put("afterCall", true).put("holdReason", "MODEL"))
+
+        val told = Regex("model hold log read only in part").findAll(QueueTestKit.timeline(context)).count()
+        assertEquals(QueueTestKit.timeline(context), 1, told)
+        assertTrue(QueueTestKit.timeline(context), QueueTestKit.timeline(context).contains("after 1 line(s)"))
     }
 
     @Test
@@ -116,13 +136,13 @@ class ModelHoldLogDegradedTest {
         restart()
         failAfter(prefixLength(80))
 
-        assertTrue(ModelHoldLog.put(context, "a:new.ogg", JSONObject().put("name", "new.ogg").put("afterCall", true).put("holdReason", "MODEL")))
+        assertFalse(ModelHoldLog.put(context, "a:new.ogg", JSONObject().put("name", "new.ogg").put("afterCall", true).put("holdReason", "MODEL")))
 
         ModelHoldLog.readerFor = { it.reader(Charsets.UTF_8) }
         restart()
         val keys = keysNow()
         assertTrue("the ten holds that were not read were lost: $keys", (1..10).all { "a:z$it.ogg" in keys })
-        assertTrue("a:new.ogg" in keys)
+        assertFalse("a hold reported as not written is in the log", "a:new.ogg" in keys)
     }
 
     @Test

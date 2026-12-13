@@ -310,7 +310,7 @@ class MissingModelHoldTest {
         }
     }
 
-    // ---- BabApps #576 round 5: each worker's handling of a deferral (A6)
+    // ---- BabApps #576 round 5: each worker's handling of a deferral (A6), and a hold log that reads only in part (A3)
 
     /** Every first promotion is deferred at once: the service reads up and WorkManager's queue never drains, so no STOP is sent. */
     private fun deferEveryPromotion() {
@@ -351,5 +351,39 @@ class MissingModelHoldTest {
         } finally {
             com.baba.callvault.utils.ForegroundPromotion.resetForTest()
         }
+    }
+
+    @Test
+    fun `a run whose hold cannot be added to a log that reads only in part keeps its retry and leaves no hold line`() = runBlocking {
+        val log = ModelHoldLog.fileFor(context)
+        log.parentFile?.mkdirs()
+        log.writeText(listOf("x", "y").joinToString("") { "\n" + org.json.JSONObject().put("key", "a:$it.ogg").put("name", "$it.ogg").put("afterCall", true).put("holdReason", "MODEL") })
+        val firstLine = log.readText().split("\n").drop(1).first().length + 2
+        // A new process (nothing cached), on a disk that fails part-way through the log at every read.
+        ModelHoldLog.resetForTest()
+        ModelHoldLog.readerFor = { f ->
+            val inner = f.reader(Charsets.UTF_8)
+            var given = 0
+            object : java.io.Reader() {
+                override fun read(buffer: CharArray, off: Int, len: Int): Int {
+                    if (given >= firstLine) throw java.io.IOException("disk")
+                    val n = inner.read(buffer, off, minOf(len, firstLine - given))
+                    if (n > 0) given += n
+                    return n
+                }
+                override fun close() = inner.close()
+            }
+        }
+        val before = log.readText()
+
+        repeat(2) {
+            assertEquals(ListenableWorker.Result.retry(), worker("a.ogg", afterCall = true).doWork())
+        }
+
+        // The run's own clear may append a tombstone for its key (a removal after a partial read reaches the file); a hold record never.
+        val added = log.readText().removePrefix(before)
+        assertTrue("a hold line was left for a hold that was reported as not written: $added", added.lines().none { it.contains("\"key\"") })
+        assertEquals(0, foregrounds)
+        assertTrue(QueueTestKit.timeline(context), QueueTestKit.timeline(context).contains("transcription hold record not written"))
     }
 }
