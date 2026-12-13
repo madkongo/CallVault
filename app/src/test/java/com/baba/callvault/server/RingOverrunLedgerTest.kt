@@ -104,4 +104,21 @@ class RingOverrunLedgerTest {
         /** A real ring: 7 680 frames (160 ms) on the OP9 at 48 kHz stereo. */
         const val RING = 7_680
     }
+
+    @Test
+    fun `after a rebaseline the time the record was away is no overrun, and what was already lost stays counted (BabApps 569)`() {
+        val l = RingOverrunLedger(48_000, toleranceFrames = 4_800)
+        l.sample(0, 0)
+        assertTrue("a real loss before: 1 s elapsed, 0.5 s read", l.sample(24_000, 1_000_000_000L))
+        val lost = l.lostFrames
+
+        l.rebaseline()
+        assertFalse("the first sample after is a new origin", l.sample(24_000, 5_000_000_000L))
+        assertFalse("and 1 s later with 1 s read, nothing is lost", l.sample(72_000, 6_000_000_000L))
+        assertEquals("the earlier loss is still counted", lost, l.lostFrames)
+
+        val noBaseline = RingOverrunLedger(48_000, toleranceFrames = 4_800)
+        noBaseline.sample(0, 0); noBaseline.sample(24_000, 500_000_000L)
+        assertTrue("without a rebaseline the same stall reads as an overrun", noBaseline.sample(24_000, 5_000_000_000L))
+    }
 }

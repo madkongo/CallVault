@@ -78,4 +78,12 @@ class ReopenWiringScanTest {
         assertTrue("sample: a bare gap call (which drops the parts) is what the scan must catch", Regex("""driver\.gap\(lost\)\s+else""").containsMatchIn("if (driver != null) driver.gap(lost) else events.add("))
         assertEquals(0, Regex("""driver\.gap\(lost\)\s+else""").findAll(s).count())
     }
+
+    @Test
+    fun `a gap filled on the same record rebaselines the ring ledger`() {
+        val s = src("server/DirectReadLoop.kt")
+        val body = s.substring(s.indexOf("private fun endRunOnSameRecord"), s.indexOf("private fun onNoAudio"))
+        assertTrue(body.contains("ledger.rebaseline()"))
+        assertTrue("sample: a body without it must fail the scan", !"val verdict = observeMode(now)".contains("ledger.rebaseline()"))
+    }
 }

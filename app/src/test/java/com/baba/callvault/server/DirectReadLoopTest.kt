@@ -480,7 +480,8 @@ class DirectReadLoopTest {
 
         assertEquals("nothing is written for time the call may not own", 0L, d.gapFrames)
         assertTrue("never claimed as recovered: ${h.readFaultLines}", h.readFaultLines.none { it.contains("recoveredMs=") })
-        assertTrue(h.recoveryText(), h.recoveryText().contains("direct short gap") && h.recoveryText().contains("unfilled"))
+        val text = h.recoveryText()
+        assertTrue(text, text.contains("direct short gap") && text.contains("unfilled"))
     }
 
     @Test
@@ -506,13 +507,4 @@ class DirectReadLoopTest {
         assertEquals("slots are whole", 0L, beforeGap % 960L)
     }
 
-    @Test
-    fun `a gap filled on the same record is not also counted as a ring overrun`() {
-        val h = LoopHarness(stopAtMs = 30_000, firstScript = Script.hole(10_000, 13_000, 0))
-
-        val d = h.run()
-
-        assertTrue("the gap was filled: ${d.gapFrames}", d.gapFrames > 2_000 * frameMs)
-        assertFalse("diagnostics: ${h.diagnosticsLine}", h.diagnosticsLine.contains("overrunMs"))
-    }
 }
