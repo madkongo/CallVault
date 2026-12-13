@@ -17,8 +17,11 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
+import io.mockk.unmockkObject
 import io.mockk.verify
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +60,7 @@ class RecorderReadyStepsTest {
     }
 
     @After fun tearDown() {
+        releaseHung.countDown()
         // The real hook starts its own threads (call-watch arm, bounded host reads, the battery pass); none may outlive the test and write into the next one.
         Thread.getAllStackTraces().keys.filter { it !in threadsBefore && it.name.startsWith("cv-") }.forEach { it.join(10_000) }
         RecorderConnection.forceClear(TestDropReason.R)
@@ -150,4 +154,84 @@ class RecorderReadyStepsTest {
     @Test fun `a replay of a recorder that was not armed leaves a late mark`() = org.junit.Assert.assertTrue(deliver("0", replayed = true))
     @Test fun `a replay of a recorder that cannot say keeps today's late mark`() = org.junit.Assert.assertTrue(deliver(null, replayed = true))
     @Test fun `a live delivery is stamped without asking`() = org.junit.Assert.assertTrue(deliver("1", replayed = false))
+
+    // BabApps #562 round 3, F3: on a replay the armed state is read BEFORE the arm, and every answer (or none) still arms the recorder once.
+    private val releaseHung = java.util.concurrent.CountDownLatch(1)
+
+    /** A replay for a recorder that is the held one (so the arm is made), answering [answer] to the armed read. Returns the recorder and the late mark. */
+    private fun replayHeld(onArm: () -> Unit = {}, answer: () -> String?): Pair<IRecorderService, Boolean> {
+        com.baba.callvault.services.recording.VoipStartRecovery.resetFreshBinderForTest()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(60))
+        val svc = recorder()
+        every { svc.diagnosticDump(VoipAudioPolicy.ARMED_DUMP_KEY, null) } answers { answer() }
+        every { svc.armVoipCapture() } answers { onArm(); true }
+        mockkObject(RecorderConnection)
+        every { RecorderConnection.service } returns svc
+        val rec = RecorderConnection.ReadyRecord(svc, arrivedAt = 0L, byHandover = false).also { it.replayed = true }
+        com.baba.callvault.onDaemonReady(app, rec)
+        awaitThread("cv-voip-rearm")
+        return svc to com.baba.callvault.services.recording.VoipStartRecovery.isLateStart(episode = 1, callDetectedAtMs = 1L)
+    }
+
+    @Test fun `a replay reads whether the recorder was armed before it arms it`() {
+        val (svc, _) = replayHeld { "0" }
+        io.mockk.verifyOrder {
+            svc.diagnosticDump(VoipAudioPolicy.ARMED_DUMP_KEY, null)
+            svc.armVoipCapture()
+        }
+    }
+
+    @Test fun `a replay arms the recorder once whatever the armed read answers`() {
+        listOf<() -> String?>({ "1" }, { "0" }, { null }, { throw SecurityException("not ours") }).forEachIndexed { i, answer ->
+            val (svc, _) = replayHeld(answer)
+            try {
+                verify(exactly = 1) { svc.armVoipCapture() }
+            } catch (e: AssertionError) {
+                throw AssertionError("answer #$i", e)
+            }
+            unmockkObject(RecorderConnection)
+        }
+    }
+
+    @Test fun `a hung armed read is unknown, stamped, and the arm still comes within about the read's cap`() {
+        var armedAt = 0L
+        val started = System.nanoTime()
+        val (svc, late) = replayHeld(onArm = { armedAt = System.nanoTime() }) { releaseHung.await(); "1" }
+        assertTrue("unknown is stamped", late)
+        verify(exactly = 1) { svc.armVoipCapture() }
+        val waitedMs = (armedAt - started) / 1_000_000
+        assertTrue("arm waited $waitedMs ms", armedAt != 0L && waitedMs < 1_500 + 1_000)
+    }
+
+    @Test fun `an armed read that finds the previous one still hung is unknown at once, stamped, and armed`() {
+        val hung = recorder()
+        every { hung.diagnosticDump(VoipAudioPolicy.ARMED_DUMP_KEY, null) } answers { releaseHung.await(); "1" }
+        assertEquals(com.baba.callvault.FreshBinderStamp.Armed.UNKNOWN, com.baba.callvault.FreshBinderStamp.readArmed(hung) {})
+        val started = System.nanoTime()
+        val (svc, late) = replayHeld { "1" }
+        val tookMs = (System.nanoTime() - started) / 1_000_000
+        assertTrue("busy is unknown and stamped", late)
+        verify(exactly = 1) { svc.armVoipCapture() }
+        assertTrue("took $tookMs ms", tookMs < 1_500)
+    }
+
+    // F6: a replay whose policy read throws is still stamped (the throw is told by the step).
+    @Test fun `a replay whose arm policy cannot be read is still stamped`() {
+        mockkObject(com.baba.callvault.services.recording.LoopbackArmPolicy)
+        every { com.baba.callvault.services.recording.LoopbackArmPolicy.read(any()) } throws IllegalStateException("prefs")
+        val (_, late) = replayHeld { "1" }
+        assertTrue(late)
+    }
+
+    // F7: a new failure kind of the same step still reaches the always-on log; a repeat of a kind does not.
+    @Test fun `a step is told once per failure kind`() {
+        mockkObject(com.baba.callvault.system.diagnostics.CallEndLog)
+        val lines = mutableListOf<com.baba.callvault.utils.safelog.SafeLine>()
+        every { com.baba.callvault.system.diagnostics.CallEndLog.record(any(), capture(lines)) } returns Unit
+        val kinds = listOf(IllegalStateException("a"), IllegalArgumentException("b"), IllegalStateException("c"), IllegalArgumentException("d"))
+        kinds.forEach { t -> com.baba.callvault.ReadySteps.run(app, com.baba.callvault.ReadySteps.Step.TRUST_JOIN) { throw t } }
+        val told = lines.filter { it.template == com.baba.callvault.utils.safelog.templates.CallEndLines.RC_READY_STEP_FAILED }.map { it.render() }
+        assertEquals(told.toString(), 2, told.size)
+        assertTrue(told.toString(), told.any { it.contains("IllegalStateException") } && told.any { it.contains("IllegalArgumentException") })
+    }
 }
