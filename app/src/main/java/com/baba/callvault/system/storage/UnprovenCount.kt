@@ -47,6 +47,21 @@ object UnprovenCount {
 
     private fun AppPreferences.cleanUpIsOff() = getRetentionLocalDays() <= 0 && getRetentionDriveDays() <= 0 && getStorageCapBytes() <= 0L
 
+    /** Whether retention and the size cap are both off: no sweep runs, so nothing refreshes the count. */
+    fun cleanUpIsOff(context: Context): Boolean = AppPreferences(context).cleanUpIsOff()
+
+    /**
+     * After a clean-up setting is saved (BabApps #599): when it switched retention and the cap between all-off and on ([wasOff] is the
+     * state before the save), the count is written now: zero on the way off, the catalogue's count on the way on. No sweep runs while
+     * everything is off, so without this, turning it back on showed the count from before it was turned off until the next nightly run.
+     * A period or limit change that stays on refreshes nothing. Returns whether the count was refreshed.
+     */
+    suspend fun refreshIfSwitched(context: Context, wasOff: Boolean): Boolean {
+        if (cleanUpIsOff(context) == wasOff) return false
+        recordCurrent(context)
+        return true
+    }
+
     /**
      * Writes the storage line's count and phone bytes from the catalogue as it is now (catalogue without superseded originals, trashed names
      * left out, as the sweep reads it); zero while retention and the cap are both off, as the sweep writes it. Called by the sweep at the end of
