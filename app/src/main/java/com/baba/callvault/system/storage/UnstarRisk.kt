@@ -35,7 +35,9 @@ import com.baba.callvault.data.recordings.db.RecordingOrigin
  * otherwise be unstarred silently and deleted two days later. Asking early is the intended safe direction.
  *
  * **Size cap headroom.** One more call may land before the sweep, so the cap is lowered by the size of the largest
- * recording in the catalogue (one call, not a day of calls; never below zero). The check runs on the full catalogue,
+ * CallVault call in the catalogue (one call, not a day of calls; never below zero), judged by the same row test as
+ * [isSweepable]. A file no rule could ever make CallVault's, and an import, are not calls CallVault records, so they are not headroom: a large one
+ * made every unstar ask while the limit could never be reached (BabApps #599). The check runs on the full catalogue,
  * before the age pass, so it may ask about a recording the age pass would have removed first. Over-asking is intended.
  *
  * Built from the sweep's own helpers ([RetentionPolicy.cutoffFor], [RetentionPolicy.isExpired],
@@ -152,12 +154,21 @@ object UnstarRisk {
         startedAtMillis?.takeIf { it > 0L } ?: rowDates.filter { it in PLAUSIBLE_AFTER_MS..now }.minOrNull()
 
     /**
+     * The largest size among rows that are, or may yet prove to be, CallVault calls (the [isSweepable] row test, one row at a time): what
+     * one more call could add before the sweep (BabApps #599). A row judged by name counts, the safe direction. Never below zero.
+     */
+    private fun ownCallHeadroom(catalogue: List<RecordingEntry>, rules: Rules): Long =
+        (catalogue.filter { mayBeOwnCall(it, rules) }.maxOfOrNull { it.localSizeBytes ?: 0L } ?: 0L).coerceAtLeast(0L)
+
+    private fun mayBeOwnCall(row: RecordingEntry, rules: Rules): Boolean = isSweepable(row.displayName, rules, listOf(row))
+
+    /**
      * Whether the cap would pick [displayName] once unstarred. Its "Drive copy not proven" flag is cleared (copy state is
-     * not predicted), and the cap is lowered by the largest recording as headroom for one more call.
+     * not predicted), and the cap is lowered by the largest own call as headroom for one more call.
      */
     private fun capPicks(displayName: String, catalogue: List<RecordingEntry>, starredAfter: Set<String>, rules: Rules): Boolean {
         if (rules.capBytes <= 0L) return false
-        val headroom = (catalogue.maxOfOrNull { it.localSizeBytes ?: 0L } ?: 0L).coerceAtLeast(0L)
+        val headroom = ownCallHeadroom(catalogue, rules)
         val candidates = catalogue.mapNotNull {
             StorageCapPolicy.candidateFor(it, it.displayName in starredAfter, rules.target, rules.mergedNames)
                 ?.let { c -> if (it.displayName == displayName) c.copy(isOnlyCopy = false) else c }

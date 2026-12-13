@@ -241,6 +241,20 @@ class UnstarRiskTest {
         assertEquals(true, v.capApplies)
     }
 
+    // BabApps #599: the headroom is one more CALL, so it is the largest own call, never a file the cap neither counts nor deletes.
+
+    @Test fun `a large file CallVault did not write is not headroom, own calls well under the limit unstar without a question (BabApps #599)`() {
+        val e = entry(ageDays = 2.0, size = 100L)
+        val foreign = entry(strangerName, ageDays = 3.0, size = 5_000L).copy(origin = RecordingOrigin.FOUND)
+        assertEquals(Kind.SAFE, judge(2.0, rules(cap = 1_000L), catalogue = listOf(e, foreign)).kind)
+    }
+
+    @Test fun `a large import is not headroom for one more call, the limit cannot be reached so no question (BabApps #599)`() {
+        val e = entry(ageDays = 2.0, size = 100L)
+        val import = entry(importName, ageDays = 3.0, size = 800L).copy(origin = RecordingOrigin.IMPORTED)
+        assertEquals(Kind.SAFE, judge(2.0, rules(cap = 1_000L), catalogue = listOf(e, import)).kind)
+    }
+
     @Test fun `a corrupt negative size cannot raise the effective cap`() {
         val e = entry(ageDays = 2.0, size = -500L)
         assertEquals(Kind.SAFE, judge(2.0, rules(cap = 100L), catalogue = listOf(e)).kind)
