@@ -9,7 +9,9 @@
 package com.baba.callvault.utils
 
 import androidx.work.ListenableWorker
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -70,12 +72,13 @@ class ConditionGuardTest {
         vararg needs: ConditionNeed,
         firedAtWall: Long? = null,
         carried: Int = 0,
+        timers: CoroutineScope = backgroundScope,
     ) = ConditionGuard(
         worker = ConditionWorker.SYNC,
         needs = RunNeeds(needs.toSet()),
         sources = sources,
         journal = { lines += it.render() },
-        timers = backgroundScope,
+        timers = timers,
         elapsed = { testScheduler.currentTime },
         wall = { WALL_NOW + testScheduler.currentTime },
         firedAtWall = firedAtWall,
@@ -311,7 +314,10 @@ class ConditionGuardTest {
     fun `close tells an unregister that failed, stops the grace timer and ignores later events`() = runTest {
         val sources = FakeSources(
             SourceRead(net = NetRead.Seen(1, wifi)),
-            failClose = mapOf(ConditionSource.NETWORK to IllegalArgumentException("not registered")),
+            failClose = mapOf(
+                ConditionSource.NETWORK to IllegalArgumentException("not registered"),
+                ConditionSource.BROADCASTS to SecurityException("binder"),
+            ),
         )
         val guard = guard(sources, ConditionNeed.CONNECTED)
         assertNull(guard.start())
@@ -324,7 +330,78 @@ class ConditionGuardTest {
         runCurrent()
         assertNull(guard.lost)
         assertEquals(1, sources.closes)
-        assertEquals(1, linesWith("SYNC: the NETWORK watch could not be removed (").size)
+        // Not registered (IllegalArgumentException) leaves nothing behind; any other failure may leave the watch (review L1).
+        assertEquals(1, linesWith("SYNC: the NETWORK watch was already removed when the run ended (").size)
+        assertEquals(0, linesWith("SYNC: the NETWORK watch could not be removed").size)
+        assertEquals(1, linesWith("SYNC: the BROADCASTS watch could not be removed (").size)
+    }
+
+    // ---- the guard's own job ends with close() (r1 review M1)
+
+    @Test
+    fun `a guard on the run's own scope lets the run end after close, and a loss line queued just before close is still written`() = runTest {
+        val sources = FakeSources(SourceRead(battery = plugged))
+        withTimeout(60_000) {
+            coroutineScope {
+                val guard = this@runTest.guard(sources, ConditionNeed.CHARGING, timers = this)
+                assertNull(guard.start())
+                sources.sink(ConditionEvent.Broadcast(ConditionNeed.CHARGING, false))
+                guard.close()
+            }
+        }
+        assertEquals(listOf("SYNC: run condition CHARGING lost after 0s; the run stops"), linesWith("lost after"))
+    }
+
+    // ---- a CancellationException that is not the worker's own stop (r1 review M2)
+
+    private fun TestScope.unmetGuard(): ConditionGuard {
+        val guard = guard(FakeSources(SourceRead(battery = unplugged)), ConditionNeed.CHARGING)
+        assertEquals(ConditionNeed.CHARGING, guard.start())
+        return guard
+    }
+
+    @Test
+    fun `a nested timeout after the enqueue leaves the hold standing and is told`() = runTest {
+        val guard = unmetGuard()
+        val result = guard.rehold(Mutex()) { _, progress -> progress.markEnqueued(); withTimeout(1) { awaitCancellation() } }
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertEquals(1, linesWith("SYNC: the hold after run condition CHARGING was queued, then a later step did not finish (TimeoutCancellationException").size)
+        assertEquals(0, linesWith("retries on its back-off").size)
+    }
+
+    @Test
+    fun `a cancelled future before the enqueue is a told retry, not a failed run`() = runTest {
+        val guard = unmetGuard()
+        val result = guard.rehold(Mutex()) { _, _ -> throw java.util.concurrent.CancellationException("future cancelled") }
+        assertEquals(ListenableWorker.Result.retry(), result)
+        assertEquals(1, linesWith("SYNC: the hold after run condition CHARGING failed (CancellationException").size)
+    }
+
+    @Test
+    fun `the worker's own stop during a re-hold still stops it, even after the enqueue`() = runTest {
+        val guard = unmetGuard()
+        var result: ListenableWorker.Result? = null
+        val caller = launch { result = guard.rehold(Mutex()) { _, progress -> progress.markEnqueued(); awaitCancellation() } }
+        runCurrent()
+        caller.cancel()
+        runCurrent()
+        assertTrue(caller.isCancelled)
+        assertNull("a WorkManager stop is never turned into a result", result)
+        assertEquals(0, linesWith("did not finish").size)
+    }
+
+    @Test
+    fun `a re-hold asked for by a worker already stopped does nothing and writes nothing`() = runTest {
+        val guard = unmetGuard()
+        var stepRan = false
+        val caller = launch {
+            coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+            guard.rehold(Mutex()) { _, _ -> stepRan = true; ListenableWorker.Result.success() }
+        }
+        runCurrent()
+        assertTrue(caller.isCancelled)
+        assertFalse(stepRan)
+        assertEquals(0, linesWith("not met at the start").size)
     }
 
     private companion object {

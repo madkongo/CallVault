@@ -16,7 +16,8 @@ enum class ConditionLines(override val text: String) : LogTemplate {
     RUN_CONDITION_REHOLD_TIMED_OUT("{}: the hold after run condition {} could not finish within {}s; the run retries on its back-off"),
     RUN_CONDITION_REHOLD_FAILED("{}: the hold after run condition {} failed ({}); the run retries on its back-off"),
     RUN_CONDITION_REHOLD_UNFINISHED("{}: the hold after run condition {} was queued, then a later step did not finish ({}); the hold stands"),
-    RUN_CONDITION_UNREGISTER_FAILED("{}: the {} watch could not be removed ({}); it stays until the app's process ends"),
+    RUN_CONDITION_UNREGISTER_FAILED("{}: the {} watch could not be removed ({}); it may stay until the app's process ends"),
+    RUN_CONDITION_UNREGISTER_NOT_REGISTERED("{}: the {} watch was already removed when the run ended ({}); nothing stays"),
     ;
     override val area get() = "CONDITION"
 }

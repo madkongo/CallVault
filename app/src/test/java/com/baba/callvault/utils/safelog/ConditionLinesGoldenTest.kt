@@ -39,7 +39,8 @@ class ConditionLinesGoldenTest {
             SafeLine.of(ConditionLines.RUN_CONDITION_REHOLD_TIMED_OUT, sync, Arg.code(ConditionNeed.CONNECTED), Arg.seconds(10)),
             SafeLine.of(ConditionLines.RUN_CONDITION_REHOLD_FAILED, transcription, Arg.code(ConditionNeed.STORAGE_NOT_LOW), Arg.failure(bare(IllegalStateException()))),
             SafeLine.of(ConditionLines.RUN_CONDITION_REHOLD_UNFINISHED, sync, Arg.code(ConditionNeed.NOT_ROAMING), Arg.failure(bare(java.util.concurrent.TimeoutException()))),
-            SafeLine.of(ConditionLines.RUN_CONDITION_UNREGISTER_FAILED, sync, Arg.code(ConditionSource.BROADCASTS), Arg.failure(bare(IllegalArgumentException()))),
+            SafeLine.of(ConditionLines.RUN_CONDITION_UNREGISTER_FAILED, sync, Arg.code(ConditionSource.BROADCASTS), Arg.failure(bare(SecurityException()))),
+            SafeLine.of(ConditionLines.RUN_CONDITION_UNREGISTER_NOT_REGISTERED, sync, Arg.code(ConditionSource.NETWORK), Arg.failure(bare(IllegalArgumentException()))),
         ).map { it.render() }
         assertEquals(
             listOf(
@@ -50,7 +51,8 @@ class ConditionLinesGoldenTest {
                 "SYNC: the hold after run condition CONNECTED could not finish within 10s; the run retries on its back-off",
                 "TRANSCRIPTION: the hold after run condition STORAGE_NOT_LOW failed (IllegalStateException); the run retries on its back-off",
                 "SYNC: the hold after run condition NOT_ROAMING was queued, then a later step did not finish (TimeoutException); the hold stands",
-                "SYNC: the BROADCASTS watch could not be removed (IllegalArgumentException); it stays until the app's process ends",
+                "SYNC: the BROADCASTS watch could not be removed (SecurityException); it may stay until the app's process ends",
+                "SYNC: the NETWORK watch was already removed when the run ended (IllegalArgumentException); nothing stays",
             ),
             rendered,
         )

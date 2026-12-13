@@ -68,6 +68,9 @@ fun interface ConditionRehold {
  * Events come on any thread (main for the receiver, the connectivity thread for the callback, the guard's own timers): each is
  * one compare-and-set of an immutable [ConditionState], so no lock is held. The loss line is written on [timers], off the
  * receiver's main thread; every other line is written by the run's own coroutine.
+ *
+ * [timers] is the run's own scope (or any scope that outlives the run): the guard runs its timers in a child job of it, and
+ * [close] ends that job, so a caller's `coroutineScope { }` can return once the guard is closed.
  */
 class ConditionGuard(
     private val worker: ConditionWorker,
@@ -80,8 +83,9 @@ class ConditionGuard(
     private val firedAtWall: Long? = null,
     private val carriedShortLosses: Int = 0,
 ) {
-    /** A child of the caller's [timers] scope (its owner): cancelled with it, and one failed timer never cancels another. */
-    private val scope = timers + SupervisorJob(timers.coroutineContext[Job])
+    /** A child of the caller's [timers] job (its owner): cancelled with it, ended by [close]; one failed timer never cancels another. */
+    private val job = SupervisorJob(timers.coroutineContext[Job])
+    private val scope = timers + job
     private val state = AtomicReference(RunConditions.initial(needs))
     private val graceTimer = AtomicReference<Job?>(null)
     private val pollJob = AtomicReference<Job?>(null)
@@ -158,6 +162,8 @@ class ConditionGuard(
      * enqueue the re-hold stands and the run ends `success()`.
      */
     suspend fun rehold(order: Mutex, step: ConditionRehold): ListenableWorker.Result {
+        // A worker already stopped re-holds nothing and writes nothing (r2 §3.6).
+        currentCoroutineContext().ensureActive()
         val which = checkNotNull(lost ?: unmetAtStart) { "rehold without a loss or an unmet start" }
         val atStart = lost == null
         val ranMs = if (atStart) 0L else (state.get().lostAt ?: elapsed()) - startedAt
@@ -168,15 +174,23 @@ class ConditionGuard(
         val result = try {
             withTimeoutOrNull(REHOLD_TIMEOUT_MS) { order.withLock { step.underLock(request, progress) } }
         } catch (e: CancellationException) {
-            throw e
+            // The worker's own stop propagates; any other (a nested timeout, a cancelled future) is a failure like any other: a run
+            // that ended in it would be FAILED with the re-hold just appended behind it (r1 review M2).
+            currentCoroutineContext().ensureActive()
+            return failed(which, progress, e)
         } catch (e: Exception) {
-            if (progress.enqueued) return unfinished(which, e)
-            writeNow(SafeLine.of(ConditionLines.RUN_CONDITION_REHOLD_FAILED, Arg.code(worker), Arg.code(which), Arg.failure(e)))
-            return ListenableWorker.Result.retry()
+            return failed(which, progress, e)
         }
         if (result != null) return result
         if (progress.enqueued) return unfinished(which, TimeoutException("${REHOLD_TIMEOUT_MS / 1000} s"))
         writeNow(SafeLine.of(ConditionLines.RUN_CONDITION_REHOLD_TIMED_OUT, Arg.code(worker), Arg.code(which), Arg.seconds(REHOLD_TIMEOUT_MS / 1000)))
+        return ListenableWorker.Result.retry()
+    }
+
+    /** Before the enqueue a failure is a told `retry()`; after it the enqueue stands (r2 §3.5). */
+    private fun failed(which: ConditionNeed, progress: ReholdProgress, e: Exception): ListenableWorker.Result {
+        if (progress.enqueued) return unfinished(which, e)
+        writeNow(SafeLine.of(ConditionLines.RUN_CONDITION_REHOLD_FAILED, Arg.code(worker), Arg.code(which), Arg.failure(e)))
         return ListenableWorker.Result.retry()
     }
 
@@ -187,18 +201,25 @@ class ConditionGuard(
     }
 
     /**
-     * Unregisters each source on its own, then stops the timers. Later events are ignored. Safe to call more than once. The scope
-     * itself is left alive, so a loss line queued just before is still written.
+     * Unregisters each source on its own, stops the timers, then ends the guard's job: it completes once a loss line queued just
+     * before is written, so the caller's scope can complete. Later events are ignored. Safe to call more than once.
      */
     fun close() {
         closed = true
         val reg = registration
         registration = null
         reg?.close()?.forEach { (source, e) ->
-            writeNow(SafeLine.of(ConditionLines.RUN_CONDITION_UNREGISTER_FAILED, Arg.code(worker), Arg.code(source), Arg.failure(e)))
+            // Not registered (IllegalArgumentException) leaves nothing behind; any other failure may leave the watch (r1 review L1).
+            val line = if (e is IllegalArgumentException) {
+                SafeLine.of(ConditionLines.RUN_CONDITION_UNREGISTER_NOT_REGISTERED, Arg.code(worker), Arg.code(source), Arg.failure(e))
+            } else {
+                SafeLine.of(ConditionLines.RUN_CONDITION_UNREGISTER_FAILED, Arg.code(worker), Arg.code(source), Arg.failure(e))
+            }
+            writeNow(line)
         }
         graceTimer.getAndSet(null)?.cancel()
         pollJob.getAndSet(null)?.cancel()
+        job.complete()
     }
 
     private fun swap(event: ConditionEvent): Pair<ConditionState, ConditionState> {
