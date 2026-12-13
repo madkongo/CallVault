@@ -110,11 +110,11 @@ internal class ReadFaultTally(
         if (unfilled > 0L) { recoveredMs -= unfilled; if (sumLost) lostMs += unfilled }
     }
 
-    // A run that audio ended whose fill is still being decided (a gap ticket is out): neither recovered nor lost yet.
-    private var pendingMs = -1L
-    private var pendingReads = 0L
-    private var pendingStartMs = 0L
-    private var pendingLastMs = 0L
+    /** A run that audio ended whose fill is still being decided (a part of a same-record decision): neither recovered nor lost yet. */
+    class RunBucket internal constructor(val ms: Long, val reads: Long, val startMs: Long, val lastMs: Long)
+
+    // The buckets not settled yet, oldest first (at most one per part of the pending decision, design D1).
+    private val buckets = ArrayDeque<RunBucket>()
 
     /** The capture ended with a run still open: it is a lost run (cut at the hang-up when that is known), summed like any other. */
     fun closeOpenRunAsLost(nowMs: Long) {
@@ -123,29 +123,33 @@ internal class ReadFaultTally(
         closeRun(recovered = false, nowMs)
     }
 
-    /** Audio ended the open run, but whether it is filled is not known yet: it waits in a bucket that [settleFill] empties. */
-    fun closeRunAwaitingFill(nowMs: Long) {
-        if (runReads == 0L) return
-        pendingMs = (maxOf(nowMs, runLastMs) - runStartMs).coerceAtLeast(0L)
-        pendingStartMs = runStartMs
-        pendingLastMs = runLastMs
-        pendingReads = runReads
+    /** Audio ended the open run, but whether it is filled is not known yet: it waits in a bucket that [settleFill] empties. Null when no run was open. */
+    fun closeRunAwaitingFill(nowMs: Long): RunBucket? {
+        if (runReads == 0L) return null
+        val b = RunBucket((maxOf(nowMs, runLastMs) - runStartMs).coerceAtLeast(0L), runReads, runStartMs, runLastMs)
+        buckets.addLast(b)
         runReads = 0L
+        return b
     }
 
-    /** The awaited fill was decided: [filled] moves the run into [recoveredMs], otherwise it is a lost run like any other. */
-    fun settleFill(filled: Boolean) {
-        if (pendingMs < 0L) return
-        if (filled) {
-            recoveredMs += pendingMs
-        } else {
-            closedMaxReads = maxOf(closedMaxReads, pendingReads)
-            val ms = spanMs(pendingStartMs, maxOf(pendingLastMs, pendingStartMs + pendingMs))
-            closedMaxMs = maxOf(closedMaxMs, ms)
-            if (sumLost) lostMs += ms
-        }
-        pendingMs = -1L
-        pendingReads = 0L
+    /** The oldest awaited fill was decided (see the bucket form). */
+    fun settleFill(filled: Boolean) { buckets.firstOrNull()?.let { settleFill(it, filled, -1L) } }
+
+    /**
+     * The fill of [bucket] was decided: [filled] moves the run into [recoveredMs]; otherwise it is a lost run, and [markedMs] (the call time the
+     * missing-span rule marked, design D3; negative = the whole span) is what [lostMs] gains. A bucket is settled once.
+     */
+    fun settleFill(bucket: RunBucket?, filled: Boolean, markedMs: Long) {
+        if (bucket == null || !buckets.remove(bucket)) return
+        if (filled) { recoveredMs += bucket.ms; return }
+        closedMaxReads = maxOf(closedMaxReads, bucket.reads)
+        val ms = spanMs(bucket.startMs, maxOf(bucket.lastMs, bucket.startMs + bucket.ms))
+        closedMaxMs = maxOf(closedMaxMs, ms)
+        if (sumLost) lostMs += if (markedMs >= 0L) markedMs else ms
+    }
+
+    fun markDeferred(ms: Long) {
+        if (sumLost) lostMs += ms
     }
 
     private fun closeRun(recovered: Boolean, nowMs: Long) {

@@ -281,6 +281,7 @@ internal object KnownLogKeys {
         "health",
         "heap",
         "held",
+        "heldBackMs",
         "heldSince",
         "heldTrackStop",
         "held_back",

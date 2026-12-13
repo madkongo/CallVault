@@ -159,4 +159,12 @@ class DirectFaultHooksTest {
         assertTrue("an interrupt ends the sleep", done.await(5, java.util.concurrent.TimeUnit.SECONDS))
         for (bad in listOf("direct_mode_slow=0:0:5", "direct_mode_slow=5:100:5", "direct_mode_slow=x:1:9", "direct_mode_slow=1:2")) assertNull(bad, DirectFaultHooks.slowMode(faults(bad)))
     }
+
+    @Test fun joinedWindows() {
+        var now = 0L
+        val port = DirectFaultHooks.port(StubPort(), faults("direct_zero_run=40000:300/40500:300")) { now }
+        val results = listOf(0L, 40000L, 40300L, 40500L, 40800L).map { now = it; port.read(ByteArray(4096), 4096) }
+        assertEquals(listOf(4096, 0, 4096, 0, 4096), results)
+        assertNull(DirectFaultHooks.zeroRun(faults("direct_zero_run=1:2/2:2/3:2/4:2/5:2")))
+    }
 }

@@ -36,13 +36,18 @@ internal object DirectFaultHooks {
     }
 
     /** `direct_zero_run`: a window in which the first record reads 0 bytes (a read result of 0, not an error). */
-    fun zeroRun(faults: DebugFaults.Set): ReadDead? {
-        val text = faults.text(DebugFaults.Fault.DIRECT_ZERO_RUN) ?: return null
-        val parts = text.split(':')
-        val after = parts.getOrNull(0)?.trim()?.toLongOrNull() ?: return null
-        val len = parts.getOrNull(1)?.trim()?.toLongOrNull() ?: return null
-        if (after < 0L || len <= 0L) return null
-        return ReadDead(after, len, 0)
+    fun zeroRun(faults: DebugFaults.Set): ReadDead? = zeroWindows(faults).firstOrNull()
+
+    private fun zeroWindows(faults: DebugFaults.Set): List<ReadDead> {
+        val text = faults.text(DebugFaults.Fault.DIRECT_ZERO_RUN) ?: return emptyList()
+        val windows = text.split('/', limit = 5)
+        if (windows.size > 4) return emptyList()
+        return windows.map { window ->
+            val after = window.substringBefore(':').trim().toLongOrNull() ?: return emptyList()
+            val len = window.substringAfter(':', "").trim().toLongOrNull() ?: return emptyList()
+            if (after < 0L || len <= 0L) return emptyList()
+            ReadDead(after, len, 0)
+        }
     }
 
     /** What `direct_mode` asks for: the mode told from [afterMs] on, or null (unreadable) when [mode] is below 0. */
@@ -82,7 +87,8 @@ internal object DirectFaultHooks {
 
     /** [inner], or a port that reads the hook's result in its window. */
     fun port(inner: CapturePort, faults: DebugFaults.Set, nowMs: () -> Long = { System.nanoTime() / 1_000_000L }): CapturePort {
-        val window = readDead(faults) ?: zeroRun(faults) ?: return inner
+        val window = readDead(faults)?.let { listOf(it) } ?: zeroWindows(faults)
+        if (window.isEmpty()) return inner
         return DeadWindowPort(inner, window, nowMs)
     }
 
@@ -98,13 +104,13 @@ internal object DirectFaultHooks {
         return FailingOpener(inner, faults.ms(DebugFaults.Fault.DIRECT_REOPEN_FAIL))
     }
 
-    private class DeadWindowPort(private val inner: CapturePort, private val dead: ReadDead, private val nowMs: () -> Long) : CapturePort by inner {
+    private class DeadWindowPort(private val inner: CapturePort, private val windows: List<ReadDead>, private val nowMs: () -> Long) : CapturePort by inner {
         private var startMs = -1L
         override fun read(buf: ByteArray, len: Int): Int {
             val now = nowMs()
             if (startMs < 0L) startMs = now
             val at = now - startMs
-            if (at >= dead.afterMs && at < dead.afterMs + dead.lenMs) return dead.code
+            for (dead in windows) if (at >= dead.afterMs && at - dead.afterMs < dead.lenMs) return dead.code
             return inner.read(buf, len)
         }
     }

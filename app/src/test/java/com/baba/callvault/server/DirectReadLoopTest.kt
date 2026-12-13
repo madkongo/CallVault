@@ -356,7 +356,7 @@ class DirectReadLoopTest {
 
         assertEquals("kept", 0, h.releasesWhenLoopEnded[1])
         assertEquals(0, h.openCalls)
-        assertTrue("read gently, not spun: ${h.first.deadReads}", h.first.deadReads in 100..3_000)
+        assertTrue("read gently, not spun: ${h.first.deadReads}", h.first.deadReads in 93..95)
         val text = h.recoveryText()
         assertTrue(text, text.contains("direct hold") && text.contains("mode-refused(mode=3)") && text.contains("kept"))
     }
@@ -512,7 +512,7 @@ class DirectReadLoopTest {
     }
 
     @Test
-    fun `T31 (loop level) a kept record is read every 20 ms for the first second and every 250 ms after, not in a spin`() {
+    fun `T31 (loop level) a kept record is read every 20 ms for the first second then 250 ms until 10 s and 1 s after`() {
         val h = LoopHarness(
             stopAtMs = 40_000, firstScript = Script.diesAt(22_000), opens = mutableListOf(OpenPlan.Ok()),
             modeAt = { if (it < 10_000) CallMode.IN_CALL else CallMode.IN_COMMUNICATION },
@@ -521,8 +521,8 @@ class DirectReadLoopTest {
         h.run()
 
         assertEquals("kept", 0, h.releasesWhenLoopEnded[1])
-        // About 50 reads in the first second of the run, then 4 a second for the remaining 17 s: well under what 20 ms parks would give (850 more).
-        assertTrue("dead reads: ${wrapped.deadReads}", wrapped.deadReads in 100..220)
+        // About 50 reads in the first second of the run, 36 in the next nine and eight in the final eight.
+        assertTrue("dead reads: ${wrapped.deadReads}", wrapped.deadReads in 93..95)
     }
 
     @Test

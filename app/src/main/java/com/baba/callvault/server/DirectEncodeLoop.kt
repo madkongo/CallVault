@@ -88,7 +88,7 @@ internal class DirectEncodeLoop(
                 continue
             }
             fill.oweUnseen(chunk.gapBefore)
-            chunk.ticket?.let { fill.oweUnseen(settleTicket(it, queue.depth)) }
+            chunk.ticket?.let { fill.oweUnseen(settleTicket(it, queue.depth)); if (it.isResolved) markMissing(meter, it.markedFrames) }
             fill.pay()
             markMissing(meter, chunk.splice) // call time not in the file, marked before this entry's audio (design D17)
             if (chunk.length > 0) feedChunk(chunk, fill, meter, speakers, downmix, mono, bytesPerFrame)

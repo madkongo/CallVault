@@ -111,7 +111,13 @@ internal class CompositeDriver(
     }
 
     /** A new record starts (a reopen): its frame positions count from 0 again, so the clock's frame origin moves to where the stream is now. */
-    fun newRecord() { clock.rebase(framesIn) }
+    fun newRecord() = resync(0L)
+
+    /**
+     * The same record goes on after a run that put a gap or a marker into the stream (design D5): its frame position [recordFrames] (the frames
+     * read from it so far) now stands at the stream's current frame, so the clock's origin moves by what the run added.
+     */
+    fun resync(recordFrames: Long) { clock.rebase(framesIn - recordFrames) }
 
     /**
      * [frames] frames of call time are missing from the stream at its current position (design D3). The marker waits here until the composite's

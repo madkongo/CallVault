@@ -102,12 +102,12 @@ internal class DirectReadLoop(
     /** Releases a record and says how that went: the release error, or null. Never throws. */
     private val dispose: (Held) -> Throwable? = { val e = it.port.stopAndRelease(); CaptureAudit.released(it.auditId, e); e },
     private val setPriority: () -> Unit = {},
-) {
-    private enum class Deaths { ERROR, ZERO }
+) : RunHost {
+    enum class Deaths { ERROR, ZERO }
     private enum class Attempt { RECOVERED, FAILED, EXIT }
 
     /** A dead or suspect record the gate would not let us decide about: kept and read gently (design §4). */
-    private class Hold(val n: Int, val kind: Deaths, var why: String, val sinceMs: Long)
+    class Hold(val n: Int, val kind: Deaths, var why: String, val sinceMs: Long)
 
     /** What one gate tick learned: the gate's state (null when nothing readable), the words for the line, and whether the answer was only pending. */
     private class Tick(val state: GateState?, val why: String, val pending: Boolean)
@@ -133,7 +133,7 @@ internal class DirectReadLoop(
     private var loopStartMs = 0L
     private var errorStreak = 0
     private val freeLook = FreeLook()
-    private var segmentUnproven = false
+    private var segmentUnproven = true
     private var audioRemainderFrames = 0L
     private var skippedMs = 0L
     private var routeChangesAtSegment = 0
@@ -141,7 +141,11 @@ internal class DirectReadLoop(
     // The decision about a dead or suspect record (design §1.3): its decision point stays while it is open, and a kept record is asked again after a pause.
     private var decisionSinceMs: Long? = null
     private var hold: Hold? = null
-    private var pendingRun: PendingRun? = null
+    private val deferred = HeldBackLedger()
+    private val runs = SameRecordRuns(queue, driver, watch, tally, deferred, this)
+    private var recordFramesRead = 0L
+    private var lastCrossing: Crossing? = null
+    private var activeSpan: DeadSpan? = null
     private var holdCheckedMs = Long.MIN_VALUE
     private var runKicked = false
     private var demanded = false
@@ -180,7 +184,12 @@ internal class DirectReadLoop(
         } finally {
             unlisten?.let { runCatching { it() } }
             // A gap still undecided is decided as nothing first, and a run still open is a lost run; the clip in the tally cuts both at the hang-up.
-            pendingRun?.let { resolveRun(it, 0L, "mode-unreadable(closed)") }
+            val stop = time.nowMs()
+            watch.state()?.let { observeState(it, stop, activeSpan) }
+            runs.settle("closed", stop)
+            val up = watch.upFacts(stop)
+            releaseDeferred(deferred.settle(up) + deferred.end(up))
+            deferred.line()?.let { recoveryLog.note("direct capture", it) }
             tally.noteNoAudio(time.nowMs())
             val unrecoveredMs = tally.openRunMs // a death never recovered: death to the end (cut at the hang-up)
             tally.closeOpenRunAsLost(time.nowMs())
@@ -227,10 +236,13 @@ internal class DirectReadLoop(
 
     /** One read and what follows from it. False when the loop must end (a stop, or a recovery that was stopped). */
     private fun step(): Boolean {
-        if (pendingRun != null) pollTicket(time.nowMs())
+        if (runs.isPending) runs.poll(time.nowMs())
         val len = if (held.channels < firstChannels) DirectCaptureConfig.READ_CHUNK_BYTES / 2 else DirectCaptureConfig.READ_CHUNK_BYTES
         val read = held.port.read(pcm, len)
         val now = time.nowMs()
+        if (tally.hasOpenRun || !deferred.isEmpty || runs.isPending) {
+            watch.state()?.let { observeState(it, now, null) }
+        }
         if (read > 0) {
             // A run of failed reads that audio ends on the same record is closed as recovered (filled) BEFORE the tally sees the good read; a run that
             // was not closed there (the gate would not let us fill it) is closed by the good read as lost, once, so it cannot be closed as recovered later.
@@ -250,24 +262,22 @@ internal class DirectReadLoop(
         runKicked = false
         hold = null
         segmentUnproven = false
-        if (demanded) { demanded = false; watch.demand(false) }
+        demand(!deferred.isEmpty && watch.upFacts(now).firstInCallMs != null)
+        if (!runs.isPending) {
+            lastCrossing = null
+            newCallTag = ""
+        }
         lastGoodMs = now
         val frames = read / (2 * held.channels)
         framesRead += frames
+        recordFramesRead += frames
         audioDeliveredMs(frames)
         val (buf, n) = toFirstShape(read)
         if (driver == null) {
             queue.offer(buf, n) // counted inside; never blocks
-        } else {
-            val pr = pendingRun
-            val heldList = pr?.held
-            if (pr != null && heldList != null && heldList.size < MAX_HELD_CHUNKS) {
-                // The gap before this audio is not decided: the composite must see it BEFORE the audio, so the audio waits here (a copy, a bounded count), never the reader.
-                heldList.add(HeldChunk(buf.copyOf(n), driver.readMoment()))
-            } else {
-                if (pr != null && heldList != null) resolveRun(pr, 0L, "mode-unreadable(late)") // too much held: decide as nothing now, and the held audio goes first
-                pushComposite(buf, n, null)
-            }
+        } else if (!runs.isPending || !runs.hold(buf, n, driver.readMoment())) {
+            if (runs.isPending) runs.settle("late", now)
+            pushComposite(buf, n, null)
         }
 
         if (++sinceSample < DirectCaptureConfig.LEDGER_SAMPLE_CHUNKS) return true
@@ -319,92 +329,44 @@ internal class DirectReadLoop(
         }
         // The stall is not a ring overrun as well: the ledger counts again from the next sample.
         ledger.rebaseline()
-        // A session without a composite queues an undecided gap (design §5.2): the answer may be a moment away, and this loop never waits for it.
-        if (driver != null) {
-            // The partial slot is padded and pushed BEFORE the gap, so a gap never lands inside a slot; the pad is subtracted when the gap is decided.
-            val end = driver.endRecord()
-            offerComposed(end.parts)
-            pendingRun = PendingRun(null, lostMs, ringMs, now, lastGoodMs, kept, end.padFrames, ArrayList())
-            hold = null
-            tally.closeRunAwaitingFill(now)
-            pollTicket(now)
-            return
-        }
-        val ticket = queue.addPendingGap(lostMs, 0L)
-        if (ticket != null) {
-            pendingRun = PendingRun(ticket, lostMs, ringMs, now, lastGoodMs, kept, 0L, null)
-            hold = null
-            tally.closeRunAwaitingFill(now)
-            pollTicket(now)
-            return
-        }
-        val answer = watch.ask(AskKind.RESUME, lastGoodMs + RUN_DEMAND_MS, now, now)
-        val fresh = answer as? ModeAnswer.Fresh
-        if (fresh != null) observeState(fresh.state, now, null)
-        if (fresh == null || fresh.verdict != CallModeGate.Verdict.OPEN) {
-            val why = fresh?.state?.why ?: "mode-unreadable(${(answer as? ModeAnswer.Unreadable)?.why ?: "late"})"
-            finishRun(kept, lostMs, null, why)
-            return
-        }
-        val filledMs = lostMs - ringMs
-        addDead(filledMs * DirectCaptureConfig.SAMPLE_RATE / 1000L)
-        finishRun(kept, lostMs, filledMs, "")
-        tally.closeRunRecovered(now)
+        runs.makeRoom(now)
+        val ticket = if (driver == null) queue.addPendingGap(lostMs, 0L) else null
+        val part = SameRecordRuns.Part(
+            ticket, lastGoodMs, now, ringMs, kept, driver?.readMoment() ?: 0L, recordFramesRead, tally.closeRunAwaitingFill(now),
+        )
+        hold = null
+        if (driver == null && ticket == null) runs.decideNow(part, now) else runs.runEnded(part, now)
     }
 
-    /** A gap queued for the encoder and not decided yet: the reader decides it from the next fresh read, or at the limit, from every park tick. */
-    private class PendingRun(
-        /** The queue's ticket (no composite), or null for a composite session, which holds the audio back instead ([held]). */
-        val ticket: CaptureChunkQueue.GapTicket?,
-        val lostMs: Long, val ringMs: Long, val resumeAtMs: Long, val lastGoodAtMs: Long, val kept: Hold?,
-        /** The composite's padded frames of the slot closed for this gap (subtracted when the frames are decided). */
-        val padFrames: Long,
-        val held: ArrayList<HeldChunk>?,
-    )
+    override fun pushHeld(bytes: ByteArray, readNanos: Long) = pushComposite(bytes, bytes.size, readNanos)
+    override fun fill(frames: Long) = addDead(frames)
+    override fun countDead(frames: Long) { deadFrames += frames }
+    override fun resynced() { chunksRead = 0L }
+    override fun observe(state: GateState, nowMs: Long) = observeState(state, nowMs, activeSpan)
 
-    /** A chunk the composite session read after a run ended and has not yet pushed (the gap before it is undecided), with the moment it was read. */
-    private class HeldChunk(val bytes: ByteArray, val readNanos: Long)
-
-    /** Decides the pending gap when a read that started after the run's start is in: filled less the ring on OPEN, nothing otherwise (and at the limit). */
-    private fun pollTicket(now: Long) {
-        val p = pendingRun ?: return
-        val answer = watch.ask(AskKind.RESUME, p.lastGoodAtMs + RUN_DEMAND_MS, now, p.resumeAtMs)
-        when (answer) {
-            ModeAnswer.Pending -> return
-            is ModeAnswer.Unreadable -> resolveRun(p, 0L, "mode-unreadable(${answer.why})")
-            is ModeAnswer.Fresh -> {
-                observeState(answer.state, now, null)
-                if (answer.verdict == CallModeGate.Verdict.OPEN) resolveRun(p, (p.lostMs - p.ringMs).coerceAtLeast(0L), "") else resolveRun(p, 0L, answer.state.why)
-            }
-        }
+    override fun mark(frames: Long) {
+        if (frames <= 0L) return
+        if (driver == null) queue.addSplice(frames) else offerComposed(driver.splice(frames))
     }
 
-    /** One resolution, by CAS: the line says what really happened, so a ticket the encoder abandoned first is `late-encoder`, never "filled". */
-    private fun resolveRun(p: PendingRun, filledMs: Long, why: String) {
-        pendingRun = null
-        val frames = (filledMs * DirectCaptureConfig.SAMPLE_RATE / 1000L - p.padFrames).coerceAtLeast(0L)
-        val won = if (p.ticket != null) queue.resolveTicket(p.ticket, frames) else true
-        val filled = won && filledMs > 0L
-        if (p.held != null) {
-            // The composite sees the gap, then the audio that waited, in the order it happened.
-            if (filled) addDead(frames)
-            for (c in p.held) pushComposite(c.bytes, c.bytes.size, c.readNanos)
-        } else if (filled) {
-            deadFrames += frames
-        }
-        tally.settleFill(filled)
-        when {
-            !won -> finishRun(p.kept, p.lostMs, null, "late-encoder", p.lastGoodAtMs)
-            filledMs > 0L || why.isEmpty() -> finishRun(p.kept, p.lostMs, filledMs, "", p.lastGoodAtMs)
-            else -> finishRun(p.kept, p.lostMs, null, why, p.lastGoodAtMs)
-        }
+    private fun releaseDeferred(ms: Long) {
+        if (ms <= 0L) return
+        mark(MissingSpan.frames(ms))
+        tally.markDeferred(ms)
     }
 
-    /** Says what became of a run on the same record that a good read ended: the kept record's line (it returned), or a short-gap line. [filledMs] null = not filled, [why] says why. */
+    override fun takeCrossing(startMs: Long, endMs: Long): Crossing? =
+        lastCrossing?.takeIf { startMs < it.resumeSampleMs && endMs >= it.downStartMs }
+
+    override fun finished(p: SameRecordRuns.Part, filledMs: Long?, why: String) {
+        val extra = if (p.heldBackMs > 0) " heldBackMs=${p.heldBackMs}" else ""
+        finishRun(p.kept, p.lostMs, filledMs, why + extra, p.startMs)
+    }
+
     private fun finishRun(kept: Hold?, lostMs: Long, filledMs: Long?, why: String, lastGoodAtMs: Long = lastGoodMs) {
         if (kept != null) {
-            incidents.hold(kept.n, kept.kind.word(), kept.why, "returned", " lostMs=$lostMs filledMs=${filledMs ?: 0L}")
-            hold = null
+            val extra = if (why.isEmpty()) "" else " $why"
+            incidents.hold(kept.n, kept.kind.word(), kept.why, "returned", " lostMs=$lostMs filledMs=${filledMs ?: 0L}$extra")
             return
         }
         incidents.shortGap(incidents.next(), lastGoodAtMs - loopStartMs, lostMs, filledMs, why)
@@ -433,7 +395,11 @@ internal class DirectReadLoop(
 
     /** A kept record is read gently (design §4): 20 ms for a read of 0 always, and for a negative read 20 ms for the first second of the run, then 250 ms. */
     private fun parkMs(read: Int, runMs: Long): Long =
-        if (hold != null && read < 0 && runMs >= CaptureReopenPolicy.KEPT_FAST_MS) CaptureReopenPolicy.KEPT_SLOW_MS else CaptureReopenPolicy.FAILED_READ_PARK_MS
+        when {
+            hold == null || read >= 0 || runMs < CaptureReopenPolicy.KEPT_FAST_MS -> CaptureReopenPolicy.FAILED_READ_PARK_MS
+            runMs >= CaptureReopenPolicy.KEPT_SLOWER_AFTER_MS -> CaptureReopenPolicy.KEPT_SLOWEST_MS
+            else -> CaptureReopenPolicy.KEPT_SLOW_MS
+        }
 
     /**
      * Whether a dead (or suspect) record may be decided about now (design §3.1). The watch is asked with a decision point that stays while it is
@@ -489,7 +455,7 @@ internal class DirectReadLoop(
 
     /** Releases the dead record, then reopens or probes until a record is back (true), or a stop comes (false). */
     private fun handleDeath(kind: Deaths, code: Int, now: Long): Boolean {
-        pendingRun?.let { resolveRun(it, 0L, "mode-unreadable(late)") } // an undecided gap is decided as nothing before anything else happens
+        runs.settle("late", now)
         val t0 = lastGoodMs
         // One free look per run of audio; once spent, a zero run on a record that never gave audio is a budgeted death like any other.
         val free = kind == Deaths.ZERO && freeLook.spend()
@@ -514,9 +480,8 @@ internal class DirectReadLoop(
             offerComposed(end.parts)
             span.owePad(end.padFrames)
         }
-        newCallTag = ""
-        resumeNote = false
-        skippedMs = 0L
+        activeSpan = span
+        applyCrossing(span)
         return recover(n, span, free)
     }
 
@@ -599,7 +564,7 @@ internal class DirectReadLoop(
         if (!pending) lastTickMs = now
         val state = (answer as? ModeAnswer.Fresh)?.state
         lastState = state
-        pollTicket(now)
+        runs.poll(now)
         lastWhy = when {
             state != null -> state.why
             answer is ModeAnswer.Unreadable -> "mode-unreadable(${answer.why})"
@@ -621,16 +586,20 @@ internal class DirectReadLoop(
      */
     private fun observeState(state: GateState, now: Long, span: DeadSpan?) {
         if (state.verdict == CallModeGate.Verdict.ENDED) { if (endedSeenMs == null) endedSeenMs = now } else endedSeenMs = null
+        if (!deferred.isEmpty) releaseDeferred(deferred.settle(watch.upFacts(now)))
         if (state.resumes <= resumesSeen) return
         resumesSeen = state.resumes
         val r = state.lastResume ?: return
         resumeNote = true
-        newCallTag = when (r.managed) {
+        newCallTag = when (r.evidence) {
             ManagedSpan.TRUE -> ""
             ManagedSpan.FALSE -> " new-call=yes"
             ManagedSpan.UNKNOWN -> " new-call=unknown"
         }
-        if (span != null && r.managed != ManagedSpan.TRUE) skippedMs += span.skipTo(now)
+        if (r.evidence != ManagedSpan.TRUE) {
+            lastCrossing = Crossing(newCallTag, r.pauseStartMs, r.endOfFirstMs, r.resumeSampleMs, now, r.evidence)
+            (span ?: activeSpan)?.let { applyCrossing(it) }
+        }
         hold?.let { incidents.hold(it.n, it.kind.word(), it.why, "call-resumed", "") }
     }
 
@@ -660,6 +629,20 @@ internal class DirectReadLoop(
             PreopenCheck.Result.REFUSE_FALSE -> { watch.noteRefusal(f.startedAtMs); Pre(false, false, "witness-refused(managed=false)", null) }
             PreopenCheck.Result.WAIT_NULL -> { watch.noteRefusal(f.startedAtMs); Pre(false, false, "witness-refused(managed=null)", nullSince ?: now) }
         }
+    }
+
+    private fun applyCrossing(span: DeadSpan) {
+        val crossing = lastCrossing ?: return
+        val end = crossing.observedAtMs
+        val from = span.startMs + span.coveredMs
+        if (from >= crossing.resumeSampleMs) return
+        val skipped = span.skipTo(end)
+        val missing = if (crossing.evidence == ManagedSpan.FALSE) {
+            ((crossing.endOfFirstMs ?: from) - from).coerceIn(0L, skipped)
+        } else skipped
+        mark(MissingSpan.frames(missing, span.padStillOwed))
+        skippedMs += missing
+        lastCrossing = null
     }
 
     private fun accrue(span: DeadSpan, now: Long) {
@@ -708,6 +691,8 @@ internal class DirectReadLoop(
         val now = time.nowMs()
         accrue(span, now) // the last part, before the first chunk of the new record
         ledger.rebaseline()
+        activeSpan = null
+        recordFramesRead = 0L
         driver?.newRecord()
         chunksRead = 0L
         sinceSample = 0
@@ -741,9 +726,6 @@ internal class DirectReadLoop(
 
         /** A run of failed reads this long turns the watch's demand on and asks once, so a read inside the run exists when the run ends (design §1.2). */
         private const val RUN_DEMAND_MS = 40L
-
-        /** A composite session holds at most this many chunks (about 3.4 s) back while a gap is undecided; past it the gap is decided as nothing. */
-        private const val MAX_HELD_CHUNKS = 160
 
         /** The pre-open waits at most this many 20 ms parks for a read that started after it (4.5 s, [DirectModeWatch.PREOPEN_LIMIT_MS]). */
         private const val PREOPEN_POLLS = (DirectModeWatch.PREOPEN_LIMIT_MS / CaptureReopenPolicy.FAILED_READ_PARK_MS).toInt()

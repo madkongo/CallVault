@@ -68,15 +68,20 @@ class CaptureChunkQueue(
         private val state = java.util.concurrent.atomic.AtomicInteger(PENDING)
         private val done = java.util.concurrent.CountDownLatch(1)
         @Volatile private var framesValue = 0L
+        @Volatile private var markedValue = 0L
 
         /** The frames the reader resolved it to; only meaningful once [isResolved]. */
         val frames: Long get() = framesValue
+
+        /** Call time not in the file that the encoder marks as GAP windows at this ticket's place (design D3); only meaningful once [isResolved]. */
+        val markedFrames: Long get() = markedValue
         val isResolved: Boolean get() = state.get() == RESOLVED
         val isPending: Boolean get() = state.get() == PENDING
 
-        /** True when this call decided the ticket (the reader's side). */
-        fun tryResolve(frames: Long): Boolean {
+        /** True when this call decided the ticket (the reader's side): [frames] of silence to write, [marked] frames to mark only. */
+        fun tryResolve(frames: Long, marked: Long = 0L): Boolean {
             framesValue = frames.coerceAtLeast(0L)
+            markedValue = marked.coerceAtLeast(0L)
             if (!state.compareAndSet(PENDING, RESOLVED)) return false
             done.countDown()
             return true
@@ -221,8 +226,8 @@ class CaptureChunkQueue(
     }
 
     /** The reader decided [ticket] to [frames] (counted in the dead total when it won); false when the encoder abandoned it first. */
-    fun resolveTicket(ticket: GapTicket, frames: Long, kind: GapKind = GapKind.DEAD): Boolean {
-        if (!ticket.tryResolve(frames)) return false
+    fun resolveTicket(ticket: GapTicket, frames: Long, kind: GapKind = GapKind.DEAD, marked: Long = 0L): Boolean {
+        if (!ticket.tryResolve(frames, marked)) return false
         if (frames > 0L) synchronized(gapLock) { gapTotals[kind.ordinal] += frames }
         return true
     }

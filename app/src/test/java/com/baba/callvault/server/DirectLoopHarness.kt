@@ -39,6 +39,8 @@ internal class ScriptedPort(
     val ring: Int = 3_840,
     private val failsStartWith: Throwable? = null,
 ) : CapturePort {
+    var emptyReadMs = 1L
+    var stamp: () -> Pair<Long, Long>? = { null }
     var reads = 0
     var goodReads = 0
     var deadReads = 0
@@ -59,12 +61,12 @@ internal class ScriptedPort(
         when {
             r > 0 -> { val n = minOf(r, len); java.util.Arrays.fill(buf, 0, n, 1.toByte()); clock.now += n / 192L; lastGoodEndMs = clock.now; goodReads++; return n } // 4096 B stereo = 21 ms
             r < 0 -> { deadReads++; return r }
-            else -> { deadReads++; clock.now += 1; return 0 }
+            else -> { deadReads++; clock.now += emptyReadMs; return 0 }
         }
     }
 
     override val bufferSizeInFrames: Int get() = ring
-    override fun timestamp(): Pair<Long, Long>? = null
+    override fun timestamp(): Pair<Long, Long>? = stamp()
     override fun onRoutingChanged(listener: () -> Unit): (() -> Unit)? = null
     override val isRecording: Boolean get() = started && releases == 0
     override fun stopAndRelease(): Throwable? { releases++; stopped = true; return null }
@@ -158,7 +160,10 @@ internal class LoopHarness(
     /** True right after a step that took time: its sample has not been looked at yet (the real watch thread's reader sees it within one park). */
     private var unseenSlowRead = false
 
+    var watchReady: (Long) -> Boolean = { true }
+
     private fun stepWatch() {
+        if (!watchReady(clock.now)) return
         val before = clock.now
         watch.step(clock.now)
         unseenSlowRead = clock.now > before
@@ -221,10 +226,14 @@ internal class LoopHarness(
 
     /** Runs the loop to its end, then takes the held record out as stop() would. */
     fun run(): Drained {
+        capture()
+        return drain()
+    }
+
+    fun capture() {
         loop().run()
         releasesWhenLoopEnded = ports.associate { it.id to it.releases }
         slot.take()?.let { h -> events += "dispose#${(h.port as ScriptedPort).id}"; h.port.stopAndRelease(); CaptureAudit.released(h.auditId) }
-        return drain()
     }
 
     class Entry(val realFrames: Long, val gapBefore: Long)
