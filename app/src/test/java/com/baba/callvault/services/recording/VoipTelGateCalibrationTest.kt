@@ -77,6 +77,20 @@ class VoipTelGateCalibrationTest {
     }
 
     @Test
+    fun `a second identity read skips calibration even when the first left the build uncalibrated`() {
+        val s = service(6) {
+            "v1;cap=-;play=-;mode=not-read;tel=-;filtered=0;ms=3;tgate=none;tongoing=-;tself=-;tmanaged=-;aepoch=5eed:0"
+        }
+        val cal = calibration()
+        cal.afterIdentityRead(app, s, read())
+        assertEquals(VoipTelGateTrust.State.UNCALIBRATED, trust.state())
+        verify(exactly = 1) { s.voipJudgeRead(any()) }
+        cal.afterIdentityRead(app, s, read())
+        verify(exactly = 1) { s.voipJudgeRead(any()) }
+        assertEquals(VoipTelGateTrust.State.UNCALIBRATED, trust.state())
+    }
+
+    @Test
     fun `a trusted build, an undeclared app or an unconfirmed identity makes no calibration read`() {
         store.trusted = "key"
         val s = service(6)
