@@ -115,6 +115,22 @@ class CaptureChunkQueue(
     private var pendingGap = 0L // guarded by gapLock
     private val gapTotals = LongArray(GapKind.entries.size) // guarded by gapLock
     private var pendingSplice = 0L // guarded by gapLock
+    private var refusedChunks = 0L
+    private var refusedFrames = 0L
+    private var tailRead = false
+    private var lateSplices = 0L
+
+    /** The last splice the encoder can still apply. Later splices belong in the late reader report. */
+    internal fun encoderTailSplice(): Long = synchronized(gapLock) {
+        tailRead = true
+        tailSplice
+    }
+
+    internal fun refusedLine(): String? = synchronized(gapLock) {
+        if (!closed) return null
+        val rate = DirectCaptureConfig.SAMPLE_RATE
+        "direct capture stop: refused chunks=$refusedChunks ms=${refusedFrames * 1000 / rate} splicesMs=${lateSplices * 1000 / rate} after close"
+    }
 
     /** Test seam (design T53): runs inside [offer]'s locked section, after the closed check. Null in production. */
     @Volatile internal var offerHookForTest: (() -> Unit)? = null
@@ -152,7 +168,11 @@ class CaptureChunkQueue(
     fun offer(src: ByteArray, len: Int): Boolean = synchronized(gapLock) { offerLocked(src, len) }
 
     private fun offerLocked(src: ByteArray, len: Int): Boolean {
-        if (closed) return false
+        if (closed) {
+            refusedChunks++
+            refusedFrames += len / frameBytes
+            return false
+        }
         offerHookForTest?.invoke()
         if (depth >= capacity) {
             droppedChunks++
@@ -185,7 +205,10 @@ class CaptureChunkQueue(
         if (!carryGaps || frames <= 0L) return
         synchronized(gapLock) {
             when {
-                closed -> tailSplice += frames
+                closed -> {
+                    tailSplice += frames
+                    if (tailRead) lateSplices += frames
+                }
                 pendingGap == 0L && pendingSplice == 0L && depth < capacity && ready.offer(Chunk(NO_BYTES, 0, 0L, splice = frames)) -> {}
                 else -> pendingSplice += frames
             }

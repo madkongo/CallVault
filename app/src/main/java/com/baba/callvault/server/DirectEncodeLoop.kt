@@ -98,7 +98,7 @@ internal class DirectEncodeLoop(
         if (readerDoneAtMs == null) readerDoneAtMs = nowMs()
         fill.oweUnseen(queue.tailGap)
         fill.pay()
-        markMissing(meter, queue.tailSplice)
+        markMissing(meter, queue.encoderTailSplice())
 
         // Silent when nothing went wrong, which is the normal case on every device we have.
         if (pump.recoveredChunks > 0 || pump.droppedChunks > 0) {

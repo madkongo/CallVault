@@ -32,6 +32,7 @@ import com.baba.callvault.server.encoder.StopBudget
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * FAST capture pipeline: a direct `AudioRecord` → `MediaCodec` (encode) → `MediaMuxer` (mux) chain,
@@ -171,7 +172,7 @@ internal class DirectAudioRecorderSession(
      * Kept apart from [captureDiagnosticsLine], which only exists once the reader has left its loop normally.
      */
     @Volatile private var readFaultLine: String = ""
-    @Volatile private var threadFailureLine: String = ""
+    private val threadFailureLine = AtomicReference("")
 
     /** Says a fault where the app will read it: the capture health, and the always-on summary an app call carries. */
     private fun reportFault(line: String) {
@@ -187,7 +188,7 @@ internal class DirectAudioRecorderSession(
     private fun directGapsLine(): String = DirectGapsLine.build(readGaps, encodeGaps, chunks?.gapFrames(CaptureChunkQueue.GapKind.DROP) ?: 0L).orEmpty()
 
     override fun captureDiagnostics(): String =
-        listOf(captureDiagnosticsLine, readFaultLine, directGapsLine(), threadFailureLine, captureLevelsLine, finishLine())
+        listOf(captureDiagnosticsLine, readFaultLine, directGapsLine(), threadFailureLine.get(), captureLevelsLine, finishLine())
             .filter { it.isNotEmpty() }.joinToString("\n")
 
     override fun start() {
@@ -279,8 +280,9 @@ internal class DirectAudioRecorderSession(
             }
                 .onFailure {
                     AppLogger.w(TAG, "Direct encode loop ended: ${it.message}")
-                    threadFailureLine = CaptureFaultLines.threadFailed("direct encode", it.message)
-                    reportFault(threadFailureLine)
+                    val line = CaptureFaultLines.threadFailed("direct encode", it.message)
+                    threadFailureLine.set(line)
+                    reportFault(line)
                 }
             // The file is finished HERE, on the encoder's own thread, whatever the loop did (BabApps #432, #256, N2-048): EOS
             // (bounded), codec stop, muxer stop (the trailer), release, then the descriptor. stop() never touches any of them,
@@ -299,10 +301,8 @@ internal class DirectAudioRecorderSession(
             .onFailure {
                 AppLogger.w(TAG, "Direct capture loop ended: ${it.message}")
                 // After stop was asked the call was already captured whole: a read that throws then (a wedged HAL read let go by stop) is not a fault of the call (review i7-b1 L5).
-                if (threadFailureLine.isEmpty() && !stopRequested.get()) {
-                    threadFailureLine = CaptureFaultLines.threadFailed("direct capture read", it.message)
-                    reportFault(threadFailureLine)
-                }
+                val line = CaptureFaultLines.threadFailed("direct capture read", it.message)
+                if (!stopRequested.get() && threadFailureLine.compareAndSet("", line)) reportFault(line)
             } }
             .apply { isDaemon = true; name = "direct-capture-read" }
             .also { it.start() }
@@ -334,7 +334,10 @@ internal class DirectAudioRecorderSession(
         }
 
         override fun finishComposite() = finishComposite(queue)
-        override fun readerFinished() { this@DirectAudioRecorderSession.readerFinished.set(true) }
+        override fun readerFinished() {
+            this@DirectAudioRecorderSession.readerFinished.set(true)
+            queue.refusedLine()?.let { reportFault(it) }
+        }
         override fun diagnostics(line: String) { captureDiagnosticsLine = line }
         override fun gaps(stats: ReadGapStats) { readGaps = stats }
     }
@@ -366,19 +369,21 @@ internal class DirectAudioRecorderSession(
         stopRequested.set(true)
         stopLatch.countDown()
         runCatching { modeWatch.close() }
-        // The reader leaves its loop on the flag and closes the queue, which is what tells the encoder
-        // nothing more is coming.
-        runCatching { readThread?.join(StopBudget.READ_JOIN_MS) }
-        // Releasing the record also unblocks a read wedged in the HAL, which is the only way the reader
-        // can miss the flag.
-        slot.take()?.let {
-            disposeHeld(it)
-            CaptureAudit.assertNoneLive("after stopping direct capture")
-        }
-        // Belt and braces for exactly that case: close the queue ourselves, so the encoder is never left
-        // waiting for a chunk that is not coming.
-        readerFinished.set(true)
-        runCatching { chunks?.close() }
+        val reader = readThread
+        ReaderStop.settle(chunks, readerFinished, threadFailureLine, joinAlive = { limit ->
+            try {
+                reader?.join(limit)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                AppLogger.w(TAG, "Interrupted waiting for capture reader")
+            }
+            reader?.isAlive == true
+        }, release = {
+            slot.take()?.let {
+                disposeHeld(it)
+                CaptureAudit.assertNoneLive("after stopping direct capture")
+            }
+        }, report = ::reportFault)
 
         // The encoder now finishes the backlog, writes EOS and finalises the file on its own thread, closing the descriptor
         // last. This join only decides how long the stop waits for it: an encoder still at it after the join keeps going
@@ -441,5 +446,27 @@ internal class DirectAudioRecorderSession(
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
                 info.isEncoder && info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
             }
+    }
+}
+
+/** The reader normally closes its own queue. Give it a bounded chance to publish its last audio after release. */
+internal object ReaderStop {
+    fun settle(
+        queue: CaptureChunkQueue?,
+        finished: AtomicBoolean,
+        failure: AtomicReference<String>,
+        joinAlive: (Long) -> Boolean,
+        release: () -> Unit,
+        report: (String) -> Unit,
+    ) {
+        val blocked = joinAlive(StopBudget.READ_JOIN_MS)
+        release()
+        if (blocked && joinAlive(StopBudget.READ_SETTLE_JOIN_MS)) {
+            val waited = StopBudget.READ_JOIN_MS + StopBudget.READ_SETTLE_JOIN_MS
+            val line = CaptureFaultLines.threadFailed("direct capture read", "still reading at stop after $waited ms")
+            if (failure.compareAndSet("", line)) report(line)
+        }
+        finished.set(true)
+        queue?.close()
     }
 }

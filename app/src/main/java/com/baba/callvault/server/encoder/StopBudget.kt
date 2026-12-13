@@ -11,19 +11,20 @@ package com.baba.callvault.server.encoder
 /**
  * The recorder's stop budget in one place (BabApps #432, #256).
  *
- * The session's stop waits [READ_JOIN_MS] for its reader and [ENCODE_JOIN_MS] for its encoder, and the encoder's drain to EOS
- * runs at most [EOS_DRAIN_MS]. The recorder interrupts its worker only after [STOP_AWAIT_MS], which is longer than all three,
+ * The session's stop waits [READ_JOIN_MS] for its reader, [READ_SETTLE_JOIN_MS] after release and [ENCODE_JOIN_MS] for its encoder, and the encoder's drain to EOS
+ * runs at most [EOS_DRAIN_MS]. The recorder interrupts its worker only after [STOP_AWAIT_MS], which is longer than their sum,
  * so a slow but healthy stop is never cut short. The binder reply the app waits for (on its main thread, in release()) stays
  * at [REPLY_WAIT_MS], which it always was: a stop still running then answers "UNFINALISED" in its finish line, and the app
  * waits for the rest off the main thread.
  */
 object StopBudget {
     const val READ_JOIN_MS = 2_000L
+    const val READ_SETTLE_JOIN_MS = 1_000L
     const val ENCODE_JOIN_MS = 5_000L
     const val EOS_DRAIN_MS = 3_000L
 
     /** When the recorder gives up on its own stop and interrupts the worker: the sum above plus 1 s. */
-    const val STOP_AWAIT_MS = READ_JOIN_MS + ENCODE_JOIN_MS + EOS_DRAIN_MS + 1_000L
+    const val STOP_AWAIT_MS = READ_JOIN_MS + READ_SETTLE_JOIN_MS + ENCODE_JOIN_MS + EOS_DRAIN_MS + 1_000L
 
     /** How long the stopRecording binder call blocks its caller at most: unchanged from before #432. */
     const val REPLY_WAIT_MS = 6_000L
