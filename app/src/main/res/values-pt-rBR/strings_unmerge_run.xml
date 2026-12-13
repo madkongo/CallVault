@@ -10,4 +10,26 @@
     <string name="unmerge_card_retry">Tentar novamente</string>
     <string name="unmerge_notice_public">Uma separação não foi concluída</string>
     <string name="delete_held_by_merge">Não foi movida nem excluída, porque uma união ou separação dela está em andamento: %1$s. Tente novamente quando terminar.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Outra exclusão ainda está em andamento. Tente novamente em instantes.</string>
+    <string name="merge_failed_being_deleted">Esta chamada ainda não pode ser unida: a exclusão dela não terminou. Uma nova tentativa é feita a cada vez que o app inicia.</string>
+    <string name="merge_failed_drive_copy_running">Uma cópia desta chamada para o Drive ainda está em andamento. Tente novamente quando terminar.</string>
+    <string name="merge_failed_name_unavailable">Não sobrou nenhum nome livre para a gravação unida. Nada foi alterado.</string>
+    <string name="merge_failed_storage">Não há espaço suficiente para começar com segurança. Nada foi alterado.</string>
+    <string name="merge_phase_waiting_for_drive">Aguardando o fim de uma cópia para o Drive</string>
+    <string name="run_card_unmerge_pending">Uma separação interrompida de %1$s terminará em breve.</string>
+    <string name="run_card_merge_pending">Uma união interrompida em %1$s terminará em breve.</string>
+    <string name="run_card_unmerge_waiting_call">Uma separação interrompida de %1$s terminará depois da sua chamada.</string>
+    <string name="run_card_merge_waiting_call">Uma união interrompida em %1$s terminará depois da sua chamada.</string>
+    <string name="run_card_merge_parked">Uma união interrompida em %1$s não pôde ser concluída.</string>
+    <string name="run_card_damaged">Um registro de uma união ou separação interrompida está danificado. As chamadas que ele cita são mantidas em segurança até você tocar em Parar.</string>
+    <string name="run_card_unreadable">Os registros de união não podem ser lidos agora, então a exclusão e a mudança de chamadas para o Drive estão em pausa.</string>
+    <string name="run_card_finish_now">Concluir agora</string>
+    <string name="run_card_stop">Parar</string>
+    <string name="run_stop_unmerge_kept">Parado. A chamada unida e as chamadas restauradas até agora foram mantidas.</string>
+    <string name="run_stop_unmerge_left_unproven">Parado. A chamada unida foi mantida. %1$d arquivo(s) restaurado(s) parcialmente foram deixados na sua pasta de gravações.</string>
+    <string name="run_stop_merge_undone">Parado. Suas chamadas estão como antes da união.</string>
+    <string name="run_stop_merge_kept">Parado. A união foi mantida como está.</string>
+    <string name="run_stop_failed">Não foi possível parar. Tente novamente.</string>
+    <string name="trash_kept_held">Mantida na lixeira: está sendo unida ou separada.</string>
 </resources>

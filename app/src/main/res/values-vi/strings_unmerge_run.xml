@@ -10,4 +10,26 @@
     <string name="unmerge_card_retry">Thử lại</string>
     <string name="unmerge_notice_public">Chưa thể hoàn tất việc tách</string>
     <string name="delete_held_by_merge">Chưa được di chuyển hoặc xóa vì đang ghép hoặc tách: %1$s. Hãy thử lại khi xong.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Một thao tác xóa khác vẫn đang chạy. Hãy thử lại sau giây lát.</string>
+    <string name="merge_failed_being_deleted">Chưa thể gộp cuộc gọi này: việc xóa nó chưa hoàn tất. Ứng dụng sẽ thử lại mỗi lần khởi động.</string>
+    <string name="merge_failed_drive_copy_running">Việc sao chép cuộc gọi này lên Drive vẫn đang chạy. Hãy thử lại khi xong.</string>
+    <string name="merge_failed_name_unavailable">Không còn tên trống nào cho bản ghi đã gộp. Không có gì bị thay đổi.</string>
+    <string name="merge_failed_storage">Không đủ dung lượng để bắt đầu an toàn. Không có gì bị thay đổi.</string>
+    <string name="merge_phase_waiting_for_drive">Đang chờ việc sao chép lên Drive hoàn tất</string>
+    <string name="run_card_unmerge_pending">Việc tách %1$s bị gián đoạn sẽ sớm hoàn tất.</string>
+    <string name="run_card_merge_pending">Việc gộp vào %1$s bị gián đoạn sẽ sớm hoàn tất.</string>
+    <string name="run_card_unmerge_waiting_call">Việc tách %1$s bị gián đoạn sẽ hoàn tất sau cuộc gọi của bạn.</string>
+    <string name="run_card_merge_waiting_call">Việc gộp vào %1$s bị gián đoạn sẽ hoàn tất sau cuộc gọi của bạn.</string>
+    <string name="run_card_merge_parked">Không thể hoàn tất việc gộp vào %1$s bị gián đoạn.</string>
+    <string name="run_card_damaged">Nhật ký của một lần gộp hoặc tách bị gián đoạn đã bị hỏng. Các cuộc gọi được nêu trong đó vẫn được giữ an toàn cho đến khi bạn nhấn Dừng.</string>
+    <string name="run_card_unreadable">Hiện không đọc được nhật ký gộp, nên việc xóa và chuyển cuộc gọi lên Drive đang tạm dừng.</string>
+    <string name="run_card_finish_now">Hoàn tất ngay</string>
+    <string name="run_card_stop">Dừng</string>
+    <string name="run_stop_unmerge_kept">Đã dừng. Cuộc gọi đã gộp và các cuộc gọi đã khôi phục cho đến lúc này vẫn được giữ lại.</string>
+    <string name="run_stop_unmerge_left_unproven">Đã dừng. Cuộc gọi đã gộp vẫn được giữ lại. %1$d tệp khôi phục dở dang được để lại trong thư mục bản ghi của bạn.</string>
+    <string name="run_stop_merge_undone">Đã dừng. Các cuộc gọi của bạn trở lại như trước khi gộp.</string>
+    <string name="run_stop_merge_kept">Đã dừng. Việc gộp được giữ nguyên như hiện tại.</string>
+    <string name="run_stop_failed">Không thể dừng. Hãy thử lại.</string>
+    <string name="trash_kept_held">Được giữ lại trong thùng rác: đang được gộp hoặc tách.</string>
 </resources>

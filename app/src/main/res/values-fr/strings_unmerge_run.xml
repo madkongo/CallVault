@@ -10,4 +10,26 @@
     <string name="unmerge_card_retry">Réessayer</string>
     <string name="unmerge_notice_public">Une séparation n’a pas pu être terminée</string>
     <string name="delete_held_by_merge">Ni déplacé ni supprimé, car une fusion ou une séparation est en cours : %1$s. Réessayez quand elle sera terminée.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Une autre suppression est encore en cours. Réessayez dans un instant.</string>
+    <string name="merge_failed_being_deleted">Cet appel ne peut pas encore être fusionné : sa suppression n’est pas terminée. Une nouvelle tentative a lieu à chaque démarrage de l’appli.</string>
+    <string name="merge_failed_drive_copy_running">Une copie de cet appel vers Drive est encore en cours. Réessayez quand elle sera terminée.</string>
+    <string name="merge_failed_name_unavailable">Aucun nom libre n’était disponible pour l’enregistrement fusionné. Rien n’a été modifié.</string>
+    <string name="merge_failed_storage">Pas assez d’espace pour démarrer en toute sécurité. Rien n’a été modifié.</string>
+    <string name="merge_phase_waiting_for_drive">En attente de la fin d’une copie vers Drive</string>
+    <string name="run_card_unmerge_pending">Une séparation interrompue de %1$s va bientôt se terminer.</string>
+    <string name="run_card_merge_pending">Une fusion interrompue dans %1$s va bientôt se terminer.</string>
+    <string name="run_card_unmerge_waiting_call">Une séparation interrompue de %1$s se terminera après votre appel.</string>
+    <string name="run_card_merge_waiting_call">Une fusion interrompue dans %1$s se terminera après votre appel.</string>
+    <string name="run_card_merge_parked">Une fusion interrompue dans %1$s n’a pas pu être terminée.</string>
+    <string name="run_card_damaged">Une trace de fusion ou de séparation interrompue est endommagée. Les appels qu’elle cite sont conservés en sécurité jusqu’à ce que vous appuyiez sur Arrêter.</string>
+    <string name="run_card_unreadable">Les traces de fusion sont illisibles pour le moment ; la suppression et le déplacement d’appels vers Drive sont donc suspendus.</string>
+    <string name="run_card_finish_now">Terminer maintenant</string>
+    <string name="run_card_stop">Arrêter</string>
+    <string name="run_stop_unmerge_kept">Arrêté. L’appel fusionné et les appels restaurés jusqu’ici sont conservés.</string>
+    <string name="run_stop_unmerge_left_unproven">Arrêté. L’appel fusionné est conservé. %1$d fichier(s) partiellement restauré(s) ont été laissés dans votre dossier d’enregistrements.</string>
+    <string name="run_stop_merge_undone">Arrêté. Vos appels sont comme avant la fusion.</string>
+    <string name="run_stop_merge_kept">Arrêté. La fusion est conservée telle quelle.</string>
+    <string name="run_stop_failed">Impossible d’arrêter. Réessayez.</string>
+    <string name="trash_kept_held">Conservé dans la corbeille : il est en cours de fusion ou de séparation.</string>
 </resources>

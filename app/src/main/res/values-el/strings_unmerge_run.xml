@@ -10,4 +10,26 @@
     <string name="unmerge_card_retry">Δοκιμάστε ξανά</string>
     <string name="unmerge_notice_public">Ένας διαχωρισμός δεν ολοκληρώθηκε</string>
     <string name="delete_held_by_merge">Δεν μετακινήθηκε ή διαγράφηκε, επειδή εκτελείται ένωση ή διαχωρισμός της: %1$s. Δοκιμάστε ξανά όταν ολοκληρωθεί.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Μια άλλη διαγραφή εκτελείται ακόμη. Δοκιμάστε ξανά σε λίγο.</string>
+    <string name="merge_failed_being_deleted">Δεν είναι ακόμη δυνατή η συγχώνευση αυτής της κλήσης: η διαγραφή της δεν έχει ολοκληρωθεί. Θα επαναληφθεί κάθε φορά που ξεκινά η εφαρμογή.</string>
+    <string name="merge_failed_drive_copy_running">Ένα αντίγραφο αυτής της κλήσης στο Drive εκτελείται ακόμη. Δοκιμάστε ξανά όταν ολοκληρωθεί.</string>
+    <string name="merge_failed_name_unavailable">Δεν έμεινε ελεύθερο όνομα για τη συγχωνευμένη εγγραφή. Δεν άλλαξε τίποτα.</string>
+    <string name="merge_failed_storage">Δεν υπάρχει αρκετός χώρος για ασφαλή εκκίνηση. Δεν άλλαξε τίποτα.</string>
+    <string name="merge_phase_waiting_for_drive">Αναμονή για την ολοκλήρωση αντιγραφής στο Drive</string>
+    <string name="run_card_unmerge_pending">Ο διαχωρισμός του %1$s που διακόπηκε θα ολοκληρωθεί σύντομα.</string>
+    <string name="run_card_merge_pending">Η συγχώνευση στο %1$s που διακόπηκε θα ολοκληρωθεί σύντομα.</string>
+    <string name="run_card_unmerge_waiting_call">Ο διαχωρισμός του %1$s που διακόπηκε θα ολοκληρωθεί μετά την κλήση σας.</string>
+    <string name="run_card_merge_waiting_call">Η συγχώνευση στο %1$s που διακόπηκε θα ολοκληρωθεί μετά την κλήση σας.</string>
+    <string name="run_card_merge_parked">Η συγχώνευση στο %1$s που διακόπηκε δεν μπόρεσε να ολοκληρωθεί.</string>
+    <string name="run_card_damaged">Μια καταγραφή διακοπείσας συγχώνευσης ή διαχωρισμού έχει καταστραφεί. Οι κλήσεις που αναφέρει διατηρούνται με ασφάλεια μέχρι να πατήσετε «Διακοπή».</string>
+    <string name="run_card_unreadable">Οι καταγραφές συγχώνευσης δεν μπορούν να διαβαστούν αυτή τη στιγμή, για αυτό η διαγραφή και η μετακίνηση κλήσεων στο Drive έχουν τεθεί σε παύση.</string>
+    <string name="run_card_finish_now">Ολοκλήρωση τώρα</string>
+    <string name="run_card_stop">Διακοπή</string>
+    <string name="run_stop_unmerge_kept">Διακόπηκε. Η ενωμένη κλήση και οι κλήσεις που έχουν επαναφερθεί μέχρι τώρα διατηρούνται.</string>
+    <string name="run_stop_unmerge_left_unproven">Διακόπηκε. Η ενωμένη κλήση διατηρείται. %1$d αρχείο(α) που επαναφέρθηκαν μερικώς έμειναν στον φάκελο των εγγραφών σας.</string>
+    <string name="run_stop_merge_undone">Διακόπηκε. Οι κλήσεις σας είναι όπως πριν από τη συγχώνευση.</string>
+    <string name="run_stop_merge_kept">Διακόπηκε. Η συγχώνευση διατηρείται ως έχει.</string>
+    <string name="run_stop_failed">Δεν ήταν δυνατή η διακοπή. Δοκιμάστε ξανά.</string>
+    <string name="trash_kept_held">Διατηρήθηκε στον κάδο: συγχωνεύεται ή διαχωρίζεται.</string>
 </resources>

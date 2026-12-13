@@ -1713,7 +1713,7 @@ fun HomeScreen(
                 // Only offered on a recording that actually came from a merge; there is
                 // nothing to take apart otherwise.
                 mergedPartCount = mergedCounts[item.displayName] ?: 0,
-                onUnMerge = if (item.displayName in mergedCounts && item.displayName !in com.baba.callvault.data.merge.CallBusy.names) {
+                onUnMerge = if (item.displayName in mergedCounts && item.displayName !in com.baba.callvault.data.merge.MergeGuard.protectedNames.collectAsStateWithLifecycle().value) {
                     {
                         mergeScope.launch {
                             unMergeLabels = viewModel.mergedPartLabels(item.displayName)
@@ -4512,8 +4512,8 @@ private fun RecordingRow(
                     },
                     // Merging joins a dropped call to the redial and deletes the parts. An import is
                     // neither half of that, so it is not offered the action at all.
-                    onMerge = onMerge.takeIf { MergeCandidates.canMerge(item) && item.displayName !in com.baba.callvault.data.merge.CallBusy.names },
-                    onUnMerge = onUnMerge.takeIf { item.displayName !in com.baba.callvault.data.merge.CallBusy.names },
+                    onMerge = onMerge.takeIf { MergeCandidates.canMerge(item) && item.displayName !in com.baba.callvault.data.merge.MergeGuard.protectedNames.collectAsStateWithLifecycle().value },
+                    onUnMerge = onUnMerge.takeIf { item.displayName !in com.baba.callvault.data.merge.MergeGuard.protectedNames.collectAsStateWithLifecycle().value },
                     onSharePart = onSharePart,
                     isFavourite = isFavourite,
                     onToggleFavourite = onToggleFavourite,

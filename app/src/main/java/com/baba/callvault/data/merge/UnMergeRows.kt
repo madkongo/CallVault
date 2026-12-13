@@ -40,6 +40,13 @@ internal object UnMergeRows {
         return frames != null && frames == part.frameCount
     }
 
+    /**
+     * The origin a restored part comes back with (BabApps #582, design §10 item 4): its own, as the merge recorded it, so a foreign call is
+     * never restored as CallVault's own. A manifest written before schema v10 has none: LEGACY, the origin of rows that predate origins.
+     */
+    fun restoredOrigin(part: MergePartEntry): com.baba.callvault.data.recordings.db.RecordingOrigin =
+        part.originalOrigin?.let { com.baba.callvault.data.recordings.db.RecordingOrigin.fromStored(it) } ?: com.baba.callvault.data.recordings.db.RecordingOrigin.LEGACY
+
     /** Why [catalogueParts] stopped, and whether it managed to put every row it had changed back. */
     data class RowFailure(val part: String, val reason: String, val rowsUndone: Boolean)
 
@@ -61,9 +68,7 @@ internal object UnMergeRows {
             }
             before += part.partName to previous
             val uri = published[i]
-            val failure = RecordingCatalog.recordLocalReporting(
-                context, part.partName, uri, SafHelper.fileSize(context, uri), part.originalLastModified, com.baba.callvault.data.recordings.db.RecordingOrigin.MERGED,
-            )
+            val failure = RecordingCatalog.recordLocalReporting(context, part.partName, uri, SafHelper.fileSize(context, uri), part.originalLastModified, restoredOrigin(part))
             if (failure != null) {
                 return RowFailure(part.partName, failure.message ?: failure.javaClass.simpleName, undoRows(context, before))
             }

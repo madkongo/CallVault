@@ -10,4 +10,26 @@
     <string name="unmerge_card_retry">再試一次</string>
     <string name="unmerge_notice_public">無法完成取消合併</string>
     <string name="delete_held_by_merge">未移動或刪除,因為這通通話正在合併或取消合併:%1$s。請在完成後再試一次。</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">另一項刪除仍在進行中。請稍後再試。</string>
+    <string name="merge_failed_being_deleted">這通通話暫時無法合併：它的刪除尚未完成。每次啟動應用程式時都會再試一次。</string>
+    <string name="merge_failed_drive_copy_running">這通通話複製到 Drive 的作業仍在進行中。請在完成後再試一次。</string>
+    <string name="merge_failed_name_unavailable">合併後的錄音已沒有可用的名稱。未做任何變更。</string>
+    <string name="merge_failed_storage">空間不足，無法安全開始。未做任何變更。</string>
+    <string name="merge_phase_waiting_for_drive">正在等待複製到 Drive 完成</string>
+    <string name="run_card_unmerge_pending">被中斷的 %1$s 取消合併即將完成。</string>
+    <string name="run_card_merge_pending">被中斷的合併至 %1$s 即將完成。</string>
+    <string name="run_card_unmerge_waiting_call">被中斷的 %1$s 取消合併將在你通話結束後完成。</string>
+    <string name="run_card_merge_waiting_call">被中斷的合併至 %1$s 將在你通話結束後完成。</string>
+    <string name="run_card_merge_parked">被中斷的合併至 %1$s 無法完成。</string>
+    <string name="run_card_damaged">一筆中斷的合併或取消合併記錄已損毀。其中提到的通話會安全保留，直到你按下「停止」。</string>
+    <string name="run_card_unreadable">目前無法讀取合併記錄，因此刪除通話以及將通話移至 Drive 的動作已暫停。</string>
+    <string name="run_card_finish_now">立即完成</string>
+    <string name="run_card_stop">停止</string>
+    <string name="run_stop_unmerge_kept">已停止。合併後的通話以及目前已還原的通話都已保留。</string>
+    <string name="run_stop_unmerge_left_unproven">已停止。合併後的通話已保留。有 %1$d 個部分還原的檔案留在你的錄音資料夾中。</string>
+    <string name="run_stop_merge_undone">已停止。你的通話已恢復成合併前的樣子。</string>
+    <string name="run_stop_merge_kept">已停止。合併維持現狀。</string>
+    <string name="run_stop_failed">無法停止。請再試一次。</string>
+    <string name="trash_kept_held">保留在垃圾桶中：它正在合併或取消合併。</string>
 </resources>

@@ -15,6 +15,9 @@ import com.baba.callvault.data.merge.MergeMetadata
 import com.baba.callvault.data.merge.MergeService
 import com.baba.callvault.data.merge.UnMergeRows
 import com.baba.callvault.data.merge.UnMergeRun
+import com.baba.callvault.data.merge.RunJournal
+import com.baba.callvault.data.merge.MergeGuard
+import kotlinx.coroutines.launch
 import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.settings.DistributionFreeze
@@ -47,7 +50,10 @@ import kotlin.coroutines.cancellation.CancellationException
  * notification). A call that never ends: each app start waits up to [MAX_POSTPONES] x [callMaxPolls] x [callPollMs] (3 hours) and spends
  * nothing; after [MAX_WAIT_STARTS] starts in a row that waited it out, the journal is parked the same way. A freeze waits and spends nothing.
  */
-object UnMergeResume {
+/** Round 4's name, kept for the tests and the git history (design D9). */
+typealias UnMergeResume = RunResume
+
+object RunResume {
 
     /** How often the resume looks again while a call is up, and how many times per look (an hour); it looks up to [MAX_POSTPONES] times per start. */
     internal var callPollMs = 30_000L
@@ -66,10 +72,20 @@ object UnMergeResume {
     /** Why the resume waits without spending an attempt. */
     enum class Waiting { CALL, FROZEN }
 
-    /** At app start: removes the working folders of runs that died before they published anything and have no journal. Never throws. */
+    /**
+     * At app start (D11, D16): removes every work folder no live run owns, every `*.new` journal temp file, and merge downloads older than
+     * this process; creates the journal folder (a missing folder is an empty set, N1). Never throws.
+     */
     suspend fun sweepLeftovers(context: Context) {
         try {
-            val removed = withContext(Dispatchers.IO) { UnMergeRun.sweepLeftovers(context.filesDir) }
+            val removed = withContext(Dispatchers.IO) {
+                RunJournal.folder(context.filesDir).mkdirs()
+                val temps = RunJournal.folder(context.filesDir).listFiles().orEmpty().filter { it.name.endsWith(RunJournal.TEMP_SUFFIX) }.count { it.delete() }
+                val started = android.os.Process.getStartUptimeMillis().let { System.currentTimeMillis() - (android.os.SystemClock.uptimeMillis() - it) }
+                val downloads = java.io.File(context.cacheDir, "merge-temp").listFiles().orEmpty().filter { it.lastModified() < started }.count { it.delete() }
+                UnMergeRun.sweepLeftovers(context.filesDir) + temps + downloads
+            }
+            MergeGuard.snapshot(context) // loads P (and imports round-4 journals) early, so the hidden outputs are known before the lists read them
             if (removed > 0) CallEndLog.record(context, SafeLine.of(UnMergeLines.SWEPT, Arg.count(removed)))
         } catch (e: CancellationException) {
             throw e
@@ -78,10 +94,34 @@ object UnMergeResume {
         }
     }
 
+    /**
+     * D9: ONE call wait for all journals (never one per journal), holding no claim and no lease; then the merge journals first, then the
+     * un-merges, each under a takeover claim taken fresh. A call that comes up between two journals ends this start's work; every journal
+     * not attempted gets one counted wait (the third in a row parks it).
+     */
     suspend fun run(context: Context) {
         try {
             withContext(Dispatchers.IO) {
-                for (name in UnMergeRun.pendingNames(context.filesDir)) finish(context, name)
+                val merges = UnMergeRun.pendingNames(context.filesDir, RunJournal.Kind.MERGE)
+                val unMerges = UnMergeRun.pendingNames(context.filesDir, RunJournal.Kind.UNMERGE)
+                if (merges.isEmpty() && unMerges.isEmpty()) return@withContext
+                when (waitingFor(context)) {
+                    Waiting.FROZEN -> return@withContext CallEndLog.record(context, SafeLine.of(UnMergeLines.WAITING, Arg.code(Waiting.FROZEN)))
+                    Waiting.CALL -> {
+                        merges.forEach { waiting(context, it, Waiting.CALL, RunJournal.Kind.MERGE) }
+                        unMerges.forEach { waiting(context, it, Waiting.CALL, RunJournal.Kind.UNMERGE) }
+                        return@withContext
+                    }
+                    null -> Unit
+                }
+                val queue = merges.map { RunJournal.Kind.MERGE to it } + unMerges.map { RunJournal.Kind.UNMERGE to it }
+                for ((i, entry) in queue.withIndex()) {
+                    if (callUp(context)) {
+                        queue.drop(i).forEach { (kind, key) -> waiting(context, key, Waiting.CALL, kind) }
+                        return@withContext
+                    }
+                    if (entry.first == RunJournal.Kind.MERGE) MergeRunResume.finish(context, entry.second) else finish(context, entry.second)
+                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -108,15 +148,14 @@ object UnMergeResume {
                 return // the journal stays: the next start tries again
             }
         }
-        UnMergeParked.settleStale(context, name)
+        UnMergeParked.settleUnderTakeover(context, name)
     }
 
     private suspend fun attempt(context: Context, name: String, hasRow: Boolean, localCopy: Boolean) {
         val state = UnMergeRun.resumeStateOf(context.filesDir, name) ?: return gone(context)
         if (state.attempts >= UnMergeRun.MAX_RESUME_ATTEMPTS) return park(context, name, Parked.OUT_OF_ATTEMPTS)
         blockedBy(context, name, hasRow, localCopy)?.let { return park(context, name, it) }
-        repeat(MAX_POSTPONES) {
-            waitingFor(context)?.let { return waiting(context, name, it) }
+        repeat(1) {
             val count = when (val begun = UnMergeRun.beginAttempt(context.filesDir, name)) {
                 is UnMergeRun.Begun.Counted -> begun.count
                 // The person's own un-merge finished (or the merged call was deleted) since the look above: nothing is left to resume.
@@ -152,7 +191,31 @@ object UnMergeResume {
         waiting(context, name, Waiting.CALL)
     }
 
-    private fun gone(context: Context) = CallEndLog.record(context, SafeLine.of(UnMergeLines.JOURNAL_GONE))
+    /** True while a call is active or ringing, or unknown. */
+    internal fun callUp(context: Context): Boolean = !UpdateCallGate.callFree(context, WAIT_LABEL)
+
+    /**
+     * D9: one counted attempt for [key] a minute from now, on the process scope: a run that ended KEEP in a live process is not left held
+     * until the next app start, which may be days away. Bounded by the journal's attempt budget.
+     */
+    internal fun soon(context: Context, kind: RunJournal.Kind, key: String) {
+        val app = context.applicationContext
+        com.baba.callvault.ProcessScope.scope.launch {
+            delay(SOON_DELAY_MS)
+            CallEndLog.record(app, SafeLine.of(UnMergeLines.RUN_SOON))
+            try {
+                if (kind == RunJournal.Kind.MERGE) MergeRunResume.finish(app, key) else finish(app, key)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                CallEndLog.record(app, SafeLine.of(UnMergeLines.THREW, Arg.count(0), Arg.cls(e)))
+            }
+        }
+    }
+
+    internal var SOON_DELAY_MS = 60_000L
+
+    internal fun gone(context: Context) = CallEndLog.record(context, SafeLine.of(UnMergeLines.JOURNAL_GONE))
 
     /** What would make an attempt pointless, read BEFORE it is counted; null when nothing does. */
     private suspend fun blockedBy(context: Context, name: String, hasRow: Boolean, localCopy: Boolean): Parked? {
@@ -166,11 +229,11 @@ object UnMergeResume {
         return if (parts.all { UnMergeRows.originalStillMatches(context, it) }) null else Parked.PART_MISSING
     }
 
-    private suspend fun waitingFor(context: Context): Waiting? {
+    internal suspend fun waitingFor(context: Context): Waiting? {
         if (DistributionFreeze.active(context)) return Waiting.FROZEN
-        repeat(callMaxPolls + 1) { i ->
+        repeat(MAX_POSTPONES * callMaxPolls + 1) { i ->
             if (UpdateCallGate.callFree(context, WAIT_LABEL)) return null
-            if (i < callMaxPolls) delay(callPollMs)
+            if (i < MAX_POSTPONES * callMaxPolls) delay(callPollMs)
         }
         return Waiting.CALL
     }
@@ -182,12 +245,13 @@ object UnMergeResume {
      * The resume waits and spends nothing. A wait that outlasted a whole call-wait is counted in the journal; the [MAX_WAIT_STARTS]th in a
      * row parks it, so a call (or a gate) that never clears is told rather than waited on for ever.
      */
-    private suspend fun waiting(context: Context, name: String, why: Waiting) {
+    internal suspend fun waiting(context: Context, name: String, why: Waiting, kind: RunJournal.Kind = RunJournal.Kind.UNMERGE) {
         CallEndLog.record(context, SafeLine.of(UnMergeLines.WAITING, Arg.code(why)))
         if (why != Waiting.CALL) return
-        val waits = UnMergeRun.noteWait(context.filesDir, name) ?: return
+        val waits = UnMergeRun.noteWait(context.filesDir, name, kind) ?: return
         CallEndLog.record(context, SafeLine.of(UnMergeLines.WAIT_COUNTED, Arg.count(waits), Arg.count(MAX_WAIT_STARTS)))
-        if (waits >= MAX_WAIT_STARTS) park(context, name, Parked.CALL_NEVER_ENDS)
+        if (waits < MAX_WAIT_STARTS) return
+        if (kind == RunJournal.Kind.MERGE) MergeRunResume.park(context, name, Parked.CALL_NEVER_ENDS) else park(context, name, Parked.CALL_NEVER_ENDS)
     }
 
     /**
@@ -197,7 +261,7 @@ object UnMergeResume {
      */
     private suspend fun park(context: Context, name: String, why: Parked) {
         val item = UnMergeParked.stateOf(context, name)?.let { UnMergeParked.Item(name, RecordingsRepository.labelFor(context, name), it) }
-            ?: return UnMergeParked.settleStale(context, name)
+            ?: return UnMergeParked.settleUnderTakeover(context, name)
         CallEndLog.record(context, SafeLine.of(UnMergeLines.GIVING_UP, Arg.code(why)))
         if (!UnMergeRun.setParked(context.filesDir, name, true)) CallEndLog.record(context, SafeLine.of(UnMergeLines.PARK_NOT_MARKED))
         val state = UnMergeRun.resumeStateOf(context.filesDir, name)

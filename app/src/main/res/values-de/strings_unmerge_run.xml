@@ -10,4 +10,26 @@
     <string name="unmerge_card_retry">Erneut versuchen</string>
     <string name="unmerge_notice_public">Ein Trennen konnte nicht abgeschlossen werden</string>
     <string name="delete_held_by_merge">Nicht verschoben oder gelöscht, weil gerade ein Zusammenführen oder Trennen läuft: %1$s. Versuche es erneut, wenn es fertig ist.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Ein anderer Löschvorgang läuft noch. Versuche es gleich noch einmal.</string>
+    <string name="merge_failed_being_deleted">Dieser Anruf kann noch nicht zusammengeführt werden: Sein Löschen ist noch nicht abgeschlossen. Es wird bei jedem Start der App erneut versucht.</string>
+    <string name="merge_failed_drive_copy_running">Eine Kopie dieses Anrufs nach Drive läuft noch. Versuche es erneut, wenn sie fertig ist.</string>
+    <string name="merge_failed_name_unavailable">Für die zusammengeführte Aufnahme war kein freier Name mehr übrig. Es wurde nichts geändert.</string>
+    <string name="merge_failed_storage">Nicht genug Platz, um sicher zu starten. Es wurde nichts geändert.</string>
+    <string name="merge_phase_waiting_for_drive">Warten, bis eine Kopie nach Drive fertig ist</string>
+    <string name="run_card_unmerge_pending">Ein unterbrochenes Trennen von %1$s wird in Kürze abgeschlossen.</string>
+    <string name="run_card_merge_pending">Ein unterbrochenes Zusammenführen in %1$s wird in Kürze abgeschlossen.</string>
+    <string name="run_card_unmerge_waiting_call">Ein unterbrochenes Trennen von %1$s wird nach deinem Anruf abgeschlossen.</string>
+    <string name="run_card_merge_waiting_call">Ein unterbrochenes Zusammenführen in %1$s wird nach deinem Anruf abgeschlossen.</string>
+    <string name="run_card_merge_parked">Ein unterbrochenes Zusammenführen in %1$s konnte nicht abgeschlossen werden.</string>
+    <string name="run_card_damaged">Ein Eintrag über ein unterbrochenes Zusammenführen oder Trennen ist beschädigt. Die darin genannten Anrufe bleiben sicher erhalten, bis du auf Stopp tippst.</string>
+    <string name="run_card_unreadable">Zusammenführungs-Einträge können gerade nicht gelesen werden, daher sind das Löschen und das Verschieben von Anrufen nach Drive pausiert.</string>
+    <string name="run_card_finish_now">Jetzt abschließen</string>
+    <string name="run_card_stop">Stopp</string>
+    <string name="run_stop_unmerge_kept">Angehalten. Der zusammengeführte Anruf und die bisher wiederhergestellten Anrufe bleiben erhalten.</string>
+    <string name="run_stop_unmerge_left_unproven">Angehalten. Der zusammengeführte Anruf bleibt erhalten. %1$d teilweise wiederhergestellte Datei(en) wurden in deinem Aufnahmeordner belassen.</string>
+    <string name="run_stop_merge_undone">Angehalten. Deine Anrufe sind wieder so wie vor dem Zusammenführen.</string>
+    <string name="run_stop_merge_kept">Angehalten. Das Zusammenführen bleibt, wie es ist.</string>
+    <string name="run_stop_failed">Konnte nicht angehalten werden. Versuche es erneut.</string>
+    <string name="trash_kept_held">Im Papierkorb behalten: Er wird gerade zusammengeführt oder getrennt.</string>
 </resources>

@@ -24,7 +24,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.baba.callvault.R
-import com.baba.callvault.data.merge.CallBusy
 import com.baba.callvault.ui.common.CvCard
 import com.baba.callvault.ui.common.UnMergeParked
 import com.baba.callvault.ui.viewmodels.UnMergeStuckCardViewModel
@@ -46,8 +45,16 @@ internal fun UnMergeStuckCard(model: UnMergeStuckCardViewModel = viewModel()) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
-                TextButton(onClick = { model.retry(item.mergedName) }, enabled = item.mergedName !in CallBusy.names) {
-                    Text(stringResource(R.string.unmerge_card_retry))
+                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (item.row != UnMergeParked.Row.DAMAGED) {
+                        val again = item.row == UnMergeParked.Row.PARKED || item.row == UnMergeParked.Row.UNREADABLE
+                        TextButton(onClick = { model.retry(item) }) {
+                            Text(stringResource(if (again) R.string.unmerge_card_retry else R.string.run_card_finish_now))
+                        }
+                    }
+                    if (item.row != UnMergeParked.Row.UNREADABLE) {
+                        TextButton(onClick = { model.stop(item) }) { Text(stringResource(R.string.run_card_stop)) }
+                    }
                 }
             }
         }

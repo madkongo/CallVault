@@ -10,4 +10,26 @@
     <string name="unmerge_card_retry">Próbálja újra</string>
     <string name="unmerge_notice_public">Egy szétválasztást nem sikerült befejezni</string>
     <string name="delete_held_by_merge">Nem lett áthelyezve vagy törölve, mert egyesítése vagy szétválasztása folyamatban van: %1$s. Próbálja újra, ha végzett.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Egy másik törlés még folyamatban van. Próbálja újra egy pillanat múlva.</string>
+    <string name="merge_failed_being_deleted">Ez a hívás még nem egyesíthető: a törlése még nem fejeződött be. Az alkalmazás minden indításakor újra próbálkozik.</string>
+    <string name="merge_failed_drive_copy_running">A hívás Drive-ra másolása még folyamatban van. Próbálja újra, ha végzett.</string>
+    <string name="merge_failed_name_unavailable">Az egyesített felvételhez nem maradt szabad név. Nem történt változtatás.</string>
+    <string name="merge_failed_storage">Nincs elég hely a biztonságos indításhoz. Nem történt változtatás.</string>
+    <string name="merge_phase_waiting_for_drive">Várakozás a Drive-ra másolás befejezésére</string>
+    <string name="run_card_unmerge_pending">A(z) %1$s megszakadt szétválasztása hamarosan befejeződik.</string>
+    <string name="run_card_merge_pending">A(z) %1$s hívásba történő, megszakadt egyesítés hamarosan befejeződik.</string>
+    <string name="run_card_unmerge_waiting_call">A(z) %1$s megszakadt szétválasztása a hívása után fejeződik be.</string>
+    <string name="run_card_merge_waiting_call">A(z) %1$s hívásba történő, megszakadt egyesítés a hívása után fejeződik be.</string>
+    <string name="run_card_merge_parked">A(z) %1$s hívásba történő, megszakadt egyesítést nem sikerült befejezni.</string>
+    <string name="run_card_damaged">Egy megszakadt egyesítés vagy szétválasztás nyilvántartása sérült. Az abban szereplő hívások biztonságban megmaradnak, amíg a Leállítás gombra nem nyom.</string>
+    <string name="run_card_unreadable">Az egyesítési nyilvántartások jelenleg nem olvashatók, ezért a hívások törlése és Drive-ra helyezése szünetel.</string>
+    <string name="run_card_finish_now">Befejezés most</string>
+    <string name="run_card_stop">Leállítás</string>
+    <string name="run_stop_unmerge_kept">Leállítva. Az egyesített hívás és az eddig visszaállított hívások megmaradtak.</string>
+    <string name="run_stop_unmerge_left_unproven">Leállítva. Az egyesített hívás megmaradt. %1$d részben visszaállított fájl maradt a felvételek mappájában.</string>
+    <string name="run_stop_merge_undone">Leállítva. A hívások olyanok, mint az egyesítés előtt.</string>
+    <string name="run_stop_merge_kept">Leállítva. Az egyesítés úgy marad, ahogy van.</string>
+    <string name="run_stop_failed">Nem sikerült leállítani. Próbálja újra.</string>
+    <string name="trash_kept_held">Megtartva a kukában: egyesítése vagy szétválasztása folyamatban van.</string>
 </resources>

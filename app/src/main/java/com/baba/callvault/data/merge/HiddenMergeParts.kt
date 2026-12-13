@@ -37,7 +37,9 @@ object HiddenMergeParts {
     private const val TAG = "CV:HiddenParts"
 
     /** The hidden part names and the trashed names now; each empty (logged) when it cannot be read. */
-    suspend fun now(context: Context): Set<String> = mergePartsNow(context) + TrashedKeys.namesForDisplay(context)
+    /** BabApps #582 D17: also every merge output whose journal is below CATALOGUED, so nobody can open, play or note it before it is kept. */
+    suspend fun now(context: Context): Set<String> =
+        mergePartsNow(context) + TrashedKeys.namesForDisplay(context) + MergeGuard.snapshot(context).let { MergeGuard.pendingOutputs.value }
 
     private suspend fun mergePartsNow(context: Context): Set<String> = runCatching {
         RecordingDatabase.get(context).mergePartDao().hiddenPartNames().toSet()
@@ -55,6 +57,7 @@ object HiddenMergeParts {
                 emit(emptySet())
             }
             .combine(TrashedKeys.observeNames(context)) { parts, trashed -> parts + trashed }
+            .combine(MergeGuard.pendingOutputs) { hidden, pending -> hidden + pending } // D17
 
     /**
      * [names] plus the hidden parts of any merged recording among them, for the delete cascade: deleting a merged

@@ -10,4 +10,26 @@
     <string name="unmerge_card_retry">حاول مرة أخرى</string>
     <string name="unmerge_notice_public">تعذّر إكمال إلغاء الدمج</string>
     <string name="delete_held_by_merge">لم يتم النقل أو الحذف لأن دمج هذه المكالمة أو إلغاء دمجها قيد التنفيذ: %1$s. حاول مرة أخرى عند الانتهاء.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">لا يزال هناك حذف آخر قيد التنفيذ. حاول مرة أخرى بعد قليل.</string>
+    <string name="merge_failed_being_deleted">لا يمكن دمج هذه المكالمة بعد: لم يكتمل حذفها. ستتم المحاولة مرة أخرى عند كل تشغيل للتطبيق.</string>
+    <string name="merge_failed_drive_copy_running">لا يزال نسخ هذه المكالمة إلى Drive قيد التنفيذ. حاول مرة أخرى عند انتهائه.</string>
+    <string name="merge_failed_name_unavailable">لم يبقَ اسم متاح للتسجيل المدمج. لم يتم تغيير أي شيء.</string>
+    <string name="merge_failed_storage">لا توجد مساحة كافية للبدء بأمان. لم يتم تغيير أي شيء.</string>
+    <string name="merge_phase_waiting_for_drive">في انتظار انتهاء النسخ إلى Drive</string>
+    <string name="run_card_unmerge_pending">سيكتمل قريبًا إلغاء دمج %1$s الذي توقف.</string>
+    <string name="run_card_merge_pending">سيكتمل قريبًا الدمج في %1$s الذي توقف.</string>
+    <string name="run_card_unmerge_waiting_call">سيكتمل إلغاء دمج %1$s الذي توقف بعد انتهاء مكالمتك.</string>
+    <string name="run_card_merge_waiting_call">سيكتمل الدمج في %1$s الذي توقف بعد انتهاء مكالمتك.</string>
+    <string name="run_card_merge_parked">تعذّر إكمال الدمج في %1$s الذي توقف.</string>
+    <string name="run_card_damaged">سجل دمج أو إلغاء دمج متوقف تالف. يتم الاحتفاظ بالمكالمات المذكورة فيه بأمان حتى تضغط على إيقاف.</string>
+    <string name="run_card_unreadable">لا يمكن قراءة سجلات الدمج حاليًا، لذلك تم إيقاف حذف المكالمات ونقلها إلى Drive مؤقتًا.</string>
+    <string name="run_card_finish_now">أنهِ الآن</string>
+    <string name="run_card_stop">إيقاف</string>
+    <string name="run_stop_unmerge_kept">تم الإيقاف. تم الاحتفاظ بالمكالمة المدمجة والمكالمات المستعادة حتى الآن.</string>
+    <string name="run_stop_unmerge_left_unproven">تم الإيقاف. تم الاحتفاظ بالمكالمة المدمجة. تُرك %1$d من الملفات المستعادة جزئيًا في مجلد تسجيلاتك.</string>
+    <string name="run_stop_merge_undone">تم الإيقاف. مكالماتك كما كانت قبل الدمج.</string>
+    <string name="run_stop_merge_kept">تم الإيقاف. تم الاحتفاظ بالدمج كما هو.</string>
+    <string name="run_stop_failed">تعذّر الإيقاف. حاول مرة أخرى.</string>
+    <string name="trash_kept_held">بقيت في سلة المحذوفات: قيد الدمج أو إلغاء الدمج.</string>
 </resources>

@@ -103,6 +103,7 @@ class UnMergeRetireTest {
     @After
     fun tearDown(): Unit = runBlocking {
         unmockkAll()
+        TestHolds.reset()
         parts.deleteParts(merged)
         listOf(merged, partA, partB).forEach { dao.deleteByName(it) }
     }
@@ -178,23 +179,21 @@ class UnMergeRetireTest {
     // ---- L2: staging folders of dead runs ----
 
     @Test
-    fun `at app start the staging folders of runs that died without a journal are removed, those a journal needs and a live run's are not`() = runBlocking<Unit> {
-        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } throws OutOfMemoryError("died")
-        try { MergeService.unMerge(context, merged) } catch (_: OutOfMemoryError) { }
-        // the run above died after publishing part A: a journal exists for `merged`
-        val live = UnMergeRun.begin(context.filesDir, "20260902_090000.001+0300_out_1.m4a")!!
+    fun `at app start every working folder no live run owns is removed, a live run's is not (D11)`() = runBlocking<Unit> {
+        val liveName = "20260902_090000.001+0300_out_1.m4a"
+        val claim = TestHolds.hold(context, listOf(liveName))
+        val held = RunClaim.Held(RunJournal.find(context.filesDir, RunJournal.Kind.UNMERGE, liveName)!!, claim, takeover = false)
+        val live = UnMergeRun.begin(context.filesDir, held)
         File(workRoot, "dead-no-journal").apply { mkdirs() }.resolve("x").writeBytes(ByteArray(3))
-        File(workRoot, "dead-with-journal").apply { mkdirs() }.also {
-            it.resolve(UnMergeRun.OWNER_FILE).writeText(UnMergeRun.ownerKeyOf(merged))
-            it.resolve("cut").writeBytes(ByteArray(3))
-        }
+        File(workRoot, "dead-with-journal").apply { mkdirs() }.resolve("cut").writeBytes(ByteArray(3))
 
         val removed = UnMergeRun.sweepLeftovers(context.filesDir)
 
         assertFalse(File(workRoot, "dead-no-journal").exists())
-        assertTrue("its journal still needs it", File(workRoot, "dead-with-journal").exists())
+        assertFalse("a journal's resume makes its own folder: a dead one is never reused", File(workRoot, "dead-with-journal").exists())
         assertTrue("a live run's folder is never swept", live.folder.exists())
-        assertTrue(removed >= 1)
+        assertEquals(2, removed)
         UnMergeRun.end(live)
+        TestHolds.release(context, claim)
     }
 }

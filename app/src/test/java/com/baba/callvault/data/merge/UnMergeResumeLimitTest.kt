@@ -121,6 +121,7 @@ class UnMergeResumeLimitTest {
         UnMergeResume.callPollMs = 30_000L
         UnMergeResume.callMaxPolls = 120
         unmockkAll()
+        TestHolds.reset()
         parts.deleteParts(merged)
         listOf(merged, partA, partB).forEach { dao.deleteByName(it) }
     }
@@ -395,6 +396,7 @@ class UnMergeResumeLimitTest {
         assertEquals(1, notices.size)
         dao.deleteByName(merged)
         parts.deleteParts(merged)
+        resume() // the next start settles it under a takeover claim (D12); the card itself never drops a journal
 
         val shown = UnMergeParked.list(context)
 
@@ -472,7 +474,7 @@ class UnMergeResumeLimitTest {
         assertEquals(UnMergeRun.Begun.NoJournal, UnMergeRun.beginAttempt(context.filesDir, merged))
         assertEquals(UnMergeRun.Refund.NO_JOURNAL, UnMergeRun.refundAttempt(context.filesDir, merged))
         dieWhilePublishingB()
-        val dir = File(context.filesDir, "unmerge-journal")
+        val dir = File(context.filesDir, "run-journal")
         try {
             dir.setWritable(false)
             assertEquals(UnMergeRun.Begun.WriteFailed, UnMergeRun.beginAttempt(context.filesDir, merged))
@@ -487,7 +489,7 @@ class UnMergeResumeLimitTest {
         dieWhilePublishingB()
         mockkObject(MergeService)
         coEvery { MergeService.unMerge(any(), any(), any(), any()) } answers {
-            UnMergeRun.dropJournal(context.filesDir, merged) // the person's own un-merge cleared the journal
+            RunJournal.delete(context.filesDir, RunJournal.Kind.UNMERGE, merged) // the person's own un-merge cleared the journal
             MergeService.Outcome.Refused(MergeFailure.CALL_ACTIVE)
         }
 
@@ -500,7 +502,7 @@ class UnMergeResumeLimitTest {
     @Test
     fun `a postponed attempt that cannot be given back is said always-on and stays counted`() = runBlocking {
         dieWhilePublishingB()
-        val dir = File(context.filesDir, "unmerge-journal")
+        val dir = File(context.filesDir, "run-journal")
         mockkObject(MergeService)
         coEvery { MergeService.unMerge(any(), any(), any(), any()) } answers {
             dir.setWritable(false)

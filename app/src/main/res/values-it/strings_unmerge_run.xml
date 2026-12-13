@@ -10,4 +10,26 @@
     <string name="unmerge_card_retry">Riprova</string>
     <string name="unmerge_notice_public">Una separazione non è stata completata</string>
     <string name="delete_held_by_merge">Non spostata né eliminata, perché è in corso un\'unione o una separazione: %1$s. Riprova quando sarà terminata.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Un\'altra eliminazione è ancora in corso. Riprova tra un momento.</string>
+    <string name="merge_failed_being_deleted">Questa chiamata non può ancora essere unita: la sua eliminazione non è terminata. Si riprova a ogni avvio dell\'app.</string>
+    <string name="merge_failed_drive_copy_running">Una copia di questa chiamata su Drive è ancora in corso. Riprova quando sarà terminata.</string>
+    <string name="merge_failed_name_unavailable">Non è rimasto alcun nome libero per la registrazione unita. Non è stato modificato nulla.</string>
+    <string name="merge_failed_storage">Spazio insufficiente per iniziare in sicurezza. Non è stato modificato nulla.</string>
+    <string name="merge_phase_waiting_for_drive">In attesa del completamento di una copia su Drive</string>
+    <string name="run_card_unmerge_pending">Una separazione interrotta di %1$s verrà completata a breve.</string>
+    <string name="run_card_merge_pending">Un\'unione interrotta in %1$s verrà completata a breve.</string>
+    <string name="run_card_unmerge_waiting_call">Una separazione interrotta di %1$s verrà completata dopo la tua chiamata.</string>
+    <string name="run_card_merge_waiting_call">Un\'unione interrotta in %1$s verrà completata dopo la tua chiamata.</string>
+    <string name="run_card_merge_parked">Non è stato possibile completare un\'unione interrotta in %1$s.</string>
+    <string name="run_card_damaged">Un record di un\'unione o di una separazione interrotta è danneggiato. Le chiamate che indica restano al sicuro finché non tocchi Interrompi.</string>
+    <string name="run_card_unreadable">I record di unione non possono essere letti al momento, quindi l\'eliminazione e lo spostamento delle chiamate su Drive sono in pausa.</string>
+    <string name="run_card_finish_now">Completa ora</string>
+    <string name="run_card_stop">Interrompi</string>
+    <string name="run_stop_unmerge_kept">Interrotto. La chiamata unita e le chiamate ripristinate finora sono state conservate.</string>
+    <string name="run_stop_unmerge_left_unproven">Interrotto. La chiamata unita è stata conservata. %1$d file ripristinati parzialmente sono rimasti nella cartella delle registrazioni.</string>
+    <string name="run_stop_merge_undone">Interrotto. Le tue chiamate sono come prima dell\'unione.</string>
+    <string name="run_stop_merge_kept">Interrotto. L\'unione resta così com\'è.</string>
+    <string name="run_stop_failed">Impossibile interrompere. Riprova.</string>
+    <string name="trash_kept_held">Conservata nel cestino: è in corso di unione o separazione.</string>
 </resources>

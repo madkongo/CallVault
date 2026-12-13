@@ -172,7 +172,8 @@ object RecordingsRepository {
      * shows them (logged) rather than hiding real recordings.
      */
     internal suspend fun visibleRows(context: Context, rows: List<RecordingEntry>): List<RecordingEntry> {
-        return SupersededOriginals.withoutForDisplay(context, rows) { it.displayName }
+        val pending = com.baba.callvault.data.merge.MergeGuard.snapshot(context).let { com.baba.callvault.data.merge.MergeGuard.pendingOutputs.value } // #582 D17
+        return SupersededOriginals.withoutForDisplay(context, rows.filterNot { it.displayName in pending }) { it.displayName }
     }
 
     suspend fun listRecordings(context: Context): List<RecordingItem> = listRecordings(context, ListPassSeams.APP)

@@ -10,4 +10,26 @@
     <string name="unmerge_card_retry">Reintentar</string>
     <string name="unmerge_notice_public">No se pudo terminar una separación</string>
     <string name="delete_held_by_merge">No se movió ni se eliminó porque se está uniendo o separando: %1$s. Inténtalo de nuevo cuando termine.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Todavía hay otra eliminación en curso. Inténtalo de nuevo en un momento.</string>
+    <string name="merge_failed_being_deleted">Todavía no se puede unir esta llamada: no ha terminado de eliminarse. Se vuelve a intentar cada vez que se inicia la app.</string>
+    <string name="merge_failed_drive_copy_running">Todavía se está copiando esta llamada a Drive. Inténtalo de nuevo cuando termine.</string>
+    <string name="merge_failed_name_unavailable">No quedó ningún nombre libre para la grabación unida. No se cambió nada.</string>
+    <string name="merge_failed_storage">No hay espacio suficiente para empezar con seguridad. No se cambió nada.</string>
+    <string name="merge_phase_waiting_for_drive">Esperando a que termine una copia a Drive</string>
+    <string name="run_card_unmerge_pending">Una separación interrumpida de %1$s terminará en breve.</string>
+    <string name="run_card_merge_pending">Una unión interrumpida en %1$s terminará en breve.</string>
+    <string name="run_card_unmerge_waiting_call">Una separación interrumpida de %1$s terminará después de tu llamada.</string>
+    <string name="run_card_merge_waiting_call">Una unión interrumpida en %1$s terminará después de tu llamada.</string>
+    <string name="run_card_merge_parked">No se pudo terminar una unión interrumpida en %1$s.</string>
+    <string name="run_card_damaged">Un registro de una unión o separación interrumpida está dañado. Las llamadas que menciona se conservan a salvo hasta que pulses Detener.</string>
+    <string name="run_card_unreadable">Ahora mismo no se pueden leer los registros de uniones, así que la eliminación y el traslado de llamadas a Drive están en pausa.</string>
+    <string name="run_card_finish_now">Terminar ahora</string>
+    <string name="run_card_stop">Detener</string>
+    <string name="run_stop_unmerge_kept">Detenido. Se conservan la llamada unida y las llamadas restauradas hasta ahora.</string>
+    <string name="run_stop_unmerge_left_unproven">Detenido. Se conserva la llamada unida. %1$d archivo(s) restaurado(s) parcialmente se dejaron en tu carpeta de grabaciones.</string>
+    <string name="run_stop_merge_undone">Detenido. Tus llamadas están como antes de la unión.</string>
+    <string name="run_stop_merge_kept">Detenido. La unión se conserva tal como está.</string>
+    <string name="run_stop_failed">No se pudo detener. Inténtalo de nuevo.</string>
+    <string name="trash_kept_held">Se conserva en la papelera: se está uniendo o separando.</string>
 </resources>

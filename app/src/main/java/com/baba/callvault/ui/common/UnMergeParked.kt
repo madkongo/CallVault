@@ -12,7 +12,10 @@ import android.content.Context
 import android.net.Uri
 import androidx.annotation.StringRes
 import com.baba.callvault.R
-import com.baba.callvault.data.merge.UnMergeRun
+import com.baba.callvault.data.merge.CallBusy
+import com.baba.callvault.data.merge.MergeGuard
+import com.baba.callvault.data.merge.RunClaim
+import com.baba.callvault.data.merge.RunJournal
 import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.system.LocalizedContext
@@ -47,8 +50,20 @@ internal object UnMergeParked {
         FILE_GONE(R.string.unmerge_resume_stuck_file_gone),
     }
 
-    /** One parked un-merge: [label] is what the list calls the recording, never the file name when a better one exists. */
-    data class Item(val mergedName: String, val label: String, val state: State)
+    /** Which row the Home card shows for one journal no live run holds (D12, D16). */
+    enum class Row { PENDING, WAITING_CALL, PARKED, DAMAGED, UNREADABLE }
+
+    /**
+     * One card row. [key] is the merged name (un-merge), the output name (merge), or the quarantined file's name (DAMAGED); [label] is what
+     * the list calls the recording. [state] is set for a parked un-merge (its round-4 words).
+     */
+    data class Item(
+        val mergedName: String,
+        val label: String,
+        val state: State?,
+        val kind: RunJournal.Kind = RunJournal.Kind.UNMERGE,
+        val row: Row = Row.PARKED,
+    )
 
     /** The state of [mergedName]'s un-merge, or null when there is nothing left to finish (the journal is then stale). */
     suspend fun stateOf(context: Context, mergedName: String): State? {
@@ -60,34 +75,70 @@ internal object UnMergeParked {
     }
 
     /** The words for [item], in the app's language. */
-    fun text(context: Context, item: Item): String = LocalizedContext.of(context).getString(item.state.words, item.label)
+    fun text(context: Context, item: Item): String {
+        val c = LocalizedContext.of(context)
+        val merge = item.kind == RunJournal.Kind.MERGE
+        return when (item.row) {
+            Row.UNREADABLE -> c.getString(R.string.run_card_unreadable)
+            Row.DAMAGED -> c.getString(R.string.run_card_damaged)
+            Row.PENDING -> c.getString(if (merge) R.string.run_card_merge_pending else R.string.run_card_unmerge_pending, item.label)
+            Row.WAITING_CALL -> c.getString(if (merge) R.string.run_card_merge_waiting_call else R.string.run_card_unmerge_waiting_call, item.label)
+            Row.PARKED -> if (merge || item.state == null) c.getString(R.string.run_card_merge_parked, item.label) else c.getString(item.state.words, item.label)
+        }
+    }
 
     /**
-     * Every parked un-merge. A journal whose merged call is gone (deleted since) is dropped here and its notice withdrawn: there is
-     * nothing to finish, and a card for it would be false. Never throws.
+     * Every journal no live run in this process holds (D12): pending, waiting for a call, parked, damaged; and the UNREADABLE row when the
+     * journals could not be read for 10 minutes. A journal a live run holds is never listed and never dropped here (general L-list).
+     * Never throws.
      */
     suspend fun list(context: Context): List<Item> = withContext(Dispatchers.IO) {
         runCatchingSuspend {
-            UnMergeRun.parkedNames(context.filesDir).mapNotNull { name ->
-                val state = stateOf(context, name)
-                if (state == null) {
-                    settleStale(context, name)
-                    null
-                } else {
-                    Item(name, RecordingsRepository.labelFor(context, name), state)
+            val views = MergeGuard.views(context)
+            if (views == null) return@runCatchingSuspend if (MergeGuard.unreadable.value) listOf(Item("", "", null, row = Row.UNREADABLE)) else emptyList()
+            val live = CallBusy.liveJournalFiles()
+            val items = ArrayList<Item>()
+            for ((fileName, view) in views) {
+                if (fileName in live) continue
+                if (view.damaged) {
+                    items += Item(fileName, "", null, row = Row.DAMAGED)
+                    continue
                 }
+                val (kind, j) = RunJournal.all(context.filesDir).firstOrNull { RunJournal.fileNameOf(it.second.kind, it.second.key) == fileName }
+                    ?.let { it.second.kind to it.second } ?: continue
+                val row = when {
+                    j.parked -> Row.PARKED
+                    j.waits > 0 -> Row.WAITING_CALL
+                    else -> Row.PENDING
+                }
+                val state = if (kind == RunJournal.Kind.UNMERGE && row == Row.PARKED) stateOf(context, j.key) ?: State.ROW_GONE else null
+                items += Item(j.key, RecordingsRepository.labelFor(context, j.key), state, kind, row)
             }
+            items.forEach { CardShown.once(context, it) }
+            items
         }.getOrElse {
             CallEndLog.record(context, SafeLine.of(UnMergeLines.THREW, Arg.count(CARD_STEP), Arg.cls(it)))
             emptyList()
         }
     }
 
-    /** A journal with nothing left to finish: dropped, its notice withdrawn, one always-on line. */
-    fun settleStale(context: Context, mergedName: String) {
+    /** `CARD_SHOWN(kind, row)` once per process per journal. */
+    private object CardShown {
+        private val told = java.util.Collections.synchronizedSet(HashSet<String>())
+        fun once(context: Context, item: Item) {
+            if (told.add(item.kind.name + item.mergedName)) CallEndLog.record(context, SafeLine.of(UnMergeLines.CARD_SHOWN, Arg.code(item.kind), Arg.code(item.row)))
+        }
+    }
+
+    /**
+     * An un-merge journal with nothing left to finish: dropped under a takeover claim only (D12), so a journal a live run holds is never
+     * dropped; its notice withdrawn; one always-on line.
+     */
+    suspend fun settleUnderTakeover(context: Context, mergedName: String) {
+        val held = (RunClaim.take(context, RunClaim.Request.Takeover(RunJournal.Kind.UNMERGE, mergedName)) as? RunClaim.Taken.Ok)?.held ?: return
         CallEndLog.record(context, SafeLine.of(UnMergeLines.JOURNAL_DROPPED))
-        if (!UnMergeRun.dropJournal(context.filesDir, mergedName)) CallEndLog.record(context, SafeLine.of(UnMergeLines.JOURNAL_NOT_CLEARED))
-        UnMergeStuckNotice.cancel(context, mergedName, UnMergeStuckNotice.Why.GONE)
+        if (!RunClaim.release(context, held, RunClaim.Release.CLEAR)) CallEndLog.record(context, SafeLine.of(UnMergeLines.JOURNAL_NOT_CLEARED))
+        else UnMergeStuckNotice.cancel(context, mergedName, UnMergeStuckNotice.Why.GONE)
     }
 
     private const val CARD_STEP = 7

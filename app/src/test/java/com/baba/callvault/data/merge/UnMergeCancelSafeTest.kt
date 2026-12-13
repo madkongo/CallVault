@@ -113,6 +113,7 @@ class UnMergeCancelSafeTest {
     @After
     fun tearDown(): Unit = runBlocking {
         unmockkAll()
+        TestHolds.reset()
         listOf(merged, merged2).forEach { parts.deleteParts(it) }
         listOf(merged, merged2, partA, partB, partC, partD).forEach { dao.deleteByName(it) }
     }
@@ -256,7 +257,7 @@ class UnMergeCancelSafeTest {
 
         assertEquals(MergeService.Outcome.UnMerged(2), outcome)
         verify(exactly = 2) { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) }
-        assertTrue("$lines", lines.any { it.contains("did not match its cut") })
+        assertTrue("$lines", lines.any { it.contains("was removed by its URI and is published again") }) // D8: a URI line's partial document is ours (PARTIAL_PART_REMOVED)
     }
 
     @Test
@@ -332,18 +333,18 @@ class UnMergeCancelSafeTest {
         assertTrue(cutting.await(10, TimeUnit.SECONDS))
 
         val merge = MergeService.merge(context, merged2, listOf(merged))
-        assertTrue("the list stops offering the call: ${CallBusy.names}", merged in CallBusy.names)
+        assertTrue("the list stops offering the call: ${MergeGuard.protectedNames.value}", merged in MergeGuard.protectedNames.value)
         release.countDown()
 
         assertEquals(MergeService.Outcome.Refused(MergeFailure.UNMERGE_RUNNING), merge)
         assertEquals(MergeService.Outcome.UnMerged(2), running.await())
-        assertFalse(merged in CallBusy.names)
+        assertFalse(merged in MergeGuard.protectedNames.value)
 
-        val claim = CallBusy.claim(listOf(merged2, partC))!!
+        val claim = TestHolds.hold(context, listOf(merged2, partC), RunJournal.Kind.MERGE, key = merged2)
         try {
             assertEquals(MergeService.Outcome.Refused(MergeFailure.UNMERGE_RUNNING), MergeService.unMerge(context, merged2))
         } finally {
-            CallBusy.release(claim)
+            TestHolds.release(context, claim)
         }
     }
 

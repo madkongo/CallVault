@@ -10,4 +10,26 @@
     <string name="unmerge_card_retry">Tekrar dene</string>
     <string name="unmerge_notice_public">Bir ayırma işlemi tamamlanamadı</string>
     <string name="delete_held_by_merge">Taşınmadı veya silinmedi, çünkü birleştirme ya da ayırma işlemi sürüyor: %1$s. İşlem bitince tekrar deneyin.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Başka bir silme işlemi hâlâ sürüyor. Birazdan tekrar deneyin.</string>
+    <string name="merge_failed_being_deleted">Bu görüşme henüz birleştirilemez: silinmesi tamamlanmadı. Uygulama her başladığında yeniden denenir.</string>
+    <string name="merge_failed_drive_copy_running">Bu görüşmenin Drive\'a kopyalanması hâlâ sürüyor. Bitince tekrar deneyin.</string>
+    <string name="merge_failed_name_unavailable">Birleştirilmiş kayıt için boş bir ad kalmadı. Hiçbir şey değiştirilmedi.</string>
+    <string name="merge_failed_storage">Güvenle başlamak için yeterli alan yok. Hiçbir şey değiştirilmedi.</string>
+    <string name="merge_phase_waiting_for_drive">Drive\'a kopyalamanın bitmesi bekleniyor</string>
+    <string name="run_card_unmerge_pending">%1$s kaydının yarıda kalan ayırma işlemi kısa süre içinde tamamlanacak.</string>
+    <string name="run_card_merge_pending">%1$s içine yapılan, yarıda kalan birleştirme kısa süre içinde tamamlanacak.</string>
+    <string name="run_card_unmerge_waiting_call">%1$s kaydının yarıda kalan ayırma işlemi görüşmeniz bittikten sonra tamamlanacak.</string>
+    <string name="run_card_merge_waiting_call">%1$s içine yapılan, yarıda kalan birleştirme görüşmeniz bittikten sonra tamamlanacak.</string>
+    <string name="run_card_merge_parked">%1$s içine yapılan, yarıda kalan birleştirme tamamlanamadı.</string>
+    <string name="run_card_damaged">Yarıda kalan bir birleştirme veya ayırma işleminin kaydı bozuk. Kayıtta adı geçen görüşmeler siz Durdur düğmesine basana kadar güvende tutulur.</string>
+    <string name="run_card_unreadable">Birleştirme kayıtları şu anda okunamıyor; bu yüzden görüşmelerin silinmesi ve Drive\'a taşınması duraklatıldı.</string>
+    <string name="run_card_finish_now">Şimdi bitir</string>
+    <string name="run_card_stop">Durdur</string>
+    <string name="run_stop_unmerge_kept">Durduruldu. Birleştirilmiş görüşme ve şimdiye kadar geri yüklenen görüşmeler korundu.</string>
+    <string name="run_stop_unmerge_left_unproven">Durduruldu. Birleştirilmiş görüşme korundu. Kısmen geri yüklenen %1$d dosya kayıtlar klasörünüzde bırakıldı.</string>
+    <string name="run_stop_merge_undone">Durduruldu. Görüşmeleriniz birleştirmeden önceki hâlinde.</string>
+    <string name="run_stop_merge_kept">Durduruldu. Birleştirme olduğu gibi korundu.</string>
+    <string name="run_stop_failed">Durdurulamadı. Tekrar deneyin.</string>
+    <string name="trash_kept_held">Çöp kutusunda tutuldu: birleştiriliyor veya ayrılıyor.</string>
 </resources>

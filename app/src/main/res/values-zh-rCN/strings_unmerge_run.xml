@@ -10,4 +10,26 @@
     <string name="unmerge_card_retry">重试</string>
     <string name="unmerge_notice_public">未能完成取消合并</string>
     <string name="delete_held_by_merge">未移动或删除,因为该通话正在合并或取消合并:%1$s。请在完成后重试。</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">另一项删除仍在进行。请稍后重试。</string>
+    <string name="merge_failed_being_deleted">此通话暂时无法合并：它的删除尚未完成。每次启动应用时都会再试一次。</string>
+    <string name="merge_failed_drive_copy_running">此通话复制到 Drive 的操作仍在进行。请在完成后重试。</string>
+    <string name="merge_failed_name_unavailable">合并后的录音已没有可用的名称。未做任何更改。</string>
+    <string name="merge_failed_storage">空间不足，无法安全开始。未做任何更改。</string>
+    <string name="merge_phase_waiting_for_drive">正在等待复制到 Drive 完成</string>
+    <string name="run_card_unmerge_pending">被中断的 %1$s 取消合并即将完成。</string>
+    <string name="run_card_merge_pending">被中断的合并到 %1$s 即将完成。</string>
+    <string name="run_card_unmerge_waiting_call">被中断的 %1$s 取消合并将在你通话结束后完成。</string>
+    <string name="run_card_merge_waiting_call">被中断的合并到 %1$s 将在你通话结束后完成。</string>
+    <string name="run_card_merge_parked">被中断的合并到 %1$s 未能完成。</string>
+    <string name="run_card_damaged">一条被中断的合并或取消合并记录已损坏。其中提到的通话会被安全保留，直到你点按“停止”。</string>
+    <string name="run_card_unreadable">目前无法读取合并记录，因此删除通话和将通话移至 Drive 的操作已暂停。</string>
+    <string name="run_card_finish_now">立即完成</string>
+    <string name="run_card_stop">停止</string>
+    <string name="run_stop_unmerge_kept">已停止。合并后的通话以及目前已还原的通话均已保留。</string>
+    <string name="run_stop_unmerge_left_unproven">已停止。合并后的通话已保留。有 %1$d 个部分还原的文件留在你的录音文件夹中。</string>
+    <string name="run_stop_merge_undone">已停止。你的通话已恢复为合并前的样子。</string>
+    <string name="run_stop_merge_kept">已停止。合并保持现状。</string>
+    <string name="run_stop_failed">无法停止。请重试。</string>
+    <string name="trash_kept_held">保留在回收站中：它正在合并或取消合并。</string>
 </resources>

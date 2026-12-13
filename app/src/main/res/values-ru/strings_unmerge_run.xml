@@ -10,4 +10,26 @@
     <string name="unmerge_card_retry">Повторить</string>
     <string name="unmerge_notice_public">Не удалось завершить разделение</string>
     <string name="delete_held_by_merge">Не перемещено и не удалено, потому что идёт объединение или разделение: %1$s. Повторите, когда оно завершится.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Другое удаление ещё выполняется. Повторите чуть позже.</string>
+    <string name="merge_failed_being_deleted">Этот звонок пока нельзя объединить: его удаление не завершено. Попытка повторяется при каждом запуске приложения.</string>
+    <string name="merge_failed_drive_copy_running">Копирование этого звонка на Drive ещё выполняется. Повторите, когда оно завершится.</string>
+    <string name="merge_failed_name_unavailable">Для объединённой записи не осталось свободного имени. Ничего не изменено.</string>
+    <string name="merge_failed_storage">Недостаточно места для безопасного запуска. Ничего не изменено.</string>
+    <string name="merge_phase_waiting_for_drive">Ожидание завершения копирования на Drive</string>
+    <string name="run_card_unmerge_pending">Прерванное разделение %1$s скоро завершится.</string>
+    <string name="run_card_merge_pending">Прерванное объединение в %1$s скоро завершится.</string>
+    <string name="run_card_unmerge_waiting_call">Прерванное разделение %1$s завершится после вашего звонка.</string>
+    <string name="run_card_merge_waiting_call">Прерванное объединение в %1$s завершится после вашего звонка.</string>
+    <string name="run_card_merge_parked">Прерванное объединение в %1$s не удалось завершить.</string>
+    <string name="run_card_damaged">Запись о прерванном объединении или разделении повреждена. Звонки, которые в ней указаны, сохраняются, пока вы не нажмёте «Остановить».</string>
+    <string name="run_card_unreadable">Записи об объединении сейчас не читаются, поэтому удаление звонков и их перенос на Drive приостановлены.</string>
+    <string name="run_card_finish_now">Завершить сейчас</string>
+    <string name="run_card_stop">Остановить</string>
+    <string name="run_stop_unmerge_kept">Остановлено. Объединённый звонок и уже восстановленные звонки сохранены.</string>
+    <string name="run_stop_unmerge_left_unproven">Остановлено. Объединённый звонок сохранён. Частично восстановленных файлов, оставшихся в папке записей: %1$d.</string>
+    <string name="run_stop_merge_undone">Остановлено. Ваши звонки такие же, как до объединения.</string>
+    <string name="run_stop_merge_kept">Остановлено. Объединение сохранено как есть.</string>
+    <string name="run_stop_failed">Не удалось остановить. Повторите попытку.</string>
+    <string name="trash_kept_held">Оставлено в корзине: выполняется объединение или разделение.</string>
 </resources>
