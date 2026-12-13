@@ -40,12 +40,15 @@ class DirectFaultHooksTest {
 
     @Test
     fun `a release build parses neither hook, whatever the property says`() {
-        val prop = "direct_read_dead=30000:1500:-6,direct_reopen_fail=3,direct_zero_run=1000:5000,direct_mode=1000:3"
+        val prop = "direct_read_dead=30000:1500:-6,direct_reopen_fail=3,direct_zero_run=1000:5000,direct_mode=1000:3:9000,direct_mode_slow=1000:5000:60000"
         assertEquals(DebugFaults.NONE, DebugFaults.parse(prop, debug = false))
         val none = DebugFaults.parse(prop, debug = false)
         assertNull(DirectFaultHooks.readDead(none))
         assertNull(DirectFaultHooks.zeroRun(none))
         assertNull(DirectFaultHooks.forcedMode(none))
+        assertNull(DirectFaultHooks.slowMode(none))
+        val modeRead: () -> ModeReadResult = { ModeReadResult(2) }
+        assertSame("no hook, the very same mode read", modeRead, DirectFaultHooks.modeRead(modeRead, none))
         val modeSource: () -> Int? = { 2 }
         assertSame("no hook, the very same mode source", modeSource, DirectFaultHooks.mode(modeSource, none))
         val port = StubPort()
@@ -127,5 +130,33 @@ class DirectFaultHooksTest {
         val unreadable = DirectFaultHooks.mode(inner, faults("direct_mode=0:-1"), nowMs = { now })
         assertNull(unreadable())
         for (bad in listOf("direct_mode=x:3", "direct_mode=5", "direct_mode=-1:3", "direct_mode=5:-2")) assertNull(bad, DirectFaultHooks.forcedMode(faults(bad)))
+    }
+
+    @Test
+    fun `T19 direct_mode with an until time forces the mode only inside its window, and a window that ends before it starts is ignored`() {
+        var now = 0L
+        val read = DirectFaultHooks.modeRead({ ModeReadResult(2) }, faults("direct_mode=5000:3:8000"), nowMs = { now })
+        assertEquals(2, read().mode)
+        now = 5_000; assertEquals(3, read().mode)
+        now = 7_999; assertEquals(3, read().mode)
+        now = 8_000; assertEquals("the window is over", 2, read().mode)
+        for (bad in listOf("direct_mode=5000:3:5000", "direct_mode=5000:3:4000", "direct_mode=5000:3:x")) assertNull(bad, DirectFaultHooks.forcedMode(faults(bad)))
+    }
+
+    @Test
+    fun `T19b direct_mode_slow takes its time only inside its window, ends on an interrupt, and bad values are ignored`() {
+        var now = 0L
+        val read = DirectFaultHooks.modeRead({ ModeReadResult(2) }, faults("direct_mode_slow=1000:120:3000"), nowMs = { now })
+        now = 0; val t0 = System.nanoTime(); read(); assertTrue("outside the window it is not slow", (System.nanoTime() - t0) / 1_000_000L < 100)
+        now = 1_000; val t1 = System.nanoTime(); read(); assertTrue("inside the window it takes the time", (System.nanoTime() - t1) / 1_000_000L >= 100)
+        now = 3_000; val t2 = System.nanoTime(); read(); assertTrue("after the window it is not slow", (System.nanoTime() - t2) / 1_000_000L < 100)
+        now = 1_500
+        val sleeper = DirectFaultHooks.modeRead({ ModeReadResult(2) }, faults("direct_mode_slow=0:60000:100000"), nowMs = { now })
+        val done = java.util.concurrent.CountDownLatch(1)
+        val t = Thread { sleeper(); done.countDown() }.also { it.start() }
+        Thread.sleep(50)
+        t.interrupt()
+        assertTrue("an interrupt ends the sleep", done.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        for (bad in listOf("direct_mode_slow=0:0:5", "direct_mode_slow=5:100:5", "direct_mode_slow=x:1:9", "direct_mode_slow=1:2")) assertNull(bad, DirectFaultHooks.slowMode(faults(bad)))
     }
 }

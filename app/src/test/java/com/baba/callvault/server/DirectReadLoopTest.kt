@@ -521,4 +521,23 @@ class DirectReadLoopTest {
         assertTrue("dead reads: ${wrapped.deadReads}", wrapped.deadReads in 100..220)
     }
 
+    @Test
+    fun `L6 a release that reports or throws an error is one plain line with its class and where`() {
+        val reported = LoopHarness(stopAtMs = 20_000, firstScript = Script.diesAt(10_000), opens = mutableListOf(OpenPlan.Ok()))
+        reported.releaseFailure = IllegalStateException("x")
+        reported.run()
+        assertTrue(reported.recoveryText(), reported.recoveryText().contains("direct release failed=IllegalStateException where=dead"))
+        assertEquals("the reopen still happened", 1, reported.openCalls)
+
+        val thrown = LoopHarness(stopAtMs = 20_000, firstScript = Script.diesAt(10_000), opens = mutableListOf(OpenPlan.Ok()))
+        thrown.releaseFailure = java.io.IOException("x")
+        thrown.releaseThrows = true
+        thrown.run()
+        assertTrue(thrown.recoveryText(), thrown.recoveryText().contains("direct release failed=IOException where=dead"))
+
+        val clean = LoopHarness(stopAtMs = 20_000, firstScript = Script.diesAt(10_000), opens = mutableListOf(OpenPlan.Ok()))
+        clean.run()
+        assertFalse(clean.recoveryText().contains("direct release failed"))
+    }
+
 }

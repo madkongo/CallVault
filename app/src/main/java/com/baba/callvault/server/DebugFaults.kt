@@ -195,8 +195,11 @@ object DebugFaults {
         /** BabApps #569 (run D8): `direct_zero_run=<afterMs>:<lenMs>`. The direct capture's FIRST record reads 0 bytes from `<afterMs>` for `<lenMs>`, as a ring that stopped filling does. Recorder side, debug only. */
         DIRECT_ZERO_RUN("direct_zero_run", textValued = true),
 
-        /** BabApps #569 (run D9): `direct_mode=<afterMs>:<mode>`. From `<afterMs>` after the first mode read the direct capture is told this audio mode (-1 = unreadable). Recorder side, debug only. */
+        /** BabApps #569 (run D9): `direct_mode=<afterMs>:<mode>[:<untilMs>]`. From `<afterMs>` after the first mode read (until `<untilMs>` when given, else for good) the direct capture is told this audio mode (-1 = unreadable). Recorder side, debug only. */
         DIRECT_MODE("direct_mode", textValued = true),
+
+        /** BabApps #569 r4: `direct_mode_slow=<afterMs>:<ms>:<untilMs>`. From `<afterMs>` until `<untilMs>` after the first mode read each read of the audio mode takes `<ms>` (an interruptible sleep). Recorder side, debug only. */
+        DIRECT_MODE_SLOW("direct_mode_slow", textValued = true),
 
         /** BabApps #569 (run D3): `direct_reopen_fail=<n>`. The first `<n>` opens of the direct capture's reopen or probe fail. Recorder side, debug only. */
         DIRECT_REOPEN_FAIL("direct_reopen_fail"),

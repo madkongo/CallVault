@@ -49,4 +49,31 @@ class CaptureRecoveryLogKeyedTest {
         l.noteKeyed("direct death#1", "c")
         assertTrue(l.drain().contains("direct death#1=c"))
     }
+
+    @Test
+    fun `T18 the summary lists every line in the order it was first written, general and keyed together, and an update keeps its place`() {
+        val l = log()
+        l.noteKeyed("direct death#1", "first")
+        l.note("sink", "second")
+        l.noteKeyed("direct reopen#1", "third")
+        l.note("mic", "fourth")
+        l.noteKeyed("direct death#1", "first, updated")
+        l.noteKeyed("direct mode", "fifth")
+
+        val text = l.drain()
+
+        val order = listOf("direct death#1=first, updated", "sink=second", "direct reopen#1=third", "mic=fourth", "direct mode=fifth").map { text.indexOf(it) }
+        assertTrue(text, order.all { it >= 0 })
+        assertEquals("in the order first written: $text", order.sorted(), order)
+    }
+
+    @Test
+    fun `T18b the order starts again after a drain`() {
+        val l = log()
+        l.noteKeyed("direct hold#1", "a"); l.note("sink", "b")
+        l.drain()
+        l.note("sink", "c"); l.noteKeyed("direct hold#1", "d")
+        val text = l.drain()
+        assertTrue(text, text.indexOf("sink=c") < text.indexOf("direct hold#1=d"))
+    }
 }

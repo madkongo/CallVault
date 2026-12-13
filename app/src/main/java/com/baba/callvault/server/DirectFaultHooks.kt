@@ -46,7 +46,7 @@ internal object DirectFaultHooks {
     }
 
     /** What `direct_mode` asks for: the mode told from [afterMs] on, or null (unreadable) when [mode] is below 0. */
-    class ForcedMode(val afterMs: Long, val mode: Int?)
+    class ForcedMode(val afterMs: Long, val mode: Int?, val untilMs: Long? = null)
 
     fun forcedMode(faults: DebugFaults.Set): ForcedMode? {
         val text = faults.text(DebugFaults.Fault.DIRECT_MODE) ?: return null
@@ -54,7 +54,30 @@ internal object DirectFaultHooks {
         val after = parts.getOrNull(0)?.trim()?.toLongOrNull() ?: return null
         val mode = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: return null
         if (after < 0L || mode < -1) return null
-        return ForcedMode(after, mode.takeIf { it >= 0 })
+        val until = parts.getOrNull(2)?.let { it.trim().toLongOrNull() ?: return null }
+        if (until != null && until <= after) return null
+        return ForcedMode(after, mode.takeIf { it >= 0 }, until)
+    }
+
+    /** What `direct_mode_slow` asks for: every mode read from [afterMs] to [untilMs] takes [ms]. */
+    class SlowMode(val afterMs: Long, val ms: Long, val untilMs: Long)
+
+    fun slowMode(faults: DebugFaults.Set): SlowMode? {
+        val text = faults.text(DebugFaults.Fault.DIRECT_MODE_SLOW) ?: return null
+        val parts = text.split(':')
+        val after = parts.getOrNull(0)?.trim()?.toLongOrNull() ?: return null
+        val ms = parts.getOrNull(1)?.trim()?.toLongOrNull() ?: return null
+        val until = parts.getOrNull(2)?.trim()?.toLongOrNull() ?: return null
+        if (after < 0L || ms <= 0L || until <= after) return null
+        return SlowMode(after, ms, until)
+    }
+
+    /** [inner], or a mode read that is forced and/or slowed as the hooks ask; the very same [inner] when neither is set. */
+    fun modeRead(inner: () -> ModeReadResult, faults: DebugFaults.Set, nowMs: () -> Long = { System.nanoTime() / 1_000_000L }): () -> ModeReadResult {
+        val forced = forcedMode(faults)
+        val slow = slowMode(faults)
+        if (forced == null && slow == null) return inner
+        return ShapedModeSource(inner, forced, slow, nowMs)::read
     }
 
     /** [inner], or a port that reads the hook's result in its window. */
@@ -91,7 +114,29 @@ internal object DirectFaultHooks {
         fun read(): Int? {
             val now = nowMs()
             if (startMs < 0L) startMs = now
-            return if (now - startMs >= forced.afterMs) forced.mode else inner()
+            return if (forced.isOn(now - startMs)) forced.mode else inner()
+        }
+    }
+
+    private fun ForcedMode.isOn(sinceFirstReadMs: Long): Boolean = sinceFirstReadMs >= afterMs && (untilMs == null || sinceFirstReadMs < untilMs)
+
+    /** The mode read with the forced mode and the slow window applied; the sleep is interruptible, so a close of the watch ends it. */
+    private class ShapedModeSource(
+        private val inner: () -> ModeReadResult,
+        private val forced: ForcedMode?,
+        private val slow: SlowMode?,
+        private val nowMs: () -> Long,
+    ) {
+        private var startMs = -1L
+        fun read(): ModeReadResult {
+            val now = nowMs()
+            if (startMs < 0L) startMs = now
+            val at = now - startMs
+            if (slow != null && at >= slow.afterMs && at < slow.untilMs) {
+                try { java.util.concurrent.CountDownLatch(1).await(slow.ms, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: InterruptedException) { Thread.currentThread().interrupt() }
+            }
+            val real = inner()
+            return if (forced != null && forced.isOn(at)) ModeReadResult(forced.mode, null) else real
         }
     }
 

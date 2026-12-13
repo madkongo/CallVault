@@ -109,10 +109,11 @@ internal class DirectAudioRecorderSession(
     /** The record this capture holds (one at a time), with its audit id; whoever takes it out of the slot releases it, exactly once. */
     private val slot = RecordSlot<Held> { disposeHeld(it) }
 
-    private fun disposeHeld(held: Held) {
+    private fun disposeHeld(held: Held): Throwable? {
         val releaseError = held.port.stopAndRelease()
         // Tell the ledger the mic is closed, or every carrier call leaves a false "STILL OPEN" in the log.
         CaptureAudit.released(held.auditId, releaseError)
+        return releaseError
     }
 
     private val readerTime = object : ReaderTime {
@@ -122,13 +123,11 @@ internal class DirectAudioRecorderSession(
 
     /** The audio service's mode, for the reopen gate; built on first use (a capture that never dies never asks). */
     private val modeSource by lazy { SystemAudioReader() }
-    @Volatile private var lastModeRead = ModeReadResult(null)
 
     /** The mode watch: its own thread reads the mode (and the managed-call witness when a rule needs it); the reader only asks it (BabApps #569 r4). */
     private val modeWatch: DirectModeWatch by lazy {
-        val hookedMode = DirectFaultHooks.mode({ lastModeRead.mode }, faults, readerTime::nowMs)
         DirectModeWatch(
-            readMode = { lastModeRead = modeSource.modeRead(); ModeReadResult(hookedMode(), lastModeRead.error) },
+            readMode = DirectFaultHooks.modeRead({ modeSource.modeRead() }, faults, readerTime::nowMs),
             readWitness = { needForeign -> witnessSource.read(needForeign) },
             clock = readerTime::nowMs,
             hasComposite = compositeDriver != null,

@@ -99,7 +99,8 @@ internal class DirectReadLoop(
     private val time: ReaderTime,
     private val stopped: () -> Boolean,
     private val recoveryLog: CaptureRecoveryLog,
-    private val dispose: (Held) -> Unit = { it.port.stopAndRelease(); CaptureAudit.released(it.auditId) },
+    /** Releases a record and says how that went: the release error, or null. Never throws. */
+    private val dispose: (Held) -> Throwable? = { val e = it.port.stopAndRelease(); CaptureAudit.released(it.auditId, e); e },
     private val setPriority: () -> Unit = {},
 ) {
     private enum class Deaths { ERROR, ZERO }
@@ -181,7 +182,7 @@ internal class DirectReadLoop(
             tally.noteNoAudio(time.nowMs()) // the hang-up clip is in the tally: a run that outlives the call is cut at its end
             tally.summary()?.let { host.readFaults(it) }
             // A reader that threw must not leave its record open for the rest of the call: it takes it out itself (the stop path finds the slot empty).
-            if (!stopped()) slot.take()?.let { runCatching { dispose(it) } }
+            if (!stopped()) slot.take()?.let { release(it, "dead") }
             pendingRun?.let { resolveRun(it, 0L, "mode-unreadable(closed)") }
             host.gaps(ReadGapStats(reopens, probes, deadFrames, tally.openRunMs, incidents.notKeyed))
             host.finishComposite()
@@ -440,6 +441,12 @@ internal class DirectReadLoop(
         }
     }
 
+    /** One release, whatever it does: a failure (the release threw, or reported an error) is one plain line with its class name and where it happened. */
+    private fun release(h: Held, where: String) {
+        val failure = runCatching { dispose(h) }.fold({ it }, { it }) ?: return
+        recoveryLog.note("direct release failed", "${failure.javaClass.simpleName} where=$where")
+    }
+
     /** Releases the dead record, then reopens or probes until a record is back (true), or a stop comes (false). */
     private fun handleDeath(kind: Deaths, code: Int, now: Long): Boolean {
         val t0 = lastGoodMs
@@ -459,7 +466,7 @@ internal class DirectReadLoop(
         unlisten = null
         // 2: the old record is ALWAYS gone before any open (never two voice captures). A stop that took it first means this is a stop.
         val mine = slot.take(held) ?: return false
-        runCatching { dispose(mine) }.onFailure { AppLogger.w(TAG, "Dead record release failed: ${it.javaClass.simpleName}") }
+        release(mine, if (kept != null) "kept" else "dead")
         val span = DeadSpan(t0)
         if (driver != null) {
             val end = driver.endRecord()
@@ -641,7 +648,7 @@ internal class DirectReadLoop(
     private fun failedAfterInstall(fresh: Held, n: Int, attempts: Int, why: String, span: DeadSpan, probe: Boolean): Attempt {
         // Null: the stop won and released it (or will); this is not a failed attempt.
         val mine = slot.take(fresh) ?: return Attempt.EXIT
-        runCatching { dispose(mine) }
+        release(mine, "reopen")
         return failed(n, attempts, why, span, probe)
     }
 

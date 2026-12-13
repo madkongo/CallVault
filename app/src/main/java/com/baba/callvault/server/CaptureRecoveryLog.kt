@@ -28,8 +28,12 @@ internal class CaptureRecoveryLog(
     private val shellAppState: () -> String = ShellApplication::state,
 ) {
 
-    private val events = ArrayList<String>()
-    private val keyedEvents = LinkedHashMap<String, String>()
+    // Every event carries the number of its FIRST write, so the summary lists them in the order they happened (a keyed line updated later keeps its place).
+    private class Entry(val seq: Long, val text: String)
+
+    private val events = ArrayList<Entry>()
+    private val keyedEvents = LinkedHashMap<String, Entry>()
+    private var nextSeq = 0L
     private var dropped = 0
 
     @Volatile
@@ -39,7 +43,7 @@ internal class CaptureRecoveryLog(
     fun note(what: String, outcome: String) {
         val event = clip("${labelOf(what)}=${oneLine(outcome)}", MAX_EVENT)
         synchronized(this) {
-            if (events.size < MAX_EVENTS) events += event else dropped++
+            if (events.size < MAX_EVENTS) events += Entry(nextSeq++, event) else dropped++
             active = true
         }
     }
@@ -52,7 +56,10 @@ internal class CaptureRecoveryLog(
     fun noteKeyed(key: String, outcome: String) {
         val event = clip("${labelOf(key)}=${oneLine(outcome)}", MAX_EVENT)
         synchronized(this) {
-            if (keyedEvents.containsKey(key) || keyedEvents.size < MAX_KEYED) keyedEvents[key] = event else dropped++
+            val old = keyedEvents[key]
+            if (old != null) keyedEvents[key] = Entry(old.seq, event)
+            else if (keyedEvents.size < MAX_KEYED) keyedEvents[key] = Entry(nextSeq++, event)
+            else dropped++
             active = true
         }
     }
@@ -67,6 +74,7 @@ internal class CaptureRecoveryLog(
         synchronized(this) {
             events.clear()
             keyedEvents.clear()
+            nextSeq = 0L
             dropped = 0
             active = false
         }
@@ -76,7 +84,7 @@ internal class CaptureRecoveryLog(
     fun drain(): String {
         val (taken, more) = synchronized(this) {
             if (!active) return ""
-            val copy = (events + keyedEvents.values) to dropped
+            val copy = (events + keyedEvents.values).sortedBy { it.seq }.map { it.text } to dropped
             events.clear()
             keyedEvents.clear()
             dropped = 0

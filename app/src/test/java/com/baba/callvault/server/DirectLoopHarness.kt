@@ -118,12 +118,18 @@ internal class LoopHarness(
 
     val log = CaptureRecoveryLog { "test" }
     val queue: CaptureChunkQueue = DirectCaptureConfig.newQueue(firstChannels, queueCapacity)
-    private fun disposeHeld(h: Held) {
+    /** What the next release reports or throws (a test of the release-failure line sets it). */
+    var releaseFailure: Throwable? = null
+    var releaseThrows = false
+
+    private fun disposeHeld(h: Held): Throwable? {
         val p = h.port as ScriptedPort
         events += "dispose#${p.id}"
         disposedAt[p.id] = clock.now
         p.stopAndRelease()
         CaptureAudit.released(h.auditId)
+        if (releaseThrows) throw releaseFailure ?: IllegalStateException("release")
+        return releaseFailure
     }
     /** The virtual time each record was let go by the loop. */
     val disposedAt = HashMap<Int, Long>()
