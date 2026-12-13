@@ -133,8 +133,8 @@ internal object VoipOwnersReader {
     fun unparsedLine(players: Int): SafeLine = SafeLine.of(VoipJudgeLines.DET_SIG_UNPARSED, Arg.count(players))
 
     /** The slow phase's "still checking" line: how many checks, the last verdict or failure, the kind of judge and the wait after it. */
-    fun slowLine(tries: Int, why: Arg, kind: VoipNormalModePolicy.LookupKind, delayMs: Long): SafeLine = SafeLine.of(
-        VoipLines.DET_JUDGE_SLOW, Arg.count(tries), why,
+    fun slowLine(tries: Int, why: SafeLine, kind: VoipNormalModePolicy.LookupKind, delayMs: Long): SafeLine = SafeLine.of(
+        VoipLines.DET_JUDGE_SLOW, Arg.count(tries), Arg.line(why),
         Arg.line(SafeLine.of(when (kind) {
             VoipNormalModePolicy.LookupKind.LIVE -> VoipJudgeLines.DET_KIND_LIVE
             VoipNormalModePolicy.LookupKind.DUMP -> VoipJudgeLines.DET_KIND_DUMP

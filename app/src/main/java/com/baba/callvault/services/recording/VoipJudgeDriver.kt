@@ -13,7 +13,6 @@ import com.baba.callvault.services.recording.VoipJudgeHistory.Line
 import com.baba.callvault.services.recording.VoipJudgeSignal.Sig
 import com.baba.callvault.services.recording.VoipNormalModePolicy.LookupKind
 import com.baba.callvault.services.recording.VoipNormalModePolicy.PullReason
-import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 
 /**
@@ -124,7 +123,7 @@ internal class VoipJudgeDriver(private val clock: VoipJudgeClock, private val re
     fun judged(kind: LookupKind) = update { VoipJudgeHistory.judgeEnded(it, kind, nowMs(), null) }
 
     /** A slow judge ended: the next one is posted after this kind's gap. [why]: the last word of the judge for the "still checking" line. */
-    fun slowJudged(kind: LookupKind, answerKey: String?, why: Arg) {
+    fun slowJudged(kind: LookupKind, answerKey: String?, why: SafeLine) {
         val (next, delay) = VoipJudgeHistory.afterSlowJudge(VoipJudgeHistory.state, kind, answerKey, nowMs())
         VoipJudgeHistory.state = next
         clock.schedule(delay)

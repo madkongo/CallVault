@@ -83,7 +83,7 @@ class VoipJudgeLinesGoldenTest {
 
     @Test
     fun `the slow line says which kind of judge it was and the wait that follows`() {
-        val why = com.baba.callvault.utils.safelog.Arg.line(SafeLine.of(VoipLines.DET_WHY_NO_ANSWER))
+        val why = SafeLine.of(VoipLines.DET_WHY_NO_ANSWER)
         val expected = mapOf(
             VoipNormalModePolicy.LookupKind.LIVE to "live", VoipNormalModePolicy.LookupKind.DUMP to "dump", VoipNormalModePolicy.LookupKind.DUMP_NO_ANSWER to "dump_no_answer",
             VoipNormalModePolicy.LookupKind.BINDER_THREW to "binder_threw", VoipNormalModePolicy.LookupKind.NONE to "none",

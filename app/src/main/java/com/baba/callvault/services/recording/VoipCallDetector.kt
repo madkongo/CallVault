@@ -1010,7 +1010,7 @@ class VoipCallDetector(private val context: Context) {
             VoipNormalModePolicy.JudgeNext.RETRY_SLOW -> {
                 // Never given up while the pair is live (C9 rework): the host may come back (Q25). The wait is the pacer's, per kind of judge.
                 normalCandidateJudged = false
-                judge.slowJudged(note.kind, note.answerKey(failure, verdict), why)
+                judge.slowJudged(note.kind, note.answerKey(failure, verdict), VoipJudgeLookup.whyLine(failure, verdict))
             }
         }
     }
