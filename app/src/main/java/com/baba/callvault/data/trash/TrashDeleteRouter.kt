@@ -179,7 +179,7 @@ object TrashDeleteRouter {
         val first = seams.deleteCopies(context, phone, true, stillWanted)
         if (!first.isComplete || drive.isEmpty()) return first
         val second = seams.deleteCopies(context, drive, false, stillWanted)
-        return RecordingDeleter.DeleteOutcome(first.deleted || second.deleted, second.survivors, second.failed)
+        return RecordingDeleter.DeleteOutcome(first.deleted || second.deleted, second.survivors, second.failed, second.held)
     }
 
     /**
@@ -263,6 +263,7 @@ object TrashDeleteRouter {
         markedInPlace = markedInPlace + other.markedInPlace,
         survivors = survivors + other.survivors,
         failed = failed || other.failed,
+        held = held + other.held,
     )
 
     private fun logRouted(context: Context, path: Path, choice: DeleteChoice, count: Int) =

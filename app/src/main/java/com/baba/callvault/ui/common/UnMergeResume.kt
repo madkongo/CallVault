@@ -15,6 +15,7 @@ import com.baba.callvault.data.merge.MergeMetadata
 import com.baba.callvault.data.merge.MergeService
 import com.baba.callvault.data.merge.UnMergeRows
 import com.baba.callvault.data.merge.UnMergeRun
+import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.settings.DistributionFreeze
 import com.baba.callvault.system.diagnostics.CallEndLog
@@ -42,20 +43,25 @@ import kotlin.coroutines.cancellation.CancellationException
  * It never repeats a failure that does not clear. Rate with a precondition that never comes (no folder, the file gone, a part deleted): zero
  * attempts, one notice, one always-on line per app start. Rate with an attempt that always fails: [UnMergeRun.MAX_RESUME_ATTEMPTS] attempts
  * in all (one per app start, counted in the journal BEFORE the attempt, so an Error or a kill counts), then the journal is parked: kept,
- * never run again by this code, and the person is told ONCE that the un-merge could not be finished and that every call and the original
- * are kept. No attempt while a call is active or ringing, or while the distribution is frozen: that waits, and spends nothing.
+ * never run again by this code, the person told ONCE (the notice) and for as long as it is parked (the Home card, whatever the state of the
+ * notification). A call that never ends: each app start waits up to [MAX_POSTPONES] x [callMaxPolls] x [callPollMs] (3 hours) and spends
+ * nothing; after [MAX_WAIT_STARTS] starts in a row that waited it out, the journal is parked the same way. A freeze waits and spends nothing.
  */
 object UnMergeResume {
 
-    /** How often the resume looks again while a call is up, and how many times at most per start (an hour), then it gives up for this start. */
+    /** How often the resume looks again while a call is up, and how many times per look (an hour); it looks up to [MAX_POSTPONES] times per start. */
     internal var callPollMs = 30_000L
     internal var callMaxPolls = 120
 
+    /** Looks at a call-free moment per start: up to 3 x 1 hour of waiting, at most, in one app start. */
     private const val MAX_POSTPONES = 3
+
+    /** App starts in a row that waited out the whole call-wait before the un-merge is parked (the call never ends, or the phone is never free). */
+    internal const val MAX_WAIT_STARTS = 3
     private const val RETIRE_STEP = 5
 
     /** Why an un-merge is not attempted at all; the always-on line says which. */
-    enum class Parked { OUT_OF_ATTEMPTS, NO_FOLDER, NOT_ON_PHONE, PART_MISSING }
+    enum class Parked { OUT_OF_ATTEMPTS, NO_FOLDER, NOT_ON_PHONE, PART_MISSING, CALL_NEVER_ENDS }
 
     /** Why the resume waits without spending an attempt. */
     enum class Waiting { CALL, FROZEN }
@@ -102,21 +108,21 @@ object UnMergeResume {
                 return // the journal stays: the next start tries again
             }
         }
-        CallEndLog.record(context, SafeLine.of(UnMergeLines.JOURNAL_DROPPED))
-        if (!UnMergeRun.dropJournal(context.filesDir, name)) CallEndLog.record(context, SafeLine.of(UnMergeLines.JOURNAL_NOT_CLEARED))
+        UnMergeParked.settleStale(context, name)
     }
 
     private suspend fun attempt(context: Context, name: String, hasRow: Boolean, localCopy: Boolean) {
-        val state = UnMergeRun.resumeStateOf(context.filesDir, name) ?: return
-        if (state.attempts >= UnMergeRun.MAX_RESUME_ATTEMPTS) return park(context, name, Parked.OUT_OF_ATTEMPTS, rowGone = !hasRow)
-        blockedBy(context, name, hasRow, localCopy)?.let { return park(context, name, it, rowGone = !hasRow) }
+        val state = UnMergeRun.resumeStateOf(context.filesDir, name) ?: return gone(context)
+        if (state.attempts >= UnMergeRun.MAX_RESUME_ATTEMPTS) return park(context, name, Parked.OUT_OF_ATTEMPTS)
+        blockedBy(context, name, hasRow, localCopy)?.let { return park(context, name, it) }
         repeat(MAX_POSTPONES) {
-            waitingFor(context)?.let { return waiting(context, it) }
-            val count = UnMergeRun.beginAttempt(context.filesDir, name)
-            if (count == null) {
+            waitingFor(context)?.let { return waiting(context, name, it) }
+            val count = when (val begun = UnMergeRun.beginAttempt(context.filesDir, name)) {
+                is UnMergeRun.Begun.Counted -> begun.count
+                // The person's own un-merge finished (or the merged call was deleted) since the look above: nothing is left to resume.
+                UnMergeRun.Begun.NoJournal -> return gone(context)
                 // An attempt that cannot be counted could never be stopped: not made.
-                CallEndLog.record(context, SafeLine.of(UnMergeLines.ATTEMPT_NOT_COUNTED))
-                return
+                UnMergeRun.Begun.WriteFailed -> return CallEndLog.record(context, SafeLine.of(UnMergeLines.ATTEMPT_NOT_COUNTED))
             }
             CallEndLog.record(context, SafeLine.of(UnMergeLines.RESUMING, Arg.count(count), Arg.count(UnMergeRun.MAX_RESUME_ATTEMPTS)))
             val failure = when (val outcome = MergeService.unMerge(context, name, deferToCalls = true)) {
@@ -128,19 +134,25 @@ object UnMergeResume {
                 null -> return UnMergeUnseen.tell(context, null)
                 MergeFailure.CALL_ACTIVE, MergeFailure.FROZEN, MergeFailure.UNMERGE_RUNNING -> {
                     // Not a real attempt: the call, the freeze or the person's own un-merge came first. It is given back.
-                    UnMergeRun.refundAttempt(context.filesDir, name)
+                    when (UnMergeRun.refundAttempt(context.filesDir, name)) {
+                        UnMergeRun.Refund.GIVEN_BACK -> Unit
+                        UnMergeRun.Refund.NO_JOURNAL -> return gone(context)
+                        UnMergeRun.Refund.WRITE_FAILED -> CallEndLog.record(context, SafeLine.of(UnMergeLines.REFUND_FAILED))
+                    }
                     if (failure == MergeFailure.UNMERGE_RUNNING) return
-                    if (failure == MergeFailure.FROZEN) return waiting(context, Waiting.FROZEN)
+                    if (failure == MergeFailure.FROZEN) return waiting(context, name, Waiting.FROZEN)
                 }
                 else -> {
                     CallEndLog.record(context, SafeLine.of(UnMergeLines.ATTEMPT_FAILED, Arg.count(count), Arg.code(failure)))
-                    if (count >= UnMergeRun.MAX_RESUME_ATTEMPTS) park(context, name, Parked.OUT_OF_ATTEMPTS, rowGone = !hasRow)
+                    if (count >= UnMergeRun.MAX_RESUME_ATTEMPTS) park(context, name, Parked.OUT_OF_ATTEMPTS)
                     return
                 }
             }
         }
-        CallEndLog.record(context, SafeLine.of(UnMergeLines.WAITING, Arg.code(Waiting.CALL)))
+        waiting(context, name, Waiting.CALL)
     }
+
+    private fun gone(context: Context) = CallEndLog.record(context, SafeLine.of(UnMergeLines.JOURNAL_GONE))
 
     /** What would make an attempt pointless, read BEFORE it is counted; null when nothing does. */
     private suspend fun blockedBy(context: Context, name: String, hasRow: Boolean, localCopy: Boolean): Parked? {
@@ -157,22 +169,39 @@ object UnMergeResume {
     private suspend fun waitingFor(context: Context): Waiting? {
         if (DistributionFreeze.active(context)) return Waiting.FROZEN
         repeat(callMaxPolls + 1) { i ->
-            if (UpdateCallGate.callFree(context)) return null
+            if (UpdateCallGate.callFree(context, WAIT_LABEL)) return null
             if (i < callMaxPolls) delay(callPollMs)
         }
         return Waiting.CALL
     }
 
-    private fun waiting(context: Context, why: Waiting) = CallEndLog.record(context, SafeLine.of(UnMergeLines.WAITING, Arg.code(why)))
+    /** What the call gate calls this caller in its debug line (this is not an update install). */
+    private const val WAIT_LABEL = "an un-merge"
 
     /**
-     * Nothing more is done for this journal: one always-on line, and the person is told once. Nothing is deleted. [rowGone]: the merged call's
-     * own row was already removed by an earlier run, so the words must not say the joined recording is kept.
+     * The resume waits and spends nothing. A wait that outlasted a whole call-wait is counted in the journal; the [MAX_WAIT_STARTS]th in a
+     * row parks it, so a call (or a gate) that never clears is told rather than waited on for ever.
      */
-    private fun park(context: Context, name: String, why: Parked, rowGone: Boolean) {
+    private suspend fun waiting(context: Context, name: String, why: Waiting) {
+        CallEndLog.record(context, SafeLine.of(UnMergeLines.WAITING, Arg.code(why)))
+        if (why != Waiting.CALL) return
+        val waits = UnMergeRun.noteWait(context.filesDir, name) ?: return
+        CallEndLog.record(context, SafeLine.of(UnMergeLines.WAIT_COUNTED, Arg.count(waits), Arg.count(MAX_WAIT_STARTS)))
+        if (waits >= MAX_WAIT_STARTS) park(context, name, Parked.CALL_NEVER_ENDS)
+    }
+
+    /**
+     * Nothing more is done for this journal: one always-on line, the journal marked parked (the Home card shows it from now), and the
+     * person is told once by notification. The notice counts as told only when it was posted: with no permission or the channel off the
+     * next start tries again, and the card is what shows meanwhile. Nothing is deleted here. A journal with nothing left to finish is dropped.
+     */
+    private suspend fun park(context: Context, name: String, why: Parked) {
+        val item = UnMergeParked.stateOf(context, name)?.let { UnMergeParked.Item(name, RecordingsRepository.labelFor(context, name), it) }
+            ?: return UnMergeParked.settleStale(context, name)
         CallEndLog.record(context, SafeLine.of(UnMergeLines.GIVING_UP, Arg.code(why)))
+        if (!UnMergeRun.setParked(context.filesDir, name, true)) CallEndLog.record(context, SafeLine.of(UnMergeLines.PARK_NOT_MARKED))
         val state = UnMergeRun.resumeStateOf(context.filesDir, name)
         if (state == null || state.noticed) return
-        if (UnMergeStuckNotice.show(context, name, rowGone)) UnMergeRun.markNoticed(context.filesDir, name)
+        if (UnMergeStuckNotice.show(context, item) == UnMergeStuckNotice.Shown.POSTED) UnMergeRun.markNoticed(context.filesDir, name)
     }
 }

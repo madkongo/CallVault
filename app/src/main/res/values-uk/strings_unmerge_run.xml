@@ -4,6 +4,10 @@
     <string name="merge_failed_unmerge_running">Цей дзвінок уже об’єднується або розділяється. Процес завершиться сам.</string>
     <string name="merge_failed_unmerge_unfinished">Дзвінки відновлено, але видалення об’єднаного дзвінка не завершено. CallVault завершить це під час наступного запуску.</string>
     <string name="merge_failed_call_active">Триває дзвінок. Операція продовжиться після його завершення.</string>
-    <string name="unmerge_resume_stuck">CallVault не зміг завершити розділення %1$s. Відновлені дзвінки та об\'єднаний запис збережено, нічого не видалено.</string>
-    <string name="unmerge_resume_stuck_cleanup">CallVault не зміг завершити очищення після розділення %1$s. Відновлені дзвінки, які ще на місці, збережено, більше нічого не видалено.</string>
+    <string name="unmerge_resume_stuck">CallVault не зміг завершити розділення %1$s. Відновлені дзвінки та об\'єднаний запис збережено.</string>
+    <string name="unmerge_resume_stuck_cleanup">CallVault не зміг завершити очищення після розділення %1$s. Відновлені дзвінки, які ще на місці, збережено.</string>
+    <string name="unmerge_resume_stuck_file_gone">CallVault не зміг завершити розділення %1$s. Відновлені дзвінки збережено. Файл об\'єднаного запису вже було видалено; лишився тільки його запис у списку.</string>
+    <string name="unmerge_card_retry">Спробувати ще раз</string>
+    <string name="unmerge_notice_public">Не вдалося завершити розділення</string>
+    <string name="delete_held_by_merge">Не переміщено й не видалено, бо триває об\'єднання або розділення: %1$s. Спробуйте ще раз, коли воно завершиться.</string>
 </resources>

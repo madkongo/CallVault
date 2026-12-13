@@ -50,6 +50,12 @@ class NotificationIdsTest {
             "TrashNotice" to com.baba.callvault.data.trash.TrashNotice.NOTIFICATION_ID,
             "CallVaultApplication.LEGACY_READINESS" to 4714 /* the value of the constant in CallVaultApplication */,
             "CallVaultApplication.LEGACY_LAUNCH" to 4715 /* the value of the constant in CallVaultApplication */,
+            "UnMergeStuckNotice" to com.baba.callvault.ui.common.UnMergeStuckNotice.NOTIFICATION_ID,
+            // BabApps #576 (the Summary foreground worker) holds 4763-4766 on its own branch; the ids are listed so a clash shows here.
+            "Summary foreground (#576) 4763" to 4763,
+            "Summary foreground (#576) 4764" to 4764,
+            "Summary foreground (#576) 4765" to 4765,
+            "Summary foreground (#576) 4766" to 4766,
         )
         val all = named.entries.map { it.key to it.value } +
             SilentFailureNotifier.ALL_IDS.map { "SilentFailureNotifier" to it } +

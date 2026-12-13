@@ -60,8 +60,12 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         val mime = inputData.getString(KEY_MIME) ?: DEFAULT_MIME
         val deleteLocal = inputData.getBoolean(KEY_DELETE_LOCAL, false)
         val isSidecar = inputData.getBoolean(KEY_IS_SIDECAR, false)
-        // A call a merge or un-merge holds is not uploaded (and not moved off the phone) now: tried again after its turn, with the queue's own back-off.
-        if (com.baba.callvault.data.merge.CallBusy.refuse(applicationContext, name, com.baba.callvault.data.merge.CallBusy.Action.UPLOAD)) return Result.retry()
+        // A call a merge or un-merge holds is not uploaded (and not moved off the phone) now. It is queued afresh after a pause, not retried:
+        // a retry would spend one of the few failure attempts on a wait that is not a failure. A claim lasts as long as its run, in this process.
+        if (com.baba.callvault.data.merge.CallBusy.refuse(applicationContext, name, com.baba.callvault.data.merge.CallBusy.Action.UPLOAD)) {
+            StorageRouter.requeueBusyCopy(applicationContext, name, inputData)
+            return Result.success()
+        }
         val fromCatchUp = inputData.getBoolean(KEY_FROM_CATCH_UP, false)
         DriveNetworkRule.recordStart(applicationContext)
 
@@ -247,7 +251,12 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                     notStamped = verdict != TrashStampGate.Verdict.NOT_TRASHED
                 }
             },
-            delete = { !notStamped && SafHelper.deleteDocument(localDocument!!, "the device copy of ${CallEndLog.safeName(name)}") },
+            // Under the delete lock a merge or un-merge takes its claim through: a call claimed since the stamp keeps its phone copy.
+            delete = {
+                !notStamped && com.baba.callvault.data.merge.CallBusy.unlessBusy(applicationContext, name, com.baba.callvault.data.merge.CallBusy.Action.UPLOAD) {
+                    SafHelper.deleteDocument(localDocument!!, "the device copy of ${CallEndLog.safeName(name)}")
+                } == true
+            },
         )
         // Trashed (the gate said so always-on) or unknown: nothing more is recorded for a call that is not in the library.
         if (notStamped) return Result.success()

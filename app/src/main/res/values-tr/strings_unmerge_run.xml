@@ -4,6 +4,10 @@
     <string name="merge_failed_unmerge_running">Bu görüşme zaten birleştiriliyor veya ayrılıyor. Kendiliğinden tamamlanacak.</string>
     <string name="merge_failed_unmerge_unfinished">Görüşmeler geri geldi ancak birleştirilmiş görüşmenin kaldırılması tamamlanmadı. CallVault bunu bir sonraki açılışında tamamlayacak.</string>
     <string name="merge_failed_call_active">Bir çağrı sürüyor. Çağrı bitince devam edecek.</string>
-    <string name="unmerge_resume_stuck">CallVault %1$s kaydını ayırma işlemini tamamlayamadı. Geri yüklenen çağrılar ve birleştirilmiş kayıt korundu, hiçbir şey silinmedi.</string>
-    <string name="unmerge_resume_stuck_cleanup">CallVault %1$s kaydını ayırdıktan sonraki temizliği tamamlayamadı. Hâlâ duran geri yüklenmiş çağrılar korundu ve başka hiçbir şey silinmedi.</string>
+    <string name="unmerge_resume_stuck">CallVault %1$s kaydını ayırma işlemini tamamlayamadı. Geri yüklenen çağrılar ve birleştirilmiş kayıt korundu.</string>
+    <string name="unmerge_resume_stuck_cleanup">CallVault %1$s kaydını ayırdıktan sonraki temizliği tamamlayamadı. Hâlâ duran geri yüklenmiş çağrılar korundu.</string>
+    <string name="unmerge_resume_stuck_file_gone">CallVault %1$s kaydını ayırma işlemini tamamlayamadı. Geri yüklenen çağrılar korundu. Birleştirilmiş kaydın dosyası zaten kaldırılmıştı; yalnızca girdisi kaldı.</string>
+    <string name="unmerge_card_retry">Tekrar dene</string>
+    <string name="unmerge_notice_public">Bir ayırma işlemi tamamlanamadı</string>
+    <string name="delete_held_by_merge">Taşınmadı veya silinmedi, çünkü birleştirme ya da ayırma işlemi sürüyor: %1$s. İşlem bitince tekrar deneyin.</string>
 </resources>

@@ -31,6 +31,8 @@ import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.UnMergeLines
+import com.baba.callvault.system.storage.DocState
+import com.baba.callvault.system.storage.DocumentProbe
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StorageRouter
 import com.baba.callvault.utils.AppLogger
@@ -72,6 +74,9 @@ object MergeService {
     private const val PUBLISH_STEP = 3
     private const val CATALOGUE_STEP = 4
     private const val RETIRE_STEP = 5
+
+    /** What the call gate calls this caller in its debug line (it is not an update install). */
+    private const val CALL_WAIT_LABEL = "the un-merge"
 
     sealed interface Outcome {
         /** [partCount] is the flattened count — chaining a merged call contributes all of its parts. */
@@ -128,7 +133,8 @@ object MergeService {
 
         // One merge or un-merge per call at a time (BabApps #582): a call that is being merged or un-merged is not touched. Held to the
         // end of this function; released in the finally below.
-        val claim = CallBusy.claim(names) ?: return Outcome.Refused(MergeFailure.UNMERGE_RUNNING)
+        // Taken under the delete lock: a delete, trash or sweep that passed its own check inside the lock has finished before this exists.
+        val claim = CallBusy.claimUnderDeleteLock(names) ?: return Outcome.Refused(MergeFailure.UNMERGE_RUNNING)
 
         // Temp copies of any Drive-only parts, pulled down so the frame-copy join (which reads local
         // file descriptors) can see them. Always cleaned up — on success as a visible step, on any
@@ -353,7 +359,8 @@ object MergeService {
         // The same gate merge has (G09-A F2): while the distribution is frozen nothing is copied or deleted, the resume included.
         if (FreezeGate.holds(context, FrozenConsumer.MERGE)) return refused(context, Outcome.Refused(MergeFailure.FROZEN))
         val thisRun = try {
-            UnMergeRun.begin(context.filesDir, mergedName)
+            // The claim is taken under the delete lock (see merge); begin releases it on a throw.
+            CallBusy.claimUnderDeleteLock(listOf(mergedName))?.let { UnMergeRun.begin(context.filesDir, mergedName, it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -390,7 +397,7 @@ object MergeService {
     }
 
     /** True while a call is active or ringing, or when that cannot be read: an unknown reads as a call. Binder reads, never on the main looper. */
-    private fun callUp(context: Context): Boolean = !UpdateCallGate.callFree(context)
+    private fun callUp(context: Context): Boolean = !UpdateCallGate.callFree(context, CALL_WAIT_LABEL)
 
     private suspend fun unMergeUnderRun(context: Context, run: UnMergeRun.Run, onPartProgress: (Int, Boolean) -> Unit, deferToCalls: Boolean): Outcome {
         val mergedName = run.mergedName
@@ -546,8 +553,10 @@ object MergeService {
         return null
     }
 
+    /** Forgets the journal; once it is gone, a stuck notice for this call is withdrawn too (the journal is what says it is stuck). */
     private fun clearJournal(context: Context, run: UnMergeRun.Run) {
         if (!run.clearJournal()) CallEndLog.record(context, SafeLine.of(UnMergeLines.JOURNAL_NOT_CLEARED))
+        else com.baba.callvault.ui.common.UnMergeStuckNotice.cancel(context, run.mergedName, com.baba.callvault.ui.common.UnMergeStuckNotice.Why.ENDED)
     }
 
     /** Steps 4-5 of [unMerge]: catalogue the published parts, move the merged call's data onto them, retire the merged call. */
@@ -629,7 +638,10 @@ object MergeService {
             val current = if (entry != null) db.recordingDao().findByName(mergedName) else null
             if (current != null) {
                 // Each file is looked at for a call again before it goes; a copy the folder refuses is told, by kind only.
-                val kept = deleteFiles(context, current, holdOff) ?: return refused(context, Outcome.Refused(MergeFailure.CALL_ACTIVE))
+                if (current.localUri?.let { DocumentProbe.stateOf(context, Uri.parse(it)) } == DocState.MISSING) {
+                    CallEndLog.record(context, SafeLine.of(UnMergeLines.MERGED_FILE_ALREADY_GONE))
+                }
+                val kept = MergeRetire.deleteFiles(context, current, holdOff) ?: return refused(context, Outcome.Refused(MergeFailure.CALL_ACTIVE))
                 kept.forEach { CallEndLog.record(context, SafeLine.of(UnMergeLines.MERGED_COPY_KEPT, Arg.code(it))) }
                 copiesKept = kept.size
                 RecordingCatalog.removeName(context, mergedName, CascadeReason.MERGE_RETIRE_AFTER_CARRY)
@@ -729,40 +741,24 @@ object MergeService {
     }
 
     /**
-     * Takes a merged input out of the library once the merged recording holds it (owner decision N2, option A).
-     *
-     * Its audio goes, and its catalog row, but NOT its sidecars, transcript, notes, tags, star, marks, speaker turns or
-     * summary: those stay, hidden by [HiddenMergeParts], so un-merge gives them back. An input that was itself a
-     * merge is different: un-merge returns its originals (whose data the new manifest now holds), never it, so its
-     * old manifest is dropped first and then its own copied data goes with it.
+     * Takes a merged input out of the library once the merged recording holds it: its audio ([MergeRetire.deleteInputFiles]) and its catalog
+     * row, but NOT its sidecars, transcript, notes, tags, star, marks, speaker turns or summary, which stay hidden by [HiddenMergeParts] so
+     * un-merge gives them back. An input that was itself a merge is different: un-merge returns its originals, never it, so its old manifest
+     * is dropped and its own copied data goes with it. A copy the folder refused keeps the row too.
      */
-    private suspend fun retireMergedInput(context: Context, entry: RecordingEntry) {
-        // Only the audio: its .md and .json stay beside it, like the rest of its kept data, because the .json is
-        // written only when a call is recorded and could never be made again for un-merge. They go when the last
-        // merged call holding this part is deleted for good (see HiddenMergeParts).
-        deleteFiles(context, entry)
+    internal suspend fun retireMergedInput(context: Context, snapshot: RecordingEntry): Boolean {
+        val entry = MergeRetire.deleteInputFiles(context, snapshot) ?: return false
         // Its audio is gone, so a transcription checkpoint of it can never be resumed (G10-C §4.4); its kept transcript is not this.
         com.baba.callvault.transcription.PassCheckpoint.deleteFor(context, listOf(entry.displayName))
         val dao = RecordingDatabase.get(context).mergePartDao()
         if (dao.partsOf(entry.displayName).isNotEmpty()) {
             dao.deleteParts(entry.displayName)
             RecordingCatalog.removeName(context, entry.displayName, CascadeReason.MERGE_RETIRE_AFTER_CARRY)
-            // Nothing will ever restore this merged input itself, so its own sidecars go with its data.
             RecordingSidecars.deleteFor(context, listOf(entry.displayName))
         } else {
             RecordingCatalog.forgetName(context, entry.displayName)
         }
-    }
-
-    /** Deletes [entry]'s device copy and then its Drive copy; the kinds the folder refused, or null when [holdOff] said stop before a copy. */
-    private fun deleteFiles(context: Context, entry: RecordingEntry, holdOff: () -> Boolean = { false }): List<RecordingDeleter.CopyKind>? {
-        val kept = ArrayList<RecordingDeleter.CopyKind>()
-        val copies = listOfNotNull(entry.localUri?.let { RecordingDeleter.CopyKind.DEVICE to it }, entry.driveUri?.let { RecordingDeleter.CopyKind.DRIVE to it })
-        copies.forEachIndexed { n, (kind, raw) ->
-            if (n > 0 && holdOff()) return null
-            if (!SafHelper.deleteDocument(DocumentFile.fromSingleUri(context, Uri.parse(raw)), entry.displayName)) kept += kind
-        }
-        return kept
+        return true
     }
 
     /**

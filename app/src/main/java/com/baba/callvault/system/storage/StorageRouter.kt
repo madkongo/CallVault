@@ -113,6 +113,25 @@ object StorageRouter {
         WorkManager.getInstance(context).enqueueUniqueWork(copyWorkName(displayName), policy, builder.build())
     }
 
+    /** How long a copy refused for a merge or un-merge waits before it is queued again: one wake per pause for as long as the run lasts. */
+    internal const val BUSY_REQUEUE_MINUTES = 5L
+
+    /**
+     * Queues [displayName]'s copy afresh after [BUSY_REQUEUE_MINUTES] (BabApps #582): it follows the running copy in its unique chain, so
+     * it is neither dropped by KEEP while that one runs nor counted against the failure attempts of the one that ended.
+     */
+    internal fun requeueBusyCopy(context: Context, displayName: String, data: Data) {
+        val request = OneTimeWorkRequestBuilder<RecordingCopyWorker>()
+            .setInputData(data)
+            .setConstraints(DriveNetworkRule.copyConstraints(context))
+            .setInitialDelay(BUSY_REQUEUE_MINUTES, TimeUnit.MINUTES)
+            .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
+            .addTag(COPY_TAG)
+            .apply { if (data.getBoolean(RecordingCopyWorker.KEY_IS_SIDECAR, false)) addTag(SIDECAR_TAG) }
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(copyWorkName(displayName), ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+    }
+
     /** Whether the setting that writes [sidecarName] (`.md` transcript or `.json` details) is on. */
     internal fun sidecarMayExist(sidecarName: String, detailsFileOn: Boolean, transcriptSidecarOn: Boolean): Boolean =
         if (TranscriptSidecar.isSidecarName(sidecarName)) transcriptSidecarOn else detailsFileOn

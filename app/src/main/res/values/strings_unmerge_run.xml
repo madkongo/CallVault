@@ -4,6 +4,10 @@
     <string name="merge_failed_unmerge_running">This call is already being merged or un-merged. It will finish on its own.</string>
     <string name="merge_failed_unmerge_unfinished">The calls are back, but removing the joined call did not finish. CallVault will finish it the next time it starts.</string>
     <string name="merge_failed_call_active">A call is in progress. This will continue when the call ends.</string>
-    <string name="unmerge_resume_stuck">CallVault could not finish taking apart %1$s. The restored calls and the joined recording are kept, and nothing was deleted.</string>
-    <string name="unmerge_resume_stuck_cleanup">CallVault could not finish cleaning up after taking apart %1$s. The restored calls that are still here are kept, and nothing more was deleted.</string>
+    <string name="unmerge_resume_stuck">CallVault could not finish taking apart %1$s. The restored calls and the joined recording are kept.</string>
+    <string name="unmerge_resume_stuck_cleanup">CallVault could not finish cleaning up after taking apart %1$s. The restored calls that are still here are kept.</string>
+    <string name="unmerge_resume_stuck_file_gone">CallVault could not finish taking apart %1$s. The restored calls are kept. The joined recording\'s file was already removed; only its entry is left.</string>
+    <string name="unmerge_card_retry">Try again</string>
+    <string name="unmerge_notice_public">An un-merge could not be finished</string>
+    <string name="delete_held_by_merge">Not moved or deleted, because a merge or un-merge of it is running: %1$s. Try again when it has finished.</string>
 </resources>

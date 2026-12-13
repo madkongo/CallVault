@@ -88,6 +88,7 @@ object DeviceFolderRescan {
      * @param inFolder whether a device copy's URI lies in the current folder. Copies elsewhere (a folder used before,
      *   an SD card since removed) are never candidates: this folder's listing says nothing about them.
      * @param now for [SETTLE_MS]: a copy written in the last moments may be mid-publish and is left alone.
+     * @param isHeld whether a merge or un-merge holds a call (by name): it is not added, not a forget candidate and not part of a rename.
      */
     internal fun plan(
         target: StorageTarget,
@@ -96,16 +97,19 @@ object DeviceFolderRescan {
         catalog: List<RecordingEntry>,
         inFolder: (String) -> Boolean,
         now: Long,
+        isHeld: (String) -> Boolean = { false },
         fingerprintOf: (Listed) -> FileFingerprint? = { null },
     ): Plan {
         val knownLocal = catalog.filter { it.localUri != null }
         val knownNames = knownLocal.map { it.displayName }.toSet()
-        val add = audio.filter { it.name !in knownNames && RecordingsRepository.seedsFromDevice(target, it.name) }
+        // A call a merge or un-merge holds stays in the catalog (so its file is still "known" and is never added as new, which would reset
+        // its date or recreate a row deleted meanwhile), and is neither forgotten nor renamed; the next rescan sees it again.
+        val add = audio.filter { it.name !in knownNames && !isHeld(it.name) && RecordingsRepository.seedsFromDevice(target, it.name) }
         // No listing proves nothing, so then nothing is a candidate. An empty listing is still a listing: the
         // per-document check below decides each one.
         val missing = if (allNames == null) emptyList()
         else knownLocal
-            .filter { it.displayName !in allNames && now - it.lastModified > SETTLE_MS }
+            .filter { it.displayName !in allNames && !isHeld(it.displayName) && now - it.lastModified > SETTLE_MS }
             .filter { it.localUri != null && inFolder(it.localUri) }
         // A missing copy that matches a new file only by what the catalog remembers of it is a RENAME (C100); one
         // that might be is left alone. Neither is forgotten here.
@@ -150,8 +154,7 @@ object DeviceFolderRescan {
                 com.baba.callvault.system.storage.TrashStampGate.unknown(context, com.baba.callvault.system.storage.TrashStampGate.Reader.RESCAN)
                 return@withContext Result(0, 0)
             }
-            // A call a merge or un-merge holds is not renamed, forgotten or re-added by this rescan; the next one sees it again.
-            val catalog = RecordingCatalog.all(context).filterNot { trash.holdsName(it.displayName) || com.baba.callvault.data.merge.CallBusy.isBusy(it.displayName) }
+            val catalog = RecordingCatalog.all(context).filterNot { trash.holdsName(it.displayName) }
             val names = listedNames(context, folder)
             // Any transcript `.md` in the folder (ours, copied in by hand, or restored) may hold text a later delete must clear (r3).
             names?.filter { com.baba.callvault.system.interop.TranscriptSidecar.isSidecarName(it) }?.let {
@@ -159,10 +162,10 @@ object DeviceFolderRescan {
             }
             val plan = plan(
                 prefs.getStorageTarget(), audio.filterNot { inTrash(it, trash) }, names, catalog,
-                inFolder, System.currentTimeMillis(), fingerprintOf,
+                inFolder, System.currentTimeMillis(), fingerprintOf = fingerprintOf, isHeld = com.baba.callvault.data.merge.CallBusy::isBusy,
             )
             // Rows outside today's folder (a folder used before) are checked against their OWN folder, with the same two proofs (#557).
-            val elsewhere = goneElsewhere(context, catalog, inFolder, System.currentTimeMillis())
+            val elsewhere = goneElsewhere(context, catalog.filterNot { com.baba.callvault.data.merge.CallBusy.isBusy(it.displayName) }, inFolder, System.currentTimeMillis())
             val gone = plan.forgetCandidates.filter { isGone(context, it.toUri()) }.toSet() + elsewhere.gone
             // Renamed in the folder (C100): the call moves to its new name with its transcript and notes. Only for a
             // copy proven gone. A pair that could not be linked now (being transcribed, or the move failed) is neither
@@ -182,12 +185,14 @@ object DeviceFolderRescan {
             // listed and probed (seconds) is seen, so its file is not added back and its name is not parked (F3). Unknown: neither runs.
             val acted = RecordingDeleter.withDeleteLock {
                 val now = com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(context) ?: return@withDeleteLock null
-                val newNames = plan.add.filter { it.name !in renamedTo && it.name !in heldBackTo && !inTrash(it, now) }
+                // Looked at again here, under the lock a merge or un-merge takes its claim through: a call claimed since the plan was made is left.
+                val newNames = plan.add.filter { it.name !in renamedTo && it.name !in heldBackTo && !inTrash(it, now) && !com.baba.callvault.data.merge.CallBusy.isBusy(it.name) }
                 newNames.forEach { recordFound(context, it.name, it.uri.toUri(), it.sizeBytes, it.lastModified, ledger) }
                 // Only the catalog row is forgotten: a rescan never deletes a transcript, note, summary or tag (data goes on a
                 // user's delete only). A forgotten call's data stays, and a later rename or restore finds it again.
                 val trashedNow = catalog.filter { now.holdsName(it.displayName) }.mapNotNull { it.localUri }.toSet()
-                val forgotten = gone - relinked - heldBack - trashedNow
+                val busyNow = catalog.filter { com.baba.callvault.data.merge.CallBusy.isBusy(it.displayName) }.mapNotNull { it.localUri }.toSet()
+                val forgotten = gone - relinked - heldBack - trashedNow - busyNow
                 forgetRows(context, catalog, forgotten)
                 newNames to forgotten
             } ?: run {

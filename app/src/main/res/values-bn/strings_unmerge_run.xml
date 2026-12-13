@@ -4,6 +4,10 @@
     <string name="merge_failed_unmerge_running">এই কলটি ইতিমধ্যেই মার্জ বা আনমার্জ হচ্ছে। এটি নিজেই শেষ হবে।</string>
     <string name="merge_failed_unmerge_unfinished">কলগুলো ফিরে এসেছে, কিন্তু মার্জ করা কলটি সরানো শেষ হয়নি। CallVault পরের বার চালু হলে এটি শেষ করবে।</string>
     <string name="merge_failed_call_active">একটি কল চলছে। কল শেষ হলে এটি চালু থাকবে।</string>
-    <string name="unmerge_resume_stuck">CallVault %1$s আলাদা করা শেষ করতে পারেনি। পুনরুদ্ধার করা কলগুলি এবং একত্র করা রেকর্ডিং রাখা হয়েছে, কিছুই মুছে ফেলা হয়নি।</string>
-    <string name="unmerge_resume_stuck_cleanup">%1$s আলাদা করার পরের পরিষ্কার-পরিচ্ছন্নতার কাজ CallVault শেষ করতে পারেনি। যে পুনরুদ্ধার করা কলগুলি এখনও আছে সেগুলি রাখা হয়েছে, আর কিছু মুছে ফেলা হয়নি।</string>
+    <string name="unmerge_resume_stuck">CallVault %1$s আলাদা করা শেষ করতে পারেনি। পুনরুদ্ধার করা কলগুলি এবং একত্র করা রেকর্ডিং রাখা হয়েছে।</string>
+    <string name="unmerge_resume_stuck_cleanup">%1$s আলাদা করার পরের পরিষ্কার-পরিচ্ছন্নতার কাজ CallVault শেষ করতে পারেনি। যে পুনরুদ্ধার করা কলগুলি এখনও আছে সেগুলি রাখা হয়েছে।</string>
+    <string name="unmerge_resume_stuck_file_gone">CallVault %1$s আলাদা করা শেষ করতে পারেনি। পুনরুদ্ধার করা কলগুলি রাখা হয়েছে। একত্র করা রেকর্ডিংয়ের ফাইল আগেই সরানো হয়েছে; শুধু তার এন্ট্রি রয়ে গেছে।</string>
+    <string name="unmerge_card_retry">আবার চেষ্টা করুন</string>
+    <string name="unmerge_notice_public">একত্রীকরণ বাতিল শেষ করা যায়নি</string>
+    <string name="delete_held_by_merge">সরানো বা মোছা হয়নি, কারণ এটির একত্রীকরণ বা একত্রীকরণ বাতিল চলছে: %1$s। শেষ হলে আবার চেষ্টা করুন।</string>
 </resources>

@@ -10,7 +10,7 @@ data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGa
 data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
 data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
 data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
-data/merge/MergeService.kt	SafHelper.deleteDocument	deleteFiles	MergeService.merge checks FreezeGate at its start; its helpers run only under it
+data/merge/MergeRetire.kt	SafHelper.deleteDocument	deleteFiles	MergeService.merge checks FreezeGate at its start; its helpers run only under it
 data/merge/MergeService.kt	SafHelper.deleteDocument	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
 data/merge/MergeService.kt	SafHelper.deleteDocument	publishVerified	MergeService.merge checks FreezeGate at its start; its helpers run only under it
 data/merge/MergeService.kt	SafHelper.deleteDocument	removePublished	MergeService.merge checks FreezeGate at its start; its helpers run only under it

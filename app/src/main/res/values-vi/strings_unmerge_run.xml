@@ -4,6 +4,10 @@
     <string name="merge_failed_unmerge_running">Cuộc gọi này đang được gộp hoặc tách. Việc này sẽ tự hoàn tất.</string>
     <string name="merge_failed_unmerge_unfinished">Các cuộc gọi đã được khôi phục nhưng việc xóa cuộc gọi đã gộp chưa hoàn tất. CallVault sẽ hoàn tất ở lần khởi động tiếp theo.</string>
     <string name="merge_failed_call_active">Đang có cuộc gọi. Việc này sẽ tiếp tục khi cuộc gọi kết thúc.</string>
-    <string name="unmerge_resume_stuck">CallVault không thể hoàn tất việc tách %1$s. Các cuộc gọi đã khôi phục và bản ghi đã ghép vẫn được giữ lại, không có gì bị xóa.</string>
-    <string name="unmerge_resume_stuck_cleanup">CallVault không thể hoàn tất việc dọn dẹp sau khi tách %1$s. Các cuộc gọi đã khôi phục còn lại vẫn được giữ, không có gì khác bị xóa.</string>
+    <string name="unmerge_resume_stuck">CallVault không thể hoàn tất việc tách %1$s. Các cuộc gọi đã khôi phục và bản ghi đã ghép vẫn được giữ lại.</string>
+    <string name="unmerge_resume_stuck_cleanup">CallVault không thể hoàn tất việc dọn dẹp sau khi tách %1$s. Các cuộc gọi đã khôi phục còn lại vẫn được giữ.</string>
+    <string name="unmerge_resume_stuck_file_gone">CallVault không thể hoàn tất việc tách %1$s. Các cuộc gọi đã khôi phục vẫn được giữ. Tệp của bản ghi đã ghép đã bị xóa từ trước; chỉ còn mục của nó.</string>
+    <string name="unmerge_card_retry">Thử lại</string>
+    <string name="unmerge_notice_public">Chưa thể hoàn tất việc tách</string>
+    <string name="delete_held_by_merge">Chưa được di chuyển hoặc xóa vì đang ghép hoặc tách: %1$s. Hãy thử lại khi xong.</string>
 </resources>

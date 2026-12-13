@@ -208,7 +208,7 @@ object CloudCopyPolicy {
         isSidecar: Boolean,
         mayDelete: Boolean,
         stamp: suspend (clearLocal: Boolean) -> Unit,
-        delete: () -> Boolean,
+        delete: suspend () -> Boolean,
     ): Boolean {
         if (!isSidecar && mayDelete) stamp(false)
         val deleted = mayDelete && delete()

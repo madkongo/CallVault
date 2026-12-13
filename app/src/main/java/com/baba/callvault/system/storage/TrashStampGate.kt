@@ -37,7 +37,8 @@ internal object TrashStampGate {
     /** Which reader is talking, for the always-on line. */
     enum class Reader { RETENTION, COPY, SWEEP, RESCAN, SEED, RECONCILE, MOVE, GONE }
 
-    enum class Verdict { NOT_TRASHED, TRASHED, UNKNOWN }
+    /** [BUSY]: a merge or un-merge holds the call (BabApps #582); nothing was stamped, so the landed document is found again by name at the next copy. */
+    enum class Verdict { NOT_TRASHED, TRASHED, UNKNOWN, BUSY }
 
     /** See the class comment. [stamp] runs inside the delete lock, so it must not take it (it is a catalog write, no provider I/O). */
     suspend fun stampUnlessTrashed(
@@ -46,6 +47,8 @@ internal object TrashStampGate {
     ): Verdict = RecordingDeleter.withDeleteLock {
         val snapshot = TrashedKeys.snapshotOrNull(context)
         when {
+            // Asked inside the lock a merge or un-merge takes its claim through, so the answer cannot go stale before the stamp.
+            com.baba.callvault.data.merge.CallBusy.refuse(context, name, com.baba.callvault.data.merge.CallBusy.Action.UPLOAD) -> Verdict.BUSY
             snapshot == null -> {
                 unknown(context, reader)
                 Verdict.UNKNOWN

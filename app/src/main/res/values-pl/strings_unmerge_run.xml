@@ -4,6 +4,10 @@
     <string name="merge_failed_unmerge_running">To połączenie jest już scalane lub rozdzielane. Zakończy się samo.</string>
     <string name="merge_failed_unmerge_unfinished">Połączenia zostały przywrócone, ale usuwanie połączenia scalonego się nie zakończyło. CallVault dokończy to przy następnym uruchomieniu.</string>
     <string name="merge_failed_call_active">Trwa rozmowa. Operacja będzie kontynuowana po jej zakończeniu.</string>
-    <string name="unmerge_resume_stuck">CallVault nie mógł dokończyć rozdzielania %1$s. Przywrócone rozmowy i połączone nagranie zostały zachowane, nic nie zostało usunięte.</string>
-    <string name="unmerge_resume_stuck_cleanup">CallVault nie mógł dokończyć porządkowania po rozdzieleniu %1$s. Przywrócone rozmowy, które nadal istnieją, zostały zachowane i nic więcej nie zostało usunięte.</string>
+    <string name="unmerge_resume_stuck">CallVault nie mógł dokończyć rozdzielania %1$s. Przywrócone rozmowy i połączone nagranie zostały zachowane.</string>
+    <string name="unmerge_resume_stuck_cleanup">CallVault nie mógł dokończyć porządkowania po rozdzieleniu %1$s. Przywrócone rozmowy, które nadal istnieją, zostały zachowane.</string>
+    <string name="unmerge_resume_stuck_file_gone">CallVault nie mógł dokończyć rozdzielania %1$s. Przywrócone rozmowy zostały zachowane. Plik połączonego nagrania został już usunięty; został tylko jego wpis.</string>
+    <string name="unmerge_card_retry">Spróbuj ponownie</string>
+    <string name="unmerge_notice_public">Nie udało się dokończyć rozdzielenia</string>
+    <string name="delete_held_by_merge">Nie przeniesiono ani nie usunięto, bo trwa łączenie lub rozdzielanie: %1$s. Spróbuj ponownie po zakończeniu.</string>
 </resources>

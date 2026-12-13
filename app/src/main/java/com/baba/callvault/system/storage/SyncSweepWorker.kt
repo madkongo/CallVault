@@ -577,15 +577,24 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                         // No document to delete is "not deleted" (SafHelper.deleteDocument(null) says true): the device copy stays.
                         // R44 (Kotlin review): the listing is one snapshot taken before the uploads, so the length is read again right
                         // here; a file that grew or was replaced since is not the one that was proved and copied, and stays.
-                        val live = documentOf(fileUri)
-                        val changed = live == null || gap.timed { live.length() } != sourceSize
-                        deletedLocally = !changed && gap.timed { SafHelper.deleteDocument(live, "the device copy of '$name'") }
-                        if (deletedLocally) deleted++ else kept++
-                        journal(when {
-                            deletedLocally -> SafeLine.of(DriveLines.SWEEP_DELETED, safe, Arg.bytes(driveSize))
-                            changed -> SafeLine.of(DriveLines.SWEEP_KEPT_CHANGED_SINCE_LISTING, safe, Arg.bytes(sourceSize))
-                            else -> SafeLine.of(DriveLines.DEVICE_COPY_KEPT_REFUSED, safe)
-                        })
+                        // Under the delete lock a merge or un-merge takes its claim through, so the call cannot be claimed between the look and the delete.
+                        val attempt = com.baba.callvault.data.merge.CallBusy.unlessBusy(applicationContext, name, com.baba.callvault.data.merge.CallBusy.Action.UPLOAD) {
+                            val live = documentOf(fileUri)
+                            val changed = live == null || gap.timed { live.length() } != sourceSize
+                            changed to (!changed && gap.timed { SafHelper.deleteDocument(live, "the device copy of '$name'") })
+                        }
+                        if (attempt == null) {
+                            kept++ // claimed since the upload: the phone copy stays, the always-on line was written by the check
+                        } else {
+                            val changed = attempt.first
+                            deletedLocally = attempt.second
+                            if (deletedLocally) deleted++ else kept++
+                            journal(when {
+                                deletedLocally -> SafeLine.of(DriveLines.SWEEP_DELETED, safe, Arg.bytes(driveSize))
+                                changed -> SafeLine.of(DriveLines.SWEEP_KEPT_CHANGED_SINCE_LISTING, safe, Arg.bytes(sourceSize))
+                                else -> SafeLine.of(DriveLines.DEVICE_COPY_KEPT_REFUSED, safe)
+                            })
+                        }
                     }
                 }
             }

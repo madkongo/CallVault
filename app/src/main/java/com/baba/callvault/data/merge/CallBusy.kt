@@ -12,6 +12,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
@@ -41,6 +42,19 @@ object CallBusy {
         names = held.toSet()
         Claim(wanted.toSet())
     }
+
+    /**
+     * [claim] taken while the one delete lock is held (BabApps #582, round 4): a delete, trash or sweep that looked at [isBusy] inside the
+     * lock finishes before this claim exists, and one that comes after sees it. The merge and un-merge start through this.
+     */
+    suspend fun claimUnderDeleteLock(wanted: Collection<String>): Claim? = RecordingDeleter.withDeleteLock { claim(wanted) }
+
+    /**
+     * Runs [block] under the delete lock unless [name] is held: the check and the action cannot be split by a claim. Null when held (the
+     * always-on line says so). For a caller that is not already inside the lock.
+     */
+    suspend fun <T> unlessBusy(context: Context, name: String, action: Action, block: suspend () -> T): T? =
+        RecordingDeleter.withDeleteLock { if (refuse(context, name, action)) null else block() }
 
     fun release(claim: Claim) = synchronized(lock) {
         held -= claim.names

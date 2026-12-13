@@ -44,16 +44,16 @@ object UpdateCallGate {
      * Binder reads: never on the main looper. A throw out of either read is UNKNOWN. Each helper already maps its own failures, so
      * a total failure of every input reads FREE (the existing fail-open); the host-side spare is the second layer (W3-G17 6.2).
      */
-    fun read(context: Context): Verdict {
+    fun read(context: Context, what: String = "the update install"): Verdict {
         readerOverride?.let { return runCatching { it(context) }.getOrDefault(Verdict.UNKNOWN) }
         return runCatching {
-            val narrowFree = CallInProgressGate.mayInstall(context)
+            val narrowFree = CallInProgressGate.mayInstall(context, what)
             decide(narrowFree, narrowFree && CallActivity.isActive(context))
         }.getOrDefault(Verdict.UNKNOWN)
     }
 
     /** True only when the read says FREE: an unknown read does not let an install go on. */
-    fun callFree(context: Context): Boolean = read(context) == Verdict.FREE
+    fun callFree(context: Context, what: String = "the update install"): Boolean = read(context, what) == Verdict.FREE
 
     /**
      * [read] under a deadline, for the sites that must answer within a broadcast's budget or a tap (W3-G17 2.4): the read runs on

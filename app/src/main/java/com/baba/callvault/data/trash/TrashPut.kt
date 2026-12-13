@@ -52,6 +52,9 @@ internal class TrashPut(
         data class Done(val moved: Boolean, val marked: Boolean) : One
         data class Kept(val survivors: List<CopyPlace>) : One
         data object Failed : One
+
+        /** A merge or un-merge holds this call: it was not touched, and the rest of the batch went on. */
+        data object Held : One
     }
 
     /**
@@ -64,8 +67,10 @@ internal class TrashPut(
         val results = ArrayList<Pair<String, One>>()
         for ((name, its) in items.groupBy { it.displayName }) {
             results += RecordingDeleter.withDeleteLock {
-                // A call a merge or un-merge holds is not trashed now: the batch stops here, as when it is no longer wanted.
-                if (wanted() && !CallBusy.refuse(context, name, CallBusy.Action.TRASH)) trashName(name, its, listings) else null
+                if (!wanted()) return@withDeleteLock null
+                // A call a merge or un-merge holds is not trashed now; only it is skipped, and the outcome names it.
+                if (CallBusy.refuse(context, name, CallBusy.Action.TRASH)) return@withDeleteLock name to One.Held
+                trashName(name, its, listings)
             } ?: break
         }
         return if (results.isEmpty()) null else collect(results)
@@ -73,7 +78,8 @@ internal class TrashPut(
 
     /** [trashItems] for chosen copies of one name; null when [wanted] said no. */
     suspend fun trashUris(name: String, uris: List<Uri>, hidesName: Boolean, wanted: () -> Boolean): PutResult? = RecordingDeleter.withDeleteLock {
-        if (!wanted() || CallBusy.refuse(context, name, CallBusy.Action.TRASH)) return@withDeleteLock null
+        if (!wanted()) return@withDeleteLock null
+        if (CallBusy.refuse(context, name, CallBusy.Action.TRASH)) return@withDeleteLock collect(listOf(name to One.Held))
         val row = runCatchingSuspend { catalog().findByName(name) }.getOrElse { return@withDeleteLock failed(it) }
         val local = uris.firstOrNull { !isDrive(it) }
         val drive = uris.firstOrNull { isDrive(it) }
@@ -234,8 +240,10 @@ internal class TrashPut(
             markedInPlace = done.filter { (it.second as One.Done).marked }.map { it.first },
             survivors = results.flatMap { (it.second as? One.Kept)?.survivors.orEmpty() },
             failed = results.any { it.second == One.Failed },
+            held = results.filter { it.second == One.Held }.map { it.first },
         )
         log.line(SafeLine.of(TrashFileLines.TRASHED, Arg.count(outcome.trashed.size), Arg.count(outcome.markedInPlace.size), Arg.count(outcome.survivors.size), Arg.count(results.count { it.second == One.Failed })))
+        if (outcome.held.isNotEmpty()) log.line(SafeLine.of(TrashFileLines.TRASH_HELD, Arg.count(outcome.held.size)))
         return PutResult(outcome, done.any { (it.second as One.Done).moved })
     }
 

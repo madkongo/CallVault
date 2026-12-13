@@ -14,6 +14,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.RecordingsRepository
+import com.baba.callvault.ui.common.UnMergeParked
+import com.baba.callvault.ui.common.UnMergeStuckNotice
 import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingOrigin
@@ -77,6 +80,7 @@ class UnMergeResumeLimitTest {
     private fun uriOf(name: String) = Uri.parse("$folder/document/primary%3ARec%2F$name")
     private val dao get() = RecordingDatabase.get(context).recordingDao()
     private val parts get() = RecordingDatabase.get(context).mergePartDao()
+    private val label get() = RecordingsRepository.labelFor(context, merged)
     private val notices get() = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications
 
     @Before
@@ -171,8 +175,10 @@ class UnMergeResumeLimitTest {
         repeat(4) { resume() }
 
         val text = notices.single().extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString()
-        assertEquals(context.getString(R.string.unmerge_resume_stuck, merged), text)
+        assertEquals("the list's label, not the file name", context.getString(R.string.unmerge_resume_stuck, label), text)
+        assertFalse(text.contains(merged))
         assertFalse(text.contains("nothing was changed", ignoreCase = true))
+        assertFalse("an attempt may have removed something, so the words do not claim nothing was deleted", text.contains("nothing was deleted", ignoreCase = true))
         assertFalse("no failure toast with the old words", ShadowToast.shownToastCount() > 0)
     }
 
@@ -213,6 +219,7 @@ class UnMergeResumeLimitTest {
 
         assertNull("the folder is back, so the un-merge finished", dao.findByName(merged))
         assertTrue(UnMergeRun.pendingNames(context.filesDir).isEmpty())
+        assertEquals("the stuck notice is withdrawn when the un-merge ends", 0, notices.size)
     }
 
     @Test
@@ -239,7 +246,7 @@ class UnMergeResumeLimitTest {
         assertEquals(listOf(merged), UnMergeRun.pendingNames(context.filesDir))
         assertEquals(1, notices.size)
         val text = notices.single().extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString()
-        assertEquals("the joined recording is already gone, so the words must not say it is kept", context.getString(R.string.unmerge_resume_stuck_cleanup, merged), text)
+        assertEquals("the joined recording is already gone, so the words must not say it is kept", context.getString(R.string.unmerge_resume_stuck_cleanup, label), text)
     }
 
     // ---- fix 2: a call in progress postpones the resume without spending an attempt ----
@@ -344,5 +351,169 @@ class UnMergeResumeLimitTest {
         assertEquals(0, UnMergeRun.attemptsOf(context.filesDir, merged))
         assertEquals(0, notices.size)
         assertNotNull(dao.findByName(merged))
+    }
+
+    // ---- round 4: the notice, the card, the wait and the journal ----
+
+    private fun parkIt() {
+        dieWhilePublishingB()
+        carryAlwaysFails()
+        repeat(4) { resume() }
+    }
+
+    @Test
+    fun `the notice shows the list label, not the file name, and keeps the call off the lock screen`() = runBlocking {
+        parkIt()
+
+        val n = notices.single()
+        assertEquals(android.app.Notification.VISIBILITY_PRIVATE, n.visibility)
+        val public = n.publicVersion
+        assertNotNull("a public version without the name", public)
+        val publicText = public!!.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString()
+        assertEquals(context.getString(R.string.unmerge_notice_public), publicText)
+        assertFalse(publicText.contains(label) || publicText.contains(merged))
+    }
+
+    @Test
+    fun `a manual un-merge that finishes withdraws the stuck notice and ends the journal`() = runBlocking {
+        parkIt()
+        assertEquals(1, notices.size)
+        coEvery { UserDataCarrier.carry(any(), any(), any(), any(), any()) } returns true
+
+        val outcome = MergeService.unMerge(context, merged)
+
+        assertTrue(outcome is MergeService.Outcome.UnMerged)
+        assertEquals("the notice goes with the journal", 0, notices.size)
+        assertTrue(UnMergeRun.pendingNames(context.filesDir).isEmpty())
+        assertTrue("an always-on line says it was withdrawn: $lines", lines.any { it.contains("stuck notice was withdrawn") })
+        assertTrue("and the card has nothing to show", runBlocking { UnMergeParked.list(context) }.isEmpty())
+    }
+
+    @Test
+    fun `a merged call deleted while its un-merge is parked drops the journal and withdraws the notice at the next look`() = runBlocking {
+        parkIt()
+        assertEquals(1, notices.size)
+        dao.deleteByName(merged)
+        parts.deleteParts(merged)
+
+        val shown = UnMergeParked.list(context)
+
+        assertTrue(shown.isEmpty())
+        assertTrue(UnMergeRun.pendingNames(context.filesDir).isEmpty())
+        assertEquals(0, notices.size)
+    }
+
+    @Test
+    fun `the Home card lists a parked un-merge with the state's own words, whatever the notification does`() = runBlocking {
+        shadowOf(context as android.app.Application).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        dieWhilePublishingB()
+        carryAlwaysFails()
+
+        repeat(4) { resume() }
+
+        assertEquals("nothing could be posted", 0, notices.size)
+        assertEquals("and no toast stands in for it", 0, ShadowToast.shownToastCount())
+        val card = UnMergeParked.list(context).single()
+        assertEquals(merged, card.mergedName)
+        assertEquals(UnMergeParked.State.JOINED_KEPT, card.state)
+        assertEquals(context.getString(R.string.unmerge_resume_stuck, label), UnMergeParked.text(context, card))
+        assertTrue("the notice was not marked told, so the next start tries again", UnMergeRun.resumeStateOf(context.filesDir, merged)!!.noticed.not())
+        assertTrue(lines.any { it.contains("notice was not posted") })
+
+        shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        resume()
+        resume()
+
+        assertEquals("posted once permission came back, and only once", 1, notices.size)
+    }
+
+    @Test
+    fun `a notification channel the person switched off is not counted as told`() = runBlocking {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(android.app.NotificationChannel(com.baba.callvault.services.recording.RecordingNotificationHelper.CHANNEL_ID_QUIET, "quiet", NotificationManager.IMPORTANCE_NONE))
+
+        assertEquals(UnMergeStuckNotice.Shown.CHANNEL_OFF, UnMergeStuckNotice.canPost(context))
+    }
+
+    @Test
+    fun `a call that never ends parks the un-merge after three starts that waited it out, with one notice and no attempt`() = runBlocking {
+        dieWhilePublishingB()
+        UpdateCallGate.readerOverride = { UpdateCallGate.Verdict.UP }
+
+        resume(); resume()
+        assertEquals("two starts only wait", 0, notices.size)
+        assertFalse(UnMergeRun.resumeStateOf(context.filesDir, merged)!!.parked)
+        resume(); resume()
+
+        assertEquals(0, splits.get())
+        assertEquals("waiting spends no attempt", 0, UnMergeRun.attemptsOf(context.filesDir, merged))
+        assertTrue(UnMergeRun.resumeStateOf(context.filesDir, merged)!!.parked)
+        assertEquals("one notice, however many starts", 1, notices.size)
+        assertTrue("always-on: $lines", lines.any { it.contains("giving up for now (CALL_NEVER_ENDS)") })
+        assertEquals(listOf(merged), UnMergeParked.list(context).map { it.mergedName })
+    }
+
+    @Test
+    fun `an attempt that begins lifts the parked mark and the wait count`() = runBlocking {
+        dieWhilePublishingB()
+        UnMergeRun.setParked(context.filesDir, merged, true)
+        UnMergeRun.noteWait(context.filesDir, merged)
+
+        val begun = UnMergeRun.beginAttempt(context.filesDir, merged)
+
+        assertEquals(UnMergeRun.Begun.Counted(1), begun)
+        val state = UnMergeRun.resumeStateOf(context.filesDir, merged)!!
+        assertFalse(state.parked)
+        assertEquals(0, state.waits)
+    }
+
+    @Test
+    fun `beginning or refunding an attempt with no journal says so, and a journal that cannot be written says so`() = runBlocking {
+        assertEquals(UnMergeRun.Begun.NoJournal, UnMergeRun.beginAttempt(context.filesDir, merged))
+        assertEquals(UnMergeRun.Refund.NO_JOURNAL, UnMergeRun.refundAttempt(context.filesDir, merged))
+        dieWhilePublishingB()
+        val dir = File(context.filesDir, "unmerge-journal")
+        try {
+            dir.setWritable(false)
+            assertEquals(UnMergeRun.Begun.WriteFailed, UnMergeRun.beginAttempt(context.filesDir, merged))
+            assertEquals(UnMergeRun.Refund.GIVEN_BACK, UnMergeRun.refundAttempt(context.filesDir, merged)) // nothing counted, nothing to give back
+        } finally {
+            dir.setWritable(true)
+        }
+    }
+
+    @Test
+    fun `an un-merge the person finished meanwhile is not reported as an attempt that could not be counted`() = runBlocking {
+        dieWhilePublishingB()
+        mockkObject(MergeService)
+        coEvery { MergeService.unMerge(any(), any(), any(), any()) } answers {
+            UnMergeRun.dropJournal(context.filesDir, merged) // the person's own un-merge cleared the journal
+            MergeService.Outcome.Refused(MergeFailure.CALL_ACTIVE)
+        }
+
+        resume()
+
+        assertTrue("it says the record is gone: $lines", lines.any { it.contains("no record of an unfinished un-merge is left") })
+        assertFalse(lines.any { it.contains("could not be counted") || it.contains("could not be given back") })
+    }
+
+    @Test
+    fun `a postponed attempt that cannot be given back is said always-on and stays counted`() = runBlocking {
+        dieWhilePublishingB()
+        val dir = File(context.filesDir, "unmerge-journal")
+        mockkObject(MergeService)
+        coEvery { MergeService.unMerge(any(), any(), any(), any()) } answers {
+            dir.setWritable(false)
+            MergeService.Outcome.Refused(MergeFailure.CALL_ACTIVE)
+        }
+
+        try {
+            resume()
+        } finally {
+            dir.setWritable(true)
+        }
+
+        assertTrue("always-on: $lines", lines.any { it.contains("could not be given back") })
+        assertEquals("it stays counted: conservative, never over the cap", 1, UnMergeRun.attemptsOf(context.filesDir, merged))
     }
 }

@@ -4,6 +4,10 @@
     <string name="merge_failed_unmerge_running">هذه المكالمة قيد الدمج أو فصل الدمج بالفعل. ستنتهي من تلقاء نفسها.</string>
     <string name="merge_failed_unmerge_unfinished">عادت المكالمات، لكن إزالة المكالمة المدمجة لم تكتمل. سيُكمل CallVault ذلك عند تشغيله في المرة القادمة.</string>
     <string name="merge_failed_call_active">هناك مكالمة جارية. سيُستأنف هذا عند انتهاء المكالمة.</string>
-    <string name="unmerge_resume_stuck">تعذّر على CallVault إكمال تفكيك %1$s. تم الاحتفاظ بالمكالمات المستعادة وبالتسجيل المدمج، ولم يُحذف شيء.</string>
-    <string name="unmerge_resume_stuck_cleanup">تعذّر على CallVault إكمال التنظيف بعد تفكيك %1$s. تم الاحتفاظ بالمكالمات المستعادة التي لا تزال موجودة، ولم يُحذف شيء آخر.</string>
+    <string name="unmerge_resume_stuck">تعذّر على CallVault إكمال إلغاء دمج %1$s. تم الاحتفاظ بالمكالمات المستعادة وبالتسجيل المدمج.</string>
+    <string name="unmerge_resume_stuck_cleanup">تعذّر على CallVault إكمال التنظيف بعد إلغاء دمج %1$s. تم الاحتفاظ بالمكالمات المستعادة التي لا تزال موجودة.</string>
+    <string name="unmerge_resume_stuck_file_gone">تعذّر على CallVault إكمال إلغاء دمج %1$s. تم الاحتفاظ بالمكالمات المستعادة. ملف التسجيل المدمج أُزيل بالفعل ولم يتبقَّ منه سوى إدخاله.</string>
+    <string name="unmerge_card_retry">حاول مرة أخرى</string>
+    <string name="unmerge_notice_public">تعذّر إكمال إلغاء الدمج</string>
+    <string name="delete_held_by_merge">لم يتم النقل أو الحذف لأن دمج هذه المكالمة أو إلغاء دمجها قيد التنفيذ: %1$s. حاول مرة أخرى عند الانتهاء.</string>
 </resources>

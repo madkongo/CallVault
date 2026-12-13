@@ -2,8 +2,12 @@
 <!-- BabApps #582: un-merge outliving its screen. -->
 <resources>
     <string name="merge_failed_unmerge_running">Cet appel est déjà en cours de fusion ou de séparation. Il se terminera tout seul.</string>
-    <string name="merge_failed_unmerge_unfinished">Les appels sont revenus, mais la suppression de l\'appel fusionné n\'est pas terminée. CallVault la terminera à son prochain démarrage.</string>
-    <string name="merge_failed_call_active">Un appel est en cours. L\'opération reprendra à la fin de l\'appel.</string>
-    <string name="unmerge_resume_stuck">CallVault n\'a pas pu terminer la séparation de %1$s. Les appels restaurés et l\'enregistrement fusionné sont conservés, et rien n\'a été supprimé.</string>
-    <string name="unmerge_resume_stuck_cleanup">CallVault n\'a pas pu terminer le nettoyage après la séparation de %1$s. Les appels restaurés qui sont toujours là sont conservés, et rien d\'autre n\'a été supprimé.</string>
+    <string name="merge_failed_unmerge_unfinished">Les appels sont revenus, mais la suppression de l’appel fusionné n’est pas terminée. CallVault la terminera à son prochain démarrage.</string>
+    <string name="merge_failed_call_active">Un appel est en cours. L’opération reprendra à la fin de l’appel.</string>
+    <string name="unmerge_resume_stuck">CallVault n’a pas pu terminer la séparation de %1$s. Les appels restaurés et l’enregistrement fusionné sont conservés.</string>
+    <string name="unmerge_resume_stuck_cleanup">CallVault n’a pas pu terminer le nettoyage après la séparation de %1$s. Les appels restaurés qui sont toujours là sont conservés.</string>
+    <string name="unmerge_resume_stuck_file_gone">CallVault n’a pas pu terminer la séparation de %1$s. Les appels restaurés sont conservés. Le fichier de l’enregistrement fusionné avait déjà été supprimé ; il n’en reste que l’entrée.</string>
+    <string name="unmerge_card_retry">Réessayer</string>
+    <string name="unmerge_notice_public">Une séparation n’a pas pu être terminée</string>
+    <string name="delete_held_by_merge">Ni déplacé ni supprimé, car une fusion ou une séparation est en cours : %1$s. Réessayez quand elle sera terminée.</string>
 </resources>

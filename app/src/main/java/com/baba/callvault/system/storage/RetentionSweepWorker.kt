@@ -402,10 +402,12 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
      * #539: every automatic delete here runs under the delete lock and re-reads the trash there, so a trash that ran after this run's
      * start snapshot wins (the call is the trash's to empty). Kept for the trash, or with the trash unreadable: false, counted.
      */
-    private suspend fun lockedDelete(name: String, uri: android.net.Uri, delete: suspend () -> Boolean): Boolean {
-        // A call a merge or un-merge holds is left for the next sweep.
-        if (com.baba.callvault.data.merge.CallBusy.refuse(applicationContext, name, com.baba.callvault.data.merge.CallBusy.Action.RETENTION)) return false
-        return TrashStampGate.deleteUnlessTrashed(applicationContext, TrashStampGate.Reader.RETENTION, name, uri, delete)
+    internal suspend fun lockedDelete(name: String, uri: android.net.Uri, delete: suspend () -> Boolean): Boolean {
+        // A call a merge or un-merge holds is left for the next sweep; asked inside the delete lock, right before the delete.
+        val guarded: suspend () -> Boolean = {
+            if (com.baba.callvault.data.merge.CallBusy.refuse(applicationContext, name, com.baba.callvault.data.merge.CallBusy.Action.RETENTION)) false else delete()
+        }
+        return TrashStampGate.deleteUnlessTrashed(applicationContext, TrashStampGate.Reader.RETENTION, name, uri, guarded)
             ?: false.also { keptForTrashLate++ }
     }
 

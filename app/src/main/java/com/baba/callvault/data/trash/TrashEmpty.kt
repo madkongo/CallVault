@@ -197,7 +197,8 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
         // The lock was released for the delete: the exact entry must still be the one planned and still EMPTYING, or nothing more is
         // done (no cascade, no removal, no state change).
         if (!stillOurs(e)) return KeptReason.BUSY.also { log.line(SafeLine.of(TrashFileLines.EMPTY_KEPT, Arg.code(KeptReason.BUSY))) }
-        if (outcome.survivors.isNotEmpty() || outcome.failed) {
+        // A held call (a merge or un-merge works on it) is not deleted: kept, never read as "every copy is gone".
+        if (outcome.survivors.isNotEmpty() || outcome.failed || outcome.held.isNotEmpty()) {
             backInTrash(key)
             return if (outcome.survivors.any { it.unknown }) KeptReason.UNKNOWN else KeptReason.FAILED
         }

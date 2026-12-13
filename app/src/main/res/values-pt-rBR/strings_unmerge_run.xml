@@ -4,6 +4,10 @@
     <string name="merge_failed_unmerge_running">Esta chamada já está sendo unida ou separada. Ela terminará sozinha.</string>
     <string name="merge_failed_unmerge_unfinished">As chamadas voltaram, mas a remoção da chamada unida não terminou. O CallVault vai concluir isso na próxima vez que iniciar.</string>
     <string name="merge_failed_call_active">Há uma chamada em andamento. Isto continuará quando a chamada terminar.</string>
-    <string name="unmerge_resume_stuck">O CallVault não conseguiu terminar de separar %1$s. As chamadas restauradas e a gravação unida foram mantidas, e nada foi excluído.</string>
-    <string name="unmerge_resume_stuck_cleanup">O CallVault não conseguiu terminar a limpeza depois de separar %1$s. As chamadas restauradas que ainda estão aqui foram mantidas, e nada mais foi excluído.</string>
+    <string name="unmerge_resume_stuck">O CallVault não conseguiu terminar de separar %1$s. As chamadas restauradas e a gravação unida foram mantidas.</string>
+    <string name="unmerge_resume_stuck_cleanup">O CallVault não conseguiu terminar a limpeza depois de separar %1$s. As chamadas restauradas que ainda estão aqui foram mantidas.</string>
+    <string name="unmerge_resume_stuck_file_gone">O CallVault não conseguiu terminar de separar %1$s. As chamadas restauradas foram mantidas. O arquivo da gravação unida já tinha sido removido; só resta a entrada dela.</string>
+    <string name="unmerge_card_retry">Tentar novamente</string>
+    <string name="unmerge_notice_public">Uma separação não foi concluída</string>
+    <string name="delete_held_by_merge">Não foi movida nem excluída, porque uma união ou separação dela está em andamento: %1$s. Tente novamente quando terminar.</string>
 </resources>

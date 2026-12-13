@@ -19,6 +19,7 @@ enum class TrashFileLines(override val text: String) : LogTemplate {
     PROVIDER_FAILED("trash file: provider call failed ({}); unknown, kept"),
     PROVIDER_NO_ANSWER("trash file: provider did not answer; unknown, kept"),
     TRASHED("trash file: trash done {}, marked in place {}, kept {}, failed {}"),
+    TRASH_HELD("trash file: {} call(s) left alone, a merge or un-merge of them is running"),
     TRASH_KEPT("trash file: a copy kept out of the trash ({})"),
     SIDECARS_NOT_MOVED("trash file: {} sidecars stayed in the device folder"),
     RESTORED("trash file: restore {} ({})"),

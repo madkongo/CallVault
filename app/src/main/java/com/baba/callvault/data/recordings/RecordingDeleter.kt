@@ -80,13 +80,14 @@ object RecordingDeleter {
      * @param deleted at least one file went.
      * @param survivors the copies that are still there; empty means every copy asked for is gone.
      */
-    data class DeleteOutcome(val deleted: Boolean, val survivors: List<CopyPlace>, val failed: Boolean = false) {
-        val isComplete: Boolean get() = survivors.isEmpty() && !failed
+    data class DeleteOutcome(val deleted: Boolean, val survivors: List<CopyPlace>, val failed: Boolean = false, val held: List<String> = emptyList()) {
+        /** [held]: names a merge or un-merge was working on, which were therefore not touched (BabApps #582); the others went on. Not a failure. */
+        val isComplete: Boolean get() = survivors.isEmpty() && !failed && held.isEmpty()
 
         /** This outcome with [earlier]'s survivors kept: two deletes in a row must not hide the first one's dialog (round 2, Kotlin L5). */
         fun mergedWith(earlier: DeleteOutcome?): DeleteOutcome =
             if (earlier == null) this
-            else DeleteOutcome(deleted || earlier.deleted, (earlier.survivors + survivors).distinctBy { it.uri.toString() }, failed || earlier.failed)
+            else DeleteOutcome(deleted || earlier.deleted, (earlier.survivors + survivors).distinctBy { it.uri.toString() }, failed || earlier.failed, (earlier.held + held).distinct())
     }
 
     /** One delete at a time; the app-start drain waits for a user's delete and the other way round (round 2, Kotlin L4). */
@@ -143,7 +144,8 @@ object RecordingDeleter {
         val found = uris.mapNotNull { u -> runCatchingSuspend { db.recordingDao().findByUri(u.toString()) }.getOrNull()?.let { it to u } }
         val byName = found.groupBy({ it.first.displayName }, { it.second })
         // A call a merge or un-merge holds is not touched, and no record of this delete is written (see deleteByNames).
-        if (byName.keys.any { com.baba.callvault.data.merge.CallBusy.refuse(context, it, com.baba.callvault.data.merge.CallBusy.Action.DELETE) }) return NOT_WANTED
+        val heldNames = byName.keys.filter { com.baba.callvault.data.merge.CallBusy.refuse(context, it, com.baba.callvault.data.merge.CallBusy.Action.DELETE) }
+        if (heldNames.isNotEmpty()) return DeleteOutcome(deleted = false, survivors = emptyList(), held = heldNames)
         markHeldDeleteStarted(context, byName.keys) // N2-083: the user's intent, on record before any copy is touched
         tombstoneHeld(context, byName.keys, found.map { it.first.displayName to it.second }, marks)
         // A delete nobody asked for (the unanswered timeout's Drive copy) writes no record: it is never retried later (BabApps #548).
@@ -267,11 +269,11 @@ object RecordingDeleter {
             if (!isStillWanted(stillWanted)) NOT_WANTED
             else {
                 // A call a merge or un-merge holds is not deleted now: nothing is recorded for it, so nothing finishes it behind that run's back.
-                // The others go on; the outcome says something was not done.
+                // The others go on; the outcome names the held ones, which is not a failure.
                 val held = names.filter { com.baba.callvault.data.merge.CallBusy.refuse(context, it, com.baba.callvault.data.merge.CallBusy.Action.DELETE) }.toSet()
                 if (held.isEmpty()) deleteByNamesLocked(context, names, knownCopies, marks)
-                else if (held.size == names.size) NOT_WANTED
-                else deleteByNamesLocked(context, names.filter { it !in held }, knownCopies.filter { it.first !in held }, marks).let { it.copy(failed = true) }
+                else if (held.size == names.size) DeleteOutcome(deleted = false, survivors = emptyList(), held = held.toList())
+                else deleteByNamesLocked(context, names.filter { it !in held }, knownCopies.filter { it.first !in held }, marks).copy(held = held.toList())
             }
         }
         // After the lock is released (Q8); see deleteCopies.

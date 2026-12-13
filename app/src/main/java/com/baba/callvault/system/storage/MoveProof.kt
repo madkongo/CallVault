@@ -9,6 +9,7 @@
 package com.baba.callvault.system.storage
 
 import android.content.Context
+import com.baba.callvault.data.merge.CallBusy
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.DocumentsContract
@@ -153,13 +154,20 @@ internal class MoveProof(
                     // #539 (review H2): the stamp and the phone-copy delete run under the delete lock after re-reading the trash. A call
                     // in the trash (by name or by this phone document) is the trash's: no row is re-created and its phone copy stays.
                     // Unreadable: the same, this run.
+                    var heldByMerge = false
                     val deleted = TrashStampGate.deleteUnlessTrashed(context, TrashStampGate.Reader.MOVE, c.name, c.deviceUri) {
+                        // Inside the delete lock, before the stamp and the delete: a merge or un-merge that claimed the call since the walk began wins.
+                        if (CallBusy.refuse(context, c.name, CallBusy.Action.UPLOAD)) {
+                            heldByMerge = true
+                            return@deleteUnlessTrashed false
+                        }
                         RecordingCatalog.markDrive(context, c.name, c.driveUri, c.driveSize, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
                         DriveEvidence.record(context, c.name, c.driveUri, c.deviceSize, DriveEvidence.PROOF, providerMtime = providerMtime)
                         val gone = device.delete(c.deviceUri, c.name)
                         RecordingCatalog.markDrive(context, c.name, c.driveUri, c.driveSize, deleteLocalAfter = gone, origin = RecordingOrigin.DRIVE_SEEN)
                         gone
                     }
+                    if (heldByMerge) continue // its always-on line was written by the check; nothing moved, nothing stamped
                     if (deleted == null) {
                         TrashStampGate.skipped(context, TrashStampGate.Reader.MOVE, 1)
                         continue

@@ -130,7 +130,7 @@ object RepairOriginals {
         val targets = listOfNotNull(local, drive)
         val outcome = if (targets.isEmpty()) null else RecordingDeleter.deleteCopies(context, targets.map(Uri::parse))
         val survivors = outcome?.survivors?.map { it.uri.toString() }?.toSet().orEmpty()
-        val failed = outcome?.failed == true
+        val failed = outcome?.failed == true || outcome?.held?.isNotEmpty() == true // a held call was not deleted: kept
         val keepLocal = local != null && (failed || local in survivors)
         val keepDrive = drive != null && (failed || drive in survivors)
         val next = sup.copy(

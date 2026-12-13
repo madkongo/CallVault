@@ -38,6 +38,15 @@ enum class UnMergeLines(override val text: String) : LogTemplate {
     RETIRED_PARTLY("un-merge: {} part(s) restored; the merged call was removed only partly"),
     BUSY_SKIPPED("{} skipped: a merge or un-merge of this call is running"),
     JOURNAL_DROPPED("un-merge: dropped the record of an un-merge whose merged call is gone"),
+    JOURNAL_GONE("un-merge: no record of an unfinished un-merge is left (finished or dropped meanwhile); nothing to resume"),
+    REFUND_FAILED("un-merge: a postponed attempt could not be given back; it stays counted"),
+    WAIT_COUNTED("un-merge: a call was up through the whole wait; app start {} of {} in a row"),
+    NOTICE_NOT_POSTED("un-merge: the notice was not posted ({}); the Home card shows it and the next start tries again"),
+    PARK_NOT_MARKED("un-merge: the parked mark could not be written; the Home card may be missing until the next start"),
+    RETRY_FROM_HOME("un-merge: finishing a parked un-merge, asked for from Home"),
+    NOTICE_CLEARED("un-merge: the stuck notice was withdrawn, {}"),
+    MERGE_INPUT_KEPT("merge: an original's {} copy was not removed (the folder refused); it stays in the library"),
+    MERGED_FILE_ALREADY_GONE("un-merge: the merged call's phone file was already gone; only its entry is removed"),
     ;
     override val area get() = "UNMERGE"
 }

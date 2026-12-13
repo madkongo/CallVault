@@ -4,6 +4,10 @@
     <string name="merge_failed_unmerge_running">Questa chiamata è già in fase di unione o separazione. Si completerà da sola.</string>
     <string name="merge_failed_unmerge_unfinished">Le chiamate sono tornate, ma la rimozione della chiamata unita non è terminata. CallVault la completerà al prossimo avvio.</string>
     <string name="merge_failed_call_active">È in corso una chiamata. L\'operazione continuerà al termine della chiamata.</string>
-    <string name="unmerge_resume_stuck">CallVault non è riuscito a completare la separazione di %1$s. Le chiamate ripristinate e la registrazione unita sono state conservate e non è stato eliminato nulla.</string>
-    <string name="unmerge_resume_stuck_cleanup">CallVault non è riuscito a completare la pulizia dopo la separazione di %1$s. Le chiamate ripristinate ancora presenti sono state conservate e non è stato eliminato nient\'altro.</string>
+    <string name="unmerge_resume_stuck">CallVault non è riuscito a completare la separazione di %1$s. Le chiamate ripristinate e la registrazione unita sono state conservate.</string>
+    <string name="unmerge_resume_stuck_cleanup">CallVault non è riuscito a completare la pulizia dopo la separazione di %1$s. Le chiamate ripristinate ancora presenti sono state conservate.</string>
+    <string name="unmerge_resume_stuck_file_gone">CallVault non è riuscito a completare la separazione di %1$s. Le chiamate ripristinate sono state conservate. Il file della registrazione unita era già stato rimosso; resta solo la sua voce.</string>
+    <string name="unmerge_card_retry">Riprova</string>
+    <string name="unmerge_notice_public">Una separazione non è stata completata</string>
+    <string name="delete_held_by_merge">Non spostata né eliminata, perché è in corso un\'unione o una separazione: %1$s. Riprova quando sarà terminata.</string>
 </resources>
