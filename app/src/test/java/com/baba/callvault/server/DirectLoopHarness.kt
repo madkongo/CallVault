@@ -94,6 +94,8 @@ internal class LoopHarness(
     var managedAt: ((Long) -> Boolean?)? = null,
     /** What the foreign-recorder and voice-comm-player probes say (a break-gate and a pre-open read them). */
     var foreignAt: (Long) -> Boolean? = { false },
+    /** How long one read of the mode takes, in virtual ms (the clock moves inside the read). */
+    var modeReadMs: (Long) -> Long = { 0L },
     firstChannels: Int = 2,
     queueCapacity: Int = 20_000, // nothing drains while the loop runs, so a real-sized queue would overflow by itself; a test of the overflow passes its own
     val driver: CompositeDriver? = null,
@@ -144,7 +146,7 @@ internal class LoopHarness(
 
     /** The real watch under a manual clock: it reads whenever the loop looks at the time or parks, as its own thread would have. */
     val watch = DirectModeWatch(
-        readMode = { modeReads += clock.now; ModeReadResult(modeAt(clock.now), null) },
+        readMode = { val at = clock.now; modeReads += at; clock.now += modeReadMs(at); ModeReadResult(modeAt(at), null) },
         readWitness = { foreign -> Witness(managed(clock.now), if (foreign) foreignAt(clock.now) else null, if (foreign) foreignAt(clock.now) else null, "shell", probed = foreign) },
         clock = { clock.now },
         hasComposite = driver != null,

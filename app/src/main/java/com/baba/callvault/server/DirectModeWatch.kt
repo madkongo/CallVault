@@ -175,7 +175,17 @@ internal class ModeLines(private val log: CaptureRecoveryLog) {
     private var lastRefusalAt = Long.MIN_VALUE
     private var firstWitness: Witness? = null
 
+    private var lastTimeoutSample = Long.MIN_VALUE
+
     fun timeoutWon() { timeouts.incrementAndGet() }
+
+    /** A read that completed after the limit of the ask that needed it: counted once per read, so two asks about one slow read say one timeout. */
+    @Synchronized
+    fun timeoutOnSample(startedAtMs: Long) {
+        if (startedAtMs == lastTimeoutSample) return
+        lastTimeoutSample = startedAtMs
+        timeouts.incrementAndGet()
+    }
     fun stuck() { stuckCount.incrementAndGet() }
     fun noThread() { noThreadCount.incrementAndGet() }
 
@@ -308,7 +318,7 @@ internal class DirectModeWatch(
         if (s != null && s.startedAtMs >= notBeforeMs) {
             lines.update(snap, hasComposite, demandOn)
             // A pre-open or a resume rests on the mode at some instant inside the read: a read that completed after the limit is a stale basis.
-            if (kind != AskKind.DECISION && s.doneAtMs - askedSinceMs > limitOf(kind)) return ModeAnswer.Unreadable("timeout")
+            if (kind != AskKind.DECISION && s.doneAtMs - askedSinceMs > limitOf(kind)) { lines.timeoutOnSample(s.startedAtMs); return ModeAnswer.Unreadable("timeout") }
             val mode = s.mode ?: return ModeAnswer.Unreadable(if (s.threw) "threw" else "null")
             return ModeAnswer.Fresh(snap.state.verdict, mode, s.witness, s.startedAtMs, s.doneAtMs, snap.state)
         }

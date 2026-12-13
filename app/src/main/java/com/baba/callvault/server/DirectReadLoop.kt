@@ -417,6 +417,7 @@ internal class DirectReadLoop(
         val fresh = answer as ModeAnswer.Fresh
         decisionSinceMs = null
         observeState(fresh.state, now, null)
+        if (fresh.verdict == CallModeGate.Verdict.MODE_REFUSED && fresh.state.witnessRefusal != null) watch.noteRefusal(fresh.startedAtMs)
         val yes = when (fresh.verdict) {
             CallModeGate.Verdict.OPEN -> true
             CallModeGate.Verdict.NOT_YET, CallModeGate.Verdict.ENDING, CallModeGate.Verdict.ENDED -> kind == Deaths.ERROR

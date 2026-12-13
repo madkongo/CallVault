@@ -140,4 +140,21 @@ class CaptureFaultVerdictTest {
     fun `a recovered run beside a long call does not read as a lost capture`() {
         assertEquals(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), CallVerdict.judge(factsWithGap(sound = 1_000, gap = 100, readFaultMs = 0L)))
     }
+
+    @Test
+    fun `T17 the verdict reads the summed lost time, so three unfilled 15 s runs fail the call and a recovered death does not`() {
+        val lostThree = ReadFaultTally(sumLost = true).also { t ->
+            for (start in listOf(10_000L, 40_000L, 70_000L)) { t.onRead(-6, start); t.noteNoAudio(start + 15_000L); t.onRead(4096, start + 15_020L) }
+        }
+        val text = lostThree.summary()
+        assertEquals("the longest run alone is only 15 s", 15_000L, ReadFaultTally.longestRunMsIn(text))
+        assertEquals(45_000L, ReadFaultTally.lostMsIn(text))
+        val judged = maxOf(ReadFaultTally.longestRunMsIn(text), ReadFaultTally.lostMsIn(text))
+        assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT, detail = "read faults"), CallVerdict.judge(facts(readFaultMs = judged)))
+
+        val recovered = ReadFaultTally(sumLost = true).also { it.onRead(-6, 0L); it.noteNoAudio(20_000L); it.closeRunRecovered(20_000L) }.summary()
+        val judgedRecovered = maxOf(ReadFaultTally.longestRunMsIn(recovered), ReadFaultTally.lostMsIn(recovered))
+        assertEquals(0L, judgedRecovered)
+        assertEquals(CallOutcome.Verified, CallVerdict.judge(facts(readFaultMs = judgedRecovered)))
+    }
 }
