@@ -635,6 +635,8 @@ object TranscriptionScheduler {
      * call or heat hold has no work until its release (G10-C, §4.2).
      */
     internal fun renameParked(context: Context, from: String, to: String) {
+        // The same name: the record would be written under its own key and then cleared, which removes the hold (round 5, A8).
+        if (from == to) return
         // Each record on its own: the new record is written FIRST and the old one cleared only once it is on disk, so a refused write loses no
         // held run; one record's failure is told and the loop goes on to the next (BabApps #576 round 4).
         TranscriptionParking.all(context).filter { it.displayName == from }.forEach { old ->
@@ -648,8 +650,10 @@ object TranscriptionScheduler {
                     }
                     else -> TranscriptionHolds.rehold(context, moved)
                 }
-                TranscriptionParking.clear(context, old.key)
+                val cleared = TranscriptionParking.clear(context, old.key)
                 runCatching { PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), PARKED_WORK_PREFIX + old.key) }
+                // The old record is still on disk (its clear was refused and told): said as a rename that did not finish, not as a move.
+                check(cleared) { "the old hold record was not removed" }
             }.onFailure {
                 AppLogger.w(TAG, "A held run could not be moved to the new name: ${it.javaClass.simpleName}")
                 CallEndLog.record(context, SafeLine.of(MiscLines.TRANSCRIPTION_PARKED_RENAME_FAILED, Arg.failure(it)))

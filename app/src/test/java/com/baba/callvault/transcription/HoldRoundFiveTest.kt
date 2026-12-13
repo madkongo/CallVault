@@ -30,7 +30,8 @@ import org.robolectric.annotation.Config
 
 /**
  * BabApps #576 round 5: which of two records of one held run is newer is decided by a persisted sequence (never the wall clock, never a
- * per-process counter), a sequence that cannot be kept writes no record.
+ * per-process counter), a sequence that cannot be kept writes no record, and a rename to the same name or with a refused clear never loses
+ * or hides a hold.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -116,5 +117,25 @@ class HoldRoundFiveTest {
 
         assertTrue(TranscriptionParking.all(context).isEmpty())
         assertTrue(QueueTestKit.timeline(context), QueueTestKit.timeline(context).contains("transcription hold record not written"))
+    }
+
+    @Test
+    fun a_rename_to_the_same_name_keeps_the_hold() {
+        assertTrue(TranscriptionParking.park(context, callHeld("A.ogg")))
+
+        TranscriptionScheduler.renameParked(context, "A.ogg", "A.ogg")
+
+        assertEquals(listOf("A.ogg"), TranscriptionParking.all(context).mapNotNull { it.displayName })
+    }
+
+    @Test
+    fun a_rename_whose_old_record_cannot_be_cleared_is_told_as_not_moved() {
+        assertTrue(TranscriptionParking.park(context, callHeld("A.ogg")))
+        disk.failRemoves = true
+
+        TranscriptionScheduler.renameParked(context, "A.ogg", "B.ogg")
+
+        assertTrue("the new record was not written", TranscriptionParking.all(context).any { it.displayName == "B.ogg" })
+        assertTrue(QueueTestKit.timeline(context), QueueTestKit.timeline(context).contains("renamed recording's held run not moved"))
     }
 }
