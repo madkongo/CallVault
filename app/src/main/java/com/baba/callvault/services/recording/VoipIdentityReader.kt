@@ -116,6 +116,18 @@ internal object VoipIdentityReader {
         return telecomReadingOf(parsed) to parsed.telGateUnread
     }
 
+    /** D19 isolates the judge from both identity slots. Timeout means unread, never empty. */
+    internal fun judgeTelecom(service: IRecorderService, modern: Boolean, fresh: Boolean): CallCandidatesAnswer.Parsed {
+        val flags = com.baba.callvault.server.VoipJudgeRead.TELECOM or
+            (if (fresh) com.baba.callvault.server.VoipJudgeRead.TELECOM_FRESH else 0)
+        val result = BoundedCall.run(BoundedName.JUDGE_TELECOM, READ_CAP_MS, slot = VoipOwnersReader.slotOf(service),
+            log = { AppLogger.w(TAG, it.render()) }) {
+            if (modern) service.voipJudgeRead(flags) else service.voipCallCandidates(IntArray(0), true)
+        }
+        if ((result as? BoundedResult.Threw)?.error is android.os.DeadObjectException) throw result.error
+        return CallCandidatesAnswer.parse((result as? BoundedResult.Done)?.value)
+    }
+
     /** The reading a parsed answer gives: READ lists the owners of live calls, EMPTY is no call, anything else is unread. */
     internal fun telecomReadingOf(parsed: CallCandidatesAnswer.Parsed): VoipNormalModePolicy.TelecomReading = when (parsed.telState) {
         CallCandidatesAnswer.State.READ -> VoipNormalModePolicy.TelecomReading.Live(parsed.telPackages.toSet())

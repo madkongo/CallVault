@@ -31,6 +31,14 @@ internal class AudioServerEpoch(
     private var relinking = false
     private val recipient = IBinder.DeathRecipient { died() }
 
+    /** A crossed epoch has no usable payload. Keep the end stamp so the app can invalidate old answers. */
+    fun owners(read: () -> String?): String? {
+        val before = field()
+        val text = read() ?: return null
+        val end = field()
+        return if (before == end) text + end else end
+    }
+
     fun field(): String {
         val needLink = synchronized(lock) { linked == null && !relinking }
         if (needLink) tryLink()

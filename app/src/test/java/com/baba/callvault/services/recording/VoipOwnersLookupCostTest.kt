@@ -99,6 +99,23 @@ class VoipOwnersLookupCostTest {
         "  riid 1; active? true\n" +
         "    rec ... source client=VOICE_COMMUNICATION -- uid:$lineUid -- pack:$lineApp -- session:1\n"
 
+    @Test fun onlyOneOwnersAndLiveCaller() {
+        val root = com.baba.callvault.guards.GuardKit.mainRoot
+        val sources = root.resolve("services/recording").walkTopDown().filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
+        val calls = listOf(
+            "VoipOwnersReader.read(",
+            "diagnosticDump(\"voip_owners\"",
+            "voipJudgeRead(com.baba.callvault.server.VoipJudgeRead.REC_OPS)",
+            "voipCallCandidates(IntArray(0), false)",
+        )
+        for (call in calls) {
+            val pattern = Regex(Regex.escape(call))
+            fun single(text: String) = pattern.findAll(text).count() == 1
+            assertTrue(call, single(sources))
+            org.junit.Assert.assertFalse(call, single("$sources\n$call"))
+        }
+    }
+
     private fun hostAnswers() = host()
 
     private val liveCalls = AtomicInteger(0)
@@ -110,7 +127,7 @@ class VoipOwnersLookupCostTest {
         val service = mockk<IRecorderService>(relaxed = true)
         every { service.voipCallCandidates(any(), any()) } answers { liveCalls.incrementAndGet(); live() }
         every { service.diagnosticDump("voip_owners", any()) } answers { ownersCalls.incrementAndGet(); dump() }
-        every { service.asBinder() } returns mockk(relaxed = true)
+        every { service.asBinder() } returns android.os.Binder()
         RecorderConnection.onBinderReceived(service)
         return service
     }
@@ -153,10 +170,9 @@ class VoipOwnersLookupCostTest {
      * The detector clears its flag on the looper, so the looper is idled while waiting. A lookup held on purpose ([release]) is left alone.
      */
     private fun awaitLookup() {
-        val flag = VoipCallDetector::class.java.getDeclaredField("ownersLookupBusy").apply { isAccessible = true }
-            .get(detector ?: return) as AtomicBoolean
+        val active = detector ?: return
         val deadline = System.nanoTime() + LOOKUP_WAIT_NS
-        while (flag.get() && !held.get() && System.nanoTime() < deadline) {
+        while (active.ownersReadRunning && !held.get() && System.nanoTime() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
             Thread.onSpinWait()
         }
@@ -271,22 +287,16 @@ class VoipOwnersLookupCostTest {
     }
 
     @Test
-    fun an_idle_track_that_starts_with_the_same_counts_is_judged_at_the_dump_floor_not_after_the_backed_off_wait() {
-        // Round 4, R1 row 5: on the dump path "the continuation runs the dump at the floor ... bounded by the floor"; a pull obeys the floor
-        // (I3/I7), which C2 grows on every dump. The pull still beats the slow wait whenever the floor comes first, and the wait is said.
-        val healed = AtomicBoolean(false)
-        host(live = { liveSdk30 }, dump = { if (healed.get()) ownersDump else blindDump })
+    fun a_new_track_bypasses_the_previous_dump_floor() {
+        var answer = blindDump
+        host(live = { liveSdk30 }, dump = { answer })
         startDetector()
         voicePlayers(1); voiceRecording(true)
         run(400_000, stepMs = 1_000)
-        val before = ownersCalls.get()
-        val floorWait = maxOf(0L, VoipJudgeHistory.state.dumpFloorAtMs - android.os.SystemClock.elapsedRealtime())
-        healed.set(true)                                              // the track starts: the dump now lists it, the counts do not change
-        voicePlayers(1, firstPiid = 2)                                // a new track is a new piid
-        val took = run(floorWait + 15_000, stepMs = 250) { detected() }
+        answer = ownersDump
+        voicePlayers(1, firstPiid = 2)
+        run(3_500) { detected() }
         assertTrue(log(), detected())
-        assertTrue("judged at the dump floor, $floorWait ms away (took $took ms, dumps $before -> ${ownersCalls.get()})", took <= floorWait + 1_000)
-        assertTrue("the pull and its wait are said:\n${log()}", log().contains("pulled forward (signal)") || log().contains("not due before then"))
     }
 
     @Test
@@ -314,9 +324,9 @@ class VoipOwnersLookupCostTest {
         })
         startDetector()
         voicePlayers(1); voiceRecording(true)
-        run(60_000) { log().contains("not started yet") }
+        run(15_000)
         block.set(true)
-        run(30_000) { held.get() }                    // the next slow judge is running now, held inside the old host
+        run(45_000) { held.get() }                    // the next slow judge is running now, held inside the old host
         assertTrue("a lookup is running, held inside the old host", held.get())
         host(live = { liveOk }, dump = { ownersDump })                // the new recorder arrives during that lookup
         run(500)
@@ -334,9 +344,10 @@ class VoipOwnersLookupCostTest {
         host(live = { liveSdk30 }, dump = { blindDump })
         startDetector()
         voicePlayers(1); voiceRecording(true)
-        run(60_000) { log().contains("not started yet") }
+        run(15_000)
         val dumpsBefore = ownersCalls.get()
         host(live = { liveOk }, dump = { "" })
+        voicePlayers(1, firstPiid = 2)
         run(5_000) { detected() }
         assertTrue(log(), detected())
         assertEquals("the new host started it from the live lists, with no further dump", dumpsBefore, ownersCalls.get())

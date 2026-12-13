@@ -34,7 +34,7 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
 
     fun answer(excludedUids: Set<Int>, readTelecom: Boolean, hostUid: Int): String =
         runCatching {
-            VoipCallCandidates.collect(excludedUids, readTelecom, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), modeMemo, telecomCache)
+            VoipCallCandidates.collect(excludedUids, readTelecom, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), modeMemo)
         }.onFailure { AppLogger.w(TAG, "candidates read failed: ${it.javaClass.simpleName}") }
             // Never empty, so the app cannot mistake a failure here for an old recorder's stub: every source unread.
             .getOrDefault(UNREAD_ANSWER)
@@ -49,7 +49,7 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
             .getOrDefault(UNREAD_ANSWER)
 
     /** The running RECORD_AUDIO holders for the judge's recorder check (BabApps #579 D17): one per host, push or poll. */
-    private val recordOps = RecordOps(AppOpsRecordSource()) { nowMs() }
+    @Volatile private var recordOps = RecordOps(AppOpsRecordSource()) { nowMs() }
 
     /** The audioserver life this host's answers come from (BabApps #579 D21). */
     private val audioEpoch = AudioServerEpoch()
@@ -59,10 +59,12 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
     /** The mode owner read from the dump, kept for one VoIP call: [endCall] (and the next call's start) clears it (BabApps #545 S1-M3). */
     private val modeMemo = VoipCallCandidates.ModeMemo()
 
-    /** The judge's last Telecom dump, reused for 10 s while Telecom's gate says a call is up (BabApps #579 round 4, D1). */
-    private val telecomCache = VoipCallCandidates.TelecomCache()
+    fun owners(read: () -> String?): String? = audioEpoch.owners(read)
 
-    /** A VoIP call starts or ends: the mode owner of the last one answers for nothing. */
+    internal fun resetRecordOpsForTest() {
+        recordOps = RecordOps(AppOpsRecordSource()) { nowMs() }
+    }
+
     fun endCall() = modeMemo.clear()
 
     override fun nowMs(): Long = android.os.SystemClock.elapsedRealtime()

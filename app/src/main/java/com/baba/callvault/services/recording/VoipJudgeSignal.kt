@@ -102,28 +102,16 @@ internal object VoipJudgeSignal {
         return Sig("p=${players.sorted().joinToString(",")};r=${recordings.sorted().joinToString(",")}", players.size, recordings.size, unparsed, unknown)
     }
 
-    /**
-     * Tokens in milliseconds of refill: [creditMs] / [BUCKET_REFILL_MS] tokens at [atMs]. It may read one token below zero while a reservation
-     * waits; it is clamped back to zero before the next one (round 4, I2), so a debt never grows and no pull ever waits more than one token.
-     */
-    data class Bucket(val creditMs: Long = CAPACITY_MS, val atMs: Long = 0L)
+    const val START_TOKENS = 4
 
-    /** [readyAtMs]: when the reserved token is there (now, while the bucket is not empty). */
-    data class Reserved(val bucket: Bucket, val readyAtMs: Long)
-
-    /** The credit at [nowMs], clamped to 0..burst (I2: a reservation that waited is never carried as a debt). */
-    private fun creditAt(bucket: Bucket, nowMs: Long): Long =
-        (bucket.creditMs + maxOf(0L, nowMs - bucket.atMs)).coerceIn(0L, CAPACITY_MS)
-
-    /** Takes one token ahead of time: a pull that finds the bucket empty is told when its token comes, at most one token away. */
-    fun reserve(bucket: Bucket, nowMs: Long): Reserved {
-        val after = creditAt(bucket, nowMs) - BUCKET_REFILL_MS
-        return Reserved(Bucket(after, nowMs), if (after >= 0L) nowMs else nowMs - after)
+    /** Only a running early R lookup spends credit. The caller supplies process elapsed time. */
+    data class Bucket(val creditMs: Long = START_TOKENS * BUCKET_REFILL_MS, val atMs: Long = 0L) {
+        fun creditAt(now: Long) = minOf(CAPACITY_MS, creditMs + maxOf(0L, now - atMs))
+        fun nextTokenAt(now: Long) = now + maxOf(0L, BUCKET_REFILL_MS - creditAt(now))
+        fun take(now: Long): Bucket? {
+            val credit = creditAt(now)
+            if (credit < BUCKET_REFILL_MS) return null
+            return Bucket(credit - BUCKET_REFILL_MS, now)
+        }
     }
-
-    /** Takes a token when one is there and never waits: the first judge of a candidate and its one retry (I1, I4b). An empty bucket stays empty. */
-    fun take(bucket: Bucket, nowMs: Long): Bucket = Bucket(maxOf(0L, creditAt(bucket, nowMs) - BUCKET_REFILL_MS), nowMs)
-
-    /** A reserved token whose pull never ran goes back (I2): the candidate ended, the clock was reset, or an earlier judge was already posted. */
-    fun refund(bucket: Bucket, nowMs: Long): Bucket = Bucket(minOf(CAPACITY_MS, creditAt(bucket, nowMs) + BUCKET_REFILL_MS), nowMs)
 }

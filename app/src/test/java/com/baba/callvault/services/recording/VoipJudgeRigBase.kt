@@ -8,6 +8,7 @@
 
 package com.baba.callvault.services.recording
 
+import org.junit.Assert.assertTrue
 import android.Manifest
 import android.app.Application
 import android.content.Context
@@ -121,7 +122,7 @@ abstract class VoipJudgeRigBase {
         val service = mockk<IRecorderService>(relaxed = true)
         every { service.voipCallCandidates(any(), any()) } answers { liveCalls.incrementAndGet(); live() }
         every { service.diagnosticDump("voip_owners", any()) } answers { dumpCalls.incrementAndGet(); dump() }
-        every { service.asBinder() } returns mockk(relaxed = true)
+        every { service.asBinder() } returns android.os.Binder()
         RecorderConnection.onBinderReceived(service)
         return service
     }
@@ -134,7 +135,8 @@ abstract class VoipJudgeRigBase {
         val start = SystemClock.elapsedRealtime()
         heldUntil.set(start + ms)
         held.set(true)
-        while (SystemClock.elapsedRealtime() - start < ms && release.count > 0) Thread.sleep(1)
+        val deadline = System.nanoTime() + RIG_LOOKUP_WAIT_NS
+        while (SystemClock.elapsedRealtime() - start < ms && release.count > 0 && System.nanoTime() < deadline) Thread.sleep(1)
         val a = answer()
         heldUntil.set(Long.MAX_VALUE)
         held.set(false)
@@ -169,7 +171,7 @@ abstract class VoipJudgeRigBase {
     }
 
     /** What a failed assertion should show: the always-on log and the judge's own state. */
-    protected fun diag(): String = "${log()}\nsig=${VoipJudgeHistory.state.sig.value} seq=${VoipJudgeHistory.state.sigSeq} tried=${VoipJudgeHistory.state.triedSig} tries=${VoipJudgeHistory.state.tries}"
+    protected fun diag(): String = "${log()}\nsig=${VoipJudgeHistory.state.sig.value} seq=${VoipJudgeHistory.state.sigSeq}"
 
     /** A dump that does not answer until the test ends, and does not give up when it is interrupted (a binder call cannot be). */
     protected fun dumpHangs(): () -> String? = {
@@ -177,7 +179,28 @@ abstract class VoipJudgeRigBase {
         null
     }
 
-    protected fun detected() = log().contains("normal-mode app call detected")
+    protected fun modern(live: () -> String, dump: () -> String? = { lineDump }, tel: (Int) -> String = { "" }): IRecorderService {
+        val service = host(dump = dump)
+        every { service.recorderApiLevel() } returns 6
+        every { service.voipJudgeRead(any()) } answers {
+            val flags = firstArg<Int>()
+            if (flags and 1 != 0) tel(flags) else {
+                liveCalls.incrementAndGet()
+                live()
+            }
+        }
+        return service
+    }
+
+    protected fun pair(id: Int = 1) { players(id); recordings(id) }
+
+    protected fun expectStart(limit: Long) {
+        val elapsed = run(limit, 100) { detected() }
+        assertTrue("detection after $elapsed ms, limit $limit\n${diag()}", detected() && elapsed <= limit)
+    }
+
+    protected var priorDetections = 0
+    protected fun detected() = log().lineSequence().count { "normal-mode app call detected" in it } > priorDetections
 
     protected fun now(): Long = SystemClock.elapsedRealtime()
 
@@ -199,10 +222,9 @@ abstract class VoipJudgeRigBase {
      * (round 4: without this the end of a held read was seen up to seconds late, the LOOKUP_BUSY "tail").
      */
     private fun awaitLookup() {
-        val flag = VoipCallDetector::class.java.getDeclaredField("ownersLookupBusy").apply { isAccessible = true }
-            .get(detector ?: return) as AtomicBoolean
+        val active = detector ?: return
         val deadline = System.nanoTime() + RIG_LOOKUP_WAIT_NS
-        while (flag.get() && (!held.get() || now() >= heldUntil.get()) && System.nanoTime() < deadline) {
+        while (active.ownersReadRunning && (!held.get() || now() >= heldUntil.get()) && System.nanoTime() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
             Thread.onSpinWait()
         }

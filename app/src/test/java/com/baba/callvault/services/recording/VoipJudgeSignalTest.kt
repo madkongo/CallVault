@@ -140,28 +140,28 @@ class VoipJudgeSignalTest {
     }
 
     @Test
-    fun `the token bucket gives a burst of 32 and then one token every 30 seconds`() {
-        var bucket = VoipJudgeSignal.Bucket()
-        repeat(32) {
-            val r = VoipJudgeSignal.reserve(bucket, 1_000_000L)
-            assertEquals("burst token $it", 1_000_000L, r.readyAtMs)
-            bucket = r.bucket
+    fun tokenConservation() {
+        val random = kotlin.random.Random(579)
+        val refill = 30_000L
+        var now = 0L
+        var bucket = VoipJudgeSignal.Bucket(atMs = now)
+        var expected = 4 * refill
+        var takes = 0
+        repeat(10_000) {
+            val step = random.nextLong(50_000)
+            now += step
+            expected = minOf(32 * refill, expected + step)
+            assertEquals(expected, bucket.creditAt(now))
+            assertEquals(now + maxOf(0L, refill - expected), bucket.nextTokenAt(now))
+            val next = bucket.take(now)
+            assertEquals(expected >= refill, next != null)
+            if (next != null) {
+                bucket = next
+                expected -= refill
+                takes++
+            }
+            assertEquals(expected, bucket.creditAt(now))
+            assertTrue(expected in 0..32 * refill && takes <= 4 + now / refill)
         }
-        val next = VoipJudgeSignal.reserve(bucket, 1_000_000L)
-        assertEquals("the 33rd waits for a refill", 1_030_000L, next.readyAtMs)
-        val after = VoipJudgeSignal.reserve(next.bucket, 1_000_000L)
-        assertEquals("I2: a reservation made while one is outstanding waits at most one token, never behind a debt", 1_030_000L, after.readyAtMs)
-    }
-
-    @Test
-    fun `the bucket refills with time but never holds more than the burst`() {
-        var bucket = VoipJudgeSignal.Bucket()
-        repeat(32) { bucket = VoipJudgeSignal.reserve(bucket, 0L).bucket }
-        val later = VoipJudgeSignal.reserve(bucket, 90_000L)
-        assertEquals("three tokens came back", 90_000L, later.readyAtMs)
-        var full = VoipJudgeSignal.Bucket()
-        val farLater = 3_600_000L * 10
-        repeat(32) { full = VoipJudgeSignal.reserve(full, farLater).bucket }
-        assertEquals("an hour of idle gives no more than the burst", farLater + 30_000L, VoipJudgeSignal.reserve(full, farLater).readyAtMs)
     }
 }

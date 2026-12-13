@@ -72,17 +72,6 @@ class VoipJudgeClockTest {
     }
 
     @Test
-    fun `every new candidate is a new generation`() {
-        val clock = VoipJudgeClock(handler, Runnable { })
-        val first = clock.generation
-        clock.reset()
-        assertNotEquals(first, clock.generation)
-        val second = clock.generation
-        clock.reset()
-        assertNotEquals(second, clock.generation)
-    }
-
-    @Test
     fun `a detector that stops does not clear the hook of the one that started after it`() {
         val old: () -> Unit = { }
         val newer: () -> Unit = { }

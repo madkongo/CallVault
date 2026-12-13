@@ -40,8 +40,8 @@ class VoipCallCandidatesTelGateTest {
     private fun field(answer: String, key: String): String? =
         answer.split(';').firstOrNull { it.startsWith("$key=") }?.substringAfter('=')
 
-    private fun judgeRead(r: GateReads, cache: VoipCallCandidates.TelecomCache? = VoipCallCandidates.TelecomCache()) =
-        VoipCallCandidates.collect(emptySet(), true, host, r, telecomCache = cache)
+    private fun judgeRead(r: GateReads) =
+        VoipCallCandidates.collect(emptySet(), true, host, r)
 
     @Test
     fun `gate false, no call of any kind is up, so Telecom is empty with no dump`() {
@@ -55,17 +55,17 @@ class VoipCallCandidatesTelGateTest {
     }
 
     @Test
-    fun `gate true reads the dump, and a later judge within 10 s reuses it, after 10 s it reads again`() {
+    fun `successiveCallsReadFresh`() {
         val r = GateReads(gate = true, telecom = liveCall)
-        val cache = VoipCallCandidates.TelecomCache()
-        assertEquals("com.example.calls", field(judgeRead(r, cache), "tel"))
-        r.now = 9_999L
-        assertEquals("com.example.calls", field(judgeRead(r, cache), "tel"))
-        assertEquals("one dump within 10 s", 1, r.telecomDumps)
+        assertEquals("com.example.calls", field(judgeRead(r), "tel"))
+        r.now = 4_000L
+        r.telecom = liveCall.replace("com.example.calls", "com.example.second")
+        assertEquals("com.example.second", field(judgeRead(r), "tel"))
+        assertEquals("two calls", 2, r.telecomDumps)
         r.now = 10_000L
-        judgeRead(r, cache)
-        assertEquals(2, r.telecomDumps)
-        assertEquals("in", field(judgeRead(r, cache), "tgate"))
+        judgeRead(r)
+        assertEquals(3, r.telecomDumps)
+        assertEquals("in", field(judgeRead(r), "tgate"))
     }
 
     @Test
@@ -81,33 +81,30 @@ class VoipCallCandidatesTelGateTest {
     @Test
     fun `an unread dump is not cached, so the next judge asks again`() {
         val r = GateReads(gate = true, telecom = null)
-        val cache = VoipCallCandidates.TelecomCache()
-        judgeRead(r, cache)
+        judgeRead(r)
         r.telecom = liveCall
         r.now = 1_000L
-        assertEquals("com.example.calls", field(judgeRead(r, cache), "tel"))
+        assertEquals("com.example.calls", field(judgeRead(r), "tel"))
         assertEquals(2, r.telecomDumps)
     }
 
     @Test
     fun `a gate that reads false answers empty at once, whatever call the cache still holds`() {
         val r = GateReads(gate = true, telecom = liveCall)
-        val cache = VoipCallCandidates.TelecomCache()
-        assertEquals("com.example.calls", field(judgeRead(r, cache), "tel"))
+        assertEquals("com.example.calls", field(judgeRead(r), "tel"))
         r.gate = false
         r.now = 1_000L
-        assertEquals("the call ended: the cached call is not served", "empty", field(judgeRead(r, cache), "tel"))
+        assertEquals("the call ended: the cached call is not served", "empty", field(judgeRead(r), "tel"))
         assertEquals(1, r.telecomDumps)
     }
 
     @Test
     fun `the call-start identity read is not gated and never served from the cache`() {
         val r = GateReads(gate = false, telecom = liveCall)
-        val cache = VoipCallCandidates.TelecomCache()
         val excluded = VoipCallCandidates.collect(setOf(10500), false, host,
             object : VoipCallCandidates.Reads by r {
                 override fun reflect(capMs: Long) = Reflected(listOf(RawCap(10500, VoipCallCandidates.SOURCE_VOICE_COMMUNICATION, false)), listOf(10500), 10500)
-            }, telecomCache = cache)
+            })
         assertEquals("com.example.calls", field(excluded, "tel"))
         assertEquals(null, field(excluded, "tgate"))
         assertEquals(0, r.gateCalls)
@@ -116,26 +113,24 @@ class VoipCallCandidatesTelGateTest {
     @Test
     fun `C3 with the gate up an empty dump is Telecom lagging the call, so it is not cached and the next judge reads again`() {
         val r = GateReads(gate = true, telecom = "  mCalls:\n")
-        val cache = VoipCallCandidates.TelecomCache()
-        assertEquals("empty", field(judgeRead(r, cache), "tel"))
+        assertEquals("empty", field(judgeRead(r), "tel"))
         r.telecom = liveCall
         r.now = 1_500L
-        assertEquals("the call Telecom now has is read, not the cached empty", "com.example.calls", field(judgeRead(r, cache), "tel"))
+        assertEquals("the call Telecom now has is read, not the cached empty", "com.example.calls", field(judgeRead(r), "tel"))
         assertEquals(2, r.telecomDumps)
     }
 
     @Test
     fun `C3 an empty answer cached while the gate was unreadable is not served once the gate says a call is up`() {
         val r = GateReads(gate = null, telecom = "  mCalls:\n")
-        val cache = VoipCallCandidates.TelecomCache()
-        judgeRead(r, cache)
+        judgeRead(r)
         r.now = 1_000L
-        judgeRead(r, cache)
-        assertEquals("an unreadable gate may reuse its empty answer", 1, r.telecomDumps)
+        judgeRead(r)
+        assertEquals("unreadable gate reads fresh", 2, r.telecomDumps)
         r.gate = true
         r.telecom = liveCall
         r.now = 2_000L
-        assertEquals("com.example.calls", field(judgeRead(r, cache), "tel"))
-        assertEquals(2, r.telecomDumps)
+        assertEquals("com.example.calls", field(judgeRead(r), "tel"))
+        assertEquals(3, r.telecomDumps)
     }
 }

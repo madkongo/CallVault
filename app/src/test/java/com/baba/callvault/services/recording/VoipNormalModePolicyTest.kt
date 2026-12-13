@@ -258,15 +258,15 @@ class VoipNormalModePolicyTest {
         assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_LATER, next(null, Verdict.NO_VOICE_RECORDING, pair = true))
         assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_LATER, next(null, Verdict.NOT_YET, pair = true))
         // The pair is gone: nothing to retry for.
-        assertEquals(VoipNormalModePolicy.JudgeNext.FINAL, next(null, Verdict.NO_VOICE_PLAYER, pair = false))
+        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW, next(null, Verdict.NO_VOICE_PLAYER, pair = false))
     }
 
     @Test
     fun `a successful dump that rules the pair out is final, so a game's voice chat costs one dump`() {
         assertEquals(VoipNormalModePolicy.JudgeNext.FINAL, next(null, Verdict.NOT_ON_ALLOW_LIST))
-        assertEquals(VoipNormalModePolicy.JudgeNext.FINAL, next(null, Verdict.CARRIER_CALL))
-        assertEquals(VoipNormalModePolicy.JudgeNext.FINAL, next(null, Verdict.CALL_ALREADY_ACTIVE))
-        assertEquals(VoipNormalModePolicy.JudgeNext.FINAL, next(null, Verdict.MODE_IS_NOT_NORMAL))
+        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW, next(null, Verdict.CARRIER_CALL))
+        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW, next(null, Verdict.CALL_ALREADY_ACTIVE))
+        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW, next(null, Verdict.MODE_IS_NOT_NORMAL))
     }
 
     @Test
@@ -447,5 +447,23 @@ class VoipNormalModePolicyTest {
             pacing.afterJudge(null, none, appSeesPair = true, triesUsed = 9, candidateTries = 1))
         assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_SLOW, pacing.afterJudge(null, none, appSeesPair = true, triesUsed = 9, candidateTries = 5))
         assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_LATER, pacing.afterJudge(null, VoipNormalModePolicy.Verdict.NOT_YET, appSeesPair = true, triesUsed = 9, candidateTries = 4))
+    }
+    @Test fun verdictMatrix() {
+        for (v in Verdict.entries) for (tries in 1..6) for (pair in listOf(true, false)) for (own in listOf(true, false)) {
+            val retry = v == Verdict.NOT_YET || v == Verdict.NO_TELECOM_CALL ||
+                (pair && v in setOf(Verdict.NO_VOICE_PLAYER, Verdict.NO_VOICE_RECORDING))
+            val expected = when {
+                v == Verdict.START -> VoipNormalModePolicy.JudgeNext.STARTED
+                v == Verdict.NOT_ON_ALLOW_LIST -> VoipNormalModePolicy.JudgeNext.FINAL
+                retry && tries < 5 -> VoipNormalModePolicy.JudgeNext.RETRY_LATER
+                else -> VoipNormalModePolicy.JudgeNext.RETRY_SLOW
+            }
+            assertEquals(expected, VoipNormalModePolicy.afterJudge(null, v, pair, tries, settled = true))
+            if (v == Verdict.NO_TELECOM_CALL && own) {
+                val k = VoipNormalModePolicy.LookupKind.CONTEXT
+                val p = VoipNormalModePolicy.SlowPacer(mapOf(k to 10000L))
+                assertEquals(10000L, VoipNormalModePolicy.afterSlowJudge(p, k, null).delayMs)
+            }
+        }
     }
 }

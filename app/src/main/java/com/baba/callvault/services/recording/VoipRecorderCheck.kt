@@ -25,7 +25,7 @@ import com.baba.callvault.utils.safelog.templates.VoipJudgeLines
  * first confirmed disagreement turns it OFF for every source of that binder for the binder's life.
  *
  * It only ever skips a dump: a held Record tap, an old host, an unread holder set, a source that is not ON, a proven holder, or a
- * voice-communication recording with no app holder (the count check) all read as "dump". Main thread only.
+ * voice-communication recording with no app holder (the count check) all read as "dump". Each instance belongs to one binder slot. Its single in-flight lookup has exclusive access.
  */
 internal class VoipRecorderCheck(private val record: (SafeLine) -> Unit) {
 

@@ -23,5 +23,9 @@ class VoipJudgeStateRule : ExternalResource() {
     private fun clear() {
         VoipJudgeHistory.forgetForTest()
         BoundedCall.forgetForTest()
+        VoipTelGateTrust.resetForTest()
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        app.getSharedPreferences(VoipTelGateTrust.PREFS_NAME, 0).edit().clear().apply()
+        com.baba.callvault.server.VoipCallCandidatesReads.resetRecordOpsForTest()
     }
 }

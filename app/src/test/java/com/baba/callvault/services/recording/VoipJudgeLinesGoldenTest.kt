@@ -85,7 +85,6 @@ class VoipJudgeLinesGoldenTest {
     @Test
     fun `the round 4 lines say a word length, the spent early dumps, the unread Telecom gate and the lines not written`() {
         assertEquals("normal-mode app call audio: a call-voice player has an unknown state word (6 letters), so it is counted as playing", VoipOwnersReader.unknownStateLine(6).render())
-        assertEquals("normal-mode app call check waits 240000 ms for the next dumpsys audio: this hour's early dumps are spent", VoipOwnersReader.freeDumpCapLine(240_000L).render())
         assertEquals("normal-mode app call check 2: whether Telecom has a call could not be read, so the full Telecom dump was read", VoipOwnersReader.telGateUnreadLine(2).render())
         assertEquals("normal-mode app call check 7: the call audio changed while the owners were read, so this answer is not remembered (12 earlier normal-mode check lines not written)",
             VoipOwnersReader.withUnsaid(VoipOwnersReader.unstableLine(7), 12).render())
@@ -97,7 +96,7 @@ class VoipJudgeLinesGoldenTest {
         val why = SafeLine.of(VoipLines.DET_WHY_NO_ANSWER)
         val expected = mapOf(
             VoipNormalModePolicy.LookupKind.LIVE to "live", VoipNormalModePolicy.LookupKind.DUMP to "dump", VoipNormalModePolicy.LookupKind.DUMP_NO_ANSWER to "dump_no_answer",
-            VoipNormalModePolicy.LookupKind.BINDER_THREW to "binder_threw", VoipNormalModePolicy.LookupKind.NONE to "none",
+            VoipNormalModePolicy.LookupKind.BINDER_THREW to "binder_threw", VoipNormalModePolicy.LookupKind.NONE to "none", VoipNormalModePolicy.LookupKind.CONTEXT to "context",
         )
         assertEquals(VoipNormalModePolicy.LookupKind.entries.toSet(), expected.keys)
         for ((kind, word) in expected) {
@@ -120,5 +119,13 @@ class VoipJudgeLinesGoldenTest {
             SafeLine.of(VoipJudgeLines.DET_TEL_GATE_CAL_READ, Arg.code(VoipTelGateCalibration.Word.INELIGIBLE_OLD_HOST)).render())
         assertEquals("Telecom gate calibration read after the app call started: IN",
             SafeLine.of(VoipJudgeLines.DET_TEL_GATE_CAL_READ, Arg.code(VoipTelGateCalibration.Word.IN)).render())
+    }
+    @Test fun currentTemplates() {
+        assertEquals("normal-mode app call check: empty microphone holder list contradicts voice audio", SafeLine.of(VoipJudgeLines.DET_REC_CHECK_CONTRADICTED).render())
+        assertEquals("normal-mode app call check: verification dump after 60 s", SafeLine.of(VoipJudgeLines.DET_REC_CHECK_VERIFY).render())
+        assertEquals("normal-mode app call check: audioserver epoch changed", SafeLine.of(VoipJudgeLines.DET_JUDGE_EPOCH).render())
+        assertEquals("judge hour: owners 1, audio dumps 2, skipped 3, Telecom dumps 4, polls 5, new 6, joined 7, marks 8, host 9, epoch 10",
+            VoipJudgeHistory.Hour(1,2,3,4,5,6,7,8,9,10).line().render())
+        assertEquals(0, VoipJudgeLines.entries.count { it.name in setOf("DET_SIG_FREE_DUMP_CAP", "DET_SIG_BUDGET_SPENT") })
     }
 }

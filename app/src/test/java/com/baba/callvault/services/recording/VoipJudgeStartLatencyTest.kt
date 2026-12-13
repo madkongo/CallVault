@@ -18,14 +18,14 @@ import org.robolectric.annotation.Config
 
 /**
  * BabApps #579 round 3, T1 and T5: a call that starts while the judge is in its slow phase, or has judged another app's pair final, is
- * recorded within 1.5 s, because new call audio is the signal and not the slow timer. The real detector, a fake host, a fake clock.
+ * recorded after the 2 s hold, because new call audio is the signal and not the slow timer. The real detector, a fake host, a fake clock.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class VoipJudgeStartLatencyTest : VoipJudgeRigBase() {
 
     private val tenMinutesMs = 600_000L
-    private val startBudgetMs = 1_500L
+    private val startBudgetMs = 2_500L
 
     private fun sitInSlowPhase(live: () -> String?) {
         host(live = live)
@@ -38,7 +38,7 @@ class VoipJudgeStartLatencyTest : VoipJudgeRigBase() {
     }
 
     @Test
-    fun `T1 i, the only call-voice player is replaced by another one, count unchanged, and the call starts within 1500 ms after ten minutes of waiting`() {
+    fun `T1 i, the only call-voice player is replaced by another one, count unchanged, and the call starts within 2500 ms after ten minutes of waiting`() {
         var live = lineRecordingOnly
         sitInSlowPhase { live }
         live = lineLive
@@ -49,7 +49,7 @@ class VoipJudgeStartLatencyTest : VoipJudgeRigBase() {
     }
 
     @Test
-    fun `T1 ii, a second call-voice player starts while the first plays, and the call starts within 1500 ms after ten minutes of waiting`() {
+    fun `T1 ii, a second call-voice player starts while the first plays, and the call starts within 2500 ms after ten minutes of waiting`() {
         var live = lineRecordingOnly
         sitInSlowPhase { live }
         live = lineLive
@@ -71,7 +71,7 @@ class VoipJudgeStartLatencyTest : VoipJudgeRigBase() {
     }
 
     @Test
-    fun `T5 a, another app's pair is final, then a calling app adds its own player and session, and the call starts within 1500 ms`() {
+    fun `T5 a, another app's pair is final, then a calling app adds its own player and session, and the call starts within 2500 ms`() {
         var live = otherLive
         host(live = { live })
         startDetector()
@@ -90,7 +90,7 @@ class VoipJudgeStartLatencyTest : VoipJudgeRigBase() {
     }
 
     @Test
-    fun `T5 b, with the pull budget spent the call starts at the next token, not later than 30 s, and the deferral is said`() {
+    fun `T5 b, with the pull budget spent the call starts after the hold without a token`() {
         var live = otherLive
         host(live = { live })
         startDetector()
@@ -101,8 +101,6 @@ class VoipJudgeStartLatencyTest : VoipJudgeRigBase() {
         players(1, 2); recordings(10, 11)
         val took = run(40_000, stepMs = 250) { detected() }
         assertTrue(log(), detected())
-        assertTrue("not before the token ($took ms)", took >= 28_000L)
-        assertTrue("at the token, at most 30 s and a step ($took ms)\n${diag()}", took <= 31_500L)
-        assertTrue("the deferral is in the always-on log:\n${log()}", log().contains("pull budget is spent"))
+        assertTrue(diag(), took <= 2_500)
     }
 }

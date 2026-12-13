@@ -52,6 +52,7 @@ object VoipNormalModePolicy {
 
         /** A Telecom-declaring app held a voice pair, and Telecom was read and had no call of its own: a voice room, not a call. */
         NO_TELECOM_CALL,
+        NO_CALL_BY_RECORDER_CHECK,
     }
 
     /** What reading Telecom said, for a package admitted by its declaration alone (rule 1). */
@@ -183,10 +184,7 @@ object VoipNormalModePolicy {
     /** Fast judges per candidate, the first included; slower after that, each being a `dumpsys audio` run. */
     const val MAX_FAST_JUDGE_TRIES = 5
 
-    /**
-     * The wait between judges once the fast tries are spent, and the first wait of the slow pacer ([SlowPacer]). It is the flat wait of a
-     * live-read answer, a missing host, a busy lookup and a binder throw; only a dump-sourced judge whose answer did not change waits longer.
-     */
+    /** Context stays at this interval. Owners back off independently per candidate. */
     const val JUDGE_SLOW_RETRY_MS = 10_000L
 
     /** The longest wait between two dump-sourced slow judges whose answer did not change. */
@@ -214,6 +212,7 @@ object VoipNormalModePolicy {
 
         /** The binder threw (the host is dying): no dump ran. */
         BINDER_THREW,
+        CONTEXT,
     }
 
     /**
@@ -238,6 +237,7 @@ object VoipNormalModePolicy {
      * candidate has used.
      */
     fun afterSlowJudge(pacer: SlowPacer, kind: LookupKind, answerKey: String?, resetsUsed: Int = 0): Paced {
+        if (kind == LookupKind.CONTEXT) return Paced(pacer, JUDGE_SLOW_RETRY_MS)
         val answered = kind == LookupKind.LIVE || kind == LookupKind.DUMP
         val key = answerKey.orEmpty()
         val previous = pacer.gaps[kind]
@@ -334,16 +334,7 @@ object VoipNormalModePolicy {
         }
     }
 
-    /**
-     * What follows a judge of a normal-mode candidate (review C9, BabApps #579 round 4). Only a verdict that rules the call out is final;
-     * a missing side the app itself still sees ([appSeesPair]) is racy and retried.
-     * - A busy lookup is judged again the moment it ends, in every phase (I4a). A missing host waits on the slow timer (its NONE gap) and
-     *   for the host to come back; neither is a try.
-     * - A read that gave no answer gets ONE retry of its audio ([retryAvailable], I4b); after that the slow timer, never a give-up (C9).
-     * - NO_TELECOM_CALL and NOT_YET get the candidate's own fast retries ([candidateTries] below [MAX_FAST_JUDGE_TRIES]), then the slow timer:
-     *   never final (I5 / D2), since Telecom follows the audio by a moment and the Telecom gate keeps a voice room cheap.
-     * [triesUsed] is the process-wide count of judges: it decides how fast a racy missing side is judged again.
-     */
+    /** Only complete, stable, unproven owners settle. Context and recorder checks remain revisitable. */
     fun afterJudge(
         failure: JudgeFailure?,
         verdict: Verdict?,
@@ -351,6 +342,7 @@ object VoipNormalModePolicy {
         triesUsed: Int,
         candidateTries: Int = triesUsed,
         retryAvailable: Boolean = false,
+        settled: Boolean = true,
     ): JudgeNext {
         when (failure) {
             JudgeFailure.LOOKUP_BUSY -> return JudgeNext.RETRY_AFTER_LOOKUP
@@ -360,25 +352,17 @@ object VoipNormalModePolicy {
         }
         return when (verdict) {
             Verdict.START -> JudgeNext.STARTED
-            Verdict.NOT_ON_ALLOW_LIST, Verdict.CARRIER_CALL, Verdict.CALL_ALREADY_ACTIVE, Verdict.MODE_IS_NOT_NORMAL -> JudgeNext.FINAL
+            Verdict.NOT_ON_ALLOW_LIST -> if (settled) JudgeNext.FINAL else JudgeNext.RETRY_SLOW
+            Verdict.NO_CALL_BY_RECORDER_CHECK, Verdict.CARRIER_CALL, Verdict.CALL_ALREADY_ACTIVE, Verdict.MODE_IS_NOT_NORMAL -> JudgeNext.RETRY_SLOW
             Verdict.NO_TELECOM_CALL, Verdict.NOT_YET ->
                 if (candidateTries < MAX_FAST_JUDGE_TRIES) JudgeNext.RETRY_LATER else JudgeNext.RETRY_SLOW
-            Verdict.NO_VOICE_PLAYER, Verdict.NO_VOICE_RECORDING, null -> when {
-                !appSeesPair -> JudgeNext.FINAL
-                triesUsed >= MAX_FAST_JUDGE_TRIES -> JudgeNext.RETRY_SLOW
-                else -> JudgeNext.RETRY_LATER
-            }
+            Verdict.NO_VOICE_PLAYER, Verdict.NO_VOICE_RECORDING, null ->
+                if (appSeesPair && candidateTries < MAX_FAST_JUDGE_TRIES) JudgeNext.RETRY_LATER else JudgeNext.RETRY_SLOW
         }
     }
 
-    /** The verdicts that depend on the audio alone (who plays, who records, who is allowed): the only ones the judge memo keeps (I5). */
-    val AUDIO_ONLY_VERDICTS: Set<Verdict> = setOf(Verdict.NO_VOICE_PLAYER, Verdict.NO_VOICE_RECORDING, Verdict.NOT_ON_ALLOW_LIST)
+    val FINAL_VERDICTS = setOf(Verdict.NOT_ON_ALLOW_LIST)
 
-    /**
-     * Whether a call started by this path is over: the mode is still NORMAL and neither a call-voice
-     * player nor a call-voice recording is live. (A mode other than NORMAL hands the call to the
-     * mode-driven logic, which ends it by its own rules.)
-     */
     fun shouldEnd(mode: Int, vcPlayers: Int, vcRecorders: Int): Boolean =
         mode == AudioManager.MODE_NORMAL && vcPlayers == 0 && vcRecorders == 0
 

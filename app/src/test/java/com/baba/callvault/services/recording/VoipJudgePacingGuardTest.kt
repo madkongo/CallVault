@@ -51,7 +51,7 @@ class VoipJudgePacingGuardTest {
         assertTrue(flatSlowPosts("handler.postDelayed(normalConfirmRunnable, VoipNormalModePolicy.JUDGE_SLOW_RETRY_MS)").isNotEmpty())
         assertTrue(directConfirmPosts("handler.post(normalConfirmRunnable)").isNotEmpty())
         assertTrue(directConfirmPosts("handler.postDelayed(normalConfirmRunnable, 5)").isNotEmpty())
-        assertTrue("every slow wait is the pacer's", detector.contains("judge.slowJudged("))
+        assertTrue("every slow wait is the pacer's", File(GuardKit.mainRoot, "services/recording/VoipJudgeDriver.kt").readText().contains("Policy.afterSlowJudge("))
     }
 
     @Test
@@ -73,7 +73,7 @@ class VoipJudgePacingGuardTest {
     fun theDetectorCountsTheUnprovenPairOncePerCandidate() {
         assertTrue(detector.contains("judgeMemo.mayNotePair()"))
         assertTrue(detector.contains("judgeMemo.pairWasNoted("))
-        assertTrue("every candidate starts a fresh memo", detector.contains("judgeMemo.reset()"))
+        assertTrue("every candidate starts a fresh memo", File(GuardKit.mainRoot, "services/recording/VoipJudgeCandidate.kt").readText().contains("val judgeMemo = VoipJudgeLookup.CandidateMemo()"))
     }
 
     @Test

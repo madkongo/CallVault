@@ -38,11 +38,14 @@ internal object VoipJudgeRead {
         recordOps: RecordOps? = null,
         epoch: AudioServerEpoch? = null,
     ): String {
+        val before = epoch?.field()
         val ask = if (flags and TELECOM_FRESH != 0) VoipCallCandidates.TelAsk.FRESH else VoipCallCandidates.TelAsk.GATED
         val telecom = flags and (TELECOM or TELECOM_FRESH) != 0
         val base = VoipCallCandidates.collect(emptySet(), telecom, hostUid, reads, faults, ask = ask)
-        val rec = if (flags and REC_OPS == 0) "" else recordOps?.let { runCatching { it.field(hostUid) }.getOrNull() } ?: ";rec=unread"
+        val needsDump = base.contains(";cap=unread") || base.contains(";play=unread")
+        val rec = if (flags and REC_OPS == 0 || !needsDump) "" else recordOps?.let { runCatching { it.field(hostUid) }.getOrNull() } ?: ";rec=unread"
         val aepoch = epoch?.let { runCatching { it.field() }.getOrNull() }.orEmpty()
+        if (before != null && before != aepoch) return "v1$aepoch"
         return base + rec + aepoch
     }
 }

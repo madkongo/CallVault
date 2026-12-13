@@ -8,202 +8,176 @@
 
 package com.baba.callvault.services.recording
 
-import com.baba.callvault.services.recording.VoipJudgeHistory.MemoEntry
-import com.baba.callvault.services.recording.VoipNormalModePolicy.LookupKind
-import com.baba.callvault.services.recording.VoipNormalModePolicy.SlowPacer
-import java.util.Collections
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.server.VoipJudgeRead
+import io.mockk.every
+import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * BabApps #579 round 4, T-I1, T-I4 and I1b: the first judge of a new candidate starts within HOLD_MS + 1.5 s of the candidate forming, from
- * every history state (the bucket, the dump floor, the gaps, the memo, the tried signature, a lookup already running). The real detector, a
- * fake host, simulated time.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class VoipJudgeStartBoundTest : VoipJudgeRigBase() {
-
-    private val startBoundMs = VoipNormalModePolicy.HOLD_MS + 1_500L
-    private val readsAt: MutableList<Long> = Collections.synchronizedList(ArrayList())
-
-    /** A live read that records when it started and answers [answer]. */
-    private fun timedLive(answer: () -> String?): () -> String? = { readsAt += now(); answer() }
-
-    /**
-     * Applies [before] to the history, forms the candidate, applies [history] while it holds, and returns how long after forming its first
-     * read started. [before] is what a candidate forms into (the start bound must ignore it when it places the first judge).
-     */
-    private fun firstReadAfterForming(before: () -> Unit = {}, history: () -> Unit = {}): Long {
-        before()
-        val formed = now()
-        players(1); recordings(10)
-        run(250, stepMs = 250)
-        history()
-        run(10_000, stepMs = 100) { readsAt.isNotEmpty() }
-        assertTrue("no judge ran\n${diag()}", readsAt.isNotEmpty())
-        return readsAt.first() - formed
+    private fun emptyBucket() {
+        VoipJudgeHistory.state = VoipJudgeHistory.state.copy(bucket = VoipJudgeSignal.Bucket(0, now()))
     }
 
-    private fun assertBound(took: Long) = assertTrue("first judge $took ms after the candidate formed (bound $startBoundMs)\n${diag()}", took <= startBoundMs)
-
-    @Test
-    fun `T-I1 an empty bucket after thirty minutes of churn does not delay the first judge`() {
-        host(live = timedLive { lineLive })
+    @Test fun firstGap() {
+        var live = otherLive
+        host(live = { live })
         startDetector()
-        assertBound(firstReadAfterForming(before = {
-            VoipJudgeHistory.state = VoipJudgeHistory.state.copy(bucket = VoipJudgeSignal.Bucket(creditMs = 0L, atMs = now()))
-        }))
-        run(2_000, stepMs = 100) { detected() }
-        assertTrue(diag(), detected())
+        pair()
+        run(2500)
+        players()
+        run(500)
+        live = lineLive
+        pair(2)
+        run(3500)
+        assertFalse(detected())
+        expectStart(1000)
     }
 
-    @Test
-    fun `T-I1 slow gaps of 300 s and a slow timer due in 300 s do not delay the first judge`() {
-        host(live = timedLive { lineLive })
+    @Test fun failedFirstRetriesWithoutCredit() {
+        host(live = { oldRecorderLive }, dump = { if (dumpCalls.get() == 1) null else lineDump })
         startDetector()
-        val grown = LookupKind.values().associateWith { 300_000L }
-        assertBound(firstReadAfterForming(before = {
-            VoipJudgeHistory.state = VoipJudgeHistory.state.copy(
-                tries = 50, pacer = SlowPacer(grown, emptyMap()), nextTimerAtMs = now() + 300_000L, lastJudgeAtMs = now(),
-            )
-        }))
+        emptyBucket()
+        pair()
+        run(6500)
+        assertEquals(1, dumpCalls.get())
+        expectStart(1500)
+        assertEquals(2, dumpCalls.get())
     }
 
-    @Test
-    fun `T-I1 a dump floor 300 s away does not delay the first judge, and its free dump records the call`() {
-        host(live = timedLive { oldRecorderLive }, dump = { lineDump })
+    @Test fun joinedPairBypassesFloor() {
+        var answer: String? = null
+        host(live = { oldRecorderLive }, dump = { answer })
         startDetector()
-        assertBound(firstReadAfterForming {
-            VoipJudgeHistory.state = VoipJudgeHistory.state.copy(dumpFloorAtMs = now() + 300_000L, lastWasDump = true)
-        })
-        run(3_000, stepMs = 100) { detected() }
-        assertTrue("the first judge dumps at once (I3)\n${diag()}", detected())
+        pair()
+        run(2_600_000, 1000)
+        assertTrue(dumpCalls.get() >= 12)
+        emptyBucket()
+        answer = lineDump
+        players(1, 2); recordings(1, 2)
+        expectStart(3500)
+    }
+
+    @Test fun marksReopenSettled() {
+        modern({ "$otherLive;aepoch=abc:0" })
+        startDetector()
+        pair()
+        run(8000)
+        assertEquals(1, VoipJudgeHistory.state.memo.size)
+        emptyBucket()
+        AppPreferences(context).setVoipUserCallApps(setOf(otherApp))
+        expectStart(1000)
+        assertTrue(VoipJudgeHistory.state.memo.isEmpty())
+    }
+
+    private fun collision(gap: Long) {
+        var answer = "$otherLive;aepoch=abc:0"
+        modern({ answer })
+        AppPreferences(context).setVoipUserCallApps(setOf(lineApp))
+        startDetector()
+        pair()
+        run(3000)
+        assertEquals(1, VoipJudgeHistory.state.memo.size)
+        players()
+        run(gap)
+        answer = "$lineLive;aepoch=abc:1"
+        pair()
+        expectStart(7500)
+        assertTrue(log(), log().contains("audioserver epoch"))
+    }
+
+    @Test fun memoEpochCollision() = collision(12_000)
+    @Test fun parkedEpochCollision() = collision(9000)
+
+    @Test fun parkedAnswer() {
+        host(live = { oldRecorderLive }, dump = dumpTakes(3000) { lineDump })
+        startDetector()
+        pair()
+        run(3000)
+        players()
+        run(2200)
+        assertFalse(detected())
+        players(1)
+        expectStart(1000)
         assertEquals(1, dumpCalls.get())
     }
 
-    @Test
-    fun `T-I1 with the free dumps of the hour spent the first judge still starts on time and only its dump waits, said`() {
-        host(live = timedLive { oldRecorderLive }, dump = { lineDump })
+    @Test fun flapDuringDump() {
+        host(live = { oldRecorderLive }, dump = dumpTakes(3000) { lineDump })
         startDetector()
-        assertBound(firstReadAfterForming {
-            val now = now()
-            VoipJudgeHistory.state = VoipJudgeHistory.state.copy(
-                dumpFloorAtMs = now + 300_000L, lastWasDump = true, freeDumpTimes = List(VoipJudgeHistory.FREE_DUMPS_PER_HOUR) { now - it },
-            )
-        })
-        run(1_000, stepMs = 100)
-        assertEquals("the dump waits for its floor", 0, dumpCalls.get())
-        assertTrue("the cap is said:\n${log()}", log().contains("early dumps are spent"))
+        pair()
+        run(3000)
+        players()
+        run(200, 100)
+        players(1)
+        expectStart(3100)
+        assertEquals(1, dumpCalls.get())
     }
 
-    @Test
-    fun `T-I1 a NO_TELECOM_CALL left in the memo is not a judge, the first judge runs`() {
-        host(live = timedLive { lineLive })
+    @Test fun lowerPlayerDuringDump() {
+        modern({ "$oldRecorderLive;rec=unread;aepoch=a:0" }, dumpTakes(3000) { "$lineDump;aepoch=a:0" })
         startDetector()
-        assertBound(firstReadAfterForming {
-            val s = VoipJudgeHistory.state
-            VoipJudgeHistory.state = s.copy(memo = mapOf(s.sig.value to MemoEntry("NO_TELECOM_CALL", now())))
-        })
+        pair(10)
+        run(3000)
+        players(10, 2)
+        expectStart(2500)
+        assertEquals(1, dumpCalls.get())
+        assertFalse(log().contains("audioserver epoch"))
+        assertTrue(log().contains("lower player"))
     }
 
-    @Test
-    fun `T-I1 a tried and retried signature equal to the new one does not delay the first judge`() {
-        host(live = timedLive { lineLive })
+    @Test fun staleDump() {
+        var live = "$oldRecorderLive;rec=unread;aepoch=a:0"
+        modern({ live }, { "$lineDump;aepoch=a:1" })
         startDetector()
-        assertBound(firstReadAfterForming {
-            val s = VoipJudgeHistory.state
-            VoipJudgeHistory.state = s.copy(triedSig = s.sig.value, retriedSig = s.sig.value)
-        })
+        pair()
+        run(3000)
+        assertFalse(diag(), detected())
+        live = "$oldRecorderLive;rec=unread;aepoch=a:1"
+        expectStart(5000)
+        assertEquals(2, dumpCalls.get())
     }
 
-    @Test
-    fun `T-I1 the same audio re-forms after a read that gave no answer, and its new candidate is judged on time`() {
-        var live: String? = null
-        host(live = timedLive { live })
+    @Test fun busyTail() {
+        host(live = { oldRecorderLive }, dump = dumpTakes(8000) { blindDump })
         startDetector()
-        players(1); recordings(10)
-        run(20_000, stepMs = 250)
-        assertTrue(diag(), readsAt.isNotEmpty())
-        players(); recordings()
-        run(20_000, stepMs = 250)
-        readsAt.clear()
-        live = lineLive
-        assertBound(firstReadAfterForming())
-        run(2_000, stepMs = 100) { detected() }
-        assertTrue(diag(), detected())
+        pair()
+        run(3000)
+        players()
+        run(500)
+        pair(2)
+        run(6800, 100)
+        assertEquals(2, dumpCalls.get())
     }
 
-    @Test
-    fun `T-I1 LOOKUP_BUSY, a lookup of the last candidate still running holds the first judge only until it ends, then 300 ms at most`() {
-        var hold = true
-        var busyEndedAt = 0L
-        val slowRead = dumpTakes(4_000L) { lineRecordingOnly }
-        host(live = { readsAt += now(); if (hold) slowRead().also { busyEndedAt = now() } else lineLive })
+    @Test fun carrierEnds() {
+        var up = true
+        every { VoipTelephonyGate.mayStartNow(any()) } answers { !up }
+        modern({ "$lineLive;aepoch=a:0" })
         startDetector()
-        players(1); recordings(10)
-        run(2_250, stepMs = 250)          // the first candidate's read started at its confirm (2 s) and runs for 4 s
-        assertEquals(1, readsAt.size)
-        hold = false
-        players(); recordings()
-        run(250, stepMs = 250)
-        val formed = now()
-        players(2); recordings(11)
-        run(10_000, stepMs = 100) { readsAt.size >= 2 }
-        assertTrue(diag(), readsAt.size >= 2 && busyEndedAt > 0L)
-        // The busy read began at the first confirm, 2 s after the first candidate formed, and lasts 4 s: it ends 3.5 s after this one formed.
-        val busyEndsAfterForming = busyEndedAt - formed
-        assertTrue("the busy read ended $busyEndsAfterForming ms after forming\n${diag()}", busyEndsAfterForming in 3_400L..3_700L)
-        assertTrue("first judge ${readsAt[1] - busyEndedAt} ms after the busy read ended (bound 300 ms)\n${diag()}", readsAt[1] - busyEndedAt <= 300L)
+        pair()
+        run(25000)
+        assertFalse(detected())
+        up = false
+        expectStart(11000)
+        assertEquals(1, liveCalls.get())
     }
 
-    @Test
-    fun `I1b a signature the memo answers with an audio-only verdict costs no judge when its candidate forms again`() {
-        host(live = timedLive { otherLive })
+    @Test fun oldBinder() {
+        val service = host(live = { oldRecorderLive }, dump = { blindDump })
+        every { service.recorderApiLevel() } returns 5
         startDetector()
-        players(1); recordings(10)
-        run(10_000, stepMs = 250)
-        assertTrue("the other app's pair is judged final: ${log()}", log().contains("allowList=no match"))
-        val judged = readsAt.size
-        players(); recordings()
-        run(1_000, stepMs = 250)
-        players(1); recordings(10)
-        run(10_000, stepMs = 250)
-        assertEquals("the memo answered: no new read\n${diag()}", judged, readsAt.size)
-    }
-
-    @Test
-    fun `I1b a candidate started on a memo hit still gets the slow timer's real reads, the memo answers its first judge only`() {
-        host(live = timedLive { lineLive })
-        startDetector()
-        val formed = now()
-        players(1); recordings(10)
-        run(250, stepMs = 250)
-        val s = VoipJudgeHistory.state
-        VoipJudgeHistory.state = s.copy(memo = mapOf(s.sig.value to MemoEntry(VoipNormalModePolicy.Verdict.NO_VOICE_PLAYER.name, now())))
-        run(30_000, stepMs = 250) { readsAt.isNotEmpty() }
-        assertTrue("the slow timer read the audio after the memo's answer\n${diag()}", readsAt.isNotEmpty())
-        val first = readsAt.first() - formed
-        assertTrue("the memo answered the first judge: the first read is the slow timer's ($first ms)\n${diag()}", first >= VoipNormalModePolicy.JUDGE_SLOW_RETRY_MS)
-        run(2_000, stepMs = 100) { detected() }
-        assertTrue(diag(), detected())
-    }
-
-    @Test
-    fun `T-I4 a first read with no answer gets exactly one retry 1500 ms later, then waits for the slow timer`() {
-        host(live = timedLive { null }, dump = { null })
-        startDetector()
-        players(1); recordings(10)
-        run(9_000, stepMs = 100)
-        assertEquals("the read and its one retry\n${diag()}", 2, readsAt.size)
-        val gap = readsAt[1] - readsAt[0]
-        assertTrue("the retry came $gap ms later", gap in 1_400L..1_700L)
-        run(12_000, stepMs = 250)
-        assertTrue("then the slow timer asks again: ${readsAt.size}", readsAt.size >= 3)
+        pair()
+        run(45000)
+        assertTrue(dumpCalls.get() >= 3)
+        io.mockk.verify(exactly = 0) { service.voipJudgeRead(any()) }
+        io.mockk.verify(exactly = 1) { service.recorderApiLevel() }
+        assertTrue(VoipJudgeHistory.state.memo.isEmpty())
     }
 }

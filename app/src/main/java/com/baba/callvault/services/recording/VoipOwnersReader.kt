@@ -56,13 +56,21 @@ internal object VoipOwnersReader {
      * @param binderThrew the dump's binder call threw (the host is dying): no dump ran.
      * @param rememberUnread this binder cannot answer the live read; judges on it should pass `skipLive = true` from now on.
      */
-    class Result(
+    data class Result(
         val owners: VoipNormalModePolicy.Owners?,
         val source: Source,
         val binderThrew: Boolean,
         val rememberUnread: Boolean,
         val excluded: Int? = null,
         val dump: DumpOutcome? = null,
+        val epoch: CallCandidatesAnswer.Epoch? = null,
+        val contradicted: Boolean = false,
+        val skipped: Boolean = false,
+        val dead: Boolean = false,
+        val answered: Boolean = false,
+        val polls: Int = 0,
+        val crossed: Boolean = false,
+
     )
 
     /**
@@ -75,6 +83,17 @@ internal object VoipOwnersReader {
      * [dumpAllowed]: false when the dump floor holds the dump back; a judge that needs the dump then ends [DumpOutcome.DEFERRED].
      * [slot]: the binder's dump slot ([slotOf]); null shares one slot (a binder whose identity could not be read).
      */
+    class Check(
+        val modern: Boolean, val recorder: VoipRecorderCheck, val sig: String, val force: Boolean,
+        val decide: (CallCandidatesAnswer.Holders) -> VoipRecorderCheck.Decision,
+    )
+
+    private fun live(service: IRecorderService, modern: Boolean, slot: String?, trace: (SafeLine) -> Unit) =
+        BoundedCall.run(BoundedName.JUDGE_LIVE_READ, LIVE_CAP_MS, log = trace, slot = slot) {
+            if (modern) service.voipJudgeRead(com.baba.callvault.server.VoipJudgeRead.REC_OPS)
+            else service.voipCallCandidates(IntArray(0), false)
+        }
+
     fun read(
         service: IRecorderService,
         skipLive: Boolean,
@@ -82,37 +101,64 @@ internal object VoipOwnersReader {
         trace: (SafeLine) -> Unit = {},
         dumpAllowed: Boolean = true,
         slot: String? = slotOf(service),
+        check: Check? = null,
     ): Result {
-        var why = rememberedWhy
-        var remember = false
-        if (!skipLive) {
-            when (val r = BoundedCall.run(BoundedName.JUDGE_LIVE_READ, LIVE_CAP_MS, log = trace) { service.voipCallCandidates(IntArray(0), false) }) {
-                is BoundedResult.Done -> when (val read = VoipLiveOwners.read(CallCandidatesAnswer.parse(r.value))) {
-                    is VoipLiveOwners.Read.Answered -> return Result(read.owners, Source.Live, binderThrew = false, rememberUnread = false, excluded = read.excluded)
-                    is VoipLiveOwners.Read.Unread -> { why = read.why; remember = read.remember }
-                }
-                // Busy, timed out, threw, null: unknown. The dump answers this judge; the next one asks the live lists again.
-                else -> why = VoipLiveOwners.Why.NOT_ANSWERED
-            }
+        val modern = check?.modern == true
+        val r = if (skipLive && !modern) null else live(service, modern, slot, trace)
+        val text = (r as? BoundedResult.Done)?.value
+        val parsed = CallCandidatesAnswer.parse(text)
+        val fields = parsed.judge
+        val epoch = fields.epoch.takeIf { modern }
+        val failed = Result(null, Source.Dump(VoipLiveOwners.Why.NOT_ANSWERED), false, false, epoch = epoch)
+        if ((r as? BoundedResult.Threw)?.error is android.os.DeadObjectException) return failed.copy(dead = true)
+        if (text?.startsWith("v1;aepoch=") == true) return failed.copy(crossed = true)
+        val read = if (text != null) VoipLiveOwners.read(parsed)
+            else VoipLiveOwners.Read.Unread(if (r == null) rememberedWhy else VoipLiveOwners.Why.NOT_ANSWERED, r == null)
+        if (read is VoipLiveOwners.Read.Answered) return Result(read.owners, Source.Live, false, false, read.excluded, epoch = epoch, answered = true)
+        read as VoipLiveOwners.Read.Unread
+        val key = slot ?: "nul"
+        val decision = if (check != null && modern) {
+            check.recorder.noteSource(key, fields.recSource)
+            check.decide(fields.rec)
+        } else null
+        val base = failed.copy(source = Source.Dump(read.why), rememberUnread = read.remember, answered = text != null,
+            polls = if (fields.recSource == CallCandidatesAnswer.RecSource.POLL) 1 else 0,
+            contradicted = decision == VoipRecorderCheck.Decision.Dump(VoipRecorderCheck.Why.CONTRADICTED))
+        if (decision == VoipRecorderCheck.Decision.NoCall && check?.force != true) return base.copy(skipped = true)
+        if (!dumpAllowed) return base.copy(dump = DumpOutcome.DEFERRED)
+        val result = dump(service, slot, trace, base)
+        if (check == null || !modern || result.owners == null) return result
+        var polls = result.polls
+        check.recorder.afterDump(key, result.owners.recorders, fields.rec) {
+            val again = live(service, true, slot, trace)
+            val confirmed = CallCandidatesAnswer.parse((again as? BoundedResult.Done)?.value).judge
+            if (confirmed.recSource == CallCandidatesAnswer.RecSource.POLL) polls++
+            confirmed.rec
         }
-        if (!dumpAllowed) return Result(null, Source.Dump(why), binderThrew = false, rememberUnread = remember, dump = DumpOutcome.DEFERRED)
-        // Its own name and its own cap (BabApps #579 round 3): the host's dump gives up at about 21 s, so a null before this is the host's own answer.
-        // A hung binder takes its own slot (round 4, I9): every later judge on THAT binder finds it busy, a rebound binder gets a fresh one,
-        // and no more than MAX_STUCK_DUMPS threads are ever stuck.
-        if (dumpSlotsFull(slot)) {
-            return Result(null, Source.Dump(why), binderThrew = false, rememberUnread = remember, dump = DumpOutcome.BUSY)
+        return result.copy(polls = polls)
+    }
+
+    private fun dump(service: IRecorderService, slot: String?, trace: (SafeLine) -> Unit, base: Result): Result {
+        if (dumpSlotsFull(slot)) return base.copy(dump = DumpOutcome.BUSY)
+        val result = BoundedCall.run(BoundedName.JUDGE_DUMP, dumpCapMs, log = trace, slot = slot) {
+            service.diagnosticDump("voip_owners", null)
         }
-        val outcome: DumpOutcome
-        var text: String? = null
-        when (val r = BoundedCall.run(BoundedName.JUDGE_DUMP, dumpCapMs, log = trace, slot = slot) { service.diagnosticDump("voip_owners", null) }) {
-            is BoundedResult.Done -> { text = r.value; outcome = DumpOutcome.ANSWERED }
-            BoundedResult.NoValue -> outcome = DumpOutcome.NO_ANSWER
-            is BoundedResult.Threw -> outcome = DumpOutcome.THREW
-            BoundedResult.TimedOut -> outcome = DumpOutcome.TIMED_OUT
-            BoundedResult.Busy -> outcome = DumpOutcome.BUSY
+        return when (result) {
+            is BoundedResult.Done -> parseDump(result.value, base)
+            BoundedResult.NoValue -> base.copy(dump = DumpOutcome.NO_ANSWER)
+            is BoundedResult.Threw -> base.copy(dump = DumpOutcome.THREW, binderThrew = true, dead = result.error is android.os.DeadObjectException)
+            BoundedResult.TimedOut -> base.copy(dump = DumpOutcome.TIMED_OUT)
+            BoundedResult.Busy -> base.copy(dump = DumpOutcome.BUSY)
         }
-        val owners = text?.let { VoipNormalModePolicy.parseOwners(it) }
-        return Result(owners, Source.Dump(why), binderThrew = outcome == DumpOutcome.THREW, rememberUnread = remember, dump = outcome)
+    }
+
+    private fun parseDump(text: String, base: Result): Result {
+        val stamp = text.substringAfterLast(";aepoch=", "")
+        val end = if (stamp.isEmpty()) null else CallCandidatesJudgeFields.parse(mapOf("aepoch" to stamp)).epoch
+        val body = text.substringBeforeLast(";aepoch=")
+        val crossed = end != null && (body.isBlank() || (base.epoch?.deaths != null && base.epoch != end))
+        if (crossed) return base.copy(dump = DumpOutcome.NO_ANSWER, crossed = true, epoch = end)
+        return base.copy(owners = VoipNormalModePolicy.parseOwners(body), dump = DumpOutcome.ANSWERED, answered = true, epoch = end ?: base.epoch)
     }
 
     /** The always-on line saying which source answered a judge, and why the dump was used when it was. */
@@ -132,13 +178,10 @@ internal object VoipOwnersReader {
     )
 
     /** A signal pull was deferred to the next token. */
-    fun budgetSpentLine(waitMs: Long): SafeLine = SafeLine.of(VoipJudgeLines.DET_SIG_BUDGET_SPENT, Arg.ms(waitMs))
+    fun budgetSpentLine(waitMs: Long): SafeLine = SafeLine.of(VoipJudgeLines.DET_SIG_TOKEN_WAIT, Arg.ms(waitMs))
 
     /** A signal pull, or the dump of a judge that started, was deferred to the dump floor. */
     fun dumpFloorLine(waitMs: Long): SafeLine = SafeLine.of(VoipJudgeLines.DET_SIG_DUMP_FLOOR, Arg.ms(waitMs))
-
-    /** A first judge's dump waits for the floor: the early dumps of this hour are spent (I3). */
-    fun freeDumpCapLine(waitMs: Long): SafeLine = SafeLine.of(VoipJudgeLines.DET_SIG_FREE_DUMP_CAP, Arg.ms(waitMs))
 
     /** A call-voice player's state word is not one we know: it is counted as playing (I6). Only its length is said. */
     fun unknownStateLine(length: Int): SafeLine = SafeLine.of(VoipJudgeLines.DET_SIG_UNKNOWN_STATE, Arg.count(length))
@@ -173,6 +216,7 @@ internal object VoipOwnersReader {
             VoipNormalModePolicy.LookupKind.DUMP -> VoipJudgeLines.DET_KIND_DUMP
             VoipNormalModePolicy.LookupKind.DUMP_NO_ANSWER -> VoipJudgeLines.DET_KIND_DUMP_NO_ANSWER
             VoipNormalModePolicy.LookupKind.BINDER_THREW -> VoipJudgeLines.DET_KIND_BINDER_THREW
+            VoipNormalModePolicy.LookupKind.CONTEXT -> VoipJudgeLines.DET_KIND_CONTEXT
             VoipNormalModePolicy.LookupKind.NONE -> VoipJudgeLines.DET_KIND_NONE
         })),
         Arg.ms(delayMs),

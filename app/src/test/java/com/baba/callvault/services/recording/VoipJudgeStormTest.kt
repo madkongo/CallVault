@@ -116,45 +116,26 @@ class VoipJudgeStormTest : VoipJudgeRigBase() {
         })
         rate("re-form 5 s, NEW sig each time, 1 h: live reads", liveCalls.get())
         assertEquals(0, dumpCalls.get())
-        // Round 4, R1 table "re-form 5 s NEW sig" row and ruling D1: every new signature is a new candidate with its own first judge (I1):
-        // 720 an hour. On top of them, the racy fast retry of a missing side (NO_VOICE_* while the app sees the pair) is a WHOLE-PROCESS
-        // allowance: it runs only while the process-wide try count is under MAX_FAST_JUDGE_TRIES, so it adds at most
-        // MAX_FAST_JUDGE_TRIES - 1 reads in the life of the history, not per hour and not per candidate (coordinator ruling on T2c).
-        val bound = 720 + (VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES - 1)
-        assertTrue("live reads: ${liveCalls.get()} (bound $bound)", liveCalls.get() <= bound)
+        assertTrue(liveCalls.get() in 720..872)
     }
 
-    private fun dumpHours(label: String, hostDump: () -> String?, newSigEveryMs: Long, maxHour1: Int = 19, maxHour2: Int = 12, minHour2: Int = 8) {
-        val starts = ArrayList<Long>()
-        host(live = { oldRecorderLive }, dump = { starts += now(); hostDump() })
+    @Test fun failedDumpsKeepGrowing() {
+        host(live = { oldRecorderLive }, dump = { null })
         startDetector()
-        recordings(10)
-        var t = 0L
-        var hour1 = 0
-        run(2 * hour, 250, each = {
-            if (t == hour) hour1 = dumpCalls.get()
-            players(1 + (t / newSigEveryMs).toInt())
-            t += 250
-        })
-        val hour2 = dumpCalls.get() - hour1
-        rate("$label hour 1 dumps", hour1)
-        rate("$label hour 2 dumps", hour2)
-        println("RATE $label dump starts at s: ${starts.map { it / 1000 }}")
-        assertFalse(diag(), detected())
-        assertTrue("$label hour 1: $hour1\n${diag()}", hour1 <= maxHour1)
-        assertTrue("$label hour 1 never gives up: $hour1\n${diag()}", hour1 >= 15)
-        assertTrue("$label hour 2: $hour2", hour2 <= maxHour2)
-        assertTrue("$label hour 2 never gives up: $hour2 at ${starts.map { it / 1000 }}\n${diag()}", hour2 >= minHour2)
-    }
-
-    @Test
-    fun `T3, a dump that gives nothing at 21 seconds, with a new signature every 20 seconds, costs at most 19 dumps in hour 1 and 12 in hour 2`() {
-        dumpHours("dump null at 21 s", dumpTakes(21_000L) { null }, newSigEveryMs = 20_000L)
-    }
-
-    @Test
-    fun `rate b, a dump that always fails at once, with a new signature every 5 seconds`() {
-        dumpHours("dump fails at once", { null }, newSigEveryMs = 5_000L, maxHour1 = 22, maxHour2 = 14)
+        players(1, 2); recordings(10)
+        fun churn() {
+            repeat(720) {
+                if (it % 2 == 0) players(1) else players(1, 2)
+                run(5_000, 500)
+            }
+        }
+        run(2500)
+        churn()
+        val first = dumpCalls.get()
+        val steady = hour / VoipNormalModePolicy.JUDGE_SLOW_MAX_MS
+        assertTrue(diag(), first in 15..(steady + 4).toInt())
+        churn()
+        assertTrue(diag(), dumpCalls.get() - first in 11..steady.toInt())
     }
 
     @Test

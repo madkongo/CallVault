@@ -118,7 +118,7 @@ class VoipHeldRecordTapTest {
         val service = mockk<IRecorderService>(relaxed = true)
         var calls = 0
         every { service.diagnosticDump("voip_owners", any()) } answers { if (++calls <= silentJudges) null else dump }
-        every { service.asBinder() } returns mockk(relaxed = true)
+        every { service.asBinder() } returns android.os.Binder()
         RecorderConnection.onBinderReceived(service)
     }
 

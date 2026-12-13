@@ -18,10 +18,6 @@ import android.os.SystemClock
  */
 internal class VoipJudgeClock(private val handler: Handler, private val confirm: Runnable) {
 
-    /** Which candidate the clock is for: a lookup that started under an older one is dropped when it ends. */
-    var generation = 0
-        private set
-
     /** The posted confirm: it is no longer waiting once it runs, so a later pull must post the next one. */
     private val fire = Runnable {
         dueAt = Long.MAX_VALUE
@@ -51,6 +47,5 @@ internal class VoipJudgeClock(private val handler: Handler, private val confirm:
     fun reset() {
         handler.removeCallbacks(fire)
         dueAt = Long.MAX_VALUE
-        generation++
     }
 }

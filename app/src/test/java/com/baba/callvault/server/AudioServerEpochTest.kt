@@ -85,4 +85,9 @@ class AudioServerEpochTest {
         val answer = VoipJudgeRead.compose(0, 2_000, reads, epoch = e)
         assertEquals("5eed:1", answer.substringAfter(";aepoch="))
     }
+    @Test fun ownersStamp() {
+        val e = epoch { audioserver() }
+        assertEquals("audio;aepoch=5eed:0", e.owners { "audio" })
+        assertEquals(";aepoch=5eed:1", e.owners { recipient.captured.binderDied(); "stale" })
+    }
 }
