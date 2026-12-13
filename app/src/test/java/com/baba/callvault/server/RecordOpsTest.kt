@@ -177,6 +177,29 @@ class RecordOpsTest {
         assertEquals(1, broken)
     }
 
+    @Test
+    fun `wrong callback shapes break push without changing the holder set`() {
+        val changes = mutableListOf<Pair<Holder, Boolean>>()
+        var broken = 0
+        val binder = AppOpsRecordSource.callbackBinder({ h, on -> changes += h to on }, { broken++ })
+        // A short parcel can also fail inside readString. A valid prefix with an extra
+        // word reaches the explicit shape check even on runtimes that throw on underflow.
+        val extended = parcel(android12 = true, active = true).apply {
+            setDataPosition(dataSize())
+            writeInt(42)
+            setDataPosition(0)
+        }
+        listOf(parcel(android12 = false, active = false), extended).forEachIndexed { index, data ->
+            try {
+                binder.transact(IBinder.FIRST_CALL_TRANSACTION, data, null, IBinder.FLAG_ONEWAY)
+                assertEquals(index + 1, broken)
+                assertTrue(changes.isEmpty())
+            } finally {
+                data.recycle()
+            }
+        }
+    }
+
     // ---- The GH #97 class: never a dump. ----
     @Test
     fun `no judge file runs an AppOps dump or names the service by string`() {
