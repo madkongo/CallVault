@@ -164,10 +164,13 @@ object UserDataCarrier {
             if (fresh.isNotEmpty()) sections += fresh.joinToString(PARAGRAPH_BREAK)
         }
         if (summary != null) {
-            if (db.summaryDao().summary(first.name) == null) {
+            val firstSummary = db.summaryDao().summary(first.name)
+            if (firstSummary == null) {
                 db.summaryDao().upsert(CallSummaryEntry(first.name, summary.document, summary.model, summary.createdAt, summary.searchText))
                 touched += first.name
-            } else if (summary.searchText.isNotBlank()) {
+            } else if (firstSummary.document != summary.document && summary.searchText.isNotBlank()) {
+                // BabApps #582 §12: a first part whose summary IS the merged call's (an earlier run of this un-merge copied it) gets nothing
+                // more; only a different summary of its own makes the merged one go into the note, once.
                 val known = paragraphs(firstNote.orEmpty()).toSet()
                 if (summary.searchText.trim() !in known) sections += summary.searchText.trim()
             }
