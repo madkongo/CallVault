@@ -41,6 +41,12 @@ class CarrierSignals {
         /** A VoIP call: Telecom has a call up and it is not a managed one. [isInCall] is read only after [managed] said no managed call. */
         fun voipOf(managed: Boolean?, isInCall: () -> Boolean?): Boolean = managed == false && isInCall() == true
 
+        /**
+         * `ITelecomService.isInCall(callingPackage[, featureId])` as the shell: any ongoing call, managed or SELF-MANAGED (AOSP 11 to 17,
+         * `CallsManager.hasOngoingCalls` with CALL_FILTER_ALL). Null when absent or unreadable (a thrown SecurityException included).
+         */
+        fun inCall(service: Any?): Boolean? = call(service, "isInCall")
+
         /** `ITelecomService.isInManagedCall(callingPackage[, featureId])` as the shell; null when absent or unreadable (never `isInCall`). */
         fun managedUp(service: Any?, pkg: String = SHELL_PACKAGE): Boolean? = call(service, "isInManagedCall", pkg)
 

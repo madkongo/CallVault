@@ -39,6 +39,8 @@ internal object CallCandidatesAnswer {
         val telFormatMismatch: Boolean,
         val filtered: Int,
         val recorderMs: Long?,
+        /** The host could not read Telecom's cheap "is a call up" gate and read the full dump instead (BabApps #579 round 4, D1). */
+        val telGateUnread: Boolean = false
     )
 
     const val VC = "VC"
@@ -86,6 +88,7 @@ internal object CallCandidatesAnswer {
             unknown = false, capState = capState, caps = caps, playState = playState, players = players,
             modeState = modeState, modeUid = modeUid, telState = telState, telPackages = telPackages,
             telFormatMismatch = telMismatch, filtered = fields["filtered"]?.toIntOrNull() ?: 0, recorderMs = fields["ms"]?.toLongOrNull(),
+            telGateUnread = fields["tgate"] == "unread",
         )
     }
 

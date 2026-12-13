@@ -30,6 +30,8 @@ class VoipNormalModeEvidence(
     val telecom: VoipNormalModePolicy.TelecomReading,
     /** This read counted an unproven pair in the quiet surface (BabApps #579: once per candidate). */
     val notedPair: Boolean = false,
+    /** The host could not read Telecom's cheap gate, so it read the full Telecom dump (BabApps #579 round 4, D1): said in the always-on log. */
+    val telecomGateUnread: Boolean = false,
 ) {
 
     companion object {
@@ -67,7 +69,11 @@ class VoipNormalModeEvidence(
                     }
                 }
             }
-            return assemble(pair, standing, judge, notedPair = unproven && noteUnproven) { VoipIdentityReader.readTelecom(context, service) }
+            var gateUnread = false
+            val evidence = assemble(pair, standing, judge, notedPair = unproven && noteUnproven) {
+                VoipIdentityReader.readTelecomGated(context, service).also { gateUnread = it.second }.first
+            }
+            return VoipNormalModeEvidence(evidence.standing, evidence.telecom, evidence.notedPair, gateUnread)
         }
 
         /** Telecom is asked ([readTelecom]) only by a judge, and only when a proven owner needs it; otherwise it is NotNeeded. */

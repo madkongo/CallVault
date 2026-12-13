@@ -54,6 +54,7 @@ internal object ThreadNames {
         "cv-cand-audio",
         "cv-cand-reflect",
         "cv-cand-telecom",
+        "cv-cand-tel-gate",
         "cv-diag-sync",
         "cv-disarm-tcpip",
         "cv-doc-probe",

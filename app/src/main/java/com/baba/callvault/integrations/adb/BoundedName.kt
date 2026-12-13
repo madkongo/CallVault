@@ -32,6 +32,7 @@ internal enum class BoundedName(val word: MiscLines) {
     CAND_REFLECT(MiscLines.BC_CAND_REFLECT),
     CAND_AUDIO(MiscLines.BC_CAND_AUDIO),
     CAND_TELECOM(MiscLines.BC_CAND_TELECOM),
+    CAND_TEL_GATE(MiscLines.BC_CAND_TEL_GATE),
     WD_EVIDENCE(MiscLines.BC_WD_EVIDENCE),
     WD_RECORDS(MiscLines.BC_WD_RECORDS),
     SHUTDOWN_WD(MiscLines.BC_SHUTDOWN_WD),

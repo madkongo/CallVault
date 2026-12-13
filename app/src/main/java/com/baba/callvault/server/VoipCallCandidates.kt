@@ -41,6 +41,9 @@ internal object VoipCallCandidates {
     const val DUMP_CAP_MS = 400L
     const val TELECOM_CAP_MS = 400L
 
+    /** The cap on the Telecom gate: one in-process binder call to Telecom. TIMEOUT MEANING: unreadable, so the full dump is read. */
+    const val TEL_GATE_CAP_MS = 150L
+
     /** The first uid Android gives an installed app; anything below is the platform. */
     private const val APP_UID_START = 10_000
 
@@ -75,6 +78,9 @@ internal object VoipCallCandidates {
 
         /** `dumpsys telecom`; null = timed out, failed or cut short. */
         fun telecomDump(capMs: Long): String?
+
+        /** Telecom's cheap `isInCall` (BabApps #579 round 4, D1): null = unreadable (absent, threw, timed out). A fake that does not say is unreadable. */
+        fun telecomInCall(capMs: Long): Boolean? = null
 
         fun nowMs(): Long
     }
@@ -129,7 +135,39 @@ internal object VoipCallCandidates {
         }
     }
 
-    fun collect(excludedUids: Set<Int>, readTelecom: Boolean, hostUid: Int, reads: Reads, faults: Faults = NO_FAULTS, memo: ModeMemo? = null): String {
+    /**
+     * The last Telecom field the normal-mode judge's gated read got from a dump (BabApps #579 round 4, D1), kept [TTL_MS]: a later judge
+     * within that time, with the gate still up, reuses it instead of running `dumpsys telecom` again. Per host process, so per binder.
+     * Only a field that READ or was EMPTY is kept: an unread one is asked again. When the gate says a call is up, only a field that lists a
+     * call is kept or reused (C3): an empty dump then is Telecom lagging the call, and the next try must read it again.
+     */
+    class TelecomCache {
+        private var field: String? = null
+        private var atMs = 0L
+
+        @Synchronized internal fun recall(nowMs: Long, callUp: Boolean): String? =
+            field?.takeIf { nowMs - atMs in 0 until TTL_MS && !(callUp && it == EMPTY) }
+
+        @Synchronized internal fun remember(field: String, nowMs: Long, callUp: Boolean) {
+            if (field.startsWith(UNREAD) || (callUp && field == EMPTY)) return
+            this.field = field
+            atMs = nowMs
+        }
+
+        companion object {
+            const val TTL_MS = 10_000L
+        }
+    }
+
+    fun collect(
+        excludedUids: Set<Int>,
+        readTelecom: Boolean,
+        hostUid: Int,
+        reads: Reads,
+        faults: Faults = NO_FAULTS,
+        memo: ModeMemo? = null,
+        telecomCache: TelecomCache? = null,
+    ): String {
         val t0 = reads.nowMs()
         fun left(): Long = TOTAL_BUDGET_MS - (reads.nowMs() - t0)
         var filtered = 0
@@ -176,12 +214,35 @@ internal object VoipCallCandidates {
                 if (cap == Src.Unread && dump != null) cap = capturesFromDump(dump, hostUid)
             }
         }
-        if (skipPossible || readTelecom) {
+        var gateWord: String? = null
+        if (readTelecom && !skipPossible) {
+            // The normal-mode judge's read (its only caller with readTelecom and nothing excluded): gated, cached (D1).
+            val gated = gatedTelecom(reads, ::left, telecomCache)
+            tel = gated.first
+            gateWord = gated.second
+        } else if (skipPossible || readTelecom) {
             tel = if (left() > 0) telecomField(reads.telecomDump(minOf(TELECOM_CAP_MS, left()))) else UNREAD
         }
         faults.modeOwner?.let { mode = Mode.Owner(it) }
 
-        return "v1;cap=${capField(cap)};play=${playField(play)};mode=${modeField(mode)};tel=$tel;filtered=$filtered;ms=${reads.nowMs() - t0}"
+        val gate = gateWord?.let { ";tgate=$it" }.orEmpty()
+        return "v1;cap=${capField(cap)};play=${playField(play)};mode=${modeField(mode)};tel=$tel;filtered=$filtered;ms=${reads.nowMs() - t0}$gate"
+    }
+
+    /**
+     * Telecom for the normal-mode judge (D1). `isInCall` false: no call of any kind is up, so the field is EMPTY with no dump (a voice room
+     * costs one binder call, never a `dumpsys telecom`). True or unreadable: the dump, or the one read within [TelecomCache.TTL_MS].
+     * The second value says how the gate read: `none`, `in` or `unread` (the app says an unreadable gate in its always-on log).
+     */
+    private fun gatedTelecom(reads: Reads, left: () -> Long, cache: TelecomCache?): Pair<String, String> {
+        val inCall = if (left() > 0) reads.telecomInCall(minOf(TEL_GATE_CAP_MS, left())) else null
+        if (inCall == false) return EMPTY to "none"
+        val word = if (inCall == true) "in" else "unread"
+        val callUp = inCall == true
+        cache?.recall(reads.nowMs(), callUp)?.let { return it to word }
+        val field = if (left() > 0) telecomField(reads.telecomDump(minOf(TELECOM_CAP_MS, left()))) else UNREAD
+        cache?.remember(field, reads.nowMs(), callUp)
+        return field to word
     }
 
     private fun applyCaptureFaults(cap: Src<RawCap>, faults: Faults): Src<RawCap> {

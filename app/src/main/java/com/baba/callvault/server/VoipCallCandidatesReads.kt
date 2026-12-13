@@ -34,13 +34,16 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
 
     fun answer(excludedUids: Set<Int>, readTelecom: Boolean, hostUid: Int): String =
         runCatching {
-            VoipCallCandidates.collect(excludedUids, readTelecom, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), modeMemo)
+            VoipCallCandidates.collect(excludedUids, readTelecom, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), modeMemo, telecomCache)
         }.onFailure { AppLogger.w(TAG, "candidates read failed: ${it.javaClass.simpleName}") }
             // Never empty, so the app cannot mistake a failure here for an old recorder's stub: every source unread.
             .getOrDefault("v1;cap=unread;play=unread;mode=unread;tel=unread;filtered=0;ms=0")
 
     /** The mode owner read from the dump, kept for one VoIP call: [endCall] (and the next call's start) clears it (BabApps #545 S1-M3). */
     private val modeMemo = VoipCallCandidates.ModeMemo()
+
+    /** The judge's last Telecom dump, reused for 10 s while Telecom's gate says a call is up (BabApps #579 round 4, D1). */
+    private val telecomCache = VoipCallCandidates.TelecomCache()
 
     /** A VoIP call starts or ends: the mode owner of the last one answers for nothing. */
     fun endCall() = modeMemo.clear()
@@ -58,6 +61,12 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
     override fun telecomDump(capMs: Long): String? =
         (BoundedCall.run(BoundedName.CAND_TELECOM, capMs, log = { AppLogger.d(TAG, it.render()) }) {
             BoundedProcess.runText(arrayOf(SHELL, "-c", "dumpsys telecom"), capMs, TAG)
+        } as? BoundedResult.Done)?.value
+
+    /** Telecom's `isInCall`, in-process and bounded (D1): null = unreadable. The service is looked up per call, so a restarted Telecom is found. */
+    override fun telecomInCall(capMs: Long): Boolean? =
+        (BoundedCall.run(BoundedName.CAND_TEL_GATE, capMs, log = { AppLogger.d(TAG, it.render()) }) {
+            com.baba.callvault.server.callwatch.CarrierSignals.inCall(AppStartBinderSender.telecomService())
         } as? BoundedResult.Done)?.value
 
     /**
