@@ -102,15 +102,39 @@ class FreshBinderStampTest {
         assertTrue("armed after the ring: a late mark", VoipStartRecovery.isLateStart(episode = 1, callDetectedAtMs = ringAt))
     }
 
-    @Test fun `the recorder answers one when its policy is registered and zero when not`() {
-        val service = RecorderServiceImpl("/nowhere.apk")
-        assertEquals("0", service.diagnosticDump(VoipAudioPolicy.ARMED_DUMP_KEY, null))
-        VoipAudioPolicy.setArmedForTest(true)
+    private fun recorderAnswer(): String? = RecorderServiceImpl("/nowhere.apk").diagnosticDump(VoipAudioPolicy.ARMED_DUMP_KEY, null)
+
+    @Test fun `the recorder answers one only when its policy is registered with no call voice live at the arm`() {
+        assertEquals("0", recorderAnswer())
+        VoipAudioPolicy.setArmedForTest(true, snapshot = emptySet())
         try {
-            assertEquals("1", service.diagnosticDump(VoipAudioPolicy.ARMED_DUMP_KEY, null))
+            assertEquals("1", recorderAnswer())
         } finally {
             VoipAudioPolicy.setArmedForTest(false)
         }
+    }
+
+    // BabApps #562 round 3, F2: an arm made while a call voice was live, or whose player read failed, may post-date the call: "0", so the app stamps.
+    @Test fun `a policy armed while a call voice was live answers zero`() {
+        VoipAudioPolicy.setArmedForTest(true, snapshot = setOf(7))
+        try { assertEquals("0", recorderAnswer()) } finally { VoipAudioPolicy.setArmedForTest(false) }
+    }
+
+    @Test fun `a policy armed with an unknown player snapshot answers zero`() {
+        VoipAudioPolicy.setArmedForTest(true, snapshot = null)
+        try { assertEquals("0", recorderAnswer()) } finally { VoipAudioPolicy.setArmedForTest(false) }
+    }
+
+    @Test fun `a policy armed while a capture self-test runs answers zero, since the test may take it away`() {
+        VoipAudioPolicy.setArmedForTest(true, snapshot = emptySet())
+        assertTrue(com.baba.callvault.server.CaptureSelfTestGate.tryEnter())
+        try {
+            assertEquals("0", recorderAnswer())
+        } finally {
+            com.baba.callvault.server.CaptureSelfTestGate.forgetForTest()
+            VoipAudioPolicy.setArmedForTest(false)
+        }
+        assertEquals("0", recorderAnswer())
     }
 
     @Test fun `an unknown key is still refused as before so an older recorder answers null`() {
