@@ -508,7 +508,7 @@ class DirectReadLoopTest {
     }
 
     @Test
-    fun `T31 a kept record is read every 20 ms for the first second and every 250 ms after, not in a spin`() {
+    fun `T31 (loop level) a kept record is read every 20 ms for the first second and every 250 ms after, not in a spin`() {
         val h = LoopHarness(
             stopAtMs = 40_000, firstScript = Script.diesAt(22_000), opens = mutableListOf(OpenPlan.Ok()),
             modeAt = { if (it < 10_000) CallMode.IN_CALL else CallMode.IN_COMMUNICATION },
@@ -522,7 +522,7 @@ class DirectReadLoopTest {
     }
 
     @Test
-    fun `L6 a release that reports or throws an error is one plain line with its class and where`() {
+    fun `T19 a release that reports or throws an error is one plain line with its class and where`() {
         val reported = LoopHarness(stopAtMs = 20_000, firstScript = Script.diesAt(10_000), opens = mutableListOf(OpenPlan.Ok()))
         reported.releaseFailure = IllegalStateException("x")
         reported.run()

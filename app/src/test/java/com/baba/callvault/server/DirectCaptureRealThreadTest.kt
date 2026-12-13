@@ -142,7 +142,7 @@ class DirectCaptureRealThreadTest {
         assertTrue("the watch's next read is in the binder call", block.entered.await(10, TimeUnit.SECONDS))
         Thread.sleep(3_600) // past the 3 s decision limit: the asker has called the read stuck
         assertEquals("one hung read counted", 1, rig.budget.stuckCount())
-        assertEquals("the dead record is kept, not released", 0, rig.first.let { if (it.released) 1 else 0 })
+        assertFalse("the dead record is kept, not released", rig.first.released)
         assertEquals("no second capture was opened", 1, rig.ports.size)
 
         block.blocking = false

@@ -63,9 +63,16 @@ class DirectReadLoopExtractionTest {
             override fun park(ms: Long): Boolean = stop
         }
 
+        /** A watch nobody asks: a healthy sequence never reaches a decision. */
+        val noWatch = object : ModeWatch {
+            override fun demand(on: Boolean) {}
+            override fun ask(kind: AskKind, notBeforeMs: Long, nowMs: Long, askedSinceMs: Long): ModeAnswer = ModeAnswer.Unreadable("closed")
+            override val callEndedAtMs: Long? get() = null
+        }
+
         init { slot.install(Held(port, 0, 2)) { true } }
 
-        fun loop() = DirectReadLoop(slot, queue, null, host, noOpener, { null }, time, stopped = { stop }, recoveryLog = CaptureRecoveryLog { "test" })
+        fun loop() = DirectReadLoop(slot, queue, null, host, noOpener, noWatch, time, stopped = { stop }, recoveryLog = CaptureRecoveryLog { "test" })
     }
 
     @Test

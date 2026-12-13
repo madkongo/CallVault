@@ -39,6 +39,9 @@ internal class CompositeDriver(
     /** How many chunks were placed by the read moment because `getTimestamp` failed (the pairing is then flagged GAP_UNTRUSTED once per stream). */
     val untrustedChunks: Int get() = untrusted
 
+    /** The moment a read that returns now would be stamped with: the reader keeps it with a chunk it holds back (BabApps #569 r4, composite RESUME). */
+    fun readMoment(): Long = nowNanos()
+
     /** The record's `getTimestamp(BOOTTIME)`: (boottime nanos, frame position), or null when it failed. Called about once a second by the reader. */
     fun refreshClock(timestamp: Pair<Long, Long>?) { clock.refresh(timestamp); composite.driftPpm = clock.driftPpm }
 

@@ -54,7 +54,7 @@ class DirectGapTicketTest {
     private fun join(t: Thread) { t.join(15_000); assertFalse("the encoder must have finished", t.isAlive) }
 
     @Test
-    fun `T32 a ticket is decided exactly once, whichever side comes first, and the frames are seen only after RESOLVED`() {
+    fun `a ticket is decided exactly once, whichever side comes first, and the frames are seen only after RESOLVED`() {
         repeat(200) {
             val ticket = CaptureChunkQueue.GapTicket(1_500L, 0L)
             val wins = AtomicInteger()
@@ -70,7 +70,7 @@ class DirectGapTicketTest {
     }
 
     @Test
-    fun `T32b resolving after an abandon changes nothing and is not counted in the queue's totals`() {
+    fun `resolving after an abandon changes nothing and is not counted in the queue's totals`() {
         val queue = DirectCaptureConfig.newQueue(2, 16)
         val ticket = queue.addPendingGap(1_000L, 0L)!!
         assertTrue(ticket.tryAbandon())
@@ -80,7 +80,7 @@ class DirectGapTicketTest {
     }
 
     @Test
-    fun `T33 a ticket that is never decided ends at once on a stop, and the encoder writes nothing for it`() {
+    fun `T33e a ticket that is never decided ends at once on a stop, and the encoder writes nothing for it`() {
         val queue = DirectCaptureConfig.newQueue(2, 64)
         val io = RecordingIo()
         queue.offer(chunk(), 4096)
@@ -97,7 +97,7 @@ class DirectGapTicketTest {
     }
 
     @Test
-    fun `T33b a ticket resolved while the encoder waits becomes silence before the next chunk, which keeps its true position`() {
+    fun `T32 a ticket resolved while the encoder waits becomes silence before the next chunk, which keeps its true position`() {
         val queue = DirectCaptureConfig.newQueue(2, 64)
         val io = RecordingIo()
         val finished = AtomicBoolean(false)
@@ -117,7 +117,7 @@ class DirectGapTicketTest {
     }
 
     @Test
-    fun `T33c a reader that decides after the encoder gave up is told so, and the line would say late-encoder`() {
+    fun `T33b a reader that decides after the encoder gave up is told so, and the line would say late-encoder`() {
         val queue = DirectCaptureConfig.newQueue(2, 64)
         val ticket = queue.addPendingGap(1_000L, 0L)!!
         val io = RecordingIo()
@@ -129,7 +129,7 @@ class DirectGapTicketTest {
     }
 
     @Test
-    fun `T33d a queue that carries no gaps never makes a ticket, so the takeover feed is untouched`() {
+    fun `a queue that carries no gaps never makes a ticket, so the takeover feed is untouched`() {
         val queue = CaptureChunkQueue(4096, 16, carryGaps = false)
         assertNull(queue.addPendingGap(1_000L, 0L))
         val closed = DirectCaptureConfig.newQueue(2, 16).also { it.close() }
@@ -139,7 +139,7 @@ class DirectGapTicketTest {
     }
 
     @Test
-    fun `T33e a deep queue shortens the wait, so the queue cannot overflow while the encoder waits`() {
+    fun `T32b a deep queue shortens the wait, so the queue cannot overflow while the encoder waits`() {
         val queue = DirectCaptureConfig.newQueue(2, DirectCaptureConfig.QUEUE_CAPACITY_CHUNKS)
         val ticket = queue.addPendingGap(2_500L, 0L)!!
         repeat(DirectCaptureConfig.QUEUE_CAPACITY_CHUNKS - 10) { queue.offer(chunk(), 4096) }

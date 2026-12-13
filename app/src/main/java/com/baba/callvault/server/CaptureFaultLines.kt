@@ -116,6 +116,13 @@ internal class ReadFaultTally(
     private var pendingStartMs = 0L
     private var pendingLastMs = 0L
 
+    /** The capture ended with a run still open: it is a lost run (cut at the hang-up when that is known), summed like any other. */
+    fun closeOpenRunAsLost(nowMs: Long) {
+        if (runReads == 0L) return
+        noteNoAudio(nowMs)
+        closeRun(recovered = false, nowMs)
+    }
+
     /** Audio ended the open run, but whether it is filled is not known yet: it waits in a bucket that [settleFill] empties. */
     fun closeRunAwaitingFill(nowMs: Long) {
         if (runReads == 0L) return

@@ -112,7 +112,7 @@ class DirectReadLoopWatchTest {
     }
 
     @Test
-    fun `T9 NORMAL with an unreadable witness is an ending, and IN_CALL afterwards is a new or unknown call: the span is not filled and is counted lost`() {
+    fun `T9 NORMAL with an unreadable witness is an ending, and IN_CALL afterwards is a new or unknown call, the span is not filled and is counted lost`() {
         val h = LoopHarness(
             stopAtMs = 40_000, firstScript = Script.diesAt(10_050), opens = mutableListOf(OpenPlan.Ok()),
             modeAt = { if (it in 10_000..24_999) CallMode.NORMAL else CallMode.IN_CALL },
@@ -205,7 +205,7 @@ class DirectReadLoopWatchTest {
     }
 
     @Test
-    fun `T22 a mode read of five seconds, every read, is too stale for a pre-open: no reopen, and the line says timeout`() {
+    fun `T22 a mode read of five seconds, every read, is too stale for a pre-open, so no reopen, and the line says timeout`() {
         val h = LoopHarness(
             stopAtMs = 40_000, firstScript = Script.diesAt(10_000), opens = mutableListOf(OpenPlan.Ok()),
             modeReadMs = { 5_000L },
@@ -264,5 +264,33 @@ class DirectReadLoopWatchTest {
 
         assertTrue("opens in an hour: ${h.openCalls}", h.openCalls in 100..113)
         assertTrue("every record was released before the next open: ${h.events.take(8)}", h.events.indexOf("dispose#1") < h.events.indexOfFirst { it.startsWith("open#1") })
+    }
+
+    private fun realFrames(h: LoopHarness) = h.ports.sumOf { it.goodReads * 1024L }
+
+    @Test
+    fun `composite RESUME a decided gap is written before the audio that waited, and the output is exactly the audio plus the gap`() {
+        val h = compositeHarness(30_000, Script.hole(10_000, 11_500, 0), mutableListOf(), { CallMode.IN_CALL })
+
+        val d = h.run()
+
+        val lost = Regex("lostMs=(\\d+) filledMs=(\\d+) same-record").find(h.recoveryText())!!
+        val filledFrames = lost.groupValues[2].toLong() * frameMs
+        assertTrue("a gap was written: ${d.gapFrames}", d.gapFrames > 0L)
+        assertTrue("the gap is the decided frames less at most one padded slot: ${d.gapFrames} vs $filledFrames", d.gapFrames in (filledFrames - 960L)..filledFrames)
+        assertTrue("every audio frame is there, once: total ${d.totalFrames}, audio ${realFrames(h)}, gap ${d.gapFrames}", kotlin.math.abs(d.totalFrames - (realFrames(h) + d.gapFrames)) <= 2 * 960L)
+        val beforeGap = d.entries.takeWhile { it.gapBefore == 0L }.sumOf { it.realFrames }
+        assertEquals("slots are whole before the gap", 0L, beforeGap % 960L)
+    }
+
+    @Test
+    fun `composite RESUME a gap decided as nothing still delivers every chunk that waited, in order, and writes no silence`() {
+        val h = compositeHarness(30_000, Script.hole(10_000, 11_500, 0), mutableListOf(), { CallMode.IN_CALL }).also { it.modeReadMs = { 5_000L } }
+
+        val d = h.run()
+
+        assertEquals("nothing was written for an undecided gap", 0L, d.gapFrames)
+        assertTrue("every audio frame is there, once: total ${d.totalFrames}, audio ${realFrames(h)}", kotlin.math.abs(d.totalFrames - realFrames(h)) <= 2 * 960L)
+        assertTrue(h.recoveryText(), h.recoveryText().contains("outcome=unfilled"))
     }
 }

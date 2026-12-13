@@ -70,7 +70,7 @@ class CaptureReopenPolicyTest {
     // ---- the free look and the audio-based budget (design §2.5, T6, T6b, T7) ----
 
     @Test
-    fun `T6 the free look is spent once and comes back only after 30 s of real audio, never on one good read`() {
+    fun `the free look is spent once and comes back only after 30 s of real audio, never on one good read`() {
         val f = FreeLook()
         assertTrue(f.spend())
         assertFalse("spent", f.spend())
@@ -84,7 +84,7 @@ class CaptureReopenPolicyTest {
     }
 
     @Test
-    fun `T6b audio delivered before the free look was spent does not count toward its re-arm`() {
+    fun `audio delivered before the free look was spent does not count toward its re-arm`() {
         val f = FreeLook()
         f.audioDelivered(120_000L)
         assertTrue(f.spend())
@@ -93,7 +93,7 @@ class CaptureReopenPolicyTest {
     }
 
     @Test
-    fun `T7 a record that opens and reads zeros for ever proves nothing, so the budget never returns and opens stay at about 36 an hour`() {
+    fun `T6b (policy only) a record that opens and reads zeros for ever proves nothing, so the budget never returns and opens stay at about 36 an hour`() {
         val p = CaptureReopenPolicy()
         val f = FreeLook()
         p.segmentStarted()

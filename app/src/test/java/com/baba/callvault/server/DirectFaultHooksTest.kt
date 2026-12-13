@@ -133,7 +133,7 @@ class DirectFaultHooksTest {
     }
 
     @Test
-    fun `T19 direct_mode with an until time forces the mode only inside its window, and a window that ends before it starts is ignored`() {
+    fun `direct_mode with an until time forces the mode only inside its window, and a window that ends before it starts is ignored`() {
         var now = 0L
         val read = DirectFaultHooks.modeRead({ ModeReadResult(2) }, faults("direct_mode=5000:3:8000"), nowMs = { now })
         assertEquals(2, read().mode)
@@ -144,7 +144,7 @@ class DirectFaultHooksTest {
     }
 
     @Test
-    fun `T19b direct_mode_slow takes its time only inside its window, ends on an interrupt, and bad values are ignored`() {
+    fun `direct_mode_slow takes its time only inside its window, ends on an interrupt, and bad values are ignored`() {
         var now = 0L
         val read = DirectFaultHooks.modeRead({ ModeReadResult(2) }, faults("direct_mode_slow=1000:120:3000"), nowMs = { now })
         now = 0; val t0 = System.nanoTime(); read(); assertTrue("outside the window it is not slow", (System.nanoTime() - t0) / 1_000_000L < 100)

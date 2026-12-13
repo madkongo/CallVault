@@ -179,12 +179,15 @@ internal class DirectReadLoop(
             }
         } finally {
             unlisten?.let { runCatching { it() } }
-            tally.noteNoAudio(time.nowMs()) // the hang-up clip is in the tally: a run that outlives the call is cut at its end
+            // A gap still undecided is decided as nothing first, and a run still open is a lost run; the clip in the tally cuts both at the hang-up.
+            pendingRun?.let { resolveRun(it, 0L, "mode-unreadable(closed)") }
+            tally.noteNoAudio(time.nowMs())
+            val unrecoveredMs = tally.openRunMs // a death never recovered: death to the end (cut at the hang-up)
+            tally.closeOpenRunAsLost(time.nowMs())
             tally.summary()?.let { host.readFaults(it) }
             // A reader that threw must not leave its record open for the rest of the call: it takes it out itself (the stop path finds the slot empty).
             if (!stopped()) slot.take()?.let { release(it, "dead") }
-            pendingRun?.let { resolveRun(it, 0L, "mode-unreadable(closed)") }
-            host.gaps(ReadGapStats(reopens, probes, deadFrames, tally.openRunMs, incidents.notKeyed))
+            host.gaps(ReadGapStats(reopens, probes, deadFrames, unrecoveredMs, incidents.notKeyed))
             host.finishComposite()
             // The watch's last lines are written here, by the reader, and its thread is told to end (never joined).
             watch.finish()
@@ -256,8 +259,15 @@ internal class DirectReadLoop(
         if (driver == null) {
             queue.offer(buf, n) // counted inside; never blocks
         } else {
-            if (chunksRead++ % DirectCaptureConfig.COMPOSITE_STAMP_EVERY == 0L) driver.refreshClock(runCatching { held.port.timestamp() }.getOrNull())
-            offerComposed(driver.push(buf, n))
+            val pr = pendingRun
+            val heldList = pr?.held
+            if (pr != null && heldList != null && heldList.size < MAX_HELD_CHUNKS) {
+                // The gap before this audio is not decided: the composite must see it BEFORE the audio, so the audio waits here (a copy, a bounded count), never the reader.
+                heldList.add(HeldChunk(buf.copyOf(n), driver.readMoment()))
+            } else {
+                if (pr != null && heldList != null) resolveRun(pr, 0L, "mode-unreadable(late)") // too much held: decide as nothing now, and the held audio goes first
+                pushComposite(buf, n, null)
+            }
         }
 
         if (++sinceSample < DirectCaptureConfig.LEDGER_SAMPLE_CHUNKS) return true
@@ -267,6 +277,13 @@ internal class DirectReadLoop(
             AppLogger.w(TAG, "Capture fell behind: ${ledger.lostMillis} ms of audio lost so far to ring overrun")
         }
         return true
+    }
+
+    /** One chunk through the composite driver, stamped with [nanos] (the moment it was read) or now. */
+    private fun pushComposite(buf: ByteArray, n: Int, nanos: Long?) {
+        val d = driver ?: return
+        if (chunksRead++ % DirectCaptureConfig.COMPOSITE_STAMP_EVERY == 0L) d.refreshClock(runCatching { held.port.timestamp() }.getOrNull())
+        offerComposed(if (nanos != null) d.push(buf, n, nanos) else d.push(buf, n))
     }
 
     /** Real audio to the budget and the free look, in whole milliseconds (the remainder of a frame count carries over, so nothing is lost to rounding). */
@@ -303,9 +320,19 @@ internal class DirectReadLoop(
         // The stall is not a ring overrun as well: the ledger counts again from the next sample.
         ledger.rebaseline()
         // A session without a composite queues an undecided gap (design §5.2): the answer may be a moment away, and this loop never waits for it.
-        val ticket = if (driver == null) queue.addPendingGap(lostMs, 0L) else null
+        if (driver != null) {
+            // The partial slot is padded and pushed BEFORE the gap, so a gap never lands inside a slot; the pad is subtracted when the gap is decided.
+            val end = driver.endRecord()
+            offerComposed(end.parts)
+            pendingRun = PendingRun(null, lostMs, ringMs, now, lastGoodMs, kept, end.padFrames, ArrayList())
+            hold = null
+            tally.closeRunAwaitingFill(now)
+            pollTicket(now)
+            return
+        }
+        val ticket = queue.addPendingGap(lostMs, 0L)
         if (ticket != null) {
-            pendingRun = PendingRun(ticket, lostMs, ringMs, now, lastGoodMs, kept)
+            pendingRun = PendingRun(ticket, lostMs, ringMs, now, lastGoodMs, kept, 0L, null)
             hold = null
             tally.closeRunAwaitingFill(now)
             pollTicket(now)
@@ -320,20 +347,23 @@ internal class DirectReadLoop(
             return
         }
         val filledMs = lostMs - ringMs
-        var frames = filledMs * DirectCaptureConfig.SAMPLE_RATE / 1000L
-        if (driver != null) {
-            // The partial slot is padded and pushed BEFORE the gap, so a gap never lands inside a slot; the padded frames are not owed twice.
-            val end = driver.endRecord()
-            offerComposed(end.parts)
-            frames = (frames - end.padFrames).coerceAtLeast(0L)
-        }
-        addDead(frames)
+        addDead(filledMs * DirectCaptureConfig.SAMPLE_RATE / 1000L)
         finishRun(kept, lostMs, filledMs, "")
         tally.closeRunRecovered(now)
     }
 
     /** A gap queued for the encoder and not decided yet: the reader decides it from the next fresh read, or at the limit, from every park tick. */
-    private class PendingRun(val ticket: CaptureChunkQueue.GapTicket, val lostMs: Long, val ringMs: Long, val resumeAtMs: Long, val lastGoodAtMs: Long, val kept: Hold?)
+    private class PendingRun(
+        /** The queue's ticket (no composite), or null for a composite session, which holds the audio back instead ([held]). */
+        val ticket: CaptureChunkQueue.GapTicket?,
+        val lostMs: Long, val ringMs: Long, val resumeAtMs: Long, val lastGoodAtMs: Long, val kept: Hold?,
+        /** The composite's padded frames of the slot closed for this gap (subtracted when the frames are decided). */
+        val padFrames: Long,
+        val held: ArrayList<HeldChunk>?,
+    )
+
+    /** A chunk the composite session read after a run ended and has not yet pushed (the gap before it is undecided), with the moment it was read. */
+    private class HeldChunk(val bytes: ByteArray, val readNanos: Long)
 
     /** Decides the pending gap when a read that started after the run's start is in: filled less the ring on OPEN, nothing otherwise (and at the limit). */
     private fun pollTicket(now: Long) {
@@ -352,9 +382,16 @@ internal class DirectReadLoop(
     /** One resolution, by CAS: the line says what really happened, so a ticket the encoder abandoned first is `late-encoder`, never "filled". */
     private fun resolveRun(p: PendingRun, filledMs: Long, why: String) {
         pendingRun = null
-        val won = queue.resolveTicket(p.ticket, filledMs * DirectCaptureConfig.SAMPLE_RATE / 1000L)
+        val frames = (filledMs * DirectCaptureConfig.SAMPLE_RATE / 1000L - p.padFrames).coerceAtLeast(0L)
+        val won = if (p.ticket != null) queue.resolveTicket(p.ticket, frames) else true
         val filled = won && filledMs > 0L
-        if (filled) deadFrames += filledMs * DirectCaptureConfig.SAMPLE_RATE / 1000L
+        if (p.held != null) {
+            // The composite sees the gap, then the audio that waited, in the order it happened.
+            if (filled) addDead(frames)
+            for (c in p.held) pushComposite(c.bytes, c.bytes.size, c.readNanos)
+        } else if (filled) {
+            deadFrames += frames
+        }
         tally.settleFill(filled)
         when {
             !won -> finishRun(p.kept, p.lostMs, null, "late-encoder", p.lastGoodAtMs)
@@ -424,21 +461,23 @@ internal class DirectReadLoop(
             CallModeGate.Verdict.MODE_REFUSED -> false
         }
         if (yes) { lastState = fresh.state; lastWhy = fresh.state.why; lastTickMs = now; return true }
-        keep(kind, fresh.state.why, now)
+        keep(kind, fresh.state.why, now, ended = fresh.verdict == CallModeGate.Verdict.ENDED)
         return false
     }
 
     /** The record stays where it is, still the one capture; one keyed line per reason, in place. */
-    private fun keep(kind: Deaths, why: String, now: Long) {
+    private fun keep(kind: Deaths, why: String, now: Long, ended: Boolean = false) {
         holdCheckedMs = now
+        val outcome = if (ended) "ended" else "kept"
+        val tail = if (ended) "" else " at=${lastGoodMs - loopStartMs}"
         val h = hold
         if (h == null) {
             val fresh = Hold(incidents.next(), kind, why, now)
             hold = fresh
-            incidents.hold(fresh.n, kind.word(), why, "kept", " at=${lastGoodMs - loopStartMs}")
+            incidents.hold(fresh.n, kind.word(), why, outcome, tail)
         } else if (h.why != why) {
             h.why = why
-            incidents.hold(h.n, h.kind.word(), why, "kept", " at=${lastGoodMs - loopStartMs}")
+            incidents.hold(h.n, h.kind.word(), why, outcome, tail)
         }
     }
 
@@ -450,6 +489,7 @@ internal class DirectReadLoop(
 
     /** Releases the dead record, then reopens or probes until a record is back (true), or a stop comes (false). */
     private fun handleDeath(kind: Deaths, code: Int, now: Long): Boolean {
+        pendingRun?.let { resolveRun(it, 0L, "mode-unreadable(late)") } // an undecided gap is decided as nothing before anything else happens
         val t0 = lastGoodMs
         // One free look per run of audio; once spent, a zero run on a record that never gave audio is a budgeted death like any other.
         val free = kind == Deaths.ZERO && freeLook.spend()
@@ -695,6 +735,9 @@ internal class DirectReadLoop(
 
         /** A run of failed reads this long turns the watch's demand on and asks once, so a read inside the run exists when the run ends (design §1.2). */
         private const val RUN_DEMAND_MS = 40L
+
+        /** A composite session holds at most this many chunks (about 3.4 s) back while a gap is undecided; past it the gap is decided as nothing. */
+        private const val MAX_HELD_CHUNKS = 160
 
         /** The pre-open waits at most this many 20 ms parks for a read that started after it (4.5 s, [DirectModeWatch.PREOPEN_LIMIT_MS]). */
         private const val PREOPEN_POLLS = (DirectModeWatch.PREOPEN_LIMIT_MS / CaptureReopenPolicy.FAILED_READ_PARK_MS).toInt()
