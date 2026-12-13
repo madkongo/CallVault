@@ -639,6 +639,10 @@ dependencies {
 
     // WorkManager: reliable background task execution for post-call Drive copy.
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    // The compiler needs the supertype of WorkManager's foreground service to call its getInstance() (ForegroundPromotion, BabApps #576
+    // M2). compileOnly: the APK already carries this artifact through work-runtime, so nothing is added to it.
+    compileOnly("androidx.lifecycle:lifecycle-service:2.10.0")
+    testCompileOnly("androidx.lifecycle:lifecycle-service:2.10.0")
 
     // Room: the on-device recordings catalog — CallVault's own source of truth for the Home list,
     // so it never depends on a cloud provider's (Google Drive's) eventually-consistent folder listing.

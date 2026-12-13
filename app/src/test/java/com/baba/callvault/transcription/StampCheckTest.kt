@@ -94,7 +94,7 @@ class StampCheckTest {
         val renamed = TranscriptionParking.all(context).single()
         assertEquals("B.ogg", renamed.displayName)
         assertEquals(41L, renamed.requestSeq)
-        TranscriptionParking.clear(context, renamed.key)
+        assertTrue(TranscriptionParking.clear(context, renamed.key))
     }
 
     @Test

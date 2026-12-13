@@ -104,6 +104,7 @@ internal object QueueTestKit {
         TranscriptionWorkList.unreadForTest = false
         com.baba.callvault.utils.ForegroundPromotion.isShown = { _, _ -> true }
         TranscriptionKick.uninstallForTest()
+        ModelHoldLog.resetForTest(context)
         EngineRuns.clearForTest()
         TranscriptionRunGate.reset()
         TranscriptionInFlight.releaseAll()

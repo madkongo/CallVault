@@ -30,6 +30,9 @@ object SharedStateReset {
         com.baba.callvault.transcription.TranscriptionScheduler.nothingCanTranscribe = { _, _ -> false }
         com.baba.callvault.transcription.TranscriptionHolds.existingRecordings = { null }
         com.baba.callvault.utils.ForegroundPromotion.resetForTest()
+        // BabApps #576 M4: the model hold log's cache is process-wide (its file is per test sandbox).
+        com.baba.callvault.transcription.ModelHoldLog.resetForTest()
+        com.baba.callvault.transcription.TranscriptionEngineChoice.resetKeyCheckForTest()
         com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(null)
         com.baba.callvault.integrations.adb.AdbShell.forgetTraceGatesForTest()
         com.baba.callvault.integrations.adb.FirstUnlock.forgetForTest()

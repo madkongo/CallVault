@@ -86,6 +86,7 @@ class ModelHoldRoundTwoTest {
         TranscriptionHolds.existingRecordings = defaultExisting
         TranscriptionHolds.recordHold = defaultRecordHold
         TranscriptionHolds.nowMs = defaultNowMs
+        TranscriptionEngineChoice.resetKeyCheckForTest()
         QueueTestKit.reset(context)
     }
 
@@ -177,6 +178,8 @@ class ModelHoldRoundTwoTest {
         val prefs = AppPreferences(context)
         prefs.setTranscriptionService(TranscriptionService.GROQ)
         context.getSharedPreferences(CloudKeyStore.FILE_NAME, Context.MODE_PRIVATE).edit().putString("key_groq", "sealed").commit()
+        // The Keystore is not there in a JVM test; what a real decrypt does is TranscriptionEngineReadyTest's business.
+        TranscriptionEngineChoice.keyReadable = { _, _ -> true }
 
         assertEquals("released without the user's consent", 0, TranscriptionHolds.release(context, TranscriptionHolds.Trigger.MODEL_READY))
 
@@ -216,6 +219,23 @@ class ModelHoldRoundTwoTest {
         assertTrue(TranscriptionParking.all(context).isEmpty())
         assertEquals(1, QueueTestKit.infos(context, TranscriptionScheduler.PARKED_WORK_PREFIX + TranscriptionParking.keyOf("a.ogg", true)).size)
         assertTrue("a run was queued for a deleted call", QueueTestKit.infos(context, TranscriptionScheduler.PARKED_WORK_PREFIX + TranscriptionParking.keyOf("c.ogg", true)).isEmpty())
+        assertTrue(QueueTestKit.timeline(context).contains("1 recording(s) no longer exist"))
+    }
+
+    @Test
+    fun `the app start drops the holds of deleted calls BEFORE it releases, so no run is queued for them (L2)`() = runBlocking {
+        listOf("a.ogg", "gone.ogg").forEach { TranscriptionHolds.holdForMissingModel(context, held(it), TranscriptionRunGate.Kind.AFTER_CALL) }
+        TranscriptionHolds.existingRecordings = { setOf("a.ogg") }
+        TranscriptionHolds.nowMs = { System.currentTimeMillis() + TranscriptionHolds.PRUNE_MIN_AGE_MS + 1 }
+        install(model)
+
+        TranscriptionAppStart.run(context)
+
+        assertEquals(1, QueueTestKit.infos(context, TranscriptionScheduler.PARKED_WORK_PREFIX + TranscriptionParking.keyOf("a.ogg", true)).size)
+        assertTrue(
+            "the app start queued a run for a deleted call",
+            QueueTestKit.infos(context, TranscriptionScheduler.PARKED_WORK_PREFIX + TranscriptionParking.keyOf("gone.ogg", true)).isEmpty(),
+        )
         assertTrue(QueueTestKit.timeline(context).contains("1 recording(s) no longer exist"))
     }
 

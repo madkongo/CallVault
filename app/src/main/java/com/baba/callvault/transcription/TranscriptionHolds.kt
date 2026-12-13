@@ -9,6 +9,7 @@
 package com.baba.callvault.transcription
 
 import android.content.BroadcastReceiver
+import com.baba.callvault.utils.PromotedWork
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -97,7 +98,8 @@ internal object TranscriptionHolds {
     /** Writes a held record as it is (a hold, or a rename of one) and arms its release. */
     fun rehold(context: Context, held: Parked) {
         val app = context.applicationContext
-        TranscriptionParking.park(app, held)
+        // A record the disk refused is no hold: thrown, so the caller keeps its run (holdForMissingModel returns false, hold() logs).
+        check(TranscriptionParking.park(app, held)) { "the hold record was not committed" }
         when (held.holdReason) {
             // Queued at once, needing a charger: a charger starts it with no wake before (§4.2).
             HoldReason.SAVER -> {
@@ -139,7 +141,10 @@ internal object TranscriptionHolds {
         }.isSuccess
         if (!recorded) return false
         runCatching { ModelWaitingNotice.tellOnce(app) }
-            .onFailure { AppLogger.w(TAG, "The model notice could not be told: ${it.javaClass.simpleName}") }
+            .onFailure {
+                AppLogger.w(TAG, "The model notice could not be told: ${it.javaClass.simpleName}")
+                CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_MODEL_NOTICE_SKIPPED))
+            }
         if (runCatching { engineReadyNow(app, parked) }.getOrDefault(false)) TranscriptionKick.request(app, TranscriptionKick.Reason.MODEL_READY)
         return true
     }
@@ -186,7 +191,7 @@ internal object TranscriptionHolds {
         val names = existingRecordings(app) ?: return 0
         val gone = candidates.filter { it.displayName !in names }
         var dropped = 0
-        for (record in gone) if (com.baba.callvault.utils.runCatchingSuspend { TranscriptionParking.clear(app, record.key) }.isSuccess) dropped++
+        for (record in gone) if (com.baba.callvault.utils.runCatchingSuspend { TranscriptionParking.clear(app, record.key) }.getOrDefault(false)) dropped++
         if (dropped > 0) CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HELD_RUNS_DROPPED_DELETED, Arg.count(dropped)))
         return dropped
     }
@@ -294,6 +299,7 @@ internal object TranscriptionHolds {
         } else if (trigger == Trigger.APP_START && held.any { it.holdReason == HoldReason.MODEL }) {
             // A notice that could not be shown (notifications off) is tried again at the start; one already shown is not repeated.
             runCatching { ModelWaitingNotice.tellOnce(app) }
+                .onFailure { CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_MODEL_NOTICE_SKIPPED)) }
         }
         rearm(app)
         return released
@@ -318,12 +324,14 @@ internal object TranscriptionHolds {
     /** Queued first, then forgotten: a process death in between leaves the record, which the next release queues again. */
     private fun releaseOne(context: Context, record: Parked) {
         TranscriptionScheduler.enqueueParked(context, record.copy(holdReason = HoldReason.MOBILE_DATA))
-        TranscriptionParking.clear(context, record.key)
+        // A record that could not be removed is not "released": it stays, and the next release queues it again (the same unique name,
+        // so one run, never two).
+        check(TranscriptionParking.clear(context, record.key)) { "the released hold record was not removed" }
     }
 
     /** The sweep's charger retry is swapped for a plain one once Saver is off (§4.2). */
     private fun swapChargerSweep(context: Context) {
-        WorkManager.getInstance(context).cancelUniqueWork(SWEEP_RETRY_CHARGER_WORK_NAME)
+        PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), SWEEP_RETRY_CHARGER_WORK_NAME)
         TranscriptionScheduler.enqueueSweepRetry(context)
         Listeners.sweepOnCharger = false
     }
