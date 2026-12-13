@@ -112,6 +112,23 @@ class DirectReadLoopWatchTest {
     }
 
     @Test
+    fun `T8b a flicker of NORMAL reads that Telecom does not call managed, shorter than the confirm window, is ending and never ended`() {
+        // The run stops inside the flicker, while the reopen line still says why the gate waits (it is rewritten once a record is back).
+        val h = LoopHarness(
+            stopAtMs = 11_000, firstScript = Script.diesAt(10_050), opens = mutableListOf(OpenPlan.Ok()),
+            modeAt = { if (it in 10_000..11_500) CallMode.NORMAL else CallMode.IN_CALL },
+            managedAt = { it !in 10_000..11_500 },
+        )
+
+        h.run()
+
+        val text = h.recoveryText()
+        assertEquals(text, 0, h.openCalls)
+        assertTrue(text, text.contains("last=gate(call-ending") && text.contains("outcome=waiting"))
+        assertFalse("the call was never confirmed ended: $text", text.contains("call-ended") || text.contains("outcome=ended"))
+    }
+
+    @Test
     fun `T9 NORMAL with an unreadable witness is an ending, and IN_CALL afterwards is a new or unknown call, the span is not filled and is counted lost`() {
         val h = LoopHarness(
             stopAtMs = 40_000, firstScript = Script.diesAt(10_050), opens = mutableListOf(OpenPlan.Ok()),
@@ -152,9 +169,12 @@ class DirectReadLoopWatchTest {
 
     @Test
     fun `T12 a flicker with Telecom holding the call keeps the continuity, there is no ending, and the reopen happens`() {
-        val h = flicker({ true })
+        var probes = 0
+        val h = flicker({ true }, { probes++; false })
         h.run()
         assertEquals(1, h.openCalls)
+        // The continuity held, so W-c was never needed: the foreign recorder and player were never asked about (a broken continuity would have probed them).
+        assertEquals("foreign probes", 0, probes)
     }
 
     @Test
@@ -265,6 +285,9 @@ class DirectReadLoopWatchTest {
 
         assertTrue("opens in an hour: ${h.openCalls}", h.openCalls in 100..113)
         assertTrue("every record was released before the next open: ${h.events.take(8)}", h.events.indexOf("dispose#1") < h.events.indexOfFirst { it.startsWith("open#1") })
+        // 30 s of audio re-arms the free look, so each of the first incidents the log keeps took one (a look that never came back would say free=no from the second on).
+        val text = h.recoveryText()
+        for (n in 1..3) assertTrue("incident $n took the free look: $text", Regex("direct death#$n=[^;]*free=yes").containsMatchIn(text))
     }
 
     private fun realFrames(h: LoopHarness) = h.ports.sumOf { it.goodReads * 1024L }
