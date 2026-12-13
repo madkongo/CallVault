@@ -179,7 +179,22 @@ class UnMergeRetireTest {
     // ---- L2: staging folders of dead runs ----
 
     @Test
-    fun `at app start every working folder no live run owns is removed, a live run's is not (D11)`() = runBlocking<Unit> {
+    fun startupPreservesShortCutJoinAndDownloadAfterSourceLoss() = runBlocking<Unit> {
+        io.mockk.unmockkObject(SafHelper)
+        val cut = File(workRoot, "dead-run").apply { mkdirs() }.resolve(partA)
+        val stage = File(context.filesDir, "merge_stage_dead.tmp")
+        val download = File(context.cacheDir, "merge-temp").apply { mkdirs() }.resolve("old-download")
+        val interrupted = listOf(cut, stage, download)
+        val audio = byteArrayOf(7, 4, 2)
+        interrupted.forEach { it.writeBytes(audio); it.setLastModified(1L) }
+        assertTrue(File(context.filesDir, merged).delete())
+        com.baba.callvault.ui.common.UnMergeResume.sweepLeftovers(context)
+        com.baba.callvault.system.storage.StaleTempSweep.run(context.filesDir, download.parentFile, System.currentTimeMillis())
+        interrupted.forEach { assertTrue(it.name, it.isFile && audio.contentEquals(it.readBytes())) }
+    }
+
+    @Test
+    fun startupLeavesLiveAndDeadCutsAlone() = runBlocking<Unit> {
         val liveName = "20260902_090000.001+0300_out_1.m4a"
         val claim = TestHolds.hold(context, listOf(liveName))
         val held = RunClaim.Held(RunJournal.find(context.filesDir, RunJournal.Kind.UNMERGE, liveName)!!, claim, takeover = false)
@@ -189,10 +204,10 @@ class UnMergeRetireTest {
 
         val removed = UnMergeRun.sweepLeftovers(context.filesDir)
 
-        assertFalse(File(workRoot, "dead-no-journal").exists())
-        assertFalse("a journal's resume makes its own folder: a dead one is never reused", File(workRoot, "dead-with-journal").exists())
+        assertEquals(0, removed)
+        assertTrue(File(workRoot, "dead-no-journal/x").readBytes().contentEquals(ByteArray(3)))
+        assertTrue(File(workRoot, "dead-with-journal/cut").readBytes().contentEquals(ByteArray(3)))
         assertTrue("a live run's folder is never swept", live.folder.exists())
-        assertEquals(2, removed)
         UnMergeRun.end(live)
         TestHolds.release(context, claim)
     }

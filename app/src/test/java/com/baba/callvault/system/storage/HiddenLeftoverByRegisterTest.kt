@@ -139,11 +139,13 @@ class HiddenLeftoverByRegisterTest {
     }
 
     @Test
-    fun `a failed merge whose inputs are all still catalogued is deleted`() {
+    fun shortMergeSurvivesCataloguedInputs() {
         val row = leftover(full.copyOf(10), StagingRegister.Caller.MERGE, inputs = listOf("a.ogg", "b.ogg"))
         catalog["a.ogg"] = true; catalog["b.ogg"] = true
-        assertEquals(1, sweep().deleted)
-        assertTrue(saf.deleted.contains(row.uri!!))
+        assertEquals(1, sweep().kept)
+        assertTrue(saf.deleted.isEmpty() && finished.isEmpty())
+        assertTrue(full.copyOf(10).contentEquals(saf.docs.getValue(row.uri!!).bytes))
+        assertEquals(Long.MAX_VALUE, keptAt[row.publishId])
     }
 
     @Test
@@ -160,7 +162,7 @@ class HiddenLeftoverByRegisterTest {
     }
 
     @Test
-    fun `T33 a complete merge leftover is never finished - kept while its run holds the name, removed by its URI once free`() {
+    fun t33MergeSurvivesRelease() {
         val row = leftover(full.copyOf(), StagingRegister.Caller.MERGE, inputs = listOf("a.ogg"))
         catalog["a.ogg"] = false
         catalog["call.ogg"] = false
@@ -171,14 +173,17 @@ class HiddenLeftoverByRegisterTest {
         assertEquals(0, held.finished)
         assertTrue(finished.isEmpty())
         assertTrue(saf.deleted.isEmpty())
-        assertTrue("$lines", lines.any { it.contains("merge") && it.contains("kept") })
+        assertTrue(full.contentEquals(saf.docs.getValue(row.uri!!).bytes))
+        assertEquals(1, held.kept)
         mergeHeldNames.clear()
         rows[row.publishId] = row
 
         val free = runBlocking { StagingLeftoverSweep(env).run(listOf(row), now + 2 * 60 * 60_000L) }
 
         assertEquals(0, free.finished)
-        assertTrue("removed by its URI, never renamed to the final name", saf.deleted.contains(row.uri!!))
+        assertTrue(saf.deleted.isEmpty())
+        assertTrue(full.contentEquals(saf.docs.getValue(row.uri!!).bytes))
+        assertEquals(1, free.kept)
         assertTrue(finished.isEmpty())
         assertTrue(saf.docs.values.none { it.name == "call.ogg" })
     }
@@ -318,6 +323,22 @@ class HiddenLeftoverByRegisterTest {
         assertEquals(1, r.kept)
         assertTrue(saf.docs.containsKey(row.uri!!))
         assertTrue(r.line.render().startsWith("temp sweep: staging register rows=1"))
+    }
+
+    @Test
+    fun lateDirectMergeRemainsUntouched() {
+        val row = leftover(full.copyOf(7), StagingRegister.Caller.MERGE)
+        val uri = row.uri!!
+        rows[row.publishId] = row.copy(state = StagingRegister.State.DIRECT)
+        saf.docs.getValue(uri).name = row.finalName
+        privateFiles[row.privatePath] = row.expectedSize
+        saf.runningWrites += row.publishId
+        assertEquals(1, sweep().kept)
+        saf.runningWrites.clear()
+        saf.docs.getValue(uri).bytes = full.copyOf(42)
+        assertEquals(1, sweep().kept)
+        assertTrue(saf.deleted.isEmpty() && finished.isEmpty())
+        assertTrue(full.copyOf(42).contentEquals(saf.docs.getValue(uri).bytes))
     }
 }
 

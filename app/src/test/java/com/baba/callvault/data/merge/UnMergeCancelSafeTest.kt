@@ -200,13 +200,14 @@ class UnMergeCancelSafeTest {
     }
 
     @Test
-    fun `working folders left by a run that died are removed by the next run`() = runBlocking {
+    fun nextRunPreservesDeadCut() = runBlocking {
         File(workRoot, "9999-dead-run").apply { mkdirs() }.resolve(partA).writeBytes(ByteArray(7))
 
         val outcome = MergeService.unMerge(context, merged)
 
         assertEquals(MergeService.Outcome.UnMerged(2), outcome)
-        assertFalse(workRoot.exists() && workRoot.list().orEmpty().isNotEmpty())
+        val previous = File(workRoot, "9999-dead-run").resolve(partA)
+        assertTrue(previous.isFile && previous.readBytes().contentEquals(ByteArray(7)))
     }
 
     // ---- an interrupted run can be run again ----

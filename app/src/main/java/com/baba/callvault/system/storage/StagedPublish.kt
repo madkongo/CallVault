@@ -171,6 +171,8 @@ class StagedPublish(
 
     private fun steps(r: Request, owner: String, publishId: String): Step {
         val key = lazy { runCatching { r.privateKey() }.getOrNull() }
+        val merge = r.caller == StagingRegister.Caller.MERGE
+        if (merge && r.token != null) return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_AN_EARLIER_SAVE_CANNOT_BE_READ))
         if (r.token != null) {
             if (r.keyFailures >= PublishToken.MAX_KEY_FAILURES) return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_AN_EARLIER_SAVE_CANNOT_BE_READ))
             when (val s = resume(r, r.token, key)) {
@@ -181,6 +183,9 @@ class StagedPublish(
         val all = register.all() ?: return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_STAGING_REGISTER_CANNOT_BE_READ))
         // Only earlier publishes of THIS private file: another file's leftover is the sweep's to judge, never touched here.
         for (row in all.filter { it.privatePath == r.privatePath }) {
+            if (merge || row.caller == StagingRegister.Caller.MERGE) {
+                return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_AN_EARLIER_SAVE_CANNOT_BE_READ))
+            }
             when (val s = ownRow(r, row, publishId, key)) {
                 Step.Next -> Unit
                 else -> return s
@@ -190,6 +195,7 @@ class StagedPublish(
     }
 
     private fun fresh(r: Request, owner: String, publishId: String): Step {
+        val merge = r.caller == StagingRegister.Caller.MERGE
         val stagingName = RecordingNames.hiddenStagingName(r.fileName)
         val row = StagingRegister.Row(
             publishId, StagingRegister.State.CREATING, null, stagingName, r.folder, r.nowMs, r.caller, r.fileName, r.expectedSize,
@@ -207,17 +213,24 @@ class StagedPublish(
             null
         }
         if (staged == null) {
+            if (merge) return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_PROVIDER_REFUSED_THE_FILE))
             runCatching { register.remove(publishId) }
             log(SafeLine.of(RescueLines.PUB_LOG_PUBLISH_DIRECT_PROVIDER_REFUSED_A_STAGING))
             return direct(r, owner)
         }
-        if (!runCatching { register.stage(publishId, staged) }.getOrDefault(false)) log(SafeLine.of(RescueLines.PUB_LOG_PUBLISH_STAGING_REGISTER_UPDATE_FAILED))
+        if (!runCatching { register.stage(publishId, staged) }.getOrDefault(false)) {
+            if (merge) return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_STAGING_REGISTER_WRITE_FAILED))
+            log(SafeLine.of(RescueLines.PUB_LOG_PUBLISH_STAGING_REGISTER_UPDATE_FAILED))
+        }
         val token = PublishToken(owner, staged, null, r.expectedSize)
         runCatching { r.onCreated(token) }.onFailure { log(SafeLine.of(RescueLines.PUB_TOKEN_NOT_WRITTEN, Arg.cls(it))) }
         when (writeOf(staged)) {
             null -> return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_COPY_DID_NOT_FINISH_IN)) // no delete: the late write may still be running
             Write.STOPPED -> return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_COPY_STOPPED_FOR_A_CALL))
-            Write.FAILED -> { deleteOwn(staged, publishId); return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_COPY_FAILED)) }
+            Write.FAILED -> {
+                if (!merge) deleteOwn(staged, publishId)
+                return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_COPY_FAILED))
+            }
             Write.OK -> Unit
         }
         val renamed = try {
@@ -225,9 +238,11 @@ class StagedPublish(
         } catch (e: Unknown) {
             return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_RENAME_DID_NOT_ANSWER_IN)) // the token and the row let a resume adopt a late rename
         } catch (e: Exception) {
+            if (merge) return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_RENAME_OUTCOME_IS_UNKNOWN))
             return afterRenameThrew(r, token, lazy { runCatching { r.privateKey() }.getOrNull() }, publishId)
         }
         if (renamed == null) {
+            if (merge) return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_PROVIDER_REFUSED_THE_FILE))
             deleteOwn(staged, publishId)
             log(SafeLine.of(RescueLines.PUB_LOG_PUBLISH_DIRECT_PROVIDER_REFUSED_THE_RENAME))
             return direct(r, owner)
@@ -434,8 +449,14 @@ class StagedPublish(
         val doc = try { saf.query(renamed) } catch (e: Exception) { null }
         val mime = doc?.let { knownMime(it, r) } ?: r.mime
         runCatching { r.onRenamed(token.copy(finalUri = renamed)) }
-        forget(rowId, token.stagingUri)
-        supersede(token.publishId, renamed)
+        if (r.caller == StagingRegister.Caller.MERGE) {
+            if (rowId != null && !runCatching { register.remove(rowId) }.getOrDefault(false)) {
+                log(SafeLine.of(RescueLines.PUB_LOG_PUBLISH_STAGING_REGISTER_UPDATE_FAILED))
+            }
+        } else {
+            forget(rowId, token.stagingUri)
+            supersede(token.publishId, renamed)
+        }
         return Result(renamed, doc?.name?.takeIf { it.isNotBlank() } ?: r.fileName, mime, adopted)
     }
 
@@ -496,7 +517,7 @@ class StagedPublish(
     private fun supersede(owner: String, published: String) {
         val rows = runCatching { register.all() }.getOrNull() ?: return
         for (row in rows) {
-            if (row.ownerKey != owner || row.publishId == attempt || row.uri == published) continue
+            if (row.caller == StagingRegister.Caller.MERGE || row.ownerKey != owner || row.publishId == attempt || row.uri == published) continue
             val uri = row.uri
             val removed = uri != null && !saf.writeRunning(row.publishId) && !saf.createRunning(row.publishId) &&
                 (try { saf.query(uri)?.let { RecordingNames.isHiddenStaging(it.name) && saf.delete(uri) } ?: true } catch (e: Exception) { false })

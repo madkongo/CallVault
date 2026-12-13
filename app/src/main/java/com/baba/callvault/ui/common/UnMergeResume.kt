@@ -73,17 +73,14 @@ object RunResume {
     enum class Waiting { CALL, FROZEN }
 
     /**
-     * At app start (D11, D16): removes every work folder no live run owns, every `*.new` journal temp file, and merge downloads older than
-     * this process; creates the journal folder (a missing folder is an empty set, N1). Never throws.
+     * Remove temporary journal records and empty work directories only. Downloads can hold the last audio.
      */
     suspend fun sweepLeftovers(context: Context) {
         try {
             val removed = withContext(Dispatchers.IO) {
                 RunJournal.folder(context.filesDir).mkdirs()
                 val temps = RunJournal.folder(context.filesDir).listFiles().orEmpty().filter { it.name.endsWith(RunJournal.TEMP_SUFFIX) }.count { it.delete() }
-                val started = android.os.Process.getStartUptimeMillis().let { System.currentTimeMillis() - (android.os.SystemClock.uptimeMillis() - it) }
-                val downloads = java.io.File(context.cacheDir, "merge-temp").listFiles().orEmpty().filter { it.lastModified() < started }.count { it.delete() }
-                UnMergeRun.sweepLeftovers(context.filesDir) + temps + downloads
+                UnMergeRun.sweepLeftovers(context.filesDir) + temps
             }
             MergeGuard.snapshot(context) // loads P (and imports round-4 journals) early, so the hidden outputs are known before the lists read them
             if (removed > 0) CallEndLog.record(context, SafeLine.of(UnMergeLines.SWEPT, Arg.count(removed)))

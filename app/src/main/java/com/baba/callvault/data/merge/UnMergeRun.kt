@@ -16,8 +16,7 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * What one un-merge run owns on disk, and the attempt bookkeeping of every run journal (BabApps #582, design D1, D8, D11).
  *
- * - **A working folder per run**, `unmerge/<run id>`; every folder no live run in this process owns is swept at the next begin and at
- *   app start (D11). A journal no longer keeps a folder: every run re-cuts into a fresh one.
+ * - Each run creates a new folder. Inactive scratch belongs to manual recovery.
  * - **The journal** is [RunJournal]'s, written at the claim ([RunClaim]). Before each part's publish its PENDING line is written and the
  *   step set to PUBLISHING; the publish's callbacks write its hidden staging URI and its final URI; `#carried` after the carry (§12).
  * - **An attempt count** (`#attempts`, `#noticed`, `#parked`, `#waits`) in the journal, written BEFORE every automatic attempt, so a crash
@@ -85,7 +84,7 @@ internal object UnMergeRun {
         fun markCarried(): Boolean = change { it.copy(carried = true) }
     }
 
-    /** Starts a run under [held]'s claim: sweeps dead folders and makes this run's own. Throws [IOException] when there is no folder. */
+    /** Starts a run under [held]'s claim: makes this run's own folder without reusing earlier scratch. Throws [IOException] when there is no folder. */
     @Synchronized
     fun begin(filesDir: File, held: RunClaim.Held): Run {
         val id = "${System.nanoTime()}-${counter.incrementAndGet()}"
@@ -94,7 +93,7 @@ internal object UnMergeRun {
             val root = File(filesDir, FOLDER)
             val swept = sweep(root)
             val folder = File(root, id)
-            if (!folder.mkdirs() && !folder.isDirectory) throw IOException("no working folder")
+            if (!folder.mkdirs()) throw IOException("no working folder")
             return Run(held, id, folder, swept, filesDir)
         } catch (e: Exception) {
             active.remove(held.key, id)
@@ -109,14 +108,13 @@ internal object UnMergeRun {
         return run.folder.deleteRecursively()
     }
 
-    /** At app start: removes every working folder no live run in this process owns (D11). Returns how many. */
+    /** Only empty directories can be reclaimed. Never recurse into a previous run. */
     @Synchronized
     fun sweepLeftovers(filesDir: File): Int = sweep(File(filesDir, FOLDER))
 
     private fun sweep(root: File): Int {
         val live = active.values.toSet()
-        val dead = root.listFiles().orEmpty().filter { it.name !in live }
-        return dead.count { it.deleteRecursively() }
+        return root.listFiles().orEmpty().count { it.name !in live && it.isDirectory && it.delete() }
     }
 
     // ---- The attempt bookkeeping of any run journal (kept from round 4, retargeted onto RunJournal). ----
