@@ -13,6 +13,9 @@ import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.merge.CallBusy
+import com.baba.callvault.data.merge.MergeGuard
+import com.baba.callvault.data.merge.RunClaim
+import com.baba.callvault.data.merge.TestHolds
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
@@ -38,6 +41,9 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+
+/** T9: the most any one wait of the test may take before it fails instead of hanging. */
+private const val T9_WAIT_MS = 5_000L
 
 /**
  * While a merge or un-merge holds a call ([CallBusy]), nothing else deletes, trashes, renames, retention-sweeps, rescans or uploads it
@@ -77,17 +83,18 @@ class CallBusyGuardsTest {
     @After
     fun tearDown(): Unit = runBlocking {
         unmockkAll()
+        TestHolds.reset()
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
     }
 
     private fun item() = RecordingItem(uri = uri("dev", a), displayName = a, sizeBytes = 100L, lastModified = 1_000L, direction = null, displayDate = null, startedAtMillis = null, number = null)
 
     private fun <T> whileBusy(name: String, block: () -> T): T {
-        val claim = CallBusy.claim(listOf(name))!!
+        val claim = TestHolds.hold(context, listOf(name))
         try {
             return block()
         } finally {
-            CallBusy.release(claim)
+            TestHolds.release(context, claim)
         }
     }
 
@@ -128,39 +135,55 @@ class CallBusyGuardsTest {
     }
 
     @Test
-    fun `a merge or un-merge takes its claim through the delete lock, so it waits for a delete that passed its check`() = runBlocking {
+    fun `T10 a delete of two copies deletes the free one and names the held one (D13)`() = runBlocking {
+        val b = "20240102_101010.000+0200_in_0502222222.ogg"
+        TwoFoldersProvider.files += "dev/$b"
+        dao.upsert(RecordingEntry(b, localUri = uri("dev", b).toString(), localSizeBytes = 100L, lastModified = 2_000L, origin = RecordingOrigin.RECORDED))
+
+        val outcome = whileBusy(a) { runBlocking { RecordingDeleter.deleteCopies(context, listOf(uri("dev", a), uri("dev", b))) } }
+
+        assertEquals(listOf(a), outcome.held)
+        assertTrue("the free copy went", outcome.deleted)
+        assertFalse("dev/$b" in TwoFoldersProvider.files)
+        assertTrue("dev/$a" in TwoFoldersProvider.files)
+        assertFalse("a held call is not a failure", outcome.failed)
+    }
+
+    @Test
+    fun `a merge or un-merge takes its claim through the delete lock, so it waits for a delete that passed its check (D3)`() = runBlocking {
         val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
         val release = kotlinx.coroutines.CompletableDeferred<Unit>()
         val holder = kotlinx.coroutines.GlobalScope.launch { RecordingDeleter.withDeleteLock { assertFalse(CallBusy.isBusy(a)); entered.complete(Unit); release.await() } }
         entered.await()
 
-        val claiming = kotlinx.coroutines.GlobalScope.async { CallBusy.claimUnderDeleteLock(listOf(a)) }
+        val claiming = kotlinx.coroutines.GlobalScope.async { RunClaim.take(context, RunClaim.Request.Merge(listOf(a), emptySet())) }
         kotlinx.coroutines.delay(200)
 
         assertFalse("the claim waits behind the lock: the delete inside it cannot be overlapped", claiming.isCompleted)
         assertFalse(CallBusy.isBusy(a))
         release.complete(Unit)
         holder.join()
-        val claim = claiming.await()
-        assertNotNull(claim)
+        val held = (claiming.await() as RunClaim.Taken.Ok).held
         assertTrue(CallBusy.isBusy(a))
-        CallBusy.release(claim!!)
+        assertEquals("the journal is on disk before the claim is answered (D1)", MergeGuard.Verdict.HELD, MergeGuard.verdict(context, a))
+        assertTrue(RunClaim.release(context, held, RunClaim.Release.CLEAR))
+        assertEquals(MergeGuard.Verdict.FREE, MergeGuard.verdict(context, a))
     }
 
     @Test
-    fun `the re-check right before an action runs it for a free call and skips it for a claimed one`() = runBlocking {
+    fun `the re-check right before an action runs it for a free call and skips it for a held one`() = runBlocking {
         var ran = 0
-        val free = CallBusy.unlessBusy(context, a, CallBusy.Action.UPLOAD) { ran++; "done" }
+        val free = MergeGuard.unlessHeld(context, a, MergeGuard.Act.UPLOAD) { ran++; "done" }
         assertEquals("a free call: the action runs and its result comes back", "done", free)
         assertEquals(1, ran)
 
-        val claim = CallBusy.claim(listOf(a))!!
+        val claim = TestHolds.hold(context, listOf(a))
         try {
-            val refused = CallBusy.unlessBusy(context, a, CallBusy.Action.UPLOAD) { ran++; "done" }
-            assertNull("a call claimed since the last look: nothing runs and the result says so", refused)
+            val refused = MergeGuard.unlessHeld(context, a, MergeGuard.Act.UPLOAD) { ran++; "done" }
+            assertNull("a call held since the last look: nothing runs and the result says so", refused)
             assertEquals("the action was not run", 1, ran)
         } finally {
-            CallBusy.release(claim)
+            TestHolds.release(context, claim)
         }
     }
 
@@ -206,13 +229,57 @@ class CallBusyGuardsTest {
         assertNull(dao.findByName(renamed))
     }
 
+    @Test
+    fun `T9 a rename waits for the delete lock, so a claim made under the lock meanwhile defers it (D14)`() = runBlocking {
+        val rename = RenameMatcher.Rename(
+            RenameMatcher.Gone(a, uri("dev", a).toString(), 100L, 1_000L, null),
+            DeviceFolderRescan.Listed(renamed, uri("dev", renamed).toString(), 100L, 1_000L),
+        )
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var held: RunClaim.Held? = null
+        val holder = kotlinx.coroutines.GlobalScope.launch {
+            RecordingDeleter.withDeleteLock {
+                entered.complete(Unit)
+                release.await()
+                // takeLocked, never take(): the lock is not re-entrant (F11)
+                held = (RunClaim.takeLocked(context, RunClaim.Request.Merge(listOf(a), emptySet())) as RunClaim.Taken.Ok).held
+            }
+        }
+        // Every wait is bounded and the lock is always let go: a rename that does not wait must fail this test, never hang the class
+        // behind a delete lock left held (the static lock outlives the test).
+        try {
+            kotlinx.coroutines.withTimeout(T9_WAIT_MS) { entered.await() }
+            val renaming = kotlinx.coroutines.GlobalScope.async { DeviceFolderRescan.applyRename(context, rename) }
+            kotlinx.coroutines.delay(200)
+            val waited = !renaming.isCompleted
+            release.complete(Unit)
+            kotlinx.coroutines.withTimeout(T9_WAIT_MS) { holder.join() }
+            val result = kotlinx.coroutines.withTimeout(T9_WAIT_MS) { renaming.await() }
+
+            assertTrue("the rename waits for the lock", waited)
+            assertEquals(DeviceFolderRescan.RenameResult.DEFERRED, result)
+            assertNotNull("the call keeps its name", dao.findByName(a))
+            assertNull(dao.findByName(renamed))
+            assertTrue(RunClaim.release(context, held!!, RunClaim.Release.CLEAR))
+            held = null
+        } finally {
+            release.complete(Unit)
+            if (kotlinx.coroutines.withTimeoutOrNull(T9_WAIT_MS) { holder.join() } == null) holder.cancel()
+            held?.let { RunClaim.release(context, it, RunClaim.Release.CLEAR) }
+        }
+    }
+
     // ---- Drive upload ----
 
     @Test
     fun `the catch-up does not queue a call a merge or un-merge holds`() {
         val row = RecordingEntry(a, localUri = "u", localSizeBytes = 100_000L, lastModified = 1L, origin = RecordingOrigin.RECORDED)
         val free = DriveCatchUp.select(listOf(row), FileOwnership.of(mapOf(a to row.origin), emptySet(), "{date}"), emptySet(), emptySet(), emptyMap(), now = 10 * 86_400_000L, minAgeMs = 0L, ignoreBackoff = false)
-        val busy = whileBusy(a) { DriveCatchUp.select(listOf(row), FileOwnership.of(mapOf(a to row.origin), emptySet(), "{date}"), emptySet(), emptySet(), emptyMap(), now = 10 * 86_400_000L, minAgeMs = 0L, ignoreBackoff = false) }
+        val busy = whileBusy(a) {
+            val held = runBlocking { MergeGuard.heldPredicate(context) }
+            DriveCatchUp.select(listOf(row), FileOwnership.of(mapOf(a to row.origin), emptySet(), "{date}"), emptySet(), emptySet(), emptyMap(), now = 10 * 86_400_000L, minAgeMs = 0L, ignoreBackoff = false, mergeHeld = held)
+        }
 
         assertEquals("sanity: the same call is queued when free", 1, free.queue.size)
         assertTrue(busy.queue.isEmpty())
@@ -302,22 +369,22 @@ class CallBusyGuardsTest {
         return c.substring(start, c.indexOf(to, start))
     }
 
-    /** True when the guard's own result is the whole condition of an `if` that leaves: `if (CallBusy.isBusy(x)) continue`. */
-    private fun gates(code: String) = Regex("""if\s*\(\s*!?\s*(?:com\.baba\.callvault\.data\.merge\.)?CallBusy\.(?:isBusy|refuse)\((?:[^()]|\([^()]*\))*\)\s*\)\s*\{?\s*(?:continue|return|break)""").containsMatchIn(code)
+    /** True when the upload takes its lease and a refused lease leaves the loop before the copy: `if (lease == null) { kept++; continue }`. */
+    private fun gates(code: String) =
+        Regex("""lease\s*=\s*UploadLeases\.acquire\(""").containsMatchIn(code) &&
+            Regex("""if\s*\(\s*lease\s*==\s*null\s*\)\s*\{?[^{}]*?\b(?:continue|return|break)\b""").containsMatchIn(code)
 
     @Test
-    fun `the sweep looks at the claim again, and what it sees decides, between its listing and its copy call`() {
+    fun `the sweep takes an upload lease between its listing and its copy call, and a refused lease skips the copy (D5, T31)`() {
         val site = between(source("system/storage/SyncSweepWorker.kt"), "val fileStart", "copier.call(")
 
-        assertTrue("the result of the check gates the copy: $site", gates(site))
+        assertTrue("the lease gates the copy: $site", gates(site))
     }
 
     @Test
-    fun `the gate check trips on a result that does not gate, a bare call, and a check ORed into another condition`() {
-        assertTrue(gates("if (com.baba.callvault.data.merge.CallBusy.isBusy(name)) continue"))
-        assertTrue(gates("if (CallBusy.refuse(context, name, CallBusy.Action.UPLOAD)) { return }"))
-        assertFalse("the guard's result must be the whole condition", gates("if (wanted() || CallBusy.refuse(context, name, CallBusy.Action.TRASH)) return"))
-        assertFalse("a bare call gates nothing", gates("CallBusy.isBusy(name)\ncopier.call(x)"))
-        assertFalse("a guard whose result is dropped", gates("val busy = CallBusy.isBusy(name)\ncopier.call(x)"))
+    fun `the gate check trips on a lease that does not gate and on no lease at all`() {
+        assertTrue(gates("lease = UploadLeases.acquire(c, name, 1L)\nif (lease == null) { kept++; continue }"))
+        assertFalse("a lease whose refusal does not leave", gates("lease = UploadLeases.acquire(c, name, 1L)\nif (lease == null) kept++"))
+        assertFalse("no lease", gates("if (lease == null) continue"))
     }
 }

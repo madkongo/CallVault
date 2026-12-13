@@ -405,7 +405,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
     internal suspend fun lockedDelete(name: String, uri: android.net.Uri, delete: suspend () -> Boolean): Boolean {
         // A call a merge or un-merge holds is left for the next sweep; asked inside the delete lock, right before the delete.
         val guarded: suspend () -> Boolean = {
-            if (com.baba.callvault.data.merge.CallBusy.refuse(applicationContext, name, com.baba.callvault.data.merge.CallBusy.Action.RETENTION)) false else delete()
+            if (com.baba.callvault.data.merge.MergeGuard.refuse(applicationContext, name, com.baba.callvault.data.merge.MergeGuard.Act.RETENTION)) false else delete()
         }
         return TrashStampGate.deleteUnlessTrashed(applicationContext, TrashStampGate.Reader.RETENTION, name, uri, guarded)
             ?: false.also { keptForTrashLate++ }

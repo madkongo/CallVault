@@ -200,7 +200,11 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
         // A held call (a merge or un-merge works on it) is not deleted: kept, never read as "every copy is gone".
         if (outcome.survivors.isNotEmpty() || outcome.failed || outcome.held.isNotEmpty()) {
             backInTrash(key)
-            return if (outcome.survivors.any { it.unknown }) KeptReason.UNKNOWN else KeptReason.FAILED
+            return when {
+                outcome.survivors.any { it.unknown } -> KeptReason.UNKNOWN
+                outcome.held.isNotEmpty() && outcome.survivors.isEmpty() && !outcome.failed -> KeptReason.HELD
+                else -> KeptReason.FAILED
+            }
         }
         if (act.giveBack) return giveBack(e)
         // Every copy is gone. The data goes only when no catalog row holds the name (a partial trash, U9, kept the Drive copy listed).

@@ -137,6 +137,9 @@ enum class KeptReason {
      * so the call stays hidden and the drain runs the rest again; never told as "nothing changed".
      */
     FINISHING,
+
+    /** BabApps #582 D13: a merge or un-merge holds the call; the entry is back in the trash and the next empty tries again. */
+    HELD,
 }
 
 data class EmptyOutcome(val emptied: List<TrashKey>, val kept: Map<TrashKey, KeptReason>) {

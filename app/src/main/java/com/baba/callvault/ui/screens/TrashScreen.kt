@@ -517,6 +517,7 @@ internal fun noticeText(context: android.content.Context, notice: TrashUi.Notice
         TrashUi.Note.KEPT_FOLDER_UNREACHABLE -> context.getString(R.string.trash_kept_folder_unreachable)
         TrashUi.Note.KEPT_BUSY -> context.getString(R.string.trash_kept_busy)
         TrashUi.Note.KEPT_FAILED -> context.getString(R.string.trash_kept_failed)
+        TrashUi.Note.KEPT_HELD -> context.getString(R.string.trash_kept_held)
         TrashUi.Note.ACTION_FAILED -> context.getString(R.string.trash_action_failed)
         TrashUi.Note.ACTION_PARTIAL -> context.getString(R.string.trash_action_partial)
         TrashUi.Note.KEPT_FINISHING -> context.getString(R.string.trash_kept_finishing)

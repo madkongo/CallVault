@@ -116,14 +116,15 @@ class TrashHeldCallTest {
             context.contentResolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
         catalog.getAll().forEach { catalog.deleteByName(it.displayName) }
+        com.baba.callvault.data.merge.TestHolds.reset()
     }
 
     private fun <T> whileBusy(name: String, block: () -> T): T {
-        val claim = CallBusy.claim(listOf(name))!!
+        val claim = com.baba.callvault.data.merge.TestHolds.hold(context, listOf(name))
         try {
             return block()
         } finally {
-            CallBusy.release(claim)
+            com.baba.callvault.data.merge.TestHolds.release(context, claim)
         }
     }
 

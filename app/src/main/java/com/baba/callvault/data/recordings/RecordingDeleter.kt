@@ -144,8 +144,18 @@ object RecordingDeleter {
         val found = uris.mapNotNull { u -> runCatchingSuspend { db.recordingDao().findByUri(u.toString()) }.getOrNull()?.let { it to u } }
         val byName = found.groupBy({ it.first.displayName }, { it.second })
         // A call a merge or un-merge holds is not touched, and no record of this delete is written (see deleteByNames).
-        val heldNames = byName.keys.filter { com.baba.callvault.data.merge.CallBusy.refuse(context, it, com.baba.callvault.data.merge.CallBusy.Action.DELETE) }
-        if (heldNames.isNotEmpty()) return DeleteOutcome(deleted = false, survivors = emptyList(), held = heldNames)
+        // BabApps #582 D13: split, as deleteByNames does: a held owner's copies are untouched and listed; the other copies go on. An owner
+        // whose hold cannot be read (UNKNOWN) is untouched too, and the outcome says failed, never "held" (T25).
+        val verdicts = byName.keys.associateWith { com.baba.callvault.data.merge.MergeGuard.verdict(context, it, com.baba.callvault.data.merge.MergeGuard.Act.DELETE) }
+        val heldNames = verdicts.filterValues { it == com.baba.callvault.data.merge.MergeGuard.Verdict.HELD }.keys.toList()
+        val unknownNames0 = verdicts.filterValues { it == com.baba.callvault.data.merge.MergeGuard.Verdict.UNKNOWN }.keys
+        if (heldNames.isNotEmpty() || unknownNames0.isNotEmpty()) {
+            com.baba.callvault.data.merge.MergeGuard.noteHeld(context, com.baba.callvault.data.merge.MergeGuard.Act.DELETE)
+            val kept = byName.filterKeys { it in heldNames || it in unknownNames0 }.values.flatten().toSet()
+            val rest = uris.filterNot { it in kept }
+            val base = if (rest.isEmpty()) DeleteOutcome(deleted = false, survivors = emptyList()) else deleteCopiesLocked(context, rest, marks, recordPending)
+            return base.copy(held = (base.held + heldNames).distinct(), failed = base.failed || unknownNames0.isNotEmpty())
+        }
         markHeldDeleteStarted(context, byName.keys) // N2-083: the user's intent, on record before any copy is touched
         tombstoneHeld(context, byName.keys, found.map { it.first.displayName to it.second }, marks)
         // A delete nobody asked for (the unanswered timeout's Drive copy) writes no record: it is never retried later (BabApps #548).
@@ -270,10 +280,15 @@ object RecordingDeleter {
             else {
                 // A call a merge or un-merge holds is not deleted now: nothing is recorded for it, so nothing finishes it behind that run's back.
                 // The others go on; the outcome names the held ones, which is not a failure.
-                val held = names.filter { com.baba.callvault.data.merge.CallBusy.refuse(context, it, com.baba.callvault.data.merge.CallBusy.Action.DELETE) }.toSet()
-                if (held.isEmpty()) deleteByNamesLocked(context, names, knownCopies, marks)
-                else if (held.size == names.size) DeleteOutcome(deleted = false, survivors = emptyList(), held = held.toList())
-                else deleteByNamesLocked(context, names.filter { it !in held }, knownCopies.filter { it.first !in held }, marks).copy(held = held.toList())
+                // An unreadable hold (UNKNOWN) keeps the name too, and is told as a failure, not as "held" (BabApps #582 T25).
+                val verdicts = names.associateWith { com.baba.callvault.data.merge.MergeGuard.verdict(context, it, com.baba.callvault.data.merge.MergeGuard.Act.DELETE) }
+                val held = verdicts.filterValues { it == com.baba.callvault.data.merge.MergeGuard.Verdict.HELD }.keys
+                val unknown = verdicts.filterValues { it == com.baba.callvault.data.merge.MergeGuard.Verdict.UNKNOWN }.keys
+                if (held.isNotEmpty() || unknown.isNotEmpty()) com.baba.callvault.data.merge.MergeGuard.noteHeld(context, com.baba.callvault.data.merge.MergeGuard.Act.DELETE)
+                val rest = names.filter { it !in held && it !in unknown }
+                val base = if (rest.isEmpty()) DeleteOutcome(deleted = false, survivors = emptyList())
+                else deleteByNamesLocked(context, rest, knownCopies.filter { it.first in rest }, marks)
+                base.copy(held = held.toList(), failed = base.failed || unknown.isNotEmpty())
             }
         }
         // After the lock is released (Q8); see deleteCopies.

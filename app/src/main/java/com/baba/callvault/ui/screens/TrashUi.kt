@@ -58,7 +58,7 @@ object TrashUi {
     enum class Note {
         RESTORED, RESTORED_DRIVE_GONE, NAME_TAKEN, NEWER_TEXT, FOLDER_UNREACHABLE, STORAGE_UNKNOWN, NOT_IN_TRASH, FILES_GONE,
         DELETED, FILE_STAYS_OLD_FOLDER, KEPT_DRIVE_CHANGED, KEPT_UNKNOWN, KEPT_FOLDER_UNREACHABLE, KEPT_BUSY, KEPT_FAILED,
-        KEPT_FINISHING, ACTION_FAILED,
+        KEPT_FINISHING, ACTION_FAILED, KEPT_HELD,
         /** Review M7: an act that threw partway; earlier items may already be done, so "nothing changed" would not be true. */
         ACTION_PARTIAL,
     }
@@ -200,6 +200,7 @@ object TrashUi {
                 KeptReason.FROZEN, KeptReason.BUSY -> Note.KEPT_BUSY
                 KeptReason.FAILED -> Note.KEPT_FAILED
                 KeptReason.FINISHING -> Note.KEPT_FINISHING
+                KeptReason.HELD -> Note.KEPT_HELD
             }
         }
         return counted(emptied + kept)

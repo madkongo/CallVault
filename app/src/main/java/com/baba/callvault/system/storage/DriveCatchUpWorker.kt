@@ -151,6 +151,8 @@ object DriveCatchUp {
     fun select(
         rows: List<RecordingEntry>, ownership: FileOwnership, held: Set<String>, superseded: Set<String>,
         backoff: Map<String, DriveCatchUpEntry>, now: Long, minAgeMs: Long, ignoreBackoff: Boolean,
+        /** BabApps #582: names a merge or un-merge holds (a pre-filter only: the copy worker's lease decides). */
+        mergeHeld: (String) -> Boolean = { false },
     ): Selection {
         var waiting = 0
         var gone = 0
@@ -159,7 +161,7 @@ object DriveCatchUp {
             if (r.localUri == null || r.driveUri != null) continue
             if (RecordingCatalog.isSidecarFile(r.displayName)) continue
             // A call a merge or un-merge holds is not queued now; the next catch-up sees it again.
-            if (com.baba.callvault.data.merge.CallBusy.isBusy(r.displayName)) continue
+            if (mergeHeld(r.displayName)) continue
             // A header-only stub holds no audio (N10, the sweep's rule): never uploaded, never moved (round 2, L1).
             if (CloudCopyPolicy.noAudioStubReason(r.displayName, r.localSizeBytes ?: 0L) != null) continue
             if (r.lastModified > 0L && now - r.lastModified < minAgeMs) continue
@@ -210,7 +212,7 @@ object DriveCatchUp {
             UsbDebuggingEvents.record(context, SafeLine.of(DriveLines.SWEEP_NOT_STARTED_HELD_UNREADABLE))
             return null
         }
-        val pick = select(rows, ownership, noUpload, superseded, backoff, now, minAgeMs, ignoreBackoff)
+        val pick = select(rows, ownership, noUpload, superseded, backoff, now, minAgeMs, ignoreBackoff, com.baba.callvault.data.merge.MergeGuard.heldPredicate(context))
         val sidecars = sidecarUris(context, prefs)
         var requeued = 0
         for (r in pick.queue) {
@@ -261,8 +263,9 @@ object DriveCatchUp {
     ) {
         fun journal(line: SafeLine) = DriveCopyJournal.record(context, line)
         val skips = MoveSkips.load(context, rows, now)
+        val mergeHeld = com.baba.callvault.data.merge.MergeGuard.heldPredicate(context)
         val candidates = rows.filter {
-            it.localUri != null && it.driveUri != null && !RecordingCatalog.isSidecarFile(it.displayName) && !com.baba.callvault.data.merge.CallBusy.isBusy(it.displayName) &&
+            it.localUri != null && it.driveUri != null && !RecordingCatalog.isSidecarFile(it.displayName) && !mergeHeld(it.displayName) &&
                 ownership.classOf(it.displayName) == Ownership.OWN && !skips.skips(it.displayName) &&
                 CloudCopyPolicy.mayGoToCloud(it.displayName) && !AfterCallPolicy.isHeldFile(it.displayName, held)
         }

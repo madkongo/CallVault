@@ -10,7 +10,6 @@ package com.baba.callvault.data.trash
 
 import android.content.Context
 import android.net.Uri
-import com.baba.callvault.data.merge.CallBusy
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.RecordingDeleter.CopyKind
@@ -69,7 +68,7 @@ internal class TrashPut(
             results += RecordingDeleter.withDeleteLock {
                 if (!wanted()) return@withDeleteLock null
                 // A call a merge or un-merge holds is not trashed now; only it is skipped, and the outcome names it.
-                if (CallBusy.refuse(context, name, CallBusy.Action.TRASH)) return@withDeleteLock name to One.Held
+                if (com.baba.callvault.data.merge.MergeGuard.refuse(context, name, com.baba.callvault.data.merge.MergeGuard.Act.TRASH)) return@withDeleteLock name to One.Held
                 trashName(name, its, listings)
             } ?: break
         }
@@ -79,7 +78,7 @@ internal class TrashPut(
     /** [trashItems] for chosen copies of one name; null when [wanted] said no. */
     suspend fun trashUris(name: String, uris: List<Uri>, hidesName: Boolean, wanted: () -> Boolean): PutResult? = RecordingDeleter.withDeleteLock {
         if (!wanted()) return@withDeleteLock null
-        if (CallBusy.refuse(context, name, CallBusy.Action.TRASH)) return@withDeleteLock collect(listOf(name to One.Held))
+        if (com.baba.callvault.data.merge.MergeGuard.refuse(context, name, com.baba.callvault.data.merge.MergeGuard.Act.TRASH)) return@withDeleteLock collect(listOf(name to One.Held))
         val row = runCatchingSuspend { catalog().findByName(name) }.getOrElse { return@withDeleteLock failed(it) }
         val local = uris.firstOrNull { !isDrive(it) }
         val drive = uris.firstOrNull { isDrive(it) }
