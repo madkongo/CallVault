@@ -25,6 +25,7 @@ import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
 import com.baba.callvault.services.recording.RecordingNotificationHelper
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
@@ -53,19 +54,38 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         return result
     }
 
+    /**
+     * BabApps #582 D4: the whole copy, from the first copier call to the last stamp or delete, runs under an upload lease on the name, so a
+     * merge or un-merge that claims the call waits for it (its drain) instead of reading a file this copy is about to move. A refused lease
+     * (the call is held, or unknown) queues the copy again with a growing pause (5 min, 30 min, 2 h, then 6 h); it is not a failure.
+     */
     private suspend fun copy(): Result {
+        val name = inputData.getString(KEY_NAME) ?: return Result.failure()
+        val src = inputData.getString(KEY_SRC)?.toUri() ?: return Result.failure()
+        val maxMs = UploadLeases.maxMsFor(runCatchingSuspend { SafHelper.fileSize(applicationContext, src) }.getOrDefault(0L))
+        val lease = UploadLeases.acquire(applicationContext, name, maxMs) ?: run {
+            StorageRouter.requeueBusyCopy(applicationContext, name, inputData)
+            return Result.success()
+        }
+        this.lease = lease
+        return try {
+            copyLeased()
+        } finally {
+            UploadLeases.release(lease)
+            this.lease = null
+        }
+    }
+
+    /** This run's upload lease (D4), read by the stamp and the phone-copy delete in [finish]; one worker instance per run. */
+    private var lease: UploadLeases.Lease? = null
+
+    private suspend fun copyLeased(): Result {
         val src = inputData.getString(KEY_SRC)?.toUri() ?: return Result.failure()
         val destFolder = inputData.getString(KEY_DEST_FOLDER)?.toUri() ?: return Result.failure()
         val name = inputData.getString(KEY_NAME) ?: return Result.failure()
         val mime = inputData.getString(KEY_MIME) ?: DEFAULT_MIME
         val deleteLocal = inputData.getBoolean(KEY_DELETE_LOCAL, false)
         val isSidecar = inputData.getBoolean(KEY_IS_SIDECAR, false)
-        // A call a merge or un-merge holds is not uploaded (and not moved off the phone) now. It is queued afresh after a pause, not retried:
-        // a retry would spend one of the few failure attempts on a wait that is not a failure. A claim lasts as long as its run, in this process.
-        if (com.baba.callvault.data.merge.CallBusy.refuse(applicationContext, name, com.baba.callvault.data.merge.CallBusy.Action.UPLOAD)) {
-            StorageRouter.requeueBusyCopy(applicationContext, name, inputData)
-            return Result.success()
-        }
         val fromCatchUp = inputData.getBoolean(KEY_FROM_CATCH_UP, false)
         DriveNetworkRule.recordStart(applicationContext)
 
@@ -245,17 +265,20 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             mayDelete = localDocument != null,
             stamp = { clearLocal ->
                 if (!notStamped) {
-                    val verdict = TrashStampGate.stampUnlessTrashed(applicationContext, TrashStampGate.Reader.COPY, name, driveUri, driveSize, driveMtime, src) {
-                        RecordingCatalog.markDrive(applicationContext, name, driveUri, recorded, deleteLocalAfter = clearLocal, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
+                    val verdict = TrashStampGate.stampUnlessTrashed(applicationContext, TrashStampGate.Reader.COPY, name, driveUri, driveSize, driveMtime, src, lease) {
+                        RecordingCatalog.markDrive(applicationContext, name, driveUri, recorded, deleteLocalAfter = clearLocal, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN, lease = lease)
                     }
                     notStamped = verdict != TrashStampGate.Verdict.NOT_TRASHED
                 }
             },
-            // Under the delete lock a merge or un-merge takes its claim through: a call claimed since the stamp keeps its phone copy.
+            // Under the delete lock a merge or un-merge takes its claim through: a call claimed since the stamp keeps its phone copy. The
+            // lease lets the stamp pass a draining claim, never this delete (F7): the next move decides once the run is over.
             delete = {
-                !notStamped && com.baba.callvault.data.merge.CallBusy.unlessBusy(applicationContext, name, com.baba.callvault.data.merge.CallBusy.Action.UPLOAD) {
-                    SafHelper.deleteDocument(localDocument!!, "the device copy of ${CallEndLog.safeName(name)}")
-                } == true
+                !notStamped && (
+                    com.baba.callvault.data.merge.MergeGuard.unlessHeld(applicationContext, name, com.baba.callvault.data.merge.MergeGuard.Act.DEVICE_DELETE, lease) {
+                        SafHelper.deleteDocument(localDocument!!, "the device copy of ${CallEndLog.safeName(name)}")
+                    } ?: false.also { CallEndLog.record(applicationContext, SafeLine.of(com.baba.callvault.utils.safelog.templates.UnMergeLines.RCW_DEVICE_KEPT_HELD)) }
+                    )
             },
         )
         // Trashed (the gate said so always-on) or unknown: nothing more is recorded for a call that is not in the library.
@@ -390,6 +413,9 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
 
         /** The copy was queued by the catch-up (G16 §4.4): its give-up notice is posted once per failure episode. */
         const val KEY_FROM_CATCH_UP = "fromCatchUp"
+
+        /** BabApps #582 D4: how many times in a row this copy was queued again because a merge or un-merge held its call. */
+        const val KEY_BUSY_REQUEUES = "busyRequeues"
 
         /**
          * Whether a give-up may notify (M5b): an after-call copy always may; a catch-up copy only when its name's episode has not

@@ -335,6 +335,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             return if (again) Result.retry() else Result.success()
         }
         var perFileReads = 0
+        val mergeHeld = com.baba.callvault.data.merge.MergeGuard.heldPredicate(applicationContext) // BabApps #582: a cheap pre-filter only; the lease decides
         for (listed in sourceListing.entries) {
             val name = listed.name
             // A directory is not a recording. A listing with no type at all falls back to the old per-file question (one call).
@@ -352,7 +353,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             if (AfterCallPolicy.isHeldFile(name, heldNames)) continue
             if (name in supersededNames) continue
             // A call a merge or un-merge holds is neither uploaded nor stamped now; the next sweep sees it again.
-            if (com.baba.callvault.data.merge.CallBusy.isBusy(name)) continue
+            if (mergeHeld(name)) continue
             // A phone copy marked in place in the trash (or its sidecar beside it), by name or by its document.
             if (AfterCallPolicy.isHeldFile(name, trash.names) || trash.holdsDocument(listed.uri)) { trashedSkipped++; continue }
 
@@ -453,7 +454,10 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         val copyStart = SystemClock.elapsedRealtime()
         journal(SafeLine.of(DriveLines.SWEEP_START, Arg.count(total), Arg.ms(copyStart - sweepStart), Arg.count(existingInDrive.size), Arg.count(skipped), Arg.count(stubs)))
         var stalls = 0
-        for (entry in DriveSweepOrder.newestFirst(pending)) {
+        // BabApps #582 D4: each file's copy, stamp and device delete run under an upload lease, released at the next file or at the end.
+        var lease: UploadLeases.Lease? = null
+        try { for (entry in DriveSweepOrder.newestFirst(pending)) {
+            UploadLeases.release(lease); lease = null
             gap.tick("copy")
             // Between files, and also inside one: the copier call below is abandoned within about half a
             // second of the press, so "Stop for now" no longer waits out a file stuck in the provider.
@@ -471,7 +475,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             )
             val fileStart = SystemClock.elapsedRealtime()
             // Looked at again right before the copy: the listing above may be minutes old (a merge or un-merge may have started since).
-            if (com.baba.callvault.data.merge.CallBusy.isBusy(name)) continue
+            lease = UploadLeases.acquire(applicationContext, name, UploadLeases.maxMsFor(sourceSize))
+            if (lease == null) { kept++; continue } // held by a merge or un-merge (or unknown): counted as kept, the next sweep sees it
             val outcome = copier.call(
                 DriveCopyProtocol.MSG_COPY, DriveCopyProtocol.copyRequest(request), CloudCopyPolicy.fileTimeoutMs(sourceSize),
             )
@@ -535,8 +540,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             var notStamped = false
             suspend fun stampDrive(size: Long?, clearLocal: Boolean) {
                 if (notStamped) return
-                notStamped = TrashStampGate.stampUnlessTrashed(applicationContext, TrashStampGate.Reader.SWEEP, name, driveUri, driveSize, driveMtime, fileUri) {
-                    RecordingCatalog.markDrive(applicationContext, name, driveUri, size, clearLocal, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
+                notStamped = TrashStampGate.stampUnlessTrashed(applicationContext, TrashStampGate.Reader.SWEEP, name, driveUri, driveSize, driveMtime, fileUri, lease) {
+                    RecordingCatalog.markDrive(applicationContext, name, driveUri, size, clearLocal, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN, lease = lease)
                 } != TrashStampGate.Verdict.NOT_TRASHED
             }
             // The device copy goes only when Drive itself reports a document of the same length, and never
@@ -578,7 +583,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                         // R44 (Kotlin review): the listing is one snapshot taken before the uploads, so the length is read again right
                         // here; a file that grew or was replaced since is not the one that was proved and copied, and stays.
                         // Under the delete lock a merge or un-merge takes its claim through, so the call cannot be claimed between the look and the delete.
-                        val attempt = com.baba.callvault.data.merge.CallBusy.unlessBusy(applicationContext, name, com.baba.callvault.data.merge.CallBusy.Action.UPLOAD) {
+                        val attempt = com.baba.callvault.data.merge.MergeGuard.unlessHeld(applicationContext, name, com.baba.callvault.data.merge.MergeGuard.Act.DEVICE_DELETE, lease) {
                             val live = documentOf(fileUri)
                             val changed = live == null || gap.timed { live.length() } != sourceSize
                             changed to (!changed && gap.timed { SafHelper.deleteDocument(live, "the device copy of '$name'") })
@@ -608,7 +613,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 proofThisFile?.verified == true -> DriveEvidence.record(applicationContext, name, driveUri, sourceSize, DriveEvidence.PROOF, providerMtime = proofThisFile!!.mtime)
                 !foundByName && CloudCopyPolicy.mayDeleteLocal(driveSize, sourceSize) -> DriveEvidence.record(applicationContext, name, driveUri, sourceSize, DriveEvidence.UPLOAD, driveSize, driveMtime)
             }
-        }
+        } } finally { UploadLeases.release(lease) }
 
         // T4 after the uploads (M3): new calls reach Drive before old space is reclaimed.
         if (!stoppedByUser && !isStopped && moveCandidates.isNotEmpty()) {

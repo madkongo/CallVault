@@ -113,18 +113,26 @@ object StorageRouter {
         WorkManager.getInstance(context).enqueueUniqueWork(copyWorkName(displayName), policy, builder.build())
     }
 
-    /** How long a copy refused for a merge or un-merge waits before it is queued again: one wake per pause for as long as the run lasts. */
-    internal const val BUSY_REQUEUE_MINUTES = 5L
+    /**
+     * How long a copy refused for a merge or un-merge waits before it is queued again (BabApps #582 D4): 5 min, 30 min, 2 h, then 6 h every
+     * time after, counted in the request's own data ([RecordingCopyWorker.KEY_BUSY_REQUEUES]), so a parked journal costs a few wakes a day.
+     */
+    internal val BUSY_REQUEUE_MINUTES = longArrayOf(5L, 30L, 120L, 360L)
+
+    internal fun busyRequeueMinutes(requeues: Int): Long = BUSY_REQUEUE_MINUTES[requeues.coerceIn(0, BUSY_REQUEUE_MINUTES.size - 1)]
 
     /**
-     * Queues [displayName]'s copy afresh after [BUSY_REQUEUE_MINUTES] (BabApps #582): it follows the running copy in its unique chain, so
-     * it is neither dropped by KEEP while that one runs nor counted against the failure attempts of the one that ended.
+     * Queues [displayName]'s copy afresh after [busyRequeueMinutes] (BabApps #582): it follows the running copy in its unique chain, so
+     * it is neither dropped by KEEP while that one runs nor counted against the failure attempts of the one that ended. The release of the
+     * run that held the call cancels it and routes afresh (D10).
      */
     internal fun requeueBusyCopy(context: Context, displayName: String, data: Data) {
+        val requeues = data.getInt(RecordingCopyWorker.KEY_BUSY_REQUEUES, 0)
+        val next = Data.Builder().putAll(data).putInt(RecordingCopyWorker.KEY_BUSY_REQUEUES, requeues + 1).build()
         val request = OneTimeWorkRequestBuilder<RecordingCopyWorker>()
-            .setInputData(data)
+            .setInputData(next)
             .setConstraints(DriveNetworkRule.copyConstraints(context))
-            .setInitialDelay(BUSY_REQUEUE_MINUTES, TimeUnit.MINUTES)
+            .setInitialDelay(busyRequeueMinutes(requeues), TimeUnit.MINUTES)
             .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
             .addTag(COPY_TAG)
             .apply { if (data.getBoolean(RecordingCopyWorker.KEY_IS_SIDECAR, false)) addTag(SIDECAR_TAG) }

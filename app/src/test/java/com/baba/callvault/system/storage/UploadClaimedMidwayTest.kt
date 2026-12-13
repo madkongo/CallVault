@@ -21,6 +21,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.SyncScheduleMode
 import com.baba.callvault.data.merge.CallBusy
+import com.baba.callvault.data.merge.TestHolds
 import com.baba.callvault.data.recordings.DrivePresencePass
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.db.RecordingDatabase
@@ -34,6 +35,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -67,7 +69,7 @@ class UploadClaimedMidwayTest {
         val harness = DriveSweepHarness.Copier()
         override val where = "claiming copier"
         override suspend fun call(what: Int, data: Bundle, timeoutMs: Long): DriveCopyClient.Outcome {
-            if (what == DriveCopyProtocol.MSG_COPY && claimDuringCopy) claim = CallBusy.claim(listOf(call))
+            if (what == DriveCopyProtocol.MSG_COPY && claimDuringCopy && claim == null) claim = TestHolds.hold(context, listOf(call), draining = true) // a run that claims now drains first (D4)
             return harness.call(what, data, timeoutMs)
         }
         override fun close() = Unit
@@ -98,7 +100,8 @@ class UploadClaimedMidwayTest {
 
     @After
     fun tearDown() {
-        claim?.let(CallBusy::release)
+        claim?.let { TestHolds.release(context, it) }
+        TestHolds.reset()
         RecordingCopyWorker.copierFactory = null
         SyncSweepWorker.copierFactory = null
         CopyProof.networkForTest = null
@@ -126,13 +129,13 @@ class UploadClaimedMidwayTest {
     // ---- the after-call copy ----
 
     @Test
-    fun `an upload a merge claims midway keeps the phone copy and stamps no Drive copy`() = runBlocking<Unit> {
+    fun `an upload a merge claims midway stamps its Drive copy under its lease but keeps the phone copy (T5)`() = runBlocking<Unit> {
         RecordingCopyWorker.copierFactory = { Copier(claimDuringCopy = true) }
 
         afterCallCopy()
 
         assertTrue("the phone copy is still there", call in DriveSweepHarness.files)
-        assertNull("no Drive stamp while the call is claimed", row().driveUri)
+        assertNotNull("the lease lets the stamp through while the claim drains", row().driveUri)
         assertEquals(DriveSweepHarness.deviceUri(call).toString(), row().localUri)
     }
 
@@ -149,7 +152,7 @@ class UploadClaimedMidwayTest {
     fun `a copy that starts while the call is claimed is queued afresh, not retried, and uploads nothing`() = runBlocking<Unit> {
         val copier = Copier(claimDuringCopy = false)
         RecordingCopyWorker.copierFactory = { copier }
-        claim = CallBusy.claim(listOf(call))
+        claim = TestHolds.hold(context, listOf(call))
 
         val result = afterCallCopy()
 
@@ -163,13 +166,13 @@ class UploadClaimedMidwayTest {
     // ---- the sweep ----
 
     @Test
-    fun `a sweep upload a merge claims midway keeps the phone copy and stamps no Drive copy`() = runBlocking<Unit> {
+    fun `a sweep upload a merge claims midway stamps under its lease but keeps the phone copy (T5)`() = runBlocking<Unit> {
         SyncSweepWorker.copierFactory = { Copier(claimDuringCopy = true) }
 
         sweep()
 
         assertTrue(call in DriveSweepHarness.files)
-        assertNull(row().driveUri)
+        assertNotNull(row().driveUri)
     }
 
     @Test
@@ -185,7 +188,7 @@ class UploadClaimedMidwayTest {
     fun `a sweep does not upload a call that is claimed before it starts`() = runBlocking<Unit> {
         val copier = Copier(claimDuringCopy = false)
         SyncSweepWorker.copierFactory = { copier }
-        claim = CallBusy.claim(listOf(call))
+        claim = TestHolds.hold(context, listOf(call))
 
         sweep()
 
@@ -212,7 +215,7 @@ class UploadClaimedMidwayTest {
         val now = 1_800_000_000_000L
         val device = Device()
         val candidates = moveCandidates(now)
-        claim = CallBusy.claim(listOf(call))
+        claim = TestHolds.hold(context, listOf(call))
 
         val report = moveProof(device, now).run(candidates)
 
@@ -239,10 +242,10 @@ class UploadClaimedMidwayTest {
         val worker = TestListenableWorkerBuilder<RetentionSweepWorker>(context).build()
         var ran = 0
         val uri = DriveSweepHarness.deviceUri(call)
-        claim = CallBusy.claim(listOf(call))
+        claim = TestHolds.hold(context, listOf(call))
 
         val whileClaimed = worker.lockedDelete(call, uri) { ran++; true }
-        claim?.let(CallBusy::release); claim = null
+        claim?.let { TestHolds.release(context, it) }; claim = null
         val whenFree = worker.lockedDelete(call, uri) { ran++; true }
 
         assertFalse(whileClaimed)
