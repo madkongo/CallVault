@@ -189,6 +189,7 @@ object DeviceFolderRescan {
                 val heldNow = com.baba.callvault.data.merge.MergeGuard.heldPredicate(context) // asked again under the lock a claim is taken in (UNKNOWN holds every name)
                 // Looked at again here, under the lock a merge or un-merge takes its claim through: a call claimed since the plan was made is left.
                 val newNames = plan.add.filter { it.name !in renamedTo && it.name !in heldBackTo && !inTrash(it, now) && !heldNow(it.name) }
+                    .filter { com.baba.callvault.data.merge.AdoptionGuard.mayAddFound(context, it.name, it.uri.toUri()) } // F5: a hidden part only when whole
                 newNames.forEach { recordFound(context, it.name, it.uri.toUri(), it.sizeBytes, it.lastModified, ledger) }
                 // Only the catalog row is forgotten: a rescan never deletes a transcript, note, summary or tag (data goes on a
                 // user's delete only). A forgotten call's data stays, and a later rename or restore finds it again.

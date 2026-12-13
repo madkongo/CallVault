@@ -56,6 +56,10 @@ interface MergePartDao {
     @Query("SELECT DISTINCT partName FROM merge_parts WHERE partName NOT IN (SELECT displayName FROM recordings)")
     suspend fun hiddenPartNames(): List<String>
 
+    /** BabApps #582 F5: the manifest's frame count for [partName] when it is a hidden part (a manifest part with no row), else null. */
+    @Query("SELECT frameCount FROM merge_parts WHERE partName = :partName AND partName NOT IN (SELECT displayName FROM recordings) LIMIT 1")
+    suspend fun frameCountOfHiddenPart(partName: String): Int?
+
     /** [hiddenPartNames], live: Room re-runs it when either table changes. */
     @Query("SELECT DISTINCT partName FROM merge_parts WHERE partName NOT IN (SELECT displayName FROM recordings)")
     fun observeHiddenPartNames(): kotlinx.coroutines.flow.Flow<List<String>>

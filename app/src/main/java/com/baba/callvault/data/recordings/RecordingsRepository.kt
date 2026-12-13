@@ -469,7 +469,7 @@ object RecordingsRepository {
                 com.baba.callvault.system.storage.TrashStampGate.unknown(context, com.baba.callvault.system.storage.TrashStampGate.Reader.SEED)
                 return@withDeleteLock null
             }
-            RecordingCatalog.seedBatch(context, com.baba.callvault.system.storage.TrashStampGate.seedable(context, trash, batch))
+            RecordingCatalog.seedBatch(context, com.baba.callvault.data.merge.AdoptionGuard.seedable(context, com.baba.callvault.system.storage.TrashStampGate.seedable(context, trash, batch)))
         }
 
     private const val PART_DEVICE = "device"
