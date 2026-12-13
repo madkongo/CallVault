@@ -9,6 +9,7 @@ integrations/adb/OfflineRecording.kt 1 # 1 raw Thread/HandlerThread/Executor sta
 integrations/adb/ShizukuRestarter.kt 2 # 2 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 integrations/scrcpy/ScrcpyLauncher.kt 2 # 2 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/AppStartBinderSender.kt 3 # 3 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+server/AudioServerEpoch.kt 1 # the one daemon re-link thread after an audioserver death: at most one at a time, 30 tries 1 s apart, then it ends (BabApps #579 D21)
 server/BoundedProcess.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/BoundedReader.kt 1 # the single daemon reader thread of the Wireless debugging watch's in-process reads, one waiting read at most (BabApps #454, G04-A r8)
 server/FlingerTracks.kt 1 # the one daemon thread of a bounded AudioFlinger track look (800 ms process limit), at most two per call (first mute, call end), never joined by stop, which only closes it out (BabApps #523)

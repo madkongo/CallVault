@@ -44,12 +44,15 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
      * ([VoipJudgeRead]). Never throws: any failure answers every source unread, never an empty reply an old recorder could give.
      */
     fun judgeAnswer(flags: Int, hostUid: Int): String =
-        runCatching { VoipJudgeRead.compose(flags, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), recordOps) }
+        runCatching { VoipJudgeRead.compose(flags, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), recordOps, audioEpoch) }
             .onFailure { AppLogger.w(TAG, "judge read failed: ${it.javaClass.simpleName}") }
             .getOrDefault(UNREAD_ANSWER)
 
     /** The running RECORD_AUDIO holders for the judge's recorder check (BabApps #579 D17): one per host, push or poll. */
     private val recordOps = RecordOps(AppOpsRecordSource()) { nowMs() }
+
+    /** The audioserver life this host's answers come from (BabApps #579 D21). */
+    private val audioEpoch = AudioServerEpoch()
 
     private const val UNREAD_ANSWER = "v1;cap=unread;play=unread;mode=unread;tel=unread;filtered=0;ms=0"
 
@@ -114,9 +117,9 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
 
     private val modeOwnerMethod = ResolveOnce { Class.forName("android.media.IAudioService").getMethod("getModeOwnerUid") }
 
-    /** A system service's binder by name (the same hidden ServiceManager lookup [audioService] makes); null when there is none. For the accessibility and audio-policy watches (BabApps #545 S1-H3). */
-    internal fun serviceBinder(name: String): android.os.IBinder? =
-        Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, name) as? android.os.IBinder
+    /** A system service's binder by name (the same hidden ServiceManager lookup [audioService] makes); null when there is none. For the accessibility and audio-policy watches (BabApps #545 S1-H3); [method] `checkService` never waits (BabApps #579 D21). */
+    internal fun serviceBinder(name: String, method: String = "getService"): android.os.IBinder? =
+        Class.forName("android.os.ServiceManager").getMethod(method, String::class.java).invoke(null, name) as? android.os.IBinder
 
     private fun audioService(): Any? {
         val binder = serviceBinder("audio") ?: return null
