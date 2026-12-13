@@ -55,7 +55,8 @@ class PromotedWorkGuardTest {
 
         /** Files whose requests of a promoting worker keep WorkManager constraints, and why the constraint must stay on the request. */
         val CONSTRAINTS_KEPT = mapOf(
-            "transcription/TranscriptionScheduler.kt" to
+            // BabApps #597 commit 7a: the builders moved out of TranscriptionScheduler.kt unchanged; #597 commit 7b empties this entry.
+            "transcription/TranscriptionRequests.kt" to
                 "charger, network, battery and storage decide WHEN a run may start (a user setting); in the worker they would be a retry on a back-off of up to 5 h, " +
                 "or a poll, instead of WorkManager's own wake the moment the condition holds",
             "system/storage/DriveCatchUpWorker.kt" to "the Drive network rule decides when a catch-up may start; a lost network is a real stop of the run",
