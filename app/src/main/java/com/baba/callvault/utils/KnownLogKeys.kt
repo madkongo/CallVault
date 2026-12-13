@@ -676,6 +676,7 @@ internal object KnownLogKeys {
         "unmapped",
         "unreadable",
         "unrecoveredMs",
+        "unreturnedMs",
         "unverified",
         "uptime",
         "uptime_at_start_min",

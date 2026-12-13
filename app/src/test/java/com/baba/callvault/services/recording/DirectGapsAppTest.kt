@@ -13,6 +13,7 @@ import com.baba.callvault.server.CaptureRecoveryLog
 import com.baba.callvault.server.DirectGapsLine
 import com.baba.callvault.server.GapFill
 import com.baba.callvault.server.GapStats
+import com.baba.callvault.server.ReadFaultFacts
 import com.baba.callvault.server.ReadFaultTally
 import com.baba.callvault.server.ReadGapStats
 import com.baba.callvault.utils.safelog.SafeLine
@@ -90,9 +91,9 @@ class DirectGapsAppTest {
         assertTrue(withRecovered, withRecovered.contains("recoveredMs=1900"))
         for (l in listOf(old, "$old emptyReads=4", "$old emptyReads=4 recoveredMs=900", "$old recoveredMs=900", withRecovered)) {
             assertTrue(l, RecorderHealthText.readFaults(l) != null)
-            assertEquals("the recovered time is accepted and not shown: $l", l.replace(Regex(" recoveredMs=\\d+"), ""), RecorderHealthText.healthLine(l)!!.let { SafeLine.of(VoipLines.CO_NORMAL_CAPTURE_HEALTH, it).render() }.removePrefix("normal-mode app call capture health: "))
+            assertEquals("the recovered time is accepted and not shown: $l", l.removeSuffix(" unreturnedMs=0").replace(Regex(" recoveredMs=\\d+"), ""), RecorderHealthText.healthLine(l)!!.let { SafeLine.of(VoipLines.CO_NORMAL_CAPTURE_HEALTH, it).render() }.removePrefix("normal-mode app call capture health: "))
         }
-        assertEquals(70L, ReadFaultTally.longestRunMsIn("$old recoveredMs=900"))
+        assertEquals(70L, ReadFaultFacts.of("$old recoveredMs=900").longestRunMs)
     }
 
     @Test

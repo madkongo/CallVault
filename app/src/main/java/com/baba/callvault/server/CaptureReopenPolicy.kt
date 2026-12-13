@@ -121,7 +121,12 @@ internal class CallModeGate(private val hasComposite: Boolean) {
             val broken = !continuous || gapBreaks(startedAtMs)
             when (mode) {
                 CallMode.IN_CALL -> Unit
-                CallMode.IN_COMMUNICATION -> if (hasComposite && broken) { managed = true; foreign = true }
+                CallMode.IN_COMMUNICATION -> when {
+                    hasComposite && broken -> { managed = true; foreign = true }
+                    // D3(f): a refused record still needs call evidence to settle a missing span.
+                    !hasComposite && demand && !ended -> managed = true
+                    else -> Unit
+                }
                 else -> managed = true
             }
             if (ended && !demand && !preopen) managed = false

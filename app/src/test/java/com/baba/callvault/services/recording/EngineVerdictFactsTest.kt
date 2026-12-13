@@ -103,6 +103,16 @@ class EngineVerdictFactsTest {
         every { captureDiagnostics() } returnsMany answers.toList()
     }
 
+    @Test fun releaseReadsSessionTail() {
+        val b = binder()
+        val read = "readErrors=5 longestRunMs=45000 lostMs=45000 unreturnedMs=1200"
+        val history = com.baba.callvault.server.CaptureRecoveryLog.MARKER + "voip read faults: nearMs=45000 farMs=0"
+        RecorderConnection.onBinderReceived(recorderSaying(b, measured() + "\n" + read + "\n" + finishLine(FINALISED, true, true) + history))
+        val e = engine().also { it.rememberStartBinderForTest(b) }
+        e.release()
+        assertEquals(1200L, e.lastReadFaultMs)
+    }
+
     @Test
     fun `a stop the recorder confirmed with mux ok and EOS is a finished container`() {
         val b = binder()

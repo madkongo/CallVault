@@ -117,10 +117,14 @@ internal class ReadFaultTally(
     private val buckets = ArrayDeque<RunBucket>()
 
     /** The capture ended with a run still open: it is a lost run (cut at the hang-up when that is known), summed like any other. */
-    fun closeOpenRunAsLost(nowMs: Long) {
+    val openStartMs: Long? get() = runStartMs.takeIf { hasOpenRun }
+    private var unreturnedMs = 0L
+
+    fun closeOpenRunAsLost(nowMs: Long, markedMs: Long? = null) {
         if (runReads == 0L) return
         noteNoAudio(nowMs)
-        closeRun(recovered = false, nowMs)
+        unreturnedMs = markedMs ?: openRunMs
+        closeRun(recovered = false, nowMs, unreturnedMs)
     }
 
     /** Audio ended the open run, but whether it is filled is not known yet: it waits in a bucket that [settleFill] empties. Null when no run was open. */
@@ -152,7 +156,7 @@ internal class ReadFaultTally(
         if (sumLost) lostMs += ms
     }
 
-    private fun closeRun(recovered: Boolean, nowMs: Long) {
+    private fun closeRun(recovered: Boolean, nowMs: Long, markedMs: Long? = null) {
         if (runReads == 0L) return
         if (recovered) {
             recoveredMs += (maxOf(nowMs, runLastMs) - runStartMs).coerceAtLeast(0L)
@@ -160,7 +164,7 @@ internal class ReadFaultTally(
             closedMaxReads = maxOf(closedMaxReads, runReads)
             val ms = spanMs(runStartMs, runLastMs)
             closedMaxMs = maxOf(closedMaxMs, ms)
-            if (sumLost) lostMs += ms
+            if (sumLost) lostMs += markedMs ?: ms
         }
         runReads = 0L
     }
@@ -169,31 +173,55 @@ internal class ReadFaultTally(
     fun summary(): String? {
         if (errors == 0L && empties < EMPTY_READS_WORTH_SAYING && recoveredMs == 0L && lostMs == 0L) return null
         return buildString {
-            append("readErrors=").append(errors)
+            append(ReadFaultFacts.PREFIX).append(errors)
             firstCode?.let { append(" firstCode=").append(it).append('(').append(CaptureFaultLines.codeName(it)).append(')') }
             append(" longestRun=").append(longestRun)
-            append(" longestRunMs=").append(longestRunMs)
+            append(" ").append(ReadFaultFacts.LONGEST).append("=").append(longestRunMs)
             if (empties > 0L) append(" emptyReads=").append(empties)
             if (recoveredMs > 0L) append(" recoveredMs=").append(recoveredMs)
-            if (lostMs > 0L) append(" lostMs=").append(lostMs)
+            if (lostMs > 0L) append(" ").append(ReadFaultFacts.LOST).append("=").append(lostMs)
+            append(" ").append(ReadFaultFacts.UNRETURNED).append("=").append(unreturnedMs)
         }
     }
 
     companion object {
-        private val LONGEST_RUN_MS = Regex("""longestRunMs=(\d+)""")
-
-        /** The longest fault run in ms that a recorder's capture diagnostics report; 0 when none, or an older recorder's text. */
-        fun longestRunMsIn(text: String?): Long =
-            text?.let { LONGEST_RUN_MS.find(it) }?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-
-        private val LOST_MS = Regex("""lostMs=(\d+)""")
-
-        /** The time the direct capture lost, in ms, from its capture diagnostics; 0 when none, or an older recorder's text. */
-        fun lostMsIn(text: String?): Long =
-            text?.let { LOST_MS.find(it) }?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-
         /** A blocking read returning 0 now and then is not a fault; this many in one call is. */
         const val EMPTY_READS_WORTH_SAYING = 100L
+    }
+}
+
+/** Only this session can supply verdict inputs. Earlier recorders did not distinguish a returned stall from the tail. */
+internal data class ReadFaultFacts(val longestRunMs: Long, val lostMs: Long, val unreturnedMs: Long, val hasUnreturned: Boolean) {
+    val ruleEightMs: Long get() = if (hasUnreturned) unreturnedMs else longestRunMs
+
+    companion object {
+        const val PREFIX = "readErrors="
+        const val LONGEST = "longestRunMs"
+        const val LOST = "lostMs"
+        const val UNRETURNED = "unreturnedMs"
+
+        fun of(diagnostics: String?): ReadFaultFacts {
+            val session = CaptureRecoveryLog.split(diagnostics).first
+            val line = session?.lineSequence()?.firstOrNull { it.startsWith(PREFIX) } ?: return ReadFaultFacts(0, 0, 0, false)
+            var longest = 0L
+            var lost = 0L
+            var tail = 0L
+            var present = false
+            for (token in line.split(' ')) {
+                if ('=' !in token) continue
+                val value = token.substringAfter('=').toLongOrNull() ?: 0L
+                when (token.substringBefore('=')) {
+                    LONGEST -> longest = value
+                    LOST -> lost = value
+                    UNRETURNED -> { present = true; tail = value }
+                }
+            }
+            return ReadFaultFacts(longest, lost, tail, present)
+        }
+
+        fun voipMs(diagnostics: String?): Long = VoipReadFaults.longestMsIn(CaptureRecoveryLog.split(diagnostics).first)
+
+        fun verdictMs(diagnostics: String?): Long = maxOf(of(diagnostics).ruleEightMs, voipMs(diagnostics))
     }
 }
 

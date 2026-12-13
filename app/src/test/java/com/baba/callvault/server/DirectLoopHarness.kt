@@ -39,6 +39,7 @@ internal class ScriptedPort(
     val ring: Int = 3_840,
     private val failsStartWith: Throwable? = null,
 ) : CapturePort {
+    var sequenceAudio = false
     var emptyReadMs = 1L
     var stamp: () -> Pair<Long, Long>? = { null }
     var reads = 0
@@ -59,7 +60,7 @@ internal class ScriptedPort(
         reads++
         if (reads > READ_CAP) onReadCap()
         when {
-            r > 0 -> { val n = minOf(r, len); java.util.Arrays.fill(buf, 0, n, 1.toByte()); clock.now += n / 192L; lastGoodEndMs = clock.now; goodReads++; return n } // 4096 B stereo = 21 ms
+            r > 0 -> { val n = minOf(r, len); java.util.Arrays.fill(buf, 0, n, (if (sequenceAudio) goodReads % 100 + 1 else 1).toByte()); clock.now += n / 192L; lastGoodEndMs = clock.now; goodReads++; return n } // 4096 B stereo = 21 ms
             r < 0 -> { deadReads++; return r }
             else -> { deadReads++; clock.now += emptyReadMs; return 0 }
         }
@@ -160,6 +161,8 @@ internal class LoopHarness(
     /** True right after a step that took time: its sample has not been looked at yet (the real watch thread's reader sees it within one park). */
     private var unseenSlowRead = false
 
+    var exactStop = false
+    var gapStats: ReadGapStats? = null
     var watchReady: (Long) -> Boolean = { true }
 
     private fun stepWatch() {
@@ -174,7 +177,7 @@ internal class LoopHarness(
         override fun nowMs(): Long { if (unseenSlowRead) unseenSlowRead = false else stepWatch(); return clock.now }
         override fun park(ms: Long): Boolean {
             if (stopped()) return true
-            clock.now += ms
+            clock.now = if (exactStop) minOf(stopAtMs, clock.now + ms) else clock.now + ms
             stepWatch()
             return stopped()
         }
@@ -201,6 +204,7 @@ internal class LoopHarness(
     }
 
     val host = object : ReadLoopHost {
+        override fun gaps(stats: ReadGapStats) { gapStats = stats }
         override fun readFaults(line: String) { readFaultLines += line }
         override fun finishComposite() {
             driver?.finish()?.let { DirectReadLoop.offerComposed(queue, it) }
@@ -216,8 +220,8 @@ internal class LoopHarness(
         slot.install(Held(first, CaptureAudit.opened("test first"), firstChannels)) { true }
     }
 
-    fun loop() = DirectReadLoop(
-        slot, queue, driver, host, opener, watch, time,
+    fun loop(source: DirectModeWatch = watch) = DirectReadLoop(
+        slot, queue, driver, host, opener, source, time,
         stopped = ::stopped, recoveryLog = log, dispose = ::disposeHeld,
     )
 
@@ -230,8 +234,8 @@ internal class LoopHarness(
         return drain()
     }
 
-    fun capture() {
-        loop().run()
+    fun capture(source: DirectModeWatch = watch) {
+        loop(source).run()
         releasesWhenLoopEnded = ports.associate { it.id to it.releases }
         slot.take()?.let { h -> events += "dispose#${(h.port as ScriptedPort).id}"; h.port.stopAndRelease(); CaptureAudit.released(h.auditId) }
     }

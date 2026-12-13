@@ -46,6 +46,77 @@ class DirectModeWatchRestartTest {
         return a
     }
 
+    @Test fun blindTail() {
+        val hole = listOf(50000L..60000L)
+        for (down in listOf(false, true)) {
+            val w = failedWatch(down)
+            try {
+                val r = RunTimeline().record(hole, stop = 59900, code = -6, source = w)
+                val ms = ReadFaultFacts.verdictMs(r.h.readFaultLines.single())
+                assertEquals(r.log, if (down) 0L else 9900L, ms)
+                assertEquals(r.log, if (down) 0 else 99, r.windows)
+                if (down) assertEquals(com.baba.callvault.data.health.CallOutcome.Verified, r.outcome(ms))
+                else r.gap(10, ms)
+            } finally {
+                w.finish()
+            }
+        }
+        val unreadable = RunTimeline().record(hole, stop = 59900, code = -6,
+            mode = { if (it < 30000) 2 else null }, managed = { null }) { at ->
+            if (at == 30000L) h.watch.demand(true)
+            if (at == 59500L) h.watch.ask(AskKind.DECISION, at, at, at)
+        }
+        val ms = ReadFaultFacts.verdictMs(unreadable.h.readFaultLines.single())
+        assertTrue(unreadable.log, ms in 9000L..9900L)
+        unreadable.gap(10, ms)
+        val other = RunTimeline().record(hole, stop = 59900, code = -6,
+            mode = { if (it < 30000) 2 else if (it < 40000) 0 else 3 }, managed = { null }) { at ->
+            if (at == 30000L) h.watch.demand(true)
+        }
+        assertEquals(other.log, 0L, ReadFaultFacts.verdictMs(other.h.readFaultLines.single()))
+        assertEquals(other.log, 0, other.windows)
+        assertEquals(com.baba.callvault.data.health.CallOutcome.Verified, other.outcome())
+    }
+
+    private fun failedWatch(down: Boolean): DirectModeWatch {
+        var now = 0L
+        val failed = ThreadLocal<Boolean>()
+        val w = DirectModeWatch(
+            readMode = {
+                if (onWatchThread()) {
+                    failed.set(true)
+                    error("mode")
+                }
+                ModeReadResult(if (down && now > 0) CallMode.NORMAL else CallMode.IN_CALL, null)
+            },
+            readWitness = { Witness(false, null, null, "shell") },
+            // A mode error alone publishes UNKNOWN. Fail its completion clock too to exercise thread death.
+            clock = { if (failed.get() == true) error("clock") else now },
+            hasComposite = true, log = log, budget = StuckBudgetImpl(),
+        )
+        w.step(now)
+        now = 49000
+        w.step(now)
+        now = 50000
+        w.start()
+        val last = askUntil(w) { it is ModeAnswer.Unreadable && it.why == "died" }
+        assertEquals("died", (last as? ModeAnswer.Unreadable)?.why)
+        return w
+    }
+
+    @Test fun diedWatchExtendsRecentUp() {
+        val w = watch({ if (onWatchThread()) throw Error("clock") else 1000L })
+        w.step(1000L)
+        try {
+            w.start()
+            val last = askUntil(w) { it is ModeAnswer.Unreadable && it.why == "died" }
+            assertEquals("died", (last as? ModeAnswer.Unreadable)?.why)
+            assertEquals(2000L, w.upFacts(2000L).lastUpMs)
+        } finally {
+            w.finish()
+        }
+    }
+
     @Test
     fun `T51 a watch thread that throws every time is restarted twice, then every ask answers died, and nothing reaches the default handler`() {
         val uncaught = AtomicReference<Throwable?>(null)

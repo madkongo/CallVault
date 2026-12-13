@@ -162,7 +162,7 @@ class RecorderTextParsersTest {
             FinishLine.line(42, FinishLine.State.FINALISED, true, true),
             FinishLine.previous(FinishLine.line(41, FinishLine.State.UNFINALISED, null, false)),
         )
-        for (l in lines) assertSame("normal-mode app call capture health: ", VoipLines.CO_NORMAL_CAPTURE_HEALTH, l, RecorderHealthText.healthLine(l))
+        for (l in lines) assertSame("normal-mode app call capture health: ", VoipLines.CO_NORMAL_CAPTURE_HEALTH, l.removeSuffix(" unreturnedMs=0"), RecorderHealthText.healthLine(l))
     }
 
     @Test

@@ -13,6 +13,7 @@ import com.baba.callvault.data.health.FailureReason
 import com.baba.callvault.data.health.UnverifiedReason
 import com.baba.callvault.server.CaptureFaultLines
 import com.baba.callvault.server.CaptureLevels
+import com.baba.callvault.server.ReadFaultFacts
 import com.baba.callvault.server.ReadFaultTally
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -141,20 +142,23 @@ class CaptureFaultVerdictTest {
         assertEquals(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), CallVerdict.judge(factsWithGap(sound = 1_000, gap = 100, readFaultMs = 0L)))
     }
 
-    @Test
-    fun `T17 the verdict reads the summed lost time, so three unfilled 15 s runs fail the call and a recovered death does not`() {
-        val lostThree = ReadFaultTally(sumLost = true).also { t ->
-            for (start in listOf(10_000L, 40_000L, 70_000L)) { t.onRead(-6, start); t.noteNoAudio(start + 15_000L); t.onRead(4096, start + 15_020L) }
-        }
-        val text = lostThree.summary()
-        assertEquals("the longest run alone is only 15 s", 15_000L, ReadFaultTally.longestRunMsIn(text))
-        assertEquals(45_000L, ReadFaultTally.lostMsIn(text))
-        val judged = maxOf(ReadFaultTally.longestRunMsIn(text), ReadFaultTally.lostMsIn(text))
-        assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT, detail = "read faults"), CallVerdict.judge(facts(readFaultMs = judged)))
+    @Test fun appEvidenceExcludesHistory() {
+        val history = com.baba.callvault.server.CaptureRecoveryLog.MARKER + "voip read faults: nearMs=45000 farMs=0"
+        val evidence = com.baba.callvault.services.recording.VoipRecordingCoordinator.appCallEvidence(
+            io.mockk.mockk(relaxed = true), null, "clean" + history, 1000L, false, io.mockk.mockk(relaxed = true), 0L, FinishState.FINALISED,
+        )
+        assertEquals(0L, evidence.readFaultMs)
+    }
 
-        val recovered = ReadFaultTally(sumLost = true).also { it.onRead(-6, 0L); it.noteNoAudio(20_000L); it.closeRunRecovered(20_000L) }.summary()
-        val judgedRecovered = maxOf(ReadFaultTally.longestRunMsIn(recovered), ReadFaultTally.lostMsIn(recovered))
-        assertEquals(0L, judgedRecovered)
-        assertEquals(CallOutcome.Verified, CallVerdict.judge(facts(readFaultMs = judgedRecovered)))
+    @Test
+    fun returnedAudioLeavesAGapOnly() {
+        val prefix = "readErrors=9 longestRun=3 longestRunMs=45000 recoveredMs=0 lostMs=45000 unreturnedMs="
+        val returned = factsWithGap(750, 450, ReadFaultFacts.verdictMs(prefix + "0"))
+        assertEquals(0L, returned.readFaultMs)
+        val outcome = CallVerdict.judge(returned)
+        assertEquals(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), outcome)
+        assertEquals(45, GapStatement.of(outcome, returned.track, false)?.seconds)
+        val lost = returned.copy(readFaultMs = ReadFaultFacts.verdictMs(prefix + "31000"))
+        assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT, "read faults"), CallVerdict.judge(lost))
     }
 }

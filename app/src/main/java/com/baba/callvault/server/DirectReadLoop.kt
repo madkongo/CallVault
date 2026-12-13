@@ -183,16 +183,14 @@ internal class DirectReadLoop(
             }
         } finally {
             unlisten?.let { runCatching { it() } }
-            // A gap still undecided is decided as nothing first, and a run still open is a lost run; the clip in the tally cuts both at the hang-up.
+            // Settle in stream order before publishing the session health or closing the encoder queue.
             val stop = time.nowMs()
             watch.state()?.let { observeState(it, stop, activeSpan) }
             runs.settle("closed", stop)
             val up = watch.upFacts(stop)
             releaseDeferred(deferred.settle(up) + deferred.end(up))
             deferred.line()?.let { recoveryLog.note("direct capture", it) }
-            tally.noteNoAudio(time.nowMs())
-            val unrecoveredMs = tally.openRunMs // a death never recovered: death to the end (cut at the hang-up)
-            tally.closeOpenRunAsLost(time.nowMs())
+            val unrecoveredMs = closeTail(stop, up)
             tally.summary()?.let { host.readFaults(it) }
             // A reader that threw must not leave its record open for the rest of the call: it takes it out itself (the stop path finds the slot empty).
             if (!stopped()) slot.take()?.let { release(it, "dead") }
@@ -227,6 +225,18 @@ internal class DirectReadLoop(
         } else if (queue.peakDepth > DirectCaptureConfig.QUEUE_DEPTH_WORTH_REPORTING) {
             AppLogger.i(TAG, "Encoder backlog peaked at ${queue.peakDepth} chunk(s), nothing lost")
         }
+    }
+
+    /** A dead span may already have emitted silence or a crossing marker. Only its outstanding suffix needs a splice. */
+    private fun closeTail(stop: Long, up: UpFacts): Long {
+        val start = tally.openStartMs ?: return 0L
+        val span = activeSpan
+        val from = if (span == null) start else maxOf(start, span.startMs + span.coveredMs)
+        val suffix = if (up.firstInCallMs == null) (stop - from).coerceAtLeast(0L) else MissingSpan.mark(from, stop, up).markedMs
+        mark(MissingSpan.frames(suffix, span?.padStillOwed ?: 0L))
+        val total = suffix + (span?.coveredMs ?: 0L) + skippedMs
+        tally.closeOpenRunAsLost(stop, total)
+        return total
     }
 
     private fun listen(h: Held) {

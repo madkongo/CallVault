@@ -32,8 +32,8 @@ class ReadFaultTallyRecoveryTest {
         val line = t.summary()!!
 
         assertTrue(line, line.contains("longestRunMs=2400"))
-        assertTrue(line, line.endsWith(" recoveredMs=10000"))
-        assertEquals(2_400L, ReadFaultTally.longestRunMsIn(line))
+        assertTrue(line, line.endsWith(" recoveredMs=10000 unreturnedMs=0"))
+        assertEquals(2_400L, ReadFaultFacts.of(line).longestRunMs)
     }
 
     @Test
@@ -47,7 +47,7 @@ class ReadFaultTallyRecoveryTest {
 
         assertTrue(line, line.contains("longestRunMs=0"))
         assertTrue(line, line.contains("recoveredMs=2400"))
-        assertEquals(0L, ReadFaultTally.longestRunMsIn(line))
+        assertEquals(0L, ReadFaultFacts.of(line).longestRunMs)
     }
 
     @Test
@@ -74,8 +74,8 @@ class ReadFaultTallyRecoveryTest {
 
     @Test
     fun `the parser reads the new line and the old one the same way`() {
-        assertEquals(7L, ReadFaultTally.longestRunMsIn("readErrors=3 firstCode=-6(DEAD_OBJECT) longestRun=3 longestRunMs=7"))
-        assertEquals(7L, ReadFaultTally.longestRunMsIn("readErrors=3 firstCode=-6(DEAD_OBJECT) longestRun=3 longestRunMs=7 emptyReads=2 recoveredMs=900"))
+        assertEquals(7L, ReadFaultFacts.of("readErrors=3 firstCode=-6(DEAD_OBJECT) longestRun=3 longestRunMs=7").longestRunMs)
+        assertEquals(7L, ReadFaultFacts.of("readErrors=3 firstCode=-6(DEAD_OBJECT) longestRun=3 longestRunMs=7 emptyReads=2 recoveredMs=900").longestRunMs)
     }
 
     @Test
@@ -100,9 +100,9 @@ class ReadFaultTallyRecoveryTest {
         val line = t.summary()!!
 
         assertEquals(3_000L, t.lostMs)
-        assertTrue(line, line.endsWith(" recoveredMs=3000 lostMs=3000"))
-        assertEquals("the longest single run is still the longest, not the sum", 2_000L, ReadFaultTally.longestRunMsIn(line))
-        assertEquals(3_000L, ReadFaultTally.lostMsIn(line))
+        assertTrue(line, line.endsWith(" recoveredMs=3000 lostMs=3000 unreturnedMs=0"))
+        assertEquals("the longest single run is still the longest, not the sum", 2_000L, ReadFaultFacts.of(line).longestRunMs)
+        assertEquals(3_000L, ReadFaultFacts.of(line).lostMs)
     }
 
     @Test
@@ -110,8 +110,8 @@ class ReadFaultTallyRecoveryTest {
         val t = ReadFaultTally()
         t.onRead(-6, 0L); t.noteNoAudio(1_000L); t.onRead(4096, 1_020L)
         assertFalse(t.summary()!!.contains("lostMs"))
-        assertEquals(0L, ReadFaultTally.lostMsIn(t.summary()))
-        assertEquals(0L, ReadFaultTally.lostMsIn(null))
+        assertEquals(0L, ReadFaultFacts.of(t.summary()).lostMs)
+        assertEquals(0L, ReadFaultFacts.of(null).lostMs)
     }
 
     @Test

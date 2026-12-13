@@ -27,6 +27,9 @@ internal class RunTimeline : EncoderIo {
     var frames = 0L
     var silence = 0L
     val gapsAt = mutableListOf<Long>()
+    private var ordered = false
+    private var liveFrames = 0L
+    var onInput: (Long) -> Unit = {}
     private var silent = false
     override fun dequeueInput(timeoutUs: Long) = 0
     override fun queueInput(index: Int, data: ByteArray, length: Int, ptsUs: Long) {
@@ -35,7 +38,14 @@ internal class RunTimeline : EncoderIo {
         if (zero && !silent) gapsAt.add(frames)
         silent = zero
         if (zero) silence += length / 2
+        if (!zero && ordered) {
+            for (frame in 0 until length / 2 step 480) {
+                assertEquals("live frame ${liveFrames + frame}", ((liveFrames + frame) / 960 % 100 + 1).toByte(), data[frame * 2])
+            }
+            liveFrames += length / 2
+        }
         frames += length / 2
+        onInput(frames)
     }
     override fun queueEos(index: Int) {}
     override fun dequeueOutput(timeoutUs: Long): OutputEvent = OutputEvent.TryAgain
@@ -58,11 +68,17 @@ internal class RunTimeline : EncoderIo {
         holes: List<LongRange>, composite: Boolean = false, readyAt: Long = 0, stop: Long = 60000,
         mode: (Long) -> Int? = { 2 }, managed: (Long) -> Boolean? = { true }, code: Int = 0,
         death: Long = Long.MAX_VALUE, reopen: Boolean = false, stallWatch: LongRange = LongRange.EMPTY,
+        sequence: Boolean = false, source: DirectModeWatch? = null,
+        beforeRead: RunTimeline.(Long) -> Unit = {},
     ): RunTimeline {
-        val driver = if (composite) CompositeDriver(CallComposite(48000, 0, { h.clock.now }, null, delayMs = 1000L), 48000) {
+        ordered = sequence
+        val mixer = if (composite) CallComposite(48000, 0, { h.clock.now }, null, delayMs = 1000L) else null
+        val driver = mixer?.let { CompositeDriver(it, 48000) {
             h.clock.now * 1_000_000L
-        } else null
+        } }
+        this.mixer = mixer
         harness = LoopHarness(stop, { at ->
+            beforeRead(at)
             when {
                 at >= death -> -6
                 holes.any { at in it } -> code
@@ -70,18 +86,31 @@ internal class RunTimeline : EncoderIo {
             }
         }, modeAt = mode, managedAt = managed, driver = driver, queueCapacity = 7000)
         if (reopen) h.opens.add(OpenPlan.Ok())
+        h.exactStop = true
+        h.first.sequenceAudio = sequence
         h.first.emptyReadMs = 0
         h.first.stamp = { h.clock.now * 1_000_000L to h.first.goodReads * 960L }
         h.watchReady = { it !in stallWatch && (it < holes.first().first || it >= readyAt) }
-        h.capture()
-        val result = DirectEncodeLoop(
-            h.queue, EncoderPump(this) { h.clock.now }, captureChannels = 2, encodeChannels = 1,
-            liveRun = LiveCaptureZeroRun.begin(), readerFinished = { true }, faults = DebugFaults.NONE,
-        ).run()
+        h.capture(source ?: h.watch)
+        val result = concurrent?.get(10, java.util.concurrent.TimeUnit.SECONDS) ?: encode()
         levels = CaptureLevels.parse(result.levelsLine)!!
         assertEquals(frames / 48, levels.millis)
         return this
     }
+
+    var mixer: CallComposite? = null
+    private var concurrent: java.util.concurrent.FutureTask<EncodeResult>? = null
+
+    fun startStoppingEncoder() {
+        val task = java.util.concurrent.FutureTask { encode() }
+        concurrent = task
+        Thread(task, "test-encoder").apply { isDaemon = true }.start()
+    }
+
+    private fun encode() = DirectEncodeLoop(
+            h.queue, EncoderPump(this) { h.clock.now }, captureChannels = 2, encodeChannels = 1,
+            liveRun = LiveCaptureZeroRun.begin(), readerFinished = { h.queue.isClosed }, stopping = { concurrent != null }, faults = DebugFaults.NONE,
+        ).run()
 
     fun outcome(ms: Long = 0L) = CallVerdict.judge(
         CallFacts(path = CapturePath.DIRECT, finish = FinishState.FINALISED, sizeBytes = 100_000L,
