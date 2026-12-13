@@ -226,6 +226,30 @@ internal object PreopenCheck {
 }
 
 /**
+ * The one free look at a zero run (design §2.5): a run of reads that return 0 for [CaptureReopenPolicy.ZERO_RUN_SUSPECT_MS] earns one
+ * reopen that does not count against the budget, spent only when a fresh read says a call is up. It comes back only after
+ * [CaptureReopenPolicy.REARM_AUDIO_MS] of real audio frames since it was spent, never on a single good read.
+ */
+internal class FreeLook {
+    private var spent = false
+    private var audioSinceSpentMs = 0L
+
+    /** True once per arming. */
+    fun spend(): Boolean {
+        if (spent) return false
+        spent = true
+        audioSinceSpentMs = 0L
+        return true
+    }
+
+    fun audioDelivered(ms: Long) {
+        if (!spent || ms <= 0L) return
+        audioSinceSpentMs += ms
+        if (audioSinceSpentMs >= CaptureReopenPolicy.REARM_AUDIO_MS) spent = false
+    }
+}
+
+/**
  * When the direct capture may reopen a dead record, and how long it waits first (BabApps #569, design §2.2). Pure: the reader owns the
  * clock and the parking. Back-off after a death: a burst of [BURST_ATTEMPTS] attempts, then slow probes for as long as the call is up.
  */
@@ -233,21 +257,21 @@ internal class CaptureReopenPolicy {
 
     private var attemptsUsed = 0
     private var probesDone = 0
-    private var segmentStartMs = -1L
+    private var segmentAudioMs = 0L
     private var lastSegmentHealthy = false
 
-    /** The record that was just installed (or the first one) started its segment. */
-    fun segmentStarted(nowMs: Long) { segmentStartMs = nowMs }
+    /** A record was installed (or the first one): its segment has delivered no audio yet. */
+    fun segmentStarted() { segmentAudioMs = 0L }
 
-    /** A reopened record has not proved itself: until it gives real audio, a death of it never counts as a healthy segment (BabApps #569 round 2). */
-    fun segmentUnproven() { segmentStartMs = -1L }
+    /** Real audio from the record, in ms: only audio counts toward a healthy segment, never the wall clock (a record that opens and reads zeros proves nothing). */
+    fun audioDelivered(ms: Long) { if (ms > 0L) segmentAudioMs += ms }
 
     /**
-     * The record died at [nowMs]. A segment that ran [HEALTHY_SEGMENT_MS] or more gives the whole budget back (#263: a lifetime budget
+     * The record died. A segment that delivered [HEALTHY_SEGMENT_MS] or more of real audio gives the whole budget back (#263: a lifetime budget
      * lost a long call to four early deaths); a short one leaves it as it was, so flapping goes on to the slow probes.
      */
-    fun died(nowMs: Long) {
-        lastSegmentHealthy = segmentStartMs >= 0 && nowMs - segmentStartMs >= HEALTHY_SEGMENT_MS
+    fun died() {
+        lastSegmentHealthy = segmentAudioMs >= HEALTHY_SEGMENT_MS
         if (lastSegmentHealthy) { attemptsUsed = 0; probesDone = 0 }
     }
 
@@ -269,6 +293,13 @@ internal class CaptureReopenPolicy {
 
     companion object {
         const val DEATH_ERROR_READS = 5
+
+        /** Real audio the free zero-run look needs before it comes back (design §2.5): a ring that is not a call cannot use it up. */
+        const val REARM_AUDIO_MS = 30_000L
+
+        /** A kept record is read gently: 20 ms at first, then 250 ms once the run has lasted this long (design §4). */
+        const val KEPT_FAST_MS = 1_000L
+        const val KEPT_SLOW_MS = 250L
 
         /** The call is confirmed ended after this many NORMAL/RINGTONE samples that Telecom did not call managed, over [ENDED_CONFIRM_MS]. */
         const val ENDED_CONFIRM_SAMPLES = 4

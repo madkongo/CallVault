@@ -20,22 +20,22 @@ class CaptureReopenPolicyTest {
 
     @Test
     fun `after a short first segment the burst waits 400, 800, 1600, 3200, 6400 ms`() {
-        val p = CaptureReopenPolicy().also { it.segmentStarted(0L); it.died(10_000L) }
+        val p = CaptureReopenPolicy().also { it.segmentStarted(); it.audioDelivered(10_000L); it.died() }
         assertEquals(listOf(400L, 800L, 1_600L, 3_200L, 6_400L), waits(p, 5))
     }
 
     @Test
     fun `after a healthy segment the first attempt waits 0`() {
-        val p = CaptureReopenPolicy().also { it.segmentStarted(0L); it.died(30_000L) }
+        val p = CaptureReopenPolicy().also { it.segmentStarted(); it.audioDelivered(30_000L); it.died() }
         assertEquals(listOf(0L, 800L, 1_600L, 3_200L, 6_400L), waits(p, 5))
     }
 
     @Test
     fun `the budget returns at 30 s of healthy audio and not at 29`() {
         val spent = { dies: Long ->
-            val p = CaptureReopenPolicy().also { it.segmentStarted(0L); it.died(1_000L) }
+            val p = CaptureReopenPolicy().also { it.segmentStarted(); it.audioDelivered(1_000L); it.died() }
             waits(p, 5)
-            p.segmentStarted(100_000L); p.died(100_000L + dies)
+            p.segmentStarted(); p.audioDelivered(dies); p.died()
             p
         }
         assertFalse(spent(30_000L).isProbeNext)
@@ -46,14 +46,14 @@ class CaptureReopenPolicyTest {
 
     @Test
     fun `after the burst the probes wait 30 s, 60 s, then 120 s for ever`() {
-        val p = CaptureReopenPolicy().also { it.segmentStarted(0L); it.died(1_000L) }
+        val p = CaptureReopenPolicy().also { it.segmentStarted(); it.audioDelivered(1_000L); it.died() }
         waits(p, 5)
         assertEquals(listOf(30_000L, 60_000L, 120_000L, 120_000L, 120_000L), waits(p, 5))
     }
 
     @Test
     fun `a refused gate is not an attempt, so the schedule does not move`() {
-        val p = CaptureReopenPolicy().also { it.segmentStarted(0L); it.died(1_000L) }
+        val p = CaptureReopenPolicy().also { it.segmentStarted(); it.audioDelivered(1_000L); it.died() }
         assertEquals(400L, p.nextWaitMs())
         assertEquals(400L, p.nextWaitMs())
     }
@@ -61,11 +61,67 @@ class CaptureReopenPolicyTest {
     @Test
     fun `flapping, each record dying within 30 s, goes on to the slow probes and stays there`() {
         val p = CaptureReopenPolicy()
-        var t = 0L
-        repeat(5) { p.segmentStarted(t); t += 5_000L; p.died(t); p.nextWaitMs(); p.attemptMade() }
-        p.segmentStarted(t); t += 5_000L; p.died(t)
+        repeat(5) { p.segmentStarted(); p.audioDelivered(5_000L); p.died(); p.nextWaitMs(); p.attemptMade() }
+        p.segmentStarted(); p.audioDelivered(5_000L); p.died()
         assertTrue(p.isProbeNext)
         assertEquals(30_000L, p.nextWaitMs())
+    }
+
+    // ---- the free look and the audio-based budget (design §2.5, T6, T6b, T7) ----
+
+    @Test
+    fun `T6 the free look is spent once and comes back only after 30 s of real audio, never on one good read`() {
+        val f = FreeLook()
+        assertTrue(f.spend())
+        assertFalse("spent", f.spend())
+        f.audioDelivered(21L) // one chunk of real audio
+        assertFalse("one good read does not re-arm it", f.spend())
+        f.audioDelivered(CaptureReopenPolicy.REARM_AUDIO_MS - 21L - 1L)
+        assertFalse("29.999 s is not enough", f.spend())
+        f.audioDelivered(1L)
+        assertTrue("30 s of audio re-arms it", f.spend())
+        assertFalse(f.spend())
+    }
+
+    @Test
+    fun `T6b audio delivered before the free look was spent does not count toward its re-arm`() {
+        val f = FreeLook()
+        f.audioDelivered(120_000L)
+        assertTrue(f.spend())
+        f.audioDelivered(29_999L)
+        assertFalse(f.spend())
+    }
+
+    @Test
+    fun `T7 a record that opens and reads zeros for ever proves nothing, so the budget never returns and opens stay at about 36 an hour`() {
+        val p = CaptureReopenPolicy()
+        val f = FreeLook()
+        p.segmentStarted()
+        var opens = 0
+        var t = 0L
+        val hourMs = 3_600_000L
+        // One chunk of real audio, then zeros: the segment delivered 21 ms, never 30 s.
+        p.audioDelivered(21L)
+        while (t < hourMs) {
+            val free = f.spend()
+            p.died()
+            t += if (free) 0L else p.nextWaitMs()
+            if (!free) p.attemptMade()
+            if (t >= hourMs) break
+            opens++
+            t += CaptureReopenPolicy.ZERO_RUN_SUSPECT_MS // the reopened record reads zeros until the next suspect run
+            p.segmentStarted() // a record was installed; it delivers no audio
+        }
+        assertTrue("opens in an hour: $opens", opens in 34..40)
+    }
+
+    @Test
+    fun `a segment that delivered 30 s of real audio gives the budget back and one that delivered 29 s does not, whatever the wall clock says`() {
+        val spent = CaptureReopenPolicy().also { it.segmentStarted(); it.audioDelivered(1_000L); it.died(); waits(it, 5); it.segmentStarted(); it.audioDelivered(29_000L); it.died() }
+        assertTrue(spent.isProbeNext)
+        val back = CaptureReopenPolicy().also { it.segmentStarted(); it.audioDelivered(1_000L); it.died(); waits(it, 5); it.segmentStarted(); it.audioDelivered(30_000L); it.died() }
+        assertFalse(back.isProbeNext)
+        assertEquals(0L, back.nextWaitMs())
     }
 
     // ---- the dead span ----

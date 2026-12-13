@@ -131,8 +131,9 @@ internal class DirectReadLoop(
     private var lastGoodMs = 0L
     private var loopStartMs = 0L
     private var errorStreak = 0
-    private var zeroReopenTried = false
+    private val freeLook = FreeLook()
     private var segmentUnproven = false
+    private var audioRemainderFrames = 0L
     private var routeChangesAtSegment = 0
 
     // The decision about a dead or suspect record (design §1.3): its decision point stays while it is open, and a kept record is asked again after a pause.
@@ -167,7 +168,7 @@ internal class DirectReadLoop(
         ledger = RingOverrunLedger(DirectCaptureConfig.SAMPLE_RATE, maxOf(first.port.bufferSizeInFrames, DirectCaptureConfig.MIN_TOLERANCE_FRAMES))
         // #422, measure first: each routing change is set beside each new loss. Registration failing changes nothing about the capture.
         listen(first)
-        policy.segmentStarted(loopStartMs)
+        policy.segmentStarted()
 
         try {
             while (!stopped()) {
@@ -237,14 +238,15 @@ internal class DirectReadLoop(
 
     private fun onAudio(read: Int, now: Long): Boolean {
         errorStreak = 0
-        zeroReopenTried = false // the free look at a zero run comes back only with real audio
         decisionSinceMs = null
         runKicked = false
         hold = null
-        if (segmentUnproven) { segmentUnproven = false; policy.segmentStarted(now) } // a reopened record's segment starts with its first audio
+        segmentUnproven = false
         if (demanded) { demanded = false; watch.demand(false) }
         lastGoodMs = now
-        framesRead += read / (2 * held.channels)
+        val frames = read / (2 * held.channels)
+        framesRead += frames
+        audioDeliveredMs(frames)
         val (buf, n) = toFirstShape(read)
         if (driver == null) {
             queue.offer(buf, n) // counted inside; never blocks
@@ -260,6 +262,15 @@ internal class DirectReadLoop(
             AppLogger.w(TAG, "Capture fell behind: ${ledger.lostMillis} ms of audio lost so far to ring overrun")
         }
         return true
+    }
+
+    /** Real audio to the budget and the free look, in whole milliseconds (the remainder of a frame count carries over, so nothing is lost to rounding). */
+    private fun audioDeliveredMs(frames: Int) {
+        audioRemainderFrames += frames
+        val ms = audioRemainderFrames * 1000L / DirectCaptureConfig.SAMPLE_RATE
+        audioRemainderFrames -= ms * DirectCaptureConfig.SAMPLE_RATE / 1000L
+        policy.audioDelivered(ms)
+        freeLook.audioDelivered(ms)
     }
 
     private fun demand(on: Boolean) {
@@ -385,9 +396,8 @@ internal class DirectReadLoop(
     private fun handleDeath(kind: Deaths, code: Int, now: Long): Boolean {
         val t0 = lastGoodMs
         // One free look per run of audio; once spent, a zero run on a record that never gave audio is a budgeted death like any other.
-        val free = kind == Deaths.ZERO && !zeroReopenTried
-        if (kind == Deaths.ZERO) zeroReopenTried = true
-        policy.died(t0)
+        val free = kind == Deaths.ZERO && freeLook.spend()
+        policy.died()
         val kept = hold
         hold = null
         val n = kept?.n ?: incidents.next()
@@ -602,7 +612,7 @@ internal class DirectReadLoop(
         errorStreak = 0
         lastGoodMs = now
         // The run stays open and the segment unproven until the new record gives real audio: a record that opens and only reads 0 is not a recovery.
-        policy.segmentUnproven()
+        policy.segmentStarted()
         segmentUnproven = true
         if (probe) probes++ else reopens++
         listen(fresh)
