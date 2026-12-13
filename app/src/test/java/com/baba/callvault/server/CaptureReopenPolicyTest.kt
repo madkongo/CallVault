@@ -8,7 +8,6 @@
 
 package com.baba.callvault.server
 
-import com.baba.callvault.server.LegacyModeGate.Verdict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -67,89 +66,6 @@ class CaptureReopenPolicyTest {
         p.segmentStarted(t); t += 5_000L; p.died(t)
         assertTrue(p.isProbeNext)
         assertEquals(30_000L, p.nextWaitMs())
-    }
-
-    // ---- the call-mode gate ----
-
-    private fun gate(composite: Boolean = false) = LegacyModeGate(hasComposite = composite)
-
-    @Test
-    fun `IN_CALL opens, NORMAL after IN_CALL ends the call for good`() {
-        val g = gate()
-        assertEquals(Verdict.OPEN, g.observe(CallMode.IN_CALL, 0L))
-        assertEquals(Verdict.ENDED, g.observe(CallMode.NORMAL, 1_000L))
-        assertEquals("ended is for good", Verdict.ENDED, g.observe(CallMode.IN_CALL, 2_000L))
-        assertTrue(g.ended)
-    }
-
-    @Test
-    fun `NORMAL or RINGTONE before IN_CALL was seen is not yet, and a later IN_CALL opens`() {
-        val g = gate()
-        assertEquals(Verdict.NOT_YET, g.observe(CallMode.RINGTONE, 0L))
-        assertEquals(Verdict.NOT_YET, g.observe(CallMode.NORMAL, 1_000L))
-        assertFalse(g.ended)
-        assertEquals(Verdict.OPEN, g.observe(CallMode.IN_CALL, 2_000L))
-    }
-
-    @Test
-    fun `an unreadable mode is unknown, never open, and never ended`() {
-        val g = gate()
-        g.observe(CallMode.IN_CALL, 0L)
-        assertEquals(Verdict.UNKNOWN, g.observe(null, 1_000L))
-        assertFalse(g.ended)
-        assertEquals(Verdict.OPEN, g.observe(CallMode.IN_CALL, 2_000L))
-    }
-
-    @Test
-    fun `without a composite IN_COMMUNICATION is never open`() {
-        val g = gate(composite = false)
-        g.observe(CallMode.IN_CALL, 0L)
-        assertEquals(Verdict.OTHER_MODE, g.observe(CallMode.IN_COMMUNICATION, 1_000L))
-    }
-
-    @Test
-    fun `with a composite IN_COMMUNICATION after IN_CALL is open while every read is continuous`() {
-        val g = gate(composite = true)
-        assertEquals(Verdict.OTHER_MODE, g.observe(CallMode.IN_COMMUNICATION, 0L))
-        g.observe(CallMode.IN_CALL, 1_000L)
-        assertEquals(Verdict.OPEN, g.observe(CallMode.IN_COMMUNICATION, 2_000L))
-        assertEquals(Verdict.OPEN, g.observe(CallMode.IN_COMMUNICATION, 3_000L))
-    }
-
-    @Test
-    fun `with a composite a missing read breaks the continuity, only IN_CALL restores it`() {
-        val g = gate(composite = true)
-        g.observe(CallMode.IN_CALL, 0L)
-        assertEquals(Verdict.UNKNOWN, g.observe(null, 1_000L))
-        assertEquals(Verdict.OTHER_MODE, g.observe(CallMode.IN_COMMUNICATION, 2_000L))
-        assertEquals(Verdict.OPEN, g.observe(CallMode.IN_CALL, 3_000L))
-        assertEquals(Verdict.OPEN, g.observe(CallMode.IN_COMMUNICATION, 4_000L))
-        assertEquals("a read that came 5 s after the last one means reads were missed", Verdict.OTHER_MODE, g.observe(CallMode.IN_COMMUNICATION, 9_000L))
-    }
-
-    @Test
-    fun `with a composite a hang-up seen at one hertz ends the session, so a later VoIP IN_COMMUNICATION never opens`() {
-        val g = gate(composite = true)
-        g.observe(CallMode.IN_CALL, 0L)
-        g.observe(CallMode.NORMAL, 1_000L)
-        assertEquals(Verdict.ENDED, g.observe(CallMode.IN_COMMUNICATION, 2_000L))
-    }
-
-    @Test
-    fun `an unknown vendor mode is not a call`() {
-        val g = gate(composite = true)
-        g.observe(CallMode.IN_CALL, 0L)
-        assertEquals(Verdict.OTHER_MODE, g.observe(4, 1_000L))
-        assertEquals("a vendor mode in between breaks the continuity", Verdict.OTHER_MODE, g.observe(CallMode.IN_COMMUNICATION, 2_000L))
-    }
-
-    @Test
-    fun `the refusal words name the mode, in numbers and fixed words only`() {
-        val g = gate()
-        assertEquals("mode-unknown", g.why(g.observe(null, 0L)))
-        assertEquals("not-in-call(mode=0)", g.why(g.observe(CallMode.NORMAL, 1_000L)))
-        g.observe(CallMode.IN_CALL, 2_000L)
-        assertEquals("call-ended", g.why(g.observe(CallMode.NORMAL, 3_000L)))
     }
 
     // ---- the dead span ----

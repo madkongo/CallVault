@@ -61,14 +61,18 @@ class ReopenWiringScanTest {
     }
 
     @Test
-    fun `the reader never reads the audio mode itself, and the session gives it a cache that the encode side refreshes`() {
+    fun `T34 the reader never reads the audio mode or calls Telecom, the encoder never sees the watch, and the session builds the watch before its threads`() {
+        val forbidden = Regex("""SystemAudioReader|\.mode\(\)|\bgetMode\b|isInManagedCall|ManagedCallWitness""")
         val loop = src("server/DirectReadLoop.kt")
-        assertEquals("the reader loop names no mode source", emptyList<String>(), Regex("""SystemAudioReader|\.mode\(\)|getMode""").findAll(loop).map { it.value }.toList())
-        assertTrue("sample: the scan trips on a mode read", Regex("""SystemAudioReader|\.mode\(\)|getMode""").containsMatchIn("val m = SystemAudioReader().mode()"))
+        assertEquals("the reader loop names no mode source and no witness", emptyList<String>(), forbidden.findAll(loop).map { it.value }.toList())
+        assertTrue("sample: the scan trips on a mode read", forbidden.containsMatchIn("val m = SystemAudioReader().mode()"))
+        val encoder = src("server/DirectEncodeLoop.kt")
+        assertEquals("the encoder loop takes no mode or watch", emptyList<String>(), Regex("""ModeWatch|modeWatch|ModeCache|sideTick|\bmodeReader\b""").findAll(encoder).map { it.value }.toList())
         val s = src("server/DirectAudioRecorderSession.kt")
-        assertTrue(s.contains("modeCache::modeNow"))
-        assertTrue(s.contains("sideTick = modeCache::refreshIfDue"))
-        assertTrue("the only call of the system's mode is inside the cache's read", s.lines().count { it.contains("modeSource.mode()") } == 1)
+        assertTrue(s.contains("DirectFaultHooks.opener(opener, faults), modeWatch, readerTime,"))
+        assertTrue("the encoder gets the stop flag", s.contains("stopping = { stopRequested.get() || ending.get() }"))
+        assertTrue("the watch starts before the threads", s.indexOf("modeWatch.start()") in 0 until s.indexOf("encodeThread = Thread"))
+        assertTrue("the only call of the system's mode is inside the watch's read", s.lines().count { it.contains("modeSource.modeRead()") } == 1)
     }
 
     @Test

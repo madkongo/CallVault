@@ -67,21 +67,24 @@ internal class ManagedCallWitness(
     fun read(needForeign: Boolean): Witness {
         val m = managed()
         if (!needForeign) return Witness(m.value, null, null, m.pkg, probed = false)
-        return Witness(m.value, foreignCallRecorder(), voiceCommPlayer(), m.pkg, probed = true)
+        return Witness(m.value, foreignCallRecorder(), voiceCommPlayer(), m.pkg, probed = true, appUidKnown = appUid != null)
     }
 
     /** A VOICE_COMMUNICATION or MIC recorder of another app (uid >= 10 000, not ours, not the app's). Null when a uid is hidden. */
     private fun foreignCallRecorder(): Boolean? {
+        // Without the app's uid its own recorder could not be told from a foreign one: fail closed, never guess.
+        val app = appUid ?: return null
         val list = recorders() ?: return null
         if (list.any { it.uid < 0 }) return null
-        return list.any { it.uid >= FIRST_APP_UID && it.uid != ownUid && it.uid != appUid && (it.kind == SOURCE_VOICE_COMMUNICATION || it.kind == SOURCE_MIC) }
+        return list.any { it.uid >= FIRST_APP_UID && it.uid != ownUid && it.uid != app && (it.kind == SOURCE_VOICE_COMMUNICATION || it.kind == SOURCE_MIC) }
     }
 
     /** An active VOICE_COMMUNICATION player of another app (a system uid, Telephony or IMS, is below 10 000 and never counts). Null when a uid is hidden. */
     private fun voiceCommPlayer(): Boolean? {
+        val app = appUid ?: return null
         val list = players() ?: return null
         if (list.any { it.uid < 0 }) return null
-        return list.any { it.uid >= FIRST_APP_UID && it.uid != ownUid && it.uid != appUid && it.kind == USAGE_VOICE_COMMUNICATION && it.active }
+        return list.any { it.uid >= FIRST_APP_UID && it.uid != ownUid && it.uid != app && it.kind == USAGE_VOICE_COMMUNICATION && it.active }
     }
 
     companion object {
@@ -95,7 +98,7 @@ internal class ManagedCallWitness(
         private fun wordOf(pkg: String) = if (pkg == ROOT) "root" else "shell"
 
         /** The real witness of the recorder process: Telecom through the binder, the audio service's lists through [AppStartBinderSender.AudioProbe]. */
-        fun forHost(appUid: Int? = null): ManagedCallWitness {
+        fun forHost(appUid: Int? = com.baba.callvault.server.AppStartBinderSender.appUidForWatch()): ManagedCallWitness {
             val telecom = com.baba.callvault.server.AppStartBinderSender.telecomService()
             val audio = com.baba.callvault.server.AppStartBinderSender.AudioProbe()
             return ManagedCallWitness(

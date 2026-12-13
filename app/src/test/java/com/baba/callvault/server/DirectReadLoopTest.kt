@@ -78,7 +78,7 @@ class DirectReadLoopTest {
     }
 
     @Test
-    fun `an unreadable mode means no open and no fill, and the line says mode-unknown`() {
+    fun `an unreadable mode means no open and no fill, and the line says mode-unreadable`() {
         val h = LoopHarness(stopAtMs = 20_000, firstScript = Script.diesAt(10_000), opens = mutableListOf(OpenPlan.Ok()), modeAt = { null })
 
         val d = h.run()
@@ -86,7 +86,7 @@ class DirectReadLoopTest {
         assertEquals("an unreadable mode never lets go of the only record (it may come back by itself)", 0, h.releasesWhenLoopEnded[1])
         assertEquals(0, h.openCalls)
         assertEquals(0L, d.gapFrames)
-        assertTrue(h.recoveryText().contains("mode-unknown"))
+        assertTrue(h.recoveryText().contains("mode-unreadable(null)"))
     }
 
     @Test
@@ -356,7 +356,7 @@ class DirectReadLoopTest {
         assertEquals(0, h.openCalls)
         assertTrue("read gently, not spun: ${h.first.deadReads}", h.first.deadReads in 100..3_000)
         val text = h.recoveryText()
-        assertTrue(text, text.contains("direct hold") && text.contains("not-in-call(mode=3)") && text.contains("kept"))
+        assertTrue(text, text.contains("direct hold") && text.contains("mode-refused(mode=3)") && text.contains("kept"))
     }
 
     @Test
@@ -466,7 +466,7 @@ class DirectReadLoopTest {
 
         assertEquals(0, h.openCalls)
         val text = h.recoveryText()
-        assertTrue(text, text.contains("direct hold") && text.contains("zero-run"))
+        assertTrue(text, text.contains("direct hold") && text.contains("kind=zero"))
     }
 
     @Test

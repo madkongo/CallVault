@@ -99,7 +99,7 @@ class ManagedCallWitnessTest {
 
     @Test
     fun `the foreign recorder probe counts VOICE_COMMUNICATION and MIC recorders of another app only`() {
-        fun probe(facts: List<ManagedCallWitness.AudioFact>?, appUid: Int? = null) =
+        fun probe(facts: List<ManagedCallWitness.AudioFact>?, appUid: Int? = 10_999) =
             ManagedCallWitness(uid = 2000, managedCall = { true }, recorders = { facts }, players = { emptyList() }, appUid = appUid, ownUid = 2000)
                 .read(needForeign = true).foreignCallRecorder
         val vc = ManagedCallWitness.SOURCE_VOICE_COMMUNICATION
@@ -118,7 +118,7 @@ class ManagedCallWitnessTest {
     @Test
     fun `the player probe counts active VOICE_COMMUNICATION players of another app, never a system uid`() {
         fun probe(facts: List<ManagedCallWitness.AudioFact>?) =
-            ManagedCallWitness(uid = 2000, managedCall = { true }, recorders = { emptyList() }, players = { facts }, ownUid = 2000)
+            ManagedCallWitness(uid = 2000, managedCall = { true }, recorders = { emptyList() }, players = { facts }, appUid = 10_999, ownUid = 2000)
                 .read(needForeign = true).voiceCommPlayer
         val vc = ManagedCallWitness.USAGE_VOICE_COMMUNICATION
         assertEquals(true, probe(listOf(ManagedCallWitness.AudioFact(10_050, vc))))
@@ -127,6 +127,17 @@ class ManagedCallWitnessTest {
         assertEquals(false, probe(listOf(ManagedCallWitness.AudioFact(10_050, 1))))
         assertNull(probe(listOf(ManagedCallWitness.AudioFact(-1, vc))))
         assertNull(probe(null))
+    }
+
+    @Test
+    fun `an unknown app uid fails the foreign probes closed and the witness line says so`() {
+        val vc = ManagedCallWitness.SOURCE_VOICE_COMMUNICATION
+        val w = ManagedCallWitness(uid = 2000, managedCall = { true }, recorders = { listOf(ManagedCallWitness.AudioFact(10_123, vc)) }, players = { emptyList() }, appUid = null, ownUid = 2000)
+            .read(needForeign = true)
+        assertNull("the app's own recorder could not be told from a foreign one", w.foreignCallRecorder)
+        assertNull(w.voiceCommPlayer)
+        assertFalse(w.appUidKnown)
+        assertTrue("a known uid says nothing extra", ManagedCallWitness(uid = 2000, managedCall = { true }, recorders = { emptyList() }, players = { emptyList() }, appUid = 10_999, ownUid = 2000).read(true).appUidKnown)
     }
 
     @Test

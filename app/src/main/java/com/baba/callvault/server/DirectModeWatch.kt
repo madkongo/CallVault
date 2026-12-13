@@ -30,6 +30,8 @@ internal class Witness(
     val pkg: String = "-",
     /** True when the foreign probes were read in this sample (a null in them then means unreadable). */
     val probed: Boolean = false,
+    /** False when the app's uid could not be learned: the foreign probes then fail closed (null) and the witness line says so. */
+    val appUidKnown: Boolean = true,
 )
 
 /** One read of the audio mode: the mode, or null with the throwable when the call failed (so the line can say threw or null). */
@@ -211,7 +213,7 @@ internal class ModeLines(private val log: CaptureRecoveryLog) {
         log.noteKeyed(
             KEY_WITNESS,
             "managed=${w.managed?.toString() ?: "null"} pkg=${w.pkg} foreign=${tri(w.foreignCallRecorder, w.probed)} " +
-                "vcPlayer=${tri(w.voiceCommPlayer, w.probed)} refusals=${refusals.get()}",
+                "vcPlayer=${tri(w.voiceCommPlayer, w.probed)} refusals=${refusals.get()}" + if (w.probed && !w.appUidKnown) " appUid=unknown" else "",
         )
     }
 

@@ -45,8 +45,8 @@ internal class DirectEncodeLoop(
     private val readerFinished: () -> Boolean,
     private val faults: DebugFaults.Set,
     private val nowMs: () -> Long = { System.nanoTime() / 1_000_000L },
-    /** Work for the encode side to do on every pass (a pass is at most [TAKE_TIMEOUT_MS] apart): the audio-mode cache is refreshed here, never on the reader. */
-    private val sideTick: () -> Unit = {},
+    /** True once a stop has begun (the session's stop flag, or the end of the call): a wait for a gap ticket ends at once on it. */
+    private val stopping: () -> Boolean = { false },
 ) {
 
     fun run(): EncodeResult {
@@ -80,7 +80,6 @@ internal class DirectEncodeLoop(
         )
 
         while (true) {
-            runCatching(sideTick)
             if (readerDoneAtMs == null && readerFinished()) readerDoneAtMs = nowMs()
             val chunk = queue.take(TAKE_TIMEOUT_MS)
             if (chunk == null) {

@@ -8,72 +8,6 @@
 
 package com.baba.callvault.server
 
-/**
- * Whether a carrier call is up, for the direct capture's reopen and its dead-span fill (BabApps #569, design §2.1). Nothing is
- * opened and nothing is filled outside a call: a record opened after hang-up, or beside a VoIP call, is the capture this app
- * must never make (no second voice capture; #522).
- *
- * - `MODE_IN_CALL`: a call is up.
- * - `MODE_NORMAL` / `MODE_RINGTONE`: the call has ended for this session for good, but only AFTER `IN_CALL` was seen. Before that it is
- *   "not yet" (the session started at ring time): no open, no fill, and the reads go on.
- * - `MODE_IN_COMMUNICATION`: allowed only when the session has a composite (the #393 Wi-Fi-call switch is on: a carrier Wi-Fi call
- *   sits in this mode), `IN_CALL` was seen, and every mode read since has been continuous. Any missing read breaks the continuity
- *   (an unreadable mode, a read that came more than [MAX_READ_GAP_MS] after the last one, another mode); only `IN_CALL` restores it.
- *   Without a composite the gate is `IN_CALL` only.
- * - unreadable (null): no open, no fill.
- */
-internal class LegacyModeGate(private val hasComposite: Boolean) {
-
-    enum class Verdict { OPEN, NOT_YET, ENDED, UNKNOWN, OTHER_MODE }
-
-    /** True once a read said `MODE_IN_CALL`. */
-    var inCallSeen = false
-        private set
-
-    /** True once the call ended for this session; never cleared. */
-    var ended = false
-        private set
-
-    /** The last mode read (null = unreadable or none yet), for the line that says why nothing was opened. */
-    var lastMode: Int? = null
-        private set
-
-    private var continuous = false
-    private var lastReadMs: Long? = null
-
-    /** A read made elsewhere (the mode cache) said `IN_CALL` at some point: the call was up. It does not make the reads continuous. */
-    fun noteInCallSeen() { inCallSeen = true }
-
-    fun observe(mode: Int?, nowMs: Long): Verdict {
-        val last = lastReadMs
-        lastReadMs = nowMs
-        if (hasComposite && last != null && nowMs - last > MAX_READ_GAP_MS) continuous = false
-        lastMode = mode
-        if (ended) return Verdict.ENDED
-        return when (mode) {
-            null -> { continuous = false; Verdict.UNKNOWN }
-            CallMode.IN_CALL -> { inCallSeen = true; continuous = true; Verdict.OPEN }
-            CallMode.NORMAL, CallMode.RINGTONE -> if (inCallSeen) { ended = true; Verdict.ENDED } else Verdict.NOT_YET
-            CallMode.IN_COMMUNICATION -> if (hasComposite && inCallSeen && continuous) Verdict.OPEN else Verdict.OTHER_MODE
-            else -> { continuous = false; Verdict.OTHER_MODE }
-        }
-    }
-
-    /** The words the always-on line gives for a refused attempt (numbers and fixed words only). */
-    fun why(verdict: Verdict): String = when (verdict) {
-        Verdict.OPEN -> "open"
-        Verdict.ENDED -> "call-ended"
-        Verdict.UNKNOWN -> "mode-unknown"
-        Verdict.NOT_YET -> "not-in-call(mode=${lastMode ?: "?"})"
-        Verdict.OTHER_MODE -> "not-in-call(mode=${lastMode ?: "?"})"
-    }
-
-    companion object {
-        /** Reads come about once a second; a read this long after the last one means reads were missed in between. */
-        const val MAX_READ_GAP_MS = 3_000L
-    }
-}
-
 /** Whether every sample of a span said Telecom still had the managed call: all true, any false, or some unreadable and none false. */
 internal enum class ManagedSpan { TRUE, FALSE, UNKNOWN }
 
@@ -388,6 +322,13 @@ internal class DeadSpan(private var fromMs: Long, private val rate: Int = Direct
         private set
 
     val startMs: Long get() = fromMs - coveredMs
+
+    /** The span before [nowMs] is not one call's (design §3.3): it is NOT filled. Returns the milliseconds skipped. */
+    fun skipTo(nowMs: Long): Long {
+        val skipped = (nowMs - fromMs).coerceAtLeast(0L)
+        fromMs = maxOf(fromMs, nowMs)
+        return skipped
+    }
 
     fun owePad(frames: Long) { padOwed += frames.coerceAtLeast(0L) }
 

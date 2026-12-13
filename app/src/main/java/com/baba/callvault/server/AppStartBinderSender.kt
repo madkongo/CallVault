@@ -101,6 +101,9 @@ internal object AppStartBinderSender {
     internal fun watchStrategy(): WakeStrategy? = deathContext?.wake
 
     /** The watch's post-call wake (§5.5): one wake step with the registered death watch's strategy; false when none is registered. */
+    /** The app's own uid, from the provider the binder was delivered through; null when no binder was ever delivered or the lookup failed. The witness's foreign probes need it. */
+    internal fun appUidForWatch(): Int? = deathContext?.let { ctx -> runCatching { resolveAppUid(ctx.authority) }.getOrNull() }
+
     internal fun wakeAppForWatch(): Boolean = deathContext?.let { wakeApp(it.binder, it.authority, it.apkPath, it.wake) } ?: false
 
     /** One wake step: the standalone host's hand-over, or the Shizuku host's touch. True when the provider answered. */

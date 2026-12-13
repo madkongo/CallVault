@@ -122,11 +122,20 @@ internal class DirectAudioRecorderSession(
 
     /** The audio service's mode, for the reopen gate; built on first use (a capture that never dies never asks). */
     private val modeSource by lazy { SystemAudioReader() }
+    @Volatile private var lastModeRead = ModeReadResult(null)
 
-    /** The audio mode, read on the encode thread and only read from the cache by the reader (BabApps #569 round 2). */
-    private val modeCache by lazy {
-        ModeCache(DirectFaultHooks.mode({ modeSource.mode() }, faults, readerTime::nowMs), readerTime::nowMs, alwaysWanted = compositeDriver != null)
+    /** The mode watch: its own thread reads the mode (and the managed-call witness when a rule needs it); the reader only asks it (BabApps #569 r4). */
+    private val modeWatch: DirectModeWatch by lazy {
+        val hookedMode = DirectFaultHooks.mode({ lastModeRead.mode }, faults, readerTime::nowMs)
+        DirectModeWatch(
+            readMode = { lastModeRead = modeSource.modeRead(); ModeReadResult(hookedMode(), lastModeRead.error) },
+            readWitness = { needForeign -> witnessSource.read(needForeign) },
+            clock = readerTime::nowMs,
+            hasComposite = compositeDriver != null,
+            log = CaptureRecoveryLog.current,
+        )
     }
+    private val witnessSource by lazy { com.baba.callvault.server.callwatch.ManagedCallWitness.forHost() }
     @Volatile private var encoder: MediaCodec? = null
     @Volatile private var muxer: MediaMuxer? = null
     @Volatile private var readThread: Thread? = null
@@ -259,10 +268,11 @@ internal class DirectAudioRecorderSession(
         chunks = queue
 
         val finalEncodeChannels = encodeChannels
+        modeWatch.start() // before the threads: the first ask must find a thread already reading
         val pump = EncoderPump(MediaEncoderIo(enc, mux, journal))
         encodeThread = Thread {
             runCatching {
-                val result = DirectEncodeLoop(queue, pump, captureChannels, finalEncodeChannels, liveRunSession ?: LiveCaptureZeroRun.begin(), { readerFinished.get() }, faults, sideTick = modeCache::refreshIfDue).run()
+                val result = DirectEncodeLoop(queue, pump, captureChannels, finalEncodeChannels, liveRunSession ?: LiveCaptureZeroRun.begin(), { readerFinished.get() }, faults, stopping = { stopRequested.get() || ending.get() }).run()
                 captureLevelsLine = result.levelsLine
                 speakerTurnsEncoded = result.speakerTurns
                 encodeGaps = result.gaps
@@ -281,9 +291,8 @@ internal class DirectAudioRecorderSession(
             .also { it.start() }
 
         val readLoop = DirectReadLoop(
-            slot, queue, compositeDriver, readLoopHost(queue), DirectFaultHooks.opener(opener, faults), modeCache::modeNow, readerTime,
+            slot, queue, compositeDriver, readLoopHost(queue), DirectFaultHooks.opener(opener, faults), modeWatch, readerTime,
             stopped = { stopRequested.get() || ending.get() }, recoveryLog = CaptureRecoveryLog.current, dispose = ::disposeHeld,
-            modeNeeded = modeCache::want, inCallEver = { modeCache.everInCall },
             setPriority = { runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) } },
         )
         readThread = Thread { runCatching { readLoop.run() }
@@ -356,6 +365,7 @@ internal class DirectAudioRecorderSession(
         AppLogger.i(TAG, "Stopping direct capture session")
         stopRequested.set(true)
         stopLatch.countDown()
+        runCatching { modeWatch.close() }
         // The reader leaves its loop on the flag and closes the queue, which is what tells the encoder
         // nothing more is coming.
         runCatching { readThread?.join(StopBudget.READ_JOIN_MS) }

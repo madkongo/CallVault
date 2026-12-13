@@ -90,6 +90,10 @@ internal class LoopHarness(
     val opens: MutableList<OpenPlan> = mutableListOf(),
     /** The mode the audio service reports at virtual time [now]; null = unreadable. */
     var modeAt: (Long) -> Int? = { 2 },
+    /** What Telecom says about the managed call at virtual time [now]; null = unreadable. */
+    var managedAt: ((Long) -> Boolean?)? = null,
+    /** What the foreign-recorder and voice-comm-player probes say (a break-gate and a pre-open read them). */
+    var foreignAt: (Long) -> Boolean? = { false },
     firstChannels: Int = 2,
     queueCapacity: Int = 20_000, // nothing drains while the loop runs, so a real-sized queue would overflow by itself; a test of the overflow passes its own
     val driver: CompositeDriver? = null,
@@ -129,11 +133,26 @@ internal class LoopHarness(
     private fun newPort(script: ReadScript, startFails: Throwable? = null, ring: Int = 3_840) =
         ScriptedPort(nextId++, clock, script, events, { stopRequested = true }, ring = ring, failsStartWith = startFails).also { ports += it }
 
+    /** Telecom's answer: the script's, or (by default) a managed call exactly while the mode says a call is up. */
+    private fun managed(now: Long): Boolean? = managedAt?.invoke(now) ?: modeAt(now)?.let { it == CallMode.IN_CALL || it == CallMode.IN_COMMUNICATION }
+
+    /** The real watch under a manual clock: it reads whenever the loop looks at the time or parks, as its own thread would have. */
+    val watch = DirectModeWatch(
+        readMode = { modeReads += clock.now; ModeReadResult(modeAt(clock.now), null) },
+        readWitness = { foreign -> Witness(managed(clock.now), if (foreign) foreignAt(clock.now) else null, if (foreign) foreignAt(clock.now) else null, "shell", probed = foreign) },
+        clock = { clock.now },
+        hasComposite = driver != null,
+        log = log,
+        budget = StuckBudgetImpl(),
+        manual = true,
+    )
+
     val time = object : ReaderTime {
-        override fun nowMs(): Long = clock.now
+        override fun nowMs(): Long { watch.step(clock.now); return clock.now }
         override fun park(ms: Long): Boolean {
             if (stopped()) return true
             clock.now += ms
+            watch.step(clock.now)
             return stopped()
         }
     }
@@ -175,7 +194,7 @@ internal class LoopHarness(
     }
 
     fun loop() = DirectReadLoop(
-        slot, queue, driver, host, opener, { modeAt(clock.now).also { modeReads += clock.now } }, time,
+        slot, queue, driver, host, opener, watch, time,
         stopped = ::stopped, recoveryLog = log, dispose = ::disposeHeld,
     )
 

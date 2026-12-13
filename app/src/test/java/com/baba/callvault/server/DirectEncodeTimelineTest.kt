@@ -49,10 +49,10 @@ class DirectEncodeTimelineTest {
     private fun stereoChunk() = ByteArray(4096) { 1 }
     private fun us(frames: Long) = frames * 1_000_000L / 48_000L
 
-    private fun loop(queue: CaptureChunkQueue, io: RecordingIo, finished: AtomicBoolean, sideTick: () -> Unit = {}) =
+    private fun loop(queue: CaptureChunkQueue, io: RecordingIo, finished: AtomicBoolean) =
         DirectEncodeLoop(
             queue, EncoderPump(io), captureChannels = 2, encodeChannels = 1, liveRun = LiveCaptureZeroRun.begin(),
-            readerFinished = { finished.get() }, faults = DebugFaults.NONE, sideTick = sideTick,
+            readerFinished = { finished.get() }, faults = DebugFaults.NONE,
         )
 
     private fun waitUntilDrained(queue: CaptureChunkQueue) {

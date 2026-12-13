@@ -80,10 +80,14 @@ internal interface ReadLoopHost {
  * write) happens on the encoder thread behind the queue. Losses that happen anyway are counted: [RingOverrunLedger] compares frames the
  * hardware produced against frames read.
  *
+ * **The loop never reads the audio mode, and never calls a binder.** [watch] does that on its own thread (BabApps #569 r4); the loop only asks it,
+ * and an ask never blocks. A decision about a dead record keeps its decision point until a read that started after it completes ([AskKind]).
+ *
  * **A dead record is never read in a spin.** Each failed read parks 20 ms; five failed reads in a row (a negative code) are a death, and a run
- * of reads that return 0 for 2 s is suspect. The dead record is released first (so there are never two voice captures), then the reader waits
- * on [time]'s latch (a burst back-off, then slow probes), asks [modeReader] before every attempt whether a call is up ([LegacyModeGate]), and
- * accrues the lost time as silence once per tick while it is. See [CaptureReopenPolicy] for the schedule and its rates.
+ * of reads that return 0 for 2 s is suspect. The record is kept while the mode forbids a reopen (it may come back by itself); otherwise it is
+ * released first (so there are never two voice captures), then the loop waits on [time]'s latch (a burst back-off, then slow probes), makes a
+ * pre-open decision before every attempt (a read that started after it, and the managed-call witness), and accrues the lost time as silence
+ * once per tick while a call is up. See [CaptureReopenPolicy] for the schedule and its rates.
  */
 internal class DirectReadLoop(
     private val slot: RecordSlot<Held>,
@@ -91,26 +95,31 @@ internal class DirectReadLoop(
     private val driver: CompositeDriver?,
     private val host: ReadLoopHost,
     private val opener: CaptureOpener,
-    private val modeReader: () -> Int?,
+    private val watch: ModeWatch,
     private val time: ReaderTime,
     private val stopped: () -> Boolean,
     private val recoveryLog: CaptureRecoveryLog,
     private val dispose: (Held) -> Unit = { it.port.stopAndRelease(); CaptureAudit.released(it.auditId) },
-    /** Tells the mode cache the reader needs fresh samples (a dead record has to be decided about) or no longer does. */
-    private val modeNeeded: (Boolean) -> Unit = {},
-    /** True once the cache has seen `IN_CALL`: a session that never reads the mode while healthy still knows a call was up before a hang-up. */
-    private val inCallEver: () -> Boolean = { false },
     private val setPriority: () -> Unit = {},
 ) {
     private enum class Deaths { ERROR, ZERO }
     private enum class Attempt { RECOVERED, FAILED, EXIT }
 
+    /** A dead or suspect record the gate would not let us decide about: kept and read gently (design §4). */
+    private class Hold(val n: Int, val kind: Deaths, var why: String, val sinceMs: Long)
+
+    /** What one gate tick learned: the gate's state (null when nothing readable), the words for the line, and whether the answer was only pending. */
+    private class Tick(val state: GateState?, val why: String, val pending: Boolean)
+
+    /** What a pre-open decided: open now, stop, or refuse for [why]; [nullSince] is when a null witness began to refuse. */
+    private class Pre(val go: Boolean, val stop: Boolean, val why: String, val nullSince: Long?)
+
     private val pcm = ByteArray(DirectCaptureConfig.READ_CHUNK_BYTES)
     private val converted = ByteArray(2 * DirectCaptureConfig.READ_CHUNK_BYTES)
     private val tally = ReadFaultTally()
     private val policy = CaptureReopenPolicy()
-    private val gate = LegacyModeGate(hasComposite = driver != null)
     private val routeLoss = RouteLossTally()
+    private val incidents = DirectIncidents(recoveryLog)
 
     private lateinit var held: Held
     private var firstChannels = 2
@@ -120,19 +129,28 @@ internal class DirectReadLoop(
     private var chunksRead = 0L
     private var sinceSample = 0
     private var lastGoodMs = 0L
-    private var lastModeMs = 0L
     private var loopStartMs = 0L
     private var errorStreak = 0
     private var zeroReopenTried = false
     private var segmentUnproven = false
-    private var modeWanted = false
-    private var heldKey: String? = null
-    private var heldCheckedMs = Long.MIN_VALUE
     private var routeChangesAtSegment = 0
-    private var lastVerdict = LegacyModeGate.Verdict.NOT_YET
 
-    private var incidents = 0
-    private var incidentsNotKeyed = 0
+    // The decision about a dead or suspect record (design §1.3): its decision point stays while it is open, and a kept record is asked again after a pause.
+    private var decisionSinceMs: Long? = null
+    private var hold: Hold? = null
+    private var holdCheckedMs = Long.MIN_VALUE
+    private var runKicked = false
+    private var demanded = false
+
+    // The gate as the last tick or decision left it, for the wait and the fill.
+    private var lastState: GateState? = null
+    private var lastWhy = ""
+    private var lastTickMs = 0L
+    private var endedSeenMs: Long? = null
+    private var resumesSeen = 0
+    private var resumeNote = false
+    private var newCallTag = ""
+
     private var reopens = 0
     private var probes = 0
     private var deadFrames = 0L
@@ -149,10 +167,7 @@ internal class DirectReadLoop(
         ledger = RingOverrunLedger(DirectCaptureConfig.SAMPLE_RATE, maxOf(first.port.bufferSizeInFrames, DirectCaptureConfig.MIN_TOLERANCE_FRAMES))
         // #422, measure first: each routing change is set beside each new loss. Registration failing changes nothing about the capture.
         listen(first)
-        // One read of the mode at the start: it tells a call that is up from a ring, so a hang-up seen later is a hang-up.
-        observeMode(loopStartMs)
         policy.segmentStarted(loopStartMs)
-        lastModeMs = loopStartMs
 
         try {
             while (!stopped()) {
@@ -160,12 +175,14 @@ internal class DirectReadLoop(
             }
         } finally {
             unlisten?.let { runCatching { it() } }
-            if (!gate.ended) tally.noteNoAudio(time.nowMs())
+            if (watch.callEndedAtMs == null) tally.noteNoAudio(time.nowMs())
             tally.summary()?.let { host.readFaults(it) }
             // A reader that threw must not leave its record open for the rest of the call: it takes it out itself (the stop path finds the slot empty).
             if (!stopped()) slot.take()?.let { runCatching { dispose(it) } }
-            host.gaps(ReadGapStats(reopens, probes, deadFrames, tally.openRunMs, incidentsNotKeyed))
+            host.gaps(ReadGapStats(reopens, probes, deadFrames, tally.openRunMs, incidents.notKeyed))
             host.finishComposite()
+            // The watch's last lines are written here, by the reader, and its thread is told to end (never joined).
+            watch.finish()
             // In the finally (BabApps #432, S3 note): a read loop that threw must still tell the encoder that nothing more is coming.
             host.readerFinished()
             queue.close()
@@ -200,7 +217,7 @@ internal class DirectReadLoop(
         routeChangesAtSegment = routeLoss.routeChanges
     }
 
-    /** One read and what follows from it. False when the loop must end (a stop, or the call ended while the record is dead). */
+    /** One read and what follows from it. False when the loop must end (a stop, or a recovery that was stopped). */
     private fun step(): Boolean {
         val len = if (held.channels < firstChannels) DirectCaptureConfig.READ_CHUNK_BYTES / 2 else DirectCaptureConfig.READ_CHUNK_BYTES
         val read = held.port.read(pcm, len)
@@ -221,9 +238,11 @@ internal class DirectReadLoop(
     private fun onAudio(read: Int, now: Long): Boolean {
         errorStreak = 0
         zeroReopenTried = false // the free look at a zero run comes back only with real audio
-        heldKey = null
+        decisionSinceMs = null
+        runKicked = false
+        hold = null
         if (segmentUnproven) { segmentUnproven = false; policy.segmentStarted(now) } // a reopened record's segment starts with its first audio
-        if (modeWanted) { modeWanted = false; modeNeeded(false) }
+        if (demanded) { demanded = false; watch.demand(false) }
         lastGoodMs = now
         framesRead += read / (2 * held.channels)
         val (buf, n) = toFirstShape(read)
@@ -232,8 +251,6 @@ internal class DirectReadLoop(
         } else {
             if (chunksRead++ % DirectCaptureConfig.COMPOSITE_STAMP_EVERY == 0L) driver.refreshClock(runCatching { held.port.timestamp() }.getOrNull())
             offerComposed(driver.push(buf, n))
-            // A composite session reads the mode once a second for the whole call: the gate's continuity depends on it (see LegacyModeGate).
-            if (now - lastModeMs >= CaptureReopenPolicy.TICK_MS) { lastModeMs = now; observeMode(now) }
         }
 
         if (++sinceSample < DirectCaptureConfig.LEDGER_SAMPLE_CHUNKS) return true
@@ -245,21 +262,36 @@ internal class DirectReadLoop(
         return true
     }
 
+    private fun demand(on: Boolean) {
+        if (on == demanded) return
+        demanded = on
+        watch.demand(on)
+    }
+
     /**
      * The record returned to audio after failed reads. A run shorter than the ring lost nothing and closes as recovered. A run of a ring or more
-     * is filled, less the ring (it may have held the audio that arrives first), but only while the gate says a call is up; a run the gate would
+     * is filled, less the ring (it may have held the audio that arrives first), but only while a fresh read says a call is up; a run the gate would
      * not let us fill stays UNRECOVERED (the good read that follows closes it as lost) and says so in a keyed line.
      */
     private fun endRunOnSameRecord(now: Long) {
+        if (segmentUnproven) { tally.closeRunRecovered(now); return } // the first audio of a reopened record: its start latency is not a gap
         // A port that reports no ring still gets the loop's tolerance floor, or every pause would be filled whole.
         val ringMs = maxOf(held.port.bufferSizeInFrames, DirectCaptureConfig.MIN_TOLERANCE_FRAMES) * 1000L / DirectCaptureConfig.SAMPLE_RATE
         val lostMs = now - lastGoodMs
-        if (lostMs < ringMs) { tally.closeRunRecovered(now); return }
+        val kept = hold
+        if (lostMs < ringMs) {
+            tally.closeRunRecovered(now)
+            if (kept != null) finishRun(kept, lostMs, 0L, "")
+            return
+        }
         // The stall is not a ring overrun as well: the ledger counts again from the next sample.
         ledger.rebaseline()
-        val verdict = observeMode(now)
-        if (verdict != LegacyModeGate.Verdict.OPEN) {
-            recoveryLog.noteKeyed("direct short gap", "at=${lastGoodMs - loopStartMs} lostMs=$lostMs outcome=unfilled gate=${gate.why(verdict)}")
+        val answer = watch.ask(AskKind.RESUME, lastGoodMs + RUN_DEMAND_MS, now, now)
+        val fresh = answer as? ModeAnswer.Fresh
+        if (fresh != null) observeState(fresh.state, now, null)
+        if (fresh == null || fresh.verdict != CallModeGate.Verdict.OPEN) {
+            val why = fresh?.state?.why ?: "mode-unreadable(${(answer as? ModeAnswer.Unreadable)?.why ?: "late"})"
+            finishRun(kept, lostMs, null, why)
             return
         }
         val filledMs = lostMs - ringMs
@@ -271,59 +303,100 @@ internal class DirectReadLoop(
             frames = (frames - end.padFrames).coerceAtLeast(0L)
         }
         addDead(frames)
-        recoveryLog.noteKeyed("direct short gap", "at=${lastGoodMs - loopStartMs} lostMs=$lostMs filledMs=$filledMs same-record")
+        finishRun(kept, lostMs, filledMs, "")
         tally.closeRunRecovered(now)
     }
+
+    /** Says what became of a run on the same record that a good read ended: the kept record's line (it returned), or a short-gap line. [filledMs] null = not filled, [why] says why. */
+    private fun finishRun(kept: Hold?, lostMs: Long, filledMs: Long?, why: String) {
+        if (kept != null) {
+            incidents.hold(kept.n, kept.kind.word(), kept.why, "returned", " lostMs=$lostMs filledMs=${filledMs ?: 0L}")
+            hold = null
+            return
+        }
+        incidents.shortGap(incidents.next(), lastGoodMs - loopStartMs, lostMs, filledMs, why)
+    }
+
+    private fun Deaths.word() = if (this == Deaths.ERROR) "error" else "zero"
 
     private fun onNoAudio(read: Int, now: Long): Boolean {
         // A stop (or the start of one) is never read as a death.
         if (stopped()) return false
         if (read < 0) errorStreak++ else errorStreak = 0
+        val runMs = now - lastGoodMs
+        if (!runKicked && runMs >= RUN_DEMAND_MS) {
+            // A run this long may be filled when it ends: a read inside it has to exist by then.
+            runKicked = true
+            demand(true)
+            watch.ask(AskKind.RESUME, lastGoodMs + RUN_DEMAND_MS, now, now)
+        }
         if (read < 0 && errorStreak >= CaptureReopenPolicy.DEATH_ERROR_READS) {
-            // The gate is asked BEFORE the record is let go: a mode this app may not reopen in leaves the old record where it is, still the one capture.
-            if (mayDecide(now, "error")) return handleDeath(Deaths.ERROR, read, now, freeFirst = false)
-        } else if (read == 0 && now - lastGoodMs >= CaptureReopenPolicy.ZERO_RUN_SUSPECT_MS && mayDecide(now, "zero-run")) {
-            // One free look per run of audio; once spent, a zero run on a record that never gave audio is a budgeted death like any other.
-            val free = !zeroReopenTried
-            zeroReopenTried = true
-            return handleDeath(Deaths.ZERO, read, now, freeFirst = free)
+            if (decide(now, Deaths.ERROR)) return handleDeath(Deaths.ERROR, read, now)
+        } else if (read == 0 && runMs >= CaptureReopenPolicy.ZERO_RUN_SUSPECT_MS && decide(now, Deaths.ZERO)) {
+            return handleDeath(Deaths.ZERO, read, now)
         }
         return !time.park(CaptureReopenPolicy.FAILED_READ_PARK_MS)
     }
 
     /**
-     * Asks the gate whether a dead (or suspect) record may be decided about now. OPEN (a call is up) and, for an error death, NOT_YET and ENDED
-     * mean yes: the flow releases the record and reopens or ends. A zero run needs OPEN: a ring is not a reason to reopen. An OTHER_MODE or
-     * UNKNOWN answer means no: the record is KEPT and read with a short park (native restore may bring it back), once-per-reason keyed line, and the
-     * gate is asked again after [HOLD_RECHECK_MS].
+     * Whether a dead (or suspect) record may be decided about now (design §3.1). The watch is asked with a decision point that stays while it is
+     * open: a late read answers it. OPEN, and for an error death NOT_YET, ENDING and ENDED, mean yes: the flow releases the record and reopens or
+     * waits. A zero run needs OPEN: a ring is not a reason to reopen. MODE_REFUSED and an unreadable answer mean no: the record is KEPT and read
+     * gently (native restore may bring it back), one line per reason, and the gate is asked again after [HOLD_RECHECK_MS]. Pending writes nothing.
      */
-    private fun mayDecide(now: Long, kind: String): Boolean {
-        if (heldKey != null && now - heldCheckedMs < HOLD_RECHECK_MS) return false
-        if (!modeWanted) { modeWanted = true; modeNeeded(true) }
-        val verdict = observeMode(now)
-        val yes = when (verdict) {
-            LegacyModeGate.Verdict.OPEN -> true
-            LegacyModeGate.Verdict.NOT_YET, LegacyModeGate.Verdict.ENDED -> kind == "error"
-            LegacyModeGate.Verdict.OTHER_MODE, LegacyModeGate.Verdict.UNKNOWN -> false
+    private fun decide(now: Long, kind: Deaths): Boolean {
+        if (hold != null && now - holdCheckedMs < HOLD_RECHECK_MS) return false
+        demand(true)
+        val since = decisionSinceMs ?: now.also { decisionSinceMs = it }
+        val answer = watch.ask(AskKind.DECISION, maxOf(lastGoodMs, since), now, since)
+        if (answer === ModeAnswer.Pending) return false
+        if (answer is ModeAnswer.Unreadable) {
+            keep(kind, "mode-unreadable(${answer.why})", now)
+            return false
         }
-        if (yes) { heldKey = null; return true }
-        heldCheckedMs = now
-        val key = "$kind ${gate.why(verdict)}"
-        if (key != heldKey) {
-            heldKey = key
-            recoveryLog.noteKeyed("direct hold", "kind=$kind gate=${gate.why(verdict)} outcome=kept at=${lastGoodMs - loopStartMs}")
+        val fresh = answer as ModeAnswer.Fresh
+        decisionSinceMs = null
+        observeState(fresh.state, now, null)
+        val yes = when (fresh.verdict) {
+            CallModeGate.Verdict.OPEN -> true
+            CallModeGate.Verdict.NOT_YET, CallModeGate.Verdict.ENDING, CallModeGate.Verdict.ENDED -> kind == Deaths.ERROR
+            CallModeGate.Verdict.MODE_REFUSED -> false
         }
+        if (yes) { lastState = fresh.state; lastWhy = fresh.state.why; lastTickMs = now; return true }
+        keep(kind, fresh.state.why, now)
         return false
     }
 
-    /** Releases the dead record, then reopens or probes until a record is back (true), the call ends or a stop comes (false). */
-    private fun handleDeath(kind: Deaths, code: Int, now: Long, freeFirst: Boolean): Boolean {
+    /** The record stays where it is, still the one capture; one keyed line per reason, in place. */
+    private fun keep(kind: Deaths, why: String, now: Long) {
+        holdCheckedMs = now
+        val h = hold
+        if (h == null) {
+            val fresh = Hold(incidents.next(), kind, why, now)
+            hold = fresh
+            incidents.hold(fresh.n, kind.word(), why, "kept", " at=${lastGoodMs - loopStartMs}")
+        } else if (h.why != why) {
+            h.why = why
+            incidents.hold(h.n, h.kind.word(), why, "kept", " at=${lastGoodMs - loopStartMs}")
+        }
+    }
+
+    /** Releases the dead record, then reopens or probes until a record is back (true), or a stop comes (false). */
+    private fun handleDeath(kind: Deaths, code: Int, now: Long): Boolean {
         val t0 = lastGoodMs
+        // One free look per run of audio; once spent, a zero run on a record that never gave audio is a budgeted death like any other.
+        val free = kind == Deaths.ZERO && !zeroReopenTried
+        if (kind == Deaths.ZERO) zeroReopenTried = true
         policy.died(t0)
-        incidents++
-        val incident = incidents
-        val route = if (routeLoss.routeChanges > routeChangesAtSegment) "changed" else "same"
-        keyedIncident("direct death#$incident", "code=$code(${CaptureFaultLines.codeName(code)}) at=${t0 - loopStartMs} route=$route kind=${if (kind == Deaths.ERROR) "error" else "zero"}")
+        val kept = hold
+        hold = null
+        val n = kept?.n ?: incidents.next()
+        if (kept == null) {
+            val route = if (routeLoss.routeChanges > routeChangesAtSegment) "changed" else "same"
+            incidents.death(n, code, t0 - loopStartMs, route, kind.word(), free)
+        } else {
+            incidents.hold(n, kind.word(), kept.why, "released", " after=${now - kept.sinceMs} code=$code(${CaptureFaultLines.codeName(code)})")
+        }
         unlisten?.let { runCatching { it() } }
         unlisten = null
         // 2: the old record is ALWAYS gone before any open (never two voice captures). A stop that took it first means this is a stop.
@@ -335,31 +408,24 @@ internal class DirectReadLoop(
             offerComposed(end.parts)
             span.owePad(end.padFrames)
         }
-        return recover(incident, span, freeFirst)
+        newCallTag = ""
+        resumeNote = false
+        return recover(n, span, free)
     }
 
-    private fun recover(incident: Int, span: DeadSpan, freeFirst: Boolean): Boolean {
+    private fun recover(n: Int, span: DeadSpan, freeFirst: Boolean): Boolean {
         var free = freeFirst
         var attempts = 0
         while (true) {
             val probe = !free && policy.isProbeNext
             if (!wait(if (free) 0L else policy.nextWaitMs(), span)) return false
-            // The attempt is pending until the call mode says a call is up; a closed gate is not an attempt and wakes nothing else.
-            var noted: LegacyModeGate.Verdict? = null
-            while (lastVerdict != LegacyModeGate.Verdict.OPEN) {
-                if (lastVerdict == LegacyModeGate.Verdict.ENDED) { gateEnded(incident, attempts); return false }
-                if (lastVerdict != noted) {
-                    noted = lastVerdict // said once per change of reason, so a long wait costs one line, not one per second
-                    keyedIncident("direct reopen#$incident", "attempts=$attempts/${CaptureReopenPolicy.BURST_ATTEMPTS} last=gate(${gate.why(lastVerdict)}) outcome=waiting deadMs=${span.coveredMs}")
-                }
-                if (time.park(CaptureReopenPolicy.TICK_MS)) return false
-                tick(span)
-            }
+            // The attempt is pending until a read that started after this decision says a call is up; a closed gate is not an attempt and wakes nothing else.
+            if (!gateWait(n, span, attempts)) return false
             if (stopped()) return false
             if (!free) policy.attemptMade()
             free = false
             attempts++
-            when (attempt(incident, span, attempts, probe)) {
+            when (attempt(n, span, attempts, probe)) {
                 Attempt.RECOVERED -> return true
                 Attempt.EXIT -> return false
                 Attempt.FAILED -> Unit
@@ -367,12 +433,12 @@ internal class DirectReadLoop(
         }
     }
 
-    /** Waits [ms] in ticks of at most a second; each tick reads the mode and accrues the dead time. False when a stop released the wait. */
+    /** Waits [ms] in ticks of at most a second; each tick asks the gate and accrues the dead time. False when a stop released the wait. */
     private fun wait(ms: Long, span: DeadSpan): Boolean {
-        if (ms <= 0L) { tick(span); return !stopped() }
+        if (ms <= 0L) return !stopped()
         var remaining = ms
         while (remaining > 0L) {
-            val slice = minOf(remaining, CaptureReopenPolicy.TICK_MS)
+            val slice = minOf(remaining, tickMs())
             if (time.park(slice)) return false
             remaining -= slice
             tick(span)
@@ -380,13 +446,111 @@ internal class DirectReadLoop(
         return true
     }
 
-    private fun tick(span: DeadSpan) {
+    /** One second while the call may still come back; [WatchTimes.ENDED_PROBE_MS] once it has been over for longer than the fast window. */
+    private fun tickMs(): Long {
+        val ended = endedSeenMs ?: return CaptureReopenPolicy.TICK_MS
+        return if (time.nowMs() - ended >= DirectModeWatch.ENDED_FAST_MS) DirectModeWatch.ENDED_PROBE_MS else CaptureReopenPolicy.TICK_MS
+    }
+
+    /** Blocks (in timed parks) until a pre-open says open now (true), or a stop comes (false). Lines say why not, once per change of reason. */
+    private fun gateWait(n: Int, span: DeadSpan, attempts: Int): Boolean {
+        var noted: String? = null
+        var nullSince: Long? = null
+        var state = lastState
+        var why = lastWhy
+        var pending = false
+        var ready = false
+        while (ready != true) {
+            if (stopped()) return false
+            if (resumeNote) { resumeNote = false; why = "call-resumed" }
+            if (state != null && state.verdict == CallModeGate.Verdict.OPEN) {
+                val pre = preopen(nullSince)
+                if (pre.stop) return false
+                nullSince = pre.nullSince
+                if (pre.go) ready = true else why = pre.why
+            }
+            if (ready) continue
+            if (why.isNotEmpty() && why != noted) {
+                noted = why
+                val outcome = if (state?.verdict == CallModeGate.Verdict.ENDED) "ended" else "waiting"
+                incidents.reopen(n, attempts, "gate($why)", outcome, span.coveredMs, newCallTag)
+            }
+            if (time.park(if (pending) CaptureReopenPolicy.FAILED_READ_PARK_MS else tickMs())) return false
+            val t = tick(span)
+            state = t.state
+            why = t.why
+            pending = t.pending
+        }
+        return true
+    }
+
+    /** One gate tick: asks the watch about the second just gone, accrues the dead time while a call is up, and remembers the answer. */
+    private fun tick(span: DeadSpan): Tick {
         val now = time.nowMs()
-        lastVerdict = observeMode(now)
-        when (lastVerdict) {
-            LegacyModeGate.Verdict.ENDED -> Unit // the call ended here: the run stops growing, nothing more is filled
-            LegacyModeGate.Verdict.OPEN -> { tally.noteNoAudio(now); accrue(span, now) }
-            else -> tally.noteNoAudio(now) // the call may still be up: the unrecovered run goes on, nothing is filled until the mode says a call is up
+        val since = lastTickMs
+        val answer = watch.ask(AskKind.DECISION, since, now, since)
+        val pending = answer === ModeAnswer.Pending
+        if (!pending) lastTickMs = now
+        val state = (answer as? ModeAnswer.Fresh)?.state
+        lastState = state
+        lastWhy = when {
+            state != null -> state.why
+            answer is ModeAnswer.Unreadable -> "mode-unreadable(${answer.why})"
+            else -> ""
+        }
+        if (state != null) observeState(state, now, span)
+        when (state?.verdict) {
+            CallModeGate.Verdict.ENDED -> Unit // the call ended here: the run stops growing, nothing more is filled
+            CallModeGate.Verdict.OPEN -> { tally.noteNoAudio(now); accrue(span, now) }
+            else -> tally.noteNoAudio(now) // the call may still be up: the unrecovered run goes on, nothing is filled until a read says a call is up
+        }
+        return Tick(state, lastWhy, pending)
+    }
+
+    /**
+     * What the gate's state changes: when the call is seen ended or back (a revoke, design §3.3). If the paused span was not one call (Telecom said
+     * the managed call was gone, or could not be read) it is NOT filled: silence between two calls would be a lie. It is counted as lost only
+     * when the answer was unknown.
+     */
+    private fun observeState(state: GateState, now: Long, span: DeadSpan?) {
+        if (state.verdict == CallModeGate.Verdict.ENDED) { if (endedSeenMs == null) endedSeenMs = now } else endedSeenMs = null
+        if (state.resumes <= resumesSeen) return
+        resumesSeen = state.resumes
+        val r = state.lastResume ?: return
+        resumeNote = true
+        newCallTag = when (r.managed) {
+            ManagedSpan.TRUE -> ""
+            ManagedSpan.FALSE -> " new-call=yes"
+            ManagedSpan.UNKNOWN -> " new-call=unknown"
+        }
+        if (span != null && r.managed != ManagedSpan.TRUE) span.skipTo(now)
+        hold?.let { incidents.hold(it.n, it.kind.word(), it.why, "call-resumed", "") }
+    }
+
+    /**
+     * The pre-open decision (design §1.3): a read that STARTED after this moment must say OPEN, and the managed-call witness must not say the call is
+     * gone (W-d'). The wait is a fixed count of short parks, so it is bounded: past [PREOPEN_POLLS] the answer is a refusal and the next gate tick decides afresh.
+     */
+    private fun preopen(nullSince: Long?): Pre {
+        val decisionMs = time.nowMs()
+        for (poll in 0..PREOPEN_POLLS) {
+            val now = time.nowMs()
+            val answer = watch.ask(AskKind.PREOPEN, decisionMs, now, decisionMs)
+            if (answer is ModeAnswer.Fresh) return judge(answer, nullSince, now)
+            if (answer is ModeAnswer.Unreadable) return Pre(false, false, "mode-unreadable(${answer.why})", nullSince)
+            if (time.park(CaptureReopenPolicy.FAILED_READ_PARK_MS)) return Pre(false, true, "", nullSince)
+        }
+        return Pre(false, false, "mode-unreadable(timeout)", nullSince)
+    }
+
+    private fun judge(f: ModeAnswer.Fresh, nullSince: Long?, now: Long): Pre {
+        observeState(f.state, now, null)
+        if (f.verdict != CallModeGate.Verdict.OPEN) return Pre(false, false, f.state.why, null)
+        return when (PreopenCheck.decide(f, nullSince?.let { now - it } ?: 0L)) {
+            PreopenCheck.Result.ALLOW, PreopenCheck.Result.ALLOW_NEVER_ANSWERED -> Pre(true, false, "", null)
+            PreopenCheck.Result.ALLOW_NULL_TIMEOUT -> Pre(true, false, "", null)
+            PreopenCheck.Result.REFUSE_FALSE -> { watch.noteRefusal(f.startedAtMs); Pre(false, false, "witness-refused(managed=false)", null) }
+            PreopenCheck.Result.WAIT_NULL -> { watch.noteRefusal(f.startedAtMs); Pre(false, false, "witness-refused(managed=null)", nullSince ?: now) }
         }
     }
 
@@ -399,50 +563,34 @@ internal class DirectReadLoop(
         if (driver == null) queue.addGap(frames, CaptureChunkQueue.GapKind.DEAD) else offerComposed(driver.gap(frames))
     }
 
-    private fun observeMode(now: Long): LegacyModeGate.Verdict {
-        if (inCallEver()) gate.noteInCallSeen()
-        val mode = runCatching { modeReader() }.getOrNull()
-        lastVerdict = gate.observe(mode, now)
-        return lastVerdict
-    }
-
     /** One open, install, start. Whoever takes the record out of the slot releases it, exactly once. */
-    private fun attempt(incident: Int, span: DeadSpan, attempts: Int, probe: Boolean): Attempt {
+    private fun attempt(n: Int, span: DeadSpan, attempts: Int, probe: Boolean): Attempt {
         val opened = runCatching { opener.open(firstChannels) }
             .onFailure { AppLogger.w(TAG, "Direct capture reopen: open threw ${it.javaClass.simpleName}") }.getOrNull()
-        if (opened == null) return failed(incident, attempts, "open", span, probe)
+        if (opened == null) return failed(n, attempts, "open", span, probe)
         val fresh = Held(opened.port, CaptureAudit.opened("direct capture reopen (ch=${opened.channels})"), opened.channels)
         // Installed only while no stop has begun; a refused record is released by the slot, and start is never called on it.
         if (!slot.install(fresh) { !stopped() }) return Attempt.EXIT
         val started = runCatching { opener.start(opened.port) }.isSuccess
-        if (!started) return failedAfterInstall(fresh, incident, attempts, "start", span, probe)
-        if (!opened.port.isRecording) return failedAfterInstall(fresh, incident, attempts, "state", span, probe)
-        recovered(fresh, incident, span, attempts, probe)
+        if (!started) return failedAfterInstall(fresh, n, attempts, "start", span, probe)
+        if (!opened.port.isRecording) return failedAfterInstall(fresh, n, attempts, "state", span, probe)
+        recovered(fresh, n, span, attempts, probe)
         return Attempt.RECOVERED
     }
 
-    private fun failedAfterInstall(fresh: Held, incident: Int, attempts: Int, why: String, span: DeadSpan, probe: Boolean): Attempt {
+    private fun failedAfterInstall(fresh: Held, n: Int, attempts: Int, why: String, span: DeadSpan, probe: Boolean): Attempt {
         // Null: the stop won and released it (or will); this is not a failed attempt.
         val mine = slot.take(fresh) ?: return Attempt.EXIT
         runCatching { dispose(mine) }
-        return failed(incident, attempts, why, span, probe)
+        return failed(n, attempts, why, span, probe)
     }
 
-    private fun failed(incident: Int, attempts: Int, why: String, span: DeadSpan, probe: Boolean): Attempt {
-        keyedIncident(
-            "direct reopen#$incident",
-            "attempts=$attempts/${CaptureReopenPolicy.BURST_ATTEMPTS} last=$why outcome=${if (policy.isProbeNext || probe) "probing" else "retrying"} deadMs=${span.coveredMs}",
-        )
+    private fun failed(n: Int, attempts: Int, why: String, span: DeadSpan, probe: Boolean): Attempt {
+        incidents.reopen(n, attempts, why, if (policy.isProbeNext || probe) "probing" else "retrying", span.coveredMs, newCallTag)
         return Attempt.FAILED
     }
 
-    private fun gateEnded(incident: Int, attempts: Int) {
-        keyedIncident("direct reopen#$incident", "attempts=$attempts/${CaptureReopenPolicy.BURST_ATTEMPTS} last=gate(${gate.why(LegacyModeGate.Verdict.ENDED)}) outcome=ended")
-        // Nothing more to do for this session's call; parked until the stop, at no cost.
-        while (!time.park(PARK_AFTER_END_MS)) { /* waiting for the stop */ }
-    }
-
-    private fun recovered(fresh: Held, incident: Int, span: DeadSpan, attempts: Int, probe: Boolean) {
+    private fun recovered(fresh: Held, n: Int, span: DeadSpan, attempts: Int, probe: Boolean) {
         val now = time.nowMs()
         accrue(span, now) // the last part, before the first chunk of the new record
         ledger.rebaseline()
@@ -458,7 +606,7 @@ internal class DirectReadLoop(
         segmentUnproven = true
         if (probe) probes++ else reopens++
         listen(fresh)
-        keyedIncident("direct reopen#$incident", "attempts=$attempts/${CaptureReopenPolicy.BURST_ATTEMPTS} last=ok outcome=recovered deadMs=${span.coveredMs}$channelsNote")
+        incidents.reopen(n, attempts, "ok", "recovered", span.coveredMs, channelsNote + newCallTag)
     }
 
     /** The first shape is the encoder's: a record that came back with another channel count is converted, never pinned or stopped (#264). */
@@ -468,26 +616,20 @@ internal class DirectReadLoop(
         return converted to n
     }
 
-    private fun keyedIncident(key: String, outcome: String) {
-        val n = key.substringAfter('#', "").toIntOrNull() ?: incidents
-        if (n > MAX_KEYED_INCIDENTS) { if (key.startsWith("direct death")) incidentsNotKeyed++; return }
-        recoveryLog.noteKeyed(key, outcome)
-    }
-
     /** The composite's output into the queue: PCM in chunk-sized pieces; a lost span as a gap (BabApps #571, so it is written as silence and the meter sees a gap, never a run of zeros). */
     private fun offerComposed(parts: List<DrivenPart>) = Companion.offerComposed(queue, parts)
 
     companion object {
         private const val TAG = "CV:DirectCapture"
 
-        /** After the call has ended the reader waits for the stop in steps this long. */
-        private const val PARK_AFTER_END_MS = 10_000L
-
-        /** Only the first incidents of a call are keyed in the recovery log (it has 8 slots); the rest are counted in the summary line. */
-        private const val MAX_KEYED_INCIDENTS = 3
-
-        /** A kept record's gate is asked again this often (the mode cache answers; nothing is read from the system here). */
+        /** A kept record's gate is asked again this often (the asks are answered from the watch's snapshot; nothing is read from the system here). */
         private const val HOLD_RECHECK_MS = 250L
+
+        /** A run of failed reads this long turns the watch's demand on and asks once, so a read inside the run exists when the run ends (design §1.2). */
+        private const val RUN_DEMAND_MS = 40L
+
+        /** The pre-open waits at most this many 20 ms parks for a read that started after it (4.5 s, [DirectModeWatch.PREOPEN_LIMIT_MS]). */
+        private const val PREOPEN_POLLS = (DirectModeWatch.PREOPEN_LIMIT_MS / CaptureReopenPolicy.FAILED_READ_PARK_MS).toInt()
 
         /** The composite's output into [queue] (also used by the session for the composite's tail). */
         fun offerComposed(queue: CaptureChunkQueue, parts: List<DrivenPart>) {
