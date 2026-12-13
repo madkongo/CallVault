@@ -9,6 +9,7 @@
 package com.baba.callvault.system.storage
 
 import android.content.Context
+import com.baba.callvault.utils.PromotedWork
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -61,7 +62,7 @@ object RetentionScheduler {
         val wasOn = state.contains(KEY_SIGNATURE)
 
         if (maxDays <= 0 && capBytes <= 0L) {
-            workManager.cancelUniqueWork(WORK_NAME)
+            PromotedWork.cancelUniqueWork(workManager, WORK_NAME)
             state.edit().remove(KEY_SIGNATURE).apply()
             if (wasOn) UnprovenSwitchRefresh.refreshAfterSwitch(context)
             AppLogger.i(TAG, "Retention sweep cancelled (no age period and no size cap).")
@@ -88,7 +89,7 @@ object RetentionScheduler {
         val newSignature = signature(hour, minute, localDays, driveDays, capBytes, TimeZone.getDefault().id)
         val oldSignature = state.getString(KEY_SIGNATURE, null)
         val decision = decide(oldSignature, newSignature, forceReanchor)
-        workManager.enqueueUniquePeriodicWork(WORK_NAME, decision.policy, request)
+        PromotedWork.enqueueUniquePeriodic(workManager, WORK_NAME, decision.policy, request)
         state.edit().putString(KEY_SIGNATURE, newSignature).apply()
         if (!wasOn) UnprovenSwitchRefresh.refreshAfterSwitch(context)
         // N2-144: left alone, each day's run starts later than the last (WorkManager dates a period from the end of the

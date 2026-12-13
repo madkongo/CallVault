@@ -9,6 +9,7 @@
 package com.baba.callvault.system.storage
 
 import com.baba.callvault.data.isAfterCallBackupWhileWaiting
+import com.baba.callvault.utils.PromotedWork
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.work.Constraints
@@ -92,7 +93,7 @@ class DriveCatchUpWorker(context: Context, params: WorkerParameters) : Coroutine
             val wm = WorkManager.getInstance(context)
             val state = context.applicationContext.getSharedPreferences(STATE_FILE, Context.MODE_PRIVATE)
             if (prefs.getStorageTarget() == StorageTarget.LOCAL || prefs.getSyncScheduleMode() != SyncScheduleMode.IMMEDIATE) {
-                wm.cancelUniqueWork(WORK_NAME)
+                PromotedWork.cancelUniqueWork(wm, WORK_NAME)
                 state.edit().remove(KEY_SIGNATURE).apply()
                 return
             }
@@ -102,7 +103,7 @@ class DriveCatchUpWorker(context: Context, params: WorkerParameters) : Coroutine
                 .setConstraints(constraints(context))
                 .setInitialDelay(PERIOD_HOURS, TimeUnit.HOURS)
                 .build()
-            wm.enqueueUniquePeriodicWork(WORK_NAME, policy, request)
+            PromotedWork.enqueueUniquePeriodic(wm, WORK_NAME, policy, request)
             state.edit().putString(KEY_SIGNATURE, signature).apply()
         }
 
@@ -116,7 +117,7 @@ class DriveCatchUpWorker(context: Context, params: WorkerParameters) : Coroutine
                 .setInputData(Data.Builder().putLong(KEY_MIN_AGE_MS, minAgeMs).putBoolean(KEY_IGNORE_BACKOFF, ignoreBackoff).build())
                 .setConstraints(constraints(context))
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(nowWorkName(minAgeMs, ignoreBackoff), ExistingWorkPolicy.REPLACE, request)
+            PromotedWork.enqueueUnique(WorkManager.getInstance(context), nowWorkName(minAgeMs, ignoreBackoff), ExistingWorkPolicy.REPLACE, request)
         }
 
         private const val STATE_FILE = "cv_drive_catchup"

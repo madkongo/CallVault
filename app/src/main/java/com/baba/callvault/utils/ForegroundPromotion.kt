@@ -8,6 +8,7 @@
 
 package com.baba.callvault.utils
 
+import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
@@ -18,6 +19,7 @@ import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -49,9 +51,20 @@ import kotlinx.coroutines.withContext
  * throw, a cancellation) keeps this run in the registry while it ends, and waits, as a second layer, until its own notification is
  * on screen, for at most [MAX_SETTLE_MS] from the promotion.
  *
- * What stays open (told in the report, not hidden): between `Processor.cleanUpWorkerUnsafe` sending a STOP and `interrupt` marking the
- * worker stopped there is no await, a few microseconds; a run promoting inside exactly that gap joins a service that is about to stop.
- * Not closable from this app, since the Processor's foreground map is private.
+ * **The real signal (BabApps #576 M2).** `SystemForegroundService.getInstance()` is set in the service's `onCreate` and set to null in its
+ * `stop()`, right before `stopSelf()` (WorkManager 2.10.0 bytecode, `javap -c` of the class). So while no earlier promoted run is live and
+ * not ending, a non-null instance means the service is up with a STOP queued or being handled: this start waits until it is null, for at
+ * most [MAX_WIND_DOWN_MS], and says so in the always-on log when the bound ran out. The [QUIET_MS] after the last return stays as the
+ * fallback for the two cases the instance cannot answer: it cannot be read (a changed WorkManager), or the last run ended before its
+ * service was ever seen up, so its own START may still be queued.
+ *
+ * **Our own cancels.** A cancel the app issues reaches the worker only when WorkManager's serial executor runs the cancel task, so for a
+ * moment the run still looks unstopped and a promotion could join it and queue its START behind the STOP. Every such cancel goes through
+ * [PromotedWork], which calls [stopIssued] first: for [CANCEL_TASK_MS] a run promoted before it is not joined, and its promoter waits.
+ *
+ * What stays open (told in the report, not left out): a STOP that WorkManager itself sends when a CONSTRAINT of a promoted run is lost
+ * (charger, network, battery, storage) cannot be seen before it is queued; see the constraint guard (PromotedWorkGuardTest) for why those
+ * constraints stay on the request.
  *
  * One instance per worker run; its fields are written by the worker's own coroutine only.
  */
@@ -59,18 +72,25 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
 
     /** The notification id of this run's first promotion, and when it was made. Written BEFORE `setForeground`, so a cancel inside it still settles. */
     private var promotedId: Int? = null
+    @Volatile
     private var promotedAtMs = 0L
+    private var promotedChannelId: String? = null
 
     /** Set when this run's [settling] `finally` starts: it is ending, and its STOP may be sent any moment. */
     @Volatile
     private var ending = false
 
-    /** Goes foreground with [info]. A failure (a refusal on Android 12+, a notification problem) is returned, never thrown; a cancellation propagates. */
+    /**
+     * Goes foreground with [info]. A failure (a refusal on Android 12+, a notification problem) is returned, never thrown; a cancellation
+     * propagates. Only the FIRST call of a run waits for the earlier runs: a later call (a progress update) only refreshes the
+     * notification of a service this run already holds up (BabApps #576 L3).
+     */
     suspend fun promote(info: ForegroundInfo): Result<Unit> {
-        awaitWindDown()
         val first = promotedId == null
+        if (first) awaitWindDown()
         if (first) {
             promotedId = info.notificationId
+            promotedChannelId = info.notification.channelId
             promotedAtMs = clock()
             live += this
         }
@@ -93,41 +113,87 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
             try {
                 settle()
             } finally {
-                live -= this@ForegroundPromotion
+                // The end is stamped BEFORE this run leaves the registry, so a promoter never sees neither (BabApps #576 M2).
                 lastEndAtMs = clock()
+                lastEndSawService = sawService
+                live -= this@ForegroundPromotion
             }
         }
     }
 
+    /** True once this run saw its service up or its notification shown: the START it made was handled. */
+    @Volatile
+    private var sawService = false
+
+    /** Whether a run that is promoted and neither ending, nor stopped, nor about to be stopped by one of our own cancels holds the service up. */
+    private fun holdsServiceUp(cancelWindow: Boolean): Boolean =
+        !ending && !worker.isStopped && !(cancelWindow && promotedAtMs <= stopIssuedAtMs)
+
     /**
-     * Waits (at most [MAX_WIND_DOWN_MS]) while an earlier promoted worker is ending or stopped, or returned less than [QUIET_MS] ago:
-     * its STOP is sent, or about to be, and this run's START must not be queued behind it. A running, unstopped worker is joined.
+     * Waits (at most [MAX_WIND_DOWN_MS]) while an earlier promoted run is ending, stopped or about to be stopped by a cancel of ours, or
+     * while the service is up with no run holding it (its STOP is queued or being handled): this run's START must not be queued behind a
+     * STOP. A running run that holds the service is joined at once. After the bound the run goes ahead and an always-on line says so.
      */
     private suspend fun awaitWindDown() {
         val startedAt = clock()
+        var timedOut = false
         while (true) {
             val others = live.filter { it !== this }
-            if (others.any { !it.ending && !it.worker.isStopped }) return
-            val winding = others.isNotEmpty()
-            val sinceEnd = clock() - lastEndAtMs
-            if (!winding && (lastEndAtMs == Long.MIN_VALUE || sinceEnd >= QUIET_MS)) break
+            val cancelWindow = stopIssuedAtMs != Long.MIN_VALUE && clock() - stopIssuedAtMs < CANCEL_TASK_MS
+            if (others.any { it.holdsServiceUp(cancelWindow) }) break
+            val mustWait = others.isNotEmpty() || serviceStillGoingDown()
+            if (!mustWait) break
             val waited = clock() - startedAt
-            if (waited >= MAX_WIND_DOWN_MS) break
+            if (waited >= MAX_WIND_DOWN_MS) {
+                timedOut = true
+                break
+            }
             delay(minOf(POLL_MS, MAX_WIND_DOWN_MS - waited))
         }
         val waited = clock() - startedAt
-        if (waited >= POLL_MS) {
+        if (timedOut) {
+            runCatchingSuspend { CallEndLog.record(worker.applicationContext, SafeLine.of(LibraryLines.FOREGROUND_WAIT_TIMED_OUT, Arg.count(waited.toInt()))) }
+        } else if (waited >= POLL_MS) {
             runCatchingSuspend { CallEndLog.record(worker.applicationContext, SafeLine.of(LibraryLines.FOREGROUND_WAITED_FOR_STOP, Arg.count(waited.toInt()))) }
+        }
+    }
+
+    /**
+     * No promoted run holds the service. True while its STOP may still be ahead of a START made now: the service is up (the real signal),
+     * or the signal cannot say (unreadable), or the last run ended before its own start was seen, and in both of those the quiet period
+     * after its end has not passed.
+     */
+    private fun serviceStillGoingDown(): Boolean {
+        val up = serviceUp()
+        if (up == true) return true
+        val lastEnd = lastEndAtMs
+        if (lastEnd == Long.MIN_VALUE) return false
+        val quiet = clock() - lastEnd < QUIET_MS
+        return when {
+            up == null -> { noteSignalUnreadable(); quiet }
+            else -> quiet && !lastEndSawService
         }
     }
 
     private suspend fun settle() {
         val id = promotedId ?: return
         val context = worker.applicationContext
-        // With notifications blocked there is nothing to see: the service is foreground all the same, and the wait would only cost time.
-        if (!notificationsEnabled(context)) return
+        if (serviceUp() == true) sawService = true
+        // Nothing to see, so nothing to wait for: told once, as what it is, never as a start that was not seen.
+        notShownReason(context)?.let { return tellNotShown(context, it) }
+        var upSince = Long.MIN_VALUE
         while (true) {
-            if (isShown(context, id)) return
+            if (isShown(context, id)) {
+                sawService = true
+                return
+            }
+            // The service is up (its startForeground posted the notification in the same call) and the notification is still not on
+            // screen after a short grace: the user dismissed it, or the system hides it. Not a start that was missed.
+            if (serviceUp() == true) {
+                sawService = true
+                if (upSince == Long.MIN_VALUE) upSince = clock()
+                if (clock() - upSince >= SHOWN_GRACE_MS) return tellNotShown(context, NotShownReason.DISMISSED)
+            }
             val left = MAX_SETTLE_MS - (clock() - promotedAtMs)
             if (left <= 0L) {
                 AppLogger.w(TAG, "The foreground notification was not seen within ${MAX_SETTLE_MS}ms; returning")
@@ -138,6 +204,20 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
         }
     }
 
+    private fun notShownReason(context: Context): NotShownReason? = when {
+        !notificationsEnabled(context) -> NotShownReason.NOTIFICATIONS_OFF
+        channelBlocked(context, promotedChannelId) -> NotShownReason.CHANNEL_BLOCKED
+        else -> null
+    }
+
+    private suspend fun tellNotShown(context: Context, reason: NotShownReason) {
+        if (!toldNotShown.add(reason)) return
+        runCatchingSuspend { CallEndLog.record(context, SafeLine.of(LibraryLines.FOREGROUND_NOTIFICATION_NOT_SHOWN, Arg.code(reason))) }
+    }
+
+    /** Why a promoted run's notification is not on screen although its service is foreground. */
+    internal enum class NotShownReason { NOTIFICATIONS_OFF, CHANNEL_BLOCKED, DISMISSED }
+
     companion object {
         private const val TAG = "CV:ForegroundPromotion"
 
@@ -145,8 +225,14 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
         const val MAX_SETTLE_MS = 3_000L
         const val POLL_MS = 50L
 
-        /** After the last promoted worker returned, a new promotion waits this long: its STOP is sent and the service is going down. */
+        /** The fallback, where the service state cannot answer: after the last promoted worker returned, a new promotion waits this long. */
         const val QUIET_MS = 1_000L
+
+        /** How long a cancel of ours may sit in WorkManager's executor before it reaches the worker: a run promoted before it is not joined. */
+        const val CANCEL_TASK_MS = 2_000L
+
+        /** How long a notification may lag behind its service being up before it counts as not shown. */
+        const val SHOWN_GRACE_MS = 300L
 
         /** The most a promotion waits for the earlier ones to wind down; after it the run goes ahead (an always-on line says so). */
         const val MAX_WIND_DOWN_MS = 3_000L
@@ -158,12 +244,70 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
         @Volatile
         private var lastEndAtMs = Long.MIN_VALUE
 
+        /** Whether the run that ended last had seen its service up. */
+        @Volatile
+        private var lastEndSawService = false
+
+        /** When an app-issued cancel of work that may be foreground was last made ([PromotedWork]); [Long.MIN_VALUE] before the first. */
+        @Volatile
+        private var stopIssuedAtMs = Long.MIN_VALUE
+
+        private val toldNotShown: MutableSet<NotShownReason> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+        private val signalUnreadableTold = AtomicBoolean(false)
+
+        /**
+         * An app-issued cancel of work that may be in the foreground is about to be made ([PromotedWork]): the live runs are marked as
+         * stopping from now, before the cancel is queued, so the next promoter waits for their STOP instead of queueing its START behind it.
+         */
+        fun stopIssued() {
+            if (live.isEmpty()) return
+            val now = clock()
+            lastEndAtMs = now
+            stopIssuedAtMs = now
+        }
+
+        /** The real signal: whether WorkManager's foreground service instance exists. Null when it cannot be read. */
+        @SuppressLint("RestrictedApi")
+        private fun defaultServiceUp(): Boolean? = try {
+            androidx.work.impl.foreground.SystemForegroundService.getInstance() != null
+        } catch (_: LinkageError) {
+            null
+        }
+
+        @androidx.annotation.VisibleForTesting
+        internal fun liveCountForTest(): Int = live.size
+
+        /** Test seam: whether WorkManager's foreground service is up (its instance set; nulled in its stop()). Null = unreadable. */
+        @androidx.annotation.VisibleForTesting
+        @Volatile
+        internal var serviceUp: () -> Boolean? = ::defaultServiceUp
+
+        private fun defaultChannelBlocked(context: Context, channelId: String?): Boolean = runCatching {
+            channelId != null &&
+                context.getSystemService(NotificationManager::class.java)?.getNotificationChannel(channelId)?.importance == NotificationManager.IMPORTANCE_NONE
+        }.getOrDefault(false)
+
+        /** Test seam: whether the notification channel [channelId] is switched off by the user. */
+        @androidx.annotation.VisibleForTesting
+        @Volatile
+        internal var channelBlocked: (Context, String?) -> Boolean = ::defaultChannelBlocked
+
+        private fun noteSignalUnreadable() {
+            if (signalUnreadableTold.compareAndSet(false, true)) AppLogger.w(TAG, "The foreground service state is unreadable; the quiet period is used")
+        }
+        /**
+         * WorkManager's foreground notification has NO tag, so a notification with the same id and a tag is someone else's: it must not
+         * end the wait (a promotion that does not wait is a promotion without its protection).
+         */
+        @androidx.annotation.VisibleForTesting
+        internal fun isOurs(postedId: Int, postedTag: String?, id: Int): Boolean = postedId == id && postedTag == null
+
         /** Test seam: whether notification [id] is on screen. Unreadable counts as not yet (a bounded wait, never a skip). */
         @androidx.annotation.VisibleForTesting
         @Volatile
         internal var isShown: (Context, Int) -> Boolean = { context, id ->
             runCatching {
-                context.getSystemService(NotificationManager::class.java)?.activeNotifications?.any { it.id == id } == true
+                context.getSystemService(NotificationManager::class.java)?.activeNotifications?.any { isOurs(it.id, it.tag, id) } == true
             }.getOrDefault(false)
         }
 
@@ -189,13 +333,19 @@ internal class ForegroundPromotion(private val worker: CoroutineWorker) {
         internal fun resetForTest() {
             isShown = { context, id ->
                 runCatching {
-                    context.getSystemService(NotificationManager::class.java)?.activeNotifications?.any { it.id == id } == true
+                    context.getSystemService(NotificationManager::class.java)?.activeNotifications?.any { isOurs(it.id, it.tag, id) } == true
                 }.getOrDefault(false)
             }
             notificationsEnabled = { context -> runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(true) }
             clock = ::monotonicMs
+            serviceUp = ::defaultServiceUp
+            channelBlocked = ::defaultChannelBlocked
+            toldNotShown.clear()
+            signalUnreadableTold.set(false)
             live.clear()
             lastEndAtMs = Long.MIN_VALUE
+            lastEndSawService = false
+            stopIssuedAtMs = Long.MIN_VALUE
         }
     }
 }

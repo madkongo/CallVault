@@ -47,6 +47,9 @@ class NotificationIdsTest {
             "NewerDataNotice" to NewerDataNotice.NOTIFICATION_ID,
             "NewerDataNotice.LIBRARY" to NewerDataNotice.LIBRARY_NOTIFICATION_ID,
             "PlaybackNotice" to com.baba.callvault.services.playback.PlaybackNotice.ID,
+            "TrashNotice" to com.baba.callvault.data.trash.TrashNotice.NOTIFICATION_ID,
+            "CallVaultApplication.LEGACY_READINESS" to 4714 /* the value of the constant in CallVaultApplication */,
+            "CallVaultApplication.LEGACY_LAUNCH" to 4715 /* the value of the constant in CallVaultApplication */,
         )
         val all = named.entries.map { it.key to it.value } +
             SilentFailureNotifier.ALL_IDS.map { "SilentFailureNotifier" to it } +
@@ -54,6 +57,10 @@ class NotificationIdsTest {
             com.baba.callvault.system.health.OemKillNotifier.ALL_IDS.map { "OemKillNotifier" to it }
         val duplicates = all.groupBy({ it.second }, { it.first }).filterValues { it.size > 1 }
         assertEquals("ids used twice: $duplicates", emptyMap<Int, List<String>>(), duplicates)
+        // The after-call notices take a whole range of their own (AfterCallPolicy), and 4767 is kept free for the un-merge branch.
+        val range = com.baba.callvault.services.recording.aftercall.AfterCallPolicy.NOTIFICATION_ID_BASE.let { it until it + com.baba.callvault.services.recording.aftercall.AfterCallPolicy.NOTIFICATION_ID_SPAN }
+        assertEquals("an id inside the after-call range", emptyList<Pair<String, Int>>(), all.filter { it.second in range })
+        assertEquals("4767 is reserved", emptyList<Pair<String, Int>>(), all.filter { it.second == 4767 })
     }
 
     @Test

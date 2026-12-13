@@ -9,6 +9,7 @@
 package com.baba.callvault.transcription
 
 import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.utils.PromotedWork
 import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
 import android.os.BatteryManager
@@ -115,7 +116,7 @@ object TranscriptionScheduler {
             afterCallCancel = ProcessScope.scope.launch { cancelQueuedAfterCallRuns(context.applicationContext) }
         }
         if (!mode.needsPeriodicSweep) {
-            workManager.cancelUniqueWork(WORK_NAME)
+            PromotedWork.cancelUniqueWork(workManager, WORK_NAME)
             // Forgotten, so switching back on re-enqueues instead of KEEP-ing a request that no longer exists.
             context.applicationContext.getSharedPreferences(STATE_FILE, Context.MODE_PRIVATE)
                 .edit().remove(KEY_SIGNATURE).apply()
@@ -155,7 +156,7 @@ object TranscriptionScheduler {
         val state = context.applicationContext.getSharedPreferences(STATE_FILE, Context.MODE_PRIVATE)
         val signature = signature(hour, minute, run.requiresCharging, run.networkType)
         val policy = decide(state.getString(KEY_SIGNATURE, null), signature)
-        workManager.enqueueUniquePeriodicWork(WORK_NAME, policy, request)
+        PromotedWork.enqueueUniquePeriodic(workManager, WORK_NAME, policy, request)
         state.edit().putString(KEY_SIGNATURE, signature).apply()
         AppLogger.i(TAG, "Periodic transcription ${policy.name} at $hour:$minute ($signature).")
     }
@@ -288,7 +289,7 @@ object TranscriptionScheduler {
             requestSeqUnread = tags.requestSeqUnread,
             driveOnly = tags.driveOnly,
         )
-        WorkManager.getInstance(context).enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
+        PromotedWork.enqueueUnique(WorkManager.getInstance(context), uniqueName, ExistingWorkPolicy.REPLACE, request)
     }
 
     private fun oneTimeRequest(
@@ -382,8 +383,7 @@ object TranscriptionScheduler {
             .addTag(TranscriptionTags.SWEEP_RETRY)
             .build()
         if (onCharger) {
-            WorkManager.getInstance(context)
-                .enqueueUniqueWork(TranscriptionHolds.SWEEP_RETRY_CHARGER_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+            PromotedWork.enqueueUnique(WorkManager.getInstance(context), TranscriptionHolds.SWEEP_RETRY_CHARGER_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
             AppLogger.i(TAG, "Sweep retry queued for the next charger (Battery Saver is on).")
             return
         }
@@ -518,13 +518,13 @@ object TranscriptionScheduler {
         waiting?.forEach {
             // Asked again before each cancel: a switch back to "after each call" meanwhile keeps the runs it queued.
             if (AppPreferences(context).getTranscriptionMode().transcribesOnCallEnd) return 0
-            workManager.cancelWorkById(it.id)
+            PromotedWork.cancelWorkById(workManager, it.id)
             TranscriptionDeferrals.clear(context, it.id)
         }
         val parked = TranscriptionParking.all(context).filter { it.afterCall }
         parked.forEach {
             TranscriptionParking.clear(context, it.key)
-            workManager.cancelUniqueWork(PARKED_WORK_PREFIX + it.key)
+            PromotedWork.cancelUniqueWork(workManager, PARKED_WORK_PREFIX + it.key)
             // The dropped run will not resume: its finished passes go (G10-C r1 L7).
             it.displayName?.let { name -> PassCheckpoint.deleteFor(context, listOf(name)) }
         }
@@ -556,7 +556,7 @@ object TranscriptionScheduler {
     private fun supersedeOldNames(context: Context, displayName: String?) {
         if (displayName == null) return
         val old = runCatching { RenameForwarding.withNamesForwardingTo(context, listOf(displayName)) - displayName }.getOrDefault(emptySet())
-        old.forEach { WorkManager.getInstance(context).cancelUniqueWork(TranscriptionControl.TAP_WORK_PREFIX + it) }
+        old.forEach { PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), TranscriptionControl.TAP_WORK_PREFIX + it) }
         if (old.isNotEmpty()) journal(context, SafeLine.of(LibraryLines.TRANSCRIPTION_TAP_REPLACED_OLDER_NAME))
     }
 
@@ -564,7 +564,7 @@ object TranscriptionScheduler {
     private fun supersedeParked(context: Context, displayName: String?) {
         val parked = TranscriptionParking.all(context).firstOrNull { it.displayName == displayName && displayName != null } ?: return
         TranscriptionParking.clear(context, parked.key)
-        runCatching { WorkManager.getInstance(context).cancelUniqueWork(PARKED_WORK_PREFIX + parked.key) }
+        runCatching { PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), PARKED_WORK_PREFIX + parked.key) }
         journal(context, SafeLine.of(LibraryLines.TRANSCRIPTION_PARKED_REPLACED))
     }
 
@@ -592,8 +592,7 @@ object TranscriptionScheduler {
             },
             driveOnly = parked.driveOnly && parked.displayName != null,
         )
-        WorkManager.getInstance(context)
-            .enqueueUniqueWork(PARKED_WORK_PREFIX + parked.key, ExistingWorkPolicy.REPLACE, request)
+        PromotedWork.enqueueUnique(WorkManager.getInstance(context), PARKED_WORK_PREFIX + parked.key, ExistingWorkPolicy.REPLACE, request)
     }
 
     /**
@@ -609,7 +608,7 @@ object TranscriptionScheduler {
             // The recording may have been deleted or merged away while the run waited: starting it would only fail.
             if (parked.displayName != null && RecordingCatalog.contains(context, parked.displayName) == false) {
                 TranscriptionParking.clear(context, parked.key)
-                runCatching { workManager.cancelUniqueWork(PARKED_WORK_PREFIX + parked.key) }
+                runCatching { PromotedWork.cancelUniqueWork(workManager, PARKED_WORK_PREFIX + parked.key) }
                 journal(context, SafeLine.of(LibraryLines.TRANSCRIPTION_PARKED_DROPPED_GONE))
                 return@forEach
             }
@@ -632,7 +631,7 @@ object TranscriptionScheduler {
     internal fun renameParked(context: Context, from: String, to: String) {
         TranscriptionParking.all(context).filter { it.displayName == from }.forEach { old ->
             TranscriptionParking.clear(context, old.key)
-            runCatching { WorkManager.getInstance(context).cancelUniqueWork(PARKED_WORK_PREFIX + old.key) }
+            runCatching { PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), PARKED_WORK_PREFIX + old.key) }
             val moved = old.copy(displayName = to, storageKey = null)
             when (moved.holdReason) {
                 TranscriptionParking.HoldReason.MOBILE_DATA -> parkForMobileData(context, moved)

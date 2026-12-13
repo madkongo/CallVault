@@ -10,6 +10,7 @@
 package com.baba.callvault.transcription.model
 
 import android.content.Context
+import com.baba.callvault.utils.PromotedWork
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
@@ -355,8 +356,7 @@ class ModelTransferWorker(
                 // constraint fires at a different, OEM-set threshold, so a phone between the two would
                 // be stopped mid-copy, have the partial deleted, regain the space and re-run — forever.
                 .build()
-            WorkManager.getInstance(context)
-                .enqueueUniqueWork(importWorkName(model), ExistingWorkPolicy.REPLACE, request)
+            PromotedWork.enqueueUnique(WorkManager.getInstance(context), importWorkName(model), ExistingWorkPolicy.REPLACE, request)
             AppLogger.i(TAG, "Queued import of ${model.id}")
         }
 
@@ -366,21 +366,20 @@ class ModelTransferWorker(
             val request = OneTimeWorkRequestBuilder<ModelTransferWorker>()
                 .setInputData(inputFor(model, OP_BACKUP, target))
                 .build()
-            WorkManager.getInstance(context)
-                .enqueueUniqueWork(backupWorkName(model), ExistingWorkPolicy.REPLACE, request)
+            PromotedWork.enqueueUnique(WorkManager.getInstance(context), backupWorkName(model), ExistingWorkPolicy.REPLACE, request)
             AppLogger.i(TAG, "Queued backup of ${model.id}")
         }
 
         /** The user's cancel: marks the model first, so the stopped run releases its read grant. */
         fun cancelImport(context: Context, model: DownloadableModel) {
             cancelledImports.add(model.id)
-            WorkManager.getInstance(context).cancelUniqueWork(importWorkName(model))
+            PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), importWorkName(model))
         }
 
         /** The user's cancel: marks the model first, so the stopped run releases its write grant. */
         fun cancelBackup(context: Context, model: DownloadableModel) {
             cancelledBackups.add(model.id)
-            WorkManager.getInstance(context).cancelUniqueWork(backupWorkName(model))
+            PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), backupWorkName(model))
         }
 
         /** Progress percent reported by a running transfer, or null. */

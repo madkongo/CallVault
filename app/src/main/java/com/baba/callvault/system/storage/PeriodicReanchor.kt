@@ -8,6 +8,7 @@
 package com.baba.callvault.system.storage
 
 import androidx.work.ExistingPeriodicWorkPolicy
+import com.baba.callvault.utils.PromotedWork
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -53,7 +54,7 @@ object PeriodicReanchor {
     ): Reanchored? {
         if (!needsReanchor(info.state, info.runAttemptCount, info.nextScheduleTimeMillis, now + delayToAnchorMillis, now)) return null
         val driftMin = (info.nextScheduleTimeMillis - (now + delayToAnchorMillis)) / 60_000
-        workManager.enqueueUniquePeriodicWork(workName, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, build(delayToAnchorMillis))
+        PromotedWork.enqueueUniquePeriodic(workManager, workName, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, build(delayToAnchorMillis))
         return Reanchored(driftMin, delayToAnchorMillis / 60_000)
     }
 }
