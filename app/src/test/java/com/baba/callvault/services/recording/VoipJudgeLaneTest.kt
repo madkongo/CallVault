@@ -62,16 +62,22 @@ class VoipJudgeLaneTest : VoipJudgeRigBase() {
         startDetector()
         pair()
         run(60000)
+        val first = VoipJudgeHistory.state.lastFStartAtMs
+        assertNotNull(first)
         val before = liveCalls.get()
         players()
         run(9000)
         players(1)
         run(3000)
         assertEquals(before, liveCalls.get())
+        assertEquals(first, VoipJudgeHistory.state.lastFStartAtMs)
         players()
         run(11000)
+        val reformed = now()
         players(1)
         run(2500)
+        assertEquals(2, VoipJudgeHistory.state.hour.new)
+        assertEquals(reformed + VoipNormalModePolicy.HOLD_MS, VoipJudgeHistory.state.lastFStartAtMs)
         assertEquals(before + 1, liveCalls.get())
     }
 
