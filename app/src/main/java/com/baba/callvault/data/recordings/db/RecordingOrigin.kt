@@ -12,7 +12,8 @@ import androidx.room.TypeConverter
 
 /**
  * Who put a catalogued file in the folder (G16 §4.2, #343, H1). Every row-creating path writes one; there is no Kotlin default, and
- * only the v9 migration ever produces [LEGACY] (the rows that existed before the column).
+ * only the v9 migration ever produces [LEGACY] (the rows that existed before the column), apart from one case: a part an un-merge
+ * restores from a manifest written before schema v10, which recorded no origin for its parts (BabApps #582).
  *
  * - The five writer origins ([RECORDED], [MERGED], [RESCUED], [WAITING], [REPAIRED]) are "own": CallVault published the document.
  * - [IMPORTED]: the user's own audio brought in by the import; never goes to the cloud ([com.baba.callvault.system.storage.CloudCopyPolicy.mayGoToCloud]).

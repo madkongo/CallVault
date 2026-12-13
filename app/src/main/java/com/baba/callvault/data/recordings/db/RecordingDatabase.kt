@@ -55,7 +55,7 @@ abstract class RecordingDatabase : RoomDatabase() {
          * [ALL_MIGRATIONS]; RecordingDatabaseMigrationChainTest fails otherwise (C136). With no destructive fallback, a missing
          * step would make the upgrade fail to open rather than drop the merge manifests.
          */
-        const val SCHEMA_VERSION = 9
+        const val SCHEMA_VERSION = 10
 
         /**
          * Adds the remembered length. Additive and nullable, so every existing row keeps its URIs,
@@ -198,7 +198,19 @@ abstract class RecordingDatabase : RoomDatabase() {
                 "`notifiedEpisode` INTEGER NOT NULL, PRIMARY KEY(`displayName`))",
         )
 
-        val ALL_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+        /**
+         * BabApps #582 (design §10 item 4): each merge part's own origin, so an un-merge restores a foreign call as foreign. Additive and
+         * nullable, no data rewrite: a manifest written before v10 reads null, and its parts come back as LEGACY.
+         */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_9_10_SQL.forEach(db::execSQL)
+            }
+        }
+
+        internal val MIGRATION_9_10_SQL: List<String> = listOf("ALTER TABLE merge_parts ADD COLUMN originalOrigin TEXT")
+
+        val ALL_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
 
         @Volatile
         private var INSTANCE: RecordingDatabase? = null

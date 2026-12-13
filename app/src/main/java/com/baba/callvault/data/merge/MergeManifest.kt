@@ -29,6 +29,8 @@ object MergeManifest {
         val lastModified: Long,
         /** Empty for an ordinary call; its manifest for one that was merged before. */
         val existingParts: List<MergePartEntry>,
+        /** The call's own origin name (BabApps #582): what an un-merge restores it as. A merged input's parts keep their own. */
+        val origin: String? = null,
     )
 
     /**
@@ -56,6 +58,7 @@ object MergeManifest {
                     originalLastModified = input.lastModified,
                     encoderDelayUs = landed.encoderDelayUs,
                     encoderPaddingUs = landed.encoderPaddingUs,
+                    originalOrigin = input.origin,
                 )
             } else {
                 // Its parts' offsets are relative to its own stream, so each shifts by wherever that

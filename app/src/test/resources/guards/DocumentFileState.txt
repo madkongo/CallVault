@@ -42,3 +42,6 @@ utils/DebugLogFile.kt 2 # java.io.File in app-private storage (cacheDir, noBacku
 system/diagnostics/AlwaysOnFile.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved (moved from UsbDebuggingEvents.kt, G12-A1)
 services/recording/callwatch/CallWatchAdoption.kt 1 # java.io.File in the app-private call-watch spares folder: exists() is accurate there, no provider involved
 services/recording/callwatch/CallWatchDisk.kt 2 # java.io.File in the app-private call-watch spares folder: exists() is accurate there, no provider involved
+data/merge/MergeGuard.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved (BabApps #582: the run-journal folder under filesDir)
+data/merge/OldJournalImport.kt 3 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved (BabApps #582: the run-journal folder under filesDir)
+data/merge/RunClaim.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved (BabApps #582: the run-journal folder under filesDir)

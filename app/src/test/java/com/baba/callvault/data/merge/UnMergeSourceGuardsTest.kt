@@ -25,13 +25,13 @@ class UnMergeSourceGuardsTest {
     fun `the home screen offers un-merge on a call only when no merge or un-merge holds it`() {
         val condition = unMergeCondition(source("ui/screens/HomeScreen.kt"))
 
-        assertTrue("the un-merge entry in the call page is gated: $condition", condition != null && condition.contains("CallBusy"))
+        assertTrue("the un-merge entry in the call page is gated: $condition", condition != null && condition.contains("MergeGuard.protectedNames"))
     }
 
     @Test
     fun `the entry guard trips on the ungated shape`() {
-        assertFalse(unMergeCondition("onUnMerge = if (item.displayName in mergedCounts) {")!!.contains("CallBusy"))
-        assertTrue(unMergeCondition("onUnMerge = if (item.displayName in mergedCounts && item.displayName !in CallBusy.names) {")!!.contains("CallBusy"))
+        assertFalse(unMergeCondition("onUnMerge = if (item.displayName in mergedCounts) {")!!.contains("MergeGuard.protectedNames"))
+        assertTrue(unMergeCondition("onUnMerge = if (item.displayName in mergedCounts && item.displayName !in MergeGuard.protectedNames.value) {")!!.contains("MergeGuard.protectedNames"))
     }
 
     /** The KDoc block directly above the enum constant [constant]. */
