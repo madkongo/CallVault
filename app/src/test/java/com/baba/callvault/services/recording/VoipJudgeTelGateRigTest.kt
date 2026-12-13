@@ -178,7 +178,7 @@ class VoipJudgeTelGateRigTest : VoipJudgeRigBase() {
         run(600_000, stepMs = 250) { dueAt()?.minus(now())?.let { it >= 20_000L } == true }
         assertTrue("a slow judge is posted 20 s or more ahead\n${diag()}", (dueAt() ?: 0L) - now() >= 20_000L)
         players(); recordings()
-        run(VoipJudgeDriver.FLAP_COALESCE_MS + 1_000L, stepMs = 250)
+        run(11_000L, stepMs = 250)   // the ruled 10 s window + 1 s, as a literal: the window constant is what the c1-window mutation changes
         readsAt.clear()
         val formed = now()
         players(1); recordings(10)
