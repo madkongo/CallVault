@@ -20,6 +20,7 @@ import com.baba.callvault.data.recordings.db.CatalogMetaEntry
 import com.baba.callvault.data.recordings.db.LocalUsageRow
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.system.LocalizedContext
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.SafeLine
@@ -102,7 +103,7 @@ object StorageUsageReader {
         free: () -> StorageUsage.Free = { RecordingVolume.free(context) },
         movePending: suspend () -> Int? = { MovePending.readForDriveMode(context) },
         unprovenKept: suspend () -> UnprovenKept.Counts? = { UnprovenKept.readIfRetentionOn(context) },
-        log: (SafeLine) -> Unit = { com.baba.callvault.system.diagnostics.CallEndLog.record(context, it) },
+        log: (SafeLine) -> Unit = { CallEndLog.record(context, it) },
     ): StorageUsage? {
         val row = runCatchingSuspend { localUsage() }.getOrElse {
             AppLogger.w(TAG, "The catalog could not be read for the usage line: ${it.javaClass.simpleName}")
@@ -150,12 +151,18 @@ object UnprovenKept {
         return read(context)
     }
 
-    /** The last count; null when never written or unreadable. */
+    /**
+     * The last count; null when never written or unreadable. An unreadable count is told in the always-on log (once per read, and a read
+     * happens only when the storage section opens), so a missing sentence is never silent; a count that was never written is not an error.
+     */
     suspend fun read(context: Context): Counts? = runCatchingSuspend {
         val dao = RecordingDatabase.get(context).catalogMetaDao()
         val files = dao.value(KEY)?.toIntOrNull() ?: return@runCatchingSuspend null
         Counts(files, dao.value(KEY_BYTES)?.toLongOrNull() ?: 0L)
-    }.onFailure { AppLogger.w(TAG, "The unproven count could not be read: ${it.javaClass.simpleName}") }.getOrNull()
+    }.onFailure {
+        AppLogger.w(TAG, "The unproven count could not be read: ${it.javaClass.simpleName}")
+        runCatchingSuspend { CallEndLog.record(context, SafeLine.of(RescueLines.RETENTION_UNPROVEN_COUNT_UNREADABLE)) }
+    }.getOrNull()
 }
 
 /** The free space of the volume that holds the recording folder (decision: never a guess). */
