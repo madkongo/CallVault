@@ -31,4 +31,9 @@ fun MergeFailure.messageRes(): Int = when (this) {
     MergeFailure.UNMERGE_UNFINISHED -> R.string.merge_failed_unmerge_unfinished
     MergeFailure.CALL_ACTIVE -> R.string.merge_failed_call_active
     MergeFailure.FROZEN -> R.string.g09_frozen_toast
+    MergeFailure.BUSY_DELETING -> R.string.merge_failed_busy_deleting
+    MergeFailure.BEING_DELETED -> R.string.merge_failed_being_deleted
+    MergeFailure.DRIVE_COPY_RUNNING -> R.string.merge_failed_drive_copy_running
+    MergeFailure.NAME_UNAVAILABLE -> R.string.merge_failed_name_unavailable
+    MergeFailure.STORAGE -> R.string.merge_failed_storage
 }

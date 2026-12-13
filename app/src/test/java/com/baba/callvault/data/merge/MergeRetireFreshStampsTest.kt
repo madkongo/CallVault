@@ -75,7 +75,7 @@ class MergeRetireFreshStampsTest {
         val snapshot = local() // what the merge read minutes ago: no Drive copy yet
         dao.upsert(snapshot.copy(driveUri = uri("drive", part).toString(), driveSizeBytes = 100L)) // an upload stamped it meanwhile
 
-        val retired = MergeService.retireMergedInput(context, snapshot)
+        val retired = MergeService.retireMergedInput(context, snapshot.displayName, wasMerge = false)
 
         assertTrue(retired)
         assertFalse("the phone copy went", "dev/$part" in TwoFoldersProvider.files)
@@ -88,7 +88,7 @@ class MergeRetireFreshStampsTest {
         dao.upsert(local())
         TwoFoldersProvider.refuse += "dev/$part"
 
-        val retired = MergeService.retireMergedInput(context, local())
+        val retired = MergeService.retireMergedInput(context, part, wasMerge = false)
 
         assertFalse(retired)
         assertTrue("the file is still on disk", "dev/$part" in TwoFoldersProvider.files)
@@ -99,7 +99,7 @@ class MergeRetireFreshStampsTest {
     fun `an input with no copy refused is retired and its row removed`() = runBlocking {
         dao.upsert(local())
 
-        val retired = MergeService.retireMergedInput(context, local())
+        val retired = MergeService.retireMergedInput(context, part, wasMerge = false)
 
         assertTrue(retired)
         assertNull(dao.findByName(part))
@@ -112,7 +112,7 @@ class MergeRetireFreshStampsTest {
         TwoFoldersProvider.refuse += "dev/$part" // would read as "refused" if it were asked to delete
         dao.upsert(local())
 
-        val retired = MergeService.retireMergedInput(context, local())
+        val retired = MergeService.retireMergedInput(context, part, wasMerge = false)
 
         assertTrue(retired)
         assertNull(dao.findByName(part))

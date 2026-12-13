@@ -77,7 +77,7 @@ data class MergeProgressState(
 ) {
     /** A phase with no per-part count to show — a busy spinner and a label, not the "n/total" ring. */
     val isBusyPhase: Boolean
-        get() = !finished && (phase == MergePhase.DOWNLOADING || phase == MergePhase.DELETING_TEMP)
+        get() = !finished && (phase == MergePhase.DOWNLOADING || phase == MergePhase.DELETING_TEMP || phase == MergePhase.WAITING_FOR_DRIVE)
 }
 
 /**
@@ -178,6 +178,7 @@ fun MergeProgressBody(state: MergeProgressState) {
                 when {
                     state.finished && state.isUnMerge -> R.string.unmerge_progress_done
                     state.finished -> R.string.merge_progress_done
+                    state.phase == MergePhase.WAITING_FOR_DRIVE -> R.string.merge_phase_waiting_for_drive
                     state.phase == MergePhase.DOWNLOADING -> R.string.merge_progress_downloading
                     state.phase == MergePhase.DELETING_TEMP -> R.string.merge_progress_cleaning_up
                     state.isUnMerge -> R.string.unmerge_progress_working

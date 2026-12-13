@@ -25,21 +25,35 @@ import com.baba.callvault.utils.safelog.templates.UnMergeLines
 /** Takes a call's files and row out of the library once a merge or an un-merge holds its audio elsewhere (moved out of [MergeService]). */
 object MergeRetire {
 
+    /** What [deleteInputFiles] did. */
+    sealed interface Retire {
+        /** Every copy is gone; [entry] is the row as it was read right before (fresh, BabApps #582 D7). */
+        data class Deleted(val entry: RecordingEntry) : Retire
+
+        /** The input has no row any more (an earlier run retired it, or it was removed): nothing was deleted (D7). */
+        data object AlreadyGone : Retire
+
+        /** The folder refused a copy: it stays where it is, and so does its row. */
+        data object Kept : Retire
+    }
+
     /**
      * Deletes a merged input's audio (owner decision N2, option A): only the audio, because its .md and .json stay beside it, like the rest
      * of its kept data (the .json is written only when a call is recorded and could never be made again for un-merge). They go when the last
      * merged call holding this part is deleted for good (see HiddenMergeParts).
      *
-     * The row is read AGAIN: the snapshot was taken before the join (minutes ago), and a Drive copy stamped since would otherwise be left in
-     * the user's Drive with no row to find it by. Returns that fresh row once every copy is gone, or null when the folder refused one: the
-     * copy stays where it is, and so does its row (nothing is hidden that is still on disk; un-merge reuses an original that is still there).
+     * The row is read by [name], right here (BabApps #582 D7): never from a snapshot taken before the join. With no row nothing is deleted
+     * (`MERGE_INPUT_ALREADY_GONE`): the old fallback to the snapshot was the path that deleted a call trashed in place, and its Drive copy.
      */
-    suspend fun deleteInputFiles(context: Context, snapshot: RecordingEntry): RecordingEntry? {
-        val entry = RecordingDatabase.get(context).recordingDao().findByName(snapshot.displayName) ?: snapshot
+    suspend fun deleteInputFiles(context: Context, name: String): Retire {
+        val entry = RecordingDatabase.get(context).recordingDao().findByName(name) ?: run {
+            CallEndLog.record(context, SafeLine.of(UnMergeLines.MERGE_INPUT_ALREADY_GONE))
+            return Retire.AlreadyGone
+        }
         val kept = deleteFiles(context, entry).orEmpty()
-        if (kept.isEmpty()) return entry
+        if (kept.isEmpty()) return Retire.Deleted(entry)
         kept.forEach { CallEndLog.record(context, SafeLine.of(UnMergeLines.MERGE_INPUT_KEPT, Arg.code(it))) }
-        return null
+        return Retire.Kept
     }
 
     /**
