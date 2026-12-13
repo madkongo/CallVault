@@ -214,8 +214,9 @@ class DirectReadLoopWatchTest {
         h.run()
 
         assertEquals(0, h.openCalls)
+        // A read cannot be seen in flight in this single-threaded harness (it is one atomic step), so the word is slow or timeout; the in-flight timeout is the real-thread tests'.
         val text = h.recoveryText()
-        assertTrue(text, text.contains("read=timeout") && text.contains("slowestMs=5000"))
+        assertTrue(text, text.contains("slowestMs=5000") && (text.contains("read=timeout") || text.contains("read=slow")))
     }
 
     /** A record that reads real audio for [audioMs] of its own time and zeros after that (the first read starts its clock). */
@@ -284,13 +285,14 @@ class DirectReadLoopWatchTest {
     }
 
     @Test
-    fun `composite RESUME a gap decided as nothing still delivers every chunk that waited, in order, and writes no silence`() {
-        val h = compositeHarness(30_000, Script.hole(10_000, 11_500, 0), mutableListOf(), { CallMode.IN_CALL }).also { it.modeReadMs = { 5_000L } }
+    fun `composite RESUME a gap that the gate refuses (the call is ending) still delivers every chunk that waited, in order, and writes no silence`() {
+        val h = compositeHarness(30_000, Script.hole(10_000, 11_500, 0), mutableListOf(), { if (it < 5_000) CallMode.IN_CALL else CallMode.NORMAL }, managedAt = { it < 5_000 })
 
         val d = h.run()
 
         assertEquals("nothing was written for an undecided gap", 0L, d.gapFrames)
         assertTrue("every audio frame is there, once: total ${d.totalFrames}, audio ${realFrames(h)}", kotlin.math.abs(d.totalFrames - realFrames(h)) <= 2 * 960L)
-        assertTrue(h.recoveryText(), h.recoveryText().contains("outcome=unfilled"))
+        val text = h.recoveryText()
+        assertTrue(text, text.contains("outcome=unfilled"))
     }
 }

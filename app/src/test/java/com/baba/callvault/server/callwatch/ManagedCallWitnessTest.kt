@@ -143,7 +143,7 @@ class ManagedCallWitnessTest {
     @Test
     fun `the probes are read only when asked for`() {
         var recorderReads = 0
-        val w = ManagedCallWitness(uid = 2000, managedCall = { true }, recorders = { recorderReads++; emptyList() }, players = { emptyList() })
+        val w = ManagedCallWitness(uid = 2000, managedCall = { true }, recorders = { recorderReads++; emptyList() }, players = { emptyList() }, appUid = 10_999)
         val without = w.read(needForeign = false)
         assertEquals(0, recorderReads)
         assertFalse(without.probed)

@@ -129,7 +129,7 @@ internal class DirectEncodeLoop(
      */
     private fun settleTicket(ticket: CaptureChunkQueue.GapTicket, depth: Int): Long {
         val room = (DirectCaptureConfig.QUEUE_CAPACITY_CHUNKS - depth - TICKET_QUEUE_MARGIN_CHUNKS).coerceAtLeast(0)
-        val capMs = minOf(DirectModeWatch.RESUME_LIMIT_MS + DirectModeWatch.RESUME_SLACK_MS, room * CHUNK_MS_X10 / 10L)
+        val capMs = minOf(TICKET_LIMIT_MS, room * CHUNK_MS_X10 / 10L)
         val steps = (capMs / TICKET_STEP_MS).toInt()
         repeat(steps) {
             if (!ticket.isPending || readerFinished() || stopping()) return@repeat
@@ -204,6 +204,9 @@ internal class DirectEncodeLoop(
 
         /** A gap ticket is waited for in steps of this many ms. */
         private const val TICKET_STEP_MS = 100L
+
+        /** The longest wait for a gap ticket: the reader's 3 s limit for the answer plus 1 s, the longest park of the reader. */
+        private const val TICKET_LIMIT_MS = 4_000L
 
         /** Chunks of the queue kept free beside the one waiting for a ticket. */
         private const val TICKET_QUEUE_MARGIN_CHUNKS = 24

@@ -713,6 +713,7 @@ internal object KnownLogKeys {
         "wdUnknownEnableSpent",
         "wedged",
         "what",
+        "where",
         "why",
         "wifi",
         "worker",

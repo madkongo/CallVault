@@ -378,8 +378,8 @@ class DirectModeWatchTest {
     fun `T26 a watch built when the budget is full has no thread and asks stuck, and starts one once the budget frees`() {
         val budget = StuckBudgetImpl()
         val held1 = ticket(); val held2 = ticket()
-        budget.markStuck(held1, 0); budget.markStuck(held2, 0)
         val clock = { System.nanoTime() / 1_000_000L }
+        budget.markStuck(held1, clock()); budget.markStuck(held2, clock())
         val read = CountDownLatch(1)
         val watch = DirectModeWatch(
             readMode = { read.countDown(); ModeReadResult(CallMode.IN_CALL, null) }, readWitness = { Witness(true, null, null) }, clock = clock,

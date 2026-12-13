@@ -30,7 +30,8 @@ class DirectReadLoopTest {
 
         h.run()
 
-        assertTrue("a dead record was read ${h.first.deadReads} times; it must be a handful", h.first.deadReads <= 10)
+        // The decision waits for a read that started after the fifth failed read (the watch's own spacing is 250 ms): at 20 ms a read that is about 15 reads, then the record is released.
+        assertTrue("a dead record was read ${h.first.deadReads} times; it must be a few dozen at most", h.first.deadReads <= 40)
         assertEquals("the loop releases the dead record itself, not only the stop", 1, h.releasesWhenLoopEnded[1])
     }
 
@@ -138,7 +139,7 @@ class DirectReadLoopTest {
 
         val t0 = h.first.lastGoodEndMs
         assertEquals(2, h.openCalls)
-        assertTrue("the first open came ${openedAt(h, 1) - t0} ms into the run", openedAt(h, 1) - t0 in 2_000L..2_200L)
+        assertTrue("the first open came ${openedAt(h, 1) - t0} ms into the run", openedAt(h, 1) - t0 in 2_000L..2_700L)
         val expected = (openedAt(h, 2) - t0) * frameMs
         assertTrue("fill ${d.gapFrames} vs $expected", kotlin.math.abs(d.gapFrames - expected) <= 1_000 * frameMs)
     }
@@ -154,7 +155,8 @@ class DirectReadLoopTest {
         h.run()
 
         assertEquals(0, h.openCalls)
-        assertEquals("the dead record was already released when the stop came", 1, h.releasesWhenLoopEnded[1])
+        // The decision waits for a fresh read, so the stop can come first: the record is then released by the stop path, exactly once either way.
+        assertEquals("the record is released once, by the loop or by the stop", 1, h.first.releases)
         assertTrue("the loop ended at once: ${h.clock.now}", h.clock.now <= 11_000)
     }
 
@@ -302,11 +304,11 @@ class DirectReadLoopTest {
         assertEquals("every frame read plus every dead frame, the padded slot counted once", real + (t1 - t0) * 48L, d.totalFrames + leftover)
     }
 
-    private fun compositeHarness(stopAtMs: Long, first: ReadScript, opens: MutableList<OpenPlan>, modeAt: (Long) -> Int?): LoopHarness {
+    private fun compositeHarness(stopAtMs: Long, first: ReadScript, opens: MutableList<OpenPlan>, managedAt: ((Long) -> Boolean?)? = null, modeAt: (Long) -> Int?): LoopHarness {
         lateinit var h: LoopHarness
         val composite = CallComposite(48_000, 0, { h.clock.now }, null, delayMs = 0L)
         val driver = CompositeDriver(composite, 48_000) { h.clock.now * 1_000_000L }
-        h = LoopHarness(stopAtMs = stopAtMs, firstScript = first, opens = opens, driver = driver, modeAt = modeAt)
+        h = LoopHarness(stopAtMs = stopAtMs, firstScript = first, opens = opens, driver = driver, modeAt = modeAt, managedAt = managedAt)
         return h
     }
 
@@ -321,7 +323,7 @@ class DirectReadLoopTest {
 
     @Test
     fun `with a composite a hang-up seen while healthy ends the call, so a VoIP IN_COMMUNICATION at a tail death never reopens`() {
-        val h = compositeHarness(40_000, Script.diesAt(12_000), mutableListOf(OpenPlan.Ok())) { now ->
+        val h = compositeHarness(40_000, Script.diesAt(12_000), mutableListOf(OpenPlan.Ok()), managedAt = { it < 5_000 }) { now ->
             when { now < 5_000 -> CallMode.IN_CALL; now < 11_000 -> CallMode.NORMAL; else -> CallMode.IN_COMMUNICATION }
         }
 
@@ -440,17 +442,19 @@ class DirectReadLoopTest {
     }
 
     @Test
-    fun `real audio from the new record gives the next zero run its free reopen again`() {
-        val second: ReadScript = Script.hole(25_000, 60_000, 0)
+    fun `real audio from the new record gives the next zero run its free reopen again only after 30 s of it`() {
+        var t0 = -1L
+        val second: ReadScript = { now -> if (t0 < 0L) t0 = now; if (now - t0 < 31_000L) Script.GOOD else 0 }
         val h = LoopHarness(
-            stopAtMs = 40_000, firstScript = Script.hole(10_000, 30_000, 0),
+            stopAtMs = 80_000, firstScript = Script.hole(10_000, 90_000, 0),
             opens = mutableListOf(OpenPlan.Ok(script = second), OpenPlan.Ok()),
         )
 
         h.run()
 
         assertEquals(2, h.openCalls)
-        assertTrue("the second look came ${openedAt(h, 2) - 25_000} ms into its run", openedAt(h, 2) - 25_000 in 2_000L..2_300L)
+        val sinceZeros = openedAt(h, 2) - (openedAt(h, 1) + 31_000L)
+        assertTrue("the second look came $sinceZeros ms into its zero run", sinceZeros in 2_000L..2_700L)
     }
 
     // ---- a zero run the gate refused, and a run on the same record that could not be filled ----

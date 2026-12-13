@@ -142,7 +142,7 @@ internal class LoopHarness(
         ScriptedPort(nextId++, clock, script, events, { stopRequested = true }, ring = ring, failsStartWith = startFails).also { ports += it }
 
     /** Telecom's answer: the script's, or (by default) a managed call exactly while the mode says a call is up. */
-    private fun managed(now: Long): Boolean? = managedAt?.invoke(now) ?: modeAt(now)?.let { it == CallMode.IN_CALL || it == CallMode.IN_COMMUNICATION }
+    private fun managed(now: Long): Boolean? = managedAt?.invoke(now) ?: if (managedAt != null) null else modeAt(now)?.let { it == CallMode.IN_CALL || it == CallMode.IN_COMMUNICATION }
 
     /** The real watch under a manual clock: it reads whenever the loop looks at the time or parks, as its own thread would have. */
     val watch = DirectModeWatch(
@@ -235,5 +235,12 @@ internal class LoopHarness(
     }
 
     /** The always-on recovery lines the loop wrote. */
-    fun recoveryText(): String = log.drain()
+    private var drainedText = ""
+
+    /** Everything the loop wrote, however many times a test asks (the log itself forgets what it hands out). */
+    fun recoveryText(): String {
+        val d = log.drain()
+        if (d.isNotEmpty()) drainedText = if (drainedText.isEmpty()) d else "$drainedText; $d"
+        return drainedText
+    }
 }

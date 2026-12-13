@@ -643,7 +643,8 @@ internal class DirectReadLoop(
         val decisionMs = time.nowMs()
         for (poll in 0..PREOPEN_POLLS) {
             val now = time.nowMs()
-            val answer = watch.ask(AskKind.PREOPEN, decisionMs, now, decisionMs)
+            // A read that STARTED after the decision (strictly): a sample taken at the very instant of the decision never carried the witness, which is only read for a request that was already there.
+            val answer = watch.ask(AskKind.PREOPEN, decisionMs + 1L, now, decisionMs)
             if (answer is ModeAnswer.Fresh) return judge(answer, nullSince, now)
             if (answer is ModeAnswer.Unreadable) return Pre(false, false, "mode-unreadable(${answer.why})", nullSince)
             if (time.park(CaptureReopenPolicy.FAILED_READ_PARK_MS)) return Pre(false, true, "", nullSince)

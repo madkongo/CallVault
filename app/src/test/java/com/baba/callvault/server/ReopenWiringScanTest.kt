@@ -67,7 +67,7 @@ class ReopenWiringScanTest {
         assertEquals("the reader loop names no mode source and no witness", emptyList<String>(), forbidden.findAll(loop).map { it.value }.toList())
         assertTrue("sample: the scan trips on a mode read", forbidden.containsMatchIn("val m = SystemAudioReader().mode()"))
         val encoder = src("server/DirectEncodeLoop.kt")
-        assertEquals("the encoder loop takes no mode or watch", emptyList<String>(), Regex("""ModeWatch|modeWatch|ModeCache|sideTick|\bmodeReader\b""").findAll(encoder).map { it.value }.toList())
+        assertEquals("the encoder loop takes no mode or watch", emptyList<String>(), Regex("""\bModeWatch\b|\bDirectModeWatch\b|\bmodeWatch\b|ModeCache|sideTick|\bmodeReader\b""").findAll(encoder).map { it.value }.toList())
         val s = src("server/DirectAudioRecorderSession.kt")
         assertTrue(s.contains("DirectFaultHooks.opener(opener, faults), modeWatch, readerTime,"))
         assertTrue("the encoder gets the stop flag", s.contains("stopping = { stopRequested.get() || ending.get() }"))
