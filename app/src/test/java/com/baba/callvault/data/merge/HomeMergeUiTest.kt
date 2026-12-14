@@ -16,9 +16,9 @@ import com.baba.callvault.ui.screens.TrashUndoSnackbar
 import com.baba.callvault.ui.theme.CallVaultTheme
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.job
-import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -28,8 +28,35 @@ import org.junit.Assert.assertTrue
 class HomeMergeUiTest : HomeMergeFixture() {
     @get:Rule val rule = createComposeRule()
 
+    override val overrideMain = false
+
+    // ProcessScope posts completion back to viewModelScope. Keep the UI thread available
+    // for that callback and for the return from the provider checks in produceState.
+    private fun awaitMain(timeout: Long, ready: () -> Boolean) {
+        rule.waitUntil(timeout) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            ready()
+        }
+    }
+
+    private fun createOffer(create: suspend () -> MergeOffer) = runBlocking {
+        val result = async(Dispatchers.IO) { create() }
+        awaitMain(15000) { result.isCompleted }
+        result.await()
+    }
+
+    override fun stopHome() {
+        val scope = home.viewModelScope.coroutineContext.job
+        scope.cancel()
+        awaitMain(30000) { scope.isCompleted }
+    }
+
+    private fun awaitButton(label: String) {
+        awaitMain(10000) { rule.onAllNodesWithText(label).fetchSemanticsNodes().size == 1 }
+    }
+
     private fun click(label: String) {
-        rule.waitUntil(10000) { rule.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        awaitButton(label)
         rule.onNodeWithText(label).performClick()
     }
 
@@ -40,39 +67,54 @@ class HomeMergeUiTest : HomeMergeFixture() {
         click(label)
         rule.waitForIdle()
         val started = scope.children.filterNot { it in existing }.toList()
-        runBlocking { withTimeout(15000) { started.joinAll() } }
+        awaitMain(15000) { started.all { it.isCompleted } }
         rule.waitForIdle()
     }
 
+    @Test fun changedSourceShowsRefusal() {
+        beforePublish = { p.audio.getValue("dev/$partB").writeBytes(ByteArray(50) { 3 }) }
+        createOffer { join() }
+        rule.setContent { CallVaultTheme(darkTheme=false) { HomeMergeResult(home) } }
+        val warning = context.getString(com.baba.callvault.R.string.merge_check_selection)
+        val button = "Move originals to trash"
+        awaitMain(10000) {
+            listOf(warning, button).any { rule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+        }
+        rule.onNodeWithText(warning).assertExists()
+        rule.onNodeWithText(button).assertDoesNotExist()
+        assertTrue(p.moves.isEmpty())
+        assertTrue(p.deletes.isEmpty())
+    }
+
     @Test fun explicitTrashUndo() {
-        runBlocking { join() }
+        createOffer { join() }
         rule.setContent { CallVaultTheme(darkTheme=false) { HomeMergeResult(home); TrashUndoSnackbar(home) } }
         clickAndSettle("Move originals to trash")
         assertEquals(listOf(partA,partB),home.trashSnack.value?.names)
-        click(context.getString(com.baba.callvault.R.string.trash_snack_undo))
-        rule.waitUntil(10000) { p.moves.size == 4 }
+        clickAndSettle(context.getString(com.baba.callvault.R.string.trash_snack_undo))
+        awaitMain(10000) { p.moves.size == 4 }
         assertTrue("dev/$partA" in p.files && "dev/$partB" in p.files)
         assertTrue(p.deletes.isEmpty())
     }
 
     @Test fun returnToHome() {
-        runBlocking { join() }
+        createOffer { join() }
         val visible = androidx.compose.runtime.mutableStateOf(true)
         rule.setContent { if (visible.value) CallVaultTheme(darkTheme=false) { HomeMergeResult(home) } }
         val button = "Move originals to trash"
-        rule.waitUntil(10000) { rule.onAllNodesWithText(button).fetchSemanticsNodes().size == 1 }
+        awaitButton(button)
         rule.runOnIdle { visible.value = false }
         rule.waitForIdle()
         published.last().writeBytes(ByteArray(100))
         rule.runOnIdle { visible.value = true }
         val warning = context.getString(com.baba.callvault.R.string.merge_check_outputs)
-        rule.waitUntil(10000) { rule.onAllNodesWithText(warning).fetchSemanticsNodes().size == 1 }
+        awaitMain(10000) { rule.onAllNodesWithText(warning).fetchSemanticsNodes().size == 1 }
         rule.onNodeWithText(button).assertDoesNotExist()
         assertTrue(p.moves.isEmpty())
     }
 
     @Test fun trashSplit() {
-        val offer = runBlocking { split() }
+        val offer = createOffer { split() }
         rule.setContent { CallVaultTheme(darkTheme=false) { HomeMergeResult(home) } }
         clickAndSettle("Move merged recording to trash")
         assertEquals(listOf(offer.items.single().displayName),home.trashSnack.value?.names)
@@ -80,9 +122,9 @@ class HomeMergeUiTest : HomeMergeFixture() {
     }
 
     @Test fun closeSplit() {
-        runBlocking { split() }
+        createOffer { split() }
         rule.setContent { CallVaultTheme(darkTheme=false) { HomeMergeResult(home) } }
-        rule.waitUntil(10000) { rule.onAllNodesWithText("Move merged recording to trash").fetchSemanticsNodes().size == 1 }
+        awaitButton("Move merged recording to trash")
         val before = runBlocking { dao.getAll().map { it.displayName }.toSet() }
         val copies = p.files.keys.toSet()
         clickAndSettle("Close")

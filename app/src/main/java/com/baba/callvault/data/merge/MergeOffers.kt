@@ -73,9 +73,10 @@ internal class MergeOffer(
     private val sources: List<RecordingEntry>,
     val count: Int,
     private val outputs: List<OutputProof>,
+    private val digests: List<ByteArray?>,
     val items: List<RecordingItem> = sources.mapNotNull(RecordingsRepository::toItem),
 ) {
-    fun withSelection(selection: List<RecordingItem>) = MergeOffer(split,sources,count,outputs,selection.toList())
+    fun withSelection(selection: List<RecordingItem>) = MergeOffer(split,sources,count,outputs,digests,selection.toList())
     private val names = outputs.map { it.row.displayName }
     @Volatile private var displayed = false
     @Volatile private var expired: MergeIssue? = null
@@ -135,9 +136,11 @@ internal class MergeOffer(
             if (!selectionMatches(c)) return refuse(c,MergeIssue.SELECTION)
             if (count <= 0 || outputs.size != count || names.distinct().size != count ||
                 !available(c,reserved) || !outputs.all { matchesOutput(c,it) }) return refuse(c,MergeIssue.OUTPUT)
-            if (!items.all { item ->
-                    readable(c,item.displayName,item.localUri,item.localSizeBytes) &&
-                        readable(c,item.displayName,item.driveUri,item.driveSizeBytes)
+            if (!items.indices.all { i ->
+                    val item = items[i]
+                    val digest = digests.getOrNull(i) ?: return@all false
+                    readable(c,item.displayName,item.localUri,item.localSizeBytes,digest) &&
+                        readable(c,item.displayName,item.driveUri,item.driveSizeBytes,digest)
                 } || !selectionMatches(c)) return refuse(c,MergeIssue.SELECTION)
             if (!available(c,reserved)) return refuse(c,MergeIssue.OUTPUT)
             if (FreezeGate.holds(c,FrozenConsumer.MERGE)) return refuse(c,MergeIssue.BUSY)
@@ -190,7 +193,7 @@ internal class MergeOffer(
         return readable(c,row.displayName,Uri.parse(requireNotNull(row.localUri)),row.localSizeBytes,proof.digest)
     }
 
-    private fun readable(c: Context, name: String, uri: Uri?, size: Long?, expected: ByteArray? = null): Boolean {
+    private fun readable(c: Context, name: String, uri: Uri?, size: Long?, expected: ByteArray): Boolean {
         if (uri == null) return true
         if (size == null || size <= 0) return false
         MergeIO.checkCall(c)
@@ -201,7 +204,6 @@ internal class MergeOffer(
         MergeIO.checkCall(c)
         val result = DocumentProbe.bounded(c,authority,MergeIO.limitForTest ?: SafPublish.writeCapMs(size)) {
             requireNotNull(MergeIO.stream(c,uri)).use { input ->
-                if (expected == null) return@use input.read() >= 0
                 val hash = MessageDigest.getInstance("SHA-256")
                 val buf = ByteArray(64 * 1024)
                 var remaining: Long = size
@@ -212,6 +214,7 @@ internal class MergeOffer(
                     hash.update(buf,0,n)
                     remaining -= n
                 }
+                MergeIO.checkCall(c)
                 input.read() == -1 && expected.contentEquals(hash.digest())
             }
         }

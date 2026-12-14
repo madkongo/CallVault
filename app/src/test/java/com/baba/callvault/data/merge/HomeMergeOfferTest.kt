@@ -37,9 +37,13 @@ abstract class HomeMergeFixture : MergeHarness() {
     protected lateinit var home: HomeViewModel
     private val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
+    // Compose owns Main in UI journeys. Only the headless fixture needs a dispatcher override.
+    protected open val overrideMain = true
+    protected open fun stopHome() = ViewModelScopes.end(home)
+
     @Before fun setupHome() = runBlocking {
         work.start(androidx.work.Configuration.Builder().setExecutor { }.build())
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        if (overrideMain) Dispatchers.setMain(Dispatchers.Unconfined)
         CatalogSeed.write(RecordingDatabase.get(context), CatalogSeed.State.DONE)
         p.reset()
         Robolectric.setupContentProvider(TrashTestProvider::class.java, p.AUTHORITY)
@@ -64,13 +68,13 @@ abstract class HomeMergeFixture : MergeHarness() {
     }
 
     @After fun endHome() {
-        ViewModelScopes.end(home)
+        stopHome()
         MergeOffers.pending.value.forEach { MergeOffers.take(it) }
         context.contentResolver.releasePersistableUriPermission(p.tree("dev"),flags)
         prefs.setRetentionLocalDays(0)
         prefs.setStorageCapBytes(0)
         p.reset()
-        Dispatchers.resetMain()
+        if (overrideMain) Dispatchers.resetMain()
     }
 
     protected suspend fun item(name: String) = requireNotNull(RecordingsRepository.toItem(requireNotNull(dao.findByName(name))))
@@ -92,6 +96,35 @@ abstract class HomeMergeFixture : MergeHarness() {
 }
 
 class HomeMergeOfferTest : HomeMergeFixture() {
+    @Test fun replacedDuringPublication() = runBlocking {
+        beforePublish = { p.audio.getValue("dev/$partB").writeBytes(ByteArray(50) { 3 }) }
+        val offer = join()
+        assertEquals(MergeIssue.SELECTION,offer.display(context))
+        assertFalse(home.moveCreatedSelection(offer))
+        assertTrue(p.moves.isEmpty())
+    }
+
+    @Test fun sameUriSourceAfterDisplay() = runBlocking {
+        val offer = join()
+        assertNull(offer.display(context))
+        p.audio.getValue("dev/$partA").writeBytes(ByteArray(50) { 1 })
+        assertFalse(home.moveCreatedSelection(offer))
+        assertTrue(p.moves.isEmpty())
+    }
+
+    @Test fun sameUriSecondaryAfterDisplay() = runBlocking {
+        val path = "drive/$partB"
+        val other = File(context.filesDir,"secondary").apply { writeBytes(ByteArray(50)) }
+        p.files[path] = TrashTestProvider.Doc(50,1000)
+        p.audio[path] = other
+        dao.upsert(requireNotNull(dao.findByName(partB)).copy(driveUri=p.uri(path).toString(),driveSizeBytes=50))
+        val offer = join()
+        assertNull(offer.display(context))
+        other.writeBytes(ByteArray(50) { 2 })
+        assertFalse(home.moveCreatedSelection(offer))
+        assertTrue(p.moves.isEmpty())
+    }
+
     @Test fun closeNeverMoves() = runBlocking {
         val offer = join()
         assertNull(offer.display(context))
@@ -190,7 +223,7 @@ class HomeMergeOfferTest : HomeMergeFixture() {
         beforePublish = { ready.complete(Unit); resume.await(5,TimeUnit.SECONDS) }
         home.unMerge(item(j), onDone = {})
         withTimeout(10000) { ready.await() }
-        ViewModelScopes.end(home)
+        stopHome()
         resume.countDown()
         val offer = withTimeout(10000) { MergeOffers.pending.first { it.isNotEmpty() }.single() }
         assertNull(offer.display(context))

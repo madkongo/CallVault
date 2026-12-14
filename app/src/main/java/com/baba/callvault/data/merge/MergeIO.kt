@@ -18,6 +18,9 @@ import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.*
 import com.baba.callvault.system.updates.UpdateCallGate
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UnMergeLines
 import java.io.*
 import java.security.MessageDigest
 
@@ -36,8 +39,10 @@ internal object MergeIO {
         if (!UpdateCallGate.callFree(context, "creating recordings")) throw Refusal(MergeFailure.CALL_ACTIVE)
     }
 
+    data class Source(val digest: ByteArray?, val download: File?)
     data class Prepared(val files: List<File>, val manifest: List<MergePartEntry>,
-                        val boundaries: List<AudioConcat.PartBoundary> = emptyList())
+                        val boundaries: List<AudioConcat.PartBoundary> = emptyList(),
+                        val inputs: List<Source> = emptyList())
 
     fun prepare(context: Context, held: RunClaim.Held, split: Boolean, dir: File): Prepared {
         val sizes = held.sources.map { if (it.localUri == null) it.driveSizeBytes else it.localSizeBytes }
@@ -45,20 +50,25 @@ internal object MergeIO {
             else SafPublish.writeCapMs(sizes.fold(0L) { sum, n -> Math.addExact(sum, requireNotNull(n)) })
         val result = BoundedCall.run(BoundedName.MERGE_PREPARE, limitForTest ?: cap, { CallEndLog.record(context,it) }) {
             val opened = arrayListOf<ParcelFileDescriptor>()
+            val readers = arrayListOf<FileInputStream>()
             try {
-                val sources = held.sources.map { row ->
+                val inputs = held.sources.map { row ->
                     checkCall(context)
-                    val uri = row.localUri?.let(Uri::parse) ?: run {
+                    val download = if (row.localUri == null) {
                         if (split) throw Refusal(MergeFailure.MERGED_NOT_ON_PHONE)
                         val remote = Uri.parse(requireNotNull(row.driveUri))
                         val temp = File.createTempFile("download-", ".tmp", dir)
                         requireNotNull(stream(context,remote)).use { input -> temp.outputStream().use { copy(context,input,it) } }
                         check(temp.length() > 0 && (row.driveSizeBytes == null || row.driveSizeBytes == temp.length()))
-                        Uri.fromFile(temp)
-                    }
+                        temp
+                    } else null
+                    val uri = download?.let { Uri.fromFile(it) } ?: Uri.parse(requireNotNull(row.localUri))
                     checkCall(context)
-                    requireNotNull(context.contentResolver.openFileDescriptor(uri,"r")).also { opened.add(it) }.fileDescriptor
+                    val fd = requireNotNull(context.contentResolver.openFileDescriptor(uri,"r")).also { opened.add(it) }
+                    val reader = FileInputStream(fd.fileDescriptor).also { readers.add(it) }
+                    Source(sourceDigest(context,reader),download)
                 }
+                val sources = opened.map { it.fileDescriptor }
                 val counts = sources.mapIndexed { i, fd ->
                     checkCall(context)
                     val count = MergeFormat.frameCount(fd)
@@ -67,9 +77,10 @@ internal object MergeIO {
                     count
                 }
                 checkCall(context)
-                if (split) cutParts(context,held,dir,sources.single()) else join(context,held,dir,sources,counts)
+                val staged = if (split) cutParts(context,held,dir,sources.single()) else join(context,held,dir,sources,counts)
+                staged.copy(inputs=inputs)
             } finally {
-                closeAll(opened,close)
+                try { closeAll(readers) { it.close() } } finally { closeAll(opened,close) }
             }
         }
         return when (result) {
@@ -78,6 +89,40 @@ internal object MergeIO {
             BoundedResult.Busy -> throw Refusal(MergeFailure.BUSY)
             else -> throw IOException("source unavailable")
         }
+    }
+
+    // Borrow the exact descriptor passed to the codec. Positional reads leave its cursor
+    // alone. The preparation worker owns and closes all descriptors in its finally.
+    private fun sourceDigest(c: Context, reader: FileInputStream): ByteArray? {
+        val hash = MessageDigest.getInstance("SHA-256")
+        val buffer = java.nio.ByteBuffer.allocate(64 * 1024)
+        val channel = reader.channel
+        var offset = 0L
+        try {
+            while (true) {
+                checkCall(c)
+                buffer.clear()
+                val n = channel.read(buffer,offset)
+                if (n < 0) return hash.digest().takeIf { offset > 0 }
+                if (n == 0) throw IOException("no source progress")
+                hash.update(buffer.array(),0,n)
+                offset = Math.addExact(offset,n.toLong())
+            }
+        } catch (e: IOException) {
+            CallEndLog.record(c,SafeLine.of(UnMergeLines.THREW,Arg.count(6),Arg.cls(e)))
+            // A non-seekable source cannot authorize a shortcut or duplicate cleanup.
+            return null
+        }
+    }
+
+    fun duplicate(c: Context, file: File, remote: Uri, digest: ByteArray): Boolean {
+        val size = file.length()
+        if (size <= 0) return false
+        val proof = DocumentProbe.bounded(c,remote.authority.orEmpty(),limitForTest ?: SafPublish.writeCapMs(size)) {
+            checkCall(c)
+            file.inputStream().use { src -> requireNotNull(stream(c,remote)).use { compare(c,src,it) } }
+        }
+        return proof is DocumentProbe.Bounded.Value && digest.contentEquals(proof.value)
     }
 
     private fun <T> closeAll(opened: List<T>, closeOne: (T) -> Unit) {
@@ -147,6 +192,7 @@ internal object MergeIO {
             for (i in 0 until n) check(buf[i] == other[i])
             hash.update(buf,0,n)
         }
+        checkCall(c)
         check(reader.read() == -1)
         return hash.digest()
     }

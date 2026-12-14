@@ -132,10 +132,28 @@ object MergeService {
                     if (split) progress(i,true)
                 }
                 at(MergeFailure.DETAILS) { carry(prepared) }
-                val result = MergeOffer(split, held.sources, held.targets.size, proofs.toList())
+                clearDownloads(prepared)
+                val result = MergeOffer(split, held.sources, held.targets.size, proofs.toList(), prepared.inputs.map { it.digest })
                 return if (split) Outcome.UnMerged(created.size).also { it.result = result }
                 else Outcome.Merged(held.key,prepared.manifest.size).also { it.result = result }
             } finally { MergeScratch.end(c,dir) }
+        }
+
+        // Only the claim owner can clear a closed duplicate. A late probe has no delete callback.
+        private suspend fun clearDownloads(prepared: MergeIO.Prepared) {
+            prepared.inputs.forEachIndexed { i, input ->
+                val file = input.download ?: return@forEachIndexed
+                val digest = input.digest ?: return@forEachIndexed
+                val source = held.sources[i]
+                val remote = source.driveUri ?: return@forEachIndexed
+                checkReady()
+                val row = db.recordingDao().findByName(source.displayName)
+                if (row?.driveUri != remote || row.driveSizeBytes != source.driveSizeBytes ||
+                    row.lastModified != source.lastModified) return@forEachIndexed
+                if (!MergeIO.duplicate(c,file,Uri.parse(remote),digest)) return@forEachIndexed
+                checkReady()
+                if (!file.delete()) MergeScratch.left(c)
+            }
         }
 
         private suspend fun <T> at(reason: MergeFailure, block: suspend () -> T): T = try {
