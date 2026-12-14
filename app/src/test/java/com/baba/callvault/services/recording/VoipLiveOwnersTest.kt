@@ -131,17 +131,30 @@ class VoipOwnersReaderTest {
     }
 
     @Test
-    fun `an old recorder's empty reply and a live read that throws or gives nothing take the dump, and only the first is remembered`() {
+    fun `an old recorder's empty reply and a recoverable live failure or null reply take the dump, and only the first is remembered`() {
         val old = VoipOwnersReader.read(Host({ "" }, { dump }), skipLive = false)
         assertEquals(Source.Dump(Why.UNKNOWN_ANSWER), old.source)
         assertTrue(old.rememberUnread)
-        val threw = VoipOwnersReader.read(Host({ throw DeadObjectException() }, { dump }), skipLive = false)
+        val host = Host({ throw IllegalStateException() }, { dump })
+        val threw = VoipOwnersReader.read(host, skipLive = false)
+        assertFalse(threw.dead)
+        assertEquals(1, host.dumpCalls)
         assertEquals(Source.Dump(Why.NOT_ANSWERED), threw.source)
         assertFalse(threw.rememberUnread)
         assertEquals(listOf(10_321), threw.owners!!.players.map { it.uid })
         val none = VoipOwnersReader.read(Host({ null }, { dump }), skipLive = false)
         assertEquals(Source.Dump(Why.NOT_ANSWERED), none.source)
         assertFalse(none.rememberUnread)
+    }
+
+    @Test
+    fun `a dead live binder returns no owners and never attempts a dump`() {
+        val host = Host({ throw DeadObjectException() }, { dump })
+        val result = VoipOwnersReader.read(host, skipLive = false)
+        assertTrue(result.dead)
+        assertNull(result.owners)
+        assertNull(result.dump)
+        assertEquals(0, host.dumpCalls)
     }
 
     @Test
