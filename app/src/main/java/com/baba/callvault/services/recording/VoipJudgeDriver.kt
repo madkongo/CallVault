@@ -113,7 +113,16 @@ internal class VoipJudgeDriver(
         val c = p?.candidate ?: VoipJudgeCandidate(++serial, now, sig.value)
         current = c
         if (!c.unstartedSaid) handler.postDelayed(unstarted, maxOf(0L, c.formed + VoipJudgeCandidate.UNSTARTED_MS - now))
-        if (p?.pending != null) return p.pending
+        p?.pending?.let { pending ->
+            val service = RecorderConnection.service
+            val sameHost = service != null && VoipOwnersReader.slotOf(service) == pending.tag.slot && service.asBinder().isBinderAlive
+            val telecom = pending.answer.evidence?.telecom
+            // A lobby can keep the same audio objects after its Telecom call ends.
+            if (sameHost && telecom !is Policy.TelecomReading.Live && telecom != Policy.TelecomReading.Unread) return pending
+            sayDaily(VoipOwnersReader.staleDropLine(c.tries))
+            fresh(Fresh.RETRY, now + Policy.HOLD_MS)
+            return null
+        }
         when {
             p == null -> clock.schedule(Policy.HOLD_MS)
             c.final -> {
@@ -126,6 +135,7 @@ internal class VoipJudgeDriver(
             p.due != null -> clock.schedule(maxOf(0L, p.due - now))
             c.slot !in busySlots -> early(now + Policy.JUDGE_RETRY_MS)
         }
+        if (p != null && c.hostMissingSaid && RecorderConnection.service != null) hostBackNow()
         return null
     }
 
@@ -315,6 +325,7 @@ internal class VoipJudgeDriver(
     /** Returns true when a result needs an ordinary policy verdict. */
     fun accept(tag: Tag, a: Answer, held: Boolean): Boolean {
         val c = candidate
+        if (tag.verify && a.read.dump == VoipOwnersReader.DumpOutcome.BUSY) c.verifiedOnce = false
         if (a.read.dead) {
             missing(SafeLine.of(VoipLines.DET_JUDGE_NO_ANSWER, Arg.count(c.tries),
                 Arg.line(VoipJudgeLookup.whyLine(Policy.JudgeFailure.HOST_NOT_CONNECTED, null)), Arg.ms(Policy.JUDGE_SLOW_RETRY_MS)))
@@ -364,8 +375,8 @@ internal class VoipJudgeDriver(
         val c = candidate
         val stable = state.sigSeq == tag.seq && '?' !in tag.sig
         if (!stable) say("unstable", VoipOwnersReader.unstableLine(c.tries))
-        val settled = stable && a.evidence?.marksRead == true && a.owners != null && !a.contextOnly
-        if (stable && a.owners != null) c.remember(tag, a)
+        val settled = stable && a.complete && a.evidence?.marksRead == true && a.owners != null && !a.contextOnly
+        if (stable && a.complete && a.owners != null) c.remember(tag, a)
         c.last = verdict
         c.answered = verdict != null
         c.fastTries++

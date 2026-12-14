@@ -367,7 +367,7 @@ class VoipCallDetector(private val context: Context) {
             }
             // Watching, but the first look at a normal-mode call (HOLD_MS, then the owners judge) has not ended: "no call" is
             // not known yet. Hold the tap until it ends (sweep H2, G07-B r2 H1).
-            if (normalCandidateSince != 0L) {
+            if (normalCandidateSince != 0L && !judge.candidate.final) {
                 holdTap()
                 return
             }

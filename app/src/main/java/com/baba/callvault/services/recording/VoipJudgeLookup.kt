@@ -42,6 +42,7 @@ internal object VoipJudgeLookup {
         val evidence: VoipNormalModeEvidence?,
         val contextOnly: Boolean = false,
         val memoHit: Boolean = false,
+        val complete: Boolean = true,
     ) {
         val owners: VoipNormalModePolicy.Owners? get() = read.owners
 
@@ -114,10 +115,12 @@ internal object VoipJudgeLookup {
             dumpAllowed = dumpAllowed, slot = slot, check = check,
         )
         val owners = read.owners
-        val players = own?.players ?: owners?.let { VoipNormalModePolicy.voicePlayerPackages(it, packagesFor) }.orEmpty()
+        var complete = true
+        val resolve = { uid: Int -> packagesFor(uid).also { if (it.isEmpty() && VoipTelGateTrust.isAppUid(uid)) complete = false } }
+        val players = own?.players ?: owners?.let { VoipNormalModePolicy.voicePlayerPackages(it, resolve) }.orEmpty()
         val recorders = own?.recorders ?: owners?.let {
-            if (read.source == VoipOwnersReader.Source.Live) VoipNormalModePolicy.voiceRecorderPackages(it, packagesFor)
-            else VoipNormalModePolicy.recorderPackagesOrPlayers(it, packagesFor, appSeesVoiceRecording, players)
+            if (read.source == VoipOwnersReader.Source.Live) VoipNormalModePolicy.voiceRecorderPackages(it, resolve)
+            else VoipNormalModePolicy.recorderPackagesOrPlayers(it, resolve, appSeesVoiceRecording, players)
         }.orEmpty()
         // G03-C: who may start, and (only when needed) Telecom's word, both read here, never on the main thread.
         val evidence = if (owners == null) null else VoipNormalModeEvidence.read(context, pm, players, recorders, true, service, callWasActive, noteUnproven, modern, options?.recheck == true)
@@ -125,7 +128,11 @@ internal object VoipJudgeLookup {
         if (evidence?.crossed == true || (end != null && read.epoch != null && end != read.epoch)) {
             return Answer(read.copy(owners = null, crossed = true, epoch = end), emptySet(), emptySet(), null)
         }
-        return Answer(read, players, recorders, evidence, own != null)
+        // A missing UID could be the only eligible owner. Keep a proven start, never cache partial owners.
+        if (!complete && evidence != null && VoipNormalModePolicy.provenOwners(players intersect recorders, evidence.standing).isEmpty()) {
+            return Answer(read.copy(owners = null), emptySet(), emptySet(), null)
+        }
+        return Answer(read, players, recorders, evidence, own != null, complete = complete)
     }
 
     private fun standing(context: Context, pkg: String, marks: Set<String>) =
