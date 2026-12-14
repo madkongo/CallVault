@@ -184,11 +184,16 @@ object MergeService {
             val (bytes, digest) = MergeIO.confirm(c,file,uri,name)
             val part = if (split) prepared.manifest[i] else null
             val duration = part?.durationUs ?: prepared.boundaries.fold(0L) { sum,b -> Math.addExact(sum,b.durationUs) }
-            val origin = if (!split) RecordingOrigin.MERGED else part?.originalOrigin?.let { RecordingOrigin.valueOf(it) } ?: RecordingOrigin.LEGACY
+            val entry = RecordingEntry(
+                name, localUri = uri.toString(), localSizeBytes = bytes,
+                origin = if (!split) RecordingOrigin.MERGED
+                    else part?.originalOrigin?.let { RecordingOrigin.valueOf(it) } ?: RecordingOrigin.LEGACY,
+                lastModified = part?.originalLastModified ?: held.sources.first().lastModified,
+                durationSeconds = duration / 1_000_000L,
+            )
             checkReady()
             if (!file.delete()) MergeScratch.left(c)
-            return RecordingEntry(name,localUri=uri.toString(),localSizeBytes=bytes,origin=origin,
-                lastModified=part?.originalLastModified ?: held.sources.first().lastModified,durationSeconds=duration/1_000_000L) to digest
+            return entry to digest
         }
 
         private suspend fun insert(row: RecordingEntry, prepared: MergeIO.Prepared, digest: ByteArray) {

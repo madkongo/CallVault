@@ -36,11 +36,12 @@ class ReportSettingsBlockTest {
         prefs.setRecordingState(RecordingState.STOPPED)
         val lines = block()
         assertEquals(ReportSettingsBlock.HEADING, lines.first())
+        assertFalse(lines.any { it.startsWith("Keep originals after merge:") })
         listOf(
             "Master switch: off", "Phone calls:", "Auto-record incoming / outgoing:", "Record from answer:", "Ignore anonymous incoming:",
             "Ignore cross-country incoming / outgoing:", "Contacts mode incoming:", "Contacts mode outgoing:", "Minimum length:",
             "After the call: mode / ask style / unanswered:", "Retention: linked / device days / Drive days / time:", "Space limit:",
-            "Hide recordings:", "Keep originals after merge:", "App calls: on / auto-start / apply ignored contacts:",
+            "Hide recordings:", "App calls: on / auto-start / apply ignored contacts:",
             "Apps switched off for recording:", "Apps marked as calling apps:", "Offline recording (loopback):", "Wireless debugging plan: NONE",
             "App list: 4 calling apps, 11 other, 1 not readable", "App-call identity unread streak: 2",
         ).forEach { expected -> assertTrue("$expected in $lines", lines.any { it.startsWith(expected) }) }

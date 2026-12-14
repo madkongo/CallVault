@@ -15,6 +15,7 @@ import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.system.storage.CloudCopyPolicy
 import com.baba.callvault.system.storage.StorageRouter
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.PromotedWork
 import com.baba.callvault.utils.runCatchingSuspend
 
 /** Route a live result only after releasing the reservations. */
@@ -24,7 +25,7 @@ internal object RunRoute {
 
     /** Test seam for the world: cancels the unique copy work of one name. */
     internal var cancelCopy: (Context, String) -> Unit = { context, name ->
-        WorkManager.getInstance(context).cancelUniqueWork(StorageRouter.copyWorkName(name))
+        PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), StorageRouter.copyWorkName(name))
     }
 
     /**

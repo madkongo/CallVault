@@ -202,13 +202,16 @@ class UserSidecarRound2Test {
 
     // ---- M4 (Kotlin)
     @Test
-    fun `an un-merge puts the merged call itself on the ledger when it lost its star`() = runBlocking {
+    fun `an un-merge keeps the original star and marks only the newly starred part dirty`() = runBlocking {
         val m = n(8); val a = n(9)
         tdb.favouriteDao().add(m)
 
         UserDataCarrier.carry(context, listOf(CarrySide(m)), listOf(CarrySide(a, 0, 1_000)), CarryPlan.UNMERGE)
 
-        assertNotNull(tdb.userSyncDao().find(m))
+        assertTrue(tdb.favouriteDao().isFavourite(m))
+        assertNull(tdb.userSyncDao().find(m))
+        assertTrue(tdb.favouriteDao().isFavourite(a))
+        assertTrue(tdb.userSyncDao().find(a)!!.isDirty)
     }
 
     // ---- M4 (general): backoff

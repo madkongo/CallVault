@@ -6,8 +6,8 @@ data/clips/ClipCutter.kt	File.delete	withSeekableSource	our own log, key, journa
 data/clips/ClipTranscriber.kt	TranscriptionEngineChoice.choose	<none>	the engine seam is called only from transcribe(), which checks FreezeGate first
 data/merge/AppCallJoinSuggestion.kt	MergeService.merge	<none>	the join suggestion only starts MergeService.merge, which checks FreezeGate at its start
 data/merge/MergeService.kt	File.delete	publish	Only a compared duplicate under checkReady
-data/merge/MergeScratch.kt	File.delete	export	Only a compared export while unfrozen
-ui/common/RunStop.kt	File.delete	close	Only inactive history, never audio
+data/merge/MergeService.kt	File.delete	clearDownloads	checkReady checks FreezeGate immediately before deleting a proven duplicate
+ui/common/RunStop.kt	File.delete	<none>	Only close invokes remove on inactive journal history, never audio
 data/recordings/AudioImport.kt	SafHelper.deleteDocument	import	removes the staging copy of a file the user imported
 data/recordings/CatalogSeedWorker.kt	DriveCopyClient	<none>	reads the Drive listing to learn what is there; copies and deletes nothing
 data/recordings/CatalogSeedWorker.kt	DriveCopyClient	doWork	reads the Drive listing to learn what is there; copies and deletes nothing
@@ -77,7 +77,7 @@ system/storage/DriveStillThere.kt	DriveCopyClient	copier	runs only under the cop
 system/storage/HideRecordings.kt	File.delete	apply	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/HideRecordings.kt	File.delete	apply	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/MoveProof.kt	SafHelper.deleteDocument	delete	runs only under the copy worker, the sweep or retention, which check FreezeGate first
-system/storage/RecordingCopyWorker.kt	DriveCopyClient	copy	copy() runs only from doWork, which checks FreezeGate first
+system/storage/RecordingCopyWorker.kt	DriveCopyClient	copyLeased	copyLeased runs through copy after doWork checks FreezeGate
 system/storage/RecordingCopyWorker.kt	SafHelper.deleteDocument	finish	copy() runs only from doWork, which checks FreezeGate first
 system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
 system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
@@ -99,7 +99,6 @@ system/storage/StagingNote.kt	File.delete	deleteWithNote	our own staging or wait
 system/storage/StagingNote.kt	File.delete	writeAtomically	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/StagingRegister.kt	File.delete	readTracked	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/StagingRegister.kt	File.delete	readTracked	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
-system/storage/StaleTempSweep.kt	File.delete	run	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/StaleTempSweep.kt	File.delete	run	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/SyncSweepWorker.kt	DriveCopyClient	run	the sweep helpers run only from doWork, which checks FreezeGate first
 system/storage/SyncSweepWorker.kt	SafHelper.deleteDocument	sweep	the sweep helpers run only from doWork, which checks FreezeGate first
