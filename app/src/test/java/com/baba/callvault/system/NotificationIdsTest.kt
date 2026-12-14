@@ -51,11 +51,6 @@ class NotificationIdsTest {
             "CallVaultApplication.LEGACY_READINESS" to 4714 /* the value of the constant in CallVaultApplication */,
             "CallVaultApplication.LEGACY_LAUNCH" to 4715 /* the value of the constant in CallVaultApplication */,
             "UnMergeStuckNotice" to com.baba.callvault.ui.common.UnMergeStuckNotice.NOTIFICATION_ID,
-            // BabApps #576 (the Summary foreground worker) holds 4763-4766 on its own branch; the ids are listed so a clash shows here.
-            "Summary foreground (#576) 4763" to 4763,
-            "Summary foreground (#576) 4764" to 4764,
-            "Summary foreground (#576) 4765" to 4765,
-            "Summary foreground (#576) 4766" to 4766,
         )
         val all = named.entries.map { it.key to it.value } +
             SilentFailureNotifier.ALL_IDS.map { "SilentFailureNotifier" to it } +
@@ -63,10 +58,10 @@ class NotificationIdsTest {
             com.baba.callvault.system.health.OemKillNotifier.ALL_IDS.map { "OemKillNotifier" to it }
         val duplicates = all.groupBy({ it.second }, { it.first }).filterValues { it.size > 1 }
         assertEquals("ids used twice: $duplicates", emptyMap<Int, List<String>>(), duplicates)
-        // The after-call notices take a whole range of their own (AfterCallPolicy), and 4767 is kept free for the un-merge branch.
+        // The after-call notices take a whole range of their own (AfterCallPolicy).
         val range = com.baba.callvault.services.recording.aftercall.AfterCallPolicy.NOTIFICATION_ID_BASE.let { it until it + com.baba.callvault.services.recording.aftercall.AfterCallPolicy.NOTIFICATION_ID_SPAN }
         assertEquals("an id inside the after-call range", emptyList<Pair<String, Int>>(), all.filter { it.second in range })
-        assertEquals("4767 is reserved", emptyList<Pair<String, Int>>(), all.filter { it.second == 4767 })
+        assertEquals("4767 belongs only to the un-merge notice", listOf("UnMergeStuckNotice" to 4767), all.filter { it.second == 4767 })
     }
 
     @Test
