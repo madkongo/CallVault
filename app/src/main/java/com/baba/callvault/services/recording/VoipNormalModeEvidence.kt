@@ -12,6 +12,9 @@ package com.baba.callvault.services.recording
 import android.content.Context
 import android.content.pm.PackageManager
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.voip.VoipAnswerSignal
+import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.data.voip.VoipCallApps
 import com.baba.callvault.data.voip.VoipCallApps.Standing
 import com.baba.callvault.data.voip.VoipTelecomDeclared
@@ -66,6 +69,14 @@ class VoipNormalModeEvidence internal constructor(
             deferEffects: Boolean = false,
         ): VoipNormalModeEvidence {
             val pair = VoipNormalModePolicy.pairOwners(players, recorders)
+            val cleanup = if (judge && deferEffects && !requireLive && !callWasActive) {
+                answerCleanup(context, pm, service, players + recorders)
+            } else null
+            fun accepted(effect: (() -> Unit)?): (() -> Unit)? {
+                if (!deferEffects) return null
+                if (cleanup == null) return effect
+                return { cleanup(); effect?.invoke() }
+            }
             val marks = runCatching { AppPreferences(context).getVoipUserCallApps() }
             val marked = marks.getOrDefault(emptySet())
             val standings = pair.associateWith { VoipCallApps.standing(it, VoipTelecomDeclared.declares(pm, it), marked) }
@@ -76,7 +87,7 @@ class VoipNormalModeEvidence internal constructor(
                 val note = if (noted) pairNote(context, pair) else null
                 if (!deferEffects) note?.invoke()
                 return VoipNormalModeEvidence(standing, VoipNormalModePolicy.TelecomReading.NotNeeded, noted,
-                    marksRead = marks.isSuccess, acceptedEffect = note.takeIf { deferEffects })
+                    marksRead = marks.isSuccess, acceptedEffect = accepted(note))
             }
             if (VoipNormalModePolicy.provenOwners(pair, standing).isEmpty()) {
                 return VoipNormalModeEvidence(standing, VoipNormalModePolicy.TelecomReading.NotNeeded, marksRead = marks.isSuccess)
@@ -100,7 +111,40 @@ class VoipNormalModeEvidence internal constructor(
                 marks.isSuccess, fresh || fields.gate != CallCandidatesAnswer.Gate.NONE, trusted && recheck,
                 fields.epoch.takeIf { modern && it.seen == CallCandidatesAnswer.Seen.READ }?.let { "${it.nonce}:${it.deaths ?: "unlinked"}" },
                 modern && fields.epoch.seen == CallCandidatesAnswer.Seen.READ && fields.gate == CallCandidatesAnswer.Gate.ABSENT,
-                learn.takeIf { deferEffects }, answer)
+                accepted(learn), answer)
+        }
+
+        // Probe only learned answer proof. User marks and the current audio owners are never candidates.
+        private fun answerCleanup(
+            context: Context, pm: PackageManager, service: IRecorderService, active: Set<String>,
+        ): (() -> Unit)? {
+            val sequence = VoipJudgeHistory.state.sigSeq
+            val proof = try {
+                VoipAnswerSignal.provenSet(context)
+            } catch (failure: RuntimeException) {
+                AppLogger.w("CV:VoipJudge", "Cannot read answer proof: ${failure.javaClass.simpleName}")
+                return null
+            }
+            val absent = proof.filterTo(mutableSetOf()) { it !in active && missing(pm, it) }
+            if (absent.isEmpty()) return null
+            return {
+                val gone = absent.filterTo(mutableSetOf()) { missing(pm, it) }
+                if (gone.isNotEmpty() && RecorderConnection.service === service && VoipJudgeHistory.state.sigSeq == sequence &&
+                    !VoipAnswerSignal.prune(context) { it !in gone }) {
+                    AppLogger.w("CV:VoipJudge", "Could not save answer proof cleanup")
+                }
+            }
+        }
+
+        @Suppress("DEPRECATION")
+        private fun missing(pm: PackageManager, pkg: String): Boolean = try {
+            pm.getPackageInfo(pkg, 0)
+            false
+        } catch (_: PackageManager.NameNotFoundException) {
+            true
+        } catch (failure: RuntimeException) {
+            AppLogger.w("CV:VoipJudge", "Cannot check installation: ${failure.javaClass.simpleName}")
+            false
         }
 
         private fun pairNote(context: Context, pair: Set<String>): () -> Unit = {

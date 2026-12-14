@@ -55,7 +55,7 @@ internal object VoipJudgeHistory {
         return maxOf(interval, times[times.size - HOURLY_LIMIT] + HOUR_MS)
     }
 
-    var state = State()
+    @Volatile var state = State() // Accepted cleanup checks the immutable sequence off main.
     fun forgetForTest() { state = State() }
 
     fun observe(s: State, sig: VoipJudgeSignal.Sig) = if (sig.value == s.sig.value) s else s.copy(sig = sig, sigSeq = s.sigSeq + 1)
