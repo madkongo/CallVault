@@ -515,12 +515,7 @@ fun HomeScreen(
     val hubGridState = rememberLazyGridState()
     val transcriptsListState = rememberLazyListState()
     val summariesListState = rememberLazyListState()
-    // DELIBERATELY NOT saveable, unlike the rest of this block. A merge runs in `mergeScope`, a
-    // rememberCoroutineScope, so rotation already cancels it half-done — that is a real bug, and a
-    // bigger one than #27, but its fix is to hoist the merge into the ViewModel, not to restore its
-    // dialog. Restoring these would put a merge dialog back on screen for an operation that no
-    // longer exists, and offer to re-run it over recordings that may already be partly merged.
-    // Leaving them to reset is the honest behaviour until the merge itself outlives the Activity.
+    // Progress belongs to this screen. Completed offers outlive it in the process.
     var mergeFor by remember { mutableStateOf<RecordingItem?>(null) }
     var unMergeFor by remember { mutableStateOf<RecordingItem?>(null) }
     // An unstar the next clean-up would turn into a deletion waits here for the user's answer (BabApps #426).
@@ -2016,6 +2011,7 @@ fun HomeScreen(
         WhatsNewDialog(onDismiss = dismiss, onOpenSettings = { dismiss(); onOpenSettings() })
     }
 
+    if (mergeProgress == null) HomeMergeResult(viewModel)
     mergeFor?.let { primary ->
         MergeCallsDialog(
             primary = primary,
@@ -2023,10 +2019,7 @@ fun HomeScreen(
             progress = mergeProgress,
             onConfirm = { picked ->
                 val total = picked.size + 1
-                val candidates = viewModel.mergeCandidates(primary)
-                val seconds = (primary.durationSeconds ?: 0L) + picked.sumOf { name ->
-                    candidates.firstOrNull { it.displayName == name }?.durationSeconds ?: 0L
-                }
+                val seconds = (primary.durationSeconds ?: 0L) + picked.sumOf { it.durationSeconds ?: 0L }
                 // The card stays open and its contents change. Closing it and opening a second
                 // dialog meant one surface disappearing and another arriving over it, which flashed.
                 mergeProgress = MergeProgressState(
@@ -2036,7 +2029,7 @@ fun HomeScreen(
                     detail = mergeDetail(context, total, seconds),
                 )
                 viewModel.merge(
-                    primary.displayName,
+                    primary,
                     picked,
                     onPartProgress = { index ->
                         mergeProgress = mergeProgress?.copy(current = (index + 1).coerceAtMost(total))
@@ -2056,7 +2049,8 @@ fun HomeScreen(
                         val shownAsDialog = problem == MergeFailure.FROZEN && FreezeTapRequests.offer(FrozenConsumer.MERGE)
                         if (!shownAsDialog) Toast.makeText(context, com.baba.callvault.ui.common.creationFailure(context, problem, false), Toast.LENGTH_LONG).show()
                     } else {
-                        mergeProgress = mergeProgress?.copy(current = total, finished = true)
+                        mergeProgress = null
+                        mergeFor = null
                     }
                 }
             },
@@ -2081,7 +2075,7 @@ fun HomeScreen(
                     detail = context.resources.getQuantityString(R.plurals.merge_row_badge, total, total),
                 )
                 viewModel.unMerge(
-                    merged.displayName,
+                    merged,
                     onPartProgress = { index, _ ->
                         mergeProgress = mergeProgress?.copy(current = (index + 1).coerceAtMost(total))
                     }
@@ -2091,7 +2085,8 @@ fun HomeScreen(
                         unMergeFor = null
                         Toast.makeText(context, com.baba.callvault.ui.common.creationFailure(context, problem, true), Toast.LENGTH_LONG).show()
                     } else {
-                        mergeProgress = mergeProgress?.copy(current = total, finished = true)
+                        mergeProgress = null
+                        unMergeFor = null
                     }
                 }
             },

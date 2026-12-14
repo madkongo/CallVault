@@ -1552,41 +1552,27 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * Joins [primary] and [others] into one recording, in that order.
      *
      * [onDone] gets null on success or a message to show. The work is all in [MergeService], which
-     * verifies the joined file before deleting anything.
+     * keeps the selected recordings and confirms the new file.
      */
     fun merge(
-        primary: String,
-        others: List<String>,
+        primary: RecordingItem,
+        others: List<RecordingItem>,
         onPartProgress: (Int) -> Unit = {},
         onPhase: (MergePhase) -> Unit = {},
         onDone: (MergeFailure?) -> Unit,
     ) {
-        viewModelScope.launch {
-            val outcome = withContext(Dispatchers.IO) {
-                MergeService.merge(
-                    appContext, primary, others,
-                    onPartProgress = { index ->
-                        // Back to the main thread: this drives a dialog the user is watching.
-                        viewModelScope.launch { onPartProgress(index) }
-                    },
-                    onPhase = { phase ->
-                        viewModelScope.launch { onPhase(phase) }
-                    },
-                )
-            }
-            refresh()
-            onDone(outcome.failureOrNull())
+        val selected = listOf(primary) + others
+        com.baba.callvault.ProcessScope.scope.launch {
+            val outcome = MergeService.merge(appContext,primary.displayName,selected.drop(1).map { it.displayName },
+                onPartProgress = { index -> viewModelScope.launch { onPartProgress(index) } },
+                onPhase = { phase -> viewModelScope.launch { onPhase(phase) } })
+            com.baba.callvault.data.merge.MergeOffers.deliver(outcome,selected)
+            viewModelScope.launch { refresh(); onDone(outcome.failureOrNull()) }
         }
     }
 
-    /** Cuts a merged recording back into the calls it was made from. */
-    fun unMerge(
-        mergedName: String,
-        onPartProgress: (Int, Boolean) -> Unit = { _, _ -> },
-        onDone: (MergeFailure?) -> Unit,
-    ) {
-        launchUnMerge(appContext, mergedName, viewModelScope, { refresh() }, onPartProgress, onDone) // the work belongs to the process, not to this screen (#582)
-    }
+    fun unMerge(item: RecordingItem, onPartProgress: (Int,Boolean) -> Unit = { _,_ -> }, onDone: (MergeFailure?) -> Unit) =
+        launchUnMerge(appContext,item.displayName,listOf(item),viewModelScope,{ refresh() },onPartProgress,onDone)
 
     fun dismissDeleteOutcome() {
         _deleteOutcome.value = null
@@ -1635,7 +1621,25 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     /** U3 with the dialog's answer. One snackbar for the batch. */
     fun deleteRecordings(items: List<RecordingItem>, choice: DeleteChoice) =
-        startWholeDelete(items) { finishRouted(TrashDeleteRouter.deleteWhole(appContext, items, choice), it) }
+        startWholeDelete(items) { routeWhole(items, choice, it) }
+
+    internal suspend fun moveCreatedSelection(offer: com.baba.callvault.data.merge.MergeOffer): Boolean {
+        val issue = offer.tap(appContext) {
+            withContext(Dispatchers.Main.immediate) {
+                deleteRecordings(offer.items, DeleteChoice.TRASH, offer)
+            }
+        }
+        if (issue != null) com.baba.callvault.data.UserWrites.tell(appContext,issue.messageId())
+        return issue == null
+    }
+
+    private suspend fun deleteRecordings(items: List<RecordingItem>, choice: DeleteChoice, offer: com.baba.callvault.data.merge.MergeOffer) {
+        require(items === offer.items)
+        routeWhole(items, choice, startWholeDelete(items))
+    }
+
+    private suspend fun routeWhole(items: List<RecordingItem>, choice: DeleteChoice, uris: Set<Uri>) =
+        finishRouted(TrashDeleteRouter.deleteWhole(appContext, items, choice), uris)
 
     /** The snackbar's Undo: restores [names] (RECORDING entries) now. What could not be restored stays in the trash (logged). */
     fun undoTrash(names: List<String>) {
@@ -1692,13 +1696,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /** Stops the player on any copy of [items], marks them deleting, runs [act]: not cancellable, journalled first (#258, #539 F1). */
     private fun startWholeDelete(items: List<RecordingItem>, act: suspend (Set<Uri>) -> Unit) {
         if (items.isEmpty()) return
+        val uris = startWholeDelete(items)
+        viewModelScope.launch { act(uris) }
+    }
+
+    private fun startWholeDelete(items: List<RecordingItem>): Set<Uri> {
         val uris = items.map { it.uri }
         val active = playback.value.activeUri
         if (active != null && items.any { active == it.uri || active == it.localUri || active == it.driveUri }) {
             PlaybackSession.stop(PlaybackSession.StopReason.USER)
         }
         _uiState.update { it.copy(deletingUris = it.deletingUris + uris) }
-        viewModelScope.launch { act(uris.toSet()) }
+        return uris.toSet()
     }
 
     /** Starts inline playback of [item]'s primary copy. */

@@ -33,4 +33,8 @@
         <item quantity="one">%1$dটি আলাদা রেকর্ডিং তৈরি হয়েছে।</item>
         <item quantity="other">%1$dটি আলাদা রেকর্ডিং তৈরি হয়েছে।</item>
     </plurals>
+    <string name="merge_move_originals">মূল রেকর্ডিংগুলি ট্র্যাশে সরান</string>
+    <string name="merge_move_join">একত্রিত রেকর্ডিংটি ট্র্যাশে সরান</string>
+    <string name="merge_check_outputs">নির্বাচিত রেকর্ডিংগুলি ট্র্যাশে সরানোর আগে নতুন রেকর্ডিংগুলি পরীক্ষা করুন।</string>
+    <string name="merge_check_selection">নির্বাচন নিশ্চিত করা যায়নি। রেকর্ডিং বিভাগে রেকর্ডিংগুলি বেছে নিন।</string>
 </resources>

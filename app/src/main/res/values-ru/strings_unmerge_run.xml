@@ -35,4 +35,8 @@
         <item quantity="many">Создано отдельных записей: %1$d.</item>
         <item quantity="other">Создано отдельных записей: %1$d.</item>
     </plurals>
+    <string name="merge_move_originals">Переместить оригиналы в корзину</string>
+    <string name="merge_move_join">Переместить объединённую запись в корзину</string>
+    <string name="merge_check_outputs">Проверьте новые записи, прежде чем переместить выбранные в корзину.</string>
+    <string name="merge_check_selection">Не удалось подтвердить выбор. Выберите записи в разделе «Записи».</string>
 </resources>

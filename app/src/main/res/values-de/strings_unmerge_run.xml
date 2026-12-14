@@ -33,4 +33,8 @@
         <item quantity="one">%1$d separate Aufnahmen erstellt.</item>
         <item quantity="other">%1$d separate Aufnahmen erstellt.</item>
     </plurals>
+    <string name="merge_move_originals">Originale in den Papierkorb verschieben</string>
+    <string name="merge_move_join">Zusammengefügte Aufnahme in den Papierkorb verschieben</string>
+    <string name="merge_check_outputs">Prüfe die neuen Aufnahmen, bevor du die Auswahl in den Papierkorb verschiebst.</string>
+    <string name="merge_check_selection">Auswahl konnte nicht bestätigt werden. Wähle die Aufnahmen unter „Aufnahmen“ aus.</string>
 </resources>

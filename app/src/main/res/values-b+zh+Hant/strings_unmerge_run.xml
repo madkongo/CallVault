@@ -32,4 +32,8 @@
     <plurals name="created_parts">
         <item quantity="other">已建立 %1$d 筆個別錄音。</item>
     </plurals>
+    <string name="merge_move_originals">將原始錄音移至垃圾桶</string>
+    <string name="merge_move_join">將合併錄音移至垃圾桶</string>
+    <string name="merge_check_outputs">將所選項目移至垃圾桶前，請先檢查新錄音。</string>
+    <string name="merge_check_selection">無法確認所選項目。請在「錄音」中選取錄音。</string>
 </resources>

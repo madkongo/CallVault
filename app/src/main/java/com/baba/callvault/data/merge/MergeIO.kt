@@ -151,7 +151,7 @@ internal object MergeIO {
         return hash.digest()
     }
 
-    fun confirm(c: Context, file: File, uri: Uri, name: String): Long {
+    fun confirm(c: Context, file: File, uri: Uri, name: String): Pair<Long, ByteArray> {
         val length = file.length()
         check(length > 0)
         checkCall(c)
@@ -163,6 +163,6 @@ internal object MergeIO {
             file.inputStream().use { src -> requireNotNull(stream(c,uri)).use { compare(c,src,it) } }
         }
         check(proof is DocumentProbe.Bounded.Value)
-        return length
+        return length to proof.value
     }
 }

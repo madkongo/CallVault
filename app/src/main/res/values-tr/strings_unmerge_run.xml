@@ -33,4 +33,8 @@
         <item quantity="one">%1$d ayrı kayıt oluşturuldu.</item>
         <item quantity="other">%1$d ayrı kayıt oluşturuldu.</item>
     </plurals>
+    <string name="merge_move_originals">Orijinalleri çöp kutusuna taşı</string>
+    <string name="merge_move_join">Birleştirilmiş kaydı çöp kutusuna taşı</string>
+    <string name="merge_check_outputs">Seçimi çöp kutusuna taşımadan önce yeni kayıtları kontrol edin.</string>
+    <string name="merge_check_selection">Seçim doğrulanamadı. Kayıtları Kayıtlar bölümünden seçin.</string>
 </resources>

@@ -35,4 +35,8 @@
         <item quantity="many">Створено окремих записів: %1$d.</item>
         <item quantity="other">Створено окремих записів: %1$d.</item>
     </plurals>
+    <string name="merge_move_originals">Перемістити оригінали в кошик</string>
+    <string name="merge_move_join">Перемістити об’єднаний запис у кошик</string>
+    <string name="merge_check_outputs">Перевірте нові записи, перш ніж переміщувати вибрані в кошик.</string>
+    <string name="merge_check_selection">Не вдалося підтвердити вибір. Виберіть записи в розділі «Записи».</string>
 </resources>

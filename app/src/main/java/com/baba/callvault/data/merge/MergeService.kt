@@ -33,8 +33,8 @@ enum class MergePhase { DOWNLOADING, MERGING, DELETING_TEMP, COMPLETED, WAITING_
 /** Both operations create new documents. A committed row or a possible final is never rolled back. */
 object MergeService {
     sealed interface Outcome {
-        data class Merged(val mergedName: String, val partCount: Int) : Outcome
-        data class UnMerged(val restored: Int) : Outcome
+        data class Merged(val mergedName: String, val partCount: Int) : Outcome { internal var result: MergeOffer? = null }
+        data class UnMerged(val restored: Int) : Outcome { internal var result: MergeOffer? = null }
         data class Refused(val failure: MergeFailure, val reason: String = failure.log) : Outcome
         data class Failed(val failure: MergeFailure, val reason: String = failure.log) : Outcome
     }
@@ -95,6 +95,7 @@ object MergeService {
     private class FailedAt(val reason: MergeFailure, cause: Exception) : Exception(cause)
 
     private class Creation(val c: Context, val held: RunClaim.Held, val folder: Uri, val split: Boolean) {
+        private val proofs = mutableListOf<OutputProof>()
         val created = mutableListOf<String>()
         private val db get() = RecordingDatabase.get(c)
 
@@ -127,11 +128,13 @@ object MergeService {
                     checkReady()
                     progress(i,false)
                     val entry = at(MergeFailure.SAVE_FAILED) { publish(prepared,i,name) }
-                    at(MergeFailure.CATALOGUE_FAILED) { insert(entry,prepared) }
+                    at(MergeFailure.CATALOGUE_FAILED) { insert(entry.first,prepared,entry.second) }
                     if (split) progress(i,true)
                 }
                 at(MergeFailure.DETAILS) { carry(prepared) }
-                return if (split) Outcome.UnMerged(created.size) else Outcome.Merged(held.key,prepared.manifest.size)
+                val result = MergeOffer(split, held.sources, held.targets.size, proofs.toList())
+                return if (split) Outcome.UnMerged(created.size).also { it.result = result }
+                else Outcome.Merged(held.key,prepared.manifest.size).also { it.result = result }
             } finally { MergeScratch.end(c,dir) }
         }
 
@@ -142,31 +145,34 @@ object MergeService {
           catch (e: MergeIO.Refusal) { throw e }
           catch (e: Exception) { throw FailedAt(reason,e) }
 
-        private suspend fun publish(prepared: MergeIO.Prepared, i: Int, name: String): RecordingEntry {
+        private suspend fun publish(prepared: MergeIO.Prepared, i: Int, name: String): Pair<RecordingEntry, ByteArray> {
             val file = prepared.files[i]
             val job = currentCoroutineContext().job
             val uri = requireNotNull(SafHelper.publishStagedRecording(c,folder,name,mimeFor(name.substringAfterLast('.')),
                 file,StagingRegister.Caller.MERGE,durable=false,mergeInputs=held.sources.map { it.displayName },
                 shouldStop={ !job.isActive || !UpdateCallGate.callFree(c,"publishing recordings") }))
             checkReady()
-            val bytes = MergeIO.confirm(c,file,uri,name)
+            val (bytes, digest) = MergeIO.confirm(c,file,uri,name)
             val part = if (split) prepared.manifest[i] else null
             val duration = part?.durationUs ?: prepared.boundaries.fold(0L) { sum,b -> Math.addExact(sum,b.durationUs) }
             val origin = if (!split) RecordingOrigin.MERGED else part?.originalOrigin?.let { RecordingOrigin.valueOf(it) } ?: RecordingOrigin.LEGACY
             checkReady()
             if (!file.delete()) MergeScratch.left(c)
             return RecordingEntry(name,localUri=uri.toString(),localSizeBytes=bytes,origin=origin,
-                lastModified=part?.originalLastModified ?: held.sources.first().lastModified,durationSeconds=duration/1_000_000L)
+                lastModified=part?.originalLastModified ?: held.sources.first().lastModified,durationSeconds=duration/1_000_000L) to digest
         }
 
-        private suspend fun insert(row: RecordingEntry, prepared: MergeIO.Prepared) {
-            db.withTransaction {
-                check(db.recordingDao().insertSeed(listOf(row)).single() != -1L)
+        private suspend fun insert(row: RecordingEntry, prepared: MergeIO.Prepared, digest: ByteArray) {
+            val id = db.withTransaction {
+                val inserted = db.recordingDao().insertSeed(listOf(row)).single()
+                check(inserted != -1L)
                 if (!split) {
                     check(db.mergePartDao().partsOf(row.displayName).isEmpty())
                     db.mergePartDao().insertAll(prepared.manifest)
                 }
+                inserted
             }
+            proofs.add(OutputProof(id, row, digest))
             created.add(row.displayName)
             try { FingerprintBackfill.schedule(c) } catch (e: Exception) {
                 CallEndLog.record(c,SafeLine.of(UnMergeLines.THREW,Arg.count(4),Arg.cls(e)))

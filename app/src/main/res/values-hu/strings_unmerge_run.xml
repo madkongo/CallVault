@@ -33,4 +33,8 @@
         <item quantity="one">%1$d külön felvétel készült.</item>
         <item quantity="other">%1$d külön felvétel készült.</item>
     </plurals>
+    <string name="merge_move_originals">Eredetik áthelyezése a kukába</string>
+    <string name="merge_move_join">Egyesített felvétel áthelyezése a kukába</string>
+    <string name="merge_check_outputs">Ellenőrizze az új felvételeket, mielőtt a kukába helyezi a kijelölteket.</string>
+    <string name="merge_check_selection">A kijelölés nem erősíthető meg. Válassza ki a felvételeket a Felvételek között.</string>
 </resources>

@@ -23,6 +23,12 @@ import android.provider.DocumentsContract.Document
  * answers: a document query, a children query, and the delete, move and create calls. Every refusal is scripted.
  */
 class TrashTestProvider : ContentProvider() {
+    override fun openFile(uri: Uri, mode: String): android.os.ParcelFileDescriptor {
+        val id = DocumentsContract.getDocumentId(uri)
+        val file = audio[id] ?: throw java.io.FileNotFoundException(id)
+        return android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+
     override fun onCreate() = true
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?): Cursor? {
@@ -126,7 +132,9 @@ class TrashTestProvider : ContentProvider() {
 
         fun uri(id: String): Uri = DocumentsContract.buildDocumentUriUsingTree(tree(id.substringBefore('/')), id)
 
+        val audio = mutableMapOf<String, java.io.File>()
         fun reset() {
+            audio.clear()
             files.clear(); dirs.clear(); dirs += listOf("dev", "drive"); failQuery.clear(); failChildren.clear(); refuseDelete.clear()
             refuseMove.clear(); refuseCreate.clear(); noMoveRoots.clear(); moveThenFail.clear(); deletes.clear(); moves.clear(); queries.clear(); onDelete = null; onMove = null
             com.baba.callvault.system.storage.DocumentProbe.networkValidated = { true }

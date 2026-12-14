@@ -59,6 +59,8 @@ class HomeViewModelUnMergeTest {
     @get:Rule val workManager = IsolatedWorkManagerRule()
 
     private val app: Application = ApplicationProvider.getApplicationContext()
+    private val selected = com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem(
+        android.net.Uri.parse("content://test/j"),"merged.m4a",100L,1L,null,null,null,number=null)
     private val lines = CopyOnWriteArrayList<String>()
     private var vm: HomeViewModel? = null
 
@@ -94,7 +96,7 @@ class HomeViewModelUnMergeTest {
         var told: MergeFailure? = null
         var doneCalls = 0
 
-        model.unMerge("merged.m4a", onDone = { told = it; doneCalls++ })
+        model.unMerge(selected, onDone = { told = it; doneCalls++ })
 
         until { ShadowToast.getTextOfLatestToast() != null }
         assertEquals(com.baba.callvault.ui.common.creationFailure(app, MergeFailure.SAVE_FAILED, true), ShadowToast.getTextOfLatestToast())
@@ -110,7 +112,7 @@ class HomeViewModelUnMergeTest {
         var told: MergeFailure? = MergeFailure.NEEDS_TWO
         var doneCalls = 0
 
-        model.unMerge("merged.m4a", onDone = { told = it; doneCalls++ })
+        model.unMerge(selected, onDone = { told = it; doneCalls++ })
 
         until { doneCalls > 0 }
         assertNull(told)
@@ -129,10 +131,9 @@ class HomeViewModelUnMergeTest {
             MergeService.Outcome.UnMerged(2)
         }
 
-        model.unMerge("merged.m4a", onDone = { })
+        model.unMerge(selected, onDone = { })
 
         until { finished }
-        until { ShadowToast.getTextOfLatestToast() != null }
-        assertEquals(app.resources.getQuantityString(R.plurals.created_parts, 2, 2), ShadowToast.getTextOfLatestToast())
+        assertNull(ShadowToast.getTextOfLatestToast())
     }
 }

@@ -10,6 +10,7 @@ package com.baba.callvault.data.trash
 
 import android.content.Context
 import android.net.Uri
+import com.baba.callvault.data.merge.matchesSelection
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.RecordingDeleter.CopyKind
@@ -87,6 +88,10 @@ internal class TrashPut(
 
     private suspend fun trashName(name: String, items: List<RecordingItem>, listings: TrashListings): Pair<String, One> {
         val row = runCatchingSuspend { catalog().findByName(name) }.getOrElse { log.line(SafeLine.of(TrashFileLines.CATALOG_FAILED, Arg.cls(it))); return name to One.Failed }
+        if (items.any { !it.matchesSelection(row) }) {
+            log.line(SafeLine.of(TrashFileLines.SELECTION_CHANGED))
+            return name to One.Failed
+        }
         // The row's copies, and the screen's own URI when the row does not hold it (a screen's URI belongs to its own name).
         val shown = items.map { it.uri }
         val local = row?.localUri?.let(Uri::parse) ?: shown.firstOrNull { !isDrive(it) }

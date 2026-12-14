@@ -33,4 +33,8 @@
         <item quantity="one">Created %1$d separate recording.</item>
         <item quantity="other">Created %1$d separate recordings.</item>
     </plurals>
+    <string name="merge_move_originals">Move originals to trash</string>
+    <string name="merge_move_join">Move merged recording to trash</string>
+    <string name="merge_check_outputs">Check the new recordings before moving the selection to Trash.</string>
+    <string name="merge_check_selection">The selection could not be confirmed. Select the recordings in Recordings.</string>
 </resources>

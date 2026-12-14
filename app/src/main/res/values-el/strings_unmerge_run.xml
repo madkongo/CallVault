@@ -33,4 +33,8 @@
         <item quantity="one">Δημιουργήθηκαν %1$d χωριστές εγγραφές.</item>
         <item quantity="other">Δημιουργήθηκαν %1$d χωριστές εγγραφές.</item>
     </plurals>
+    <string name="merge_move_originals">Μετακίνηση πρωτοτύπων στον κάδο</string>
+    <string name="merge_move_join">Μετακίνηση συγχωνευμένης ηχογράφησης στον κάδο</string>
+    <string name="merge_check_outputs">Ελέγξτε τις νέες ηχογραφήσεις πριν μετακινήσετε την επιλογή στον κάδο.</string>
+    <string name="merge_check_selection">Δεν ήταν δυνατή η επιβεβαίωση της επιλογής. Επιλέξτε ηχογραφήσεις στις Ηχογραφήσεις.</string>
 </resources>

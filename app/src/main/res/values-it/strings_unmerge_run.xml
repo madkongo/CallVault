@@ -33,4 +33,8 @@
         <item quantity="one">Create %1$d registrazioni separate.</item>
         <item quantity="other">Create %1$d registrazioni separate.</item>
     </plurals>
+    <string name="merge_move_originals">Sposta gli originali nel cestino</string>
+    <string name="merge_move_join">Sposta la registrazione unita nel cestino</string>
+    <string name="merge_check_outputs">Controlla le nuove registrazioni prima di spostare la selezione nel cestino.</string>
+    <string name="merge_check_selection">Impossibile confermare la selezione. Seleziona le registrazioni in Registrazioni.</string>
 </resources>

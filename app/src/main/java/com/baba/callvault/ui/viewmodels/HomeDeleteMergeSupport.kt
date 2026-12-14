@@ -63,6 +63,7 @@ internal suspend fun regrantDeleteFolderWork(appContext: Context, picked: Uri, k
 internal fun launchUnMerge(
     appContext: Context,
     mergedName: String,
+    selection: List<com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem>,
     screen: CoroutineScope,
     refresh: () -> Unit,
     onPartProgress: (Int, Boolean) -> Unit,
@@ -73,14 +74,22 @@ internal fun launchUnMerge(
             // Back to the main thread: this drives a list the user is watching, if it is still there.
             screen.launch { onPartProgress(index, finished) }
         })
+        com.baba.callvault.data.merge.MergeOffers.deliver(outcome, selection)
         val failure = outcome.failureOrNull()
         screen.launch(start = CoroutineStart.ATOMIC) {
             if (isActive) {
                 refresh()
                 onDone(failure)
-            } else {
+            } else if (failure != null) {
                 UnMergeUnseen.tell(appContext, failure, (outcome as? MergeService.Outcome.UnMerged)?.restored ?: 0)
             }
         }
     }
+}
+
+internal fun com.baba.callvault.data.merge.MergeIssue.messageId(): Int = when (this) {
+    com.baba.callvault.data.merge.MergeIssue.OUTPUT -> com.baba.callvault.R.string.merge_check_outputs
+    com.baba.callvault.data.merge.MergeIssue.SELECTION -> com.baba.callvault.R.string.merge_check_selection
+    com.baba.callvault.data.merge.MergeIssue.CALL_ACTIVE -> com.baba.callvault.R.string.merge_failed_call_active
+    com.baba.callvault.data.merge.MergeIssue.BUSY -> com.baba.callvault.R.string.merge_failed_busy
 }

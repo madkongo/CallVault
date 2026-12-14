@@ -35,4 +35,8 @@
         <item quantity="many">Liczba utworzonych osobnych nagrań: %1$d.</item>
         <item quantity="other">Liczba utworzonych osobnych nagrań: %1$d.</item>
     </plurals>
+    <string name="merge_move_originals">Przenieś oryginały do kosza</string>
+    <string name="merge_move_join">Przenieś połączone nagranie do kosza</string>
+    <string name="merge_check_outputs">Sprawdź nowe nagrania przed przeniesieniem zaznaczonych do kosza.</string>
+    <string name="merge_check_selection">Nie udało się potwierdzić wyboru. Wybierz nagrania w sekcji Nagrania.</string>
 </resources>

@@ -33,4 +33,8 @@
         <item quantity="one">%1$d enregistrements séparés créés.</item>
         <item quantity="other">%1$d enregistrements séparés créés.</item>
     </plurals>
+    <string name="merge_move_originals">Mettre les originaux à la corbeille</string>
+    <string name="merge_move_join">Mettre l’enregistrement fusionné à la corbeille</string>
+    <string name="merge_check_outputs">Vérifiez les nouveaux enregistrements avant de mettre la sélection à la corbeille.</string>
+    <string name="merge_check_selection">Impossible de confirmer la sélection. Sélectionnez les enregistrements dans Enregistrements.</string>
 </resources>

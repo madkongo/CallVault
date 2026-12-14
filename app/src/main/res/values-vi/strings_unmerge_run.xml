@@ -32,4 +32,8 @@
     <plurals name="created_parts">
         <item quantity="other">Đã tạo %1$d bản ghi riêng.</item>
     </plurals>
+    <string name="merge_move_originals">Chuyển bản gốc vào thùng rác</string>
+    <string name="merge_move_join">Chuyển bản ghi đã ghép vào thùng rác</string>
+    <string name="merge_check_outputs">Kiểm tra các bản ghi mới trước khi chuyển mục đã chọn vào thùng rác.</string>
+    <string name="merge_check_selection">Không thể xác nhận lựa chọn. Hãy chọn bản ghi trong mục Bản ghi.</string>
 </resources>

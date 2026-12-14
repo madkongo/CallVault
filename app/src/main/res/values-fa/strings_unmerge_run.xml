@@ -33,4 +33,8 @@
         <item quantity="one">%1$d ضبط جداگانه ایجاد شد.</item>
         <item quantity="other">%1$d ضبط جداگانه ایجاد شد.</item>
     </plurals>
+    <string name="merge_move_originals">انتقال نسخه‌های اصلی به سطل زباله</string>
+    <string name="merge_move_join">انتقال ضبط ادغام‌شده به سطل زباله</string>
+    <string name="merge_check_outputs">پیش از انتقال موارد انتخابی به سطل زباله، ضبط‌های جدید را بررسی کنید.</string>
+    <string name="merge_check_selection">انتخاب تأیید نشد. ضبط‌ها را در بخش ضبط‌ها انتخاب کنید.</string>
 </resources>

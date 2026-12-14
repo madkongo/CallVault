@@ -333,7 +333,7 @@ object RecordingsRepository {
      * the display name (the filename template encodes them). [RecordingSource] follows which copies are
      * present; the primary playback uri prefers the local copy. Returns null for an empty row (no copy).
      */
-    private fun toItem(entry: RecordingEntry): RecordingItem? {
+    internal fun toItem(entry: RecordingEntry): RecordingItem? {
         val localUri = entry.localUri?.toUri()
         val driveUri = entry.driveUri?.toUri()
         val primary = localUri ?: driveUri ?: return null

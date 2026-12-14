@@ -32,4 +32,8 @@
     <plurals name="created_parts">
         <item quantity="other">已创建 %1$d 条单独的录音。</item>
     </plurals>
+    <string name="merge_move_originals">将原始录音移至回收站</string>
+    <string name="merge_move_join">将合并录音移至回收站</string>
+    <string name="merge_check_outputs">将所选项目移至回收站前，请先检查新录音。</string>
+    <string name="merge_check_selection">无法确认所选项目。请在“录音”中选择录音。</string>
 </resources>

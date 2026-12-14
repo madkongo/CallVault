@@ -29,6 +29,7 @@ enum class TrashFileLines(override val text: String) : LogTemplate {
     CASCADE_DONE("trash file: data of {} emptied calls removed"),
     FROZEN("trash file: automatic empty held by the freeze ({})"),
     STORE_FAILED("trash file: trash store failed ({}); nothing changed"),
+    SELECTION_CHANGED("trash file: selected copies changed, skipped"),
     CATALOG_FAILED("trash file: catalog step failed ({}); kept for the drain"),
     LOW_SPACE_SKIPPED("trash file: low space empty skipped ({})"),
     LOW_SPACE_FREED("trash file: low space emptied {} oldest, freed {} bytes, above the line {}"),

@@ -37,4 +37,8 @@
         <item quantity="many">عدد التسجيلات المنفصلة التي أُنشئت: %1$d.</item>
         <item quantity="other">عدد التسجيلات المنفصلة التي أُنشئت: %1$d.</item>
     </plurals>
+    <string name="merge_move_originals">نقل التسجيلات الأصلية إلى المهملات</string>
+    <string name="merge_move_join">نقل التسجيل المدمج إلى المهملات</string>
+    <string name="merge_check_outputs">تحقق من التسجيلات الجديدة قبل نقل التحديد إلى المهملات.</string>
+    <string name="merge_check_selection">تعذّر تأكيد التحديد. اختر التسجيلات من قسم التسجيلات.</string>
 </resources>
