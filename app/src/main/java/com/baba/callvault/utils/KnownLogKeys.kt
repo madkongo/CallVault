@@ -24,6 +24,7 @@ internal object KnownLogKeys {
         "adb_wifi_enabled",
         "adbd",
         "addr",
+        "aepoch",
         "after",
         "age",
         "age_ms",
