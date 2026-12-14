@@ -41,9 +41,9 @@ internal class VoipTelGateCalibration(
 
     private var ran = false
 
-    /** Called by the identity job right after each of its reads ([read]); at most one calibration read per call. */
+    /** Only after the mode-path identity action. Excluded owners must leave subsequent confirmation reads undelayed. */
     fun afterIdentityRead(context: Context, service: IRecorderService?, read: CallAppIdentity.Verdict) {
-        if (ran || service == null) return
+        if (ran || service == null || read.isSkipCandidate || read.modeBlockedPkg != null) return
         val pkg = read.identity.label?.pkg?.takeIf { read.identity.kind == CallAppIdentity.Kind.CONFIRMED } ?: return
         val gate = trust(context)
         if (gate.state() != VoipTelGateTrust.State.UNCALIBRATED || !declares(context, pkg)) return
@@ -52,7 +52,7 @@ internal class VoipTelGateCalibration(
             record(context, SafeLine.of(VoipJudgeLines.DET_TEL_GATE_CAL_READ, Arg.code(Word.INELIGIBLE_OLD_HOST)))
             return
         }
-        val answer = (BoundedCall.run(VoipIdentityReader.JOB_SLOT, VoipIdentityReader.READ_CAP_MS, log = { AppLogger.w(TAG, it.render()) }) {
+        val answer = (BoundedCall.run(VoipIdentityReader.JOB_SLOT, VoipIdentityReader.READ_CAP_MS, slot = "calibration", log = { AppLogger.w(TAG, it.render()) }) {
             service.voipJudgeRead(VoipJudgeRead.TELECOM or VoipJudgeRead.TELECOM_FRESH)
         } as? BoundedResult.Done)?.value
         val fields = CallCandidatesAnswer.parse(answer).judge

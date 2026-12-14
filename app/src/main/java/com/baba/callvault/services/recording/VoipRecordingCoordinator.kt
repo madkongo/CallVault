@@ -587,7 +587,7 @@ object VoipRecordingCoordinator {
         if (callPackage != null) lateCallerJob = askAgainForCaller(context, callPackage, manual, firstIsStart = true)
         // The identity job (H2): Telegram's call audio appears about 2.5 s after the mode flips, and a start read can be
         // DISAGREE or CAPTURE_ONLY; later reads name the file, and only its strict rule can discard (never a manual start).
-        lateAppJob = runIdentityJob(context, verdict, manual)
+        lateAppJob = runIdentityJob(context, verdict, manual, viaNormalMode)
         noteSeen(context, VoipCallApps.seenCandidate(viaNormalMode, verdict.identity.kind == CallAppIdentity.Kind.CONFIRMED, callPackage))
         routeJob?.cancel()
         routeJob = reportAudioRoute(context, callPackage)
@@ -873,7 +873,7 @@ object VoipRecordingCoordinator {
      * CONFIRMED reads; a late discard only by its strict rule, never for a [manual] start. Every act checks, under the lock,
      * that the recording it read for is still the running one, so nothing reaches the next call. Cancelled at the call's end.
      */
-    private fun runIdentityJob(context: Context, start: CallAppIdentity.Verdict, manual: Boolean): Job {
+    private fun runIdentityJob(context: Context, start: CallAppIdentity.Verdict, manual: Boolean, viaNormalMode: Boolean): Job {
         val call = pending
         val episode = currentEpisode
         val job = VoipIdentityJob(start, manual)
@@ -890,7 +890,6 @@ object VoipRecordingCoordinator {
                 for (round in 0..MAX_CONFIRM_READS) {
                     if (!recording || pending !== call) return@ioLaunch
                     val read = VoipIdentityReader.read(context, RecorderConnection.service, slot = VoipIdentityReader.JOB_SLOT, gate = gate)
-                    calibration.afterIdentityRead(context, RecorderConnection.service, read)
                     if (read.identity.kind == CallAppIdentity.Kind.UNKNOWN) job.onReadMissed()
                     val key = identityKey(read)
                     if (key != lastKey) {
@@ -899,15 +898,18 @@ object VoipRecordingCoordinator {
                     }
                     val action = if (read.identity.kind == CallAppIdentity.Kind.UNKNOWN) VoipIdentityJob.Action.None else job.onRead(read)
                     when (action) {
-                        VoipIdentityJob.Action.None -> break
+                        VoipIdentityJob.Action.None -> Unit
                         VoipIdentityJob.Action.ConfirmRead -> {
                             if (round == MAX_CONFIRM_READS) { job.onReadMissed(); break }
                             delay(VoipLateCaller.CONFIRM_DELAY_MS)
                             elapsed += VoipLateCaller.CONFIRM_DELAY_MS
+                            continue
                         }
-                        is VoipIdentityJob.Action.Relabel -> { onIdentityRelabel(context, call, action.pkg, manual); break }
+                        is VoipIdentityJob.Action.Relabel -> onIdentityRelabel(context, call, action.pkg, manual)
                         is VoipIdentityJob.Action.Discard -> { onSwitchedOffAppFoundLate(context, call, action.pkg, elapsed); return@ioLaunch }
                     }
+                    if (!viaNormalMode && recording && pending === call) calibration.afterIdentityRead(context, RecorderConnection.service, read)
+                    break
                 }
             }
         }

@@ -129,4 +129,30 @@ class VoipTelGateCalibrationTest {
         assertTrue("the identity job reads", readAt >= 0)
         assertTrue("the identity job calibrates after its read (L2)", calAt > readAt)
     }
+
+    @Test fun excludedPairNeverCalibrates() {
+        val s = service(6)
+        val cal = calibration()
+        val job = VoipIdentityJob(CallAppIdentity.UNKNOWN_VERDICT, manual = false)
+        val raw = CallCandidatesAnswer.parse("v1;cap=10100:VC:false;play=10100;mode=10100;tel=not-read;filtered=0;ms=3")
+        val excluded = CallAppIdentity.decide(raw, { CallAppIdentity.UidApp.Pkg("com.a") }, setOf("com.a"))
+        cal.afterIdentityRead(app, s, excluded)
+        assertEquals(VoipIdentityJob.Action.ConfirmRead, job.onRead(excluded))
+        cal.afterIdentityRead(app, s, excluded)
+        assertEquals(VoipIdentityJob.Action.Discard("com.a"), job.onRead(excluded))
+        cal.afterIdentityRead(app, s, excluded.copy(skipCandidate = null, modeBlockedPkg = "com.a"))
+        verify(exactly = 0) { s.voipJudgeRead(any()) }
+        assertEquals(VoipTelGateTrust.State.UNCALIBRATED, trust.state())
+    }
+
+    @Test fun calibrationLeavesIdentitySlotFree() {
+        var occupied = true
+        val s = service(6) {
+            occupied = BoundedCall.isRunning(VoipIdentityReader.JOB_SLOT)
+            honest
+        }
+        calibration().afterIdentityRead(app, s, read())
+        assertEquals(VoipTelGateTrust.State.TRUSTED, trust.state())
+        assertEquals(false, occupied)
+    }
 }
