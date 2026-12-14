@@ -25,7 +25,7 @@ import com.baba.callvault.utils.safelog.templates.VoipLines
  * What the normal-mode judge needs beyond who owns the voice pair (G03-C, design W2-G03 §4.1): each owner's [standing] and, only when
  * a rule-1 app is the only candidate, Telecom's word ([telecom]). Read on the owners lookup thread, never on the main thread.
  */
-class VoipNormalModeEvidence(
+class VoipNormalModeEvidence internal constructor(
     val standing: (String) -> Standing,
     val telecom: VoipNormalModePolicy.TelecomReading,
     /** This read counted an unproven pair in the quiet surface (BabApps #579: once per candidate). */
@@ -37,6 +37,8 @@ class VoipNormalModeEvidence(
     val rechecked: Boolean = false,
     val telecomEpoch: String? = null,
     val crossed: Boolean = false,
+    val acceptedEffect: (() -> Unit)? = null,
+    internal val telecomReply: CallCandidatesAnswer.Parsed? = null,
 ) {
 
     companion object {
@@ -60,26 +62,24 @@ class VoipNormalModeEvidence(
             noteUnproven: Boolean = true,
             modern: Boolean = false,
             recheck: Boolean = false,
+            requireLive: Boolean = false,
+            deferEffects: Boolean = false,
         ): VoipNormalModeEvidence {
             val pair = VoipNormalModePolicy.pairOwners(players, recorders)
-            // A package that is gone starts unseen and unproven if it comes back (M11.6); once per judge, on this thread.
-            if (judge) runCatching { VoipCallApps.pruneGone(context) { pkg -> runCatching { pm.getPackageInfo(pkg, 0) }.isSuccess } }
             val marks = runCatching { AppPreferences(context).getVoipUserCallApps() }
             val marked = marks.getOrDefault(emptySet())
             val standings = pair.associateWith { VoipCallApps.standing(it, VoipTelecomDeclared.declares(pm, it), marked) }
             val standing = { pkg: String -> standings[pkg] ?: Standing.NONE }
             val unproven = judge && pair.isNotEmpty() && VoipNormalModePolicy.provenOwners(pair, standing).isEmpty() && !callWasActive
-            if (unproven && noteUnproven) {
-                val now = System.currentTimeMillis()
-                for (pkg in pair.sorted()) {
-                    if (VoipCallApps.notePairNotCalling(context, pkg, now)) {
-                        CallEndLog.record(context, SafeLine.of(VoipLines.DET_NOT_CALLING_APP, Arg.pkg(pkg)))
-                    }
-                }
+            val noted = unproven && noteUnproven && marks.isSuccess
+            if (!judge || !requireLive && !VoipNormalModePolicy.needsTelecomRead(pair, standing)) {
+                val note = if (noted) pairNote(context, pair) else null
+                if (!deferEffects) note?.invoke()
+                return VoipNormalModeEvidence(standing, VoipNormalModePolicy.TelecomReading.NotNeeded, noted,
+                    marksRead = marks.isSuccess, acceptedEffect = note.takeIf { deferEffects })
             }
-            val noted = unproven && noteUnproven
-            if (!judge || !VoipNormalModePolicy.needsTelecomRead(pair, standing)) {
-                return VoipNormalModeEvidence(standing, VoipNormalModePolicy.TelecomReading.NotNeeded, noted, marksRead = marks.isSuccess)
+            if (VoipNormalModePolicy.provenOwners(pair, standing).isEmpty()) {
+                return VoipNormalModeEvidence(standing, VoipNormalModePolicy.TelecomReading.NotNeeded, marksRead = marks.isSuccess)
             }
             val trust = if (modern) VoipTelGateTrust.get(context) { CallEndLog.record(context, it) } else null
             val trusted = trust?.readsFresh() == false
@@ -89,12 +89,27 @@ class VoipNormalModeEvidence(
             val owner = VoipNormalModePolicy.provenOwners(pair, standing).let { owners ->
                 owners.firstOrNull { it in fields.self.pkgs } ?: owners.first()
             }
-            trust?.judge(fields, owner, fresh, android.os.SystemClock.elapsedRealtime(),
-                { pkg -> runCatching { pm.getPackageUid(pkg, 0) }.getOrNull() }, VoipTelephonyGate.managedCallInProgress(context))
+            val at = android.os.SystemClock.elapsedRealtime()
+            val learn: (() -> Unit)? = if (trust == null || requireLive || !marks.isSuccess) null else ({
+                trust.judge(fields, owner, fresh, at,
+                    { pkg -> runCatching { pm.getPackageUid(pkg, 0) }.getOrNull() }, VoipTelephonyGate.managedCallInProgress(context))
+                Unit
+            })
+            if (!deferEffects) learn?.invoke()
             return VoipNormalModeEvidence(standing, VoipIdentityReader.telecomReadingOf(answer), noted, answer.telGateUnread,
                 marks.isSuccess, fresh || fields.gate != CallCandidatesAnswer.Gate.NONE, trusted && recheck,
                 fields.epoch.takeIf { modern && it.seen == CallCandidatesAnswer.Seen.READ }?.let { "${it.nonce}:${it.deaths ?: "unlinked"}" },
-                modern && fields.epoch.seen == CallCandidatesAnswer.Seen.READ && fields.gate == CallCandidatesAnswer.Gate.ABSENT)
+                modern && fields.epoch.seen == CallCandidatesAnswer.Seen.READ && fields.gate == CallCandidatesAnswer.Gate.ABSENT,
+                learn.takeIf { deferEffects }, answer)
+        }
+
+        private fun pairNote(context: Context, pair: Set<String>): () -> Unit = {
+            val now = System.currentTimeMillis()
+            for (pkg in pair.sorted()) {
+                if (VoipCallApps.notePairNotCalling(context, pkg, now)) {
+                    CallEndLog.record(context, SafeLine.of(VoipLines.DET_NOT_CALLING_APP, Arg.pkg(pkg)))
+                }
+            }
         }
 
         /** Telecom is asked ([readTelecom]) only by a judge, and only when a proven owner needs it; otherwise it is NotNeeded. */

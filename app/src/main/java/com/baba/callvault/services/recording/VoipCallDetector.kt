@@ -174,7 +174,9 @@ class VoipCallDetector(private val context: Context) {
     private var modeSubscription: ModeChangeSubscription? = null
 
     private fun onModeChanged(mode: Int) {
+        if (mode != AudioManager.MODE_NORMAL && normalCandidateSince != 0L) clearNormalCandidate()
         evaluate(mode)
+        if (mode == AudioManager.MODE_NORMAL) watchNormalMode()
         probe("mode")
     }
 
@@ -218,7 +220,7 @@ class VoipCallDetector(private val context: Context) {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
             startRun?.onAudioChange()
             maybeExtraStart()
-            evaluate(audioManager?.mode ?: AudioManager.MODE_NORMAL)
+            runCatching { audioManager?.mode }.onFailure(::reportSnapshotFailure).getOrNull()?.let { evaluate(it) }
             probe("playback")
             watchNormalMode()
         }
@@ -762,7 +764,16 @@ class VoipCallDetector(private val context: Context) {
      */
     private fun watchNormalMode() {
         val am = audioManager ?: return
-        val snap = runCatching { VoipEndProbe.capture(am) }.getOrNull() ?: return
+        val snap = runCatching { VoipEndProbe.capture(am, strict = !normalModeCall) }
+            .onFailure { if (!callActive) reportSnapshotFailure(it) }.getOrNull()
+        if (snap == null) {
+            if (!callActive) {
+                judge.invalidateSnapshot()
+                if (normalCandidateSince == 0L && coldFailures == 0) coldRetry()
+            }
+            return
+        }
+        if (coldFailures > 0) { coldFailures = 0; judgeClock.reset() }
         judge.observe(snap.vcSig)
         if (normalModeCall) {
             watchNormalModeCall(snap)
@@ -800,27 +811,41 @@ class VoipCallDetector(private val context: Context) {
         if (normalCandidateSince == 0L) {
             normalCandidateSince = android.os.SystemClock.elapsedRealtime()
             confirmReadFailureLogged = false
-            val pending = judge.candidateFormed()
+            judge.candidateFormed()
             normalCandidateSince = judge.candidate.formed
-            if (pending != null) lookedUp(pending, snap)
         }
     }
 
     /** The candidate is gone: a tap held for it goes too (no app call found), unless its own start takes it ([keepTap]). */
     private fun clearNormalCandidate(keepTap: Boolean = false, dropWhy: TapDrop = TapDrop.CALL_ENDED) {
         if (!keepTap) dropHeldTap(dropWhy)
-        judge.candidateEnded(park = !keepTap)
+        judge.candidateEnded()
         normalCandidateSince = 0L
+    }
+
+    private fun reportSnapshotFailure(failure: Throwable) {
+        if (confirmReadFailureLogged) return
+        confirmReadFailureLogged = true
+        CallEndLog.record(context, SafeLine.of(VoipLines.DET_CONFIRM_READ_FAILED, Arg.cls(failure)))
+    }
+
+    private var coldFailures = 0
+
+    private fun coldRetry() {
+        val delay = if (++coldFailures < VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES) VoipNormalModePolicy.JUDGE_RETRY_MS
+        else minOf(VoipNormalModePolicy.JUDGE_SLOW_MAX_MS, VoipNormalModePolicy.JUDGE_SLOW_RETRY_MS shl
+            (coldFailures - VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES).coerceAtMost(5))
+        judgeClock.schedule(delay)
     }
 
     private val normalConfirmRunnable: Runnable = Runnable {
         val am = audioManager ?: return@Runnable
-        val read = runCatching { VoipEndProbe.capture(am) }
+        val read = runCatching { VoipEndProbe.capture(am, strict = true) }
         val snap = read.getOrNull()
         if (snap == null) {
             // A transient read failure must not end the checks while the candidate lives (merge gate).
             val next = VoipNormalModePolicy.onConfirmReadFailed(
-                candidateLive = normalCandidateSince != 0L && !callActive,
+                candidateLive = (normalCandidateSince != 0L || coldFailures > 0) && !callActive,
                 alreadyLogged = confirmReadFailureLogged,
             )
             if (next.log) {
@@ -831,7 +856,14 @@ class VoipCallDetector(private val context: Context) {
                 )
                 CallEndLog.record(context, failedRead)
             }
-            if (next.rearm) judgeClock.schedule(VoipNormalModePolicy.JUDGE_RETRY_MS)
+            if (next.rearm) {
+                if (coldFailures > 0) coldRetry() else judge.localFailure()
+            }
+            return@Runnable
+        }
+        if (coldFailures > 0) {
+            coldFailures = 0
+            watchNormalMode()
             return@Runnable
         }
         judge.observe(snap.vcSig)
@@ -858,7 +890,10 @@ class VoipCallDetector(private val context: Context) {
             judge.missing(SafeLine.of(VoipLines.DET_VOICE_AUDIO_HOST_NOT_CONNECTED, Arg.line(VoipEndProbe.line(snap)), Arg.flag(callActive)))
             return
         }
-        val plan = judge.start(service, heldTap) ?: return
+        judge.start(service) { plan -> launchLookup(snap, service, plan) }
+    }
+
+    private fun launchLookup(snap: VoipEndProbe.Snapshot, service: com.baba.callvault.server.IRecorderService, plan: VoipJudgeDriver.Plan) {
         val rememberedWhy = liveUnread.whyFor(service)
         val judgeMemo = judge.candidate.judgeMemo
         val noteUnproven = judgeMemo.mayNotePair()
@@ -876,18 +911,25 @@ class VoipCallDetector(private val context: Context) {
                 VoipJudgeLookup.Answer(failed, emptySet(), emptySet(), null)
             }
             handler.post {
-                liveUnread.note(service, answer.read)
                 val pending = judge.complete(plan.tag, answer, service)
-                if (pending != null && !callActive) lookedUp(pending, snap)
+                if (pending != null && !callActive) lookedUp(pending, service)
             }
         }.apply { isDaemon = true; name = "cv-voip-owners" }.start()
     }
 
-    private fun lookedUp(pending: VoipJudgeCandidate.Pending, snap: VoipEndProbe.Snapshot) {
+    private fun lookedUp(pending: VoipJudgeCandidate.Pending, service: com.baba.callvault.server.IRecorderService) {
         val (tag, a) = pending
-        if (!judge.accept(tag, a, heldTap)) return
+        val snap = runCatching { audioManager?.let { VoipEndProbe.capture(it, strict = true) } }
+            .onFailure(::reportSnapshotFailure).getOrNull()
+        if (snap == null) { judge.reject(tag, a); return }
+        if (snap.mode != AudioManager.MODE_NORMAL || snap.voiceCallPlayers == 0 || snap.voiceCommRecorders == 0) {
+            clearNormalCandidate()
+            return
+        }
+        judge.observe(snap.vcSig)
+        if (!judge.accept(tag, a)) return
+        liveUnread.note(service, a.read)
         val judgeMemo = judge.candidate.judgeMemo
-        judgeMemo.pairWasNoted(a.evidence)
         if (a.owners != null && !a.contextOnly && judgeMemo.admitSource(a.read.source)) {
             judge.sayDaily(VoipOwnersReader.sourceLine(judge.candidate.tries, a.read.source))
         }
@@ -896,22 +938,26 @@ class VoipCallDetector(private val context: Context) {
     }
 
     private fun judgeNormalCandidate(a: VoipJudgeLookup.Answer, tag: VoipJudgeCandidate.Tag) {
-        val am = audioManager ?: return
-        val snap = runCatching { VoipEndProbe.capture(am) }.getOrNull()
-        val both = snap != null && snap.voiceCallPlayers > 0 && snap.voiceCommRecorders > 0
-        if (snap != null) judge.observe(snap.vcSig)
+        val carrier = !VoipTelephonyGate.mayStartNow(context)
         val verdict = when {
-            snap == null -> null
             a.owners == null -> null
             else -> VoipNormalModePolicy.judge(
-                mode = snap.mode, carrierCallUp = !VoipTelephonyGate.mayStartNow(context), callActive = callActive,
+                mode = AudioManager.MODE_NORMAL, carrierCallUp = carrier, callActive = callActive,
                 vcPlayerPackages = a.players, vcRecorderPackages = a.recorders,
-                heldMs = if (both) android.os.SystemClock.elapsedRealtime() - normalCandidateSince else 0L,
+                heldMs = android.os.SystemClock.elapsedRealtime() - normalCandidateSince,
                 evidence = a.evidence,
             )
         }
         AppLogger.i(TAG, "normal-mode voice audio verdict: $verdict (try ${judge.candidate.tries})")
-        when (judge.verdict(tag, a, verdict, both && snap?.mode == AudioManager.MODE_NORMAL)) {
+        if (a.complete && verdict != null && !carrier) {
+            val judgeMemo = judge.candidate.judgeMemo
+            a.evidence?.acceptedEffect?.let { effect ->
+                if (startWorker.post(Runnable {
+                        runCatching { effect() }.onFailure { AppLogger.w(TAG, "judge evidence failed: ${it.javaClass.simpleName}") }
+                    })) judgeMemo.pairWasNoted(a.evidence)
+            }
+        }
+        when (judge.verdict(tag, a, verdict, true)) {
             VoipNormalModePolicy.JudgeNext.STARTED -> {
                 val tapForThis = heldTap
                 clearNormalCandidate(keepTap = true)
@@ -990,7 +1036,7 @@ class VoipCallDetector(private val context: Context) {
             AppLogger.i(TAG, "VoIP call detection active")
             // G03-B r2 (M1): the ignore check at a call's start may not load the number data on main; warm it on IO now.
             com.baba.callvault.utils.NumberDataWarmup.request(context)
-            evaluate(audioManager.mode)   // a call may already be in progress
+            runCatching { audioManager.mode }.onFailure(::reportSnapshotFailure).getOrNull()?.let { evaluate(it) }
             // A normal-mode call already in progress too (C9): registering delivers no current state, so a steady
             // LINE call would otherwise wait for its next player or recorder change.
             watchNormalMode()
@@ -1010,7 +1056,8 @@ class VoipCallDetector(private val context: Context) {
         handler.removeCallbacks(heldTapDeadline)
         handler.removeCallbacks(debouncedEndRunnable)
         handler.removeCallbacks(tailRecheck)
-        clearNormalCandidate()
+        judge.candidateEnded(stopping = true)
+        normalCandidateSince = 0L
         handler.removeCallbacks(normalEndRunnable)
         carrierEpisode = VoipStrayStartPolicy.Latch()
         if (callActive) endCallRunnable.run()
@@ -1018,7 +1065,7 @@ class VoipCallDetector(private val context: Context) {
         VoipStartRecovery.onRecorderReady = null
         VoipJudgePull.clearIfMine(hostBackHook)
         AppPreferences(context).unregisterChangeListener(marksListener)
-        judge.candidateEnded(park = false)
+        coldFailures = 0
         startWorker.stop()
         handler.removeCallbacks(probeHeartbeat)
         heartbeatScheduled = false

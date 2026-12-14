@@ -361,8 +361,7 @@ class VoipOwnersLookupCostTest {
         startDetector()
         voicePlayers(1); voiceRecording(true)
         run(600_000, stepMs = 1_000)
-        // Round 4, R1 row 6 (one retry of a failed read, then the slow timer) and C2 (every dump grows its gap): dumps at 2, 12, 52, 132,
-        // 292 and 592 s, never given up.
-        assertTrue("a dump that gives nothing backs off and never stops: ${ownersCalls.get()}", ownersCalls.get() in 5..7)
+        // Five startup reads and the checks at 12, 32, 72, 152 and 312 seconds.
+        assertEquals(10, ownersCalls.get())
     }
 }

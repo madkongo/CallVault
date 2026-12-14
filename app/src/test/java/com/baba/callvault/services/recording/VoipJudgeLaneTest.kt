@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class VoipJudgeLaneTest : VoipJudgeRigBase() {
-    @Test fun earlyDebit() {
+    @Test fun startupNeedsNoDebit() {
         host(live = { lineRecordingOnly })
         startDetector()
         pair()
@@ -30,7 +30,7 @@ class VoipJudgeLaneTest : VoipJudgeRigBase() {
         assertEquals(120000L, initial.creditMs)
         run(1500)
         val paid = VoipJudgeHistory.state.bucket
-        assertEquals(initial.creditAt(paid.atMs) - 30000, paid.creditMs)
+        assertEquals(initial, paid)
         RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         run(2000)
         assertEquals(paid, VoipJudgeHistory.state.bucket)
@@ -49,11 +49,11 @@ class VoipJudgeLaneTest : VoipJudgeRigBase() {
                 players()
                 run(250)
             }
-            assertTrue("life $life: ${liveCalls.get() - before}", liveCalls.get() - before in 119..121)
+            assertTrue("life $life: ${liveCalls.get() - before}", liveCalls.get() - before == 240)
             detector!!.destroy()
             recordings()
         }
-        assertTrue(liveCalls.get() <= 720 + 6)
+        assertTrue(liveCalls.get() == 1440)
         assertEquals(0, dumpCalls.get())
     }
 
@@ -69,16 +69,16 @@ class VoipJudgeLaneTest : VoipJudgeRigBase() {
         run(9000)
         players(1)
         run(3000)
-        assertEquals(before, liveCalls.get())
-        assertEquals(first, VoipJudgeHistory.state.lastFStartAtMs)
+        assertEquals(before + 1, liveCalls.get())
+        assertNotEquals(first, VoipJudgeHistory.state.lastFStartAtMs)
         players()
         run(11000)
         val reformed = now()
         players(1)
         run(2500)
-        assertEquals(2, VoipJudgeHistory.state.hour.new)
+        assertEquals(3, VoipJudgeHistory.state.hour.new)
         assertEquals(reformed + VoipNormalModePolicy.HOLD_MS, VoipJudgeHistory.state.lastFStartAtMs)
-        assertEquals(before + 1, liveCalls.get())
+        assertEquals(before + 2, liveCalls.get())
     }
 
     @Test fun hostBackAfterDeath() {
@@ -100,7 +100,12 @@ class VoipJudgeLaneTest : VoipJudgeRigBase() {
             run(2000, 500)
             VoipJudgePull.hostConnected()
         }
-        assertTrue("attempts ${liveCalls.get()}", liveCalls.get() in 15..34)
+        // D16 ready callbacks have their own 10, 20, 40, 80, 160, 300... second backoff.
+        // The unchanged dead binder still owes five startup and fifteen ordinary attempts.
+        val hostPulls = VoipJudgeHistory.state.hour.host
+        assertEquals("host pulls among ${liveCalls.get()} live calls", 16, hostPulls)
+        assertEquals(liveCalls.get(), VoipJudgeHistory.state.dispatches.size)
+        assertEquals(20, liveCalls.get() - hostPulls)
         assertTrue(log().lines().count { "pulled forward (host_back)" in it } <= 16)
         assertEquals(32 * 30000L, VoipJudgeHistory.state.bucket.creditAt(now()))
     }
@@ -154,7 +159,9 @@ class VoipJudgeLaneTest : VoipJudgeRigBase() {
         run(200, 100)
         live = lineLive
         players(1)
-        expectStart(1900)
+        run(1750)
+        assertFalse(detected())
+        expectStart(500)
     }
     @Test fun newSigEveryTwoAndAHalfSeconds() {
         host(live = { lineRecordingOnly })
@@ -165,28 +172,57 @@ class VoipJudgeLaneTest : VoipJudgeRigBase() {
             players()
             run(250)
         }
-        assertEquals(720, liveCalls.get())
+        assertEquals(1440, liveCalls.get())
         assertEquals(0, dumpCalls.get())
     }
 
     @Test fun unparsedFlapsAreNew() {
-        modern({ "$otherLive;aepoch=a:0" })
+        host(live = { lineRecordingOnly })
         startDetector()
         recordings(1)
+        val origin = now()
         repeat(1125) {
-            players(-1) // No digits immediately after piid:
+            players(-1)
             run(2400, 200)
             assertTrue(VoipJudgeHistory.state.sig.unparsed > 0)
-            players()
+            if (it < 1124) players()
             run(800, 200)
         }
-        // At this duty cycle every other HOLD is outside the five-second F gap.
-        assertEquals(563, liveCalls.get())
+        assertEquals(1125, liveCalls.get())
+        val lines = log().lines().filter { "judge overrun" in it }.map { it.substringAfter("judge overrun").trim() }
+        assertEquals((721..1125).map { "$it confirmed formation" }, lines)
+        val wait = origin + 4898000L - now()
+        run(wait - 1, wait - 1)
+        assertEquals(1125, liveCalls.get())
+        run(1, 1)
+        assertEquals(1126, liveCalls.get())
         assertTrue(VoipJudgeHistory.state.memo.isEmpty())
         assertEquals(0, dumpCalls.get())
     }
 
-    @Test fun sameEpochMemo() {
+    @Test fun overrunSurvivesRecreation() {
+        host(live = { lineRecordingOnly })
+        startDetector()
+        val offset = now()
+        VoipJudgeHistory.state = VoipJudgeHistory.state.copy(
+            dispatches = List(720) { offset - (720L - it) * 2000 }, dayStartMs = offset, dayLines = 200)
+        pair()
+        run(4000)
+        assertEquals(1, liveCalls.get())
+        detector!!.destroy()
+        startDetector()
+        run(4000)
+        assertEquals(1, liveCalls.get())
+        players()
+        run(500)
+        players(1)
+        run(4000)
+        assertEquals(2, liveCalls.get())
+        assertEquals(722, VoipJudgeHistory.state.dispatches.size)
+        assertTrue(log().contains("judge overrun 722 confirmed formation"))
+    }
+
+    @Test fun sameEpochStillNeedsFreshOwners() {
         var owner = lineDump.replace(lineUid.toString(), otherUid.toString()).replace(lineApp, otherApp)
         modern({ "$oldRecorderLive;rec=unread;aepoch=a:0" }, { "$owner;aepoch=a:0" })
         startDetector()
@@ -196,12 +232,12 @@ class VoipJudgeLaneTest : VoipJudgeRigBase() {
         run(12000)
         pair()
         run(3000)
-        assertEquals(1, dumpCalls.get())
+        assertEquals(2, dumpCalls.get())
         players()
         run(12000)
         AppPreferences(context).setVoipUserCallApps(setOf(otherApp))
         pair()
         expectStart(3500)
-        assertEquals(2, dumpCalls.get())
+        assertEquals(3, dumpCalls.get())
     }
 }

@@ -126,6 +126,26 @@ class VoipJudgeRecoveryTest : VoipJudgeRigBase() {
         assertTrue(reads >= 2)
     }
 
+    @Test fun failedLaunchConsumesNothing() {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val clock = VoipJudgeClock(handler, Runnable {})
+        val driver = VoipJudgeDriver(clock, handler) {}
+        val service = host()
+        driver.observe(VoipJudgeSignal.Sig("p=1;r=1/7", 1, 1, 0))
+        driver.candidateFormed()
+        run(2000)
+        repeat(6) {
+            assertNull(driver.start(service) { error("worker unavailable") })
+            assertTrue(driver.busySlots.isEmpty())
+            assertTrue(VoipJudgeHistory.state.dispatches.isEmpty())
+            assertEquals(0, driver.candidate.fastTries)
+            val delay = checkNotNull(clock.dueAtOrNull()) - now()
+            assertEquals(if (it < 4) 1500L else if (it == 4) 10000L else 20000L, delay)
+            run(delay, delay)
+        }
+        driver.candidateEnded()
+    }
+
     @Test fun busyKeepsOrdinaryRetry() {
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val driver = VoipJudgeDriver(VoipJudgeClock(handler, Runnable {}), handler) {}
@@ -135,14 +155,14 @@ class VoipJudgeRecoveryTest : VoipJudgeRigBase() {
         run(3000, 1000)
         driver.candidate.fresh = null
         driver.candidate.slowAt = now()
-        val plan = checkNotNull(driver.start(service, false))
+        val plan = checkNotNull(driver.start(service) {})
         val read = VoipOwnersReader.Result(null, VoipOwnersReader.Source.Live, false, false, dump = VoipOwnersReader.DumpOutcome.BUSY)
         val answer = VoipJudgeLookup.Answer(read, emptySet(), emptySet(), null)
         driver.complete(plan.tag, answer, service)
-        driver.accept(plan.tag, answer, false)
+        driver.accept(plan.tag, answer)
         driver.verdict(plan.tag, answer, null, true)
         assertFalse(driver.candidate.final)
         assertTrue(driver.candidate.slowAt > now())
-        driver.candidateEnded(false)
+        driver.candidateEnded()
     }
 }

@@ -13,17 +13,20 @@ import com.baba.callvault.services.recording.VoipNormalModePolicy.LookupKind
 import com.baba.callvault.services.recording.VoipNormalModePolicy.Verdict
 import com.baba.callvault.services.recording.VoipNormalModePolicy as Policy
 
-/** One candidate, including its C1 continuations. Only main touches this state. */
+/** One uninterrupted pair. Only main touches this state. */
 internal class VoipJudgeCandidate(val id: Long, val formed: Long, var sig: String) {
     enum class Fresh { NEW, JOINED, MARKS, HOST, EPOCH, RETRY }
     data class Tag(val candidateId: Long, val sig: String, val seq: Int, val slot: String,
-        val fresh: Fresh?, val probe: Boolean)
+        val fresh: Fresh?, val at: Long, val startup: Boolean, val recheck: Boolean)
     data class Pending(val tag: Tag, val answer: Answer)
-    data class Parked(val candidate: VoipJudgeCandidate, val ended: Long, val due: Long?, var pending: Pending? = null)
-
+    var startupAt = formed + Policy.HOLD_MS
+    var settled = false
+    val startup get() = !settled && fastTries < Policy.MAX_FAST_JUDGE_TRIES
+    var blockedUntil = 0L
+    var localFailures = 0
+    var dirty = false
     var fresh: Fresh? = Fresh.NEW
     var freshAt = formed + Policy.HOLD_MS
-    var probe = true
     var final = false
     var answered = false
     var started = false
@@ -57,17 +60,19 @@ internal class VoipJudgeCandidate(val id: Long, val formed: Long, var sig: Strin
 
     fun started(tag: Tag, now: Long) {
         waiting = null
-        probe = false
-        if (tag.probe) return
+        localFailures = 0
+        blockedUntil = 0
+        dirty = false
+        if (tag.startup) fastTries++
+        if (tag.recheck) rechecks++
         started = true
         tries++
         if (tag.fresh == Fresh.HOST) {
             hostBackFloorMs = (hostBackFloorMs * 2).coerceIn(Policy.JUDGE_SLOW_RETRY_MS, Policy.JUDGE_SLOW_MAX_MS)
             hostBackAt = now + hostBackFloorMs
         }
-        fresh = null
+        if (tag.fresh != null) fresh = null
         earlyAt = Long.MAX_VALUE
-        slowAt = Long.MAX_VALUE
         val current = objects(sig)
         lookedUpObjects = ((lookedUpObjects - current) + current).toList().takeLast(64).toSet()
         readSigs = ((readSigs - sig) + sig).toList().takeLast(8).toSet()
@@ -79,7 +84,8 @@ internal class VoipJudgeCandidate(val id: Long, val formed: Long, var sig: Strin
     }
 
     fun remember(tag: Tag, a: Answer) {
-        if (a.contextOnly || a.players.isEmpty() || a.recorders.isEmpty() || a.read.epoch?.deaths == null) return
+        if (a.contextOnly || a.players.intersect(a.recorders).isEmpty() || '?' in tag.sig ||
+            tag.sig.substringAfter(";r=").split(',').any { it.startsWith("0/") } || a.read.epoch?.deaths == null) return
         own = ((own - tag.sig) + (tag.sig to a)).toList().takeLast(8).toMap()
     }
 

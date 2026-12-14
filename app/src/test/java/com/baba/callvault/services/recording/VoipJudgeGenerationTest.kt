@@ -33,7 +33,7 @@ class VoipJudgeGenerationTest : VoipJudgeRigBase() {
     private fun hostHoldingTheFirstLookup() = host(live = { oldRecorderLive }, dump = {
         if (dumpNumber.incrementAndGet() == 1) {
             held.set(true)
-            release.await()
+            check(release.await(10, java.util.concurrent.TimeUnit.SECONDS))
             held.set(false)
             firstLookupDone.countDown()
             lineDump
@@ -53,7 +53,7 @@ class VoipJudgeGenerationTest : VoipJudgeRigBase() {
         run(6_000, stepMs = 250)                        // B's judge finds the lookup slot taken
         assertFalse("nothing may start while A's answer is not yet in: ${log()}", detected())
         release.countDown()                             // A's lookup ends with the answer that says START
-        firstLookupDone.await()
+        assertTrue(firstLookupDone.await(5, java.util.concurrent.TimeUnit.SECONDS))
         run(15_000, stepMs = 250)
         assertFalse("A's answer was for a candidate that ended: it must not start B. Log:\n${log()}", detected())
         assertTrue("B's own judge ran and found a blind dump: ${dumpNumber.get()}", dumpNumber.get() >= 2)
@@ -61,7 +61,7 @@ class VoipJudgeGenerationTest : VoipJudgeRigBase() {
     }
 
     @Test
-    fun `T4 b, an answer read while the call audio changed is judged but not remembered`() {
+    fun `T4 b, an answer read while the call audio changed is rejected before admission`() {
         hostHoldingTheFirstLookup()
         startDetector()
         players(1); recordings(10)
@@ -71,8 +71,9 @@ class VoipJudgeGenerationTest : VoipJudgeRigBase() {
         players(1, 2)                                   // a new player while the lookup is out: same candidate, the signature moved
         run(500, stepMs = 100)
         release.countDown()
-        firstLookupDone.await()
+        assertTrue(firstLookupDone.await(5, java.util.concurrent.TimeUnit.SECONDS))
         run(300, stepMs = 100)                          // A's answer is processed; the next judge is a second away
+        assertFalse(diag(), detected())
         assertFalse("the answer of the audio that was read is not in the memo: ${VoipJudgeHistory.state.memo.keys}", VoipJudgeHistory.state.memo.containsKey(readFor))
         assertEquals(emptyMap<String, String>(), VoipJudgeHistory.state.memo)
         assertTrue("the unstable read is said:\n${log()}", log().contains("call audio changed while the owners were read"))

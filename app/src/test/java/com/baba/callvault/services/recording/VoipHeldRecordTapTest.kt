@@ -182,7 +182,7 @@ class VoipHeldRecordTapTest {
 
     @Test
     fun `N2, a start after the deadline still uses the tap the user gave, with no new prompt`() {
-        silentJudges = 2 // round 4, R1 row 6: the read and its one retry stay silent; the host answers only at the first slow check
+        silentJudges = VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES // Keep the host silent through the tap deadline.
         lineCallUp()
         VoipRecordPrompt.show(context, null)
         val d = VoipCallDetector(context).also { detector = it }

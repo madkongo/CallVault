@@ -379,7 +379,7 @@ object VoipNormalModePolicy {
 
     data class Player(val uid: Int, val usage: String, val contentType: String)
     data class Recorder(val uid: Int, val packageName: String?, val source: String)
-    data class Owners(val players: List<Player>, val recorders: List<Recorder>)
+    data class Owners(val players: List<Player>, val recorders: List<Recorder>, val partial: Boolean = false)
 
     private val PLAYER_UID = Regex("""u/pid:(\d+)/\d+""")
     private val USAGE = Regex("""usage=(\w+)""")
@@ -400,29 +400,35 @@ object VoipNormalModePolicy {
         val recorders = ArrayList<Recorder>()
         // The audio service prints "riid N; active? true|false" and then the recording's own line, and it
         // lists recordings that were opened but never started too. null = no such line seen.
+        var partial = dump.length >= com.baba.callvault.server.DiagnosticDumps.DUMP_MAX_CHARS
         var recordingActive: Boolean? = null
         for (line in dump.lineSequence()) {
             if (line.contains("; active? ")) {
+                if (recordingActive == true || !line.contains("active? true") && !line.contains("active? false")) partial = true
                 recordingActive = line.contains("active? true")
                 continue
             }
             if (line.contains("AudioPlaybackConfiguration")) {
+                if (!line.contains("state:")) partial = true
                 if (!line.contains("state:started")) continue
-                val uid = PLAYER_UID.find(line)?.groupValues?.get(1)?.toIntOrNull() ?: continue
+                val uid = PLAYER_UID.find(line)?.groupValues?.get(1)?.toIntOrNull()
+                if (uid == null) { partial = true; continue }
                 val usage = USAGE.find(line)?.groupValues?.get(1) ?: "?"
                 val content = CONTENT.find(line)?.groupValues?.get(1) ?: "?"
+                if (usage == "?") partial = true
                 players += Player(uid, usage, content)
             } else if (line.contains("source client=")) {
                 val active = recordingActive
                 recordingActive = null
                 if (active == false) continue
-                val uid = REC_UID.find(line)?.groupValues?.get(1)?.toIntOrNull() ?: continue
+                val uid = REC_UID.find(line)?.groupValues?.get(1)?.toIntOrNull()
+                if (uid == null) { partial = true; continue }
                 val source = REC_SOURCE.find(line)?.groupValues?.get(1) ?: "?"
                 val pack = REC_PACK.find(line)?.groupValues?.get(1)?.takeIf { it != "null" }
                 recorders += Recorder(uid, pack, source)
             }
         }
-        return Owners(players, recorders)
+        return Owners(players, recorders, partial || recordingActive == true)
     }
 
     /** Packages that own a started call-voice player, [packagesFor] mapping each uid to its packages. */

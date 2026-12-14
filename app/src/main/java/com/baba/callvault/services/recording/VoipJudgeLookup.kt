@@ -41,7 +41,6 @@ internal object VoipJudgeLookup {
         val recorders: Set<String>,
         val evidence: VoipNormalModeEvidence?,
         val contextOnly: Boolean = false,
-        val memoHit: Boolean = false,
         val complete: Boolean = true,
     ) {
         val owners: VoipNormalModePolicy.Owners? get() = read.owners
@@ -80,7 +79,7 @@ internal object VoipJudgeLookup {
      * known to be ([rememberedWhy]). A dump's own papering of a missing recording line (a ROM that words it differently) is for the dump only.
      */
     class Options(
-        val own: Answer?, val recheck: Boolean, val memo: VoipJudgeHistory.MemoEntry?,
+        val own: Answer?, val recheck: Boolean, val startup: Boolean,
     )
 
     fun lookup(
@@ -98,46 +97,50 @@ internal object VoipJudgeLookup {
         val pm = context.packageManager
         val packagesFor = { uid: Int -> runCatching { pm.getPackagesForUid(uid) }.getOrNull().orEmpty().toList() }
         val modern = options != null && com.baba.callvault.server.RecorderApiLevel.of(service, trace) >= com.baba.callvault.server.VoipJudgeRead.SINCE_LEVEL
-        if (options?.memo != null) return probe(context, service, options.memo, slot, trace, modern)
         val own = options?.own?.takeIf { modern }
         val read = own?.read?.copy(dump = null) ?: VoipOwnersReader.read(
             service, skipLive = rememberedWhy != null, rememberedWhy = rememberedWhy ?: VoipLiveOwners.Why.UNKNOWN_ANSWER, trace = trace,
             dumpAllowed = dumpAllowed, slot = slot, modern = modern,
         )
         val owners = read.owners
-        var complete = true
+        var complete = owners?.partial != true
         val resolve = { uid: Int -> packagesFor(uid).also { if (it.isEmpty() && VoipTelGateTrust.isAppUid(uid)) complete = false } }
-        val players = own?.players ?: owners?.let { VoipNormalModePolicy.voicePlayerPackages(it, resolve) }.orEmpty()
-        val recorders = own?.recorders ?: owners?.let {
-            if (read.source == VoipOwnersReader.Source.Live) VoipNormalModePolicy.voiceRecorderPackages(it, resolve)
-            else VoipNormalModePolicy.recorderPackagesOrPlayers(it, resolve, appSeesVoiceRecording, players)
-        }.orEmpty()
-        // G03-C: who may start, and (only when needed) Telecom's word, both read here, never on the main thread.
-        val evidence = if (owners == null) null else VoipNormalModeEvidence.read(context, pm, players, recorders, true, service, callWasActive, noteUnproven, modern, options?.recheck == true)
+        val players = owners?.let { VoipNormalModePolicy.voicePlayerPackages(it, resolve) }.orEmpty()
+        val explicit = owners?.let { VoipNormalModePolicy.voiceRecorderPackages(it, resolve) }.orEmpty()
+        val inferred = options?.startup == true && own == null && read.source is VoipOwnersReader.Source.Dump &&
+            appSeesVoiceRecording && complete && owners != null && owners.recorders.isEmpty() &&
+            owners.players.size == 1 && players.size == 1 && VoipTelGateTrust.isAppUid(owners.players.single().uid)
+        val recorders = if (inferred) players else explicit
+        if (own != null && (!complete || players != own.players || recorders != own.recorders)) {
+            return Answer(read.copy(owners = null, crossed = true), emptySet(), emptySet(), null)
+        }
+        val evidence = if (owners == null) null else VoipNormalModeEvidence.read(context, pm, players, recorders,
+            true, service, callWasActive, noteUnproven && !inferred, modern, options?.recheck == true,
+            requireLive = inferred, deferEffects = true)
         val end = evidence?.telecomEpoch?.let { CallCandidatesJudgeFields.parse(mapOf("aepoch" to it)).epoch }
-        if (evidence?.crossed == true || (end != null && read.epoch != null && end != read.epoch)) {
+        val reply = evidence?.telecomReply
+        val lostContext = own != null && (end == null || reply == null || contradicts(reply, players, recorders, resolve))
+        if (evidence?.crossed == true || lostContext || own != null && !complete || (end != null && read.epoch != null && end != read.epoch)) {
             return Answer(read.copy(owners = null, crossed = true, epoch = end), emptySet(), emptySet(), null)
         }
-        // A missing UID could be the only eligible owner. Keep a proven start, never cache partial owners.
-        if (!complete && evidence != null && VoipNormalModePolicy.provenOwners(players intersect recorders, evidence.standing).isEmpty()) {
-            return Answer(read.copy(owners = null), emptySet(), emptySet(), null)
+        if (evidence != null) {
+            val proven = VoipNormalModePolicy.provenOwners(players intersect recorders, evidence.standing)
+            val live = evidence.telecom as? VoipNormalModePolicy.TelecomReading.Live
+            if (!evidence.marksRead || !complete && proven.isEmpty() ||
+                inferred && (live == null || proven.none { it in live.packages })) {
+                return Answer(read.copy(owners = null), emptySet(), emptySet(), null)
+            }
         }
-        return Answer(read, players, recorders, evidence, own != null, complete = complete)
+        return Answer(read, players, recorders, evidence, own != null, complete = complete && !inferred)
     }
 
-    private fun standing(context: Context, pkg: String, marks: Set<String>) =
-        com.baba.callvault.data.voip.VoipCallApps.standing(pkg, com.baba.callvault.data.voip.VoipTelecomDeclared.declares(context.packageManager, pkg), marks)
-
-    private fun probe(context: Context, service: IRecorderService, entry: VoipJudgeHistory.MemoEntry, slot: String?, trace: (SafeLine) -> Unit, modern: Boolean): Answer {
-        if (!modern) return Answer(VoipOwnersReader.Result(null, VoipOwnersReader.Source.Live, false, false), emptySet(), emptySet(), null)
-        val reply = com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.JUDGE_LIVE_READ,
-            VoipOwnersReader.LIVE_CAP_MS, log = trace, slot = slot) { service.voipJudgeRead(0) }
-        val text = (reply as? com.baba.callvault.integrations.adb.BoundedResult.Done)?.value
-        val epoch = CallCandidatesAnswer.parse(text).judge.epoch
-        val marks = runCatching { com.baba.callvault.data.AppPreferences(context).getVoipUserCallApps() }.getOrNull()
-        val hit = epoch == entry.epoch && marks != null && entry.packages.all { standing(context, it, marks) == com.baba.callvault.data.voip.VoipCallApps.Standing.NONE }
-        val result = VoipOwnersReader.Result(null, VoipOwnersReader.Source.Live, false, false, epoch = epoch)
-        return Answer(result, emptySet(), emptySet(), null, memoHit = hit)
+    private fun contradicts(
+        reply: CallCandidatesAnswer.Parsed, players: Set<String>, recorders: Set<String>, resolve: (Int) -> List<String>,
+    ): Boolean {
+        val readable = setOf(CallCandidatesAnswer.State.READ, CallCandidatesAnswer.State.EMPTY)
+        if (reply.playState in readable && reply.players.flatMap(resolve).toSet() != players) return true
+        val captures = reply.caps.filter { it.source == CallCandidatesAnswer.VC }
+        return reply.capState in readable && captures.flatMap { resolve(it.uid) }.toSet() != recorders
     }
 
     /** Admits the 1st, 2nd, 4th, 8th ... event, so a line that can repeat all night costs a handful of lines. Safe from any thread. */

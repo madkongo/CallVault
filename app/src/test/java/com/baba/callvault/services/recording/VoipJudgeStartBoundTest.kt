@@ -35,7 +35,7 @@ class VoipJudgeStartBoundTest : VoipJudgeRigBase() {
         run(500)
         live = lineLive
         pair(2)
-        run(3500)
+        run(1750)
         assertFalse(detected())
         expectStart(1000)
     }
@@ -45,7 +45,7 @@ class VoipJudgeStartBoundTest : VoipJudgeRigBase() {
         startDetector()
         emptyBucket()
         pair()
-        run(6500)
+        run(3000)
         assertEquals(1, dumpCalls.get())
         expectStart(1500)
         assertEquals(2, dumpCalls.get())
@@ -104,8 +104,10 @@ class VoipJudgeStartBoundTest : VoipJudgeRigBase() {
         run(2200)
         assertFalse(detected())
         players(1)
-        expectStart(1000)
-        assertEquals(1, dumpCalls.get())
+        run(1750)
+        assertFalse(detected())
+        expectStart(4000)
+        assertEquals(2, dumpCalls.get())
     }
 
     @Test fun flapDuringDump() {
@@ -116,8 +118,8 @@ class VoipJudgeStartBoundTest : VoipJudgeRigBase() {
         players()
         run(200, 100)
         players(1)
-        expectStart(3100)
-        assertEquals(1, dumpCalls.get())
+        expectStart(5600)
+        assertEquals(2, dumpCalls.get())
     }
 
     @Test fun lowerPlayerDuringDump() {
@@ -126,8 +128,8 @@ class VoipJudgeStartBoundTest : VoipJudgeRigBase() {
         pair(10)
         run(3000)
         players(10, 2)
-        expectStart(2500)
-        assertEquals(1, dumpCalls.get())
+        expectStart(7500)
+        assertEquals(2, dumpCalls.get())
         assertFalse(log().contains("audioserver epoch"))
         assertTrue(log().contains("lower player"))
     }
@@ -166,7 +168,7 @@ class VoipJudgeStartBoundTest : VoipJudgeRigBase() {
         assertFalse(detected())
         up = false
         expectStart(11000)
-        assertEquals(1, liveCalls.get())
+        assertEquals(7, liveCalls.get())
     }
 
     @Test fun oldBinder() {

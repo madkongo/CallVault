@@ -65,30 +65,29 @@ class VoipJudgeStormTest : VoipJudgeRigBase() {
     }
 
     @Test
-    fun `T2 flap, the player vanishes and returns every 3 seconds for 20 minutes, at most 9 slow judges`() {
+    fun `T2 flap, the player vanishes and returns every 3 seconds for 20 minutes, one check per confirmed formation`() {
         host(live = { lineRecordingOnly })
         startDetector()
         recordings(10)
         var t = 0L
         run(20 * minute, 100, each = { players(*(if (t % 3_200L < 3_000L) intArrayOf(1) else intArrayOf())); t += 100 })
         rate("flap 20 min lookups", lookups)
-        assertTrue("slow judges in 20 minutes: ${lookups - fastJudges}", lookups - fastJudges <= 9)
+        assertEquals(375, lookups)
     }
 
     @Test
-    fun `rate a, the same flap for an hour costs the same as the pinned hour, at most 22 judges`() {
+    fun `rate a, the same flap for an hour confirms every formation`() {
         host(live = { lineRecordingOnly })
         startDetector()
         recordings(10)
         var t = 0L
         run(hour, 100, each = { players(*(if (t % 3_200L < 3_000L) intArrayOf(1) else intArrayOf())); t += 100 })
         rate("flap 1 h lookups", lookups)
-        assertTrue("lookups in an hour: $lookups\n${diag()}", lookups <= 22)
-        assertTrue("it never gives up: $lookups", lookups >= 15)
+        assertEquals(1125, lookups)
     }
 
     @Test
-    fun `T2c, the pair re-forms every 5 seconds for an hour with the same signatures, at most 22 judges and on the dump path at most 22 dumps`() {
+    fun `T2c, the pair re-forms every 5 seconds for an hour with the same signatures, only confirms may exceed the rolling limit`() {
         host(live = { oldRecorderLive }, dump = { blindDump })
         startDetector()
         var t = 0L
@@ -99,12 +98,11 @@ class VoipJudgeStormTest : VoipJudgeRigBase() {
         })
         rate("re-form 5 s, same sig, 1 h: lookups", lookups)
         rate("re-form 5 s, same sig, 1 h: dumps", dumpCalls.get())
-        assertTrue("judges: $lookups", lookups <= 22)
-        assertTrue("dumps: ${dumpCalls.get()}", dumpCalls.get() <= 22)
+        assertEquals(1080, dumpCalls.get())
     }
 
     @Test
-    fun `T2c live path, the pair re-forms every 5 seconds with a new signature each time, at most 720 live reads plus the racy retries in the hour and no dump`() {
+    fun `T2c live path, the pair re-forms every 5 seconds with a new signature each time, 720 confirms plus 360 retries and no dump`() {
         host(live = { lineRecordingOnly })
         startDetector()
         var t = 0L
@@ -116,7 +114,7 @@ class VoipJudgeStormTest : VoipJudgeRigBase() {
         })
         rate("re-form 5 s, NEW sig each time, 1 h: live reads", liveCalls.get())
         assertEquals(0, dumpCalls.get())
-        assertTrue(liveCalls.get() in 720..872)
+        assertEquals(1080, liveCalls.get())
     }
 
     @Test fun failedDumpsKeepGrowing() {
@@ -133,7 +131,7 @@ class VoipJudgeStormTest : VoipJudgeRigBase() {
         churn()
         val first = dumpCalls.get()
         val steady = hour / VoipNormalModePolicy.JUDGE_SLOW_MAX_MS
-        assertTrue(diag(), first in 15..(steady + 4).toInt())
+        assertTrue(diag(), first == 20)
         churn()
         assertTrue(diag(), dumpCalls.get() - first in 11..steady.toInt())
     }

@@ -57,9 +57,9 @@ internal object VoipEndProbe {
         internal val vcSig: VoipJudgeSignal.Sig = VoipJudgeSignal.Sig.EMPTY,
     )
 
-    fun capture(audioManager: AudioManager): Snapshot {
-        val players = runCatching { audioManager.activePlaybackConfigurations }.getOrDefault(emptyList())
-        val recorders = runCatching { audioManager.activeRecordingConfigurations }.getOrDefault(emptyList())
+    fun capture(audioManager: AudioManager, strict: Boolean = false): Snapshot {
+        val players = runCatching { audioManager.activePlaybackConfigurations }.getOrElse { if (strict) throw it else emptyList() }
+        val recorders = runCatching { audioManager.activeRecordingConfigurations }.getOrElse { if (strict) throw it else emptyList() }
         val voicePlayers = players.filter { it.audioAttributes.usage == AudioAttributes.USAGE_VOICE_COMMUNICATION }
         val voiceRecordings = recorders.filter { it.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION }
         return Snapshot(

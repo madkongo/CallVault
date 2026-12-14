@@ -26,6 +26,8 @@ class VoipJudgeTelGateRigTest : VoipJudgeRigBase() {
     private var gate = "none"
     private val freshAt = mutableListOf<Long>()
     private var gates = 0
+    private var lostReply = false
+    private var unread = false
     private val fp = VoipTelGateTrust.buildKey(android.os.Build.FINGERPRINT, android.os.Build.VERSION.INCREMENTAL, android.os.Build.TIME)
 
     private fun room(trusted: Boolean = false, dump: Boolean = false, epoch: String = "aa:0") {
@@ -46,12 +48,33 @@ class VoipJudgeTelGateRigTest : VoipJudgeRigBase() {
             gates++
             val fresh = flags and VoipJudgeRead.TELECOM_FRESH != 0 || gate != "none"
             if (fresh) freshAt += now()
-            val app = if (fresh && registered) otherApp else "empty"
+            val app = if (unread) "unread" else if (fresh && registered) otherApp else "empty"
             val self = if (app == otherApp) app else "-"
-            otherLive.replace("tel=not-read", "tel=$app") + ";tgate=$gate;tongoing=$self;tself=$self;tmanaged=0;aepoch=$epoch"
+            if (lostReply) "" else otherLive.replace("tel=not-read", "tel=$app") + ";tgate=$gate;tongoing=$self;tself=$self;tmanaged=0;aepoch=$epoch"
         }
         startDetector()
         pair()
+    }
+
+    @Test fun contextNeedsCurrentStamp() {
+        room()
+        run(3000)
+        lostReply = true
+        run(1500)
+        assertFalse(diag(), detected())
+        assertEquals(1, liveCalls.get())
+        lostReply = false
+        registered = true
+        expectStart(1000)
+        assertEquals(2, liveCalls.get())
+    }
+
+    @Test fun linkedUnreadWithProof() {
+        room()
+        run(3000)
+        unread = true
+        expectStart(1000)
+        assertEquals(1, liveCalls.get())
     }
 
     @Test fun twoCallsDistrust() {
@@ -62,6 +85,8 @@ class VoipJudgeTelGateRigTest : VoipJudgeRigBase() {
             run(19500)
             assertFalse(diag(), detected())
             expectStart(1000)
+            val worker = org.robolectric.util.ReflectionHelpers.getField<VoipStartWorker>(checkNotNull(detector), "startWorker")
+            org.robolectric.Shadows.shadowOf(checkNotNull(worker.looperForTest())).idle()
             assertEquals(call + 1, freshAt.size)
             assertTrue(freshAt.last() - started in 20000L..20500L)
             val count = gates
@@ -105,15 +130,15 @@ class VoipJudgeTelGateRigTest : VoipJudgeRigBase() {
     @Test fun deferredRecheckWaitsForDumpFloor() {
         room(trusted = true, dump = true, epoch = "aa:unlinked")
         run(19_500)
-        assertEquals(2, dumpCalls.get())
+        assertEquals(6, dumpCalls.get())
         val before = liveCalls.get()
         run(11_500)
-        // The check at 20 s needs owners, but the second dump at 12 s set a 20 s floor.
+        // The check at 20 s needs owners, but the first slow dump at 12 s set a 20 s floor.
         assertEquals(before + 1, liveCalls.get())
-        assertEquals(2, dumpCalls.get())
+        assertEquals(6, dumpCalls.get())
         assertTrue(freshAt.isEmpty())
         run(1500)
-        assertEquals(3, dumpCalls.get())
+        assertEquals(7, dumpCalls.get())
         assertEquals(1, freshAt.size)
     }
 
@@ -144,7 +169,7 @@ class VoipJudgeTelGateRigTest : VoipJudgeRigBase() {
             pair(it + 2)
         }
         assertEquals(720, liveCalls.get())
-        assertTrue(gates in 720..872)
+        assertEquals(1080, gates)
         assertTrue(freshAt.isEmpty())
     }
 

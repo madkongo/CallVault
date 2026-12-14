@@ -98,7 +98,7 @@ class VoipJudgeRecorderRigTest : VoipJudgeRigBase() {
         warmUp()
         owner = null
         pair(2)
-        run(6500)
+        run(2500)
         assertEquals(2, dumpCalls.get())
         assertEquals(0, startsHeld.get())
         owner = lineDump
@@ -111,7 +111,7 @@ class VoipJudgeRecorderRigTest : VoipJudgeRigBase() {
         warmUp { if (dumpCalls.get() == 2) error("host failed") else owner }
         owner = lineDump
         pair(2)
-        run(6500)
+        run(2500)
         assertEquals(2, dumpCalls.get())
         assertEquals(0, startsHeld.get())
         run(1500)
@@ -119,11 +119,11 @@ class VoipJudgeRecorderRigTest : VoipJudgeRigBase() {
         assertEquals(3, dumpCalls.get())
     }
 
-    @Test fun malformedDumpWaitsForFloor() {
+    @Test fun malformedDumpRetriesDuringStartup() {
         warmUp()
         owner = "unrecognised audio rows"
         pair(2)
-        run(11000)
+        run(2500)
         assertEquals(2, dumpCalls.get())
         assertEquals(0, startsHeld.get())
         owner = lineDump
@@ -144,14 +144,14 @@ class VoipJudgeRecorderRigTest : VoipJudgeRigBase() {
         try {
             VoipOwnersReader.dumpCapMs = 100L
             pair(2)
-            run(15000)
+            run(4500)
             assertEquals(2, dumpCalls.get())
             assertEquals(0, startsHeld.get())
             assertTrue(log().contains("recorder host did not answer"))
             owner = lineDump
             release.countDown()
             assertTrue(returned.await(5, java.util.concurrent.TimeUnit.SECONDS))
-            run(10000)
+            run(3000)
             assertOneStart()
             assertEquals(3, dumpCalls.get())
         } finally {
@@ -160,18 +160,33 @@ class VoipJudgeRecorderRigTest : VoipJudgeRigBase() {
         }
     }
 
+    @Test fun deadlineCrossedInFlight() {
+        val delayed = dumpTakes(5000) { null }
+        host(live = { oldRecorderLive }, dump = { if (dumpCalls.get() == 5) delayed() else null })
+        startDetector()
+        pair()
+        run(12750)
+        assertEquals(5, dumpCalls.get())
+        run(500)
+        assertEquals(6, dumpCalls.get())
+        run(19000)
+        assertEquals(6, dumpCalls.get())
+        run(1250)
+        assertEquals(7, dumpCalls.get())
+    }
+
     @Test fun missingOwnersThenJoin() {
         warmUp()
         owner = null
         pair(2)
         run(65000)
-        assertEquals("warmup plus 2, 7 and 27 seconds", 4, dumpCalls.get())
+        assertEquals("warmup plus five startup checks and slow checks at 12 and 32", 8, dumpCalls.get())
         assertEquals(0, startsHeld.get())
         owner = lineDump
         players(2, 3)
         run(3000)
         assertOneStart()
-        assertEquals(5, dumpCalls.get())
+        assertEquals(9, dumpCalls.get())
     }
 
     @Test fun nonCallingHour() {

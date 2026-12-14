@@ -25,6 +25,8 @@ enum class VoipJudgeLines(override val text: String) : LogTemplate {
     DET_SIG_UNKNOWN_STATE("normal-mode app call audio: a call-voice player has an unknown state word ({} letters), so it is counted as playing"),
     DET_KIND_CONTEXT("context"),
     DET_JUDGE_EPOCH("normal-mode app call check: audioserver epoch changed"),
+    DET_JUDGE_LAUNCH_FAILED("normal-mode app call check could not start its worker ({}), retrying"),
+    DET_JUDGE_OVERRUN("judge overrun {} confirmed formation"),
     DET_JUDGE_HOUR("judge hour: owners {}, audio dumps {}, skipped {}, Telecom dumps {}, polls {}, new {}, joined {}, marks {}, host {}, epoch {}"),
     DET_JUDGE_F_EVENT("normal-mode app call check: fresh owners requested ({})"),
     DET_SIG_PIID_LOW("normal-mode app call check: previously unseen lower player id"),

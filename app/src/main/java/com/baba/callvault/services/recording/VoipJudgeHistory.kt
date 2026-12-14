@@ -18,6 +18,7 @@ internal object VoipJudgeHistory {
     const val MEMO_TTL_MS = 600_000L
     const val MIN_F_GAP_MS = 5_000L
     const val HOUR_MS = 3_600_000L
+    const val HOURLY_LIMIT = 720
     const val DAY_MS = 86_400_000L
     const val LINES_PER_DAY = 200
     const val UNKNOWN_WORDS_MAX = 16
@@ -30,6 +31,9 @@ internal object VoipJudgeHistory {
             Arg.count(telecom), Arg.count(polls), Arg.count(new), Arg.count(joined), Arg.count(marks), Arg.count(host), Arg.count(epoch))
     }
 
+    // A detector restart alone is not evidence that either side went away.
+    data class Progress(val spent: Int, val next: Long, val slow: Long, val floor: Long, val pacer: VoipNormalModePolicy.SlowPacer)
+
     data class State(
         val sig: VoipJudgeSignal.Sig = VoipJudgeSignal.Sig.EMPTY, val sigSeq: Int = 0,
         val memo: Map<String, MemoEntry> = emptyMap(),
@@ -40,7 +44,16 @@ internal object VoipJudgeHistory {
         val collapsed: Int = 0, val lastDecision: String? = null,
         val piids: Set<Int> = emptySet(), val highest: Int = -1,
         val epoch: Epoch? = null,
+        val dispatches: List<Long> = emptyList(),
+        val paused: Progress? = null,
     )
+
+    fun eligibleAt(s: State, first: Boolean): Long {
+        val times = s.dispatches
+        val interval = times.lastOrNull()?.plus(VoipNormalModePolicy.JUDGE_RETRY_MS) ?: 0L
+        if (first || times.size < HOURLY_LIMIT) return interval
+        return maxOf(interval, times[times.size - HOURLY_LIMIT] + HOUR_MS)
+    }
 
     var state = State()
     fun forgetForTest() { state = State() }
