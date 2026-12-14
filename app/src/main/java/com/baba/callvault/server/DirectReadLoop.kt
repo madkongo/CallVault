@@ -421,9 +421,13 @@ internal class DirectReadLoop(
         if (hold != null && now - holdCheckedMs < HOLD_RECHECK_MS) return false
         demand(true)
         val since = decisionSinceMs ?: now.also { decisionSinceMs = it }
-        val answer = watch.ask(AskKind.DECISION, maxOf(lastGoodMs, since), now, since)
+        // Check competing inputs before giving up a record that may still return audio.
+        val probe = driver != null && watch.state()?.mode == CallMode.IN_COMMUNICATION
+        val answer = if (probe) watch.ask(AskKind.PREOPEN, since + 1L, now, since)
+            else watch.ask(AskKind.DECISION, maxOf(lastGoodMs, since), now, since)
         if (answer === ModeAnswer.Pending) return false
         if (answer is ModeAnswer.Unreadable) {
+            if (probe) decisionSinceMs = null
             keep(kind, "mode-unreadable(${answer.why})", now)
             return false
         }
@@ -431,6 +435,10 @@ internal class DirectReadLoop(
         decisionSinceMs = null
         observeState(fresh.state, now, null)
         if (fresh.verdict == CallModeGate.Verdict.MODE_REFUSED && fresh.state.witnessRefusal != null) watch.noteRefusal(fresh.startedAtMs)
+        competingVoice(fresh)?.let {
+            keep(kind, it, now)
+            return false
+        }
         val yes = when (fresh.verdict) {
             CallModeGate.Verdict.OPEN -> true
             CallModeGate.Verdict.NOT_YET, CallModeGate.Verdict.ENDING, CallModeGate.Verdict.ENDED -> kind == Deaths.ERROR
@@ -630,9 +638,22 @@ internal class DirectReadLoop(
         return Pre(false, false, "mode-unreadable(timeout)", nullSince)
     }
 
+    // Continuity establishes call time, but only explicit answers can clear a replacement.
+    private fun competingVoice(f: ModeAnswer.Fresh): String? {
+        if (f.verdict != CallModeGate.Verdict.OPEN || f.mode != CallMode.IN_COMMUNICATION) return null
+        val reason = when {
+            f.witness?.foreignCallRecorder != false -> "foreign"
+            f.witness.voiceCommPlayer != false -> "player"
+            else -> return null
+        }
+        watch.noteRefusal(f.startedAtMs)
+        return "witness-refused($reason)"
+    }
+
     private fun judge(f: ModeAnswer.Fresh, nullSince: Long?, now: Long): Pre {
         observeState(f.state, now, null)
         if (f.verdict != CallModeGate.Verdict.OPEN) return Pre(false, false, f.state.why, null)
+        competingVoice(f)?.let { return Pre(false, false, it, null) }
         return when (PreopenCheck.decide(f, nullSince?.let { now - it } ?: 0L)) {
             PreopenCheck.Result.ALLOW, PreopenCheck.Result.ALLOW_NEVER_ANSWERED -> Pre(true, false, "", null)
             PreopenCheck.Result.ALLOW_NULL_TIMEOUT -> Pre(true, false, "", null)

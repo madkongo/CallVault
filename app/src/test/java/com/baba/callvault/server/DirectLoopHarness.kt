@@ -148,9 +148,10 @@ internal class LoopHarness(
     private fun managed(now: Long): Boolean? = managedAt?.invoke(now) ?: if (managedAt != null) null else modeAt(now)?.let { it == CallMode.IN_CALL || it == CallMode.IN_COMMUNICATION }
 
     /** The real watch under a manual clock: it reads whenever the loop looks at the time or parks, as its own thread would have. */
+    var playerAt: (Long) -> Boolean? = { foreignAt(it) }
     val watch = DirectModeWatch(
         readMode = { val at = clock.now; modeReads += at; clock.now += modeReadMs(at); ModeReadResult(modeAt(at), null) },
-        readWitness = { foreign -> Witness(managed(clock.now), if (foreign) foreignAt(clock.now) else null, if (foreign) foreignAt(clock.now) else null, "shell", probed = foreign) },
+        readWitness = { foreign -> Witness(managed(clock.now), if (foreign) foreignAt(clock.now) else null, if (foreign) playerAt(clock.now) else null, "shell", probed = foreign) },
         clock = { clock.now },
         hasComposite = driver != null,
         log = log,

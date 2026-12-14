@@ -173,8 +173,7 @@ class DirectReadLoopWatchTest {
         val h = flicker({ true }, { probes++; false })
         h.run()
         assertEquals(1, h.openCalls)
-        // The continuity held, so W-c was never needed: the foreign recorder and player were never asked about (a broken continuity would have probed them).
-        assertEquals("foreign probes", 0, probes)
+        assertEquals("both lists before release and before open, no periodic probes", 4, probes)
     }
 
     @Test
@@ -320,5 +319,33 @@ class DirectReadLoopWatchTest {
         assertTrue("every audio frame is there, once: total ${d.totalFrames}, audio ${realFrames(h)}", kotlin.math.abs(d.totalFrames - realFrames(h)) <= 2 * 960L)
         val text = h.recoveryText()
         assertTrue(text, text.contains("outcome=unfilled"))
+    }
+
+    @Test fun competingVoice() {
+        for (normal in listOf(false, true)) {
+            for ((recorder, player) in listOf(true to false, false to true, null to false, false to null, false to false)) {
+                val h = compositeHarness(12000, Script.diesAt(6000), mutableListOf(OpenPlan.Ok()),
+                    modeAt = { if (it < 2000) 2 else if (normal && it < 4000) 0 else 3 },
+                    managedAt = { true }, foreignAt = { recorder })
+                h.playerAt = { player }
+                h.run()
+                val expected = if (recorder == false && player == false) 1 else 0
+                assertEquals(h.recoveryText(), expected, h.openCalls)
+                assertEquals(expected, h.startCalls)
+                assertEquals(expected, h.releasesWhenLoopEnded[1])
+            }
+        }
+    }
+
+    @Test fun competingVoiceAfterRelease() {
+        lateinit var h: LoopHarness
+        h = compositeHarness(12000, Script.diesAt(6000, 0), mutableListOf(OpenPlan.Ok()),
+            modeAt = { if (it < 2000) 2 else 3 }, managedAt = { true }, foreignAt = { h.first.releases > 0 })
+        h.playerAt = { false }
+        h.run()
+        assertEquals(1, h.releasesWhenLoopEnded[1])
+        assertEquals(h.recoveryText(), 0, h.openCalls)
+        assertEquals(0, h.startCalls)
+        assertTrue(h.recoveryText(), "witness-refused(foreign)" in h.recoveryText())
     }
 }
