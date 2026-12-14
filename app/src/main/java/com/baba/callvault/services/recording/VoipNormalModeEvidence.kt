@@ -42,6 +42,8 @@ class VoipNormalModeEvidence internal constructor(
     val crossed: Boolean = false,
     val acceptedEffect: (() -> Unit)? = null,
     internal val telecomReply: CallCandidatesAnswer.Parsed? = null,
+    // A matched startup fallback may retire unrelated proof, never teach from the inferred pair.
+    internal val fallbackCleanup: (() -> Unit)? = null,
 ) {
 
     companion object {
@@ -107,11 +109,16 @@ class VoipNormalModeEvidence internal constructor(
                 Unit
             })
             if (!deferEffects) learn?.invoke()
-            return VoipNormalModeEvidence(standing, VoipIdentityReader.telecomReadingOf(answer), noted, answer.telGateUnread,
+            val telecom = VoipIdentityReader.telecomReadingOf(answer)
+            val fallbackCleanup = if (requireLive && judge && deferEffects && !callWasActive && marks.isSuccess &&
+                players.singleOrNull() == owner && telecom is VoipNormalModePolicy.TelecomReading.Live && owner in telecom.packages) {
+                answerCleanup(context, pm, service, players + recorders)
+            } else null
+            return VoipNormalModeEvidence(standing, telecom, noted, answer.telGateUnread,
                 marks.isSuccess, fresh || fields.gate != CallCandidatesAnswer.Gate.NONE, trusted && recheck,
                 fields.epoch.takeIf { modern && it.seen == CallCandidatesAnswer.Seen.READ }?.let { "${it.nonce}:${it.deaths ?: "unlinked"}" },
                 modern && fields.epoch.seen == CallCandidatesAnswer.Seen.READ && fields.gate == CallCandidatesAnswer.Gate.ABSENT,
-                accepted(learn), answer)
+                accepted(learn), answer, fallbackCleanup)
         }
 
         // Probe only learned answer proof. User marks and the current audio owners are never candidates.

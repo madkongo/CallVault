@@ -977,12 +977,16 @@ class VoipCallDetector(private val context: Context) {
             )
         }
         AppLogger.i(TAG, "normal-mode voice audio verdict: $verdict (try ${judge.candidate.tries})")
-        if (a.complete && verdict != null && !carrier) {
-            val judgeMemo = judge.candidate.judgeMemo
-            a.evidence?.acceptedEffect?.let { effect ->
+        if (verdict != null && !carrier) {
+            val effect = when {
+                a.complete -> a.evidence?.acceptedEffect
+                verdict == VoipNormalModePolicy.Verdict.START -> a.evidence?.fallbackCleanup
+                else -> null
+            }
+            if (effect != null) {
                 if (startWorker.post(Runnable {
                         runCatching { effect() }.onFailure { AppLogger.w(TAG, "judge evidence failed: ${it.javaClass.simpleName}") }
-                    })) judgeMemo.pairWasNoted(a.evidence)
+                    }) && a.complete) judge.candidate.judgeMemo.pairWasNoted(a.evidence)
             }
         }
         when (judge.verdict(tag, a, verdict, true)) {

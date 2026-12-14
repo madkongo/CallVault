@@ -36,6 +36,26 @@ class VoipJudgeProofTest : VoipJudgeRigBase() {
         assertTrue(VoipAnswerSignal.proven(context, context.packageName))
     }
 
+    @Test fun matchedFallbackCannotProposeLearning() {
+        assertTrue(VoipAnswerSignal.learn(context, pkg))
+        val service = modern({ "$oldRecorderLive;rec=unread;aepoch=aa:0" },
+            { lineDump.substringBefore("  riid") }) {
+            lineLive.replace("tel=not-read", "tel=$lineApp") +
+                ";tgate=in;tongoing=$lineApp;tself=$lineApp;tmanaged=0;aepoch=aa:0"
+        }
+        val answer = VoipJudgeLookup.lookup(context, service, null, true, false,
+            options = VoipJudgeLookup.Options(null, false, true))
+        assertNotNull(answer.owners)
+        assertFalse(answer.complete)
+        assertEquals(setOf(lineApp), answer.recorders)
+        val evidence = checkNotNull(answer.evidence)
+        assertNull(evidence.acceptedEffect)
+        val state = VoipJudgeHistory.state
+        VoipJudgeHistory.state = state.copy(sigSeq = state.sigSeq + 1)
+        checkNotNull(evidence.fallbackCleanup).invoke()
+        assertTrue(VoipAnswerSignal.proven(context, pkg))
+    }
+
     @Test fun uncertainOrChangedInstallationRetainsProof() {
         val pm = io.mockk.mockk<android.content.pm.PackageManager>()
         val missing = android.content.pm.PackageManager.NameNotFoundException()

@@ -9,6 +9,7 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.data.voip.VoipTelecomDeclared
+import com.baba.callvault.data.voip.VoipAnswerSignal
 import com.baba.callvault.system.storage.SafHelper
 import org.robolectric.util.ReflectionHelpers
 import io.mockk.every
@@ -203,6 +204,33 @@ class VoipFormationTest : VoipJudgeRigBase() {
         run(1500)
         assertEquals(6, reads)
         recorded()
+    }
+
+    @Test fun acceptedFallbackClearsRemovedAppProof() = kotlinx.coroutines.test.runTest {
+        val removed = "com.example.removed"
+        assertTrue(VoipAnswerSignal.learn(context, removed))
+        tel = lineApp
+        room { audio.substringBefore("  riid") }
+        run(3000)
+        refused()
+        val worker = ReflectionHelpers.getField<VoipStartWorker>(checkNotNull(detector), "startWorker")
+        org.robolectric.Shadows.shadowOf(checkNotNull(worker.looperForTest())).idle()
+        assertTrue(VoipAnswerSignal.proven(context, removed))
+        tel = otherApp
+        run(1500)
+        recorded()
+        assertTrue(VoipJudgeHistory.state.memo.isEmpty())
+        org.robolectric.Shadows.shadowOf(context.packageManager).installPackage(
+            android.content.pm.PackageInfo().apply { packageName = removed })
+        val plan = VoipAnswerHold.plan(context, true, removed, true)
+        assertEquals(VoipAnswerHold.Plan.LEARN, plan)
+        val host = io.mockk.mockk<VoipAnswerHoldLoop.Host>(relaxed = true)
+        every { host.isLive() } returns true
+        every { host.poll() } returns VoipAnswerPoll.Result.Done(null, 0)
+        var clock = 0L
+        VoipAnswerHoldLoop(host, normalMode = true) { clock.also { clock += VoipAnswerHold.MAX_HOLD_MS } }
+            .run(learnOnly = plan == VoipAnswerHold.Plan.LEARN)
+        io.mockk.verify(exactly = 0) { host.setHeld(any()) }
     }
 
     @Test fun onlyCleanAbsence() {
