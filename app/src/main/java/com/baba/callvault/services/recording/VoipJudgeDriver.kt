@@ -176,7 +176,9 @@ internal class VoipJudgeDriver(
             c.waiting = null
             schedule()
         }
-        if (c.answered || c.final || c.fresh == Fresh.HOST || c.startup) return
+        // A parsed reply can still lack one side. Only a distinct binder earns a new HOST event.
+        if (replacement == null || replacement == c.slot || c.final || c.fresh == Fresh.HOST || c.startup) return
+        if (c.answered && c.last != Verdict.NO_VOICE_PLAYER && c.last != Verdict.NO_VOICE_RECORDING) return
         if (c.slot in busySlots) return
         if (c.fresh != null && c.fresh != Fresh.RETRY) return
         fresh(Fresh.HOST, maxOf(now, c.hostBackAt))
@@ -379,7 +381,7 @@ internal class VoipJudgeDriver(
         val settled = stable && a.complete && a.evidence?.marksRead == true && a.owners != null && !a.contextOnly
         if (stable && verdict == Verdict.NO_TELECOM_CALL && a.complete && a.owners != null) c.remember(tag, a)
         c.last = verdict
-        c.answered = verdict != null
+        c.answered = verdict != null && a.complete
         val failure = if (verdict == null) Policy.JudgeFailure.NO_ANSWER else null
         c.reason = VoipJudgeLookup.whyLine(failure, verdict)
         val next = Policy.afterJudge(failure, verdict, pair, c.fastTries, retryAvailable = !tag.startup && !a.read.dead && tag.fresh != null && tag.fresh != Fresh.RETRY, settled = settled)

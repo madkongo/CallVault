@@ -165,4 +165,39 @@ class VoipJudgeRecoveryTest : VoipJudgeRigBase() {
         assertTrue(driver.candidate.slowAt > now())
         driver.candidateEnded()
     }
+
+    @Test fun replacementAfterMissingPlayer() {
+        every { VoipTelephonyGate.managedCallInProgress(any()) } returns false
+        host(dump = { lineDump.substringAfter("flags=0x800") })
+        val watcher = startDetector()
+        pair()
+        run(33000)
+        assertEquals(diag(), 7, dumpCalls.get())
+        repeat(2) { VoipJudgePull.hostConnected() }
+        run(1000)
+        assertEquals(7, VoipJudgeHistory.state.dispatches.size)
+        val replacement = host(live = { lineLive })
+        val starts = java.util.concurrent.atomic.AtomicInteger()
+        every { replacement.startVoipRecording(any(), any(), any()) } answers { starts.incrementAndGet(); true }
+        every { VoipRecordingCoordinator.startFromWorker(any(), any()) } answers { callOriginal() }
+        repeat(2) { VoipJudgePull.hostConnected() }
+        run(24000, done = { detected() })
+        assertTrue(diag(), detected())
+        val worker = org.robolectric.util.ReflectionHelpers.getField<VoipStartWorker>(watcher, "startWorker")
+        org.robolectric.Shadows.shadowOf(checkNotNull(worker.looperForTest())).idle()
+        assertTrue(diag(), VoipRecordingCoordinator.isRecording)
+        assertEquals(1, starts.get())
+        assertEquals(8, VoipJudgeHistory.state.dispatches.size)
+    }
+
+    @Test fun duplicateReadyCannotRefillStartup() {
+        host(dump = { lineDump.substringAfter("flags=0x800") })
+        startDetector()
+        pair()
+        run(34000)
+        host(dump = { lineDump.substringAfter("flags=0x800") })
+        run(15000, each = { VoipJudgePull.hostConnected() })
+        assertEquals(diag(), 8, VoipJudgeHistory.state.dispatches.size)
+        assertEquals(8, dumpCalls.get())
+    }
 }

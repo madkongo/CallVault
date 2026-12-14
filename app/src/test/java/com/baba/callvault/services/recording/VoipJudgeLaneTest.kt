@@ -100,13 +100,13 @@ class VoipJudgeLaneTest : VoipJudgeRigBase() {
             run(2000, 500)
             VoipJudgePull.hostConnected()
         }
-        // D16 ready callbacks have their own 10, 20, 40, 80, 160, 300... second backoff.
+        // Duplicate ready callbacks for the same binder must not add dispatches.
         // The unchanged dead binder still owes five startup and fifteen ordinary attempts.
         val hostPulls = VoipJudgeHistory.state.hour.host
-        assertEquals("host pulls among ${liveCalls.get()} live calls", 16, hostPulls)
+        assertEquals("host pulls among ${liveCalls.get()} live calls", 0, hostPulls)
         assertEquals(liveCalls.get(), VoipJudgeHistory.state.dispatches.size)
         assertEquals(20, liveCalls.get() - hostPulls)
-        assertTrue(log().lines().count { "pulled forward (host_back)" in it } <= 16)
+        assertFalse(log().contains("pulled forward (host_back)"))
         assertEquals(32 * 30000L, VoipJudgeHistory.state.bucket.creditAt(now()))
     }
 
