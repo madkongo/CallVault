@@ -166,7 +166,7 @@ class CallBusyGuardsTest {
         val held = (claiming.await() as RunClaim.Taken.Ok).held
         assertTrue(CallBusy.isBusy(a))
         assertEquals("the journal is on disk before the claim is answered (D1)", MergeGuard.Verdict.HELD, MergeGuard.verdict(context, a))
-        assertTrue(RunClaim.release(context, held, RunClaim.Release.CLEAR))
+        assertTrue(RunClaim.release(held))
         assertEquals(MergeGuard.Verdict.FREE, MergeGuard.verdict(context, a))
     }
 
@@ -261,12 +261,12 @@ class CallBusyGuardsTest {
             assertEquals(DeviceFolderRescan.RenameResult.DEFERRED, result)
             assertNotNull("the call keeps its name", dao.findByName(a))
             assertNull(dao.findByName(renamed))
-            assertTrue(RunClaim.release(context, held!!, RunClaim.Release.CLEAR))
+            assertTrue(RunClaim.release(held!!))
             held = null
         } finally {
             release.complete(Unit)
             if (kotlinx.coroutines.withTimeoutOrNull(T9_WAIT_MS) { holder.join() } == null) holder.cancel()
-            held?.let { RunClaim.release(context, it, RunClaim.Release.CLEAR) }
+            held?.let { RunClaim.release(it) }
         }
     }
 

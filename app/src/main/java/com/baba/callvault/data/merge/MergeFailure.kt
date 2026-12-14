@@ -14,6 +14,8 @@ package com.baba.callvault.data.merge
  * exception message, a file name or a call name never reaches a toast (BabApps #444, N2-097).
  */
 enum class MergeFailure(val log: String) {
+    MULTIPLE_TRACKS("This recording has more than one audio track"),
+    DETAILS("Could not copy recording details"),
     NEEDS_TWO("A merge needs at least two calls"),
     DUPLICATE_PART("The same call was chosen twice"),
     NOT_AVAILABLE("A call is not in the catalog, or is not on the phone or in Drive"),
@@ -28,20 +30,12 @@ enum class MergeFailure(val log: String) {
     INCOMPLETE("The merged recording was incomplete"),
     NOT_A_MERGE("This recording was not made by merging"),
     MERGED_NOT_ON_PHONE("The merged recording must be on the phone to take apart"),
-    UNMERGE_FAILED("The recording could not be taken apart, so nothing was changed"),
-    UNMERGE_PART_INCOMPLETE("A recovered call was incomplete, so nothing was changed"),
-    RESTORE_FAILED("A call could not be restored to the folder; nothing was changed"),
-    RESTORE_FAILED_PARTIAL("A call could not be restored to the folder; a partly restored call may be left"),
-    CATALOGUE_FAILED("A call could not be restored to the library; nothing was changed"),
-    CATALOGUE_FAILED_PARTIAL("A call could not be restored to the library; a partly restored call may be left"),
+    CATALOGUE_FAILED("Could not update the library"),
     /** G11-A: earlier note and tag saves did not finish within the bound, so nothing was started. */
     BUSY("Earlier note or tag saves are still being written; nothing was started"),
     /** BabApps #582: a merge or un-merge of this call is already running; it finishes on its own. */
     UNMERGE_RUNNING("A merge or un-merge of this call is already running; nothing was started"),
-    /** BabApps #582: the calls are restored but removing the joined call did not finish; the next app start finishes it. */
-    UNMERGE_UNFINISHED("The calls are restored but removing the joined call did not finish; the next app start finishes it"),
-    /** BabApps #582: a call is in progress; the app-start resume of an un-merge waits for it to end (never shown for a person's own un-merge). */
-    CALL_ACTIVE("A call is in progress; the un-merge continues when it ends"),
+    CALL_ACTIVE("Call activity could not be ruled out"),
 
     /** G09-A F2: the distribution is frozen while a skip list is unreadable or unreviewed, and a merge or un-merge would copy and delete calls. */
     FROZEN("Backups and clean-up are paused until the skip list is reviewed; nothing was started"),

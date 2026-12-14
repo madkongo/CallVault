@@ -472,7 +472,7 @@ class AppPreferences(context: Context) {
         LOOPBACK_ADB_PORT("loopback_adb_port"),
         ADB_LAST_CONNECT_PORT("adb_last_connect_port"),
         OFFLINE_RECORDING_ENABLED("offline_recording_enabled"),
-        KEEP_ORIGINALS_AFTER_MERGE("keep_originals_after_merge"),
+
 
         // --- In-app updates ---
         UPDATE_CHECK_ENABLED("update_check_enabled"),
@@ -851,18 +851,6 @@ class AppPreferences(context: Context) {
 
     /** Sets the offline-recording (loopback) opt-in flag. */
     fun setOfflineRecordingEnabled(enabled: Boolean) = setBoolean(Key.OFFLINE_RECORDING_ENABLED, enabled)
-
-    /**
-     * Whether merging keeps the calls it was made from.
-     *
-     * Off by default, so a merge leaves one recording — the point of the feature. Keeping them is
-     * safe to offer because it is not what makes un-merge possible: the merged file contains the
-     * originals' encoded frames, so un-merge cuts them back out exactly whether or not the separate
-     * files are still there. This setting is for people who would rather hold the originals anyway,
-     * and it costs roughly double the storage on a merged call.
-     */
-    fun isKeepOriginalsAfterMerge() = getBoolean(Key.KEEP_ORIGINALS_AFTER_MERGE, false)
-    fun setKeepOriginalsAfterMerge(keep: Boolean) = setBoolean(Key.KEEP_ORIGINALS_AFTER_MERGE, keep)
 
     // -------- Persistent Recorder Server (CallVault Plan 5) --------
 
@@ -2171,6 +2159,7 @@ class AppPreferences(context: Context) {
         val settings = JSONObject()
         val all = prefs.all
         for (key in EXPORTABLE_KEYS) {
+            if (key == "keep_originals_after_merge") continue
             val v = all[key] ?: continue
             val entry = JSONObject()
             when (v) {
@@ -2206,7 +2195,7 @@ class AppPreferences(context: Context) {
         }
 
     /** The exportable settings as stored now, in the stored type. A snapshot: it does not follow later writes. */
-    fun currentSettings(): Map<String, Any?> = prefs.all.filterKeys { it in EXPORTABLE_KEYS }
+    fun currentSettings(): Map<String, Any?> = prefs.all.filterKeys { it in EXPORTABLE_KEYS && it != "keep_originals_after_merge" }
 
     /**
      * Writes [values] (already checked by [SettingsSchema]) in ONE edit, so either all of them land or none does.
@@ -2214,7 +2203,7 @@ class AppPreferences(context: Context) {
      */
     fun applySettings(values: Map<String, Any>): Boolean = runCatching {
         for (key in values.keys) require(key in EXPORTABLE_KEYS) { "not an exported setting" }
-        commitWithFreeze(values)
+        commitWithFreeze(values - "keep_originals_after_merge")
     }.isSuccess
 
     /** The preferences as stored now (every key, stored type). A snapshot: it does not follow later writes. */

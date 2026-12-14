@@ -120,7 +120,7 @@ class AdoptionGuardTest {
     }
 
     @Test
-    fun `T39 a file under a hidden part's name is added only when it is the whole part, and a partial one is told once`() = runBlocking {
+    fun `T39 a file under a hidden part's name is never adopted, and a partial one is told once`() = runBlocking {
         TwoFoldersProvider.files += listOf("dev/$part")
         var frames: Int? = PART_FRAMES - 1
         AdoptionGuard.framesOf = { _, _ -> frames }
@@ -129,12 +129,12 @@ class AdoptionGuardTest {
         rescan()
 
         assertNull("a partial file is not adopted as the part", dao.findByName(part))
-        assertEquals("$lines", 1, lines.count { it.contains("is not the whole part") })
+        assertEquals("$lines", 1, lines.count { it.contains("cannot be identified safely") })
 
         frames = PART_FRAMES
         rescan()
 
-        assertNotNull("the whole part is that call back, and is adopted", dao.findByName(part))
+        assertNull("equal counts cannot identify a hidden part", dao.findByName(part))
     }
 
     @Test

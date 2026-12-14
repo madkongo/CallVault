@@ -79,7 +79,7 @@ internal fun launchUnMerge(
                 refresh()
                 onDone(failure)
             } else {
-                UnMergeUnseen.tell(appContext, failure)
+                UnMergeUnseen.tell(appContext, failure, (outcome as? MergeService.Outcome.UnMerged)?.restored ?: 0)
             }
         }
     }

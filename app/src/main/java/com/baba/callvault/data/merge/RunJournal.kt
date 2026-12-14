@@ -17,17 +17,7 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 
-/**
- * The one journal store of merges and un-merges (BabApps #582, design D1). A run writes its journal BEFORE it touches anything; the
- * journal names every recording the run will touch, and those names are the protected set [MergeGuard] answers from.
- *
- * - Folder `filesDir/run-journal/`, file `<kind>-<sha256(key)[0..12]>.tsv`. The key is the output name of a merge and the merged name
- *   of an un-merge.
- * - Every write is the whole file, written beside itself (`*.new`), synced, renamed over the old one, and then the FOLDER is synced:
- *   a write counts as done only when that sync succeeded (a rename lost in a crash could bring back an older step).
- * - A `*.new` file is never read as a journal; a file that was read whole but has no header is not "empty" (see [read]).
- * - This object is the only writer, and it tells [MergeGuard] of every write and delete, so the in-memory mirror tells the truth.
- */
+/** Legacy file format. Production only parses historical records. */
 internal object RunJournal {
 
     const val FOLDER = "run-journal"
@@ -163,12 +153,11 @@ internal object RunJournal {
         return sb.toString()
     }
 
-    /** Writes [j] whole and tells [MergeGuard]. Throws [IOException] when the write or its folder sync failed: the write did not happen. */
+    @androidx.annotation.VisibleForTesting
     @Synchronized
     fun write(filesDir: File, j: Journal) {
         val file = fileOf(filesDir, j.kind, j.key)
         replaceAtomically(file, render(j))
-        MergeGuard.onWritten(file.name, j)
     }
 
     /** Reads, changes and writes one journal; null when there is none (or it is damaged). Throws [IOException] as [write]. */
@@ -203,7 +192,6 @@ internal object RunJournal {
         } catch (_: SecurityException) {
             false
         }
-        if (removed) MergeGuard.onDeleted(fileName)
         return removed
     }
 

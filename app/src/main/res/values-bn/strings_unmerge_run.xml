@@ -1,14 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- BabApps #582: un-merge outliving its screen. -->
 <resources>
-    <string name="merge_failed_unmerge_running">এই কলটি ইতিমধ্যেই মার্জ বা আনমার্জ হচ্ছে। এটি নিজেই শেষ হবে।</string>
-    <string name="merge_failed_unmerge_unfinished">কলগুলো ফিরে এসেছে, কিন্তু মার্জ করা কলটি সরানো শেষ হয়নি। CallVault পরের বার চালু হলে এটি শেষ করবে।</string>
-    <string name="merge_failed_call_active">একটি কল চলছে। কল শেষ হলে এটি চালু থাকবে।</string>
-    <string name="unmerge_resume_stuck">CallVault %1$s আলাদা করা শেষ করতে পারেনি। পুনরুদ্ধার করা কলগুলি এবং একত্র করা রেকর্ডিং রাখা হয়েছে।</string>
-    <string name="unmerge_resume_stuck_cleanup">%1$s আলাদা করার পরের পরিষ্কার-পরিচ্ছন্নতার কাজ CallVault শেষ করতে পারেনি। যে পুনরুদ্ধার করা কলগুলি এখনও আছে সেগুলি রাখা হয়েছে।</string>
-    <string name="unmerge_resume_stuck_file_gone">CallVault %1$s আলাদা করা শেষ করতে পারেনি। পুনরুদ্ধার করা কলগুলি রাখা হয়েছে। একত্র করা রেকর্ডিংয়ের ফাইল আগেই সরানো হয়েছে; শুধু তার এন্ট্রি রয়ে গেছে।</string>
-    <string name="unmerge_card_retry">আবার চেষ্টা করুন</string>
-    <string name="unmerge_notice_public">একত্রীকরণ বাতিল শেষ করা যায়নি</string>
+    <string name="merge_failed_unmerge_running">কাজ এখনও চলছে।</string>
+    <string name="merge_failed_call_active">কল চলতে পারে। কলের পরে আবার চেষ্টা করুন।</string>
     <string name="delete_held_by_merge">সরানো বা মোছা হয়নি, কারণ এটির একত্রীকরণ বা একত্রীকরণ বাতিল চলছে: %1$s। শেষ হলে আবার চেষ্টা করুন।</string>
     <!-- BabApps #582 round 5: machine-written, unreviewed. -->
     <string name="merge_failed_busy_deleting">আরেকটি মোছার কাজ এখনও চলছে। একটু পরে আবার চেষ্টা করুন।</string>
@@ -17,19 +11,26 @@
     <string name="merge_failed_name_unavailable">মার্জ করা রেকর্ডিংয়ের জন্য কোনো খালি নাম বাকি ছিল না। কিছুই বদলানো হয়নি।</string>
     <string name="merge_failed_storage">নিরাপদে শুরু করার মতো জায়গা নেই। কিছুই বদলানো হয়নি।</string>
     <string name="merge_phase_waiting_for_drive">Drive-এ কপি শেষ হওয়ার জন্য অপেক্ষা করা হচ্ছে</string>
-    <string name="run_card_unmerge_pending">%1$s-এর বাধাপ্রাপ্ত আনমার্জ শীঘ্রই শেষ হবে।</string>
-    <string name="run_card_merge_pending">%1$s-এ বাধাপ্রাপ্ত মার্জ শীঘ্রই শেষ হবে।</string>
-    <string name="run_card_unmerge_waiting_call">%1$s-এর বাধাপ্রাপ্ত আনমার্জ আপনার কল শেষ হওয়ার পর শেষ হবে।</string>
-    <string name="run_card_merge_waiting_call">%1$s-এ বাধাপ্রাপ্ত মার্জ আপনার কল শেষ হওয়ার পর শেষ হবে।</string>
-    <string name="run_card_merge_parked">%1$s-এ বাধাপ্রাপ্ত মার্জ শেষ করা যায়নি।</string>
-    <string name="run_card_damaged">একটি বাধাপ্রাপ্ত মার্জ বা আনমার্জের রেকর্ড ক্ষতিগ্রস্ত। এতে উল্লিখিত কলগুলি আপনি থামান বোতাম চাপা পর্যন্ত নিরাপদে রাখা থাকবে।</string>
-    <string name="run_card_unreadable">মার্জ রেকর্ড এখন পড়া যাচ্ছে না, তাই কল মোছা এবং Drive-এ সরানো থামিয়ে রাখা হয়েছে।</string>
-    <string name="run_card_finish_now">এখনই শেষ করুন</string>
+    <string name="run_card_unreadable">পুরনো কাজের লগ পড়া যায়নি।</string>
     <string name="run_card_stop">থামান</string>
-    <string name="run_stop_unmerge_kept">থামানো হয়েছে। একত্র করা কল এবং এ পর্যন্ত পুনরুদ্ধার করা কলগুলি রাখা হয়েছে।</string>
-    <string name="run_stop_unmerge_left_unproven">থামানো হয়েছে। একত্র করা কল রাখা হয়েছে। আংশিক পুনরুদ্ধার করা %1$dটি ফাইল আপনার রেকর্ডিং ফোল্ডারে রেখে দেওয়া হয়েছে।</string>
-    <string name="run_stop_merge_undone">থামানো হয়েছে। আপনার কলগুলি মার্জের আগের অবস্থায় আছে।</string>
-    <string name="run_stop_merge_kept">থামানো হয়েছে। মার্জ যেমন আছে তেমনই রাখা হয়েছে।</string>
-    <string name="run_stop_failed">থামানো যায়নি। আবার চেষ্টা করুন।</string>
+    <string name="run_stop_failed">কাজ থামানো যায়নি।</string>
     <string name="trash_kept_held">ট্র্যাশে রাখা হয়েছে: এটি মার্জ বা আনমার্জ হচ্ছে।</string>
+    <string name="join_failed">জোড়া লাগানো যায়নি। %1$s কিছু ফাইল তৈরি হয়ে থাকতে পারে। রেকর্ডিং ও তার ফোল্ডার দেখুন।</string>
+    <string name="separate_failed">আলাদা করা যায়নি। %1$s কিছু ফাইল তৈরি হয়ে থাকতে পারে। রেকর্ডিং ও তার ফোল্ডার দেখুন।</string>
+    <string name="merge_library">লাইব্রেরি আপডেট করা যায়নি।</string>
+    <string name="merge_details">রেকর্ডিংয়ের তথ্য কপি করা যায়নি।</string>
+    <string name="merge_tracks">এই রেকর্ডিংয়ে একাধিক অডিও ট্র্যাক আছে।</string>
+    <string name="merge_partition">অংশগুলোতে পুরো অডিও নেই।</string>
+    <string name="copy_unfinished">অসম্পূর্ণ কপিতে অডিও থাকতে পারে। মুছার আগে কপি রাখুন।</string>
+    <string name="save_unfinished">কপি রাখুন</string>
+    <string name="copy_failed">কপি রাখা যায়নি।</string>
+    <string name="copy_unknown">অসম্পূর্ণ কপি পড়া যায়নি।</string>
+    <string name="run_stopped">থামানো হয়েছে। রেকর্ডিং, তার ফোল্ডার ও ট্র্যাশ দেখুন।</string>
+    <string name="run_interrupted">কাজ বাধাগ্রস্ত হয়েছে। রেকর্ডিং, তার ফোল্ডার ও ট্র্যাশ দেখুন।</string>
+    <string name="run_running">কাজ এখনও চলছে।</string>
+    <string name="run_gone">কোনো কাজ অপেক্ষায় নেই।</string>
+    <plurals name="created_parts">
+        <item quantity="one">%1$dটি আলাদা রেকর্ডিং তৈরি হয়েছে।</item>
+        <item quantity="other">%1$dটি আলাদা রেকর্ডিং তৈরি হয়েছে।</item>
+    </plurals>
 </resources>

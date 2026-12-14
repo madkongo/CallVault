@@ -8,92 +8,100 @@
 
 package com.baba.callvault.data.merge
 
-import android.content.Context
 import android.net.Uri
-import androidx.core.net.toUri
-import androidx.test.core.app.ApplicationProvider
-import com.baba.callvault.R
-import com.baba.callvault.data.recordings.TwoFoldersProvider
-import com.baba.callvault.data.recordings.db.MergePartEntry
-import com.baba.callvault.data.recordings.db.RecordingDatabase
-import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.db.RecordingOrigin
-import com.baba.callvault.testing.IsolatedDbRule
-import com.baba.callvault.ui.common.UnMergeParked
+import com.baba.callvault.data.recordings.db.RecordingDatabase
+import com.baba.callvault.data.merge.MergeService.Outcome
+import com.baba.callvault.system.storage.SafHelper
+import com.baba.callvault.system.storage.StorageRouter
+import com.baba.callvault.ui.common.RunStop
+import com.baba.callvault.ui.common.UnMergeResume
+import io.mockk.*
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Before
-import org.junit.Rule
+import org.junit.Assert.*
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import java.io.File
+import java.io.FileDescriptor
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
-/**
- * BabApps #582, round 4: the words of a parked un-merge match what is really left. An attempt can remove the joined recording's file and
- * then end without removing its row, so "nothing was deleted" would be false; the state is read from the catalogue and the folder.
- */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
-class UnMergeParkedStateTest {
+class UnMergeParkedStateTest : MergeHarness() {
 
-    @get:Rule
-    val isolatedDb = IsolatedDbRule()
-
-    private val context: Context = ApplicationProvider.getApplicationContext()
-    private val authority = "parked.state"
-    private val merged = "20260901_143200.001+0300_out_5551234.m4a"
-    private val dao get() = RecordingDatabase.get(context).recordingDao()
-    private val parts get() = RecordingDatabase.get(context).mergePartDao()
-
-    private fun uri(name: String): Uri = "content://$authority/tree/dev/document/dev%2F$name".toUri()
-
-    @Before
-    fun setUp(): Unit = runBlocking {
-        TwoFoldersProvider.reset()
-        Robolectric.setupContentProvider(TwoFoldersProvider::class.java, authority)
-        parts.insertAll(listOf(MergePartEntry(merged, 1, "p1.m4a", 0, 10, 0L, 1_000_000L, 1L, 0L, 0L)))
+    private val kind = RunJournal.Kind.MERGE
+    private fun history(key: String, step: RunJournal.Step = RunJournal.Step.PUBLISHED) {
+        RunJournal.write(context.filesDir, RunJournal.Journal(kind, key, step, listOf(
+            RunJournal.Named(RunJournal.Role.INPUT, partA), RunJournal.Named(RunJournal.Role.OUTPUT,key)), retire=true))
     }
 
-    @After
-    fun tearDown(): Unit = runBlocking {
-        parts.deleteParts(merged)
-        dao.deleteByName(merged)
-        TwoFoldersProvider.reset()
+    @Test fun historyNeverReplays() = runBlocking<Unit> {
+        val j = merge(partA,partB)
+        history(j,RunJournal.Step.CATALOGUED)
+        history(partC)
+        assertEquals(MergeGuard.Verdict.FREE,MergeGuard.verdict(context,partA))
+        UnMergeResume.run(context)
+        assertTrue(RunJournal.all(context.filesDir).isEmpty())
+        assertTrue(listOf(j,partA,partB,partC).all { dao.findByName(it)!=null })
+        assertEquals(0,deletes)
+        assertEquals(1,published.size)
     }
 
-    private fun row() = RecordingEntry(merged, localUri = uri(merged).toString(), localSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.MERGED)
-
-    @Test
-    fun `the joined recording still on the phone is kept`() = runBlocking {
-        TwoFoldersProvider.files += "dev/$merged"
-        dao.upsert(row())
-
-        assertEquals(UnMergeParked.State.JOINED_KEPT, UnMergeParked.stateOf(context, merged))
+    @Test fun sharedHistoryWithLiveOwner() = runBlocking<Unit> {
+        val list = MergeGuard.listFolder
+        try {
+            for (reverse in listOf(false,true)) {
+                history(partB)
+                history(partC,RunJournal.Step.CATALOGUED)
+                MergeGuard.listFolder = { dir -> list(dir)?.sortedBy { it.name }?.let {
+                    (if (reverse) it.reversed() else it).toTypedArray()
+                } }
+                val live = CallBusy.claim(listOf(partB),RunJournal.fileNameOf(kind,partB))!!
+                try {
+                    UnMergeResume.run(context)
+                    assertEquals(partB,RunJournal.all(context.filesDir).single().second.key)
+                    assertEquals(MergeGuard.Verdict.FREE,MergeGuard.verdict(context,partA,MergeGuard.Act.TRASH))
+                    assertEquals(MergeGuard.Verdict.HELD,MergeGuard.verdict(context,partB))
+                    assertEquals(0,deletes)
+                } finally { CallBusy.release(live) }
+                assertEquals(RunStop.Told.STOPPED,RunStop.stop(context,kind,partB))
+            }
+        } finally { MergeGuard.listFolder = list }
     }
 
-    @Test
-    fun `a row whose file an attempt already removed says the file is gone, and does not say nothing was deleted`() = runBlocking {
-        dao.upsert(row()) // the row stays, the file is not in the folder
-
-        val state = UnMergeParked.stateOf(context, merged)!!
-        val words = UnMergeParked.text(context, UnMergeParked.Item(merged, "the call", state))
-
-        assertEquals(UnMergeParked.State.FILE_GONE, state)
-        assertEquals(context.getString(R.string.unmerge_resume_stuck_file_gone, "the call"), words)
-        assertFalse(words.contains("nothing was deleted", ignoreCase = true) || words.contains("joined recording are kept"))
+    @Test fun stopOutcomes() = runBlocking<Unit> {
+        history(partB)
+        val live = CallBusy.claim(listOf(partB),RunJournal.fileNameOf(kind,partB))!!
+        assertEquals(RunStop.Told.BUSY,RunStop.stop(context,kind,partB))
+        CallBusy.release(live)
+        val read = MergeGuard.readFile
+        try {
+            MergeGuard.readFile = { throw java.io.IOException() }
+            assertEquals(RunStop.Told.FAILED,RunStop.stop(context,kind,partB))
+            assertTrue(RunJournal.fileOf(context.filesDir,kind,partB).exists())
+        } finally { MergeGuard.readFile = read }
+        assertEquals(RunStop.Told.STOPPED,RunStop.stop(context,kind,partB))
+        assertEquals(RunStop.Told.GONE,RunStop.stop(context,kind,partB))
     }
 
-    @Test
-    fun `a merged call whose row is gone is a clean-up, and one with nothing left is stale`() = runBlocking {
-        assertEquals(UnMergeParked.State.ROW_GONE, UnMergeParked.stateOf(context, merged))
-
-        parts.deleteParts(merged)
-
-        assertNull("no manifest and no row: nothing left to finish", UnMergeParked.stateOf(context, merged))
+    @Test fun refusedRemoval() = runBlocking<Unit> {
+        history(partC)
+        val old = RunStop.remove
+        try {
+            RunStop.remove = { false }
+            assertEquals(RunStop.Told.FAILED,RunStop.stop(context,kind,partC))
+            assertTrue(RunJournal.fileOf(context.filesDir,kind,partC).exists())
+            assertEquals(MergeGuard.Verdict.FREE,MergeGuard.verdict(context,partC))
+        } finally { RunStop.remove = old }
+        assertEquals(RunStop.Told.STOPPED,RunStop.stop(context,kind,partC))
     }
+
+    @Test fun lockTimeout() = kotlinx.coroutines.test.runTest {
+        history(partC)
+        com.baba.callvault.data.recordings.RecordingDeleter.withDeleteLock {
+            assertEquals(RunStop.Told.FAILED,RunStop.stop(context,kind,partC))
+        }
+        assertTrue(RunJournal.fileOf(context.filesDir,kind,partC).exists())
+    }
+
 }

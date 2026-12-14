@@ -71,6 +71,8 @@ enum class MiscLines(override val text: String) : LogTemplate {
     BC_REPAIR_COPY("cv-repair-copy"),
     BC_REPAIR_MTIME("cv-repair-mtime"),
     BC_PUBLISH_FOLDER_STEP("publish"),
+    BC_MERGE_PREPARE("merge-prepare"),
+    BC_MERGE_EXPORT("merge-export"),
     BC_STAGING_REGISTER_READ("staging-register-read"),
     BC_STAGING_REGISTER_WRITE("staging-register-write"),
     BC_BATTERY_ALLOWLIST("cv-battery-allowlist"),

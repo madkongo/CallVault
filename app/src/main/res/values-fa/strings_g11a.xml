@@ -4,7 +4,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="note_save_failed_retrying">یادداشت شما ذخیره نشد. CallVault به تلاش ادامه می‌دهد.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="merge_failed_busy">یادداشت‌ها هنوز در حال ذخیره‌اند. لحظه‌ای بعد دوباره امتحان کنید.</string>
+    <string name="merge_failed_busy">عملیات دیگری در جریان است. برنامه را دوباره اجرا و تلاش کنید.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="library_text_file_kept">متن حذف شد، اما فایل کنار ضبط به‌روز نشد و ممکن است هنوز آن را داشته باشد.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->

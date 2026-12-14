@@ -144,10 +144,9 @@
     <string name="merge_pick_hint">Tick what continues it. Numbers follow the order you tick.</string>
     <string name="merge_primary_hint">Starts the merged call</string>
     <string name="merge_title">Merge calls with %1$s</string>
-    <string name="settings_merge_keep_originals_description">After merging, leave the calls it was made from on the phone as well. Off by default, so a merge leaves one recording. Taking a merged call apart works either way.</string>
     <string name="settings_merge_keep_originals_title">Keep originals after merging</string>
     <string name="unmerge_confirm">Un-merge</string>
-    <string name="unmerge_message">It becomes these calls again, each with the transcript and marks it had:</string>
+    <string name="unmerge_message">This creates separate recordings, even if you still have the originals. The joined recording stays.</string>
     <string name="unmerge_title">Un-merge this call?</string>
     <plurals name="merge_row_badge">
         <item quantity="one">%1$d call</item>
@@ -157,8 +156,7 @@
         <item quantity="one">%1$d call · %2$s</item>
         <item quantity="other">%1$d calls · %2$s</item>
     </plurals>
-    <string name="merge_note_will_delete">The other calls are removed. Un-merging later brings them back.</string>
-    <string name="merge_note_will_keep">The other calls are kept on the phone as well.</string>
+    <string name="merge_note_will_keep">This creates a joined recording and keeps the recordings you selected.</string>
     <string name="home_scroll_to_top">Top</string>
     <string name="home_whatsnew_full_notes">Full release notes</string>
     <string name="whatsnew_252_title">A fresh look, and clear word when a call isn\'t recorded</string>
@@ -330,8 +328,7 @@
     <string name="merge_progress_title">Merging</string>
     <string name="unmerge_progress_title">Un-merging</string>
     <string name="merge_progress_step">Call %1$d of %2$d</string>
-    <string name="merge_progress_done">Merged successfully</string>
-    <string name="unmerge_progress_done">Un-merged successfully</string>
+    <string name="merge_progress_done">Created the joined recording.</string>
     <string name="progress_closing_in">Closing in %1$ds</string>
     <string name="merge_progress_working">Joining the calls</string>
     <string name="unmerge_progress_working">Separating the calls</string>

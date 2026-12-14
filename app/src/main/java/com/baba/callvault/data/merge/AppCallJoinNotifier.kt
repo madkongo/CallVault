@@ -68,13 +68,13 @@ internal object AppCallJoinNotifier {
         notify(context, idFor(suggestion.first), notification)
     }
 
-    fun postFailed(base: Context, first: String, @Suppress("UNUSED_PARAMETER") then: String) {
+    fun postFailed(base: Context, first: String, @Suppress("UNUSED_PARAMETER") then: String, failure: MergeFailure = MergeFailure.JOIN_FAILED) {
         val context = LocalizedContext.of(base)
         if (!PermissionChecks.hasNotificationPermission(context)) return
         ensureChannel(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentText(context.getString(R.string.app_call_join_failed))
+            .setContentText(com.baba.callvault.ui.common.creationFailure(context,failure,false))
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setAutoCancel(true)
             .build()

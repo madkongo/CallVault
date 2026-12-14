@@ -8,87 +8,59 @@
 
 package com.baba.callvault.data.merge
 
-import com.baba.callvault.system.diagnostics.CallEndLog
+import android.net.Uri
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.StorageTarget
+import com.baba.callvault.data.recordings.db.RecordingOrigin
+import com.baba.callvault.data.recordings.db.RecordingDatabase
+import com.baba.callvault.data.merge.MergeService.Outcome
 import com.baba.callvault.system.storage.SafHelper
-import com.baba.callvault.utils.safelog.SafeLine
-import io.mockk.every
-import io.mockk.mockkObject
+import com.baba.callvault.system.storage.StorageRouter
+import com.baba.callvault.ui.common.RunStop
+import com.baba.callvault.ui.common.UnMergeResume
+import io.mockk.*
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
+import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
-import java.io.IOException
-import java.util.concurrent.CopyOnWriteArrayList
+import java.io.FileDescriptor
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
-/**
- * BabApps #582 D6, the merge journal end to end through [MergeService.merge]: a merge that cannot reach CATALOGUED undoes itself and
- * leaves both originals exactly as they were, and a folder that cannot be listed for a free name does not stop a merge (N6).
- */
 class MergeJournalTest : MergeHarness() {
 
-    private val lines = CopyOnWriteArrayList<String>()
-    private val defaultSync = RunJournal.syncFolder
-    private val journals get() = File(context.filesDir, RunJournal.FOLDER)
-
-    @Before
-    fun setUpLines() {
-        TestHolds.reset()
-        mockkObject(CallEndLog)
-        every { CallEndLog.record(any(), any()) } answers { lines += secondArg<SafeLine>().render() }
-    }
-
-    @After
-    fun resetJournals() {
-        RunJournal.syncFolder = defaultSync
-        journals.deleteRecursively()
-        TestHolds.reset()
-    }
-
-    private suspend fun originalsUntouched() {
-        assertEquals(setOf(partA, partB, partC), dao.getAll().map { it.displayName }.toSet())
-        assertTrue(File(context.filesDir, partA).exists() && File(context.filesDir, partB).exists())
-        assertTrue("no journal is left", journals.listFiles().orEmpty().none { it.name.endsWith(RunJournal.SUFFIX) })
-    }
-
-    @Test
-    fun `T27 T45 a CATALOGUED write that fails undoes the merge and keeps both originals with their notes`() = runBlocking {
-        note(partA, "keep me")
-        RunJournal.syncFolder = { dir ->
-            if (dir.listFiles().orEmpty().any { it.name.endsWith(RunJournal.SUFFIX) && it.readText().contains("#step\tCATALOGUED") }) throw IOException("sync")
+    @Test fun inertImport() = runBlocking<Unit> {
+        val prefs = AppPreferences(context)
+        val key = "keep_originals_after_merge"
+        for (value in listOf(false,true)) {
+            assertTrue(prefs.applySettings(mapOf(key to value)))
+            assertFalse(prefs.rawValues().containsKey(key))
+            merge(partA,partB)
+            assertNotNull(dao.findByName(partA))
+            assertNotNull(dao.findByName(partB))
         }
-
-        val outcome = MergeService.merge(context, partA, listOf(partB))
-
-        assertEquals("$outcome", MergeFailure.STORAGE, (outcome as MergeService.Outcome.Failed).failure)
-        originalsUntouched()
-        assertEquals("keep me", tdb.noteDao().note(partA)?.text)
-        assertTrue("$lines", lines.any { it.contains("rolled back") || it.contains("undone") })
+    }
+    @Test fun noJournal() = runBlocking<Unit> {
+        var observed = false
+        beforePublish = {
+            observed = CallBusy.isBusy(partA) && CallBusy.isBusy(it.name) && RunJournal.all(context.filesDir).isEmpty()
+        }
+        merge(partA, partB)
+        assertTrue(observed)
+        assertTrue(RunJournal.all(context.filesDir).isEmpty())
     }
 
-    @Test
-    fun `T48 a publish that fails keeps both originals and leaves nothing held`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns null
-
-        val outcome = MergeService.merge(context, partA, listOf(partB))
-
-        assertEquals("$outcome", MergeFailure.SAVE_FAILED, (outcome as MergeService.Outcome.Failed).failure)
-        originalsUntouched()
-        assertEquals(MergeGuard.Verdict.FREE, MergeGuard.verdict(context, partA))
+    @Test fun unknownFolder() = runBlocking<Unit> {
+        every { SafHelper.listFolder(any(), any(), any()) } returns null
+        assertEquals(Outcome.Refused(MergeFailure.FOLDER_MISSING), MergeService.merge(context, partA, listOf(partB)))
+        assertTrue(published.isEmpty())
     }
 
-    @Test
-    fun `T53 a folder that cannot be listed for a free name does not stop the merge`() = runBlocking {
-        every { SafHelper.listFolder(any(), any(), any()) } throws IllegalStateException("provider gone")
-
-        val outcome = MergeService.merge(context, partA, listOf(partB))
-
-        assertTrue("$outcome", outcome is MergeService.Outcome.Merged)
-        assertTrue("$lines", lines.any { it.contains("could not be listed for a free name") })
-        assertNotNull(dao.findByName((outcome as MergeService.Outcome.Merged).mergedName))
-        assertTrue("the journal ends with the run", journals.listFiles().orEmpty().none { it.name.endsWith(RunJournal.SUFFIX) })
+    @Test fun failedPublishReleases() = runBlocking<Unit> {
+        beforePublish = { error("offline") }
+        assertTrue(MergeService.merge(context, partA, listOf(partB)) is Outcome.Failed)
+        assertFalse(CallBusy.isBusy(partA))
+        assertTrue(MergeGuard.protectedNames.value.isEmpty())
     }
+
 }

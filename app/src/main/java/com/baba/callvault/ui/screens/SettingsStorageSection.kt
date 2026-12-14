@@ -142,22 +142,6 @@ internal fun DriveFolderRow(preferences: AppPreferences, updateTrigger: Int, onS
     )
 }
 
-/** The one thing merging asks of the user: whether to keep the calls it was made from. */
-@Composable
-internal fun MergeSubSection(preferences: AppPreferences, updateTrigger: Int) {
-    var keep by remember(updateTrigger) { mutableStateOf(preferences.isKeepOriginalsAfterMerge()) }
-    SettingsToggleRow(
-        label = stringResource(R.string.settings_merge_keep_originals_title),
-        checked = keep,
-        onCheckedChange = {
-            keep = it
-            preferences.setKeepOriginalsAfterMerge(it)
-        },
-        description = stringResource(R.string.settings_merge_keep_originals_description),
-        descriptionBelow = true,
-    )
-}
-
 /**
  * When finished recordings are uploaded to the Drive folder.
  *

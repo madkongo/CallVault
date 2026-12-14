@@ -23,6 +23,19 @@ import com.baba.callvault.data.recordings.db.MergePartEntry
  */
 object MergeManifest {
 
+    internal fun partition(parts: List<MergePartEntry>, measured: Int) {
+        var end = 0L
+        parts.forEachIndexed { i, part ->
+            if (part.position != i + 1 || part.frameCount <= 0 || part.frameStart.toLong() != end ||
+                part.startTimeUs < 0 || part.durationUs < 0) incomplete()
+            end = Math.addExact(end, part.frameCount.toLong())
+            Math.addExact(part.startTimeUs, part.durationUs)
+        }
+        if (end <= 0 || end != measured.toLong()) incomplete()
+    }
+
+    internal fun incomplete(): Nothing = throw MergeFormat.Incompatible(MergeFailure.INCOMPLETE, "Incomplete partition")
+
     /** One thing being merged: the call, and its own parts if it was already a merge. */
     data class Input(
         val displayName: String,
@@ -49,7 +62,7 @@ object MergeManifest {
             if (input.existingParts.isEmpty()) {
                 out += MergePartEntry(
                     mergedName = "",
-                    position = out.size + 1,
+                    position = Math.incrementExact(out.size),
                     partName = input.displayName,
                     frameStart = landed.frameStart,
                     frameCount = landed.frameCount,
@@ -67,9 +80,9 @@ object MergeManifest {
                 input.existingParts.sortedBy { it.position }.forEach { part ->
                     out += part.copy(
                         mergedName = "",
-                        position = out.size + 1,
-                        frameStart = landed.frameStart + part.frameStart,
-                        startTimeUs = landed.startTimeUs + part.startTimeUs,
+                        position = Math.incrementExact(out.size),
+                        frameStart = Math.addExact(landed.frameStart, part.frameStart),
+                        startTimeUs = Math.addExact(landed.startTimeUs, part.startTimeUs),
                     )
                 }
             }

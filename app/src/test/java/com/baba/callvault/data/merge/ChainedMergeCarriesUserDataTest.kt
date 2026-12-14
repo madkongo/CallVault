@@ -21,12 +21,6 @@ import org.junit.Test
  */
 class ChainedMergeCarriesUserDataTest : MergeHarness() {
 
-    @org.junit.Before
-    fun everyMergeVerifiesTwentyFrames() {
-        // Two merges run back to back and neither is taken apart, so every verification reads the merged file's 20 frames.
-        io.mockk.every { MergeFormat.frameCount(any()) } returns 20
-    }
-
     @Test
     fun `merging a starred merged call keeps its star, tags and note on the new merge`() = runBlocking {
         val m1 = merge(partA, partB)
@@ -62,5 +56,6 @@ class ChainedMergeCarriesUserDataTest : MergeHarness() {
 
         assertTrue("a star on a plain input still carries", tdb.favouriteDao().isFavourite(m2))
         assertFalse(tdb.favouriteDao().isFavourite(partA))
+        assertTrue(tdb.favouriteDao().isFavourite(partC))
     }
 }

@@ -2020,7 +2020,6 @@ fun HomeScreen(
         MergeCallsDialog(
             primary = primary,
             candidates = viewModel.mergeCandidates(primary),
-            keepOriginals = AppPreferences(context).isKeepOriginalsAfterMerge(),
             progress = mergeProgress,
             onConfirm = { picked ->
                 val total = picked.size + 1
@@ -2055,7 +2054,7 @@ fun HomeScreen(
                         mergeFor = null
                         // G09-A F2: a merge held by the pause opens the card's dialog; the toast is for when nobody could show it.
                         val shownAsDialog = problem == MergeFailure.FROZEN && FreezeTapRequests.offer(FrozenConsumer.MERGE)
-                        if (!shownAsDialog) Toast.makeText(context, resources.getString(problem.messageRes()), Toast.LENGTH_LONG).show()
+                        if (!shownAsDialog) Toast.makeText(context, com.baba.callvault.ui.common.creationFailure(context, problem, false), Toast.LENGTH_LONG).show()
                     } else {
                         mergeProgress = mergeProgress?.copy(current = total, finished = true)
                     }
@@ -2090,7 +2089,7 @@ fun HomeScreen(
                     if (problem != null) {
                         mergeProgress = null
                         unMergeFor = null
-                        Toast.makeText(context, resources.getString(problem.messageRes()), Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, com.baba.callvault.ui.common.creationFailure(context, problem, true), Toast.LENGTH_LONG).show()
                     } else {
                         mergeProgress = mergeProgress?.copy(current = total, finished = true)
                     }

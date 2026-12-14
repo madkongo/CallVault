@@ -39,7 +39,7 @@ internal object AdoptionGuard {
     private val toldIncomplete: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /**
-     * D15 seed: [batch] without the hidden part names and the names a run holds (P; an unreadable P holds every name). A manifest that
+     * D15 seed: [batch] without the hidden part names and the names a run holds. A manifest that
      * cannot be read leaves the whole batch out: unknown means keep out, and the seed tries again on its own schedule.
      */
     suspend fun seedable(context: Context, batch: List<RecordingEntry>): List<RecordingEntry> {
@@ -54,17 +54,14 @@ internal object AdoptionGuard {
         return keep
     }
 
-    /**
-     * F5 rescan add: true unless [name] is a hidden part whose file at [uri] is not the whole part (its frame count is not the manifest's).
-     * A whole one is that call back and is adopted with its kept data. A partial one is told once per name per process.
-     */
+    /** Withhold hidden names even when a different recording has the same frame count. */
     suspend fun mayAddFound(context: Context, name: String, uri: Uri): Boolean {
         val expected = runCatchingSuspend { RecordingDatabase.get(context).mergePartDao().frameCountOfHiddenPart(name) }
             .getOrElse {
                 CallEndLog.record(context, SafeLine.of(UnMergeLines.ADOPTION_CHECK_FAILED, Arg.cls(it)))
                 return false
             } ?: return true
-        if (framesOf(context, uri) == expected) return true
+        // Equal frame counts cannot identify the recording that owns retained data.
         if (toldIncomplete.add(name)) CallEndLog.record(context, SafeLine.of(UnMergeLines.RESCAN_HIDDEN_PART_INCOMPLETE))
         return false
     }

@@ -1,14 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- BabApps #582: un-merge outliving its screen. -->
 <resources>
-    <string name="merge_failed_unmerge_running">This call is already being merged or un-merged. It will finish on its own.</string>
-    <string name="merge_failed_unmerge_unfinished">The calls are back, but removing the joined call did not finish. CallVault will finish it the next time it starts.</string>
-    <string name="merge_failed_call_active">A call is in progress. This will continue when the call ends.</string>
-    <string name="unmerge_resume_stuck">CallVault could not finish taking apart %1$s. The restored calls and the joined recording are kept.</string>
-    <string name="unmerge_resume_stuck_cleanup">CallVault could not finish cleaning up after taking apart %1$s. The restored calls that are still here are kept.</string>
-    <string name="unmerge_resume_stuck_file_gone">CallVault could not finish taking apart %1$s. The restored calls are kept. The joined recording\'s file was already removed; only its entry is left.</string>
-    <string name="unmerge_card_retry">Try again</string>
-    <string name="unmerge_notice_public">An un-merge could not be finished</string>
+    <string name="merge_failed_unmerge_running">This operation is still running.</string>
+    <string name="merge_failed_call_active">Call activity couldn’t be ruled out. Start again after the call.</string>
     <string name="delete_held_by_merge">Not moved or deleted, because a merge or un-merge of it is running: %1$s. Try again when it has finished.</string>
     <!-- BabApps #582 round 5 (design D3, D5, D12, D13): machine-written; the 17 translations are unreviewed. -->
     <string name="merge_failed_busy_deleting">Another delete is still running. Try again in a moment.</string>
@@ -17,19 +11,26 @@
     <string name="merge_failed_name_unavailable">No free name was left for the merged recording. Nothing was changed.</string>
     <string name="merge_failed_storage">Not enough room to start safely. Nothing was changed.</string>
     <string name="merge_phase_waiting_for_drive">Waiting for a copy to Drive to finish</string>
-    <string name="run_card_unmerge_pending">An interrupted un-merge of %1$s will finish shortly.</string>
-    <string name="run_card_merge_pending">An interrupted merge into %1$s will finish shortly.</string>
-    <string name="run_card_unmerge_waiting_call">An interrupted un-merge of %1$s will finish after your call.</string>
-    <string name="run_card_merge_waiting_call">An interrupted merge into %1$s will finish after your call.</string>
-    <string name="run_card_merge_parked">An interrupted merge into %1$s could not be finished.</string>
-    <string name="run_card_damaged">A record of an interrupted merge or un-merge is damaged. The calls it names are kept safe until you press Stop.</string>
-    <string name="run_card_unreadable">Merge records can\'t be read right now, so deleting and moving calls to Drive is paused.</string>
-    <string name="run_card_finish_now">Finish now</string>
+    <string name="run_card_unreadable">Couldn’t read old operation records.</string>
     <string name="run_card_stop">Stop</string>
-    <string name="run_stop_unmerge_kept">Stopped. The joined call and the calls restored so far are kept.</string>
-    <string name="run_stop_unmerge_left_unproven">Stopped. The joined call is kept. %1$d partly restored file(s) were left in your recordings folder.</string>
-    <string name="run_stop_merge_undone">Stopped. Your calls are as they were before the merge.</string>
-    <string name="run_stop_merge_kept">Stopped. The merge is kept as it is.</string>
-    <string name="run_stop_failed">Couldn\'t stop it. Try again.</string>
+    <string name="run_stop_failed">Couldn’t stop the operation.</string>
     <string name="trash_kept_held">Kept in the trash: it is being merged or un-merged.</string>
+    <string name="join_failed">Couldn’t finish merging. %1$s Some files may have been created. Check Recordings and your recordings folder.</string>
+    <string name="separate_failed">Couldn’t finish separating the recordings. %1$s Some files may have been created. Check Recordings and your recordings folder.</string>
+    <string name="merge_library">Couldn’t update the library.</string>
+    <string name="merge_details">Couldn’t copy recording details.</string>
+    <string name="merge_tracks">This recording has more than one audio track.</string>
+    <string name="merge_partition">The parts don’t account for all the audio.</string>
+    <string name="copy_unfinished">An unfinished copy may contain audio. Save a copy before clearing it.</string>
+    <string name="save_unfinished">Save a copy</string>
+    <string name="copy_failed">Couldn’t save a copy.</string>
+    <string name="copy_unknown">Couldn’t read unfinished copies.</string>
+    <string name="run_stopped">Stopped. Check Recordings, your recordings folder and Trash.</string>
+    <string name="run_interrupted">The operation was interrupted. Check Recordings, your recordings folder and Trash.</string>
+    <string name="run_running">This operation is still running.</string>
+    <string name="run_gone">There’s no pending operation.</string>
+    <plurals name="created_parts">
+        <item quantity="one">Created %1$d separate recording.</item>
+        <item quantity="other">Created %1$d separate recordings.</item>
+    </plurals>
 </resources>

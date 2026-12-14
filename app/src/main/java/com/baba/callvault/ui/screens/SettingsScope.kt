@@ -140,7 +140,7 @@ object SettingsGroups {
             "StorageTargetRow", "RecordingFolderRow", "DriveFolderRow", "UploadScheduleSubSection", "WifiOnlyRow", "OtherAudioRow", "UploadAgainRow",
             "HideRecordingsRow", "MetadataFileRow", "TranscriptSidecarRow",
         )
-        SettingsGroup.CLEANING_UP -> listOf("TrashSettingsRows", "RetentionPolicyRows", "MergeSubSection")
+        SettingsGroup.CLEANING_UP -> listOf("TrashSettingsRows", "RetentionPolicyRows")
         SettingsGroup.CONNECTION -> listOf("ConnectionRows")
         SettingsGroup.TRANSCRIPTION_AND_SUMMARIES -> listOf(
             "TranscriptionServiceRows", "TranscriptionModelChoiceRow", "TranscriptionModelDownloadRows",
@@ -178,7 +178,7 @@ object SettingsGroups {
         )
         SettingsGroup.CLEANING_UP -> listOf(
             "retention_linked", "retention_local_days", "retention_drive_days",
-            "retention_time_hour", "retention_time_minute", "storage_cap_bytes", "keep_originals_after_merge",
+            "retention_time_hour", "retention_time_minute", "storage_cap_bytes",
             "trash_keep_days", "delete_default",
         )
         SettingsGroup.CONNECTION -> listOf(

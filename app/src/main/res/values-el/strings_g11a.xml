@@ -4,7 +4,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="note_save_failed_retrying">Η σημείωσή σας δεν αποθηκεύτηκε. Το CallVault θα συνεχίσει να προσπαθεί.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="merge_failed_busy">Οι σημειώσεις αποθηκεύονται ακόμη. Δοκιμάστε ξανά σε λίγο.</string>
+    <string name="merge_failed_busy">Εκτελείται άλλη λειτουργία. Επανεκκινήστε την εφαρμογή και δοκιμάστε ξανά.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="library_text_file_kept">Το κείμενο διαγράφηκε, αλλά το αρχείο δίπλα στην εγγραφή δεν ενημερώθηκε και ίσως το περιέχει ακόμη.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->

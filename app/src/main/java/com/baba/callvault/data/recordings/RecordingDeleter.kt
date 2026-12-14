@@ -100,6 +100,19 @@ object RecordingDeleter {
     internal suspend fun <T> withDeleteLock(block: suspend () -> T): T = deleteLock.withLock { block() }
 
     /** Whether a delete holds the lock now. For the test that proves the after-call withdraw runs after it is released. */
+    internal suspend fun <T> withLockDeadline(waitMs: Long, block: suspend () -> T): T? {
+        var acquired = false
+        try {
+            kotlinx.coroutines.withTimeoutOrNull(waitMs) {
+                deleteLock.lock()
+                acquired = true
+            } ?: return null
+            return block()
+        } finally {
+            if (acquired) deleteLock.unlock()
+        }
+    }
+
     internal val isBusy: Boolean get() = deleteLock.isLocked
 
     /**

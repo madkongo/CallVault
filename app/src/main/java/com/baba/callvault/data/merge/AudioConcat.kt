@@ -75,8 +75,8 @@ object AudioConcat {
                 onPartStarted(index)
                 val boundary = appendOne(fd, firstFormat, muxer, trackIndex, frameCursor, timeCursor)
                 boundaries += boundary
-                frameCursor += boundary.frameCount
-                timeCursor = boundary.startTimeUs + boundary.durationUs
+                frameCursor = Math.addExact(frameCursor, boundary.frameCount)
+                timeCursor = Math.addExact(boundary.startTimeUs, boundary.durationUs)
             }
         } finally {
             runCatching { muxer.stop() }
@@ -118,23 +118,23 @@ object AudioConcat {
                 val size = extractor.readSampleData(buffer, 0)
                 if (size < 0) break
                 val sampleUs = extractor.sampleTime
-                if (firstSampleUs < 0) firstSampleUs = sampleUs else lastStepUs = sampleUs - lastSampleUs
+                if (firstSampleUs < 0) firstSampleUs = sampleUs else lastStepUs = Math.subtractExact(sampleUs, lastSampleUs)
                 lastSampleUs = sampleUs
 
                 info.offset = 0
                 info.size = size
-                info.presentationTimeUs = startTimeUs + (sampleUs - firstSampleUs)
+                info.presentationTimeUs = Math.addExact(startTimeUs, Math.subtractExact(sampleUs, firstSampleUs))
                 info.flags = SampleFlags.toBufferFlags(extractor.sampleFlags)
                 muxer.writeSampleData(trackIndex, buffer, info)
 
-                frames++
+                frames = Math.incrementExact(frames)
                 if (!extractor.advance()) break
             }
             require(frames > 0) { "Recording has no audio frames" }
 
             // The part runs to the end of its LAST frame, not to that frame's start — otherwise
             // every join would swallow one frame's worth of the previous call.
-            val durationUs = (lastSampleUs - firstSampleUs) + lastStepUs
+            val durationUs = Math.addExact(Math.subtractExact(lastSampleUs, firstSampleUs), lastStepUs)
             val (delayUs, paddingUs) = MergeFormat.codecDelayUs(format)
             return PartBoundary(
                 frameStart = frameStart,

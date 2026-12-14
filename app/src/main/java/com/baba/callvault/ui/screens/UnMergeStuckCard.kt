@@ -25,37 +25,37 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.baba.callvault.R
 import com.baba.callvault.ui.common.CvCard
-import com.baba.callvault.ui.common.UnMergeParked
 import com.baba.callvault.ui.viewmodels.UnMergeStuckCardViewModel
 
-/**
- * Red card: an un-merge could not be finished and the app gave up on it (BabApps #582, round 4). It says what is kept, in the words of the
- * state the recording is really in, and offers "Try again". One card per parked un-merge; it shows whatever the state of the notification.
- */
+import com.baba.callvault.data.merge.MergeGuard
+import com.baba.callvault.ui.common.RunStop
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+
 @Composable
 internal fun UnMergeStuckCard(model: UnMergeStuckCardViewModel = viewModel()) {
-    val stuck by model.stuck.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val copies by model.copies.collectAsStateWithLifecycle()
+    val unknown by model.unknown.collectAsStateWithLifecycle()
+    val unreadable by MergeGuard.unreadable.collectAsStateWithLifecycle()
+    val pending by RunStop.pending.collectAsStateWithLifecycle()
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream"),model::save)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refresh() }
-    stuck.forEach { item ->
+    if (unknown) Text(stringResource(R.string.copy_unknown))
+    if (unreadable) Text(stringResource(R.string.run_card_unreadable))
+    pending.forEach { record ->
+        CvCard(color = MaterialTheme.colorScheme.errorContainer, contentPadding = PaddingValues(16.dp)) {
+            Text(stringResource(R.string.run_interrupted))
+            TextButton(onClick = { model.stop(record) }) { Text(stringResource(R.string.run_card_stop)) }
+        }
+    }
+    copies.forEachIndexed { index, item ->
         CvCard(color = MaterialTheme.colorScheme.errorContainer, contentPadding = PaddingValues(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = UnMergeParked.text(context, item),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                )
-                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (item.row != UnMergeParked.Row.DAMAGED) {
-                        val again = item.row == UnMergeParked.Row.PARKED || item.row == UnMergeParked.Row.UNREADABLE
-                        TextButton(onClick = { model.retry(item) }) {
-                            Text(stringResource(if (again) R.string.unmerge_card_retry else R.string.run_card_finish_now))
-                        }
-                    }
-                    if (item.row != UnMergeParked.Row.UNREADABLE) {
-                        TextButton(onClick = { model.stop(item) }) { Text(stringResource(R.string.run_card_stop)) }
-                    }
-                }
+                Text(stringResource(R.string.copy_unfinished))
+                TextButton(onClick = {
+                    model.saving = item
+                    save.launch("audio-${index+1}.bin")
+                }) { Text(stringResource(R.string.save_unfinished)) }
             }
         }
     }

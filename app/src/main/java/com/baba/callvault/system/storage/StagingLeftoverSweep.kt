@@ -79,13 +79,6 @@ class StagingLeftoverSweep(private val env: Env) {
         for (row in due) {
             if (judged >= MAX_ROWS || env.elapsedMs() - start >= BUDGET_MS) break
             judged++
-            // Never probe, adopt, finish or discard a possible merge copy, even a legacy direct write.
-            if (row.caller == StagingRegister.Caller.MERGE) {
-                env.keepRow(row, Long.MAX_VALUE)
-                env.record(SafeLine.of(RescueLines.SWEEP_KEPT_UNPROVEN, Arg.code(row.caller)))
-                kept++
-                continue
-            }
             when (judgeOrKeep(row)) {
                 Action.DROP -> dropped++
                 Action.KEEP, Action.HANDED_BACK -> { kept++; keep(row, nowMs) }

@@ -9,204 +9,104 @@
 package com.baba.callvault.data.merge
 
 import android.content.Context
-import androidx.annotation.VisibleForTesting
+import kotlinx.coroutines.CancellationException
 import com.baba.callvault.data.recordings.RecordingDeleter
-import com.baba.callvault.data.recordings.db.RecordingDatabase
+import com.baba.callvault.data.recordings.db.*
 import com.baba.callvault.data.trash.TrashedKeys
 import com.baba.callvault.system.diagnostics.CallEndLog
-import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.UnMergeLines
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import java.io.IOException
 
-/**
- * Taking and giving back a run's claim (BabApps #582, design D3). The only way to [CallBusy.claim].
- *
- * Inside ONE delete-lock section, waited for at most [CLAIM_LOCK_WAIT_MS]: every refusal is checked, the journal is written with every
- * name the run will touch (step CLAIMED), and only then are the names claimed in [CallBusy] as DRAINING. A run never touches anything
- * without its journal on disk; a journal that cannot be written refuses the claim with STORAGE and changes nothing.
- */
 internal object RunClaim {
-
     const val CLAIM_LOCK_WAIT_MS = 30_000L
 
-    /** What a run asks for. */
     sealed interface Request {
-        /** A new merge of [inputs] (the person's order; the first is the primary). [folderNames]: one listing made before the lock, or null. */
-        data class Merge(val inputs: List<String>, val folderNames: Set<String>?) : Request
-
-        /** An un-merge of [merged]: a new one, or the person's own run over an un-merge journal that is not live. */
-        data class UnMerge(val merged: String) : Request
-
-        /** The resume, "Finish now", "Try again" or Stop over an existing journal. */
-        data class Takeover(val kind: RunJournal.Kind, val key: String) : Request
+        val inputs: List<String>
+        val folderNames: Set<String>?
+        data class Merge(override val inputs: List<String>, override val folderNames: Set<String>?) : Request
+        data class UnMerge(val merged: String, override val folderNames: Set<String>?) : Request {
+            override val inputs = listOf(merged)
+        }
     }
 
-    /** A claim this process holds. [journal] is the journal as it was when the claim was taken. */
-    class Held internal constructor(val journal: RunJournal.Journal, internal val claim: CallBusy.Claim, val takeover: Boolean) {
-        val kind get() = journal.kind
-        val key get() = journal.key
-        val names: Set<String> get() = journal.nameSet
+    class Held(val sources: List<RecordingEntry>, val parts: List<List<MergePartEntry>>, val targets: List<String>,
+               val claim: CallBusy.Claim) {
+        val key get() = targets.first()
+        val names get() = claim.names
     }
 
     sealed interface Taken {
         data class Ok(val held: Held) : Taken
         data class Refused(val failure: MergeFailure) : Taken
-
-        /** A takeover found no journal: it ended meanwhile. */
-        data object Gone : Taken
-    }
-
-    /** What the release does with the journal (D3). */
-    enum class Release {
-        /** The run ended in a known, consistent state: the journal goes. */
-        CLEAR,
-
-        /** The journal goes only if nothing was touched (step below PUBLISHING); otherwise it stays for the resume. */
-        UNTOUCHED,
-
-        /** The journal stays: the resume finishes or rolls back. */
-        KEEP,
     }
 
     suspend fun take(context: Context, request: Request): Taken {
-        val taken = withTimeoutOrNull(CLAIM_LOCK_WAIT_MS) { RecordingDeleter.withDeleteLock { takeLocked(context, request) } }
+        val result = RecordingDeleter.withLockDeadline(CLAIM_LOCK_WAIT_MS) { takeLocked(context, request) }
             ?: Taken.Refused(MergeFailure.BUSY_DELETING)
-        if (taken is Taken.Refused) log(context, SafeLine.of(UnMergeLines.CLAIM_REFUSED, Arg.code(taken.failure)))
-        return taken
+        if (result is Taken.Refused) CallEndLog.record(context, SafeLine.of(UnMergeLines.CLAIM_REFUSED, Arg.code(result.failure)))
+        return result
     }
 
-    /** The body of [take], for a caller that already holds the delete lock (T9: the lock is not re-entrant, so [take] would deadlock there). */
-    @VisibleForTesting
+    private fun base(name: String) = name.substringBeforeLast('.').lowercase()
+    private fun safe(name: String) = name.isNotBlank() && !name.startsWith('.') && RunJournal.journalable(name) &&
+        name.none { it == '/' || it == 92.toChar() || it.isISOControl() }
+
     internal suspend fun takeLocked(context: Context, request: Request): Taken {
-        val p = MergeGuard.snapshot(context) ?: return Taken.Refused(MergeFailure.BUSY)
-        if (request is Request.Takeover) return takeOver(context, request.kind, request.key)
-        if (request is Request.UnMerge && RunJournal.fileOf(context.filesDir, RunJournal.Kind.UNMERGE, request.merged).exists()) {
-            return takeOver(context, RunJournal.Kind.UNMERGE, request.merged)
+        val folder = request.folderNames ?: return Taken.Refused(MergeFailure.FOLDER_MISSING)
+        val inputs = request.inputs
+        if (!inputs.all(::safe)) return Taken.Refused(MergeFailure.NAME_UNAVAILABLE)
+        if (inputs.any { CallBusy.phaseOf(it) != null }) return Taken.Refused(MergeFailure.UNMERGE_RUNNING)
+        val trash = TrashedKeys.snapshotOrNull(context) ?: return Taken.Refused(MergeFailure.BUSY)
+        val db = RecordingDatabase.get(context)
+        val pending = db.pendingUserDeleteDao().names().map(::base).toSet()
+        val trashed = trash.names.map(::base).toSet()
+        if (inputs.any { base(it) in pending }) return Taken.Refused(MergeFailure.BEING_DELETED)
+        if (inputs.any { base(it) in trashed }) return Taken.Refused(MergeFailure.NOT_AVAILABLE)
+        val rows = db.recordingDao().getAll().associateBy { it.displayName }
+        val sources = inputs.map { rows[it] ?: return Taken.Refused(MergeFailure.NOT_AVAILABLE) }
+        val dao = db.mergePartDao()
+        val parts = inputs.map { dao.partsOf(it) }
+        val split = request is Request.UnMerge
+        if (split && parts.single().isEmpty()) return Taken.Refused(MergeFailure.NOT_A_MERGE)
+        if (sources.indices.any { sources[it].origin == RecordingOrigin.MERGED && parts[it].isEmpty() })
+            return Taken.Refused(MergeFailure.INCOMPLETE)
+        val leaves = inputs.indices.flatMap { i -> parts[i].map { it.partName }.ifEmpty { listOf(inputs[i]) } }
+        if (!leaves.all(::safe)) return Taken.Refused(MergeFailure.NAME_UNAVAILABLE)
+        if (!split && leaves.distinctBy(::base).size != leaves.size) return Taken.Refused(MergeFailure.DUPLICATE_PART)
+        val used = (folder + rows.keys + dao.allMergedNames() + MergeGuard.protectedNames.value)
+            .mapTo(hashSetOf(), ::base).apply { addAll(pending); addAll(trashed) }
+        val reserved = dao.allPartNames().groupBy(::base)
+        val targets = (if (split) leaves else inputs.take(1)).map { original ->
+            val stem = original.substringBeforeLast('.')
+            val suffix = original.removePrefix(stem)
+            val target = (0..999).firstNotNullOfOrNull { bump ->
+                val candidate = if (bump == 0) original else MergeNaming.bumpedStem(stem,bump) + suffix
+                val key = base(candidate)
+                val own = split && bump == 0 && reserved[key].orEmpty().all { it == original }
+                candidate.takeIf { (own || (bump != 0 && key !in reserved)) && key !in used && safe(it) }
+            } ?: return Taken.Refused(MergeFailure.NAME_UNAVAILABLE)
+            used.add(base(target))
+            target
         }
-        val names: List<String> = when (request) {
-            is Request.Merge -> request.inputs
-            is Request.UnMerge -> {
-                // A manifest read that throws is not "busy": it propagates, and MergeService.unMerge tells it as step 1 (nothing claimed yet).
-                val parts = RecordingDatabase.get(context).mergePartDao().partsOf(request.merged)
-                if (parts.isEmpty()) return Taken.Refused(MergeFailure.NOT_A_MERGE)
-                listOf(request.merged) + parts.map { it.partName }
-            }
-            is Request.Takeover -> return Taken.Gone
-        }
-        refusalOf(context, names, p)?.let { return Taken.Refused(it) }
-        val journal = when (request) {
-            is Request.Merge -> {
-                val output = freeName(context, request.inputs.first(), p, request.folderNames) ?: return Taken.Refused(MergeFailure.NAME_UNAVAILABLE)
-                RunJournal.Journal(
-                    RunJournal.Kind.MERGE, output,
-                    names = request.inputs.map { RunJournal.Named(RunJournal.Role.INPUT, it) } + RunJournal.Named(RunJournal.Role.OUTPUT, output),
-                )
-            }
-            else -> RunJournal.Journal(
-                RunJournal.Kind.UNMERGE, names.first(),
-                names = listOf(RunJournal.Named(RunJournal.Role.MERGED, names.first())) + names.drop(1).map { RunJournal.Named(RunJournal.Role.PART, it) },
-            )
-        }
-        val fileName = RunJournal.fileNameOf(journal.kind, journal.key)
-        val claim = CallBusy.claim(journal.nameSet, fileName) ?: return Taken.Refused(MergeFailure.UNMERGE_RUNNING)
+        val kind = if (split) RunJournal.Kind.UNMERGE else RunJournal.Kind.MERGE
+        val key = if (split) inputs.single() else targets.single()
+        val plan = RunJournal.fileNameOf(kind,key)
+        val claim = CallBusy.claim(inputs + targets,plan) ?: return Taken.Refused(MergeFailure.UNMERGE_RUNNING)
         try {
-            RunJournal.write(context.filesDir, journal)
-        } catch (e: IOException) {
+            CallEndLog.record(context, SafeLine.of(UnMergeLines.RUN_CLAIMED, Arg.code(kind)))
+            return Taken.Ok(Held(sources,parts,targets,claim))
+        } catch (e: CancellationException) {
             CallBusy.release(claim)
-            log(context, SafeLine.of(UnMergeLines.RUN_JOURNAL_WRITE_FAILED, Arg.count(0)))
-            return Taken.Refused(MergeFailure.STORAGE)
-        }
-        log(context, SafeLine.of(UnMergeLines.RUN_CLAIMED, Arg.code(journal.kind)))
-        return Taken.Ok(Held(journal, claim, takeover = false))
-    }
-
-    /** Why a fresh claim on [names] is refused, or null. Asked inside the delete lock. */
-    private suspend fun refusalOf(context: Context, names: List<String>, p: MergeGuard.Snapshot): MergeFailure? {
-        if (names.any { !RunJournal.journalable(it) }) return MergeFailure.NAME_UNAVAILABLE
-        if (names.any { p.holds(it) || CallBusy.isBusy(it) }) return MergeFailure.UNMERGE_RUNNING
-        val trash = TrashedKeys.snapshotOrNull(context) ?: return MergeFailure.BUSY
-        if (names.any { trash.holdsName(it) }) return MergeFailure.NOT_AVAILABLE
-        val pending = runCatchingSuspend {
-            val dao = RecordingDatabase.get(context).pendingUserDeleteDao()
-            names.any { dao.find(it) != null }
-        }.getOrNull() ?: return MergeFailure.BUSY
-        return if (pending) MergeFailure.BEING_DELETED else null
-    }
-
-    /**
-     * A takeover of the journal [kind]/[key]: allowed when every one of its names is held through that journal only, and none is in a
-     * live claim. It writes nothing new.
-     */
-    private suspend fun takeOver(context: Context, kind: RunJournal.Kind, key: String): Taken {
-        val fileName = RunJournal.fileNameOf(kind, key)
-        val journal = RunJournal.find(context.filesDir, kind, key) ?: return Taken.Gone
-        val views = MergeGuard.views(context) ?: return Taken.Refused(MergeFailure.BUSY)
-        val others = views.filterKeys { it != fileName }.values.flatMapTo(HashSet()) { it.names }
-        if (journal.nameSet.any { CallBusy.isBusy(it) || com.baba.callvault.services.recording.aftercall.AfterCallPolicy.isHeldFile(it, others) }) {
-            return Taken.Refused(MergeFailure.UNMERGE_RUNNING)
-        }
-        val claim = CallBusy.claim(journal.nameSet, fileName) ?: return Taken.Refused(MergeFailure.UNMERGE_RUNNING)
-        return Taken.Ok(Held(journal, claim, takeover = true))
-    }
-
-    /**
-     * Gives the claim back, always from a `finally` (kotlin L1), and never cancelled half-way. Inside the delete lock: the journal is
-     * deleted for [Release.CLEAR], or for [Release.UNTOUCHED] when nothing was touched; then the names leave [CallBusy]. A journal that
-     * could not be deleted keeps its names held and is told (`RUN_JOURNAL_NOT_CLEARED`); the card shows it and the next resume settles it.
-     * True when the journal is gone (the caller may then route, D10).
-     */
-    suspend fun release(context: Context, held: Held, verdict: Release): Boolean = withContext(NonCancellable) {
-        RecordingDeleter.withDeleteLock {
-            try {
-                val drop = when (verdict) {
-                    Release.CLEAR -> true
-                    Release.UNTOUCHED -> RunJournal.find(context.filesDir, held.kind, held.key)?.touched == false
-                    Release.KEEP -> false
-                }
-                when {
-                    !drop -> false
-                    RunJournal.delete(context.filesDir, held.kind, held.key) -> true.also {
-                        log(context, SafeLine.of(UnMergeLines.RUN_CLEARED, Arg.code(held.kind)))
-                    }
-                    else -> false.also { log(context, SafeLine.of(UnMergeLines.RUN_JOURNAL_NOT_CLEARED)) }
-                }
-            } finally {
-                CallBusy.release(held.claim)
-            }
+            throw e
+        } catch (failure: Throwable) {
+            CallBusy.release(claim)
+            throw failure
         }
     }
 
-    /** Marks [held]'s drain as over: the run may now read its rows (D5). */
-    fun activate(held: Held) = CallBusy.activate(held.claim)
-
-    /**
-     * The merge output name (D3): the primary's stem with its millisecond nudged, free of rows, P, live claims and the names in the
-     * recordings folder (F11). Null when all 999 are taken: never the primary's own name (a rollback would cascade the input's notes).
-     * A folder that could not be listed is told (`FREENAME_LISTING_FAILED`) and does not refuse the merge (N6).
-     */
-    private suspend fun freeName(context: Context, primaryName: String, p: MergeGuard.Snapshot, folderNames: Set<String>?): String? {
-        if (folderNames == null) log(context, SafeLine.of(UnMergeLines.FREENAME_LISTING_FAILED))
-        val dao = RecordingDatabase.get(context).recordingDao()
-        val dot = primaryName.lastIndexOf('.')
-        val stem = if (dot > 0) primaryName.substring(0, dot) else primaryName
-        val ext = if (dot > 0) primaryName.substring(dot) else ""
-        for (bump in 1..MAX_BUMPS) {
-            val candidate = MergeNaming.bumpedStem(stem, bump) + ext
-            if (candidate == primaryName || candidate in p.names || CallBusy.isBusy(candidate)) continue
-            if (folderNames != null && candidate in folderNames) continue
-            if (dao.findByName(candidate) == null) return candidate
-        }
-        return null
-    }
-
-    private const val MAX_BUMPS = 999
-
-    private fun log(context: Context, line: SafeLine) {
-        runCatching { CallEndLog.record(context, line) }
+    fun release(held: Held): Boolean {
+        CallBusy.release(held.claim)
+        return true
     }
 }

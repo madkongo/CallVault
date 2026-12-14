@@ -40,7 +40,7 @@ object HiddenMergeParts {
     /** The hidden part names and the trashed names now; each empty (logged) when it cannot be read. */
     /** BabApps #582 D17: also every merge output whose journal is below CATALOGUED, so nobody can open, play or note it before it is kept. */
     suspend fun now(context: Context): Set<String> =
-        mergePartsNow(context) + TrashedKeys.namesForDisplay(context) + MergeGuard.snapshot(context).let { MergeGuard.pendingOutputs.value }
+        mergePartsNow(context) + TrashedKeys.namesForDisplay(context)
 
     private suspend fun mergePartsNow(context: Context): Set<String> = runCatching {
         RecordingDatabase.get(context).mergePartDao().hiddenPartNames().toSet()
@@ -58,7 +58,7 @@ object HiddenMergeParts {
                 emit(emptySet())
             }
             .combine(TrashedKeys.observeNames(context)) { parts, trashed -> parts + trashed }
-            .combine(MergeGuard.pendingOutputs) { hidden, pending -> hidden + pending } // D17
+
 
     /** Caller holds the delete lock. Read all dependencies before touching a manifest or sidecar.
      * Null means incomplete so Trash can keep the entry for its existing drain. */

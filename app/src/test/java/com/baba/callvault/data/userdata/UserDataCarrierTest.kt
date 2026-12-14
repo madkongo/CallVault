@@ -66,7 +66,9 @@ class UserDataCarrierTest {
 
         assertTrue(ok)
         listOf(a, b).forEach { assertTrue(db.favouriteDao().isFavourite(it)); assertEquals(listOf("work"), db.tagDao().tagsFor(it)) }
-        assertFalse("moved: the source no longer carries it", db.favouriteDao().isFavourite(m))
+        assertTrue(db.favouriteDao().isFavourite(m))
+        assertEquals("one note", db.noteDao().note(m)?.text)
+        assertEquals(listOf("work"), db.tagDao().tagsFor(m))
         assertEquals("From the merged call\none note", db.noteDao().note(a)?.text)
     }
 

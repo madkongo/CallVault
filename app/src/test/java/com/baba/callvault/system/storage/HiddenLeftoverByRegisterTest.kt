@@ -11,6 +11,7 @@ package com.baba.callvault.system.storage
 import com.baba.callvault.utils.safelog.SafeLine
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -139,13 +140,39 @@ class HiddenLeftoverByRegisterTest {
     }
 
     @Test
+    fun restartDoesNotSpendSlotsOnUnchangedMergeRecords() = runBlocking<Unit> {
+        // A CREATING row can find the ordinary document by name. Give each attempt its own name.
+        val unchanged = List(StagingLeftoverSweep.MAX_ROWS) { i ->
+            val row = leftover(null, StagingRegister.Caller.MERGE)
+            row.copy(hiddenName = ".join-$i.cvpart.ogg", finalName = "join-$i.ogg", privatePath = "/priv/join-$i.tmp")
+                .also { rows[it.publishId] = it }
+        }
+        val ordinary = leftover(full.copyOf())
+        val restartAt = now + 86_400_000L
+        val restored = rows.values.map { checkNotNull(StagingRegister.Row.decode(it.encode())) }
+        assertEquals(unchanged + ordinary, restored)
+        // With no live writers, age and backoff must allow every row through except for caller policy.
+        assertTrue(restored.all {
+            StagingRegister.needsWork(it.copy(caller = StagingRegister.Caller.CALL), restartAt, StagingLeftoverSweep.MIN_AGE_MS, emptySet())
+        })
+
+        val result = StagingLeftoverSweep(env).run(restored, restartAt)
+        assertEquals(1, result.finished)
+        assertTrue(keptAt.isEmpty())
+        assertEquals(listOf("call.ogg"), finished)
+        assertEquals(unchanged, rows.values.toList())
+    }
+
+    @Test
     fun shortMergeSurvivesCataloguedInputs() {
         val row = leftover(full.copyOf(10), StagingRegister.Caller.MERGE, inputs = listOf("a.ogg", "b.ogg"))
         catalog["a.ogg"] = true; catalog["b.ogg"] = true
-        assertEquals(1, sweep().kept)
+        assertEquals(0, sweep().kept)
         assertTrue(saf.deleted.isEmpty() && finished.isEmpty())
         assertTrue(full.copyOf(10).contentEquals(saf.docs.getValue(row.uri!!).bytes))
-        assertEquals(Long.MAX_VALUE, keptAt[row.publishId])
+        assertTrue(keptAt.isEmpty())
+        assertFalse(StagingRegister.needsWork(row, now, 0, emptySet()))
+        assertEquals(0, runBlocking { StagingLeftoverSweep(env).run(listOf(row), now + 86400000L).kept })
     }
 
     @Test
@@ -174,7 +201,7 @@ class HiddenLeftoverByRegisterTest {
         assertTrue(finished.isEmpty())
         assertTrue(saf.deleted.isEmpty())
         assertTrue(full.contentEquals(saf.docs.getValue(row.uri!!).bytes))
-        assertEquals(1, held.kept)
+        assertEquals(0, held.kept)
         mergeHeldNames.clear()
         rows[row.publishId] = row
 
@@ -183,7 +210,7 @@ class HiddenLeftoverByRegisterTest {
         assertEquals(0, free.finished)
         assertTrue(saf.deleted.isEmpty())
         assertTrue(full.contentEquals(saf.docs.getValue(row.uri!!).bytes))
-        assertEquals(1, free.kept)
+        assertEquals(0, free.kept)
         assertTrue(finished.isEmpty())
         assertTrue(saf.docs.values.none { it.name == "call.ogg" })
     }
@@ -333,10 +360,10 @@ class HiddenLeftoverByRegisterTest {
         saf.docs.getValue(uri).name = row.finalName
         privateFiles[row.privatePath] = row.expectedSize
         saf.runningWrites += row.publishId
-        assertEquals(1, sweep().kept)
+        assertEquals(0, sweep().kept)
         saf.runningWrites.clear()
         saf.docs.getValue(uri).bytes = full.copyOf(42)
-        assertEquals(1, sweep().kept)
+        assertEquals(0, sweep().kept)
         assertTrue(saf.deleted.isEmpty() && finished.isEmpty())
         assertTrue(full.copyOf(42).contentEquals(saf.docs.getValue(uri).bytes))
     }

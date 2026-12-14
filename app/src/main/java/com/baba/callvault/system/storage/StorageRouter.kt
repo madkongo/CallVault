@@ -35,7 +35,7 @@ object StorageRouter {
     }
 
     /** [route], saying whether an Immediate copy is queued (or one already is, under its unique name); [fromCatchUp]: G16 §4.4. */
-    internal fun routeCopy(context: Context, localUri: Uri, displayName: String, mimeType: String, fromCatchUp: Boolean): Boolean {
+    internal fun routeCopy(context: Context, localUri: Uri, displayName: String, mimeType: String, fromCatchUp: Boolean, bothOnly: Boolean = false): Boolean {
         // An imported file is the user's own audio, not a call we recorded, and under DRIVE the copy
         // is followed by a delete of the local original — so routing one would take their file off
         // the phone. Same gate as the scheduled sweep; see [CloudCopyPolicy.mayGoToCloud].
@@ -45,7 +45,7 @@ object StorageRouter {
         }
         val prefs = AppPreferences(context)
         val target = prefs.getStorageTarget()
-        if (target == StorageTarget.LOCAL) return false
+        if (target == StorageTarget.LOCAL || (bothOnly && target != StorageTarget.BOTH)) return false
         val driveFolder = prefs.getDriveFolderUri()
         if (driveFolder == null) {
             AppLogger.w(TAG, "Storage target is $target but no Drive folder is configured; keeping local copy only.")

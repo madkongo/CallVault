@@ -8,13 +8,7 @@
 
 package com.baba.callvault.data.merge
 
-/**
- * The merges and un-merges running in this process right now (BabApps #582, design D3). It no longer decides protection: that is
- * [MergeGuard], from the journals on disk. It says which journal a live run owns, and whether that run is still waiting for uploads
- * already out on its names to finish ([Phase.DRAINING]) or is working ([Phase.ACTIVE]).
- *
- * A claim is taken only through [RunClaim] (inside the one delete lock, after the journal is on disk) and released in its `finally`.
- */
+/** Process-local reservations. A disk record never blocks a recording. */
 object CallBusy {
 
     enum class Phase { DRAINING, ACTIVE }
@@ -27,8 +21,9 @@ object CallBusy {
 
     /** Claims all of [wanted] for the journal [journalFile], or none: null when any is already held. Only [RunClaim] calls this. */
     internal fun claim(wanted: Collection<String>, journalFile: String): Claim? = synchronized(lock) {
-        if (wanted.any { it in held } || journalFile in files) return null
+        if (wanted.any { phaseOf(it) != null } || journalFile in files) return null
         wanted.forEach { held[it] = Phase.DRAINING }
+        MergeGuard.publish(held.keys.toSet())
         Claim(wanted.toSet(), journalFile).also { files[journalFile] = it }
     }
 
@@ -38,7 +33,9 @@ object CallBusy {
     }
 
     fun release(claim: Claim) = synchronized(lock) {
+        if (files[claim.journalFile] !== claim) return@synchronized
         held -= claim.names
+        MergeGuard.publish(held.keys.toSet())
         if (files[claim.journalFile] === claim) files -= claim.journalFile
     }
 
@@ -56,6 +53,7 @@ object CallBusy {
     /** Forgets every claim, as a process death does (tests only). */
     internal fun resetForTest() = synchronized(lock) {
         held.clear()
+        MergeGuard.publish(emptySet())
         files.clear()
     }
 }

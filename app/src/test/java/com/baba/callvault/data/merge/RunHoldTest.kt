@@ -26,7 +26,6 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.StorageRouter
 import com.baba.callvault.system.storage.UploadLeases
 import com.baba.callvault.testing.IsolatedDbRule
-import com.baba.callvault.ui.common.UnMergeParked
 import com.baba.callvault.utils.safelog.SafeLine
 import io.mockk.every
 import io.mockk.justRun
@@ -89,7 +88,7 @@ class RunHoldTest {
         MergeGuard.listFolder = { it.listFiles() }
         MergeGuard.readFile = { it.readText() }
         MergeGuard.now = { android.os.SystemClock.elapsedRealtime() }
-        MergeGuard.onRecovered = { com.baba.callvault.system.storage.DriveCatchUpWorker.runNow(it) }
+
         UploadLeases.now = { android.os.SystemClock.elapsedRealtime() }
         RunRoute.cancelCopy = { c, name -> androidx.work.WorkManager.getInstance(c).cancelUniqueWork(StorageRouter.copyWorkName(name)) }
         journals.deleteRecursively()
@@ -100,116 +99,12 @@ class RunHoldTest {
     private fun journal(kind: RunJournal.Kind, key: String, vararg names: String, step: RunJournal.Step = RunJournal.Step.CLAIMED) =
         RunJournal.Journal(kind, key, step, names.map { RunJournal.Named(if (it == key) RunJournal.Role.OUTPUT else RunJournal.Role.INPUT, it) })
 
-    // ---- T24, T51: what is on disk decides, from the first question ----
-
-    @Test
-    fun `T24 a journal left on disk holds its calls at the first question of a new process`() = runBlocking {
-        RunJournal.write(context.filesDir, journal(RunJournal.Kind.MERGE, y, y, x))
-        MergeGuard.resetForTest() // a new process: nothing in memory
-
-        assertEquals(MergeGuard.Verdict.HELD, MergeGuard.verdict(context, x))
-        assertEquals(MergeGuard.Verdict.FREE, MergeGuard.verdict(context, "other.m4a"))
+    @Test fun visibleBeforeCatalogue() = runBlocking<Unit> {
+        row(y)
+        RunJournal.write(context.filesDir, journal(RunJournal.Kind.MERGE,y,y,x,step=RunJournal.Step.PUBLISHED))
+        assertFalse(y in HiddenMergeParts.now(context))
+        assertEquals(MergeGuard.Verdict.FREE, MergeGuard.verdict(context,x))
     }
-
-    @Test
-    fun `T51 with no journal folder at all every call is free and nothing is told`() = runBlocking {
-        assertFalse(journals.exists())
-
-        assertEquals(MergeGuard.Verdict.FREE, MergeGuard.verdict(context, x))
-        assertFalse(MergeGuard.refuse(context, x, MergeGuard.Act.DELETE))
-        assertFalse(MergeGuard.unreadable.value)
-        assertTrue("$lines", lines.none { it.contains("cannot be read") })
-    }
-
-    // ---- T25, T34, T54: an unreadable folder holds everything, is told after 10 minutes, and recovers ----
-
-    @Test
-    fun `T25 T34 T54 an unlistable journal folder holds every call, is told after ten minutes, and the recovery is told once with one catch-up`() = runBlocking {
-        journals.mkdirs()
-        var kicks = 0
-        MergeGuard.onRecovered = { kicks++ }
-        MergeGuard.listFolder = { null }
-
-        assertEquals(MergeGuard.Verdict.UNKNOWN, MergeGuard.verdict(context, x))
-        assertTrue("unknown is never free", MergeGuard.refuse(context, x, MergeGuard.Act.DELETE))
-        clock += 9 * 60_000L
-        assertEquals(MergeGuard.Verdict.UNKNOWN, MergeGuard.verdict(context, x))
-        assertFalse("not told before ten minutes", MergeGuard.unreadable.value)
-        clock += 60_000L
-        assertEquals(MergeGuard.Verdict.UNKNOWN, MergeGuard.verdict(context, x))
-        assertTrue(MergeGuard.unreadable.value)
-        assertEquals("$lines", 1, lines.count { it.contains("cannot be read for 10 min") })
-
-        MergeGuard.listFolder = { it.listFiles() }
-        clock += MergeGuard.RETRY_MS
-        assertEquals(MergeGuard.Verdict.FREE, MergeGuard.verdict(context, x))
-        assertFalse(MergeGuard.unreadable.value)
-        assertEquals("$lines", 1, lines.count { it.contains("can be read again after 10 min") })
-        assertEquals("one catch-up kick for what was held meanwhile", 1, kicks)
-    }
-
-    @Test
-    fun `T25 a user delete while the journals cannot be read deletes nothing and is told as failed, not as held`() = runBlocking {
-        journals.mkdirs()
-        val file = File(context.filesDir, x).apply { writeBytes(ByteArray(10)) }
-        RecordingCatalog.recordLocal(context, x, Uri.fromFile(file), 10L, 1_000L, origin = RecordingOrigin.RECORDED)
-        MergeGuard.listFolder = { null }
-
-        val outcome = RecordingDeleter.deleteCopies(context, listOf(Uri.fromFile(file)))
-
-        assertFalse(outcome.deleted)
-        assertTrue("unknown is a failure, never a silent success", outcome.failed)
-        assertTrue("and never called held", outcome.held.isEmpty())
-        assertTrue(file.exists())
-        assertNotNull(dao.findByName(x))
-    }
-
-    // ---- T35, T36, T52: damaged, temporary and briefly unreadable files ----
-
-    @Test
-    fun `T35 a journal with no header is set aside, its names stay held across a restart, and Stop frees them`() = runBlocking {
-        journals.mkdirs()
-        val damaged = File(journals, "merge-0123456789abcdef01234567.tsv")
-        damaged.writeText("#name\tinput\t$x\n#name\tinput\t$y\n")
-
-        assertEquals(MergeGuard.Verdict.HELD, MergeGuard.verdict(context, x))
-        val bad = File(journals, damaged.name + RunJournal.BAD_SUFFIX)
-        assertTrue("renamed aside, never deleted", bad.isFile && !damaged.exists())
-        assertTrue("$lines", lines.any { it.contains("without a header was set aside") })
-        MergeGuard.resetForTest() // a restart
-        assertEquals(MergeGuard.Verdict.HELD, MergeGuard.verdict(context, y))
-        assertEquals(listOf(UnMergeParked.Row.DAMAGED), UnMergeParked.list(context).map { it.row })
-
-        com.baba.callvault.ui.common.RunStop.stopDamaged(context, bad.name)
-
-        assertFalse(bad.exists())
-        assertEquals(MergeGuard.Verdict.FREE, MergeGuard.verdict(context, x))
-        assertEquals(MergeGuard.Verdict.FREE, MergeGuard.verdict(context, y))
-    }
-
-    @Test
-    fun `T36 a half-written journal is no hold`() = runBlocking {
-        journals.mkdirs()
-        File(journals, RunJournal.fileNameOf(RunJournal.Kind.MERGE, y) + RunJournal.TEMP_SUFFIX)
-            .writeText(RunJournal.render(journal(RunJournal.Kind.MERGE, y, y, x)))
-
-        assertEquals(MergeGuard.Verdict.FREE, MergeGuard.verdict(context, x))
-    }
-
-    @Test
-    fun `T52 a read that throws once makes nothing damaged, and the next load holds the names`() = runBlocking {
-        RunJournal.write(context.filesDir, journal(RunJournal.Kind.MERGE, y, y, x))
-        MergeGuard.resetForTest()
-        var throws = 1
-        MergeGuard.readFile = { f -> if (throws-- > 0) throw IOException("busy") else f.readText() }
-
-        assertEquals(MergeGuard.Verdict.UNKNOWN, MergeGuard.verdict(context, x))
-        assertTrue("nothing set aside", journals.listFiles().orEmpty().none { it.name.endsWith(RunJournal.BAD_SUFFIX) })
-        clock += MergeGuard.RETRY_MS
-        assertEquals(MergeGuard.Verdict.HELD, MergeGuard.verdict(context, x))
-    }
-
-    // ---- T13, T21: same base name, and a held line that stays quiet ----
 
     @Test
     fun `T13 a held call holds its sidecars by base name, and nothing else`() = runBlocking {
@@ -293,7 +188,7 @@ class RunHoldTest {
         val held = (RunClaim.take(context, RunClaim.Request.Merge(listOf(x, y), setOf(firstBump))) as RunClaim.Taken.Ok).held
 
         assertEquals(MergeNaming.bumpedStem(stem, 2) + ".m4a", held.key)
-        assertTrue(RunClaim.release(context, held, RunClaim.Release.CLEAR))
+        assertTrue(RunClaim.release(held))
     }
 
     @Test
@@ -322,14 +217,6 @@ class RunHoldTest {
     }
 
     @Test
-    fun `T12 retiring an original whose row is already gone deletes nothing and says so`() = runBlocking {
-        assertEquals(MergeRetire.Retire.AlreadyGone, MergeRetire.deleteInputFiles(context, x))
-        assertTrue("$lines", lines.any { it.contains("had no row any more") })
-    }
-
-    // ---- T7, T38: a hidden part and a merge output not yet kept are never shown ----
-
-    @Test
     fun `T7 a Drive copy landing for a hidden merge part makes no row`() = runBlocking {
         RecordingDatabase.get(context).mergePartDao().insertAll(listOf(MergePartEntry(y, 1, x, 0, 10, 0L, 1_000_000L, 1L, 0L, 0L)))
 
@@ -339,50 +226,6 @@ class RunHoldTest {
         assertNull("the part stays hidden", dao.findByName(x))
         assertTrue("$lines", lines.any { it.contains("landed for a hidden merge part") })
         RecordingDatabase.get(context).mergePartDao().deleteParts(y)
-    }
-
-    @Test
-    fun `T38 a merge output whose journal is below CATALOGUED is hidden from the lists`() = runBlocking {
-        row(y)
-        RunJournal.write(context.filesDir, journal(RunJournal.Kind.MERGE, y, y, x, step = RunJournal.Step.PUBLISHED))
-
-        assertTrue(y in HiddenMergeParts.now(context))
-        assertTrue(RecordingsRepository.visibleRows(context, listOf(dao.findByName(y)!!)).isEmpty())
-        RunJournal.write(context.filesDir, journal(RunJournal.Kind.MERGE, y, y, x, step = RunJournal.Step.CATALOGUED))
-        assertFalse(y in HiddenMergeParts.now(context))
-        assertEquals(1, RecordingsRepository.visibleRows(context, listOf(dao.findByName(y)!!)).size)
-    }
-
-    // ---- T26: the card ----
-
-    @Test
-    fun `T26 the card lists a journal no live run holds and hides a live one`() = runBlocking {
-        RunJournal.write(context.filesDir, journal(RunJournal.Kind.MERGE, y, y, x))
-        val other = "20260903_090000.000+0300_out_5550000.m4a"
-        TestHolds.hold(context, listOf(other), RunJournal.Kind.MERGE, key = other)
-
-        val shown = UnMergeParked.list(context)
-
-        assertEquals(listOf(y), shown.map { it.mergedName })
-        assertEquals(UnMergeParked.Row.PENDING, shown.single().row)
-        assertTrue("the live run's journal is still there", RunJournal.find(context.filesDir, RunJournal.Kind.MERGE, other) != null)
-    }
-
-    // ---- T22, T41: after the release ----
-
-    @Test
-    fun `T22 T41 after the release every released name's copy work is cancelled, the output is routed, a retired input is not`() = runBlocking {
-        row(y); row(x)
-        val cancelled = ArrayList<String>()
-        RunRoute.cancelCopy = { _, name -> cancelled += name }
-        mockkObject(StorageRouter)
-        justRun { StorageRouter.route(any(), any(), any(), any()) }
-
-        RunRoute.afterRelease(context, listOf(y, x), retired = setOf(x), first = listOf(y))
-
-        assertEquals(listOf(y, x), cancelled)
-        verify(exactly = 1) { StorageRouter.route(any(), any(), y, any()) }
-        verify(exactly = 0) { StorageRouter.route(any(), any(), x, any()) }
     }
 
     @Test

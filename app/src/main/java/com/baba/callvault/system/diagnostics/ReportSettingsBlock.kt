@@ -58,7 +58,6 @@ object ReportSettingsBlock {
         },
         Item("Space limit") { "${p.getStorageCapBytes()} bytes" },
         Item("Hide recordings") { onOff(p.isHideRecordingsEnabled()) },
-        Item("Keep originals after merge") { onOff(p.isKeepOriginalsAfterMerge()) },
         Item("App calls: on / auto-start / apply ignored contacts") {
             "${onOff(p.isVoipRecordingEnabled())} / ${onOff(p.isVoipAutoStartEnabled())} / ${onOff(p.isVoipApplyIgnoredContactsEnabled())}"
         },

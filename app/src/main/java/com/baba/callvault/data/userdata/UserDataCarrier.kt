@@ -185,12 +185,6 @@ object UserDataCarrier {
         splitTranscript(db, merged, parts)?.let { touched += it }
         carryMarksOut(db, merged, parts)?.let { touched += it }
 
-        // Only now does the merged call let go of what it carried: every part holds it.
-        if (starred) db.favouriteDao().deleteFor(merged.name)
-        tags.forEach { db.tagDao().remove(merged.name, it) }
-        if (note != null) db.noteDao().deleteNote(merged.name)
-        // The merged call's own row changed too (it lost the star, tags or note): its ledger moves with it, in this transaction.
-        if (starred || tags.isNotEmpty() || note != null) touched += merged.name
         return touched.toList()
     }
 

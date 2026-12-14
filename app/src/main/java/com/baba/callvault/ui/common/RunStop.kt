@@ -9,131 +9,92 @@
 package com.baba.callvault.ui.common
 
 import android.content.Context
-import android.net.Uri
-import com.baba.callvault.data.merge.MergeFormat
-import com.baba.callvault.data.merge.MergeResume
-import com.baba.callvault.data.merge.RunClaim
-import com.baba.callvault.data.merge.RunJournal
-import com.baba.callvault.data.merge.RunRoute
-import com.baba.callvault.data.merge.UnMergeRows
+import com.baba.callvault.data.merge.*
 import com.baba.callvault.data.recordings.RecordingDeleter
-import com.baba.callvault.data.recordings.db.MergePartEntry
-import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.system.diagnostics.CallEndLog
-import com.baba.callvault.system.storage.StagingRegister
-import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.UnMergeLines
+import java.io.File
+import java.nio.file.Files
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableStateFlow
 
-/**
- * "Stop" on the Home card (BabApps #582, design D12): the way out of any journal no live run holds. It never deletes audio that is not
- * also somewhere else: a part's truncated copy may go only because its audio is still inside the merged call.
- */
+/** Historical records are inert. No audio, catalogue or metadata operation is replayed. */
 internal object RunStop {
+    enum class Told { STOPPED, BUSY, GONE, FAILED }
+    data class Record(val legacy: Boolean, val fileName: String)
+    internal var remove: (File) -> Boolean = { it.delete() }
+    val pending = MutableStateFlow<List<Record>>(emptyList())
 
-    /** What Stop tells the person. */
-    enum class Told { UNMERGE_KEPT, UNMERGE_LEFT_UNPROVEN, MERGE_UNDONE, MERGE_KEPT, DAMAGED_REMOVED, FAILED, GONE, BUSY }
+    private fun folder(c: Context, legacy: Boolean) =
+        if (legacy) File(c.filesDir,"unmerge-journal") else RunJournal.folder(c.filesDir)
 
-    data class Result(val told: Told, val leftUnproven: Int = 0)
-
-    /** Test seam for the world: a document's frame count, or -1 when it cannot be read. */
-    internal var frameCountOf: (Context, Uri) -> Int = { context, uri ->
-        runCatching { context.contentResolver.openFileDescriptor(uri, "r")!!.use { MergeFormat.frameCount(it.fileDescriptor) } }.getOrDefault(-1)
+    private fun files(c: Context, legacy: Boolean): List<File> {
+        val dir = folder(c,legacy)
+        if (Files.notExists(dir.toPath())) return emptyList()
+        return requireNotNull(MergeGuard.listFolder(dir)).filter {
+            !it.name.endsWith(RunJournal.TEMP_SUFFIX) && (legacy || it.name.endsWith(RunJournal.SUFFIX) ||
+                it.name.endsWith(RunJournal.BAD_SUFFIX))
+        }
     }
 
-    suspend fun stop(context: Context, kind: RunJournal.Kind, key: String): Result = withContext(NonCancellable) {
-        val held = when (val taken = RunClaim.take(context, RunClaim.Request.Takeover(kind, key))) {
-            is RunClaim.Taken.Ok -> taken.held
-            is RunClaim.Taken.Refused -> return@withContext Result(Told.BUSY)
-            RunClaim.Taken.Gone -> return@withContext Result(Told.GONE)
+    private fun warn(c: Context) {
+        MergeGuard.unreadable.value = true
+        CallEndLog.record(c,SafeLine.of(UnMergeLines.GUARD_UNREADABLE))
+    }
+
+    private fun close(c: Context, record: Record, file: File): Told {
+        if (file.name in CallBusy.liveJournalFiles()) return Told.BUSY
+        check(file.isFile && file.canonicalFile.parentFile == folder(c,record.legacy).canonicalFile)
+        val text = MergeGuard.readFile(file)
+        val key = if (record.legacy) {
+            text.substringBeforeLast('\n',"").lineSequence().first { it.startsWith("#\t") }.substringAfter('\t').also { require(it.isNotBlank()) }
+        } else (RunJournal.parse(text) as RunJournal.Read.Ok).journal.key
+        if (RunJournal.Kind.entries.any { RunJournal.fileNameOf(it,key) in CallBusy.liveJournalFiles() }) return Told.BUSY
+        if (!remove(file)) {
+            pending.value = (pending.value + record).distinct()
+            CallEndLog.record(c,SafeLine.of(UnMergeLines.RUN_JOURNAL_NOT_CLEARED))
+            return Told.FAILED
         }
-        var verdict = RunClaim.Release.KEEP
-        val retired: Set<String> = emptySet()
-        try {
-            val j = RunJournal.find(context.filesDir, kind, key) ?: return@withContext Result(Told.GONE)
-            val result = if (kind == RunJournal.Kind.MERGE) stopMerge(context, j) else stopUnMerge(context, j)
-            if (result.told != Told.FAILED) verdict = RunClaim.Release.CLEAR
-            result
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            CallEndLog.record(context, SafeLine.of(UnMergeLines.STOP_FAILED, Arg.cls(e)))
-            Result(Told.FAILED)
-        } finally {
-            if (RunClaim.release(context, held, verdict)) {
-                val first = if (kind == RunJournal.Kind.MERGE) listOf(key) else held.journal.namesOf(RunJournal.Role.PART)
-                RunRoute.afterRelease(context, held.names, retired, first)
-                if (kind == RunJournal.Kind.UNMERGE) UnMergeStuckNotice.cancel(context, key, UnMergeStuckNotice.Why.ENDED)
+        pending.value = pending.value - record
+        UnMergeStuckNotice.cancel(c,key,UnMergeStuckNotice.Why.ENDED)
+        CallEndLog.record(c,SafeLine.of(UnMergeLines.HISTORY_CLOSED))
+        return Told.STOPPED
+    }
+
+    suspend fun startup(c: Context): Boolean {
+        var interrupted = false
+        val locked = RecordingDeleter.withLockDeadline(RunClaim.CLAIM_LOCK_WAIT_MS) {
+            for (legacy in listOf(false,true)) {
+                val listed = try { files(c,legacy) } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { warn(c); continue }
+                for (file in listed) try {
+                    if (close(c,Record(legacy,file.name),file) == Told.STOPPED) interrupted = true
+                } catch (e: CancellationException) { throw e }
+                  catch (_: Exception) { warn(c) }
             }
+            true
         }
+        if (locked == null) warn(c)
+        return interrupted
     }
 
-    /** Merge (D12): below CATALOGUED the rollback (its guard refusing keeps everything as it is); at CATALOGUED the merge is kept. */
-    private suspend fun stopMerge(context: Context, j: RunJournal.Journal): Result {
-        if (j.step >= RunJournal.Step.CATALOGUED) {
-            CallEndLog.record(context, SafeLine.of(UnMergeLines.RUN_STOPPED, Arg.code(j.kind), Arg.count(0), Arg.count(0), Arg.count(0)))
-            return Result(Told.MERGE_KEPT)
-        }
-        val undo = MergeResume.rollback(context, j)
-        if (!undo.refused && !undo.complete) return Result(Told.FAILED).also { CallEndLog.record(context, SafeLine.of(UnMergeLines.STOP_FAILED, Arg.code(j.kind))) }
-        CallEndLog.record(context, SafeLine.of(UnMergeLines.RUN_STOPPED, Arg.code(j.kind), Arg.count(0), Arg.count(0), Arg.count(if (undo.keptDoc) 1 else 0)))
-        return Result(Told.MERGE_UNDONE)
+    suspend fun stop(c: Context, kind: RunJournal.Kind, key: String) =
+        stop(c,Record(false,RunJournal.fileNameOf(kind,key)))
+
+    suspend fun stop(c: Context, record: Record): Told {
+        val result = try {
+            RecordingDeleter.withLockDeadline(RunClaim.CLAIM_LOCK_WAIT_MS) {
+                if (record.fileName in CallBusy.liveJournalFiles()) return@withLockDeadline Told.BUSY
+                val file = files(c,record.legacy).firstOrNull { it.name == record.fileName }
+                if (file == null) {
+                    pending.value = pending.value - record
+                    Told.GONE
+                } else close(c,record,file)
+            } ?: Told.FAILED
+        } catch (e: CancellationException) { throw e }
+          catch (_: Exception) { warn(c); Told.FAILED }
+        if (result == Told.FAILED) CallEndLog.record(c,SafeLine.of(UnMergeLines.RUN_JOURNAL_NOT_CLEARED))
+        return result
     }
-
-    /**
-     * Un-merge (D12, F5): each part line whose part has no row: a whole document is catalogued (its original origin and date); a document
-     * at a journaled URI that is not whole is ours and goes by that URI; a by-name document of a PENDING part that is not whole is kept
-     * and told. Then the hidden staging documents go by URI. The merged call stays with its manifest.
-     */
-    private suspend fun stopUnMerge(context: Context, j: RunJournal.Journal): Result {
-        val db = RecordingDatabase.get(context)
-        val manifest = db.mergePartDao().partsOf(j.key).associateBy { it.partName }
-        val byName = if (j.parts.any { it.value == null }) MergeResume.folderDocs(context).orEmpty() else emptyMap()
-        var catalogued = 0
-        var removed = 0
-        var unproven = 0
-        for ((partName, recorded) in j.parts) {
-            val part = manifest[partName] ?: continue
-            if (db.recordingDao().findByName(partName) != null) continue
-            val doc = recorded?.let(Uri::parse) ?: byName[partName] ?: continue
-            when {
-                frameCountOf(context, doc) == part.frameCount -> {
-                    if (!catalogue(context, part, doc)) {
-                        CallEndLog.record(context, SafeLine.of(UnMergeLines.STOP_FAILED, Arg.code(j.kind)))
-                        return Result(Told.FAILED)
-                    }
-                    catalogued++
-                }
-                recorded != null -> if (MergeResume.deleteByUri(context, recorded)) {
-                    removed++
-                    CallEndLog.record(context, SafeLine.of(UnMergeLines.PARTIAL_PART_REMOVED))
-                } else unproven++
-                else -> unproven++
-            }
-        }
-        for (hidden in j.partHidden.values) {
-            if (MergeResume.deleteByUri(context, hidden.uri)) runCatchingSuspend { StagingRegister.of(context).remove(hidden.publishId, durable = false) }
-        }
-        if (unproven > 0) CallEndLog.record(context, SafeLine.of(UnMergeLines.STOP_LEFT_UNPROVEN, Arg.count(unproven)))
-        CallEndLog.record(context, SafeLine.of(UnMergeLines.RUN_STOPPED, Arg.code(j.kind), Arg.count(catalogued), Arg.count(removed), Arg.count(unproven)))
-        return Result(if (unproven > 0) Told.UNMERGE_LEFT_UNPROVEN else Told.UNMERGE_KEPT, unproven)
-    }
-
-    private suspend fun catalogue(context: Context, part: MergePartEntry, doc: Uri): Boolean =
-        runCatchingSuspend { UnMergeRows.catalogueParts(context, listOf(part), listOf(doc)) == null }.getOrDefault(false)
-
-    /** Stop on a DAMAGED row (D16): the quarantined file goes, so its names are released. */
-    suspend fun stopDamaged(context: Context, fileName: String): Result = withContext(NonCancellable) {
-        val gone = RecordingDeleter.withDeleteLock { RunJournal.deleteFile(context.filesDir, fileName) }
-        if (!gone) return@withContext Result(Told.FAILED).also { CallEndLog.record(context, SafeLine.of(UnMergeLines.RUN_JOURNAL_NOT_CLEARED)) }
-        CallEndLog.record(context, SafeLine.of(UnMergeLines.RUN_STOPPED, Arg.code(Damaged.DAMAGED), Arg.count(0), Arg.count(0), Arg.count(0)))
-        Result(Told.DAMAGED_REMOVED)
-    }
-
-    /** The kind word of a DAMAGED row's stop line. */
-    enum class Damaged { DAMAGED }
 }

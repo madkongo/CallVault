@@ -28,14 +28,12 @@ import com.baba.callvault.utils.safelog.templates.UnMergeLines
  */
 object UnMergeUnseen {
 
-    /** The words for [failure], or for success when it is null: the dialog's own strings, never new ones. */
-    @StringRes
-    fun messageFor(failure: MergeFailure?): Int = failure?.messageRes() ?: R.string.unmerge_progress_done
-
-    fun tell(context: Context, failure: MergeFailure?) {
+    fun tell(context: Context, failure: MergeFailure?, count: Int) {
         CallEndLog.record(context, SafeLine.of(UnMergeLines.UNSEEN_RESULT, Arg.flag(failure == null)))
         runCatching {
-            val text = LocalizedContext.of(context).getString(messageFor(failure))
+            val local = LocalizedContext.of(context)
+            val text = if (failure == null) local.resources.getQuantityString(R.plurals.created_parts,count,count)
+                else creationFailure(local,failure,true)
             Handler(Looper.getMainLooper()).post { Toast.makeText(context, text, Toast.LENGTH_LONG).show() }
         }
     }

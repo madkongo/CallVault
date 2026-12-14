@@ -61,11 +61,6 @@ class MergeMetadataTest {
     @Before
     fun setUp() = runBlocking {
         context = ApplicationProvider.getApplicationContext()
-        // Row-by-row rather than clearAllTables(), which is a blocking call and trips Room's
-        // main-thread assertion under Robolectric.
-        listOf(merged, partA, partB).forEach { name ->
-            MergeMetadata.onUnMerge(context, name)
-        }
     }
 
     private fun db() = TranscriptDatabase.get(context)
@@ -159,7 +154,7 @@ class MergeMetadataTest {
     }
 
     @Test
-    fun un_merging_removes_what_the_merge_added_and_leaves_the_parts_untouched() = runBlocking {
+    fun un_merging_keeps_what_the_merge_added_and_leaves_the_parts_untouched() = runBlocking {
         // Arrange
         giveTranscript(partA, Triple(0L, 1_000L, "hello"))
         giveTranscript(partB, Triple(0L, 900L, "again"))
@@ -169,20 +164,16 @@ class MergeMetadataTest {
         MergeMetadata.onMerge(context, merged, parts)
         assertNotNull(db().transcriptDao().findTranscript(merged))
 
-        // Act — un-merge's two steps: the merged call's star, tags and note are carried to the parts, then what the merge made goes
+        // Copy the joined details onto the parts.
         com.baba.callvault.data.userdata.UserDataCarrier.carry(
             context,
             from = listOf(com.baba.callvault.data.userdata.CarrySide(merged)),
             to = parts.map { com.baba.callvault.data.userdata.CarrySide(it.partName, it.startTimeUs / 1000, it.durationUs / 1000) },
             plan = com.baba.callvault.data.userdata.CarryPlan.UNMERGE,
         )
-        MergeMetadata.onUnMerge(context, merged)
-
-        // Assert — the merged rows are gone
-        assertNull(db().transcriptDao().findTranscript(merged))
-        assertTrue(db().transcriptDao().segmentsFor(merged).isEmpty())
-        assertTrue(db().tagDao().tagsFor(merged).isEmpty())
-        assertFalse(db().favouriteDao().isFavourite(merged))
+        assertNotNull(db().transcriptDao().findTranscript(merged))
+        assertTrue(db().transcriptDao().segmentsFor(merged).isNotEmpty())
+        assertTrue(db().favouriteDao().isFavourite(merged))
 
         // ...and each part still has everything it always had, which is what makes un-merge safe
         assertEquals(listOf("hello"), db().transcriptDao().segmentsFor(partA).map { it.text })

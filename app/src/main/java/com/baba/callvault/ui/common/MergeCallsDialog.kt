@@ -113,8 +113,6 @@ private val COMPACT_WIDTH = 284.dp
 fun MergeCallsDialog(
     primary: RecordingItem,
     candidates: List<RecordingItem>,
-    /** Whether the calls being merged in will be kept — [AppPreferences.isKeepOriginalsAfterMerge]. */
-    keepOriginals: Boolean,
     /** Null while the user is still choosing; set once the merge starts, and the card morphs. */
     progress: MergeProgressState?,
     onConfirm: (List<String>) -> Unit,
@@ -202,7 +200,7 @@ fun MergeCallsDialog(
             // otherwise find out by noticing three calls missing.
             Text(
                 text = stringResource(
-                    if (keepOriginals) R.string.merge_note_will_keep else R.string.merge_note_will_delete
+                    R.string.merge_note_will_keep
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

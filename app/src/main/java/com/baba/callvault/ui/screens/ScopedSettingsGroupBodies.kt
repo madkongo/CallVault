@@ -194,7 +194,6 @@ private fun CleaningUpBody(preferences: AppPreferences, updateTrigger: Int, acti
     SettingsDivider()
     SearchFiltered("RetentionPolicyRows") { RetentionPolicyRows(preferences, updateTrigger, actions) }
     SettingsDivider()
-    SearchFiltered("MergeSubSection") { MergeSubSection(preferences, updateTrigger) }
 }
 
 @Composable

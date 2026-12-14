@@ -89,7 +89,7 @@ class HomeViewModelUnMergeTest {
         coEvery { MergeService.unMerge(any(), any(), any()) } coAnswers {
             running.countDown()
             model.viewModelScope.cancel() // the screen goes away while the work runs
-            MergeService.Outcome.Failed(MergeFailure.RESTORE_FAILED_PARTIAL)
+            MergeService.Outcome.Failed(MergeFailure.SAVE_FAILED)
         }
         var told: MergeFailure? = null
         var doneCalls = 0
@@ -97,7 +97,7 @@ class HomeViewModelUnMergeTest {
         model.unMerge("merged.m4a", onDone = { told = it; doneCalls++ })
 
         until { ShadowToast.getTextOfLatestToast() != null }
-        assertEquals(app.getString(R.string.merge_failed_unmerge_partial), ShadowToast.getTextOfLatestToast())
+        assertEquals(com.baba.callvault.ui.common.creationFailure(app, MergeFailure.SAVE_FAILED, true), ShadowToast.getTextOfLatestToast())
         assertTrue("the always-on line says the screen was closed: $lines", lines.any { it.contains("screen was closed") && it.contains("ok=false") })
         assertEquals("the dead screen's dialog is not called", 0, doneCalls)
         assertNull(told)
@@ -133,6 +133,6 @@ class HomeViewModelUnMergeTest {
 
         until { finished }
         until { ShadowToast.getTextOfLatestToast() != null }
-        assertEquals(app.getString(R.string.unmerge_progress_done), ShadowToast.getTextOfLatestToast())
+        assertEquals(app.resources.getQuantityString(R.plurals.created_parts, 2, 2), ShadowToast.getTextOfLatestToast())
     }
 }

@@ -35,28 +35,10 @@ class UnMergeSourceGuardsTest {
     }
 
     /** The KDoc block directly above the enum constant [constant]. */
-    private fun docAbove(src: String, constant: String): String {
-        val lines = src.lines()
-        val at = lines.indexOfFirst { it.trim().startsWith("$constant(") }
-        require(at > 0) { "no constant $constant" }
-        val doc = ArrayList<String>()
-        var i = at - 1
-        while (i >= 0 && (lines[i].trim().startsWith("/**") || lines[i].trim().startsWith("*"))) doc += lines[i--]
-        return doc.joinToString("\n")
-    }
-
-    @Test
-    fun `the frozen note sits above FROZEN and the un-merge notes above their own constants`() {
-        val src = source("data/merge/MergeFailure.kt")
-
-        assertTrue(docAbove(src, "FROZEN").contains("G09-A F2"))
-        assertTrue(docAbove(src, "UNMERGE_RUNNING").contains("#582") && !docAbove(src, "UNMERGE_RUNNING").contains("G09-A"))
-        assertTrue(docAbove(src, "UNMERGE_UNFINISHED").contains("#582"))
-    }
-
-    @Test
-    fun `the doc check trips on the misplaced shape`() {
-        val misplaced = "/** G09-A F2: frozen */\n/** BabApps #582: running */\nUNMERGE_RUNNING(\"x\"),\n/** #582 */\nUNMERGE_UNFINISHED(\"y\"),\nFROZEN(\"z\"),"
-        assertFalse(docAbove(misplaced, "FROZEN").contains("G09-A F2"))
+    @Test fun noRetirement() {
+        val code = source("data/merge/MergeService.kt")
+        listOf("removeName(", "deleteParts(", "deleteDocument(", "publishAndRetire(", "rollback(").forEach {
+            org.junit.Assert.assertFalse(it,code.contains(it))
+        }
     }
 }

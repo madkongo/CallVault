@@ -64,7 +64,7 @@ object AudioSplit {
         require(cuts.size == outputs.size) { "Each cut needs somewhere to go" }
         require(cuts.isNotEmpty()) { "Nothing to split" }
         cuts.zipWithNext().forEach { (a, b) ->
-            require(a.frameStart + a.frameCount <= b.frameStart) { "Cuts overlap" }
+            require(Math.addExact(a.frameStart, a.frameCount) <= b.frameStart) { "Cuts overlap" }
         }
 
         cuts.forEachIndexed { i, cut ->
@@ -118,12 +118,12 @@ object AudioSplit {
                         if (baseUs < 0) baseUs = sampleUs
                         info.offset = 0
                         info.size = size
-                        info.presentationTimeUs = sampleUs - baseUs
+                        info.presentationTimeUs = Math.subtractExact(sampleUs, baseUs)
                         info.flags = SampleFlags.toBufferFlags(extractor.sampleFlags)
                         muxer.writeSampleData(trackIndex, buffer, info)
-                        written++
+                        written = Math.incrementExact(written)
                     }
-                    index++
+                    index = Math.incrementExact(index)
                     if (!extractor.advance()) break
                 }
             } finally {

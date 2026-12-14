@@ -7,6 +7,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MergeFailureTest {
+    @Test fun distinctReasons() {
+        assertEquals(com.baba.callvault.R.string.merge_tracks, MergeFailure.MULTIPLE_TRACKS.messageRes())
+        assertEquals(com.baba.callvault.R.string.merge_partition, MergeFailure.INCOMPLETE.messageRes())
+        assertEquals(com.baba.callvault.R.string.merge_details, MergeFailure.DETAILS.messageRes())
+    }
+
     private val opus = MergeFormat.Shape("audio/opus", 48_000, 1)
 
     @Test

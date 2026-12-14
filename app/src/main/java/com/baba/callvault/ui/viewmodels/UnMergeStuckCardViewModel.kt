@@ -12,60 +12,56 @@ import android.app.Application
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.baba.callvault.system.LocalizedContext
-import com.baba.callvault.system.diagnostics.CallEndLog
-import com.baba.callvault.ui.common.UnMergeParked
-import com.baba.callvault.ui.common.UnMergeUnseen
-import com.baba.callvault.utils.safelog.SafeLine
-import com.baba.callvault.utils.safelog.templates.UnMergeLines
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import com.baba.callvault.R
+import com.baba.callvault.data.merge.MergeScratch
+import com.baba.callvault.ui.common.RunStop
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 
-/**
- * The Home card of an un-merge the automatic resume gave up on (BabApps #582, round 4). It reads the parked journals, so it shows for as long
- * as one exists, whatever the state of the notification, and goes when the un-merge ends or its merged call is deleted. "Try again" runs the
- * person's own un-merge (not held back by a call, not counted as an automatic attempt); a failure leaves the journal parked and the card there.
- */
 class UnMergeStuckCardViewModel(application: Application) : AndroidViewModel(application) {
+    internal val copies = MutableStateFlow<List<MergeScratch.Item>>(emptyList())
+    internal val unknown = MutableStateFlow(false)
+    internal var saving: MergeScratch.Item? = null
 
-    private val _stuck = MutableStateFlow<List<UnMergeParked.Item>>(emptyList())
-    internal val stuck: StateFlow<List<UnMergeParked.Item>> = _stuck.asStateFlow()
-
-    init { refresh() }
-
-    fun refresh() {
-        viewModelScope.launch(Dispatchers.IO) { _stuck.value = UnMergeParked.list(getApplication()) }
-    }
-
-    /** "Finish now" / "Try again": the person's own run of [item]'s journal, on the process scope; the card is read again when it ends. */
-    internal fun retry(item: UnMergeParked.Item) {
-        val app = getApplication<Application>()
-        CallEndLog.record(app, SafeLine.of(UnMergeLines.RETRY_FROM_HOME))
-        when {
-            item.row == UnMergeParked.Row.UNREADABLE || item.row == UnMergeParked.Row.DAMAGED -> refresh()
-            item.kind == com.baba.callvault.data.merge.RunJournal.Kind.MERGE -> com.baba.callvault.ProcessScope.scope.launch {
-                com.baba.callvault.ui.common.MergeRunResume.finish(app, item.mergedName)
-                refresh()
-            }
-            else -> launchUnMerge(app, item.mergedName, viewModelScope, refresh = ::refresh, onPartProgress = { _, _ -> }) { failure ->
-                Toast.makeText(app, LocalizedContext.of(app).getString(UnMergeUnseen.messageFor(failure)), Toast.LENGTH_LONG).show()
-                refresh()
-            }
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            MergeScratch.changes.collect { load() }
         }
     }
 
-    /** "Stop" (D12): ends [item]'s journal the safe way for its kind and step, says what was kept, and reads the card again. */
-    internal fun stop(item: UnMergeParked.Item) {
-        val app = getApplication<Application>()
-        com.baba.callvault.ProcessScope.scope.launch {
-            val result = if (item.row == UnMergeParked.Row.DAMAGED) com.baba.callvault.ui.common.RunStop.stopDamaged(app, item.mergedName)
-            else com.baba.callvault.ui.common.RunStop.stop(app, item.kind, item.mergedName)
-            val words = com.baba.callvault.ui.common.RunStopText.of(app, result)
-            kotlinx.coroutines.withContext(Dispatchers.Main) { words?.let { Toast.makeText(app, it, Toast.LENGTH_LONG).show() } }
+    fun refresh() { viewModelScope.launch(Dispatchers.IO) { load() } }
+
+    private fun load() {
+        try {
+            copies.value = MergeScratch.list(getApplication())
+            unknown.value = false
+        } catch (_: Exception) {
+            MergeScratch.left(getApplication())
+            unknown.value = true
+        }
+    }
+
+    internal fun save(uri: android.net.Uri?) {
+        val item = saving ?: return
+        saving = null
+        if (uri == null) return
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { MergeScratch.export(getApplication(),item,uri) }
+            if (!ok) Toast.makeText(getApplication(),R.string.copy_failed,Toast.LENGTH_LONG).show()
             refresh()
+        }
+    }
+
+    internal fun stop(record: RunStop.Record) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { RunStop.stop(getApplication(),record) }
+            val words = when (result) {
+                RunStop.Told.STOPPED -> R.string.run_stopped
+                RunStop.Told.FAILED -> R.string.run_stop_failed
+                RunStop.Told.BUSY -> R.string.run_running
+                RunStop.Told.GONE -> R.string.run_gone
+            }
+            Toast.makeText(getApplication(),words,Toast.LENGTH_LONG).show()
         }
     }
 }

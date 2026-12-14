@@ -237,7 +237,7 @@ class AppCallJoinSuggestionWorker(context: Context, params: WorkerParameters) : 
 }
 
 /**
- * The user's tap on Join: the ordinary merge ([MergeService], with the user's own keep-originals setting), after checking
+ * The user's tap on Join: the ordinary merge ([MergeService], with both inputs kept), after checking
  * again that both parts are still there and nothing is working on them.
  */
 object AppCallJoin {
@@ -287,7 +287,8 @@ class AppCallJoinWorker(context: Context, params: WorkerParameters) : CoroutineW
         val outcome = AppCallJoin.join(applicationContext, first, then)
         val held = outcome is MergeService.Outcome.Refused && outcome.failure == MergeFailure.FROZEN
         if (held) AppCallJoinNotifier.postPaused(applicationContext, first)
-        else if (outcome !is MergeService.Outcome.Merged) AppCallJoinNotifier.postFailed(applicationContext, first, then)
+        else if (outcome !is MergeService.Outcome.Merged) AppCallJoinNotifier.postFailed(applicationContext, first, then,
+            (outcome as? MergeService.Outcome.Failed)?.failure ?: (outcome as? MergeService.Outcome.Refused)?.failure ?: MergeFailure.JOIN_FAILED)
         return Result.success()
     }
 

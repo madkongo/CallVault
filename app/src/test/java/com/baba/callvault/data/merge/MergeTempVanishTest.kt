@@ -31,14 +31,14 @@ class MergeTempVanishTest : MergeHarness() {
         dao.upsert(row.copy(localUri = null, driveUri = Uri.fromFile(drive).toString(), driveSizeBytes = 50L))
 
         val outcome = MergeService.merge(context, partA, listOf(partB), onPhase = { phase ->
-            if (phase == MergePhase.MERGING) File(context.cacheDir, "merge-temp").deleteRecursively()
+            if (phase == MergePhase.DOWNLOADING) drive.delete()
         })
 
         assertTrue("$outcome", outcome is MergeService.Outcome.Failed)
-        assertEquals(MergeFailure.JOIN_FAILED, (outcome as MergeService.Outcome.Failed).failure)
+        assertEquals(MergeFailure.NOT_AVAILABLE, (outcome as MergeService.Outcome.Failed).failure)
         assertTrue("the failure carries its message", outcome.reason.isNotBlank())
         assertNotNull("the device original is untouched", dao.findByName(partA)?.localUri)
-        assertTrue(drive.exists())
+        assertNotNull(dao.findByName(partB)?.driveUri)
         assertEquals("no merged row was made", setOf(partA, partB, partC), dao.getAll().map { it.displayName }.toSet())
     }
 }
