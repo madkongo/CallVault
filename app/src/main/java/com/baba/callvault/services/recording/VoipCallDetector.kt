@@ -54,12 +54,10 @@ class VoipCallDetector(private val context: Context) {
     private val executor = Executor { handler.post(it) }
     private var registered = false
 
-    /**
-     * A Record tap that arrived while the first check of a normal-mode candidate was still running (G07-B r2, H1): held, never
-     * dropped, until that check gives an answer ([resolveHeldTap]). Past [TAP_HOLD_MAX_MS] with no answer it stays held for as
-     * long as the candidate (this call's audio) lives, so a slow check's start still uses it (r2b N2). Main thread only.
-     */
-    private var heldTap = false
+    // A continuous judge may span several calls. Only matching tracks AND owner can spend a tap.
+    private data class HeldTap(val tracks: String, val owner: String?)
+    private var heldTap: HeldTap? = null
+    private var observedOwner: String? = null
 
     /** A Record tap known before detection started ([onRecordTap]); consumed by the start that answers it. Main thread only. */
     private var coldTap = false
@@ -394,9 +392,35 @@ class VoipCallDetector(private val context: Context) {
         if (!posted) CallEndLog.record(context, SafeLine.of(VoipLines.DET_TAP_WORKER_NOT_RUNNING, Arg.seq(ep)))
     }
 
+    private fun observeTracks(sig: VoipJudgeSignal.Sig) {
+        if (sig.value != VoipJudgeHistory.state.sig.value) observedOwner = null
+        if (sig.pullWorthy && heldTap?.tracks?.let { it != sig.value } == true) dropHeldTap(TapDrop.NEW_CALL)
+        judge.observe(sig)
+    }
+
+    private fun checkTapOwner(a: VoipJudgeLookup.Answer) {
+        if (a.owners == null) return // A silent host does not identify another call.
+        val owner = a.players.singleOrNull()?.takeIf { a.complete && it == a.recorders.singleOrNull() }
+        observedOwner = owner
+        val tap = heldTap ?: return
+        if (owner == null || tap.owner != null && tap.owner != owner) dropHeldTap(TapDrop.NEW_CALL)
+        else heldTap = tap.copy(owner = owner)
+    }
+
+    private fun promptStillPresent(): Boolean = runCatching {
+        context.getSystemService(android.app.NotificationManager::class.java).activeNotifications.any {
+            it.id == VoipRecordPrompt.NOTIFICATION_ID
+        }
+    }.onFailure { AppLogger.w(TAG, "Cannot check held prompt: ${it.javaClass.simpleName}") }.getOrDefault(false)
+
     private fun holdTap() {
-        if (heldTap) return
-        heldTap = true
+        if (heldTap != null) return
+        val sig = VoipJudgeHistory.state.sig
+        heldTap = HeldTap(sig.value, observedOwner)
+        if (sig.players != 1 || sig.recordings != 1 || sig.unparsed != 0) {
+            dropHeldTap(TapDrop.NEW_CALL)
+            return
+        }
         handler.postDelayed(heldTapDeadline, TAP_HOLD_MAX_MS)
         CallEndLog.record(context, SafeLine.of(VoipLines.DET_TAP_HELD))
     }
@@ -407,8 +431,8 @@ class VoipCallDetector(private val context: Context) {
      * an answer keeps the prompt (unknown is not "no call"). Each outcome writes one always-on line. Main thread.
      */
     private fun resolveHeldTap(atDeadline: Boolean) {
-        if (!heldTap) return
-        heldTap = false
+        val tap = heldTap ?: return
+        heldTap = null
         handler.removeCallbacks(heldTapDeadline)
         if (callActive) {
             startNow()
@@ -416,7 +440,7 @@ class VoipCallDetector(private val context: Context) {
         }
         if (atDeadline && normalCandidateSince != 0L) {
             // Unknown is not "no call": the tap stays the user's answer for this call, and the prompt stays too (r2b N2).
-            heldTap = true
+            heldTap = tap
             CallEndLog.record(context, SafeLine.of(VoipLines.DET_TAP_NO_ANSWER_BY_DEADLINE))
             return
         }
@@ -429,8 +453,8 @@ class VoipCallDetector(private val context: Context) {
      * claimed: dropped with the always-on no-call line, and the prompt for that call withdrawn. Never kept for a later call.
      */
     private fun dropHeldTap(why: TapDrop) {
-        if (!heldTap) return
-        heldTap = false
+        if (heldTap == null) return
+        heldTap = null
         handler.removeCallbacks(heldTapDeadline)
         // Says WHY (G07-B r2d): a call was found and went away, or something else claimed it; "no app call found" is only the
         // judge's own final no ([resolveHeldTap]).
@@ -768,13 +792,14 @@ class VoipCallDetector(private val context: Context) {
             .onFailure { if (!callActive) reportSnapshotFailure(it) }.getOrNull()
         if (snap == null) {
             if (!callActive) {
+                dropHeldTap(TapDrop.NEW_CALL)
                 judge.invalidateSnapshot()
                 if (normalCandidateSince == 0L && coldFailures == 0) coldRetry()
             }
             return
         }
         if (coldFailures > 0) { coldFailures = 0; judgeClock.reset() }
-        judge.observe(snap.vcSig)
+        observeTracks(snap.vcSig)
         if (normalModeCall) {
             watchNormalModeCall(snap)
             return
@@ -819,6 +844,7 @@ class VoipCallDetector(private val context: Context) {
     /** The candidate is gone: a tap held for it goes too (no app call found), unless its own start takes it ([keepTap]). */
     private fun clearNormalCandidate(keepTap: Boolean = false, dropWhy: TapDrop = TapDrop.CALL_ENDED) {
         if (!keepTap) dropHeldTap(dropWhy)
+        observedOwner = null
         judge.candidateEnded()
         normalCandidateSince = 0L
     }
@@ -843,6 +869,7 @@ class VoipCallDetector(private val context: Context) {
         val read = runCatching { VoipEndProbe.capture(am, strict = true) }
         val snap = read.getOrNull()
         if (snap == null) {
+            dropHeldTap(TapDrop.NEW_CALL)
             // A transient read failure must not end the checks while the candidate lives (merge gate).
             val next = VoipNormalModePolicy.onConfirmReadFailed(
                 candidateLive = (normalCandidateSince != 0L || coldFailures > 0) && !callActive,
@@ -866,7 +893,7 @@ class VoipCallDetector(private val context: Context) {
             watchNormalMode()
             return@Runnable
         }
-        judge.observe(snap.vcSig)
+        observeTracks(snap.vcSig)
         val both = snap.mode == AudioManager.MODE_NORMAL && snap.voiceCallPlayers > 0 && snap.voiceCommRecorders > 0
         if (normalCandidateSince == 0L || callActive || !both) {
             if (!both) clearNormalCandidate()
@@ -921,13 +948,14 @@ class VoipCallDetector(private val context: Context) {
         val (tag, a) = pending
         val snap = runCatching { audioManager?.let { VoipEndProbe.capture(it, strict = true) } }
             .onFailure(::reportSnapshotFailure).getOrNull()
-        if (snap == null) { judge.reject(tag, a); return }
+        if (snap == null) { dropHeldTap(TapDrop.NEW_CALL); judge.reject(tag, a); return }
         if (snap.mode != AudioManager.MODE_NORMAL || snap.voiceCallPlayers == 0 || snap.voiceCommRecorders == 0) {
             clearNormalCandidate()
             return
         }
-        judge.observe(snap.vcSig)
+        observeTracks(snap.vcSig)
         if (!judge.accept(tag, a)) return
+        checkTapOwner(a)
         liveUnread.note(service, a.read)
         val judgeMemo = judge.candidate.judgeMemo
         if (a.owners != null && !a.contextOnly && judgeMemo.admitSource(a.read.source)) {
@@ -959,7 +987,8 @@ class VoipCallDetector(private val context: Context) {
         }
         when (judge.verdict(tag, a, verdict, true)) {
             VoipNormalModePolicy.JudgeNext.STARTED -> {
-                val tapForThis = heldTap
+                if (heldTap != null && !promptStillPresent()) dropHeldTap(TapDrop.NEW_CALL)
+                val tapForThis = heldTap != null
                 clearNormalCandidate(keepTap = true)
                 startAppCall(viaNormalMode = true, tapAnswers = tapForThis)
             }
@@ -1049,13 +1078,14 @@ class VoipCallDetector(private val context: Context) {
 
     /** Stops watching and ends any in-flight recording. Idempotent. */
     fun stop() {
-        if (heldTap) {
+        if (heldTap != null) {
             CallEndLog.record(context, SafeLine.of(VoipLines.DET_TAP_DETECTION_STOPPED))
         }
-        heldTap = false
+        heldTap = null
         handler.removeCallbacks(heldTapDeadline)
         handler.removeCallbacks(debouncedEndRunnable)
         handler.removeCallbacks(tailRecheck)
+        observedOwner = null
         judge.candidateEnded(stopping = true)
         normalCandidateSince = 0L
         handler.removeCallbacks(normalEndRunnable)

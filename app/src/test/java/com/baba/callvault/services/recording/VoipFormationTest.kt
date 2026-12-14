@@ -272,4 +272,71 @@ class VoipFormationTest : VoipJudgeRigBase() {
         run(1000)
         assertEquals(6, liveCalls.get())
     }
+
+    private fun heldRoom(dump: () -> String) {
+        com.baba.callvault.data.AppPreferences(context).setVoipAutoStartEnabled(false)
+        room(dump)
+        run(500)
+        VoipRecordPrompt.show(context, null)
+        checkNotNull(detector).onRecordTap()
+        run(10000)
+        assertEquals(diag(), 5, reads)
+        assertTrue(diag(), log().contains("the tap stays held"))
+    }
+
+    private fun requireFreshAnswer(prompt: Boolean) {
+        run(6500)
+        assertTrue(diag(), detected())
+        val worker = ReflectionHelpers.getField<VoipStartWorker>(checkNotNull(detector), "startWorker")
+        org.robolectric.Shadows.shadowOf(checkNotNull(worker.looperForTest())).idle()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertNull(diag(), requestAtStart)
+        assertEquals(0, calls.get())
+        assertFalse(VoipRecordingCoordinator.isRecording)
+        if (prompt) {
+            val manager = context.getSystemService(android.app.NotificationManager::class.java)
+            assertNotNull(diag(), org.robolectric.Shadows.shadowOf(manager).getNotification(VoipRecordPrompt.NOTIFICATION_ID))
+        }
+    }
+
+    private fun switchOwner(overlap: Boolean, excluded: Boolean) {
+        var current = audio
+        if (excluded) com.baba.callvault.data.AppPreferences(context).setVoipExcludedPackages(setOf(lineApp))
+        heldRoom { current }
+        if (overlap) {
+            players(1, 2)
+            recordings(1, 2)
+            run(250)
+            pair(2)
+        }
+        current = lineDump
+        tel = lineApp
+        requireFreshAnswer(!excluded)
+    }
+
+    @Test fun overlappingOwnerNeedsConsent() = switchOwner(true, false)
+    @Test fun excludedOwnerCannotInheritConsent() = switchOwner(true, true)
+    @Test fun changedOwnerWithSameIdsNeedsConsent() = switchOwner(false, false)
+
+    @Test fun changedTracksLoseConsentEvenForSameOwner() {
+        heldRoom { audio }
+        pair(2)
+        tel = otherApp
+        requireFreshAnswer(true)
+    }
+
+    @Test fun withdrawnTapCannotStart() {
+        heldRoom { audio }
+        VoipRecordPrompt.cancel(context)
+        tel = otherApp
+        requireFreshAnswer(true)
+    }
+
+    @Test fun unchangedTapCanStartLate() {
+        heldRoom { audio }
+        tel = otherApp
+        run(3000)
+        recorded()
+        assertTrue(checkNotNull(requestAtStart).manual)
+    }
 }
