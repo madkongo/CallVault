@@ -39,14 +39,18 @@ internal class AppOpsRecordSource(private val service: () -> Any? = { appOpsServ
         val s = service() ?: return null
         val m = s.javaClass.methods.firstOrNull { it.name == "getPackagesForOps" && it.parameterTypes.contentEquals(arrayOf<Class<*>>(IntArray::class.java)) }
             ?: return null
-        // The service answers null when no package has the op at all.
-        val packages = m.invoke(s, intArrayOf(OP_RECORD_AUDIO)) as? List<*> ?: return emptySet()
-        return packages.filterNotNull().mapNotNullTo(HashSet<RecordOps.Holder>()) { p ->
+        // A null response cannot establish coverage of the active recorder.
+        val packages = m.invoke(s, intArrayOf(OP_RECORD_AUDIO)) as? List<*> ?: return null
+        return packages.requireNoNulls().mapNotNullTo(HashSet<RecordOps.Holder>()) { p ->
             val ops = p.javaClass.getMethod("getOps").invoke(p) as List<*>
-            val running = ops.filterNotNull().any { e ->
+            val running = ops.requireNoNulls().any { e ->
                 (e.javaClass.getMethod("getOp").invoke(e) as Int) == OP_RECORD_AUDIO && (e.javaClass.getMethod("isRunning").invoke(e) as Boolean)
             }
-            if (!running) null else RecordOps.Holder(p.javaClass.getMethod("getUid").invoke(p) as Int, p.javaClass.getMethod("getPackageName").invoke(p) as String)
+            if (!running) return@mapNotNullTo null
+            val uid = p.javaClass.getMethod("getUid").invoke(p) as Int
+            val pkg = p.javaClass.getMethod("getPackageName").invoke(p) as String
+            if (uid < 0 || pkg.isBlank()) return null
+            RecordOps.Holder(uid, pkg)
         }
     }
 

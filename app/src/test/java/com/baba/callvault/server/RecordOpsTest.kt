@@ -214,4 +214,28 @@ class RecordOpsTest {
             assertFalse("${f.name} names the AppOps service by string", text.contains("\"appops\""))
         }
     }
+
+    @Test fun invalidReseedCannotHideAnActiveRecorder() {
+        for (overflow in listOf(false, true)) {
+            val src = FakeSource()
+            val ops = RecordOps(src) { now }
+            src.answer = { setOf(a) }
+            assertEquals(setOf(a), ops.read().holders)
+            now += RecordOps.RESEED_MS
+            src.answer = {
+                if (overflow) repeat(257) { src.change!!(a, true) }
+                src.change!!(b, true)
+                if (overflow) setOf(a) else null
+            }
+            assertEquals(";rec=unread;recsrc=push", ops.field(2000))
+            src.answer = { setOf(a, b) }
+            assertEquals(setOf(a, b), ops.read().holders)
+            assertEquals(3, src.polls)
+        }
+    }
+
+    @Test fun malformedPollIsUnread() {
+        assertNull(AppOpsRecordSource { FakeAppOps(answer = null) }.poll())
+        assertNull(AppOpsRecordSource { FakeAppOps(answer = listOf(pkg(-1, "", true))) }.poll())
+    }
 }

@@ -85,10 +85,12 @@ internal class RecordOps(private val source: Source, private val nowMs: () -> Lo
         synchronized(lock) {
             seeding = false
             if (mode != Mode.PUSH) { queued.clear(); return Answer(polled, push = false) }
-            if (polled == null) {
-                // Unread: a first seed keeps no set (the next read seeds again); a re-seed keeps the set it has and tries again next read.
+            if (polled == null || overflowed) {
+                // Neither the old snapshot nor partial replay can exclude a running recorder.
+                pushSet = null
                 queued.clear()
-                return Answer(if (reseed) pushSet?.toSet() else null, push = true)
+                overflowed = false
+                return Answer(null, push = true)
             }
             val touched = queued.map { it.first }.toSet()
             val old = pushSet
