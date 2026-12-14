@@ -132,28 +132,39 @@ object MergeService {
                     if (split) progress(i,true)
                 }
                 at(MergeFailure.DETAILS) { carry(prepared) }
-                clearDownloads(prepared)
-                val result = MergeOffer(split, held.sources, held.targets.size, proofs.toList(), prepared.inputs.map { it.digest })
+                // Creation is complete. Keep the success message, but never enable a move
+                // when optional cleanup could not establish and clear every duplicate.
+                val digests = if (clearDownloads(prepared)) prepared.inputs.map { it.digest } else emptyList()
+                val result = MergeOffer(split, held.sources, held.targets.size, proofs.toList(), digests)
                 return if (split) Outcome.UnMerged(created.size).also { it.result = result }
                 else Outcome.Merged(held.key,prepared.manifest.size).also { it.result = result }
             } finally { MergeScratch.end(c,dir) }
         }
 
         // Only the claim owner can clear a closed duplicate. A late probe has no delete callback.
-        private suspend fun clearDownloads(prepared: MergeIO.Prepared) {
-            prepared.inputs.forEachIndexed { i, input ->
-                val file = input.download ?: return@forEachIndexed
-                val digest = input.digest ?: return@forEachIndexed
+        private suspend fun clearDownloads(prepared: MergeIO.Prepared): Boolean = try {
+            prepared.inputs.withIndex().all { (i, input) ->
+                val file = input.download ?: return@all true
+                val digest = input.digest ?: return@all false
                 val source = held.sources[i]
-                val remote = source.driveUri ?: return@forEachIndexed
+                val remote = source.driveUri ?: return@all false
                 checkReady()
                 val row = db.recordingDao().findByName(source.displayName)
                 if (row?.driveUri != remote || row.driveSizeBytes != source.driveSizeBytes ||
-                    row.lastModified != source.lastModified) return@forEachIndexed
-                if (!MergeIO.duplicate(c,file,Uri.parse(remote),digest)) return@forEachIndexed
+                    row.lastModified != source.lastModified) return@all false
+                if (!MergeIO.duplicate(c,file,Uri.parse(remote),digest)) return@all false
                 checkReady()
-                if (!file.delete()) MergeScratch.left(c)
+                if (!file.delete()) throw java.io.IOException("download cleanup failed")
+                true
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: MergeIO.Refusal) {
+            CallEndLog.record(c,SafeLine.of(UnMergeLines.SCRATCH_LEFT,Arg.code(e.why)))
+            false
+        } catch (e: Exception) {
+            CallEndLog.record(c,SafeLine.of(UnMergeLines.THREW,Arg.count(7),Arg.cls(e)))
+            false
         }
 
         private suspend fun <T> at(reason: MergeFailure, block: suspend () -> T): T = try {
