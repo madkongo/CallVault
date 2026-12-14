@@ -99,7 +99,6 @@ system/storage/StagingNote.kt	File.delete	deleteWithNote	our own staging or wait
 system/storage/StagingNote.kt	File.delete	writeAtomically	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/StagingRegister.kt	File.delete	readTracked	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/StagingRegister.kt	File.delete	readTracked	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
-system/storage/StaleTempSweep.kt	File.delete	run	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/SyncSweepWorker.kt	DriveCopyClient	run	the sweep helpers run only from doWork, which checks FreezeGate first
 system/storage/SyncSweepWorker.kt	SafHelper.deleteDocument	sweep	the sweep helpers run only from doWork, which checks FreezeGate first
 system/storage/WaitingPublisher.kt	File.delete	run	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
