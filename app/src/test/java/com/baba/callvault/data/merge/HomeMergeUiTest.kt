@@ -7,7 +7,7 @@
  */
 package com.baba.callvault.data.merge
 
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
@@ -33,10 +33,65 @@ class HomeMergeUiTest : HomeMergeFixture() {
     // ProcessScope posts completion back to viewModelScope. Keep the UI thread available
     // for that callback and for the return from the provider checks in produceState.
     private fun awaitMain(timeout: Long, ready: () -> Boolean) {
-        rule.waitUntil(timeout) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-            ready()
+        val start = rule.mainClock.currentTime
+        try {
+            rule.waitUntil(timeout) {
+                advanceMainFrame()
+                ready()
+            }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            val workers = Thread.getAllStackTraces().values.mapNotNull { stack ->
+                stack.firstOrNull { it.className.startsWith("com.baba.callvault") }
+            }
+            val offers = MergeOffers.pending.value.map { "split=${it.split} items=${it.items.size} outputs=${it.count}" }
+            val scope = home.viewModelScope.coroutineContext.job
+            val labels = listOf("Close", "Move originals to trash", "Move merged recording to trash",
+                context.getString(com.baba.callvault.R.string.merge_failed_busy),
+                context.getString(com.baba.callvault.R.string.merge_failed_call_active),
+                context.getString(com.baba.callvault.R.string.merge_check_selection),
+                context.getString(com.baba.callvault.R.string.merge_check_outputs),
+                context.getString(com.baba.callvault.R.string.trash_snack_undo))
+            val ui = labels.associateWith { rule.onAllNodesWithText(it).fetchSemanticsNodes().size }
+            throw AssertionError("UI=$ui offers=$offers moves=${p.moves.size} loading=${home.uiState.value.isLoading} " +
+                "active=${scope.isActive} children=${scope.children.count()} workers=$workers " +
+                "clock=$start..${rule.mainClock.currentTime} auto=${rule.mainClock.autoAdvance}", failure)
         }
+    }
+
+    private fun advanceMainFrame() {
+        // Compose advances its own frame clock. Also deliver Android callbacks due
+        // in that frame without draining future timers or extending the wall timeout.
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16))
+    }
+
+    @Test fun nextFrameDeliversHomeCallback() {
+        val offer = createOffer { join() }
+        val visible = androidx.compose.runtime.mutableStateOf(false)
+        rule.setContent { if (visible.value) CallVaultTheme(darkTheme=false) { HomeMergeResult(home) } }
+        rule.waitForIdle()
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ visible.value = true }, 16L)
+        advanceMainFrame()
+        assertTrue("Home callback still queued after a frame", visible.value)
+        awaitButton("Move originals to trash")
+        assertEquals(offer, MergeOffers.pending.value.single())
+        assertTrue(p.moves.isEmpty())
+    }
+
+    @Test fun displayResumesOnUiThreadAfterIo() {
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val resumed = kotlinx.coroutines.CompletableDeferred<Thread>()
+        val uiThread = android.os.Looper.getMainLooper().thread
+        rule.setContent {
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                release.await()
+                resumed.complete(Thread.currentThread())
+            }
+        }
+        rule.waitForIdle()
+        // Complete from a worker only after the effect has suspended, as display does.
+        runBlocking(Dispatchers.IO) { release.complete(Unit) }
+        awaitMain(10000) { resumed.isCompleted }
+        assertEquals(uiThread, runBlocking { resumed.await() })
     }
 
     private fun createOffer(create: suspend () -> MergeOffer) = runBlocking {
