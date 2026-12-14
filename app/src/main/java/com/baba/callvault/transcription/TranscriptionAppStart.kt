@@ -60,11 +60,14 @@ internal object TranscriptionAppStart {
             .onFailure { AppLogger.w(TAG, "The app-start held-run check failed: ${it.javaClass.simpleName}") }
         // A different installed model cannot release a hold for the selected model. A partial log cannot prove absence.
         runCatchingSuspend {
-            val noModelHold = ModelHoldLog.readWhole(context) != null &&
-                TranscriptionParking.all(context).none { it.holdReason == TranscriptionParking.HoldReason.MODEL }
-            val selected = TranscriptionModel.fromId(AppPreferences(context).getTranscriptionModelId()) ?: TranscriptionModel.DEFAULT
-            if (noModelHold || ModelRepository.isInstalled(context, selected)) {
-                ModelWaitingNotice.clearStaleMark(context)
+            // A first hold can arrive after the snapshot. Keep its tellOnce behind the stale clear.
+            synchronized(ModelWaitingNotice) {
+                val noModelHold = ModelHoldLog.readWhole(context) != null &&
+                    TranscriptionParking.all(context).none { it.holdReason == TranscriptionParking.HoldReason.MODEL }
+                val selected = TranscriptionModel.fromId(AppPreferences(context).getTranscriptionModelId()) ?: TranscriptionModel.DEFAULT
+                if (noModelHold || ModelRepository.isInstalled(context, selected)) {
+                    ModelWaitingNotice.clearStaleMark(context)
+                }
             }
         }
             .onFailure { AppLogger.w(TAG, "The model notice mark check failed: ${it.javaClass.simpleName}") }

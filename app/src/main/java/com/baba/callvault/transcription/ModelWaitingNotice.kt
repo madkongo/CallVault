@@ -49,6 +49,7 @@ internal object ModelWaitingNotice {
      * after a REAL post: no notification permission, or a failed notify, leaves it unwritten (with an always-on line), and the next
      * held call or app start tries again, which is also what shows it once the permission is granted.
      */
+    @Synchronized
     fun tellOnce(context: Context): Boolean {
         val app = context.applicationContext
         if (!clearRefused && prefs(app).getBoolean(KEY_TOLD, false)) return false

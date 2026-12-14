@@ -26,6 +26,9 @@ import com.baba.callvault.transcription.model.ModelRepository
 import com.baba.callvault.transcription.model.TranscriptionModel
 import java.io.File
 import java.io.RandomAccessFile
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -303,6 +306,45 @@ class ModelHoldRoundTwoTest {
         TranscriptionScheduler.modelHoldJob?.join()
 
         assertEquals("the call was lost", 1, QueueTestKit.afterCallInfos(context, "new.ogg").size)
+    }
+
+    @Test
+    fun appStartPreservesFirstConcurrentModelNotice() = runBlocking {
+        assertTrue(ModelRepository.installedModels(context).isEmpty())
+        assertTrue(TranscriptionParking.all(context).isEmpty())
+        val prefs = context.getSharedPreferences(ModelWaitingNotice.FILE, Context.MODE_PRIVATE)
+        val recorded = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        TranscriptionHolds.recordHold = { app, record ->
+            defaultRecordHold(app, record)
+            recorded.countDown()
+        }
+        val worker = FutureTask {
+            try {
+                TranscriptionHolds.holdForMissingModel(context, held("first.ogg"), TranscriptionRunGate.Kind.AFTER_CALL)
+            } finally {
+                finished.countDown()
+            }
+        }
+        // Startup first reads the mark after its empty hold snapshot. Let the worker record and
+        // attempt to tell here. Without serialization it finishes before startup clears the mark.
+        val original = ModelWaitingNotice.prefsFor
+        ModelWaitingNotice.prefsFor = { app ->
+            ModelWaitingNotice.prefsFor = original
+            Thread(worker).start()
+            check(recorded.await(5, TimeUnit.SECONDS))
+            finished.await(1, TimeUnit.SECONDS)
+            original(app)
+        }
+        try {
+            TranscriptionAppStart.run(context)
+            assertTrue(worker.get(5, TimeUnit.SECONDS))
+            assertEquals(HoldReason.MODEL, TranscriptionParking.all(context).single().holdReason)
+            assertTrue("startup cleared the first told mark", prefs.getBoolean("told", false))
+            assertNotNull(manager.getNotification(TranscriptNotifier.ID_MODEL_NEEDED))
+        } finally {
+            ModelWaitingNotice.prefsFor = original
+        }
     }
 
     @Test
