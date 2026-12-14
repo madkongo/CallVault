@@ -65,7 +65,7 @@ class GapFillTest {
     }
 
     @Test
-    fun `a zero piece the codec drops stays owed and is counted, with one pass per chunk`() {
+    fun refusedRemainder() {
         val r = Rig(answer = { if (it == 1) Feed.DROPPED else Feed.QUEUED })
         r.fill.oweUnseen(3_000L)
 
@@ -73,13 +73,13 @@ class GapFillTest {
 
         assertEquals("one piece fed, one refused, then the pass ends", 2, r.fed.size)
         assertEquals(1L, r.fill.zeroPiecesDropped)
-        assertEquals(3_000L - 1_024L, r.fill.owedFrames)
+        assertEquals(3_000L - 1_024L, r.fill.splicedFrames)
         assertEquals(1_024L, r.fill.totalFrames)
 
         r.answer = { Feed.QUEUED }
         r.fill.pay()
         assertEquals(0L, r.fill.owedFrames)
-        assertEquals(3_000L, r.fill.totalFrames)
+        assertEquals(1_024L, r.fill.totalFrames)
     }
 
     @Test
@@ -124,7 +124,9 @@ class GapFillTest {
         r.fill.pay()
 
         assertEquals("every frame read or lost is on the file or counted as spliced", read + 50_000L, r.fill.totalFrames + r.fill.splicedFrames + r.fill.owedFrames)
-        assertEquals(0L, r.fill.splicedFrames)
+        assertEquals(50_000L - 3 * 1_024L, r.fill.splicedFrames)
+        assertEquals(0L, r.fill.owedFrames)
+        assertEquals(1_024L, r.fill.filledDroppedFrames)
     }
 
     @Test

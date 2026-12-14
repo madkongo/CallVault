@@ -108,7 +108,7 @@ internal class DirectEncodeLoop(
                     "dropped ${pump.droppedChunks} after $MAX_FEED_ATTEMPTS attempts (wedged=${pump.isWedged})",
             )
         }
-        if (fill.splicedFrames > 0L) AppLogger.w(TAG, "Silence not written: ${fill.splicedFrames * 1000L / DirectCaptureConfig.SAMPLE_RATE} ms (codec wedged or the stop budget ran out)")
+        if (fill.splicedFrames > 0L) AppLogger.w(TAG, "Silence not written: ${fill.splicedFrames * 1000L / DirectCaptureConfig.SAMPLE_RATE} ms (codec refused silence, wedged or the stop budget ran out)")
 
         // Published like the turns, and for the same reason; the app reads it from captureDiagnostics().
         val levels = runCatching { CaptureLevels.wireText(meter.levels()) }.getOrDefault("")

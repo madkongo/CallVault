@@ -21,7 +21,7 @@ import com.baba.callvault.server.encoder.EncoderPump
  *   [onSilence] tells the meter (a GAP window, never an "exact zeros" run) and the speaker detector, per piece fed.
  *
  * `owed` is a plain counter with no per-call cap: only backlog drops make owed silence, and they make exactly as much as the audio lost.
- * [pay] is one pass per real chunk and never spins: a zero piece the codec refuses stays owed and is counted ([zeroPiecesDropped]). A wedged
+ * [pay] is one pass per real chunk and never spins: after the pump exhausts its retries, splice the remainder here and count the refusal ([zeroPiecesDropped]). A wedged
  * codec stops the filling, and everything still owed is [splicedFrames]. After the stop, [expired] says the wall-clock budget is gone and what is
  * still owed is spliced and counted, never fed.
  *
@@ -92,7 +92,7 @@ internal class GapFill(
                     totalFrames += n
                     if (seen) { owedSeen -= n; filledDroppedFrames += n } else { owedUnseen -= n; filledUnseenFrames += n; onSilence(n) }
                 }
-                EncoderPump.Feed.DROPPED -> { zeroPiecesDropped++; return }
+                EncoderPump.Feed.DROPPED -> { zeroPiecesDropped++; splice(); return }
                 EncoderPump.Feed.WEDGED -> { wedged = true; splice(); return }
             }
         }
