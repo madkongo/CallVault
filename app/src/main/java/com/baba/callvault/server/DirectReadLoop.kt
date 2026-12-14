@@ -271,6 +271,7 @@ internal class DirectReadLoop(
         decisionSinceMs = null
         runKicked = false
         hold = null
+        activeSpan = null
         segmentUnproven = false
         demand(!deferred.isEmpty && watch.upFacts(now).firstInCallMs != null)
         if (!runs.isPending) {
@@ -492,7 +493,8 @@ internal class DirectReadLoop(
         // 2: the old record is ALWAYS gone before any open (never two voice captures). A stop that took it first means this is a stop.
         val mine = slot.take(held) ?: return false
         release(mine, if (kept != null) "kept" else "dead")
-        val span = DeadSpan(t0)
+        // A successful start without PCM is still the same loss. Keep its fill and crossing cursor.
+        val span = activeSpan ?: DeadSpan(t0)
         if (driver != null) {
             val end = driver.endRecord()
             offerComposed(end.parts)
@@ -722,7 +724,6 @@ internal class DirectReadLoop(
         val now = time.nowMs()
         accrue(span, now) // the last part, before the first chunk of the new record
         ledger.rebaseline()
-        activeSpan = null
         recordFramesRead = 0L
         driver?.newRecord()
         chunksRead = 0L
