@@ -17,7 +17,7 @@ import com.baba.callvault.services.recording.VoipNormalModePolicy as Policy
 internal class VoipJudgeCandidate(val id: Long, val formed: Long, var sig: String) {
     enum class Fresh { NEW, JOINED, MARKS, HOST, EPOCH, RETRY }
     data class Tag(val candidateId: Long, val sig: String, val seq: Int, val slot: String,
-        val fresh: Fresh?, val probe: Boolean, val verify: Boolean, val tap: Boolean)
+        val fresh: Fresh?, val probe: Boolean)
     data class Pending(val tag: Tag, val answer: Answer)
     data class Parked(val candidate: VoipJudgeCandidate, val ended: Long, val due: Long?, var pending: Pending? = null)
 
@@ -41,9 +41,6 @@ internal class VoipJudgeCandidate(val id: Long, val formed: Long, var sig: Strin
     var reason = VoipJudgeLookup.whyLine(null, null)
     var recheckAt = Long.MAX_VALUE
     var rechecks = 0
-    var verifiedOnce = false
-    var forceTap = false
-    var contradicted = false
     var unstartedSaid = false
     var hostMissingSaid = false
     var lineCounts = emptyMap<String, Int>()
@@ -53,9 +50,6 @@ internal class VoipJudgeCandidate(val id: Long, val formed: Long, var sig: Strin
     var readSigs = emptySet<String>()
     var own = emptyMap<String, Answer>()
     var slot: String? = null
-
-    val verifyAt: Long get() = if (!verifiedOnce && last == Verdict.NO_CALL_BY_RECORDER_CHECK &&
-        VoipRecorderCheck.Source.VOICE_COMMUNICATION in VoipRecorderCheck.sourcesOf(sig).orEmpty()) formed + 60_000 else Long.MAX_VALUE
 
     fun objects(value: String): Set<String> =
         (value.substringAfter("p=").substringBefore(";").split(',') + value.substringAfter(";r=").split(','))
@@ -71,8 +65,6 @@ internal class VoipJudgeCandidate(val id: Long, val formed: Long, var sig: Strin
             hostBackFloorMs = (hostBackFloorMs * 2).coerceIn(Policy.JUDGE_SLOW_RETRY_MS, Policy.JUDGE_SLOW_MAX_MS)
             hostBackAt = now + hostBackFloorMs
         }
-        if (tag.verify) verifiedOnce = true
-        forceTap = false
         fresh = null
         earlyAt = Long.MAX_VALUE
         slowAt = Long.MAX_VALUE

@@ -106,23 +106,17 @@ class VoipJudgeLinesGoldenTest {
     }
 
     @Test
-    fun `the round 5 lines say the gate trust, the recorder check and the calibration read`() {
+    fun `the round 5 lines say the gate trust and the calibration read`() {
         assertEquals("normal-mode app call check: Telecom's in-call answer counted an app's own call on this system build, so it is trusted until the next system update",
             SafeLine.of(VoipJudgeLines.DET_TEL_GATE_TRUSTED).render())
         assertEquals("normal-mode app call check: Telecom's in-call answer said no call twice, at least 10 s apart, while an app's call was listed, so every check on this system build reads the full Telecom list",
             SafeLine.of(VoipJudgeLines.DET_TEL_GATE_DISTRUSTED).render())
-        assertEquals("normal-mode app call check: the recorder host's microphone-use list missed a VOICE_COMMUNICATION recording its audio dump showed, so dumps are no longer skipped for this host",
-            SafeLine.of(VoipJudgeLines.DET_REC_CHECK_OFF, Arg.code(VoipRecorderCheck.Source.VOICE_COMMUNICATION)).render())
-        assertEquals("normal-mode app call check: the recorder host's watched microphone-use list disagreed with a fresh read, so the host reads it on every check from now on",
-            SafeLine.of(VoipJudgeLines.DET_REC_CHECK_PUSH_DRIFT).render())
         assertEquals("Telecom gate calibration read after the app call started: INELIGIBLE_OLD_HOST",
             SafeLine.of(VoipJudgeLines.DET_TEL_GATE_CAL_READ, Arg.code(VoipTelGateCalibration.Word.INELIGIBLE_OLD_HOST)).render())
         assertEquals("Telecom gate calibration read after the app call started: IN",
             SafeLine.of(VoipJudgeLines.DET_TEL_GATE_CAL_READ, Arg.code(VoipTelGateCalibration.Word.IN)).render())
     }
     @Test fun currentTemplates() {
-        assertEquals("normal-mode app call check: empty microphone holder list contradicts voice audio", SafeLine.of(VoipJudgeLines.DET_REC_CHECK_CONTRADICTED).render())
-        assertEquals("normal-mode app call check: verification dump after 60 s", SafeLine.of(VoipJudgeLines.DET_REC_CHECK_VERIFY).render())
         assertEquals("normal-mode app call check: audioserver epoch changed", SafeLine.of(VoipJudgeLines.DET_JUDGE_EPOCH).render())
         assertEquals("judge hour: owners 1, audio dumps 2, skipped 3, Telecom dumps 4, polls 5, new 6, joined 7, marks 8, host 9, epoch 10",
             VoipJudgeHistory.Hour(1,2,3,4,5,6,7,8,9,10).line().render())

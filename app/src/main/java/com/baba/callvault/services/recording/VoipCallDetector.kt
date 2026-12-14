@@ -395,7 +395,6 @@ class VoipCallDetector(private val context: Context) {
     private fun holdTap() {
         if (heldTap) return
         heldTap = true
-        judge.tap()
         handler.postDelayed(heldTapDeadline, TAP_HOLD_MAX_MS)
         CallEndLog.record(context, SafeLine.of(VoipLines.DET_TAP_HELD))
     }
@@ -852,7 +851,7 @@ class VoipCallDetector(private val context: Context) {
         if (key == AppPreferences.Key.VOIP_USER_CALL_APPS.id) judge.marksChanged()
     }
 
-    /** S3 is one main-thread turn. Only immutable launch inputs and the slot's exclusive recorder check leave it. */
+    /** S3 is one main-thread turn. Only immutable launch inputs leave it. */
     private fun lookUpOwners(snap: VoipEndProbe.Snapshot) {
         val service = com.baba.callvault.server.RecorderConnection.service
         if (service == null) {
@@ -892,7 +891,7 @@ class VoipCallDetector(private val context: Context) {
         if (a.owners != null && !a.contextOnly && judgeMemo.admitSource(a.read.source)) {
             judge.sayDaily(VoipOwnersReader.sourceLine(judge.candidate.tries, a.read.source))
         }
-        if (!a.read.skipped) judge.sayOwners(SafeLine.of(VoipLines.DET_VOICE_AUDIO, Arg.line(VoipEndProbe.line(snap)), Arg.flag(callActive), Arg.line(a.line())))
+        judge.sayOwners(SafeLine.of(VoipLines.DET_VOICE_AUDIO, Arg.line(VoipEndProbe.line(snap)), Arg.flag(callActive), Arg.line(a.line())))
         judgeNormalCandidate(a, tag)
     }
 
@@ -903,7 +902,6 @@ class VoipCallDetector(private val context: Context) {
         if (snap != null) judge.observe(snap.vcSig)
         val verdict = when {
             snap == null -> null
-            a.read.skipped -> VoipNormalModePolicy.Verdict.NO_CALL_BY_RECORDER_CHECK
             a.owners == null -> null
             else -> VoipNormalModePolicy.judge(
                 mode = snap.mode, carrierCallUp = !VoipTelephonyGate.mayStartNow(context), callActive = callActive,
@@ -913,7 +911,7 @@ class VoipCallDetector(private val context: Context) {
             )
         }
         AppLogger.i(TAG, "normal-mode voice audio verdict: $verdict (try ${judge.candidate.tries})")
-        when (judge.verdict(tag, a, verdict, both && snap?.mode == AudioManager.MODE_NORMAL, heldTap)) {
+        when (judge.verdict(tag, a, verdict, both && snap?.mode == AudioManager.MODE_NORMAL)) {
             VoipNormalModePolicy.JudgeNext.STARTED -> {
                 val tapForThis = heldTap
                 clearNormalCandidate(keepTap = true)

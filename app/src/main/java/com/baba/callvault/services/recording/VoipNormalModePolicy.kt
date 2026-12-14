@@ -52,7 +52,6 @@ object VoipNormalModePolicy {
 
         /** A Telecom-declaring app held a voice pair, and Telecom was read and had no call of its own: a voice room, not a call. */
         NO_TELECOM_CALL,
-        NO_CALL_BY_RECORDER_CHECK,
     }
 
     /** What reading Telecom said, for a package admitted by its declaration alone (rule 1). */
@@ -334,7 +333,7 @@ object VoipNormalModePolicy {
         }
     }
 
-    /** Only complete, stable, unproven owners settle. Context and recorder checks remain revisitable. */
+    /** Only complete, stable, unproven owners settle. Context checks remain revisitable. */
     fun afterJudge(
         failure: JudgeFailure?,
         verdict: Verdict?,
@@ -353,7 +352,7 @@ object VoipNormalModePolicy {
         return when (verdict) {
             Verdict.START -> JudgeNext.STARTED
             Verdict.NOT_ON_ALLOW_LIST -> if (settled) JudgeNext.FINAL else JudgeNext.RETRY_SLOW
-            Verdict.NO_CALL_BY_RECORDER_CHECK, Verdict.CARRIER_CALL, Verdict.CALL_ALREADY_ACTIVE, Verdict.MODE_IS_NOT_NORMAL -> JudgeNext.RETRY_SLOW
+            Verdict.CARRIER_CALL, Verdict.CALL_ALREADY_ACTIVE, Verdict.MODE_IS_NOT_NORMAL -> JudgeNext.RETRY_SLOW
             Verdict.NO_TELECOM_CALL, Verdict.NOT_YET ->
                 if (candidateTries < MAX_FAST_JUDGE_TRIES) JudgeNext.RETRY_LATER else JudgeNext.RETRY_SLOW
             Verdict.NO_VOICE_PLAYER, Verdict.NO_VOICE_RECORDING, null ->

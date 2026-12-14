@@ -21,10 +21,10 @@ import com.baba.callvault.utils.safelog.templates.VoipLines
  * Who owns the call-voice player and recording, for the normal-mode judge (BabApps #579). Runs on the judge's own thread, never on the
  * main thread.
  *
- * 1. The recorder's live lists first ([IRecorderService.voipCallCandidates], no dump: bounded reflection, about 100 ms at most).
+ * 1. The recorder's live lists first ([IRecorderService.voipJudgeRead] with zero flags, or [IRecorderService.voipCallCandidates] on older hosts).
  *    Both lists read or empty is the answer.
  * 2. A list that is unread (SDK 30 and 31 shell cannot read other apps' uids, an old recorder answers "") sends the judge to the
- *    `voip_owners` dump, as before. The caller remembers an unread binder ([Result.rememberUnread]) so later judges skip step 1.
+ *    `voip_owners` dump, as before. Only legacy reads can skip step 1 for a remembered unread binder.
  *
  * TIMEOUT MEANING of the live read: no answer, so the dump decides; it never counts as "nobody is there".
  */
@@ -64,13 +64,9 @@ internal object VoipOwnersReader {
         val excluded: Int? = null,
         val dump: DumpOutcome? = null,
         val epoch: CallCandidatesAnswer.Epoch? = null,
-        val contradicted: Boolean = false,
-        val skipped: Boolean = false,
         val dead: Boolean = false,
         val answered: Boolean = false,
-        val polls: Int = 0,
         val crossed: Boolean = false,
-
     )
 
     /**
@@ -79,21 +75,13 @@ internal object VoipOwnersReader {
      */
     enum class DumpOutcome { ANSWERED, NO_ANSWER, THREW, TIMED_OUT, BUSY, DEFERRED }
 
-    /**
-     * [dumpAllowed]: false when the dump floor holds the dump back; a judge that needs the dump then ends [DumpOutcome.DEFERRED].
-     * [slot]: the binder's dump slot ([slotOf]); null shares one slot (a binder whose identity could not be read).
-     */
-    class Check(
-        val modern: Boolean, val recorder: VoipRecorderCheck, val sig: String, val force: Boolean,
-        val decide: (CallCandidatesAnswer.Holders) -> VoipRecorderCheck.Decision,
-    )
-
     private fun live(service: IRecorderService, modern: Boolean, slot: String?, trace: (SafeLine) -> Unit) =
         BoundedCall.run(BoundedName.JUDGE_LIVE_READ, LIVE_CAP_MS, log = trace, slot = slot) {
-            if (modern) service.voipJudgeRead(com.baba.callvault.server.VoipJudgeRead.REC_OPS)
+            if (modern) service.voipJudgeRead(0)
             else service.voipCallCandidates(IntArray(0), false)
         }
 
+    /** [dumpAllowed] keeps the ordinary dump floor even when the current lists are unread. */
     fun read(
         service: IRecorderService,
         skipLive: Boolean,
@@ -101,14 +89,12 @@ internal object VoipOwnersReader {
         trace: (SafeLine) -> Unit = {},
         dumpAllowed: Boolean = true,
         slot: String? = slotOf(service),
-        check: Check? = null,
+        modern: Boolean = false,
     ): Result {
-        val modern = check?.modern == true
         val r = if (skipLive && !modern) null else live(service, modern, slot, trace)
         val text = (r as? BoundedResult.Done)?.value
         val parsed = CallCandidatesAnswer.parse(text)
-        val fields = parsed.judge
-        val epoch = fields.epoch.takeIf { modern }
+        val epoch = parsed.judge.epoch.takeIf { modern }
         val failed = Result(null, Source.Dump(VoipLiveOwners.Why.NOT_ANSWERED), false, false, epoch = epoch)
         if ((r as? BoundedResult.Threw)?.error is android.os.DeadObjectException) return failed.copy(dead = true)
         if (text?.startsWith("v1;aepoch=") == true) return failed.copy(crossed = true)
@@ -116,26 +102,10 @@ internal object VoipOwnersReader {
             else VoipLiveOwners.Read.Unread(if (r == null) rememberedWhy else VoipLiveOwners.Why.NOT_ANSWERED, r == null)
         if (read is VoipLiveOwners.Read.Answered) return Result(read.owners, Source.Live, false, false, read.excluded, epoch = epoch, answered = true)
         read as VoipLiveOwners.Read.Unread
-        val key = slot ?: "nul"
-        val decision = if (check != null && modern) {
-            check.recorder.noteSource(key, fields.recSource)
-            check.decide(fields.rec)
-        } else null
-        val base = failed.copy(source = Source.Dump(read.why), rememberUnread = read.remember, answered = text != null,
-            polls = if (fields.recSource == CallCandidatesAnswer.RecSource.POLL) 1 else 0,
-            contradicted = decision == VoipRecorderCheck.Decision.Dump(VoipRecorderCheck.Why.CONTRADICTED))
-        if (decision == VoipRecorderCheck.Decision.NoCall && check?.force != true) return base.copy(skipped = true)
+        // Holder updates can lag this pair. Only the current owners read can answer here.
+        val base = failed.copy(source = Source.Dump(read.why), rememberUnread = read.remember, answered = text != null)
         if (!dumpAllowed) return base.copy(dump = DumpOutcome.DEFERRED)
-        val result = dump(service, slot, trace, base)
-        if (check == null || !modern || result.owners == null) return result
-        var polls = result.polls
-        check.recorder.afterDump(key, result.owners.recorders, fields.rec) {
-            val again = live(service, true, slot, trace)
-            val confirmed = CallCandidatesAnswer.parse((again as? BoundedResult.Done)?.value).judge
-            if (confirmed.recSource == CallCandidatesAnswer.RecSource.POLL) polls++
-            confirmed.rec
-        }
-        return result.copy(polls = polls)
+        return dump(service, slot, trace, base)
     }
 
     private fun dump(service: IRecorderService, slot: String?, trace: (SafeLine) -> Unit, base: Result): Result {

@@ -105,9 +105,10 @@ class VoipOwnersLookupCostTest {
         val calls = listOf(
             "VoipOwnersReader.read(",
             "diagnosticDump(\"voip_owners\"",
-            "voipJudgeRead(com.baba.callvault.server.VoipJudgeRead.REC_OPS)",
+            "if (modern) service.voipJudgeRead(0)",
             "voipCallCandidates(IntArray(0), false)",
         )
+        org.junit.Assert.assertFalse(sources.contains("VoipJudgeRead.REC_OPS"))
         for (call in calls) {
             val pattern = Regex(Regex.escape(call))
             fun single(text: String) = pattern.findAll(text).count() == 1

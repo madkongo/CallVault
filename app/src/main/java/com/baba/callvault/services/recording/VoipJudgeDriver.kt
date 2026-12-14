@@ -39,7 +39,6 @@ internal class VoipJudgeDriver(
     val candidate get() = checkNotNull(current)
     val busySlots = mutableSetOf<String>()
     val currentReadRunning get() = current?.slot in busySlots
-    private val checks = mutableMapOf<String, VoipRecorderCheck>()
     private val now get() = SystemClock.elapsedRealtime()
 
     init {
@@ -164,14 +163,6 @@ internal class VoipJudgeDriver(
         fresh(Fresh.MARKS, now)
     }
 
-    fun tap() {
-        val c = current ?: return
-        if (c.last == Verdict.NO_CALL_BY_RECORDER_CHECK) {
-            c.forceTap = true
-            schedule()
-        }
-    }
-
     fun hostBackNow() {
         val c = current ?: return
         if (c.answered || c.final || c.fresh == Fresh.HOST) return
@@ -192,9 +183,8 @@ internal class VoipJudgeDriver(
         val gap = state.lastFStartAtMs?.plus(History.MIN_F_GAP_MS) ?: 0L
         val f = maxOf(c.freshAt, gap)
         if (c.fresh != null && c.fresh != Fresh.HOST) return f
-        val special = minOf(c.verifyAt, c.recheckAt, if (c.forceTap) now else Long.MAX_VALUE)
         val early = maxOf(c.earlyAt, state.bucket.nextTokenAt(now))
-        val repeat = minOf(special, c.slowAt, early)
+        val repeat = minOf(c.recheckAt, c.slowAt, early)
         return if (c.fresh == Fresh.HOST) minOf(f, repeat) else repeat
     }
 
@@ -221,24 +211,21 @@ internal class VoipJudgeDriver(
             return null
         }
         val event = c.fresh?.takeUnless { it == Fresh.HOST && (now < c.hostBackAt || now < (state.lastFStartAtMs ?: -5000L) + History.MIN_F_GAP_MS) }
-        val verify = c.verifyAt <= now && event == null
         val recheck = c.recheckAt <= now
-        val early = event == null && !verify && !recheck && !c.forceTap && now < c.slowAt
-        val own = c.own[c.sig]?.takeIf { event == null && c.slot == key && !verify && !c.forceTap }
+        val early = event == null && !recheck && now < c.slowAt
+        val own = c.own[c.sig]?.takeIf { event == null && c.slot == key }
         if (early) {
             val paid = state.bucket.take(now)
             if (paid == null) { schedule(); return null }
             state = state.copy(bucket = paid)
         }
-        val tag = Tag(c.id, c.sig, state.sigSeq, key, event, entry != null, verify, held)
+        val tag = Tag(c.id, c.sig, state.sigSeq, key, event, entry != null)
         if (event != null && entry == null) stamp(event)
-        if (verify) sayDaily(SafeLine.of(Lines.DET_REC_CHECK_VERIFY))
-        val allowed = event != null || verify || held || now >= c.dumpFloorAtMs
+        val allowed = event != null || held || now >= c.dumpFloorAtMs
         c.started(tag, now)
         c.slot = key
         busySlots += key
-        val check = checks.getOrPut(key) { VoipRecorderCheck(record) }
-        return Plan(tag, VoipJudgeLookup.Options(c.sig, check, held, verify, own, recheck, entry), allowed)
+        return Plan(tag, VoipJudgeLookup.Options(own, recheck, entry), allowed)
     }
 
     private fun stamp(event: Fresh) {
@@ -262,7 +249,6 @@ internal class VoipJudgeDriver(
         c.fresh = null
         c.answered = false
         c.probe = false
-        c.forceTap = false
         c.earlyAt = Long.MAX_VALUE
         c.last = null
         c.recheckAt = Long.MAX_VALUE
@@ -294,9 +280,8 @@ internal class VoipJudgeDriver(
         state = state.copy(hour = h.copy(
             owners = h.owners + if (tag.probe || a.contextOnly) 0 else 1,
             dumps = h.dumps + if (a.read.ranDump()) 1 else 0,
-            skipped = h.skipped + if (a.read.skipped) 1 else 0,
             telecom = h.telecom + if (a.evidence?.telecomDump == true) 1 else 0,
-            polls = h.polls + a.read.polls))
+        ))
     }
 
     private fun VoipOwnersReader.Result.ranDump() = dump == VoipOwnersReader.DumpOutcome.ANSWERED ||
@@ -325,7 +310,6 @@ internal class VoipJudgeDriver(
     /** Returns true when a result needs an ordinary policy verdict. */
     fun accept(tag: Tag, a: Answer, held: Boolean): Boolean {
         val c = candidate
-        if (tag.verify && a.read.dump == VoipOwnersReader.DumpOutcome.BUSY) c.verifiedOnce = false
         if (a.read.dead) {
             missing(SafeLine.of(VoipLines.DET_JUDGE_NO_ANSWER, Arg.count(c.tries),
                 Arg.line(VoipJudgeLookup.whyLine(Policy.JudgeFailure.HOST_NOT_CONNECTED, null)), Arg.ms(Policy.JUDGE_SLOW_RETRY_MS)))
@@ -358,10 +342,6 @@ internal class VoipJudgeDriver(
             return false
         }
         if (a.read.ranDump()) c.recordDump(a.note.kind, now)
-        if (a.read.contradicted && !c.contradicted) {
-            c.contradicted = true
-            sayDaily(SafeLine.of(Lines.DET_REC_CHECK_CONTRADICTED))
-        }
         if (a.read.dump == VoipOwnersReader.DumpOutcome.TIMED_OUT || a.read.dump == VoipOwnersReader.DumpOutcome.BUSY)
             say("hung", VoipOwnersReader.hostHungLine())
         if (a.evidence?.telecomGateUnread == true) say("gate", VoipOwnersReader.telGateUnreadLine(c.tries))
@@ -371,7 +351,7 @@ internal class VoipJudgeDriver(
 
     fun sayOwners(line: SafeLine) { candidate.ownersGate.admit(line)?.let(::sayDaily) }
 
-    fun verdict(tag: Tag, a: Answer, verdict: Verdict?, pair: Boolean, held: Boolean): Policy.JudgeNext {
+    fun verdict(tag: Tag, a: Answer, verdict: Verdict?, pair: Boolean): Policy.JudgeNext {
         val c = candidate
         val stable = state.sigSeq == tag.seq && '?' !in tag.sig
         if (!stable) say("unstable", VoipOwnersReader.unstableLine(c.tries))
@@ -391,7 +371,6 @@ internal class VoipJudgeDriver(
             if (epoch?.deaths != null) state = History.put(state, tag.sig, History.MemoEntry(a.players.intersect(a.recorders), epoch, now))
             return next
         }
-        if (held && !tag.tap && a.read.skipped) c.forceTap = true
         c.recheckAt = when {
             verdict != Verdict.NO_TELECOM_CALL || c.rechecks >= 2 || a.evidence?.telecomDump == true && !a.evidence.rechecked -> Long.MAX_VALUE
             c.rechecks == 0 -> c.formed + VoipJudgeCandidate.UNSTARTED_MS
@@ -410,7 +389,6 @@ internal class VoipJudgeDriver(
     }
 
     private fun kind(c: VoipJudgeCandidate, a: Answer, pair: Boolean): LookupKind = when {
-        c.last == Verdict.NO_CALL_BY_RECORDER_CHECK -> LookupKind.LIVE
         c.last == null -> a.note.kind
         c.sig in c.own || !pair || c.last == Verdict.CARRIER_CALL || c.last == Verdict.MODE_IS_NOT_NORMAL ||
             c.last == Verdict.CALL_ALREADY_ACTIVE -> LookupKind.CONTEXT

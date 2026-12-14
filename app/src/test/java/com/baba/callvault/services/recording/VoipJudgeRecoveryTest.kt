@@ -126,23 +126,22 @@ class VoipJudgeRecoveryTest : VoipJudgeRigBase() {
         assertTrue(reads >= 2)
     }
 
-    @Test fun busyDoesNotSpendVerification() {
+    @Test fun busyKeepsOrdinaryRetry() {
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val driver = VoipJudgeDriver(VoipJudgeClock(handler, Runnable {}), handler) {}
         val service = host()
         driver.observe(VoipJudgeSignal.Sig("p=1;r=1/7", 1, 1, 0))
         driver.candidateFormed()
-        run(61000, 1000)
+        run(3000, 1000)
         driver.candidate.fresh = null
-        driver.candidate.last = VoipNormalModePolicy.Verdict.NO_CALL_BY_RECORDER_CHECK
+        driver.candidate.slowAt = now()
         val plan = checkNotNull(driver.start(service, false))
-        assertTrue(plan.tag.verify)
         val read = VoipOwnersReader.Result(null, VoipOwnersReader.Source.Live, false, false, dump = VoipOwnersReader.DumpOutcome.BUSY)
         val answer = VoipJudgeLookup.Answer(read, emptySet(), emptySet(), null)
         driver.complete(plan.tag, answer, service)
         driver.accept(plan.tag, answer, false)
-        driver.verdict(plan.tag, answer, null, true, false)
-        assertFalse(driver.candidate.verifiedOnce)
+        driver.verdict(plan.tag, answer, null, true)
+        assertFalse(driver.candidate.final)
         assertTrue(driver.candidate.slowAt > now())
         driver.candidateEnded(false)
     }

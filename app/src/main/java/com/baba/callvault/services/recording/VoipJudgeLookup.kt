@@ -53,7 +53,6 @@ internal object VoipJudgeLookup {
             get() = LookupNote(
                 when {
                     contextOnly -> VoipNormalModePolicy.LookupKind.CONTEXT
-                    read.skipped -> VoipNormalModePolicy.LookupKind.LIVE
                     owners != null && read.source == VoipOwnersReader.Source.Live -> VoipNormalModePolicy.LookupKind.LIVE
                     owners != null -> VoipNormalModePolicy.LookupKind.DUMP
                     dumpDeferred -> VoipNormalModePolicy.LookupKind.NONE                // no dump ran: it waits for the floor
@@ -81,7 +80,6 @@ internal object VoipJudgeLookup {
      * known to be ([rememberedWhy]). A dump's own papering of a missing recording line (a ROM that words it differently) is for the dump only.
      */
     class Options(
-        val sig: String, val recorder: VoipRecorderCheck, val tap: Boolean, val verify: Boolean,
         val own: Answer?, val recheck: Boolean, val memo: VoipJudgeHistory.MemoEntry?,
     )
 
@@ -102,17 +100,9 @@ internal object VoipJudgeLookup {
         val modern = options != null && com.baba.callvault.server.RecorderApiLevel.of(service, trace) >= com.baba.callvault.server.VoipJudgeRead.SINCE_LEVEL
         if (options?.memo != null) return probe(context, service, options.memo, slot, trace, modern)
         val own = options?.own?.takeIf { modern }
-        val check = options?.let { o ->
-            VoipOwnersReader.Check(modern, o.recorder, o.sig, o.verify) { holders ->
-                val marks = runCatching { com.baba.callvault.data.AppPreferences(context).getVoipUserCallApps() }.getOrNull()
-                o.recorder.decide(slot ?: "nul", VoipRecorderCheck.sourcesOf(o.sig), holders, o.tap, marks != null) {
-                    VoipRecorderCheck.standingOverUid(it, packagesFor) { pkg -> standing(context, pkg, marks.orEmpty()) }
-                }
-            }
-        }
-        val read = own?.read?.copy(dump = null, polls = 0, contradicted = false) ?: VoipOwnersReader.read(
+        val read = own?.read?.copy(dump = null) ?: VoipOwnersReader.read(
             service, skipLive = rememberedWhy != null, rememberedWhy = rememberedWhy ?: VoipLiveOwners.Why.UNKNOWN_ANSWER, trace = trace,
-            dumpAllowed = dumpAllowed, slot = slot, check = check,
+            dumpAllowed = dumpAllowed, slot = slot, modern = modern,
         )
         val owners = read.owners
         var complete = true
@@ -223,7 +213,6 @@ internal object VoipJudgeLookup {
                 VoipNormalModePolicy.JudgeFailure.NO_ANSWER -> VoipLines.DET_WHY_NO_ANSWER
             }
             verdict != null -> when (verdict) {
-                VoipNormalModePolicy.Verdict.NO_CALL_BY_RECORDER_CHECK -> com.baba.callvault.utils.safelog.templates.VoipJudgeLines.DET_CHECK_NO_CALL
                 VoipNormalModePolicy.Verdict.START -> VoipLines.DET_WHY_START
                 VoipNormalModePolicy.Verdict.NOT_YET -> VoipLines.DET_WHY_NOT_YET
                 VoipNormalModePolicy.Verdict.MODE_IS_NOT_NORMAL -> VoipLines.DET_WHY_MODE_IS_NOT_NORMAL

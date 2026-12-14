@@ -8,10 +8,10 @@
 
 package com.baba.callvault.services.recording
 
-import com.baba.callvault.data.AppPreferences
-import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.VoipJudgeRead
-import io.mockk.every
+import io.mockk.verify
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.util.ReflectionHelpers
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,63 +21,174 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class VoipJudgeRecorderRigTest : VoipJudgeRigBase() {
+    private val otherDump = lineDump.replace(lineUid.toString(), otherUid.toString()).replace(lineApp, otherApp)
     private var holders = "$otherUid:$otherApp"
-    private var owner = lineDump.replace(lineUid.toString(), otherUid.toString()).replace(lineApp, otherApp)
+    private var owner: String? = otherDump
+    private var live = oldRecorderLive
 
-    private fun calibrate() {
-        modern({ "$oldRecorderLive;rec=$holders;recsrc=poll;aepoch=a:0" }, { "$owner;aepoch=a:0" })
+    private fun warmUp(source: String = "poll", dump: () -> String? = { owner }) = modern(
+        { "$live;rec=$holders;recsrc=$source;aepoch=a:0" },
+        { dump()?.let { "$it;aepoch=a:0" } },
+    ).also {
         startDetector()
         pair()
         run(4000)
-        assertEquals(1, dumpCalls.get())
+        assertEquals(0, startsHeld.get())
         players()
         run(2000)
+    }
+
+    private fun assertOneStart() {
+        val worker = ReflectionHelpers.getField<VoipStartWorker>(checkNotNull(detector), "startWorker")
+        shadowOf(checkNotNull(worker.looperForTest())).idle()
+        assertEquals(diag(), 1, startsHeld.get())
+    }
+
+    private fun shortCall(id: Int = 2) {
         owner = lineDump
+        pair(id)
+        run(1750)
+        assertEquals(0, startsHeld.get())
+        run(1000)
+        assertOneStart()
+        run(7250)
+        players()
+        assertOneStart()
     }
 
-    @Test @Config(sdk = [30, 31]) fun contradiction() {
-        calibrate()
+    @Test fun stalePoll() {
+        warmUp()
+        shortCall()
+        assertEquals(2, dumpCalls.get())
+        assertEquals("no confirmation read", 2, liveCalls.get())
+    }
+
+    @Test fun stalePush() {
+        warmUp("push")
+        shortCall()
+        assertEquals(2, dumpCalls.get())
+    }
+
+    @Test @Config(sdk = [30, 31]) fun emptyAfterPlatformRecorder() {
+        owner = otherDump + "  riid 2; active? true\n    rec ... source client=VOICE_COMMUNICATION -- uid:1041 -- session:2\n"
+        warmUp()
         holders = "-"
-        pair(2)
-        expectStart(3500)
+        shortCall()
         assertEquals(2, dumpCalls.get())
-        assertTrue(log().contains("missed a VOICE_COMMUNICATION"))
-        assertTrue(log().contains("empty microphone"))
     }
 
-    @Test fun heldTap() {
-        calibrate()
+    @Test fun liveNeedsNeitherHoldersNorDump() {
+        live = otherLive
+        val service = warmUp()
+        live = lineLive
+        shortCall()
+        assertEquals(0, dumpCalls.get())
+        verify(exactly = 2) { service.voipJudgeRead(0) }
+    }
+
+    @Test fun unknownHoldersAndSharedUid() {
+        shadowOf(context.packageManager).setPackagesForUid(otherUid, otherApp, "com.example.shared")
+        warmUp()
+        holders = "unread"
+        shortCall()
+        assertEquals(2, dumpCalls.get())
+    }
+
+    @Test fun nullThenRecovery() {
+        warmUp()
+        owner = null
         pair(2)
+        run(6500)
+        assertEquals(2, dumpCalls.get())
+        assertEquals(0, startsHeld.get())
+        owner = lineDump
+        run(1500)
+        assertOneStart()
+        assertEquals(3, dumpCalls.get())
+    }
+
+    @Test fun throwingDumpThenRecovery() {
+        warmUp { if (dumpCalls.get() == 2) error("host failed") else owner }
+        owner = lineDump
+        pair(2)
+        run(6500)
+        assertEquals(2, dumpCalls.get())
+        assertEquals(0, startsHeld.get())
+        run(1500)
+        assertOneStart()
+        assertEquals(3, dumpCalls.get())
+    }
+
+    @Test fun malformedDumpWaitsForFloor() {
+        warmUp()
+        owner = "unrecognised audio rows"
+        pair(2)
+        run(11000)
+        assertEquals(2, dumpCalls.get())
+        assertEquals(0, startsHeld.get())
+        owner = lineDump
+        run(2000)
+        assertOneStart()
+        assertEquals(3, dumpCalls.get())
+    }
+
+    @Test fun timeoutThenBusyThenRecovery() {
+        val returned = java.util.concurrent.CountDownLatch(1)
+        warmUp {
+            if (dumpCalls.get() == 2) {
+                dumpHangs().invoke()
+                returned.countDown()
+            }
+            owner
+        }
+        try {
+            VoipOwnersReader.dumpCapMs = 100L
+            pair(2)
+            run(15000)
+            assertEquals(2, dumpCalls.get())
+            assertEquals(0, startsHeld.get())
+            assertTrue(log().contains("recorder host did not answer"))
+            owner = lineDump
+            release.countDown()
+            assertTrue(returned.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            run(10000)
+            assertOneStart()
+            assertEquals(3, dumpCalls.get())
+        } finally {
+            release.countDown()
+            VoipOwnersReader.dumpCapMs = VoipOwnersReader.DUMP_CAP_MS
+        }
+    }
+
+    @Test fun missingOwnersThenJoin() {
+        warmUp()
+        owner = null
+        pair(2)
+        run(65000)
+        assertEquals("warmup plus 2, 7 and 27 seconds", 4, dumpCalls.get())
+        assertEquals(0, startsHeld.get())
+        owner = lineDump
+        players(2, 3)
         run(3000)
-        assertEquals(1, dumpCalls.get())
-        detector!!.onRecordTap()
-        expectStart(1000)
-        assertEquals(2, dumpCalls.get())
-    }
-
-    @Test fun verification() {
-        calibrate()
-        pair(2)
-        run(59500)
-        assertEquals(1, dumpCalls.get())
-        expectStart(1000)
-        assertEquals(2, dumpCalls.get())
-        assertTrue(log().contains("verification dump"))
+        assertOneStart()
+        assertEquals(5, dumpCalls.get())
     }
 
     @Test fun nonCallingHour() {
-        calibrate()
+        val service = warmUp()
+        val before = dumpCalls.get()
         repeat(720) {
             pair(it + 2)
             run(4000, 500)
             players()
             run(1000)
         }
-        assertEquals(1, dumpCalls.get())
+        assertEquals(720, dumpCalls.get() - before)
+        assertEquals(0, startsHeld.get())
         assertTrue(liveCalls.get() in 721..873)
-        holders = "$lineUid:$lineApp"
-        pair(800)
-        expectStart(3500)
+        shortCall(800)
+        assertEquals(before + 721, dumpCalls.get())
+        verify(exactly = 0) { service.voipJudgeRead(match { it and VoipJudgeRead.REC_OPS != 0 }) }
         assertEquals(1, log().lines().count { "judge hour" in it })
     }
 }
