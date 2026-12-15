@@ -39,6 +39,11 @@ object MergeService {
         data class Failed(val failure: MergeFailure, val reason: String = failure.log) : Outcome
     }
 
+    internal fun catalogSeconds(partDurationUs: Long?, boundaries: List<AudioConcat.PartBoundary>): Long {
+        val us = partDurationUs ?: boundaries.fold(0L) { sum, part -> Math.addExact(sum, part.durationUs) }
+        return us / 1_000_000L + if (us % 1_000_000L >= 500_000L) 1L else 0L
+    }
+
     private const val NOTES_BARRIER_MS = 10_000L
     internal suspend fun notesSettled(context: Context): Boolean =
         withTimeoutOrNull(NOTES_BARRIER_MS) { com.baba.callvault.data.UserWrites.barrier(context).await() } != null
@@ -183,13 +188,12 @@ object MergeService {
             checkReady()
             val (bytes, digest) = MergeIO.confirm(c,file,uri,name)
             val part = if (split) prepared.manifest[i] else null
-            val duration = part?.durationUs ?: prepared.boundaries.fold(0L) { sum,b -> Math.addExact(sum,b.durationUs) }
             val entry = RecordingEntry(
                 name, localUri = uri.toString(), localSizeBytes = bytes,
                 origin = if (!split) RecordingOrigin.MERGED
                     else part?.originalOrigin?.let { RecordingOrigin.valueOf(it) } ?: RecordingOrigin.LEGACY,
                 lastModified = part?.originalLastModified ?: held.sources.first().lastModified,
-                durationSeconds = duration / 1_000_000L,
+                durationSeconds = catalogSeconds(part?.durationUs, prepared.boundaries),
             )
             checkReady()
             if (!file.delete()) MergeScratch.left(c)
