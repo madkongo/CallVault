@@ -96,6 +96,13 @@ jobs:
       - name: Robolectric's Android jars are present before the tests
         run: tools/ci/prefetch-robolectric-jars.sh
 
+      # Kotlin compiles in-process. Release the larger heap before the checks reuse the compiled tests.
+      - name: Compile debug unit tests
+        run: |
+          ./gradlew --no-daemon \
+            "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+            :app:compileDebugUnitTestKotlin --stacktrace
+
       - name: Translations, lint, unit tests (with the guards) and debug build
         run: ./gradlew checkTranslations lintDebug testDebugUnitTest assembleDebug --stacktrace
 
