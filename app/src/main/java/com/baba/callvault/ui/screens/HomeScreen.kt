@@ -3912,7 +3912,7 @@ private fun PlayPill(
     }
 }
 
-/** "Today 13:41", then the SIM label and the merged-from count when there are any. */
+/** Local date and time, then the SIM label and the merged-from count when there are any. */
 @Composable
 private fun buildCardMeta(item: RecordingItem, mergedPartCount: Int): String {
     val parts = buildList {
@@ -4890,22 +4890,12 @@ private fun formatWhen(item: RecordingItem): String? {
     return callTimeLabel(millis)
 }
 
-/** The card's short wording: "13:41", "Yesterday 13:41", "14 Nov" (see [RecordingCardLogic.compactWhen]). */
 @Composable
 private fun formatWhenCompact(item: RecordingItem): String? {
     val millis = item.startedAtMillis
         ?: item.lastModified.takeIf { item.displayDate == null && it > 0L }
         ?: return item.displayDate
-    val kind = RecordingCardLogic.dayKind(millis, System.currentTimeMillis())
-    val time = android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(millis))
-    val flags = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or
-        (if (kind == RecordingCardLogic.DayKind.EARLIER_YEAR) DateUtils.FORMAT_SHOW_YEAR else DateUtils.FORMAT_NO_YEAR)
-    return RecordingCardLogic.compactWhen(
-        kind = kind,
-        time = time,
-        yesterday = stringResource(R.string.home_date_yesterday),
-        dateText = DateUtils.formatDateTime(LocalContext.current, millis, flags)
-    )
+    return RecordingCardLogic.compactWhen(LocalContext.current, millis)
 }
 
 /** "12:41" for a call under an hour, "1:05:30" beyond it. */
