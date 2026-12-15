@@ -282,7 +282,7 @@ internal class A11yHold(
         if (!slow) return
         fallBack(A11yWord.WATCH_FAST_SERVER_DIED)
         keeper.clearConfirmation()
-        if (held && !closed) startSettle(null, emptySet(), A11yWord.AUDIO_SERVER_DIED, SERVER_BACK_MS)
+        if (held && !closed) startSettle(A11yWord.AUDIO_SERVER_DIED, SERVER_BACK_MS)
     }
 
     /**
@@ -303,7 +303,7 @@ internal class A11yHold(
         lastBinder = set
         if (before != null && before != set) {
             lastBinderChangeMs = nowMs()
-            startSettle(null, emptySet(), A11yWord.A11Y_SET_CHANGED)
+            startSettle(A11yWord.A11Y_SET_CHANGED)
         }
     }
 
@@ -324,7 +324,7 @@ internal class A11yHold(
      * watch was validated ([slow]); then also when the guard saw the capture configuration change ([noteConfigChange], at most every [CHANGE_MIN_GAP_MS]).
      * A read that another path just posted (a check, an observer change, a binder-seen change) counts as this turn's read: never two in one tick.
      * Nothing is written or logged when ours is there. When it is gone (Android rewrote the list with no Settings change, so the app's observer never
-     * fired) the confirmation is cleared and the normal settle/merge path puts it back, reason [A11yWord.PERIODIC_CHECK] or, when the configuration
+     * fired) the confirmation is cleared and the normal settle path puts it back, reason [A11yWord.PERIODIC_CHECK] or, when the configuration
      * change brought the read, [A11yWord.CONFIG_CHANGED]. Only the list path is checked; one list job at a time; no I/O on the caller's thread.
      */
     fun periodicCheck() {
@@ -354,7 +354,7 @@ internal class A11yHold(
                         val n = periodicRepairs.incrementAndGet()
                         if (n <= MAX_PERIODIC_REPAIRS) record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.UID_MISSING), Arg.uid(ownUid)))
                         else if (n == MAX_PERIODIC_REPAIRS + 1) record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.PERIODIC_CAPPED), Arg.uid(ownUid)))
-                        startSettle(null, emptySet(), why)
+                        startSettle(why)
                     }
                 }
             } finally { jobDone() }
@@ -385,9 +385,11 @@ internal class A11yHold(
     fun confirmedWithin(ms: Long): Boolean = keeper.isConfirmedWithin(ms)
 
     /** Puts the list back now (a trigger, not a read from the cache); true when ON is read back. When the path was NO_LIST and this worked, it is A11Y from here on. */
-    fun reassert(why: A11yWord): A11yUidKeeper.Outcome {
+    fun reassert(why: A11yWord, current: () -> Boolean = { true }): A11yUidKeeper.Outcome {
         if (ownUid == A11yUids.ROOT_UID) return A11yUidKeeper.Outcome.Failed(A11yWord.ROOT_HOST)
-        val o = guarded<A11yUidKeeper.Outcome>(A11yUidKeeper.Outcome.Failed(A11yWord.FAILED_SETTER_THREW)) { keeper.assertList(A11yWord.REASSERT, why) }
+        val o = guarded<A11yUidKeeper.Outcome>(A11yUidKeeper.Outcome.Failed(A11yWord.FAILED_SETTER_THREW)) {
+            keeper.assertList(A11yWord.REASSERT, why, current = current)
+        }
         if (o.isOn && path.path == A11yWord.NO_LIST && path.reason != A11yWord.LIST_NOT_SET) { path = MicPath.of(o); record(path.line()) }
         return o
     }
@@ -414,47 +416,38 @@ internal class A11yHold(
         guarded(A11yWord.FAILED_SETTER_THREW) { keeper.closeAndRemove(A11yWord.REMOVE, A11yWord.CALL_END) }
     }
 
-    /**
-     * The app saw an accessibility change, or tells the enabled set at the call's start ([app] = the uids of the enabled services as AudioService computes
-     * them; null when the app could not say). "ON" is forgotten at once. Then the worker waits for the list to settle (two identical reads [SETTLE_GAP_MS]
-     * apart, at most [SETTLE_MAX_MS]; AudioService rewrites it in two steps), writes settled read + [app] + ours minus the uids [app] no longer holds,
-     * reads it back, and checks again [RECHECK_MS] later.
-     */
+    /** The payload is a change signal only. Android owns the other services on the policy list. */
+    @Suppress("UNUSED_PARAMETER")
     fun onAppChange(app: Set<Int>?) {
         if (!held || closed) return
         keeper.clearConfirmation()
-        val removed = if (app != null) (lastApp ?: emptySet()) - app else emptySet()
-        if (app != null) lastApp = app
-        startSettle(app, removed, A11yWord.APP_OBSERVER)
+        startSettle(A11yWord.APP_OBSERVER)
     }
 
-    private fun startSettle(app: Set<Int>?, removed: Set<Int>, why: A11yWord, delayMs: Long = 0L) {
+    private fun startSettle(why: A11yWord, delayMs: Long = 0L) {
         val mine = generation.incrementAndGet()
         readPosted()
-        post(delayMs, Runnable { settle(mine, app, removed, null, 0L, why) })
+        post(delayMs, Runnable { settle(mine, null, 0L, why) })
     }
 
-    /** One per observer change: an older settle chain stops at its next step, so two overlapping chains never write each other's stale sets. */
     private val generation = java.util.concurrent.atomic.AtomicInteger(0)
 
-    @Volatile private var lastApp: Set<Int>? = null
-
-    private fun settle(mine: Int, app: Set<Int>?, removed: Set<Int>, previous: List<Int>?, spentMs: Long, why: A11yWord) {
+    /** Snapshots decide when to reassert. Only the keeper's own read supplies the list to write. */
+    private fun settle(mine: Int, previous: List<Int>?, spentMs: Long, why: A11yWord) {
         if (closed || mine != generation.get()) return
         val read = guarded<List<Int>?>(null) { keeper.snapshot() }
         if ((read == null || read != previous) && spentMs < SETTLE_MAX_MS) {
-            post(SETTLE_GAP_MS, Runnable { settle(mine, app, removed, read, spentMs + SETTLE_GAP_MS, why) })
+            post(SETTLE_GAP_MS, Runnable { settle(mine, read, spentMs + SETTLE_GAP_MS, why) })
             return
         }
         if (mine != generation.get()) return // a newer change came while this chain read
-        writeSettled(app, removed, why)
-        post(RECHECK_MS, Runnable { if (!closed && mine == generation.get()) writeSettled(app, removed, why) })
+        writeSettled(mine, why)
+        post(RECHECK_MS, Runnable { if (!closed && mine == generation.get()) writeSettled(mine, why) })
     }
 
-    private fun writeSettled(app: Set<Int>?, removed: Set<Int>, why: A11yWord) {
-        val o = guarded<A11yUidKeeper.Outcome>(A11yUidKeeper.Outcome.Failed(A11yWord.FAILED_SETTER_THREW)) { keeper.assertReconciled(A11yWord.REASSERT, why, app, removed) }
+    private fun writeSettled(mine: Int, why: A11yWord) {
+        val o = reassert(why) { !closed && mine == generation.get() }
         if (o is A11yUidKeeper.Outcome.On && o.wrote) onListWritten()
-        if (o.isOn && path.path == A11yWord.NO_LIST && path.reason != A11yWord.LIST_NOT_SET) { path = MicPath.of(o); record(path.line()) }
     }
 
     /** The lines this call wrote, for the capture health; "" when the list was never touched. */
