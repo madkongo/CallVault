@@ -194,6 +194,30 @@ class UnstarRiskTest {
 
     // ---- size cap, with headroom for one more recording
 
+    @Test fun pendingTargetCanTriggerCapWarning() {
+        for (origin in listOf(RecordingOrigin.UNKNOWN, RecordingOrigin.FOUND, RecordingOrigin.DRIVE_SEEN, RecordingOrigin.LEGACY)) {
+            val pending = entry().copy(origin = origin)
+            val verdict = judge(90.0, rules(cap = 100L), catalogue = listOf(pending), starred = setOf(name))
+            assertEquals(origin.toString(), Kind.ASK, verdict.kind)
+            assertEquals(true, verdict.capApplies)
+        }
+    }
+
+    @Test fun pendingCapPredictionRequiresEligibleTargetAndExcludesForeignPeers() {
+        val pending = entry().copy(origin = RecordingOrigin.UNKNOWN)
+        for (row in listOf(
+            entry(strangerName).copy(origin = RecordingOrigin.FOUND),
+            entry(importName).copy(origin = RecordingOrigin.UNKNOWN),
+            pending.copy(localSizeBytes = null),
+            pending.copy(localUri = null),
+        )) {
+            assertEquals(Kind.SAFE, judge(90.0, rules(cap = 1L), n = row.displayName, catalogue = listOf(row)).kind)
+        }
+        val peer = entry(second, ageDays = 1.0, size = 800L).copy(origin = RecordingOrigin.UNKNOWN)
+        // The peer reserves headroom, but its bytes are not part of the owned total.
+        assertEquals(Kind.SAFE, judge(90.0, rules(cap = 1_000L), catalogue = listOf(pending, peer)).kind)
+    }
+
     @Test fun `the size cap picking it asks, even inside every period`() {
         val e = entry(ageDays = 1.0, size = 600L)
         val other = entry(second, ageDays = 0.0, size = 600L)

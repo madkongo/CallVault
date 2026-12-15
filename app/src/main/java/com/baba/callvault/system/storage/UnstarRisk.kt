@@ -167,15 +167,15 @@ object UnstarRisk {
     private fun mayBeOwnCall(row: RecordingEntry, rules: Rules): Boolean = isSweepable(row.displayName, rules, listOf(row))
 
     /**
-     * Whether the cap would pick [displayName] once unstarred. Its "Drive copy not proven" flag is cleared (copy state is
-     * not predicted), and the cap is lowered by the largest own call as headroom for one more call.
+     * For the warning only, assume ownership and Drive proof can resolve for the target admitted by
+     * [isSweepable]. Keep other rows unchanged and reserve room for one more call.
      */
     private fun capPicks(displayName: String, catalogue: List<RecordingEntry>, starredAfter: Set<String>, rules: Rules): Boolean {
         if (rules.capBytes <= 0L) return false
         val headroom = ownCallHeadroom(catalogue, rules)
         val candidates = catalogue.mapNotNull {
             StorageCapPolicy.candidateFor(it, it.displayName in starredAfter, rules.target, rules.mergedNames)
-                ?.let { c -> if (it.displayName == displayName) c.copy(isOnlyCopy = false) else c }
+                ?.let { c -> if (it.displayName == displayName) c.copy(isOnlyCopy = false, isForeign = false) else c }
         }
         return displayName in StorageCapPolicy.selectForEviction(candidates, (rules.capBytes - headroom).coerceAtLeast(1L))
     }
