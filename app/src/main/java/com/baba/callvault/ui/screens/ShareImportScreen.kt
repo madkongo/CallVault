@@ -181,7 +181,8 @@ fun ShareImportScreen(
 
                 // Keeps the audio and says where it is: not a refusal of the file, only of reading
                 // it right now.
-                ShareImportViewModel.State.NoModel -> RefusedBody(
+                ShareImportViewModel.State.NoModel -> ImportNoticeBody(
+                    state = state,
                     body = stringResource(R.string.share_import_no_model),
                     onClose = onClose,
                 )
@@ -203,18 +204,21 @@ fun ShareImportScreen(
                     // distinction — a text-only share versus an action we do not handle — is kept
                     // in the log, where it is the only place it means anything.
                     SharedAudio.Reason.NOT_A_SHARE,
-                    SharedAudio.Reason.NOTHING_SHARED -> RefusedBody(
+                    SharedAudio.Reason.NOTHING_SHARED -> ImportNoticeBody(
+                        state = state,
                         body = stringResource(R.string.share_import_nothing),
                         onClose = onClose,
                     )
                     // W3-G13 §2.6: our own file, one we could read with our own rights, or not content:// at all.
-                    SharedAudio.Reason.NOT_ANOTHER_APPS_FILE -> RefusedBody(
+                    SharedAudio.Reason.NOT_ANOTHER_APPS_FILE -> ImportNoticeBody(
+                        state = state,
                         body = stringResource(R.string.share_import_not_another_apps_file),
                         onClose = onClose,
                     )
                 }
 
-                is ShareImportViewModel.State.ImportRefused -> RefusedBody(
+                is ShareImportViewModel.State.ImportRefused -> ImportNoticeBody(
+                    state = state,
                     // The same sentences the picker's refusals use. One file, one reason, whichever
                     // door it came in through — and nothing was left behind in the folder either
                     // way; AudioImport deletes a copy it could not decode.
@@ -438,9 +442,11 @@ private fun OutcomeBody(
     }
 }
 
-/** A refusal: why it did not happen, and the only thing left to do about it. */
+internal fun shareImportNoticeTitle(state: ShareImportViewModel.State): Int =
+    if (state == ShareImportViewModel.State.NoModel) R.string.share_import_kept_title else R.string.import_failed_title
+
 @Composable
-private fun RefusedBody(body: String, onClose: () -> Unit) {
+private fun ImportNoticeBody(state: ShareImportViewModel.State, body: String, onClose: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             imageVector = Icons.Filled.ErrorOutline,
@@ -450,7 +456,7 @@ private fun RefusedBody(body: String, onClose: () -> Unit) {
         )
         Spacer(Modifier.size(14.dp))
         Text(
-            text = stringResource(R.string.import_failed_title),
+            text = stringResource(shareImportNoticeTitle(state)),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
