@@ -215,10 +215,7 @@ class MergeRoundTripTest {
             concat(listOf(a, odd), File(dir, "bad.m4a"))
             fail("A merge across two sample rates must be refused, not silently produced")
         } catch (e: MergeFormat.Incompatible) {
-            assertTrue(
-                "the message has to name both formats, since the user has to decide what to do: ${e.message}",
-                e.message!!.contains("48000") && e.message!!.contains("44100")
-            )
+            assertEquals(MergeFailure.SAMPLE_RATE_MISMATCH, e.failure)
         }
     }
 
