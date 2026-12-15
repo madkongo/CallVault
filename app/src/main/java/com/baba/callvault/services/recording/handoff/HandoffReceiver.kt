@@ -915,8 +915,7 @@ object HandoffReceiver {
 
         val session = sessionId
         val ask = requestRearm
-        val drain = Thread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask) }
-            .apply { isDaemon = true; name = "cv-handoff-drain" }
+        val drain = handoffDrainThread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask) }
         drainThread = drain
         drainStarted += session
         drain.start()
