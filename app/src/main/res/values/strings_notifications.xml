@@ -70,7 +70,7 @@
     <string name="home_status_needs_wifi_title">Needs Wi-Fi to record</string>
     <string name="home_status_needs_wifi_suggestion">The recorder is stopped and can’t start without Wi-Fi, so calls are not being recorded. Connect to Wi-Fi to bring it back. Settings has “Keep recording off Wi-Fi”, which avoids this next time.</string>
     <string name="notif_stopped_by_user_title">You stopped CallVault</string>
-    <string name="notif_stopped_by_user_text">Calls weren’t recorded while it was stopped. CallVault is open again and records new calls.</string>
+    <string name="notif_stopped_by_user_text">CallVault is open again. Calls may have gone unrecorded while it was stopped. Check recording status on the home screen.</string>
     <string name="home_stopped_by_user_text">You stopped CallVault — calls weren’t recorded while it was stopped.</string>
     <string name="home_status_battery_title">Allow unrestricted battery use</string>
     <string name="home_status_battery_suggestion">In this set-up Android only lets CallVault start recording a call in the background when it has unrestricted battery use. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>

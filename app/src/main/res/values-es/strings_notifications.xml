@@ -69,7 +69,7 @@
     <string name="home_status_needs_wifi_title">Se necesita Wi-Fi para grabar</string>
     <string name="home_status_needs_wifi_suggestion">La grabadora está detenida y no puede iniciarse sin Wi-Fi, por lo que las llamadas no se graban. Conéctate a una red Wi-Fi o activa «Seguir grabando sin Wi-Fi» en Ajustes.</string>
     <string name="notif_stopped_by_user_title">Detuviste CallVault</string>
-    <string name="notif_stopped_by_user_text">Las llamadas no se grabaron mientras estuvo detenido. CallVault vuelve a estar abierto y graba las llamadas nuevas.</string>
+    <string name="notif_stopped_by_user_text">CallVault se ha vuelto a abrir. Es posible que no se grabaran llamadas mientras estaba detenido. Consulta el estado de la grabación en la pantalla de inicio.</string>
     <string name="home_stopped_by_user_text">Detuviste CallVault: las llamadas no se grabaron mientras estuvo detenido.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="home_status_battery_title">Permitir uso de batería sin restricciones</string>

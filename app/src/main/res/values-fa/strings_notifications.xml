@@ -68,7 +68,7 @@
     <string name="home_status_needs_wifi_title">برای ضبط به Wi-Fi نیاز است</string>
     <string name="home_status_needs_wifi_suggestion">ضبط‌کننده متوقف شده و بدون Wi-Fi نمی‌تواند راه‌اندازی شود، بنابراین تماس‌ها ضبط نمی‌شوند. به Wi-Fi وصل شوید یا در تنظیمات «ادامه ضبط بدون Wi-Fi» را روشن کنید.</string>
     <string name="notif_stopped_by_user_title">شما CallVault را متوقف کردید</string>
-    <string name="notif_stopped_by_user_text">تماس‌ها در مدتی که برنامه متوقف بود ضبط نشدند. CallVault دوباره باز است و تماس‌های جدید را ضبط می‌کند.</string>
+    <string name="notif_stopped_by_user_text">CallVault دوباره باز شد. ممکن است هنگام توقف برنامه برخی تماس‌ها ضبط نشده باشند. وضعیت ضبط را در صفحه اصلی بررسی کنید.</string>
     <string name="home_stopped_by_user_text">شما CallVault را متوقف کردید — تماس‌ها در مدتی که برنامه متوقف بود ضبط نشدند.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="home_status_battery_title">اجازه استفاده بدون محدودیت از باتری</string>

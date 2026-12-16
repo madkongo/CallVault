@@ -69,7 +69,7 @@
     <string name="home_status_needs_wifi_title">Cần Wi-Fi để ghi âm</string>
     <string name="home_status_needs_wifi_suggestion">Trình ghi âm đã dừng và không thể khởi động nếu không có Wi-Fi, nên các cuộc gọi không được ghi. Hãy kết nối Wi-Fi hoặc bật “Vẫn ghi âm khi không có Wi-Fi” trong Cài đặt.</string>
     <string name="notif_stopped_by_user_title">Bạn đã dừng CallVault</string>
-    <string name="notif_stopped_by_user_text">Các cuộc gọi không được ghi âm khi ứng dụng bị dừng. CallVault đã mở lại và sẽ ghi âm các cuộc gọi mới.</string>
+    <string name="notif_stopped_by_user_text">CallVault đã mở lại. Một số cuộc gọi có thể chưa được ghi âm khi ứng dụng bị dừng. Kiểm tra trạng thái ghi âm trên màn hình chính.</string>
     <string name="home_stopped_by_user_text">Bạn đã dừng CallVault — các cuộc gọi không được ghi âm khi ứng dụng bị dừng.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="home_status_battery_title">Cho phép dùng pin không hạn chế</string>
