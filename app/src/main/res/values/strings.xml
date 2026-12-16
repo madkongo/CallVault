@@ -139,7 +139,7 @@
     <string name="permissions_shizuku_offer_stopped">Open Shizuku and check its status. When it’s ready, return here to use it without pairing. Or set up CallVault on its own.</string>
     <string name="home_hero_pill_shizuku">Shizuku is not ready</string>
     <string name="home_status_shizuku_title">Shizuku is not ready</string>
-    <string name="home_status_shizuku_suggestion">Open Shizuku and check its status.</string>
+    <string name="home_status_shizuku_suggestion">Check CallVault Settings for Shizuku instructions.</string>
     <string name="home_health_missed_shizuku">%1$s was not recorded — Shizuku was unavailable</string>
     <string name="home_health_missed_shizuku_unnamed">A call was not recorded — Shizuku was unavailable</string>
     <string name="settings_unavailable_in_shizuku">Not available in Shizuku mode — this needs CallVault\'s own recorder.</string>
@@ -968,7 +968,7 @@
     <string name="notif_drive_backup_reason_folder">the Drive folder cannot be read</string>
     <string name="notif_drive_backup_reason_error">an error stopped it (%1$s)</string>
     <string name="notif_drive_backup_reason_copies">Google Drive is not accepting copies</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku is not ready. Open Shizuku and check its status.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku is not ready. Check CallVault Settings for Shizuku instructions.</string>
     <string name="settings_offline_recording_reboot_note">After the phone restarts, this works again only once the phone is on a Wi-Fi network where Android allows wireless debugging. Internet is not needed. CallVault adds each Wi-Fi you join to that list while it is running, so your usual networks are ready. CallVault tells you if you need to do anything.</string>
     <string name="general_stop">Stop</string>
     <string name="settings_search_hint">Search settings</string>

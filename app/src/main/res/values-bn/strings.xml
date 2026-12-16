@@ -84,7 +84,7 @@
     <string name="permissions_shizuku_offer_stopped">Shizuku খুলে এর স্থিতি দেখুন। প্রস্তুত হলে পেয়ারিং ছাড়াই এটি ব্যবহার করতে এখানে ফিরে আসুন। অথবা CallVault আলাদাভাবে সেটআপ করুন।</string>
     <string name="home_hero_pill_shizuku">Shizuku প্রস্তুত নয়</string>
     <string name="home_status_shizuku_title">Shizuku প্রস্তুত নয়</string>
-    <string name="home_status_shizuku_suggestion">Shizuku খুলে এর স্থিতি দেখুন।</string>
+    <string name="home_status_shizuku_suggestion">Shizuku সংক্রান্ত নির্দেশনার জন্য CallVault-এর সেটিংস দেখুন।</string>
     <string name="home_health_missed_shizuku">%1$s রেকর্ড হয়নি — Shizuku উপলব্ধ ছিল না</string>
     <string name="home_health_missed_shizuku_unnamed">একটি কল রেকর্ড হয়নি — Shizuku উপলব্ধ ছিল না</string>
     <string name="settings_unavailable_in_shizuku">Shizuku মোডে উপলব্ধ নয় — এর জন্য CallVault-এর নিজস্ব রেকর্ডার দরকার।</string>
@@ -777,7 +777,7 @@
     <string name="notif_drive_backup_reason_folder">Drive ফোল্ডারটি পড়া যাচ্ছে না</string>
     <string name="notif_drive_backup_reason_error">একটি ত্রুটির কারণে এটি থেমে গেছে (%1$s)</string>
     <string name="notif_drive_backup_reason_copies">Google Drive কপি গ্রহণ করছে না</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku প্রস্তুত নয়। Shizuku খুলে এর স্থিতি দেখুন।</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku প্রস্তুত নয়। Shizuku সংক্রান্ত নির্দেশনার জন্য CallVault-এর সেটিংস দেখুন।</string>
     <string name="settings_offline_recording_reboot_note">ফোন রিস্টার্ট হওয়ার পর এটি আবার কাজ করে শুধু তখনই, যখন ফোনটি এমন কোনো Wi-Fi নেটওয়ার্কে থাকে যেখানে Android ওয়্যারলেস ডিবাগিংয়ের অনুমতি দেয়। ইন্টারনেট লাগবে না। CallVault চলার সময় আপনি যে Wi-Fi-তে যুক্ত হন, তা সেই তালিকায় যোগ করে, ফলে আপনার নিয়মিত নেটওয়ার্কগুলো প্রস্তুত থাকে। আপনাকে কিছু করতে হলে CallVault জানিয়ে দেবে।</string>
     <string name="general_stop">থামান</string>
     <string name="settings_search_hint">সেটিংস খুঁজুন</string>

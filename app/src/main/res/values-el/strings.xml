@@ -319,7 +319,7 @@
     <string name="home_status_ready_title">Έτοιμο για εγγραφή</string>
     <string name="home_status_recovery_stuck_suggestion">Το CallVault αποτυγχάνει επανειλημμένα να επανεκκινήσει την εγγραφή του, οπότε οι κλήσεις δεν καταγράφονται. Το ξανάνοιγμα της εφαρμογής συνήθως το διορθώνει.</string>
     <string name="home_status_recovery_stuck_title">Η εγγραφή δεν λειτουργεί</string>
-    <string name="home_status_shizuku_suggestion">Ανοίξτε το Shizuku και ελέγξτε την κατάστασή του.</string>
+    <string name="home_status_shizuku_suggestion">Για οδηγίες σχετικά με το Shizuku, δείτε τις ρυθμίσεις του CallVault.</string>
     <string name="home_status_shizuku_title">Το Shizuku δεν είναι έτοιμο</string>
     <string name="home_status_stopped_suggestion">Το CallVault είναι απενεργοποιημένο, οι κλήσεις δεν θα καταγράφονται.</string>
     <string name="home_status_stopped_title">Η εγγραφή διακόπηκε</string>
@@ -383,7 +383,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">Το CallVault έκλεισε κατά τη διάρκεια μιας κλήσης, αλλά η εγγραφή συνεχίστηκε και αποθήκευσε ολόκληρη την κλήση ως %1$s. Συνέχισε να καταγράφει για %2$d δευτ. μετά το τέλος της κλήσης.</string>
     <string name="notif_cut_off_saved_title">Μια κλήση διακόπηκε</string>
     <string name="notif_health_channel">Προβλήματα που σας χρειάζονται</string>
-    <string name="notif_health_recorder_text_shizuku">Το Shizuku δεν είναι έτοιμο. Ανοίξτε το Shizuku και ελέγξτε την κατάστασή του.</string>
+    <string name="notif_health_recorder_text_shizuku">Το Shizuku δεν είναι έτοιμο. Για οδηγίες σχετικά με το Shizuku, δείτε τις ρυθμίσεις του CallVault.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Οι κλήσεις δεν καταγράφονται</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

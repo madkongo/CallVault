@@ -165,7 +165,7 @@
     <string name="home_status_ready_title">Bereit zur Aufnahme</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault kann den Recorder nicht neu starten, daher werden Anrufe nicht aufgezeichnet. Die App erneut zu öffnen behebt das meistens.</string>
     <string name="home_status_recovery_stuck_title">Aufnahme ist ausgefallen</string>
-    <string name="home_status_shizuku_suggestion">Öffnen Sie Shizuku und prüfen Sie den Status.</string>
+    <string name="home_status_shizuku_suggestion">Hinweise zu Shizuku finden Sie in den CallVault-Einstellungen.</string>
     <string name="home_status_shizuku_title">Shizuku ist nicht bereit</string>
     <string name="home_status_stopped_suggestion">CallVault ist ausgeschaltet, Anrufe werden nicht aufgezeichnet.</string>
     <string name="home_status_stopped_title">Aufnahme gestoppt</string>
@@ -229,7 +229,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault wurde während eines Anrufs geschlossen, aber die Aufnahme lief weiter und hat den ganzen Anruf als %1$s gespeichert. Sie nahm noch %2$d s nach dem Ende des Anrufs weiter auf.</string>
     <string name="notif_cut_off_saved_title">Ein Anruf wurde abgeschnitten</string>
     <string name="notif_health_channel">Probleme, die Sie betreffen</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku ist nicht bereit. Öffnen Sie Shizuku und prüfen Sie den Status.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku ist nicht bereit. Hinweise zu Shizuku finden Sie in den CallVault-Einstellungen.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Anrufe werden nicht aufgenommen</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

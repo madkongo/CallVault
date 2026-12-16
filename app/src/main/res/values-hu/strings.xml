@@ -165,7 +165,7 @@
     <string name="home_status_ready_title">Készen áll a rögzítésre</string>
     <string name="home_status_recovery_stuck_suggestion">A CallVault nem tudja újraindítani a rögzítőt, így a hívások nem kerülnek rögzítésre. Az alkalmazás újranyitása általában megoldja.</string>
     <string name="home_status_recovery_stuck_title">A rögzítés leállt</string>
-    <string name="home_status_shizuku_suggestion">Nyissa meg a Shizukut, és ellenőrizze az állapotát.</string>
+    <string name="home_status_shizuku_suggestion">A Shizuku útmutatóját a CallVault beállításaiban találja.</string>
     <string name="home_status_shizuku_title">A Shizuku nem áll készen</string>
     <string name="home_status_stopped_suggestion">A CallVault ki van kapcsolva, a hívások nem lesznek rögzítve.</string>
     <string name="home_status_stopped_title">Rögzítés leállítva</string>
@@ -229,7 +229,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">A CallVault bezárult egy hívás közben, de a felvétel folytatódott, és a teljes hívást elmentette ezen a néven: %1$s. A hívás vége után még %2$d másodpercig rögzített.</string>
     <string name="notif_cut_off_saved_title">Egy hívás megszakadt</string>
     <string name="notif_health_channel">Beavatkozást igénylő problémák</string>
-    <string name="notif_health_recorder_text_shizuku">A Shizuku nem áll készen. Nyissa meg a Shizukut, és ellenőrizze az állapotát.</string>
+    <string name="notif_health_recorder_text_shizuku">A Shizuku nem áll készen. A Shizuku útmutatóját a CallVault beállításaiban találja.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">A hívások nincsenek rögzítve</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

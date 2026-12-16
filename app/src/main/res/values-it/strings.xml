@@ -165,7 +165,7 @@
     <string name="home_status_ready_title">Pronto a registrare</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault non riesce a riavviare il registratore, quindi le chiamate non vengono registrate. Riaprire l\'app di solito risolve.</string>
     <string name="home_status_recovery_stuck_title">La registrazione non funziona</string>
-    <string name="home_status_shizuku_suggestion">Apri Shizuku e controllane lo stato.</string>
+    <string name="home_status_shizuku_suggestion">Per le istruzioni su Shizuku, consulta le impostazioni di CallVault.</string>
     <string name="home_status_shizuku_title">Shizuku non è pronto</string>
     <string name="home_status_stopped_suggestion">CallVault è disattivato, le chiamate non verranno registrate.</string>
     <string name="home_status_stopped_title">Registrazione interrotta</string>
@@ -229,7 +229,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault è stato chiuso durante una chiamata, ma la registrazione è continuata e ha salvato l’intera chiamata come %1$s. Ha continuato a registrare per %2$d s dopo la fine della chiamata.</string>
     <string name="notif_cut_off_saved_title">Una chiamata è stata interrotta</string>
     <string name="notif_health_channel">Problemi che richiedono attenzione</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku non è pronto. Apri Shizuku e controllane lo stato.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku non è pronto. Per le istruzioni su Shizuku, consulta le impostazioni di CallVault.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Le chiamate non vengono registrate</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

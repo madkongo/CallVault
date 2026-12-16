@@ -186,7 +186,7 @@
     <string name="home_status_ready_title">Gotowy do nagrywania</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault nie może ponownie uruchomić rejestratora, więc połączenia nie są nagrywane. Ponowne otwarcie aplikacji zwykle to naprawia.</string>
     <string name="home_status_recovery_stuck_title">Nagrywanie nie działa</string>
-    <string name="home_status_shizuku_suggestion">Otwórz Shizuku i sprawdź jego stan.</string>
+    <string name="home_status_shizuku_suggestion">Instrukcje dotyczące Shizuku znajdziesz w ustawieniach CallVault.</string>
     <string name="home_status_shizuku_title">Shizuku nie jest gotowe</string>
     <string name="home_status_stopped_suggestion">CallVault jest wyłączony, połączenia nie będą nagrywane.</string>
     <string name="home_status_stopped_title">Nagrywanie zatrzymane</string>
@@ -250,7 +250,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault został zamknięty podczas połączenia, ale nagrywanie trwało dalej i zapisało całe połączenie jako %1$s. Nagrywało jeszcze przez %2$d s po zakończeniu połączenia.</string>
     <string name="notif_cut_off_saved_title">Połączenie zostało przerwane</string>
     <string name="notif_health_channel">Problemy wymagające uwagi</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku nie jest gotowe. Otwórz Shizuku i sprawdź jego stan.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku nie jest gotowe. Instrukcje dotyczące Shizuku znajdziesz w ustawieniach CallVault.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Rozmowy nie są nagrywane</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

@@ -165,7 +165,7 @@
     <string name="home_status_ready_title">Listo para grabar</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault no consigue reiniciar su grabador, así que las llamadas no se están grabando. Volver a abrir la app suele solucionarlo.</string>
     <string name="home_status_recovery_stuck_title">La grabación está caída</string>
-    <string name="home_status_shizuku_suggestion">Abre Shizuku y comprueba su estado.</string>
+    <string name="home_status_shizuku_suggestion">Consulta las instrucciones de Shizuku en los ajustes de CallVault.</string>
     <string name="home_status_shizuku_title">Shizuku no está listo</string>
     <string name="home_status_stopped_suggestion">CallVault está desactivado, no se grabarán las llamadas.</string>
     <string name="home_status_stopped_title">Grabación detenida</string>
@@ -229,7 +229,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault se cerró durante una llamada, pero la grabación continuó y guardó la llamada completa como %1$s. Siguió grabando %2$d s después de que terminó la llamada.</string>
     <string name="notif_cut_off_saved_title">Una llamada se cortó</string>
     <string name="notif_health_channel">Problemas que requieren tu atención</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku no está listo. Abre Shizuku y comprueba su estado.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku no está listo. Consulta las instrucciones de Shizuku en los ajustes de CallVault.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Las llamadas no se están grabando</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

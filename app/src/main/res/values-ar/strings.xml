@@ -207,7 +207,7 @@
     <string name="home_status_ready_title">جاهز للتسجيل</string>
     <string name="home_status_recovery_stuck_suggestion">يفشل CallVault باستمرار في إعادة تشغيل المسجل، لذا لا يتم تسجيل المكالمات. عادةً ما يؤدي إعادة فتح التطبيق إلى مسح هذا.</string>
     <string name="home_status_recovery_stuck_title">التسجيل معطل</string>
-    <string name="home_status_shizuku_suggestion">افتح Shizuku وتحقق من حالته.</string>
+    <string name="home_status_shizuku_suggestion">راجع إعدادات CallVault للاطّلاع على تعليمات Shizuku.</string>
     <string name="home_status_shizuku_title">Shizuku ليس جاهزًا</string>
     <string name="home_status_stopped_suggestion">‏CallVault متوقّف، لن يتم تسجيل المكالمات.</string>
     <string name="home_status_stopped_title">تم إيقاف التسجيل</string>
@@ -267,7 +267,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">أُغلق CallVault أثناء مكالمة، لكن المسجّل واصل العمل وحفظ المكالمة كاملة باسم %1$s. وظل يسجّل لمدة %2$d ثانية بعد انتهاء المكالمة.</string>
     <string name="notif_cut_off_saved_title">قُطِعت مكالمة</string>
     <string name="notif_health_channel">مشكلات تحتاج إليك</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku ليس جاهزًا. افتح Shizuku وتحقق من حالته.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku ليس جاهزًا. راجع إعدادات CallVault للاطّلاع على تعليمات Shizuku.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">لا يتم تسجيل المكالمات</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

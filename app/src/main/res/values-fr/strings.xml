@@ -165,7 +165,7 @@
     <string name="home_status_ready_title">Prêt à enregistrer</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault n\'arrive pas à redémarrer son enregistreur, les appels ne sont donc pas enregistrés. Rouvrir l\'application suffit généralement.</string>
     <string name="home_status_recovery_stuck_title">L\'enregistrement est hors service</string>
-    <string name="home_status_shizuku_suggestion">Ouvrez Shizuku et vérifiez son état.</string>
+    <string name="home_status_shizuku_suggestion">Consultez les instructions pour Shizuku dans les paramètres de CallVault.</string>
     <string name="home_status_shizuku_title">Shizuku n\'est pas prêt</string>
     <string name="home_status_stopped_suggestion">CallVault est désactivé, les appels ne seront pas enregistrés.</string>
     <string name="home_status_stopped_title">Enregistrement arrêté</string>
@@ -229,7 +229,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault a été fermé pendant un appel, mais l’enregistrement a continué et a sauvegardé tout l’appel sous %1$s. Il a continué d’enregistrer pendant %2$d s après la fin de l’appel.</string>
     <string name="notif_cut_off_saved_title">Un appel a été interrompu</string>
     <string name="notif_health_channel">Problèmes qui vous concernent</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku n\'est pas prêt. Ouvrez Shizuku et vérifiez son état.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku n\'est pas prêt. Consultez les instructions pour Shizuku dans les paramètres de CallVault.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Les appels ne sont pas enregistrés</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

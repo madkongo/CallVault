@@ -258,7 +258,7 @@
     <string name="home_status_ready_title">آماده ضبط</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault مدام در راه‌اندازی مجدد ضبط‌کننده‌اش ناموفق می‌شود، بنابراین تماس‌ها ضبط نمی‌شوند. باز کردن دوباره برنامه معمولاً آن را برطرف می‌کند.</string>
     <string name="home_status_recovery_stuck_title">ضبط از کار افتاده است</string>
-    <string name="home_status_shizuku_suggestion">Shizuku را باز کنید و وضعیت آن را بررسی کنید.</string>
+    <string name="home_status_shizuku_suggestion">برای راهنمایی دربارهٔ Shizuku به تنظیمات CallVault مراجعه کنید.</string>
     <string name="home_status_shizuku_title">Shizuku آماده نیست</string>
     <string name="home_status_stopped_suggestion">‏CallVault خاموش است، تماس‌ها ضبط نخواهند شد.</string>
     <string name="home_status_stopped_title">ضبط متوقف شد</string>
@@ -322,7 +322,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault در حین تماس بسته شد، اما ضبط ادامه یافت و کل تماس را با نام %1$s ذخیره کرد. ضبط پس از پایان تماس هم %2$d ثانیه ادامه یافت.</string>
     <string name="notif_cut_off_saved_title">یک تماس قطع شد</string>
     <string name="notif_health_channel">مشکلاتی که به شما نیاز دارند</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku آماده نیست. Shizuku را باز کنید و وضعیت آن را بررسی کنید.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku آماده نیست. برای راهنمایی دربارهٔ Shizuku به تنظیمات CallVault مراجعه کنید.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">تماس‌ها ضبط نمی‌شوند</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

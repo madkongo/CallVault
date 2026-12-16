@@ -164,7 +164,7 @@
     <string name="home_status_ready_title">准备就绪</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault 无法重启录音服务，因此通话未被录制。重新打开应用通常可以解决。</string>
     <string name="home_status_recovery_stuck_title">录音已中断</string>
-    <string name="home_status_shizuku_suggestion">打开 Shizuku 并查看其状态。</string>
+    <string name="home_status_shizuku_suggestion">请前往 CallVault 设置查看 Shizuku 操作说明。</string>
     <string name="home_status_shizuku_title">Shizuku 尚未就绪</string>
     <string name="home_status_stopped_suggestion">CallVault 已关闭，通话将不会被录音。</string>
     <string name="home_status_stopped_title">录音已停止</string>
@@ -228,7 +228,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">通话期间 CallVault 被关闭，但录音没有中断，已将完整通话保存为 %1$s。通话结束后录音又持续了 %2$d 秒。</string>
     <string name="notif_cut_off_saved_title">一次通话被中断</string>
     <string name="notif_health_channel">需要你处理的问题</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku 尚未就绪。打开 Shizuku 并查看其状态。</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku 尚未就绪。请前往 CallVault 设置查看 Shizuku 操作说明。</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">通话没有被录音</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

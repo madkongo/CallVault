@@ -104,7 +104,7 @@
     <string name="permissions_shizuku_offer_stopped">Shizuku’yu açıp durumunu kontrol edin. Hazır olduğunda eşleştirme yapmadan kullanmak için buraya dönün. İsterseniz CallVault’u bağımsız olarak kurun.</string>
     <string name="home_hero_pill_shizuku">Shizuku hazır değil</string>
     <string name="home_status_shizuku_title">Shizuku hazır değil</string>
-    <string name="home_status_shizuku_suggestion">Shizuku’yu açıp durumunu kontrol edin.</string>
+    <string name="home_status_shizuku_suggestion">Shizuku ile ilgili talimatlar için CallVault ayarlarına bakın.</string>
     <string name="home_health_missed_shizuku">%1$s kaydedilmedi — Shizuku kullanılamıyordu</string>
     <string name="home_health_missed_shizuku_unnamed">Bir arama kaydedilmedi — Shizuku kullanılamıyordu</string>
     <string name="settings_unavailable_in_shizuku">Shizuku modunda kullanılamaz — bunun için CallVault’un kendi kaydedicisi gerekir.</string>
@@ -846,7 +846,7 @@
     <string name="notif_drive_backup_reason_folder">Drive klasörü okunamıyor</string>
     <string name="notif_drive_backup_reason_error">bir hata onu durdurdu (%1$s)</string>
     <string name="notif_drive_backup_reason_copies">Google Drive kopyaları kabul etmiyor</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku hazır değil. Shizuku’yu açıp durumunu kontrol edin.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku hazır değil. Shizuku ile ilgili talimatlar için CallVault ayarlarına bakın.</string>
     <string name="settings_offline_recording_reboot_note">Telefon yeniden başladıktan sonra bu özellik, ancak telefon Android\'in kablosuz hata ayıklamaya izin verdiği bir Wi-Fi ağındayken yeniden çalışır. İnternet gerekmez. CallVault, çalışırken bağlandığın her Wi-Fi\'yi bu listeye ekler; böylece sık kullandığın ağlar hazır olur. Yapman gereken bir şey olursa CallVault sana söyler.</string>
     <string name="general_stop">Durdur</string>
     <string name="settings_search_hint">Ayarlarda ara</string>

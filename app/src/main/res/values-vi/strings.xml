@@ -164,7 +164,7 @@
     <string name="home_status_ready_title">Sẵn sàng ghi âm</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault không khởi động lại được bộ ghi âm, nên các cuộc gọi không được ghi. Mở lại ứng dụng thường khắc phục được.</string>
     <string name="home_status_recovery_stuck_title">Ghi âm đang hỏng</string>
-    <string name="home_status_shizuku_suggestion">Mở Shizuku và kiểm tra trạng thái.</string>
+    <string name="home_status_shizuku_suggestion">Xem hướng dẫn về Shizuku trong phần cài đặt của CallVault.</string>
     <string name="home_status_shizuku_title">Shizuku chưa sẵn sàng</string>
     <string name="home_status_stopped_suggestion">CallVault đã tắt, các cuộc gọi sẽ không được ghi âm.</string>
     <string name="home_status_stopped_title">Đã dừng ghi âm</string>
@@ -228,7 +228,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault đã bị đóng trong lúc gọi, nhưng trình ghi vẫn tiếp tục và đã lưu toàn bộ cuộc gọi thành %1$s. Nó vẫn ghi thêm %2$d giây sau khi cuộc gọi kết thúc.</string>
     <string name="notif_cut_off_saved_title">Một cuộc gọi đã bị cắt</string>
     <string name="notif_health_channel">Sự cố cần bạn xử lý</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku chưa sẵn sàng. Mở Shizuku và kiểm tra trạng thái.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku chưa sẵn sàng. Xem hướng dẫn về Shizuku trong phần cài đặt của CallVault.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Các cuộc gọi không được ghi âm</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

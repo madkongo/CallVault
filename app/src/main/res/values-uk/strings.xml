@@ -175,7 +175,7 @@
     <string name="home_status_ready_title">Готово до запису</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault не може перезапустити службу запису. Дзвінки не записуються. Спробуйте відкрити застосунок знову.</string>
     <string name="home_status_recovery_stuck_title">Запис недоступний</string>
-    <string name="home_status_shizuku_suggestion">Відкрийте Shizuku та перевірте його стан.</string>
+    <string name="home_status_shizuku_suggestion">Інструкції щодо Shizuku дивіться в налаштуваннях CallVault.</string>
     <string name="home_status_shizuku_title">Shizuku не готовий</string>
     <string name="home_status_stopped_suggestion">CallVault вимкнений. Дзвінки не записуватимуться.</string>
     <string name="home_status_stopped_title">Запис зупинено</string>
@@ -239,7 +239,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault закрився під час дзвінка, але запис тривав і зберіг увесь дзвінок як %1$s. Запис тривав ще %2$d с після завершення дзвінка.</string>
     <string name="notif_cut_off_saved_title">Запис дзвінка перервано</string>
     <string name="notif_health_channel">Проблеми, які потребують уваги</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku не готовий. Відкрийте Shizuku та перевірте його стан.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku не готовий. Інструкції щодо Shizuku дивіться в налаштуваннях CallVault.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Дзвінки не записуються</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
