@@ -47,6 +47,20 @@ class UnstampedExportTest {
                     appendLine("2026-01-01 13:21:13.12 malformed CanaryTail$index")
                     if (index == 0) appendLine(marker)
                     appendLine("$time next$index count=4 $typed")
+                    appendLine("$time ${prefix}bare$index Exception: CanaryBare$index")
+                    appendLine("$time ${prefix}frame$index IOException: CanaryHead$index")
+                    appendLine("at CanaryFrame$index")
+                    appendLine("CanaryProse$index")
+                    appendLine("$time ${prefix}after$index count=5 $typed")
+                    appendLine("$time dots$index IOException: CanaryDots$index")
+                    appendLine("... CanaryFrame$index")
+                    appendLine("CanaryMore$index")
+                    appendLine("at CanaryFrame$index Exception: CanaryMessage")
+                    appendLine("at a.b.C.read(C.kt:42) CanarySuffix")
+                    appendLine("\tat a.b.C.read(C.kt:42)")
+                    appendLine("Caused by: java.io.IOException: CanaryCause$index")
+                    appendLine("\t... 2 more")
+                    appendLine("$time labels$index lastError: retry Error: offline")
                 })
             }
             SetupJournal.init(app)
@@ -56,8 +70,16 @@ class UnstampedExportTest {
             assertFalse("raw exception or continuation escaped", "Canary" in report)
             files.indices.forEach { index ->
                 assertTrue("source $index", "source$index TransactionTooLargeException: [message]" in report)
+                assertTrue("bare$index Exception: [message]" in report)
+                assertTrue("frame$index IOException: [message]" in report)
+                assertTrue("after$index count=5 IOException (errno 28 ENOSPC)" in report)
+                assertTrue("dots$index IOException: [message]" in report)
+                assertTrue("labels$index lastError: retry Error: offline" in report)
                 assertTrue("next $index", "next$index count=4 IOException (errno 28 ENOSPC)" in report)
             }
+            assertTrue("at a.b.C.read(C.kt:42)" in report)
+            assertTrue("Caused by: java.io.IOException: [message]" in report)
+            assertTrue("... 2 more" in report)
             assertTrue(marker in report)
             assertTrue("[:drive] source4" in report)
             assertTrue("CanaryRaw4" in DriveCopyJournal.readForReport(app).orEmpty())
@@ -65,6 +87,37 @@ class UnstampedExportTest {
         } finally {
             SetupJournal.forgetForTest()
             files.forEach { File(app.filesDir, it).delete() }
+        }
+    }
+
+    @Test
+    fun probeMessagesStayPrivateInBothLogSlices() {
+        val ours = SystemLogFilter.Ours("com.baba.callvault", 10231)
+        fun probe(ms: Int, text: String) = "12-16 16:35:26.$ms 10231  5082  5082 I CV:Probe: $text"
+        val raw = listOf(
+            probe(396, "USB original IOException: CanaryLogRaw"),
+            probe(396, "USB CanaryLogTail"),
+            probe(396, "USB IOException (errno 28 ENOSPC)"),
+            probe(415, "USB bare Exception: CanaryLogBare"),
+            probe(435, "USB frame IOException: CanaryLogHead"),
+            probe(435, "at CanaryLogFrame"),
+            probe(435, "USB CanaryLogProse"),
+            probe(456, "USB next IOException (errno 28 ENOSPC)"),
+            probe(470, "USB dots IOException: CanaryLogDots"),
+            probe(470, "... CanaryLogFrame"),
+            probe(470, "USB CanaryLogMore"),
+            probe(480, "USB lastError: retry Error: offline"),
+        )
+        val render = SystemLineRender(LineSkeleton(emptySet(), emptySet()), AppLogger::redactForReport, ours.uid, setOf(5082))
+        for (slice in listOf(SystemLogFilter.select(raw, ours), LogcatHealth.debuggingLines(raw, ours))) {
+            val lines = render.render(slice, raw).lines
+            assertFalse(lines.any { "Canary" in it })
+            assertFalse(lines.any { "USB IOException (errno 28 ENOSPC)" in it })
+            assertTrue(lines.any { it.endsWith("USB bare Exception: [message]") })
+            assertTrue(lines.any { it.endsWith("USB frame IOException: [message]") })
+            assertTrue(lines.any { it.endsWith("USB dots IOException: [message]") })
+            assertTrue(lines.any { it.endsWith("USB next IOException (errno 28 ENOSPC)") })
+            assertTrue(lines.any { it.endsWith("USB lastError: retry Error: offline") })
         }
     }
 

@@ -77,7 +77,7 @@ object Redaction {
                 var inMessage = false
                 text.split('\n').joinToString("\n") { line ->
                     cleanLineClosed(line, target, effectiveSalt, namesAroundDate, strict, inMessage).also {
-                        inMessage = RedactionLogLines.continuesMessage(line, inMessage)
+                        inMessage = RedactionLogLines.continuesMessage(line, inMessage, strict)
                     }
                 }
             }
