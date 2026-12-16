@@ -84,9 +84,7 @@ internal object RedactionLogLines {
      */
     fun messageRules(text: String, strict: Boolean, continuation: Boolean): String {
         val colon = throwableSeparator(text, strict)
-        // A throwable name inside prose is not a nested cause. Never print its private prefix.
-        val nested = colon >= 0 && (!strict || text.trimStart().startsWith("Caused by: ") ||
-            text.trimStart().startsWith("Suppressed: "))
+        val nested = colon >= 0 && (!strict || isNestedThrowable(text, colon))
         if (continuation && !nested && !isFrame(text, strict)) {
             return if (strict && text.isNotBlank()) text.takeWhile { it == ' ' || it == '\t' } + MESSAGE_PLACEHOLDER else cutQuotedAndDumps(text)
         }
@@ -94,6 +92,17 @@ internal object RedactionLogLines {
         val head = text.substring(0, colon + MESSAGE_SEPARATOR.length)
         val tail = text.substring(colon + MESSAGE_SEPARATOR.length)
         return if (strict) head + MESSAGE_PLACEHOLDER else head + cutQuotedAndDumps(tail)
+    }
+
+    // throwableSeparator checked the suffix. Only one class may fill the gap after the label.
+    private fun isNestedThrowable(text: String, colon: Int): Boolean {
+        val head = text.substring(0, colon).trimStart(' ', '\t')
+        val name = when {
+            head.startsWith("Caused by: ") -> head.removePrefix("Caused by: ")
+            head.startsWith("Suppressed: ") -> head.removePrefix("Suppressed: ")
+            else -> return false
+        }
+        return name.split('.').all { isIdentifier(it) && !it.first().isDigit() && '-' !in it }
     }
 
     /** Whether the line after [line] still belongs to a message: a throwable separator starts one, a stack frame ends it. */

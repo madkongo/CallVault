@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.system.diagnostics.battery.BatteryUseCollector
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.JournalExport
 import com.baba.callvault.utils.SetupJournal
 import com.baba.callvault.utils.safelog.FailureText
 import java.io.File
@@ -29,6 +30,35 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class UnstampedExportTest {
+    @Test
+    fun journalKeepsOnlyExactNestedThrowableHeads() {
+        val stamp = "2026-01-01 13:21:13.123"
+        val entry = listOf(
+            "$stamp IOException: CanaryOuter",
+            "Caused by: CanaryBetween Exception: CanaryNested",
+            "\tSuppressed: Canary words java.io.IOException: CanaryNested",
+            "  Caused by:  IOException: CanarySpace",
+            "Suppressed: \tException: CanaryTab",
+            "Caused by: Canary: IOException: CanaryLater",
+            "Caused by: Canary..IOException: CanaryEmpty",
+            "Suppressed: Canary-IOException: CanaryDash",
+            "\tCaused by: java.lang.IllegalStateException: CanaryCause",
+            "  Suppressed: IOException: CanarySuppressed",
+            "Caused by: Exception: CanarySimple",
+            "\tat java.lang.Thread.run(Thread.java:42)",
+            "$stamp clean IOException (errno 28 ENOSPC)",
+        ).joinToString("\n")
+        val lines = JournalExport.clean(entry).lines()
+        assertFalse("nested prose escaped", lines.any { "Canary" in it })
+        assertEquals(listOf("[message]", "\t[message]", "  [message]") + List(4) { "[message]" }, lines.subList(1, 8))
+        assertEquals("\tCaused by: java.lang.IllegalStateException: [message]", lines[8])
+        assertEquals("  Suppressed: IOException: [message]", lines[9])
+        assertEquals("Caused by: Exception: [message]", lines[10])
+        assertEquals("\tat java.lang.Thread.run(Thread.java:42)", lines[11])
+        assertTrue(lines.last().endsWith("clean IOException (errno 28 ENOSPC)"))
+        assertTrue("Caused by: CanaryBetween Exception: CanaryNested" in AppLogger.redact(entry, strict = false))
+    }
+
     @Test
     fun journalMessagesStopAtTheNextEntryInTheSharedReport() {
         val app: Application = ApplicationProvider.getApplicationContext()
