@@ -426,7 +426,7 @@ object AppLogger {
                 // The setup journal goes FIRST and unconditionally. It is the only part of this report
                 // that exists on a phone where logging was never switched on — which is every phone
                 // that failed during setup, the case the rest of the report cannot cover.
-                SetupJournal.readForReport()?.let(::recleanForReport)?.let { journal ->
+                SetupJournal.readForReport()?.let(JournalExport::clean)?.let { journal ->
                     writer.println(
                         "--- Setup journal (always on: the first run, then each time a setup screen showed while no " +
                             "recorder was connected, plus every mode change; an older journal is cut to its newest " +
@@ -450,7 +450,7 @@ object AppLogger {
                 writer.println()
 
                 // Always on as well: every time USB debugging went off, and the phone's own log around it.
-                com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context)?.let(::recleanForReport)?.let { events ->
+                com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context)?.let(JournalExport::clean)?.let { events ->
                     writer.println("--- USB debugging switched off (always on) ---")
                     writer.println(events.trimEnd())
                     writer.println("===========================================")
@@ -466,7 +466,7 @@ object AppLogger {
                 }
 
                 // Always on as well: every Drive copy with its timings, and the sweep's pace.
-                com.baba.callvault.system.storage.DriveCopyJournal.readForReport(context)?.let(::recleanForReport)?.let { copies ->
+                com.baba.callvault.system.storage.DriveCopyJournal.readForReport(context, JournalExport::clean)?.let { copies ->
                     writer.println("--- Drive copies (always on) ---")
                     writer.println(copies.trimEnd())
                     writer.println("===========================================")
@@ -545,7 +545,7 @@ object AppLogger {
      * the settings history after it (design §3.2).
      */
     private fun writeDecisionsSection(writer: PrintWriter, context: Context) {
-        val decisions = com.baba.callvault.system.diagnostics.CallDecisionJournal.readForReport(context)?.let(::recleanForReport)
+        val decisions = com.baba.callvault.system.diagnostics.CallDecisionJournal.readForReport(context)?.let(JournalExport::clean)
         if (decisions != null) {
             writer.println(DECISIONS_HEADING)
             writer.println(decisions.trimEnd())
@@ -560,7 +560,7 @@ object AppLogger {
     private const val DECISIONS_HEADING_NONE = "--- Call decisions and settings changes (always on):"
 
 
-    private val ENTRY_START = Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} """)
+    internal val ENTRY_START = Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} """)
 
     /**
      * Groups raw lines into log *entries*, so a stack trace stays with the line that produced it.

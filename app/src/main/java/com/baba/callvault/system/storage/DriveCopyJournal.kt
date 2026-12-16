@@ -57,9 +57,10 @@ object DriveCopyJournal {
     /** [record] for a [SafeLine] (BabApps #484, F0b): built here, then redacted and written exactly as the String form. */
     fun record(context: Context, line: SafeLine, fromCopier: Boolean = false) = write(context, line.render(), fromCopier)
 
-    fun readForReport(context: Context): String? = runCatching {
+    // Clean each file before merging so a trimmed head cannot become another process's continuation.
+    fun readForReport(context: Context, transform: (String) -> String = { it }): String? = runCatching {
         fun read(name: String) = File(context.filesDir, name).takeIf { it.exists() && it.length() > 0 }?.readText()
-        merge(read(FILE_NAME), read(COPIER_FILE_NAME))
+        merge(read(FILE_NAME)?.let(transform), read(COPIER_FILE_NAME)?.let(transform))
     }.getOrNull()
 
     /**
