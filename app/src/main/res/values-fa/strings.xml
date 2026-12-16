@@ -216,12 +216,12 @@
     <string name="home_filter_favourites_chip">ستاره‌دار</string>
     <string name="home_health_failed_cut_off">آخرین تماس شما وقتی گوشی CallVault را بست قطع شد — بخشی که پیش از آن ضبط شده بود ذخیره شد.</string>
     <string name="home_health_failed_cut_off_at">تماس شما (%1$s) وقتی گوشی CallVault را بست قطع شد — بخشی که پیش از آن ضبط شده بود ذخیره شد.</string>
-    <string name="home_health_missed_shizuku">%1$s ضبط نشد — Shizuku در حال اجرا نبود</string>
-    <string name="home_health_missed_shizuku_unnamed">یک تماس ضبط نشد — Shizuku در حال اجرا نبود</string>
+    <string name="home_health_missed_shizuku">%1$s ضبط نشد — Shizuku در دسترس نبود</string>
+    <string name="home_health_missed_shizuku_unnamed">یک تماس ضبط نشد — Shizuku در دسترس نبود</string>
     <string name="home_hero_pill_recovery_stuck">ضبط نمی‌شود</string>
     <string name="home_hero_pill_mic_off">ضبط نمی‌شود</string>
     <string name="carrier_call_silent_mic_off">در این تماس صدایی ضبط نشد. دسترسی به میکروفون در تنظیمات سریع خاموش است، بنابراین میکروفون برای برنامه‌ها خاموش شده است و CallVault نمی‌تواند صدای شما را ضبط کند. فایل برای بررسی احتمالی شما نگه داشته شد.</string>
-    <string name="home_hero_pill_shizuku">Shizuku متوقف شد</string>
+    <string name="home_hero_pill_shizuku">Shizuku آماده نیست</string>
     <string name="home_hero_pill_starting">در حال شروع…</string>
     <string name="home_hero_pill_stopped">متوقف</string>
     <string name="home_hero_pill_with_mode">%1$s · %2$s</string>
@@ -258,7 +258,7 @@
     <string name="home_status_ready_title">آماده ضبط</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault مدام در راه‌اندازی مجدد ضبط‌کننده‌اش ناموفق می‌شود، بنابراین تماس‌ها ضبط نمی‌شوند. باز کردن دوباره برنامه معمولاً آن را برطرف می‌کند.</string>
     <string name="home_status_recovery_stuck_title">ضبط از کار افتاده است</string>
-    <string name="home_status_shizuku_suggestion">Shizuku را باز کنید و اجرایش کنید. هر بار که گوشی راه‌اندازی مجدد شود متوقف می‌شود و تا زمانی که در حال اجرا نباشد CallVault نمی‌تواند ضبط کند.</string>
+    <string name="home_status_shizuku_suggestion">Shizuku را باز کنید و وضعیت آن را بررسی کنید.</string>
     <string name="home_status_shizuku_title">Shizuku آماده نیست</string>
     <string name="home_status_stopped_suggestion">‏CallVault خاموش است، تماس‌ها ضبط نخواهند شد.</string>
     <string name="home_status_stopped_title">ضبط متوقف شد</string>
@@ -293,7 +293,7 @@
     <string name="mode_switch_recorder_failed">ضبط‌کننده اجرا نشد. تا زمانی که اجرا نشود چیزی ضبط نخواهد شد.</string>
     <string name="mode_switch_shizuku_not_installed">Shizuku نصب نیست، پس چیزی برای تغییر به آن وجود ندارد.</string>
     <string name="mode_switch_shizuku_not_permitted">Shizuku هنوز به CallVault اجازه استفاده نداده است. Shizuku را باز کنید و اجازه دهید، سپس دوباره تلاش کنید.</string>
-    <string name="mode_switch_shizuku_not_running">Shizuku در حال اجرا نیست. Shizuku را باز کنید و اجرایش کنید، سپس دوباره تلاش کنید — هر بار که گوشی راه‌اندازی مجدد شود متوقف می‌شود.</string>
+    <string name="mode_switch_shizuku_not_running">Shizuku آماده نیست. Shizuku را باز کنید و وضعیت آن را بررسی کنید. سپس دوباره امتحان کنید.</string>
     <string name="mode_switch_to_shizuku">در حال تغییر به Shizuku…</string>
     <string name="mode_switch_to_standalone">در حال تغییر به CallVault…</string>
     <string name="mode_switch_voip_not_armed">تغییر انجام شد، اما ضبط تماس درون‌برنامه‌ای آماده نشد. تماس‌های تلفنی ضبط می‌شوند؛ تماس‌های درون‌برنامه‌ای شاید تا زمانی که CallVault را دوباره باز نکنید ضبط نشوند.</string>
@@ -322,7 +322,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault در حین تماس بسته شد، اما ضبط ادامه یافت و کل تماس را با نام %1$s ذخیره کرد. ضبط پس از پایان تماس هم %2$d ثانیه ادامه یافت.</string>
     <string name="notif_cut_off_saved_title">یک تماس قطع شد</string>
     <string name="notif_health_channel">مشکلاتی که به شما نیاز دارند</string>
-    <string name="notif_health_recorder_text_shizuku">تا زمانی که Shizuku دوباره در حال اجرا باشد، تماس‌ها ضبط نخواهند شد. یک راه‌اندازی مجدد آن را متوقف می‌کند، پس باید یک‌بار پس از راه‌اندازی مجدد گوشی اجرا شود.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku آماده نیست. Shizuku را باز کنید و وضعیت آن را بررسی کنید.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">تماس‌ها ضبط نمی‌شوند</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -382,9 +382,9 @@
     <string name="permissions_shizuku_active">در حال استفاده از Shizuku. چیزی برای مرتبط‌سازی نیست — راه‌اندازی انجام شد.</string>
     <string name="permissions_shizuku_needs_permission">برای تکمیل، به CallVault در Shizuku اجازه دهید. تا آن زمان چیزی ضبط نمی‌شود.</string>
     <string name="permissions_shizuku_offer_body">CallVault می‌تواند از آن استفاده کند و مرتبط‌سازی را کاملاً کنار بگذارد. یا CallVault را به‌تنهایی راه‌اندازی کنید تا به هیچ چیز دیگری در حال اجرا نیاز نداشته باشد.</string>
-    <string name="permissions_shizuku_offer_stopped">آن را از برنامه Shizuku اجرا کنید و برگردید تا CallVault بتواند به‌جای مرتبط‌سازی از آن استفاده کند. یا CallVault را به‌تنهایی راه‌اندازی کنید — به هیچ چیز دیگری در حال اجرا نیاز ندارد.</string>
+    <string name="permissions_shizuku_offer_stopped">Shizuku را باز کنید و وضعیت آن را بررسی کنید. وقتی آماده شد، به اینجا برگردید تا بدون مرتبط‌سازی از آن استفاده کنید. یا CallVault را به‌تنهایی راه‌اندازی کنید.</string>
     <string name="permissions_shizuku_offer_title">Shizuku روی این گوشی در حال اجراست</string>
-    <string name="permissions_shizuku_offer_title_stopped">Shizuku در حال اجرا نیست</string>
+    <string name="permissions_shizuku_offer_title_stopped">Shizuku آماده نیست</string>
     <string name="permissions_shizuku_use">استفاده از Shizuku</string>
     <string name="permissions_shizuku_use_callvault">استفاده از CallVault</string>
     <string name="permissions_status_granted">اعطا شد</string>
@@ -626,7 +626,7 @@
     <string name="settings_shizuku_mode">حالت Shizuku</string>
     <string name="settings_shizuku_no_permission">Shizuku در حال اجراست، اما هنوز به CallVault اجازه استفاده نداده است.</string>
     <string name="settings_shizuku_not_installed">Shizuku نصب نیست. CallVault به آن نیازی ندارد — این فقط برای کسانی است که همین حالا از آن استفاده می‌کنند.</string>
-    <string name="settings_shizuku_not_running">Shizuku نصب است اما در حال اجرا نیست. باید پس از هر بار راه‌اندازی مجدد گوشی دوباره اجرا شود.</string>
+    <string name="settings_shizuku_not_running">Shizuku آماده نیست. Shizuku را باز کنید و وضعیت آن را بررسی کنید.</string>
     <string name="settings_shizuku_ready">Shizuku در حال اجرا و آماده است. با روشن بودن این، CallVault به مرتبط‌سازی اختصاصی خودش نیاز ندارد.</string>
     <string name="settings_show_toasts">نمایش پیام‌های بازشو</string>
     <string name="settings_storage_section">فضای ذخیره‌سازی</string>

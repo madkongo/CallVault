@@ -135,13 +135,13 @@
     <string name="permissions_shizuku_active">Using Shizuku. There is nothing to pair — setup is done.</string>
     <string name="permissions_shizuku_use">Use Shizuku</string>
     <string name="permissions_shizuku_use_callvault">Use CallVault</string>
-    <string name="permissions_shizuku_offer_title_stopped">Shizuku is not running</string>
-    <string name="permissions_shizuku_offer_stopped">Start it from the Shizuku app and come back, and CallVault can use it instead of pairing. Or set CallVault up on its own — it needs nothing else running.</string>
-    <string name="home_hero_pill_shizuku">Shizuku stopped</string>
+    <string name="permissions_shizuku_offer_title_stopped">Shizuku is not ready</string>
+    <string name="permissions_shizuku_offer_stopped">Open Shizuku and check its status. When it’s ready, return here to use it without pairing. Or set up CallVault on its own.</string>
+    <string name="home_hero_pill_shizuku">Shizuku is not ready</string>
     <string name="home_status_shizuku_title">Shizuku is not ready</string>
-    <string name="home_status_shizuku_suggestion">Open Shizuku and start it. It stops whenever the phone restarts, and CallVault cannot record until it is running.</string>
-    <string name="home_health_missed_shizuku">%1$s was not recorded — Shizuku was not running</string>
-    <string name="home_health_missed_shizuku_unnamed">A call was not recorded — Shizuku was not running</string>
+    <string name="home_status_shizuku_suggestion">Open Shizuku and check its status.</string>
+    <string name="home_health_missed_shizuku">%1$s was not recorded — Shizuku was unavailable</string>
+    <string name="home_health_missed_shizuku_unnamed">A call was not recorded — Shizuku was unavailable</string>
     <string name="settings_unavailable_in_shizuku">Not available in Shizuku mode — this needs CallVault\'s own recorder.</string>
     <string name="mode_switch_to_shizuku">Switching to Shizuku…</string>
     <string name="mode_switch_to_standalone">Switching to CallVault…</string>
@@ -154,7 +154,7 @@
     <string name="mode_switch_ready_standalone">CallVault is recording with its own recorder. Everything is available, including VoIP calls and speaker names.</string>
     <string name="mode_switch_ready">The recorder is running. Calls will be recorded.</string>
     <string name="mode_switch_shizuku_not_installed">Shizuku is not installed, so there is nothing to switch to.</string>
-    <string name="mode_switch_shizuku_not_running">Shizuku is not running. Open Shizuku and start it, then try again — it stops whenever the phone restarts.</string>
+    <string name="mode_switch_shizuku_not_running">Shizuku is not ready. Open Shizuku and check its status. Then try again.</string>
     <string name="mode_switch_shizuku_not_permitted">Shizuku has not allowed CallVault to use it yet. Open Shizuku and allow it, then try again.</string>
     <string name="mode_switch_voip_not_armed">Switched, but app-call recording could not be armed. Phone calls will record; app calls may not until you reopen CallVault.</string>
     <string name="mode_switch_recorder_failed">The recorder did not start. Nothing will be recorded until it does.</string>
@@ -164,7 +164,7 @@
     <string name="settings_subsection_privileges">How CallVault gets permission</string>
     <string name="settings_shizuku_mode">Shizuku mode</string>
     <string name="settings_shizuku_not_installed">Shizuku is not installed. CallVault does not need it — this is only for people who already use it.</string>
-    <string name="settings_shizuku_not_running">Shizuku is installed but not running. It has to be started again after every restart of the phone.</string>
+    <string name="settings_shizuku_not_running">Shizuku is not ready. Open Shizuku and check its status.</string>
     <string name="settings_shizuku_no_permission">Shizuku is running, but has not allowed CallVault to use it yet.</string>
     <string name="settings_shizuku_ready">Shizuku is running and ready. With this on, CallVault does not need its own pairing.</string>
     <string name="settings_shizuku_grant">Allow CallVault in Shizuku</string>
@@ -968,7 +968,7 @@
     <string name="notif_drive_backup_reason_folder">the Drive folder cannot be read</string>
     <string name="notif_drive_backup_reason_error">an error stopped it (%1$s)</string>
     <string name="notif_drive_backup_reason_copies">Google Drive is not accepting copies</string>
-    <string name="notif_health_recorder_text_shizuku">Calls will not be recorded until Shizuku is running again. A reboot stops it, so it has to be started once after the phone restarts.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku is not ready. Open Shizuku and check its status.</string>
     <string name="settings_offline_recording_reboot_note">After the phone restarts, this works again only once the phone is on a Wi-Fi network where Android allows wireless debugging. Internet is not needed. CallVault adds each Wi-Fi you join to that list while it is running, so your usual networks are ready. CallVault tells you if you need to do anything.</string>
     <string name="general_stop">Stop</string>
     <string name="settings_search_hint">Search settings</string>

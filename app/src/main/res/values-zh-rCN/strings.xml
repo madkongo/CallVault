@@ -122,12 +122,12 @@
     <string name="home_filter_favourites_chip">星标</string>
     <string name="home_health_failed_cut_off">你上一次通话在手机关闭 CallVault 时被中断——此前录下的部分已保存。</string>
     <string name="home_health_failed_cut_off_at">你的通话（%1$s）在手机关闭 CallVault 时被中断——此前录下的部分已保存。</string>
-    <string name="home_health_missed_shizuku">%1$s 未被录制——Shizuku 当时未运行</string>
-    <string name="home_health_missed_shizuku_unnamed">有一通来电未被录制——Shizuku 当时未运行</string>
+    <string name="home_health_missed_shizuku">%1$s 未被录制——Shizuku 当时无法使用</string>
+    <string name="home_health_missed_shizuku_unnamed">有一通来电未被录制——Shizuku 当时无法使用</string>
     <string name="home_hero_pill_recovery_stuck">未在录音</string>
     <string name="home_hero_pill_mic_off">未在录音</string>
     <string name="carrier_call_silent_mic_off">这通通话没有录到任何声音。快捷设置中的麦克风权限已关闭，因此应用无法使用麦克风，CallVault 无法录制你的声音。文件已保留，以便你查看。</string>
-    <string name="home_hero_pill_shizuku">Shizuku 已停止</string>
+    <string name="home_hero_pill_shizuku">Shizuku 尚未就绪</string>
     <string name="home_hero_pill_starting">正在启动…</string>
     <string name="home_hero_pill_stopped">已停止</string>
     <string name="home_hero_pill_with_mode">%1$s · %2$s</string>
@@ -164,7 +164,7 @@
     <string name="home_status_ready_title">准备就绪</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault 无法重启录音服务，因此通话未被录制。重新打开应用通常可以解决。</string>
     <string name="home_status_recovery_stuck_title">录音已中断</string>
-    <string name="home_status_shizuku_suggestion">请打开 Shizuku 并启动它。每次重启手机后它都会停止，在它运行之前 CallVault 无法录音。</string>
+    <string name="home_status_shizuku_suggestion">打开 Shizuku 并查看其状态。</string>
     <string name="home_status_shizuku_title">Shizuku 尚未就绪</string>
     <string name="home_status_stopped_suggestion">CallVault 已关闭，通话将不会被录音。</string>
     <string name="home_status_stopped_title">录音已停止</string>
@@ -199,7 +199,7 @@
     <string name="mode_switch_recorder_failed">录音器未能启动。在启动之前不会录制任何内容。</string>
     <string name="mode_switch_shizuku_not_installed">未安装 Shizuku，没有可切换的对象。</string>
     <string name="mode_switch_shizuku_not_permitted">Shizuku 尚未允许 CallVault。请打开 Shizuku 授权后重试。</string>
-    <string name="mode_switch_shizuku_not_running">Shizuku 未运行。请打开并启动它后重试——每次重启手机后它都会停止。</string>
+    <string name="mode_switch_shizuku_not_running">Shizuku 尚未就绪。打开 Shizuku 并查看其状态。然后重试。</string>
     <string name="mode_switch_to_shizuku">正在切换到 Shizuku…</string>
     <string name="mode_switch_to_standalone">正在切换到 CallVault…</string>
     <string name="mode_switch_voip_not_armed">已切换，但无法准备应用通话录音。电话通话会被录制；应用通话可能要等到你重新打开 CallVault 才能录制。</string>
@@ -228,7 +228,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">通话期间 CallVault 被关闭，但录音没有中断，已将完整通话保存为 %1$s。通话结束后录音又持续了 %2$d 秒。</string>
     <string name="notif_cut_off_saved_title">一次通话被中断</string>
     <string name="notif_health_channel">需要你处理的问题</string>
-    <string name="notif_health_recorder_text_shizuku">在 Shizuku 重新运行之前，通话不会被录制。重启会停止它，因此手机重启后需要再启动一次。</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku 尚未就绪。打开 Shizuku 并查看其状态。</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">通话没有被录音</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -288,9 +288,9 @@
     <string name="permissions_shizuku_active">正在使用 Shizuku。无需配对——设置已完成。</string>
     <string name="permissions_shizuku_needs_permission">在 Shizuku 中允许 CallVault 即可完成。在此之前不会录制任何内容。</string>
     <string name="permissions_shizuku_offer_body">CallVault 可以改用它，完全跳过配对。或者单独设置 CallVault，无需依赖其他程序运行。</string>
-    <string name="permissions_shizuku_offer_stopped">在 Shizuku 应用中启动它再回到这里，CallVault 就能改用它，无需配对。或者单独设置 CallVault，无需依赖其他程序运行。</string>
+    <string name="permissions_shizuku_offer_stopped">打开 Shizuku 并查看其状态。就绪后，请返回此处使用 Shizuku，无需配对。你也可以单独设置 CallVault。</string>
     <string name="permissions_shizuku_offer_title">此手机上正在运行 Shizuku</string>
-    <string name="permissions_shizuku_offer_title_stopped">Shizuku 未在运行</string>
+    <string name="permissions_shizuku_offer_title_stopped">Shizuku 尚未就绪</string>
     <string name="permissions_shizuku_use">使用 Shizuku</string>
     <string name="permissions_shizuku_use_callvault">使用 CallVault</string>
     <string name="permissions_status_granted">已授权</string>
@@ -531,7 +531,7 @@
     <string name="settings_shizuku_mode">Shizuku 模式</string>
     <string name="settings_shizuku_no_permission">Shizuku 正在运行，但尚未允许 CallVault 使用。</string>
     <string name="settings_shizuku_not_installed">未安装 Shizuku。CallVault 并不需要它——此选项只面向本来就在用它的人。</string>
-    <string name="settings_shizuku_not_running">已安装 Shizuku 但未运行。每次重启手机后都需要重新启动它。</string>
+    <string name="settings_shizuku_not_running">Shizuku 尚未就绪。打开 Shizuku 并查看其状态。</string>
     <string name="settings_shizuku_ready">Shizuku 已就绪。开启后，CallVault 无需自行配对。</string>
     <string name="settings_show_toasts">显示弹出消息</string>
     <string name="settings_storage_section">存储</string>

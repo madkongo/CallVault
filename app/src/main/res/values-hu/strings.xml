@@ -123,12 +123,12 @@
     <string name="home_filter_favourites_chip">Csillagozott</string>
     <string name="home_health_failed_cut_off">Az utolsó hívásod megszakadt, amikor a telefon bezárta a CallVaultot – az addig rögzített részt mentettük.</string>
     <string name="home_health_failed_cut_off_at">A hívásod (%1$s) megszakadt, amikor a telefon bezárta a CallVaultot – az addig rögzített részt mentettük.</string>
-    <string name="home_health_missed_shizuku">%1$s nem lett rögzítve — a Shizuku nem futott</string>
-    <string name="home_health_missed_shizuku_unnamed">Egy hívás nem lett rögzítve — a Shizuku nem futott</string>
+    <string name="home_health_missed_shizuku">%1$s nem lett rögzítve — a Shizuku nem volt elérhető</string>
+    <string name="home_health_missed_shizuku_unnamed">Egy hívás nem lett rögzítve — a Shizuku nem volt elérhető</string>
     <string name="home_hero_pill_recovery_stuck">Nem rögzít</string>
     <string name="home_hero_pill_mic_off">Nem rögzít</string>
     <string name="carrier_call_silent_mic_off">Ebben a hívásban nem rögzült hang. A mikrofonhozzáférés ki van kapcsolva a gyorsbeállításokban, ezért a mikrofon ki van kapcsolva az alkalmazások számára, és a CallVault nem tudja rögzíteni a hangját. A fájl megmaradt, ha ellenőrizni szeretné.</string>
-    <string name="home_hero_pill_shizuku">Shizuku leállt</string>
+    <string name="home_hero_pill_shizuku">A Shizuku nem áll készen</string>
     <string name="home_hero_pill_starting">Indítás…</string>
     <string name="home_hero_pill_stopped">Leállítva</string>
     <string name="home_hero_pill_with_mode">%1$s · %2$s</string>
@@ -165,7 +165,7 @@
     <string name="home_status_ready_title">Készen áll a rögzítésre</string>
     <string name="home_status_recovery_stuck_suggestion">A CallVault nem tudja újraindítani a rögzítőt, így a hívások nem kerülnek rögzítésre. Az alkalmazás újranyitása általában megoldja.</string>
     <string name="home_status_recovery_stuck_title">A rögzítés leállt</string>
-    <string name="home_status_shizuku_suggestion">Nyissa meg a Shizukut és indítsa el. A telefon minden újraindításakor leáll, és a CallVault addig nem tud rögzíteni.</string>
+    <string name="home_status_shizuku_suggestion">Nyissa meg a Shizukut, és ellenőrizze az állapotát.</string>
     <string name="home_status_shizuku_title">A Shizuku nem áll készen</string>
     <string name="home_status_stopped_suggestion">A CallVault ki van kapcsolva, a hívások nem lesznek rögzítve.</string>
     <string name="home_status_stopped_title">Rögzítés leállítva</string>
@@ -200,7 +200,7 @@
     <string name="mode_switch_recorder_failed">A felvevő nem indult el. Addig semmi nem kerül rögzítésre.</string>
     <string name="mode_switch_shizuku_not_installed">A Shizuku nincs telepítve, így nincs mire váltani.</string>
     <string name="mode_switch_shizuku_not_permitted">A Shizuku még nem engedélyezte a CallVaultot. Nyissa meg, engedélyezze, majd próbálja újra.</string>
-    <string name="mode_switch_shizuku_not_running">A Shizuku nem fut. Nyissa meg, indítsa el, majd próbálja újra — minden újraindításkor leáll.</string>
+    <string name="mode_switch_shizuku_not_running">A Shizuku nem áll készen. Nyissa meg a Shizukut, és ellenőrizze az állapotát. Ezután próbálja újra.</string>
     <string name="mode_switch_to_shizuku">Váltás Shizukura…</string>
     <string name="mode_switch_to_standalone">Váltás CallVaultra…</string>
     <string name="mode_switch_voip_not_armed">Átváltva, de az alkalmazáshívások rögzítését nem sikerült előkészíteni. A telefonhívások rögzülnek; az alkalmazáshívások lehet, hogy csak a CallVault újranyitása után.</string>
@@ -229,7 +229,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">A CallVault bezárult egy hívás közben, de a felvétel folytatódott, és a teljes hívást elmentette ezen a néven: %1$s. A hívás vége után még %2$d másodpercig rögzített.</string>
     <string name="notif_cut_off_saved_title">Egy hívás megszakadt</string>
     <string name="notif_health_channel">Beavatkozást igénylő problémák</string>
-    <string name="notif_health_recorder_text_shizuku">Addig nem lesz hívásrögzítés, amíg a Shizuku újra nem fut. Az újraindítás leállítja, ezért a telefon újraindulása után egyszer el kell indítani.</string>
+    <string name="notif_health_recorder_text_shizuku">A Shizuku nem áll készen. Nyissa meg a Shizukut, és ellenőrizze az állapotát.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">A hívások nincsenek rögzítve</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -289,9 +289,9 @@
     <string name="permissions_shizuku_active">A Shizuku van használatban. Nincs mit párosítani — a beállítás kész.</string>
     <string name="permissions_shizuku_needs_permission">Engedélyezze a CallVaultot a Shizukuban a befejezéshez. Addig semmi nem kerül rögzítésre.</string>
     <string name="permissions_shizuku_offer_body">A CallVault használhatja helyette, és teljesen kihagyhatja a párosítást. Vagy állítsa be a CallVaultot önállóan, hogy semmi másra ne legyen szüksége.</string>
-    <string name="permissions_shizuku_offer_stopped">Indítsa el a Shizuku alkalmazásban, majd térjen vissza, és a CallVault használhatja a párosítás helyett. Vagy állítsa be a CallVaultot önállóan — így semmi másnak nem kell futnia.</string>
+    <string name="permissions_shizuku_offer_stopped">Nyissa meg a Shizukut, és ellenőrizze az állapotát. Ha készen áll, térjen vissza ide, hogy párosítás nélkül használhassa. Vagy állítsa be önállóan a CallVaultot.</string>
     <string name="permissions_shizuku_offer_title">A Shizuku fut ezen a telefonon</string>
-    <string name="permissions_shizuku_offer_title_stopped">A Shizuku nem fut</string>
+    <string name="permissions_shizuku_offer_title_stopped">A Shizuku nem áll készen</string>
     <string name="permissions_shizuku_use">Shizuku használata</string>
     <string name="permissions_shizuku_use_callvault">CallVault használata</string>
     <string name="permissions_status_granted">Engedélyezve</string>
@@ -533,7 +533,7 @@
     <string name="settings_shizuku_mode">Shizuku mód</string>
     <string name="settings_shizuku_no_permission">A Shizuku fut, de még nem engedélyezte a CallVault számára a használatát.</string>
     <string name="settings_shizuku_not_installed">A Shizuku nincs telepítve. A CallVaultnak nincs rá szüksége — ez csak azoknak szól, akik amúgy is használják.</string>
-    <string name="settings_shizuku_not_running">A Shizuku telepítve van, de nem fut. A telefon minden újraindítása után újra el kell indítani.</string>
+    <string name="settings_shizuku_not_running">A Shizuku nem áll készen. Nyissa meg a Shizukut, és ellenőrizze az állapotát.</string>
     <string name="settings_shizuku_ready">A Shizuku fut és készen áll. Ezzel a CallVaultnak nincs szüksége saját párosításra.</string>
     <string name="settings_show_toasts">Felugró üzenetek megjelenítése</string>
     <string name="settings_storage_section">Tárhely</string>

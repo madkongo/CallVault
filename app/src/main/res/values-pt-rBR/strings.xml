@@ -126,12 +126,12 @@
     <string name="home_filter_favourites_chip">Marcadas</string>
     <string name="home_health_failed_cut_off">Sua última chamada foi interrompida quando o telefone fechou o CallVault — a parte gravada até ali foi salva.</string>
     <string name="home_health_failed_cut_off_at">Sua chamada (%1$s) foi interrompida quando o telefone fechou o CallVault — a parte gravada até ali foi salva.</string>
-    <string name="home_health_missed_shizuku">%1$s não foi gravada — o Shizuku não estava em execução</string>
-    <string name="home_health_missed_shizuku_unnamed">Uma chamada não foi gravada — o Shizuku não estava em execução</string>
+    <string name="home_health_missed_shizuku">%1$s não foi gravada — o Shizuku não estava disponível</string>
+    <string name="home_health_missed_shizuku_unnamed">Uma chamada não foi gravada — o Shizuku não estava disponível</string>
     <string name="home_hero_pill_recovery_stuck">Sem gravar</string>
     <string name="home_hero_pill_mic_off">Sem gravar</string>
     <string name="carrier_call_silent_mic_off">Nenhum som foi captado nesta chamada. O acesso ao microfone está desativado nas configurações rápidas, então o microfone está desligado para os apps e o CallVault não consegue gravar sua voz. O arquivo foi mantido caso você queira conferir.</string>
-    <string name="home_hero_pill_shizuku">Shizuku parado</string>
+    <string name="home_hero_pill_shizuku">O Shizuku não está pronto</string>
     <string name="home_hero_pill_starting">Iniciando…</string>
     <string name="home_hero_pill_stopped">Interrompido</string>
     <string name="home_hero_pill_with_mode">%1$s · %2$s</string>
@@ -168,7 +168,7 @@
     <string name="home_status_ready_title">Pronto para gravar</string>
     <string name="home_status_recovery_stuck_suggestion">O CallVault não consegue reiniciar seu gravador, então as chamadas não estão sendo gravadas. Reabrir o app costuma resolver.</string>
     <string name="home_status_recovery_stuck_title">A gravação está fora do ar</string>
-    <string name="home_status_shizuku_suggestion">Abra o Shizuku e inicie-o. Ele para sempre que o telefone reinicia, e o CallVault não consegue gravar até que esteja em execução.</string>
+    <string name="home_status_shizuku_suggestion">Abra o Shizuku e verifique o status.</string>
     <string name="home_status_shizuku_title">O Shizuku não está pronto</string>
     <string name="home_status_stopped_suggestion">O CallVault está desligado, as chamadas não serão gravadas.</string>
     <string name="home_status_stopped_title">Gravação interrompida</string>
@@ -203,7 +203,7 @@
     <string name="mode_switch_recorder_failed">O gravador não iniciou. Nada será gravado até que inicie.</string>
     <string name="mode_switch_shizuku_not_installed">O Shizuku não está instalado, então não há para onde mudar.</string>
     <string name="mode_switch_shizuku_not_permitted">O Shizuku ainda não permitiu o CallVault. Abra-o, permita e tente de novo.</string>
-    <string name="mode_switch_shizuku_not_running">O Shizuku não está em execução. Abra-o, inicie-o e tente de novo — ele para a cada reinício do telefone.</string>
+    <string name="mode_switch_shizuku_not_running">O Shizuku não está pronto. Abra o Shizuku e verifique o status. Depois, tente novamente.</string>
     <string name="mode_switch_to_shizuku">Mudando para o Shizuku…</string>
     <string name="mode_switch_to_standalone">Mudando para o CallVault…</string>
     <string name="mode_switch_voip_not_armed">Alternado, mas não foi possível preparar a gravação de chamadas de aplicativos. Chamadas telefônicas serão gravadas; as de aplicativos podem não ser até você reabrir o CallVault.</string>
@@ -232,7 +232,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">O CallVault foi fechado durante uma chamada, mas a gravação continuou e salvou a chamada inteira como %1$s. Ela continuou gravando por %2$d s depois que a chamada terminou.</string>
     <string name="notif_cut_off_saved_title">Uma chamada foi interrompida</string>
     <string name="notif_health_channel">Problemas que precisam de você</string>
-    <string name="notif_health_recorder_text_shizuku">As chamadas não serão gravadas até o Shizuku voltar a rodar. Reiniciar o desliga, então ele precisa ser iniciado uma vez depois que o telefone reinicia.</string>
+    <string name="notif_health_recorder_text_shizuku">O Shizuku não está pronto. Abra o Shizuku e verifique o status.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">As chamadas não estão sendo gravadas</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -292,9 +292,9 @@
     <string name="permissions_shizuku_active">Usando o Shizuku. Não há nada para parear — a configuração está pronta.</string>
     <string name="permissions_shizuku_needs_permission">Permita o CallVault no Shizuku para concluir. Nada é gravado até lá.</string>
     <string name="permissions_shizuku_offer_body">O CallVault pode usá-lo e pular o pareamento por completo. Ou configure o CallVault sozinho, para que não precise de mais nada em execução.</string>
-    <string name="permissions_shizuku_offer_stopped">Inicie-o no app Shizuku e volte aqui, e o CallVault poderá usá-lo em vez do pareamento. Ou configure o CallVault sozinho — ele não precisa de mais nada em execução.</string>
+    <string name="permissions_shizuku_offer_stopped">Abra o Shizuku e verifique o status. Quando estiver pronto, volte aqui para usá-lo sem pareamento. Ou configure o CallVault de forma independente.</string>
     <string name="permissions_shizuku_offer_title">O Shizuku está em execução neste telefone</string>
-    <string name="permissions_shizuku_offer_title_stopped">O Shizuku não está em execução</string>
+    <string name="permissions_shizuku_offer_title_stopped">O Shizuku não está pronto</string>
     <string name="permissions_shizuku_use">Usar o Shizuku</string>
     <string name="permissions_shizuku_use_callvault">Usar o CallVault</string>
     <string name="permissions_status_granted">Concedida</string>
@@ -536,7 +536,7 @@
     <string name="settings_shizuku_mode">Modo Shizuku</string>
     <string name="settings_shizuku_no_permission">O Shizuku está em execução, mas ainda não permitiu que o CallVault o use.</string>
     <string name="settings_shizuku_not_installed">O Shizuku não está instalado. O CallVault não precisa dele — isto é só para quem já o usa.</string>
-    <string name="settings_shizuku_not_running">O Shizuku está instalado, mas não está em execução. Ele precisa ser iniciado de novo a cada reinício do telefone.</string>
+    <string name="settings_shizuku_not_running">O Shizuku não está pronto. Abra o Shizuku e verifique o status.</string>
     <string name="settings_shizuku_ready">O Shizuku está pronto. Com isto ligado, o CallVault não precisa do próprio pareamento.</string>
     <string name="settings_show_toasts">Mostrar mensagens pop-up</string>
     <string name="settings_storage_section">Armazenamento</string>

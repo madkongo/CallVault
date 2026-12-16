@@ -100,13 +100,13 @@
     <string name="permissions_shizuku_active">Shizuku kullanılıyor. Eşleştirilecek bir şey yok — kurulum tamam.</string>
     <string name="permissions_shizuku_use">Shizuku’yu kullan</string>
     <string name="permissions_shizuku_use_callvault">CallVault’u kullan</string>
-    <string name="permissions_shizuku_offer_title_stopped">Shizuku çalışmıyor</string>
-    <string name="permissions_shizuku_offer_stopped">Shizuku uygulamasından başlatıp geri gelin, CallVault eşleştirme yerine onu kullanabilir. Ya da CallVault’u kendi başına kurun — başka hiçbir şeyin çalışmasına gerek yok.</string>
-    <string name="home_hero_pill_shizuku">Shizuku durdu</string>
+    <string name="permissions_shizuku_offer_title_stopped">Shizuku hazır değil</string>
+    <string name="permissions_shizuku_offer_stopped">Shizuku’yu açıp durumunu kontrol edin. Hazır olduğunda eşleştirme yapmadan kullanmak için buraya dönün. İsterseniz CallVault’u bağımsız olarak kurun.</string>
+    <string name="home_hero_pill_shizuku">Shizuku hazır değil</string>
     <string name="home_status_shizuku_title">Shizuku hazır değil</string>
-    <string name="home_status_shizuku_suggestion">Shizuku’yu açıp başlatın. Telefon yeniden başlayınca durur ve o çalışana kadar CallVault kayıt yapamaz.</string>
-    <string name="home_health_missed_shizuku">%1$s kaydedilmedi — Shizuku çalışmıyordu</string>
-    <string name="home_health_missed_shizuku_unnamed">Bir arama kaydedilmedi — Shizuku çalışmıyordu</string>
+    <string name="home_status_shizuku_suggestion">Shizuku’yu açıp durumunu kontrol edin.</string>
+    <string name="home_health_missed_shizuku">%1$s kaydedilmedi — Shizuku kullanılamıyordu</string>
+    <string name="home_health_missed_shizuku_unnamed">Bir arama kaydedilmedi — Shizuku kullanılamıyordu</string>
     <string name="settings_unavailable_in_shizuku">Shizuku modunda kullanılamaz — bunun için CallVault’un kendi kaydedicisi gerekir.</string>
     <string name="mode_switch_to_shizuku">Shizuku’ya geçiliyor…</string>
     <string name="mode_switch_to_standalone">CallVault’a geçiliyor…</string>
@@ -119,7 +119,7 @@
     <string name="mode_switch_ready_standalone">CallVault kendi kaydedicisiyle kaydediyor. VoIP aramaları ve konuşmacı adları dahil her şey kullanılabilir.</string>
     <string name="mode_switch_ready">Kaydedici çalışıyor. Aramalar kaydedilecek.</string>
     <string name="mode_switch_shizuku_not_installed">Shizuku yüklü değil, bu yüzden geçilecek bir şey yok.</string>
-    <string name="mode_switch_shizuku_not_running">Shizuku çalışmıyor. Shizuku’yu açıp başlatın, sonra yeniden deneyin — telefon yeniden başlayınca durur.</string>
+    <string name="mode_switch_shizuku_not_running">Shizuku hazır değil. Shizuku’yu açıp durumunu kontrol edin. Ardından tekrar deneyin.</string>
     <string name="mode_switch_shizuku_not_permitted">Shizuku, CallVault’un onu kullanmasına henüz izin vermedi. Shizuku’yu açıp izin verin, sonra yeniden deneyin.</string>
     <string name="mode_switch_voip_not_armed">Geçildi, ancak uygulama araması kaydı hazırlanamadı. Telefon aramaları kaydedilir; uygulama aramaları, CallVault’u yeniden açana kadar kaydedilmeyebilir.</string>
     <string name="mode_switch_recorder_failed">Kaydedici başlamadı. Başlayana kadar hiçbir şey kaydedilmeyecek.</string>
@@ -129,7 +129,7 @@
     <string name="settings_subsection_privileges">CallVault izni nasıl alır</string>
     <string name="settings_shizuku_mode">Shizuku modu</string>
     <string name="settings_shizuku_not_installed">Shizuku yüklü değil. CallVault’un ona ihtiyacı yok — bu yalnızca zaten kullananlar için.</string>
-    <string name="settings_shizuku_not_running">Shizuku yüklü ama çalışmıyor. Telefon her yeniden başladığında yeniden başlatılmalıdır.</string>
+    <string name="settings_shizuku_not_running">Shizuku hazır değil. Shizuku’yu açıp durumunu kontrol edin.</string>
     <string name="settings_shizuku_no_permission">Shizuku çalışıyor, ancak CallVault’un onu kullanmasına henüz izin vermedi.</string>
     <string name="settings_shizuku_ready">Shizuku çalışıyor ve hazır. Bu açıkken CallVault’un kendi eşleştirmesine ihtiyacı yok.</string>
     <string name="settings_shizuku_grant">Shizuku’da CallVault’a izin ver</string>
@@ -846,7 +846,7 @@
     <string name="notif_drive_backup_reason_folder">Drive klasörü okunamıyor</string>
     <string name="notif_drive_backup_reason_error">bir hata onu durdurdu (%1$s)</string>
     <string name="notif_drive_backup_reason_copies">Google Drive kopyaları kabul etmiyor</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku yeniden çalışana kadar aramalar kaydedilmeyecek. Yeniden başlatma onu durdurur, bu yüzden telefon yeniden başladıktan sonra bir kez başlatılması gerekir.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku hazır değil. Shizuku’yu açıp durumunu kontrol edin.</string>
     <string name="settings_offline_recording_reboot_note">Telefon yeniden başladıktan sonra bu özellik, ancak telefon Android\'in kablosuz hata ayıklamaya izin verdiği bir Wi-Fi ağındayken yeniden çalışır. İnternet gerekmez. CallVault, çalışırken bağlandığın her Wi-Fi\'yi bu listeye ekler; böylece sık kullandığın ağlar hazır olur. Yapman gereken bir şey olursa CallVault sana söyler.</string>
     <string name="general_stop">Durdur</string>
     <string name="settings_search_hint">Ayarlarda ara</string>

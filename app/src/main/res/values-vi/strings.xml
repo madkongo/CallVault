@@ -122,12 +122,12 @@
     <string name="home_filter_favourites_chip">Gắn sao</string>
     <string name="home_health_failed_cut_off">Cuộc gọi gần nhất bị cắt khi điện thoại đóng CallVault — phần đã ghi trước đó đã được lưu.</string>
     <string name="home_health_failed_cut_off_at">Cuộc gọi của bạn (%1$s) bị cắt khi điện thoại đóng CallVault — phần đã ghi trước đó đã được lưu.</string>
-    <string name="home_health_missed_shizuku">%1$s không được ghi âm — Shizuku không chạy</string>
-    <string name="home_health_missed_shizuku_unnamed">Một cuộc gọi không được ghi âm — Shizuku không chạy</string>
+    <string name="home_health_missed_shizuku">%1$s không được ghi âm — Shizuku không khả dụng</string>
+    <string name="home_health_missed_shizuku_unnamed">Một cuộc gọi không được ghi âm — Shizuku không khả dụng</string>
     <string name="home_hero_pill_recovery_stuck">Không ghi âm</string>
     <string name="home_hero_pill_mic_off">Không ghi âm</string>
     <string name="carrier_call_silent_mic_off">Không ghi được âm thanh trong cuộc gọi này. Quyền truy cập micrô đang tắt trong cài đặt nhanh, nên micrô bị tắt đối với các ứng dụng và CallVault không thể ghi giọng nói của bạn. Tệp được giữ lại phòng khi bạn muốn kiểm tra.</string>
-    <string name="home_hero_pill_shizuku">Shizuku đã dừng</string>
+    <string name="home_hero_pill_shizuku">Shizuku chưa sẵn sàng</string>
     <string name="home_hero_pill_starting">Đang khởi động…</string>
     <string name="home_hero_pill_stopped">Đã dừng</string>
     <string name="home_hero_pill_with_mode">%1$s · %2$s</string>
@@ -164,7 +164,7 @@
     <string name="home_status_ready_title">Sẵn sàng ghi âm</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault không khởi động lại được bộ ghi âm, nên các cuộc gọi không được ghi. Mở lại ứng dụng thường khắc phục được.</string>
     <string name="home_status_recovery_stuck_title">Ghi âm đang hỏng</string>
-    <string name="home_status_shizuku_suggestion">Mở Shizuku và khởi động nó. Nó dừng mỗi khi điện thoại khởi động lại, và CallVault không thể ghi âm cho đến khi nó chạy.</string>
+    <string name="home_status_shizuku_suggestion">Mở Shizuku và kiểm tra trạng thái.</string>
     <string name="home_status_shizuku_title">Shizuku chưa sẵn sàng</string>
     <string name="home_status_stopped_suggestion">CallVault đã tắt, các cuộc gọi sẽ không được ghi âm.</string>
     <string name="home_status_stopped_title">Đã dừng ghi âm</string>
@@ -199,7 +199,7 @@
     <string name="mode_switch_recorder_failed">Trình ghi không khởi động được. Sẽ không ghi được gì cho đến khi nó chạy.</string>
     <string name="mode_switch_shizuku_not_installed">Shizuku chưa được cài đặt nên không có gì để chuyển sang.</string>
     <string name="mode_switch_shizuku_not_permitted">Shizuku chưa cho phép CallVault. Mở Shizuku, cho phép rồi thử lại.</string>
-    <string name="mode_switch_shizuku_not_running">Shizuku chưa chạy. Mở Shizuku, khởi động rồi thử lại — nó dừng mỗi khi khởi động lại máy.</string>
+    <string name="mode_switch_shizuku_not_running">Shizuku chưa sẵn sàng. Mở Shizuku và kiểm tra trạng thái. Sau đó thử lại.</string>
     <string name="mode_switch_to_shizuku">Đang chuyển sang Shizuku…</string>
     <string name="mode_switch_to_standalone">Đang chuyển sang CallVault…</string>
     <string name="mode_switch_voip_not_armed">Đã chuyển, nhưng không thể chuẩn bị ghi âm cuộc gọi trong ứng dụng. Cuộc gọi điện thoại sẽ được ghi; cuộc gọi trong ứng dụng có thể không, cho đến khi bạn mở lại CallVault.</string>
@@ -228,7 +228,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault đã bị đóng trong lúc gọi, nhưng trình ghi vẫn tiếp tục và đã lưu toàn bộ cuộc gọi thành %1$s. Nó vẫn ghi thêm %2$d giây sau khi cuộc gọi kết thúc.</string>
     <string name="notif_cut_off_saved_title">Một cuộc gọi đã bị cắt</string>
     <string name="notif_health_channel">Sự cố cần bạn xử lý</string>
-    <string name="notif_health_recorder_text_shizuku">Cuộc gọi sẽ không được ghi cho đến khi Shizuku chạy lại. Khởi động lại máy sẽ tắt nó, nên cần bật lại một lần sau mỗi lần khởi động.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku chưa sẵn sàng. Mở Shizuku và kiểm tra trạng thái.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Các cuộc gọi không được ghi âm</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -289,9 +289,9 @@
     <string name="permissions_shizuku_active">Đang dùng Shizuku. Không có gì để ghép nối — thiết lập đã xong.</string>
     <string name="permissions_shizuku_needs_permission">Cho phép CallVault trong Shizuku để hoàn tất. Chưa ghi âm gì cho đến lúc đó.</string>
     <string name="permissions_shizuku_offer_body">CallVault có thể dùng nó và bỏ qua hoàn toàn việc ghép nối. Hoặc thiết lập CallVault độc lập, để không cần thứ gì khác chạy kèm.</string>
-    <string name="permissions_shizuku_offer_stopped">Hãy mở ứng dụng Shizuku, khởi động nó rồi quay lại, CallVault sẽ dùng được nó thay cho việc ghép nối. Hoặc thiết lập CallVault độc lập — khi đó không cần thứ gì khác chạy kèm.</string>
+    <string name="permissions_shizuku_offer_stopped">Mở Shizuku và kiểm tra trạng thái. Khi Shizuku đã sẵn sàng, hãy quay lại đây để sử dụng mà không cần ghép nối. Bạn cũng có thể thiết lập CallVault độc lập.</string>
     <string name="permissions_shizuku_offer_title">Shizuku đang chạy trên điện thoại này</string>
-    <string name="permissions_shizuku_offer_title_stopped">Shizuku chưa chạy</string>
+    <string name="permissions_shizuku_offer_title_stopped">Shizuku chưa sẵn sàng</string>
     <string name="permissions_shizuku_use">Dùng Shizuku</string>
     <string name="permissions_shizuku_use_callvault">Dùng CallVault</string>
     <string name="permissions_status_granted">Chấp thuận</string>
@@ -532,7 +532,7 @@
     <string name="settings_shizuku_mode">Chế độ Shizuku</string>
     <string name="settings_shizuku_no_permission">Shizuku đang chạy nhưng chưa cho phép CallVault sử dụng.</string>
     <string name="settings_shizuku_not_installed">Shizuku chưa được cài đặt. CallVault không cần nó — mục này chỉ dành cho người đã dùng sẵn.</string>
-    <string name="settings_shizuku_not_running">Shizuku đã cài nhưng chưa chạy. Phải khởi động lại nó sau mỗi lần khởi động lại điện thoại.</string>
+    <string name="settings_shizuku_not_running">Shizuku chưa sẵn sàng. Mở Shizuku và kiểm tra trạng thái.</string>
     <string name="settings_shizuku_ready">Shizuku đang chạy và sẵn sàng. Khi bật, CallVault không cần ghép nối riêng.</string>
     <string name="settings_show_toasts">Hiển thị thông báo bật lên</string>
     <string name="settings_storage_section">Bộ nhớ</string>

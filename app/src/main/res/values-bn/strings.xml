@@ -80,13 +80,13 @@
     <string name="permissions_shizuku_active">Shizuku ব্যবহার হচ্ছে। পেয়ার করার কিছু নেই — সেটআপ সম্পূর্ণ।</string>
     <string name="permissions_shizuku_use">Shizuku ব্যবহার করুন</string>
     <string name="permissions_shizuku_use_callvault">CallVault ব্যবহার করুন</string>
-    <string name="permissions_shizuku_offer_title_stopped">Shizuku চলছে না</string>
-    <string name="permissions_shizuku_offer_stopped">Shizuku অ্যাপ থেকে এটি চালু করে ফিরে আসুন, তাহলে CallVault পেয়ারিংয়ের বদলে এটি ব্যবহার করতে পারবে। অথবা CallVault-কে আলাদাভাবে সেটআপ করুন — অন্য কিছু চালু রাখতে হবে না।</string>
-    <string name="home_hero_pill_shizuku">Shizuku বন্ধ</string>
+    <string name="permissions_shizuku_offer_title_stopped">Shizuku প্রস্তুত নয়</string>
+    <string name="permissions_shizuku_offer_stopped">Shizuku খুলে এর স্থিতি দেখুন। প্রস্তুত হলে পেয়ারিং ছাড়াই এটি ব্যবহার করতে এখানে ফিরে আসুন। অথবা CallVault আলাদাভাবে সেটআপ করুন।</string>
+    <string name="home_hero_pill_shizuku">Shizuku প্রস্তুত নয়</string>
     <string name="home_status_shizuku_title">Shizuku প্রস্তুত নয়</string>
-    <string name="home_status_shizuku_suggestion">Shizuku খুলে চালু করুন। ফোন রিস্টার্ট হলেই এটি বন্ধ হয়ে যায়, এবং এটি চালু না হওয়া পর্যন্ত CallVault রেকর্ড করতে পারে না।</string>
-    <string name="home_health_missed_shizuku">%1$s রেকর্ড হয়নি — Shizuku চলছিল না</string>
-    <string name="home_health_missed_shizuku_unnamed">একটি কল রেকর্ড হয়নি — Shizuku চলছিল না</string>
+    <string name="home_status_shizuku_suggestion">Shizuku খুলে এর স্থিতি দেখুন।</string>
+    <string name="home_health_missed_shizuku">%1$s রেকর্ড হয়নি — Shizuku উপলব্ধ ছিল না</string>
+    <string name="home_health_missed_shizuku_unnamed">একটি কল রেকর্ড হয়নি — Shizuku উপলব্ধ ছিল না</string>
     <string name="settings_unavailable_in_shizuku">Shizuku মোডে উপলব্ধ নয় — এর জন্য CallVault-এর নিজস্ব রেকর্ডার দরকার।</string>
     <string name="mode_switch_to_shizuku">Shizuku-তে বদলানো হচ্ছে…</string>
     <string name="mode_switch_to_standalone">CallVault-এ বদলানো হচ্ছে…</string>
@@ -99,7 +99,7 @@
     <string name="mode_switch_ready_standalone">CallVault নিজস্ব রেকর্ডার দিয়ে রেকর্ড করছে। VoIP কল ও বক্তার নামসহ সবকিছুই উপলব্ধ।</string>
     <string name="mode_switch_ready">রেকর্ডার চলছে। কল রেকর্ড হবে।</string>
     <string name="mode_switch_shizuku_not_installed">Shizuku ইনস্টল করা নেই, তাই বদলানোর কিছু নেই।</string>
-    <string name="mode_switch_shizuku_not_running">Shizuku চলছে না। Shizuku খুলে চালু করুন, তারপর আবার চেষ্টা করুন — ফোন রিস্টার্ট হলেই এটি বন্ধ হয়ে যায়।</string>
+    <string name="mode_switch_shizuku_not_running">Shizuku প্রস্তুত নয়। Shizuku খুলে এর স্থিতি দেখুন। তারপর আবার চেষ্টা করুন।</string>
     <string name="mode_switch_shizuku_not_permitted">Shizuku এখনও CallVault-কে অনুমতি দেয়নি। Shizuku খুলে অনুমতি দিন, তারপর আবার চেষ্টা করুন।</string>
     <string name="mode_switch_voip_not_armed">বদলানো হয়েছে, কিন্তু অ্যাপ কল রেকর্ডিং প্রস্তুত করা যায়নি। ফোন কল রেকর্ড হবে; CallVault আবার না খোলা পর্যন্ত অ্যাপ কল রেকর্ড নাও হতে পারে।</string>
     <string name="mode_switch_recorder_failed">রেকর্ডার চালু হয়নি। চালু না হওয়া পর্যন্ত কিছুই রেকর্ড হবে না।</string>
@@ -109,7 +109,7 @@
     <string name="settings_subsection_privileges">CallVault কীভাবে অনুমতি পায়</string>
     <string name="settings_shizuku_mode">Shizuku মোড</string>
     <string name="settings_shizuku_not_installed">Shizuku ইনস্টল করা নেই। CallVault-এর এটি দরকার নেই — এটি শুধু যাঁরা আগে থেকেই ব্যবহার করেন তাঁদের জন্য।</string>
-    <string name="settings_shizuku_not_running">Shizuku ইনস্টল আছে কিন্তু চলছে না। প্রতিবার ফোন রিস্টার্টের পরে এটি আবার চালু করতে হয়।</string>
+    <string name="settings_shizuku_not_running">Shizuku প্রস্তুত নয়। Shizuku খুলে এর স্থিতি দেখুন।</string>
     <string name="settings_shizuku_no_permission">Shizuku চলছে, কিন্তু এখনও CallVault-কে অনুমতি দেয়নি।</string>
     <string name="settings_shizuku_ready">Shizuku চলছে এবং প্রস্তুত। এটি চালু থাকলে CallVault-এর নিজস্ব পেয়ারিং লাগে না।</string>
     <string name="settings_shizuku_grant">Shizuku-তে CallVault-কে অনুমতি দিন</string>
@@ -777,7 +777,7 @@
     <string name="notif_drive_backup_reason_folder">Drive ফোল্ডারটি পড়া যাচ্ছে না</string>
     <string name="notif_drive_backup_reason_error">একটি ত্রুটির কারণে এটি থেমে গেছে (%1$s)</string>
     <string name="notif_drive_backup_reason_copies">Google Drive কপি গ্রহণ করছে না</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku আবার চালু না হওয়া পর্যন্ত কল রেকর্ড হবে না। রিবুট করলে এটি বন্ধ হয়ে যায়, তাই ফোন রিস্টার্টের পর একবার চালু করতে হয়।</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku প্রস্তুত নয়। Shizuku খুলে এর স্থিতি দেখুন।</string>
     <string name="settings_offline_recording_reboot_note">ফোন রিস্টার্ট হওয়ার পর এটি আবার কাজ করে শুধু তখনই, যখন ফোনটি এমন কোনো Wi-Fi নেটওয়ার্কে থাকে যেখানে Android ওয়্যারলেস ডিবাগিংয়ের অনুমতি দেয়। ইন্টারনেট লাগবে না। CallVault চলার সময় আপনি যে Wi-Fi-তে যুক্ত হন, তা সেই তালিকায় যোগ করে, ফলে আপনার নিয়মিত নেটওয়ার্কগুলো প্রস্তুত থাকে। আপনাকে কিছু করতে হলে CallVault জানিয়ে দেবে।</string>
     <string name="general_stop">থামান</string>
     <string name="settings_search_hint">সেটিংস খুঁজুন</string>

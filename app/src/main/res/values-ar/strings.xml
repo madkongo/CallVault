@@ -165,12 +165,12 @@
     <string name="home_filter_favourites_chip">المفضلة</string>
     <string name="home_health_failed_cut_off">قُطِعت مكالمتك الأخيرة عندما أغلق الهاتف CallVault؛ تم حفظ الجزء الذي سُجِّل قبل ذلك.</string>
     <string name="home_health_failed_cut_off_at">قُطِعت مكالمتك (%1$s) عندما أغلق الهاتف CallVault؛ تم حفظ الجزء الذي سُجِّل قبل ذلك.</string>
-    <string name="home_health_missed_shizuku">%1$s لم يتم تسجيلها: لم يكن Shizuku قيد التشغيل</string>
-    <string name="home_health_missed_shizuku_unnamed">لم يتم تسجيل مكالمة: لم يكن Shizuku قيد التشغيل</string>
+    <string name="home_health_missed_shizuku">%1$s لم يتم تسجيلها: لم يكن Shizuku متاحًا</string>
+    <string name="home_health_missed_shizuku_unnamed">لم يتم تسجيل مكالمة: لم يكن Shizuku متاحًا</string>
     <string name="home_hero_pill_recovery_stuck">لا يتم التسجيل</string>
     <string name="home_hero_pill_mic_off">لا يتم التسجيل</string>
     <string name="carrier_call_silent_mic_off">لم يُسجَّل أي صوت في هذه المكالمة. الوصول إلى الميكروفون متوقف في الإعدادات السريعة، لذا فالميكروفون مغلق للتطبيقات ولا يستطيع CallVault تسجيل صوتك. تم الاحتفاظ بالملف في حال أردت التحقق منه.</string>
-    <string name="home_hero_pill_shizuku">Shizuku توقف</string>
+    <string name="home_hero_pill_shizuku">Shizuku ليس جاهزًا</string>
     <string name="home_hero_pill_starting">جارٍ التشغيل…</string>
     <string name="home_hero_pill_stopped">متوقّف</string>
     <string name="home_hero_pill_with_mode">%1$s · %2$s</string>
@@ -207,7 +207,7 @@
     <string name="home_status_ready_title">جاهز للتسجيل</string>
     <string name="home_status_recovery_stuck_suggestion">يفشل CallVault باستمرار في إعادة تشغيل المسجل، لذا لا يتم تسجيل المكالمات. عادةً ما يؤدي إعادة فتح التطبيق إلى مسح هذا.</string>
     <string name="home_status_recovery_stuck_title">التسجيل معطل</string>
-    <string name="home_status_shizuku_suggestion">افتح Shizuku وشغّله. يتوقف كلما أعيد تشغيل الهاتف، ولا يمكن لـ CallVault التسجيل حتى يعمل.</string>
+    <string name="home_status_shizuku_suggestion">افتح Shizuku وتحقق من حالته.</string>
     <string name="home_status_shizuku_title">Shizuku ليس جاهزًا</string>
     <string name="home_status_stopped_suggestion">‏CallVault متوقّف، لن يتم تسجيل المكالمات.</string>
     <string name="home_status_stopped_title">تم إيقاف التسجيل</string>
@@ -238,7 +238,7 @@
     <string name="mode_switch_recorder_failed">لم يبدأ المسجل. لن يتم تسجيل أي شيء حتى يبدأ.</string>
     <string name="mode_switch_shizuku_not_installed">لم يتم تثبيت Shizuku، لذا لا يوجد شيء للتبديل إليه.</string>
     <string name="mode_switch_shizuku_not_permitted">لم يسمح Shizuku لـ CallVault باستخدامه بعد. افتح Shizuku وامنحه الإذن، ثم حاول مرة أخرى.</string>
-    <string name="mode_switch_shizuku_not_running">Shizuku لا يعمل. افتح Shizuku وقم بتشغيله، ثم حاول مرة أخرى؛ يتوقف كلما أعيد تشغيل الهاتف.</string>
+    <string name="mode_switch_shizuku_not_running">Shizuku ليس جاهزًا. افتح Shizuku وتحقق من حالته. ثم حاول مرة أخرى.</string>
     <string name="mode_switch_to_shizuku">جارٍ التبديل إلى Shizuku…</string>
     <string name="mode_switch_to_standalone">جارٍ التبديل إلى CallVault…</string>
     <string name="mode_switch_voip_not_armed">تم التبديل، ولكن تعذر تفعيل تسجيل مكالمات التطبيق. سيتم تسجيل المكالمات الهاتفية؛ قد لا يتم تسجيل مكالمات التطبيق حتى تعيد فتح CallVault.</string>
@@ -267,7 +267,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">أُغلق CallVault أثناء مكالمة، لكن المسجّل واصل العمل وحفظ المكالمة كاملة باسم %1$s. وظل يسجّل لمدة %2$d ثانية بعد انتهاء المكالمة.</string>
     <string name="notif_cut_off_saved_title">قُطِعت مكالمة</string>
     <string name="notif_health_channel">مشكلات تحتاج إليك</string>
-    <string name="notif_health_recorder_text_shizuku">لن يتم تسجيل المكالمات حتى يعمل Shizuku مرة أخرى. تؤدي إعادة التشغيل إلى إيقافه، لذا يجب تشغيله مرة واحدة بعد إعادة تشغيل الهاتف.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku ليس جاهزًا. افتح Shizuku وتحقق من حالته.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">لا يتم تسجيل المكالمات</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -327,9 +327,9 @@
     <string name="permissions_shizuku_active">يستخدم Shizuku. لا يوجد شيء لإقرانه: تم الإعداد.</string>
     <string name="permissions_shizuku_needs_permission">امنح CallVault إذنًا في Shizuku للانتهاء. لا يتم تسجيل أي شيء حتى تفعل ذلك.</string>
     <string name="permissions_shizuku_offer_body">يمكن لـ CallVault استخدامه بدلاً من ذلك، وتجاوز الاقتران بالكامل. أو قم بإعداد CallVault بمفرده، بحيث لا يحتاج إلى تشغيل أي شيء آخر.</string>
-    <string name="permissions_shizuku_offer_stopped">ابدأ تشغيله من تطبيق Shizuku وعد، ويمكن لـ CallVault استخدامه بدلاً من الاقتران. أو قم بإعداد CallVault بمفرده، لا يحتاج إلى تشغيل أي شيء آخر.</string>
+    <string name="permissions_shizuku_offer_stopped">افتح Shizuku وتحقق من حالته. عندما يصبح جاهزًا، عُد لاستخدامه دون اقتران. أو أعدّ CallVault بمفرده.</string>
     <string name="permissions_shizuku_offer_title">Shizuku يعمل على هذا الهاتف</string>
-    <string name="permissions_shizuku_offer_title_stopped">Shizuku لا يعمل</string>
+    <string name="permissions_shizuku_offer_title_stopped">Shizuku ليس جاهزًا</string>
     <string name="permissions_shizuku_use">استخدام Shizuku</string>
     <string name="permissions_shizuku_use_callvault">استخدام CallVault</string>
     <string name="permissions_status_granted">ممنوح</string>
@@ -575,7 +575,7 @@
     <string name="settings_shizuku_mode">وضع Shizuku</string>
     <string name="settings_shizuku_no_permission">Shizuku يعمل، ولكنه لم يسمح لـ CallVault باستخدامه بعد.</string>
     <string name="settings_shizuku_not_installed">لم يتم تثبيت Shizuku. لا يحتاجه CallVault: هذا مخصص فقط للأشخاص الذين يستخدمونه بالفعل.</string>
-    <string name="settings_shizuku_not_running">Shizuku مثبت ولكنه لا يعمل. يجب تشغيله مرة أخرى بعد كل إعادة تشغيل للهاتف.</string>
+    <string name="settings_shizuku_not_running">Shizuku ليس جاهزًا. افتح Shizuku وتحقق من حالته.</string>
     <string name="settings_shizuku_ready">Shizuku يعمل وجاهز. مع تشغيل هذا، لا يحتاج CallVault إلى اقترانه الخاص.</string>
     <string name="settings_show_toasts">إظهار الرسائل المنبثقة</string>
     <string name="settings_storage_section">التخزين</string>
