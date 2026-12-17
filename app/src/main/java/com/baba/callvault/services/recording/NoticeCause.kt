@@ -63,6 +63,7 @@ enum class NoticeCause(@param:StringRes val res: Int, val severity: NoticeSeveri
     ONE_SIDE_LOST(R.string.carrier_call_one_side_lost, NoticeSeverity.PART_LOST),
     OTHER_SIDE_LOST(R.string.carrier_call_other_side_lost, NoticeSeverity.PART_LOST),
     OWN_SIDE_MIC_OFF(R.string.carrier_call_own_side_mic_off, NoticeSeverity.PART_LOST),
+    APP_CALL_MIC_SHORT_SAVED(R.string.voip_mic_short_saved, NoticeSeverity.PART_LOST),
     APP_CALL_MIC_YIELDED(R.string.voip_mic_yielded_warning, NoticeSeverity.PART_LOST),
     APP_CALL_MIC_SHARING_IGNORED(R.string.voip_mic_sharing_ignored_warning, NoticeSeverity.PART_LOST),
     APP_CALL_RECORDER_DIED(R.string.voip_recorder_died_warning, NoticeSeverity.PART_LOST),

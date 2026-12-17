@@ -157,6 +157,7 @@
     <string name="voip_recorder_died_warning">Kaydedici o uygulama araması sırasında kapandı, bu yüzden kayıt erken durdu. Şimdiye kadar kaydedilen bölüm saklandı.</string>
     <string name="voip_mic_yielded_warning">Bu uygulama görüşmesi sizi sessize almadan kaydedilemedi, bu nedenle kayıt durduruldu. Şimdiye kadar kaydedilen ses saklanır.</string>
     <string name="voip_mic_sharing_ignored_warning">Android, arama uygulamasının mikrofonunun sessize alındığını bildirdi. Aramanızı etkilememek için kayıt durduruldu.</string>
+    <string name="voip_mic_short_saved">Android, arama uygulamasının mikrofonunun sessize alındığını bildirdi. Aramanızı etkilememek için kayıt durduruldu. Bir saniyeden az ses kaydedildi.</string>
     <string name="voip_mic_no_audio">Android, arama uygulamasının mikrofonunun sessize alındığını bildirdi. Aramanızı etkilememek için kayıt durduruldu. Ses kaydedilmedi.</string>
     <string name="voip_one_sided_warning_vivo">O uygulama aramasının yalnızca sizin tarafınız kaydedildi. vivo’da, karşı kişiyi de kaydetmek için Recorder uygulamasını açın → Uygulama içi arama kaydı’nı açın (Kaydı otomatik başlat ile birlikte).</string>
     <string name="voip_one_sided_warning_vivo_overseas">O uygulama aramasının yalnızca sizin tarafınız kaydedildi. Bu vivo telefon, uygulamaların uygulama aramalarında karşı kişiyi kaydetmesini engelliyor ve Recorder uygulamasında buna izin verme seçeneği yok. Normal telefon aramaları yine her iki tarafı da kaydeder.</string>

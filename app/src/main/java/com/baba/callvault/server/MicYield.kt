@@ -110,9 +110,12 @@ internal object MicYield {
             else "action=kept re-taking (yield is off)"
 
     /** The silence flag does not establish who caused it. Wall time can include the rest of the call. */
-    fun noticeFor(evidence: String, encodedMs: Long? = null): Int = when (packOf(evidence)) {
-        "QUIRK" -> if (encodedMs != null && encodedMs < 1_000L) com.baba.callvault.R.string.voip_mic_no_audio
-            else com.baba.callvault.R.string.voip_mic_sharing_ignored_warning
+    fun noticeFor(evidence: String, encodedMs: Long? = null, saved: Boolean = false): Int = when (packOf(evidence)) {
+        "QUIRK" -> when {
+            encodedMs == 0L -> com.baba.callvault.R.string.voip_mic_no_audio
+            saved && encodedMs != null && encodedMs in 1L..999L -> com.baba.callvault.R.string.voip_mic_short_saved
+            else -> com.baba.callvault.R.string.voip_mic_sharing_ignored_warning
+        }
         else -> com.baba.callvault.R.string.voip_mic_yielded_warning
     }
 

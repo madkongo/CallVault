@@ -1048,7 +1048,6 @@ object VoipRecordingCoordinator {
     /** What a start did, for the worker (G03-A r2): TOO_LATE arms the one extra start on a new player (§5.1). */
     internal enum class StartResult { STARTED, DEFERRED, TOO_LATE, REFUSED, NOT_CONNECTED, NOT_STARTED }
 
-
     /**
      * [reportMissed], but only when the phone actually looks like it is on a call — issue #29.
      *
@@ -1605,25 +1604,11 @@ object VoipRecordingCoordinator {
             }
         val wasNormalMode = c.wasNormalMode
         val answerWaitedOnNormalMode = c.answerWaitedOnNormalMode
-        // Review N30: the call app's own capture was found silenced right after our mic re-take. Always-on, with the
-        // evidence (which client, when, how long the check took, and whether we yielded). Only the default-off yield
-        // also tells the user, in the specific words below.
         val micContention = MicYield.evidenceIn(captureHealth)
         if (micContention != null) {
             CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_CONTENTION, RecorderHealthText.micContention(micContention) ?: RecorderHealthText.skeleton(micContention)))
-            if (MicYield.wasYielded(micContention)) {
-                runCatching {
-                    val encodedMs = if (MicYield.packOf(micContention) == "QUIRK") {
-                        val file = saf?.stagingFile
-                        val uri = file?.let { android.net.Uri.fromFile(it) } ?: saf?.uri
-                        if (file != null && file.length() == 0L) 0L
-                        else uri?.let { AudioDecoder.durationMs(context, it).takeIf { ms -> ms > 0L } }
-                    } else null
-                    RecordingNotificationHelper(context)
-                        .showErrorNotice(MicYield.noticeFor(micContention, encodedMs), NoticeRoute.APP)
-                }.onFailure { AppLogger.w(TAG, "Could not tell the user the recording stopped to keep them audible: ${it.message}") }
-            }
         }
+        val shortNotice = VoipYieldNotice.prepare(context, micContention, saf)
 
         // Audit #3: the stale-mute verdicts and the mid-call mute note ride on the capture health, which only reaches the
         // debug-gated log; copied to the always-on one so a field report shows them.
@@ -1734,6 +1719,7 @@ object VoipRecordingCoordinator {
             VoipOutcome.Reason.UNANSWERED -> {
                 AppLogger.i(TAG, "App call ended before it was answered; discarding the held recording")
                 discardStarted(context, saf, VoipOutcome.Reason.UNANSWERED, recordedMs, "the unanswered app call")
+                shortNotice?.invoke(false)
                 return
             }
             // #68: WhatsApp was back to MODE_NORMAL before the recording opened, and the 0.7 s of mic
@@ -1741,6 +1727,7 @@ object VoipRecordingCoordinator {
             VoipOutcome.Reason.ENDED_BEFORE_CAPTURE -> {
                 AppLogger.i(TAG, "The app call ended before the recording got going (${recordedMs} ms, far side never heard); discarding it, no warning")
                 discardStarted(context, saf, VoipOutcome.Reason.ENDED_BEFORE_CAPTURE, recordedMs, "the app call that ended before recording")
+                shortNotice?.invoke(false)
                 return
             }
             else -> Unit
@@ -1861,6 +1848,7 @@ object VoipRecordingCoordinator {
             uri
         }
 
+        if (published == null) shortNotice?.invoke(false)
         // The Home list reads CallVault's own catalog, not the folder — a file that is never recorded
         // here exists on disk but is invisible in the app. The carrier path does this from
         // RecordingForegroundService, which the VoIP path deliberately does not go through.
@@ -1886,6 +1874,7 @@ object VoipRecordingCoordinator {
                                 "Discarding VoIP '$name': ${durationMs}ms is under the ${minSeconds}s minimum."
                             )
                             outcomeLogged.set(true)
+                            shortNotice?.invoke(false)
                             logOutcome(context, VoipOutcome.Reason.TOO_SHORT, durationMs, size)
                             SafHelper.deleteDocument(
                                 DocumentFile.fromSingleUri(context, safUri),
@@ -1895,6 +1884,7 @@ object VoipRecordingCoordinator {
                         }
                     }
                     outcomeLogged.set(true)
+                    shortNotice?.invoke(true)
                     logOutcome(context, VoipOutcome.Reason.SAVED, recordedMs, size.takeIf { it >= 0L }, app = callPkg)
                     // Keep or delete after the call: decided once, here, before the catalog row, so no
                     // sweep can copy or transcribe it in between. A hold that cannot be stored falls back
@@ -2000,7 +1990,10 @@ object VoipRecordingCoordinator {
                     }
                 }.onFailure {
                     AppLogger.e(TAG, "Cataloguing the VoIP recording failed: ${it.message}", it)
-                    if (!outcomeLogged.getAndSet(true)) logOutcome(context, VoipOutcome.Reason.SAVED_UNCHECKED, recordedMs, null)
+                    if (!outcomeLogged.getAndSet(true)) {
+                        shortNotice?.invoke(false)
+                        logOutcome(context, VoipOutcome.Reason.SAVED_UNCHECKED, recordedMs, null)
+                    }
                 }
             }
         }

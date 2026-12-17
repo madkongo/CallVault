@@ -917,6 +917,7 @@
     <string name="voip_missed_capture_failed">有一通 App 通話未被錄音 — 錄音器無法在這支手機上開啟通話音訊。如果再次發生，請從設定分享一份偵錯報告。</string>
     <string name="voip_mic_yielded_warning">這通 App 通話無法在不讓你靜音的情況下錄音，因此已停止錄音。目前已錄下的音訊會保留。</string>
     <string name="voip_mic_sharing_ignored_warning">Android 回報通話應用程式的麥克風已靜音，因此已停止錄音，以免影響通話。</string>
+    <string name="voip_mic_short_saved">Android 回報通話應用程式的麥克風已靜音，因此已停止錄音，以免影響通話。儲存的音訊不到一秒。</string>
     <string name="voip_mic_no_audio">Android 回報通話應用程式的麥克風已靜音，因此已停止錄音，以免影響通話。未儲存任何音訊。</string>
     <string name="placeholder_day_desc">日期，例如 20261112</string>
     <string name="placeholder_day_dashed_desc">以連字號分隔的日期，例如 2026-11-12</string>
