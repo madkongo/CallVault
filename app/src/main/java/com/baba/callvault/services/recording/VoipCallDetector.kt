@@ -141,7 +141,9 @@ class VoipCallDetector(private val context: Context) {
 
     /** The live episode's start run (main thread only). */
     private var micStart: VoipMicStart? = null
-    private fun newMicStart() = VoipMicStart(startWorker.fenced()::post, endSeen) { CallEndLog.record(context, it) }
+    private fun newMicStart() = VoipMicStart(
+        startWorker.fenced()::post, endSeen, { context.noBackupFilesDir },
+    ) { CallEndLog.record(context, it) }
     private var startRun: VoipStartRun? = null
 
     /** The live episode was "Ask me" (its extra start after TOO_LATE is then the Record tap's). */

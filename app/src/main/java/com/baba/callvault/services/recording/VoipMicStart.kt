@@ -18,10 +18,11 @@ import java.util.concurrent.atomic.AtomicReference
 internal class VoipMicStart(
     private val post: (Runnable) -> Boolean,
     private val endSeen: VoipDaemonContinuity.EndSeenStamp,
+    private val markerDir: () -> java.io.File,
     private val log: (SafeLine) -> Unit,
 ) {
     private class Pending(
-        val uid: Int,
+        val app: CallAppIdentity.App,
         val request: StartRequest,
         val read: () -> CallAppIdentity.Verdict,
         val resume: (StartRequest) -> Unit,
@@ -35,9 +36,11 @@ internal class VoipMicStart(
     fun start(request: StartRequest, read: () -> CallAppIdentity.Verdict, resume: (StartRequest) -> Unit): Boolean {
         if (ended || !request.isLive()) return true
         if (pending.get() != null) return true
-        val uid = request.verdict.silencedUid ?: return false
-        val wait = Pending(uid, request, read, resume)
+        val app = request.verdict.silencedApp ?: return false
+        val pkg = app.pkg ?: return false
+        val wait = Pending(app, request, read, resume)
         if (pending.compareAndSet(null, wait)) {
+            log(VoipMicQuirk.engage(markerDir, pkg))
             // Cover an audio change during the original identity read, before the watch was armed.
             if (ended) end() else onChange()
         }
@@ -59,7 +62,7 @@ internal class VoipMicStart(
             AppLogger.w("CV:VoipStart", "Call microphone read failed: ${it.javaClass.simpleName}")
             return
         }
-        if (wait.uid !in fresh.clearUids || (!wait.request.manual && fresh.isSkipCandidate)) return
+        if (wait.app !in fresh.clearApps || (!wait.request.manual && fresh.isSkipCandidate)) return
         // The detector marks a possible hang-up before its debounce. A route dip can clear it.
         if (endSeen.value() != null || ended || !wait.request.isLive() || !pending.compareAndSet(wait, null)) return
         // Retain the original identity and exclusions even when VC was replaced with a plain MIC.

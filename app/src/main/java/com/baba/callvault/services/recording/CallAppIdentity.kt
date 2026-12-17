@@ -61,8 +61,8 @@ internal object CallAppIdentity {
         val modeBlockedPkg: String? = null,
         /** [summary] as a typed line (#484 R2): the packages are [Arg.pkg], the uids [Arg.uid], every other word a template. Null for a hand-built verdict. */
         val summaryLine: SafeLine? = null,
-        val silencedUid: Int? = null,
-        val clearUids: Set<Int> = emptySet(),
+        val silencedApp: App? = null,
+        val clearApps: Set<App> = emptySet(),
     ) {
         val isSkipCandidate: Boolean get() = skipCandidate != null
     }
@@ -119,12 +119,14 @@ internal object CallAppIdentity {
         val modeBlocked = confirmedPkg?.takeIf { it in excluded && !modeAllowsSkip }
         val line = summaryLine(c, capApps, players, modeApp, identity)
         // A call may replace its VC input with MIC. A sole call player can identify that MIC.
-        val uid = identity.label?.uid ?: players.singleOrNull()?.uid
-        val inputs = capApps.filter { it.first.uid == uid }.map { it.second }
-        val silenced = uid?.takeIf { inputs.any { it.silenced == true } }
+        val owner = identity.label ?: players.singleOrNull()
+        val silenced = owner?.takeIf { candidate ->
+            identity.kind != Kind.DISAGREE && !candidate.pkg.isNullOrBlank() &&
+                capApps.any { (app, input) -> app == candidate && input.silenced == true }
+        }
         val clear = if (identity.kind == Kind.DISAGREE) emptySet() else capApps
-            .filter { uid == null || it.first.uid == uid }
-            .groupBy({ it.first.uid }, { it.second.silenced })
+            .filter { owner == null || it.first == owner }
+            .groupBy({ it.first }, { it.second.silenced })
             .filterValues { false in it && true !in it }.keys
         return Verdict(identity, skip, nonExcluded, c.capState == State.UNREAD, summary, modeBlocked, line, silenced, clear)
     }

@@ -9,6 +9,9 @@
 package com.baba.callvault.utils.safelog.templates
 
 enum class MicHealLines(override val text: String) : LogTemplate {
+    MIC_WAIT_LEARNED("QUIRK app call {} microphone already silenced before capture (learned), waiting for active input"),
+    MIC_WAIT_KNOWN("QUIRK app call {} microphone already silenced before capture (known), waiting for active input"),
+    MIC_WAIT_UNSTORED("QUIRK app call {} microphone already silenced before capture (storage unavailable), waiting for active input"),
     MH_LINE("mic heal: {}"),
     CA_CARRIER_RECORDING("the carrier recording"),
     CA_VOIP_RECORDING("the VoIP recording"),
