@@ -203,7 +203,7 @@ internal object VoipCallCandidates {
      * and playback owner; a skip still needs both, CONFIRMED twice.
      */
     private fun modeFromDump(dump: String?): Mode {
-        val line = dump?.lineSequence()?.firstOrNull { it.contains("mAudioModeOwner") } ?: return Mode.Unread
+        val line = dump?.lineSequence()?.firstOrNull { it.contains("mAudioModeOwner") } ?: return AudioServiceModeOwnerBlock.read(dump)
         val mode = MODE_VALUE.find(line)?.groupValues?.get(1) ?: return Mode.Unread
         if (mode != "MODE_IN_COMMUNICATION" && mode != MODE_IN_COMMUNICATION_VALUE) return Mode.Empty
         val uid = MODE_OWNER_LINE.find(line)?.groupValues?.get(1)?.toIntOrNull() ?: return Mode.Unread

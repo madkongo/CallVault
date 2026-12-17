@@ -1,0 +1,32 @@
+Audio mode: 
+- Requested mode = MODE_IN_COMMUNICATION
+- Actual mode = MODE_IN_COMMUNICATION
+- Mode owner: 
+  - Mode: MODE_IN_COMMUNICATION
+  - Binder: android.os.BinderProxy@0
+  - Pid: 27022
+  - Uid: 10198
+  - Package: com.openai.chatgpt
+  - Privileged: false
+  - Active: true
+    Playback active: false
+    Recording active: true
+  - update time: 12-17 14:33:15:673
+- Mode owner stack: 
+  Requester # 1:
+  - Mode: MODE_IN_COMMUNICATION
+  - Binder: android.os.BinderProxy@0
+  - Pid: 27022
+  - Uid: 10198
+  - Package: com.openai.chatgpt
+  - Privileged: false
+  - Active: true
+    Playback active: false
+    Recording active: true
+  - update time: 12-17 14:33:15:673
+
+Audio routes:
+  mCommunicationStrategyId: 15
+  mAccessibilityStrategyId: 18
+
+  mModeOwnerPid: 27022
