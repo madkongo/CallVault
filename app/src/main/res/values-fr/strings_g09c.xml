@@ -14,6 +14,6 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
     <string name="g09_handoff_not_used_source">Non utilisé avec votre source audio : les appels sont enregistrés de la manière habituelle.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
-    <string name="g09_handoff_not_used_wrap">L’enregistrement direct est utilisé car l’enregistrement résilient a provoqué des claquements sur ce téléphone.</string>
+    <string name="g09_handoff_not_used_wrap">L’option « Continuer si le service d\'arrière-plan s\'arrête » n’est pas utilisée sur ce téléphone, car elle a provoqué des claquements dans les enregistrements.</string>
     <string name="g09_handoff_not_used_paused">Non utilisé pour le moment : ce téléphone a récemment mis CallVault en pause, donc le processus enregistreur capture les appels.</string>
 </resources>

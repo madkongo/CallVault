@@ -14,6 +14,6 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
     <string name="g09_handoff_not_used_source">Nieużywane z Twoim źródłem dźwięku: rozmowy są nagrywane w zwykły sposób.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
-    <string name="g09_handoff_not_used_wrap">Używane jest nagrywanie bezpośrednie, ponieważ nagrywanie odporne na zakłócenia powodowało trzaski na tym telefonie.</string>
+    <string name="g09_handoff_not_used_wrap">Na tym telefonie opcja „Nagrywaj dalej, gdy proces w tle się zatrzyma” nie jest używana, ponieważ powodowała trzaski w nagraniach.</string>
     <string name="g09_handoff_not_used_paused">Na razie nieużywane: ten telefon niedawno wstrzymał CallVault, więc rozmowy przechwytuje proces nagrywania.</string>
 </resources>

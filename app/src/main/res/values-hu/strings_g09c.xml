@@ -14,6 +14,6 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
     <string name="g09_handoff_not_used_source">A hangforrásával nem használatos: a hívások a megszokott módon készülnek.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
-    <string name="g09_handoff_not_used_wrap">A telefon közvetlen rögzítést használ, mert a hibatűrő rögzítés kattogást okozott ezen a készüléken.</string>
+    <string name="g09_handoff_not_used_wrap">A telefon nem használja a „Rögzítés folytatása, ha a háttérfolyamat leáll” beállítást, mert kattogást okozott a felvételeken.</string>
     <string name="g09_handoff_not_used_paused">Egyelőre nem használatos: ez a telefon nemrég szüneteltette a CallVaultot, ezért a hívásokat a rögzítő folyamat veszi fel.</string>
 </resources>

@@ -14,6 +14,6 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
     <string name="g09_handoff_not_used_source">Không dùng với nguồn âm thanh của bạn: cuộc gọi được ghi theo cách thông thường.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
-    <string name="g09_handoff_not_used_wrap">Đang dùng tính năng ghi âm trực tiếp vì tính năng ghi âm ổn định đã gây ra tiếng lách tách trên điện thoại này.</string>
+    <string name="g09_handoff_not_used_wrap">Điện thoại này không dùng tùy chọn “Vẫn ghi âm nếu tiến trình nền dừng” vì tùy chọn này đã gây ra tiếng lách tách trong bản ghi âm.</string>
     <string name="g09_handoff_not_used_paused">Tạm thời không dùng: điện thoại này gần đây đã tạm dừng CallVault, nên tiến trình ghi âm sẽ thu cuộc gọi.</string>
 </resources>
