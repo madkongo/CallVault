@@ -32,6 +32,8 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
     /** The bound of [callAppCaptures]; a timeout is unread, and the caller's dump answers as before. */
     private const val CALLAPP_CAPS_CAP_MS = 300L
 
+    override val modeBlockLog = VoipCallCandidates.ModeBlockLog { AppLogger.i(TAG, it) }
+
     fun answer(excludedUids: Set<Int>, readTelecom: Boolean, hostUid: Int): String =
         runCatching {
             VoipCallCandidates.collect(excludedUids, readTelecom, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), modeMemo)

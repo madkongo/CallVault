@@ -70,6 +70,8 @@ internal object VoipCallCandidates {
 
     /** The reads, each bounded by the cap it is given; the phone in production, a fake in tests. */
     interface Reads {
+        val modeBlockLog: ModeBlockLog? get() = null
+
         /** null = timed out, busy or threw. */
         fun reflect(capMs: Long): Reflected?
 
@@ -189,7 +191,7 @@ internal object VoipCallCandidates {
             val needDump = (modeWasNotRead && remembered == null) || cap == Src.Unread
             if (needDump) {
                 val dump = if (left() > 0) reads.audioDump(minOf(DUMP_CAP_MS, left())) else null
-                if (modeWasNotRead) { mode = modeFromDump(dump); memo?.remember(seen, mode, reads.nowMs()) }
+                if (modeWasNotRead) { mode = modeFromDump(dump, reads); memo?.remember(seen, mode, reads.nowMs()) }
                 if (cap == Src.Unread && dump != null) cap = capturesFromDump(dump, hostUid)
             }
         }
@@ -246,16 +248,64 @@ internal object VoipCallCandidates {
      * The mode owner line, in either measured format (fixtures/g03a, 2026-11-27):
      * SDK 34 `mAudioModeOwner: AudioModeInfo: mMode=MODE_IN_COMMUNICATION, mPid=…, mUid=…`;
      * SDK 37 `mAudioModeOwner: AudioDeviceBroker$AudioModeInfo[mMode=3, mPid=…, mUid=…, …]` (3 = MODE_IN_COMMUNICATION).
-     * No line or no dump = UNREAD. Another mode = EMPTY (nobody holds communication mode). A platform uid (< 10000) = EMPTY,
+     * Only a missing line allows the current owner block as a fallback (#101). Another mode = EMPTY (nobody holds communication mode). A platform uid (< 10000) = EMPTY,
      * neutral: on SDK 37 Telecom (uid 1000) takes the mode during a self-managed call, which never contradicts the capture
      * and playback owner; a skip still needs both, CONFIRMED twice.
      */
-    private fun modeFromDump(dump: String?): Mode {
-        val line = dump?.lineSequence()?.firstOrNull { it.contains("mAudioModeOwner") } ?: return Mode.Unread
+    private fun modeFromDump(dump: String?, reads: Reads): Mode {
+        if (dump == null) return Mode.Unread
+        val line = dump.lineSequence().firstOrNull { it.contains("mAudioModeOwner") }
+        if (line == null) {
+            val owner = modeFromBlock(dump)
+            if (owner != Mode.Unread) reads.modeBlockLog?.report()
+            return owner
+        }
         val mode = MODE_VALUE.find(line)?.groupValues?.get(1) ?: return Mode.Unread
         if (mode != "MODE_IN_COMMUNICATION" && mode != MODE_IN_COMMUNICATION_VALUE) return Mode.Empty
         val uid = MODE_OWNER_LINE.find(line)?.groupValues?.get(1)?.toIntOrNull() ?: return Mode.Unread
         return if (uid >= APP_UID_START) Mode.Owner(uid) else Mode.Empty
+    }
+
+    class ModeBlockLog(private val write: (String) -> Unit) {
+        private val logged = java.util.concurrent.atomic.AtomicBoolean()
+
+        fun report() {
+            if (logged.compareAndSet(false, true)) write("QUIRK mode owner read from the Mode owner block")
+        }
+    }
+
+    private val BLOCK_MODE = Regex("""- Mode:\s+(\w+)""")
+    private val BLOCK_UID = Regex("""- Uid:\s+(\d+)""")
+
+    /** The requester stack repeats Mode and Uid, but says nothing about the current owner. */
+    private fun modeFromBlock(dump: String): Mode {
+        val lines = dump.lineSequence().map { it.trim() }.dropWhile { it != "- Mode owner:" }.drop(1)
+        var mode: String? = null
+        var uid: Int? = null
+        var none = false
+        for (field in lines) {
+            when {
+                field == "- Mode owner stack:" -> return when {
+                    none && mode == null && uid == null -> Mode.Empty
+                    none || mode == null -> Mode.Unread
+                    mode != "MODE_IN_COMMUNICATION" -> Mode.Empty
+                    uid == null -> Mode.Unread
+                    uid < APP_UID_START -> Mode.Empty
+                    else -> Mode.Owner(uid)
+                }
+                field == "- Mode owner:" -> return Mode.Unread
+                field == "None" -> none = true
+                field.startsWith("- Mode:") -> {
+                    if (mode != null) return Mode.Unread
+                    mode = BLOCK_MODE.matchEntire(field)?.groupValues?.get(1) ?: return Mode.Unread
+                }
+                field.startsWith("- Uid:") -> {
+                    if (uid != null) return Mode.Unread
+                    uid = BLOCK_UID.matchEntire(field)?.groupValues?.get(1)?.toIntOrNull() ?: return Mode.Unread
+                }
+            }
+        }
+        return Mode.Unread
     }
 
     private val MODE_VALUE = Regex("""mMode=(\w+)""")
