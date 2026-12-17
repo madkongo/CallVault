@@ -20,12 +20,13 @@ class DrainStatsTest {
     }
 
     @Test
-    fun `the native stats buffer holds seven values`() {
+    fun `the native stats buffer holds nine values`() {
         // G02-D3: [6] is the BOOTTIME of the last frame the drain read (a K1 segment's end); the size grew from 48 to 56 bytes with it.
-        assertEquals(56, AudioHandoffNative.STATS_BYTES)
+        assertEquals(72, AudioHandoffNative.STATS_BYTES)
         val src = listOf(java.io.File("src/main/cpp/audiohandoff.cpp"), java.io.File("app/src/main/cpp/audiohandoff.cpp")).first { it.isFile }.readText()
         assertTrue(src.contains("s[5] ="))
         assertTrue(src.contains("s[6] ="))
+        assertTrue(src.contains("s[7] =") && src.contains("s[8] ="))
     }
 
     @Test

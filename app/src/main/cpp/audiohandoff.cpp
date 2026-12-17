@@ -9,6 +9,7 @@
 // (javaObjectForIBinder) are resolved manually out of already-mapped libs instead of via dlsym.
 
 #include <jni.h>
+#include "handoff_ring.h"
 #include <android/log.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -302,7 +303,7 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
         JNIEnv *env, jclass, jint fd, jint size, jint frameCount, jint dataOff, jint frameSize,
         jint guardFrames, jint writeFd, jobject stopFlag, jint maxSeconds, jboolean keepPipeOpen,
         jobject statsOut, jint stageCapBytes) {
-    // statsOut: a direct ByteBuffer of four int64s the caller reads back afterwards —
+    // statsOut: a direct ByteBuffer of int64s. The first four are
     // {bytesStreamed, droppedFrames, overrunEvents, elapsedMs}. Everything below is also LOGI'd, but
     // logcat is a 256 KiB ring that rotates within minutes and a user exports a report long after the
     // event, so anything only logged there is lost. These four numbers are what makes a short recording
@@ -336,7 +337,7 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
     // read the wrong/zeroed region between frameCount and P2 => the gaps. (16kHz mono fc=2048 was already
     // a power of 2, which is why only it sounded clean.)
     uint32_t p2 = 1; while (p2 < fc) p2 <<= 1;
-    const uint32_t mask = p2 - 1;
+    WrapEdges edges;
 
     // DECOUPLE ring consumption from downstream: the consumer MUST advance mFront on a steady cadence,
     // never blocking on the pipe. If it blocks (encoder/file backpressure), mFront stalls, the server laps
@@ -430,7 +431,9 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
 
         // Definitive: AudioFlinger has torn the track down (input preempted at maxOpenCount, route
         // close, audioserver restart). Nothing in this process can rebuild it — stop and report.
-        if (__atomic_load_n(flagsPtr, __ATOMIC_RELAXED) & CBLK_INVALID_FLAG) {
+        const int flags = __atomic_load_n(flagsPtr, __ATOMIC_RELAXED);
+        edges.noteFlags(flags);
+        if (flags & CBLK_INVALID_FLAG) {
             LOGI("drainToPipe: TRACK INVALIDATED by AudioFlinger (CBLK_INVALID) at t~%lds after %ld bytes "
                  "— recording ends here", i / cyclesPerSec, totalBytes);
             exitReason = DRAIN_EXIT_INVALIDATED;
@@ -451,16 +454,8 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
         // rather than gappy, which looks exactly like truncation. Counted so it can be reported.
         if (avail > fc) { droppedFrames += (avail - fc); overrunEvents++; avail = fc; }
         if (avail > 0) {
-            uint32_t startIdx = lastFront & mask;              // physical position (wrap at P2, not fc)
-            uint32_t firstFrames = p2 - startIdx;              // contiguous to the physical buffer end
-            if (firstFrames > avail) firstFrames = avail;
-            const uint8_t *r1 = const_cast<const uint8_t *>(ring + startIdx * fsz);
-            stage.insert(stage.end(), r1, r1 + static_cast<size_t>(firstFrames) * fsz);
-            uint32_t rem = avail - firstFrames;
-            if (rem > 0) {
-                const uint8_t *r2 = const_cast<const uint8_t *>(ring); // wrapped tail from buffer start
-                stage.insert(stage.end(), r2, r2 + static_cast<size_t>(rem) * fsz);
-            }
+            if (overrunEvents) edges.noteFlags(0x100);
+            appendRing(stage, ring, p2, lastFront, avail, fsz, edges);
             totalBytes += static_cast<long>(avail) * fsz;
             struct timespec bt{}; clock_gettime(CLOCK_BOOTTIME, &bt);
             lastReadBoottimeNs = static_cast<int64_t>(bt.tv_sec) * 1000000000LL + bt.tv_nsec;
@@ -513,6 +508,10 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
             }
             // G02-D3: the BOOTTIME of the last frame read (0 when none was), for the K1 gap.
             if (env->GetDirectBufferCapacity(statsOut) >= 56) s[6] = lastReadBoottimeNs;
+            if (env->GetDirectBufferCapacity(statsOut) >= 72) {
+                s[7] = edges.qualified;
+                s[8] = edges.bad;
+            }
         }
     }
     return exitReason;

@@ -16,7 +16,7 @@ package com.baba.callvault.services.recording.handoff
  * to keep that arithmetic — and the validation that must precede it — in one pure, testable place.
  * Nothing may mmap or drain a cblk before [validationError] has returned null for it.
  *
- * @param frameCount frames the track was allocated (`AudioRecord.bufferSizeInFrames`).
+ * @param frameCount logical frames reported by the track (`AudioRecord.bufferSizeInFrames`).
  * @param sampleRate capture rate in Hz.
  * @param channels   captured channels (1 mono, 2 interleaved stereo).
  * @param cblkSize   true byte size of the ashmem region, from `ASHMEM_GET_SIZE`.
@@ -38,8 +38,7 @@ data class HandoffGeometry(
      * [frameCount] instead reads the untouched region between [frameCount] and the rounded-up size,
      * which is exactly the periodic-gap bug this constant was introduced to fix — every 48 kHz
      * configuration has a non-power-of-two frame count.
-     */
-    /**
+     *
      * **Pass THIS to the native drain, never [frameCount].** The native side rounds whatever it is
      * given up to the next power of two and masks positions with it, so handing it the raw reported
      * count would reproduce the oversized ring this property exists to correct — and the read would go
@@ -48,22 +47,12 @@ data class HandoffGeometry(
      */
     val wrapFrames: Int
         get() {
-            // What the reported frame count implies…
-            var reported = 1
-            while (reported < frameCount) reported = reported shl 1
-
-            // …and what the mapping can actually hold. AudioFlinger allocates
-            // `roundup(frameCount) * frameSize` immediately after the control block, so the region's
-            // own size is ground truth; the reported count is not. `getBufferSizeInFrames()` returns
-            // `cblk->mBufferSizeInFrames`, a LOGICAL value the client overwrites on every attach — it
-            // is not the field that sizes the ring, and the two only agree by coincidence in stock
-            // AOSP. On a Galaxy S24 FE they diverged: 8192 reported against a 4096-frame allocation,
-            // which would have read 12 KB past the end had the size check not refused it.
-            val fits = (cblkSize - dataOff) / frameSize
-            var fitting = 1
-            while (fitting * 2 <= fits) fitting = fitting shl 1
-
-            return if (fitting < reported) fitting else reported
+            // S24 FE reports 8192 logical frames for a 4096-frame allocation.
+            // Cap before rounding to avoid signed overflow on a malformed IPC count.
+            val fits = ((cblkSize.toLong() - minimumHeader) / frameSize).coerceAtLeast(1)
+            var frames = 1
+            while (frames < frameCount && frames * 2L <= fits) frames *= 2
+            return frames
         }
 
     /**
@@ -74,11 +63,20 @@ data class HandoffGeometry(
      * cross-checked against this device's observed `mFront`/`mRear` at 184/188). `minSdk` is 30, so
      * hardcoding 232 was wrong on Android 11 and 12.
      */
-    val dataOff: Int get() = when {
+    private val minimumHeader: Int get() = when {
         android.os.Build.VERSION.SDK_INT >= 33 -> 232
         android.os.Build.VERSION.SDK_INT >= 31 -> 228
         else -> 224
     }
+
+    val candidateOffset: Long get() = cblkSize - wrapFrames.toLong() * frameSize
+
+    // Only compact mappings identify the header. A page-aligned size can include tail padding
+    // (S24 FE: 20480 - 4096 * 4 = 4096). Never shift PCM by that padding.
+    val derived: Boolean get() = cblkSize % 4096 != 0 &&
+        candidateOffset in minimumHeader.toLong() until 4096L && candidateOffset % frameSize == 0L
+
+    val dataOff: Int get() = if (derived) candidateOffset.toInt() else minimumHeader
 
     /** Last byte of the ring, exclusive — must fit inside [cblkSize]. */
     val ringEndOffset: Long get() = dataOff + wrapFrames.toLong() * frameSize

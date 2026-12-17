@@ -98,10 +98,10 @@ object AudioHandoffNative {
     ): Int
 
     /**
-     * Bytes needed for the [nativeDrainToPipe] stats buffer: seven int64s (BabApps #432 round 2: [4] the final flush was abandoned,
-     * [5] the bytes it left unwritten; G02-D3: [6] the BOOTTIME of the last frame read).
+     * Bytes needed for the [nativeDrainToPipe] stats buffer: nine int64s (BabApps #432 round 2: [4] the final flush was abandoned,
+     * [5] the bytes it left unwritten; G02-D3: [6] the BOOTTIME of the last frame read, [7–8] qualifying and bad wraps).
      */
-    const val STATS_BYTES = 56
+    const val STATS_BYTES = 72
 
     /** What one drain segment actually did, read back from the stats buffer. */
     data class DrainStats(
@@ -114,6 +114,8 @@ object AudioHandoffNative {
         val unwrittenBytes: Long = 0L,
         /** CLOCK_BOOTTIME of the last frame the drain read (0 when it read none or the native side predates it): where a segment's audio ends (G02-D3 K1). */
         val lastReadBoottimeNs: Long = 0L,
+        val qualifiedEdges: Long = 0L,
+        val badEdges: Long = 0L,
     ) {
         /** How much audio the dropped tail held, in ms; 0 when nothing was dropped or the geometry is unknown. */
         fun droppedTailMs(sampleRate: Int, frameSize: Int): Long =
@@ -133,6 +135,8 @@ object AudioHandoffNative {
                     l.get(0), l.get(1), l.get(2), l.get(3),
                     flushAbandoned = more && l.get(4) != 0L, unwrittenBytes = if (more) l.get(5) else 0L,
                     lastReadBoottimeNs = if (l.capacity() >= 7) l.get(6) else 0L,
+                    qualifiedEdges = if (l.capacity() >= 9) l.get(7) else 0L,
+                    badEdges = if (l.capacity() >= 9) l.get(8) else 0L,
                 )
             }
         }
