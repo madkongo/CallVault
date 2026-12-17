@@ -30,31 +30,55 @@ internal class HandoffWrapFault(
     private val log: (SafeLine) -> Unit,
 ) {
     private val stamp = "$version:$fingerprint"
-    private val marked = MutableStateFlow(
-        runCatching { read() == stamp }.getOrElse {
-            log(SafeLine.of(MiscLines.HO_WRAP_READ_FAILED))
-            false
-        },
-    )
+    @Volatile private var choice = runCatching { read() }.getOrElse {
+        log(SafeLine.of(MiscLines.HO_WRAP_READ_FAILED))
+        null
+    }
+    private val marked = MutableStateFlow(choice == stamp)
     val active: StateFlow<Boolean> get() = marked
 
-    fun report(g: HandoffGeometry, stats: AudioHandoffNative.DrainStats) {
-        val fault = stats.overrunEvents == 0L && !stats.hasLoss &&
-            stats.badEdges in 5L..stats.qualifiedEdges && stats.qualifiedEdges <= 10L
-        val outcome = when {
-            !fault -> MiscLines.HO_WRAP_NORMAL
-            marked.value -> MiscLines.HO_WRAP_DIRECT
-            runCatching { save(stamp) }.getOrDefault(false) -> {
-                // A failed commit can still change the in-process preference cache.
-                // Publish only a successful write to the engine and the settings row.
-                marked.value = true
-                MiscLines.HO_WRAP_DIRECT
-            }
-            else -> MiscLines.HO_WRAP_WRITE_FAILED
+    // Distinguish a learned offset from the original direct mark, in the same preference.
+    private fun candidateKey(g: HandoffGeometry) =
+        "pcm:$stamp:${g.wrapFrames}:${g.frameSize}:${g.sampleRate}:${g.trialOffset}"
+
+    fun prefers(g: HandoffGeometry): Boolean =
+        g.trialOffset != g.dataOff && choice == candidateKey(g)
+
+    private fun decision(g: HandoffGeometry, stats: AudioHandoffNative.DrainStats): String? {
+        if (stats.overrunEvents != 0L || stats.hasLoss) return null
+        if (!stats.usedCandidate) {
+            return stamp.takeIf { stats.badEdges in 5L..stats.qualifiedEdges && stats.qualifiedEdges <= 10L }
         }
+        val total = stats.candidateEdges
+        val bad = stats.candidateBad
+        if (g.trialOffset == g.dataOff || total !in 0L..10L || bad !in 0L..total) return null
+        return when {
+            total == 10L && bad <= 1L -> candidateKey(g)
+            total == 10L || bad >= 5L -> stamp
+            else -> null
+        }
+    }
+
+    private fun remember(next: String?): MiscLines {
+        if (next == null) return MiscLines.HO_WRAP_NORMAL
+        if (marked.value) return MiscLines.HO_WRAP_DIRECT
+        if (next != choice) {
+            // A failed commit can still change the preference cache. Publish only on success.
+            if (!runCatching { save(next) }.getOrDefault(false)) return MiscLines.HO_WRAP_WRITE_FAILED
+            choice = next
+            marked.value = next == stamp
+        }
+        return if (next == stamp) MiscLines.HO_WRAP_DIRECT else MiscLines.HO_WRAP_PREFERRED
+    }
+
+    fun report(g: HandoffGeometry, stats: AudioHandoffNative.DrainStats) {
+        val outcome = remember(decision(g, stats))
+        val offset = if (stats.usedCandidate) g.trialOffset else g.dataOff
         log(SafeLine.of(MiscLines.HO_WRAP, Arg.bytes(g.cblkSize.toLong()), Arg.count(g.wrapFrames),
-            Arg.bytes(g.candidateOffset), Arg.flag(g.derived), Arg.count(g.dataOff),
-            Arg.count(stats.badEdges.toInt()), Arg.count(stats.qualifiedEdges.toInt()), Arg.line(SafeLine.of(outcome))))
+            Arg.bytes(g.candidateOffset), Arg.flag(stats.usedCandidate), Arg.count(offset),
+            Arg.count(stats.badEdges.toInt()), Arg.count(stats.qualifiedEdges.toInt()),
+            Arg.count(stats.candidateBad.toInt()), Arg.count(stats.candidateEdges.toInt()),
+            Arg.line(SafeLine.of(outcome))))
     }
 
     companion object {

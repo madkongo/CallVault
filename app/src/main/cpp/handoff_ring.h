@@ -27,8 +27,10 @@ class WrapEdges {
                 if (i && i != side) jumps[n++] = std::abs(sample - window[i-1][ch]);
             }
             if (power <= 2 * side * floorRms * floorRms) continue;
-            audible = true;
             std::sort(jumps, jumps + n);
+            // Sample-and-hold resampling can make normal steps look infinitely large.
+            if (jumps[31] + jumps[32] == 0) continue;
+            audible = true;
             const int edge = std::abs(window[side][ch] - window[side-1][ch]);
             if (2 * edge > jumpFactor * (jumps[31] + jumps[32])) discontinuity = true;
         }
@@ -83,3 +85,31 @@ inline void appendRing(std::vector<uint8_t>& stage, const volatile uint8_t *ring
         start = 0;
     }
 }
+
+// Both positions refer to the same mapping and producer. Change the base between
+// reads, retaining the consumer cursor. Never score the transition as a wrap.
+class WrapReader {
+    const volatile uint8_t *normal;
+    const volatile uint8_t *alternate;
+
+public:
+    WrapEdges initial, candidate;
+    bool usingCandidate;
+
+    WrapReader(const volatile uint8_t *base, int sdk, int trial, bool preferred)
+        : normal(base + sdk), alternate(base + trial), usingCandidate(preferred && trial != sdk) {}
+
+    void noteFlags(int flags) {
+        initial.noteFlags(flags);
+        candidate.noteFlags(flags);
+    }
+
+    void append(std::vector<uint8_t>& stage, uint32_t frames, uint32_t front, uint32_t count, int bytes) {
+        if (usingCandidate) {
+            appendRing(stage, alternate, frames, front, count, bytes, candidate);
+        } else {
+            appendRing(stage, normal, frames, front, count, bytes, initial);
+            if (alternate != normal && initial.bad >= 5) usingCandidate = true;
+        }
+    }
+};

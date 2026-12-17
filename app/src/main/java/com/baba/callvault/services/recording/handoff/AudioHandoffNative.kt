@@ -95,13 +95,16 @@ object AudioHandoffNative {
         keepPipeOpen: Boolean,
         statsOut: java.nio.ByteBuffer?,
         stageCapBytes: Int,
+        trialOffset: Int,
+        preferred: Boolean,
     ): Int
 
     /**
-     * Bytes needed for the [nativeDrainToPipe] stats buffer: nine int64s (BabApps #432 round 2: [4] the final flush was abandoned,
-     * [5] the bytes it left unwritten; G02-D3: [6] the BOOTTIME of the last frame read, [7–8] qualifying and bad wraps).
+     * Bytes needed for the [nativeDrainToPipe] stats buffer: twelve int64s (BabApps #432 round 2: [4] the final flush was abandoned,
+     * [5] the bytes it left unwritten; G02-D3: [6] the BOOTTIME of the last frame read, [7–8] SDK qualifying and bad wraps,
+     * [9–10] candidate qualifying and bad wraps, [11] whether the candidate was selected).
      */
-    const val STATS_BYTES = 72
+    const val STATS_BYTES = 96
 
     /** What one drain segment actually did, read back from the stats buffer. */
     data class DrainStats(
@@ -116,6 +119,9 @@ object AudioHandoffNative {
         val lastReadBoottimeNs: Long = 0L,
         val qualifiedEdges: Long = 0L,
         val badEdges: Long = 0L,
+        val candidateEdges: Long = 0L,
+        val candidateBad: Long = 0L,
+        val usedCandidate: Boolean = false,
     ) {
         /** How much audio the dropped tail held, in ms; 0 when nothing was dropped or the geometry is unknown. */
         fun droppedTailMs(sampleRate: Int, frameSize: Int): Long =
@@ -137,6 +143,9 @@ object AudioHandoffNative {
                     lastReadBoottimeNs = if (l.capacity() >= 7) l.get(6) else 0L,
                     qualifiedEdges = if (l.capacity() >= 9) l.get(7) else 0L,
                     badEdges = if (l.capacity() >= 9) l.get(8) else 0L,
+                    candidateEdges = if (l.capacity() >= 12) l.get(9) else 0L,
+                    candidateBad = if (l.capacity() >= 12) l.get(10) else 0L,
+                    usedCandidate = l.capacity() >= 12 && l.get(11) == 1L,
                 )
             }
         }

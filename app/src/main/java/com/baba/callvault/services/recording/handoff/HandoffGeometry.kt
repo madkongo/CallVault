@@ -71,12 +71,13 @@ data class HandoffGeometry(
 
     val candidateOffset: Long get() = cblkSize - wrapFrames.toLong() * frameSize
 
-    // Only compact mappings identify the header. A page-aligned size can include tail padding
-    // (S24 FE: 20480 - 4096 * 4 = 4096). Never shift PCM by that padding.
-    val derived: Boolean get() = cblkSize % 4096 != 0 &&
-        candidateOffset in minimumHeader.toLong() until 4096L && candidateOffset % frameSize == 0L
-
-    val dataOff: Int get() = if (derived) candidateOffset.toInt() else minimumHeader
+    // Even a compact mapping may have aligned tail padding. Only observed bad edges
+    // permit a trial. Keep page padding (S24 FE) and the producer guard out of it.
+    val dataOff: Int get() = minimumHeader
+    val trialOffset: Int get() = if (
+        cblkSize % 4096 != 0 && candidateOffset in dataOff.toLong() until 4096L &&
+        candidateOffset % frameSize == 0L && candidateOffset - dataOff <= GUARD_FRAMES * frameSize
+    ) candidateOffset.toInt() else dataOff
 
     /** Last byte of the ring, exclusive — must fit inside [cblkSize]. */
     val ringEndOffset: Long get() = dataOff + wrapFrames.toLong() * frameSize

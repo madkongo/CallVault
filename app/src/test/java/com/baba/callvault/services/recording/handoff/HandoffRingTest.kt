@@ -34,12 +34,17 @@ class HandoffRingTest {
         }
         try {
             run("c++", "-std=c++17", "-o", out.path, File(src, "test/cpp/wrap_test.cpp").absolutePath)
-            run(out.path, "33024", "256", "8192", "232", "6")
+            run(out.path, "33024", "256", "8192", "232", "6", "232", "0")
             fun check(size: Int, header: Int, frames: Int, reported: Int) {
                 val g = HandoffGeometry(reported, 48000, 2, size)
                 assertEquals(frames, g.wrapFrames)
-                run(out.path, "$size", "$header", "$frames", g.dataOff.toString(), "0")
+                assertEquals(232, g.dataOff)
+                run(out.path, "$size", "$header", "$frames", g.dataOff.toString(), "0", g.trialOffset.toString(), "0")
+                if (header == 256) {
+                    run(out.path, "$size", "$header", "$frames", g.dataOff.toString(), "0", g.trialOffset.toString(), "1")
+                }
             }
+            check(33024, 232, 8192, 8192) // Same mapping size, aligned tail instead of an extended header.
             check(33024, 256, 8192, 8192)
             check(20480, 232, 4096, 8192)
             check(16616, 232, 4096, 3840)

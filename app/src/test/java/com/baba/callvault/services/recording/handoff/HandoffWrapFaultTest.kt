@@ -28,6 +28,49 @@ class HandoffWrapFaultTest {
         return AudioHandoffNative.DrainStats.read(b)
     }
 
+    private fun trial(bad: Long, count: Long = 10, remembered: Boolean = false): AudioHandoffNative.DrainStats {
+        val b = ByteBuffer.allocateDirect(AudioHandoffNative.STATS_BYTES)
+        b.asLongBuffer().apply {
+            if (!remembered) { put(7, 5L); put(8, 5L) }
+            put(9, count)
+            put(10, bad)
+            put(11, 1L)
+        }
+        return AudioHandoffNative.DrainStats.read(b)
+    }
+
+    @Test fun rememberOnlyCleanMatchingCandidate() {
+        val fault = store()
+        fault.report(geo, trial(0, count = 9))
+        assertNull(stored)
+        fault.report(geo, trial(0).copy(overrunEvents = 1))
+        assertNull(stored)
+        fault.report(geo, trial(1))
+        assertFalse(fault.active.value)
+        assertTrue(fault.prefers(geo))
+        assertTrue(store().prefers(geo))
+        assertFalse(store().prefers(geo.copy(cblkSize = 33028)))
+        assertFalse(store("updated").prefers(geo))
+        assertFalse(store(version = 2).prefers(geo))
+        val refused = store(version = 2, save = { false })
+        refused.report(geo, trial(0))
+        assertFalse(refused.prefers(geo))
+        assertTrue(lines.last().contains("write failed"))
+    }
+
+    @Test fun badCandidateOverridesRememberedOffset() {
+        val fault = store()
+        fault.report(geo, trial(0))
+        assertTrue(fault.prefers(geo))
+        fault.report(geo, trial(2, remembered = true))
+        assertTrue(fault.active.value)
+        assertTrue(store().active.value)
+        assertFalse(store().prefers(geo))
+        val other = store(version = 3)
+        other.report(geo, trial(5, count = 5))
+        assertTrue(other.active.value)
+    }
+
     @Test fun onlyCurrentBuildBypassesHandoff() {
         val fault = store()
         fault.report(geo, stats(4))

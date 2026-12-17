@@ -68,6 +68,7 @@ object HandoffReceiver {
         val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
         /** The call's capture session: the turns and levels this capture measures are published under it (N2-050). */
         val captureSessionId: Long = com.baba.callvault.server.CaptureSessionIds.NONE,
+        val preferCandidate: (HandoffGeometry) -> Boolean = { false },
         val reportWrap: ((HandoffGeometry, AudioHandoffNative.DrainStats) -> Unit)? = null,
     )
 
@@ -916,7 +917,7 @@ object HandoffReceiver {
 
         val session = sessionId
         val ask = requestRearm
-        val drain = handoffDrainThread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask, target.reportWrap) }
+        val drain = handoffDrainThread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask, target) }
         drainThread = drain
         drainStarted += session
         drain.start()
@@ -943,11 +944,11 @@ object HandoffReceiver {
         flag: ByteBuffer,
         session: Long,
         ask: (() -> Boolean)?,
-        reportWrap: ((HandoffGeometry, AudioHandoffNative.DrainStats) -> Unit)?,
+        target: Target,
     ) {
         val pipe = HandoffPipeOwner(writeFd) { ParcelFileDescriptor.adoptFd(it).close() }
         try {
-            drainAndRebuild(firstCblkFd, firstGeometry, writeFd, flag, pipe, session, ask, reportWrap)
+            drainAndRebuild(firstCblkFd, firstGeometry, writeFd, flag, pipe, session, ask, target)
         } finally {
             // The single close of the write end (review C116), whichever way the loop ended, an exception included.
             pipe.close()
@@ -963,7 +964,7 @@ object HandoffReceiver {
         pipe: HandoffPipeOwner,
         session: Long,
         ask: (() -> Boolean)?,
-        reportWrap: ((HandoffGeometry, AudioHandoffNative.DrainStats) -> Unit)?,
+        target: Target,
     ) {
         var cblkFdNum = firstCblkFd
         var geometry = firstGeometry
@@ -995,6 +996,7 @@ object HandoffReceiver {
                         true,
                         stats,
                         geometry.sampleRate * geometry.frameSize * STAGE_CAP_SECONDS,
+                        geometry.trialOffset, target.preferCandidate(geometry),
                     )
                 }.onFailure {
                     // ERROR with the throwable: an UnsatisfiedLinkError here means no audio at all, and its
@@ -1008,7 +1010,7 @@ object HandoffReceiver {
                 // outer finally closes the same descriptor number again.
                 if (exit.isClean || exit == AudioHandoffNative.DrainExit.SEGMENT_CLOSED) (segment?.pipe ?: pipe).nativeClosedIt()
                 val s = AudioHandoffNative.DrainStats.read(stats)
-                runCatching { reportWrap?.invoke(geometry, s) }
+                runCatching { target.reportWrap?.invoke(geometry, s) }
                     .onFailure { AppLogger.e(T, "QUIRK wrap diagnostic failed", it) }
                 // The final flush (only at a stop: exit STOPPED) left bytes unwritten, abandoned or on a broken pipe: the end of the call
                 // was not saved (round 2 B1-3, round 3 N2/L3). Kept for THIS session only.

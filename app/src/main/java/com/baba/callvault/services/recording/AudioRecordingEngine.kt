@@ -1031,7 +1031,6 @@ class AudioRecordingEngine {
         // dying mid-call. Anything else (pref off, or output/playback sources) falls through to the
         // unchanged daemon path below. When the pref is OFF this branch is skipped entirely, so the
         // default recording path is byte-identical to before.
-        // Select once before opening capture. A wrap fault affects only later calls.
         val appGetsPaused = AppPauseWatch.preferRecorderCapture(context)
         if (appGetsPaused && preferences.isHandoffPersistEnabled()) {
             AppLogger.i(TAG, "Not using resilient recording: this phone has paused CallVault recently, so the recorder process captures")
@@ -1515,6 +1514,7 @@ class AudioRecordingEngine {
                 downmixToMono = !recordStereo,
                 journal = handoffJournal,
                 captureSessionId = captureSessionId,
+                preferCandidate = HandoffWrapFault.get(context)::prefers,
                 reportWrap = HandoffWrapFault.get(context)::report,
             ),
             stagingFile = stagingFile,
