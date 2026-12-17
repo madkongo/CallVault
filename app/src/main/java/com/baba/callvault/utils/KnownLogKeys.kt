@@ -513,6 +513,7 @@ internal object KnownLogKeys {
         "registered",
         "registry",
         "regranted",
+        "released",
         "removed",
         "rename",
         "renameCheck",

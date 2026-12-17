@@ -128,15 +128,24 @@ internal object BinderDelivery {
     /** Delivers the extracted IAudioRecord [binder] + [cblkFd] + ring [frameCount] + capture format; the app's answer (M4). */
     fun deliverHandoffToApp(
         binder: IBinder, authority: String, cblkFd: android.os.ParcelFileDescriptor?,
-        frameCount: Int, sampleRate: Int, channelCount: Int,
+        frameCount: Int, sampleRate: Int, channelCount: Int, attempt: IBinder? = null,
     ): HandoffReply =
         handoffReplyOf(call(authority, METHOD_SEND_HANDOFF, Bundle().apply {
             putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(binder))
+            if (attempt != null) putBinder("attempt", attempt)
             if (cblkFd != null) putParcelable(RecorderBinderProvider.EXTRA_CBLK_FD, cblkFd)
             putInt(RecorderBinderProvider.EXTRA_FRAME_COUNT, frameCount)
             putInt(RecorderBinderProvider.EXTRA_SAMPLE_RATE, sampleRate)
             putInt(RecorderBinderProvider.EXTRA_CHANNELS, channelCount)
         }))
+
+    fun reportRelease(token: IBinder, old: Boolean, proven: Boolean) {
+        call(RecorderBinderProvider.AUTHORITY, RecorderBinderProvider.METHOD_REARM_RELEASE, Bundle().apply {
+            putBinder("attempt", token)
+            putBoolean("oldReleased", old)
+            putBoolean("proven", proven)
+        })
+    }
 
     /**
      * Hands the Wi-Fi watch's lines ([WifiJoinEvent], encoded) to the app's always-on log (review N15). Starts the

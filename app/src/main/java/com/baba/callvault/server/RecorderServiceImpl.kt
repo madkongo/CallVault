@@ -387,16 +387,12 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         workerHandler.post { exitProcess(0) }
     }
 
-    // "Resilient recording" (Option B): create the privileged AudioRecord for the requested source,
-    // extract the IAudioRecord + cblk, and DELIVER them to the app. Runs on the binder thread so the
-    // synchronous push completes (app is capturing) before this returns true. Fast (create+extract).
+    // Synchronous handoff. Run any refusal proof outside the capture gate.
     override fun startHandoff(source: String?, sampleRate: Int, channels: Int): Boolean {
         if (source == null || watchSafe(false) { callWatch.ownsCapture() }) { AppLogger.e(TAG, "startHandoff refused: ${if (source == null) "null source" else "a watch session holds the capture"}"); return false }
         AppLogger.i(TAG, "startHandoff source=$source rate=$sampleRate channels=$channels")
         speakerTurnsHold.beginCall() // a handoff call has no daemon turns; the last daemon call's are not its own (review C60)
-        // Loaded lazily (not at daemon boot): a user who never enables Resilient recording should
-        // not pay for the dlopen, and daemon boot is on the critical path of a call that is already
-        // ringing. Idempotent, and cheap once loaded.
+        var report: com.baba.callvault.services.recording.handoff.RearmReport? = null
         if (!AudioHandoffNative.ensureLoadedFromApk(apkPath)) {
             AppLogger.e(TAG, "startHandoff: libaudiohandoff.so unavailable in the daemon")
             return false
@@ -406,8 +402,8 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
                 // Fix round 2 N3: a watch start that claimed (under this gate) after the check above refuses it; flags only, never the core's lock.
                 if (watchClaimed && recordingActive.get()) { AppLogger.w(TAG, "startHandoff refused: a watch session holds the capture"); return@synchronized false }
                 // A late re-arm (or a new call's delivery) must never open a second VOICE_CALL capture beside a running takeover's (Q39, design §3.3 M5).
-                if (takeoverState.isBusy()) {
-                    AppLogger.w(TAG, "startHandoff refused: a takeover is running")
+                if (takeoverState.isBusy() || recordingActive.get()) {
+                    AppLogger.w(TAG, "startHandoff refused: another capture is running")
                     return@synchronized false
                 }
                 // The first delivery of a call opens a new takeover generation; a re-arm only adds (design §3.3, M7, R5-M1).
@@ -420,14 +416,17 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
                     AppLogger.w(TAG, "startHandoff: re-arm refused by the handoff_end_for_good fault")
                     return@synchronized false
                 }
+                if (!first) report = com.baba.callvault.services.recording.handoff.RearmReport()
                 val delivered = HandoffSource.deliverToApp(
-                    RecorderBinderProvider.AUTHORITY, source, sampleRate, channels
+                    RecorderBinderProvider.AUTHORITY, source, sampleRate, channels, report = report
                 )
                 if (delivered && first && faults.has(DebugFaults.Fault.HANDOFF_END_FOR_GOOD)) {
                     val after = faults.ms(DebugFaults.Fault.HANDOFF_END_FOR_GOOD).takeIf { it > 0 } ?: 5_000L
                     workerHandler.postDelayed({ runCatching { HandoffSource.releaseHeld() } }, after)
                 }
                 delivered
+            }.also { ok ->
+                if (!ok) report?.finish({ ReleaseProofRunner.run(it) { !takeoverState.handoffOpen.get() } }, BinderDelivery::reportRelease)
             }
         }.onFailure { AppLogger.w(TAG, "startHandoff error: ${it.message}") }.getOrDefault(false)
             .also { if (it) watchSafe(Unit) { callWatch.onAppSession() } } // review H2: a handoff capture is the app's call

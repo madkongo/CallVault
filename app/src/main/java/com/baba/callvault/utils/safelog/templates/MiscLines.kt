@@ -157,6 +157,8 @@ enum class MiscLines(override val text: String) : LogTemplate {
     HO_STOP_NONE("none held"),
     HO_ENCODER_NO_OPEN("resilient recording: the encoder would not open ({}); the call records through the recorder instead"),
     HO_REARM_FAILED("resilient recording: the replacement capture request failed ({}); the recording ends at the rebuild"),
+    HO_REARM_UNKNOWN("resilient recording: replacement returned false, reply or release UNKNOWN"),
+    HO_REARM_RELEASE("resilient recording: replacement reply=false, old released={}, release proven={}"),
     HO_REARM_REFUSED("resilient recording: the replacement capture was refused (not accepted); the recording ends at the rebuild"),
     HO_REARM_LATE("resilient recording: no replacement capture arrived within {} ms; the recording ends at the rebuild"),
     HO_LAST_TRACK("last invalidated track: stop accepted={}, cblk closed={}, collection started={} (finishes the mic app-op)"),

@@ -145,6 +145,8 @@ object HandoffReceiver {
      * call's delivery, report into it or reset its stop state (review C33 / C135, fix round 2).
      */
     @Volatile private var sessionId: Long = 0L
+    @Volatile internal var retry: RearmRetry? = null
+        private set
     @Volatile private var rearmSession: Long = -1L
 
     internal val currentSession: Long get() = sessionId
@@ -492,7 +494,8 @@ object HandoffReceiver {
      * Holds the binder + cblk and starts the drain + encode into the pending target's output fd.
      */
     /** @return whether this delivery was TAKEN (sweep M4): false tells the recorder to let go of a capture nobody drains. */
-    fun onReceived(binder: IBinder?, cblkFd: ParcelFileDescriptor?, frameCount: Int, sampleRate: Int, channels: Int): Boolean {
+    fun onReceived(binder: IBinder?, cblkFd: ParcelFileDescriptor?, frameCount: Int, sampleRate: Int, channels: Int,
+        attempt: IBinder? = null, sizeOf: (Int) -> Int = { AudioHandoffNative.nativeAshmemSize(it) }): Boolean {
         val target = pending
         if (target == null) {
             AppLogger.w(T, "onReceived with no pending target — ignoring handoff")
@@ -506,11 +509,16 @@ object HandoffReceiver {
             val fdNum = cblkFd?.fd ?: -1
             val geo = if (fdNum >= 0) HandoffGeometry.of(
                 frameCount = frameCount, sampleRate = sampleRate, channels = channels,
-                cblkSize = AudioHandoffNative.nativeAshmemSize(fdNum),
+                cblkSize = sizeOf(fdNum),
             ) else null
             val bad = if (geo == null) "missing cblk fd" else geo.validationError()
             if (cblkFd == null || geo == null || bad != null) {
-                AppLogger.e(T, "re-armed handoff rejected ($bad) — the recording ends here")
+                AppLogger.e(T, "re-armed handoff rejected ($bad)")
+                val active = retry
+                if (attempt != null && active != null && rearmed.isEmpty()) {
+                    active.rejected(attempt)
+                    releaseLeftoverTrack(takeLeftoverTrack(active.session))
+                }
                 runCatching { cblkFd?.close() }
                 return false
             }
@@ -1100,13 +1108,10 @@ object HandoffReceiver {
                 val pauseMs = HandoffEarlyEnd.backoffBeforeRebuildMs(rearms, s.elapsedMs)
                 rearms++
                 AppLogger.w(T, "rebuilding the capture, attempt $rearms/$MAX_REARMS after ${pauseMs}ms (call is still up)")
-                // Let the audio route that invalidated the capture settle before asking for the next one: four
-                // rebuilds in one second were all spent before it had (BabApps item 104).
-                if (!pauseBeforeRebuild(flag, session, pauseMs)) {
-                    AppLogger.i(T, "stop requested during back-off — ending normally")
-                    return
-                }
-                val next = rebuild(session, ask)
+                if (!pauseBeforeRebuild(flag, session, pauseMs)) return
+                val attempt = RearmRetry(session)
+                val next = rebuild(session, ask, attempt, rearms, flag)
+                if (attempt.retried) rearms++
                 if (next != null && session != sessionId) {
                     // A new call began while this drain waited for its replacement: that capture is nobody's now.
                     AppLogger.w(T, "a replacement capture arrived for an earlier recording; closing it, the current recording is not affected")
@@ -1127,8 +1132,7 @@ object HandoffReceiver {
                     endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session, rebuildCause)
                     return
                 }
-                // Let go of the dead track only once its replacement is in hand, so a failed rebuild does
-                // not also throw away the reference that keeps the app's claim on the old one.
+                // An explicit rejection may already have released the invalidated track for the proof.
                 var oldHeld = held
                 val oldCblk = cblk
                 synchronized(stateLock) { held = next.binder; cblk = next.cblk }
@@ -1434,7 +1438,7 @@ object HandoffReceiver {
      * false when a stop landed (nothing is rebuilt, the normal end follows).
      */
     private fun pauseBeforeRebuild(flag: ByteBuffer, session: Long, pauseMs: Long): Boolean {
-        fun stopped() = flag.getInt(0) != 0 || isStoppingFor(session)
+        fun stopped() = flag.getInt(0) != 0 || isStoppingFor(session) || session != sessionId || pending == null
         var waited = 0L
         while (waited < pauseMs) {
             if (stopped()) return false
@@ -1442,7 +1446,7 @@ object HandoffReceiver {
                 Thread.sleep(REARM_BACKOFF_STEP_MS)
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
-                return !stopped()
+                return false
             }
             waited += REARM_BACKOFF_STEP_MS
         }
@@ -1451,10 +1455,10 @@ object HandoffReceiver {
 
     /** Test hook: [rebuild] for [session], returning whether a replacement capture was collected (it is closed again). */
     internal fun rebuildForTest(session: Long, ask: (() -> Boolean)?): Boolean =
-        rebuild(session, ask)?.also { runCatching { it.cblk.close() } } != null
+        rebuild(session, ask, RearmRetry(session), 1, ByteBuffer.allocate(4))?.also { runCatching { it.cblk.close() } } != null
 
     /** Asks the daemon for a replacement capture and waits for it to be pushed back. */
-    private fun rebuild(session: Long, ask: (() -> Boolean)?): Rearm? {
+    private fun rebuild(session: Long, ask: (() -> Boolean)?, attempt: RearmRetry, used: Int, flag: ByteBuffer): Rearm? {
         rebuildCause = EndCause.REBUILD_REFUSED
         if (ask == null) {
             AppLogger.e(T, "no rebuild path wired for this session")
@@ -1468,9 +1472,14 @@ object HandoffReceiver {
         // would point the drain at shared memory whose track is gone, so it is closed before asking.
         rearmed.clear()
         rearmSession = session
+        retry = attempt
         awaitingRearm = true
         return try {
-            val asked = runCatching { ask() }
+            val asked = runCatching {
+                attempt.run(used, { !routesToRearm() || retry !== attempt || pending == null || isStoppingFor(session) ||
+                    flag.getInt(0) != 0 || !rearmed.isEmpty() || encodeThread?.isAlive != true },
+                    { pauseBeforeRebuild(flag, session, it) && callUp?.invoke() == true }, { onEvent?.invoke(it) }, ask)
+            }
             if (asked.isFailure) {
                 val why = asked.exceptionOrNull()
                 rebuildCause = EndCause.REBUILD_THREW
@@ -1478,8 +1487,6 @@ object HandoffReceiver {
                 runCatching { onEvent?.invoke(SafeLine.of(L.HO_REARM_FAILED, why?.let { Arg.cls(it) } ?: Arg.line(SafeLine.of(M.MICDIAG_PS_NONE)))) }
                 return null
             }
-            // False now also means the app REJECTED the re-armed delivery: the recorder reads G06-B's accepted flag, so a
-            // rejection is never reported as accepted (sweep M5). Either way: the existing failure path, said always-on.
             if (asked.getOrNull() != true) {
                 AppLogger.e(T, "the daemon refused to re-arm the capture, or the app rejected the replacement")
                 runCatching { onEvent?.invoke(SafeLine.of(L.HO_REARM_REFUSED)) }
@@ -1495,14 +1502,11 @@ object HandoffReceiver {
                     null
                 }
         } finally {
-            // Cleared BEFORE the flag, deliberately. A delivery landing in this window while the flag
-            // is still set merely parks and is closed by the next attempt's clear(); one landing after
-            // the flag is cleared would fall through to the ordinary path and could start a second
-            // capture against the same output. A stranded fd is the cheaper of the two failures.
-            // Only if this session still owns the flag: a new call's own rebuild may have set it since.
+            // Clear before lowering the flag so a late delivery cannot start a second capture.
             if (rearmSession == session) {
                 rearmed.clear()
                 awaitingRearm = false
+                retry = null
             }
         }
     }

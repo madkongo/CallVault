@@ -45,6 +45,8 @@ class HandoffSlot<T>(private val close: (T) -> Unit) {
      * old blocking version held that thread for four seconds on every failed hand-off — which is why
      * the delivery in report 30 appears to take four seconds. It was waiting on us.
      */
+    fun isEmpty(): Boolean = slot.isEmpty()
+
     fun put(value: T): Boolean = slot.offer(value)
 
     /** Collects a parked capture, waiting up to [timeoutMs] for one. Null if none arrives. */

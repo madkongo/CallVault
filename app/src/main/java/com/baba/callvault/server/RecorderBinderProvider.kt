@@ -90,7 +90,7 @@ class RecorderBinderProvider : ContentProvider() {
         // W3-G13 §3.4: a handoff or a Wi-Fi line comes only from the recorder we hold. A known pid that is not the caller's is a refusal
         // (a refused handoff falls back to the daemon path); an unknown pid keeps today's uid rule. wifiJoinApprovalConfig keeps the uid
         // rule: it returns only the user's own setting, and a recorder asking before it is held must still get an answer.
-        if ((method == METHOD_SEND_HANDOFF || method == METHOD_WIFI_JOIN_EVENTS) && notTheHeldRecorder()) {
+        if ((method == METHOD_SEND_HANDOFF || method == METHOD_REARM_RELEASE || method == METHOD_WIFI_JOIN_EVENTS) && notTheHeldRecorder()) {
             refuseDelivery(DeliveryCause.NOT_HELD_PID)
             return if (method == METHOD_SEND_HANDOFF) Bundle().apply { putBoolean(EXTRA_ACCEPTED, false) } else Bundle()
         }
@@ -98,6 +98,10 @@ class RecorderBinderProvider : ContentProvider() {
             METHOD_SEND_BINDER -> return Bundle().apply { putBoolean(EXTRA_ACCEPTED, handleSendBinder(extras)) }
             // Sweep M4: the reply says whether the app took the capture, so the recorder lets go of one nobody drains.
             METHOD_SEND_HANDOFF -> return Bundle().apply { putBoolean(EXTRA_ACCEPTED, handleSendHandoff(extras)) }
+            METHOD_REARM_RELEASE -> {
+                extras.getBinder("attempt")?.let { HandoffReceiver.retry?.report(it, extras.getBoolean("oldReleased"), extras.getBoolean("proven")) }
+                return Bundle()
+            }
             METHOD_WIFI_JOIN_EVENTS -> return handleWifiJoinEvents(extras)
             METHOD_WIFI_JOIN_APPROVAL_CONFIG -> return handleWifiJoinApprovalConfig()
             else -> SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_UNKNOWN_METHOD))
@@ -140,7 +144,7 @@ class RecorderBinderProvider : ContentProvider() {
             runCatching { cblk?.close() }
             return false
         }
-        return HandoffReceiver.onReceived(binder, cblk, frameCount, sampleRate, channels)
+        return HandoffReceiver.onReceived(binder, cblk, frameCount, sampleRate, channels, extras.getBinder("attempt"))
     }
 
     /**
@@ -449,6 +453,7 @@ class RecorderBinderProvider : ContentProvider() {
         const val METHOD_SEND_BINDER = "sendBinder"
 
         /** Delivery of a handed-off capture (IAudioRecord binder + cblk fd); see HandoffReceiver. */
+        const val METHOD_REARM_RELEASE = "rearmRelease"
         const val METHOD_SEND_HANDOFF = "sendHandoff"
 
         /** The recorder's Wi-Fi watch lines for the always-on log (review N15); see WifiJoinEvent. */
@@ -491,7 +496,7 @@ class RecorderBinderProvider : ContentProvider() {
 
         /** The methods this provider answers; any other is "unknown" in the refusal line (the name itself is never kept). */
         private val KNOWN_METHODS = setOf(
-            METHOD_SEND_BINDER, METHOD_SEND_HANDOFF, METHOD_WIFI_JOIN_EVENTS, METHOD_WIFI_JOIN_APPROVAL_CONFIG,
+            METHOD_SEND_BINDER, METHOD_SEND_HANDOFF, METHOD_REARM_RELEASE, METHOD_WIFI_JOIN_EVENTS, METHOD_WIFI_JOIN_APPROVAL_CONFIG,
         )
     }
 }
