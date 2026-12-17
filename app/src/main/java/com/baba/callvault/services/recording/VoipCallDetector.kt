@@ -140,6 +140,8 @@ class VoipCallDetector(private val context: Context) {
     @Volatile private var liveEpisode = 0
 
     /** The live episode's start run (main thread only). */
+    private var micStart: VoipMicStart? = null
+    private fun newMicStart() = VoipMicStart(startWorker.fenced()::post, endSeen) { CallEndLog.record(context, it) }
     private var startRun: VoipStartRun? = null
 
     /** The live episode was "Ask me" (its extra start after TOO_LATE is then the Record tap's). */
@@ -207,6 +209,7 @@ class VoipCallDetector(private val context: Context) {
         if (carrierEpisode.active) evaluate(audioManager?.mode ?: AudioManager.MODE_NORMAL)
         // A normal-mode call has no mode event to end it: the heartbeat is its backstop (item 108).
         if (normalModeCall) watchNormalMode()
+        micStart?.onChange()
     }
 
     /**
@@ -221,6 +224,7 @@ class VoipCallDetector(private val context: Context) {
             runCatching { audioManager?.mode }.onFailure(::reportSnapshotFailure).getOrNull()?.let { evaluate(it) }
             probe("playback")
             watchNormalMode()
+            micStart?.onChange()
         }
     }
 
@@ -229,6 +233,7 @@ class VoipCallDetector(private val context: Context) {
         override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
             startRun?.onAudioChange()
             watchNormalMode()
+            micStart?.onChange()
         }
     }
 
@@ -464,7 +469,7 @@ class VoipCallDetector(private val context: Context) {
 
     /** The edges the start run needs, bound to this detector. */
     private fun host(): VoipStartHost = VoipStartHost(
-        context, { liveEpisode }, handler,
+        context, { liveEpisode }, handler, micStart,
         refresh = {
             isRecording = VoipRecordingCoordinator.isRecording
             onRecordingStateChanged?.invoke()
@@ -491,6 +496,7 @@ class VoipCallDetector(private val context: Context) {
         startRun?.end()
         val ep = if (trigger == VoipStartEffects.TRIGGER_START) ++episodeCounter else liveEpisode
         liveEpisode = ep
+        if (trigger == VoipStartEffects.TRIGGER_START) micStart = newMicStart()
         if (trigger == VoipStartEffects.TRIGGER_START) liveEpisodeAsk = ask
         val fx = VoipStartEffects(
             context,
@@ -506,6 +512,7 @@ class VoipCallDetector(private val context: Context) {
     private fun openEpisodeForHeldTap() {
         startRun?.end()
         startRun = null
+        micStart = newMicStart()
         liveEpisode = ++episodeCounter
         liveEpisodeAsk = true
         CallEndLog.record(context, SafeLine.of(VoipLines.DET_HELD_TAP_ANSWERS_PROMPT, Arg.seq(liveEpisode)))
@@ -519,6 +526,8 @@ class VoipCallDetector(private val context: Context) {
         extraStart.clear()
         val ep = liveEpisode
         liveEpisode = 0
+        micStart?.end()
+        micStart = null
         if (ep != 0) {
             identityCache.drop(ep)
             VoipStartRecovery.clear(ep)

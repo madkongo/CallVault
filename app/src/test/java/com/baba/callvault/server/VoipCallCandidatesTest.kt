@@ -35,6 +35,11 @@ class VoipCallCandidatesTest {
         override fun nowMs(): Long = now
     }
 
+    @Test fun M5_pausedInputCannotConfirmRecovery() {
+        val r = FakeReads(Reflected(listOf(RawCap(10370, vc, false, active = false)), listOf(10370), null))
+        assertEquals("10370:VC:null", field(VoipCallCandidates.collect(emptySet(), false, host, r), "cap"))
+    }
+
     private fun field(answer: String, key: String): String =
         answer.split(';').first { it.startsWith("$key=") }.substringAfter('=')
 

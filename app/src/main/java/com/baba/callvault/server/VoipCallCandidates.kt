@@ -285,7 +285,11 @@ internal object VoipCallCandidates {
     }
 
     private fun capField(cap: Src<RawCap>): String = when (cap) {
-        is Src.Read -> cap.items.joinToString(",") { "${it.uid}:${sourceName(it.source)}:${it.silenced ?: "null"}" }
+        // Keep identity evidence unchanged, but a paused input cannot confirm silence or recovery.
+        is Src.Read -> cap.items.joinToString(",") {
+            val silence = if (it.active == false) null else it.silenced
+            "${it.uid}:${sourceName(it.source)}:${silence ?: "null"}"
+        }
         Src.Empty -> EMPTY
         Src.Unread -> UNREAD
     }

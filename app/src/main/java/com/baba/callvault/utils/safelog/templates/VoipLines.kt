@@ -9,6 +9,7 @@
 package com.baba.callvault.utils.safelog.templates
 
 enum class VoipLines(override val text: String) : LogTemplate {
+    MIC_WAIT_ENDED("Call ended before the call app microphone was confirmed unsilenced. No recording started."),
     RING_APPROVED("ring listener: approved"),
     RING_REMOVED("ring listener: removed"),
     RING_FAILED_STILL_APPROVED("ring listener: FAILED (the system still reports approved)"),

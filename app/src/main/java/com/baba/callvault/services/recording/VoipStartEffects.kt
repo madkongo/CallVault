@@ -286,6 +286,7 @@ internal class VoipStartHost(
     private val context: Context,
     private val liveEpisode: () -> Int,
     private val mainHandler: Handler,
+    private val micStart: VoipMicStart?,
     private val refresh: () -> Unit,
     private val tooLate: (Int) -> Unit = {},
 ) : VoipStartEffects.Host {
@@ -293,7 +294,16 @@ internal class VoipStartHost(
     override fun onMain(work: Runnable) { mainHandler.post(work) }
     override fun afterAct() = refresh()
     override fun read(gate: DeepReadGate?): CallAppIdentity.Verdict = VoipIdentityReader.read(context, RecorderConnection.service, gate = gate)
-    override fun start(request: StartRequest): VoipRecordingCoordinator.StartResult = VoipRecordingCoordinator.startFromWorker(context, request)
+    override fun start(request: StartRequest): VoipRecordingCoordinator.StartResult {
+        val gate = DeepReadGate { android.os.SystemClock.elapsedRealtime() }
+        val deferred = micStart?.start(request, { read(gate) }) { live ->
+            val result = VoipRecordingCoordinator.startFromWorker(context, live)
+            if (result == VoipRecordingCoordinator.StartResult.TOO_LATE) onTooLate(live.episode)
+            onMain { afterAct() }
+        }
+        if (deferred == true) return VoipRecordingCoordinator.StartResult.DEFERRED
+        return VoipRecordingCoordinator.startFromWorker(context, request)
+    }
     override fun onTooLate(episode: Int) { mainHandler.post { tooLate(episode) } }
     override fun callerFor(pkg: String): String? {
         val service = RecorderConnection.service ?: return null
