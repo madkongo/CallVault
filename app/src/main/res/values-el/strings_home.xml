@@ -424,9 +424,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Η πλευρά του άλλου ατόμου της κλήσης σας (%1$s) είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο η δική σας πλευρά. Το αρχείο διατηρείται.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Η μία από τις δύο πλευρές της τελευταίας σας κλήσης είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο μία φωνή. Το αρχείο διατηρείται.</string>
+    <string name="home_health_handoff">Τελευταία κλήση — Η εγγραφή σταμάτησε πρόωρα. Το καταγεγραμμένο μέρος αποθηκεύτηκε.</string>
+    <string name="home_health_handoff_at">Κλήση (%1$s) — Η εγγραφή σταμάτησε πρόωρα. Το καταγεγραμμένο μέρος αποθηκεύτηκε.</string>
+    <string name="home_health_failed_one_side_lost">Τελευταία κλήση — Σε μέρος ή σε όλη τη διάρκεια της κλήσης καταγράφηκε μόνο μία φωνή.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Η μία από τις δύο πλευρές της κλήσης σας (%1$s) είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο μία φωνή. Το αρχείο διατηρείται.</string>
+    <string name="home_health_failed_one_side_lost_at">Κλήση (%1$s) — Σε μέρος ή σε όλη τη διάρκεια της κλήσης καταγράφηκε μόνο μία φωνή.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Η πλευρά του άλλου ατόμου της τελευταίας σας κλήσης είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο η δική σας πλευρά. Το αρχείο διατηρείται.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

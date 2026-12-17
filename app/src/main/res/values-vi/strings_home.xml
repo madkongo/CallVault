@@ -406,9 +406,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Phía người kia trong cuộc gọi (%1$s) im lặng suốt cuộc gọi. Chỉ ghi được phía bạn. Tệp được giữ lại.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Một trong hai phía của cuộc gọi gần nhất của bạn im lặng suốt cuộc gọi. Chỉ ghi được một giọng nói. Tệp được giữ lại.</string>
+    <string name="home_health_handoff">Cuộc gọi gần nhất — Quá trình ghi âm đã dừng sớm. Phần đã ghi âm đã được lưu.</string>
+    <string name="home_health_handoff_at">Cuộc gọi (%1$s) — Quá trình ghi âm đã dừng sớm. Phần đã ghi âm đã được lưu.</string>
+    <string name="home_health_failed_one_side_lost">Cuộc gọi gần nhất — Chỉ có giọng nói của một bên được ghi lại trong một phần hoặc toàn bộ cuộc gọi.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Một trong hai phía của cuộc gọi của bạn (%1$s) im lặng suốt cuộc gọi. Chỉ ghi được một giọng nói. Tệp được giữ lại.</string>
+    <string name="home_health_failed_one_side_lost_at">Cuộc gọi (%1$s) — Chỉ có giọng nói của một bên được ghi lại trong một phần hoặc toàn bộ cuộc gọi.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Phía người kia trong cuộc gọi gần nhất im lặng suốt cuộc gọi. Chỉ ghi được phía bạn. Tệp được giữ lại.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

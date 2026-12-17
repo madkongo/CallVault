@@ -342,7 +342,7 @@
     <string name="recording_error_empty_file">রেকর্ডিংটি খালি — রেকর্ডার ডেমন চালু না থাকায় কোনো অডিও ধরা পড়েনি। ডেভেলপার অপশন (Developer options) ও ওয়্যারলেস ডিবাগিং (Wireless debugging) চালু আছে কি না দেখুন।</string>
     <string name="recording_error_daemon_died">রেকর্ডার ডেমন বন্ধ হয়ে গেছে — এই কলটি রেকর্ড হচ্ছে না। ডেভেলপার অপশন (Developer options) ও ওয়্যারলেস ডিবাগিং (Wireless debugging) চালু আছে কি না দেখুন।</string>
     <string name="recording_error_late_finish_failed">এই কলের রেকর্ডিং শেষ করা যায়নি। কাঁচা অডিও রাখা হয়েছে।</string>
-    <string name="recording_error_handoff_ended">এই কলের রেকর্ডিং আগেই থেমে গেছে, বাকি অংশ রেকর্ড হচ্ছে না। এ পর্যন্ত যা রেকর্ড হয়েছে তা রাখা হয়েছে।</string>
+    <string name="recording_error_handoff_ended">রেকর্ডিং আগেই থেমে গেছে। এই কলের বাকি অংশ রেকর্ড হচ্ছে না।</string>
     <string name="recording_error_capture_never_started">রেকর্ডিং শুরু হয়নি — সেটিংসে অন্য অডিও ফরম্যাট চেষ্টা করুন</string>
     <string name="recording_error_drive_copy_failed">একটি রেকর্ডিং আপনার ক্লাউড ফোল্ডারে কপি করা যায়নি। এটি এখনও এই ডিভাইসে সংরক্ষিত আছে — সেটিংসে ফোল্ডারটি দেখুন।</string>
     <string name="recording_unexpected_error">রেকর্ডিংয়ের সময় একটি অপ্রত্যাশিত ত্রুটি হয়েছে। কীভাবে ঘটল তার ধাপ ও অ্যাপের লগসহ অনুগ্রহ করে এটি জানান।</string>
@@ -1001,7 +1001,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">আপনার দিক নীরব, কারণ কুইক সেটিংসে মাইক্রোফোন অ্যাক্সেস বন্ধ ছিল।</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">এই কলের দুই পক্ষের একটি পুরো কল জুড়ে নীরব। শুধু একজনের কণ্ঠ রেকর্ড হয়েছে।</string>
+    <string name="carrier_call_one_side_lost">কলের কিছু অংশে বা পুরো কলে শুধু এক পক্ষের কণ্ঠ রেকর্ড হয়েছে।</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">অপর ব্যক্তির দিক পুরো কল জুড়ে নীরব। শুধু আপনার দিক রেকর্ড করা হয়েছে।</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

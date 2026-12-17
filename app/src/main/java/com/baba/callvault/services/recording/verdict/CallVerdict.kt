@@ -51,7 +51,12 @@ object CallVerdict {
 
     fun judge(f: CallFacts): CallOutcome {
         // 1-3: the file itself.
-        if (f.handoffEnded) return CallOutcome.Failed(FailureReason.HANDOFF_ENDED)
+        if (f.handoffEnded) return CallOutcome.Failed(when {
+            f.finish == FinishState.FAILED_RAW_KEPT -> FailureReason.HANDOFF_UNFINISHED
+            f.sizeBytes == 0L -> FailureReason.EMPTY_FILE
+            f.finish != FinishState.FINALISED || f.sizeBytes < MIN_PLAUSIBLE_BYTES -> FailureReason.HANDOFF_UNFINISHED
+            else -> FailureReason.HANDOFF_ENDED
+        })
         if (f.daemonLost) return CallOutcome.Failed(FailureReason.DAEMON_DIED)
         if (f.finish == FinishState.FAILED_RAW_KEPT) return CallOutcome.Failed(FailureReason.NO_AUDIO)
         if (f.sizeBytes <= 0L) return CallOutcome.Failed(FailureReason.EMPTY_FILE)
@@ -89,7 +94,7 @@ object CallVerdict {
             f.trackLossy -> CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED)
             // A takeover resumed the recording after a gap: seconds of the call are not in the file, so it is never "Verified" (r2 H3). Every
             // failure rule above still wins; this only says the file is incomplete, not that anything is wrong with the set-up.
-            track.gapWindows(0, track.windows) > 0 -> CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED)
+            f.retryWindows.isNotEmpty() || track.gapWindows(0, track.windows) > 0 -> CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED)
             track.truncated -> CallOutcome.Unverified(UnverifiedReason.TRUNCATED)
             f.connection !is Connection.Yes -> CallOutcome.Unverified(UnverifiedReason.CONNECTION_UNKNOWN)
             else -> CallOutcome.Verified
@@ -168,6 +173,17 @@ object CallVerdict {
                     else -> FailureReason.OTHER_SIDE_LOST
                 },
             )
+        }
+
+        // A post-refusal capture must stand on its own. Use the same time threshold, exact
+        // channel evidence and mute/hold exceptions as the full call, with absolute window offsets.
+        if (judgeable) for (segment in f.retryWindows) {
+            val start = maxOf(fromWindow, segment.first)
+            val end = minOf(toWindow, segment.last + 1)
+            if (end <= start || (end - start - track.gapWindows(start, end)) * WINDOW < MIN_JUDGED_MS) continue
+            if (deadChannel(track, start, end) != null && !excusedByMuteOrHold(f, start, end)) {
+                return CallOutcome.Failed(FailureReason.ONE_SIDE_LOST)
+            }
         }
 
         // 8: the capture's own reads kept failing.

@@ -406,9 +406,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">El lado de la otra persona de tu llamada (%1$s) está en silencio durante toda la llamada. Solo se grabó tu lado. El archivo se conserva.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Uno de los dos lados de tu última llamada está en silencio durante toda la llamada. Solo se grabó una voz. El archivo se conserva.</string>
+    <string name="home_health_handoff">Última llamada — La grabación terminó antes de tiempo. Se guardó la parte grabada.</string>
+    <string name="home_health_handoff_at">Llamada (%1$s) — La grabación terminó antes de tiempo. Se guardó la parte grabada.</string>
+    <string name="home_health_failed_one_side_lost">Última llamada — Solo se grabó una voz durante parte de la llamada o toda ella.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Uno de los dos lados de tu llamada (%1$s) está en silencio durante toda la llamada. Solo se grabó una voz. El archivo se conserva.</string>
+    <string name="home_health_failed_one_side_lost_at">Llamada (%1$s) — Solo se grabó una voz durante parte de la llamada o toda ella.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">El lado de la otra persona de tu última llamada está en silencio durante toda la llamada. Solo se grabó tu lado. El archivo se conserva.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

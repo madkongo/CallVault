@@ -412,9 +412,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Сторона собеседника в вашем звонке (%1$s) беззвучна на протяжении всего звонка. Записана только ваша сторона. Файл сохранён.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Одна из двух сторон вашего последнего звонка беззвучна на протяжении всего звонка. Записан только один голос. Файл сохранён.</string>
+    <string name="home_health_handoff">Последний звонок — Запись остановилась раньше времени. Записанная часть сохранена.</string>
+    <string name="home_health_handoff_at">Звонок (%1$s) — Запись остановилась раньше времени. Записанная часть сохранена.</string>
+    <string name="home_health_failed_one_side_lost">Последний звонок — На протяжении всего разговора или его части записался голос только одного собеседника.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Одна из двух сторон вашего звонка (%1$s) беззвучна на протяжении всего звонка. Записан только один голос. Файл сохранён.</string>
+    <string name="home_health_failed_one_side_lost_at">Звонок (%1$s) — На протяжении всего разговора или его части записался голос только одного собеседника.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Сторона собеседника в вашем последнем звонке беззвучна на протяжении всего звонка. Записана только ваша сторона. Файл сохранён.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

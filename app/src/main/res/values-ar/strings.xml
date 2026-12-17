@@ -369,7 +369,7 @@
     <string name="recording_error_capture_never_started">لم يبدأ التسجيل؛ حاول تنسيق صوت مختلف في الإعدادات</string>
     <string name="recording_error_daemon_died">توقف ديمون التسجيل في الخلفية: لم يتم تسجيل هذه المكالمة. تحقق من استمرار تفعيل خيارات المطور وتصحيح الأخطاء اللاسلكي.</string>
     <string name="recording_error_late_finish_failed">تعذّر إنهاء تسجيل هذه المكالمة. حُفظ الصوت الخام.</string>
-    <string name="recording_error_handoff_ended">توقف تسجيل هذه المكالمة مبكرًا، ولا يتم تسجيل بقيتها. حُفظ الجزء الذي سُجّل حتى الآن.</string>
+    <string name="recording_error_handoff_ended">توقف التسجيل مبكرًا. لن يتم تسجيل بقية هذه المكالمة.</string>
     <string name="recording_error_drive_copy_failed">تعذر نسخ تسجيل إلى مجلدك السحابي. لا يزال محفوظًا على هذا الجهاز. تحقق من المجلد في الإعدادات.</string>
     <string name="recording_error_empty_file">التسجيل فارغ: لم يتم التقاط الصوت لأن ديمون التسجيل الخلفي لم يكن قيد التشغيل. تحقق من تفعيل خيارات المطور وتصحيح الأخطاء اللاسلكي.</string>
     <string name="recording_error_empty_file_shizuku">التسجيل فارغ: لم يتم التقاط أي صوت. افتح Shizuku وتحقق من أنه لا يزال يعمل؛ يتوقف كلما أعيد تشغيل الهاتف.</string>
@@ -1024,7 +1024,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">صوتك صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">أحد طرفَي هذه المكالمة صامت طوال المكالمة. تم تسجيل صوت واحد فقط.</string>
+    <string name="carrier_call_one_side_lost">تم تسجيل صوت طرف واحد فقط في جزء من المكالمة أو طوالها.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">صوت الطرف الآخر صامت طوال المكالمة. تم تسجيل صوتك فقط.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

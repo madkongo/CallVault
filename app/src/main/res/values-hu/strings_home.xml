@@ -406,9 +406,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">A hívásodban (%1$s) a másik személy oldala az egész hívás alatt néma. Csak a te oldalad került rögzítésre. A fájl megmaradt.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Az utolsó hívásod két oldala közül az egyik az egész hívás alatt néma. Csak egy hang került rögzítésre. A fájl megmaradt.</string>
+    <string name="home_health_handoff">Legutóbbi hívás — A felvétel idő előtt leállt. Az alkalmazás mentette a rögzített részt.</string>
+    <string name="home_health_handoff_at">Hívás (%1$s) — A felvétel idő előtt leállt. Az alkalmazás mentette a rögzített részt.</string>
+    <string name="home_health_failed_one_side_lost">Legutóbbi hívás — A hívás egy részében vagy egészében csak az egyik fél hangját sikerült rögzíteni.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">A hívásod (%1$s) két oldala közül az egyik az egész hívás alatt néma. Csak egy hang került rögzítésre. A fájl megmaradt.</string>
+    <string name="home_health_failed_one_side_lost_at">Hívás (%1$s) — A hívás egy részében vagy egészében csak az egyik fél hangját sikerült rögzíteni.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Az utolsó hívásodban a másik személy oldala az egész hívás alatt néma. Csak a te oldalad került rögzítésre. A fájl megmaradt.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

@@ -95,7 +95,7 @@ class VerdictNoticeTest {
     @Test
     fun `a lost side of unknown ownership says only that one side is gone`() {
         assertEquals(
-            "One of the two sides of this call is silent for the whole call. Only one voice was recorded.",
+            "Only one voice was recorded for part or all of the call.",
             context.getString(VerdictNotice.noticeRes(CallOutcome.Failed(FailureReason.ONE_SIDE_LOST))!!),
         )
         val timed = FailedCallWording.stringRes(FailureReason.ONE_SIDE_LOST, callTimeKnown = true)

@@ -382,7 +382,7 @@
     <string name="recording_error_empty_file">Kayıt boş — kaydedici arka plan hizmeti çalışmadığı için hiç ses yakalanmadı. Geliştirici seçeneklerinin ve Kablosuz hata ayıklamanın açık olduğunu denetleyin.</string>
     <string name="recording_error_daemon_died">Kaydedici arka plan hizmeti durdu — bu arama KAYDEDİLMİYOR. Geliştirici seçeneklerinin ve Kablosuz hata ayıklamanın açık olduğunu denetleyin.</string>
     <string name="recording_error_late_finish_failed">Bu aramanın kaydı tamamlanamadı. Ham ses saklandı.</string>
-    <string name="recording_error_handoff_ended">Bu aramanın kaydı erken durdu ve geri kalanı kaydedilmiyor. Şimdiye kadar kaydedilen kısım saklandı.</string>
+    <string name="recording_error_handoff_ended">Kayıt erken durdu. Bu aramanın geri kalanı kaydedilmiyor.</string>
     <string name="recording_error_capture_never_started">Kayıt başlamadı — Ayarlar’da farklı bir ses biçimi deneyin</string>
     <string name="recording_error_drive_copy_failed">Bir kayıt bulut klasörünüze kopyalanamadı. Yine de bu cihazda kayıtlı — Ayarlar’da klasörü denetleyin.</string>
     <string name="recording_unexpected_error">Kayıt sırasında beklenmeyen bir hata oluştu. Lütfen bunu, yeniden oluşturma adımları ve uygulama günlükleriyle birlikte bildirin.</string>
@@ -1078,7 +1078,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Sizin tarafınız sessiz, çünkü mikrofon erişimi hızlı ayarlarda kapalıydı.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">Bu görüşmenin iki tarafından biri görüşme boyunca sessiz. Yalnızca tek bir ses kaydedildi.</string>
+    <string name="carrier_call_one_side_lost">Aramanın bir bölümünde veya tamamında yalnızca bir kişinin sesi kaydedildi.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Karşı tarafın sesi görüşme boyunca sessiz. Yalnızca sizin tarafınız kaydedildi.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

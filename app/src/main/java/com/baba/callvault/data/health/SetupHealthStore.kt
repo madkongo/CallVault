@@ -20,7 +20,7 @@ import androidx.core.content.edit
  * have different causes and the status card should not blur them.
  */
 enum class FailureReason {
-    EMPTY_FILE, NO_AUDIO, DAEMON_DIED, ONE_SIDED, HANDOFF_ENDED,
+    EMPTY_FILE, NO_AUDIO, DAEMON_DIED, ONE_SIDED, HANDOFF_ENDED, HANDOFF_UNFINISHED,
 
     /** A full-length carrier recording whose every channel stayed silent (review N28); the file is kept. */
     NO_SOUND,

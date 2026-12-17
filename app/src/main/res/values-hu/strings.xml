@@ -331,7 +331,7 @@
     <string name="recording_error_capture_never_started">A felvétel nem indult el — próbálj másik hangformátumot a Beállításokban</string>
     <string name="recording_error_daemon_died">A rögzítő démon leállt — ez a hívás NINCS rögzítve. Ellenőrizze, hogy a fejlesztői beállítások és a vezeték nélküli hibakeresés engedélyezve vannak-e.</string>
     <string name="recording_error_late_finish_failed">Ennek a hívásnak a felvételét nem sikerült befejezni. A nyers hang megmaradt.</string>
-    <string name="recording_error_handoff_ended">Ennek a hívásnak a rögzítése idő előtt leállt, a hátralévő rész nem kerül rögzítésre. Az eddig rögzített rész megmarad.</string>
+    <string name="recording_error_handoff_ended">A felvétel idő előtt leállt. A hívás hátralévő részét az alkalmazás nem rögzíti.</string>
     <string name="recording_error_drive_copy_failed">Egy felvételt nem sikerült a felhőmappájába másolni. Továbbra is mentve van ezen az eszközön — ellenőrizze a mappát a Beállításokban.</string>
     <string name="recording_error_empty_file">A felvétel üres — nem történt hangrögzítés, mert a rögzítő démon nem futott. Ellenőrizze, hogy a fejlesztői beállítások és a vezeték nélküli hibakeresés engedélyezve vannak-e.</string>
     <string name="recording_error_empty_file_shizuku">A felvétel üres — nem rögzült hang. Nyissa meg a Shizukut, és ellenőrizze, hogy még fut-e; a telefon minden újraindításakor leáll.</string>
@@ -982,7 +982,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">A te oldalad néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">A hívás két oldala közül az egyik az egész hívás alatt néma. Csak egy hang került rögzítésre.</string>
+    <string name="carrier_call_one_side_lost">A hívás egy részében vagy egészében csak az egyik fél hangját sikerült rögzíteni.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">A másik személy oldala az egész hívás alatt néma. Csak a te oldalad került rögzítésre.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
