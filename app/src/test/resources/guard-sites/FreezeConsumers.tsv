@@ -37,7 +37,7 @@ services/recording/AudioRecordingEngine.kt	File.delete	finalizeStagingIfNeeded	o
 services/recording/AudioRecordingEngine.kt	File.delete	finalizeStagingIfNeeded	our own staging file of the live capture
 services/recording/AudioRecordingEngine.kt	File.delete	moveRaw	our own staging file of the live capture
 services/recording/RecordingForegroundService.kt	SafHelper.deleteDocument	discardSilentSelfManaged	a stub or staging file of a call that never recorded (empty, never connected); the too-short delete sits behind MinDurationPolicy.shouldDiscard(frozen)
-services/recording/VoipRecordingCoordinator.kt	SafHelper.deleteDocument	discardStarted	a stub or staging file of a call that never recorded (empty, never connected); the too-short delete sits behind MinDurationPolicy.shouldDiscard(frozen)
+services/recording/VoipRecordingCoordinator.kt	SafHelper.deleteDocument	discardOutput	Cleanup of unpublished call output only. Both staged and waiting outputs have a null document URI. Published short clips use MinDurationPolicy with DistributionFreeze.active.
 services/recording/callwatch/CallWatchTrim.kt	File.delete	apply	our own scratch file of the trim (the <stem>.cut copy); the recording itself is never deleted, a failed trim publishes it whole
 services/recording/callwatch/CallWatchTrim.kt	File.delete	apply	our own scratch file of the trim (the <stem>.cut copy); the recording itself is never deleted, a failed trim publishes it whole
 summary/SummaryRunner.kt	SummaryRunner	<none>	built only by the worker or the clip transcriber, both of which check FreezeGate first
