@@ -866,7 +866,8 @@
     <string name="voip_one_sided_warning">Abban az alkalmazáshívásban a másik fél nem hallatszott — lehet, hogy a másik alkalmazás nem engedi a hívás hangjának rögzítését, vagy a másik személy nem szólt semmit.</string>
     <string name="voip_recorder_died_warning">A felvevő bezárult az alkalmazáshívás közben, ezért a felvétel korán leállt. Az addig rögzített rész megmarad.</string>
     <string name="voip_mic_yielded_warning">Ezt az alkalmazáshívást nem lehetett rögzíteni anélkül, hogy lenémítaná Önt, ezért a felvétel leállt. Az eddig mentett hang megmarad.</string>
-    <string name="voip_mic_sharing_ignored_warning">Ez a telefon nem engedte, hogy a CallVault megossza a mikrofont a hívóalkalmazással, ezért a felvétel leállt, hogy Önt továbbra is hallani lehessen. Az addig mentett hang megmarad.</string>
+    <string name="voip_mic_sharing_ignored_warning">Az Android szerint a hívóalkalmazás mikrofonja el volt némítva. A felvétel leállt, hogy ne zavarja a hívást.</string>
+    <string name="voip_mic_no_audio">Az Android szerint a hívóalkalmazás mikrofonja el volt némítva. A felvétel leállt, hogy ne zavarja a hívást. Nem mentettünk hangot.</string>
     <string name="voip_one_sided_warning_vivo">Ennél az alkalmazáson keresztüli hívásnál csak az Ön oldala került rögzítésre. vivo készüléken nyissa meg a Hangrögzítő alkalmazást → Alkalmazáson belüli hívásrögzítés, és kapcsolja be (az automatikus indítással együtt), hogy a másik felet is rögzítse.</string>
     <string name="voip_one_sided_warning_vivo_overseas">Ennél az alkalmazáson keresztüli hívásnál csak az Ön oldala került rögzítésre. Ez a vivo telefon megakadályozza, hogy az alkalmazások rögzítsék a másik felet az alkalmazáson keresztüli hívásokban, és a Hangrögzítő alkalmazásában nincs ezt engedélyező beállítás. A normál telefonhívások továbbra is mindkét oldalon rögzítésre kerülnek.</string>
     <string name="voip_prompt_text">Koppintson a Rögzítés gombra a hívás rögzítéséhez.</string>

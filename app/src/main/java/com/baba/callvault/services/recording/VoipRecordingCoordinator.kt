@@ -1608,8 +1608,14 @@ object VoipRecordingCoordinator {
             CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_CONTENTION, RecorderHealthText.micContention(micContention) ?: RecorderHealthText.skeleton(micContention)))
             if (MicYield.wasYielded(micContention)) {
                 runCatching {
+                    val encodedMs = if (MicYield.packOf(micContention) == "QUIRK") {
+                        val file = saf?.stagingFile
+                        val uri = file?.let { android.net.Uri.fromFile(it) } ?: saf?.uri
+                        if (file != null && file.length() == 0L) 0L
+                        else uri?.let { AudioDecoder.durationMs(context, it).takeIf { ms -> ms > 0L } }
+                    } else null
                     RecordingNotificationHelper(context)
-                        .showErrorNotice(MicYield.noticeFor(micContention), NoticeRoute.APP)
+                        .showErrorNotice(MicYield.noticeFor(micContention, encodedMs), NoticeRoute.APP)
                 }.onFailure { AppLogger.w(TAG, "Could not tell the user the recording stopped to keep them audible: ${it.message}") }
             }
         }

@@ -44,6 +44,7 @@ enum class NoticeCause(@param:StringRes val res: Int, val severity: NoticeSeveri
     NO_SOUND_BLUETOOTH(R.string.carrier_call_silent_bluetooth, NoticeSeverity.NOT_RECORDED),
     NO_SOUND_MIC_OFF(R.string.carrier_call_silent_mic_off, NoticeSeverity.NOT_RECORDED),
     NO_SOUND_OTHER_APP(R.string.carrier_call_silent_other_app, NoticeSeverity.NOT_RECORDED),
+    APP_CALL_MIC_NO_AUDIO(R.string.voip_mic_no_audio, NoticeSeverity.NOT_RECORDED),
     APP_CALL_NOT_READY(R.string.voip_missed_not_ready, NoticeSeverity.NOT_RECORDED),
     APP_CALL_NO_FOLDER(R.string.voip_missed_no_folder, NoticeSeverity.NOT_RECORDED),
     APP_CALL_TOO_LATE(R.string.voip_missed_too_late, NoticeSeverity.NOT_RECORDED),
