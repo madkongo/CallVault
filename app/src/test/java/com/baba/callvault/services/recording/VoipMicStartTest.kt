@@ -94,7 +94,7 @@ class VoipMicStartTest {
 
     @Test fun M1_waitForSameUidIncludingMicSwitch() {
         start()
-        for (input in listOf("empty", "unread", "10370:VC:null", "10371:MIC:false", "10370:VC:true,10370:MIC:false")) {
+        for (input in listOf("empty", "unread", "10370:VC:null", "10371:MIC:false")) {
             fresh = verdict(input)
             change()
             assertEquals(0, starts)
@@ -105,6 +105,24 @@ class VoipMicStartTest {
         assertEquals(1, starts)
         gate.end()
         assertTrue(lines.single().startsWith("QUIRK"))
+    }
+
+    @Test fun R2A_clearSiblingStartsImmediatelyInEitherOrder() {
+        for (cap in listOf("10370:MIC:true,10370:VC:false", "10370:VC:false,10370:MIC:true", "10370:VC:true,10370:MIC:false")) {
+            fresh = verdict(cap)
+            start()
+        }
+        assertEquals(3, starts)
+        assertTrue(queue.isEmpty())
+        assertTrue(lines.isEmpty())
+    }
+
+    @Test fun R2B_clearSiblingReleasesPendingOnce() {
+        start()
+        fresh = verdict("10370:MIC:true,10370:VC:false")
+        change()
+        change()
+        assertEquals(1, starts)
     }
 
     @Test fun M1_neverClearsLogsOnceAtHangup() {

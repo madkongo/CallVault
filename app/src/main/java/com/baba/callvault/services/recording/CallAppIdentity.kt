@@ -120,14 +120,14 @@ internal object CallAppIdentity {
         val line = summaryLine(c, capApps, players, modeApp, identity)
         // A call may replace its VC input with MIC. A sole call player can identify that MIC.
         val owner = identity.label ?: players.singleOrNull()
+        // As in CallAppGuard, one working input wins even while a silenced sibling is still listed.
+        val clear = if (identity.kind == Kind.DISAGREE) emptySet() else capApps
+            .filter { (app, input) -> (owner == null || app == owner) && input.silenced == false }
+            .map { it.first }.toSet()
         val silenced = owner?.takeIf { candidate ->
-            identity.kind != Kind.DISAGREE && !candidate.pkg.isNullOrBlank() &&
+            identity.kind != Kind.DISAGREE && !candidate.pkg.isNullOrBlank() && candidate !in clear &&
                 capApps.any { (app, input) -> app == candidate && input.silenced == true }
         }
-        val clear = if (identity.kind == Kind.DISAGREE) emptySet() else capApps
-            .filter { owner == null || it.first == owner }
-            .groupBy({ it.first }, { it.second.silenced })
-            .filterValues { false in it && true !in it }.keys
         return Verdict(identity, skip, nonExcluded, c.capState == State.UNREAD, summary, modeBlocked, line, silenced, clear)
     }
 
