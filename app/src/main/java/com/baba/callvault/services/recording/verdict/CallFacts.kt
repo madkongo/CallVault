@@ -52,6 +52,7 @@ data class CallFacts(
     val finish: FinishState,
     val sizeBytes: Long,
     val daemonLost: Boolean = false,
+    val handoffEnded: Boolean = false,
     /** What each 100 ms window of each channel sounded like; null when the path measured nothing. */
     val track: CaptureLevelTrack? = null,
     val connection: Connection = Connection.Unknown,

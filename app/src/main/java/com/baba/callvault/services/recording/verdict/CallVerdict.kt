@@ -51,6 +51,7 @@ object CallVerdict {
 
     fun judge(f: CallFacts): CallOutcome {
         // 1-3: the file itself.
+        if (f.handoffEnded) return CallOutcome.Failed(FailureReason.HANDOFF_ENDED)
         if (f.daemonLost) return CallOutcome.Failed(FailureReason.DAEMON_DIED)
         if (f.finish == FinishState.FAILED_RAW_KEPT) return CallOutcome.Failed(FailureReason.NO_AUDIO)
         if (f.sizeBytes <= 0L) return CallOutcome.Failed(FailureReason.EMPTY_FILE)

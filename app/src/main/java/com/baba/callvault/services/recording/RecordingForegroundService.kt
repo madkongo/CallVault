@@ -315,13 +315,9 @@ class RecordingForegroundService : Service() {
      */
     private val recordingClock = RecordingClock()
 
-    /**
-     * True once the mid-call daemon-death warning has been shown for the current session. The
-     * end-of-call empty-file check consults this so the same failure doesn't raise a second error
-     * notification that overwrites the first (both share the error notification ID).
-     */
-    @Volatile
-    private var daemonLossNotified: Boolean = false
+    // Both early ends suppress a second empty-file notice. Snapshot the cause separately for Home.
+    @Volatile private var daemonLossNotified = false
+    @Volatile private var handoffEnded = false
 
     /**
      * Late handoff finishes still running (review C110); the service leaves the foreground only when this is 0 and no
@@ -1055,6 +1051,7 @@ class RecordingForegroundService : Service() {
         // 1. Create a new session (declared here to allow cleanup if startPipeline fails)
         val activeSession = newEngine()
         daemonLossNotified = false
+        handoffEnded = false
         captureNeverStartedNotified = false
         captureStartedWallMs = 0L // a failed attempt must not name the previous call's time
         callRoute = CallAudioRoute.UNKNOWN
@@ -1207,6 +1204,7 @@ class RecordingForegroundService : Service() {
         // Resilient recording that ended early mid-call (review C33): the call may still be up and nothing more is being
         // recorded. Counted like the recorder dying, so the short file is not judged Verified, and said at once.
         onHandoffCaptureEnded = {
+            handoffEnded = true
             daemonLossNotified = true
             SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.NONE)
             notificationHelper.showErrorNotice(R.string.recording_error_handoff_ended, NoticeRoute.PHONE)
@@ -1708,6 +1706,7 @@ class RecordingForegroundService : Service() {
         val evidence = callEvidence.get() // ONE snapshot: every field below belongs to the same call
         val selfManagedAtStop = selfManagedStart
         val daemonLossAtStop = daemonLossNotified
+        val handoffEndedAtStop = handoffEnded
         val callWallMsAtStop = captureStartedWallMs
         val neverStartedAtStop = captureNeverStartedNotified
         val captureStartedAtStop = captureStartedAt
@@ -1767,7 +1766,7 @@ class RecordingForegroundService : Service() {
             micBlocked = evidence.micBlocked || evidence.guard.micBlockedAtMs.isNotEmpty(),
             otherRecorders = evidence.otherRecorders, firstCallSinceBoot = evidence.firstCallSinceBoot,
             uptimeAtStartMs = evidence.uptimeAtStartMs, guard = evidence.guard, selfManagedStart = selfManagedAtStop, startedAtMs = startedAt?.time,
-            daemonLoss = daemonLossAtStop || activeSession.recorderLostAtRelease, callAtMs = callWallMsAtStop.takeIf { it > 0L },
+            handoffEnded = handoffEndedAtStop, daemonLoss = daemonLossAtStop || activeSession.recorderLostAtRelease, callAtMs = callWallMsAtStop.takeIf { it > 0L },
             neverStarted = neverStartedAtStop,
             capturedMs = capturedAtStop,
             path = if (appCallMix) com.baba.callvault.services.recording.verdict.CapturePath.VOIP else activeSession.capturePath(),
@@ -2743,6 +2742,7 @@ internal data class MixResult(
     val startedAtMs: Long? = null,
     /** Snapshots taken when the call ended (see [EndSnapshot]); null reads the live field. */
     val daemonLoss: Boolean? = null,
+    val handoffEnded: Boolean = false,
     val callAtMs: Long? = null,
     val neverStarted: Boolean? = null,
     /** How long the capture ran, taken at call end. */
@@ -2796,7 +2796,7 @@ internal data class MixResult(
             path = path,
             finish = finish,
             sizeBytes = sizeBytes,
-            daemonLost = lost(liveDaemonLoss),
+            daemonLost = lost(liveDaemonLoss) && !handoffEnded, handoffEnded = handoffEnded,
             track = levels?.track,
             trackLossy = levels?.lossy == true,
             connection = connection,
