@@ -68,6 +68,7 @@ object HandoffReceiver {
         val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
         /** The call's capture session: the turns and levels this capture measures are published under it (N2-050). */
         val captureSessionId: Long = com.baba.callvault.server.CaptureSessionIds.NONE,
+        val reportWrap: ((HandoffGeometry, AudioHandoffNative.DrainStats) -> Unit)? = null,
     )
 
     @Volatile private var pending: Target? = null
@@ -915,7 +916,7 @@ object HandoffReceiver {
 
         val session = sessionId
         val ask = requestRearm
-        val drain = handoffDrainThread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask) }
+        val drain = handoffDrainThread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask, target.reportWrap) }
         drainThread = drain
         drainStarted += session
         drain.start()
@@ -931,20 +932,9 @@ object HandoffReceiver {
     }
 
     /**
-     * Drains, and rebuilds the capture when the platform takes it away mid-call.
-     *
-     * **Why this loop exists.** AudioFlinger invalidates a record track on route changes, input
-     * preemption and audioserver restarts. An ordinary `AudioRecord` never notices: `obtainBuffer()`
-     * sees the dead track and calls `restoreRecord_l()`, which recreates it — preserving position,
-     * retrying three times — and recording continues. The handoff deliberately bypasses `AudioRecord`
-     * to drain the control block directly, and in doing so gave that recovery up. The result was
-     * measured in the field on 2026-09-04: a 710-second call whose drain ended after 1.06 s produced a
-     * 2511-byte file, with nothing in the app noticing. This restores parity.
-     *
-     * The pipe and the encoder are deliberately kept alive across a rebuild, so the output file
-     * continues rather than being finalised and restarted. The audio buffered when the track died is
-     * unrecoverable — AOSP's own restore loses it too — so a seam of a few hundred milliseconds
-     * remains. That is the difference between a whole recording and losing the rest of the call.
+     * AudioFlinger may invalidate a track on route changes, preemption or server restart.
+     * Reading the ring bypasses AudioRecord.restoreRecord_l(), so we rebuild here while
+     * keeping the pipe and encoder alive. Lost frames at the seam cannot be recovered.
      */
     private fun superviseDrain(
         firstCblkFd: Int,
@@ -953,10 +943,11 @@ object HandoffReceiver {
         flag: ByteBuffer,
         session: Long,
         ask: (() -> Boolean)?,
+        reportWrap: ((HandoffGeometry, AudioHandoffNative.DrainStats) -> Unit)?,
     ) {
         val pipe = HandoffPipeOwner(writeFd) { ParcelFileDescriptor.adoptFd(it).close() }
         try {
-            drainAndRebuild(firstCblkFd, firstGeometry, writeFd, flag, pipe, session, ask)
+            drainAndRebuild(firstCblkFd, firstGeometry, writeFd, flag, pipe, session, ask, reportWrap)
         } finally {
             // The single close of the write end (review C116), whichever way the loop ended, an exception included.
             pipe.close()
@@ -972,6 +963,7 @@ object HandoffReceiver {
         pipe: HandoffPipeOwner,
         session: Long,
         ask: (() -> Boolean)?,
+        reportWrap: ((HandoffGeometry, AudioHandoffNative.DrainStats) -> Unit)?,
     ) {
         var cblkFdNum = firstCblkFd
         var geometry = firstGeometry
@@ -1016,6 +1008,8 @@ object HandoffReceiver {
                 // outer finally closes the same descriptor number again.
                 if (exit.isClean || exit == AudioHandoffNative.DrainExit.SEGMENT_CLOSED) (segment?.pipe ?: pipe).nativeClosedIt()
                 val s = AudioHandoffNative.DrainStats.read(stats)
+                runCatching { reportWrap?.invoke(geometry, s) }
+                    .onFailure { AppLogger.e(T, "QUIRK wrap diagnostic failed", it) }
                 // The final flush (only at a stop: exit STOPPED) left bytes unwritten, abandoned or on a broken pipe: the end of the call
                 // was not saved (round 2 B1-3, round 3 N2/L3). Kept for THIS session only.
                 // A segment end that gave up on its flush (r5, Kotlin H1) dropped audio too: told the same way, so the gap the takeover reports is not understated.

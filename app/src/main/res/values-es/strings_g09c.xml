@@ -14,5 +14,6 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
     <string name="g09_handoff_not_used_source">No se usa con tu fuente de audio: las llamadas se graban de la forma habitual.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_wrap">Se usa la grabación directa porque la grabación resistente produjo chasquidos en este teléfono.</string>
     <string name="g09_handoff_not_used_paused">No se usa por ahora: este teléfono ha pausado CallVault recientemente, así que el proceso grabador captura las llamadas.</string>
 </resources>

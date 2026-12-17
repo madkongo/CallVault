@@ -14,5 +14,6 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
     <string name="g09_handoff_not_used_source">不适用于你的音频来源：通话将以常规方式录音。</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_wrap">由于弹性录音在这部手机上产生了咔嗒声，因此改用直接录音。</string>
     <string name="g09_handoff_not_used_paused">暂时不使用：此手机最近暂停过 CallVault，因此由录音进程来采集通话。</string>
 </resources>

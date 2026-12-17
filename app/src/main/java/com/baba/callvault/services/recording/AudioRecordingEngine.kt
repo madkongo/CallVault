@@ -40,6 +40,7 @@ import com.baba.callvault.services.recording.verdict.CapturePath
 import com.baba.callvault.services.recording.verdict.FinishState
 import com.baba.callvault.server.CaptureLevels
 import com.baba.callvault.services.recording.handoff.HandoffReceiver
+import com.baba.callvault.services.recording.handoff.HandoffWrapFault
 import com.baba.callvault.services.recording.handoff.HandoffSource
 import com.baba.callvault.services.recording.handoff.HandoffStopPlan
 import com.baba.callvault.system.diagnostics.CallEndLog
@@ -1030,10 +1031,7 @@ class AudioRecordingEngine {
         // dying mid-call. Anything else (pref off, or output/playback sources) falls through to the
         // unchanged daemon path below. When the pref is OFF this branch is skipped entirely, so the
         // default recording path is byte-identical to before.
-        // Ruled out entirely in Shizuku mode — see [HandoffPolicy]. A Shizuku-hosted process cannot get
-        // an AudioRecord into RECORDING state, and unlike the daemon's own capture the handoff has no
-        // fallback: the app would hold a record that never produces a frame and write an empty file
-        // while reporting success.
+        // Select once before opening capture. A wrap fault affects only later calls.
         val appGetsPaused = AppPauseWatch.preferRecorderCapture(context)
         if (appGetsPaused && preferences.isHandoffPersistEnabled()) {
             AppLogger.i(TAG, "Not using resilient recording: this phone has paused CallVault recently, so the recorder process captures")
@@ -1043,6 +1041,7 @@ class AudioRecordingEngine {
                 sourceSupported = HandoffSource.supportsHandoff(audioSourceEnum.cliKey),
                 mode = preferences.getPrivilegedMode(),
                 appGetsPaused = appGetsPaused,
+                wrapFault = HandoffWrapFault.get(context).active.value,
             ) &&
             startHandoffPipeline(context, audioSourceEnum, codecEnum, bitRate, recordStereo, isCancelled).also { ok ->
                 if (!ok) { handoffJournalForFallback?.close(); handoffJournalForFallback = null; handoffCallToken = 0L }
@@ -1516,6 +1515,7 @@ class AudioRecordingEngine {
                 downmixToMono = !recordStereo,
                 journal = handoffJournal,
                 captureSessionId = captureSessionId,
+                reportWrap = HandoffWrapFault.get(context)::report,
             ),
             stagingFile = stagingFile,
             direct = if (stagingFile == null && !isWaitingOutput) {

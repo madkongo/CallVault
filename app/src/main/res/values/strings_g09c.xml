@@ -7,5 +7,6 @@
     <string name="g09_wd_mode_turn_back_on">Turn it back on if I switch it off</string>
     <string name="g09_wd_mode_turn_back_on_desc">CallVault turns Wireless debugging back on if you switch it off, so calls keep recording. It may switch it off itself when it is not needed. The debugging port is open on your Wi-Fi while it is on.</string>
     <string name="g09_handoff_not_used_source">Not used with your audio source: calls are recorded the usual way.</string>
+    <string name="g09_handoff_not_used_wrap">Direct recording is used because resilient recording caused clicks on this phone.</string>
     <string name="g09_handoff_not_used_paused">Not used for now: this phone paused CallVault recently, so the recorder process captures calls instead.</string>
 </resources>

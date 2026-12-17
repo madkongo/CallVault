@@ -14,5 +14,6 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
     <string name="g09_handoff_not_used_source">Не використовується з вашим джерелом звуку: дзвінки записуються звичайним способом.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_wrap">Використовується прямий запис, оскільки під час стійкого запису на цьому телефоні було чути клацання.</string>
     <string name="g09_handoff_not_used_paused">Поки не використовується: цей телефон нещодавно призупиняв CallVault, тому дзвінки захоплює процес запису.</string>
 </resources>

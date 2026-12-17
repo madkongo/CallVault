@@ -14,5 +14,6 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
     <string name="g09_handoff_not_used_source">با منبع صدای شما استفاده نمی‌شود: تماس‌ها به روش معمول ضبط می‌شوند.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_wrap">چون ضبط مقاوم در این گوشی صدای تق‌تق ایجاد کرد، از ضبط مستقیم استفاده می‌شود.</string>
     <string name="g09_handoff_not_used_paused">فعلاً استفاده نمی‌شود: این گوشی اخیراً CallVault را متوقف کرده، بنابراین فرایند ضبط تماس‌ها را ضبط می‌کند.</string>
 </resources>
