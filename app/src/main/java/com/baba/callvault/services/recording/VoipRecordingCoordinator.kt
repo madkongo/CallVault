@@ -348,6 +348,7 @@ object VoipRecordingCoordinator {
             logOutcome(context, VoipOutcome.Reason.ENDED_BEFORE_START)
             return StartResult.NOT_STARTED
         }
+        if (start?.deferForDip?.invoke() == true) return StartResult.DEFERRED
         // The alert budget's key for this call (W3-G12 §4.1); replaces one a crash left. Every return that does not start a recording
         // drops it again (nothing else would end it: a stale key would make every later free-space or folder alert silent).
         val key = CallKeys.begin(NoticeRoute.APP)
@@ -468,6 +469,10 @@ object VoipRecordingCoordinator {
             CallEndLog.record(context, SafeLine.of(VoipLines.CO_NOT_LIVE_BEFORE_OPEN, Arg.seq(start.episode), startTriggerArg(start.trigger)))
             discardStarted(context, saf, VoipOutcome.Reason.ENDED_BEFORE_START, null, "the app call that ended before its capture opened")
             return StartResult.NOT_STARTED
+        }
+        if (start?.deferForDip?.invoke() == true) {
+            discardOutput(context, saf, "the unopened app call during a mode dip")
+            return StartResult.DEFERRED
         }
         // Which start attempt this is, so a refusal reason is read only for our own (Kotlin M1). Null from an older recorder.
         val attempt = com.baba.callvault.server.StartRefusals.nextAttempt(readRecorderFact(service, com.baba.callvault.server.StartRefusals.ATTEMPT_KEY))
@@ -2113,6 +2118,10 @@ object VoipRecordingCoordinator {
      */
     private fun discardStarted(context: Context, saf: SafHelper.SafResult?, reason: VoipOutcome.Reason, recordedMs: Long?, what: String, app: String? = null) {
         logOutcome(context, reason, recordedMs, saf?.stagingFile?.takeIf { it.exists() }?.length(), app)
+        discardOutput(context, saf, what)
+    }
+
+    private fun discardOutput(context: Context, saf: SafHelper.SafResult?, what: String) {
         runCatching { saf?.descriptor?.close() }
         runCatching { saf?.journalFd?.close() } // idempotent: the start already closed it when it ran
         saf?.stagingFile?.let { deleteStaged(it, what) }

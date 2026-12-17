@@ -40,6 +40,8 @@ internal data class StartRequest(
     /** How long the identity read(s) took before this start, and the skip-confirm wait (0 when there was none). */
     val readMs: Long,
     val confirmMs: Long,
+    /** Only for a recovering mic. Called before capture, never after a daemon attempt. */
+    val deferForDip: () -> Boolean = { false },
     val isLive: () -> Boolean,
 )
 

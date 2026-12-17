@@ -66,9 +66,18 @@ internal class VoipMicStart(
         // The detector marks a possible hang-up before its debounce. A route dip can clear it.
         if (endSeen.value() != null || ended || !wait.request.isLive() || !pending.compareAndSet(wait, null)) return
         // Retain the original identity and exclusions even when VC was replaced with a plain MIC.
-        if (!ended) wait.resume(wait.request.copy(isLive = {
-            !ended && endSeen.value() == null && wait.request.isLive()
-        }))
+        if (!ended) wait.resume(wait.request.copy(
+            isLive = { !ended && wait.request.isLive() },
+            deferForDip = { deferForDip(wait) },
+        ))
+    }
+
+    /** A dip during output preparation can still clear. Only a new input read may resume us. */
+    private fun deferForDip(wait: Pending): Boolean {
+        if (ended || !wait.request.isLive()) return true
+        if (endSeen.value() == null) return false
+        if (pending.compareAndSet(null, wait) && ended) end()
+        return true
     }
 
     fun end() {

@@ -125,6 +125,34 @@ class VoipMicStartTest {
         assertEquals(1, starts)
     }
 
+    @Test fun R2C_dipDuringPreparationRestoresWaitUntilFreshClearOrHangup() {
+        for (hangUp in listOf(false, true)) {
+            gate = episode()
+            starts = 0
+            fresh = verdict("10370:VC:true")
+            var preparations = 0
+            val request = StartRequest(1, fresh, 0, false, false, 0L, "start", 0L, 0L) { true }
+            gate.start(request, { fresh }) { live ->
+                assertTrue(live.isLive())
+                if (++preparations == 1) endSeen.mark()
+                if (live.isLive() && !live.deferForDip()) starts++
+            }
+            fresh = verdict("10370:VC:false")
+            change()
+            assertEquals(0, starts)
+            if (hangUp) gate.end()
+            endSeen.clear()
+            fresh = verdict("10370:VC:true")
+            change()
+            assertEquals(0, starts)
+            fresh = verdict("10370:MIC:false")
+            change()
+            change()
+            assertEquals(if (hangUp) 0 else 1, starts)
+            assertEquals(if (hangUp) 1 else 2, preparations)
+        }
+    }
+
     @Test fun M1_neverClearsLogsOnceAtHangup() {
         start()
         repeat(100) { gate.onChange() }
