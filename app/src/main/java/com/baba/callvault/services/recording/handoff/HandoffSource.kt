@@ -183,6 +183,7 @@ object HandoffSource {
         }.getOrNull()
         AppLogger.i(T, "deliver: extracted IAudioRecord ping=${runCatching { binder.pingBinder() }.getOrNull()} cblkFd=${cblkPfd?.fd} — delivering to app")
 
+        report?.deliveryAttempted = true
         val reply = try {
             BinderDelivery.deliverHandoffToApp(binder, authority, cblkPfd, frameCount, rate, channelCount, report?.token)
         } finally {

@@ -426,7 +426,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
                 }
                 delivered
             }.also { ok ->
-                if (!ok) report?.finish({ ReleaseProofRunner.run(it) { !takeoverState.handoffOpen.get() } }, BinderDelivery::reportRelease)
+                if (!ok) report?.publish { ReleaseProofRunner.run(it) { !takeoverState.handoffOpen.get() } }
             }
         }.onFailure { AppLogger.w(TAG, "startHandoff error: ${it.message}") }.getOrDefault(false)
             .also { if (it) watchSafe(Unit) { callWatch.onAppSession() } } // review H2: a handoff capture is the app's call

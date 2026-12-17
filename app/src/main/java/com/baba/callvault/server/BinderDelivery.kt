@@ -139,10 +139,13 @@ internal object BinderDelivery {
             putInt(RecorderBinderProvider.EXTRA_CHANNELS, channelCount)
         }))
 
-    fun reportRelease(token: IBinder, old: Boolean, proven: Boolean) {
+    fun reportRelease(report: com.baba.callvault.services.recording.handoff.RearmReport, proven: Boolean) {
         call(RecorderBinderProvider.AUTHORITY, RecorderBinderProvider.METHOD_REARM_RELEASE, Bundle().apply {
-            putBinder("attempt", token)
-            putBoolean("oldReleased", old)
+            putBinder("attempt", report.token)
+            putBoolean("delivered", report.deliveryAttempted)
+            putBoolean("refused", report.reply == HandoffReply.REFUSED)
+            putBoolean("oldReleased", report.oldReleased)
+            putBoolean("replacementReleased", report.replacementReleased)
             putBoolean("proven", proven)
         })
     }

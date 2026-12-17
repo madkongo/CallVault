@@ -23,6 +23,7 @@ import com.baba.callvault.services.recording.handoff.HandoffReceiver
 import com.baba.callvault.utils.SetupLog
 import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.templates.MiscLines
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SetupLines
 import com.baba.callvault.utils.safelog.templates.SwitchLines
@@ -99,7 +100,20 @@ class RecorderBinderProvider : ContentProvider() {
             // Sweep M4: the reply says whether the app took the capture, so the recorder lets go of one nobody drains.
             METHOD_SEND_HANDOFF -> return Bundle().apply { putBoolean(EXTRA_ACCEPTED, handleSendHandoff(extras)) }
             METHOD_REARM_RELEASE -> {
-                extras.getBinder("attempt")?.let { HandoffReceiver.retry?.report(it, extras.getBoolean("oldReleased"), extras.getBoolean("proven")) }
+                val old = extras.getBoolean("oldReleased")
+                val proven = extras.getBoolean("proven")
+                // Legacy reports only followed an explicit refusal. Never infer authorization from a diagnostic.
+                val refused = extras.getBoolean("refused", !extras.containsKey("delivered"))
+                val line = SafeLine.of(
+                    when {
+                        refused -> MiscLines.HO_REARM_HOST_REFUSED
+                        extras.getBoolean("delivered") -> MiscLines.HO_REARM_HOST_UNKNOWN
+                        else -> MiscLines.HO_REARM_HOST_OPEN
+                    },
+                    Arg.flag(old), Arg.flag(extras.getBoolean("replacementReleased")), Arg.flag(proven),
+                )
+                HandoffReceiver.logRearm(line)
+                if (refused) extras.getBinder("attempt")?.let { HandoffReceiver.retry?.report(it, old, proven) }
                 return Bundle()
             }
             METHOD_WIFI_JOIN_EVENTS -> return handleWifiJoinEvents(extras)

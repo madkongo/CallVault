@@ -1538,6 +1538,7 @@ class AudioRecordingEngine {
             onSnapshot = { label -> appContext?.let { com.baba.callvault.system.diagnostics.MicOpDiagnostics.snapshotAsync(it, label) } },
             onCaptureEnded = { line -> handoffCaptureEnded(line) },
             callUp = { appContext?.let { CallActivity.deviceCallStillUp(it) } },
+            retryCallUp = { appContext?.let { CallActivity.retryCallActive(it) } },
             takeover = takeoverHooks,
         )
         handoffVoiceCall = audioSourceEnum == ScrcpyAudioSource.VOICE_CALL

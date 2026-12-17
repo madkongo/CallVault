@@ -1639,7 +1639,9 @@ class RecordingForegroundService : Service() {
      * removes the foreground notification, and stops the service.
      */
     private fun stopRecordingSessionAndService(inline: Boolean = false) {
-        // A Wi-Fi-call switch is closing one capture and opening another; it finishes the stop itself.
+        (currentState as? RecordingServiceState.Active)?.engine?.handoffSessionId?.let {
+            com.baba.callvault.services.recording.handoff.HandoffReceiver.noteStopAdmission(it)
+        }
         val deferred = synchronized(switchLock) {
             if (switchInProgress) stopDuringSwitch = true
             switchInProgress
@@ -1663,8 +1665,7 @@ class RecordingForegroundService : Service() {
         routeWatcher = null
         // No low-space tick for this call from here on; the session line is written on the watch's own thread.
         spaceWatch?.stop()
-        // The timeline belongs to the call that just ended; leaving it running would date the next
-        // call's marks from this one's start.
+        // Do not carry this call's marks into the next call.
         recordingClock.reset()
         val activeSession = (currentState as? RecordingServiceState.Active)?.engine
         activeSession?.routeGateListener = null
@@ -2797,7 +2798,7 @@ internal data class MixResult(
             finish = finish,
             sizeBytes = sizeBytes,
             daemonLost = lost(liveDaemonLoss) && !handoffEnded, handoffEnded = handoffEnded,
-            track = levels?.track,
+            track = levels?.track, retryWindows = levels?.retryWindows.orEmpty(),
             trackLossy = levels?.lossy == true,
             connection = connection,
             muteSpans = spans(guard.muteSpans),

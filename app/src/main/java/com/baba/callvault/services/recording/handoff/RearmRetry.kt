@@ -17,6 +17,14 @@ internal class RearmReport {
     var oldReleased = false
     var replacementReleased = false
     var reply = HandoffReply.UNKNOWN
+    var deliveryAttempted = false
+
+    /** Send diagnostic facts even without a reply. Only explicit rejection can enable a retry. */
+    fun publish(prove: (Set<Int>) -> ProofResult) {
+        var proven = false
+        finish(prove) { _, _, clean -> proven = clean }
+        com.baba.callvault.server.BinderDelivery.reportRelease(this, proven)
+    }
 
     fun finish(prove: (Set<Int>) -> ProofResult, send: (IBinder, Boolean, Boolean) -> Unit) {
         val refused = reply == HandoffReply.REFUSED
@@ -60,4 +68,21 @@ internal class RearmRetry(val session: Long = -1L) {
         retried = true
         return attempt()
     }
+}
+
+/** Reuse the existing short stop checks for both the burst backoff and the refusal retry. */
+internal fun pauseRearm(pauseMs: Long, stopped: () -> Boolean): Boolean {
+    val stepMs = 50L
+    var waited = 0L
+    while (waited < pauseMs) {
+        if (stopped()) return false
+        try {
+            Thread.sleep(stepMs)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return false
+        }
+        waited += stepMs
+    }
+    return !stopped()
 }

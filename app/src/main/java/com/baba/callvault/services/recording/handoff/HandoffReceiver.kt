@@ -92,6 +92,7 @@ object HandoffReceiver {
     @Volatile private var onEvent: ((SafeLine) -> Unit)? = null
 
     /** Whether the phone call is still up (null when it cannot be told); supplied by the engine, Context-less like the rest. */
+    @Volatile private var retryCallUp: (() -> Boolean?)? = null
     @Volatile private var callUp: (() -> Boolean?)? = null
 
     @Volatile internal var callEndWaitMsForTest: Long = HandoffCallEnd.DEFAULT_WAIT_MS
@@ -245,9 +246,6 @@ object HandoffReceiver {
      */
     private const val MAX_REARMS = HandoffEarlyEnd.MAX_REARMS
 
-    /** Granularity of the pause before a rebuild, so a stop is noticed within this. */
-    private const val REARM_BACKOFF_STEP_MS = 50L
-
     /**
      * Describes the audio route for the always-on timeline at each invalidation. Set by the Application (this object
      * has no Context); null in unit tests.
@@ -282,6 +280,7 @@ object HandoffReceiver {
         stagingFile: java.io.File? = null,
         direct: DirectOutput? = null,
         takeover: TakeoverHooks? = null,
+        retryCallUp: (() -> Boolean?)? = callUp,
     ) {
         synchronized(stateLock) {
             sessionId++
@@ -297,6 +296,7 @@ object HandoffReceiver {
         awaitingRearm = false // a drain of the previous session may still be waiting; its delivery is not ours
         pending = target
         this.callUp = callUp
+        this.retryCallUp = retryCallUp
         this.requestRearm = requestRearm
         this.onEvent = onEvent
         this.onSnapshot = onSnapshot
@@ -514,6 +514,8 @@ object HandoffReceiver {
             val bad = if (geo == null) "missing cblk fd" else geo.validationError()
             if (cblkFd == null || geo == null || bad != null) {
                 AppLogger.e(T, "re-armed handoff rejected ($bad)")
+                val refusal = if (geo == null) L.HO_REARM_NO_RING else L.HO_REARM_BAD_RING
+                logRearm(SafeLine.of(refusal))
                 val active = retry
                 if (attempt != null && active != null && rearmed.isEmpty()) {
                     active.rejected(attempt)
@@ -532,6 +534,7 @@ object HandoffReceiver {
             } else {
                 // Only reachable if a previous attempt's capture is still parked, which `rebuild`
                 // clears before asking. Closing is ours to do: `put` leaves ownership with us.
+                logRearm(SafeLine.of(L.HO_REARM_DUPLICATE))
                 AppLogger.e(T, "a re-armed capture is already waiting — closing this duplicate")
                 runCatching { cblkFd.close() }
             }
@@ -925,7 +928,7 @@ object HandoffReceiver {
 
         val session = sessionId
         val ask = requestRearm
-        val drain = handoffDrainThread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask, target) }
+        val drain = handoffDrainThread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask, target, enc.retrySegments) }
         drainThread = drain
         drainStarted += session
         drain.start()
@@ -951,12 +954,11 @@ object HandoffReceiver {
         writeFd: Int,
         flag: ByteBuffer,
         session: Long,
-        ask: (() -> Boolean)?,
-        target: Target,
+        ask: (() -> Boolean)?, target: Target, segments: RetrySegments,
     ) {
         val pipe = HandoffPipeOwner(writeFd) { ParcelFileDescriptor.adoptFd(it).close() }
         try {
-            drainAndRebuild(firstCblkFd, firstGeometry, writeFd, flag, pipe, session, ask, target)
+            drainAndRebuild(firstCblkFd, firstGeometry, writeFd, flag, pipe, session, ask, target, segments)
         } finally {
             // The single close of the write end (review C116), whichever way the loop ended, an exception included.
             pipe.close()
@@ -971,8 +973,7 @@ object HandoffReceiver {
         flag: ByteBuffer,
         pipe: HandoffPipeOwner,
         session: Long,
-        ask: (() -> Boolean)?,
-        target: Target,
+        ask: (() -> Boolean)?, target: Target, segments: RetrySegments,
     ) {
         var cblkFdNum = firstCblkFd
         var geometry = firstGeometry
@@ -1162,6 +1163,7 @@ object HandoffReceiver {
                 // [forceReleaseCaptureInput] exists at end of call.
                 if (oldHeld != null) forceReleaseCaptureInput(java.lang.ref.WeakReference(oldHeld))
                 oldHeld = null // this loop's frame lives for the whole call: it must not keep the old proxy reachable (G02-D2 fix review L)
+                segments.next(converted?.relay?.outputBytes ?: (s.bytesStreamed - s.unwrittenBytes), attempt.retried)
                 cblkFdNum = next.cblk.fd
                 geometry = next.geometry
                 if (geometry.channels != targetChannels || geometry.sampleRate != firstGeometry.sampleRate) {
@@ -1418,6 +1420,10 @@ object HandoffReceiver {
         }.getOrDefault(SinkRead.UNKNOWN)
     }
 
+    internal fun logRearm(line: SafeLine) {
+        runCatching { onEvent?.invoke(line) }.onFailure { AppLogger.w(T, "handoff timeline unavailable") }
+    }
+
     internal fun setOnEventForTest(listener: ((SafeLine) -> Unit)?) { onEvent = listener }
 
     /** Test hooks for the takeover wiring (G02-D2): the real branch choice of [endCaptureAndRelease], and the recording pipe's read end. */
@@ -1433,24 +1439,14 @@ object HandoffReceiver {
         runCatching { onEvent?.invoke(line) }
     }
 
-    /**
-     * The pause before a rebuild. Waits [HandoffEarlyEnd.REARM_BACKOFF_MS] in short steps and stops early on the stop flag;
-     * false when a stop landed (nothing is rebuilt, the normal end follows).
-     */
-    private fun pauseBeforeRebuild(flag: ByteBuffer, session: Long, pauseMs: Long): Boolean {
-        fun stopped() = flag.getInt(0) != 0 || isStoppingFor(session) || session != sessionId || pending == null
-        var waited = 0L
-        while (waited < pauseMs) {
-            if (stopped()) return false
-            try {
-                Thread.sleep(REARM_BACKOFF_STEP_MS)
-            } catch (e: InterruptedException) {
-                Thread.currentThread().interrupt()
-                return false
-            }
-            waited += REARM_BACKOFF_STEP_MS
-        }
-        return !stopped()
+    private fun pauseBeforeRebuild(flag: ByteBuffer, session: Long, pauseMs: Long) = pauseRearm(pauseMs) {
+        flag.getInt(0) != 0 || isStoppingFor(session) || session != sessionId || pending == null
+    }
+
+    /** The service admits stop here before scheduling release. Never hold stateLock across startHandoff:
+     * the synchronous provider callback takes it to relinquish the old track. */
+    internal fun noteStopAdmission(session: Long) = synchronized(stateLock) {
+        if (sessionId == session) stoppedUpTo = session
     }
 
     /** Test hook: [rebuild] for [session], returning whether a replacement capture was collected (it is closed again). */
@@ -1476,9 +1472,13 @@ object HandoffReceiver {
         awaitingRearm = true
         return try {
             val asked = runCatching {
-                attempt.run(used, { !routesToRearm() || retry !== attempt || pending == null || isStoppingFor(session) ||
-                    flag.getInt(0) != 0 || !rearmed.isEmpty() || encodeThread?.isAlive != true },
-                    { pauseBeforeRebuild(flag, session, it) && callUp?.invoke() == true }, { onEvent?.invoke(it) }, ask)
+                fun stopped() = !routesToRearm() || retry !== attempt || pending == null || isStoppingFor(session) ||
+                    flag.getInt(0) != 0 || !rearmed.isEmpty() || encodeThread?.isAlive != true
+                attempt.run(used, { synchronized(stateLock) { stopped() } }, {
+                    pauseBeforeRebuild(flag, session, it) && synchronized(stateLock) {
+                        !stopped() && retryCallUp?.invoke() == true && !stopped()
+                    }
+                }, { onEvent?.invoke(it) }, ask)
             }
             if (asked.isFailure) {
                 val why = asked.exceptionOrNull()
