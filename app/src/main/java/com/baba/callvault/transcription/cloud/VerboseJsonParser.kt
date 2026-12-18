@@ -9,6 +9,7 @@
 package com.baba.callvault.transcription.cloud
 
 import com.baba.callvault.transcription.TranscriptSegment
+import com.baba.callvault.utils.AppLogger
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -20,6 +21,9 @@ import org.json.JSONObject
  * rows up against the energy turns by time, so text with no times is refused rather than stored.
  */
 object VerboseJsonParser {
+
+    private const val TOLERANCE_MS = 1000L
+    private enum class Reason { COUNT_MISMATCH, TEXT_MISMATCH, TIMING, BAD_FIELD }
 
     private const val MS_PER_SECOND = 1000.0
 
@@ -50,9 +54,17 @@ object VerboseJsonParser {
                 text = segmentText,
             )
         }
-        val words = json.optJSONArray("words")
-        val timed = if (words == null) segments else withWords(segments, words) ?: segments
+        val timed = when (val words = json.opt("words")) {
+            null -> segments
+            is JSONArray -> withWords(segments, words) ?: segments
+            else -> reject(Reason.BAD_FIELD) ?: segments
+        }
         return Result(timed, hasSegmentsField = true, text = text)
+    }
+
+    private fun reject(reason: Reason): Nothing? {
+        AppLogger.w("CV:CloudTranscribe", "Word timings rejected: $reason")
+        return null
     }
 
     // Word text can lack punctuation and spacing. Keep slices of the original segment and
@@ -64,20 +76,29 @@ object VerboseJsonParser {
             val parts = mutableListOf<TranscriptSegment>()
             var cursor = 0
             while (cursor < segment.text.length) {
-                val item = words.optJSONObject(index++) ?: return null
-                val word = item.opt("word") as? String ?: return null
-                val start = (item.opt("start") as? Number)?.toDouble() ?: return null
-                val end = (item.opt("end") as? Number)?.toDouble() ?: return null
-                if (!start.isFinite() || !end.isFinite() || start < 0) return null
-                val from = (start * MS_PER_SECOND).toLong()
-                val to = (end * MS_PER_SECOND).toLong()
-                if (from < previousEnd || to <= from || from < segment.startMs || to > segment.endMs) return null
+                if (index == words.length()) return reject(Reason.COUNT_MISMATCH)
+                val item = words.optJSONObject(index++) ?: return reject(Reason.BAD_FIELD)
+                val word = item.opt("word") as? String ?: return reject(Reason.BAD_FIELD)
+                val start = (item.opt("start") as? Number)?.toDouble() ?: return reject(Reason.BAD_FIELD)
+                val end = (item.opt("end") as? Number)?.toDouble() ?: return reject(Reason.BAD_FIELD)
+                if (!start.isFinite() || !end.isFinite()) return reject(Reason.BAD_FIELD)
+
+                // Word and segment times are estimated separately. Keep a fully overlapped
+                // word as a zero-length part so it cannot borrow another speaker's time.
+                val earliest = maxOf(segment.startMs, previousEnd)
+                if (end < start || start < (earliest - TOLERANCE_MS) / MS_PER_SECOND ||
+                    end > (segment.endMs.toDouble() + TOLERANCE_MS) / MS_PER_SECOND
+                ) return reject(Reason.TIMING)
+                val from = maxOf(earliest, (start * MS_PER_SECOND).toLong()).coerceAtMost(segment.endMs)
+                val to = (end * MS_PER_SECOND).toLong().coerceIn(from, segment.endMs)
                 val letters = word.filter { it.isLetterOrDigit() }
-                if (letters.isEmpty()) return null
+                if (letters.isEmpty()) return reject(Reason.BAD_FIELD)
                 val begin = cursor
                 for (letter in letters) {
                     while (cursor < segment.text.length && !segment.text[cursor].isLetterOrDigit()) cursor++
-                    if (segment.text.getOrNull(cursor) != letter) return null
+                    if (cursor == segment.text.length || !segment.text[cursor].equals(letter, ignoreCase = true)) {
+                        return reject(Reason.TEXT_MISMATCH)
+                    }
                     cursor++
                 }
                 while (cursor < segment.text.length && !segment.text[cursor].isLetterOrDigit()) cursor++
@@ -86,7 +107,7 @@ object VerboseJsonParser {
             }
             segment.copy(parts = parts)
         }
-        return timed.takeIf { index == words.length() }
+        return if (index == words.length()) timed else reject(Reason.COUNT_MISMATCH)
     }
 
     /**

@@ -18,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -30,6 +31,54 @@ class CloudWordsTest {
     private fun parse(extra: String) = VerboseJsonParser.segments(
         """{"segments":[{"text":"Hi, there!","start":0,"end":2}]$extra}""", "Groq",
     )
+
+    private fun checkSplit(track: String, first: Long, last: Long) {
+        val segments = parse(""","words":$track""")
+        val lines = CloudWordLines.merge(segments, turns)
+        assertEquals(listOf("Hi,", "there!"), lines.map { it.text })
+        assertEquals(listOf(first to 1000L, 1000L to last), lines.map { it.startMs to it.endMs })
+        assertEquals(listOf("A", "B"), SpeakerLabeller.labelAll(turns, lines.map { it.startMs to it.endMs }))
+    }
+
+    @Test fun edgesClamped() {
+        checkSplit(words.replace("0.25", "-0.12").replace("1.8", "2.23"), 0, 2000)
+        checkSplit(words.replace("0.25", "-1").replace("1.8", "3"), 0, 2000)
+    }
+
+    @Test fun overlapClamped() {
+        checkSplit(words.replace("\"start\":1", "\"start\":0.85"), 250, 1800)
+        checkSplit(words.replace("\"start\":1", "\"start\":0"), 250, 1800)
+    }
+
+    @Test fun casePreserved() {
+        checkSplit(words.replace("Hi", "hi").replace("there", "THERE"), 250, 1800)
+    }
+
+    @Test fun zeroDurationKept() {
+        val track = words.replace("1.8", "1")
+        val parts = parse(""","words":$track""").single().parts
+        assertEquals(listOf(250L to 1000L, 1000L to 1000L), parts.map { it.startMs to it.endMs })
+    }
+
+    private fun checkRejected(track: String, reason: String) {
+        val tag = "CV:CloudTranscribe"
+        val before = ShadowLog.getLogsForTag(tag).size
+        assertEquals(listOf(whole), parse(""","words":$track"""))
+        val messages = ShadowLog.getLogsForTag(tag).drop(before).map { it.msg }
+        assertEquals(listOf("Word timings rejected: $reason"), messages)
+    }
+
+    @Test fun rejectionReasons() {
+        checkRejected(words.replace("there", "secret"), "TEXT_MISMATCH")
+        checkRejected("[]", "COUNT_MISMATCH")
+        checkRejected(words.dropLast(1) + ",{}]", "COUNT_MISMATCH")
+        checkRejected("[null]", "BAD_FIELD")
+        checkRejected("{}", "BAD_FIELD")
+        checkRejected(words.replace("1.8", "3.01"), "TIMING")
+        checkRejected(words.replace("0.25", "-1.01"), "TIMING")
+        checkRejected(words.replace("\"start\":1", "\"start\":-0.01"), "TIMING")
+        checkRejected(words.replace("1.8", "0.99"), "TIMING")
+    }
 
     @Test fun timedWords() {
         val parts = parse(""","words":$words""").single().parts
