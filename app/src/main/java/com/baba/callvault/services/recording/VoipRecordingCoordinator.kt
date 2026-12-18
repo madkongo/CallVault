@@ -78,6 +78,7 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.DeviceInfo
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.diagnostics.SpeakerTrackLog
 import com.baba.callvault.system.diagnostics.ProbePath
 import com.baba.callvault.system.storage.CutOffRescueWorker
 import com.baba.callvault.system.storage.MinDurationPolicy
@@ -1434,6 +1435,7 @@ object VoipRecordingCoordinator {
         val appLevels = CaptureLevels.parse(diagnostics)
         val captureHealth = CaptureRecoveryLog.split(diagnostics?.let { CaptureLevels.strip(it) }).first
         if (stillRecording) {
+            SpeakerTrackLog.voip(context, saf?.fileName, appLevels, "", late = true)
             // Not stopped. Its file stays a KNOWN session (the key is kept): a phone call starting now finds an orphan
             // older than its own beginning, stops it and records, instead of adopting it. Nothing is published from a
             // file still being written; the cut-off rescue saves it under its own name once it is stopped.
@@ -1449,6 +1451,7 @@ object VoipRecordingCoordinator {
         }
         // Everything below reads this call only, snapshotted now: a next app call may start while the finish is waited for.
         val hostIsStart = VoipDaemonContinuity.hostIsStartHost(startWatch, RecorderConnection.service?.asBinder())
+        var speakerReadFailed = false
         val c = EndCapture(
             saf = saf, neverConnected = neverConnected, wallRecordedMs = wallRecordedMs, callPkg = callPkg,
             finalName = finalName, callDirection = callDirection, unanswered = unanswered,
@@ -1464,13 +1467,14 @@ object VoipRecordingCoordinator {
             marks = PendingFlags.drain(),
             // This call's speaker turns, asked of the recorder the call started on and only of it (N2-050): the next call's recorder session
             // would answer with that call's turns.
-            speakerTurns = if (hostIsStart) runCatching { RecorderConnection.service?.speakerTurns().orEmpty() }.getOrDefault("") else "",
+            speakerTurns = if (hostIsStart) runCatching { RecorderConnection.service?.speakerTurns().orEmpty() }.onFailure { speakerReadFailed = true }.getOrDefault("") else "",
             farHeardRead = if (hostIsStart) runCatching { RecorderConnection.service?.voipFarPartyHeard() }.getOrNull() else null,
         )
         // BabApps #432 round 2 (B1-1): the capture thread finishes the file after the stop returns. Nothing is published, moved,
         // deleted or ended until the recorder's finish line for this capture is final, or the 7 s bound has passed.
         val finish = RecorderFinish.atRelease(diagnostics, expectedId = voipStartFinishId, memo = RecorderFinish.sharedMemo, binder = recorder?.asBinder())
         voipStartFinishId = null
+        SpeakerTrackLog.voip(context, saf?.fileName ?: saf?.displayName, appLevels, c.speakerTurns, finish.waitLate, speakerReadFailed)
         val staging = saf?.stagingFile
         if (finish.waitLate && finish.id != null && recorder != null && staging != null) {
             val id = finish.id
@@ -1509,7 +1513,6 @@ object VoipRecordingCoordinator {
         finishCallEnd(context, c, diagnostics, finish.state, key)
         return false
     }
-
     /** What [finishCallEnd] needs of the call that ended, taken before any wait (round 2, B1-1). */
     private class EndCapture(
         val saf: SafHelper.SafResult?,
@@ -1544,7 +1547,6 @@ object VoipRecordingCoordinator {
         @Volatile var endedAtElapsed: Long? = null
         @Volatile var endMicRead: EndMicRead? = null
     }
-
     /**
      * Everything after the file's finish is final: the end of the session, discards, warnings, and the publish (or ONE raw copy
      * kept in waiting storage when the file is not FINALISED and playable). Runs on the caller's thread when nothing had to be
@@ -1555,7 +1557,6 @@ object VoipRecordingCoordinator {
     private fun endAppCallKey(key: Long?) {
         if (key != null) CallKeys.end(NoticeRoute.APP, key)
     }
-
     private fun finishCallEnd(context: Context, c: EndCapture, diagnostics: String?, finishState: FinishState, key: Long?) {
         try {
             finishCallEndNotices(context, c, diagnostics, finishState)

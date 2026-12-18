@@ -3,6 +3,7 @@
 # (free text, vararg String, Any, a generic, a collection of text ...) is listed here with the golden test class (in
 # test/.../utils/safelog/) that feeds it leak samples. A new door and a stale row both fail; a change here needs review.
 Arg.Companion.recording(java.lang.String)	HelpersGoldenTest
+Arg.Companion.recording(java.lang.String,boolean)	HelpersGoldenTest
 Arg.Companion.host(java.lang.String)	HelpersGoldenTest
 Arg.Companion.ssid(java.lang.String)	ArgFactoriesTest
 Arg.Companion.key(java.lang.String)	ArgFactoriesTest

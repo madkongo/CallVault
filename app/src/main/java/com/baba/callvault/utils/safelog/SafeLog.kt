@@ -175,6 +175,13 @@ class Arg private constructor(
         }
 
         fun recording(name: String): Arg = Arg(ArgKind.REC, RecordingName.safeName(name))
+
+        fun recording(name: String, stampOnly: Boolean): Arg {
+            if (!stampOnly) return recording(name)
+            val stamp = RecordingName.safeName(name).substringBefore(' ')
+            return if (stamp.startsWith("stamp=")) Arg(ArgKind.REC, stamp)
+            else line(SafeLine.of(com.baba.callvault.utils.safelog.templates.CallEndLines.SPEAKER_NO_STAMP))
+        }
         fun host(text: String): Arg = Arg(ArgKind.HOST, HostClass.of(text))
         fun ssid(text: String?): Arg = Arg(ArgKind.SSID, ArgText.ssid(text))
         fun key(value: String): Arg = Arg(ArgKind.KEY, ArgText.key(value, LogSalt.current()))

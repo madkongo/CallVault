@@ -399,11 +399,14 @@ class AudioRecordingEngine {
      */
     private class LateRecorderFinish(val id: Long, val recorder: com.baba.callvault.server.IRecorderService, val finalNow: Boolean = false, val firstAnswer: String? = null)
 
+    internal val speakerLate get() = lateRecorder != null
+    internal var mixSpeakerLevels: CaptureLevels? = null
+        private set
+    internal var speakerReadFailed = false
+        private set
     @Volatile private var lateRecorder: LateRecorderFinish? = null
-
     /** Test hook: the late poll's interval. */
     internal var latePollMsForTest: Long = LATE_POLL_MS
-
     /**
      * The levels of a file finished late (a late handoff encoder's own result, or the recorder's diagnostics re-read after its
      * late finish), for the verdict; null when none were measured. Read after [completeLateFinish].
@@ -413,20 +416,16 @@ class AudioRecordingEngine {
      * end takes exactly this entry, so a back-to-back call can neither take nor wipe it.
      */
     val captureSessionId: Long = com.baba.callvault.server.CaptureSessionIds.next()
-
     @Volatile var lateLevels: com.baba.callvault.server.CaptureLevels? = null
         private set
-
     /** The staged file registered as live while the encoder is still writing it, so the rescue worker leaves it alone. */
     private var lateStaging: File? = null
-
     /**
      * True when [release] returned while an encoder was still writing the file: the handoff encoder (review C110) or the
      * recorder's (BabApps #432). The caller must run [completeLateFinish] off the main thread and only then read
      * [currentRecordingUri] and the other results.
      */
     val isFinishingLate: Boolean get() = lateEncoder != null || lateEncoderResult != null || lateRecorder != null || decodeWanted
-
     /**
      * Waits for the encoder a release gave up on, at most [waitMs], then closes the output and publishes the file as a normal
      * release would. Returns whether the file was confirmed finished. FINALISED needs the encoder's own word (the handoff
@@ -1746,11 +1745,12 @@ class AudioRecordingEngine {
                 lastDiagnostics = diagnostics; daemonTookScrcpy = RouteRead.tookScrcpy(diagnostics)
                 // The loudness the direct capture measured (review N28) rides on the same answer; an older
                 // recorder sends none, which the call end reads as "not measured", never as silence.
-                if (!isAppCallMix) CaptureLevels.parse(diagnostics)?.let { CapturedCaptureLevels.publish(captureSessionId, it) }
+                if (isAppCallMix) mixSpeakerLevels = CaptureLevels.parse(diagnostics)
+                else CaptureLevels.parse(diagnostics)?.let { CapturedCaptureLevels.publish(captureSessionId, it) }
                 // The speaker turns of THIS call, read now, while the recorder is still the one the call started on: asked later, a
                 // recorder that has since begun the next call would answer with that call's turns (N2-050).
                 if (!recorderLostAtRelease) {
-                    runCatching { daemon.speakerTurns().orEmpty() }.getOrDefault("")
+                    runCatching { daemon.speakerTurns().orEmpty() }.onFailure { speakerReadFailed = true }.getOrDefault("")
                         .takeIf { it.isNotBlank() }
                         ?.let { CapturedSpeakerTurns.publish(captureSessionId, it) }
                     // The composite's own records of THIS call (direct mode, G02-D3 r4): read now for the same reason, kept for the route's end lines, and its gaps go to the details file.

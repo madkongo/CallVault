@@ -77,7 +77,7 @@ object SpeakerTurnCodec {
                 )
             }
         }.getOrElse {
-            AppLogger.w(TAG, "Ignoring malformed speaker turns: ${it.message}")
+            AppLogger.w(TAG, "Ignoring malformed speaker turns")
             emptyList()
         }
     }

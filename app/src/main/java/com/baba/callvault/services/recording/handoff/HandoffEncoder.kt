@@ -269,7 +269,7 @@ class HandoffEncoder(
                 runCatching { CapturedSpeakerTurns.publish(captureSessionId, SpeakerTurnCodec.encode(speakers.finish())) }
                     .onFailure { AppLogger.w(TAG, "Could not encode speaker turns: ${it.message}") }
             }
-            levels = runCatching { retrySegments.attach(meter.levels()) }.getOrNull()
+            levels = runCatching { retrySegments.attach(meter.levels().copy(encodeChannels = encodeChannels)) }.getOrNull()
             if (publishOutputs) levels?.let { l -> runCatching { CapturedCaptureLevels.publish(captureSessionId, l) }
                 .onFailure { AppLogger.w(TAG, "Could not publish the capture levels: ${it.message}") } }
             // A takeover's gaps, for the details file's callvault.gaps[] (r2 H3): published with the levels, before the call-end code looks for them.

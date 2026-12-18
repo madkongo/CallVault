@@ -32,6 +32,9 @@ object CapturedSpeakerTurns {
     /** Records what this capture heard, encoded by `SpeakerTurnCodec`. */
     fun publish(session: Long, encoded: String) = holder.publish(session, encoded)
 
+    /** Diagnostics must leave late turns for collection. */
+    internal fun peek(session: Long): String = holder.peek(session).orEmpty()
+
     /** Returns [session]'s turns and forgets them, or an empty string when there are none. */
     fun take(session: Long): String = holder.take(session).orEmpty()
 }

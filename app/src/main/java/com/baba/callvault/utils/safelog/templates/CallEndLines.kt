@@ -9,6 +9,9 @@
 package com.baba.callvault.utils.safelog.templates
 
 enum class CallEndLines(override val text: String) : LogTemplate {
+    SPEAKER_TRACK("speaker_track {} path={} captureCh={} encodeCh={} separation={} changes={} soloA_ms={} soloB_ms={} both_ms={} silence_ms={} publish={} reason={}"),
+    SPEAKER_STORE("speaker_store {} collect={} upsert={}"),
+    SPEAKER_NO_STAMP("stamp=unknown"),
     CALL_LINE("call: {}"),
     PROBE_START("end-of-call duration probe start ({}): {}"),
     PROBE_END("end-of-call duration probe end ({}): {} elapsed={}ms result={}ms"),

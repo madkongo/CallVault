@@ -190,7 +190,9 @@ data class CaptureLevels(val channels: Int, val millis: Long, val peak0: Int, va
      */
     val lossy: Boolean = false,
     /** In-process handoff only. Each range covers one resumed capture in the existing level track. */
-    val retryWindows: List<IntRange> = emptyList()) {
+    val retryWindows: List<IntRange> = emptyList(),
+    /** Diagnostics only, after any stereo encoder fallback. Absent on older hosts. */
+    val encodeChannels: Int? = null) {
 
     /** The loudest sample on any channel. */
     val loudest: Int get() = maxOf(peak0, peak1)
@@ -203,7 +205,7 @@ data class CaptureLevels(val channels: Int, val millis: Long, val peak0: Int, va
     companion object {
         const val NOT_MEASURED = -1L
         const val PREFIX = "capture levels:"
-        private val PATTERN = Regex("""capture levels: ch=(\d+) ms=(\d+) p0=(\d+) p1=(-?\d+)(?: tail0=(\d+))?(?: gap0=(\d+))?""")
+        private val PATTERN = Regex("""capture levels: ch=(\d+) ms=(\d+) p0=(\d+) p1=(-?\d+)(?: tail0=(\d+))?(?: gap0=(\d+))?(?: encodeCh=([12]))?""")
 
         /** The levels line inside [text] (the recorder's diagnostics), or null when there is none or it is garbled. */
         fun parse(text: String?): CaptureLevels? {
@@ -214,6 +216,7 @@ data class CaptureLevels(val channels: Int, val millis: Long, val peak0: Int, va
                     ch.toInt(), ms.toLong(), p0.toInt(), p1.toInt(),
                     if (tail.isEmpty()) NOT_MEASURED else tail.toLong(), if (gap.isEmpty()) NOT_MEASURED else gap.toLong(),
                     track = com.baba.callvault.services.recording.verdict.CaptureLevelTrack.parse(text),
+                    encodeChannels = m.groupValues[7].toIntOrNull(),
                 )
             }.getOrNull()
         }
@@ -224,7 +227,9 @@ data class CaptureLevels(val channels: Int, val millis: Long, val peak0: Int, va
             .joinToString("\n").trim()
 
         /** What the recorder sends: the old levels line, then the per-channel record (older apps read the first and ignore the second). */
-        fun wireText(levels: CaptureLevels): String = listOfNotNull(levels.line(), levels.track?.line()).joinToString("\n")
+        fun wireText(levels: CaptureLevels): String = listOfNotNull(
+            levels.line() + (levels.encodeChannels?.let { " encodeCh=$it" } ?: ""), levels.track?.line()
+        ).joinToString("\n")
     }
 }
 

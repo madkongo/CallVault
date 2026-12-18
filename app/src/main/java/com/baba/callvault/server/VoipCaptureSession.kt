@@ -562,7 +562,7 @@ internal class VoipCaptureSession(
                 }
             }
 
-            captureLevelsLine = runCatching { CaptureLevels.wireText(levelMeter.levels()) }.getOrDefault("")
+            captureLevelsLine = runCatching { CaptureLevels.wireText(levelMeter.levels().copy(encodeChannels = encodeChannels)) }.getOrDefault("")
             readFaultsLine = VoipReadFaults.line(nearFailedAtMs, farFailedAtMs, (System.nanoTime() - startedNanos) / 1_000_000L).orEmpty()
             AppLogger.i(TAG, "VoIP capture finished: ${totalFrames / SAMPLE_RATE}s, $substituted silence-filled chunks, farPartyHeard=$farPartyHeard")
             syncSummary = ledger.summary(totalFrames, System.nanoTime() - startedNanos) +

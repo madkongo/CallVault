@@ -111,7 +111,7 @@ internal class DirectEncodeLoop(
         if (fill.splicedFrames > 0L) AppLogger.w(TAG, "Silence not written: ${fill.splicedFrames * 1000L / DirectCaptureConfig.SAMPLE_RATE} ms (codec refused silence, wedged or the stop budget ran out)")
 
         // Published like the turns, and for the same reason; the app reads it from captureDiagnostics().
-        val levels = runCatching { CaptureLevels.wireText(meter.levels()) }.getOrDefault("")
+        val levels = runCatching { CaptureLevels.wireText(meter.levels().copy(encodeChannels = encodeChannels)) }.getOrDefault("")
         // The turns are encoded before finalising, so stop() finds them once it has joined this thread.
         var turns = ""
         if (speakers != null) {

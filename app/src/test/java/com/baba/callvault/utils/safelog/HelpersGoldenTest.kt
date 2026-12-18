@@ -17,6 +17,14 @@ class HelpersGoldenTest {
     // ---- RecordingName ----
 
     @Test
+    fun stampOnlyExcludesCallerAndApp() {
+        val name = "20261128_120000.000+0200_voip-WhatsApp_Dana.ogg"
+        assertEquals("stamp=20261128120000000.ogg", Arg.recording(name, stampOnly = true).render())
+        assertEquals("stamp=unknown", Arg.recording("Dana_0544557278.ogg", stampOnly = true).render())
+        assertEquals(Arg.recording(name).render(), Arg.recording(name, stampOnly = false).render())
+    }
+
+    @Test
     fun recordingNamesKeepOnlyTheStampAClosedExtensionAndAClosedDirection() {
         assertEquals("stamp=20261128120000000.ogg dir=in", RecordingName.safeName("20261128_120000.000+0200_in_Dana Cohen.ogg"))
         assertEquals("stamp=20261128120000000.ogg dir=voip", RecordingName.safeName("20261128_120000.000+0200_voip-DanaBank.ogg"))

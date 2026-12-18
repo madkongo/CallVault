@@ -76,6 +76,7 @@ import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.RecordingFileNameFormatter
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.diagnostics.SpeakerTrackLog
 import com.baba.callvault.system.diagnostics.CallWords
 import com.baba.callvault.system.diagnostics.ProbePath
 import com.baba.callvault.system.storage.FreeSpaceMonitor
@@ -1696,7 +1697,6 @@ class RecordingForegroundService : Service() {
         // And the start time, for the same reason: the rename below runs later, on another thread.
         val startedAt = activeSession.currentStartedAt
         val appCallMix = activeSession.isAppCallMix
-
         // What the call's end reads from this service's live per-call fields, taken NOW on the calling thread and without I/O: the
         // release below runs on the finish worker (#279), and a call that starts meanwhile resets every one of these fields.
         val switchedToMixAtStop = switchedToMix
@@ -1769,6 +1769,8 @@ class RecordingForegroundService : Service() {
             uptimeAtStartMs = evidence.uptimeAtStartMs, guard = evidence.guard, selfManagedStart = selfManagedAtStop, startedAtMs = startedAt?.time,
             handoffEnded = handoffEndedAtStop, daemonLoss = daemonLossAtStop || activeSession.recorderLostAtRelease, callAtMs = callWallMsAtStop.takeIf { it > 0L },
             neverStarted = neverStartedAtStop,
+            speakerLevels = activeSession.mixSpeakerLevels, speakerLate = activeSession.speakerLate,
+            speakerReadFailed = activeSession.speakerReadFailed,
             capturedMs = capturedAtStop,
             path = if (appCallMix) com.baba.callvault.services.recording.verdict.CapturePath.VOIP else activeSession.capturePath(),
             finish = activeSession.finishState, connection = connectionAtStart ?: Connection.Unknown,
@@ -1787,7 +1789,6 @@ class RecordingForegroundService : Service() {
             EndMicRead.start({ block -> lateFinishScope.launch(block = block) }, { MicPrivacy.readNow(applicationContext, "call end") }, android.os.SystemClock::elapsedRealtime)
         } else null
         val startedAtMsForLog = callWallMsAtStop.takeIf { it > 0L }
-
         // The steps below read what release() produced. When the handoff encoder was still writing at the call's end
         // (review C110), release() returned without closing or publishing; the file is finished in the background and these
         // steps then run on it, exactly as for any other call (call-log rename, after-call decision, routing).
@@ -1827,11 +1828,13 @@ class RecordingForegroundService : Service() {
                     // kept (never deleted). Said at once and counted as a failed call.
                     AppLogger.e(TAG, "The late handoff file does not open; the raw audio is kept and the call counts as failed")
                     CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_COUNTED_FAILED))
+                    SpeakerTrackLog.carrier(applicationContext, null, mix)
                     notificationHelper.showErrorNotice(R.string.recording_error_late_finish_failed, NoticeRoute.PHONE)
                     recordHealth(0L, "the unfinished recording", mix, mix.callAtMs)
                     return@afterRelease
                 }
                 AudioRecordingEngine.LateOutcome.INTERRUPTED -> {
+                    SpeakerTrackLog.carrier(applicationContext, null, mix)
                     AppLogger.w(TAG, "The late handoff finish was interrupted; the file is left for the cut-off rescue")
                     return@afterRelease
                 }
@@ -1847,13 +1850,14 @@ class RecordingForegroundService : Service() {
             val finished: FinishedFile? = uriToRename?.let { FinishedFile.Document(it) }
                 ?: activeSession.waitingRecording?.let { FinishedFile.Waiting(it) }
             if (activeSession.waitingEmpty) {
+                SpeakerTrackLog.carrier(applicationContext, null, mix)
                 AppLogger.e(TAG, "The waiting recording is empty (0 bytes) — capture never ran. Notifying instead of keeping it.")
                 notifyEmptyCapture(mix.lost(daemonLossAtStop))
                 recordHealth(0L, "the waiting recording", mix, mix.callAtMs)
             } else if (finished == null) {
+                SpeakerTrackLog.carrier(applicationContext, null, mix)
                 reportNoFile(activeSession, mix)
             }
-
             // If the initialization metadata do not contain a phone number, we attempt to query the call log as a fallback.
             // TODO: Remove this fallback logic once we have a more reliable way to get phone number (using a privileged shell and hidden api)
             val isHonorPreset = AppPreferences(applicationContext).getFileNameTemplate() == HONOR_DIALER_TEMPLATE
@@ -1865,7 +1869,6 @@ class RecordingForegroundService : Service() {
                     val rawNumber =
                         tryGetFinalNumberFromLog(applicationContext, originalMetadata.direction, startedAt)
                     val sanitizedRaw = PhoneNumberManager.sanitizeOemNumber(rawNumber) ?: ""
-
                     val finalNumber = if (sanitizedRaw.isNotBlank()) {
                         val parsed = phoneNumberManager.parsePhoneNumber(sanitizedRaw)
                         if (parsed != null) {
@@ -1875,7 +1878,6 @@ class RecordingForegroundService : Service() {
                     } else {
                         sanitizedRaw
                     }
-
                     // finalUri tracks the URI after any rename attempt, for routing exactly once.
                     val finalUri: FinishedFile
                     if (finalNumber.isNotBlank()) {
@@ -1906,7 +1908,6 @@ class RecordingForegroundService : Service() {
                         AppLogger.d(TAG, "Call log confirmed the call is anonymous, or no actual number was found. Keeping file name as is.")
                         finalUri = finished
                     }
-
                     // Route exactly once, after any rename has been applied.
                     routeFinished(
                         finalUri, mimeType, activeSession.lastCapturedByteCount, originalMetadata.direction, mix
@@ -2172,8 +2173,10 @@ class RecordingForegroundService : Service() {
         direction: RecordingDirection? = null,
         mix: MixResult = MixResult(appCallMix = false, farHeard = null),
     ) {
-        val doc = DocumentFile.fromSingleUri(applicationContext, uri) ?: return
-        val name = doc.name ?: return
+        val doc = DocumentFile.fromSingleUri(applicationContext, uri)
+        val name = doc?.name
+        SpeakerTrackLog.carrier(applicationContext, name, mix)
+        if (doc == null || name == null) return
         // Prefer the exact captured count when we have it (staged recordings): a cloud destination like
         // Google Drive reports length 0 right after the write (async upload), which would otherwise make
         // a genuine recording look empty. Fall back to the document length for direct-to-SAF (local) files.
@@ -2328,7 +2331,6 @@ class RecordingForegroundService : Service() {
         if (plan.notify) notifyEmptyCapture(mix.lost(daemonLossNotified))
         if (plan.recordHealth) recordHealth(0L, "the empty capture", mix, mix.callAtMs)
     }
-
     /**
      * The "capture never ran" notice. Not over the mid-call daemon-death warning, which is the more actionable message
      * and shares the same notification id (don't overwrite it and double-vibrate).
@@ -2373,7 +2375,6 @@ class RecordingForegroundService : Service() {
             notificationHelper.showErrorNotice(emptyFileMessage, NoticeRoute.PHONE)
         }
     }
-
     /**
      * A free-space warning when a call ends with almost no room left. It does NOT claim the call was cut short: a
      * complete long call also ends on a nearly full phone. The file is kept as it is (review R2).
@@ -2385,7 +2386,6 @@ class RecordingForegroundService : Service() {
         CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_CUT_SHORT, Arg.count((free / (1024 * 1024)).toInt()), shownName))
         if (!lost) notificationHelper.showErrorNotice(R.string.storage_full_cut_short_text, NoticeRoute.PHONE)
     }
-
     /** Both sides or a failure, never a quiet near-only success (#45), for a Wi-Fi call recorded as an app call. */
     private fun reportMixOutcome(name: String, mix: MixResult, judged: JudgedCall) {
         reportCarrierLevels(name, mix, judged)
@@ -2399,7 +2399,6 @@ class RecordingForegroundService : Service() {
             if (!mix.lost(daemonLossNotified)) notificationHelper.showErrorNotice(R.string.wifi_call_far_unknown, NoticeRoute.PHONE)
         }
     }
-
     /**
      * Review N28: a carrier recording is judged on what the capture measured. One always-on line per call with the
      * levels (so "why was my call flagged / not flagged" can be answered from a report), and a silent call is said so,
@@ -2435,7 +2434,6 @@ class RecordingForegroundService : Service() {
         // The post is bounded (0.5 s) but is still a wait, and this may run on the thread that routes the file (which may be main): off it.
         lateFinishScope.launch { sayGaps(judged, mix) }
     }
-
     /**
      * The one statement about the gaps a takeover left in this file (G02-D2, #400, r3 H3), for every gap of the call: made here, at the end, from the same
      * level record the verdict read. A notice that cannot be shown (notifications blocked or the channel off) is said in the always-on log, and the Home
@@ -2538,6 +2536,7 @@ class RecordingForegroundService : Service() {
             is FinishedFile.Document -> DocumentFile.fromSingleUri(applicationContext, target.uri)?.name
             is FinishedFile.Waiting -> target.file.name
         }
+        SpeakerTrackLog.carrier(applicationContext, name, mix)
         val recording: Arg = name?.let { Arg.recording(it) } ?: CallWords.word(CallLines.WORD_EMPTY)
         CallEndLog.decision(applicationContext, SafeLine.of(DecisionLines.PHONE_SELF_MANAGED_DISCARDED, recording, levels))
         when (target) {
@@ -2558,6 +2557,7 @@ class RecordingForegroundService : Service() {
      */
     private fun routeWaitingRecording(file: java.io.File, mimeType: String, knownByteCount: Long?, direction: RecordingDirection?, mix: MixResult) {
         val name = WaitingNote.read(file)?.note?.fileName ?: file.name
+        SpeakerTrackLog.carrier(applicationContext, name, mix)
         val sizeBytes = knownByteCount ?: file.length()
         CoroutineScope(Dispatchers.IO).launch {
             val kept = WaitingCallSteps.atCallEnd(
@@ -2581,7 +2581,6 @@ class RecordingForegroundService : Service() {
             )
         }
     }
-
     /**
      * Records what this call proved, for the Home status card, from the one verdict (BabApps #432). Best-effort: a store that
      * cannot be written leaves the previous state rather than corrupting it. Always writes one CallEndLog line with the evidence
@@ -2605,7 +2604,6 @@ class RecordingForegroundService : Service() {
             NoticeClearing.afterOutcome(applicationContext, NoticeRoute.PHONE, judged.outcome)
         }.onFailure { AppLogger.w(TAG, "Could not record setup health for '$name': ${it.message}") }
     }
-
     /** The near channel and its source from the learned map or the user's override, or null if it cannot be read. Blocking prefs I/O; IO only. */
     private fun resolveNearChannel(): Pair<Int?, String>? =
         runCatching { NearChannel.resolve(applicationContext, AppPreferences(applicationContext).getSpeakerMapOverride()) }.getOrNull()
@@ -2767,6 +2765,9 @@ internal data class MixResult(
     val marks: List<Long> = emptyList(),
     /** The speaker turns this call's capture measured, taken at the stop (N2-050); a late encoder's are taken by [turnsNow]. */
     val speakerTurns: String = "",
+    val speakerLevels: CaptureLevels? = null,
+    val speakerLate: Boolean = false,
+    val speakerReadFailed: Boolean = false,
     /** The takeover gaps this call's file holds, taken at the stop (r2 H3); a late encoder's are taken by [gapsNow]. */
     val gaps: List<com.baba.callvault.data.health.CapturedGap> = emptyList(),
     /** The source spans of a call whose far source changed (G02-D3, `callvault.sources[]`); empty for a call that never switched. */
