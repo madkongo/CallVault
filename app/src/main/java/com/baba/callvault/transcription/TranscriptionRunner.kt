@@ -30,6 +30,7 @@ import com.baba.callvault.data.transcripts.TranscribeAgainBackup
 import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.transcription.cloud.CloudEndpoint
 import com.baba.callvault.transcription.cloud.CloudError
+import com.baba.callvault.transcription.cloud.CloudWordLines
 import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.transcription.model.TranscriptionModelOffer
 import com.baba.callvault.server.speakers.OfflineSpeakerLabeller
@@ -490,7 +491,7 @@ class TranscriptionRunner(
                 }
                 // The store (§2.2 step 3.1): stamp check, words, DONE row and verify mark in ONE transaction. A throw stores
                 // nothing and leaves the run resumable (the §2.5 system-stop row), never FAILED on a guess.
-                val labelled = segments.labelled(displayName)
+                val labelled = segments.labelled(displayName, isCloud)
                 var verified = RunStore.Outcome.KEPT
                 val stored = try {
                     withContext(NonCancellable) {
@@ -893,15 +894,12 @@ class TranscriptionRunner(
      * and a mapping lost never leaves a wrong name behind.
      */
     private suspend fun List<TranscriptSegment>.labelled(
-        displayName: String
+        displayName: String, isCloud: Boolean
     ): List<TranscriptSegmentEntry> {
         val turns = SpeakerLabeller.decode(SpeakerTurnsRepository.turnsFor(context, displayName))
-        // A line both people share is cut at the pause between them BEFORE it is labelled — shared, it
-        // belongs to neither and gets no name at all. Measured on the OP9: the same call was two
-        // labelled lines in English and one unlabelled line in Hebrew. See SpeakerSeamSplit.
-        // ...and then the rows one person holds are joined, so a turn is one row rather than one row
-        // per sentence. In that order: a shared row has to be cut before its halves can join anything.
-        val lines = SpeakerTurnLines.merge(flatMap { SpeakerSeamSplit.joinSameSpeaker(it, turns) }, turns)
+        // Cloud parts are words. On-device parts are stretches separated by VAD pauses.
+        val lines = if (isCloud) CloudWordLines.merge(this, turns)
+        else SpeakerTurnLines.merge(flatMap { SpeakerSeamSplit.joinSameSpeaker(it, turns) }, turns)
         if (lines.size != size) {
             AppLogger.i(TAG, "Laid $size segment(s) out as ${lines.size} row(s), one per turn")
         }

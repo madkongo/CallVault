@@ -50,7 +50,43 @@ object VerboseJsonParser {
                 text = segmentText,
             )
         }
-        return Result(segments, hasSegmentsField = true, text = text)
+        val words = json.optJSONArray("words")
+        val timed = if (words == null) segments else withWords(segments, words) ?: segments
+        return Result(timed, hasSegmentsField = true, text = text)
+    }
+
+    // Word text can lack punctuation and spacing. Keep slices of the original segment and
+    // accept the timing track only if every word lines up, in order, without losing any text.
+    private fun withWords(segments: List<TranscriptSegment>, words: JSONArray): List<TranscriptSegment>? {
+        var index = 0
+        var previousEnd = 0L
+        val timed = segments.map { segment ->
+            val parts = mutableListOf<TranscriptSegment>()
+            var cursor = 0
+            while (cursor < segment.text.length) {
+                val item = words.optJSONObject(index++) ?: return null
+                val word = item.opt("word") as? String ?: return null
+                val start = (item.opt("start") as? Number)?.toDouble() ?: return null
+                val end = (item.opt("end") as? Number)?.toDouble() ?: return null
+                if (!start.isFinite() || !end.isFinite() || start < 0) return null
+                val from = (start * MS_PER_SECOND).toLong()
+                val to = (end * MS_PER_SECOND).toLong()
+                if (from < previousEnd || to <= from || from < segment.startMs || to > segment.endMs) return null
+                val letters = word.filter { it.isLetterOrDigit() }
+                if (letters.isEmpty()) return null
+                val begin = cursor
+                for (letter in letters) {
+                    while (cursor < segment.text.length && !segment.text[cursor].isLetterOrDigit()) cursor++
+                    if (segment.text.getOrNull(cursor) != letter) return null
+                    cursor++
+                }
+                while (cursor < segment.text.length && !segment.text[cursor].isLetterOrDigit()) cursor++
+                parts += TranscriptSegment(from, to, segment.text.substring(begin, cursor))
+                previousEnd = to
+            }
+            segment.copy(parts = parts)
+        }
+        return timed.takeIf { index == words.length() }
     }
 
     /**

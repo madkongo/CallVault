@@ -14,11 +14,12 @@ import com.baba.callvault.server.DebugFaults
 import com.baba.callvault.system.net.CustomServerNet
 import com.baba.callvault.system.net.HttpsOnly
 import com.baba.callvault.transcription.TranscriptSegment
+import com.baba.callvault.utils.AppLogger
 import java.io.IOException
 
 /**
  * The answer to one POST: its status and, when it succeeded, its body. For a refusal (non-2xx), [errorBody] holds at most
- * [ErrorBody.MAX_BYTES] of the refusal's own text, only for [FormatRefusal]; it is never logged or stored.
+ * [ErrorBody.MAX_BYTES] of the refusal's own text, for format and timing refusals; it is never logged or stored.
  */
 data class HttpReply(
     val status: Int,
@@ -29,7 +30,7 @@ data class HttpReply(
     val refusal: HttpsOnly.RefusalCause? = null,
 ) {
     /** Sizes only: a reply printed by mistake must not carry words or the refusal's text into a log. */
-    override fun toString(): String = "HttpReply(status=$status, body=${body.length} chars, errorBody=${errorBody.length} chars, refusal=$refusal)"
+    override fun toString(): String = "HttpReply(status $status, body ${body.length} chars, error body ${errorBody.length} chars, refusal $refusal)"
 
     companion object {
         /** The reply for a request [HttpsOnly] did not send. */
@@ -84,9 +85,14 @@ class CloudTranscriptionClient(private val http: HttpPoster = UrlConnectionPoste
 
 
     /** The multipart fields for one request; split out so the request shape is testable. */
-    internal fun fields(endpoint: CloudEndpoint, language: String?): List<Pair<String, String>> = buildList {
+    internal fun fields(
+        endpoint: CloudEndpoint,
+        language: String?,
+        includeWords: Boolean = endpoint.service == TranscriptionService.GROQ,
+    ): List<Pair<String, String>> = buildList {
         add("model" to endpoint.model)
         add("response_format" to "verbose_json")
+        if (includeWords) add("timestamp_granularities[]" to "word")
         add("timestamp_granularities[]" to "segment")
         add("temperature" to "0")
         isoLanguage(language)?.let { add("language" to it) }
@@ -139,14 +145,43 @@ class CloudTranscriptionClient(private val http: HttpPoster = UrlConnectionPoste
         if (!isPlausibleKey(apiKey.trim())) {
             throw CloudError(CloudError.Kind.BAD_KEY, "The ${endpoint.label} key has characters a key cannot contain. Paste it again.")
         }
+        val includeWords = endpoint.service == TranscriptionService.GROQ
+        val first = post(endpoint, apiKey, audio, format, language, includeWords)
+        val reply = if (includeWords && first.status == HTTP_BAD_REQUEST &&
+            first.errorBody.contains("granularit", ignoreCase = true)
+        ) {
+            AppLogger.w("CV:CloudTranscribe", "Groq refused timestamp granularities (400), retrying with segments only")
+            post(endpoint, apiKey, audio, format, language, includeWords = false)
+        } else first
+        reply.refusal?.let { cause ->
+            // Nothing was sent there. A missing http OK waits for the user (not retried; the OK re-queues it, HttpOkRequeue);
+            // a refused address or redirect cannot be fixed by waiting.
+            if (cause == HttpsOnly.RefusalCause.NEEDS_CONSENT) throw CloudError.httpOkNeeded()
+            throw CloudError(CloudError.Kind.REJECTED, words.text(cause, endpoint.label))
+        }
+        if (reply.status !in HTTP_OK_RANGE) {
+            throw CloudError.forHttpStatus(reply.status, endpoint.label, refusalBody(reply))
+                .withRetryAfter(PassRetry.parseRetryAfter(reply.retryAfter))
+        }
+        return reply.body
+    }
+
+    private fun post(
+        endpoint: CloudEndpoint,
+        apiKey: String,
+        audio: ByteArray,
+        format: UploadFormat.Named,
+        language: String?,
+        includeWords: Boolean,
+    ): HttpReply {
         val form = MultipartForm()
         val payload = try {
-            form.build(fields(endpoint, language), "file", format.fileName, format.contentType, audio)
+            form.build(fields(endpoint, language, includeWords), "file", format.fileName, format.contentType, audio)
         } catch (e: IllegalArgumentException) {
             // A Custom model name with a quote or a line break in it: refused, never sent.
             throw CloudError(CloudError.Kind.REJECTED, "The model name for ${endpoint.label} has a character it cannot contain.")
         }
-        val reply = try {
+        return try {
             http.post(
                 endpoint.transcriptionsUrl,
                 mapOf(
@@ -159,17 +194,6 @@ class CloudTranscriptionClient(private val http: HttpPoster = UrlConnectionPoste
         } catch (e: IOException) {
             throw CloudError.network(endpoint.label, e)
         }
-        reply.refusal?.let { cause ->
-            // Nothing was sent there. A missing http OK waits for the user (not retried; the OK re-queues it, HttpOkRequeue);
-            // a refused address or redirect cannot be fixed by waiting.
-            if (cause == HttpsOnly.RefusalCause.NEEDS_CONSENT) throw CloudError.httpOkNeeded()
-            throw CloudError(CloudError.Kind.REJECTED, words.text(cause, endpoint.label))
-        }
-        if (reply.status !in HTTP_OK_RANGE) {
-            throw CloudError.forHttpStatus(reply.status, endpoint.label, refusalBody(reply))
-                .withRetryAfter(PassRetry.parseRetryAfter(reply.retryAfter))
-        }
-        return reply.body
     }
 
     /** The refusal's body for the classifier; in a debug build, `cloud_400_body=<text>` stands in for a 400's (run E7). */
@@ -248,8 +272,7 @@ class UrlConnectionPoster(
             if (status in 200..299) {
                 return HttpReply(status, connection.inputStream.use { readCapped(it) }.toString(Charsets.UTF_8))
             }
-            // A refusal: its body is read (4 KB, 5 s) only so FormatRefusal can tell a refused container from any
-            // other refusal; it is never surfaced (see CloudError), logged or stored.
+            // A refusal: its body is read (4 KB, 5 s) to classify container and timing refusals; it is never surfaced (see CloudError), logged or stored.
             // Headers first: the body's deadline may disconnect the connection (review rv-i7-b3 round 2).
             val retryAfter = connection.getHeaderField("Retry-After")
             val errorBody = ErrorBody.read({ connection.readTimeout = it }, onDeadline = { connection.disconnect() }) { connection.errorStream }
