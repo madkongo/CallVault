@@ -291,6 +291,8 @@ internal object KnownLogKeys {
         "heldTrackStop",
         "held_back",
         "held_deliveries",
+        "helper_died",
+        "helper_died_at_ms",
         "hib",
         "hold_spans",
         "hold_unreadable_spans",

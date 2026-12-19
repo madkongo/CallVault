@@ -85,15 +85,14 @@ class AudioRecordingEngine {
          * The capture path's word for the route lines, from the flags [CallEndLog.capturePathName] reads; the same table, as
          * typed words (CallPathSafeLogGoldenTest holds the two equal for every flag combination).
          */
-        internal fun pathWord(appCallMix: Boolean, handoff: Boolean, daemon: Boolean, expectsDirect: Boolean): Arg = CallWords.word(
-            when {
-                appCallMix -> CallEndLines.CAPTURE_PATH_APP_CALL_MIX
-                handoff -> CallEndLines.CAPTURE_PATH_HANDOFF
-                daemon && expectsDirect -> CallEndLines.CAPTURE_PATH_DAEMON_DIRECT
-                daemon -> CallEndLines.CAPTURE_PATH_DAEMON_SCRCPY
-                else -> CallEndLines.CAPTURE_PATH_LOCAL_SCRCPY
-            },
-        )
+        internal fun pathWord(appCallMix: Boolean, handoff: Boolean, daemon: Boolean, expectsDirect: Boolean): Arg = CallWords.word(pathTemplate(appCallMix, handoff, daemon, expectsDirect))
+        internal fun pathTemplate(appCallMix: Boolean, handoff: Boolean, daemon: Boolean, expectsDirect: Boolean): CallEndLines = when {
+            appCallMix -> CallEndLines.CAPTURE_PATH_APP_CALL_MIX
+            handoff -> CallEndLines.CAPTURE_PATH_HANDOFF
+            daemon && expectsDirect -> CallEndLines.CAPTURE_PATH_DAEMON_DIRECT
+            daemon -> CallEndLines.CAPTURE_PATH_DAEMON_SCRCPY
+            else -> CallEndLines.CAPTURE_PATH_LOCAL_SCRCPY
+        }
 
         /** How often the daemon-mode liveness watch re-checks that the daemon's binder is alive. */
         private const val DAEMON_LIVENESS_POLL_MS = 2000L
@@ -581,6 +580,7 @@ class AudioRecordingEngine {
     internal fun handoffCaptureEnded(line: SafeLine) {
         // compareAndSet: told once, and never once a release has begun (a hang-up can invalidate the track first).
         if (!handoffRecordingFlag.compareAndSet(true, false)) return
+        helperWatch.captureEnded()
         appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(MiscLines.HO_ENGINE_ENDED, Arg.line(line))) }
         runCatching { onHandoffCaptureEnded?.invoke(line) }
             .onFailure { AppLogger.w(TAG, "The service's capture-ended listener failed: ${it.message}") }
@@ -671,7 +671,10 @@ class AudioRecordingEngine {
     @Volatile var recorderLostAtRelease: Boolean = false
         private set
 
-    internal fun rememberStartBinderForTest(binder: android.os.IBinder) { startBinder = binder }
+    internal fun rememberStartBinderForTest(binder: android.os.IBinder) { startBinder = binder; helperWatch.armDirect() }
+
+    /** BabApps #685, logging only: whether the recorder helper died during this call, and whether resilient recording kept it. */
+    val helperWatch = HelperDeathWatch()
 
     /**
      * The id the recorder gave this call's capture when it accepted the start (round 2, B1-2), read right after the start; null
@@ -865,24 +868,27 @@ class AudioRecordingEngine {
 
     /** Remembers the binder to compare the poll against; a failure is said, since it silently disables the swap check. */
     private fun rememberStartBinder(service: IRecorderService) {
+        helperWatch.armDirect()
         startBinder = runCatching { service.asBinder() }
             .onFailure { AppLogger.w(TAG, "Could not read the recorder binder; a recorder relaunched mid-call will not be noticed by identity (${it.message})") }
             .getOrNull()
     }
 
+    /** #685: at release, the one always-on line on a recorder helper that died during this call (none when it lived). */
+    private fun recordHelperDeath(diedNow: Boolean) = helperWatch.finish(pathTemplate(isAppCallMix, handoffMode, daemonMode, daemonExpectsDirect), diedNow)?.let { line -> appContext?.let { CallEndLog.record(it, line) } }
+
     private val livenessHandler = Handler(Looper.getMainLooper())
     private val livenessWatch = object : Runnable {
         override fun run() {
             if (!daemonRecording) return
-            // pingBinder() probes the daemon process directly, so a dead daemon is detected even if
-            // the provider's linkToDeath failed and RecorderConnection.isConnected never cleared.
-            // C63: a recorder relaunched in under a poll interval answers the ping too, so the binder is also compared
-            // with the one this recording started on; another binder is another process, and this capture died.
+            // pingBinder() probes the daemon directly (a failed linkToDeath leaves isConnected stale-true). C63: a recorder relaunched
+            // in under a poll interval answers the ping too, so the binder is compared with the start one: another binder, this capture died.
             val current = RecorderConnection.service?.asBinder()
             val answers = runCatching { current?.pingBinder() == true }.getOrDefault(false)
             val lost = VoipDaemonContinuity.recorderLost(startBinder, current, answers)
             if (lost) {
                 AppLogger.e(TAG, "Recorder daemon binder died while a recording is live — no audio is being captured")
+                helperWatch.noteDeath()
                 onDaemonLostDuringRecording?.invoke()
                 return // One-shot: the daemon-mode pipeline cannot recover mid-call.
             }
@@ -1397,22 +1403,11 @@ class AudioRecordingEngine {
             // The recorder says this capture's id as soon as it accepts the start (round 2, B1-2). One cheap read; null from an
             // older recorder (then the "newer than last" rule applies at release).
             startFinishId = RecorderFinish.startedId(runCatching { com.baba.callvault.server.RecorderDiagnostics.read(service, context.applicationInfo?.sourceDir)?.plain }.getOrNull())
-            // Name the capture path the daemon is expected to take. This line used to assert "scrcpy"
-            // unconditionally, which predates the direct AudioRecord path and sends whoever reads a bug
-            // report to the wrong component — a VOICE_CALL/AAC recording goes direct, not through scrcpy.
-            // The daemon logs which path it actually took, but that never reaches this file: it runs in
-            // its own process, where AppLogger was never given a context to write one.
+            // Name the path the daemon is expected to take (a VOICE_CALL/AAC recording goes direct, not through scrcpy). The daemon's own
+            // line on the path it took never reaches this file: it runs in its own process, where AppLogger has no context.
             daemonExpectsDirect = DirectAudioRecorderSession.supports(audioSourceEnum, codecEnum)
-            val expectedPath = if (daemonExpectsDirect) {
-                "direct AudioRecord"
-            } else {
-                "scrcpy"
-            }
-            AppLogger.i(
-                TAG,
-                "Daemon startRecording dispatched; it owns capture + muxing from here " +
-                    "(expected path: $expectedPath — the daemon falls back to scrcpy if the direct path cannot start)"
-            )
+            val expectedPath = if (daemonExpectsDirect) "direct AudioRecord" else "scrcpy"
+            AppLogger.i(TAG, "Daemon startRecording dispatched; it owns capture + muxing from here (expected path: $expectedPath — the daemon falls back to scrcpy if the direct path cannot start)")
             // A successful dispatch only proves the binder was alive at that instant — watch it so a
             // daemon that dies moments later surfaces as a failure instead of a silent empty file.
             rememberStartBinder(service)
@@ -1561,6 +1556,7 @@ class AudioRecordingEngine {
         // case — doing so would orphan the running capture AND hand the same fd to a second (daemon) writer.
         if (HandoffReceiver.isLive) {
             handoffRecordingFlag.set(true)
+            helperWatch.armHandoff(runCatching { service.asBinder() }.getOrNull())
             AppLogger.i(TAG, "Handoff established (delivered=$delivered); app now owns capture (survives daemon death)")
             return true
         }
@@ -1625,6 +1621,7 @@ class AudioRecordingEngine {
             // #278 (G12-A1 round 2 L1): every capture path says its route at release. The handoff is the app's own capture of
             // the daemon's held track; the recorder writes no path line for it.
             appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_ROUTE_HANDOFF, capturePathArg())) }
+            recordHelperDeath(diedNow = false)
             // Resilient-recording teardown: stop() flips the drain flag and BLOCKS until the app-side
             // encoder finalises the container trailer into outputPfd; only then close our fd handle. Then
             // best-effort ask the daemon to release its held track (ignored if the daemon already died —
@@ -1726,6 +1723,7 @@ class AudioRecordingEngine {
                     (current != null && runCatching { current.isBinderAlive }.getOrDefault(true) == false)
                 VoipDaemonContinuity.recorderLost(startBinder, current, pingAlive = !explicitlyNotAlive)
             }
+            recordHelperDeath(diedNow = recorderLostAtRelease)
             var stopped = false
             var lastDiagnostics: String? = null
             if (daemon == null) {

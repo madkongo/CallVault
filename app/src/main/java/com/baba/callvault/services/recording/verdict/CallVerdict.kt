@@ -319,6 +319,7 @@ object CallVerdict {
             dead?.let { Arg.count(it) } ?: Arg.line(SafeLine.of(CallLines.WORD_NONE)), Arg.flag(zeroFromFirst), Arg.ms(tail), Arg.ms(tailCovered),
             Arg.count(f.muteSpans.size), Arg.count(f.holdSpans.size), Arg.count(f.holdUnknownSpans.size),
             Arg.line(micAccess), Arg.count(f.micReads), Arg.ms(f.readFaultMs), Arg.ms(f.droppedTailMs), Arg.flag(f.captureThreadDied),
+            Arg.line(HelperDeath.verdictPart(f.helperDeath, f.helperDiedAtMs)),
             Arg.line(SafeLine.of(if (f.muteSpans.isNotEmpty()) CallLines.MIC_MUTED_NOTE else CallLines.WORD_EMPTY)),
         )
     }

@@ -88,6 +88,27 @@ class EngineVerdictFactsTest {
         assertTrue(e.recorderLostAtRelease)
     }
 
+    @Test
+    fun `685 a recorder replaced during a direct call is a helper death that cut the call`() {
+        val e = engine().also { it.rememberStartBinderForTest(binder()) }
+        RecorderConnection.onBinderReceived(recorder(binder()))
+
+        e.release()
+
+        assertEquals(com.baba.callvault.services.recording.verdict.HelperDeath.DIRECT_CUT, e.helperWatch.death)
+    }
+
+    @Test
+    fun `685 the recorder the direct call started on still answering is no helper death`() {
+        val same = binder()
+        val e = engine().also { it.rememberStartBinderForTest(same) }
+        RecorderConnection.onBinderReceived(recorder(same))
+
+        e.release()
+
+        assertEquals(com.baba.callvault.services.recording.verdict.HelperDeath.NONE, e.helperWatch.death)
+    }
+
     private fun finishLine(state: com.baba.callvault.server.encoder.FinishLine.State, mux: Boolean?, eos: Boolean?, id: Long = 9) =
         "route=direct\n" + com.baba.callvault.server.encoder.FinishLine.line(id, state, mux, eos)
 
