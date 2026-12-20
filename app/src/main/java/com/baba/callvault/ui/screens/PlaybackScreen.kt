@@ -110,6 +110,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Label
 import com.baba.callvault.data.transcripts.TagName
 import com.baba.callvault.ui.common.CvCard
+import com.baba.callvault.ui.common.NoteCounter
+import com.baba.callvault.ui.common.NoteSaveStatus
 import com.baba.callvault.ui.common.rememberNoteDraft
 import com.baba.callvault.ui.common.rememberSpokenPositionMs
 import com.baba.callvault.ui.common.CvScaffold
@@ -1166,19 +1168,7 @@ private fun NoteCard(note: String, recordingKey: String, onNoteChange: (String) 
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.weight(1f))
-            if (draft.text.isNotBlank() || !draft.isSaved || draft.retrying) {
-                Text(
-                    text = stringResource(
-                        when {
-                            draft.retrying -> R.string.note_not_saved_retrying
-                            draft.isSaved -> R.string.note_saved
-                            else -> R.string.note_saving
-                        }
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            NoteSaveStatus(draft)
         }
         Spacer(Modifier.height(8.dp))
         // A long note opens folded to a few lines and a "more"; a tap opens the editor. Judged on the
@@ -1234,6 +1224,7 @@ private fun NoteCard(note: String, recordingKey: String, onNoteChange: (String) 
                 // Content direction: these notes are written in the same language the call was in.
                 textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content)
             )
+            NoteCounter(draft.text, Modifier.padding(top = 4.dp)) // #688: input stops at 500
             if (expanded && CollapsePolicy.isLong(draft.text)) {
                 TextButton(onClick = { expanded = false }) {
                     Text(stringResource(R.string.general_show_less))

@@ -109,4 +109,18 @@ class NoteDraftTest {
 
         assertEquals(listOf("second:x"), writes)
     }
+
+    @Test
+    fun `typing past the limit stops at 500 and saves 500 chars`() = runTest {
+        // #688: the field goes through NoteDraft.edit, so the limit holds in every note editor.
+        val saved = mutableListOf<String>()
+        val draft = NoteDraft(initial = "", scope = this, debounceMs = 600, save = { saved += it })
+
+        draft.edit("a".repeat(NoteLimit.MAX_CHARS))
+        draft.edit("a".repeat(NoteLimit.MAX_CHARS) + "b")
+        advanceTimeBy(601)
+
+        assertEquals("a".repeat(NoteLimit.MAX_CHARS), draft.text)
+        assertEquals(listOf("a".repeat(NoteLimit.MAX_CHARS)), saved)
+    }
 }
