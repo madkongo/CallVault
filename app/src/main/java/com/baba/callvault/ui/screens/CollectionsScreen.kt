@@ -92,6 +92,13 @@ fun CollectionsScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    text = stringResource(R.string.collections_long_press_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             items(cards, key = { it.tag ?: "\u0000starred" }) { card ->
                 var menu by remember { mutableStateOf(false) }
                 Box {
@@ -102,7 +109,7 @@ fun CollectionsScreen(
                         body = when {
                             card.nameClashesStarred -> stringResource(R.string.collections_card_rename_hint)
                             card.calls == 0 -> stringResource(R.string.collections_no_calls)
-                            else -> pluralStringResource(R.plurals.collections_card_calls, card.calls, card.calls)
+                            else -> cardBody(card)
                         },
                         onClick = { onOpen(card.tag) },
                         onLongClick = {
@@ -137,6 +144,15 @@ fun CollectionsScreen(
 }
 
 private const val COLUMNS = 2
+
+/** "5 calls · 3 transcripts", as the approved drawing; a part with nothing in it is left out. */
+@Composable
+private fun cardBody(card: Collections.Card): String {
+    val calls = pluralStringResource(R.plurals.collections_card_calls, card.calls, card.calls)
+    if (card.transcripts == 0) return calls
+    val transcripts = pluralStringResource(R.plurals.collections_card_transcripts, card.transcripts, card.transcripts)
+    return stringResource(R.string.collections_card_body, calls, transcripts)
+}
 
 @Composable
 private fun FolderCard(
