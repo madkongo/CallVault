@@ -232,7 +232,7 @@ class RecordingPlaybackController(
                 player = this
                 setAudioAttributes(PLAYBACK_AUDIO_ATTRIBUTES)
                 binder.bind(this, afd)
-                applyEffects()
+                applyEffects(settled = true)
                 setOnPreparedListener { mp ->
                     val duration = mp.duration.coerceAtLeast(0)
                     // Seek here rather than at the call site: until this callback runs the duration
@@ -430,17 +430,18 @@ class RecordingPlaybackController(
 
     /**
      * The volume of the recording named [key], live: applied at once when it is the loaded one, ignored otherwise (the page
-     * saves it, and it applies at that recording's next play). Main thread only.
+     * saves it, and it applies at that recording's next play). [settled] (the user let go of the slider) writes one
+     * always-on line with what was applied, so a phone's log shows whether the boost is really on. Main thread only.
      */
-    fun setLevel(key: String?, newLevel: PlaybackLevel) {
+    fun setLevel(key: String?, newLevel: PlaybackLevel, settled: Boolean = false) {
         if (key == null || key != levelKey) return
         level = newLevel
         levelTouched = true
-        applyEffects()
+        applyEffects(settled)
     }
 
     /** Puts [level] on the player's session. At normal with no effect made yet, nothing is made: today's player (#689 D5). */
-    private fun applyEffects() {
+    private fun applyEffects(settled: Boolean = false) {
         val mp = player ?: return
         if (effects == null && effectsUnmade == null && level.isNormal) return
         // Effects that could not be made are a problem only while the level wants one (r1 L1): Reset clears the line.
@@ -450,7 +451,20 @@ class RecordingPlaybackController(
         } catch (e: RuntimeException) {
             listOf(PlaybackEffects.EffectProblem(PlaybackEffects.Kind.BOOST, e).also { effectsUnmade = it })
         }
+        if (settled) noteLevelApplied(problems.isEmpty())
         reportEffects(problems)
+    }
+
+    private fun noteLevelApplied(inPlace: Boolean) {
+        val ctx = appContext ?: return
+        val line = SafeLine.of(
+            UiLines.PLAYBACK_LEVEL_APPLIED,
+            Arg.count(level.boostPercent),
+            Arg.count(PlaybackLevel.gainMillibels(level.boostPercent)),
+            Arg.flag(level.evenOut),
+            Arg.flag(inPlace),
+        )
+        note(ctx, line)
     }
 
     /** One always-on line per new problem of this player, and the page's line from the worst one. */

@@ -7,7 +7,7 @@
  */
 package com.baba.callvault.services.playback
 
-import kotlin.math.log10
+import kotlin.math.log2
 import kotlin.math.roundToInt
 
 /**
@@ -22,7 +22,7 @@ data class PlaybackLevel(val boostPercent: Int = 0, val evenOut: Boolean = false
     companion object {
         const val MAX_BOOST_PERCENT = 200
         const val STEP_PERCENT = 10
-        private const val MILLIBELS_PER_DECADE = 2000.0
+        private const val MILLIBELS_PER_DOUBLING = 1000.0
         private const val SEPARATOR = '|'
 
         val NORMAL = PlaybackLevel()
@@ -35,9 +35,13 @@ data class PlaybackLevel(val boostPercent: Int = 0, val evenOut: Boolean = false
             return ((held + STEP_PERCENT / 2) / STEP_PERCENT) * STEP_PERCENT
         }
 
-        /** The amplitude gain of +[percent] % in millibels: ×(1 + p/100), so +100 % is 602 mB (6 dB) and +200 % is 954 mB. */
+        /**
+         * The gain of +[percent] % in millibels, as heard loudness: 10 dB is about twice as loud, so +100 % is 1000 mB
+         * (10 dB) and +200 % is 1585 mB. The first mapping, by amplitude, gave only 6 dB at +100 % and the owner heard no
+         * change on the OP12 (2026-12-20); measured on cv-a15 it was applied exactly, just too small to hear.
+         */
         fun gainMillibels(percent: Int): Int =
-            if (percent <= 0) 0 else (MILLIBELS_PER_DECADE * log10(1.0 + percent / 100.0)).roundToInt()
+            if (percent <= 0) 0 else (MILLIBELS_PER_DOUBLING * log2(1.0 + percent / 100.0)).roundToInt()
 
         /** The stored form, "<boost>|<0 or 1>". */
         fun encode(level: PlaybackLevel): String = "${level.boostPercent}$SEPARATOR${if (level.evenOut) 1 else 0}"

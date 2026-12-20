@@ -157,6 +157,22 @@ class RecordingPlaybackControllerVolumeTest {
     }
 
     @Test
+    fun `letting go of the slider writes what was applied, dragging does not`() {
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+        c.setLevel("a.ogg", PlaybackLevel(50, false))
+        c.setLevel("a.ogg", PlaybackLevel(100, false))
+        assertEquals("a drag writes nothing", 0, lines.count { it.template == UiLines.PLAYBACK_LEVEL_APPLIED })
+
+        c.setLevel("a.ogg", PlaybackLevel(100, false), settled = true)
+
+        val applied = lines.filter { it.template == UiLines.PLAYBACK_LEVEL_APPLIED }
+        assertEquals(1, applied.size)
+        assertTrue(applied.single().toString(), applied.single().toString().contains("1000"))
+    }
+
+    @Test
     fun `another app holding the effect is told`() {
         saved = mapOf("a.ogg" to PlaybackLevel(120, false))
         makeEffects = { FakeEffects().apply { problems = listOf(PlaybackEffects.EffectProblem(PlaybackEffects.Kind.BOOST, null)) } }

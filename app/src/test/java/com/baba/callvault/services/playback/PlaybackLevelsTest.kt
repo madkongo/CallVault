@@ -76,9 +76,10 @@ class PlaybackLevelsTest {
     }
 
     @Test
-    fun `the gain is the amplitude in millibels`() {
+    fun `the gain is heard loudness, 10 dB per doubling`() {
         assertEquals(0, PlaybackLevel.gainMillibels(0))
-        assertEquals(602, PlaybackLevel.gainMillibels(100))
-        assertEquals(954, PlaybackLevel.gainMillibels(200))
+        assertEquals(585, PlaybackLevel.gainMillibels(50))
+        assertEquals(1000, PlaybackLevel.gainMillibels(100))
+        assertEquals(1585, PlaybackLevel.gainMillibels(200))
     }
 }

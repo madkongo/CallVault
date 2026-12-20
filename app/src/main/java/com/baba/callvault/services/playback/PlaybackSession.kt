@@ -159,7 +159,7 @@ object PlaybackSession {
 
     /** A recording's volume the user settled on: heard at once when loaded, and kept for that recording. */
     fun saveLevel(context: Context, name: String, level: PlaybackLevel) {
-        controller.setLevel(name, level)
+        controller.setLevel(name, level, settled = true)
         PlaybackLevels.set(context, name, level)
     }
 
