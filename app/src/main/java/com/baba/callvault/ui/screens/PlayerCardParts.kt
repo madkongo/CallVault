@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
@@ -36,6 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -104,12 +107,15 @@ internal fun VolumeSection(volume: VolumeControls, trouble: EffectTrouble?) {
     // The moving value while a finger is on the slider; null otherwise, so a saved change shows the saved value.
     var dragging by remember(volume.level) { mutableStateOf<Int?>(null) }
     val shown = dragging ?: volume.level.boostPercent
+    // An LTR isolate around "+120%", so a right-to-left locale does not move the sign to the other end (r1 L4).
+    val valueText = LTR_ISOLATE + stringResource(R.string.playback_volume_value, shown) + POP_ISOLATE
+    val title = stringResource(R.string.playback_volume_title)
 
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(R.string.playback_volume_title),
+                text = title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
@@ -134,16 +140,24 @@ internal fun VolumeSection(volume: VolumeControls, trouble: EffectTrouble?) {
                 },
                 valueRange = 0f..PlaybackLevel.MAX_BOOST_PERCENT.toFloat(),
                 steps = PlaybackLevel.MAX_BOOST_PERCENT / PlaybackLevel.STEP_PERCENT - 1,
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 8.dp)
+                    // TalkBack reads "Volume, +120%" rather than a bare share of the range (r1 L3).
+                    .semantics {
+                        contentDescription = title
+                        stateDescription = valueText
+                    }
             )
             Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = accent)
             Text(
-                text = stringResource(R.string.playback_volume_value, shown),
+                text = valueText,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = accent,
                 textAlign = TextAlign.End,
-                modifier = Modifier.width(VALUE_WIDTH)
+                maxLines = 1,
+                modifier = Modifier.widthIn(min = VALUE_WIDTH)
             )
         }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -175,3 +189,5 @@ internal fun VolumeSection(volume: VolumeControls, trouble: EffectTrouble?) {
 }
 
 private val VALUE_WIDTH = 52.dp
+private const val LTR_ISOLATE = "\u2066"
+private const val POP_ISOLATE = "\u2069"

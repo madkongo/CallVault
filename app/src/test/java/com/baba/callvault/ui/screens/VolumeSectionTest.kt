@@ -11,7 +11,11 @@ package com.baba.callvault.ui.screens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.baba.callvault.services.playback.PlaybackLevel
@@ -41,7 +45,7 @@ class VolumeSectionTest {
     fun `a boosted recording shows its value and Reset brings it back to normal`() {
         show(PlaybackLevel(120, true))
 
-        rule.onNodeWithText("+120%").assertExists()
+        rule.onNodeWithText("+120%", substring = true).assertExists()
         rule.onNodeWithText("Kept for this recording. The file itself is not changed.").assertExists()
         rule.onNodeWithText("Reset").assertIsEnabled().performClick()
 
@@ -52,7 +56,22 @@ class VolumeSectionTest {
     fun `at normal there is nothing to reset`() {
         show(PlaybackLevel.NORMAL)
 
-        rule.onNodeWithText("+0%").assertExists()
+        rule.onNodeWithText("+0%", substring = true).assertExists()
         rule.onNodeWithText("Reset").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `the slider tells TalkBack its name and value`() {
+        show(PlaybackLevel(120, false))
+
+        rule.onNodeWithContentDescription("Volume")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "\u2066+120%\u2069"))
+    }
+
+    @Test
+    fun `the value keeps its sign first in a right-to-left language`() {
+        show(PlaybackLevel(150, false))
+
+        rule.onNodeWithText("\u2066+150%\u2069").assertExists()
     }
 }
