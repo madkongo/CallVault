@@ -196,8 +196,9 @@ class TranscriptsPageRedoTest {
 
     @Test
     fun `the page passes the redo names, and the ready rows keep keys apart from working`() {
-        val home = SourceBlock.file("ui/screens/HomeScreen.kt")
-        assertTrue("HomeScreen does not pass the redo names to the grouping", Regex("""TranscriptsPage\.group\([^)]*redoNames\s*=""").containsMatchIn(home))
+        // #690 moved the page's grouping out of HomeScreen into LibrarySources, shared with the collection tabs.
+        val sources = SourceBlock.file("ui/screens/LibrarySources.kt")
+        assertTrue("the page sources do not pass the redo names to the grouping", Regex("""TranscriptsPage\.group\([^)]*redoNames\s*=""").containsMatchIn(sources))
         val screen = SourceBlock.file("ui/screens/TranscriptsScreen.kt")
         val rows = SourceBlock.after(screen, Regex("""fun LazyListScope\.transcriptRows\("""), "transcriptRows")
         assertTrue("the row key does not carry the group (a redo row in two groups would crash the list): $rows", rows.contains("keyPrefix"))
