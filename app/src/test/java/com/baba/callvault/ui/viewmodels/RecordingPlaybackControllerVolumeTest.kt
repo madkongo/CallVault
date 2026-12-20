@@ -183,4 +183,18 @@ class RecordingPlaybackControllerVolumeTest {
 
         assertEquals(PlaybackLevel(90, false), made.last().applied.last())
     }
+
+    @Test
+    fun `Reset clears the could-not-apply line`() {
+        saved = mapOf("a.ogg" to PlaybackLevel(120, false))
+        makeEffects = { throw UnsupportedOperationException("no effect") }
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+        assertEquals(EffectTrouble.UNAVAILABLE, c.state.value.effectTrouble)
+
+        c.setLevel("a.ogg", PlaybackLevel.NORMAL)
+
+        assertEquals(null, c.state.value.effectTrouble)
+    }
 }

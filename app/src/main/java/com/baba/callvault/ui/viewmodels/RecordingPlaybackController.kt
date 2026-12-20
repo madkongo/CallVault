@@ -442,8 +442,9 @@ class RecordingPlaybackController(
     /** Puts [level] on the player's session. At normal with no effect made yet, nothing is made: today's player (#689 D5). */
     private fun applyEffects() {
         val mp = player ?: return
-        if (effects == null && level.isNormal) return
-        val problems = effectsUnmade?.let { listOf(it) } ?: try {
+        if (effects == null && effectsUnmade == null && level.isNormal) return
+        // Effects that could not be made are a problem only while the level wants one (r1 L1): Reset clears the line.
+        val problems = effectsUnmade?.let { if (level.isNormal) emptyList() else listOf(it) } ?: try {
             val fx = effects ?: effectsFor(mp.audioSessionId).also { effects = it }
             fx.apply(level)
         } catch (e: RuntimeException) {

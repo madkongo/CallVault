@@ -45,7 +45,8 @@ class AndroidPlaybackEffects(private val sessionId: Int) : PlaybackEffects {
         listOfNotNull(applyBoost(level.boostPercent), applyEvenOut(level.evenOut))
 
     private fun applyBoost(percent: Int): PlaybackEffects.EffectProblem? {
-        boostProblem?.let { return it }
+        // A failed effect stays failed for this player, but it is a problem only while the level wants it (r1 L1).
+        boostProblem?.let { return it.takeIf { percent > 0 } }
         if (percent == 0 && boost == null) return null
         return try {
             val effect = boost ?: LoudnessEnhancer(checkedSession()).also { boost = it }
@@ -61,7 +62,7 @@ class AndroidPlaybackEffects(private val sessionId: Int) : PlaybackEffects {
     }
 
     private fun applyEvenOut(on: Boolean): PlaybackEffects.EffectProblem? {
-        evenOutProblem?.let { return it }
+        evenOutProblem?.let { return it.takeIf { on } }
         if (!on && evenOut == null) return null
         return try {
             val effect = evenOut ?: DynamicsProcessing(0, checkedSession(), EvenOutConfig.build()).also { evenOut = it }
@@ -118,7 +119,7 @@ internal object EvenOutConfig {
 
     fun build(): DynamicsProcessing.Config {
         val builder = DynamicsProcessing.Config.Builder(
-            DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, CHANNELS, false, 0, true, 1, false, 0, true,
+            DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION, CHANNELS, false, 0, true, 1, false, 0, true,
         )
         for (channel in 0 until CHANNELS) {
             val band = DynamicsProcessing.MbcBand(
