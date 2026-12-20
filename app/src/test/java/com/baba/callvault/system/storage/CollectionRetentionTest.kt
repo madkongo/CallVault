@@ -32,6 +32,7 @@ import com.baba.callvault.data.userdata.UserBlockFormat
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.testing.IsolatedDbRule
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import kotlinx.coroutines.runBlocking
@@ -127,6 +128,24 @@ class CollectionRetentionTest {
             runBlocking { tdb.tagDao().add(RecordingTagEntry(plain, "Work")) }
             false
         }
+
+        sweep()
+
+        assertEquals(emptyList<String>(), deleted)
+        assertTrue(UsbDebuggingEvents.readForReport(context).orEmpty().contains("kept 1 cop(ies) marked after this run started"))
+    }
+
+    @Test
+    fun `a mark that cannot be re-read at the delete keeps the copy, and is counted`() = runBlocking {
+        oldCall(plain)
+        tdb.tagDao().allTags() // the transcripts database exists, so the re-read is attempted
+        mockkObject(MergeGuard, TranscriptDatabase.Companion)
+        var failNext = false
+        every { TranscriptDatabase.get(any()) } answers {
+            if (failNext) { failNext = false; throw IllegalStateException("disk") } else callOriginal()
+        }
+        // Asked inside the delete lock right before the mark re-read: the next database read fails.
+        coEvery { MergeGuard.refuse(any(), any(), any(), any()) } answers { failNext = true; false }
 
         sweep()
 

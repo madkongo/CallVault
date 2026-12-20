@@ -27,6 +27,14 @@ import com.baba.callvault.data.userdata.FakeSidecarFolderIo
 import com.baba.callvault.data.userdata.UserBlock
 import com.baba.callvault.data.userdata.UserBlockFormat
 import com.baba.callvault.testing.IsolatedDbRule
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
+import com.baba.callvault.data.transcripts.db.RecordingTagDao
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import org.junit.Assert.assertNull
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -174,5 +182,29 @@ class DurableKeepMarksTest {
         assertEquals(0, io.reads - readsBefore)
         assertEquals(rows, cache.all().map { it.docId }.toSet())
         assertTrue("rows are written in the current \"k2:\" format", rows.isNotEmpty() && rows.all { it.startsWith("k2:") })
+    }
+
+    @Test
+    fun `a collection list that cannot be read builds no keep, so nothing is deleted, and says so`() = runBlocking {
+        val real = tdb
+        real.tagDao().add(RecordingTagEntry(name(1), "Work"))
+        val tags = mockk<RecordingTagDao>()
+        coEvery { tags.allTagged() } throws IllegalStateException("disk")
+        val broken = mockk<TranscriptDatabase>()
+        every { broken.favouriteDao() } returns real.favouriteDao()
+        every { broken.userSyncDao() } returns real.userSyncDao()
+        every { broken.folderStateDao() } returns real.folderStateDao()
+        every { broken.tagDao() } returns tags
+        mockkObject(TranscriptDatabase.Companion)
+        try {
+            every { TranscriptDatabase.get(any()) } returns broken
+
+            val keep = DurableKeep.load(context, null)
+
+            assertNull("no keep: the run deletes nothing", keep)
+            assertTrue(UsbDebuggingEvents.readForReport(context).orEmpty().contains("keep: the collection (tag) list could not be read"))
+        } finally {
+            unmockkObject(TranscriptDatabase.Companion)
+        }
     }
 }
