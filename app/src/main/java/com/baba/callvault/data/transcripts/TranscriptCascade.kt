@@ -17,6 +17,7 @@ import com.baba.callvault.summary.SummaryStoreFailures
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.transcription.RunStore
 import com.baba.callvault.transcription.TranscriptionControl
+import com.baba.callvault.services.playback.PlaybackLevels
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
@@ -83,6 +84,9 @@ object TranscriptCascade {
         // (not at a count that would end its generation early). Before the database check: the count lives in its own prefs.
         runCatchingSuspend { withContext(Dispatchers.IO) { SummaryStoreFailures.clear(context, displayNames) } }
             .onFailure { AppLogger.w(TAG, "Could not clear the summary store-failure counts: ${it.javaClass.simpleName}") }
+        // The recording's playback volume (#689) lives in its own prefs too, so it goes before the database check as well.
+        runCatchingSuspend { withContext(Dispatchers.IO) { PlaybackLevels.clear(context, displayNames) } }
+            .onFailure { AppLogger.w(TAG, "Could not clear the playback levels: ${it.javaClass.simpleName}") }
         if (!TranscriptDatabase.exists(context)) return true
 
         // Every data step's result; a failed one makes the whole cascade "not done" (review H1: never reported as gone).

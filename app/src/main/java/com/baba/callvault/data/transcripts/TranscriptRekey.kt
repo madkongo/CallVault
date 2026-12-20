@@ -12,6 +12,7 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.userdata.UserDataStore
+import com.baba.callvault.services.playback.PlaybackLevels
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.SafeLine
@@ -31,8 +32,12 @@ object TranscriptRekey {
      */
     suspend fun rename(context: Context, from: String, to: String): Boolean {
         if (from == to) return true
-        // Before the first transcription there is no database, and creating one just to find it empty is wasteful.
-        if (!TranscriptDatabase.exists(context)) return true
+        // Before the first transcription there is no database, and creating one just to find it empty is wasteful. The playback
+        // volume (#689) is kept outside it, so it still follows the rename.
+        if (!TranscriptDatabase.exists(context)) {
+            moveLevel(context, from, to)
+            return true
+        }
         // The data move and the ledger move are ONE transaction: a ledger that failed to follow rolls the rename back.
         return runCatchingSuspend {
             val db = TranscriptDatabase.get(context)
@@ -51,6 +56,7 @@ object TranscriptRekey {
                 if (moved) {
                     // What else is keyed by the name: the transcribe-again backup, and the sidecar write for the new name.
                     TranscribeAgainBackup.rename(context, from, to)
+                    moveLevel(context, from, to)
                     // The old name's count of failed summary stores goes with it; the new name starts clean.
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         com.baba.callvault.summary.SummaryStoreFailures.clear(context, listOf(from, to))
@@ -62,6 +68,12 @@ object TranscriptRekey {
                     com.baba.callvault.system.storage.DriveCopyJournal.record(context, SafeLine.of(LibraryLines.RENAME_RELINK_DATA_NOT_MOVED))
                 }
             }
+    }
+
+    /** The recording's playback volume follows its data; never fails the rename (a lost level is one slider move). */
+    private suspend fun moveLevel(context: Context, from: String, to: String) {
+        runCatchingSuspend { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PlaybackLevels.rename(context, from, to) } }
+            .onFailure { AppLogger.w(TAG, "Could not move a renamed recording's playback level: ${it.javaClass.simpleName}") }
     }
 
     /** Whether the transcript database holds anything at all under [name]. False when it cannot be read. */
