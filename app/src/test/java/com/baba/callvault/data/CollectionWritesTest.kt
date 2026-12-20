@@ -11,6 +11,13 @@ package com.baba.callvault.data
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.transcripts.Collections
+import com.baba.callvault.data.trash.TrashedKeys
+import com.baba.callvault.system.storage.MarkRemoval
+import com.baba.callvault.system.storage.UnstarGuard
+import io.mockk.coEvery
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
+import kotlinx.coroutines.CompletableDeferred
 import com.baba.callvault.data.transcripts.TagRepository
 import com.baba.callvault.data.transcripts.db.RecordingTagEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
@@ -94,5 +101,33 @@ class CollectionWritesTest {
         assertEquals(TagRepository.RenameResult.Refused, TagRepository.rename(context, "Work", "starred", refused))
         assertTrue("nothing was written", tdb.tagDao().namesTaggedWith("starred").isEmpty() && tdb.tagDao().namesTaggedWith("STARRED").isEmpty())
         assertEquals(listOf("a"), tdb.tagDao().namesTaggedWith("Work"))
+    }
+
+    @Test
+    fun `deleting a collection keeps the tag on a trashed call and on a call added after the check`() {
+        runBlocking {
+            tdb.tagDao().add(RecordingTagEntry("a", "Work"))
+            tdb.tagDao().add(RecordingTagEntry("t", "Work"))
+        }
+        mockkObject(TrashedKeys)
+        try {
+            coEvery { TrashedKeys.snapshotOrNull(any()) } returns TrashedKeys.Snapshot(setOf("t"), emptySet())
+            // Hold the FIFO so the delete's write waits behind it, as a slow earlier write would make it.
+            val gate = CompletableDeferred<Unit>()
+            UserWrites.write(context, UserWrites.Kind.TAGS, null) { gate.await() }
+
+            val outcome = runBlocking { UnstarGuard.deleteCollection(context, "Work") }
+            runBlocking { tdb.tagDao().add(RecordingTagEntry("late", "Work")) }
+            gate.complete(Unit)
+            settle()
+
+            assertEquals(MarkRemoval.Outcome.Started, outcome)
+            assertEquals(
+                "the trashed call (never judged) and the call added after the check keep the tag",
+                setOf("t", "late"), runBlocking { tdb.tagDao().namesTaggedWith("Work").toSet() },
+            )
+        } finally {
+            unmockkObject(TrashedKeys)
+        }
     }
 }

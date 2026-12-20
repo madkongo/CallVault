@@ -54,6 +54,8 @@ object MarkRemoval {
         /** The clean-up time, for working the next run out again when [nextSweepAtMillis] is stale ([UnstarWhen]). */
         val hour: Int,
         val minute: Int,
+        /** The calls the removal writes to; [subjects] minus the trashed ones for a delete (round 2 F1), else [subjects]. */
+        val targets: Set<String> = subjects,
     )
 
     sealed interface Outcome {
@@ -95,18 +97,20 @@ object MarkRemoval {
                 env.record(SafeLine.of(RescueLines.MARKS_BUSY))
                 return Outcome.Busy
             }
+            var targets = names
             val ask = try {
-                judge(act, tag, names)
+                targets = targetsOf(act, names)
+                judge(act, tag, names)?.copy(targets = targets)
             } catch (e: CancellationException) {
                 release(names)
                 throw e
             } catch (e: Exception) {
                 env.record(SafeLine.of(RescueLines.UNSTAR_CHECK_UNKNOWN, Arg.cls(e)))
                 env.debug("Mark removal check failed: ${e.message}")
-                Ask(act, tag, names, names.size.coerceAtLeast(1), unknownOnly = true, nextSweep(), env.cleanupHour(), env.cleanupMinute())
+                Ask(act, tag, names, names.size.coerceAtLeast(1), unknownOnly = true, nextSweep(), env.cleanupHour(), env.cleanupMinute(), targets)
             }
             if (ask == null) {
-                start(act, tag, names)
+                start(act, tag, names, targets)
                 return Outcome.Started
             }
             env.record(SafeLine.of(RescueLines.MARKS_ASKED, Arg.count(ask.count)))
@@ -116,7 +120,7 @@ object MarkRemoval {
         /** The user chose "Remove anyway". */
         fun confirm(ask: Ask) {
             env.record(SafeLine.of(RescueLines.MARKS_REMOVED_ANYWAY, Arg.count(ask.count)))
-            start(ask.act, ask.tag, ask.subjects)
+            start(ask.act, ask.tag, ask.subjects, ask.targets)
         }
 
         /** The user chose "Keep them", or dismissed the dialog: nothing changes. */
@@ -125,9 +129,10 @@ object MarkRemoval {
             env.record(SafeLine.of(RescueLines.MARKS_KEPT, Arg.count(ask.count)))
         }
 
-        private fun start(act: Act, tag: String, names: Set<String>) {
+        /** Holds [names] until the FIFO item that writes [targets] is done. */
+        private fun start(act: Act, tag: String, names: Set<String>, targets: Set<String>) {
             try {
-                env.enqueue(act, tag, names) { release(names) }
+                env.enqueue(act, tag, targets) { release(names) }
             } catch (e: Exception) {
                 release(names)
                 throw e
@@ -135,6 +140,17 @@ object MarkRemoval {
         }
 
         private suspend fun carriersOf(tag: String): Set<String> = env.assignments().filterValues { tag in it }.keys
+
+        /**
+         * A delete writes only to the carriers it held, less the trashed ones (round 2 F1): a trashed call was not judged, so it
+         * keeps its tag (and its protection) for when it is restored, and a call that gained the tag after the check keeps it too.
+         * An unreadable trash judged the trashed calls as well, so then every held carrier is written.
+         */
+        private suspend fun targetsOf(act: Act, names: Set<String>): Set<String> {
+            if (act != Act.DELETE_COLLECTION) return names
+            val trashed = env.trashedNames() ?: return names
+            return names - trashed
+        }
 
         /** Holds every one of [names], or none: a name already held refuses the whole act. */
         private fun hold(names: Set<String>): Boolean {
@@ -161,6 +177,7 @@ object MarkRemoval {
             if (losing.isEmpty()) return null
             val catalogue = env.catalogue()
             if (catalogue == null) env.record(SafeLine.of(RescueLines.UNSTAR_CATALOG_UNREADABLE))
+            val byName = catalogue?.associateBy { it.displayName }
             val unknown = HashSet<String>()
             val members = ArrayList<UnstarRisk.Member>()
             for (n in losing) {
@@ -168,7 +185,7 @@ object MarkRemoval {
                 if (n.startsWith(UserDataStore.PARKED_PREFIX)) { unknown += n; continue }
                 // An import is never deleted by the clean-up.
                 if (!RetentionPolicy.agesOut(n)) continue
-                val row = catalogue?.firstOrNull { it.displayName == n }
+                val row = byName?.get(n)
                 if (catalogue != null && row == null) { unknown += n; continue }
                 members += UnstarRisk.Member(n, null, listOfNotNull(row?.lastModified))
             }
@@ -214,8 +231,8 @@ object MarkRemoval {
             UserWrites.write(context, UserWrites.Kind.TAGS, null) {
                 try {
                     val result = when (act) {
-                        Act.DELETE_COLLECTION -> TagRepository.deleteEverywhere(context, tag)
-                        Act.REMOVE_TAG, Act.REMOVE_FROM_COLLECTION -> TagRepository.removeFromMany(context, subjects, tag)
+                        // Never deleteEverywhere: only the held, untrashed carriers lose the tag (round 2 F1).
+                        Act.DELETE_COLLECTION, Act.REMOVE_TAG, Act.REMOVE_FROM_COLLECTION -> TagRepository.removeFromMany(context, subjects, tag)
                     }
                     tell(act, tag, result)
                 } finally {
