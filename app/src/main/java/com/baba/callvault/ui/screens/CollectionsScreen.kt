@@ -101,6 +101,7 @@ fun CollectionsScreen(
             }
             items(cards, key = { it.tag ?: "\u0000starred" }) { card ->
                 var menu by remember { mutableStateOf(false) }
+                val starredLongPress = stringResource(R.string.collections_starred_long_press)
                 Box {
                     FolderCard(
                         icon = if (card.isStarred) Icons.Filled.Star else Icons.Filled.Folder,
@@ -114,7 +115,7 @@ fun CollectionsScreen(
                         onClick = { onOpen(card.tag) },
                         onLongClick = {
                             if (card.isStarred) {
-                                android.widget.Toast.makeText(context, context.getString(R.string.collections_starred_long_press), android.widget.Toast.LENGTH_LONG).show()
+                                android.widget.Toast.makeText(context, starredLongPress, android.widget.Toast.LENGTH_LONG).show()
                             } else {
                                 menu = true
                             }
