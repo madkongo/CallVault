@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">Coleções</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$d coleção</item>
+        <item quantity="many">%1$d coleções</item>
+        <item quantity="other">%1$d coleções</item>
+    </plurals>
+    <string name="home_hub_collections_body">Seus próprios grupos de chamadas de qualquer app, com as Marcadas primeiro.</string>
+    <string name="collections_keep_note">As chamadas em uma coleção ficam fora da limpeza automática, como as marcadas.</string>
+    <string name="collections_starred">Marcadas</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$d chamada</item>
+        <item quantity="many">%1$d chamadas</item>
+        <item quantity="other">%1$d chamadas</item>
+    </plurals>
+    <string name="collections_card_rename_hint">Renomear esta coleção: Marcadas é o nome próprio da estrela.</string>
+    <string name="collections_new">Nova coleção</string>
+    <string name="collections_starred_long_press">Marcadas se preenche sozinha pela estrela. Toque na estrela de uma chamada para adicioná-la ou removê-la.</string>
+    <string name="collections_no_calls">Nenhuma chamada ainda</string>
+    <string name="collection_empty">Esta coleção está vazia agora.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">Renomear</string>
+    <string name="collection_menu_delete">Excluir coleção</string>
+    <string name="collection_new_title">Nova coleção</string>
+    <string name="collection_rename_title">Renomear coleção</string>
+    <string name="collection_name_hint">Nome</string>
+    <string name="collection_name_starred">Marcadas é a coleção própria da estrela. Escolha outro nome.</string>
+    <string name="collection_name_merges">%1$s já existe: renomear une as duas.</string>
+    <string name="collection_name_next">Avançar</string>
+    <string name="collection_rename_ok">Renomear</string>
+    <string name="collection_cancel">Cancelar</string>
+    <string name="collection_delete_title">Excluir a coleção %1$s?</string>
+    <string name="collection_delete_body">As chamadas dela continuam na sua biblioteca; só a coleção é excluída.</string>
+    <string name="collection_delete_confirm">Excluir</string>
+    <string name="collection_pick_title">Adicionar a %1$s</string>
+    <string name="collection_pick_add">Adicionar</string>
+    <string name="collection_not_made">Nada foi adicionado, então %1$s não foi criada.</string>
+    <string name="collection_add_sheet_title">Adicionar a…</string>
+    <string name="collection_add_new">Nova coleção…</string>
+    <string name="collection_add_none">Nenhuma coleção ainda. Crie uma com Nova coleção.</string>
+    <string name="collection_menu_add">Adicionar à coleção…</string>
+    <string name="collection_remove_from">Remover de %1$s</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">%1$d chamada adicionada a %2$s.</item>
+        <item quantity="many">%1$d chamadas adicionadas a %2$s.</item>
+        <item quantity="other">%1$d chamadas adicionadas a %2$s.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">%1$d já estava em %2$s.</item>
+        <item quantity="many">%1$d já estavam em %2$s.</item>
+        <item quantity="other">%1$d já estavam em %2$s.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">%1$d chamada foi excluída enquanto isso e foi ignorada.</item>
+        <item quantity="many">%1$d chamadas foram excluídas enquanto isso e foram ignoradas.</item>
+        <item quantity="other">%1$d chamadas foram excluídas enquanto isso e foram ignoradas.</item>
+    </plurals>
+    <string name="collection_add_failed">Não foi possível adicionar a %1$s. Nada foi alterado.</string>
+    <string name="collection_rename_failed">Não foi possível renomear %1$s. Nada foi alterado.</string>
+    <string name="collection_delete_failed">Não foi possível excluir %1$s. Nada foi alterado.</string>
+    <string name="collection_remove_failed">Não foi possível remover as chamadas de %1$s. Nada foi alterado.</string>
+    <string name="collection_deleted_toast">Coleção %1$s excluída. As chamadas dela continuam na sua biblioteca.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">%1$d chamada removida de %2$s.</item>
+        <item quantity="many">%1$d chamadas removidas de %2$s.</item>
+        <item quantity="other">%1$d chamadas removidas de %2$s.</item>
+    </plurals>
+    <string name="collection_renamed_toast">Renomeada para %1$s.</string>
+    <string name="marks_busy">Aguarde um momento: uma alteração nesta chamada ainda está sendo salva.</string>
+    <string name="marks_remove_ask_title">Remover de %1$s?</string>
+    <string name="marks_delete_ask_title">Excluir a coleção %1$s?</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">%1$d chamada atinge as suas configurações de limpeza na próxima semana (próxima limpeza por volta de %2$s). Quando ela não tiver estrela nem outra coleção, poderá ser apagada.</item>
+        <item quantity="many">%1$d chamadas atingem as suas configurações de limpeza na próxima semana (próxima limpeza por volta de %2$s). Quando não tiverem estrela nem outra coleção, poderão ser apagadas.</item>
+        <item quantity="other">%1$d chamadas atingem as suas configurações de limpeza na próxima semana (próxima limpeza por volta de %2$s). Quando não tiverem estrela nem outra coleção, poderão ser apagadas.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">O CallVault não conseguiu verificar se a limpeza automática apagaria %1$d destas chamadas. Se apagasse, ela poderia ser apagada na próxima limpeza (por volta de %2$s).</item>
+        <item quantity="many">O CallVault não conseguiu verificar se a limpeza automática apagaria %1$d destas chamadas. Se apagasse, elas poderiam ser apagadas na próxima limpeza (por volta de %2$s).</item>
+        <item quantity="other">O CallVault não conseguiu verificar se a limpeza automática apagaria %1$d destas chamadas. Se apagasse, elas poderiam ser apagadas na próxima limpeza (por volta de %2$s).</item>
+    </plurals>
+    <string name="marks_ask_keep">Manter</string>
+    <string name="marks_ask_remove">Remover mesmo assim</string>
+    <string name="whatsnew_253_collections">Coleções: agrupe chamadas de qualquer app em coleções suas. As chamadas em uma coleção ficam fora da limpeza automática, como as marcadas.</string>
+</resources>

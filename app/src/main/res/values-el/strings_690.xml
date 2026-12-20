@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">Συλλογές</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$d συλλογή</item>
+        <item quantity="other">%1$d συλλογές</item>
+    </plurals>
+    <string name="home_hub_collections_body">Οι δικές σας ομάδες κλήσεων από οποιαδήποτε εφαρμογή, με τις Με αστέρι πρώτες.</string>
+    <string name="collections_keep_note">Οι κλήσεις μιας συλλογής προστατεύονται από τον αυτόματο καθαρισμό, όπως και οι κλήσεις με αστέρι.</string>
+    <string name="collections_starred">Με αστέρι</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$d κλήση</item>
+        <item quantity="other">%1$d κλήσεις</item>
+    </plurals>
+    <string name="collections_card_rename_hint">Μετονομασία αυτής της συλλογής: το «Με αστέρι» είναι το δικό του όνομα του αστεριού.</string>
+    <string name="collections_new">Νέα συλλογή</string>
+    <string name="collections_starred_long_press">Το «Με αστέρι» γεμίζει μόνο του από το αστέρι. Πατήστε το αστέρι σε μια κλήση για να την προσθέσετε ή να την αφαιρέσετε.</string>
+    <string name="collections_no_calls">Καμία κλήση ακόμα</string>
+    <string name="collection_empty">Αυτή η συλλογή είναι τώρα άδεια.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">Μετονομασία</string>
+    <string name="collection_menu_delete">Διαγραφή συλλογής</string>
+    <string name="collection_new_title">Νέα συλλογή</string>
+    <string name="collection_rename_title">Μετονομασία συλλογής</string>
+    <string name="collection_name_hint">Όνομα</string>
+    <string name="collection_name_starred">Το «Με αστέρι» είναι η δική του συλλογή του αστεριού. Διαλέξτε άλλο όνομα.</string>
+    <string name="collection_name_merges">Το %1$s υπάρχει ήδη: η μετονομασία συγχωνεύει τις δύο.</string>
+    <string name="collection_name_next">Επόμενο</string>
+    <string name="collection_rename_ok">Μετονομασία</string>
+    <string name="collection_cancel">Ακύρωση</string>
+    <string name="collection_delete_title">Διαγραφή της συλλογής %1$s;</string>
+    <string name="collection_delete_body">Οι κλήσεις της μένουν στη βιβλιοθήκη σας· διαγράφεται μόνο η συλλογή.</string>
+    <string name="collection_delete_confirm">Διαγραφή</string>
+    <string name="collection_pick_title">Προσθήκη στο %1$s</string>
+    <string name="collection_pick_add">Προσθήκη</string>
+    <string name="collection_not_made">Δεν προστέθηκε τίποτα, οπότε το %1$s δεν δημιουργήθηκε.</string>
+    <string name="collection_add_sheet_title">Προσθήκη σε…</string>
+    <string name="collection_add_new">Νέα συλλογή…</string>
+    <string name="collection_add_none">Δεν υπάρχουν συλλογές ακόμα. Φτιάξτε μία με το Νέα συλλογή.</string>
+    <string name="collection_menu_add">Προσθήκη σε συλλογή…</string>
+    <string name="collection_remove_from">Αφαίρεση από το %1$s</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">Προστέθηκε %1$d κλήση στο %2$s.</item>
+        <item quantity="other">Προστέθηκαν %1$d κλήσεις στο %2$s.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">%1$d ήταν ήδη στο %2$s.</item>
+        <item quantity="other">%1$d ήταν ήδη στο %2$s.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">%1$d κλήση διαγράφηκε στο μεταξύ και παραλείφθηκε.</item>
+        <item quantity="other">%1$d κλήσεις διαγράφηκαν στο μεταξύ και παραλείφθηκαν.</item>
+    </plurals>
+    <string name="collection_add_failed">Δεν ήταν δυνατή η προσθήκη στο %1$s. Δεν άλλαξε τίποτα.</string>
+    <string name="collection_rename_failed">Δεν ήταν δυνατή η μετονομασία του %1$s. Δεν άλλαξε τίποτα.</string>
+    <string name="collection_delete_failed">Δεν ήταν δυνατή η διαγραφή του %1$s. Δεν άλλαξε τίποτα.</string>
+    <string name="collection_remove_failed">Δεν ήταν δυνατή η αφαίρεση των κλήσεων από το %1$s. Δεν άλλαξε τίποτα.</string>
+    <string name="collection_deleted_toast">Η συλλογή %1$s διαγράφηκε. Οι κλήσεις της είναι ακόμα στη βιβλιοθήκη σας.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">Αφαιρέθηκε %1$d κλήση από το %2$s.</item>
+        <item quantity="other">Αφαιρέθηκαν %1$d κλήσεις από το %2$s.</item>
+    </plurals>
+    <string name="collection_renamed_toast">Μετονομάστηκε σε %1$s.</string>
+    <string name="marks_busy">Περιμένετε λίγο: μια αλλαγή σε αυτή την κλήση αποθηκεύεται ακόμα.</string>
+    <string name="marks_remove_ask_title">Αφαίρεση από το %1$s;</string>
+    <string name="marks_delete_ask_title">Διαγραφή της συλλογής %1$s;</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">%1$d κλήση φτάνει τις ρυθμίσεις καθαρισμού σας μέσα στην επόμενη εβδομάδα (ο επόμενος καθαρισμός περίπου %2$s). Μόλις δεν έχει αστέρι ούτε άλλη συλλογή, μπορεί να διαγραφεί.</item>
+        <item quantity="other">%1$d κλήσεις φτάνουν τις ρυθμίσεις καθαρισμού σας μέσα στην επόμενη εβδομάδα (ο επόμενος καθαρισμός περίπου %2$s). Μόλις δεν έχουν αστέρι ούτε άλλη συλλογή, μπορούν να διαγραφούν.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">Το CallVault δεν μπόρεσε να ελέγξει αν ο αυτόματος καθαρισμός θα διέγραφε %1$d από αυτές τις κλήσεις. Αν ναι, μπορεί να διαγραφεί στον επόμενο καθαρισμό (περίπου %2$s).</item>
+        <item quantity="other">Το CallVault δεν μπόρεσε να ελέγξει αν ο αυτόματος καθαρισμός θα διέγραφε %1$d από αυτές τις κλήσεις. Αν ναι, μπορούν να διαγραφούν στον επόμενο καθαρισμό (περίπου %2$s).</item>
+    </plurals>
+    <string name="marks_ask_keep">Διατήρηση</string>
+    <string name="marks_ask_remove">Αφαίρεση ούτως ή άλλως</string>
+    <string name="whatsnew_253_collections">Συλλογές: ομαδοποιήστε κλήσεις από οποιαδήποτε εφαρμογή στις δικές σας συλλογές. Οι κλήσεις μιας συλλογής προστατεύονται από τον αυτόματο καθαρισμό, όπως και οι κλήσεις με αστέρι.</string>
+</resources>

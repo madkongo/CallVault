@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">مجموعه‌ها</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$d مجموعه</item>
+        <item quantity="other">%1$d مجموعه</item>
+    </plurals>
+    <string name="home_hub_collections_body">گروه‌های دلخواه شما از تماس‌ها، از هر برنامه‌ای، با ستاره‌دار در ابتدا.</string>
+    <string name="collections_keep_note">تماس‌های داخل یک مجموعه مثل تماس‌های ستاره‌دار از پاک‌سازی خودکار در امان می‌مانند.</string>
+    <string name="collections_starred">ستاره‌دار</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$d تماس</item>
+        <item quantity="other">%1$d تماس</item>
+    </plurals>
+    <string name="collections_card_rename_hint">تغییر نام این مجموعه: «ستاره‌دار» نام خود ستاره است.</string>
+    <string name="collections_new">مجموعهٔ جدید</string>
+    <string name="collections_starred_long_press">«ستاره‌دار» خودش از روی ستاره پر می‌شود. برای افزودن یا برداشتن یک تماس، روی ستارهٔ آن بزنید.</string>
+    <string name="collections_no_calls">هنوز تماسی نیست</string>
+    <string name="collection_empty">این مجموعه اکنون خالی است.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">تغییر نام</string>
+    <string name="collection_menu_delete">حذف مجموعه</string>
+    <string name="collection_new_title">مجموعهٔ جدید</string>
+    <string name="collection_rename_title">تغییر نام مجموعه</string>
+    <string name="collection_name_hint">نام</string>
+    <string name="collection_name_starred">«ستاره‌دار» مجموعهٔ خود ستاره است. نام دیگری انتخاب کنید.</string>
+    <string name="collection_name_merges">%1$s از قبل وجود دارد: تغییر نام این دو را ادغام می‌کند.</string>
+    <string name="collection_name_next">بعدی</string>
+    <string name="collection_rename_ok">تغییر نام</string>
+    <string name="collection_cancel">لغو</string>
+    <string name="collection_delete_title">مجموعهٔ %1$s حذف شود؟</string>
+    <string name="collection_delete_body">تماس‌های آن در کتابخانهٔ شما می‌مانند؛ فقط مجموعه حذف می‌شود.</string>
+    <string name="collection_delete_confirm">حذف</string>
+    <string name="collection_pick_title">افزودن به %1$s</string>
+    <string name="collection_pick_add">افزودن</string>
+    <string name="collection_not_made">چیزی اضافه نشد، پس %1$s ساخته نشد.</string>
+    <string name="collection_add_sheet_title">افزودن به…</string>
+    <string name="collection_add_new">مجموعهٔ جدید…</string>
+    <string name="collection_add_none">هنوز مجموعه‌ای نیست. با «مجموعهٔ جدید» یکی بسازید.</string>
+    <string name="collection_menu_add">افزودن به مجموعه…</string>
+    <string name="collection_remove_from">برداشتن از %1$s</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">%1$d تماس به %2$s اضافه شد.</item>
+        <item quantity="other">%1$d تماس به %2$s اضافه شد.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">%1$d مورد از قبل در %2$s بود.</item>
+        <item quantity="other">%1$d مورد از قبل در %2$s بود.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">%1$d تماس در این میان حذف شده بود و کنار گذاشته شد.</item>
+        <item quantity="other">%1$d تماس در این میان حذف شده بود و کنار گذاشته شد.</item>
+    </plurals>
+    <string name="collection_add_failed">افزودن به %1$s ممکن نشد. چیزی تغییر نکرد.</string>
+    <string name="collection_rename_failed">تغییر نام %1$s ممکن نشد. چیزی تغییر نکرد.</string>
+    <string name="collection_delete_failed">حذف %1$s ممکن نشد. چیزی تغییر نکرد.</string>
+    <string name="collection_remove_failed">برداشتن تماس‌ها از %1$s ممکن نشد. چیزی تغییر نکرد.</string>
+    <string name="collection_deleted_toast">مجموعهٔ %1$s حذف شد. تماس‌های آن هنوز در کتابخانهٔ شما هستند.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">%1$d تماس از %2$s برداشته شد.</item>
+        <item quantity="other">%1$d تماس از %2$s برداشته شد.</item>
+    </plurals>
+    <string name="collection_renamed_toast">نام به %1$s تغییر کرد.</string>
+    <string name="marks_busy">لحظه‌ای صبر کنید: تغییری در این تماس هنوز در حال ذخیره است.</string>
+    <string name="marks_remove_ask_title">از %1$s برداشته شود؟</string>
+    <string name="marks_delete_ask_title">مجموعهٔ %1$s حذف شود؟</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">%1$d تماس در هفتهٔ آینده به تنظیمات پاک‌سازی شما می‌رسد (پاک‌سازی بعدی حدود %2$s). وقتی نه ستاره داشته باشد و نه مجموعهٔ دیگری، ممکن است حذف شود.</item>
+        <item quantity="other">%1$d تماس در هفتهٔ آینده به تنظیمات پاک‌سازی شما می‌رسند (پاک‌سازی بعدی حدود %2$s). وقتی نه ستاره داشته باشند و نه مجموعهٔ دیگری، ممکن است حذف شوند.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">CallVault نتوانست بررسی کند که پاک‌سازی خودکار %1$d تماس از این‌ها را حذف می‌کند یا نه. اگر حذف کند، ممکن است در پاک‌سازی بعدی (حدود %2$s) حذف شود.</item>
+        <item quantity="other">CallVault نتوانست بررسی کند که پاک‌سازی خودکار %1$d تماس از این‌ها را حذف می‌کند یا نه. اگر حذف کند، ممکن است در پاک‌سازی بعدی (حدود %2$s) حذف شود.</item>
+    </plurals>
+    <string name="marks_ask_keep">نگه داشتن</string>
+    <string name="marks_ask_remove">با این حال برداشته شود</string>
+    <string name="whatsnew_253_collections">مجموعه‌ها: تماس‌ها را از هر برنامه‌ای در مجموعه‌های خودتان گروه‌بندی کنید. تماس‌های داخل یک مجموعه مثل تماس‌های ستاره‌دار از پاک‌سازی خودکار در امان می‌مانند.</string>
+</resources>

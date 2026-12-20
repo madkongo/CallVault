@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.CallMerge
 import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.ContentCut
@@ -37,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
 
 /**
- * The per-row overflow menu: Star, the note (#688), Share, then Delete.
+ * The per-row overflow menu: Star, the note (#688), Share, Add to… (#690), then Delete.
  *
  * Delete costs one more tap than it did as a bare icon. That is the right trade for the only
  * destructive action in the list — and it leaves somewhere to put the next row action without
@@ -58,6 +59,8 @@ internal fun RecordingRowMenu(
     hasNote: Boolean = false,
     /** Opens the note sheet; null leaves the note out of the menu. */
     onEditNote: (() -> Unit)? = null,
+    /** "Add to…" a collection (#690); null leaves it out. */
+    onAddToCollection: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
 
@@ -104,6 +107,16 @@ internal fun RecordingRowMenu(
                     onShare()
                 }
             )
+            if (onAddToCollection != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.collection_menu_add)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        onAddToCollection()
+                    }
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.share_clip_menu)) },
                 leadingIcon = { Icon(Icons.Filled.ContentCut, contentDescription = null) },

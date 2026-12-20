@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">Sammlungen</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$d Sammlung</item>
+        <item quantity="other">%1$d Sammlungen</item>
+    </plurals>
+    <string name="home_hub_collections_body">Deine eigenen Gruppen von Anrufen aus jeder App, mit Markiert zuerst.</string>
+    <string name="collections_keep_note">Anrufe in einer Sammlung werden von der automatischen Bereinigung verschont, wie markierte Anrufe.</string>
+    <string name="collections_starred">Markiert</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$d Anruf</item>
+        <item quantity="other">%1$d Anrufe</item>
+    </plurals>
+    <string name="collections_card_rename_hint">Diese Sammlung umbenennen: Markiert ist der eigene Name des Sterns.</string>
+    <string name="collections_new">Neue Sammlung</string>
+    <string name="collections_starred_long_press">Markiert füllt sich selbst über den Stern. Tippe bei einem Anruf auf den Stern, um ihn hinzuzufügen oder zu entfernen.</string>
+    <string name="collections_no_calls">Noch keine Anrufe</string>
+    <string name="collection_empty">Diese Sammlung ist jetzt leer.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">Umbenennen</string>
+    <string name="collection_menu_delete">Sammlung löschen</string>
+    <string name="collection_new_title">Neue Sammlung</string>
+    <string name="collection_rename_title">Sammlung umbenennen</string>
+    <string name="collection_name_hint">Name</string>
+    <string name="collection_name_starred">Markiert ist die eigene Sammlung des Sterns. Wähle einen anderen Namen.</string>
+    <string name="collection_name_merges">%1$s gibt es schon: Umbenennen führt die beiden zusammen.</string>
+    <string name="collection_name_next">Weiter</string>
+    <string name="collection_rename_ok">Umbenennen</string>
+    <string name="collection_cancel">Abbrechen</string>
+    <string name="collection_delete_title">Sammlung %1$s löschen?</string>
+    <string name="collection_delete_body">Ihre Anrufe bleiben in deiner Bibliothek; nur die Sammlung wird gelöscht.</string>
+    <string name="collection_delete_confirm">Löschen</string>
+    <string name="collection_pick_title">Zu %1$s hinzufügen</string>
+    <string name="collection_pick_add">Hinzufügen</string>
+    <string name="collection_not_made">Nichts hinzugefügt, daher wurde %1$s nicht erstellt.</string>
+    <string name="collection_add_sheet_title">Hinzufügen zu…</string>
+    <string name="collection_add_new">Neue Sammlung…</string>
+    <string name="collection_add_none">Noch keine Sammlungen. Erstelle eine mit „Neue Sammlung“.</string>
+    <string name="collection_menu_add">Zu Sammlung hinzufügen…</string>
+    <string name="collection_remove_from">Aus %1$s entfernen</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">%1$d Anruf zu %2$s hinzugefügt.</item>
+        <item quantity="other">%1$d Anrufe zu %2$s hinzugefügt.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">%1$d war schon in %2$s.</item>
+        <item quantity="other">%1$d waren schon in %2$s.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">%1$d Anruf wurde zwischenzeitlich gelöscht und übersprungen.</item>
+        <item quantity="other">%1$d Anrufe wurden zwischenzeitlich gelöscht und übersprungen.</item>
+    </plurals>
+    <string name="collection_add_failed">Hinzufügen zu %1$s nicht möglich. Es wurde nichts geändert.</string>
+    <string name="collection_rename_failed">%1$s konnte nicht umbenannt werden. Es wurde nichts geändert.</string>
+    <string name="collection_delete_failed">%1$s konnte nicht gelöscht werden. Es wurde nichts geändert.</string>
+    <string name="collection_remove_failed">Die Anrufe konnten nicht aus %1$s entfernt werden. Es wurde nichts geändert.</string>
+    <string name="collection_deleted_toast">Sammlung %1$s gelöscht. Ihre Anrufe sind weiterhin in deiner Bibliothek.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">%1$d Anruf aus %2$s entfernt.</item>
+        <item quantity="other">%1$d Anrufe aus %2$s entfernt.</item>
+    </plurals>
+    <string name="collection_renamed_toast">Umbenannt in %1$s.</string>
+    <string name="marks_busy">Einen Moment: Eine Änderung an diesem Anruf wird noch gespeichert.</string>
+    <string name="marks_remove_ask_title">Aus %1$s entfernen?</string>
+    <string name="marks_delete_ask_title">Sammlung %1$s löschen?</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">%1$d Anruf erreicht innerhalb der nächsten Woche deine Bereinigungseinstellungen (nächste Bereinigung etwa %2$s). Sobald er keinen Stern und keine andere Sammlung mehr hat, kann er gelöscht werden.</item>
+        <item quantity="other">%1$d Anrufe erreichen innerhalb der nächsten Woche deine Bereinigungseinstellungen (nächste Bereinigung etwa %2$s). Sobald sie keinen Stern und keine andere Sammlung mehr haben, können sie gelöscht werden.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">CallVault konnte nicht prüfen, ob die automatische Bereinigung %1$d dieser Anrufe löschen würde. Falls ja, kann er bei der nächsten Bereinigung (etwa %2$s) gelöscht werden.</item>
+        <item quantity="other">CallVault konnte nicht prüfen, ob die automatische Bereinigung %1$d dieser Anrufe löschen würde. Falls ja, können sie bei der nächsten Bereinigung (etwa %2$s) gelöscht werden.</item>
+    </plurals>
+    <string name="marks_ask_keep">Behalten</string>
+    <string name="marks_ask_remove">Trotzdem entfernen</string>
+    <string name="whatsnew_253_collections">Sammlungen: Gruppiere Anrufe aus jeder App in eigenen Sammlungen. Anrufe in einer Sammlung werden von der automatischen Bereinigung verschont, wie markierte Anrufe.</string>
+</resources>

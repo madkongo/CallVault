@@ -194,6 +194,7 @@ internal fun AppearanceRows(preferences: AppPreferences, updateTrigger: Int, act
                 HomeSection.Recordings -> R.string.home_recordings_title
                 HomeSection.Transcripts -> R.string.home_transcripts_title
                 HomeSection.Summaries -> R.string.home_summaries_title
+                HomeSection.Collections -> R.string.home_collections_title
             }
             OptionItem(section.key, stringResource(labelRes))
         }

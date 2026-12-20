@@ -52,6 +52,12 @@ data class LibrarySelectionUi(
     val active: Boolean = false,
     /** Transcribe the picked rows again (#72). Null on pages where that means nothing (Summaries). */
     val onTranscribeAgain: (() -> Unit)? = null,
+    /** Opens the "Add to…" collections sheet for the picked rows (#690). Null hides it. */
+    val onAddTo: (() -> Unit)? = null,
+    /** "Remove from <name>" inside a tag collection (#690 O2); null elsewhere (and inside Starred). */
+    val onRemoveFrom: (() -> Unit)? = null,
+    /** "Remove from <name>", the remove button's label. */
+    val removeFromLabel: String? = null,
 ) {
     /** Some but not all visible rows picked — the tri-state "indeterminate" of the Select-all row. */
     val someSelected: Boolean get() = selected.isNotEmpty() && !allSelected
@@ -94,6 +100,7 @@ fun LibrarySelectionActions(selection: LibrarySelectionUi) {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        CollectionSelectionActions(selection.onAddTo, selection.onRemoveFrom, selection.removeFromLabel, enabled = hasPicked)
         selection.onTranscribeAgain?.let { onTranscribeAgain ->
             IconButton(onClick = onTranscribeAgain, enabled = hasPicked) {
                 Icon(

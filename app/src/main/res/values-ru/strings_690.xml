@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">Подборки</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$d подборка</item>
+        <item quantity="few">%1$d подборки</item>
+        <item quantity="many">%1$d подборок</item>
+        <item quantity="other">%1$d подборки</item>
+    </plurals>
+    <string name="home_hub_collections_body">Ваши собственные группы звонков из любых приложений, сначала Отмеченные.</string>
+    <string name="collections_keep_note">Звонки в подборке не удаляются автоочисткой, как и отмеченные.</string>
+    <string name="collections_starred">Отмеченные</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$d звонок</item>
+        <item quantity="few">%1$d звонка</item>
+        <item quantity="many">%1$d звонков</item>
+        <item quantity="other">%1$d звонка</item>
+    </plurals>
+    <string name="collections_card_rename_hint">Переименовать эту подборку: «Отмеченные» — собственное название звёздочки.</string>
+    <string name="collections_new">Новая подборка</string>
+    <string name="collections_starred_long_press">«Отмеченные» наполняется сама по звёздочке. Нажмите на звёздочку у звонка, чтобы добавить его или убрать.</string>
+    <string name="collections_no_calls">Звонков пока нет</string>
+    <string name="collection_empty">Эта подборка теперь пуста.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">Переименовать</string>
+    <string name="collection_menu_delete">Удалить подборку</string>
+    <string name="collection_new_title">Новая подборка</string>
+    <string name="collection_rename_title">Переименовать подборку</string>
+    <string name="collection_name_hint">Название</string>
+    <string name="collection_name_starred">«Отмеченные» — собственная подборка звёздочки. Выберите другое название.</string>
+    <string name="collection_name_merges">%1$s уже существует: при переименовании они объединятся.</string>
+    <string name="collection_name_next">Далее</string>
+    <string name="collection_rename_ok">Переименовать</string>
+    <string name="collection_cancel">Отмена</string>
+    <string name="collection_delete_title">Удалить подборку %1$s?</string>
+    <string name="collection_delete_body">Её звонки останутся в вашей библиотеке; удаляется только подборка.</string>
+    <string name="collection_delete_confirm">Удалить</string>
+    <string name="collection_pick_title">Добавить в %1$s</string>
+    <string name="collection_pick_add">Добавить</string>
+    <string name="collection_not_made">Ничего не добавлено, поэтому %1$s не создана.</string>
+    <string name="collection_add_sheet_title">Добавить в…</string>
+    <string name="collection_add_new">Новая подборка…</string>
+    <string name="collection_add_none">Подборок пока нет. Создайте её через «Новая подборка».</string>
+    <string name="collection_menu_add">Добавить в подборку…</string>
+    <string name="collection_remove_from">Убрать из %1$s</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">Звонков добавлено в %2$s: %1$d.</item>
+        <item quantity="few">Звонков добавлено в %2$s: %1$d.</item>
+        <item quantity="many">Звонков добавлено в %2$s: %1$d.</item>
+        <item quantity="other">Звонков добавлено в %2$s: %1$d.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">Уже были в %2$s: %1$d.</item>
+        <item quantity="few">Уже были в %2$s: %1$d.</item>
+        <item quantity="many">Уже были в %2$s: %1$d.</item>
+        <item quantity="other">Уже были в %2$s: %1$d.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">Пропущено звонков, удалённых за это время: %1$d.</item>
+        <item quantity="few">Пропущено звонков, удалённых за это время: %1$d.</item>
+        <item quantity="many">Пропущено звонков, удалённых за это время: %1$d.</item>
+        <item quantity="other">Пропущено звонков, удалённых за это время: %1$d.</item>
+    </plurals>
+    <string name="collection_add_failed">Не удалось добавить в %1$s. Ничего не изменилось.</string>
+    <string name="collection_rename_failed">Не удалось переименовать %1$s. Ничего не изменилось.</string>
+    <string name="collection_delete_failed">Не удалось удалить %1$s. Ничего не изменилось.</string>
+    <string name="collection_remove_failed">Не удалось убрать звонки из %1$s. Ничего не изменилось.</string>
+    <string name="collection_deleted_toast">Подборка %1$s удалена. Её звонки остались в вашей библиотеке.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">Звонков убрано из %2$s: %1$d.</item>
+        <item quantity="few">Звонков убрано из %2$s: %1$d.</item>
+        <item quantity="many">Звонков убрано из %2$s: %1$d.</item>
+        <item quantity="other">Звонков убрано из %2$s: %1$d.</item>
+    </plurals>
+    <string name="collection_renamed_toast">Переименовано в %1$s.</string>
+    <string name="marks_busy">Подождите немного: изменение этого звонка ещё сохраняется.</string>
+    <string name="marks_remove_ask_title">Убрать из %1$s?</string>
+    <string name="marks_delete_ask_title">Удалить подборку %1$s?</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">%1$d звонок достигнет ваших настроек очистки в течение ближайшей недели (ближайшая очистка около %2$s). Когда у него не будет ни звёздочки, ни другой подборки, он может быть удалён.</item>
+        <item quantity="few">%1$d звонка достигнут ваших настроек очистки в течение ближайшей недели (ближайшая очистка около %2$s). Когда у них не будет ни звёздочки, ни другой подборки, они могут быть удалены.</item>
+        <item quantity="many">%1$d звонков достигнут ваших настроек очистки в течение ближайшей недели (ближайшая очистка около %2$s). Когда у них не будет ни звёздочки, ни другой подборки, они могут быть удалены.</item>
+        <item quantity="other">%1$d звонка достигнут ваших настроек очистки в течение ближайшей недели (ближайшая очистка около %2$s). Когда у них не будет ни звёздочки, ни другой подборки, они могут быть удалены.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">CallVault не смог проверить, удалит ли автоочистка %1$d из этих звонков. Если удалит, он может быть удалён при ближайшей очистке (около %2$s).</item>
+        <item quantity="few">CallVault не смог проверить, удалит ли автоочистка %1$d из этих звонков. Если удалит, они могут быть удалены при ближайшей очистке (около %2$s).</item>
+        <item quantity="many">CallVault не смог проверить, удалит ли автоочистка %1$d из этих звонков. Если удалит, они могут быть удалены при ближайшей очистке (около %2$s).</item>
+        <item quantity="other">CallVault не смог проверить, удалит ли автоочистка %1$d из этих звонков. Если удалит, они могут быть удалены при ближайшей очистке (около %2$s).</item>
+    </plurals>
+    <string name="marks_ask_keep">Оставить</string>
+    <string name="marks_ask_remove">Всё равно убрать</string>
+    <string name="whatsnew_253_collections">Подборки: объединяйте звонки из любых приложений в собственные подборки. Звонки в подборке не удаляются автоочисткой, как и отмеченные.</string>
+</resources>

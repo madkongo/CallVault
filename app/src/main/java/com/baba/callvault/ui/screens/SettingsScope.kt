@@ -118,6 +118,8 @@ object SettingsGroups {
         HomeSection.Recordings -> SettingsScope.RECORDINGS
         HomeSection.Transcripts -> SettingsScope.TRANSCRIPTS
         HomeSection.Summaries -> SettingsScope.SUMMARIES
+        // A collection mixes calls, transcripts and summaries: the whole of Settings (#690 D12).
+        HomeSection.Collections -> SettingsScope.ALL
     }
 
     /**

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">Koleksiyonlar</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$d koleksiyon</item>
+        <item quantity="other">%1$d koleksiyon</item>
+    </plurals>
+    <string name="home_hub_collections_body">Herhangi bir uygulamadan kendi arama gruplarınız, önce Yıldızlı.</string>
+    <string name="collections_keep_note">Bir koleksiyondaki aramalar, yıldızlı aramalar gibi otomatik temizlikten korunur.</string>
+    <string name="collections_starred">Yıldızlı</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$d arama</item>
+        <item quantity="other">%1$d arama</item>
+    </plurals>
+    <string name="collections_card_rename_hint">Bu koleksiyonu yeniden adlandır: Yıldızlı, yıldızın kendi adıdır.</string>
+    <string name="collections_new">Yeni koleksiyon</string>
+    <string name="collections_starred_long_press">Yıldızlı kendiliğinden yıldızla dolar. Bir aramayı eklemek veya çıkarmak için aramadaki yıldıza dokunun.</string>
+    <string name="collections_no_calls">Henüz arama yok</string>
+    <string name="collection_empty">Bu koleksiyon şimdi boş.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">Yeniden adlandır</string>
+    <string name="collection_menu_delete">Koleksiyonu sil</string>
+    <string name="collection_new_title">Yeni koleksiyon</string>
+    <string name="collection_rename_title">Koleksiyonu yeniden adlandır</string>
+    <string name="collection_name_hint">Ad</string>
+    <string name="collection_name_starred">Yıldızlı, yıldızın kendi koleksiyonudur. Başka bir ad seçin.</string>
+    <string name="collection_name_merges">%1$s zaten var: yeniden adlandırma ikisini birleştirir.</string>
+    <string name="collection_name_next">İleri</string>
+    <string name="collection_rename_ok">Yeniden adlandır</string>
+    <string name="collection_cancel">İptal</string>
+    <string name="collection_delete_title">%1$s koleksiyonu silinsin mi?</string>
+    <string name="collection_delete_body">Aramaları kitaplığınızda kalır; yalnızca koleksiyon silinir.</string>
+    <string name="collection_delete_confirm">Sil</string>
+    <string name="collection_pick_title">%1$s koleksiyonuna ekle</string>
+    <string name="collection_pick_add">Ekle</string>
+    <string name="collection_not_made">Hiçbir şey eklenmedi, bu yüzden %1$s oluşturulmadı.</string>
+    <string name="collection_add_sheet_title">Şuraya ekle…</string>
+    <string name="collection_add_new">Yeni koleksiyon…</string>
+    <string name="collection_add_none">Henüz koleksiyon yok. Yeni koleksiyon ile bir tane oluşturun.</string>
+    <string name="collection_menu_add">Koleksiyona ekle…</string>
+    <string name="collection_remove_from">%1$s içinden çıkar</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">%1$d arama %2$s koleksiyonuna eklendi.</item>
+        <item quantity="other">%1$d arama %2$s koleksiyonuna eklendi.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">%1$d tanesi zaten %2$s içindeydi.</item>
+        <item quantity="other">%1$d tanesi zaten %2$s içindeydi.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">%1$d arama bu arada silindiği için atlandı.</item>
+        <item quantity="other">%1$d arama bu arada silindiği için atlandı.</item>
+    </plurals>
+    <string name="collection_add_failed">%1$s koleksiyonuna eklenemedi. Hiçbir şey değişmedi.</string>
+    <string name="collection_rename_failed">%1$s yeniden adlandırılamadı. Hiçbir şey değişmedi.</string>
+    <string name="collection_delete_failed">%1$s silinemedi. Hiçbir şey değişmedi.</string>
+    <string name="collection_remove_failed">Aramalar %1$s içinden çıkarılamadı. Hiçbir şey değişmedi.</string>
+    <string name="collection_deleted_toast">%1$s koleksiyonu silindi. Aramaları hâlâ kitaplığınızda.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">%1$d arama %2$s içinden çıkarıldı.</item>
+        <item quantity="other">%1$d arama %2$s içinden çıkarıldı.</item>
+    </plurals>
+    <string name="collection_renamed_toast">Yeni ad: %1$s.</string>
+    <string name="marks_busy">Bir an bekleyin: bu aramadaki bir değişiklik hâlâ kaydediliyor.</string>
+    <string name="marks_remove_ask_title">%1$s içinden çıkarılsın mı?</string>
+    <string name="marks_delete_ask_title">%1$s koleksiyonu silinsin mi?</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">%1$d arama önümüzdeki hafta içinde temizlik ayarlarınıza ulaşıyor (sonraki temizlik yaklaşık %2$s). Yıldızı ve başka koleksiyonu kalmadığında silinebilir.</item>
+        <item quantity="other">%1$d arama önümüzdeki hafta içinde temizlik ayarlarınıza ulaşıyor (sonraki temizlik yaklaşık %2$s). Yıldızı ve başka koleksiyonu kalmadığında silinebilir.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">CallVault, otomatik temizliğin bu aramalardan %1$d tanesini silip silmeyeceğini denetleyemedi. Silecekse bir sonraki temizlikte (yaklaşık %2$s) silinebilir.</item>
+        <item quantity="other">CallVault, otomatik temizliğin bu aramalardan %1$d tanesini silip silmeyeceğini denetleyemedi. Silecekse bir sonraki temizlikte (yaklaşık %2$s) silinebilir.</item>
+    </plurals>
+    <string name="marks_ask_keep">Tut</string>
+    <string name="marks_ask_remove">Yine de çıkar</string>
+    <string name="whatsnew_253_collections">Koleksiyonlar: herhangi bir uygulamadaki aramaları kendi koleksiyonlarınızda toplayın. Bir koleksiyondaki aramalar, yıldızlı aramalar gibi otomatik temizlikten korunur.</string>
+</resources>

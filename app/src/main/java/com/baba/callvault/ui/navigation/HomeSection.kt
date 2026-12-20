@@ -28,7 +28,10 @@ enum class HomeSection(val key: String) {
     Transcripts("transcripts"),
 
     /** Everything summarised. */
-    Summaries("summaries");
+    Summaries("summaries"),
+
+    /** The user's collections (tags shown as folders, with Starred first), #690. Back returns to the hub. */
+    Collections("collections");
 
     companion object {
 

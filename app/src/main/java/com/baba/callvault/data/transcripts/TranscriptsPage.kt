@@ -79,6 +79,21 @@ object TranscriptsPage {
             failed = emptyList(),
             ready = ready.filter { it.displayName in names },
         )
+
+        /**
+         * Every group cut down to [names], keeping each group (#690 D10): a collection's tab shows its failed, queued, working and
+         * waiting members too, which [matching] (ready only, for a search) would drop.
+         */
+        fun narrowedTo(names: Set<String>): Groups = Groups(
+            working = working.filter { it.displayName in names },
+            failed = failed.filter { it.displayName in names },
+            ready = ready.filter { it.displayName in names },
+            waiting = waiting.filter { it in names },
+        )
+
+        /** Every distinct call the page shows: a collection's tab count (#690 D10). */
+        fun shownNames(): Set<String> =
+            (working.map { it.displayName } + failed.map { it.displayName } + ready.map { it.displayName } + waiting).toSet()
     }
 
     /**

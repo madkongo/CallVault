@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">合集</string>
+    <plurals name="home_collections_count">
+        <item quantity="other">%1$d 个合集</item>
+    </plurals>
+    <string name="home_hub_collections_body">把任意应用的通话归入你自己的分组，星标优先显示。</string>
+    <string name="collections_keep_note">合集中的通话和星标通话一样，不会被自动清理删除。</string>
+    <string name="collections_starred">星标</string>
+    <plurals name="collections_card_calls">
+        <item quantity="other">%1$d 通通话</item>
+    </plurals>
+    <string name="collections_card_rename_hint">重命名此合集：星标是星标自己的名称。</string>
+    <string name="collections_new">新建合集</string>
+    <string name="collections_starred_long_press">星标会根据星标自动填充。点按通话上的星标即可添加或移除。</string>
+    <string name="collections_no_calls">还没有通话</string>
+    <string name="collection_empty">此合集现在是空的。</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">重命名</string>
+    <string name="collection_menu_delete">删除合集</string>
+    <string name="collection_new_title">新建合集</string>
+    <string name="collection_rename_title">重命名合集</string>
+    <string name="collection_name_hint">名称</string>
+    <string name="collection_name_starred">星标是星标自己的合集，请换一个名称。</string>
+    <string name="collection_name_merges">%1$s 已存在：重命名会将两者合并。</string>
+    <string name="collection_name_next">下一步</string>
+    <string name="collection_rename_ok">重命名</string>
+    <string name="collection_cancel">取消</string>
+    <string name="collection_delete_title">删除合集 %1$s？</string>
+    <string name="collection_delete_body">其中的通话仍保留在你的资料库中，只删除合集本身。</string>
+    <string name="collection_delete_confirm">删除</string>
+    <string name="collection_pick_title">添加到 %1$s</string>
+    <string name="collection_pick_add">添加</string>
+    <string name="collection_not_made">没有添加任何内容，因此未创建 %1$s。</string>
+    <string name="collection_add_sheet_title">添加到…</string>
+    <string name="collection_add_new">新建合集…</string>
+    <string name="collection_add_none">还没有合集。用“新建合集”创建一个。</string>
+    <string name="collection_menu_add">添加到合集…</string>
+    <string name="collection_remove_from">从 %1$s 中移除</string>
+    <plurals name="collection_added_toast">
+        <item quantity="other">已将 %1$d 通通话添加到 %2$s。</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="other">其中 %1$d 通已在 %2$s 中。</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="other">有 %1$d 通通话在此期间被删除，已跳过。</item>
+    </plurals>
+    <string name="collection_add_failed">无法添加到 %1$s。未做任何更改。</string>
+    <string name="collection_rename_failed">无法重命名 %1$s。未做任何更改。</string>
+    <string name="collection_delete_failed">无法删除 %1$s。未做任何更改。</string>
+    <string name="collection_remove_failed">无法从 %1$s 中移除这些通话。未做任何更改。</string>
+    <string name="collection_deleted_toast">已删除合集 %1$s。其中的通话仍在你的资料库中。</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="other">已从 %2$s 中移除 %1$d 通通话。</item>
+    </plurals>
+    <string name="collection_renamed_toast">已重命名为 %1$s。</string>
+    <string name="marks_busy">请稍等：对这通通话的更改仍在保存。</string>
+    <string name="marks_remove_ask_title">从 %1$s 中移除？</string>
+    <string name="marks_delete_ask_title">删除合集 %1$s？</string>
+    <plurals name="marks_ask_body">
+        <item quantity="other">有 %1$d 通通话将在未来一周内达到你的清理设置（下一次清理约在 %2$s）。一旦它们没有星标，也不在其他合集中，就可能被删除。</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="other">CallVault 无法确认自动清理是否会删除其中 %1$d 通通话。如果会，它们可能在下一次清理（约 %2$s）时被删除。</item>
+    </plurals>
+    <string name="marks_ask_keep">保留</string>
+    <string name="marks_ask_remove">仍然移除</string>
+    <string name="whatsnew_253_collections">合集：把任意应用的通话归入你自己的合集。合集中的通话和星标通话一样，不会被自动清理删除。</string>
+</resources>

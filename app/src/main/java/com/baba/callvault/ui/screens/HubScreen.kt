@@ -39,6 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -80,6 +82,8 @@ fun HubScreen(
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     statusCards: @Composable () -> Unit,
+    /** Starred plus every collection with a call (#690 D13); null while a source is still loading (D28). */
+    collectionsCount: Int? = null,
 ) {
     val brand = LocalCvBrand.current
 
@@ -149,6 +153,16 @@ fun HubScreen(
                         title = stringResource(R.string.home_summaries_title),
                         body = stringResource(R.string.home_hub_summaries_body),
                         onClick = { onOpenSection(HomeSection.Summaries) },
+                    )
+                }
+                item {
+                    HubCard(
+                        icon = Icons.Filled.Folder,
+                        accent = MaterialTheme.colorScheme.tertiary,
+                        count = collectionsCount?.let { pluralStringResource(R.plurals.home_collections_count, it, it) }.orEmpty(),
+                        title = stringResource(R.string.home_collections_title),
+                        body = stringResource(R.string.home_hub_collections_body),
+                        onClick = { onOpenSection(HomeSection.Collections) },
                     )
                 }
                 // Last, and only while the user has not tucked it away: an invitation is worth one cell of a
