@@ -121,6 +121,33 @@ object UnstarRisk {
         displayName: String, startedAtMillis: Long?, rowDates: List<Long>, catalogue: List<RecordingEntry>?,
         starred: Set<String>, rules: Rules, sweepAt: Long, now: Long,
     ): Verdict {
+        val capPicked = catalogue != null && capPicks(displayName, catalogue, starred - displayName, rules)
+        return judgeWithCap(displayName, startedAtMillis, rowDates, catalogue, capPicked, rules, sweepAt, now)
+    }
+
+    /** One call of a batch whose marks are being removed together (#690 D20). */
+    data class Member(val displayName: String, val startedAtMillis: Long?, val rowDates: List<Long>)
+
+    /**
+     * [judge] for several calls that lose their LAST mark together (#690 D20): the age check per call exactly as [judge] does it, and
+     * the size cap computed ONCE with every member unprotected ([marked] minus all of them), so two calls that only together pass the
+     * cap are both asked about (T17). [marked] is every name the clean-up spares as marked (stars, tags, sidecar keeps).
+     */
+    fun judgeMany(
+        members: List<Member>, catalogue: List<RecordingEntry>?, marked: Set<String>, rules: Rules, sweepAt: Long, now: Long,
+    ): Map<String, Verdict> {
+        if (members.isEmpty()) return emptyMap()
+        val losing = members.mapTo(HashSet()) { it.displayName }
+        val picked = if (catalogue != null) capPicksMany(losing, catalogue, marked - losing, rules) else emptySet()
+        return members.associate { m ->
+            m.displayName to judgeWithCap(m.displayName, m.startedAtMillis, m.rowDates, catalogue, m.displayName in picked, rules, sweepAt, now)
+        }
+    }
+
+    private fun judgeWithCap(
+        displayName: String, startedAtMillis: Long?, rowDates: List<Long>, catalogue: List<RecordingEntry>?,
+        capPicked: Boolean, rules: Rules, sweepAt: Long, now: Long,
+    ): Verdict {
         if (rules.isOff || !isSweepable(displayName, rules, catalogue)) return Verdict.SAFE
         val judgeAt = sweepAt + LOOKAHEAD_MS
         val date = (listOfNotNull(startedAtMillis) + rowDates).filter { it > 0L }.minOrNull()
@@ -129,7 +156,6 @@ object UnstarRisk {
         fun passes(days: Int) = days > 0 && date != null && RetentionPolicy.isExpired(date, RetentionPolicy.cutoffFor(days, judgeAt))
         val devicePassed = passes(deviceDays)
         val drivePassed = passes(driveDays)
-        val capPicked = catalogue != null && capPicks(displayName, catalogue, starred - displayName, rules)
         if (devicePassed || drivePassed || capPicked) {
             return Verdict(
                 Kind.ASK,
@@ -170,13 +196,17 @@ object UnstarRisk {
      * For the warning only, assume ownership and Drive proof can resolve for the target admitted by
      * [isSweepable]. Keep other rows unchanged and reserve room for one more call.
      */
-    private fun capPicks(displayName: String, catalogue: List<RecordingEntry>, starredAfter: Set<String>, rules: Rules): Boolean {
-        if (rules.capBytes <= 0L) return false
+    private fun capPicks(displayName: String, catalogue: List<RecordingEntry>, starredAfter: Set<String>, rules: Rules): Boolean =
+        displayName in capPicksMany(setOf(displayName), catalogue, starredAfter, rules)
+
+    /** Which of [subjects] the cap would pick, with [subjects] all unprotected at once and every other row as it is (#690 T17). */
+    private fun capPicksMany(subjects: Set<String>, catalogue: List<RecordingEntry>, starredAfter: Set<String>, rules: Rules): Set<String> {
+        if (rules.capBytes <= 0L) return emptySet()
         val headroom = ownCallHeadroom(catalogue, rules)
         val candidates = catalogue.mapNotNull {
             StorageCapPolicy.candidateFor(it, it.displayName in starredAfter, rules.target, rules.mergedNames)
-                ?.let { c -> if (it.displayName == displayName) c.copy(isOnlyCopy = false, isForeign = false) else c }
+                ?.let { c -> if (it.displayName in subjects) c.copy(isOnlyCopy = false, isForeign = false) else c }
         }
-        return displayName in StorageCapPolicy.selectForEviction(candidates, (rules.capBytes - headroom).coerceAtLeast(1L))
+        return StorageCapPolicy.selectForEviction(candidates, (rules.capBytes - headroom).coerceAtLeast(1L)).filterTo(HashSet()) { it in subjects }
     }
 }
