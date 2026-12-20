@@ -128,7 +128,8 @@ fun MarksAskDialog(ask: MarkRemoval.Ask, onKeep: () -> Unit, onRemove: () -> Uni
 @Composable
 fun CollectionShellDialogs(
     state: CollectionShellState,
-    allTags: List<String>,
+    /** Every tag name, or null while it loads. */
+    allTags: List<String>?,
     libraryRecordings: List<RecordingItem>,
     clearSelections: () -> Unit,
     startPick: () -> Unit,
@@ -141,7 +142,8 @@ fun CollectionShellDialogs(
     val adding = state.addFor
     if (adding != null && state.nameDialog == null) {
         AddToCollectionSheet(
-            collections = allTags.sortedWith(String.CASE_INSENSITIVE_ORDER),
+            collections = allTags?.let { Collections.sheetTags(it, starredLabel) },
+            count = adding.size,
             onDismiss = { state.addFor = null },
             onPick = { tag ->
                 state.addFor = null
@@ -154,7 +156,7 @@ fun CollectionShellDialogs(
     state.nameDialog?.let { renaming ->
         CollectionNameDialog(
             renaming = renaming.ifEmpty { null },
-            existing = allTags,
+            existing = allTags.orEmpty(),
             onDismiss = { state.nameDialog = null },
             onConfirm = { input ->
                 state.nameDialog = null
@@ -172,7 +174,7 @@ fun CollectionShellDialogs(
                     // From "+ New collection": name first, then pick; nothing is made before Add (O1, D5).
                     else -> {
                         clearSelections()
-                        state.pendingName = com.baba.callvault.data.transcripts.TagName.canonical(input, allTags) ?: input.trim()
+                        state.pendingName = com.baba.callvault.data.transcripts.TagName.canonical(input, allTags.orEmpty()) ?: input.trim()
                         startPick()
                     }
                 }

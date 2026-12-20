@@ -109,4 +109,22 @@
     <string name="marks_ask_keep">إبقاؤها</string>
     <string name="marks_ask_remove">إزالة على أي حال</string>
     <string name="whatsnew_253_collections">المجموعات: اجمع المكالمات من أي تطبيق في مجموعاتك الخاصة. المكالمات الموجودة في مجموعة لا تُحذف تلقائيًا، مثل المكالمات المفضلة.</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">اضغط مطولًا على مجموعة لإعادة تسميتها أو حذفها.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="zero">%1$d تفريغ</item>
+        <item quantity="one">تفريغ واحد (%1$d)</item>
+        <item quantity="two">تفريغان (%1$d)</item>
+        <item quantity="few">%1$d تفريغات</item>
+        <item quantity="many">%1$d تفريغًا</item>
+        <item quantity="other">%1$d تفريغ</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="zero">إضافة %1$d تسجيل إلى…</item>
+        <item quantity="one">إضافة تسجيل واحد (%1$d) إلى…</item>
+        <item quantity="two">إضافة تسجيلين (%1$d) إلى…</item>
+        <item quantity="few">إضافة %1$d تسجيلات إلى…</item>
+        <item quantity="many">إضافة %1$d تسجيلًا إلى…</item>
+        <item quantity="other">إضافة %1$d تسجيل إلى…</item>
+    </plurals>
 </resources>

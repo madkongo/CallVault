@@ -77,4 +77,14 @@
     <string name="marks_ask_keep">Les garder</string>
     <string name="marks_ask_remove">Retirer quand même</string>
     <string name="whatsnew_253_collections">Collections : regroupez les appels de n\'importe quelle appli dans vos propres collections. Les appels d\'une collection sont épargnés par le nettoyage automatique, comme les favoris.</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Appuyez longuement sur une collection pour la renommer ou la supprimer.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d transcription</item>
+        <item quantity="other">%1$d transcriptions</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Ajouter %1$d enregistrement à…</item>
+        <item quantity="other">Ajouter %1$d enregistrements à…</item>
+    </plurals>
 </resources>

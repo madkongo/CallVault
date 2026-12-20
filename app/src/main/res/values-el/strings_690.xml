@@ -77,4 +77,14 @@
     <string name="marks_ask_keep">Διατήρηση</string>
     <string name="marks_ask_remove">Αφαίρεση ούτως ή άλλως</string>
     <string name="whatsnew_253_collections">Συλλογές: ομαδοποιήστε κλήσεις από οποιαδήποτε εφαρμογή στις δικές σας συλλογές. Οι κλήσεις μιας συλλογής προστατεύονται από τον αυτόματο καθαρισμό, όπως και οι κλήσεις με αστέρι.</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Πατήστε παρατεταμένα μια συλλογή για μετονομασία ή διαγραφή.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d απομαγνητοφώνηση</item>
+        <item quantity="other">%1$d απομαγνητοφωνήσεις</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Προσθήκη %1$d ηχογράφησης σε…</item>
+        <item quantity="other">Προσθήκη %1$d ηχογραφήσεων σε…</item>
+    </plurals>
 </resources>

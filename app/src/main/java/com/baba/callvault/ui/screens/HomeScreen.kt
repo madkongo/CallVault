@@ -607,8 +607,8 @@ fun HomeScreen(
     val collectionShell = rememberCollectionShellState()
     // Every tag name, for the Add sheet and the name checks; observed only while one of those is open.
     val collectionTagNames = if (collectionShell.addFor != null || collectionShell.nameDialog != null) {
-        remember { TagRepository.allTags(context) }.collectAsStateWithLifecycle(initialValue = emptyList()).value.map { it.tag }
-    } else emptyList()
+        remember { TagRepository.allTags(context) }.collectAsStateWithLifecycle(initialValue = null as List<com.baba.callvault.data.transcripts.db.TagCount>?).value?.map { it.tag }
+    } else null
 
     // Back leaves selection rather than the page — the same rule the recordings list follows, and
     // without it the only way out of a selection would be to act on it. Registered beside that one,
@@ -1003,7 +1003,7 @@ fun HomeScreen(
     // only way out would be the close button.
     BackHandler(enabled = selectionMode) { clearSelection() }
     /** The unfiltered recordings, null while the first scan has not answered yet (#690 D28). */
-    val loadedRecordings = uiState.recordings.takeUnless { uiState.isLoading && it.isEmpty() }
+    val loadedRecordings = uiState.recordings.takeIf { uiState.hasLoaded }
     val clearBothSelections = {
         clearSelection()
         librarySelection = LibrarySelection.EMPTY

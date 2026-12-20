@@ -77,4 +77,14 @@
     <string name="marks_ask_keep">Megtartom</string>
     <string name="marks_ask_remove">Eltávolítás mégis</string>
     <string name="whatsnew_253_collections">Gyűjtemények: csoportosítsd bármelyik alkalmazás hívásait saját gyűjteményekbe. A gyűjteményben lévő hívásokat az automatikus tisztítás nem törli, ahogy a csillagozottakat sem.</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Tartsa lenyomva a gyűjteményt az átnevezéshez vagy törléshez.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d átirat</item>
+        <item quantity="other">%1$d átirat</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">%1$d felvétel hozzáadása ehhez…</item>
+        <item quantity="other">%1$d felvétel hozzáadása ehhez…</item>
+    </plurals>
 </resources>

@@ -76,4 +76,14 @@
     <string name="marks_ask_keep">Keep them</string>
     <string name="marks_ask_remove">Remove anyway</string>
     <string name="whatsnew_253_collections">Collections: group calls from any app into your own collections. Calls in a collection are kept from auto-delete, like Starred calls.</string>
+    <string name="collections_long_press_hint">Long-press a collection to rename or delete it.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d transcript</item>
+        <item quantity="other">%1$d transcripts</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Add %1$d recording to…</item>
+        <item quantity="other">Add %1$d recordings to…</item>
+    </plurals>
+    <string name="collections_card_body" translatable="false">%1$s · %2$s</string>
 </resources>

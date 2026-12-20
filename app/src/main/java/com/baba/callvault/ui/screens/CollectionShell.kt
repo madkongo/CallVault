@@ -46,6 +46,7 @@ class CollectionShellState internal constructor(
     addForState: MutableState<ArrayList<String>?>,
     nameDialogState: MutableState<String?>,
     deleteForState: MutableState<String?>,
+    visitState: MutableState<Int>,
 ) {
     /** The open tag collection, or null (Starred open: [openStarred]; neither: the grid). */
     var openTag by openTagState
@@ -61,6 +62,21 @@ class CollectionShellState internal constructor(
     var deleteFor by deleteForState
 
     val isOpen: Boolean get() = openTag != null || openStarred
+
+    /** Bumped by every [leave]: a write that finishes later can tell whether the user is still where it started (round 2 L3). */
+    private var visit by visitState
+    val visitId: Int get() = visit
+
+    /**
+     * After a bulk add made a new collection: open it only while the user is still on the same visit to Collections, on the grid,
+     * with no other pick started; and clear no selection from here (a selection made meanwhile is the user's).
+     */
+    fun openAfterAdd(visitAtAdd: Int, tag: String) {
+        if (visit != visitAtAdd || isOpen || pendingName != null) return
+        openTag = tag
+        openStarred = false
+        tab = CollectionTab.RECORDINGS
+    }
 
     var tab: CollectionTab
         get() = CollectionTab.entries.getOrElse(tabIndex) { CollectionTab.RECORDINGS }
@@ -93,6 +109,7 @@ class CollectionShellState internal constructor(
         openTag = null
         openStarred = false
         tab = CollectionTab.RECORDINGS
+        visit++
         dropPending(context)
     }
 
@@ -107,7 +124,7 @@ class CollectionShellState internal constructor(
 /** For tests: a shell state backed by plain states. */
 internal fun collectionShellStateForTest() = CollectionShellState(
     mutableStateOf(null), mutableStateOf(false), mutableStateOf(0), mutableStateOf(null),
-    mutableStateOf(null), mutableStateOf(null), mutableStateOf(null),
+    mutableStateOf(null), mutableStateOf(null), mutableStateOf(null), mutableStateOf(0),
 )
 
 @Composable
@@ -119,7 +136,8 @@ fun rememberCollectionShellState(): CollectionShellState {
     val addFor = rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     val nameDialog = rememberSaveable { mutableStateOf<String?>(null) }
     val deleteFor = rememberSaveable { mutableStateOf<String?>(null) }
-    return CollectionShellState(openTag, openStarred, tab, pending, addFor, nameDialog, deleteFor)
+    val visit = rememberSaveable { mutableStateOf(0) }
+    return CollectionShellState(openTag, openStarred, tab, pending, addFor, nameDialog, deleteFor, visit)
 }
 
 /**

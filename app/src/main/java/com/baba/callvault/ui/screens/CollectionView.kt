@@ -12,6 +12,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -69,7 +70,30 @@ class CollectionSources(
 
     fun cards(starredLabel: String): List<Collections.Card>? =
         pageSources()?.let { Collections.cards(assignments!!, stars!!, it, starredLabel) }
+
+    /**
+     * What an open collection ([tag] null = Starred) shows in its tabs, or null while any source has not answered yet (D28): the tab
+     * then draws a spinner, never "This collection is empty now." (round 2 M2: Back from a call re-collects every source from null).
+     */
+    fun open(tag: String?): OpenCollection? {
+        val page = pageSources() ?: return null
+        val members = Collections.membersOf(tag, assignments!!, stars!!)
+        return OpenCollection(
+            card = Collections.counted(members, page, tag),
+            recordings = recordings!!.filter { it.displayName in members },
+            transcripts = transcripts!!.narrowedTo(members),
+            summaries = summaries!!.narrowedTo(members),
+        )
+    }
 }
+
+/** An open collection's rows, every tab from the same loaded sources (D10). */
+class OpenCollection(
+    val card: Collections.Card,
+    val recordings: List<RecordingItem>,
+    val transcripts: TranscriptsPage.Groups,
+    val summaries: SummariesPage.Groups,
+)
 
 /** The recordings-list selection, as the collection's Recordings tab and the new-collection pick use it (D11: the same state). */
 class RecordingPick(
@@ -110,9 +134,10 @@ fun CollectionsSection(
     if (pending != null) {
         NewCollectionPick(pending, sources.recordings, pick, recordingRow, modifier, onBack = { state.leave(context, clearSelections) }) { picked ->
             val names = picked.associate { it.displayName to HomeUserWrites.copyKeysOf(it) }
+            val visit = state.visitId
             state.pendingName = null
             clearSelections()
-            CollectionWrites.add(context, names, pending, starredLabel) { stored -> state.open(stored, clearSelections) }
+            CollectionWrites.add(context, names, pending, starredLabel) { stored -> state.openAfterAdd(visit, stored) }
         }
         return
     }
@@ -131,17 +156,19 @@ fun CollectionsSection(
     }
     val tag = state.openTag
     val title = tag ?: starredLabel
-    val members = if (sources.loaded) Collections.membersOf(tag, sources.assignments!!, sources.stars!!) else emptySet()
-    val pageSources = sources.pageSources()
-    val card = pageSources?.let { Collections.counted(members, it, tag) }
-    val header: @Composable () -> Unit = { CollectionTabs(state.tab, card) { state.selectTab(it, clearSelections) } }
+    val open = sources.open(tag)
+    val header: @Composable () -> Unit = { CollectionTabs(state.tab, open?.card) { state.selectTab(it, clearSelections) } }
+    if (open == null) {
+        CollectionLoading(title, header, modifier) { state.leave(context, clearSelections) }
+        return
+    }
     val frame = CollectionFrame(title, stringResource(R.string.collection_empty), header) { state.leave(context, clearSelections) }
     val removeLabel = tag?.let { stringResource(R.string.collection_remove_from, it) }
     val onAddNames: (Collection<String>) -> Unit = { names -> state.addFor = ArrayList(names) }
     when (state.tab) {
         CollectionTab.RECORDINGS -> CollectionRecordingsTab(
             title = title,
-            rows = sources.recordings?.filter { it.displayName in members },
+            rows = open.recordings,
             pick = pick,
             header = header,
             recordingRow = recordingRow,
@@ -152,14 +179,25 @@ fun CollectionsSection(
             modifier = modifier,
         )
         CollectionTab.TRANSCRIPTS -> {
-            val groups = sources.transcripts?.narrowedTo(members) ?: TranscriptsPage.Groups(emptyList(), emptyList(), emptyList())
+            val groups = open.transcripts
             val base = librarySelectionFor(HomeSection.Transcripts, LibraryRowActions.Page.Transcripts, groups.selectableNames())
             transcriptsPage(groups, withCollectionActions(base, tag, removeLabel, onAddNames, context, clearSelections), frame)
         }
         CollectionTab.SUMMARIES -> {
-            val groups = sources.summaries?.narrowedTo(members) ?: SummariesPage.Groups(emptyList(), emptyList(), emptyList())
+            val groups = open.summaries
             val base = librarySelectionFor(HomeSection.Summaries, LibraryRowActions.Page.Summaries, groups.selectableNames())
             summariesPage(groups, withCollectionActions(base, tag, removeLabel, onAddNames, context, clearSelections), frame)
+        }
+    }
+}
+
+/** A collection whose sources are still loading (D28): its title, the tabs without counts, and a spinner. */
+@Composable
+private fun CollectionLoading(title: String, header: @Composable () -> Unit, modifier: Modifier, onBack: () -> Unit) {
+    CvScaffold(modifier = modifier.fillMaxSize(), title = title, onBack = onBack) { innerPadding ->
+        Column(Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 20.dp)) {
+            header()
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
     }
 }

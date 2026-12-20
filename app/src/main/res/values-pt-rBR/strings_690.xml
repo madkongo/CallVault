@@ -85,4 +85,16 @@
     <string name="marks_ask_keep">Manter</string>
     <string name="marks_ask_remove">Remover mesmo assim</string>
     <string name="whatsnew_253_collections">Coleções: agrupe chamadas de qualquer app em coleções suas. As chamadas em uma coleção ficam fora da limpeza automática, como as marcadas.</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Toque e segure uma coleção para renomeá-la ou excluí-la.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d transcrição</item>
+        <item quantity="many">%1$d transcrições</item>
+        <item quantity="other">%1$d transcrições</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Adicionar %1$d gravação a…</item>
+        <item quantity="many">Adicionar %1$d gravações a…</item>
+        <item quantity="other">Adicionar %1$d gravações a…</item>
+    </plurals>
 </resources>

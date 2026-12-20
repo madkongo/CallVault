@@ -10,6 +10,7 @@ package com.baba.callvault.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.RemoveCircleOutline
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
@@ -41,14 +44,21 @@ import com.baba.callvault.R
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddToCollectionSheet(
-    collections: List<String>,
+    /** Null while the tag list loads: a spinner, never "No collections yet" (round 2 L2). */
+    collections: List<String>?,
+    /** How many recordings the pick adds, for the title. */
+    count: Int,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
     onNew: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.collection_add_sheet_title), style = MaterialTheme.typography.titleMedium)
+            Text(pluralStringResource(R.plurals.collection_add_sheet_title_count, count, count), style = MaterialTheme.typography.titleMedium)
+            if (collections == null) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                return@Column
+            }
             if (collections.isEmpty()) {
                 Text(
                     stringResource(R.string.collection_add_none),

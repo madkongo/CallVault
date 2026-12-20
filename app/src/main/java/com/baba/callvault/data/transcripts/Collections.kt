@@ -65,6 +65,12 @@ object Collections {
         return listOf(counted(stars, sources, null)) + tagCards
     }
 
+    /** The Add sheet's rows: every tag but one whose key is Starred's (the add would refuse it, D6), by name (round 2 L2). */
+    fun sheetTags(tags: Collection<String>, starredLabel: String): List<String> {
+        val refused = refusedKeys(starredLabel)
+        return tags.filterNot { TagName.key(it) in refused }.sortedWith(String.CASE_INSENSITIVE_ORDER)
+    }
+
     /** The names carrying [tag] ([tag] null: the starred ones). */
     fun membersOf(tag: String?, assignments: Map<String, Set<String>>, stars: Set<String>): Set<String> =
         if (tag == null) stars else assignments.filterValues { tag in it }.keys

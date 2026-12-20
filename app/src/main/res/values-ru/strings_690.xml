@@ -93,4 +93,18 @@
     <string name="marks_ask_keep">Оставить</string>
     <string name="marks_ask_remove">Всё равно убрать</string>
     <string name="whatsnew_253_collections">Подборки: объединяйте звонки из любых приложений в собственные подборки. Звонки в подборке не удаляются автоочисткой, как и отмеченные.</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Нажмите и удерживайте подборку, чтобы переименовать или удалить её.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d расшифровка</item>
+        <item quantity="few">%1$d расшифровки</item>
+        <item quantity="many">%1$d расшифровок</item>
+        <item quantity="other">%1$d расшифровки</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Добавить %1$d запись в…</item>
+        <item quantity="few">Добавить %1$d записи в…</item>
+        <item quantity="many">Добавить %1$d записей в…</item>
+        <item quantity="other">Добавить %1$d записи в…</item>
+    </plurals>
 </resources>

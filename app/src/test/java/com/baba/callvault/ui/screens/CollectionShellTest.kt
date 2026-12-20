@@ -9,13 +9,18 @@
 package com.baba.callvault.ui.screens
 
 import android.content.Context
+import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.R
+import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.transcripts.LibraryRowActions
+import com.baba.callvault.data.transcripts.SummariesPage
+import com.baba.callvault.data.transcripts.TranscriptsPage
 import com.baba.callvault.ui.navigation.AppScreen
 import com.baba.callvault.ui.navigation.HomeSection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,5 +78,53 @@ class CollectionShellTest {
         assertFalse(state.isOpen)
         assertNull(state.pendingName)
         assertEquals(context.getString(R.string.collection_not_made, "Family"), ShadowToast.getTextOfLatestToast())
+    }
+
+    private fun item(name: String) = RecordingItem(
+        uri = Uri.parse("content://test/$name"), displayName = name, sizeBytes = 1L, lastModified = 0L,
+        direction = null, displayDate = null, startedAtMillis = null, number = null,
+    )
+
+    private val noTranscripts = TranscriptsPage.Groups(emptyList(), emptyList(), emptyList(), emptyList())
+    private val noSummaries = SummariesPage.Groups(emptyList(), emptyList(), emptyList())
+
+    @Test fun `an open collection draws a spinner, never its empty text, until every source has answered`() {
+        val tags = mapOf("a" to setOf("Work"))
+        val rows = listOf(item("a"), item("b"))
+        // Back from a call: every source starts again from null, one answering at a time.
+        val partial = listOf(
+            CollectionSources(null, emptySet(), rows, noTranscripts, noSummaries),
+            CollectionSources(tags, null, rows, noTranscripts, noSummaries),
+            CollectionSources(tags, emptySet(), null, noTranscripts, noSummaries),
+            CollectionSources(tags, emptySet(), rows, null, noSummaries),
+            CollectionSources(tags, emptySet(), rows, noTranscripts, null),
+        )
+        partial.forEachIndexed { i, sources -> assertNull("source $i still loading: the tab shows a spinner", sources.open("Work")) }
+
+        val open = CollectionSources(tags, emptySet(), rows, noTranscripts, noSummaries).open("Work")
+
+        assertNotNull(open)
+        assertEquals(listOf("a"), open!!.recordings.map { it.displayName })
+        assertEquals(1, open.card.calls)
+    }
+
+    @Test fun `a slow add opens the new collection only while the user is still in Collections, and clears no selection`() {
+        val stayed = collectionShellStateForTest()
+        val visit = stayed.visitId
+
+        stayed.openAfterAdd(visit, "Work")
+
+        assertEquals("still on the grid: the new collection opens", "Work", stayed.openTag)
+
+        val left = collectionShellStateForTest()
+        var cleared = 0
+        val before = left.visitId
+        left.leave(context) { cleared++ } // went to Recordings while the add was saving
+        val clearedByLeave = cleared
+
+        left.openAfterAdd(before, "Work")
+
+        assertFalse("the user left: nothing opens behind them", left.isOpen)
+        assertEquals("the late add clears no selection", clearedByLeave, cleared)
     }
 }

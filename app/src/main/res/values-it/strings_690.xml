@@ -85,4 +85,16 @@
     <string name="marks_ask_keep">Tienile</string>
     <string name="marks_ask_remove">Rimuovi comunque</string>
     <string name="whatsnew_253_collections">Raccolte: raggruppa le chiamate di qualsiasi app in raccolte tue. Le chiamate in una raccolta restano escluse dalla pulizia automatica, come quelle preferite.</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Tieni premuta una raccolta per rinominarla o eliminarla.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d trascrizione</item>
+        <item quantity="many">%1$d trascrizioni</item>
+        <item quantity="other">%1$d trascrizioni</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Aggiungi %1$d registrazione a…</item>
+        <item quantity="many">Aggiungi %1$d registrazioni a…</item>
+        <item quantity="other">Aggiungi %1$d registrazioni a…</item>
+    </plurals>
 </resources>

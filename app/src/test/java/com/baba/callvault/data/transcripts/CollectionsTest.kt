@@ -85,4 +85,8 @@ class CollectionsTest {
         assertEquals("Family", TagName.canonical("family", listOf("Family")))
         assertNull(TagName.canonical("  "))
     }
+
+    @Test fun `the Add sheet leaves out a tag named Starred and lists the rest by name`() {
+        assertEquals(listOf("alpha", "Zed"), Collections.sheetTags(listOf("Zed", "starred", "alpha", "Favoris"), "Favoris"))
+    }
 }

@@ -93,4 +93,18 @@
     <string name="marks_ask_keep">Залишити</string>
     <string name="marks_ask_remove">Усе одно прибрати</string>
     <string name="whatsnew_253_collections">Добірки: об\'єднуйте дзвінки з будь-яких застосунків у власні добірки. Дзвінки в добірці не видаляються автоочищенням, як і обрані.</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Натисніть і утримуйте добірку, щоб перейменувати або видалити її.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d транскрипція</item>
+        <item quantity="few">%1$d транскрипції</item>
+        <item quantity="many">%1$d транскрипцій</item>
+        <item quantity="other">%1$d транскрипції</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Додати %1$d запис до…</item>
+        <item quantity="few">Додати %1$d записи до…</item>
+        <item quantity="many">Додати %1$d записів до…</item>
+        <item quantity="other">Додати %1$d запису до…</item>
+    </plurals>
 </resources>

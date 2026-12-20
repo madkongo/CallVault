@@ -93,4 +93,18 @@
     <string name="marks_ask_keep">Zachowaj</string>
     <string name="marks_ask_remove">Usuń mimo to</string>
     <string name="whatsnew_253_collections">Kolekcje: grupuj połączenia z dowolnej aplikacji we własne kolekcje. Połączenia w kolekcji są chronione przed automatycznym czyszczeniem, tak jak oznaczone.</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Przytrzymaj kolekcję, aby zmienić jej nazwę lub ją usunąć.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d transkrypcja</item>
+        <item quantity="few">%1$d transkrypcje</item>
+        <item quantity="many">%1$d transkrypcji</item>
+        <item quantity="other">%1$d transkrypcji</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Dodaj %1$d nagranie do…</item>
+        <item quantity="few">Dodaj %1$d nagrania do…</item>
+        <item quantity="many">Dodaj %1$d nagrań do…</item>
+        <item quantity="other">Dodaj %1$d nagrania do…</item>
+    </plurals>
 </resources>

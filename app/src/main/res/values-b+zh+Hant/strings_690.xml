@@ -69,4 +69,12 @@
     <string name="marks_ask_keep">保留</string>
     <string name="marks_ask_remove">仍然移除</string>
     <string name="whatsnew_253_collections">合集：把任意應用的通話歸入你自己的合集。合集中的通話和星標通話一樣，不會被自動清理刪除。</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">長按合集即可重新命名或刪除。</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="other">%1$d 份逐字稿</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="other">將 %1$d 個錄音新增至…</item>
+    </plurals>
 </resources>
