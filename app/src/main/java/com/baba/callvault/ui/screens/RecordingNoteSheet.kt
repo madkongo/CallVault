@@ -29,12 +29,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
@@ -43,28 +46,27 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.baba.callvault.R
 import com.baba.callvault.data.UserWrites
-import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.ui.common.NoteCounter
 import com.baba.callvault.ui.common.NoteSaveStatus
 import com.baba.callvault.ui.common.rememberNoteDraft
 
+/** The test tag of the sheet's note field. */
+internal const val NOTE_SHEET_FIELD_TAG = "note_sheet_field"
+
 /**
  * The note of one call, edited from the list (#688): the same note as the recording page's Note card, through the same
  * draft and the same writer, so there is still one note per call. Saves as it is typed; Done, back and the scrim only
- * close it, and closing saves what is still pending (the draft's dispose flush).
+ * close it, and closing saves what is still pending (the draft's dispose flush). [note] null: not read yet, nothing is
+ * shown. Hosted by the screen, not by a list row, so a row's key changing or scrolling away leaves it alone (review L1).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RecordingNoteSheet(item: RecordingItem, label: String, note: String, onDismiss: () -> Unit) {
-    val context = LocalContext.current
+internal fun RecordingNoteSheet(label: String, recordingKey: String, note: String?, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    // Not read yet (a sheet restored by rotation or process death): no field and no draft, so a key pressed before
+    // Room's first read can never be saved over the real note (review M1).
+    val stored = note ?: return
     val failedNotes by UserWrites.failedNotes.collectAsStateWithLifecycle()
-    val name = item.displayName
-    val draft = rememberNoteDraft(
-        stored = note,
-        key = name,
-        onSave = HomeUserWrites.noteSaver(context, name, item),
-        saveFailed = name in failedNotes,
-    )
+    val draft = rememberNoteDraft(stored = stored, key = recordingKey, onSave = onSave, saveFailed = recordingKey in failedNotes)
     // Counted like the row's delete dialog, so "Stay paired for good?" does not open over it.
     DisposableEffect(Unit) {
         HomeDialogGate.rowDialogsOpen++
@@ -79,7 +81,19 @@ internal fun RecordingNoteSheet(item: RecordingItem, label: String, note: String
             // The field was not laid out yet; a tap on it works as on the page.
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Done slides the sheet away first, then closes it (review L2); closing still flushes the draft on dispose.
+    var closing by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(closing) {
+        if (closing) {
+            try {
+                sheetState.hide()
+            } finally {
+                onDismiss()
+            }
+        }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -98,14 +112,14 @@ internal fun RecordingNoteSheet(item: RecordingItem, label: String, note: String
                 value = draft.text,
                 onValueChange = draft::edit,
                 placeholder = { Text(stringResource(R.string.playback_note_hint)) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp).focusRequester(focus),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp).focusRequester(focus).testTag(NOTE_SHEET_FIELD_TAG),
                 // Content direction: a note is written in the language the call was in.
                 textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
             )
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                 NoteCounter(draft.text, Modifier.weight(1f))
                 Spacer(Modifier.width(12.dp))
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.note_sheet_done)) }
+                TextButton(onClick = { closing = true }) { Text(stringResource(R.string.note_sheet_done)) }
             }
         }
     }

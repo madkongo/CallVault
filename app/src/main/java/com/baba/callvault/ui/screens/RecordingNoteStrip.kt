@@ -57,7 +57,14 @@ internal const val NOTE_STRIP_FOLDED_LINES = 2
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun RecordingNoteStrip(note: String, onOpen: () -> Unit, onLongPress: () -> Unit, modifier: Modifier = Modifier) {
+internal fun RecordingNoteStrip(
+    note: String,
+    onOpen: () -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** What a tap does, for a screen reader: "Edit note"; null in selection mode, where a tap selects (review L5). */
+    clickLabel: String? = null,
+) {
     if (note.isBlank()) return
     var expanded by remember(note) { mutableStateOf(false) }
     var overflows by remember(note) { mutableStateOf(false) }
@@ -85,7 +92,7 @@ internal fun RecordingNoteStrip(note: String, onOpen: () -> Unit, onLongPress: (
                 .fillMaxWidth()
                 .testTag(NOTE_STRIP_TEXT_TAG)
                 .combinedClickable(
-                    onClickLabel = stringResource(R.string.note_menu_edit),
+                    onClickLabel = clickLabel,
                     role = Role.Button,
                     onClick = onOpen,
                     onLongClick = onLongPress,

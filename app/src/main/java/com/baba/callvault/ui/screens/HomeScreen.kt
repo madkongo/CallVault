@@ -429,7 +429,10 @@ fun HomeScreen(
         TranscriptRepository.statusesFor(context, listedNames)
     }.collectAsStateWithLifecycle(initialValue = emptyMap())
     // Every note, in one live query (#688): each card knows its note on the first frame, so none grows a strip late.
-    val notes by remember { RecordingExtrasRepository.allNotes(context) }.collectAsStateWithLifecycle(initialValue = emptyMap())
+    // Null until the first read: the menu offers Add/Edit only once it is known which one is true (review M1).
+    val notes by remember { RecordingExtrasRepository.allNotes(context) }.collectAsStateWithLifecycle(initialValue = null as Map<String, String>?)
+    // The open note sheet's recording (#688), held by the screen so a row's key or scroll never closes or re-pops it (L1).
+    var noteSheetFor by rememberSaveable { mutableStateOf<String?>(null) }
 
     /** Which recording's transcript is open **as a sheet**, over the list or the playback screen. */
     var transcriptFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1131,6 +1134,21 @@ fun HomeScreen(
         }
     }
 
+    // The note sheet (#688): drawn once the recording is listed and its note is read; gone from the list, it closes.
+    noteSheetFor?.let { name ->
+        val noteItem = libraryRecordings.firstOrNull { it.displayName == name }
+        if (noteItem == null) {
+            if (uiState.hasLoaded) noteSheetFor = null
+        } else {
+            val sheetNote by remember(name) { RecordingExtrasRepository.note(context, name) }
+                .collectAsStateWithLifecycle(initialValue = null as String?)
+            RecordingNoteSheet(
+                label = RecordingLabel.of(noteItem) ?: name, recordingKey = name, note = sheetNote,
+                onSave = HomeUserWrites.noteSaver(context, name, noteItem), onDismiss = { noteSheetFor = null },
+            )
+        }
+    }
+
     // "Share a part", over the list or over the recording's own page.
     clipFor?.let { displayName ->
         val clipItem = libraryRecordings.firstOrNull { it.displayName == displayName }
@@ -1697,7 +1715,8 @@ fun HomeScreen(
                 onRetryTranscript = { startTranscription(item.displayName) },
                 onMerge = { mergeFor = item },
                 isFavourite = item.displayName in uiState.favourites,
-                note = notes[item.displayName].orEmpty(),
+                note = notes?.get(item.displayName).orEmpty(),
+                onEditNote = if (notes != null) { { noteSheetFor = item.displayName } } else null,
                 onToggleFavourite = {
                     val starred = item.displayName in uiState.favourites
                     if (unstarAsk == null) transcriptScope.launch { UnstarGuard.toggle(context, item, starred)?.let { offerUnstarAsk(it) } }
@@ -4075,6 +4094,8 @@ private fun RecordingRow(
     onToggleFavourite: (() -> Unit)? = null,
     /** The call's note, shown as a strip on the card (#688); blank shows none. */
     note: String = "",
+    /** Opens the screen's note sheet for this call; null (notes not read yet) leaves it out of the menu. */
+    onEditNote: (() -> Unit)? = null,
 ) {
     // The pending delete target drives the confirm dialog: null = closed.
     //
@@ -4084,8 +4105,6 @@ private fun RecordingRow(
     // contains would leave a Delete button pointed at something the user can no longer see.
     var deleteTarget by remember { mutableStateOf<DeleteTarget?>(null) }
     var expanded by remember { mutableStateOf(false) }
-    // The note sheet (#688): saveable, so a rotation keeps it open; the draft flushed on the way.
-    var noteSheetOpen by rememberSaveable(item.displayName) { mutableStateOf(false) }
 
     val isBoth = item.source == RecordingSource.BOTH
 
@@ -4101,7 +4120,6 @@ private fun RecordingRow(
     // Prefer the contact name, then the parsed number, then the raw file name.
     val primaryLabel = RecordingLabel.of(item) ?: item.displayName
 
-    if (noteSheetOpen) RecordingNoteSheet(item = item, label = primaryLabel, note = note, onDismiss = { noteSheetOpen = false })
     val deleteDialogOpen = deleteTarget != null
     androidx.compose.runtime.DisposableEffect(deleteDialogOpen) {
         if (deleteDialogOpen) HomeDialogGate.rowDialogsOpen++
@@ -4375,8 +4393,12 @@ private fun RecordingRow(
 
         if (note.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
-            // In selection mode or while deleting, a tap on the note does what a tap on the card does.
-            RecordingNoteStrip(note, onOpen = { if (selectionMode || deleting) onCardClick() else noteSheetOpen = true }, onLongPress = onToggleSelected)
+            // In selection mode or while deleting, a tap on the note does what a tap on the card does, and says so (L5).
+            val opensNote = onEditNote != null && !selectionMode && !deleting
+            RecordingNoteStrip(
+                note, onOpen = { if (opensNote) onEditNote?.invoke() else onCardClick() }, onLongPress = onToggleSelected,
+                clickLabel = if (opensNote) stringResource(R.string.note_menu_edit) else null,
+            )
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -4428,7 +4450,7 @@ private fun RecordingRow(
                     isFavourite = isFavourite,
                     onToggleFavourite = onToggleFavourite,
                     hasNote = note.isNotBlank(),
-                    onEditNote = { noteSheetOpen = true },
+                    onEditNote = onEditNote,
                 )
             } else {
                 Spacer(Modifier.width(ROW_ACTION_SIZE * 2 + 16.dp))
