@@ -122,7 +122,8 @@ class WorkerGapLogTest {
         val r = "system/storage/RetentionSweepWorker.kt"
         assertTrue(G16dSource.body(r, "for (entry in catalogue)").contains("gap.timed { isKept(keepDevice"))
         assertTrue(G16dSource.body(r, "for (entry in catalogue)").contains("gap.timed { isKept(keepDrive"))
-        assertTrue(G16dSource.body(r, "private suspend fun sweepStorageCap(").contains("gap.timed { keepDevice.protectsEntry("))
+        // #690 D24: the cap asks the device keep through isKept (which counts why it kept the copy); still timed.
+        assertTrue(G16dSource.body(r, "private suspend fun sweepStorageCap(").contains("gap.timed { isKept(keepDevice, entry, entry.localUri"))
         val text = G16dSource.text(r)
         assertEquals("the untracked deletion pass is gone (#157), so no keyOfItem read", 0, Regex("""keyOfItem""").findAll(text).count())
         assertTrue(text.contains("gap.timed { RecordingSidecars.deleteOrphanedFor("))
