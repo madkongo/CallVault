@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #681: off-Wi-Fi recording stops at every Wi-Fi drop because USB debugging does not hold adbd up on this phone. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#681), needs a native-speaker check -->
+    <string name="readiness_usb_not_holding_text">Bu telefonda Wi-Fi olmadan kayıt, Wi-Fi her kesildiğinde durur, çünkü tek başına USB hata ayıklama onu çalışır tutmuyor. Düzeltmek için Geliştirici seçeneklerini açın ve \"Yalnızca şarj modunda ADB hata ayıklamaya izin ver\" ayarını açın (veya telefonunuzdaki benzer ayarı). O zamana kadar aramaları kaydetmek için Wi-Fi\'ye bağlanın.</string>
+</resources>

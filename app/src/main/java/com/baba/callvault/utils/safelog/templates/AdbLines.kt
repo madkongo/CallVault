@@ -403,6 +403,10 @@ enum class AdbLines(override val text: String) : LogTemplate {
     OFFLINE_PD_DONE("pending close of the off-Wi-Fi listener done"),
     OFFLINE_PD_NOT_DONE("pending close of the off-Wi-Fi listener not done (a call began, or no connection); will try again"),
     OFFLINE_PD_NO_WIFI("no Wi-Fi after closing the off-Wi-Fi listener: the recorder stays down until Wi-Fi is back (the user switched off-Wi-Fi recording off)"),
+    UH_NOT_HOLDING("probe usb-holds-adbd=NO: Wireless debugging went off and the recorder died {} ms apart with adbd stopped while USB debugging reads on, so off-Wi-Fi recording stops at every Wi-Fi drop; allow_charging_adb={} wifi={}"),
+    UH_CLEARED("probe usb-holds-adbd cleared: adbd runs off Wi-Fi with the recorder alive; allow_charging_adb={}"),
+    UH_UNREADABLE("probe usb-holds-adbd: could not read the transport state ({}); no verdict"),
+    UH_VALUE("{}"),
     ;
     override val area get() = "ADB"
 }

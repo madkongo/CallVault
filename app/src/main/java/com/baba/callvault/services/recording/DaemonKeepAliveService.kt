@@ -189,6 +189,7 @@ class DaemonKeepAliveService : Service() {
             // Consumed by EVERY tick, up or down: a flag left set by an up first tick would skip the debounce hours later.
             val firstTickAfterBoot = bootStartTick.consume()
             val alive = isDaemonAlive()
+            if (alive && usesAdb()) com.baba.callvault.integrations.adb.UsbHoldsAdbdProbe.onAliveTick(applicationContext) // #681: reads nothing unless set
             // A recorder that went down without a binder-death signal (killed with its process group, or never
             // came up) used to leave no death line at all. Once per down period; the death path marks it too.
             // Only where the ADB transport is in use: in Shizuku mode the adbd props say nothing about why it is down.
@@ -1621,6 +1622,7 @@ class DaemonKeepAliveService : Service() {
             if (usesAdb()) {
                 TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.TL_RECORDER_DIED))
                 timelineSnapshot(false, SnapshotWhy.DEATH)
+                com.baba.callvault.integrations.adb.UsbHoldsAdbdProbe.onRecorderDied(applicationContext, diedAtMs) // #681, before the notice below
             }
             lastReady = false
             updateNotification(false)

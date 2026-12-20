@@ -38,5 +38,6 @@ internal fun recorderDownHomeStatus(appContext: Context, preferences: AppPrefere
         askingWho = com.baba.callvault.integrations.adb.WdLedger.of(appContext).wish == com.baba.callvault.integrations.adb.UserWdWish.ASKING,
         recorderDownAlerted = com.baba.callvault.services.recording.RecorderDownState.alerted,
         restartWords = com.baba.callvault.services.recording.ReadinessWifiWords.restartWordsNow(appContext, preferences.isOfflineRecordingEnabled()),
+        usbNotHolding = notice == ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED && com.baba.callvault.integrations.adb.UsbHoldsAdbdProbe.showsAdvice(appContext),
     )
 }.getOrNull()

@@ -108,6 +108,7 @@ internal class WdChangeHandler(
             // The value the observer read (the app's own read is redacted on A17 QPR3, #407).
             val on = nowOn
             TransportTimeline.event(applicationContext, SafeLine.of(if (on) WdLines.CH_SWITCH_CHANGED_ON else WdLines.CH_SWITCH_CHANGED_OFF))
+            if (!on) com.baba.callvault.integrations.adb.UsbHoldsAdbdProbe.onWdOff(applicationContext, arrivedAtElapsedMs) // #681: does USB debugging hold adbd?
             // A switch change: what was read or proven described the old switches. On, the app's own read can no longer
             // tell USB debugging, so the recorder's must be fresh now, not at the next tick.
             UsbDebuggingShellRead.forget()

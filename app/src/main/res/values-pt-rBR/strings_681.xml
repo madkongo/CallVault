@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #681: off-Wi-Fi recording stops at every Wi-Fi drop because USB debugging does not hold adbd up on this phone. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#681), needs a native-speaker check -->
+    <string name="readiness_usb_not_holding_text">Neste telefone, a gravação sem Wi-Fi para toda vez que o Wi-Fi cai, porque a depuração USB sozinha não a mantém funcionando. Para corrigir, abra as Opções do desenvolvedor e ative \"Permitir depuração ADB no modo somente carregamento\" (ou a configuração parecida do seu telefone). Até lá, conecte-se a um Wi-Fi para gravar chamadas.</string>
+</resources>

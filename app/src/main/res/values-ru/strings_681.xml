@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #681: off-Wi-Fi recording stops at every Wi-Fi drop because USB debugging does not hold adbd up on this phone. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#681), needs a native-speaker check -->
+    <string name="readiness_usb_not_holding_text">На этом телефоне запись без Wi-Fi останавливается при каждом пропадании Wi-Fi, потому что одна только отладка по USB не поддерживает её работу. Чтобы исправить, откройте «Для разработчиков» и включите «Разрешить отладку ADB в режиме только зарядки» (или похожую настройку вашего телефона). До тех пор подключитесь к Wi-Fi, чтобы записывать звонки.</string>
+</resources>

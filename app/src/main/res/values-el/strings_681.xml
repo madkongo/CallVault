@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #681: off-Wi-Fi recording stops at every Wi-Fi drop because USB debugging does not hold adbd up on this phone. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#681), needs a native-speaker check -->
+    <string name="readiness_usb_not_holding_text">Σε αυτό το τηλέφωνο, η εγγραφή χωρίς Wi-Fi σταματά κάθε φορά που χάνεται το Wi-Fi, επειδή ο εντοπισμός σφαλμάτων USB μόνος του δεν την κρατά σε λειτουργία. Για να το διορθώσετε, ανοίξτε τις Επιλογές προγραμματιστή και ενεργοποιήστε το \"Να επιτρέπεται ο εντοπισμός σφαλμάτων ADB μόνο σε λειτουργία φόρτισης\" (ή την αντίστοιχη ρύθμιση του τηλεφώνου σας). Μέχρι τότε, συνδεθείτε σε Wi-Fi για να καταγράφονται οι κλήσεις.</string>
+</resources>

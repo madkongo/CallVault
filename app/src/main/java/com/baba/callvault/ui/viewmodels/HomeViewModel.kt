@@ -174,6 +174,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
          */
         NEEDS_WIFI(R.string.home_status_needs_wifi_title, R.string.home_status_needs_wifi_suggestion),
         NEEDS_WIFI_RESTARTED(R.string.readiness_restart_title, R.string.readiness_wifi_card_body), NEEDS_WIFI_UNTIL(R.string.readiness_until_wifi_title, R.string.readiness_wifi_card_body), // #554 S-6/S-7: offline on, so never "turn on Keep recording off Wi-Fi"
+        NEEDS_WIFI_USB_NOT_HOLDING(R.string.readiness_until_wifi_title, R.string.readiness_usb_not_holding_text), // #681: USB debugging does not hold adbd up here; tap opens Developer options
         /**
          * An update left the old recorder running and the hand-over to the new one gave up or is unsupported by it (W5 G04-D2 §2.12): without
          * Wi-Fi nothing else can restart it, so calls are not recorded until Wi-Fi is on. Cleared as soon as a recorder is held.
@@ -1838,10 +1839,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             usbDebuggingOn: Boolean = false,
             autoBlockerInferred: Boolean = false,
             askingWho: Boolean = false,
-            recorderDownAlerted: Boolean = false, restartWords: com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords = com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords.TODAY,
+            recorderDownAlerted: Boolean = false, restartWords: com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords = com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords.TODAY, usbNotHolding: Boolean = false,
         ): HomeStatus? = when (notice) {
             // #554 R2-M1: all three off-Wi-Fi notices; with offline recording on, never the card that says to turn it on.
-            ReadinessNotice.NEEDS_WIFI_TO_RESTART, ReadinessNotice.NEEDS_WIFI, ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED -> needsWifiStatus(restartWords)
+            ReadinessNotice.NEEDS_WIFI_TO_RESTART, ReadinessNotice.NEEDS_WIFI -> needsWifiStatus(restartWords)
+            ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED -> if (usbNotHolding) HomeStatus.NEEDS_WIFI_USB_NOT_HOLDING else needsWifiStatus(restartWords) // #681
             ReadinessNotice.AUTO_BLOCKER -> if (autoBlockerInferred) HomeStatus.AUTO_BLOCKER_MAYBE else HomeStatus.AUTO_BLOCKER
             ReadinessNotice.WD_OFF_BY_USER ->
                 if (askingWho) HomeStatus.WD_OFF_ASKING else if (usbDebuggingOn) HomeStatus.WD_OFF_BY_USER_USB_ON else HomeStatus.WD_OFF_BY_USER
