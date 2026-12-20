@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #689: a recording's playback volume, at the bottom of the player card. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
+    <string name="playback_volume_title">Volume</string>
+    <string name="playback_volume_reset">Redefinir</string>
+    <string name="playback_volume_even_out">Equilibrar o lado mais baixo</string>
+    <string name="playback_volume_kept">Mantido para esta gravação. O arquivo em si não é alterado.</string>
+    <string name="playback_volume_unavailable">Este telefone não conseguiu aplicar esta configuração de som.</string>
+    <string name="playback_volume_not_in_control">Outro app está controlando os efeitos sonoros, então isto pode não ser aplicado.</string>
+</resources>

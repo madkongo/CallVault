@@ -1,0 +1,186 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.ui.viewmodels
+
+import android.content.Context
+import android.content.res.AssetFileDescriptor
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.services.playback.PlaybackEffects
+import com.baba.callvault.services.playback.PlaybackLevel
+import com.baba.callvault.ui.viewmodels.RecordingPlaybackController.EffectTrouble
+import com.baba.callvault.ui.viewmodels.RecordingPlaybackController.Phase
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UiLines
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowMediaPlayer
+import org.robolectric.shadows.util.DataSource
+import java.util.concurrent.TimeUnit
+
+/** BabApps #689: the loaded recording plays at its own saved volume, through effects on the player's own session only. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class RecordingPlaybackControllerVolumeTest {
+
+    private class FakeEffects : PlaybackEffects {
+        val applied = mutableListOf<PlaybackLevel>()
+        var released = false
+        var problems: List<PlaybackEffects.EffectProblem> = emptyList()
+        override fun apply(level: PlaybackLevel): List<PlaybackEffects.EffectProblem> {
+            applied += level
+            return problems
+        }
+        override fun release() { released = true }
+    }
+
+    private val scheduler = TestCoroutineScheduler()
+    private val dispatcher = StandardTestDispatcher(scheduler)
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val uri: Uri = Uri.parse("content://recordings/volume.ogg")
+    private val made = mutableListOf<FakeEffects>()
+    private val lines = mutableListOf<SafeLine>()
+    private var saved: Map<String, PlaybackLevel> = emptyMap()
+    private var makeEffects: () -> FakeEffects = { FakeEffects() }
+
+    private fun controller(): RecordingPlaybackController {
+        val file = java.io.File.createTempFile("volume", ".ogg").apply { deleteOnExit() }
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(context, uri), ShadowMediaPlayer.MediaInfo(60_000, 0))
+        return RecordingPlaybackController(
+            scope = CoroutineScope(dispatcher + SupervisorJob()),
+            opener = RecordingPlaybackController.DescriptorOpener { _, _, _ ->
+                AssetFileDescriptor(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY), 0, AssetFileDescriptor.UNKNOWN_LENGTH)
+            },
+            binder = RecordingPlaybackController.SourceBinder { player, _ -> player.setDataSource(context, uri) },
+            ioDispatcher = dispatcher,
+            note = { _, line -> lines += line },
+            effectsFor = { makeEffects().also { made += it } },
+            levelFor = { _, name -> saved[name] ?: PlaybackLevel.NORMAL },
+        )
+    }
+
+    private fun prepared() {
+        scheduler.runCurrent()
+        ShadowLooper.idleMainLooper(5, TimeUnit.SECONDS)
+    }
+
+    @Test
+    fun `a recording at normal volume gets no sound effect at all`() {
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+
+        assertEquals(Phase.PLAYING, c.state.value.phase)
+        assertTrue("no effect is made at normal", made.isEmpty())
+    }
+
+    @Test
+    fun `a recording plays at its saved boost and even out`() {
+        saved = mapOf("a.ogg" to PlaybackLevel(120, false), "b.ogg" to PlaybackLevel(0, true))
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+        assertEquals(listOf(PlaybackLevel(120, false)), made.single().applied)
+
+        c.play(context, uri, levelKey = "b.ogg")
+        prepared()
+        assertEquals(listOf(PlaybackLevel(0, true)), made.last().applied)
+    }
+
+    @Test
+    fun `a level for another recording is not applied to the loaded one`() {
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+
+        c.setLevel("b.ogg", PlaybackLevel(200, true))
+
+        assertTrue(made.isEmpty())
+    }
+
+    @Test
+    fun `a slider move while loading wins over the saved level read later`() {
+        saved = mapOf("a.ogg" to PlaybackLevel(50, false))
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        c.setLevel("a.ogg", PlaybackLevel(180, false)) // before the open (and its read) ran
+        prepared()
+
+        assertEquals(PlaybackLevel(180, false), made.single().applied.last())
+    }
+
+    @Test
+    fun `the next track releases the last one's effects and does not inherit its level`() {
+        saved = mapOf("a.ogg" to PlaybackLevel(120, true))
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+        val first = made.single()
+
+        c.play(context, uri, levelKey = "b.ogg")
+        prepared()
+
+        assertTrue("the first player's effects are released", first.released)
+        assertEquals("the normal recording makes no effect", 1, made.size)
+    }
+
+    @Test
+    fun `an effect the phone cannot make leaves the recording playing and says so once`() {
+        saved = mapOf("a.ogg" to PlaybackLevel(120, false))
+        makeEffects = { throw UnsupportedOperationException("no effect") }
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+        c.setLevel("a.ogg", PlaybackLevel(130, false))
+
+        assertEquals(Phase.PLAYING, c.state.value.phase)
+        assertEquals(EffectTrouble.UNAVAILABLE, c.state.value.effectTrouble)
+        assertEquals(1, lines.count { it.template == UiLines.PLAYBACK_EFFECT_FAILED })
+    }
+
+    @Test
+    fun `another app holding the effect is told`() {
+        saved = mapOf("a.ogg" to PlaybackLevel(120, false))
+        makeEffects = { FakeEffects().apply { problems = listOf(PlaybackEffects.EffectProblem(PlaybackEffects.Kind.BOOST, null)) } }
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+
+        assertEquals(EffectTrouble.NOT_IN_CONTROL, c.state.value.effectTrouble)
+        assertEquals(1, lines.count { it.template == UiLines.PLAYBACK_EFFECT_NO_CONTROL })
+    }
+
+    @Test
+    fun `a reload after a failure keeps the recording's level`() {
+        saved = mapOf("a.ogg" to PlaybackLevel(90, false))
+        val c = controller()
+        ShadowMediaPlayer.resetStaticState() // no media: the first load fails
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+        assertEquals(Phase.ERROR, c.state.value.phase)
+
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(context, uri), ShadowMediaPlayer.MediaInfo(60_000, 0))
+        c.resume()
+        prepared()
+
+        assertEquals(PlaybackLevel(90, false), made.last().applied.last())
+    }
+}

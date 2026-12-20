@@ -249,6 +249,9 @@ import com.baba.callvault.utils.DeviceInfo
 import com.baba.callvault.system.shareTranscriptFile
 import com.baba.callvault.data.transcripts.FavouriteRepository
 import com.baba.callvault.data.transcripts.FlagRepository
+import com.baba.callvault.services.playback.PlaybackLevel
+import com.baba.callvault.services.playback.PlaybackLevels
+import com.baba.callvault.services.playback.PlaybackSession
 import com.baba.callvault.data.transcripts.TagRepository
 import com.baba.callvault.data.transcripts.export.TranscriptExportFile
 import com.baba.callvault.data.transcripts.export.TranscriptExport
@@ -1068,6 +1071,9 @@ fun HomeScreen(
             val flags by remember(displayName) {
                 FlagRepository.flagsFor(context, displayName)
             }.collectAsStateWithLifecycle(initialValue = emptyList())
+            val volumeLevel by remember(displayName) {
+                PlaybackLevels.observe(context, displayName)
+            }.collectAsStateWithLifecycle(initialValue = PlaybackLevel.NORMAL)
 
             PlaybackScreen(
                 item = openItem,
@@ -1129,7 +1135,12 @@ fun HomeScreen(
                 // Confirm first, and ask which copies when there are two of them — the same
                 // question the row's menu asks. This used to delete on the spot with nothing to
                 // stop it, on the one screen where a mis-tap costs the whole recording.
-                onDelete = { confirmDeleteFor = displayName }
+                onDelete = { confirmDeleteFor = displayName },
+                volume = VolumeControls(
+                    level = volumeLevel,
+                    onPreview = { PlaybackSession.previewLevel(displayName, it) },
+                    onSave = { PlaybackSession.saveLevel(context, displayName, it) },
+                ),
             )
         }
     }

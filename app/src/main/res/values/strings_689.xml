@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #689: a recording's playback volume, at the bottom of the player card. -->
+<resources>
+    <string name="playback_volume_title">Volume</string>
+    <string name="playback_volume_reset">Reset</string>
+    <string name="playback_volume_value" translatable="false">+%1$d%%</string>
+    <string name="playback_volume_even_out">Even out a quiet side</string>
+    <string name="playback_volume_kept">Kept for this recording. The file itself is not changed.</string>
+    <string name="playback_volume_unavailable">This phone could not apply this sound setting.</string>
+    <string name="playback_volume_not_in_control">Another app is controlling sound effects, so this may not apply.</string>
+</resources>

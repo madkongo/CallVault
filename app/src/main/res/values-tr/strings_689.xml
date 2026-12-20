@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #689: a recording's playback volume, at the bottom of the player card. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
+    <string name="playback_volume_title">Ses düzeyi</string>
+    <string name="playback_volume_reset">Sıfırla</string>
+    <string name="playback_volume_even_out">Sessiz tarafı dengele</string>
+    <string name="playback_volume_kept">Bu kayıt için saklanır. Dosyanın kendisi değişmez.</string>
+    <string name="playback_volume_unavailable">Bu telefon bu ses ayarını uygulayamadı.</string>
+    <string name="playback_volume_not_in_control">Ses efektlerini başka bir uygulama kontrol ediyor, bu yüzden bu uygulanmayabilir.</string>
+</resources>

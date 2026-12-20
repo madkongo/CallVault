@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #689: a recording's playback volume, at the bottom of the player card. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
+    <string name="playback_volume_title">ভলিউম</string>
+    <string name="playback_volume_reset">রিসেট</string>
+    <string name="playback_volume_even_out">শান্ত দিকটি সমান করুন</string>
+    <string name="playback_volume_kept">এই রেকর্ডিংয়ের জন্য রাখা হয়। ফাইলটি নিজে বদলায় না।</string>
+    <string name="playback_volume_unavailable">এই ফোন এই সাউন্ড সেটিং প্রয়োগ করতে পারেনি।</string>
+    <string name="playback_volume_not_in_control">অন্য একটি অ্যাপ সাউন্ড ইফেক্ট নিয়ন্ত্রণ করছে, তাই এটি প্রয়োগ নাও হতে পারে।</string>
+</resources>
