@@ -20,6 +20,10 @@ interface RecordingNoteDao {
     @Query("SELECT * FROM recording_notes WHERE displayName = :displayName")
     fun observeNote(displayName: String): Flow<RecordingNoteEntry?>
 
+    /** Every note, for the list's note strip (#688): one live query instead of one per row. */
+    @Query("SELECT * FROM recording_notes")
+    fun observeAllNotes(): Flow<List<RecordingNoteEntry>>
+
     @Upsert
     suspend fun upsertNote(entry: RecordingNoteEntry)
 

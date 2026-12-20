@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #688: the note on a recording's card, and its sheet. -->
+<resources>
+    <string name="note_menu_edit">編輯備註</string>
+    <string name="note_sheet_done">完成</string>
+</resources>

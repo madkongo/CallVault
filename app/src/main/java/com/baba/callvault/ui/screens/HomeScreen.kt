@@ -45,7 +45,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Star
@@ -113,8 +112,6 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.CallMerge
-import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Smartphone
@@ -431,6 +428,8 @@ fun HomeScreen(
     val transcriptStatuses by remember(listedNames) {
         TranscriptRepository.statusesFor(context, listedNames)
     }.collectAsStateWithLifecycle(initialValue = emptyMap())
+    // Every note, in one live query (#688): each card knows its note on the first frame, so none grows a strip late.
+    val notes by remember { RecordingExtrasRepository.allNotes(context) }.collectAsStateWithLifecycle(initialValue = emptyMap())
 
     /** Which recording's transcript is open **as a sheet**, over the list or the playback screen. */
     var transcriptFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1698,6 +1697,7 @@ fun HomeScreen(
                 onRetryTranscript = { startTranscription(item.displayName) },
                 onMerge = { mergeFor = item },
                 isFavourite = item.displayName in uiState.favourites,
+                note = notes[item.displayName].orEmpty(),
                 onToggleFavourite = {
                     val starred = item.displayName in uiState.favourites
                     if (unstarAsk == null) transcriptScope.launch { UnstarGuard.toggle(context, item, starred)?.let { offerUnstarAsk(it) } }
@@ -3998,106 +3998,11 @@ private fun RowStarButton(isFavourite: Boolean, gold: Color, onToggle: () -> Uni
  * and ⋮ share it. [fill] tints the inside, used for a transcript that is ready.
  */
 @Composable
-private fun Modifier.roundOutlined(fill: Color = Color.Transparent): Modifier = this
+internal fun Modifier.roundOutlined(fill: Color = Color.Transparent): Modifier = this
     .size(ROW_ACTION_SIZE)
     .background(fill, CircleShape)
     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
     .clip(CircleShape)
-
-/**
- * The per-row overflow menu: Star, Share, then Delete.
- *
- * Delete costs one more tap than it did as a bare icon. That is the right trade for the only
- * destructive action in the list — and it leaves somewhere to put the next row action without
- * squeezing the name further.
- */
-@Composable
-private fun RecordingRowMenu(
-    onShare: () -> Unit,
-    onDelete: () -> Unit,
-    /** Null on a row nothing can be merged into it — an import, which was never a call. */
-    onMerge: (() -> Unit)? = null,
-    onUnMerge: (() -> Unit)? = null,
-    onSharePart: () -> Unit = {},
-    isFavourite: Boolean = false,
-    /** Null leaves Star out of the menu. */
-    onToggleFavourite: (() -> Unit)? = null,
-) {
-    val context = LocalContext.current
-    var open by remember { mutableStateOf(false) }
-
-    Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.roundOutlined()) {
-            Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = stringResource(R.string.home_row_menu),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            // First, as on the card: the same action the star under this menu performs.
-            if (onToggleFavourite != null) {
-                DropdownMenuItem(
-                    text = {
-                        Text(stringResource(if (isFavourite) R.string.playback_unstar else R.string.playback_star))
-                    },
-                    leadingIcon = {
-                        Icon(if (isFavourite) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = null)
-                    },
-                    onClick = {
-                        open = false
-                        onToggleFavourite()
-                    }
-                )
-            }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.home_share)) },
-                leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
-                onClick = {
-                    open = false
-                    onShare()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.share_clip_menu)) },
-                leadingIcon = { Icon(Icons.Filled.ContentCut, contentDescription = null) },
-                onClick = {
-                    open = false
-                    onSharePart()
-                }
-            )
-            if (onMerge != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.merge_menu_action)) },
-                    leadingIcon = { Icon(Icons.Filled.CallMerge, contentDescription = null) },
-                    onClick = {
-                        open = false
-                        onMerge()
-                    }
-                )
-            }
-            if (onUnMerge != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.merge_menu_take_apart)) },
-                    leadingIcon = { Icon(Icons.Filled.CallSplit, contentDescription = null) },
-                    onClick = {
-                        open = false
-                        onUnMerge()
-                    }
-                )
-            }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.home_delete)) },
-                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                onClick = {
-                    open = false
-                    onDelete()
-                }
-            )
-        }
-    }
-}
 
 private sealed interface DeleteTarget {
     /**
@@ -4168,6 +4073,8 @@ private fun RecordingRow(
     isFavourite: Boolean = false,
     /** Stars or unstars it from the list (paponopap's request, 2026-11-09); null hides the star. */
     onToggleFavourite: (() -> Unit)? = null,
+    /** The call's note, shown as a strip on the card (#688); blank shows none. */
+    note: String = "",
 ) {
     // The pending delete target drives the confirm dialog: null = closed.
     //
@@ -4177,6 +4084,8 @@ private fun RecordingRow(
     // contains would leave a Delete button pointed at something the user can no longer see.
     var deleteTarget by remember { mutableStateOf<DeleteTarget?>(null) }
     var expanded by remember { mutableStateOf(false) }
+    // The note sheet (#688): saveable, so a rotation keeps it open; the draft flushed on the way.
+    var noteSheetOpen by rememberSaveable(item.displayName) { mutableStateOf(false) }
 
     val isBoth = item.source == RecordingSource.BOTH
 
@@ -4192,6 +4101,7 @@ private fun RecordingRow(
     // Prefer the contact name, then the parsed number, then the raw file name.
     val primaryLabel = RecordingLabel.of(item) ?: item.displayName
 
+    if (noteSheetOpen) RecordingNoteSheet(item = item, label = primaryLabel, note = note, onDismiss = { noteSheetOpen = false })
     val deleteDialogOpen = deleteTarget != null
     androidx.compose.runtime.DisposableEffect(deleteDialogOpen) {
         if (deleteDialogOpen) HomeDialogGate.rowDialogsOpen++
@@ -4463,6 +4373,11 @@ private fun RecordingRow(
             }
         }
 
+        if (note.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            // In selection mode or while deleting, a tap on the note does what a tap on the card does.
+            RecordingNoteStrip(note, onOpen = { if (selectionMode || deleting) onCardClick() else noteSheetOpen = true }, onLongPress = onToggleSelected)
+        }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Plays in the row (a second tap pauses). The rest of the card still opens the page.
@@ -4512,6 +4427,8 @@ private fun RecordingRow(
                     onSharePart = onSharePart,
                     isFavourite = isFavourite,
                     onToggleFavourite = onToggleFavourite,
+                    hasNote = note.isNotBlank(),
+                    onEditNote = { noteSheetOpen = true },
                 )
             } else {
                 Spacer(Modifier.width(ROW_ACTION_SIZE * 2 + 16.dp))
