@@ -127,4 +127,16 @@ class CollectionShellTest {
         assertFalse("the user left: nothing opens behind them", left.isOpen)
         assertEquals("the late add clears no selection", clearedByLeave, cleared)
     }
+
+    @Test fun `leaving Collections from its grid for another section ends the visit, so a late add opens nothing`() {
+        val state = collectionShellStateForTest()
+        var cleared = 0
+        val visit = state.visitId // Add pressed on the pick; the grid shows while the add saves
+
+        state.sectionChanged(inCollections = false, context = context) { cleared++ } // the user goes to Recordings
+        state.openAfterAdd(visit, "Work")
+
+        assertFalse("nothing opens behind the user", state.isOpen)
+        assertEquals("nothing was open, so no selection is cleared", 0, cleared)
+    }
 }

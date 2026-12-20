@@ -605,6 +605,7 @@ fun HomeScreen(
     var showLibraryBulkDelete by rememberSaveable { mutableStateOf(false) }
     /** The Collections section's state, hoisted here beside the selections it clears (#690 D26). */
     val collectionShell = rememberCollectionShellState()
+    val collectionsStarredLabel = stringResource(R.string.collections_starred)
     // Every tag name, for the Add sheet and the name checks; observed only while one of those is open.
     val collectionTagNames = if (collectionShell.addFor != null || collectionShell.nameDialog != null) {
         remember { TagRepository.allTags(context) }.collectAsStateWithLifecycle(initialValue = null as List<com.baba.callvault.data.transcripts.db.TagCount>?).value?.map { it.tag }
@@ -1010,9 +1011,7 @@ fun HomeScreen(
     }
     // Any way out of the Collections section (the hub, a notification, a start page) leaves the collection the one way (D26).
     LaunchedEffect(section) {
-        if (section != HomeSection.Collections && (collectionShell.isOpen || collectionShell.pendingName != null)) {
-            collectionShell.leave(context, clearBothSelections)
-        }
+        collectionShell.sectionChanged(section == HomeSection.Collections, context, clearBothSelections)
     }
 
     // The ON_RESUME refresh lives in AppNavigationScreen, not here. refresh() is not only a list
@@ -1123,7 +1122,7 @@ fun HomeScreen(
                 },
                 // #690 D20: a tag removal can end a call's protection from auto-delete, so it goes through the guard.
                 onRemoveTag = { tag -> CollectionWrites.removeTag(context, displayName, tag) },
-                onRenameTag = { tag, newName -> CollectionWrites.rename(context, tag, newName, context.getString(R.string.collections_starred)) },
+                onRenameTag = { tag, newName -> CollectionWrites.rename(context, tag, newName, collectionsStarredLabel) },
                 onDeleteTagEverywhere = { tag -> CollectionWrites.deleteCollection(context, tag) },
                 onDismissSuggestedTag = { tag ->
                     HomeUserWrites.tagWrite(context, displayName, openItem) { TagRepository.dismissSuggestion(it, displayName, tag) }

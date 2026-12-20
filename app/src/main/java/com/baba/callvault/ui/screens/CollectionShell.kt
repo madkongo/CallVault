@@ -113,6 +113,16 @@ class CollectionShellState internal constructor(
         dropPending(context)
     }
 
+    /**
+     * The section changed (HomeScreen's effect). Leaving Collections ends the visit every time, so a bulk add still saving never
+     * opens its collection behind the user (round 3, L-B); an open collection or a pending pick is left as [leave] does. Another
+     * section's change touches nothing, and no selection is cleared unless a collection was open.
+     */
+    fun sectionChanged(inCollections: Boolean, context: Context, clearSelections: () -> Unit) {
+        if (inCollections) return
+        if (isOpen || pendingName != null) leave(context, clearSelections) else visit++
+    }
+
     /** The pending-name pick is left without an Add: nothing was written, and that is told (D5). */
     fun dropPending(context: Context) {
         val name = pendingName ?: return
