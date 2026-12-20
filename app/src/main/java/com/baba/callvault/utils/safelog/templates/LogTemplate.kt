@@ -42,6 +42,7 @@ object TemplateRegistry {
         RescueLines::class.java,
         RepairLines::class.java,
         LibraryLines::class.java,
+        CollectionLines::class.java,
         MiscLines::class.java,
         OrphanLines::class.java,
         MicHealLines::class.java,

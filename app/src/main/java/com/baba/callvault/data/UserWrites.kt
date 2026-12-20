@@ -16,12 +16,14 @@ import com.baba.callvault.ProcessScope
 import com.baba.callvault.R
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RecordingDeleter
+import com.baba.callvault.data.transcripts.TagRepository
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CollectionLines
 import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -94,6 +96,33 @@ object UserWrites {
     /** Runs [block], one short Room write about [displayName] (or about no single recording), in the FIFO. */
     fun write(context: Context, kind: Kind, displayName: String?, copyKeys: Set<String> = emptySet(), block: suspend () -> Unit) =
         send(context, Item.Write(kind, displayName, copyKeys, block))
+
+    /** What [writeTagMany] did, with the names skipped because they were deleted meanwhile (#690 D3). */
+    data class ManyResult(val result: TagRepository.AddResult, val dropped: Int)
+
+    /**
+     * Adds the tag [input] to every name of [nameToCopyKeys] as ONE FIFO item (#690 D2): each name's presence is checked with ITS
+     * own copy keys (D3; GONE is skipped and counted, UNKNOWN is written), then one transaction and one writer request. The
+     * name is canonicalised inside the item (D6); [refusedKeys] are Starred's. [onDone] runs on the FIFO's thread after the
+     * commit (or the failure), with what happened; it is where the result is told.
+     */
+    fun writeTagMany(
+        context: Context, nameToCopyKeys: Map<String, Set<String>>, input: String, refusedKeys: Set<String>, onDone: (ManyResult) -> Unit,
+    ) = write(context, Kind.TAGS, null) {
+        val app = context.applicationContext
+        val present = nameToCopyKeys.filter { (name, keys) -> presenceOf(app, name, keys) != Presence.GONE }.keys
+        val dropped = nameToCopyKeys.size - present.size
+        val result = TagRepository.addToMany(app, present, input, refusedKeys)
+        val line = when (result) {
+            is TagRepository.AddResult.Added ->
+                SafeLine.of(CollectionLines.COLLECTION_ADD, Arg.count(result.added), Arg.count(result.already), Arg.count(dropped))
+            is TagRepository.AddResult.Failed -> SafeLine.of(CollectionLines.COLLECTION_ADD_FAILED, Arg.cls(result.error))
+            TagRepository.AddResult.Refused -> SafeLine.of(CollectionLines.COLLECTION_ADD_REFUSED)
+            TagRepository.AddResult.NotATag -> null
+        }
+        line?.let { CallEndLog.record(app, it) }
+        onDone(ManyResult(result, dropped))
+    }
 
     /**
      * Completes when every write enqueued before it is done. Merge awaits it (bounded) before moving notes, so no queued
@@ -256,6 +285,12 @@ object UserWrites {
 
     /** Shows [text] from any thread. For a durable action's result the user must see (a text file that kept deleted words). */
     fun tell(context: Context, text: Int) = toast(context.applicationContext, text)
+
+    /** [tell] for text already formatted (counts and a collection's name, #690). */
+    fun tellText(context: Context, text: String) {
+        val app = context.applicationContext
+        Handler(Looper.getMainLooper()).post { runCatching { Toast.makeText(app, text, Toast.LENGTH_LONG).show() } }
+    }
 
     /** [kind] null is a failure that belongs to no queued item: [where] says which. */
     private fun logFailure(kind: Kind?, where: String?, e: Throwable) {
