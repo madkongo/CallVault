@@ -71,6 +71,11 @@ object MarkRemoval {
     interface Env {
         suspend fun rules(): UnstarRisk.Rules
         suspend fun catalogue(): List<RecordingEntry>?
+        /**
+         * The superseded 2.5.1 originals ([com.baba.callvault.data.recordings.SupersededOriginals]), or null when they cannot be read.
+         * The clean-up never deletes one by age or by the cap, and leaves them out of its cap total, so the guard judges as it does.
+         */
+        suspend fun superseded(): Set<String>? = emptySet()
         suspend fun stars(): Set<String>
         /** Every name with its tags, read once. */
         suspend fun assignments(): Map<String, Set<String>>
@@ -175,7 +180,9 @@ object MarkRemoval {
             if (rules.isOff) return null
             val losing = losingOf(tag, names)
             if (losing.isEmpty()) return null
-            val catalogue = env.catalogue()
+            // As the sweep reads it: without the superseded originals. Unreadable, they stay in and are judged (it only over-asks).
+            val superseded = env.superseded()
+            val catalogue = env.catalogue()?.let { all -> if (superseded.isNullOrEmpty()) all else all.filterNot { it.displayName in superseded } }
             if (catalogue == null) env.record(SafeLine.of(RescueLines.UNSTAR_CATALOG_UNREADABLE))
             val byName = catalogue?.associateBy { it.displayName }
             val unknown = HashSet<String>()
@@ -183,8 +190,9 @@ object MarkRemoval {
             for (n in losing) {
                 // A parked record's tag may protect a renamed file by size (rule d): never judged SAFE by its name.
                 if (n.startsWith(UserDataStore.PARKED_PREFIX)) { unknown += n; continue }
-                // An import is never deleted by the clean-up.
+                // An import is never deleted by the clean-up, nor is a superseded original (only the user's own delete takes it).
                 if (!RetentionPolicy.agesOut(n)) continue
+                if (superseded != null && n in superseded) continue
                 val row = byName?.get(n)
                 if (catalogue != null && row == null) { unknown += n; continue }
                 members += UnstarRisk.Member(n, null, listOfNotNull(row?.lastModified))
@@ -214,6 +222,7 @@ object MarkRemoval {
         private val unstar = UnstarGuard.AndroidEnv(context)
         override suspend fun rules() = unstar.rules()
         override suspend fun catalogue() = RecordingCatalog.allOrNull(context)
+        override suspend fun superseded() = com.baba.callvault.data.recordings.SupersededOriginals.namesOrNull(context)
         override suspend fun stars() = FavouriteRepository.snapshot(context).toSet()
         override suspend fun assignments(): Map<String, Set<String>> {
             if (!TranscriptDatabase.exists(context)) return emptyMap()

@@ -49,12 +49,14 @@ class MarkRemovalTest {
         var assignments: Map<String, Set<String>> = emptyMap(),
         var trashed: Set<String>? = emptySet(),
         val now: Long,
+        var supersededNames: Set<String>? = emptySet(),
     ) : MarkRemoval.Env {
         val enqueued = mutableListOf<Set<String>>()
         val pendingDone = mutableListOf<() -> Unit>()
         val lines = mutableListOf<String>()
         override suspend fun rules() = rules
         override suspend fun catalogue() = catalogue
+        override suspend fun superseded() = supersededNames
         override suspend fun stars() = stars
         override suspend fun assignments() = assignments
         override suspend fun trashedNames() = trashed
@@ -92,6 +94,15 @@ class MarkRemovalTest {
         assertFalse(ask.unknownOnly)
         assertTrue("nothing changes before the answer", e.enqueued.isEmpty())
         assertTrue(e.lines.any { it.contains("asked before removing (2 call") })
+    }
+
+    @Test fun `an old superseded original losing its last mark is not asked about, as the clean-up never takes it`() = runBlocking {
+        val e = env().apply { supersededNames = setOf(old) }
+
+        val out = MarkRemoval.Core(e, ConcurrentHashMap.newKeySet()).begin(MarkRemoval.Act.REMOVE_FROM_COLLECTION, "Work", setOf(old))
+
+        assertEquals(MarkRemoval.Outcome.Started, out)
+        assertEquals(listOf(setOf(old)), e.enqueued)
     }
 
     @Test fun `with every clean-up off the removal starts at once`() = runBlocking {
