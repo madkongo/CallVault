@@ -360,7 +360,8 @@
     <string name="retention_confirm_message">Les enregistrements plus anciens que la période sélectionnée seront définitivement supprimés de votre appareil et/ou de Google Drive. Cette action est irréversible.</string>
     <string name="retention_confirm_title">Activer la suppression automatique ?</string>
     <string name="retention_daily">Quotidien (1 jour)</string>
-    <string name="retention_description">Les enregistrements plus anciens que la période sélectionnée sont définitivement supprimés, sauf les favoris. Vérifié une fois par jour à l\'heure indiquée ci-dessous.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">Les enregistrements plus anciens que la période sélectionnée sont définitivement supprimés, sauf les favoris et les appels d\'une collection, qui ne sont jamais supprimés. Vérifié une fois par jour à l\'heure indiquée ci-dessous.</string>
     <string name="retention_drive_label">Enregistrements sur Drive</string>
     <string name="retention_keep_forever">Conserver indéfiniment</string>
     <string name="retention_linked_label">Même période pour l\'appareil et Drive</string>
@@ -618,8 +619,10 @@
     <string name="settings_wd_disable_when_idle_description">Désactiver le débogage sans fil une fois le service d\'enregistrement connecté ; réactivé brièvement uniquement au besoin.</string>
     <string name="settings_wd_enforce_description">Si vous désactivez le débogage sans fil alors que CallVault n\'a pas d\'autre accès, il le réactive pour que les appels continuent d\'être enregistrés. Si cette option est désactivée, votre interrupteur reste éteint et la notification indique que l\'enregistrement est en pause.</string>
     <string name="settings_wd_enforce_label">Garder le débogage sans fil activé pour l\'enregistrement</string>
-    <string name="storage_cap_caption">Dès que vos enregistrements dépassent cette taille, le nettoyage quotidien supprime les plus anciens de ce téléphone jusqu\'à repasser dessous. Les favoris ne sont jamais supprimés, quitte à rester au-dessus de la limite. Un enregistrement également présent sur Drive ne perd que sa copie locale. Les fichiers audio que vous avez importés ne sont jamais supprimés non plus : ils n\'ont pas de copie sur Drive, ce téléphone détient donc la seule.</string>
-    <string name="storage_cap_confirm_message">Des enregistrements seront supprimés de ce téléphone dès que la limite est dépassée, les plus anciens d\'abord. Les favoris ne sont jamais pris. Action irréversible.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Dès que vos enregistrements dépassent cette taille, le nettoyage quotidien supprime les plus anciens de ce téléphone jusqu\'à repasser dessous. Les favoris et les appels d\'une collection ne sont jamais supprimés, quitte à rester au-dessus de la limite. Un enregistrement également présent sur Drive ne perd que sa copie locale. Les fichiers audio que vous avez importés ne sont jamais supprimés non plus : ils n\'ont pas de copie sur Drive, ce téléphone détient donc la seule.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">Des enregistrements seront supprimés de ce téléphone dès que la limite est dépassée, les plus anciens d\'abord. Les favoris et les appels d\'une collection ne sont jamais supprimés. Action irréversible.</string>
     <string name="storage_cap_gigabytes">%1$d Go sur ce téléphone</string>
     <string name="storage_cap_label">Limiter l\'espace utilisé</string>
     <string name="storage_cap_off">Aucune limite</string>
@@ -1089,8 +1092,10 @@
     <string name="settings_usb_debugging_call">Rien n\'a changé : un appel est en cours. Réessayez après l\'appel.</string>
     <string name="settings_usb_debugging_unknown">Le changement n\'a pas pu être confirmé. Vérifiez le débogage USB dans les options pour les développeurs.</string>
     <string name="unstar_title">Retirer l’étoile de cet enregistrement ?</string>
-    <string name="unstar_body_unknown">CallVault n’a pas pu vérifier si le nettoyage automatique supprimerait cet enregistrement. Si c’est le cas, il sera supprimé lors du prochain nettoyage quotidien (vers %1$s). Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
-    <string name="unstar_body_ask">Le nettoyage automatique est activé. Cet appel atteint vos réglages de nettoyage (%1$s) dans la semaine à venir (prochain nettoyage vers %2$s) ; une fois l’étoile retirée, il peut être supprimé %3$s. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">CallVault n’a pas pu vérifier si le nettoyage automatique supprimerait cet enregistrement. Si c’est le cas, il sera supprimé lors du prochain nettoyage quotidien (vers %1$s). Les appels marqués d’une étoile et les appels d’une collection ne sont jamais supprimés.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">Le nettoyage automatique est activé. Cet appel atteint vos réglages de nettoyage (%1$s) dans la semaine à venir (prochain nettoyage vers %2$s) ; une fois l’étoile retirée, il peut être supprimé %3$s. Les appels marqués d’une étoile et les appels d’une collection ne sont jamais supprimés.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">aujourd’hui à %1$s</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->

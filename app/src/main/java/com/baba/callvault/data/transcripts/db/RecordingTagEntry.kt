@@ -85,6 +85,17 @@ interface RecordingTagDao {
     @Query("SELECT DISTINCT displayName FROM recording_tags")
     suspend fun allTagged(): List<String>
 
+    /**
+     * Whether [displayName] carries any tag: the retention sweep's last-line check right before a delete (#690 D27). One
+     * indexed read by the primary key's first column.
+     */
+    @Query("SELECT EXISTS(SELECT 1 FROM recording_tags WHERE displayName = :displayName)")
+    suspend fun hasAny(displayName: String): Boolean
+
+    /** Every assignment, once: the mark-removal check reads which tags each call keeps (#690 D20). */
+    @Query("SELECT * FROM recording_tags")
+    suspend fun allAssignments(): List<RecordingTagEntry>
+
     /** The recordings carrying [tag], once (the sidecar ledger needs them before a rename or delete everywhere). */
     @Query("SELECT displayName FROM recording_tags WHERE tag = :tag")
     suspend fun namesTaggedWith(tag: String): List<String>

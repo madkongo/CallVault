@@ -381,7 +381,8 @@
     <string name="retention_confirm_message">Nagrania starsze niż wybrany okres zostaną trwale usunięte z Twojego urządzenia i/lub Google Drive. Tej operacji nie można cofnąć.</string>
     <string name="retention_confirm_title">Włączyć automatyczne usuwanie?</string>
     <string name="retention_daily">Codziennie (1 dzień)</string>
-    <string name="retention_description">Nagrania starsze niż wybrany okres są trwale usuwane, z wyjątkiem oznaczonych. Sprawdzane raz dziennie o podanej poniżej godzinie.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">Nagrania starsze niż wybrany okres są trwale usuwane, z wyjątkiem oznaczonych i połączeń w kolekcji, które nigdy nie są usuwane. Sprawdzane raz dziennie o podanej poniżej godzinie.</string>
     <string name="retention_drive_label">Nagrania na Drive</string>
     <string name="retention_keep_forever">Przechowuj bez limitu</string>
     <string name="retention_linked_label">Ten sam okres dla urządzenia i Drive</string>
@@ -642,8 +643,10 @@
     <string name="settings_wd_disable_when_idle_description">Wyłączaj Debugowanie bezprzewodowe po połączeniu usługi nagrywania; włączane na krótko tylko w razie potrzeby.</string>
     <string name="settings_wd_enforce_description">Jeśli wyłączysz debugowanie bezprzewodowe, gdy CallVault nie ma innego dostępu, włączy je ponownie, aby połączenia dalej były nagrywane. Gdy ta opcja jest wyłączona, Twój przełącznik pozostaje wyłączony, a powiadomienie informuje, że nagrywanie jest wstrzymane.</string>
     <string name="settings_wd_enforce_label">Utrzymuj debugowanie bezprzewodowe włączone do nagrywania</string>
-    <string name="storage_cap_caption">Gdy nagrania przekroczą ten rozmiar, codzienne porządkowanie usuwa najstarsze z tego telefonu, aż się zmieszczą. Nagrania oznaczone gwiazdką nie są usuwane nigdy, nawet jeśli limit pozostanie przekroczony. Nagranie obecne także na Dysku traci tylko kopię lokalną. Zaimportowanego dźwięku limit też nigdy nie usuwa: nie ma kopii na Dysku, więc ten telefon przechowuje jedyną.</string>
-    <string name="storage_cap_confirm_message">Nagrania będą usuwane z tego telefonu za każdym razem, gdy przekroczą limit — od najstarszych. Oznaczonych gwiazdką to nie dotyczy. Tego nie można cofnąć.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Gdy nagrania przekroczą ten rozmiar, codzienne porządkowanie usuwa najstarsze z tego telefonu, aż się zmieszczą. Połączenia oznaczone gwiazdką i połączenia w kolekcji nie są usuwane nigdy, nawet jeśli limit pozostanie przekroczony. Nagranie obecne także na Dysku traci tylko kopię lokalną. Zaimportowanego dźwięku limit też nigdy nie usuwa: nie ma kopii na Dysku, więc ten telefon przechowuje jedyną.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">Nagrania będą usuwane z tego telefonu za każdym razem, gdy przekroczą limit — od najstarszych. Połączeń oznaczonych gwiazdką ani połączeń w kolekcji to nie dotyczy. Tego nie można cofnąć.</string>
     <string name="storage_cap_gigabytes">%1$d GB w tym telefonie</string>
     <string name="storage_cap_label">Ogranicz zajmowane miejsce</string>
     <string name="storage_cap_off">Bez limitu</string>
@@ -1114,8 +1117,10 @@
     <string name="settings_usb_debugging_call">Bez zmian: trwa rozmowa. Spróbuj ponownie po rozmowie.</string>
     <string name="settings_usb_debugging_unknown">Nie udało się potwierdzić zmiany. Sprawdź debugowanie USB w opcjach programisty.</string>
     <string name="unstar_title">Usunąć gwiazdkę z tego nagrania?</string>
-    <string name="unstar_body_unknown">CallVault nie mógł sprawdzić, czy automatyczne czyszczenie usunęłoby to nagranie. Jeśli tak, zostanie usunięte przy następnym codziennym czyszczeniu (około %1$s). Nagrania z gwiazdką nigdy nie są usuwane.</string>
-    <string name="unstar_body_ask">Automatyczne czyszczenie jest włączone. To połączenie osiągnie ustawienia czyszczenia (%1$s) w ciągu najbliższego tygodnia (następne czyszczenie około %2$s), więc po usunięciu gwiazdki może zostać usunięte %3$s. Nagrania z gwiazdką nigdy nie są usuwane.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">CallVault nie mógł sprawdzić, czy automatyczne czyszczenie usunęłoby to nagranie. Jeśli tak, zostanie usunięte przy następnym codziennym czyszczeniu (około %1$s). Połączenia z gwiazdką i połączenia w kolekcji nigdy nie są usuwane.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">Automatyczne czyszczenie jest włączone. To połączenie osiągnie ustawienia czyszczenia (%1$s) w ciągu najbliższego tygodnia (następne czyszczenie około %2$s), więc po usunięciu gwiazdki może zostać usunięte %3$s. Połączenia z gwiazdką i połączenia w kolekcji nigdy nie są usuwane.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">dziś o %1$s</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->

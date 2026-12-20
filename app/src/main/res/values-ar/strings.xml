@@ -398,7 +398,8 @@
     <string name="retention_confirm_message">سيتم حذف التسجيلات الأقدم من الفترة المحددة بشكل دائم من جهازك و/أو Google Drive. لا يمكن التراجع عن ذلك.</string>
     <string name="retention_confirm_title">تمكين الحذف التلقائي؟</string>
     <string name="retention_daily">يوميًا (يوم واحد)</string>
-    <string name="retention_description">يتم حذف التسجيلات الأقدم من الفترة المحددة بشكل دائم، باستثناء المفضلة. يتم التحقق مرة واحدة يوميًا في الوقت المحدد أدناه.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">يتم حذف التسجيلات الأقدم من الفترة المحددة بشكل دائم، باستثناء المفضلة والمكالمات الموجودة في مجموعة، فلا تُحذف أبدًا. يتم التحقق مرة واحدة يوميًا في الوقت المحدد أدناه.</string>
     <string name="retention_drive_label">تسجيلات Drive</string>
     <string name="retention_keep_forever">احتفظ بها إلى الأبد</string>
     <string name="retention_linked_label">نفس الفترة للجهاز و Drive</string>
@@ -660,8 +661,10 @@
     <string name="settings_wd_disable_when_idle_description">تعطيل تصحيح الأخطاء اللاسلكي فور اتصال خدمة المسجل، وإعادة تفعيله لحظيًا فقط عند الحاجة.</string>
     <string name="settings_wd_enforce_description">إذا قمت بإيقاف تصحيح الأخطاء اللاسلكي دون توفر وسيلة اتصال بديلة، سيقوم CallVault بإعادة تفعيله لضمان استمرار تسجيل المكالمات.</string>
     <string name="settings_wd_enforce_label">إبقاء تصحيح الأخطاء اللاسلكي قيد التشغيل للتسجيل</string>
-    <string name="storage_cap_caption">بمجرد أن تتجاوز تسجيلاتك هذا الحد، يقوم التنظيف اليومي بحذف الأقدم من هذا الهاتف حتى تتناسب. لا يتم حذف التسجيلات المميزة بنجمة أبدًا، حتى لو كان ذلك يعني تجاوز الحد. التسجيل المحفوظ في Drive أيضًا يفقد نسخته هنا فقط. لا يتم حذف الصوت الذي قمت باستيراده بواسطة الحد أيضًا: لا توجد نسخة منه في Drive، لذا يحمل هذا الهاتف النسخة الوحيدة.</string>
-    <string name="storage_cap_confirm_message">سيتم حذف التسجيلات من هذا الهاتف كلما تجاوزت الحد، الأقدم أولاً. لا يتم أخذ التسجيلات المميزة بنجمة أبدًا. لا يمكن التراجع عن ذلك.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">بمجرد أن تتجاوز تسجيلاتك هذا الحد، يقوم التنظيف اليومي بحذف الأقدم من هذا الهاتف حتى تتناسب. لا يتم حذف المكالمات المميزة بنجمة والمكالمات الموجودة في مجموعة أبدًا، حتى لو كان ذلك يعني تجاوز الحد. التسجيل المحفوظ في Drive أيضًا يفقد نسخته هنا فقط. لا يتم حذف الصوت الذي قمت باستيراده بواسطة الحد أيضًا: لا توجد نسخة منه في Drive، لذا يحمل هذا الهاتف النسخة الوحيدة.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">سيتم حذف التسجيلات من هذا الهاتف كلما تجاوزت الحد، الأقدم أولاً. لا يتم حذف المكالمات المميزة بنجمة والمكالمات الموجودة في مجموعة أبدًا. لا يمكن التراجع عن ذلك.</string>
     <string name="storage_cap_gigabytes">%1$d جيجابايت على هذا الهاتف</string>
     <string name="storage_cap_label">الحد الأقصى للمساحة المستخدمة</string>
     <string name="storage_cap_off">بلا حدود</string>
@@ -1130,8 +1133,10 @@
     <string name="settings_usb_debugging_call">لم يتم التغيير: توجد مكالمة جارية. حاول مرة أخرى بعد انتهائها.</string>
     <string name="settings_usb_debugging_unknown">تعذّر تأكيد التغيير. تحقّق من تصحيح USB في خيارات المطور.</string>
     <string name="unstar_title">إلغاء تمييز هذا التسجيل بنجمة؟</string>
-    <string name="unstar_body_unknown">تعذّر على CallVault التحقق مما إذا كان التنظيف التلقائي سيحذف هذا التسجيل. إذا كان سيحذفه، فسيُحذف عند التنظيف اليومي التالي (نحو %1$s). التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
-    <string name="unstar_body_ask">التنظيف التلقائي مفعّل. تبلغ هذه المكالمة إعدادات التنظيف لديك (%1$s) خلال الأسبوع القادم (أقرب تنظيف نحو %2$s)، لذا بعد إزالة النجمة يمكن حذفها %3$s. التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">تعذّر على CallVault التحقق مما إذا كان التنظيف التلقائي سيحذف هذا التسجيل. إذا كان سيحذفه، فسيُحذف عند التنظيف اليومي التالي (نحو %1$s). المكالمات المميزة بنجمة والمكالمات الموجودة في مجموعة لا تُحذف أبدًا.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">التنظيف التلقائي مفعّل. تبلغ هذه المكالمة إعدادات التنظيف لديك (%1$s) خلال الأسبوع القادم (أقرب تنظيف نحو %2$s)، لذا بعد إزالة النجمة يمكن حذفها %3$s. المكالمات المميزة بنجمة والمكالمات الموجودة في مجموعة لا تُحذف أبدًا.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">اليوم الساعة %1$s</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->

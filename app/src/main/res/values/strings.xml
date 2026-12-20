@@ -123,7 +123,7 @@
     <string name="retention_period_label">Auto-delete recordings</string>
     <string name="retention_local_label">Device recordings</string>
     <string name="retention_drive_label">Drive recordings</string>
-    <string name="retention_description">Recordings older than the selected period are permanently deleted, except starred ones. Checked once a day at the time below.</string>
+    <string name="retention_description">Recordings older than the selected period are permanently deleted, except starred ones and calls in a collection, which are never deleted. Checked once a day at the time below.</string>
     <string name="retention_time_label">Run at (your local time)</string>
     <string name="retention_confirm_title">Enable auto-delete?</string>
     <string name="retention_confirm_message">Recordings older than the selected period will be permanently deleted from your device and/or Google Drive. This can\'t be undone.</string>
@@ -951,8 +951,8 @@
     <string name="storage_cap_label">Limit space used</string>
     <string name="storage_cap_off">No limit</string>
     <string name="storage_cap_gigabytes">%1$d GB on this phone</string>
-    <string name="storage_cap_caption">Once your recordings pass this, the daily clean-up deletes the oldest from this phone until they fit. Starred recordings are never deleted, even if that means going over. A recording kept in Drive as well only loses its copy here. Audio you imported is never deleted by the limit either: it has no copy in Drive, so this phone holds the only one.</string>
-    <string name="storage_cap_confirm_message">Recordings will be deleted from this phone whenever they exceed the limit, oldest first. Starred recordings are never taken. This cannot be undone.</string>
+    <string name="storage_cap_caption">Once your recordings pass this, the daily clean-up deletes the oldest from this phone until they fit. Starred calls and calls in a collection are never deleted, even if that means going over. A recording kept in Drive as well only loses its copy here. Audio you imported is never deleted by the limit either: it has no copy in Drive, so this phone holds the only one.</string>
+    <string name="storage_cap_confirm_message">Recordings will be deleted from this phone whenever they exceed the limit, oldest first. Starred calls and calls in a collection are never deleted. This cannot be undone.</string>
     <string name="notif_health_channel">Problems that need you</string>
     <string name="notif_health_down_title">Calls are not being recorded</string>
     <string name="notif_health_down_generic_text">CallVault could not bring the recorder back up. Open the app to see why and what to do.</string>
@@ -1266,8 +1266,8 @@
     <string name="settings_usb_debugging_call">Not changed: a call is in progress. Try again after it.</string>
     <string name="settings_usb_debugging_unknown">Could not confirm the change. Check USB debugging in Developer options.</string>
     <string name="unstar_title">Unstar this recording?</string>
-    <string name="unstar_body_unknown">CallVault could not check whether auto clean-up would delete this recording. If it would, it will be deleted at the next daily clean-up (about %1$s). Starred recordings are never deleted.</string>
-    <string name="unstar_body_ask">Auto clean-up is on. This call reaches your clean-up settings (%1$s) within the next week (the next clean-up is about %2$s), so once it is unstarred it can be deleted %3$s. Starred recordings are never deleted.</string>
+    <string name="unstar_body_unknown">CallVault could not check whether auto clean-up would delete this recording. If it would, it will be deleted at the next daily clean-up (about %1$s). Starred calls and calls in a collection are never deleted.</string>
+    <string name="unstar_body_ask">Auto clean-up is on. This call reaches your clean-up settings (%1$s) within the next week (the next clean-up is about %2$s), so once it is unstarred it can be deleted %3$s. Starred calls and calls in a collection are never deleted.</string>
     <!-- O1 (BabApps #441): the day of the next clean-up, wrapped around the locale's own time format. -->
     <string name="unstar_when_today">today at %1$s</string>
     <string name="unstar_when_tomorrow">tomorrow at %1$s</string>

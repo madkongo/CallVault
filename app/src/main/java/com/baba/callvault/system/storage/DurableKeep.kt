@@ -32,12 +32,15 @@ import com.baba.callvault.utils.runCatchingSuspend
  * sweep and per folder; used by the retention sweep (age and size cap) and by [UnstarRisk], so the question asked at an
  * unstar and the sweep agree.
  *
+ * A MARK is a star or any tag (a collection, #690 D16): wherever this says "marked", both count, in ONE place, so the age
+ * pass, the size cap and [UnstarRisk] all keep a call in a collection exactly as they keep a starred one.
+ *
  * A file is protected when ANY of these holds:
- *  - **(a)** its name is in the database's star set;
- *  - **(b)** the sidecar of the same name says starred, and its content key matches the file's, or the key cannot be checked;
- *  - **(c)** a starred sidecar anywhere in the folder carries this file's content key (the file was renamed or moved
+ *  - **(a)** its name is in the database's marked set (starred, or carrying a tag);
+ *  - **(b)** the sidecar of the same name says marked (starred or tagged), and its content key matches the file's, or the key cannot be checked;
+ *  - **(c)** a marked sidecar anywhere in the folder carries this file's content key (the file was renamed or moved
  *    outside the app). The size is compared first, so the file is hashed only on a size match;
- *  - **(d)** its size equals the size of a parked forgotten record that is starred;
+ *  - **(d)** its size equals the size of a parked forgotten record that is marked;
  *  - **(e)** a sidecar of the same base name exists but is unreadable (IO error, torn JSON, a newer schema), or was not
  *    read yet this run;
  *  - **(f)** its ledger row is dirty and the database says starred (part of (a): the star set holds it);
@@ -65,14 +68,19 @@ class DurableKeep internal constructor(
     private val dbStarred: Set<String>,
     private val dirtyNames: Set<String>,
     private val facts: List<SidecarFact>,
-    private val parkedStarredSizes: Set<Long>,
+    private val parkedMarkedSizes: Set<Long>,
     /** Bases of sidecars not read this run (budget), protected like unreadable ones. */
     private val unreadBases: Set<String> = emptySet(),
     /** Names whose sidecar has not been compared with the database yet (the reconcile queue): protected until it has. */
     private val reconcilePending: Set<String> = emptySet(),
     /** Some orphan sidecar (no audio of its name) could not be read: it may hold the key of any file here, so every file is kept this run. */
     private val blanket: Boolean = false,
+    /** Names carrying at least one tag in the database (parked `forgotten:` keys included): marked like a star (#690 D16). */
+    private val dbTagged: Set<String> = emptySet(),
 ) {
+
+    /** Why a copy is kept, for the run's counts line (#690 D24). */
+    enum class Why { STAR, COLLECTION, SIDECAR }
 
     /** One sidecar in the folder, by the base name of the audio it sits beside. */
     data class SidecarFact(val base: String, val read: UserRead)
@@ -82,7 +90,7 @@ class DurableKeep internal constructor(
     private val live = facts.filter { it.base !in dirtyBases }
 
     private val starredByBase: Map<String, List<String?>> = live
-        .mapNotNull { f -> (f.read as? UserRead.Present)?.takeIf { it.block.starred }?.let { f.base to it.block.contentKey } }
+        .mapNotNull { f -> (f.read as? UserRead.Present)?.takeIf { isMarked(it.block) }?.let { f.base to it.block.contentKey } }
         .groupBy({ it.first }, { it.second })
 
     private val unreadableBases: Set<String> =
@@ -93,26 +101,34 @@ class DurableKeep internal constructor(
     private val starredKeySizes: Set<Long> = starredKeys.mapNotNull { sizeOfKey(it) }.toSet()
 
     /** [contentKeyOf] reads the file's key; it is called only when a size match or a same-name sidecar makes it matter. */
-    fun protects(name: String, sizeBytes: Long?, contentKeyOf: () -> String?): Boolean {
-        if (name in dbStarred) return true // (a), and (f): a dirty row that is starred is in the same set
-        if (blanket || name in reconcilePending) return true // (g)
+    fun protects(name: String, sizeBytes: Long?, contentKeyOf: () -> String?): Boolean = whyProtects(name, sizeBytes, contentKeyOf) != null
+
+    /** The reason [protects] keeps this file, or null when it does not: a database star, a database tag only, or any other rule. */
+    fun whyProtects(name: String, sizeBytes: Long?, contentKeyOf: () -> String?): Why? {
+        if (name in dbStarred) return Why.STAR // (a), and (f): a dirty row that is starred is in the same set
+        if (name in dbTagged) return Why.COLLECTION // (a) for a tag (#690 D16)
+        if (blanket || name in reconcilePending) return Why.SIDECAR // (g)
         val base = baseOf(name)
-        if (base in unreadableBases) return true // (e)
+        if (base in unreadableBases) return Why.SIDECAR // (e)
         starredByBase[base]?.let { keys -> // (b)
             val fileKey = contentKeyOf()
-            if (fileKey == null || keys.any { it == null || it == fileKey }) return true
+            if (fileKey == null || keys.any { it == null || it == fileKey }) return Why.SIDECAR
         }
         if (starredKeys.isNotEmpty() && (sizeBytes == null || sizeBytes in starredKeySizes)) { // (c)
-            val key = contentKeyOf() ?: return true
-            if (key in starredKeys) return true
+            val key = contentKeyOf() ?: return Why.SIDECAR
+            if (key in starredKeys) return Why.SIDECAR
         }
-        if (sizeBytes != null && sizeBytes in parkedStarredSizes) return true // (d)
-        return false
+        if (sizeBytes != null && sizeBytes in parkedMarkedSizes) return Why.SIDECAR // (d)
+        return null
     }
 
     /** Protection for a catalogue [entry]'s copy of [sizeBytes] at [uri], reading its key from the fingerprint first. */
     fun protectsEntry(context: Context, entry: RecordingEntry, uri: String?, sizeBytes: Long?): Boolean =
-        protects(entry.displayName, sizeBytes) { keyFor(context, entry.fingerprint, uri, sizeBytes) }
+        whyProtectsEntry(context, entry, uri, sizeBytes) != null
+
+    /** [whyProtects] for a catalogue [entry]'s copy, as [protectsEntry] reads it. */
+    fun whyProtectsEntry(context: Context, entry: RecordingEntry, uri: String?, sizeBytes: Long?): Why? =
+        whyProtects(entry.displayName, sizeBytes) { keyFor(context, entry.fingerprint, uri, sizeBytes) }
 
     companion object {
 
@@ -129,6 +145,15 @@ class DurableKeep internal constructor(
         internal var ioFactory: (Context) -> SidecarFolderIo = { SafSidecarFolderIo(it) }
 
         internal fun baseOf(name: String) = name.substringBeforeLast('.', name)
+
+        /**
+         * Cache rows of this build start with this (#690 D18): their `starred` column means MARKED. Rows without it were written
+         * by older builds, where it meant the star only, so they are never trusted and are deleted at every [load].
+         */
+        const val CACHE_PREFIX = "k2:"
+
+        /** A sidecar block marks its call when it is starred or carries any tag (#690 D17). */
+        internal fun isMarked(block: com.baba.callvault.data.userdata.UserBlock): Boolean = block.starred || block.tags.isNotEmpty()
 
         /** The size inside a content key (`v1:<size>:<hash>`), or null. */
         internal fun sizeOfKey(key: String): Long? = key.split(':').getOrNull(1)?.toLongOrNull()
@@ -173,8 +198,14 @@ class DurableKeep internal constructor(
                 UsbDebuggingEvents.record(context, SafeLine.of(RescueLines.KEEP_LEDGER_UNREADABLE))
                 return null
             }
-            val parked = parkedStarredSizes(context, starred)
-            val empty = DurableKeep(starred, ledger.first, emptyList(), parked, emptySet(), ledger.second)
+            // No transcripts database: no tags, not a failure, and the read never creates it (C164, #690 D16).
+            val tagged = runCatchingSuspend { tdb?.tagDao()?.allTagged().orEmpty().toSet() }.getOrElse {
+                AppLogger.w(TAG, "Could not read the tagged recordings: ${it.javaClass.simpleName}")
+                UsbDebuggingEvents.record(context, SafeLine.of(RescueLines.KEEP_TAG_LIST_UNREADABLE))
+                return null
+            }
+            val parked = parkedMarkedSizes(context, starred + tagged)
+            val empty = DurableKeep(starred, ledger.first, emptyList(), parked, emptySet(), ledger.second, dbTagged = tagged)
             if (folder == null) return empty
 
             val io = ioFactory(context)
@@ -184,7 +215,9 @@ class DurableKeep internal constructor(
             }
             val cacheDao = RecordingDatabase.get(context).sidecarCacheDao()
             // The exact tree: a sibling tree whose id starts the same way ("Rec" and "Rec2") is another folder's cache (round 3, N5).
-            val prefix = folder.toString().substringBefore("/document/") + "/document/"
+            val prefix = CACHE_PREFIX + folder.toString().substringBefore("/document/") + "/document/"
+            // Rows from older builds (star only) go first, every load (one indexed statement, #690 D18).
+            runCatchingSuspend { cacheDao.deleteUnversioned() }.onFailure { AppLogger.w(TAG, "Could not drop the old sidecar cache: ${it.javaClass.simpleName}") }
             val cached = runCatchingSuspend { cacheDao.all().filter { it.docId.startsWith(prefix) }.associateBy { it.docId } }.getOrDefault(emptyMap())
             val audioBases = HashSet<String>()
             listing.names.forEach { if (!it.endsWith(".json", ignoreCase = true)) audioBases += baseOf(it) }
@@ -199,7 +232,7 @@ class DurableKeep internal constructor(
                 val base = baseOf(fileName)
                 val size = listing.sizes.getOrNull(i) ?: -1L
                 if (size > MAX_SIDECAR_BYTES) return@forEachIndexed
-                val docId = listing.uris[i].toString()
+                val docId = CACHE_PREFIX + listing.uris[i].toString()
                 seenIds += docId
                 val modified = listing.lastModified.getOrNull(i) ?: -1L
                 // Valid only for the same size AND the same last-modified: a provider that gives no time never gets a hit.
@@ -232,7 +265,7 @@ class DurableKeep internal constructor(
                     read is UserRead.Unreadable -> if (modified >= 0L) fresh += SidecarCacheEntry(docId, modified, size, false, null, UNREADABLE_MARK)
                     modified >= 0L -> {
                         val block = (read as? UserRead.Present)?.block
-                        fresh += SidecarCacheEntry(docId, modified, size, block?.starred == true, block?.contentKey, block?.tags.hashCode())
+                        fresh += SidecarCacheEntry(docId, modified, size, block != null && isMarked(block), block?.contentKey, block?.tags.hashCode())
                     }
                 }
             }
@@ -244,12 +277,12 @@ class DurableKeep internal constructor(
             if (unread.isNotEmpty() || orphanUnread) {
                 UsbDebuggingEvents.record(context, SafeLine.of(RescueLines.KEEP_UNREAD, Arg.count(unread.size)))
             }
-            return DurableKeep(starred, ledger.first, facts, parked, unread, ledger.second, blanket = orphanUnread)
+            return DurableKeep(starred, ledger.first, facts, parked, unread, ledger.second, blanket = orphanUnread, dbTagged = tagged)
         }
 
-        /** Sizes of parked (forgotten) records that are starred: a renamed starred call must be kept even if nothing found it again. */
-        private suspend fun parkedStarredSizes(context: Context, starred: Set<String>): Set<Long> = runCatchingSuspend {
-            ForgottenRecordings.all(context).filter { it.key in starred }
+        /** Sizes of parked (forgotten) records that are marked: a renamed starred or tagged call must be kept even if nothing found it again. */
+        private suspend fun parkedMarkedSizes(context: Context, marked: Set<String>): Set<Long> = runCatchingSuspend {
+            ForgottenRecordings.all(context).filter { it.key in marked }
                 .mapNotNull { FileFingerprint.parse(it.fingerprint)?.size ?: it.size }.toSet()
         }.getOrDefault(emptySet())
     }

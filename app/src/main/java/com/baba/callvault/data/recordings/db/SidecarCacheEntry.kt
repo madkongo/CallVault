@@ -23,6 +23,7 @@ data class SidecarCacheEntry(
     @PrimaryKey val docId: String,
     val lastModified: Long,
     val size: Long,
+    /** Since #690 (rows whose [docId] starts with `k2:`): the block is MARKED, a star or any tag. */
     val starred: Boolean,
     val contentKey: String?,
     val tagsHash: Int,
@@ -39,6 +40,13 @@ interface SidecarCacheDao {
 
     @Query("DELETE FROM sidecar_cache WHERE docId IN (:ids)")
     suspend fun deleteIds(ids: List<String>)
+
+    /**
+     * Drops rows written by builds before #690 (D18): their `starred` column meant the star only, while this build stores
+     * "marked" (a star or any tag) under ids that start with [com.baba.callvault.system.storage.DurableKeep.CACHE_PREFIX].
+     */
+    @Query("DELETE FROM sidecar_cache WHERE docId NOT LIKE 'k2:%'")
+    suspend fun deleteUnversioned()
 
     @Query("DELETE FROM sidecar_cache")
     suspend fun clear()

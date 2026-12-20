@@ -25,6 +25,7 @@ import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.recordings.UntrackedRecordings
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.isDeferredPromotion
@@ -65,6 +66,12 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
      */
     private var keptByOtherMark = 0
     private var keptByOtherUnknown = 0
+
+    /** Why each copy (by its URI) was kept by its own folder's marks this run, counted once per copy (#690 D24). */
+    private val keptByMark = HashMap<String, DurableKeep.Why>()
+
+    /** Copies kept because the call was marked after this run built its keep, or its marks could not be re-read (#690 D27). */
+    private var keptMarkedLate = 0
 
     /** The one owner of this run's foreground start (BabApps #576): see [com.baba.callvault.utils.ForegroundPromotion]. */
     private val promotion = com.baba.callvault.utils.ForegroundPromotion(this)
@@ -243,6 +250,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             TrashStampGate.skipped(applicationContext, TrashStampGate.Reader.RETENTION, keptForTrashLate)
             gap.timed { RecordingSidecars.deleteOrphanedFor(applicationContext, orphanedNames) }
             logKeptByOtherFolder()
+            logKeptByMarks()
             return Result.success()
         }
         if (keptForeign > 0) {
@@ -294,6 +302,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         }
 
         logKeptByOtherFolder()
+        logKeptByMarks()
         AppLogger.i(
             TAG,
             "Retention sweep complete (deletedLocal=$deletedLocal deletedDrive=$deletedDrive deletedByCap=$deletedByCap)."
@@ -359,7 +368,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         }
         val uriByName = entries.mapNotNull { e -> e.localUri?.let { e.displayName to it } }.toMap()
         val candidates = RetentionPlan.capCandidates(entries, mergedNames, target) { entry ->
-            val protectedByMark = gap.timed { keepDevice.protectsEntry(applicationContext, entry, entry.localUri, entry.localSizeBytes) } ||
+            val protectedByMark = gap.timed { isKept(keepDevice, entry, entry.localUri, entry.localSizeBytes) } ||
                 // Row 27: every copy with a device URI is asked about the Drive folder, because the cap's candidates are only known after this; the logged count is of copies kept by that folder, not of evictions.
                 (entry.localUri != null && gap.timed { otherFolderKeeps(keepDrive, target, entry, entry.localUri, entry.localSizeBytes) })
             protectedByMark
@@ -405,10 +414,43 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
     internal suspend fun lockedDelete(name: String, uri: android.net.Uri, delete: suspend () -> Boolean): Boolean {
         // A call a merge or un-merge holds is left for the next sweep; asked inside the delete lock, right before the delete.
         val guarded: suspend () -> Boolean = {
-            if (com.baba.callvault.data.merge.MergeGuard.refuse(applicationContext, name, com.baba.callvault.data.merge.MergeGuard.Act.RETENTION)) false else delete()
+            if (com.baba.callvault.data.merge.MergeGuard.refuse(applicationContext, name, com.baba.callvault.data.merge.MergeGuard.Act.RETENTION)) false
+            // #690 D27: a star or a collection added after this run built its keep still wins; a mark read that fails keeps the copy.
+            else if (markedNow(name)) { keptMarkedLate++; false }
+            else delete()
         }
         return TrashStampGate.deleteUnlessTrashed(applicationContext, TrashStampGate.Reader.RETENTION, name, uri, guarded)
             ?: false.also { keptForTrashLate++ }
+    }
+
+    /**
+     * Whether [name] carries a star or a tag NOW, read inside the delete lock right before a delete (#690 D27). No transcripts database
+     * means no marks; a failed read is treated as marked (the copy is kept).
+     */
+    private suspend fun markedNow(name: String): Boolean {
+        if (!TranscriptDatabase.exists(applicationContext)) return false
+        return runCatchingSuspend {
+            val db = TranscriptDatabase.get(applicationContext)
+            db.favouriteDao().isFavourite(name) || db.tagDao().hasAny(name)
+        }.getOrElse {
+            AppLogger.w(TAG, "Could not re-read a call's marks before deleting it; kept: ${it.javaClass.simpleName}")
+            true
+        }
+    }
+
+    /** The two always-on counts lines of #690: copies kept by marks (by reason), and copies kept by a mark added mid-run. */
+    private fun logKeptByMarks() {
+        if (keptByMark.isNotEmpty()) {
+            val by = keptByMark.values.groupingBy { it }.eachCount()
+            RescueLog.usb(
+                applicationContext,
+                SafeLine.of(
+                    RescueLines.RETENTION_KEPT_MARKS,
+                    Arg.count(by[DurableKeep.Why.STAR] ?: 0), Arg.count(by[DurableKeep.Why.COLLECTION] ?: 0), Arg.count(by[DurableKeep.Why.SIDECAR] ?: 0),
+                ),
+            )
+        }
+        if (keptMarkedLate > 0) RescueLog.usb(applicationContext, SafeLine.of(RescueLines.RETENTION_KEPT_MARKED_LATE, Arg.count(keptMarkedLate)))
     }
 
     /** Copies left alone because the trash took their call after this run's start (or could not be read at delete time). */
@@ -437,8 +479,12 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
     }
 
     /** Whether [keep] protects this copy; a folder with no keep rule protects everything in it (nothing is deleted there). */
-    private fun isKept(keep: DurableKeep?, entry: RecordingEntry, uri: String?, size: Long?): Boolean =
-        keep == null || keep.protectsEntry(applicationContext, entry, uri, size)
+    private fun isKept(keep: DurableKeep?, entry: RecordingEntry, uri: String?, size: Long?): Boolean {
+        if (keep == null) return true
+        val why = keep.whyProtectsEntry(applicationContext, entry, uri, size) ?: return false
+        keptByMark[uri ?: entry.displayName] = why
+        return true
+    }
 
     /** Names of merge outputs, or null when they cannot be read (the caller then deletes nothing). */
     private suspend fun mergedNames(): Set<String>? = runCatching {

@@ -363,7 +363,8 @@
     <string name="retention_confirm_message">As gravações mais antigas que o período escolhido serão excluídas permanentemente do seu dispositivo e/ou do Google Drive. Isso não pode ser desfeito.</string>
     <string name="retention_confirm_title">Ativar a exclusão automática?</string>
     <string name="retention_daily">Diário (1 dia)</string>
-    <string name="retention_description">As gravações mais antigas que o período escolhido são excluídas permanentemente, exceto as marcadas. A verificação ocorre uma vez por dia, no horário abaixo.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">As gravações mais antigas que o período escolhido são excluídas permanentemente, exceto as marcadas e as chamadas em uma coleção, que nunca são excluídas. A verificação ocorre uma vez por dia, no horário abaixo.</string>
     <string name="retention_drive_label">Gravações no Drive</string>
     <string name="retention_keep_forever">Manter para sempre</string>
     <string name="retention_linked_label">Mesmo período para o dispositivo e o Drive</string>
@@ -621,8 +622,10 @@
     <string name="settings_wd_disable_when_idle_description">Desativa a Depuração sem fio assim que o serviço de gravação estiver conectado; ela é reativada por pouco tempo, apenas quando necessário.</string>
     <string name="settings_wd_enforce_description">Se você desativar a depuração por Wi-Fi quando o CallVault não tiver outro acesso, ele a ativa de novo para as chamadas continuarem sendo gravadas. Com esta opção desativada, seu interruptor fica desligado e a notificação avisa que a gravação está pausada.</string>
     <string name="settings_wd_enforce_label">Manter a depuração por Wi-Fi ativada para gravar</string>
-    <string name="storage_cap_caption">Quando suas gravações passarem disso, a limpeza diária exclui as mais antigas deste telefone até caberem. Gravações marcadas nunca são excluídas, mesmo que isso mantenha o limite estourado. Uma gravação que também está no Drive perde só a cópia daqui. O áudio que você importou também nunca é excluído pelo limite: ele não tem cópia no Drive, então este telefone guarda a única.</string>
-    <string name="storage_cap_confirm_message">Gravações serão excluídas deste telefone sempre que passarem do limite, das mais antigas primeiro. As marcadas nunca são levadas. Isso não pode ser desfeito.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Quando suas gravações passarem disso, a limpeza diária exclui as mais antigas deste telefone até caberem. Chamadas marcadas e chamadas em uma coleção nunca são excluídas, mesmo que isso mantenha o limite estourado. Uma gravação que também está no Drive perde só a cópia daqui. O áudio que você importou também nunca é excluído pelo limite: ele não tem cópia no Drive, então este telefone guarda a única.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">Gravações serão excluídas deste telefone sempre que passarem do limite, das mais antigas primeiro. As chamadas marcadas e as em uma coleção nunca são excluídas. Isso não pode ser desfeito.</string>
     <string name="storage_cap_gigabytes">%1$d GB neste telefone</string>
     <string name="storage_cap_label">Limitar espaço usado</string>
     <string name="storage_cap_off">Sem limite</string>
@@ -1092,8 +1095,10 @@
     <string name="settings_usb_debugging_call">Nada foi alterado: há uma chamada em andamento. Tente de novo depois dela.</string>
     <string name="settings_usb_debugging_unknown">Não foi possível confirmar a alteração. Confira a depuração USB nas opções do desenvolvedor.</string>
     <string name="unstar_title">Remover a estrela desta gravação?</string>
-    <string name="unstar_body_unknown">O CallVault não conseguiu verificar se a limpeza automática apagaria esta gravação. Se apagasse, ela seria apagada na próxima limpeza diária (por volta de %1$s). Gravações com estrela nunca são apagadas.</string>
-    <string name="unstar_body_ask">A limpeza automática está ativada. Esta chamada atinge as suas configurações de limpeza (%1$s) na próxima semana (próxima limpeza por volta de %2$s); sem a estrela, ela pode ser apagada %3$s. Gravações com estrela nunca são apagadas.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">O CallVault não conseguiu verificar se a limpeza automática apagaria esta gravação. Se apagasse, ela seria apagada na próxima limpeza diária (por volta de %1$s). Chamadas com estrela e chamadas em uma coleção nunca são apagadas.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">A limpeza automática está ativada. Esta chamada atinge as suas configurações de limpeza (%1$s) na próxima semana (próxima limpeza por volta de %2$s); sem a estrela, ela pode ser apagada %3$s. Chamadas com estrela e chamadas em uma coleção nunca são apagadas.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">hoje às %1$s</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->

@@ -360,7 +360,8 @@
     <string name="retention_confirm_message">A kiválasztott időszaknál régebbi felvételek véglegesen törlődnek az eszközéről és/vagy a Google Drive-ról. Ez nem vonható vissza.</string>
     <string name="retention_confirm_title">Engedélyezi az automatikus törlést?</string>
     <string name="retention_daily">Naponta (1 nap)</string>
-    <string name="retention_description">A kiválasztott időszaknál régebbi felvételek véglegesen törlődnek, kivéve a csillagozottakat. Naponta egyszer ellenőrizve, az alább megadott időpontban.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">A kiválasztott időszaknál régebbi felvételek véglegesen törlődnek, kivéve a csillagozottakat és a gyűjteményben lévő hívásokat, amelyek soha nem törlődnek. Naponta egyszer ellenőrizve, az alább megadott időpontban.</string>
     <string name="retention_drive_label">Drive-on lévő felvételek</string>
     <string name="retention_keep_forever">Megtartás örökre</string>
     <string name="retention_linked_label">Azonos időszak az eszközre és a Drive-ra</string>
@@ -618,8 +619,10 @@
     <string name="settings_wd_disable_when_idle_description">A vezeték nélküli hibakeresés letiltása, amint a rögzítőszolgáltatás csatlakozott; csak szükség esetén kapcsol be röviden.</string>
     <string name="settings_wd_enforce_description">Ha kikapcsolod a vezeték nélküli hibakeresést, miközben a CallVault máshogy nem fér hozzá, visszakapcsolja, hogy a hívások rögzítése folytatódjon. Ha ez ki van kapcsolva, a kapcsolód kikapcsolva marad, és az értesítés jelzi, hogy a rögzítés szünetel.</string>
     <string name="settings_wd_enforce_label">Vezeték nélküli hibakeresés bekapcsolva tartása a rögzítéshez</string>
-    <string name="storage_cap_caption">Amint a felvételek túllépik ezt, a napi takarítás a legrégebbieket törli erről a telefonról, amíg vissza nem fér. A csillagozott felvételek soha nem törlődnek, még akkor sem, ha így a korlát felett marad. A Drive-ban is meglévő felvétel csak az itteni példányát veszíti el. Az általad importált hangfájlokat sem törli a korlát: nincs másolatuk a Drive-ban, így ez a telefon őrzi az egyetlent.</string>
-    <string name="storage_cap_confirm_message">A felvételek törlődnek erről a telefonról, valahányszor túllépik a korlátot, a legrégebbiekkel kezdve. A csillagozottakat soha nem érinti. Ez nem vonható vissza.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Amint a felvételek túllépik ezt, a napi takarítás a legrégebbieket törli erről a telefonról, amíg vissza nem fér. A csillagozott és a gyűjteményben lévő hívások soha nem törlődnek, még akkor sem, ha így a korlát felett marad. A Drive-ban is meglévő felvétel csak az itteni példányát veszíti el. Az általad importált hangfájlokat sem törli a korlát: nincs másolatuk a Drive-ban, így ez a telefon őrzi az egyetlent.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">A felvételek törlődnek erről a telefonról, valahányszor túllépik a korlátot, a legrégebbiekkel kezdve. A csillagozott és a gyűjteményben lévő hívásokat soha nem érinti. Ez nem vonható vissza.</string>
     <string name="storage_cap_gigabytes">%1$d GB ezen a telefonon</string>
     <string name="storage_cap_label">Tárhely korlátozása</string>
     <string name="storage_cap_off">Nincs korlát</string>
@@ -1088,8 +1091,10 @@
     <string name="settings_usb_debugging_call">Nem változott: hívás van folyamatban. Próbálja újra a hívás után.</string>
     <string name="settings_usb_debugging_unknown">A változtatást nem sikerült megerősíteni. Ellenőrizze az USB-hibakeresést a fejlesztői beállításokban.</string>
     <string name="unstar_title">Eltávolítja a csillagot erről a felvételről?</string>
-    <string name="unstar_body_unknown">A CallVault nem tudta ellenőrizni, hogy az automatikus tisztítás törölné-e ezt a felvételt. Ha igen, a következő napi tisztításkor (kb. %1$s) törlődik. A csillagozott felvételeket soha nem törli.</string>
-    <string name="unstar_body_ask">Az automatikus tisztítás be van kapcsolva. Ez a hívás a következő héten eléri a tisztítási beállításait (%1$s) (a következő tisztítás kb. %2$s), ezért a csillag eltávolítása után törölhető %3$s. A csillagozott felvételeket soha nem törli.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">A CallVault nem tudta ellenőrizni, hogy az automatikus tisztítás törölné-e ezt a felvételt. Ha igen, a következő napi tisztításkor (kb. %1$s) törlődik. A csillagozott és a gyűjteményben lévő hívásokat soha nem törli.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">Az automatikus tisztítás be van kapcsolva. Ez a hívás a következő héten eléri a tisztítási beállításait (%1$s) (a következő tisztítás kb. %2$s), ezért a csillag eltávolítása után törölhető %3$s. A csillagozott és a gyűjteményben lévő hívásokat soha nem törli.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">ma %1$s-kor</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->

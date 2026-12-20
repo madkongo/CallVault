@@ -88,7 +88,8 @@
     <string name="retention_period_label">Kayıtları otomatik sil</string>
     <string name="retention_local_label">Cihazdaki kayıtlar</string>
     <string name="retention_drive_label">Drive’daki kayıtlar</string>
-    <string name="retention_description">Seçilen süreden eski kayıtlar, yıldızlılar hariç kalıcı olarak silinir. Aşağıdaki saatte günde bir kez denetlenir.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">Seçilen süreden eski kayıtlar, yıldızlılar ve bir koleksiyondaki aramalar hariç kalıcı olarak silinir; bunlar asla silinmez. Aşağıdaki saatte günde bir kez denetlenir.</string>
     <string name="retention_time_label">Çalışma saati (yerel saatiniz)</string>
     <string name="retention_confirm_title">Otomatik silme açılsın mı?</string>
     <string name="retention_confirm_message">Seçilen süreden eski kayıtlar cihazınızdan ve/veya Google Drive’dan kalıcı olarak silinecek. Bu geri alınamaz.</string>
@@ -827,8 +828,10 @@
     <string name="storage_cap_label">Kullanılan alanı sınırla</string>
     <string name="storage_cap_off">Sınır yok</string>
     <string name="storage_cap_gigabytes">Bu telefonda %1$d GB</string>
-    <string name="storage_cap_caption">Kayıtlarınız bunu aştığında, günlük temizlik sığana kadar en eskileri bu telefondan siler. Yıldızlı kayıtlar, aşılsa bile asla silinmez. Drive’da da tutulan bir kayıt yalnızca buradaki kopyasını kaybeder. İçe aktardığınız ses de sınır tarafından asla silinmez: Drive’da kopyası yoktur, bu yüzden tek kopya bu telefondadır.</string>
-    <string name="storage_cap_confirm_message">Kayıtlar sınırı aştıkça bu telefondan, en eskiden başlayarak silinecek. Yıldızlı kayıtlar asla alınmaz. Bu geri alınamaz.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Kayıtlarınız bunu aştığında, günlük temizlik sığana kadar en eskileri bu telefondan siler. Yıldızlı aramalar ve bir koleksiyondaki aramalar, aşılsa bile asla silinmez. Drive’da da tutulan bir kayıt yalnızca buradaki kopyasını kaybeder. İçe aktardığınız ses de sınır tarafından asla silinmez: Drive’da kopyası yoktur, bu yüzden tek kopya bu telefondadır.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">Kayıtlar sınırı aştıkça bu telefondan, en eskiden başlayarak silinecek. Yıldızlı aramalar ve bir koleksiyondaki aramalar asla silinmez. Bu geri alınamaz.</string>
     <string name="notif_health_channel">Sizi gerektiren sorunlar</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Aramalar kaydedilmiyor</string>
@@ -1184,8 +1187,10 @@
     <string name="settings_usb_debugging_call">Değiştirilmedi: bir arama sürüyor. Arama bittikten sonra tekrar deneyin.</string>
     <string name="settings_usb_debugging_unknown">Değişiklik doğrulanamadı. Geliştirici seçeneklerinde USB hata ayıklamayı kontrol edin.</string>
     <string name="unstar_title">Bu kayıttaki yıldız kaldırılsın mı?</string>
-    <string name="unstar_body_unknown">CallVault, otomatik temizliğin bu kaydı silip silmeyeceğini denetleyemedi. Silecekse bir sonraki günlük temizlikte (yaklaşık %1$s) silinir. Yıldızlı kayıtlar asla silinmez.</string>
-    <string name="unstar_body_ask">Otomatik temizlik açık. Bu arama önümüzdeki hafta içinde temizlik ayarlarınıza (%1$s) ulaşıyor (sonraki temizlik yaklaşık %2$s); yıldız kaldırılırsa %3$s silinebilir. Yıldızlı kayıtlar asla silinmez.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">CallVault, otomatik temizliğin bu kaydı silip silmeyeceğini denetleyemedi. Silecekse bir sonraki günlük temizlikte (yaklaşık %1$s) silinir. Yıldızlı aramalar ve bir koleksiyondaki aramalar asla silinmez.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">Otomatik temizlik açık. Bu arama önümüzdeki hafta içinde temizlik ayarlarınıza (%1$s) ulaşıyor (sonraki temizlik yaklaşık %2$s); yıldız kaldırılırsa %3$s silinebilir. Yıldızlı aramalar ve bir koleksiyondaki aramalar asla silinmez.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">bugün saat %1$s</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->

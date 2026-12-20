@@ -360,7 +360,8 @@
     <string name="retention_confirm_message">Các bản ghi âm cũ hơn thời hạn đã chọn sẽ bị xóa vĩnh viễn khỏi thiết bị và/hoặc Google Drive của bạn. Không thể hoàn tác.</string>
     <string name="retention_confirm_title">Bật tự động xóa?</string>
     <string name="retention_daily">Hằng ngày (1 ngày)</string>
-    <string name="retention_description">Các bản ghi âm cũ hơn thời hạn đã chọn sẽ bị xóa vĩnh viễn, trừ bản ghi gắn sao. Được kiểm tra mỗi ngày một lần vào thời điểm bên dưới.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">Các bản ghi âm cũ hơn thời hạn đã chọn sẽ bị xóa vĩnh viễn, trừ bản ghi gắn sao và cuộc gọi trong bộ sưu tập, những thứ này không bao giờ bị xóa. Được kiểm tra mỗi ngày một lần vào thời điểm bên dưới.</string>
     <string name="retention_drive_label">Bản ghi âm trên Drive</string>
     <string name="retention_keep_forever">Giữ vĩnh viễn</string>
     <string name="retention_linked_label">Cùng thời hạn cho thiết bị và Drive</string>
@@ -617,8 +618,10 @@
     <string name="settings_wd_disable_when_idle_description">Tắt Gỡ lỗi không dây khi dịch vụ ghi âm đã kết nối; chỉ bật lại trong thời gian ngắn khi cần.</string>
     <string name="settings_wd_enforce_description">Nếu bạn tắt gỡ lỗi không dây trong khi CallVault không còn cách nào khác để truy cập, ứng dụng sẽ bật lại để cuộc gọi tiếp tục được ghi. Khi tắt tùy chọn này, công tắc của bạn giữ nguyên trạng thái tắt và thông báo cho biết việc ghi âm đang tạm dừng.</string>
     <string name="settings_wd_enforce_label">Giữ gỡ lỗi không dây luôn bật để ghi âm</string>
-    <string name="storage_cap_caption">Khi bản ghi vượt mức này, dọn dẹp hằng ngày sẽ xóa những bản cũ nhất khỏi điện thoại cho đến khi vừa đủ. Bản ghi gắn sao không bao giờ bị xóa, kể cả khi vì thế mà vẫn vượt mức. Bản ghi có cả trên Drive chỉ mất bản sao ở đây. Tệp âm thanh bạn đã nhập cũng không bao giờ bị mức giới hạn xóa: nó không có bản sao trên Drive, nên điện thoại này giữ bản duy nhất.</string>
-    <string name="storage_cap_confirm_message">Bản ghi sẽ bị xóa khỏi điện thoại này mỗi khi vượt giới hạn, cũ nhất trước. Bản ghi gắn sao không bao giờ bị lấy. Không thể hoàn tác.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Khi bản ghi vượt mức này, dọn dẹp hằng ngày sẽ xóa những bản cũ nhất khỏi điện thoại cho đến khi vừa đủ. Cuộc gọi gắn sao và cuộc gọi trong bộ sưu tập không bao giờ bị xóa, kể cả khi vì thế mà vẫn vượt mức. Bản ghi có cả trên Drive chỉ mất bản sao ở đây. Tệp âm thanh bạn đã nhập cũng không bao giờ bị mức giới hạn xóa: nó không có bản sao trên Drive, nên điện thoại này giữ bản duy nhất.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">Bản ghi sẽ bị xóa khỏi điện thoại này mỗi khi vượt giới hạn, cũ nhất trước. Cuộc gọi gắn sao và cuộc gọi trong bộ sưu tập không bao giờ bị xóa. Không thể hoàn tác.</string>
     <string name="storage_cap_gigabytes">%1$d GB trên điện thoại này</string>
     <string name="storage_cap_label">Giới hạn dung lượng</string>
     <string name="storage_cap_off">Không giới hạn</string>
@@ -1087,8 +1090,10 @@
     <string name="settings_usb_debugging_call">Chưa thay đổi: đang có cuộc gọi. Hãy thử lại sau cuộc gọi.</string>
     <string name="settings_usb_debugging_unknown">Không xác nhận được thay đổi. Hãy kiểm tra Gỡ lỗi USB trong Tùy chọn nhà phát triển.</string>
     <string name="unstar_title">Bỏ gắn sao bản ghi này?</string>
-    <string name="unstar_body_unknown">CallVault không thể kiểm tra liệu tính năng tự dọn dẹp có xóa bản ghi này không. Nếu có, nó sẽ bị xóa trong lần dọn dẹp hằng ngày tiếp theo (khoảng %1$s). Bản ghi gắn sao không bao giờ bị xóa.</string>
-    <string name="unstar_body_ask">Tự dọn dẹp đang bật. Cuộc gọi này sẽ chạm tới cài đặt dọn dẹp của bạn (%1$s) trong tuần tới (lần dọn dẹp gần nhất khoảng %2$s), nên khi bỏ gắn sao, nó có thể bị xóa %3$s. Bản ghi gắn sao không bao giờ bị xóa.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">CallVault không thể kiểm tra liệu tính năng tự dọn dẹp có xóa bản ghi này không. Nếu có, nó sẽ bị xóa trong lần dọn dẹp hằng ngày tiếp theo (khoảng %1$s). Cuộc gọi gắn sao và cuộc gọi trong bộ sưu tập không bao giờ bị xóa.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">Tự dọn dẹp đang bật. Cuộc gọi này sẽ chạm tới cài đặt dọn dẹp của bạn (%1$s) trong tuần tới (lần dọn dẹp gần nhất khoảng %2$s), nên khi bỏ gắn sao, nó có thể bị xóa %3$s. Cuộc gọi gắn sao và cuộc gọi trong bộ sưu tập không bao giờ bị xóa.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">hôm nay lúc %1$s</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->

@@ -360,7 +360,8 @@
     <string name="retention_confirm_message">Aufnahmen, die älter als der gewählte Zeitraum sind, werden dauerhaft von Ihrem Gerät und/oder Google Drive gelöscht. Dies kann nicht rückgängig gemacht werden.</string>
     <string name="retention_confirm_title">Automatisches Löschen aktivieren?</string>
     <string name="retention_daily">Täglich (1 Tag)</string>
-    <string name="retention_description">Aufnahmen, die älter als der gewählte Zeitraum sind, werden dauerhaft gelöscht, außer markierte. Wird einmal täglich zur unten angegebenen Zeit geprüft.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">Aufnahmen, die älter als der gewählte Zeitraum sind, werden dauerhaft gelöscht, außer markierte und Anrufe in einer Sammlung, die nie gelöscht werden. Wird einmal täglich zur unten angegebenen Zeit geprüft.</string>
     <string name="retention_drive_label">Drive-Aufnahmen</string>
     <string name="retention_keep_forever">Dauerhaft behalten</string>
     <string name="retention_linked_label">Gleicher Zeitraum für Gerät &amp; Drive</string>
@@ -618,8 +619,10 @@
     <string name="settings_wd_disable_when_idle_description">Drahtloses Debugging deaktivieren, sobald der Aufnahmedienst verbunden ist; nur bei Bedarf kurz wieder aktiviert.</string>
     <string name="settings_wd_enforce_description">Schaltest du WLAN-Debugging aus, während CallVault keinen anderen Zugang hat, schaltet CallVault es wieder ein, damit Anrufe weiter aufgenommen werden. Ist diese Option aus, bleibt dein Schalter aus und die Benachrichtigung meldet, dass die Aufnahme pausiert ist.</string>
     <string name="settings_wd_enforce_label">WLAN-Debugging für die Aufnahme eingeschaltet lassen</string>
-    <string name="storage_cap_caption">Sobald Ihre Aufnahmen das überschreiten, löscht die tägliche Bereinigung die ältesten von diesem Telefon, bis es wieder passt. Markierte Aufnahmen werden nie gelöscht, auch wenn das Limit dadurch überschritten bleibt. Eine auch in Drive gespeicherte Aufnahme verliert nur ihre Kopie hier. Von Ihnen importierte Audiodateien löscht das Limit ebenfalls nie: Es gibt keine Kopie in Drive, dieses Telefon hält also die einzige.</string>
-    <string name="storage_cap_confirm_message">Aufnahmen werden von diesem Telefon gelöscht, sobald sie das Limit überschreiten — die ältesten zuerst. Markierte Aufnahmen sind ausgenommen. Das lässt sich nicht rückgängig machen.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Sobald Ihre Aufnahmen das überschreiten, löscht die tägliche Bereinigung die ältesten von diesem Telefon, bis es wieder passt. Markierte Anrufe und Anrufe in einer Sammlung werden nie gelöscht, auch wenn das Limit dadurch überschritten bleibt. Eine auch in Drive gespeicherte Aufnahme verliert nur ihre Kopie hier. Von Ihnen importierte Audiodateien löscht das Limit ebenfalls nie: Es gibt keine Kopie in Drive, dieses Telefon hält also die einzige.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">Aufnahmen werden von diesem Telefon gelöscht, sobald sie das Limit überschreiten — die ältesten zuerst. Markierte Anrufe und Anrufe in einer Sammlung werden nie gelöscht. Das lässt sich nicht rückgängig machen.</string>
     <string name="storage_cap_gigabytes">%1$d GB auf diesem Telefon</string>
     <string name="storage_cap_label">Speicherplatz begrenzen</string>
     <string name="storage_cap_off">Kein Limit</string>
@@ -1088,8 +1091,10 @@
     <string name="settings_usb_debugging_call">Nicht geändert: Ein Anruf läuft. Versuchen Sie es danach erneut.</string>
     <string name="settings_usb_debugging_unknown">Die Änderung konnte nicht bestätigt werden. Prüfen Sie das USB-Debugging in den Entwickleroptionen.</string>
     <string name="unstar_title">Stern dieser Aufnahme entfernen?</string>
-    <string name="unstar_body_unknown">CallVault konnte nicht prüfen, ob die automatische Bereinigung diese Aufnahme löschen würde. Falls ja, wird sie bei der nächsten täglichen Bereinigung (etwa %1$s) gelöscht. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
-    <string name="unstar_body_ask">Die automatische Bereinigung ist aktiv. Dieser Anruf erreicht Ihre Bereinigungseinstellungen (%1$s) innerhalb der nächsten Woche (nächste Bereinigung etwa %2$s); nach dem Entfernen des Sterns kann er %3$s gelöscht werden. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">CallVault konnte nicht prüfen, ob die automatische Bereinigung diese Aufnahme löschen würde. Falls ja, wird sie bei der nächsten täglichen Bereinigung (etwa %1$s) gelöscht. Mit Stern markierte Anrufe und Anrufe in einer Sammlung werden nie gelöscht.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">Die automatische Bereinigung ist aktiv. Dieser Anruf erreicht Ihre Bereinigungseinstellungen (%1$s) innerhalb der nächsten Woche (nächste Bereinigung etwa %2$s); nach dem Entfernen des Sterns kann er %3$s gelöscht werden. Mit Stern markierte Anrufe und Anrufe in einer Sammlung werden nie gelöscht.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">heute um %1$s</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->

@@ -360,7 +360,8 @@
     <string name="retention_confirm_message">Le registrazioni più vecchie del periodo selezionato verranno eliminate definitivamente dal Suo dispositivo e/o da Google Drive. L\'operazione non può essere annullata.</string>
     <string name="retention_confirm_title">Attivare l\'eliminazione automatica?</string>
     <string name="retention_daily">Giornaliera (1 giorno)</string>
-    <string name="retention_description">Le registrazioni più vecchie del periodo selezionato vengono eliminate definitivamente, tranne le preferite. Il controllo avviene una volta al giorno all\'orario indicato sotto.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">Le registrazioni più vecchie del periodo selezionato vengono eliminate definitivamente, tranne le preferite e le chiamate in una raccolta, che non vengono mai eliminate. Il controllo avviene una volta al giorno all\'orario indicato sotto.</string>
     <string name="retention_drive_label">Registrazioni su Drive</string>
     <string name="retention_keep_forever">Conserva per sempre</string>
     <string name="retention_linked_label">Stesso periodo per dispositivo e Drive</string>
@@ -619,8 +620,10 @@
     <string name="settings_wd_disable_when_idle_description">Disattiva il Debug wireless una volta che il servizio di registrazione è connesso; viene riattivato brevemente solo quando necessario.</string>
     <string name="settings_wd_enforce_description">Se disattivi il debug wireless quando CallVault non ha altri accessi, lo riattiva perché le chiamate continuino a essere registrate. Se questa opzione è disattivata, il tuo interruttore resta spento e la notifica indica che la registrazione è in pausa.</string>
     <string name="settings_wd_enforce_label">Mantieni attivo il debug wireless per la registrazione</string>
-    <string name="storage_cap_caption">Quando le registrazioni superano questa soglia, la pulizia quotidiana elimina le più vecchie da questo telefono finché non rientrano. Le registrazioni preferite non vengono mai eliminate, anche a costo di restare sopra il limite. Una registrazione presente anche su Drive perde solo la copia locale. Nemmeno l\'audio che hai importato viene mai eliminato dal limite: non ha una copia su Drive, quindi questo telefono conserva l\'unica.</string>
-    <string name="storage_cap_confirm_message">Le registrazioni verranno eliminate da questo telefono ogni volta che superano il limite, dalla più vecchia. Le preferite non vengono mai toccate. Non è reversibile.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Quando le registrazioni superano questa soglia, la pulizia quotidiana elimina le più vecchie da questo telefono finché non rientrano. Le chiamate preferite e quelle in una raccolta non vengono mai eliminate, anche a costo di restare sopra il limite. Una registrazione presente anche su Drive perde solo la copia locale. Nemmeno l\'audio che hai importato viene mai eliminato dal limite: non ha una copia su Drive, quindi questo telefono conserva l\'unica.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">Le registrazioni verranno eliminate da questo telefono ogni volta che superano il limite, dalla più vecchia. Le chiamate preferite e quelle in una raccolta non vengono mai eliminate. Non è reversibile.</string>
     <string name="storage_cap_gigabytes">%1$d GB su questo telefono</string>
     <string name="storage_cap_label">Limita lo spazio usato</string>
     <string name="storage_cap_off">Nessun limite</string>
@@ -1090,8 +1093,10 @@
     <string name="settings_usb_debugging_call">Non modificato: è in corso una chiamata. Riprova dopo la chiamata.</string>
     <string name="settings_usb_debugging_unknown">Non è stato possibile confermare la modifica. Controlla il debug USB nelle opzioni sviluppatore.</string>
     <string name="unstar_title">Togliere la stella a questa registrazione?</string>
-    <string name="unstar_body_unknown">CallVault non ha potuto verificare se la pulizia automatica eliminerebbe questa registrazione. In tal caso verrebbe eliminata alla prossima pulizia giornaliera (verso le %1$s). Le registrazioni con la stella non vengono mai eliminate.</string>
-    <string name="unstar_body_ask">La pulizia automatica è attiva. Questa chiamata raggiunge le tue impostazioni di pulizia (%1$s) entro la prossima settimana (prossima pulizia verso le %2$s), quindi, tolta la stella, può essere eliminata %3$s. Le registrazioni con la stella non vengono mai eliminate.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">CallVault non ha potuto verificare se la pulizia automatica eliminerebbe questa registrazione. In tal caso verrebbe eliminata alla prossima pulizia giornaliera (verso le %1$s). Le chiamate con la stella e quelle in una raccolta non vengono mai eliminate.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">La pulizia automatica è attiva. Questa chiamata raggiunge le tue impostazioni di pulizia (%1$s) entro la prossima settimana (prossima pulizia verso le %2$s), quindi, tolta la stella, può essere eliminata %3$s. Le chiamate con la stella e quelle in una raccolta non vengono mai eliminate.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">oggi alle %1$s</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->

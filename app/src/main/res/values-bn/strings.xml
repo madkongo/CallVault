@@ -68,7 +68,8 @@
     <string name="retention_period_label">রেকর্ডিং স্বয়ংক্রিয়ভাবে মুছুন</string>
     <string name="retention_local_label">ডিভাইসের রেকর্ডিং</string>
     <string name="retention_drive_label">Drive-এর রেকর্ডিং</string>
-    <string name="retention_description">বেছে নেওয়া সময়ের চেয়ে পুরোনো রেকর্ডিং স্থায়ীভাবে মুছে ফেলা হয়, তারকা-চিহ্নিতগুলো ছাড়া। দিনে একবার নিচের সময়ে পরীক্ষা করা হয়।</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">বেছে নেওয়া সময়ের চেয়ে পুরোনো রেকর্ডিং স্থায়ীভাবে মুছে ফেলা হয়, তারকা-চিহ্নিতগুলো এবং কালেকশনের কলগুলো ছাড়া, যেগুলো কখনো মোছা হয় না। দিনে একবার নিচের সময়ে পরীক্ষা করা হয়।</string>
     <string name="retention_time_label">চালানোর সময় (আপনার স্থানীয় সময়)</string>
     <string name="retention_confirm_title">স্বয়ংক্রিয় মুছে ফেলা চালু করবেন?</string>
     <string name="retention_confirm_message">বেছে নেওয়া সময়ের চেয়ে পুরোনো রেকর্ডিং আপনার ডিভাইস এবং/অথবা Google Drive থেকে স্থায়ীভাবে মুছে যাবে। এটি আর ফেরানো যাবে না।</string>
@@ -758,8 +759,10 @@
     <string name="storage_cap_label">জায়গার ব্যবহার সীমিত করুন</string>
     <string name="storage_cap_off">সীমা নেই</string>
     <string name="storage_cap_gigabytes">এই ফোনে %1$d GB</string>
-    <string name="storage_cap_caption">রেকর্ডিংগুলো এই সীমা ছাড়ালে, দৈনিক পরিষ্কারের সময় এই ফোন থেকে সবচেয়ে পুরোনোগুলো মুছে ফেলা হয় যতক্ষণ না সেগুলো সীমার মধ্যে আসে। তারা দেওয়া রেকর্ডিং কখনো মোছা হয় না, এতে সীমা ছাড়িয়ে গেলেও। যে রেকর্ডিং Drive-এও আছে, সেটির শুধু এখানকার কপি মোছে। আপনার ইমপোর্ট করা অডিও-ও এই সীমার কারণে কখনো মোছা হয় না: Drive-এ এর কোনো কপি নেই, তাই একমাত্র কপিটি এই ফোনেই।</string>
-    <string name="storage_cap_confirm_message">সীমা ছাড়ালেই এই ফোন থেকে রেকর্ডিং মুছে ফেলা হবে, সবচেয়ে পুরোনোগুলো আগে। তারা দেওয়া রেকর্ডিং কখনো নেওয়া হয় না। এটি ফেরানো যাবে না।</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">রেকর্ডিংগুলো এই সীমা ছাড়ালে, দৈনিক পরিষ্কারের সময় এই ফোন থেকে সবচেয়ে পুরোনোগুলো মুছে ফেলা হয় যতক্ষণ না সেগুলো সীমার মধ্যে আসে। তারা দেওয়া কল এবং কালেকশনের কল কখনো মোছা হয় না, এতে সীমা ছাড়িয়ে গেলেও। যে রেকর্ডিং Drive-এও আছে, সেটির শুধু এখানকার কপি মোছে। আপনার ইমপোর্ট করা অডিও-ও এই সীমার কারণে কখনো মোছা হয় না: Drive-এ এর কোনো কপি নেই, তাই একমাত্র কপিটি এই ফোনেই।</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">সীমা ছাড়ালেই এই ফোন থেকে রেকর্ডিং মুছে ফেলা হবে, সবচেয়ে পুরোনোগুলো আগে। তারা দেওয়া কল এবং কালেকশনের কল কখনো মোছা হয় না। এটি ফেরানো যাবে না।</string>
     <string name="notif_health_channel">যেসব সমস্যায় আপনাকে দরকার</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">কল রেকর্ড হচ্ছে না</string>
@@ -1107,8 +1110,10 @@
     <string name="settings_usb_debugging_call">পরিবর্তন হয়নি: একটি কল চলছে। কল শেষ হলে আবার চেষ্টা করুন।</string>
     <string name="settings_usb_debugging_unknown">পরিবর্তন নিশ্চিত করা যায়নি। ডেভেলপার অপশনে USB ডিবাগিং দেখে নিন।</string>
     <string name="unstar_title">এই রেকর্ডিং থেকে তারা সরাবেন?</string>
-    <string name="unstar_body_unknown">স্বয়ংক্রিয় ক্লিন-আপ এই রেকর্ডিং মুছবে কি না, CallVault তা যাচাই করতে পারেনি। মুছলে পরবর্তী দৈনিক ক্লিন-আপে (প্রায় %1$s) এটি মুছে যাবে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
-    <string name="unstar_body_ask">স্বয়ংক্রিয় ক্লিন-আপ চালু আছে। আগামী এক সপ্তাহের মধ্যে এই কলটি আপনার ক্লিন-আপ সেটিংসে (%1$s) পৌঁছাবে (পরবর্তী ক্লিন-আপ প্রায় %2$s), তাই তারা সরালে এটি %3$s মুছে ফেলা যেতে পারে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">স্বয়ংক্রিয় ক্লিন-আপ এই রেকর্ডিং মুছবে কি না, CallVault তা যাচাই করতে পারেনি। মুছলে পরবর্তী দৈনিক ক্লিন-আপে (প্রায় %1$s) এটি মুছে যাবে। তারকাচিহ্নিত কল এবং কালেকশনের কল কখনও মোছা হয় না।</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">স্বয়ংক্রিয় ক্লিন-আপ চালু আছে। আগামী এক সপ্তাহের মধ্যে এই কলটি আপনার ক্লিন-আপ সেটিংসে (%1$s) পৌঁছাবে (পরবর্তী ক্লিন-আপ প্রায় %2$s), তাই তারা সরালে এটি %3$s মুছে ফেলা যেতে পারে। তারকাচিহ্নিত কল এবং কালেকশনের কল কখনও মোছা হয় না।</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">আজ %1$s-এ</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->

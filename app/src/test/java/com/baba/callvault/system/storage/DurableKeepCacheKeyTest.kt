@@ -47,7 +47,8 @@ class DurableKeepCacheKeyTest {
         DurableKeep.ioFactory = { io }
         io.put(folder, "a.ogg", "audio")
         val dao = RecordingDatabase.get(context).sidecarCacheDao()
-        val siblingDoc = "$sibling/document/x.json"
+        // Current-format (k2:) keys: an unversioned row is deleted at every load (#690 D18), whichever tree it names.
+        val siblingDoc = "${DurableKeep.CACHE_PREFIX}$sibling/document/x.json"
         dao.upsertAll(listOf(SidecarCacheEntry(siblingDoc, 5L, 5L, true, null, 0)))
 
         DurableKeep.load(context, Uri.parse(folder))
