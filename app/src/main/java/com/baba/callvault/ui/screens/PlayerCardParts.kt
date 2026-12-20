@@ -8,26 +8,29 @@
 
 package com.baba.callvault.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeDown
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -101,6 +106,7 @@ data class VolumeControls(
  * out a quiet side", and the line that says the file is not changed. Always usable: a change to a recording that is not
  * playing is kept and heard at its next play. [trouble] is the loaded recording's reason the setting is not heard.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun VolumeSection(volume: VolumeControls, trouble: EffectTrouble?) {
     val accent = MaterialTheme.colorScheme.primary
@@ -112,7 +118,9 @@ internal fun VolumeSection(volume: VolumeControls, trouble: EffectTrouble?) {
     val title = stringResource(R.string.playback_volume_title)
 
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // One compact header row: the title, the value, and Reset as a text link (owner 2026-12-20: the first slider
+        // was too big and its empty track drew in the theme's coral secondaryContainer).
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = title,
@@ -120,36 +128,6 @@ internal fun VolumeSection(volume: VolumeControls, trouble: EffectTrouble?) {
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
-            OutlinedButton(
-                onClick = { volume.onSave(PlaybackLevel.NORMAL) },
-                enabled = !volume.level.isNormal,
-                shape = CircleShape,
-            ) { Text(stringResource(R.string.playback_volume_reset)) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.AutoMirrored.Filled.VolumeDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Slider(
-                value = shown.toFloat(),
-                onValueChange = { v ->
-                    val snapped = PlaybackLevel.snap(v.toInt())
-                    dragging = snapped
-                    volume.onPreview(volume.level.copy(boostPercent = snapped))
-                },
-                onValueChangeFinished = {
-                    dragging?.let { volume.onSave(volume.level.copy(boostPercent = it)) }
-                },
-                valueRange = 0f..PlaybackLevel.MAX_BOOST_PERCENT.toFloat(),
-                steps = PlaybackLevel.MAX_BOOST_PERCENT / PlaybackLevel.STEP_PERCENT - 1,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 8.dp)
-                    // TalkBack reads "Volume, +120%" rather than a bare share of the range (r1 L3).
-                    .semantics {
-                        contentDescription = title
-                        stateDescription = valueText
-                    }
-            )
-            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = accent)
             Text(
                 text = valueText,
                 style = MaterialTheme.typography.labelLarge,
@@ -159,7 +137,34 @@ internal fun VolumeSection(volume: VolumeControls, trouble: EffectTrouble?) {
                 maxLines = 1,
                 modifier = Modifier.widthIn(min = VALUE_WIDTH)
             )
+            TextButton(
+                onClick = { volume.onSave(PlaybackLevel.NORMAL) },
+                enabled = !volume.level.isNormal,
+            ) { Text(stringResource(R.string.playback_volume_reset)) }
         }
+        Slider(
+            value = shown.toFloat(),
+            onValueChange = { v ->
+                val snapped = PlaybackLevel.snap(v.toInt())
+                dragging = snapped
+                volume.onPreview(volume.level.copy(boostPercent = snapped))
+            },
+            onValueChangeFinished = {
+                dragging?.let { volume.onSave(volume.level.copy(boostPercent = it)) }
+            },
+            valueRange = 0f..PlaybackLevel.MAX_BOOST_PERCENT.toFloat(),
+            steps = PlaybackLevel.MAX_BOOST_PERCENT / PlaybackLevel.STEP_PERCENT - 1,
+            interactionSource = remember { MutableInteractionSource() },
+            thumb = { Box(Modifier.size(THUMB_SIZE).background(accent, CircleShape)) },
+            track = { state -> SlimTrack(fractionOf(state), accent, MaterialTheme.colorScheme.outlineVariant) },
+            modifier = Modifier
+                .fillMaxWidth()
+                // TalkBack reads "Volume, +120%" rather than a bare share of the range (r1 L3).
+                .semantics {
+                    contentDescription = title
+                    stateDescription = valueText
+                }
+        )
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.playback_volume_even_out),
@@ -188,6 +193,33 @@ internal fun VolumeSection(volume: VolumeControls, trouble: EffectTrouble?) {
     }
 }
 
+/** A thin two-colour bar: no tick dots and no theme container colour, so nothing reads as red or busy. */
+@Composable
+private fun SlimTrack(fraction: Float, active: Color, inactive: Color) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(TRACK_HEIGHT)
+            .clip(CircleShape)
+            .background(inactive)
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(fraction)
+                .fillMaxHeight()
+                .background(active)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+private fun fractionOf(state: SliderState): Float {
+    val range = state.valueRange.endInclusive - state.valueRange.start
+    return if (range <= 0f) 0f else ((state.value - state.valueRange.start) / range).coerceIn(0f, 1f)
+}
+
 private val VALUE_WIDTH = 52.dp
+private val THUMB_SIZE = 18.dp
+private val TRACK_HEIGHT = 4.dp
 private const val LTR_ISOLATE = "\u2066"
 private const val POP_ISOLATE = "\u2069"
