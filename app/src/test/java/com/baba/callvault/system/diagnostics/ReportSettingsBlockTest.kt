@@ -86,4 +86,12 @@ class ReportSettingsBlockTest {
         assertFalse(text, Regex("""\d{7,}""").containsMatchIn(text.replace(Regex("""\d+ bytes"""), "")))
         assertFalse(text, text.contains("content://") || text.contains("/storage"))
     }
+    @Test
+    fun `695 the block says the phones Wi-Fi Calling setting and why it is unknown when the recorder cannot say`() {
+        val label = "Wi-Fi Calling (Android's IMS setting, read by the recorder): "
+        val read = ReportSettingsBlock.lines(prefs, app.packageName, null, null, wifiCalling = { "setting=on pref=WIFI_PREFERRED registered=yes" }) { "NONE" }
+        assertTrue(read.toString(), read.contains(label + "setting=on pref=WIFI_PREFERRED registered=yes"))
+        val down = ReportSettingsBlock.lines(prefs, app.packageName, null, null) { "NONE" }
+        assertTrue(down.toString(), down.contains(label + "unknown (recorder not connected)"))
+    }
 }

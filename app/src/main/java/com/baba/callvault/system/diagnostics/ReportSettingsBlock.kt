@@ -33,8 +33,10 @@ object ReportSettingsBlock {
     class AppListCounts(val calling: Int, val other: Int, val dropped: Int)
 
     /** The block for [p]. [appList] null: the list could not be read (said). [identityStreak] null: unread. */
-    fun lines(p: AppPreferences, ourPackage: String, appList: AppListCounts?, identityStreak: Int?, wdPlan: () -> String): List<String> =
-        printable(items(p, ourPackage, appList, identityStreak, wdPlan))
+    fun lines(
+        p: AppPreferences, ourPackage: String, appList: AppListCounts?, identityStreak: Int?,
+        wifiCalling: () -> String = { com.baba.callvault.services.recording.WifiCallProof.settingForReport() }, wdPlan: () -> String,
+    ): List<String> = printable(items(p, ourPackage, appList, identityStreak, wdPlan, wifiCalling))
 
     /** Each item as `label: value`; a reader that throws prints `?`. */
     internal fun printable(items: List<Item>): List<String> =
@@ -42,7 +44,10 @@ object ReportSettingsBlock {
 
     internal const val UNREAD = "?"
 
-    internal fun items(p: AppPreferences, ourPackage: String, appList: AppListCounts?, identityStreak: Int?, wdPlan: () -> String): List<Item> = listOf(
+    internal fun items(
+        p: AppPreferences, ourPackage: String, appList: AppListCounts?, identityStreak: Int?, wdPlan: () -> String,
+        wifiCalling: () -> String = { UNREAD },
+    ): List<Item> = listOf(
         Item("Master switch") { onOff(p.getRecordingState().isRecordingAllowed) },
         Item("Phone calls") { onOff(p.isCarrierRecordingEnabled()) },
         Item("Auto-record incoming / outgoing") { "${onOff(p.isAutoRecordIncomingEnabled())} / ${onOff(p.isAutoRecordOutgoingEnabled())}" },
@@ -64,6 +69,8 @@ object ReportSettingsBlock {
         Item("Apps switched off for recording") { packages(p.getVoipExcludedPackages(), ourPackage) },
         Item("Apps marked as calling apps") { packages(p.getVoipUserCallApps(), ourPackage) },
         Item("Offline recording (loopback)") { onOff(p.isOfflineRecordingEnabled()) },
+        // BabApps #695: whether the phone's Wi-Fi Calling is on decides whether a Samsung carrier call can be recorded on VOICE_CALL at all.
+        Item("Wi-Fi Calling (Android's IMS setting, read by the recorder)") { wifiCalling() },
         Item("Wireless debugging plan") { wdPlan() },
         Item("Trusted Wi-Fi") { com.baba.callvault.integrations.adb.TrustRunState.reportValue(p, android.os.SystemClock.elapsedRealtime()) }, // BabApps #554
         Item("App list") { appList?.let { "${it.calling} calling apps, ${it.other} other, ${it.dropped} not readable" } ?: UNREAD },
