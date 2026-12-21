@@ -33,7 +33,8 @@ interface PlaybackEffects {
 /**
  * [PlaybackEffects] over the platform's LoudnessEnhancer (the boost) and DynamicsProcessing (even out), on [sessionId].
  * Main thread, like the player that owns it. An effect that failed once stays failed for this player. The two never carry
- * the volume together: with even out on, the boost is off and the level is the compressor band's output gain.
+ * the volume together: with even out on, the boost is off and the level is the compressor band's output gain; with even
+ * out failed (or not in our control), the boost carries the level as if even out were off.
  */
 class AndroidPlaybackEffects(private val sessionId: Int) : PlaybackEffects {
 
@@ -42,8 +43,12 @@ class AndroidPlaybackEffects(private val sessionId: Int) : PlaybackEffects {
     private var boostProblem: PlaybackEffects.EffectProblem? = null
     private var evenOutProblem: PlaybackEffects.EffectProblem? = null
 
-    override fun apply(level: PlaybackLevel): List<PlaybackEffects.EffectProblem> =
-        listOfNotNull(applyBoost(level.boostMillibels), applyEvenOut(level))
+    /** Even out first: when it is wanted but failed, the boost carries the level as if even out were off. */
+    override fun apply(level: PlaybackLevel): List<PlaybackEffects.EffectProblem> {
+        val evenOutFailed = applyEvenOut(level)
+        val heard = if (evenOutFailed == null) level else level.copy(evenOut = false)
+        return listOfNotNull(applyBoost(heard.boostMillibels), evenOutFailed)
+    }
 
     /** The boost is on only above normal ([millibels] > 0); at or below normal it is off, or never made. */
     private fun applyBoost(millibels: Int): PlaybackEffects.EffectProblem? {

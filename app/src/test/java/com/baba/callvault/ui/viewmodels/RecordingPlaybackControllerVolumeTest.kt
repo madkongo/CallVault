@@ -299,4 +299,34 @@ class RecordingPlaybackControllerVolumeTest {
         val text = lines.last { it.template == UiLines.PLAYBACK_LEVEL_APPLIED }.render()
         assertTrue(text, text.contains("level 150 percent (boost 0 mB, player volume 1000 per mille), even out true (band gain 21.3 dB)"))
     }
+
+    @Test
+    fun `when even out fails the slider still works, as if even out were off`() {
+        saved = mapOf("a.ogg" to PlaybackLevel(50, true))
+        makeEffects = { FakeEffects().apply { problems = listOf(PlaybackEffects.EffectProblem(PlaybackEffects.Kind.EVEN_OUT, IllegalStateException("x"))) } }
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+
+        assertEquals("the player turns down instead", 0.25f to 0.25f, playerVolume())
+        assertEquals(EffectTrouble.UNAVAILABLE, c.state.value.effectTrouble)
+
+        made.single().problems = emptyList()
+        c.setLevel("a.ogg", PlaybackLevel.NORMAL)
+
+        assertEquals(1f to 1f, playerVolume())
+        assertEquals("Reset clears the trouble", null, c.state.value.effectTrouble)
+    }
+
+    @Test
+    fun `when even out could not be made at all the player still turns down`() {
+        saved = mapOf("a.ogg" to PlaybackLevel(50, true))
+        makeEffects = { throw UnsupportedOperationException("no effect") }
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+
+        assertEquals(0.25f to 0.25f, playerVolume())
+        assertEquals(EffectTrouble.UNAVAILABLE, c.state.value.effectTrouble)
+    }
 }

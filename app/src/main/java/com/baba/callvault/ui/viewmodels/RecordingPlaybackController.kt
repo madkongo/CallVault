@@ -448,20 +448,23 @@ class RecordingPlaybackController(
     /**
      * Puts [level] on the player: its own volume (below normal), then the session's effects (a boost above normal, even
      * out). With even out on, the player stays at full volume (silent at 0 %) and the whole level is even out's output
-     * gain, so the compressor cannot undo it. With no effect wanted and none made yet, nothing is made: at 100 % this is
-     * today's player (#689 D5).
+     * gain, so the compressor cannot undo it. When even out failed for this player, the level plays as if it were off
+     * (the player's volume below normal, the boost above), so the slider still works. With no effect wanted and none made
+     * yet, nothing is made: at 100 % this is today's player (#689 D5).
      */
     private fun applyEffects(settled: Boolean = false) {
         val mp = player ?: return
-        val volumeSet = applyPlayerVolume(mp, settled)
         val problems = if (effects == null && effectsUnmade == null && !level.needsEffects) emptyList() else effectProblems(mp)
-        if (settled) noteLevelApplied(volumeSet && problems.isEmpty())
+        val evenOutFailed = effectsUnmade != null || problems.any { it.kind == PlaybackEffects.Kind.EVEN_OUT }
+        val heard = if (level.evenOut && evenOutFailed) level.copy(evenOut = false) else level
+        val volumeSet = applyPlayerVolume(mp, heard, settled)
+        if (settled) noteLevelApplied(heard, volumeSet && problems.isEmpty())
         reportEffects(problems)
     }
 
-    /** Sets the player's own volume to the level's; false when the player refused it (one line, at [settled] only, so a drag cannot flood the log). */
-    private fun applyPlayerVolume(mp: MediaPlayer, settled: Boolean): Boolean {
-        val volume = level.playerVolume
+    /** Sets the player's own volume to [heard]'s; false when the player refused it (one line, at [settled] only, so a drag cannot flood the log). */
+    private fun applyPlayerVolume(mp: MediaPlayer, heard: PlaybackLevel, settled: Boolean): Boolean {
+        val volume = heard.playerVolume
         return runCatching { mp.setVolume(volume, volume) }
             .onFailure { e -> if (settled) appContext?.let { note(it, SafeLine.of(UiLines.PLAYBACK_VOLUME_FAILED, Arg.cls(e))) } }
             .isSuccess
@@ -476,15 +479,16 @@ class RecordingPlaybackController(
             listOf(PlaybackEffects.EffectProblem(PlaybackEffects.Kind.BOOST, e).also { effectsUnmade = it })
         }
 
-    private fun noteLevelApplied(inPlace: Boolean) {
+    /** What was applied: [heard] is [level], or [level] without even out when even out failed. */
+    private fun noteLevelApplied(heard: PlaybackLevel, inPlace: Boolean) {
         val ctx = appContext ?: return
         val line = SafeLine.of(
             UiLines.PLAYBACK_LEVEL_APPLIED,
-            Arg.count(level.volumePercent),
-            Arg.count(level.boostMillibels),
-            Arg.count((level.playerVolume * PER_MILLE).roundToInt()),
+            Arg.count(heard.volumePercent),
+            Arg.count(heard.boostMillibels),
+            Arg.count((heard.playerVolume * PER_MILLE).roundToInt()),
             Arg.flag(level.evenOut),
-            Arg.dec(if (level.evenOut) EvenOutConfig.postGainDb(level).toDouble() else 0.0, 1),
+            Arg.dec(if (heard.evenOut) EvenOutConfig.postGainDb(heard).toDouble() else 0.0, 1),
             Arg.flag(inPlace),
         )
         note(ctx, line)
