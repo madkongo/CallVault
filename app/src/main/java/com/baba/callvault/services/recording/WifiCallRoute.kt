@@ -42,6 +42,8 @@ object WifiCallRoute {
 
     enum class Reason {
         WIFI_CALL,
+        /** No IN_CALL first and no player, but Telecom lists the carrier call as a Wi-Fi call (#695: IN_COMMUNICATION from the first read). */
+        WIFI_CALL_PROVEN,
         ALREADY_SWITCHED,
         NOT_MANAGED,
         WINDOW_PASSED,
@@ -63,7 +65,7 @@ object WifiCallRoute {
         val managedCall: Boolean,
         /** Active players with usage VOICE_COMMUNICATION. Logged; not a condition since 2026-11-08 (#45). */
         val voiceCallPlayers: Int,
-        /** App-call recording is on, so its capture policy is armed. */
+        /** The loopback capture policy is wanted, so it is armed: app calls on, or "Record Wi-Fi calls with both sides" (#695; [LoopbackArmPolicy]). */
         val voipArmed: Boolean,
         val daemonConnected: Boolean,
         /** One-way latch: once switched, never again (and never back). */
@@ -77,7 +79,11 @@ object WifiCallRoute {
         val inCallSeenFirst: Boolean = false,
     )
 
-    fun decide(i: Inputs): Decision {
+    /**
+     * [wifiProof] is asked only on a Samsung call where it is the last thing missing (#695): IN_COMMUNICATION, no player and no IN_CALL first, everything
+     * else ready. Null (the start, the main thread) never proves anything.
+     */
+    fun decide(i: Inputs, wifiProof: (() -> Boolean)? = null): Decision {
         fun stay(reason: Reason) = Decision(Route.CALL_SOURCE, reason)
         if (i.alreadySwitched) return stay(Reason.ALREADY_SWITCHED)
         if (!i.managedCall) return stay(Reason.NOT_MANAGED)
@@ -92,11 +98,15 @@ object WifiCallRoute {
         // Wi-Fi calls do (~0.6 s in). An app call that is up but not recorded (ignored caller, unanswered
         // "Ask me") holds IN_COMMUNICATION from before the phone call; switching then would cost the phone
         // call its far side. Review 2026-11-08, HIGH-2.
-        if (i.voiceCallPlayers < 1 && !i.inCallSeenFirst) return stay(Reason.NO_IN_CALL_BEFORE)
+        // #695: a Samsung whose Wi-Fi call is IN_COMMUNICATION from the first read never shows IN_CALL; there Telecom's own Wi-Fi property of the
+        // carrier call is the proof instead, asked last. Every other maker stays exactly as before.
+        val needsProof = i.voiceCallPlayers < 1 && !i.inCallSeenFirst
+        if (needsProof && !i.isSamsung) return stay(Reason.NO_IN_CALL_BEFORE)
         if (i.appCallHeld) return stay(Reason.APP_CALL_HELD)
         if (!i.voipArmed) return stay(Reason.APP_CALLS_OFF)
         if (!i.daemonConnected) return stay(Reason.DAEMON_DOWN)
         if (!i.isSamsung) return stay(Reason.NOT_SAMSUNG)
+        if (needsProof) return if (wifiProof?.invoke() == true) Decision(Route.APP_CALL_MIX, Reason.WIFI_CALL_PROVEN) else stay(Reason.NO_IN_CALL_BEFORE)
         return Decision(Route.APP_CALL_MIX, Reason.WIFI_CALL)
     }
 

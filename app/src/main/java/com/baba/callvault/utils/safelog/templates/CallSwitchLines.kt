@@ -34,6 +34,8 @@ enum class CallSwitchLines(override val text: String) : LogTemplate {
     ARM_STATE("loopback arm: {} ok={}"),
     VC_LEVELS("vc levels: {} ch0 peak={} ch1 peak={} over={}ms"),
     FAR_PLAYER("far player class: {} players={}"),
+    WIFI_TRANSPORT("wifi call transport: {} why={} read={}"),
+    SHIPPED_ROUTE("wifi route: {} reason={}"),
     CALL_SUMMARY("call switch summary: segments={} swaps={} probes={} failures={} maxoffset={}ms shape={} verdict={} gate={}"),
     ;
     override val area get() = "CALLSWITCH"

@@ -176,4 +176,50 @@ class WifiCallRouteTest {
         assertEquals(true, WifiCallRoute.isWorthLogging(null, a))
         assertEquals(true, WifiCallRoute.isWorthLogging(a, a.copy(seen = "mode=NORMAL vcPlay=0")))
     }
+    // --- #695: a Samsung Wi-Fi call that is IN_COMMUNICATION from the first read (S25 Edge): Telecom's Wi-Fi property is the proof.
+    private val fromFirstRead = wifiCall.copy(voiceCallPlayers = 0, inCallSeenFirst = false)
+
+    @Test
+    fun `695 a Samsung call IN COMMUNICATION from the first read with the Wi-Fi proof switches`() {
+        assertEquals(WifiCallRoute.Decision(Route.APP_CALL_MIX, Reason.WIFI_CALL_PROVEN), WifiCallRoute.decide(fromFirstRead) { true })
+    }
+
+    @Test
+    fun `695 the same call without the proof or with no proof asked stays as today`() {
+        assertEquals(WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.NO_IN_CALL_BEFORE), WifiCallRoute.decide(fromFirstRead) { false })
+        assertEquals(WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.NO_IN_CALL_BEFORE), WifiCallRoute.decide(fromFirstRead, null))
+    }
+
+    @Test
+    fun `695 a Samsung VoLTE call in IN CALL never switches and the proof is never asked`() {
+        var asked = 0
+        val d = WifiCallRoute.decide(fromFirstRead.copy(mode = AudioManager.MODE_IN_CALL)) { asked++; true }
+        assertEquals(WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.MODE_NOT_IN_COMMUNICATION), d)
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun `695 another maker stays exactly as before and is never asked`() {
+        var asked = 0
+        val d = WifiCallRoute.decide(fromFirstRead.copy(isSamsung = false)) { asked++; true }
+        assertEquals(WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.NO_IN_CALL_BEFORE), d)
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun `695 the proof is asked last never when something else already stays`() {
+        for (blocked in listOf(fromFirstRead.copy(voipArmed = false), fromFirstRead.copy(daemonConnected = false), fromFirstRead.copy(appCallHeld = true), fromFirstRead.copy(managedCall = false))) {
+            var asked = 0
+            assertEquals(Route.CALL_SOURCE, WifiCallRoute.decide(blocked) { asked++; true }.route)
+            assertEquals("$blocked", 0, asked)
+        }
+    }
+
+    @Test
+    fun `695 a call that already shows IN CALL first or a player needs no proof`() {
+        var asked = 0
+        assertEquals(Reason.WIFI_CALL, WifiCallRoute.decide(wifiCall.copy(voiceCallPlayers = 0, inCallSeenFirst = true)) { asked++; false }.reason)
+        assertEquals(Reason.WIFI_CALL, WifiCallRoute.decide(wifiCall) { asked++; false }.reason)
+        assertEquals(0, asked)
+    }
 }

@@ -26,8 +26,10 @@ internal object TelecomCalls {
     /**
      * [selfManaged]: the line's `prop=[…]` holds `self_mng` (true) or not (false); null when the line prints no `prop=` word (BabApps #579 D6:
      * the judge then falls back to "not the telephony package"). Read by its own optional match, so a line without it parses as before.
+     * [wifi]: the same list holds `wifi` (Connection.PROPERTY_WIFI: the call runs over Wi-Fi; `prop=[HD wifi]` measured on the OP9's VoWiFi call), null when
+     * there is no `prop=` word (BabApps #695).
      */
-    data class Call(val pkg: String, val state: String, val selfManaged: Boolean? = null) {
+    data class Call(val pkg: String, val state: String, val selfManaged: Boolean? = null, val wifi: Boolean? = null) {
         /** CallsManager's ONGOING_CALL_STATES, the states `isInCall` counts (design F3): never NEW, CONNECTING or SELECT_PHONE_ACCOUNT. */
         val ongoing: Boolean get() = state in ONGOING
     }
@@ -59,8 +61,8 @@ internal object TelecomCalls {
     /** The line's property list; optional, never part of [CALL_LINE]. */
     private val PROPS = Regex("""prop=\[([^\]]*)\]""")
 
-    private fun selfManaged(line: String): Boolean? =
-        PROPS.find(line)?.groupValues?.get(1)?.split(' ')?.any { it == "self_mng" }
+    private fun hasProp(line: String, word: String): Boolean? =
+        PROPS.find(line)?.groupValues?.get(1)?.split(' ')?.any { it == word }
 
     /**
      * The first line that is exactly `mCalls:` (any indentation), then every following line that holds `[Call id=`, up to
@@ -78,7 +80,7 @@ internal object TelecomCalls {
             if (!line.contains(CALL_MARK)) break
             val m = CALL_LINE.find(line) ?: return Parsed(Result.Unread, true)
             val state = m.groupValues[2]
-            if (state !in ENDED) live += Call(m.groupValues[3], state, selfManaged(line))
+            if (state !in ENDED) live += Call(m.groupValues[3], state, hasProp(line, "self_mng"), hasProp(line, "wifi"))
         }
         return Parsed(if (live.isEmpty()) Result.Empty else Result.Read(live.distinct()), false)
     }

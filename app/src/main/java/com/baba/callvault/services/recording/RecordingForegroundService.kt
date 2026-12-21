@@ -369,6 +369,10 @@ class RecordingForegroundService : Service() {
     /** This call's mode was seen in IN_CALL — the first half of the Samsung Wi-Fi-call flip (#45). */
     @Volatile private var inCallSeenThisCall = false
 
+    /** This call's Wi-Fi proof and its always-on lines (#695); replaced at each START, read on `cv-route` only. */
+    @Volatile private var wifiProof = newWifiProof()
+    private fun newWifiProof() = WifiCallProof(log = { CallEndLog.decision(applicationContext, it) })
+
     /** When the carrier capture started (elapsedRealtime); the switch window counts from here. */
     @Volatile
     private var captureStartedAt = 0L
@@ -1065,6 +1069,7 @@ class RecordingForegroundService : Service() {
         shippedOptOutTold = false
         lastRouteObservation = null
         inCallSeenThisCall = false
+        wifiProof = newWifiProof()
 
         try {
             // 2. Try to start the pipeline. Pass our stop flag so the (slow, daemon-cold-start) start
@@ -1321,16 +1326,17 @@ class RecordingForegroundService : Service() {
         where: String,
         engineCanSwitch: Boolean,
         msSinceCaptureStart: Long,
+        wifiProven: (() -> Boolean)? = null,
     ): WifiCallRoute.Decision {
-        val (raw, seen) = WifiCallRoute.snapshot(
-            this, switchedToMix, appPreferences.isVoipRecordingEnabled(), msSinceCaptureStart
-        )
+        // #695: armed when the policy wants it (app calls, or Wi-Fi calls with both sides), not only with the app-call setting on.
+        val armed = runCatching { LoopbackArmPolicy.read(this).wanted }.getOrDefault(false)
+        val (raw, seen) = WifiCallRoute.snapshot(this, switchedToMix, armed, msSinceCaptureStart)
         if (raw.mode == android.media.AudioManager.MODE_IN_CALL) inCallSeenThisCall = true
         val inputs = raw.copy(
             daemonConnected = raw.daemonConnected && engineCanSwitch,
             inCallSeenFirst = inCallSeenThisCall,
         )
-        val decision = WifiCallRoute.decide(inputs)
+        val decision = WifiCallRoute.decide(inputs, wifiProven)
         val observation = WifiCallRoute.Observation(decision, seen)
         if (WifiCallRoute.isWorthLogging(lastRouteObservation, observation)) {
             AppLogger.i(WifiCallRoute.TAG, "route[$where] ${decision.route} (${decision.reason}) $seen")
@@ -1338,7 +1344,7 @@ class RecordingForegroundService : Service() {
                 AppLogger.i(WifiCallRoute.TAG, "Would have switched to the app-call capture, but this is not a Samsung; decision only")
             }
             if (decision.reason == WifiCallRoute.Reason.APP_CALLS_OFF) {
-                AppLogger.i(WifiCallRoute.TAG, "This looks like a Wi-Fi call; with app-call recording on it could be recorded with both sides")
+                AppLogger.i(WifiCallRoute.TAG, "This looks like a Wi-Fi call; the loopback policy is not wanted (app calls and Wi-Fi both sides off), so it stays one-sided")
             }
         }
         lastRouteObservation = observation
@@ -1439,11 +1445,15 @@ class RecordingForegroundService : Service() {
         readRuns: () -> LongArray = { LiveZeroRunSource.readSix(0) },
         launch: (WifiCallRoute.Reason, com.baba.callvault.services.recording.callswitch.RouteReason) -> Unit = ::startShippedSwitch,
         lastRead: () -> com.baba.callvault.services.recording.callswitch.RouteInputs? = { routePorts?.lastRead() },
+        wifiProven: () -> Boolean = { wifiProof.proven() },
     ): Boolean {
         if (stopRequested || isShuttingDown || switchedToMix) return false
         val sinceStart = android.os.SystemClock.elapsedRealtime() - captureStartedAt
+        val proof = wifiProof
+        proof.logOnce(sinceStart) // every carrier call's transport in the report, once (#695)
         if (sinceStart > com.baba.callvault.services.recording.callswitch.SwitchThresholds.SHIPPED_MIC_WINDOW_MS) return false // 2.5.1's window: after it the shipped route never switched
-        val decision = routeDecision("change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart)
+        val decision = routeDecision("change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart, wifiProven = wifiProven)
+        proof.noteDecision(decision)
         if (decision.route != WifiCallRoute.Route.APP_CALL_MIX) return false
         val inputs = lastRead()
         if (inputs?.mix == com.baba.callvault.services.recording.callswitch.MixAnswer.USER_OFF || (inputs == null && !appPreferences.isWifiBothSidesEnabled())) {
@@ -1454,7 +1464,10 @@ class RecordingForegroundService : Service() {
             }
             return false
         }
-        val why = com.baba.callvault.services.recording.callswitch.ShippedRouteGate.standDownReason(inputs, runCatching(readRuns).getOrDefault(LongArray(0))) ?: return false
+        // #695: a call switched on the Wi-Fi proof is this route's: the new route's own guard (no IN_CALL first) keeps it from ever acting on it.
+        val why = com.baba.callvault.services.recording.callswitch.ShippedRouteGate.standDownReason(inputs, runCatching(readRuns).getOrDefault(LongArray(0)))
+            ?: com.baba.callvault.services.recording.callswitch.RouteReason.SHIPPED_NEW_ROUTE_REFUSED.takeIf { decision.reason == WifiCallRoute.Reason.WIFI_CALL_PROVEN }
+            ?: return false
         launch(decision.reason, why)
         return true
     }

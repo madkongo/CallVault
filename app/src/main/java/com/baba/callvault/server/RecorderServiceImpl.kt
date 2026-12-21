@@ -772,6 +772,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         if (key == CALL_EPISODES_DETAIL_DUMP_KEY) return AppStartBinderSender.callEpisodeDetailFact()
         // G07-E (#368): the two debugging-switch reads are answered in process (bounded, spawn fallback capped), not by a `settings` spawn.
         if (RecorderSettingRead.owns(key)) return settingRead.answer(key)
+        WifiCallingFacts.answer(key)?.let { return it } // BabApps #695: the live call's transport, and the Wi-Fi Calling setting for the report
         if (key == "voip_owners") return VoipCallCandidatesReads.owners { DiagnosticDumps.run(key, arg) }
         return if (key == OtherRecordersLive.DUMP_KEY) OtherRecordersLive.read(::systemPackagesForUid) { DiagnosticDumps.run(key, arg) } else DiagnosticDumps.run(key, arg)
     }

@@ -26,9 +26,9 @@ class SelfManagedFixturesTest {
 
     @Test fun `Telecom - the self-managed call is owned by the test app, DIALING on a14 and ACTIVE on a17, both live`() {
         val a14 = TelecomCalls.parse(fixture("cv-a14-telecom")).result as TelecomCalls.Result.Read
-        assertEquals(listOf(TelecomCalls.Call(app, "DIALING", selfManaged = true)), a14.calls)
+        assertEquals(listOf(TelecomCalls.Call(app, "DIALING", selfManaged = true, wifi = false)), a14.calls)
         val a17 = TelecomCalls.parse(fixture("cv-a17-telecom")).result as TelecomCalls.Result.Read
-        assertEquals(listOf(TelecomCalls.Call(app, "ACTIVE", selfManaged = true)), a17.calls)
+        assertEquals(listOf(TelecomCalls.Call(app, "ACTIVE", selfManaged = true, wifi = false)), a17.calls)
         assertTrue(fixture("cv-a14-telecom").contains("prop=[ self_mng]"))
     }
 

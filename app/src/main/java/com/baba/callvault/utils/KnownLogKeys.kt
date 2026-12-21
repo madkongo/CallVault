@@ -678,6 +678,7 @@ internal object KnownLogKeys {
         "total",
         "touched",
         "transcribe",
+        "transport",
         "trialBad",
         "tried",
         "tries",

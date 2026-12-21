@@ -1,0 +1,92 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+package com.baba.callvault.services.recording
+
+import com.baba.callvault.server.WifiTransport
+import com.baba.callvault.server.WifiWhy
+import com.baba.callvault.utils.safelog.SafeLine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** BabApps #695: one call's Wi-Fi proof, its bounds and its always-on lines. */
+class WifiCallProofTest {
+    private var now = 10_000L
+    private val lines = ArrayList<String>()
+    private var answers = ArrayDeque<String?>()
+    private var reads = 0
+
+    private fun proof() = WifiCallProof(read = { reads++; answers.removeFirstOrNull() }, clock = { now }, log = { l: SafeLine -> lines += l.render() })
+
+    @Test fun `a Wi-Fi answer proves the call and is kept with one line`() {
+        answers = ArrayDeque(listOf("v1;transport=WIFI;why=PROP_WIFI"))
+        val p = proof()
+        assertTrue(p.proven())
+        now += 5_000
+        assertTrue(p.proven())
+        assertEquals(1, reads)
+        assertEquals(listOf("wifi call transport: WIFI why=PROP_WIFI read=1"), lines)
+    }
+
+    @Test fun `an older recorder a garbled answer and the apps own failures are unknown with their reason never proof`() {
+        val cases = listOf(
+            null to WifiWhy.RECORDER_NO_ANSWER, "garbage" to WifiWhy.BAD_ANSWER, "v1;transport=WIFI;why=NEW_WORD" to WifiWhy.BAD_ANSWER,
+            "v1;transport=UNKNOWN;why=RECORDER_DOWN" to WifiWhy.RECORDER_DOWN, "v1;transport=UNKNOWN;why=TIMED_OUT" to WifiWhy.TIMED_OUT,
+            "v1;transport=MOBILE;why=NO_PROP_WIFI" to WifiWhy.NO_PROP_WIFI,
+        )
+        for ((answer, why) in cases) {
+            answers = ArrayDeque(listOf(answer)); lines.clear()
+            val p = proof()
+            assertFalse("$answer", p.proven())
+            assertEquals("$answer", why, p.last.why)
+            assertTrue("$answer: ${lines.single()}", lines.single().contains("why=${why.name}"))
+        }
+        assertEquals(WifiTransport.MOBILE, WifiCallProof.parse("v1;transport=MOBILE;why=NO_PROP_WIFI").transport)
+    }
+
+    @Test fun `a call that never proves is read at most three times at least a second apart`() {
+        answers = ArrayDeque(List(10) { "v1;transport=UNKNOWN;why=TELECOM_UNREAD" })
+        val p = proof()
+        repeat(20) { p.proven(); now += 300 }
+        assertEquals(WifiCallProof.MAX_READS, reads)
+        assertEquals(3, lines.size)
+        val p2 = proof(); reads = 0
+        p2.proven(); p2.proven(); now += 999; p2.proven()
+        assertEquals("no second read inside the gap", 1, reads)
+    }
+
+    @Test fun `a call that never needs the proof still gets one transport line two seconds in`() {
+        answers = ArrayDeque(listOf("v1;transport=MOBILE;why=NO_PROP_WIFI", "v1;transport=MOBILE;why=NO_PROP_WIFI"))
+        val p = proof()
+        p.logOnce(1_999)
+        assertEquals(0, reads)
+        p.logOnce(2_000)
+        now += 2_000
+        p.logOnce(4_000)
+        assertEquals(1, reads)
+        assertEquals(listOf("wifi call transport: MOBILE why=NO_PROP_WIFI read=1"), lines)
+    }
+
+    @Test fun `the shipped decision is said on each change at most eight times`() {
+        val p = proof()
+        val stay = WifiCallRoute.Decision(WifiCallRoute.Route.CALL_SOURCE, WifiCallRoute.Reason.NO_IN_CALL_BEFORE)
+        val go = WifiCallRoute.Decision(WifiCallRoute.Route.APP_CALL_MIX, WifiCallRoute.Reason.WIFI_CALL_PROVEN)
+        p.noteDecision(stay); p.noteDecision(stay); p.noteDecision(go)
+        assertEquals(listOf("wifi route: CALL_SOURCE reason=NO_IN_CALL_BEFORE", "wifi route: APP_CALL_MIX reason=WIFI_CALL_PROVEN"), lines)
+        repeat(20) { p.noteDecision(if (it % 2 == 0) stay else go) }
+        assertEquals(WifiCallProof.MAX_DECISION_LINES, lines.size)
+    }
+
+    @Test fun `the report says the setting or exactly why it is unknown`() {
+        assertEquals("setting=off pref=CELLULAR_PREFERRED registered=no", WifiCallProof.settingForReport { "setting=off pref=CELLULAR_PREFERRED registered=no" })
+        assertEquals("unknown (recorder not connected)", WifiCallProof.settingForReport { "v1;transport=UNKNOWN;why=RECORDER_DOWN" })
+        assertTrue(WifiCallProof.settingForReport { null }.startsWith("unknown (the recorder did not answer"))
+        assertTrue(WifiCallProof.settingForReport { throw IllegalStateException() }.startsWith("unknown ("))
+    }
+}
