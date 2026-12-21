@@ -21,7 +21,6 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
-import android.content.pm.ServiceInfo
 import android.provider.CallLog
 import android.telephony.PhoneNumberUtils
 import android.provider.DocumentsContract
@@ -978,7 +977,7 @@ class RecordingForegroundService : Service() {
         val (appCall, appCallLine) = if (isStartRequest) appCallAtStart() else RecordingPolicy.AppCallAtStart.CARRIER to null
         // A hand-off posts the same benign placeholder as a stand-down: this service records nothing for an app call either way.
         val voipCall = appCall != RecordingPolicy.AppCallAtStart.CARRIER
-        chooseNoticeSharing(isStartRequest, voipCall)
+        noticeSharing = StatusNoticeSharing.next(applicationContext, isStartRequest, voipCall, noticeSharing, ::logOffMain)
         val opening = RecordingNoticePolicy.opening(
             isStartRequest = isStartRequest,
             hasSession = hasSession || isCurrentlyRecording,
@@ -1002,20 +1001,6 @@ class RecordingForegroundService : Service() {
         startForegroundWithType(notification)
         appCallLine?.let(::logOffMain)
         return appCall
-    }
-
-    /** #692: under which id this post goes; read at each opening post, logged when it moves to the service's own id. */
-    private fun chooseNoticeSharing(isStartRequest: Boolean, voipCall: Boolean) {
-        val next = StatusNoticeSharing.decide(
-            isStartRequest = isStartRequest,
-            voipCall = voipCall,
-            keepAliveBlocked = StatusNoticeSharing.keepAliveBlocked(applicationContext),
-            current = noticeSharing,
-        )
-        if (next == StatusNoticeSharing.Mode.OWN_ID && noticeSharing != StatusNoticeSharing.Mode.OWN_ID) {
-            logOffMain(SafeLine.of(CallLines.FGS_NOTICE_OWN_ID))
-        }
-        noticeSharing = next
     }
 
     override fun onDestroy() {
@@ -1695,9 +1680,7 @@ class RecordingForegroundService : Service() {
             }
             AppLogger.d(TAG, "No active session, exiting standby state, removing foreground notification and stopping service.")
             stopForeground(STOP_FOREGROUND_REMOVE)
-            // #692: the line the report lacked. Under the shared id the keep-alive's "Ready" takes the place; under its own id it is gone.
-            val ownId = noticeSharing != StatusNoticeSharing.Mode.SHARED
-            logOffMain(SafeLine.of(CallLines.FGS_STANDBY_NOTICE_REMOVED, Arg.flag(ownId)))
+            logOffMain(StatusNoticeSharing.removedLine(noticeSharing)) // #692: the line the report lacked
             // Hands the shared notification back, so "Ready to record calls" replaces the finished call.
             SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
             stopSelf() // Stop the service since the session is over
@@ -2034,6 +2017,7 @@ class RecordingForegroundService : Service() {
         if (ServiceForegroundPolicy.mayLeaveForeground(currentState is RecordingServiceState.Standby, lateFinishesPending.get())) {
             AppLogger.i(TAG, "Stopping foreground service. Goodbye >3")
             stopForeground(STOP_FOREGROUND_REMOVE)
+            logOffMain(StatusNoticeSharing.removedLine(noticeSharing)) // #692 L2: a recorded call's notice too
             // Hands the shared notification back, so "Ready to record calls" replaces the finished call.
             SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
             stopSelf() // Stop the service since the session is over
@@ -2693,48 +2677,9 @@ class RecordingForegroundService : Service() {
     }
 
 
-    /**
-     * Calls [startForeground] with the appropriate [ServiceInfo] foreground service type.
-     * Uses [ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE] on API 34+ as required by
-     * Android 14's FGS type enforcement; falls back to DATA_SYNC on API 30-33.
-     *
-     * @param notification The notification to display while in the foreground.
-     */
+    /** startForeground under the id [StatusNoticeSharing.claimId] picks, with the foreground type for this Android version. */
     private fun startForegroundWithType(notification: Notification) {
-        // Claimed before posting, so the keep-alive — on the same thread — never sees the id as free and
-        // re-posts "Ready" over it. A stand-down gives the id back instead; a notice under its own id because the
-        // keep-alive's channel is blocked (#692) still marks the call as recorded, with nothing for the keep-alive to post.
-        val notificationId = when (noticeSharing) {
-            StatusNoticeSharing.Mode.SHARED -> {
-                SharedStatusNotice.claim(SharedStatusNotice.Owner.CARRIER, notification)
-                SharedStatusNotice.ID
-            }
-            StatusNoticeSharing.Mode.OWN_ID -> {
-                SharedStatusNotice.holdOutsideId(SharedStatusNotice.Owner.CARRIER)
-                RecordingNotificationHelper.SERVICE_NOTIFICATION_ID
-            }
-            StatusNoticeSharing.Mode.STAND_DOWN -> {
-                SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
-                RecordingNotificationHelper.SERVICE_NOTIFICATION_ID
-            }
-        }
-        if (Build.VERSION.SDK_INT >= 34) {
-            // specialUse is the best type to use from Android 14+ for our call recording use-cases.
-            // See: https://developer.android.com/about/versions/14/changes/fgs-types-required#special-use
-            startForeground(
-                notificationId,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
-        } else {
-            // Android 11-13 uses the not yet restricted Data Sync type.
-            // Starting Android 15, dataSync type is restricted to a total of 6 hours runtime in a specific time period.
-            startForeground(
-                notificationId,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        }
+        startForeground(StatusNoticeSharing.claimId(noticeSharing, notification), notification, StatusNoticeSharing.foregroundType(Build.VERSION.SDK_INT))
     }
 }
 

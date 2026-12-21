@@ -125,7 +125,7 @@ class KeepAliveBlockedOwnIdTest {
         assertTrue("the standby notice was removed", shadowOf(nm).allNotifications.none { it.channelId != DaemonKeepAliveService.CHANNEL_ID })
         assertTrue(shadowOf(service).isForegroundStopped)
         assertFalse(SharedStatusNotice.isHeldByRecording)
-        assertTrue(log(), awaitLog("standby ended; its notice was removed (own id=true)").contains("standby ended; its notice was removed (own id=true)"))
+        assertTrue(log(), awaitLog("it was removed by its own stop (own id=true)").contains("it was removed by its own stop (own id=true)"))
     }
 
     @Test

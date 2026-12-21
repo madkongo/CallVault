@@ -8,8 +8,13 @@
 
 package com.baba.callvault.services.recording
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.ServiceInfo
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 
 /**
  * Under which id the phone-call service posts its notice (#692).
@@ -44,6 +49,44 @@ object StatusNoticeSharing {
         keepAliveBlocked -> Mode.OWN_ID
         else -> current
     }
+
+    /** The mode for this opening post, read now; [log] gets one always-on line when it moves to [Mode.OWN_ID]. */
+    fun next(context: Context, isStartRequest: Boolean, voipCall: Boolean, current: Mode, log: (SafeLine) -> Unit): Mode {
+        val next = decide(isStartRequest, voipCall, keepAliveBlocked(context), current)
+        if (next == Mode.OWN_ID && current != Mode.OWN_ID) log(SafeLine.of(CallLines.FGS_NOTICE_OWN_ID))
+        return next
+    }
+
+    /**
+     * The id the phone-call service posts [notification] under, with the claim made first. Claimed before posting, so the
+     * keep-alive (on the same thread) never sees the id as free and re-posts "Ready" over it. A stand-down gives the id
+     * back; a notice under its own id still marks the call as recorded, with nothing for the keep-alive to post.
+     */
+    fun claimId(mode: Mode, notification: Notification): Int = when (mode) {
+        Mode.SHARED -> {
+            SharedStatusNotice.claim(SharedStatusNotice.Owner.CARRIER, notification)
+            SharedStatusNotice.ID
+        }
+        Mode.OWN_ID -> {
+            SharedStatusNotice.holdOutsideId(SharedStatusNotice.Owner.CARRIER)
+            RecordingNotificationHelper.SERVICE_NOTIFICATION_ID
+        }
+        Mode.STAND_DOWN -> {
+            SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
+            RecordingNotificationHelper.SERVICE_NOTIFICATION_ID
+        }
+    }
+
+    /**
+     * specialUse from Android 14 (its FGS type enforcement:
+     * https://developer.android.com/about/versions/14/changes/fgs-types-required#special-use); Android 11-13 use the not yet
+     * restricted dataSync (from Android 15 dataSync is limited to 6 hours in a time window).
+     */
+    fun foregroundType(sdk: Int): Int =
+        if (sdk >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+
+    /** The always-on line for a call notice taken down by the service's own stop: under its own id it is gone (#692). */
+    fun removedLine(mode: Mode): SafeLine = SafeLine.of(CallLines.FGS_CALL_NOTICE_REMOVED, Arg.flag(mode != Mode.SHARED))
 
     /** Whether the user switched the keep-alive's channel off. A missing channel or a failed read is "not blocked": today's sharing. */
     fun keepAliveBlocked(context: Context): Boolean = runCatching {
