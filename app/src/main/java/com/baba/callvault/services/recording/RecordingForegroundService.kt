@@ -243,9 +243,11 @@ class RecordingForegroundService : Service() {
      * so a recorded call shows one notification instead of two.
      *
      * Not for a start ignored because the VoIP recorder already has the call: that notification is the
-     * keep-alive's own VoIP recording notice, and replacing it with a carrier prompt would hide it.
+     * keep-alive's own VoIP recording notice, and replacing it with a carrier prompt would hide it. Not either
+     * while the keep-alive's channel is blocked (#692): its "Ready" never shows, so it could never replace this
+     * notice at the call's end. See [StatusNoticeSharing].
      */
-    private var sharesStatusNotice = true
+    private var noticeSharing = StatusNoticeSharing.Mode.SHARED
 
     /** The current state of the service. */
     @Volatile
@@ -976,7 +978,7 @@ class RecordingForegroundService : Service() {
         val (appCall, appCallLine) = if (isStartRequest) appCallAtStart() else RecordingPolicy.AppCallAtStart.CARRIER to null
         // A hand-off posts the same benign placeholder as a stand-down: this service records nothing for an app call either way.
         val voipCall = appCall != RecordingPolicy.AppCallAtStart.CARRIER
-        if (isStartRequest) sharesStatusNotice = !voipCall
+        chooseNoticeSharing(isStartRequest, voipCall)
         val opening = RecordingNoticePolicy.opening(
             isStartRequest = isStartRequest,
             hasSession = hasSession || isCurrentlyRecording,
@@ -1000,6 +1002,20 @@ class RecordingForegroundService : Service() {
         startForegroundWithType(notification)
         appCallLine?.let(::logOffMain)
         return appCall
+    }
+
+    /** #692: under which id this post goes; read at each opening post, logged when it moves to the service's own id. */
+    private fun chooseNoticeSharing(isStartRequest: Boolean, voipCall: Boolean) {
+        val next = StatusNoticeSharing.decide(
+            isStartRequest = isStartRequest,
+            voipCall = voipCall,
+            keepAliveBlocked = StatusNoticeSharing.keepAliveBlocked(applicationContext),
+            current = noticeSharing,
+        )
+        if (next == StatusNoticeSharing.Mode.OWN_ID && noticeSharing != StatusNoticeSharing.Mode.OWN_ID) {
+            logOffMain(SafeLine.of(CallLines.FGS_NOTICE_OWN_ID))
+        }
+        noticeSharing = next
     }
 
     override fun onDestroy() {
@@ -1679,6 +1695,9 @@ class RecordingForegroundService : Service() {
             }
             AppLogger.d(TAG, "No active session, exiting standby state, removing foreground notification and stopping service.")
             stopForeground(STOP_FOREGROUND_REMOVE)
+            // #692: the line the report lacked. Under the shared id the keep-alive's "Ready" takes the place; under its own id it is gone.
+            val ownId = noticeSharing != StatusNoticeSharing.Mode.SHARED
+            logOffMain(SafeLine.of(CallLines.FGS_STANDBY_NOTICE_REMOVED, Arg.flag(ownId)))
             // Hands the shared notification back, so "Ready to record calls" replaces the finished call.
             SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
             stopSelf() // Stop the service since the session is over
@@ -2683,13 +2702,21 @@ class RecordingForegroundService : Service() {
      */
     private fun startForegroundWithType(notification: Notification) {
         // Claimed before posting, so the keep-alive — on the same thread — never sees the id as free and
-        // re-posts "Ready" over it. A notice that does not share gives the id back instead.
-        val notificationId = if (sharesStatusNotice) {
-            SharedStatusNotice.claim(SharedStatusNotice.Owner.CARRIER, notification)
-            SharedStatusNotice.ID
-        } else {
-            SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
-            RecordingNotificationHelper.SERVICE_NOTIFICATION_ID
+        // re-posts "Ready" over it. A stand-down gives the id back instead; a notice under its own id because the
+        // keep-alive's channel is blocked (#692) still marks the call as recorded, with nothing for the keep-alive to post.
+        val notificationId = when (noticeSharing) {
+            StatusNoticeSharing.Mode.SHARED -> {
+                SharedStatusNotice.claim(SharedStatusNotice.Owner.CARRIER, notification)
+                SharedStatusNotice.ID
+            }
+            StatusNoticeSharing.Mode.OWN_ID -> {
+                SharedStatusNotice.holdOutsideId(SharedStatusNotice.Owner.CARRIER)
+                RecordingNotificationHelper.SERVICE_NOTIFICATION_ID
+            }
+            StatusNoticeSharing.Mode.STAND_DOWN -> {
+                SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
+                RecordingNotificationHelper.SERVICE_NOTIFICATION_ID
+            }
         }
         if (Build.VERSION.SDK_INT >= 34) {
             // specialUse is the best type to use from Android 14+ for our call recording use-cases.

@@ -51,6 +51,12 @@ object SharedStatusNotice {
     /** Claims in the order they were last made; the newest is what the id shows. Guarded by itself. */
     private val claims = LinkedHashMap<Owner, Notification>()
 
+    /**
+     * Owners recording a call whose notice is under their own id, not [ID] (#692: the keep-alive's channel is blocked).
+     * Still a recorded call for every "is a call on?" check, but nothing the keep-alive may post. Guarded by [claims].
+     */
+    private val heldOutsideId = LinkedHashSet<Owner>()
+
     /** Called when a recorded call releases the notification. The keep-alive re-posts what is left: [heldNotification] or its own. */
     @Volatile
     var onReleased: (() -> Unit)? = null
@@ -189,10 +195,10 @@ object SharedStatusNotice {
     }
 
     /** True while any recorded call owns the notification. */
-    val isHeldByRecording: Boolean get() = synchronized(claims) { claims.isNotEmpty() }
+    val isHeldByRecording: Boolean get() = synchronized(claims) { claims.isNotEmpty() || heldOutsideId.isNotEmpty() }
 
-    /** True while [owner] has a claim. */
-    fun isHeldBy(owner: Owner): Boolean = synchronized(claims) { claims.containsKey(owner) }
+    /** True while [owner] has a claim, under [ID] or outside it. */
+    fun isHeldBy(owner: Owner): Boolean = synchronized(claims) { claims.containsKey(owner) || owner in heldOutsideId }
 
     /** The notification the id should show for the recorded calls, the newest claim's; null when none is held. */
     val heldNotification: Notification? get() = synchronized(claims) { claims.values.lastOrNull() }
@@ -200,9 +206,22 @@ object SharedStatusNotice {
     /** Records the notification [owner] has just posted under [ID]; each update replaces its last one. */
     fun claim(owner: Owner, notification: Notification) {
         synchronized(claims) {
+            heldOutsideId.remove(owner)
             claims.remove(owner)
             claims[owner] = notification
         }
+    }
+
+    /**
+     * [owner] records a call whose notice is under its own id (#692). A claim it had under [ID] is given back, and the
+     * keep-alive is told, as [release] does; the call still counts as recorded until [release].
+     */
+    fun holdOutsideId(owner: Owner) {
+        val gaveBackId = synchronized(claims) {
+            heldOutsideId.add(owner)
+            claims.remove(owner) != null
+        }
+        if (gaveBackId) onReleased?.invoke()
     }
 
     /**
@@ -212,7 +231,9 @@ object SharedStatusNotice {
     fun release(owner: Owner) {
         var lastRecording = false
         val released = synchronized(claims) {
-            (claims.remove(owner) != null).also { lastRecording = it && claims.isEmpty() }
+            val hadClaim = claims.remove(owner) != null
+            val hadOutside = heldOutsideId.remove(owner)
+            (hadClaim || hadOutside).also { lastRecording = it && claims.isEmpty() && heldOutsideId.isEmpty() }
         }
         if (released) onReleased?.invoke()
         // The last recorded call gave the id back: a transcription held for that call may go now (G10-C r2, M1). The hook only
@@ -250,7 +271,7 @@ object SharedStatusNotice {
 
     @VisibleForTesting
     fun resetForTest() {
-        synchronized(claims) { claims.clear() }
+        synchronized(claims) { claims.clear(); heldOutsideId.clear() }
         synchronized(liveByOwner) { liveByOwner.clear() }
         liveState.value = Live.NONE
         // The saved clock is left alone on purpose: this is how a test simulates a process kill.
