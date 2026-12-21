@@ -104,6 +104,12 @@ class AndroidPlaybackEffects(private val sessionId: Int) : PlaybackEffects {
  * measured (design #689 D4, O1).
  */
 internal object EvenOutConfig {
+    /**
+     * The only variant Android's own Dynamics Processing effect can create. The OP12 (2026-12-21) refused the time
+     * variant: "EffectDP: DynamicsProcessing variant 1 not available for creation", and the page said the phone could
+     * not apply the setting.
+     */
+    internal const val VARIANT = DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION
     private const val CHANNELS = 2
     private const val FULL_BAND_HZ = 20_000f
     private const val ATTACK_MS = 10f
@@ -121,7 +127,7 @@ internal object EvenOutConfig {
 
     fun build(): DynamicsProcessing.Config {
         val builder = DynamicsProcessing.Config.Builder(
-            DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION, CHANNELS, false, 0, true, 1, false, 0, true,
+            VARIANT, CHANNELS, false, 0, true, 1, false, 0, true,
         )
         for (channel in 0 until CHANNELS) {
             val band = DynamicsProcessing.MbcBand(
