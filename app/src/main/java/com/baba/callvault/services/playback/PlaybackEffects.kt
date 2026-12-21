@@ -110,7 +110,7 @@ class AndroidPlaybackEffects(private val sessionId: Int) : PlaybackEffects {
 }
 
 /**
- * "Even out a quiet side": one full-band compressor and a limiter on each channel, channels not linked, so a quiet side
+ * "Even out voices": one full-band compressor and a limiter on each channel, channels not linked, so a quiet side
  * (or, on a mono file, a quiet speaker's turns) is raised toward the loud one. The numbers are chosen for speech, not
  * measured (design #689 D4, O1). The band's output gain also carries the volume level ([postGainDb]), after the
  * compression that would otherwise flatten it and before the limiter that keeps it from clipping.

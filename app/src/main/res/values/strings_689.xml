@@ -4,7 +4,8 @@
     <string name="playback_volume_title">Volume</string>
     <string name="playback_volume_reset">Reset</string>
     <string name="playback_volume_value" translatable="false">%1$d%%</string>
-    <string name="playback_volume_even_out">Even out a quiet side</string>
+    <string name="playback_volume_even_out">Even out voices</string>
+    <string name="playback_volume_even_out_hint">Brings quiet and loud voices closer together</string>
     <string name="playback_volume_kept">Kept for this recording. The file itself is not changed.</string>
     <string name="playback_volume_unavailable">This phone could not apply this sound setting.</string>
     <string name="playback_volume_not_in_control">Another app is controlling sound effects, so this may not apply.</string>

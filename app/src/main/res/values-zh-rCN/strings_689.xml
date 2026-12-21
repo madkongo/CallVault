@@ -4,7 +4,8 @@
     <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
     <string name="playback_volume_title">音量</string>
     <string name="playback_volume_reset">重置</string>
-    <string name="playback_volume_even_out">让较轻的一方变均衡</string>
+    <string name="playback_volume_even_out">均衡人声</string>
+    <string name="playback_volume_even_out_hint">让轻声和大声的人声音量更接近</string>
     <string name="playback_volume_kept">仅为这段录音保留。文件本身不会改变。</string>
     <string name="playback_volume_unavailable">这部手机无法应用此声音设置。</string>
     <string name="playback_volume_not_in_control">另一个应用正在控制音效，因此此设置可能不会生效。</string>

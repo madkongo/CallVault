@@ -4,7 +4,8 @@
     <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
     <string name="playback_volume_title">Громкость</string>
     <string name="playback_volume_reset">Сбросить</string>
-    <string name="playback_volume_even_out">Выровнять тихую сторону</string>
+    <string name="playback_volume_even_out">Выровнять голоса</string>
+    <string name="playback_volume_even_out_hint">Сближает громкость тихих и громких голосов</string>
     <string name="playback_volume_kept">Сохраняется для этой записи. Сам файл не меняется.</string>
     <string name="playback_volume_unavailable">Этот телефон не смог применить эту настройку звука.</string>
     <string name="playback_volume_not_in_control">Звуковыми эффектами управляет другое приложение, поэтому это может не сработать.</string>

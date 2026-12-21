@@ -4,7 +4,8 @@
     <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
     <string name="playback_volume_title">Âm lượng</string>
     <string name="playback_volume_reset">Đặt lại</string>
-    <string name="playback_volume_even_out">Cân bằng bên nhỏ tiếng</string>
+    <string name="playback_volume_even_out">Cân bằng giọng nói</string>
+    <string name="playback_volume_even_out_hint">Đưa âm lượng giọng nhỏ và giọng to lại gần nhau hơn</string>
     <string name="playback_volume_kept">Được giữ cho bản ghi này. Bản thân tệp không bị thay đổi.</string>
     <string name="playback_volume_unavailable">Điện thoại này không áp dụng được cài đặt âm thanh này.</string>
     <string name="playback_volume_not_in_control">Một ứng dụng khác đang điều khiển hiệu ứng âm thanh, nên cài đặt này có thể không có tác dụng.</string>

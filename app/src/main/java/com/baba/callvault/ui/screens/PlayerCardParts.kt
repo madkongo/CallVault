@@ -103,7 +103,7 @@ data class VolumeControls(
 
 /**
  * The bottom of the player card (layout B1, owner 2026-12-20): "Volume" with Reset, a slider from 0 % (silent) through 100 % (normal) to 200 %, "Even
- * out a quiet side", and the line that says the file is not changed. Always usable: a change to a recording that is not
+ * out voices" (with its one-line hint), and the line that says the file is not changed. Always usable: a change to a recording that is not
  * playing is kept and heard at its next play. [trouble] is the loaded recording's reason the setting is not heard.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -166,11 +166,17 @@ internal fun VolumeSection(volume: VolumeControls, trouble: EffectTrouble?) {
                 }
         )
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.playback_volume_even_out),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.playback_volume_even_out),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = stringResource(R.string.playback_volume_even_out_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Switch(
                 checked = volume.level.evenOut,
                 onCheckedChange = { on -> volume.onSave(volume.level.copy(evenOut = on)) }

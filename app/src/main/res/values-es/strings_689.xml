@@ -4,7 +4,8 @@
     <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
     <string name="playback_volume_title">Volumen</string>
     <string name="playback_volume_reset">Restablecer</string>
-    <string name="playback_volume_even_out">Igualar el lado más bajo</string>
+    <string name="playback_volume_even_out">Igualar las voces</string>
+    <string name="playback_volume_even_out_hint">Acerca el volumen de las voces bajas y altas</string>
     <string name="playback_volume_kept">Se guarda para esta grabación. El archivo no se modifica.</string>
     <string name="playback_volume_unavailable">Este teléfono no pudo aplicar este ajuste de sonido.</string>
     <string name="playback_volume_not_in_control">Otra app controla los efectos de sonido, así que puede que esto no se aplique.</string>
