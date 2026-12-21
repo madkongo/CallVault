@@ -80,9 +80,26 @@ internal class CaptureDiagnosticsSlot(
      * A stop has begun on [session] (BabApps #432): from now on the answer is that session's own, read live, so an answer
      * given before the stop has finished is never the previous call's. The route and the recovery summary come at [sessionEnded].
      */
+    @Synchronized
     fun stopBegan(session: RecordingSession?) {
-        if (session == null) return
+        if (session == null || keptAsPrevious(session)) return
         live = Live(session, "", "")
+    }
+
+    /** The id of the last start accepted ([startAccepted]); a stop or end of an older capture never becomes the answer again. */
+    @Volatile private var acceptedId = 0L
+
+    /**
+     * BabApps #693: a stop or teardown of a capture older than the last accepted start (the app call's posted teardown, run after a
+     * carrier start was accepted) keeps only its finish line, as a previous capture, and never hides the newer capture's lines.
+     */
+    private fun keptAsPrevious(session: RecordingSession): Boolean {
+        val line = runCatching { session.finishLine() }.getOrDefault("")
+        val r = com.baba.callvault.server.encoder.FinishLine.parse(line) ?: return false
+        if (r.id >= acceptedId) return false
+        if (r.state == com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED) { previous = session; previousLine = "" }
+        else { if (previous === session) previous = null; previousLine = line }
+        return true
     }
 
     /** A new app-call start was accepted: nothing from an earlier call may be read as this one's. */
@@ -93,6 +110,7 @@ internal class CaptureDiagnosticsSlot(
      */
     @Synchronized
     fun startAccepted(id: Long) {
+        acceptedId = id
         val l = live
         val stillFinishing = l != null && com.baba.callvault.server.encoder.FinishLine.parse(runCatching { l.session.finishLine() }.getOrDefault(""))
             ?.state == com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED
@@ -126,20 +144,23 @@ internal class CaptureDiagnosticsSlot(
         stored = if (routeLine.isEmpty()) failed else routeLine + "\n" + failed
     }
 
+    @Synchronized
     fun startAccepted() {
         live = null
         stored = ""
         recovery.reset()
     }
 
+    @Synchronized
     fun startFailed(error: Throwable) {
         live = null
         stored = CaptureRecoveryLog.append(VoipStartFailure.line(error), recovery.drain())
     }
 
     /** A stop tore [session] down. With no session there is nothing new to say, so a start failure stays readable. */
+    @Synchronized
     fun sessionEnded(session: RecordingSession?, routeLine: String = "") {
-        if (session == null) return
+        if (session == null || keptAsPrevious(session)) return
         // The route leads (review C131); the capture's own health follows it unchanged, read live until its file is finished.
         live = Live(session, routeLine, recovery.drain())
     }

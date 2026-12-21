@@ -1436,8 +1436,8 @@ object VoipRecordingCoordinator {
         val captureHealth = CaptureRecoveryLog.split(diagnostics?.let { CaptureLevels.strip(it) }).first
         // #693: this capture's own finish line confirms its stop first; the shared flag may read a carrier capture started since.
         val stopVerdict = RecorderFinish.stopVerdict(recorderReadsRecording, diagnostics, voipStartFinishId)
-        if (stopVerdict == RecorderFinish.StopVerdict.STOPPED_BY_FINISH) CallEndLog.record(context, SafeLine.of(VoipLines.CO_STOP_CONFIRMED_BY_FINISH))
-        if (stopVerdict == RecorderFinish.StopVerdict.STILL_RECORDING) {
+        if (stopVerdict != RecorderFinish.StopVerdict.STOPPED) CallEndLog.record(context, SafeLine.of(VoipLines.CO_STOP_VERDICT, Arg.code(stopVerdict)))
+        if (stopVerdict.stillRecording) {
             SpeakerTrackLog.voip(context, saf?.fileName, appLevels, "", late = true)
             // Not stopped. Its file stays a KNOWN session (the key is kept): a phone call starting now finds an orphan
             // older than its own beginning, stops it and records, instead of adopting it. Nothing is published from a
@@ -1467,7 +1467,7 @@ object VoipRecordingCoordinator {
             marks = PendingFlags.drain(),
             // This call's speaker turns, asked of the recorder the call started on and only of it (N2-050): the next call's recorder session
             // would answer with that call's turns.
-            speakerTurns = if (hostIsStart) runCatching { RecorderConnection.service?.speakerTurns().orEmpty() }.onFailure { speakerReadFailed = true }.getOrDefault("") else "",
+            speakerTurns = if (hostIsStart && stopVerdict.speakerTurnsAreOwn) runCatching { RecorderConnection.service?.speakerTurns().orEmpty() }.onFailure { speakerReadFailed = true }.getOrDefault("") else "",
             farHeardRead = if (hostIsStart) runCatching { RecorderConnection.service?.voipFarPartyHeard() }.getOrNull() else null,
         )
         // BabApps #432 round 2 (B1-1): the capture thread finishes the file after the stop returns. Nothing is published, moved,
