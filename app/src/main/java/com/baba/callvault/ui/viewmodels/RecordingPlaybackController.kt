@@ -17,6 +17,7 @@ import android.os.CancellationSignal
 import com.baba.callvault.services.playback.AndroidCallAudioGate
 import com.baba.callvault.services.playback.AndroidPlaybackEffects
 import com.baba.callvault.services.playback.CallAudioGate
+import com.baba.callvault.services.playback.EvenOutConfig
 import com.baba.callvault.services.playback.PlaybackEffects
 import com.baba.callvault.services.playback.PlaybackLevel
 import com.baba.callvault.services.playback.PlaybackLevels
@@ -446,7 +447,9 @@ class RecordingPlaybackController(
 
     /**
      * Puts [level] on the player: its own volume (below normal), then the session's effects (a boost above normal, even
-     * out). With no effect wanted and none made yet, nothing is made: at 100 % this is today's player (#689 D5).
+     * out). With even out on, the player stays at full volume (silent at 0 %) and the whole level is even out's output
+     * gain, so the compressor cannot undo it. With no effect wanted and none made yet, nothing is made: at 100 % this is
+     * today's player (#689 D5).
      */
     private fun applyEffects(settled: Boolean = false) {
         val mp = player ?: return
@@ -481,6 +484,7 @@ class RecordingPlaybackController(
             Arg.count(level.boostMillibels),
             Arg.count((level.playerVolume * PER_MILLE).roundToInt()),
             Arg.flag(level.evenOut),
+            Arg.dec(if (level.evenOut) EvenOutConfig.postGainDb(level).toDouble() else 0.0, 1),
             Arg.flag(inPlace),
         )
         note(ctx, line)

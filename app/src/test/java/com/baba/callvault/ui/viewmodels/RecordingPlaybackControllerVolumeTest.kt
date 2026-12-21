@@ -259,16 +259,44 @@ class RecordingPlaybackControllerVolumeTest {
 
     @Test
     fun `a new player takes the saved quiet volume, and the next track starts at full volume`() {
-        saved = mapOf("a.ogg" to PlaybackLevel(50, true))
+        saved = mapOf("a.ogg" to PlaybackLevel(50, false))
         val c = controller()
         c.play(context, uri, levelKey = "a.ogg")
         prepared()
         assertEquals(0.25f to 0.25f, playerVolume())
-        assertEquals("even out still works below normal", listOf(PlaybackLevel(50, true)), made.single().applied)
 
         c.play(context, uri, levelKey = "b.ogg")
         prepared()
 
         assertEquals(1f to 1f, playerVolume())
+    }
+
+    @Test
+    fun `with even out on the player stays at full volume, so the compressor cannot undo a quiet level`() {
+        saved = mapOf("a.ogg" to PlaybackLevel(50, true))
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+
+        assertEquals(1f to 1f, playerVolume())
+        assertEquals("even out carries the level", listOf(PlaybackLevel(50, true)), made.single().applied)
+
+        c.setLevel("a.ogg", PlaybackLevel(0, true), settled = true)
+        assertEquals("0 percent is still silent", 0f to 0f, playerVolume())
+
+        c.setLevel("a.ogg", PlaybackLevel(50, false), settled = true)
+        assertEquals("even out off: the player turns down again", 0.25f to 0.25f, playerVolume())
+    }
+
+    @Test
+    fun `the applied line shows the band gain that carries the level with even out on`() {
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+
+        c.setLevel("a.ogg", PlaybackLevel(150, true), settled = true)
+
+        val text = lines.last { it.template == UiLines.PLAYBACK_LEVEL_APPLIED }.render()
+        assertTrue(text, text.contains("level 150 percent (boost 0 mB, player volume 1000 per mille), even out true (band gain 21.3 dB)"))
     }
 }

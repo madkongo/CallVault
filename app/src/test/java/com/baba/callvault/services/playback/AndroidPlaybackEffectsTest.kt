@@ -52,4 +52,12 @@ class AndroidPlaybackEffectsTest {
 
         assertEquals(listOf(PlaybackEffects.Kind.EVEN_OUT), effects.apply(PlaybackLevel(50, true)).map { it.kind })
     }
+
+    @Test
+    fun `even out above normal carries the boost itself, so no LoudnessEnhancer is asked for`() {
+        val effects = AndroidPlaybackEffects(sessionId = 0)
+
+        assertEquals(listOf(PlaybackEffects.Kind.EVEN_OUT), effects.apply(PlaybackLevel(150, true)).map { it.kind })
+        assertEquals(listOf(PlaybackEffects.Kind.BOOST), effects.apply(PlaybackLevel(150, false)).map { it.kind })
+    }
 }

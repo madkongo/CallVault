@@ -113,6 +113,21 @@ class PlaybackLevelsTest {
     }
 
     @Test
+    fun `with even out on the whole level is one gain, and the player stays at full volume above 0 percent`() {
+        assertEquals(0f, PlaybackLevel.levelDb(100), 0f)
+        assertEquals(15.85f, PlaybackLevel.levelDb(200), 0.01f)
+        assertEquals(-12.04f, PlaybackLevel.levelDb(50), 0.01f)
+        assertEquals(PlaybackLevel.LEVEL_FLOOR_DB, PlaybackLevel.levelDb(0), 0f)
+        assertEquals(-40f, PlaybackLevel.levelDb(10), 0.01f)
+
+        assertEquals(1f, PlaybackLevel(50, true).playerVolume, 0f)
+        assertEquals(1f, PlaybackLevel(200, true).playerVolume, 0f)
+        assertEquals("0 percent is silent through the player", 0f, PlaybackLevel(0, true).playerVolume, 0f)
+        assertEquals("no LoudnessEnhancer boost with even out on", 0, PlaybackLevel(200, true).boostMillibels)
+        assertEquals(1585, PlaybackLevel(200, false).boostMillibels)
+    }
+
+    @Test
     fun `a level is stored in the new form and read back`() {
         PlaybackLevels.set(context, "a.ogg", PlaybackLevel(50, true))
 

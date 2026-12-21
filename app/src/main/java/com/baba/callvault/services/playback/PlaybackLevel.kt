@@ -7,6 +7,7 @@
  */
 package com.baba.callvault.services.playback
 
+import kotlin.math.log10
 import kotlin.math.log2
 import kotlin.math.roundToInt
 
@@ -17,6 +18,8 @@ import kotlin.math.roundToInt
  *
  * The percent is heard loudness, not amplitude: below normal the player's own volume is turned down ([playerVolume]),
  * above normal a LoudnessEnhancer adds [gainMillibels], so 200 % is about twice as loud (10 dB per doubling of loudness).
+ * With even out on, the whole level is instead the compressor's output gain ([evenOutGainDb]), after the compression that
+ * would otherwise flatten it: the player stays at full volume (silent at 0 %) and no LoudnessEnhancer is used.
  */
 data class PlaybackLevel(val volumePercent: Int = NORMAL_PERCENT, val evenOut: Boolean = false) {
 
@@ -25,16 +28,22 @@ data class PlaybackLevel(val volumePercent: Int = NORMAL_PERCENT, val evenOut: B
     /** Whether this level needs a sound effect on the player's session (a boost above normal, or even out). */
     val needsEffects: Boolean get() = volumePercent > NORMAL_PERCENT || evenOut
 
-    /** The MediaPlayer volume, 0..1: (percent / 100)², so 50 % is about -12 dB (half as loud) and 0 % is silent; 1 at and above normal. */
+    /**
+     * The MediaPlayer volume, 0..1: (percent / 100)², so 50 % is about -12 dB (half as loud) and 0 % is silent; 1 at and
+     * above normal. With even out on it is 1 above 0 %, because the level is then carried by [evenOutGainDb].
+     */
     val playerVolume: Float
-        get() {
-            if (volumePercent >= NORMAL_PERCENT) return 1f
-            val share = volumePercent.coerceAtLeast(0) / NORMAL_PERCENT.toFloat()
-            return share * share
+        get() = when {
+            volumePercent <= 0 -> 0f
+            evenOut -> 1f
+            else -> quietShare(volumePercent)
         }
 
-    /** The boost above normal in millibels; 0 at or below normal. See [Companion.gainMillibels]. */
-    val boostMillibels: Int get() = gainMillibels(volumePercent)
+    /** The LoudnessEnhancer boost above normal in millibels; 0 at or below normal, and 0 with even out on. See [Companion.gainMillibels]. */
+    val boostMillibels: Int get() = if (evenOut) 0 else gainMillibels(volumePercent)
+
+    /** The whole level in dB, for the even-out compressor's output gain: see [Companion.levelDb]. */
+    val evenOutGainDb: Float get() = levelDb(volumePercent)
 
     companion object {
         const val NORMAL_PERCENT = 100
@@ -42,6 +51,10 @@ data class PlaybackLevel(val volumePercent: Int = NORMAL_PERCENT, val evenOut: B
         const val STEP_PERCENT = 10
         /** The gain at [MAX_PERCENT]: 15.85 dB, the strongest boost (the same as the first scale's maximum). */
         private const val MILLIBELS_PER_DOUBLING = 1585.0
+        /** The quietest level carried as gain, in dB; 0 % itself is silenced by the player. */
+        const val LEVEL_FLOOR_DB = -60f
+        private const val DB_PER_DECADE = 20f
+        private const val MILLIBELS_PER_DB = 100f
         private const val SEPARATOR = '|'
         private const val V2_PREFIX = "v2:"
 
@@ -62,6 +75,25 @@ data class PlaybackLevel(val volumePercent: Int = NORMAL_PERCENT, val evenOut: B
          */
         fun gainMillibels(percent: Int): Int =
             if (percent <= NORMAL_PERCENT) 0 else (MILLIBELS_PER_DOUBLING * log2(percent / NORMAL_PERCENT.toDouble())).roundToInt()
+
+        /**
+         * A [percent] volume as one gain in dB: the boost above normal ([gainMillibels] / 100, so 200 % = 15.85 dB), and
+         * below normal the player volume's own drop, 20 × log10((percent / 100)²), so 50 % ≈ -12.04 dB; 0 at normal,
+         * never below [LEVEL_FLOOR_DB].
+         */
+        fun levelDb(percent: Int): Float = when {
+            percent > NORMAL_PERCENT -> gainMillibels(percent) / MILLIBELS_PER_DB
+            percent == NORMAL_PERCENT -> 0f
+            percent <= 0 -> LEVEL_FLOOR_DB
+            else -> (DB_PER_DECADE * log10(quietShare(percent))).coerceAtLeast(LEVEL_FLOOR_DB)
+        }
+
+        /** (percent / 100)² below normal, 1 at and above. */
+        private fun quietShare(percent: Int): Float {
+            if (percent >= NORMAL_PERCENT) return 1f
+            val share = percent.coerceAtLeast(0) / NORMAL_PERCENT.toFloat()
+            return share * share
+        }
 
         /** The stored form, "v2:<volume>|<0 or 1>". */
         fun encode(level: PlaybackLevel): String =

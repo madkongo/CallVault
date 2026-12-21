@@ -32,7 +32,8 @@ interface PlaybackEffects {
 
 /**
  * [PlaybackEffects] over the platform's LoudnessEnhancer (the boost) and DynamicsProcessing (even out), on [sessionId].
- * Main thread, like the player that owns it. An effect that failed once stays failed for this player.
+ * Main thread, like the player that owns it. An effect that failed once stays failed for this player. The two never carry
+ * the volume together: with even out on, the boost is off and the level is the compressor band's output gain.
  */
 class AndroidPlaybackEffects(private val sessionId: Int) : PlaybackEffects {
 
@@ -42,7 +43,7 @@ class AndroidPlaybackEffects(private val sessionId: Int) : PlaybackEffects {
     private var evenOutProblem: PlaybackEffects.EffectProblem? = null
 
     override fun apply(level: PlaybackLevel): List<PlaybackEffects.EffectProblem> =
-        listOfNotNull(applyBoost(level.boostMillibels), applyEvenOut(level.evenOut))
+        listOfNotNull(applyBoost(level.boostMillibels), applyEvenOut(level))
 
     /** The boost is on only above normal ([millibels] > 0); at or below normal it is off, or never made. */
     private fun applyBoost(millibels: Int): PlaybackEffects.EffectProblem? {
@@ -63,12 +64,17 @@ class AndroidPlaybackEffects(private val sessionId: Int) : PlaybackEffects {
         }
     }
 
-    private fun applyEvenOut(on: Boolean): PlaybackEffects.EffectProblem? {
+    /** Even out on [level]: made the first time it is wanted, its band's output gain set to the level's, then enabled. */
+    private fun applyEvenOut(level: PlaybackLevel): PlaybackEffects.EffectProblem? {
+        val on = level.evenOut
         evenOutProblem?.let { return it.takeIf { on } }
         if (!on && evenOut == null) return null
         return try {
-            val effect = evenOut ?: DynamicsProcessing(0, checkedSession(), EvenOutConfig.build()).also { evenOut = it }
+            val gainDb = EvenOutConfig.postGainDb(level)
+            val effect = evenOut ?: DynamicsProcessing(0, checkedSession(), EvenOutConfig.build(gainDb)).also { evenOut = it }
             if (!effect.hasControl()) return PlaybackEffects.EffectProblem(PlaybackEffects.Kind.EVEN_OUT, null)
+            // A slider move changes only the gain; the setter throws on a refusal, which is caught and told like the others.
+            if (on) effect.setMbcBandAllChannelsTo(0, EvenOutConfig.band(gainDb))
             enable(effect, on)
             null
         } catch (e: RuntimeException) {
@@ -101,7 +107,8 @@ class AndroidPlaybackEffects(private val sessionId: Int) : PlaybackEffects {
 /**
  * "Even out a quiet side": one full-band compressor and a limiter on each channel, channels not linked, so a quiet side
  * (or, on a mono file, a quiet speaker's turns) is raised toward the loud one. The numbers are chosen for speech, not
- * measured (design #689 D4, O1).
+ * measured (design #689 D4, O1). The band's output gain also carries the volume level ([postGainDb]), after the
+ * compression that would otherwise flatten it and before the limiter that keeps it from clipping.
  */
 internal object EvenOutConfig {
     /**
@@ -119,21 +126,26 @@ internal object EvenOutConfig {
     private const val KNEE_DB = 6f
     private const val GATE_OFF_DB = -90f
     private const val NO_EXPANSION = 1f
-    private const val MAKEUP_DB = 12f
+    internal const val MAKEUP_DB = 12f
     private const val LIMIT_ATTACK_MS = 1f
     private const val LIMIT_RELEASE_MS = 60f
     private const val LIMIT_RATIO = 10f
     private const val LIMIT_THRESHOLD_DB = -2f
 
-    fun build(): DynamicsProcessing.Config {
+    /** The compressor's output gain for [level]: the makeup gain plus the whole level ([PlaybackLevel.evenOutGainDb]). */
+    fun postGainDb(level: PlaybackLevel): Float = MAKEUP_DB + level.evenOutGainDb
+
+    /** The one full-band compressor band, with an output gain of [postGainDb] dB. */
+    fun band(postGainDb: Float = MAKEUP_DB): DynamicsProcessing.MbcBand = DynamicsProcessing.MbcBand(
+        true, FULL_BAND_HZ, ATTACK_MS, RELEASE_MS, RATIO, THRESHOLD_DB, KNEE_DB, GATE_OFF_DB, NO_EXPANSION, 0f, postGainDb,
+    )
+
+    fun build(postGainDb: Float = MAKEUP_DB): DynamicsProcessing.Config {
         val builder = DynamicsProcessing.Config.Builder(
             VARIANT, CHANNELS, false, 0, true, 1, false, 0, true,
         )
         for (channel in 0 until CHANNELS) {
-            val band = DynamicsProcessing.MbcBand(
-                true, FULL_BAND_HZ, ATTACK_MS, RELEASE_MS, RATIO, THRESHOLD_DB, KNEE_DB, GATE_OFF_DB, NO_EXPANSION, 0f, MAKEUP_DB,
-            )
-            val mbc = DynamicsProcessing.Mbc(true, true, 1).apply { setBand(0, band) }
+            val mbc = DynamicsProcessing.Mbc(true, true, 1).apply { setBand(0, band(postGainDb)) }
             builder.setMbcByChannelIndex(channel, mbc)
             builder.setLimiterByChannelIndex(
                 channel,
