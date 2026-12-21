@@ -56,6 +56,8 @@ internal object ThreadNames {
         "cv-cand-rec-ops",
         "cv-cand-reflect",
         "cv-cand-telecom",
+        "cv-wifi-facts",
+        "cv-wifi-telecom",
         "cv-cand-tel-gate",
         "cv-diag-sync",
         "cv-disarm-tcpip",
