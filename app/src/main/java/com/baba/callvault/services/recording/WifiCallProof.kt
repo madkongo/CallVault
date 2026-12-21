@@ -74,8 +74,10 @@ internal class WifiCallProof(
             log(SafeLine.of(CallSwitchLines.WIFI_TRANSPORT_NOT_READ, Arg.code(why)))
             return
         }
+        val before = lastAtMs
         readIfDue()
-        if (reads > 0) transportTold = true
+        // Told once a read was made and logged, even a busy one (review r2): a recorder busy all call must not log a line every second.
+        if (lastAtMs != before) transportTold = true
     }
 
     /** The shipped route's decision, said when it changes, at most [MAX_DECISION_LINES] times in the call: the reason a call switched or stayed. */

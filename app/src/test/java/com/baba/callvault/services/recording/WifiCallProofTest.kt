@@ -112,6 +112,14 @@ class WifiCallProofTest {
         assertEquals(WifiWhy.TELECOM_TIMEOUT, p.last.why)
     }
 
+    @Test fun `r2 a recorder that answers busy all call long gets one transport line, not one a second`() {
+        answers = ArrayDeque(List(30) { "v1;transport=UNKNOWN;why=BUSY" })
+        val p = proof()
+        var at = 2_000L
+        repeat(20) { p.logOnce(at, { true }, { true }); at += 1_000; now += 1_000 }
+        assertEquals(1, lines.count { it.startsWith("wifi call transport:") })
+    }
+
     @Test fun `r2 a mobile answer logs the property words it carried`() {
         answers = ArrayDeque(listOf("v1;transport=MOBILE;why=NO_PROP_WIFI;props=HD,CROSS_SIM,BOGUS"))
         proof().proven()
