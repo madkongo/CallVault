@@ -64,6 +64,16 @@ internal object TelecomCalls {
     private fun hasProp(line: String, word: String): Boolean? =
         PROPS.find(line)?.groupValues?.get(1)?.split(' ')?.any { it == word }
 
+    /** The raw property words of every ongoing carrier (not self-managed) call line (BabApps #695 review r1). Never logged as text: the caller maps them to a closed set. */
+    fun carrierPropWords(dump: String?): List<String> {
+        val lines = dump?.lines() ?: return emptyList()
+        val start = lines.indexOfFirst { SECTION.matches(it) }.takeIf { it >= 0 } ?: return emptyList()
+        return lines.subList(start + 1, lines.size).filter { it.isNotBlank() }.takeWhile { it.contains(CALL_MARK) }
+            .filter { line -> CALL_LINE.find(line)?.groupValues?.get(2) in ONGOING && hasProp(line, "self_mng") == false }
+            .flatMap { line -> PROPS.find(line)?.groupValues?.get(1)?.split(' ').orEmpty() }
+            .filter { it.isNotEmpty() }.distinct()
+    }
+
     /**
      * The first line that is exactly `mCalls:` (any indentation), then every following line that holds `[Call id=`, up to
      * the first non-blank line that does not. A call line that does not match the measured shape makes the whole read

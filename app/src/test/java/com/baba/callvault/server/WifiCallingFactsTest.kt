@@ -7,6 +7,7 @@
  */
 package com.baba.callvault.server
 
+import com.baba.callvault.integrations.adb.BoundedResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -53,7 +54,7 @@ class WifiCallingFactsTest {
     }
 
     @Test fun `the dump key answers in the shape the app parses and other keys are not this objects`() {
-        assertEquals("v1;transport=WIFI;why=PROP_WIFI", WifiCallingFacts.answer(WifiCallingFacts.CALL_KEY, telecomDump = { dump(carrier(" HD wifi")) }))
+        assertEquals("v1;transport=WIFI;why=PROP_WIFI", WifiCallingFacts.answer(WifiCallingFacts.CALL_KEY, telecomDump = { BoundedResult.Done(dump(carrier(" HD wifi"))) }))
         assertEquals("v1;transport=UNKNOWN;why=TELECOM_UNREAD", WifiCallingFacts.answer(WifiCallingFacts.CALL_KEY, telecomDump = { throw IllegalStateException() }))
         assertEquals("setting=on pref=WIFI_PREFERRED registered=yes", WifiCallingFacts.answer(WifiCallingFacts.SETTING_KEY, setting = { "setting=on pref=WIFI_PREFERRED registered=yes" }))
         assertNull(WifiCallingFacts.answer("voip_owners"))
@@ -62,5 +63,20 @@ class WifiCallingFactsTest {
     @Test fun `the wifi flag does not change how a self-managed call is read`() {
         val calls = (TelecomCalls.parse(dump(carrier(" HD wifi"), appCall())).result as TelecomCalls.Result.Read).calls
         assertEquals(listOf(false to true, true to false), calls.map { it.selfManaged to it.wifi })
+    }
+
+    @Test fun `r2 a slow Telecom read is a timeout and a busy slot is busy never no wifi`() {
+        assertEquals("v1;transport=UNKNOWN;why=TELECOM_TIMEOUT", WifiCallingFacts.answer(WifiCallingFacts.CALL_KEY, telecomDump = { BoundedResult.TimedOut }))
+        assertEquals("v1;transport=UNKNOWN;why=TELECOM_BUSY", WifiCallingFacts.answer(WifiCallingFacts.CALL_KEY, telecomDump = { BoundedResult.Busy }))
+        assertEquals("v1;transport=UNKNOWN;why=TELECOM_UNREAD", WifiCallingFacts.answer(WifiCallingFacts.CALL_KEY, telecomDump = { BoundedResult.NoValue }))
+    }
+
+    @Test fun `r2 a mobile answer names the carrier calls property words as a closed set`() {
+        assertEquals(
+            "v1;transport=MOBILE;why=NO_PROP_WIFI;props=HD,CROSS_SIM,NEW_WORD",
+            WifiCallingFacts.answer(WifiCallingFacts.CALL_KEY, telecomDump = { BoundedResult.Done(dump(carrier(" HD xsim 0541234567"), carrier(" HD", "DISCONNECTED", 3))) }),
+        )
+        assertEquals("v1;transport=WIFI;why=PROP_WIFI", WifiCallingFacts.answer(WifiCallingFacts.CALL_KEY, telecomDump = { BoundedResult.Done(dump(carrier(" HD wifi"))) }))
+        assertEquals("v1;transport=MOBILE;why=NO_PROP_WIFI", WifiCallingFacts.answer(WifiCallingFacts.CALL_KEY, telecomDump = { BoundedResult.Done(dump(carrier(""))) }))
     }
 }

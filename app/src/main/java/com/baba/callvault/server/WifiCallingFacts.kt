@@ -9,13 +9,16 @@
 package com.baba.callvault.server
 
 import android.os.IBinder
+import com.baba.callvault.integrations.adb.BoundedCall
+import com.baba.callvault.integrations.adb.BoundedName
+import com.baba.callvault.integrations.adb.BoundedResult
 
 /** How a carrier call is carried, as Telecom lists it (BabApps #695). */
 enum class WifiTransport { WIFI, MOBILE, UNKNOWN }
 
 /** Why the transport reads what it reads. A closed list, logged as it is; the app adds the reasons only it can know (no recorder, a timeout). */
 enum class WifiWhy {
-    PROP_WIFI, NO_PROP_WIFI, MIXED, APP_CALL_LISTED, NO_CARRIER_CALL, NO_PROPS, TELECOM_UNREAD, FORMAT,
+    PROP_WIFI, NO_PROP_WIFI, MIXED, APP_CALL_LISTED, NO_CARRIER_CALL, NO_PROPS, TELECOM_UNREAD, TELECOM_TIMEOUT, TELECOM_BUSY, FORMAT,
     RECORDER_DOWN, RECORDER_NO_ANSWER, TIMED_OUT, BUSY, BAD_ANSWER, READ_THREW, NOT_READ,
 }
 
@@ -31,21 +34,56 @@ enum class WifiWhy {
  *
  * An older recorder does not know the keys and answers null: the app reads that as UNKNOWN, and nothing switches.
  */
+/**
+ * Telecom's short names for a call's properties (`Connection.propertiesToStringShort`), as a closed set: a MOBILE answer names the words the call DID
+ * carry, so a Samsung that marks Wi-Fi another way shows up in a report (BabApps #695 review r1). Any word this build does not know is [NEW_WORD]; the text never leaves.
+ */
+enum class TelecomProp(val word: String) {
+    HD("HD"), WIFI("wifi"), GEN_CONF("gen_conf"), EXTERNAL("xtrnl"), PRIVACY("priv"), RTT("rtt"), ECALL("ecall"), REMOTE_HOSTED("remote_hst"),
+    ADHOC_CONF("adhoc_conf"), DOWNGRADED_CONF("dngrd_conf"), ASSISTED_DIAL("a_dial"), CROSS_SIM("xsim"), ECBM("ecbm"), NEW_WORD("");
+
+    companion object {
+        const val MAX = 6
+        fun of(words: List<String>): List<TelecomProp> =
+            words.map { w -> entries.firstOrNull { it != NEW_WORD && it.word == w } ?: NEW_WORD }.distinct().take(MAX)
+    }
+}
+
 internal object WifiCallingFacts {
     const val CALL_KEY = "wifi_call_transport"
     const val SETTING_KEY = "wifi_calling_setting"
 
     fun answer(
         key: String,
-        telecomDump: (Long) -> String? = VoipCallCandidatesReads::telecomDump,
+        telecomDump: (Long) -> BoundedResult<String> = ::readTelecom,
         setting: () -> String = ::readSetting,
     ): String? = when (key) {
-        CALL_KEY -> encode(callTransport(runCatching { telecomDump(VoipCallCandidates.TELECOM_CAP_MS) }.getOrNull()))
+        CALL_KEY -> runCatching { telecomDump(VoipCallCandidates.TELECOM_CAP_MS) }.getOrElse { BoundedResult.Threw(it) }.let { r ->
+            val text = (r as? BoundedResult.Done)?.value
+            val transport = when (r) {
+                BoundedResult.TimedOut -> WifiTransport.UNKNOWN to WifiWhy.TELECOM_TIMEOUT
+                BoundedResult.Busy -> WifiTransport.UNKNOWN to WifiWhy.TELECOM_BUSY
+                else -> callTransport(text)
+            }
+            encode(transport, if (transport.first == WifiTransport.MOBILE) TelecomProp.of(TelecomCalls.carrierPropWords(text)) else emptyList())
+        }
         SETTING_KEY -> runCatching(setting).getOrElse { "setting=unknown(${it.javaClass.simpleName}) pref=unknown(-) registered=unknown(-)" }
         else -> null
     }
 
-    fun encode(r: Pair<WifiTransport, WifiWhy>) = "v1;transport=${r.first.name};why=${r.second.name}"
+    /**
+     * Its own slot (review r1 M4): the VoIP judge's Telecom read cannot keep it Busy. The slot's cap is the 400 ms of every Telecom read here; the process
+     * itself is given a little longer, so a slow dump reads as TELECOM_TIMEOUT, never as "no Wi-Fi property".
+     */
+    private fun readTelecom(capMs: Long): BoundedResult<String> =
+        BoundedCall.run(BoundedName.WIFI_TELECOM, capMs) { BoundedProcess.runText(arrayOf(SHELL, "-c", "dumpsys telecom"), capMs + PROCESS_SLACK_MS, TAG) }
+
+    private const val TAG = "CV:WifiFacts"
+    private const val SHELL = "/system/bin/sh"
+    private const val PROCESS_SLACK_MS = 200L
+
+    fun encode(r: Pair<WifiTransport, WifiWhy>, props: List<TelecomProp> = emptyList()) =
+        "v1;transport=${r.first.name};why=${r.second.name}" + if (props.isEmpty()) "" else ";props=" + props.joinToString(",") { it.name }
 
     /**
      * Proven only when every ongoing carrier (not self-managed) call carries `wifi` and no app call is listed: an app call listed beside it makes the
