@@ -65,7 +65,7 @@ object WifiCallRoute {
         val managedCall: Boolean,
         /** Active players with usage VOICE_COMMUNICATION. Logged; not a condition since 2026-11-08 (#45). */
         val voiceCallPlayers: Int,
-        /** The loopback capture policy is wanted, so it is armed: app calls on, or "Record Wi-Fi calls with both sides" (#695; [LoopbackArmPolicy]). */
+        /** App-call recording is on, so its capture policy is armed (2.5.1's term, for [Reason.WIFI_CALL]). */
         val voipArmed: Boolean,
         val daemonConnected: Boolean,
         /** One-way latch: once switched, never again (and never back). */
@@ -77,6 +77,8 @@ object WifiCallRoute {
         val isSamsung: Boolean,
         /** This call's mode was IN_CALL at some earlier check, before it flipped to IN_COMMUNICATION. */
         val inCallSeenFirst: Boolean = false,
+        /** The loopback policy is wanted (app calls on, or "Record Wi-Fi calls with both sides"; [LoopbackArmPolicy]): the term of [Reason.WIFI_CALL_PROVEN] only (#695 review r1 M2). */
+        val armWanted: Boolean = false,
     )
 
     /**
@@ -103,7 +105,7 @@ object WifiCallRoute {
         val needsProof = i.voiceCallPlayers < 1 && !i.inCallSeenFirst
         if (needsProof && !i.isSamsung) return stay(Reason.NO_IN_CALL_BEFORE)
         if (i.appCallHeld) return stay(Reason.APP_CALL_HELD)
-        if (!i.voipArmed) return stay(Reason.APP_CALLS_OFF)
+        if (!(if (needsProof) i.armWanted else i.voipArmed)) return stay(Reason.APP_CALLS_OFF)
         if (!i.daemonConnected) return stay(Reason.DAEMON_DOWN)
         if (!i.isSamsung) return stay(Reason.NOT_SAMSUNG)
         if (needsProof) return if (wifiProof?.invoke() == true) Decision(Route.APP_CALL_MIX, Reason.WIFI_CALL_PROVEN) else stay(Reason.NO_IN_CALL_BEFORE)

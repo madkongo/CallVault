@@ -7,6 +7,7 @@
  */
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.server.SwitchCode
 import com.baba.callvault.server.WifiTransport
 import com.baba.callvault.server.WifiWhy
 import com.baba.callvault.utils.safelog.SafeLine
@@ -64,11 +65,11 @@ class WifiCallProofTest {
     @Test fun `a call that never needs the proof still gets one transport line two seconds in`() {
         answers = ArrayDeque(listOf("v1;transport=MOBILE;why=NO_PROP_WIFI", "v1;transport=MOBILE;why=NO_PROP_WIFI"))
         val p = proof()
-        p.logOnce(1_999)
+        p.logOnce(1_999, { true }, { true })
         assertEquals(0, reads)
-        p.logOnce(2_000)
+        p.logOnce(2_000, { true }, { true })
         now += 2_000
-        p.logOnce(4_000)
+        p.logOnce(4_000, { true }, { true })
         assertEquals(1, reads)
         assertEquals(listOf("wifi call transport: MOBILE why=NO_PROP_WIFI read=1"), lines)
     }
@@ -88,5 +89,42 @@ class WifiCallProofTest {
         assertEquals("unknown (recorder not connected)", WifiCallProof.settingForReport { "v1;transport=UNKNOWN;why=RECORDER_DOWN" })
         assertTrue(WifiCallProof.settingForReport { null }.startsWith("unknown (the recorder did not answer"))
         assertTrue(WifiCallProof.settingForReport { throw IllegalStateException() }.startsWith("unknown ("))
+    }
+
+    @Test fun `r2 another maker or a call not in communication is not read and says why once`() {
+        val p = proof()
+        var modeAsked = 0
+        p.logOnce(2_000, { false }, { modeAsked++; true })
+        p.logOnce(3_000, { false }, { modeAsked++; true })
+        val volte = proof()
+        volte.logOnce(2_000, { true }, { false })
+        assertEquals(0, reads)
+        assertEquals(0, modeAsked)
+        assertEquals(listOf("wifi call transport: not read (why=NOT_SAMSUNG)", "wifi call transport: not read (why=NOT_IN_COMMUNICATION)"), lines)
+    }
+
+    @Test fun `r2 a busy read is not one of the three and is tried again after the gap`() {
+        answers = ArrayDeque(listOf("v1;transport=UNKNOWN;why=BUSY", "v1;transport=UNKNOWN;why=TELECOM_BUSY") + List(5) { "v1;transport=UNKNOWN;why=TELECOM_TIMEOUT" })
+        val p = proof()
+        repeat(10) { p.proven(); now += 1_000 }
+        assertEquals(5, reads)
+        assertEquals(WifiCallProof.MAX_READS, p.reads)
+        assertEquals(WifiWhy.TELECOM_TIMEOUT, p.last.why)
+    }
+
+    @Test fun `r2 a mobile answer logs the property words it carried`() {
+        answers = ArrayDeque(listOf("v1;transport=MOBILE;why=NO_PROP_WIFI;props=HD,CROSS_SIM,BOGUS"))
+        proof().proven()
+        assertEquals(listOf("wifi call transport: MOBILE why=NO_PROP_WIFI read=1", "wifi call props: HD,CROSS_SIM,NEW_WORD"), lines)
+    }
+
+    @Test fun `r2 a proof-switched call refuses any mix check but READY and says each answer once`() {
+        val p = proof()
+        assertFalse(p.mixReady(SwitchCode.MIX_TOO_LATE))
+        assertFalse(p.mixReady(SwitchCode.MIX_TOO_LATE))
+        assertFalse(p.mixReady(SwitchCode.MIX_NOT_ARMED))
+        assertFalse(p.mixReady(null))
+        assertTrue(p.mixReady(SwitchCode.READY))
+        assertEquals(listOf("wifi route: not switched, mix check=MIX_TOO_LATE", "wifi route: not switched, mix check=MIX_NOT_ARMED", "wifi route: not switched, mix check=UNKNOWN"), lines)
     }
 }

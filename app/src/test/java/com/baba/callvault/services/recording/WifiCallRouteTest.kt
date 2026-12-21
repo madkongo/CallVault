@@ -72,7 +72,7 @@ class WifiCallRouteTest {
         // An unrecorded WhatsApp call (ignored contact, unanswered Ask me) leaves the mode in
         // IN_COMMUNICATION; answering a phone call on top of it must not switch, or the phone call loses
         // its far side. The Fold2's Wi-Fi call goes IN_CALL first and flips ~0.6 s later; this never did.
-        val d = decide(wifiCall.copy(voiceCallPlayers = 0, inCallSeenFirst = false))
+        val d = decide(wifiCall.copy(voiceCallPlayers = 0, inCallSeenFirst = false, armWanted = true)) // #695 r2: the proof path reads the policy term, here wanted
         assertEquals(Route.CALL_SOURCE, d.route)
         assertEquals(Reason.NO_IN_CALL_BEFORE, d.reason)
     }
@@ -177,7 +177,7 @@ class WifiCallRouteTest {
         assertEquals(true, WifiCallRoute.isWorthLogging(a, a.copy(seen = "mode=NORMAL vcPlay=0")))
     }
     // --- #695: a Samsung Wi-Fi call that is IN_COMMUNICATION from the first read (S25 Edge): Telecom's Wi-Fi property is the proof.
-    private val fromFirstRead = wifiCall.copy(voiceCallPlayers = 0, inCallSeenFirst = false)
+    private val fromFirstRead = wifiCall.copy(voiceCallPlayers = 0, inCallSeenFirst = false, voipArmed = false, armWanted = true) // the report: app-call recording off
 
     @Test
     fun `695 a Samsung call IN COMMUNICATION from the first read with the Wi-Fi proof switches`() {
@@ -208,7 +208,7 @@ class WifiCallRouteTest {
 
     @Test
     fun `695 the proof is asked last never when something else already stays`() {
-        for (blocked in listOf(fromFirstRead.copy(voipArmed = false), fromFirstRead.copy(daemonConnected = false), fromFirstRead.copy(appCallHeld = true), fromFirstRead.copy(managedCall = false))) {
+        for (blocked in listOf(fromFirstRead.copy(armWanted = false), fromFirstRead.copy(daemonConnected = false), fromFirstRead.copy(appCallHeld = true), fromFirstRead.copy(managedCall = false))) {
             var asked = 0
             assertEquals(Route.CALL_SOURCE, WifiCallRoute.decide(blocked) { asked++; true }.route)
             assertEquals("$blocked", 0, asked)
@@ -220,6 +220,17 @@ class WifiCallRouteTest {
         var asked = 0
         assertEquals(Reason.WIFI_CALL, WifiCallRoute.decide(wifiCall.copy(voiceCallPlayers = 0, inCallSeenFirst = true)) { asked++; false }.reason)
         assertEquals(Reason.WIFI_CALL, WifiCallRoute.decide(wifiCall) { asked++; false }.reason)
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun `695 r2 the old Wi-Fi call reasons keep the app-call setting and only the proof path reads the policy`() {
+        val oldPath = wifiCall.copy(voipArmed = false, armWanted = true)
+        assertEquals(WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.APP_CALLS_OFF), decide(oldPath))
+        assertEquals(WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.APP_CALLS_OFF), decide(oldPath.copy(voiceCallPlayers = 0, inCallSeenFirst = true)))
+        assertEquals(Reason.WIFI_CALL, decide(wifiCall.copy(voipArmed = true, armWanted = false)).reason)
+        var asked = 0
+        assertEquals(Reason.APP_CALLS_OFF, WifiCallRoute.decide(fromFirstRead.copy(voipArmed = true, armWanted = false)) { asked++; true }.reason)
         assertEquals(0, asked)
     }
 }

@@ -73,9 +73,8 @@ class ShippedRouteStepTest {
         assertTrue(launched.isEmpty())
     }
 
-    @Test fun `a call that the shipped route never switched stays off it, a non-Samsung phone, both settings off, and a call past the 5 s window`() {
-        val bothOff = { fold2Call(voipSetting = false).also { AppPreferences(it).setWifiBothSidesEnabled(false) } }
-        for (build in listOf({ fold2Call(manufacturer = "google") }, bothOff, { fold2Call(msIntoCall = 6_000L) })) {
+    @Test fun `a call that the shipped route never switched stays off it, a non-Samsung phone, the setting off, and a call past the 5 s window`() {
+        for (build in listOf({ fold2Call(manufacturer = "google") }, { fold2Call(voipSetting = false) }, { fold2Call(msIntoCall = 6_000L) })) {
             val case = build() // built one at a time: the maker is a process-wide shadow
             val launched = ArrayList<WifiCallRoute.Reason>()
             assertFalse(case.shippedRouteStep(active(), readRuns = { noSideAtAll }, launch = { r, _ -> launched += r }))
@@ -162,7 +161,7 @@ class ShippedRouteStepTest {
 
     @Test fun `695 the reports call with Telecom saying Wi-Fi starts the shipped switch even with app-call recording off`() {
         val launched = ArrayList<WifiCallRoute.Reason>()
-        assertTrue(s25EdgeCall().shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { r, _ -> launched += r }, lastRead = { handoffTakeoverOff }, wifiProven = { true }))
+        assertTrue(s25EdgeCall().shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { r, _ -> launched += r }, lastRead = { handoffTakeoverOff }, wifiProven = { true }, mixCheck = { com.baba.callvault.server.SwitchCode.READY }))
         assertEquals(listOf(WifiCallRoute.Reason.WIFI_CALL_PROVEN), launched)
     }
 
@@ -178,12 +177,27 @@ class ShippedRouteStepTest {
     @Test fun `695 a proof-switched call stays with the shipped route even where the new route could act and the opt-out still wins`() {
         val canAct = read(com.baba.callvault.services.recording.callswitch.NearKnowledge.MAP_LEARNED).copy(inCallSeenFirst = false, voiceCommPlayerExists = false)
         val whys = ArrayList<com.baba.callvault.services.recording.callswitch.RouteReason>()
-        assertTrue(s25EdgeCall().shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { _, w -> whys += w }, lastRead = { canAct }, wifiProven = { true }))
+        assertTrue(s25EdgeCall().shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { _, w -> whys += w }, lastRead = { canAct }, wifiProven = { true }, mixCheck = { com.baba.callvault.server.SwitchCode.READY }))
         assertEquals(listOf(com.baba.callvault.services.recording.callswitch.RouteReason.SHIPPED_NEW_ROUTE_REFUSED), whys)
         val optedOut = canAct.copy(mix = com.baba.callvault.services.recording.callswitch.MixAnswer.USER_OFF)
-        assertFalse(s25EdgeCall().shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { _, w -> whys += w }, lastRead = { optedOut }, wifiProven = { true }))
+        assertFalse(s25EdgeCall().shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { _, w -> whys += w }, lastRead = { optedOut }, wifiProven = { true }, mixCheck = { com.baba.callvault.server.SwitchCode.READY }))
         val bothSidesOff = s25EdgeCall().also { AppPreferences(it).setWifiBothSidesEnabled(false) }
-        assertFalse("app calls off and Wi-Fi both sides off: the mix is not armed", bothSidesOff.shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { _, w -> whys += w }, lastRead = { canAct }, wifiProven = { true }))
+        assertFalse("app calls off and Wi-Fi both sides off: the mix is not armed", bothSidesOff.shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { _, w -> whys += w }, lastRead = { canAct }, wifiProven = { true }, mixCheck = { com.baba.callvault.server.SwitchCode.READY }))
         assertEquals(1, whys.size)
+    }
+
+    @Test fun `695 r2 a proven call never switches onto a mix the recorder did not answer READY`() {
+        val launched = ArrayList<WifiCallRoute.Reason>()
+        for (check in listOf(com.baba.callvault.server.SwitchCode.MIX_NOT_ARMED, com.baba.callvault.server.SwitchCode.MIX_TOO_LATE, com.baba.callvault.server.SwitchCode.REFUSED_OTHER_CAPTURE, com.baba.callvault.server.SwitchCode.MIX_UNAVAILABLE, null)) {
+            assertFalse("$check", s25EdgeCall().shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { r, _ -> launched += r }, lastRead = { handoffTakeoverOff }, wifiProven = { true }, mixCheck = { check }))
+        }
+        assertTrue(launched.isEmpty())
+    }
+
+    @Test fun `695 r2 the old Wi-Fi call path keeps the app-call setting even with both sides on`() {
+        val service = fold2Call(voipSetting = false).also { AppPreferences(it).setWifiBothSidesEnabled(true) }
+        val launched = ArrayList<WifiCallRoute.Reason>()
+        assertFalse(service.shippedRouteStep(active(), readRuns = { noSideAtAll }, launch = { r, _ -> launched += r }, mixCheck = { com.baba.callvault.server.SwitchCode.READY }))
+        assertTrue(launched.isEmpty())
     }
 }

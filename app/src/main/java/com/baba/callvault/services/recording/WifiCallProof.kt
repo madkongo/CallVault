@@ -12,10 +12,14 @@ import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedName
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.server.SwitchCode
+import com.baba.callvault.server.TelecomProp
 import com.baba.callvault.server.WifiCallingFacts
 import com.baba.callvault.server.WifiTransport
 import com.baba.callvault.server.WifiWhy
+import com.baba.callvault.services.recording.callswitch.MixAnswer
 import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallSwitchLines
 
@@ -24,41 +28,79 @@ import com.baba.callvault.utils.safelog.templates.CallSwitchLines
  * seen first" on a Samsung whose Wi-Fi call is IN_COMMUNICATION from the very first read. Used on `cv-route` only; a new one per call.
  *
  * At most [MAX_READS] reads per call, at most one per [RETRY_GAP_MS]; a WIFI answer is kept for the call. Every read says its answer in the always-on log,
- * UNKNOWN with its reason included. UNKNOWN never proves anything.
+ * UNKNOWN with its reason included. UNKNOWN never proves anything. A read that found the slot busy is not counted (review r1 M4): nothing was read.
+ * The transport is read only on a Samsung while the call is IN_COMMUNICATION; any other call says why it was not read, with no read at all (review r1 cost).
+ * Its methods are synchronized: the route loop reads it, and a report or a new call may look at it from another thread (review r1 M5).
  */
 internal class WifiCallProof(
     private val read: () -> String? = ::askRecorder,
     private val clock: () -> Long = android.os.SystemClock::elapsedRealtime,
     private val log: (SafeLine) -> Unit = {},
 ) {
-    data class Read(val transport: WifiTransport, val why: WifiWhy)
+    data class Read(val transport: WifiTransport, val why: WifiWhy, val props: List<TelecomProp> = emptyList())
+
+    /** Why a call's transport was not read at all. */
+    enum class NotRead { NOT_SAMSUNG, NOT_IN_COMMUNICATION }
 
     @Volatile var last: Read = Read(WifiTransport.UNKNOWN, WifiWhy.NOT_READ)
         private set
     @Volatile var reads = 0
         private set
     private var lastAtMs: Long? = null
+    private var transportTold = false
+    private var lastDecision: WifiCallRoute.Decision? = null
+    private var lastMixRefusal: SwitchCode? = null
+    private var mixRefusalTold = false
+    private var decisionLines = 0
 
     /** True only on a WIFI answer. Reads again when allowed; never more than [MAX_READS] times in the call. */
+    @Synchronized
     fun proven(): Boolean {
         if (last.transport != WifiTransport.WIFI) readIfDue()
         return last.transport == WifiTransport.WIFI
     }
 
-    /** The per-call line for a call that never needed the proof: one read [LOG_READ_AFTER_MS] into the capture, when nothing was read yet. */
-    fun logOnce(msSinceCaptureStart: Long) {
-        if (reads == 0 && msSinceCaptureStart >= LOG_READ_AFTER_MS) readIfDue()
+    /**
+     * The per-call line, [LOG_READ_AFTER_MS] into the capture, once: a read on a Samsung that is IN_COMMUNICATION and was not read yet; otherwise one
+     * `not read` line with no read (another maker, or a VoLTE call in IN_CALL, costs no `dumpsys`). [isSamsung] and [inCommunication] are asked only then.
+     */
+    @Synchronized
+    fun logOnce(msSinceCaptureStart: Long, isSamsung: () -> Boolean, inCommunication: () -> Boolean) {
+        if (transportTold || msSinceCaptureStart < LOG_READ_AFTER_MS) return
+        if (reads > 0) { transportTold = true; return }
+        val why = if (!isSamsung()) NotRead.NOT_SAMSUNG else if (!inCommunication()) NotRead.NOT_IN_COMMUNICATION else null
+        if (why != null) {
+            transportTold = true
+            log(SafeLine.of(CallSwitchLines.WIFI_TRANSPORT_NOT_READ, Arg.code(why)))
+            return
+        }
+        readIfDue()
+        if (reads > 0) transportTold = true
     }
 
-    private var lastDecision: WifiCallRoute.Decision? = null
-    private var decisionLines = 0
-
     /** The shipped route's decision, said when it changes, at most [MAX_DECISION_LINES] times in the call: the reason a call switched or stayed. */
+    @Synchronized
     fun noteDecision(d: WifiCallRoute.Decision) {
         if (d == lastDecision || decisionLines >= MAX_DECISION_LINES) return
         lastDecision = d
         decisionLines++
         log(SafeLine.of(CallSwitchLines.SHIPPED_ROUTE, Arg.code(d.route), Arg.code(d.reason)))
+    }
+
+    /**
+     * A proof-switched call opens the app-call mix only when the recorder's own check of it answered READY this tick (review r1 M1): NOT_ARMED,
+     * TOO_LATE, another capture, no answer, anything else stays, said once per answer and within the call's line cap.
+     */
+    @Synchronized
+    fun mixReady(check: SwitchCode?): Boolean {
+        if (check == SwitchCode.READY) return true
+        if ((!mixRefusalTold || check != lastMixRefusal) && decisionLines < MAX_DECISION_LINES) {
+            mixRefusalTold = true
+            lastMixRefusal = check
+            decisionLines++
+            log(SafeLine.of(CallSwitchLines.WIFI_MIX_NOT_READY, Arg.code(check ?: MixAnswer.UNKNOWN)))
+        }
+        return false
     }
 
     private fun readIfDue() {
@@ -67,8 +109,11 @@ internal class WifiCallProof(
         lastAtMs?.let { if (now - it < RETRY_GAP_MS) return }
         reads++
         lastAtMs = now
-        last = runCatching(read).fold({ parse(it) }, { Read(WifiTransport.UNKNOWN, WifiWhy.READ_THREW) })
-        log(line(last, reads))
+        val r = runCatching(read).fold({ parse(it) }, { Read(WifiTransport.UNKNOWN, WifiWhy.READ_THREW) })
+        last = r
+        log(line(r, reads))
+        if (r.props.isNotEmpty()) log(SafeLine.of(CallSwitchLines.WIFI_PROPS, Arg.list(r.props.map { Arg.code(it) }, ListSep.COMMA_TIGHT)))
+        if (r.why in NOT_A_READ) reads-- // a busy slot read nothing: it is not one of the call's reads (the gap still applies)
     }
 
     companion object {
@@ -82,6 +127,7 @@ internal class WifiCallProof(
         private const val DOWN = "v1;transport=UNKNOWN;why=RECORDER_DOWN"
         private const val TIMED_OUT = "v1;transport=UNKNOWN;why=TIMED_OUT"
         private const val BUSY = "v1;transport=UNKNOWN;why=BUSY"
+        private val NOT_A_READ = setOf(WifiWhy.BUSY, WifiWhy.TELECOM_BUSY)
 
         /** `v1;transport=…;why=…`. Null is an older recorder that does not know the key; anything else unreadable is BAD_ANSWER. */
         fun parse(answer: String?): Read {
@@ -90,7 +136,8 @@ internal class WifiCallProof(
             val transport = fields["transport"]?.let { t -> WifiTransport.entries.firstOrNull { it.name == t } }
             val why = fields["why"]?.let { w -> WifiWhy.entries.firstOrNull { it.name == w } }
             if (transport == null || why == null) return Read(WifiTransport.UNKNOWN, WifiWhy.BAD_ANSWER)
-            return Read(transport, why)
+            val props = fields["props"]?.split(',')?.map { p -> TelecomProp.entries.firstOrNull { it.name == p } ?: TelecomProp.NEW_WORD }?.distinct()?.take(TelecomProp.MAX).orEmpty()
+            return Read(transport, why, props)
         }
 
         fun line(r: Read, readNumber: Int): SafeLine =

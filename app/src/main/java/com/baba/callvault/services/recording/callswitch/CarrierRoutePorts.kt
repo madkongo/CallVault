@@ -88,6 +88,10 @@ internal class CarrierRoutePorts(
 
     /** The route's last read (null before the first): what the shipped-route hand-over looks at. */
     fun lastRead(): RouteInputs? = lastInputs
+
+    /** The recorder's own answer to this tick's mix check, before a handoff call's UNAVAILABLE stands in for it; null when it was not asked or did not answer (#695 review r1 M1). */
+    @Volatile var lastCheckCode: SwitchCode? = null
+        private set
     private var lastNearRunMs = LiveCaptureZeroRun.NONE
     private var lastSwitchGapMs = 0L
     private var lastSwitchWasK1 = false
@@ -169,6 +173,7 @@ internal class CarrierRoutePorts(
         // player says so in the reply's `far`), and once at the start so a direct composite is told the user's channel before anything else.
         val askNow = bothSidesOn() && (mode == ModeKind.IN_COMMUNICATION || state.far == FarChoice.SINK || (nearCh != null && !nearTold))
         val reply = if (askNow) ask("SINK", FLAG_CHECK) else null
+        lastCheckCode = reply?.code
         if (reply != null && nearCh != null) nearTold = true
         // The takeover is off in 2.5.2 (TakeoverSwitch): K1 cannot end the segment, so the route cannot act on a handoff call. Saying so (UNAVAILABLE) hands the call to 2.5.1's own switch inside its window.
         val k1Off = isHandoffCall() && !com.baba.callvault.services.recording.handoff.TakeoverSwitch.isOn()
