@@ -26,6 +26,7 @@ import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.UiLines
 import java.io.FileNotFoundException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -92,6 +93,8 @@ class RecordingPlaybackController(
          * any time, which cancels the open.
          */
         const val OPEN_DEADLINE_MS = 120_000L
+        /** The player volume is logged in thousandths (250 = a quarter). */
+        private const val PER_MILLE = 1000f
     }
 
     /** Coarse playback phase for the active track. */
@@ -232,7 +235,8 @@ class RecordingPlaybackController(
                 player = this
                 setAudioAttributes(PLAYBACK_AUDIO_ATTRIBUTES)
                 binder.bind(this, afd)
-                applyEffects(settled = true)
+                // The applied line only for a recording with its own level: at normal nothing is logged, as before (#689).
+                applyEffects(settled = !level.isNormal)
                 setOnPreparedListener { mp ->
                     val duration = mp.duration.coerceAtLeast(0)
                     // Seek here rather than at the call site: until this callback runs the duration
@@ -440,27 +444,42 @@ class RecordingPlaybackController(
         applyEffects(settled)
     }
 
-    /** Puts [level] on the player's session. At normal with no effect made yet, nothing is made: today's player (#689 D5). */
+    /**
+     * Puts [level] on the player: its own volume (below normal), then the session's effects (a boost above normal, even
+     * out). With no effect wanted and none made yet, nothing is made: at 100 % this is today's player (#689 D5).
+     */
     private fun applyEffects(settled: Boolean = false) {
         val mp = player ?: return
-        if (effects == null && effectsUnmade == null && level.isNormal) return
+        val volumeSet = applyPlayerVolume(mp, settled)
+        val problems = if (effects == null && effectsUnmade == null && !level.needsEffects) emptyList() else effectProblems(mp)
+        if (settled) noteLevelApplied(volumeSet && problems.isEmpty())
+        reportEffects(problems)
+    }
+
+    /** Sets the player's own volume to the level's; false when the player refused it (one line, at [settled] only, so a drag cannot flood the log). */
+    private fun applyPlayerVolume(mp: MediaPlayer, settled: Boolean): Boolean {
+        val volume = level.playerVolume
+        return runCatching { mp.setVolume(volume, volume) }
+            .onFailure { e -> if (settled) appContext?.let { note(it, SafeLine.of(UiLines.PLAYBACK_VOLUME_FAILED, Arg.cls(e))) } }
+            .isSuccess
+    }
+
+    private fun effectProblems(mp: MediaPlayer): List<PlaybackEffects.EffectProblem> =
         // Effects that could not be made are a problem only while the level wants one (r1 L1): Reset clears the line.
-        val problems = effectsUnmade?.let { if (level.isNormal) emptyList() else listOf(it) } ?: try {
+        effectsUnmade?.let { if (level.needsEffects) listOf(it) else emptyList() } ?: try {
             val fx = effects ?: effectsFor(mp.audioSessionId).also { effects = it }
             fx.apply(level)
         } catch (e: RuntimeException) {
             listOf(PlaybackEffects.EffectProblem(PlaybackEffects.Kind.BOOST, e).also { effectsUnmade = it })
         }
-        if (settled) noteLevelApplied(problems.isEmpty())
-        reportEffects(problems)
-    }
 
     private fun noteLevelApplied(inPlace: Boolean) {
         val ctx = appContext ?: return
         val line = SafeLine.of(
             UiLines.PLAYBACK_LEVEL_APPLIED,
-            Arg.count(level.boostPercent),
-            Arg.count(PlaybackLevel.gainMillibels(level.boostPercent)),
+            Arg.count(level.volumePercent),
+            Arg.count(level.boostMillibels),
+            Arg.count((level.playerVolume * PER_MILLE).roundToInt()),
             Arg.flag(level.evenOut),
             Arg.flag(inPlace),
         )

@@ -45,7 +45,7 @@ class VolumeSectionTest {
     fun `a boosted recording shows its value and Reset brings it back to normal`() {
         show(PlaybackLevel(120, true))
 
-        rule.onNodeWithText("+120%", substring = true).assertExists()
+        rule.onNodeWithText("120%", substring = true).assertExists()
         rule.onNodeWithText("Kept for this recording. The file itself is not changed.").assertExists()
         rule.onNodeWithText("Reset").assertIsEnabled().performClick()
 
@@ -56,7 +56,7 @@ class VolumeSectionTest {
     fun `at normal there is nothing to reset`() {
         show(PlaybackLevel.NORMAL)
 
-        rule.onNodeWithText("+0%", substring = true).assertExists()
+        rule.onNodeWithText("100%", substring = true).assertExists()
         rule.onNodeWithText("Reset").assertIsNotEnabled()
     }
 
@@ -65,13 +65,23 @@ class VolumeSectionTest {
         show(PlaybackLevel(120, false))
 
         rule.onNodeWithContentDescription("Volume")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "\u2066+120%\u2069"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "\u2066120%\u2069"))
     }
 
     @Test
-    fun `the value keeps its sign first in a right-to-left language`() {
+    fun `the value keeps its percent sign last in a right-to-left language`() {
         show(PlaybackLevel(150, false))
 
-        rule.onNodeWithText("\u2066+150%\u2069").assertExists()
+        rule.onNodeWithText("\u2066150%\u2069").assertExists()
+    }
+
+    @Test
+    fun `a quieter recording shows its percent and can be reset`() {
+        show(PlaybackLevel(50, false))
+
+        rule.onNodeWithText("\u206650%\u2069").assertExists()
+        rule.onNodeWithText("Reset").assertIsEnabled().performClick()
+
+        assertEquals(listOf(PlaybackLevel.NORMAL), saves)
     }
 }

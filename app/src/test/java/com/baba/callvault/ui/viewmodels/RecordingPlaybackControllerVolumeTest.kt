@@ -62,6 +62,7 @@ class RecordingPlaybackControllerVolumeTest {
     private var makeEffects: () -> FakeEffects = { FakeEffects() }
 
     private fun controller(): RecordingPlaybackController {
+        ShadowMediaPlayer.setCreateListener { _, shadow -> lastPlayer = shadow }
         val file = java.io.File.createTempFile("volume", ".ogg").apply { deleteOnExit() }
         ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(context, uri), ShadowMediaPlayer.MediaInfo(60_000, 0))
         return RecordingPlaybackController(
@@ -75,6 +76,14 @@ class RecordingPlaybackControllerVolumeTest {
             effectsFor = { makeEffects().also { made += it } },
             levelFor = { _, name -> saved[name] ?: PlaybackLevel.NORMAL },
         )
+    }
+
+    /** The volume (left, right) of the last MediaPlayer made, as Robolectric saw it. */
+    private var lastPlayer: ShadowMediaPlayer? = null
+
+    private fun playerVolume(): Pair<Float, Float> {
+        val shadow = checkNotNull(lastPlayer) { "no player was made" }
+        return shadow.leftVolume to shadow.rightVolume
     }
 
     private fun prepared() {
@@ -94,7 +103,7 @@ class RecordingPlaybackControllerVolumeTest {
 
     @Test
     fun `a recording plays at its saved boost and even out`() {
-        saved = mapOf("a.ogg" to PlaybackLevel(120, false), "b.ogg" to PlaybackLevel(0, true))
+        saved = mapOf("a.ogg" to PlaybackLevel(120, false), "b.ogg" to PlaybackLevel(100, true))
         val c = controller()
         c.play(context, uri, levelKey = "a.ogg")
         prepared()
@@ -102,7 +111,7 @@ class RecordingPlaybackControllerVolumeTest {
 
         c.play(context, uri, levelKey = "b.ogg")
         prepared()
-        assertEquals(listOf(PlaybackLevel(0, true)), made.last().applied)
+        assertEquals(listOf(PlaybackLevel(100, true)), made.last().applied)
     }
 
     @Test
@@ -161,15 +170,16 @@ class RecordingPlaybackControllerVolumeTest {
         val c = controller()
         c.play(context, uri, levelKey = "a.ogg")
         prepared()
-        c.setLevel("a.ogg", PlaybackLevel(50, false))
-        c.setLevel("a.ogg", PlaybackLevel(100, false))
+        c.setLevel("a.ogg", PlaybackLevel(150, false))
+        c.setLevel("a.ogg", PlaybackLevel(200, false))
         assertEquals("a drag writes nothing", 0, lines.count { it.template == UiLines.PLAYBACK_LEVEL_APPLIED })
 
-        c.setLevel("a.ogg", PlaybackLevel(100, false), settled = true)
+        c.setLevel("a.ogg", PlaybackLevel(200, false), settled = true)
 
         val applied = lines.filter { it.template == UiLines.PLAYBACK_LEVEL_APPLIED }
         assertEquals(1, applied.size)
-        assertTrue(applied.single().toString(), applied.single().toString().contains("1000"))
+        val text = applied.single().render()
+        assertTrue(text, text.contains("level 200 percent (boost 1585 mB, player volume 1000 per mille)"))
     }
 
     @Test
@@ -186,7 +196,7 @@ class RecordingPlaybackControllerVolumeTest {
 
     @Test
     fun `a reload after a failure keeps the recording's level`() {
-        saved = mapOf("a.ogg" to PlaybackLevel(90, false))
+        saved = mapOf("a.ogg" to PlaybackLevel(190, false))
         val c = controller()
         ShadowMediaPlayer.resetStaticState() // no media: the first load fails
         c.play(context, uri, levelKey = "a.ogg")
@@ -197,7 +207,7 @@ class RecordingPlaybackControllerVolumeTest {
         c.resume()
         prepared()
 
-        assertEquals(PlaybackLevel(90, false), made.last().applied.last())
+        assertEquals(PlaybackLevel(190, false), made.last().applied.last())
     }
 
     @Test
@@ -212,5 +222,53 @@ class RecordingPlaybackControllerVolumeTest {
         c.setLevel("a.ogg", PlaybackLevel.NORMAL)
 
         assertEquals(null, c.state.value.effectTrouble)
+    }
+
+    @Test
+    fun `below normal only the player's volume goes down, and no effect is made`() {
+        saved = mapOf("a.ogg" to PlaybackLevel(50, false))
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+
+        assertEquals(Phase.PLAYING, c.state.value.phase)
+        assertEquals(0.25f to 0.25f, playerVolume())
+        assertTrue("no effect is made below normal", made.isEmpty())
+
+        c.setLevel("a.ogg", PlaybackLevel.NORMAL, settled = true)
+
+        assertEquals(1f to 1f, playerVolume())
+        assertTrue("still no effect at normal", made.isEmpty())
+    }
+
+    @Test
+    fun `0 percent is silent and a boost puts the player back to full volume`() {
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+
+        c.setLevel("a.ogg", PlaybackLevel(0, false), settled = true)
+        assertEquals(0f to 0f, playerVolume())
+        val quiet = lines.last { it.template == UiLines.PLAYBACK_LEVEL_APPLIED }.render()
+        assertTrue(quiet, quiet.contains("level 0 percent (boost 0 mB, player volume 0 per mille)"))
+
+        c.setLevel("a.ogg", PlaybackLevel(150, false))
+        assertEquals(1f to 1f, playerVolume())
+        assertEquals(listOf(PlaybackLevel(150, false)), made.single().applied)
+    }
+
+    @Test
+    fun `a new player takes the saved quiet volume, and the next track starts at full volume`() {
+        saved = mapOf("a.ogg" to PlaybackLevel(50, true))
+        val c = controller()
+        c.play(context, uri, levelKey = "a.ogg")
+        prepared()
+        assertEquals(0.25f to 0.25f, playerVolume())
+        assertEquals("even out still works below normal", listOf(PlaybackLevel(50, true)), made.single().applied)
+
+        c.play(context, uri, levelKey = "b.ogg")
+        prepared()
+
+        assertEquals(1f to 1f, playerVolume())
     }
 }

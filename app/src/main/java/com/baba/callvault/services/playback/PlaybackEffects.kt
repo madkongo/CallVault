@@ -42,17 +42,19 @@ class AndroidPlaybackEffects(private val sessionId: Int) : PlaybackEffects {
     private var evenOutProblem: PlaybackEffects.EffectProblem? = null
 
     override fun apply(level: PlaybackLevel): List<PlaybackEffects.EffectProblem> =
-        listOfNotNull(applyBoost(level.boostPercent), applyEvenOut(level.evenOut))
+        listOfNotNull(applyBoost(level.boostMillibels), applyEvenOut(level.evenOut))
 
-    private fun applyBoost(percent: Int): PlaybackEffects.EffectProblem? {
+    /** The boost is on only above normal ([millibels] > 0); at or below normal it is off, or never made. */
+    private fun applyBoost(millibels: Int): PlaybackEffects.EffectProblem? {
+        val wanted = millibels > 0
         // A failed effect stays failed for this player, but it is a problem only while the level wants it (r1 L1).
-        boostProblem?.let { return it.takeIf { percent > 0 } }
-        if (percent == 0 && boost == null) return null
+        boostProblem?.let { return it.takeIf { wanted } }
+        if (!wanted && boost == null) return null
         return try {
             val effect = boost ?: LoudnessEnhancer(checkedSession()).also { boost = it }
             if (!effect.hasControl()) return PlaybackEffects.EffectProblem(PlaybackEffects.Kind.BOOST, null)
-            if (percent > 0) effect.setTargetGain(PlaybackLevel.gainMillibels(percent))
-            enable(effect, percent > 0)
+            if (wanted) effect.setTargetGain(millibels)
+            enable(effect, wanted)
             null
         } catch (e: RuntimeException) {
             runCatching { boost?.release() }

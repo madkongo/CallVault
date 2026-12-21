@@ -102,7 +102,7 @@ data class VolumeControls(
 )
 
 /**
- * The bottom of the player card (layout B1, owner 2026-12-20): "Volume" with Reset, a slider from normal to +200 %, "Even
+ * The bottom of the player card (layout B1, owner 2026-12-20): "Volume" with Reset, a slider from 0 % (silent) through 100 % (normal) to 200 %, "Even
  * out a quiet side", and the line that says the file is not changed. Always usable: a change to a recording that is not
  * playing is kept and heard at its next play. [trouble] is the loaded recording's reason the setting is not heard.
  */
@@ -112,8 +112,8 @@ internal fun VolumeSection(volume: VolumeControls, trouble: EffectTrouble?) {
     val accent = MaterialTheme.colorScheme.primary
     // The moving value while a finger is on the slider; null otherwise, so a saved change shows the saved value.
     var dragging by remember(volume.level) { mutableStateOf<Int?>(null) }
-    val shown = dragging ?: volume.level.boostPercent
-    // An LTR isolate around "+120%", so a right-to-left locale does not move the sign to the other end (r1 L4).
+    val shown = dragging ?: volume.level.volumePercent
+    // An LTR isolate around "120%", so a right-to-left locale does not move the percent sign to the other end (r1 L4).
     val valueText = LTR_ISOLATE + stringResource(R.string.playback_volume_value, shown) + POP_ISOLATE
     val title = stringResource(R.string.playback_volume_title)
 
@@ -147,19 +147,19 @@ internal fun VolumeSection(volume: VolumeControls, trouble: EffectTrouble?) {
             onValueChange = { v ->
                 val snapped = PlaybackLevel.snap(v.toInt())
                 dragging = snapped
-                volume.onPreview(volume.level.copy(boostPercent = snapped))
+                volume.onPreview(volume.level.copy(volumePercent = snapped))
             },
             onValueChangeFinished = {
-                dragging?.let { volume.onSave(volume.level.copy(boostPercent = it)) }
+                dragging?.let { volume.onSave(volume.level.copy(volumePercent = it)) }
             },
-            valueRange = 0f..PlaybackLevel.MAX_BOOST_PERCENT.toFloat(),
-            steps = PlaybackLevel.MAX_BOOST_PERCENT / PlaybackLevel.STEP_PERCENT - 1,
+            valueRange = 0f..PlaybackLevel.MAX_PERCENT.toFloat(),
+            steps = PlaybackLevel.MAX_PERCENT / PlaybackLevel.STEP_PERCENT - 1,
             interactionSource = remember { MutableInteractionSource() },
             thumb = { Box(Modifier.size(THUMB_SIZE).background(accent, CircleShape)) },
             track = { state -> SlimTrack(fractionOf(state), accent, MaterialTheme.colorScheme.outlineVariant) },
             modifier = Modifier
                 .fillMaxWidth()
-                // TalkBack reads "Volume, +120%" rather than a bare share of the range (r1 L3).
+                // TalkBack reads "Volume, 120%" rather than a bare share of the range (r1 L3).
                 .semantics {
                     contentDescription = title
                     stateDescription = valueText

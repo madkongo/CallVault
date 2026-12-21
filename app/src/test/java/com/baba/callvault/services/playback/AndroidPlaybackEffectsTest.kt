@@ -34,7 +34,22 @@ class AndroidPlaybackEffectsTest {
     fun `a failed even out is no longer a problem once the switch is off`() {
         val effects = AndroidPlaybackEffects(sessionId = 0)
 
-        assertEquals(listOf(PlaybackEffects.Kind.EVEN_OUT), effects.apply(PlaybackLevel(0, true)).map { it.kind })
+        assertEquals(listOf(PlaybackEffects.Kind.EVEN_OUT), effects.apply(PlaybackLevel(100, true)).map { it.kind })
         assertEquals(emptyList<PlaybackEffects.EffectProblem>(), effects.apply(PlaybackLevel.NORMAL))
+    }
+
+    @Test
+    fun `a level below normal makes no effect, so a session-less player has no problem`() {
+        val effects = AndroidPlaybackEffects(sessionId = 0)
+
+        assertEquals(emptyList<PlaybackEffects.EffectProblem>(), effects.apply(PlaybackLevel(50, false)))
+        assertEquals(emptyList<PlaybackEffects.EffectProblem>(), effects.apply(PlaybackLevel(0, false)))
+    }
+
+    @Test
+    fun `even out below normal still asks for its effect`() {
+        val effects = AndroidPlaybackEffects(sessionId = 0)
+
+        assertEquals(listOf(PlaybackEffects.Kind.EVEN_OUT), effects.apply(PlaybackLevel(50, true)).map { it.kind })
     }
 }

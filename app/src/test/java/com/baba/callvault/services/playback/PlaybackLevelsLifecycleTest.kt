@@ -90,4 +90,14 @@ class PlaybackLevelsLifecycleTest {
         assertEquals(loud, PlaybackLevels.get(context, "old.ogg"))
         assertEquals(PlaybackLevel.NORMAL, PlaybackLevels.get(context, "new.ogg"))
     }
+
+    @Test
+    fun `a rename moves an old-form level, which reads in the new scale`() = runBlocking {
+        context.getSharedPreferences("cv_playback_levels", Context.MODE_PRIVATE).edit().putString("old.ogg", "50|1").commit()
+
+        assertEquals(true, TranscriptRekey.rename(context, "old.ogg", "new.ogg"))
+
+        assertEquals(PlaybackLevel(150, true), PlaybackLevels.get(context, "new.ogg"))
+        assertEquals(PlaybackLevel.NORMAL, PlaybackLevels.get(context, "old.ogg"))
+    }
 }

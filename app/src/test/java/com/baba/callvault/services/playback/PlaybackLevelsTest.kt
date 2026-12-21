@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,17 +70,73 @@ class PlaybackLevelsTest {
     }
 
     @Test
-    fun `the boost is held inside 0 to 200 and snapped to steps of 10`() {
-        assertEquals(200, PlaybackLevel.of(500, false).boostPercent)
-        assertEquals(0, PlaybackLevel.of(-20, false).boostPercent)
-        assertEquals(120, PlaybackLevel.of(117, false).boostPercent)
+    fun `the volume is held inside 0 to 200 and snapped to steps of 10`() {
+        assertEquals(200, PlaybackLevel.of(500, false).volumePercent)
+        assertEquals(0, PlaybackLevel.of(-20, false).volumePercent)
+        assertEquals(120, PlaybackLevel.of(117, false).volumePercent)
     }
 
     @Test
-    fun `the gain is heard loudness, 10 dB per doubling`() {
+    fun `100 percent is normal and 0 percent is silent`() {
+        assertEquals(100, PlaybackLevel.NORMAL.volumePercent)
+        assertTrue(PlaybackLevel(100, false).isNormal)
+        assertFalse(PlaybackLevel(0, false).isNormal)
+        assertFalse(PlaybackLevel(100, true).isNormal)
+        assertEquals(0f, PlaybackLevel(0, false).playerVolume, 0f)
+    }
+
+    @Test
+    fun `below normal the player volume is the square of the share, at and above normal it is 1`() {
+        assertEquals(0.25f, PlaybackLevel(50, false).playerVolume, 1e-6f)
+        assertEquals(0.81f, PlaybackLevel(90, false).playerVolume, 1e-6f)
+        assertEquals(1f, PlaybackLevel(100, false).playerVolume, 0f)
+        assertEquals(1f, PlaybackLevel(200, false).playerVolume, 0f)
+    }
+
+    @Test
+    fun `only a level above normal or with even out needs an effect`() {
+        assertFalse(PlaybackLevel(0, false).needsEffects)
+        assertFalse(PlaybackLevel(50, false).needsEffects)
+        assertFalse(PlaybackLevel(100, false).needsEffects)
+        assertTrue(PlaybackLevel(110, false).needsEffects)
+        assertTrue(PlaybackLevel(50, true).needsEffects)
+    }
+
+    @Test
+    fun `the boost is relative loudness, 200 percent is the strongest at 1585 mB`() {
         assertEquals(0, PlaybackLevel.gainMillibels(0))
-        assertEquals(585, PlaybackLevel.gainMillibels(50))
-        assertEquals(1000, PlaybackLevel.gainMillibels(100))
+        assertEquals(0, PlaybackLevel.gainMillibels(50))
+        assertEquals(0, PlaybackLevel.gainMillibels(100))
+        assertEquals(927, PlaybackLevel.gainMillibels(150))
         assertEquals(1585, PlaybackLevel.gainMillibels(200))
+        assertEquals(0, PlaybackLevel(70, true).boostMillibels)
+    }
+
+    @Test
+    fun `a level is stored in the new form and read back`() {
+        PlaybackLevels.set(context, "a.ogg", PlaybackLevel(50, true))
+
+        assertEquals("v2:50|1", prefs.getString("a.ogg", null))
+        assertEquals(PlaybackLevel(50, true), PlaybackLevels.get(context, "a.ogg"))
+        assertEquals(PlaybackLevel(0, false), PlaybackLevel.decode("v2:0|0"))
+    }
+
+    @Test
+    fun `an old boost value reads as 100 plus the boost, held at 200`() {
+        prefs.edit().putString("a.ogg", "50|0").putString("b.ogg", "200|1").putString("c.ogg", "0|0").putString("d.ogg", "0|1").commit()
+
+        assertEquals(PlaybackLevel(150, false), PlaybackLevels.get(context, "a.ogg"))
+        assertEquals(PlaybackLevel(200, true), PlaybackLevels.get(context, "b.ogg"))
+        assertEquals(PlaybackLevel.NORMAL, PlaybackLevels.get(context, "c.ogg"))
+        assertEquals(PlaybackLevel(100, true), PlaybackLevels.get(context, "d.ogg"))
+    }
+
+    @Test
+    fun `a new-form value out of range or off a step is unreadable`() {
+        assertEquals(null, PlaybackLevel.decode("v2:210|0"))
+        assertEquals(null, PlaybackLevel.decode("v2:55|0"))
+        assertEquals(null, PlaybackLevel.decode("v2:-10|0"))
+        assertEquals(null, PlaybackLevel.decode("v2:50|2"))
+        assertEquals(null, PlaybackLevel.decode("v3:50|0"))
     }
 }
