@@ -97,10 +97,20 @@ internal class CaptureDiagnosticsSlot(
         val stillFinishing = l != null && com.baba.callvault.server.encoder.FinishLine.parse(runCatching { l.session.finishLine() }.getOrDefault(""))
             ?.state == com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED
         previous = if (stillFinishing) l?.session else null
-        previousLine = ""
+        // BabApps #693: a previous capture that already finished keeps its final line too, so the app's stop of THAT capture,
+        // read after this start, still finds its own finish. Never an UNFINALISED line of a capture no longer read live.
+        previousLine = if (stillFinishing) "" else finishedLine(l)
         live = null
         stored = com.baba.callvault.server.encoder.FinishLine.line(id, com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED, null, null)
         recovery.reset()
+    }
+
+    /** The final finish line of the capture last answered (live, or frozen in [stored]), or "" when it has none. */
+    private fun finishedLine(l: Live?): String {
+        val text = if (l != null) runCatching { l.session.finishLine() }.getOrDefault("") else CaptureRecoveryLog.split(stored).first
+        val r = com.baba.callvault.server.encoder.FinishLine.parse(text) ?: return ""
+        if (r.state == com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED) return ""
+        return com.baba.callvault.server.encoder.FinishLine.line(r.id, r.state, r.muxOk, r.eosOk)
     }
 
     /**

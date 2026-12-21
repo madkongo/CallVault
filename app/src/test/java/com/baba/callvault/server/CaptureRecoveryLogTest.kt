@@ -313,7 +313,7 @@ class CaptureRecoveryLogTest {
         val root = listOf(java.io.File("src/main/java"), java.io.File("app/src/main/java")).first { it.isDirectory }
         val source = java.io.File(root, "com/baba/callvault/services/recording/VoipRecordingCoordinator.kt").readText()
         val written = source.indexOf("VoipLines.CO_CAPTURE_RECOVERY")
-        assertTrue(written < source.indexOf("if (stillRecording) {"))
+        assertTrue(written < source.indexOf("if (stopVerdict == RecorderFinish.StopVerdict.STILL_RECORDING) {"))
         assertTrue(written < source.indexOf("discardLate?.let { reason ->"))
         assertTrue(written < source.indexOf("if (neverConnected) {"))
         // One read of the call's end answer. BabApps #432 added two more, each bounded and for its own purpose: the start learns

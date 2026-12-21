@@ -257,6 +257,7 @@ enum class VoipLines(override val text: String) : LogTemplate {
     CO_IGNORE_CHECK_AFTER_END("app call: the ignore check came after its call ended; nothing done"),
     CO_HOLD_ENDED_KEEPING("app call answer hold: the normal-mode call ended while held; keeping the recording (no proven answer signal)"),
     CO_CAPTURE_RECOVERY("app call capture recovery: {}"),
+    CO_STOP_CONFIRMED_BY_FINISH("app call: its stop was confirmed by its own finish line while the recorder reads busy with another capture"),
     CO_ROUTE("capture route: asked=VoIP (daemon startVoipRecording) actual={} (from the recorder's own line)"),
     CO_RECORDER_STILL_FINISHING("app call: the recorder was still finishing the file at the end of the call; waiting up to {} s before saving it"),
     CO_FILE_NOT_CONFIRMED("app call: the file was not confirmed finished within {} s; it is kept, not saved to the folder"),

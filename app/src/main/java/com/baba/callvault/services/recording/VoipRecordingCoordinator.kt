@@ -1414,7 +1414,7 @@ object VoipRecordingCoordinator {
             .onFailure { AppLogger.w(TAG, "stopRecording failed: ${it.message}") }
         // Gate review item 3: the session is only "ended" once the recorder says it is not recording. A dead or
         // unreachable recorder is not recording anything.
-        val stillRecording = recorder?.let { r -> runCatching { r.isRecording() }.getOrNull() } ?: false
+        val recorderReadsRecording = recorder?.let { r -> runCatching { r.isRecording() }.getOrNull() } ?: false
         DaemonSessionOwnership.release(this)
         // The recorder's one answer about this call, read once and before any early return: the slot holding it is
         // overwritten at the next start. Review N21b: how the recorder had to build or start this call's sink and mic
@@ -1434,15 +1434,15 @@ object VoipRecordingCoordinator {
         // The per-side level record rides on the same text; it is read here and cut from the health that is logged (it is long).
         val appLevels = CaptureLevels.parse(diagnostics)
         val captureHealth = CaptureRecoveryLog.split(diagnostics?.let { CaptureLevels.strip(it) }).first
-        if (stillRecording) {
+        // #693: this capture's own finish line confirms its stop first; the shared flag may read a carrier capture started since.
+        val stopVerdict = RecorderFinish.stopVerdict(recorderReadsRecording, diagnostics, voipStartFinishId)
+        if (stopVerdict == RecorderFinish.StopVerdict.STOPPED_BY_FINISH) CallEndLog.record(context, SafeLine.of(VoipLines.CO_STOP_CONFIRMED_BY_FINISH))
+        if (stopVerdict == RecorderFinish.StopVerdict.STILL_RECORDING) {
             SpeakerTrackLog.voip(context, saf?.fileName, appLevels, "", late = true)
             // Not stopped. Its file stays a KNOWN session (the key is kept): a phone call starting now finds an orphan
             // older than its own beginning, stops it and records, instead of adopting it. Nothing is published from a
             // file still being written; the cut-off rescue saves it under its own name once it is stopped.
-            kotlin.run {
-                val line: SafeLine = VoipOutcome.safeLine(VoipOutcome.Reason.NOT_STOPPED, wallRecordedMs, saf?.stagingFile?.length())
-                CallEndLog.record(context, line)
-            }
+            CallEndLog.record(context, VoipOutcome.safeLine(VoipOutcome.Reason.NOT_STOPPED, wallRecordedMs, saf?.stagingFile?.length()))
             AppLogger.w(TAG, "App-call recording did not confirm it stopped; not publishing a file still being written")
             runCatching { saf?.descriptor?.close() }
         runCatching { saf?.journalFd?.close() } // idempotent: the start already closed it when it ran
