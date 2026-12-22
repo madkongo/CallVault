@@ -64,6 +64,7 @@ class AppCallPublishOrderTest {
     private val held = CopyOnWriteArrayList<String>()
     private val appCallMix = CopyOnWriteArrayList<Boolean?>()
     private val commits = CopyOnWriteArrayList<String>()
+    private val onDiskAtPublish = CopyOnWriteArrayList<Boolean>()
     private val finished = CountDownLatch(1)
     private var duringPublish: () -> Unit = {}
 
@@ -82,6 +83,7 @@ class AppCallPublishOrderTest {
         } answers {
             val name = thirdArg<String>()
             markAtPublish += AppCallNames.markOf(name)?.label
+            onDiskAtPublish += name in commits
             published += name
             duringPublish()
             Uri.parse("content://x/document/$name")
@@ -112,8 +114,8 @@ class AppCallPublishOrderTest {
             uri = null, descriptor = ParcelFileDescriptor.open(staging, ParcelFileDescriptor.MODE_READ_ONLY), displayName = startName,
             stagingFile = staging, folderUri = Uri.parse("content://tree/recordings"), fileName = startName, mimeType = "audio/ogg",
         )
-        // Built where the real end builds it (endRecording, the template read once there).
-        val finalName = AppCallPublishName.finisher(AppPreferences(app).getFileNameTemplate(), lateApp, caller, direction)
+        // Built where the real end builds it (endRecording, exactly as on main: the late lookups only, no template).
+        val finalName: (String) -> String = { n -> VoipLateCaller.finalName(n, lateApp, caller, direction) }
         val captureClass = Class.forName("com.baba.callvault.services.recording.VoipRecordingCoordinator\$EndCapture")
         val ctor = captureClass.declaredConstructors.single { it.parameterCount == 22 }.apply { isAccessible = true }
         val now = System.currentTimeMillis()
@@ -129,7 +131,7 @@ class AppCallPublishOrderTest {
     }
 
     @Test
-    fun `T9 T15a the mark is set before the publish, and committed to disk in the background finish`() {
+    fun `T9 T15a the mark is set before the publish, and committed to disk with commit()`() {
         endCall("${stamp}_voip-WhatsApp.ogg", caller = "Dana", direction = "out")
         val name = "${stamp}_out_WhatsApp_Dana.ogg"
         assertEquals(listOf(name), published)
@@ -149,5 +151,21 @@ class AppCallPublishOrderTest {
         assertEquals(listOf(name), held)
         assertTrue("catalogued as $name", RecordingDatabase.get(app).recordingDao().findByName(name) != null)
         assertEquals(template, AppCallNames.markOf(name)?.template)
+    }
+
+    @Test
+    fun `M2 the mark is on disk before the file is published, so a death during the publish leaves no markless app call`() {
+        endCall("${stamp}_voip-WhatsApp.ogg", caller = "Dana", direction = "out")
+        assertEquals(listOf(true), onDiskAtPublish)
+    }
+
+    @Test
+    fun `L2 the template is read after the stop, just before the publish - the stop path is as on main`() {
+        val src = listOf(File("src/main/java/com/baba/callvault/services/recording/VoipRecordingCoordinator.kt"), File("app/src/main/java/com/baba/callvault/services/recording/VoipRecordingCoordinator.kt")).first { it.isFile }.readText()
+        val end = src.substringAfter("private fun endRecording(").substringBefore("private fun finishCallEnd(")
+        assertTrue(end.contains("val finalName: (String) -> String = { n -> VoipLateCaller.finalName(n, lateApp, caller, VoipDirection.nameToken(callDirection)) }"))
+        assertTrue("no template read before the stop", "getFileNameTemplate" !in end && "AppCallPublishName" !in end)
+        // L1: the coordinator never writes a mark itself; the one commit is in AppCallPublishName.atCallEnd, before the publish.
+        assertTrue("AppCallNames.commitMark" !in src)
     }
 }

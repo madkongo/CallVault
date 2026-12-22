@@ -68,8 +68,8 @@ class AppCallPublishNameTest {
     }
 
     @Test
-    fun `the finisher still fills in what was learned late before the template is applied`() {
-        val finish = AppCallPublishName.finisher("{date}_{source}_{direction}_{contact_name}", "Telegram", "Dana", "in")
-        assertEquals("${stamp}_Telegram_in_Dana.ogg", finish("${stamp}_voip.ogg").name)
+    fun `what was learned late is filled in before the template is applied`() {
+        val legacy = VoipLateCaller.finalName("${stamp}_voip.ogg", "Telegram", "Dana", "in")
+        assertEquals("${stamp}_Telegram_in_Dana.ogg", AppCallPublishName.resolve(legacy, "{date}_{source}_{direction}_{contact_name}").name)
     }
 }

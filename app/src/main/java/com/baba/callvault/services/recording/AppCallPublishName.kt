@@ -45,11 +45,6 @@ object AppCallPublishName {
     /** [name] is the published name; [label] and [template] are set only when the template named it, else [reason] says why not. */
     data class Resolved(val name: String, val label: String?, val template: String?, val reason: Reason?)
 
-    /** The finish of one call: what was learned late put into the `_voip` name (unchanged), then the template applied once (D2). */
-    fun finisher(template: String, label: String?, caller: String?, directionToken: String?): (String) -> Resolved = { start ->
-        resolve(VoipLateCaller.finalName(start, label, caller, directionToken), template)
-    }
-
     /**
      * [legacy], the `_voip` name the call would be published under, renamed by [template] when it can carry an app call (D1): it has
      * `{source}` and the full `{date}`, it is valid, and it is not the Honor shape. The app, caller and direction are read back from
@@ -86,8 +81,9 @@ object AppCallPublishName {
     }
 
     /**
-     * Once per call, before the publish and the waiting moves (S3): the mark recorded in memory for a template name, and one line.
-     * [startName] is the start name the call was staged under; [displayName] the output's own name, which should be the same (D2).
+     * Once per call, before the publish and the waiting moves (S3): the mark of a template name recorded and committed to disk, so a
+     * death during the publish leaves no markless app call (review M2), and one line. [startName] is the start name the call was
+     * staged under; [displayName] the output's own name, which should be the same (D2).
      */
     fun atCallEnd(context: Context, resolved: Resolved, startName: String, displayName: String): String {
         if (displayName.substringAfterLast('/') != startName) AppLogger.w(TAG, "The app call's output name differs from its start name; publishing by the start name")
@@ -95,6 +91,7 @@ object AppCallPublishName {
         val template = resolved.template
         if (label != null && template != null) {
             AppCallNames.record(resolved.name, label, template)
+            AppCallNames.commitMark(resolved.name)
             CallEndLog.record(context, SafeLine.of(AppCallNameLines.CO_NAME_TEMPLATE_USED))
         } else {
             CallEndLog.record(context, SafeLine.of(AppCallNameLines.CO_NAME_TEMPLATE_LEGACY, Arg.code(resolved.reason ?: Reason.INVALID)))
