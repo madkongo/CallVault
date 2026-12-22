@@ -33,6 +33,8 @@ internal object CallLogLength {
         if (displayName in mergedNames) return null
         // An app call and an import are not in the call log; a carrier call that began within the matching window must not lend them its length (N2-086).
         if (!RecordingsRepository.isCarrierCall(displayName)) return null
+        // #560 D3b: an app's word with no app-call mark may be an app call; a phone call's length is never lent to it.
+        if (AppCallNames.looksLikeAppCall(displayName)) return null
         return startedAtMillis?.let { callLog[it]?.durationSeconds }
     }
 

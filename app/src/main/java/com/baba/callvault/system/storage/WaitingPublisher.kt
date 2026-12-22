@@ -9,10 +9,12 @@
 package com.baba.callvault.system.storage
 
 import android.net.Uri
+import com.baba.callvault.data.recordings.AppCallNames
 import com.baba.callvault.system.storage.repair.RepairLogArgs
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.RescueLines
+import com.baba.callvault.utils.safelog.templates.AppCallNameLines
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -221,6 +223,12 @@ object WaitingPublisher {
 
     private suspend fun save(env: Env, file: File, waiting: WaitingNote, bytes: Long): Outcome = withContext(NonCancellable) {
         val note = waiting.note
+        // #560 S8: a template-named app call's mark lasts before the file is visible, rebuilt from voip=true when it was lost.
+        when (AppCallNames.keepForWaiting(note.fileName, waiting.extras?.isVoip == true)) {
+            AppCallNames.Kept.REBUILT -> env.record(SafeLine.of(AppCallNameLines.AN_MARK_REBUILT))
+            AppCallNames.Kept.NONE -> env.record(SafeLine.of(AppCallNameLines.AN_MARK_REBUILD_NONE))
+            AppCallNames.Kept.KEPT, AppCallNames.Kept.NOT_APP_CALL -> Unit
+        }
         val published = runCatching { env.publish(file, note.fileName, note.mimeType) }.getOrNull()
         if (published == null) {
             env.record(SafeLine.of(RescueLines.WP_SAVE_FAILED, Arg.recording(note.fileName)))

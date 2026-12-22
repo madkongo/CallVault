@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #560: the {source} file-name tag, and when app calls follow the custom file name. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-22 (#560), needs a native-speaker check -->
+    <string name="placeholder_source_desc">通话来源：Phone，或拨打的应用（WhatsApp、Telegram…）</string>
+    <string name="settings_file_name_source_hint">只有名称包含 {source} 和 {date} 时，应用通话才会以此方式命名。</string>
+</resources>

@@ -12,6 +12,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.annotation.VisibleForTesting
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.recordings.AppCallNames
 import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.data.userdata.SafSidecarFolderIo
@@ -91,6 +92,8 @@ object CallFamily {
             val mark = withContext(Dispatchers.IO) { CallFamilyMarks.read(context, displayName) }
             val decided = mark?.let { if (it) Family.APP else Family.CARRIER }
                 ?: fromDetailsFile(displayName)
+            // #560 D3b: an app's word in a name with no app-call mark is never taken for a phone call: nothing is learned from it.
+            if (mark == null && decided == Family.CARRIER && AppCallNames.looksLikeAppCall(displayName)) return unknown("app_label_no_mark")
             if (decided != Family.UNKNOWN) remember(displayName, decided)
             return decided
         }

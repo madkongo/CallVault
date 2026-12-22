@@ -59,6 +59,7 @@ object TemplateRegistry {
         TextTrashLines::class.java,
         ConditionLines::class.java,
         UnMergeLines::class.java,
+        AppCallNameLines::class.java,
     )
 
     val all: List<LogTemplate> get() = AREAS.flatMap { it.enumConstants.orEmpty().toList() }

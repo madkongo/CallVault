@@ -745,6 +745,8 @@ object RecordingsRepository {
      * fields are null and the UI shows the raw name.
      */
     internal fun parseName(displayName: String): ParsedName {
+        // An app call named by the custom template (#560) reads with the template it was written under, before any token rule.
+        AppCallNames.parse(displayName)?.let { return it }
         val base = displayName.substringBeforeLast('.')
         val parts = base.split('_')
 
@@ -863,19 +865,16 @@ object RecordingsRepository {
         }
     }
 
-    /** A phone (carrier) call recording: not an app call and not an imported file. */
-    internal fun isCarrierCall(displayName: String): Boolean {
-        if (ImportedRecording.isImported(displayName)) return false
-        val parts = displayName.substringBeforeLast('.').split('_')
-        return parts.none { it == VOIP_TOKEN || it.startsWith(VOIP_APP_PREFIX) }
-    }
+    /** A phone (carrier) call recording: not an app call (by its `_voip` token, or its #560 mark) and not an imported file. */
+    internal fun isCarrierCall(displayName: String): Boolean =
+        !ImportedRecording.isImported(displayName) && !hasVoipToken(displayName) && AppCallNames.markOf(displayName) == null
 
-    internal fun isCarrierCallWithoutDirection(displayName: String): Boolean {
-        if (ImportedRecording.isImported(displayName)) return false
-        val parts = displayName.substringBeforeLast('.').split('_')
-        if (parts.any { it == VOIP_TOKEN || it.startsWith(VOIP_APP_PREFIX) }) return false
-        return parts.none { it == "in" || it == "out" }
-    }
+    internal fun isCarrierCallWithoutDirection(displayName: String): Boolean =
+        isCarrierCall(displayName) && displayName.substringBeforeLast('.').split('_').none { it == "in" || it == "out" }
+
+    /** The app-call token every `_voip` name carries, read by slot: a whole `_` token `voip` or `voip-App`. */
+    internal fun hasVoipToken(displayName: String): Boolean =
+        displayName.substringBeforeLast('.').split('_').any { it == VOIP_TOKEN || it.startsWith(VOIP_APP_PREFIX) }
 
     /** "{name}@{number}_{yyyyMMddHHmmss}" — greedy name, so a name holding an '@' splits on the last one. */
     private val COMPACT_DATE = Regex("""\d{14}""")

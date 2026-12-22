@@ -48,8 +48,14 @@ object RecordingFileNameFormatter {
         DIRECTION("{direction}", R.string.placeholder_direction_desc),
         PHONE_NUMBER("{phone_number}", R.string.placeholder_phone_number_desc),
         CONTACT_NAME("{contact_name}", R.string.placeholder_contact_name_desc),
-        CROSS_COUNTRY("{cross_country}", R.string.placeholder_cross_country_desc)
+        CROSS_COUNTRY("{cross_country}", R.string.placeholder_cross_country_desc),
+        // The call's source (BabApps #560): [PHONE_SOURCE] for a phone call, the calling app's label for an app call named by
+        // the template ([com.baba.callvault.services.recording.AppCallPublishName]).
+        SOURCE("{source}", R.string.placeholder_source_desc)
     }
+
+    /** What `{source}` writes for a phone (carrier) call. Fixed English, whatever the phone's language, so names parse the same everywhere. */
+    const val PHONE_SOURCE = "Phone"
 
     /**
      * Formats a filename based on the user defined string template and the recording metadata and audio codec.
@@ -59,6 +65,7 @@ object RecordingFileNameFormatter {
      * - {phone_number}: The best available phone number
      * - {contact_name}: The contact name, if available
      * - {cross_country}: true/false indicating if the call is cross-country
+     * - {source}: [PHONE_SOURCE] (an app call's name is built by AppCallPublishName)
      *
      * @param context The context needed to resolve contacts and read preferences.
      * @param metadata Defines the main properties (direction, phone number, cross country).
@@ -150,12 +157,16 @@ object RecordingFileNameFormatter {
         contact: String,
         crossCountry: String,
         timeZone: TimeZone = TimeZone.getDefault(),
+        source: String = PHONE_SOURCE,
     ): String {
         fun format(pattern: String, locale: Locale) =
             SimpleDateFormat(pattern, locale).apply { this.timeZone = timeZone }.format(startedAt)
+        // An app call has no number or cross-country fact and may have no proven direction (#560 D7): each empty one drops too.
         val empties = buildSet {
             if (phone.isEmpty()) add(FileNamePlaceholder.PHONE_NUMBER.tag)
             if (contact.isEmpty()) add(FileNamePlaceholder.CONTACT_NAME.tag)
+            if (direction.isEmpty()) add(FileNamePlaceholder.DIRECTION.tag)
+            if (crossCountry.isEmpty()) add(FileNamePlaceholder.CROSS_COUNTRY.tag)
         }
         // Only a template with the full {date} drops: its stamp (ms + zone) is unique, so a name written with an empty tag
         // cannot be mistaken for another app's file. Every other template renders as it always did (BabApps #464 r2).
@@ -172,6 +183,7 @@ object RecordingFileNameFormatter {
             .replace(FileNamePlaceholder.PHONE_NUMBER.tag, phone)
             .replace(FileNamePlaceholder.CONTACT_NAME.tag, contact)
             .replace(FileNamePlaceholder.CROSS_COUNTRY.tag, crossCountry)
+            .replace(FileNamePlaceholder.SOURCE.tag, source)
     }
 
     /**

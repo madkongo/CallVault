@@ -1399,7 +1399,7 @@ object VoipRecordingCoordinator {
         directionJob?.cancel()
         directionJob = null
         val callDirection = direction.getAndSet(null)
-        val finalName: (String) -> String = { n -> VoipLateCaller.finalName(n, lateApp, caller, VoipDirection.nameToken(callDirection)) }
+        val finalName = AppCallPublishName.finisher(AppPreferences(context).getFileNameTemplate(), lateApp, caller, VoipDirection.nameToken(callDirection))
         // Straight away, not after the file work below: the controls describe a recording that has
         // already stopped, and a Stop button that lingers invites a second press at a moment when
         // the next call may already be starting.
@@ -1519,7 +1519,7 @@ object VoipRecordingCoordinator {
         val neverConnected: Boolean,
         val wallRecordedMs: Long?,
         val callPkg: String?,
-        val finalName: (String) -> String,
+        val finalName: (String) -> AppCallPublishName.Resolved,
         val callDirection: RecordingDirection?,
         val unanswered: Boolean,
         val discardLate: VoipOutcome.Reason?,
@@ -1570,7 +1570,6 @@ object VoipRecordingCoordinator {
         val neverConnected = c.neverConnected
         val wallRecordedMs = c.wallRecordedMs
         val callPkg = c.callPkg
-        val finalName = c.finalName
         val callDirection = c.callDirection
         val unanswered = c.unanswered
         val appLevels = CaptureLevels.parse(diagnostics)
@@ -1773,10 +1772,12 @@ object VoipRecordingCoordinator {
         // Publish now, and only now. The recording was written to app-private storage for the whole
         // call, so nothing has been visible in the user's folder until this moment — which is what
         // stops a sync tool uploading a growing or an empty file. See SafHelper.createAudioFile.
+        // #560 D2: the published name, resolved ONCE (the template read once) and marked before the file can be seen anywhere.
+        val callName = saf?.let { r -> r.fileName?.let { AppCallPublishName.atCallEnd(context, c.finalName(it), it, r.displayName) } }
         val published: Uri? = saf?.let { result ->
             val staging = result.stagingFile
             val folder = result.folderUri
-            val outName = result.fileName?.let(finalName)
+            val outName = callName
             val mime = result.mimeType
             if (staging == null || (folder == null && !result.waiting) || outName == null || mime == null) {
                 AppLogger.e(TAG, "VoIP recording cannot be published: staging details are missing")
@@ -1855,9 +1856,10 @@ object VoipRecordingCoordinator {
         // RecordingForegroundService, which the VoIP path deliberately does not go through.
         if (saf != null && published != null) {
             val safUri = published
-            val name = finalName(saf.displayName.substringAfterLast('/'))
+            val name = callName ?: saf.displayName.substringAfterLast('/')
             val outcomeLogged = java.util.concurrent.atomic.AtomicBoolean(false)
             ioLaunch {
+                com.baba.callvault.data.recordings.AppCallNames.commitMark(name) // S5: the mark lasts, before the catalog row
                 runCatching {
                     val size = SafHelper.fileSize(context, safUri)
                     // The same too-short check the carrier path makes, through the same policy, before
@@ -1937,8 +1939,8 @@ object VoipRecordingCoordinator {
                                 contactName = parsed.contactName,
                                 durationSecsEncoded = null,
                                 // The app call's own stereo puts the near party on the left (channel A) by
-                                // construction, so unlike a carrier call this never has to be learned.
-                                nearChannel = "A"
+                                // construction, so unlike a carrier call this never has to be learned. It is an app call (#560 D12).
+                                nearChannel = "A", appCallMix = true,
                             )
                         }
                         // Same order as the carrier path: catalog first, then queue. Not while a keep-or-delete
@@ -2012,6 +2014,7 @@ object VoipRecordingCoordinator {
     private fun keepWaiting(context: Context, file: File, name: String, mime: String, recordedMs: Long?, farHeard: Boolean, direction: RecordingDirection?, daemonDied: Boolean, evidence: AppCallEvidence, marks: List<Long>, turns: String) {
         val size = file.length()
         ioLaunch {
+            com.baba.callvault.data.recordings.AppCallNames.commitMark(name) // #560: a waiting app call's mark lasts too
             val kept = runCatching { WaitingCallSteps.atCallEnd(context, file, name, ProbePath.VoIP, outgoingForTurns = false, marks = marks, turns = turns) }
                 .onFailure { AppLogger.e(TAG, "After-call steps of the waiting app call failed; keeping it: ${it.message}", it) }
                 .getOrDefault(true)
@@ -2132,10 +2135,6 @@ object VoipRecordingCoordinator {
             .onSuccess { gone -> if (!gone) AppLogger.w(TAG, "The staged file of $what (${staged.name}) could not be deleted; the rescue sweep will look at it") }
     }
 
-    /**
-     * `<timestamp>_voip.<ext>` — no number and no contact, because a VoIP call provides neither. The
-     * `voip` marker keeps these distinguishable from carrier recordings at a glance and in sorting.
-     */
     /**
      * `<timestamp>_voip[_<App>][_<caller>]`. Both extras are best-effort — a VoIP call provides neither
      * a number nor a call-log entry, so an absent app or name simply drops out of the name rather than

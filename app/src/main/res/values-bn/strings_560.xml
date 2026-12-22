@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #560: the {source} file-name tag, and when app calls follow the custom file name. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-22 (#560), needs a native-speaker check -->
+    <string name="placeholder_source_desc">কলের উৎস: Phone, অথবা কল করা অ্যাপ (WhatsApp, Telegram…)</string>
+    <string name="settings_file_name_source_hint">নামে {source} এবং {date} থাকলেই কেবল অ্যাপ কলের নাম এভাবে দেওয়া হয়।</string>
+</resources>

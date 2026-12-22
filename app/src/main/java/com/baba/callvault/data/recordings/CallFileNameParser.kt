@@ -10,6 +10,7 @@ package com.baba.callvault.data.recordings
 
 import com.baba.callvault.data.recordings.RecordingsRepository as R
 import com.baba.callvault.data.recordings.RecordingsRepository.ParsedName
+import com.baba.callvault.utils.RecordingFileNameFormatter
 
 /** Reads a phone-call file name written by [com.baba.callvault.utils.RecordingFileNameFormatter] (BabApps #464). */
 internal object CallFileNameParser {
@@ -29,6 +30,35 @@ internal object CallFileNameParser {
      * can sit anywhere around it, and a contact and number written before the marker are kept, not dropped.
      */
     fun parse(base: String, parts: List<String>): ParsedName {
+        val clean = withoutPhoneSource(base)
+        return parseCarrier(clean, if (clean == base) parts else clean.split('_'))
+    }
+
+    /**
+     * [base] without the `{source}` tag's `Phone` (BabApps #560 D4), so the word is never read as a contact or a number. When the
+     * active template fits and its source slot reads `Phone`, only that slot goes, so a contact named "Phone" keeps the name; an
+     * active template with no `{source}` that fits leaves the name as it always read. Any other name (an earlier template) loses the
+     * first whole `_` token `Phone`.
+     */
+    internal fun withoutPhoneSource(base: String): String {
+        val slot = AppCallNames.activeSourceSlot(base)
+        if (slot != null && base.substring(slot) == RecordingFileNameFormatter.PHONE_SOURCE) return dropSlot(base, slot)
+        if (AppCallNames.activeTemplateFitsWithoutSource(base)) return base
+        val tokens = base.split('_')
+        val at = tokens.indexOf(RecordingFileNameFormatter.PHONE_SOURCE)
+        return if (at < 0) base else tokens.filterIndexed { i, _ -> i != at }.joinToString("_")
+    }
+
+    /** [slot] removed with ONE separator beside it, the one before, else the one after (the formatter's empty-tag rule). */
+    private fun dropSlot(base: String, slot: IntRange): String = when {
+        base.getOrNull(slot.first - 1)?.let { it in SEPARATORS } == true -> base.removeRange(slot.first - 1, slot.last + 1)
+        base.getOrNull(slot.last + 1)?.let { it in SEPARATORS } == true -> base.removeRange(slot.first, slot.last + 2)
+        else -> base.removeRange(slot)
+    }
+
+    private const val SEPARATORS = "_- "
+
+    private fun parseCarrier(base: String, parts: List<String>): ParsedName {
         val dateMatch = R.DATE_TOKEN.find(base)
         if (dateMatch == null) {
             // No date to anchor on: the old reading, text after a marker is the number.

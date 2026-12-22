@@ -109,6 +109,8 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         runCatching { com.baba.callvault.system.storage.HideRecordingsDefault.settle(applicationContext) }
             .onFailure { com.baba.callvault.utils.AppLogger.w("CV:HideRecordings", "Could not settle the default: ${it.javaClass.simpleName}") }
         AppLogger.init(applicationContext)
+        // BabApps #560: the app-call name marks, loaded off the main thread now so the list never waits for them.
+        com.baba.callvault.data.recordings.AppCallNames.install(applicationContext)
         // BabApps #536: a playback notice a dead process left behind has no player to answer its buttons. Main process only (after the
         // :restart, :lockedboot and :drive returns above); nothing plays at process start, so any 4755 on screen is stale.
         com.baba.callvault.services.playback.PlaybackSession.init(applicationContext)
