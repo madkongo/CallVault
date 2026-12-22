@@ -118,8 +118,7 @@ internal object VoipCallerName {
     internal fun extractAnswerState(dump: String, packageName: String): AnswerState {
         if (packageName.isBlank()) return AnswerState.NO_NOTIFICATION
         var ongoingSeen = false
-        for (record in dump.split("NotificationRecord(")) {
-            if (!record.contains("pkg=$packageName ")) continue
+        for (record in recordsOf(dump, packageName)) {
             if (!isOngoing(record)) continue
             ongoingSeen = true
             if (!isMarkedAsCall(record)) continue
@@ -166,8 +165,7 @@ internal object VoipCallerName {
 
     private fun callLikeFacts(dump: String, packageName: String): List<VoipCallFacts> {
         val found = ArrayList<VoipCallFacts>()
-        for (record in dump.split("NotificationRecord(")) {
-            if (!record.contains("pkg=$packageName ")) continue
+        for (record in recordsOf(dump, packageName)) {
             val category = CATEGORY_REGEX.find(record)?.groupValues?.get(1)
             val callType = CALL_TYPE_REGEX.find(record)?.groupValues?.get(1)?.toIntOrNull()
             val incomingFlag = INCOMING_FLAG_REGEX.find(record)?.groupValues?.get(1)?.toBooleanStrictOrNull()
@@ -190,8 +188,8 @@ internal object VoipCallerName {
     /**
      * Finds [packageName]'s ongoing notification and reads the contact from it.
      *
-     * Two hard-won details. Records are split on `NotificationRecord(` so every field stays with its
-     * owner. And the contact is NOT always in the title: WhatsApp titles the notification with the
+     * Two hard-won details. Each record is cut to its own block ([recordsOf]) so every field stays with
+     * its owner. And the contact is NOT always in the title: WhatsApp titles the notification with the
      * person, while Telegram titles it "Ongoing Telegram call" and puts the person in `android.text`.
      * So both fields are candidates, in that order, and one that merely restates the app is skipped.
      *
@@ -205,8 +203,7 @@ internal object VoipCallerName {
         // caller. Defence in depth: the app already refuses such a uid (BabApps item 103).
         if (packageName == "com.android.systemui" || packageName == "android") return null
 
-        for (record in dump.split("NotificationRecord(")) {
-            if (!record.contains("pkg=$packageName ")) continue
+        for (record in recordsOf(dump, packageName)) {
             // Call notifications are ongoing; this skips the app's chat and message notifications.
             if (!isOngoing(record)) continue
 
@@ -222,6 +219,35 @@ internal object VoipCallerName {
         }
         return null
     }
+
+    private const val RECORD_HEADER = "NotificationRecord("
+    private val HEADER_PKG_REGEX = Regex("""(?<!\w)pkg=(\S+)""") // not \b: the log-key scan would read "bpkg" as a key
+
+    /**
+     * [packageName]'s records in [dump], each cut to its own block: the `NotificationRecord(0x…: pkg=… user=…` header
+     * line and the lines indented deeper than it (blank lines inside stay). The package is read from the header only.
+     * #696: split on the header alone, the LAST record of a whole dump ran on into the rest of `dumpsys notification`
+     * (1,363 lines on the OP9), where the call app's package appears again, so Android's ongoing "X is displaying over
+     * other apps" notice became a WeChat call's caller name. Text with no header at all is read as one record, as before.
+     */
+    internal fun recordsOf(dump: String, packageName: String): List<String> {
+        val lines = dump.lines()
+        val headers = lines.indices.filter { lines[it].trimStart().startsWith(RECORD_HEADER) }
+        if (headers.isEmpty()) return if (dump.contains("pkg=$packageName ")) listOf(dump) else emptyList()
+        return headers.filter { headerPackage(lines[it]) == packageName }.map { recordBlock(lines, it) }
+    }
+
+    private fun headerPackage(header: String): String? = HEADER_PKG_REGEX.find(header)?.groupValues?.get(1)
+
+    /** The header at [start] and every following line that is blank or indented deeper than it. */
+    private fun recordBlock(lines: List<String>, start: Int): String {
+        val indent = indentOf(lines[start])
+        var end = start + 1
+        while (end < lines.size && (lines[end].isBlank() || indentOf(lines[end]) > indent)) end++
+        return lines.subList(start, end).joinToString("\n")
+    }
+
+    private fun indentOf(line: String): Int = line.length - line.trimStart().length
 
     /**
      * Trims a candidate to something usable as a filename, or null.
