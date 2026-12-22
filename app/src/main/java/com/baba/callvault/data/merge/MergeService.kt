@@ -13,6 +13,7 @@ import android.net.Uri
 import androidx.room.withTransaction
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.recordings.AppCallNames
 import com.baba.callvault.data.recordings.FingerprintBackfill
 import com.baba.callvault.data.recordings.db.*
 import com.baba.callvault.data.settings.FreezeGate
@@ -182,6 +183,8 @@ object MergeService {
         private suspend fun publish(prepared: MergeIO.Prepared, i: Int, name: String): Pair<RecordingEntry, ByteArray> {
             val file = prepared.files[i]
             val job = currentCoroutineContext().job
+            // #560 D10: an app call's mark goes to the output first: a merge's from its first input, an unmerge's from that part's leaf.
+            AppCallNames.copy(if (split) held.parts.single()[i].partName else held.sources.first().displayName, name)
             val uri = requireNotNull(SafHelper.publishStagedRecording(c,folder,name,mimeFor(name.substringAfterLast('.')),
                 file,StagingRegister.Caller.MERGE,durable=false,mergeInputs=held.sources.map { it.displayName },
                 shouldStop={ !job.isActive || !UpdateCallGate.callFree(c,"publishing recordings") }))

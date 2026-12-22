@@ -32,6 +32,8 @@ object TranscriptRekey {
      */
     suspend fun rename(context: Context, from: String, to: String): Boolean {
         if (from == to) return true
+        // The app-call mark follows the file whatever happens to the data below (#560 D13): the file now has the new name. Never fails.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.baba.callvault.data.recordings.AppCallNames.copy(from, to) }
         // Before the first transcription there is no database, and creating one just to find it empty is wasteful. The playback
         // volume (#689) is kept outside it, so it still follows the rename.
         if (!TranscriptDatabase.exists(context)) {
