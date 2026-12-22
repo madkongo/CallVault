@@ -152,6 +152,40 @@ class AppCallNamesReadTest {
         assertEquals(lines.toString(), 1, lines.size)
     }
 
+    @Test
+    fun `M1 a template whose first mark never reached disk leaves no gap - later marks still last`() {
+        AppCallNames.record("${stamp}_WhatsApp_Ann.ogg", "WhatsApp", "{date}_{source}_{contact_name}") // never committed
+        AppCallNames.record("Signal_${stamp}_Bob.ogg", "Signal", "{source}_{date}_{contact_name}")
+        AppCallNames.commitMark("Signal_${stamp}_Bob.ogg")
+        // On disk with no gap: the commit carried every template up to its own, the never-committed first one too.
+        val disk = app.getSharedPreferences("cv_app_call_names", Context.MODE_PRIVATE)
+        assertEquals("{date}_{source}_{contact_name}", disk.getString("/template/0", null))
+        assertEquals("{source}_{date}_{contact_name}", disk.getString("/template/1", null))
+        AppCallNames.resetForTest(app)
+        assertEquals(AppCallNames.Mark("Signal", "{source}_{date}_{contact_name}"), AppCallNames.markOf("Signal_${stamp}_Bob.ogg"))
+        AppCallNames.record("Viber_${stamp}_Cy.ogg", "Viber", "{source}_{date}_{contact_name}")
+        AppCallNames.commitMark("Viber_${stamp}_Cy.ogg")
+        AppCallNames.resetForTest(app)
+        assertEquals("Viber", AppCallNames.markOf("Viber_${stamp}_Cy.ogg")?.label)
+    }
+
+    @Test
+    fun `M1 a gap in the stored templates keeps every valid mark, and the store stays writable`() {
+        app.getSharedPreferences("cv_app_call_names", Context.MODE_PRIVATE).edit()
+            .putString("/template/1", "{source}_{date}_{contact_name}")
+            .putString("Signal_${stamp}_Bob.ogg", "1|Signal")
+            .putString("${stamp}_Viber_Al.ogg", "0|Viber")
+            .commit()
+        AppCallNames.resetForTest(app)
+        assertEquals(AppCallNames.Mark("Signal", "{source}_{date}_{contact_name}"), AppCallNames.markOf("Signal_${stamp}_Bob.ogg"))
+        assertNull(AppCallNames.markOf("${stamp}_Viber_Al.ogg"))
+        AppCallNames.record("${stamp}_WhatsApp_Dana.ogg", "WhatsApp", sourceTemplate)
+        AppCallNames.commitMark("${stamp}_WhatsApp_Dana.ogg")
+        AppCallNames.resetForTest(app)
+        assertEquals(AppCallNames.Mark("WhatsApp", sourceTemplate), AppCallNames.markOf("${stamp}_WhatsApp_Dana.ogg"))
+        assertEquals("Signal", AppCallNames.markOf("Signal_${stamp}_Bob.ogg")?.label)
+    }
+
     /** main's `_voip` branch of RecordingsRepository.parseName at 6d278ce2d, verbatim but for the names: the golden reading (T6). */
     private fun mainVoipParse(displayName: String): RecordingsRepository.ParsedName {
         val base = displayName.substringBeforeLast('.')

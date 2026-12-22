@@ -32,10 +32,10 @@ import kotlinx.coroutines.launch
  * stay a phone call), so the mark is the proof. Device-local: settings export copies only AppPreferences' own keys.
  *
  * Kept for good (an unmerge or a trash restore brings the same names back). The in-memory copy is an immutable snapshot swapped
- * under [lock]; the lock is never held across a disk write. The call end records in memory only; the lasting writes are
- * [commitMark] (the call's background finish), [keepForWaiting] (the waiting save) and [copy].
+ * under [lock]; the lock is never held across a disk write. The lasting writes are [commitMark] (the call end, before the publish),
+ * [keepForWaiting] (the waiting save) and [copy].
  */
-@DurablePrefs(offMain = "commitMark: the app call's ioLaunch finish blocks in VoipRecordingCoordinator; copy: TranscriptRekey.rename and MergeService.publish, both suspend on IO; keepForWaiting: WaitingPublisher.save, a worker")
+@DurablePrefs(offMain = "commitMark: AppCallPublishName.atCallEnd, on the app call's finish thread just before its SAF publish; copy: TranscriptRekey.rename and MergeService.publish, both suspend on IO; keepForWaiting: WaitingPublisher.save, a worker")
 object AppCallNames {
 
     private const val FILE = "cv_app_call_names"
@@ -54,7 +54,8 @@ object AppCallNames {
 
     data class Mark(val label: String, val template: String)
 
-    private class Store(val marks: Map<String, Mark>, val templates: List<String>, val writable: Boolean) {
+    /** [templates] by index; an index whose template never reached disk is null (its marks are skipped, the rest kept: review M1). */
+    private class Store(val marks: Map<String, Mark>, val templates: List<String?>, val writable: Boolean) {
         val labels: Set<String> by lazy { marks.values.mapTo(HashSet()) { it.label } }
     }
 
@@ -63,6 +64,7 @@ object AppCallNames {
     @Volatile private var store: Store? = null
     private val commitFailLogged = AtomicBoolean(false)
     private val templateFailLogged = AtomicBoolean(false)
+    private val rebuildNoneLogged = AtomicBoolean(false)
     /** Compiled templates by text (a ConcurrentHashMap holds no null, so a template that cannot compile is kept as an empty box). */
     private class Compiled(val pattern: AuthoredName.Capturing?)
     private val patterns = ConcurrentHashMap<String, Compiled>()
@@ -114,7 +116,8 @@ object AppCallNames {
         write(s, key, mark)
     }
 
-    enum class Kept { NOT_APP_CALL, KEPT, REBUILT, NONE }
+    /** [NONE] the first time in a process (one line), [NONE_AGAIN] after (no line: review L4). */
+    enum class Kept { NOT_APP_CALL, KEPT, REBUILT, NONE, NONE_AGAIN }
 
     /**
      * A waiting app call about to be saved as [displayName] (S8, D14): its mark kept on disk, or rebuilt from the templates used for
@@ -127,29 +130,52 @@ object AppCallNames {
             commitMark(displayName)
             return Kept.KEPT
         }
-        if (RecordingsRepository.hasVoipToken(displayName)) return Kept.NONE
-        val candidates = (current().templates.asReversed() + listOfNotNull(activeTemplate())).distinct()
+        if (RecordingsRepository.hasVoipToken(displayName)) return none()
+        val candidates = (current().templates.filterNotNull().asReversed() + listOfNotNull(activeTemplate())).distinct()
         for (template in candidates) {
             val label = sourceOf(displayName, template) ?: continue
             record(displayName, label, template)
             commitMark(displayName)
             return Kept.REBUILT
         }
-        return Kept.NONE
+        return none()
     }
 
+    private fun none(): Kept = if (rebuildNoneLogged.compareAndSet(false, true)) Kept.NONE else Kept.NONE_AGAIN
+
     /**
-     * D3b: a name with no mark and no `_voip` token that carries a known app label as a whole `_` token, and no `Phone` token. It is
-     * shown as a phone call, but nothing is learned or stored from it (call family, call-log length).
+     * D3b: a name with no mark and no `_voip` token that may still be an app call (its mark lost). It is shown as a phone call, but
+     * nothing is learned or stored from it (call family, call-log length). Review H1: when it fits a `{source}` template known here
+     * (the active one, or one used for app calls), its source slot decides: `Phone` is a phone call; any other word that is not a
+     * direction or a number may be an app. A name that fits none of them is read by its words: a whole `Phone` token is a phone
+     * call; a known app label, a label of a marked call, or the generic "App call" may be an app.
      */
     fun looksLikeAppCall(displayName: String): Boolean {
         if (markOf(displayName) != null || RecordingsRepository.hasVoipToken(displayName)) return false
         if (ImportedRecording.isImported(displayName)) return false
+        slotUnderKnownTemplate(displayName)?.let { slot -> return !slot.equals(RecordingFileNameFormatter.PHONE_SOURCE, ignoreCase = true) }
         val tokens = normalizedBase(displayName).split('_')
         if (tokens.any { it == RecordingFileNameFormatter.PHONE_SOURCE }) return false
         val labels = current().labels
-        return tokens.any { it in KNOWN_APP_LABELS || it in labels }
+        return tokens.any { it in KNOWN_APP_LABELS || it in labels || it == GENERIC_APP_LABEL }
     }
+
+    /** The first source slot [displayName] fills under a known `{source}` template that can name a source (not blank, a direction, a number). */
+    private fun slotUnderKnownTemplate(displayName: String): String? {
+        val base = normalizedBase(displayName)
+        val templates = (listOfNotNull(activeTemplate()) + current().templates.filterNotNull().asReversed()).distinct()
+            .filter { FileNamePlaceholder.SOURCE.tag in it && FileNamePlaceholder.DATE.tag in it }
+        for (template in templates) {
+            for (pattern in listOfNotNull(appCallPattern(template), phonePattern(template))) {
+                val slot = pattern.regex.matchEntire(base)?.let { pattern.groupOf(it, FileNamePlaceholder.SOURCE.tag)?.value } ?: continue
+                if (slot.isBlank() || slot == "in" || slot == "out" || RecordingsRepository.looksLikePhoneNumber(slot)) continue
+                return slot
+            }
+        }
+        return null
+    }
+
+    private fun phonePattern(template: String): AuthoredName.Capturing? = compiled("phone:$template") { compileOrNull(template, false) }
 
     /** A marked name read with its own template (D3, mark first); null when [displayName] has no mark. */
     internal fun parse(displayName: String): RecordingsRepository.ParsedName? {
@@ -182,7 +208,7 @@ object AppCallNames {
     internal fun activeSourceSlot(base: String): IntRange? {
         val template = activeTemplate() ?: return null
         if (FileNamePlaceholder.SOURCE.tag !in template) return null
-        val pattern = compiled("phone:$template") { compileOrNull(template, false) } ?: return null
+        val pattern = phonePattern(template) ?: return null
         val match = pattern.regex.matchEntire(base) ?: return null
         return pattern.groupOf(match, FileNamePlaceholder.SOURCE.tag)?.range
     }
@@ -191,7 +217,7 @@ object AppCallNames {
     internal fun activeTemplateFitsWithoutSource(base: String): Boolean {
         val template = activeTemplate() ?: return false
         if (FileNamePlaceholder.SOURCE.tag in template) return false
-        val pattern = compiled("phone:$template") { compileOrNull(template, false) } ?: return false
+        val pattern = phonePattern(template) ?: return false
         return pattern.regex.matches(base)
     }
 
@@ -224,6 +250,12 @@ object AppCallNames {
     }.onFailure(::templateFailed).getOrNull()
 
     private const val MAX_PATTERNS = 32
+
+    /** A template index past this is not one this code wrote (one per template the user ever used for app calls). */
+    private const val MAX_TEMPLATES = 10_000
+
+    /** The label an app call gets when the recorder never said which app it was (VoipIdentityJob.GENERIC_LABEL). */
+    private const val GENERIC_APP_LABEL = com.baba.callvault.services.recording.VoipIdentityJob.GENERIC_LABEL
 
     private fun activeTemplate(): String? =
         appContext?.let { runCatching { AppPreferences(it).getFileNameTemplate() }.onFailure(::templateFailed).getOrNull() }
@@ -263,11 +295,10 @@ object AppCallNames {
             CallEndLog.record(context, SafeLine.of(AppCallNameLines.AN_MARKS_UNREADABLE, Arg.cls(e)))
             return Store(emptyMap(), emptyList(), writable = false)
         }
-        val templates = all.keys.filter { it.startsWith(TEMPLATE_KEY) }
-            .mapNotNull { k -> k.removePrefix(TEMPLATE_KEY).toIntOrNull()?.let { i -> i to (all[k] as? String) } }
-            .sortedBy { it.first }
-        val list = templates.map { it.second.orEmpty() }
-        val indexOk = templates.withIndex().all { (i, t) -> t.first == i && t.second != null }
+        val byIndex = all.keys.filter { it.startsWith(TEMPLATE_KEY) }
+            .mapNotNull { k -> k.removePrefix(TEMPLATE_KEY).toIntOrNull()?.takeIf { it in 0 until MAX_TEMPLATES }?.let { i -> (all[k] as? String)?.let { i to it } } }
+            .toMap()
+        val list = List((byIndex.keys.maxOrNull() ?: -1) + 1) { byIndex[it] }
         var corrupt = 0
         val marks = HashMap<String, Mark>()
         for ((key, value) in all) {
@@ -275,11 +306,12 @@ object AppCallNames {
             val text = value as? String
             val index = text?.substringBefore(VALUE_SEP, "")?.toIntOrNull()
             val label = text?.substringAfter(VALUE_SEP, "").orEmpty()
-            if (!indexOk || index == null || index !in list.indices || label.isBlank()) { corrupt++; continue }
-            marks[key] = Mark(label, list[index])
+            val template = index?.let { list.getOrNull(it) }
+            if (template == null || label.isBlank()) { corrupt++; continue }
+            marks[key] = Mark(label, template)
         }
         if (corrupt > 0) CallEndLog.record(context, SafeLine.of(AppCallNameLines.AN_MARK_CORRUPT, Arg.count(corrupt)))
-        return Store(marks, list, writable = indexOk)
+        return Store(marks, list, writable = true)
     }
 
     private fun write(s: Store, key: String, mark: Mark) {
@@ -287,7 +319,10 @@ object AppCallNames {
         if (!s.writable) return
         val index = s.templates.indexOf(mark.template).takeIf { it >= 0 } ?: return
         val failure: Throwable? = try {
-            val editor = prefs(context).edit().putString(TEMPLATE_KEY + index, mark.template).putString(key, "$index$VALUE_SEP${mark.label}")
+            // Every template up to this one, so a template whose own first mark never reached disk leaves no gap (review M1).
+            val editor = prefs(context).edit()
+            for (i in 0..index) s.templates[i]?.let { editor.putString(TEMPLATE_KEY + i, it) }
+            editor.putString(key, "$index$VALUE_SEP${mark.label}")
             if (commitEditor(key, editor)) null else java.io.IOException("commit returned false")
         } catch (e: Exception) {
             e
@@ -308,6 +343,7 @@ object AppCallNames {
             patterns.clear()
             commitFailLogged.set(false)
             templateFailLogged.set(false)
+            rebuildNoneLogged.set(false)
             commitEditor = { _, editor -> editor.commit() }
         }
     }

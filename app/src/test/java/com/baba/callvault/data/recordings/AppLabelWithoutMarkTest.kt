@@ -58,6 +58,12 @@ class AppLabelWithoutMarkTest {
     fun tearDown() {
         AppCallNames.resetForTest(null)
         CallFamily.resetForTest()
+        AppPreferences(app).setFileNameTemplate(AppPreferences.DefaultsValue.FILE_NAME_TEMPLATE)
+    }
+
+    private fun lengthOf(name: String): Long? {
+        val start = RecordingsRepository.parseName(name).startedAtMillis!!
+        return CallLogLength.forRow(name, start, mapOf(start to CallDurationLookup.CallMatch(durationSeconds = 95L, isIncoming = true)), emptySet())
     }
 
     @Test
@@ -81,5 +87,36 @@ class AppLabelWithoutMarkTest {
         )
         val probed = DurationBackfill.rowsToFill(rows) { CallLogLength.forRow(it.displayName, start, log, emptySet()) }
         assertEquals("only the markless one reads its own audio length", listOf(markless), probed.map { it.displayName })
+    }
+
+    @Test
+    fun `H1 a markless name that fits the active source template with any non-Phone label has no family and no call-log length`() = runBlocking {
+        AppPreferences(app).setFileNameTemplate("{date}_{source}_{contact_name}")
+        listOf("${stamp}_WhatsApp Business_Dana.ogg", "${stamp}_imo_Dana.ogg", "${stamp}_App call.ogg").forEach { name ->
+            assertEquals(name, CallFamily.Family.UNKNOWN, CallFamily.of(app, name))
+            assertNull(name, lengthOf(name))
+        }
+        // A phone call under the same template writes Phone there: CARRIER, with its length.
+        assertEquals(CallFamily.Family.CARRIER, CallFamily.of(app, "${stamp}_Phone_Dana.ogg"))
+        assertEquals(95L, lengthOf("${stamp}_Phone_Dana.ogg"))
+        // An older phone call whose slot holds its direction or a number is not taken for an app.
+        assertEquals(CallFamily.Family.CARRIER, CallFamily.of(app, "${stamp}_in_Dana.ogg"))
+        assertEquals(CallFamily.Family.CARRIER, CallFamily.of(app, "${stamp}_+972501234567.ogg"))
+    }
+
+    @Test
+    fun `H1 a markless name that fits a template stored for app calls has no family, and the generic label alone is enough`() = runBlocking {
+        AppCallNames.record("${stamp}_unrelated.ogg", "Signal", "{source}_{date}_{contact_name}")
+        assertEquals(CallFamily.Family.UNKNOWN, CallFamily.of(app, "imo_${stamp}_Dana.ogg"))
+        assertNull(lengthOf("imo_${stamp}_Dana.ogg"))
+        assertEquals(CallFamily.Family.UNKNOWN, CallFamily.of(app, "${stamp}_in_App call.ogg"))
+    }
+
+    @Test
+    fun `H1 a phone call whose source slot says Phone keeps CARRIER and its length, whatever its contact is called`() = runBlocking {
+        AppPreferences(app).setFileNameTemplate("{date}-{source}_{contact_name}")
+        val name = "${stamp}-Phone_Signal.ogg"
+        assertEquals(CallFamily.Family.CARRIER, CallFamily.of(app, name))
+        assertEquals(95L, lengthOf(name))
     }
 }

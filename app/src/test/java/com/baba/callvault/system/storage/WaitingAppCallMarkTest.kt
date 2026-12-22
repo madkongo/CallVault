@@ -107,4 +107,13 @@ class WaitingAppCallMarkTest {
         assertNull(AppCallNames.markOf(name))
         assertEquals(env.lines.toString(), 1, env.lines.count { it.contains("none rebuilt") })
     }
+
+    @Test
+    fun `L4 the none-rebuilt line is written once per process, not for every waiting _voip call`() = runBlocking {
+        val first = Env(listOf(waitingAppCall("${stamp}_voip-WhatsApp_Dana.ogg")), now)
+        val second = Env(listOf(waitingAppCall("20261126_200000.000+0200_voip-Signal_Bob.ogg")), now)
+        assertEquals(1, WaitingPublisher.run(first).saved)
+        assertEquals(1, WaitingPublisher.run(second).saved)
+        assertEquals((first.lines + second.lines).toString(), 1, (first.lines + second.lines).count { it.contains("none rebuilt") })
+    }
 }

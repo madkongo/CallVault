@@ -227,7 +227,7 @@ object WaitingPublisher {
         when (AppCallNames.keepForWaiting(note.fileName, waiting.extras?.isVoip == true)) {
             AppCallNames.Kept.REBUILT -> env.record(SafeLine.of(AppCallNameLines.AN_MARK_REBUILT))
             AppCallNames.Kept.NONE -> env.record(SafeLine.of(AppCallNameLines.AN_MARK_REBUILD_NONE))
-            AppCallNames.Kept.KEPT, AppCallNames.Kept.NOT_APP_CALL -> Unit
+            AppCallNames.Kept.KEPT, AppCallNames.Kept.NOT_APP_CALL, AppCallNames.Kept.NONE_AGAIN -> Unit
         }
         val published = runCatching { env.publish(file, note.fileName, note.mimeType) }.getOrNull()
         if (published == null) {
