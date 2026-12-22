@@ -14,6 +14,8 @@ import com.baba.callvault.data.transcripts.TranscriptRekey
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -66,5 +68,23 @@ class AppCallMarkFollowsTest : MergeHarness() {
         TranscriptRekey.rename(context, partA, renamed)
         assertEquals("WhatsApp", AppCallNames.markOf(renamed)?.label)
         assertEquals("WhatsApp", AppCallNames.markOf(partA)?.label)
+    }
+
+    @Test
+    fun `L3 a rename refused because the new name already has data copies no mark`() = runBlocking {
+        val taken = "renamed by a file manager.m4a"
+        transcribe(taken, "its own words")
+        assertFalse(TranscriptRekey.rename(context, partA, taken))
+        assertNull(AppCallNames.markOf(taken))
+    }
+
+    @Test
+    fun `L3 a merge whose publish fails copies no mark to the name it tried`() = runBlocking {
+        val tried = mutableListOf<String>()
+        afterPublish = { tried += it.name; throw java.io.IOException("the folder went away") }
+        val outcome = runCatching { MergeService.merge(context, partA, listOf(partB)) }.getOrNull()
+        assertFalse("$outcome", outcome is MergeService.Outcome.Merged)
+        assertTrue("the publish was tried", tried.isNotEmpty())
+        tried.forEach { assertNull(it, AppCallNames.markOf(it)) }
     }
 }

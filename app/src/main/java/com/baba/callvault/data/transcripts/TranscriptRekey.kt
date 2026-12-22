@@ -32,12 +32,11 @@ object TranscriptRekey {
      */
     suspend fun rename(context: Context, from: String, to: String): Boolean {
         if (from == to) return true
-        // The app-call mark follows the file whatever happens to the data below (#560 D13): the file now has the new name. Never fails.
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.baba.callvault.data.recordings.AppCallNames.copy(from, to) }
         // Before the first transcription there is no database, and creating one just to find it empty is wasteful. The playback
         // volume (#689) is kept outside it, so it still follows the rename.
         if (!TranscriptDatabase.exists(context)) {
             moveLevel(context, from, to)
+            copyMark(from, to)
             return true
         }
         // The data move and the ledger move are ONE transaction: a ledger that failed to follow rolls the rename back.
@@ -59,6 +58,7 @@ object TranscriptRekey {
                     // What else is keyed by the name: the transcribe-again backup, and the sidecar write for the new name.
                     TranscribeAgainBackup.rename(context, from, to)
                     moveLevel(context, from, to)
+                    copyMark(from, to)
                     // The old name's count of failed summary stores goes with it; the new name starts clean.
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         com.baba.callvault.summary.SummaryStoreFailures.clear(context, listOf(from, to))
@@ -70,6 +70,11 @@ object TranscriptRekey {
                     com.baba.callvault.system.storage.DriveCopyJournal.record(context, SafeLine.of(LibraryLines.RENAME_RELINK_DATA_NOT_MOVED))
                 }
             }
+    }
+
+    /** The app-call mark follows a rename that succeeded (#560 D13; review L3: a refused rename marks nothing). Never fails. */
+    private suspend fun copyMark(from: String, to: String) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.baba.callvault.data.recordings.AppCallNames.copy(from, to) }
     }
 
     /** The recording's playback volume follows its data; never fails the rename (a lost level is one slider move). */
