@@ -8,9 +8,11 @@
 
 package com.baba.callvault.ui.screens
 
+import android.content.Context
 import android.os.Parcelable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -20,11 +22,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.transcription.HttpOkRequeue
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallEndLines
 import com.baba.callvault.system.net.CleartextConsent
 import kotlinx.parcelize.Parcelize
 
@@ -89,9 +98,12 @@ object HttpOkQuestion {
     }
 }
 
-/** "Send calls without encryption?" Cancel sends nothing; "Send anyway" is the user's OK for this host on this network. */
+/**
+ * "Send calls without encryption?" Cancel sends nothing; "Send anyway" is the user's OK for this host on this network;
+ * "Always allow for this server" (#640) is the OK for this host and port on every network, and the note says what that means.
+ */
 @Composable
-internal fun HttpConsentDialog(ask: HttpConsentAsk, onSend: () -> Unit, onCancel: () -> Unit) {
+internal fun HttpConsentDialog(ask: HttpConsentAsk, onSend: () -> Unit, onAlways: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCancel,
         icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
@@ -106,13 +118,20 @@ internal fun HttpConsentDialog(ask: HttpConsentAsk, onSend: () -> Unit, onCancel
                 )
                 // A network that cannot be told apart cannot keep the OK: say so, so "Send anyway" is never a silent one-off.
                 if (ask.networkKey == null) Text(stringResource(R.string.g13a_http_consent_once), fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.http_consent_always_note, ask.host), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = onSend,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(stringResource(R.string.g13a_http_consent_send_anyway)) }
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(
+                    onClick = onSend,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.g13a_http_consent_send_anyway)) }
+                TextButton(
+                    onClick = onAlways,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.http_consent_always)) }
+            }
         },
         dismissButton = {
             TextButton(
@@ -133,5 +152,31 @@ internal fun HttpConsentWarning(ask: HttpConsentAsk, onOpen: () -> Unit, modifie
     ) {
         Icon(Icons.Filled.Warning, contentDescription = null)
         Text(stringResource(R.string.g13a_http_consent_cause, ask.host), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** The every-network OK (#640) is kept for this address: said under it, with Forget, which asks again on every network. */
+@Composable
+internal fun HttpAlwaysAllowedLine(onForget: () -> Unit, modifier: Modifier = Modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        Text(stringResource(R.string.http_consent_always_state), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        TextButton(onClick = onForget) { Text(stringResource(R.string.http_consent_always_forget)) }
+    }
+}
+
+/** "Always allow for this server" and its Forget (#640), off the main thread. Logged with a flag only, never the host. */
+internal object HttpAlwaysOk {
+
+    /** Keeps the OK for [origin] on every network (given while the host was [isPrivate]) and queues again what waited for it. */
+    suspend fun give(context: Context, prefs: AppPreferences, origin: String, isPrivate: Boolean) {
+        prefs.grantCustomHttpConsent(origin, CleartextConsent.EVERY_NETWORK, isPrivate)
+        CallEndLog.record(context.applicationContext, SafeLine.of(CallEndLines.HTTP_OK_EVERY_NETWORK, Arg.flag(isPrivate)))
+        HttpOkRequeue.afterOk(context)
+    }
+
+    /** Forgets every http OK for the custom server: the next send asks again, on every network. */
+    fun forget(context: Context, prefs: AppPreferences) {
+        prefs.forgetCustomHttpConsent()
+        CallEndLog.record(context.applicationContext, SafeLine.of(CallEndLines.HTTP_OK_FORGOTTEN))
     }
 }

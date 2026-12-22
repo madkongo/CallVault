@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #640: keep the plain-http OK for the custom server on every network, and forget it. -->
+<resources>
+    <string name="http_consent_always">Always allow for this server</string>
+    <string name="http_consent_always_note">Always allow: CallVault sends to %1$s over plain http on every network, including public and untrusted ones, and does not ask again. Anyone on those networks can read what is sent. You can forget this under the address.</string>
+    <string name="http_consent_always_state">Plain http to this server is allowed on every network.</string>
+    <string name="http_consent_always_forget">Forget</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #640: keep the plain-http OK for the custom server on every network, and forget it. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-22 (#640), needs a native-speaker check -->
+    <string name="http_consent_always">Να επιτρέπεται πάντα για αυτόν τον διακομιστή</string>
+    <string name="http_consent_always_note">Πάντα: το CallVault στέλνει στο %1$s μέσω απλού http σε κάθε δίκτυο, και σε δημόσια και μη αξιόπιστα, χωρίς να ρωτά ξανά. Οποιοσδήποτε σε αυτά τα δίκτυα μπορεί να διαβάσει ό,τι στέλνεται. Μπορείτε να το ανακαλέσετε κάτω από τη διεύθυνση.</string>
+    <string name="http_consent_always_state">Το απλό http προς αυτόν τον διακομιστή επιτρέπεται σε κάθε δίκτυο.</string>
+    <string name="http_consent_always_forget">Ανάκληση</string>
+</resources>

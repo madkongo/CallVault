@@ -73,6 +73,13 @@ object CleartextConsent {
     private const val HTTP_PORT = 80
     private const val HTTPS_PORT = 443
 
+    /**
+     * The network key of an OK for every network (BabApps #640): "Always allow for this server". No real key can take it (they
+     * start `wifi:`, `wifi-h:`, `cell:` or `vpn/`, [CleartextNetworkKey]); it lives in the same per-origin set, so it is void
+     * when the address's host or port changes, exactly like the per-network OKs.
+     */
+    const val EVERY_NETWORK = "*"
+
     /** What [url] needs now. [networkKey] is read only when a question is possible. */
     fun status(url: String, store: Store, resolver: CleartextHost.Resolver, networkKey: () -> String?): Status {
         val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return Status.Refused
@@ -97,12 +104,18 @@ object CleartextConsent {
      * private one too.
      */
     private fun askOrAllowed(host: String, origin: String, isPrivate: Boolean, store: Store, key: String?): Status {
-        if (key != null && store.consentOrigin() == origin) {
-            val grantedWhilePrivate = store.consentNetworks()[key]
-            if (grantedWhilePrivate != null && (isPrivate || !grantedWhilePrivate)) return Status.Allowed
+        if (store.consentOrigin() == origin) {
+            val networks = store.consentNetworks()
+            // "Always allow for this server" (#640) holds on every network, an unreadable one included; the same private rule.
+            if (covers(networks[EVERY_NETWORK], isPrivate)) return Status.Allowed
+            if (key != null && covers(networks[key], isPrivate)) return Status.Allowed
         }
         return Status.Ask(host, isPrivate, key, origin)
     }
+
+    /** An OK given while the host was [grantedWhilePrivate] covers what the host is now ([isPrivate]); null = no OK. */
+    private fun covers(grantedWhilePrivate: Boolean?, isPrivate: Boolean): Boolean =
+        grantedWhilePrivate != null && (isPrivate || !grantedWhilePrivate)
 
     /**
      * The send policy for the custom server: https always; http only to the configured host, and only when [status] says so.

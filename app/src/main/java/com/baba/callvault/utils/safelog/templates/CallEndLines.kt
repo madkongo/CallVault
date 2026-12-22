@@ -42,6 +42,8 @@ enum class CallEndLines(override val text: String) : LogTemplate {
     HTTPS_REFUSED("network: request refused before sending ({})"),
     HTTP_OK_REQUEUED("transcription: queued again after the http OK ({})"),
     HTTP_OK_ONE_NOW("transcription: one recording sent now on an OK that is not kept"),
+    HTTP_OK_EVERY_NETWORK("transcription: plain http to the custom server allowed on every network; the address was private: {}"),
+    HTTP_OK_FORGOTTEN("transcription: the plain http OKs for the custom server were forgotten"),
     RC_READY_REPLAYED("recorder ready replayed: the recorder came before the application's start finished, age={}ms handover={}"),
     RC_READY_STALE("recorder ready skipped: that recorder was replaced or gone, age={}ms"),
     RC_DAEMON_READY_FAILED("recorder ready work failed: {}"),

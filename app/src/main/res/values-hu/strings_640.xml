@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #640: keep the plain-http OK for the custom server on every network, and forget it. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-22 (#640), needs a native-speaker check -->
+    <string name="http_consent_always">Mindig engedélyezés ehhez a szerverhez</string>
+    <string name="http_consent_always_note">Mindig engedélyezés: a CallVault minden hálózaton, a nyilvános és nem megbízható hálózatokon is, titkosítatlan http-n küld a(z) %1$s címre, és nem kérdez újra. Ezeken a hálózatokon bárki elolvashatja, amit küld. A cím alatt visszavonhatod.</string>
+    <string name="http_consent_always_state">A titkosítatlan http ehhez a szerverhez minden hálózaton engedélyezett.</string>
+    <string name="http_consent_always_forget">Visszavonás</string>
+</resources>

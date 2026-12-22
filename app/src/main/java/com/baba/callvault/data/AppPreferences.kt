@@ -57,6 +57,7 @@ class AppPreferences(context: Context) {
         /** An http OK given while the host resolved PRIVATE, and one given for any address (security r1 MEDIUM-1). */
         private const val HTTP_OK_PRIVATE = "P|"
         private const val HTTP_OK_ANY = "A|"
+        private const val EVERY_NETWORK_OK = com.baba.callvault.system.net.CleartextConsent.EVERY_NETWORK
 
         /**
          * How long an approval is trusted before the access point is approved again. CallVault cannot see Android's
@@ -1296,9 +1297,7 @@ class AppPreferences(context: Context) {
     fun setTranscriptionCustomBaseUrl(url: String) {
         setString(Key.TRANSCRIPTION_CUSTOM_BASE_URL, url.trim())
         val consented = getCustomHttpConsentOrigin() ?: return
-        if (com.baba.callvault.system.net.CleartextConsent.originOf(url) != consented) {
-            prefs.edit { remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id).remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id) }
-        }
+        if (com.baba.callvault.system.net.CleartextConsent.originOf(url) != consented) forgetCustomHttpConsent()
     }
 
     /** The origin (`host:port`) the stored http OKs are for, or null when there are none. An OK stored by host alone never matches. */
@@ -1327,12 +1326,22 @@ class AppPreferences(context: Context) {
     fun grantCustomHttpConsent(origin: String, networkKey: String, wasPrivate: Boolean) {
         val sameHost = getCustomHttpConsentOrigin() == origin
         val before = if (sameHost) getCustomHttpConsentNetworks() - networkKey else emptyMap()
-        val kept = if (before.size >= MAX_HTTP_CONSENT_NETWORKS) emptyMap() else before
+        // The cap starts the per-network OKs again; the every-network OK (#640) is one entry and is kept.
+        val kept = if (before.size >= MAX_HTTP_CONSENT_NETWORKS) before.filterKeys { it == EVERY_NETWORK_OK } else before
         val after = (kept + (networkKey to wasPrivate)).map { (key, private) -> (if (private) HTTP_OK_PRIVATE else HTTP_OK_ANY) + key }.toSet()
         prefs.edit {
             putString(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id, origin)
             putStringSet(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id, after)
         }
+    }
+
+    /** Whether the stored http OKs include one for every network ([com.baba.callvault.system.net.CleartextConsent.EVERY_NETWORK]) for [origin] (BabApps #640). */
+    fun hasCustomHttpConsentEveryNetwork(origin: String?): Boolean =
+        origin != null && getCustomHttpConsentOrigin() == origin && EVERY_NETWORK_OK in getCustomHttpConsentNetworks()
+
+    /** Forgets every http OK for the custom server (BabApps #640): the next send asks again, on every network. */
+    fun forgetCustomHttpConsent() {
+        prefs.edit { remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id).remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id) }
     }
 
     fun getTranscriptionCustomModel(): String = getString(Key.TRANSCRIPTION_CUSTOM_MODEL).orEmpty()
