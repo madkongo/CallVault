@@ -85,6 +85,16 @@ object CallSwitchLog {
 
     /** VOICE_CALL's own channel peaks (0 to 32768) over [windowMs], at the start and every 10 s (V-1). Closed code, counts, a duration. */
     fun vcLevels(whenWord: LevelsWhen, peak0: Long, peak1: Long, windowMs: Long) = SafeLine.of(L.VC_LEVELS, Arg.code(whenWord), n(peak0), n(peak1), n(windowMs))
+
+    /** The recorder's answer to a switch that did not happen: the ask it was given to and its code, [NoAnswer.NO_ANSWER] when none came (BabApps #701). */
+    internal fun switchRefused(to: FarChoice, result: SwitchResult, step: SwitchStep, code: com.baba.callvault.server.SwitchCode?) =
+        SafeLine.of(L.SWITCH_REFUSED, Arg.code(to), Arg.code(result), Arg.code(step), Arg.code(code ?: NoAnswer.NO_ANSWER))
+    fun switchThrew(to: FarChoice, failure: Throwable) = SafeLine.of(L.SWITCH_THREW, Arg.code(to), Arg.failure(failure))
+
+    /** How far a switch got: refused by the app before any ask, the candidate's open, its selection, or the takeover of a handoff call. */
+    enum class SwitchStep { NOT_ASKED, OPEN, SELECT, TAKEOVER }
+    enum class NoAnswer { NO_ANSWER }
+
     fun farPlayer(cls: CarrierUidSet.PlayerClass, players: Long) = SafeLine.of(L.FAR_PLAYER, Arg.code(cls), n(players))
     fun nearTestNotRun() = SafeLine.of(L.NEAR_TEST_UNKNOWN, Arg.code(NearLabel.NOT_RUN))
 

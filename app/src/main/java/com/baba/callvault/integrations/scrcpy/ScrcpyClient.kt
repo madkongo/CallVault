@@ -245,7 +245,7 @@ class ScrcpyClient(
         } catch (e: Exception) {
             // Any other exception indicates an abnormal termination.
             AppLogger.w(TAG, "Stream ended with error: ${e.message}")
-            listener.onStreamEnd(e.message)
+            listener.onStreamEnd(e.message ?: e.javaClass.simpleName) // never null: null is a clean end
         } finally {
             runCatching { inputStream.close() } // closing inputStream also closes the underlying input
         }

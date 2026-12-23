@@ -60,7 +60,11 @@ internal class RecorderSession(
         return com.baba.callvault.server.encoder.FinishLine.line(r.id, r.state, r.muxOk, r.eosOk)
     }
 
-    override fun captureDiagnostics(): String = finishLine()
+    /** Whether the scrcpy stream ended by itself (BabApps #701), told beside the finish line. */
+    private val streamEnd = StreamEndFact()
+
+    override fun captureDiagnostics(): String =
+        listOfNotNull(streamEnd.line()?.let(com.baba.callvault.utils.safelog.SafeWire::encode), finishLine()).joinToString("\n")
 
     private companion object {
         private const val TAG = "CV:RecorderServer"
@@ -157,6 +161,7 @@ internal class RecorderSession(
                 }
 
                 override fun onStreamEnd(error: String?) {
+                    streamEnd.ended(error)
                     if (error == null) {
                         AppLogger.i(TAG, "Stream ended cleanly (EOF)")
                     } else {
@@ -183,6 +188,7 @@ internal class RecorderSession(
      */
     override fun stop() {
         AppLogger.i(TAG, "Stopping recording session")
+        streamEnd.stopping()
 
         // Stop the parser loop first so it releases the socket read.
         runCatching { scrcpyClient?.stop() }

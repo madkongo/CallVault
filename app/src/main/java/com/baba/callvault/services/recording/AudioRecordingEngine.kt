@@ -139,6 +139,7 @@ class AudioRecordingEngine {
      * Calls the attached callbacks with parsed audio packets and stream metadata.
      */
     var scrcpyClient: ScrcpyClient? = null
+    @Volatile internal var localStreamEnd: com.baba.callvault.server.StreamEndFact? = null // did the local stream end by itself (BabApps #701)
 
     /** Writes scrcpy decoded audio packets into the output container (OPUS/AAC). */
     var scrcpyAudioMuxer: ScrcpyAudioMuxer? = null
@@ -1099,6 +1100,7 @@ class AudioRecordingEngine {
         currentCodecEnum = codecEnum
         scrcpyAudioMuxer?.initialize(currentCodecEnum)
 
+        localStreamEnd = com.baba.callvault.server.StreamEndFact()
         scrcpyClient = ScrcpyClient(
             input = launcher.audioInput,
             expectedCodec = codecEnum,
@@ -1121,11 +1123,9 @@ class AudioRecordingEngine {
 
                 /** Called when the stream ends normally (EOF) or with an error. */
                 override fun onStreamEnd(error: String?) {
-                    if (error != null) {
-                        AppLogger.w(TAG, "Scrcpy-client reported stopping parsing due to an audio stream error: $error")
-                    } else {
-                        AppLogger.d(TAG, "Scrcpy-client reported our pipe read stream ended normally (EOF)")
-                    }
+                    localStreamEnd?.ended(error)
+                    if (error != null) AppLogger.w(TAG, "Scrcpy-client reported stopping parsing due to an audio stream error: $error")
+                    else AppLogger.d(TAG, "Scrcpy-client reported our pipe read stream ended normally (EOF)")
                 }
             }
         )
@@ -1285,12 +1285,12 @@ class AudioRecordingEngine {
         val outcome = wait.awaitRecorder()
         when (outcome) {
             is CarrierRecorderWait.Outcome.NotEntered -> {
-                CallEndLog.record(context, SafeLine.of(CallLines.ENG_WAIT_NOT_ENTERED, outcome.why))
+                CallEndLog.decision(context, SafeLine.of(CallLines.ENG_WAIT_NOT_ENTERED, outcome.why))
                 return null
             }
             is CarrierRecorderWait.Outcome.Ended -> {
                 lastWaitEnd = "the wait ended after ${outcome.waitedMs / 1000} s and ${outcome.attempts} attempts: ${outcome.reason}"
-                CallEndLog.record(context, SafeLine.of(CallLines.ENG_WAIT_ENDED, Arg.seconds(outcome.waitedMs / 1000), Arg.count(outcome.attempts), outcome.why))
+                CallEndLog.decision(context, SafeLine.of(CallLines.ENG_WAIT_ENDED, Arg.seconds(outcome.waitedMs / 1000), Arg.count(outcome.attempts), outcome.why))
                 return null
             }
             is CarrierRecorderWait.Outcome.Recovered -> Unit
@@ -1311,7 +1311,7 @@ class AudioRecordingEngine {
             return WifiCallRoute.Route.CALL_SOURCE
         }
         lastWaitEnd = "the recorder came up after ${waitedMs / 1000} s but the late start was refused"
-        CallEndLog.record(context, SafeLine.of(CallLines.ENG_CARRIER_WAIT_REFUSED, Arg.seconds(waitedMs / 1000)))
+        CallEndLog.decision(context, SafeLine.of(CallLines.ENG_CARRIER_WAIT_REFUSED, Arg.seconds(waitedMs / 1000)))
         return null
     }
 
@@ -1739,7 +1739,8 @@ class AudioRecordingEngine {
                 // daemon's own log reaches a report only via logcat, which exists only if debug
                 // logging was already on when the call happened (issue #28b). An older daemon has no
                 // such method, hence the guard; empty is the normal, healthy answer.
-                val diagnostics = runCatching { com.baba.callvault.server.RecorderDiagnostics.read(daemon, appContext?.applicationInfo?.sourceDir)?.plain }.getOrNull()
+                val answer = runCatching { com.baba.callvault.server.RecorderDiagnostics.read(daemon, appContext?.applicationInfo?.sourceDir) }.getOrNull()
+                val diagnostics = answer?.plain; CaptureEvidence.tell(appContext, answer?.lines)
                 lastDiagnostics = diagnostics; daemonTookScrcpy = RouteRead.tookScrcpy(diagnostics)
                 // The loudness the direct capture measured (review N28) rides on the same answer; an older
                 // recorder sends none, which the call end reads as "not measured", never as silence.
@@ -1798,6 +1799,7 @@ class AudioRecordingEngine {
             return finishRelease(discard)
         }
 
+        localStreamEnd?.stopping()
         val launcherStopped = runCatching { scrcpyLauncher?.stop() }.isSuccess
         if (discard && !launcherStopped) return keepForCallEnd()
         scrcpyLauncher = null
@@ -1824,7 +1826,7 @@ class AudioRecordingEngine {
             localMuxer.stopOk == true && readEnded -> FinishState.FINALISED
             else -> FinishState.UNFINALISED
         }
-        // #278 (G12-A1): the local path has no recorder to ask.
+        CaptureEvidence.tell(appContext, listOfNotNull(localStreamEnd?.line())) // #278 (G12-A1), next line: the local path has no recorder to ask.
         appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_ROUTE_LOCAL_SCRCPY, capturePathArg())) }
         runCatching { outputPfd?.close() }
         runCatching { takeJournal()?.close() } // unused by this path: the app's journal copy is closed with the output

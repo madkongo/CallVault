@@ -101,6 +101,7 @@ enum class MiscLines(override val text: String) : LogTemplate {
     BC_UPDATE_CONFIRM("cv-update-confirm"),
     BC_UPDATE_WATCH("cv-update-watch"),
     BC_STARTUP_READ("cv-startup-read"),
+    BC_LEFTOVER_READ("cv-leftover-read"),
     BC_SELF_CHECK("cv-selfcheck-run"),
     BC_STARTUP_SYNC("cv-startup-sync"),
     BC_A11Y_SET_READ("cv-a11y-set-read"),

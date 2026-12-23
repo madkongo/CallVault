@@ -710,7 +710,7 @@ class CallSessionManager private constructor(context: Context) {
             StartIntentConfirm.AfterSend.GIVE_UP -> {
                 session.startRefusals++
                 session.wasRecordingServiceStartIntentSend = true
-                CallEndLog.record(appContext, SafeLine.of(SessionLines.START_REFUSED_GIVE_UP))
+                CallEndLog.decision(appContext, SafeLine.of(SessionLines.START_REFUSED_GIVE_UP))
             }
         }
     }

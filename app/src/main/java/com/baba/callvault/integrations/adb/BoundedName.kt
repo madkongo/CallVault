@@ -110,6 +110,7 @@ internal enum class BoundedName(val word: MiscLines) {
     HANDOVER_STALE(MiscLines.BC_HANDOVER_STALE),
     UPDATE_WATCH(MiscLines.BC_UPDATE_WATCH),
     STARTUP_READ(MiscLines.BC_STARTUP_READ),
+    LEFTOVER_READ(MiscLines.BC_LEFTOVER_READ),
     SELF_CHECK(MiscLines.BC_SELF_CHECK),
     STARTUP_SYNC(MiscLines.BC_STARTUP_SYNC),
     A11Y_SET_READ(MiscLines.BC_A11Y_SET_READ),

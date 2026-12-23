@@ -36,6 +36,7 @@ class RecorderUserService : RecorderServiceImpl {
      */
     @Keep
     constructor() : super(apkPathFromClasspath()) {
+        keepCrashTrace()
         AppLogger.i(TAG, "Started by Shizuku (no Context) ${identity()}")
         ShellAttribution.detachFromApp()
         watchOwner()
@@ -51,6 +52,7 @@ class RecorderUserService : RecorderServiceImpl {
      */
     @Keep
     constructor(context: Context) : super(context.applicationInfo.sourceDir) {
+        keepCrashTrace()
         AppLogger.i(TAG, "Started by Shizuku (with Context) ${identity()}")
         // W3-G13 §3.2 step 2: this Context is built for OUR package, so its uid is the app's (the same app id in every user and profile).
         clientPolicy.learn(context.applicationInfo.uid % RecorderClientPolicy.PER_USER)
@@ -84,6 +86,12 @@ class RecorderUserService : RecorderServiceImpl {
         DeliveryGuard.install(hostApkPath(), ::hostArchiveCert)
         DeliveryGuard.onAppId = clientPolicy::learn
         AppStartBinderSender.registerShizukuHost(asBinder(), RecorderBinderProvider.AUTHORITY, hostApkPath(), ::isRecording, ::stopRecording)
+        RecorderStartupLog.markStarted() // the end of both constructors: from here a crash is one after the start (BabApps #701)
+    }
+
+    /** The same uncaught-exception trace as the standalone host's (BabApps #701); it chains to the handler this process already has. */
+    private fun keepCrashTrace() {
+        runCatching { RecorderStartupLog.install(android.os.Process.myUid(), android.os.Process.myPid()) }
     }
 
     private companion object {

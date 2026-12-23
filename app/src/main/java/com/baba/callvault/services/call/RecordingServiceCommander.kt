@@ -51,7 +51,7 @@ class RecordingServiceCommander(private val appContext: Context) {
                 return true
             }
             is ForegroundStartGuard.Outcome.Refused -> {
-                CallEndLog.record(appContext, ForegroundStartGuard.describe(startAction, outcome.cause, batteryExempt()))
+                CallEndLog.decision(appContext, ForegroundStartGuard.describe(startAction, outcome.cause, batteryExempt()))
                 ForegroundStartGuard.markRefused(appContext)
                 runCatching { RecordingNotificationHelper(appContext).showBatteryExemptionNotification() }
                     // One message per cause (G07 §2.1, M3): 4733 now says it and carries Restart now, so 4741 goes. One cancel, no I/O.

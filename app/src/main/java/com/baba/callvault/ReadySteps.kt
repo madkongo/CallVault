@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
  * and the next one runs. Without that, an early step's failure kept the VoIP policy from ever being armed for that recorder.
  */
 internal object ReadySteps {
-    enum class Step { VOIP_REARM, FRESH_BINDER, CALL_WATCH, TRUST_JOIN, OUTAGE, HOST_PID, DIAGNOSTICS, API_LEVEL, WIFI_WATCH, RING_LISTENER, START_RECOVERY, JUDGE_PULL, BATTERY_LIST, HANDOVER }
+    enum class Step { VOIP_REARM, FRESH_BINDER, CALL_WATCH, TRUST_JOIN, OUTAGE, HOST_PID, DIAGNOSTICS, API_LEVEL, WIFI_WATCH, RING_LISTENER, START_RECOVERY, JUDGE_PULL, BATTERY_LIST, HANDOVER, LEFTOVERS }
 
     /**
      * The (step, failure class) pairs already told this process (round 3, F7): a step that fails the same way at every delivery is one line, and a NEW

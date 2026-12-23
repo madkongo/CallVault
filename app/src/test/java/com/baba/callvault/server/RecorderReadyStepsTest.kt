@@ -116,6 +116,20 @@ class RecorderReadyStepsTest {
         verify(exactly = 1) { svc.armVoipCapture() }
     }
 
+    @Test fun `701 a fresh recorder is asked for what an earlier one left behind, on a thread of its own`() {
+        mockkObject(com.baba.callvault.system.updates.CallInProgressGate)
+        every { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(any()) } returns false
+        val svc = recorder()
+        var askedOn: Thread? = null
+        every { svc.diagnosticDump(RecorderCrashLog.DUMP_KEY, any()) } answers { askedOn = Thread.currentThread(); "" }
+
+        RecorderConnection.onBinderReceived(svc)
+
+        verify(timeout = 10_000, exactly = 1) { svc.diagnosticDump(RecorderCrashLog.DUMP_KEY, any()) }
+        assertTrue("$askedOn", askedOn != null && askedOn !== Thread.currentThread())
+        awaitThread("cv-voip-rearm")
+    }
+
     @Test fun `a trust-join step that throws does not leave the recorder unarmed for VoIP`() {
         mockkObject(com.baba.callvault.integrations.adb.TrustJoinWiring)
         every { com.baba.callvault.integrations.adb.TrustJoinWiring.connected(any()) } throws IllegalStateException("trust join")

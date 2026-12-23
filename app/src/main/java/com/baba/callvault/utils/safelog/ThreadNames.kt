@@ -160,6 +160,7 @@ internal object ThreadNames {
         "cv-stale-ps",
         "cv-stale-scan",
         "cv-startup-read",
+        "cv-leftover-read",
         "cv-startup-sync",
         "cv-handover-stale",
         "cv-swap-bound",

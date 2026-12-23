@@ -863,12 +863,8 @@ class RecordingForegroundService : Service() {
 
                         AppLogger.e(TAG, "Failed to start recording session.", e)
                         // Always on: with logging off a failed start left nothing to read (GH #89).
-                        val startFailedLine: SafeLine = CallEndLog.startFailed(
-                            e,
-                            recorderConnected = com.baba.callvault.server.RecorderConnection.isConnected,
-                            adbd = com.baba.callvault.integrations.adb.AdbShell.adbdState().toString(),
-                        )
-                        CallEndLog.record(applicationContext, startFailedLine)
+                        val startFailedLine: SafeLine = CallEndLog.startFailed(e, RecorderConnection.isConnected, com.baba.callvault.integrations.adb.AdbShell.adbdState().toString())
+                        CallEndLog.decision(applicationContext, startFailedLine)
                         // Don't assert a cause here — this generic catch sees ALL start failures (daemon,
                         // ADB, storage, …). Prefixing "ADB connection failed" mislabels e.g. a SAF storage
                         // error as an ADB problem (real field report: "Unsupported mode: rw"). Just surface
@@ -1168,6 +1164,8 @@ class RecordingForegroundService : Service() {
                 AppLogger.i(TAG, "Not starting a second recording: ${e.message}")
             } else {
                 AppLogger.e(TAG, e.message ?: "", e.cause ?: e)
+                // The same facts as the generic catch of ACTION_START (BabApps #701): most failed starts end here, and said nothing with logging off.
+                CallEndLog.decision(applicationContext, CallEndLog.startFailed(e.cause ?: e, RecorderConnection.isConnected, com.baba.callvault.integrations.adb.AdbShell.adbdState().toString()))
                 if (budget.endedByNewCall()) {
                     // R2-L1: a STANDBY for the next call ended this waiting start. Its "not recorded" notice is still due (Q25): it
                     // is a separate error notice, so it cannot touch the new call's Record notice. Nothing else of the old start's
@@ -1551,15 +1549,18 @@ class RecordingForegroundService : Service() {
      * handler, and a crash would lose the call.
      */
     private fun switchToAppCallMix(reason: WifiCallRoute.Reason) {
+        val trail = MixSwitchTrail(reason)
         try {
-            runSwitch(reason)
+            runSwitch(trail)
         } catch (e: Throwable) {
+            trail.exit = MixSwitchTrail.Exit.THREW; trail.failure = e
             // Throwable, not Exception: an Error from native handoff code must not crash the app mid-call.
             AppLogger.e(WifiCallRoute.TAG, "switch failed unexpectedly: ${e.message}", e)
             notificationHelper.showErrorNotice(R.string.wifi_call_switch_aborted, NoticeRoute.PHONE)
             // An Active state still holding the old engine is fine: release() is idempotent and
             // publishes whatever it kept at the end of the call.
         } finally {
+            runCatching { CallEndLog.decision(applicationContext, trail.line(callEnding = stopRequested || stopDuringSwitch)) }
             val stopNow = synchronized(switchLock) {
                 switchInProgress = false
                 stopDuringSwitch.also { stopDuringSwitch = false }
@@ -1570,10 +1571,10 @@ class RecordingForegroundService : Service() {
         }
     }
 
-    private fun runSwitch(reason: WifiCallRoute.Reason) {
+    private fun runSwitch(trail: MixSwitchTrail) {
         val active = currentState as? RecordingServiceState.Active
         if (active == null || stopRequested) {
-            AppLogger.i(WifiCallRoute.TAG, "switch skipped: the call is ending")
+            trail.exit = MixSwitchTrail.Exit.CALL_ENDING
             return
         }
         // The window bounds what a switch can discard, including when a STOP lands between this
@@ -1581,21 +1582,21 @@ class RecordingForegroundService : Service() {
         // case the queue was slow.
         val sinceStart = android.os.SystemClock.elapsedRealtime() - captureStartedAt
         if (sinceStart > WifiCallRoute.SWITCH_WINDOW_MS + SWITCH_QUEUE_GRACE_MS) {
-            AppLogger.w(WifiCallRoute.TAG, "switch skipped: ${sinceStart}ms since the capture started, past the window")
+            trail.exit = MixSwitchTrail.Exit.PAST_WINDOW
             return
         }
         val old = active.engine
-        val from = when {
-            old.handoffRecording -> "handoff"
-            old.daemonRecording -> "daemon"
-            else -> "local"
+        trail.from = when {
+            old.handoffRecording -> MixSwitchTrail.From.HANDOFF
+            old.daemonRecording -> MixSwitchTrail.From.DAEMON
+            else -> MixSwitchTrail.From.LOCAL
         }
         val discardedMs = recordingClock.audioElapsedMs()
         if (!old.release(discard = true)) {
             // Possibly still live: opening the mix and mic now would make two voice captures. The
             // old engine stays the session untouched; the call-end stop asks it to stop again and
             // finalises one file (the part before the failed stop, or the whole call if it kept going).
-            AppLogger.w(WifiCallRoute.TAG, "switch from=$from abandoned: the first capture did not confirm it stopped; it stays the session")
+            trail.exit = MixSwitchTrail.Exit.FIRST_CAPTURE_KEPT
             notificationHelper.showErrorNotice(R.string.wifi_call_switch_aborted, NoticeRoute.PHONE)
             return
         }
@@ -1604,15 +1605,14 @@ class RecordingForegroundService : Service() {
         CapturedSpeakerTurns.clear(old.captureSessionId)
         CapturedCaptureLevels.clear(old.captureSessionId)
         com.baba.callvault.data.health.CapturedGaps.clear(old.captureSessionId)
-        captureRestartedMidCall = true // whatever replaces it starts a new clock
+        trail.discardedMs = discardedMs; captureRestartedMidCall = true // whatever replaces it starts a new clock
         val startedAt = old.currentStartedAt
-        var fresh = startReplacement(active.metadata, startedAt, WifiCallRoute.Route.APP_CALL_MIX)
+        var fresh = startReplacement(active.metadata, startedAt, WifiCallRoute.Route.APP_CALL_MIX, trail)
         val mix = fresh?.isAppCallMix == true
         if (fresh == null && !stopRequested) {
-            AppLogger.w(WifiCallRoute.TAG, "switch from=$from: restarting the carrier capture once")
-            fresh = startReplacement(active.metadata, startedAt, WifiCallRoute.Route.CALL_SOURCE)
+            fresh = startReplacement(active.metadata, startedAt, WifiCallRoute.Route.CALL_SOURCE, trail) // the carrier capture, once
         }
-        AppLogger.i(WifiCallRoute.TAG, "switch from=$from reason=$reason discarded=${discardedMs}ms startVoip=$mix restarted=${fresh != null}")
+        trail.exit = if (mix) MixSwitchTrail.Exit.MIX_STARTED else if (fresh != null) MixSwitchTrail.Exit.CARRIER_RESTARTED else MixSwitchTrail.Exit.NOTHING_STARTED
         isAppMixSession = mix
         if (fresh == null) {
             if (!stopRequested) notificationHelper.showErrorNotice(R.string.wifi_call_switch_aborted, NoticeRoute.PHONE)
@@ -1629,6 +1629,7 @@ class RecordingForegroundService : Service() {
         metadata: RecordingMetadata,
         startedAt: Date?,
         route: WifiCallRoute.Route,
+        trail: MixSwitchTrail,
     ): AudioRecordingEngine? {
         val engine = newEngine()
         // The same call: the live start's budget (its serial and STOP baseline, R3-L2), plus the switch's own abort flag. Never waits.
@@ -1637,6 +1638,7 @@ class RecordingForegroundService : Service() {
             engine.startPipeline(this, metadata, { stopRequested || budget?.ended() == true }, route, startedAt)
             engine
         } catch (e: Throwable) {
+            trail.failure = (e as? PipelineInitializationException)?.cause ?: e
             when (e) {
                 is CancellationException -> AppLogger.i(WifiCallRoute.TAG, "replacement $route: the call ended (${e.message})")
                 is PipelineInitializationException -> AppLogger.e(WifiCallRoute.TAG, "replacement $route failed: ${e.message}", e.cause ?: e)

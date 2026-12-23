@@ -155,7 +155,7 @@ internal object RecorderStartupLog {
     }
 
     /** Test hook and the shared reset: this process has written nothing. */
-    internal fun forgetForTest() { lastWrite = null; started = false }
+    internal fun forgetForTest() { lastWrite = null; started = false; RecorderCrashLog.forgetForTest() }
 
     /** What the dump answers: the ring's text, [NONE], or [UNWRITABLE] when this process failed to write one and there is none. */
     fun dump(file: File): String {
@@ -172,10 +172,10 @@ internal object RecorderStartupLog {
     /**
      * Installed FIRST in the recorder's main (after the `--selfcheck` branch): an uncaught exception is written, then the previous handler runs.
      */
-    fun install(uid: Int, pid: Int, file: File = File(pathFor(uid))) {
+    fun install(uid: Int, pid: Int, file: File = File(pathFor(uid)), crashFile: File = File(RecorderCrashLog.pathFor(uid))) {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, t ->
-            runCatching { recordFailure(Stage.UNCAUGHT, t, uid, pid, file) }
+            runCatching { recordFailure(Stage.UNCAUGHT, t, uid, pid, file, crashFile) }
             previous?.uncaughtException(thread, t)
         }
     }
@@ -183,11 +183,12 @@ internal object RecorderStartupLog {
     /**
      * Writes one record for [t] (also called by main's own catch). Never throws. Once [markStarted] ran this is a no-op that answers
      * [Write.WRITTEN]'s opposite, [Write.SKIPPED]: the ring is a START-UP ring, so a crash after the start (a recording thread, a
-     * binder call) is not told as "failed while it started". That crash is not lost: the handler still chains to the previous one
-     * (logcat) and the app sees the recorder's death as a binder death (DeathStreakLine, the keep-alive's death lines).
+     * binder call) is not told as "failed while it started". It goes to a file of its own instead ([RecorderCrashLog], BabApps #701).
      */
-    fun recordFailure(stage: Stage, t: Throwable, uid: Int, pid: Int, file: File = File(pathFor(uid))): Write = runCatching {
-        if (started) return@runCatching Write.SKIPPED
+    fun recordFailure(
+        stage: Stage, t: Throwable, uid: Int, pid: Int, file: File = File(pathFor(uid)), crashFile: File = File(RecorderCrashLog.pathFor(uid)),
+    ): Write = runCatching {
+        if (started) { RecorderCrashLog.record(t, bootId(), pid, crashFile); return@runCatching Write.SKIPPED }
         append(file, format(recordOf(t, stage, System.currentTimeMillis(), bootId(), pid)))
     }.getOrDefault(Write.UNWRITABLE)
 

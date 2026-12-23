@@ -129,6 +129,13 @@ enum class RecorderLines(override val text: String) : LogTemplate {
     SC_WHY_UNKNOWN("the check could not run or was cut short"),
     SC_WHY_CALL("a call is up or starting; the check is left for later"),
     SC_THREW("launch self-check: not run (it threw {})"),
+    CRASH_FAILURE("{}"),
+    CRASH_AFTER_START("recorder: an exception nobody caught AFTER it had started (not a start-up failure): {} age={}s boot={}"),
+    CRASH_UNREADABLE("recorder: the record of a crash after its start could not be read"),
+    LEFTOVER_NO_ANSWER("recorder: no answer to the read of its crash record and call watch; read again at the next fresh recorder"),
+    CAPTURE_NOT_OPENED("the recorder opened no capture for this call: {}"),
+    CAPTURE_NOT_OPENED_AFTER_DIRECT("the recorder opened no capture for this call: {}; the direct capture had failed first: {}"),
+    STREAM_ENDED_EARLY("the capture's scrcpy stream ended before it was stopped: {} at={}ms"),
     ;
     override val area get() = "RECORDER"
 }

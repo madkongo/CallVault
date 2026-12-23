@@ -608,6 +608,10 @@ internal fun onDaemonReady(applicationContext: android.content.Context, rec: Rec
             applicationContext, svc, arrivedByHandover = rec.byHandover, arrivedAt = rec.arrivedAt, replayed = rec.replayed,
         )
     }
+    // BabApps #701: a crash after the recorder's start, and the calls its watch saw while the app was away. Last, on a pool thread, never while a call is up.
+    step(ReadySteps.Step.LEFTOVERS) {
+        ProcessScope.scope.launch { ReadySteps.run(applicationContext, ReadySteps.Step.LEFTOVERS) { com.baba.callvault.services.recording.RecorderLeftovers.read(applicationContext, svc) } }
+    }
 }
 
 /**

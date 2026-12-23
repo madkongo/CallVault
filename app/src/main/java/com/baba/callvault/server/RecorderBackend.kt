@@ -993,7 +993,7 @@ object RecorderBackend {
         threadShizukuBind.set(bind)
         ShizukuRecorderHealth.onBindOutcome(bind)
         // G06-D (#367): the streak of READY binds that delivered no binder; one always-on line at the third, the fact behind G07's alert.
-        com.baba.callvault.services.recording.ShizukuNoBinderStreak.onBindOutcome(bind, bindWaitMs)?.let { runCatching { timeline(context, it) } }
+        listOfNotNull(ShizukuBindTold.onBindOutcome(bind), com.baba.callvault.services.recording.ShizukuNoBinderStreak.onBindOutcome(bind, bindWaitMs)).forEach { runCatching { timeline(context, it) } }
         if (bind == ShizukuBind.ReadyBound && !isCall) {
             runCatching { RecorderStartupTrace.readOrDefer(context, RecorderConnection.service, caller) { timeline(context, it) } }
                 .onFailure { SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_START_TRACE_THREW, Arg.cls(it))) }

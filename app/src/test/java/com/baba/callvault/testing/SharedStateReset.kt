@@ -121,6 +121,8 @@ object SharedStateReset {
         // said-once flags, the ring's last write and the self-check's once-per-APK set are process-wide.
         com.baba.callvault.services.recording.DeathStreakLine.shared.reset()
         com.baba.callvault.services.recording.ShizukuNoBinderStreak.reset()
+        com.baba.callvault.server.ShizukuBindTold.forgetForTest()
+        com.baba.callvault.services.recording.RecorderLeftovers.forgetForTest()
         com.baba.callvault.integrations.adb.AdbShell.lastReleaseDecisionLine = null
         com.baba.callvault.server.RecorderStartupTrace.forgetForTest()
         com.baba.callvault.server.RecorderStartupLog.forgetForTest()

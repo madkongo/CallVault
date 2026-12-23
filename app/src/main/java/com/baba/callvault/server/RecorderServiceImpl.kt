@@ -100,6 +100,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
      * refused), answered beside the FAILED finish line. Empty for any other failed start. Written and read on the worker thread only.
      */
     private var failedStartRoute: String = ""
+    @Volatile private var directFailure: Throwable? = null // this start's failed direct capture (BabApps #701)
     /** What [captureDiagnostics] answers: the last capture's health, or why the last app-call start failed. */
     private val captureHealth = CaptureDiagnosticsSlot()
 
@@ -245,8 +246,9 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
 
         // Heavy work (AudioRecord/encoder init or scrcpy launch) OFF the binder thread.
         postJob {
+            var failed: Throwable? = null
             val active = runCatching { startWithFallback(sourceEnum, codecEnum, bitRate, outFd, stereo, finishId, journal) }
-                .onFailure { AppLogger.e(TAG, "startRecording failed (all paths): ${it.message}", it) }
+                .onFailure { failed = it; AppLogger.e(TAG, "startRecording failed (all paths): ${it.message}", it) }
                 .getOrNull()
             if (active != null) {
                 session = active
@@ -258,7 +260,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
                 journal.close()
                 session = null
                 // Its final line (round 3, B2-2): FAILED, nothing written; the app takes the empty-capture path at once.
-                captureHealth.captureFailed(finishId, failedStartRoute)
+                captureHealth.captureFailed(finishId, CaptureRoute.notOpened(failedStartRoute, failed, directFailure))
                 recordingActive.set(false)
                 onResult?.let { cb -> runCatching { cb(false, failedStartRoute.ifEmpty { "all_paths" }) } }
             }
@@ -765,6 +767,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         if (key == StaleRecorderScan.DUMP_KEY) return staleScan.last
         // G06-D (#277): what an earlier start of this uid's recorder wrote when it died while starting (see RecorderStartupLog).
         if (key == RecorderStartupLog.DUMP_KEY) return RecorderStartupLog.dump(java.io.File(RecorderStartupLog.pathFor(android.os.Process.myUid())))
+        if (key == RecorderCrashLog.DUMP_KEY) return RecorderCrashLog.dump(android.os.Process.myUid())
         if (key == SecurityLast.DUMP_KEY) return SecurityLast.encode(clientPolicy)
         if (key == SecurityLast.HOST_PID_KEY) return android.os.Process.myPid().toString()
         if (key == SELF_STOP_DUMP_KEY) return AppStartBinderSender.selfStopFact()
@@ -997,7 +1000,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
     ): RecordingSession {
         captureRoute = CaptureRoute.scrcpyDirectUnsupported()
-        failedStartRoute = ""
+        failedStartRoute = ""; directFailure = null
         if (DirectAudioRecorderSession.supports(source, codec)) {
             // The composite of a stereo VOICE_CALL capture exists only in a build with the feature on (the enable gate): off, this capture is exactly what it always was.
             val composed = com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()
@@ -1007,7 +1010,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
                 compositeHolder = if (composed) compositeHolder else null,
             )
             val directStart = runCatching { direct.start() }
-                .onFailure { AppLogger.w(TAG, "Direct capture unavailable, falling back to scrcpy: ${it.message}") }
+                .onFailure { directFailure = it; AppLogger.w(TAG, "Direct capture unavailable, falling back to scrcpy: ${it.message}") }
             if (directStart.isSuccess) {
                 AppLogger.i(TAG, "Recording via DIRECT AudioRecord — source=${source.cliKey} codec=${codec.cliKey}")
                 captureRoute = CaptureRoute.direct()
