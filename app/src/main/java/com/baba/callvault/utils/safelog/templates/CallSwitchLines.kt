@@ -34,7 +34,7 @@ enum class CallSwitchLines(override val text: String) : LogTemplate {
     ARM_STATE("loopback arm: {} ok={}"),
     VC_LEVELS("vc levels: {} ch0 peak={} ch1 peak={} over={}ms"),
     FAR_PLAYER("far player class: {} players={}"),
-    WIFI_TRANSPORT("wifi call transport: {} why={} read={}"),
+    WIFI_TRANSPORT("wifi call transport: {} why={} read={} at={}ms"),
     WIFI_TRANSPORT_NOT_READ("wifi call transport: not read (why={})"),
     WIFI_PROPS("wifi call props: {}"),
     WIFI_MIX_NOT_READY("wifi route: not switched, mix check={}"),

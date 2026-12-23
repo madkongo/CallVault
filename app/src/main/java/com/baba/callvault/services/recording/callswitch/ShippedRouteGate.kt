@@ -32,4 +32,14 @@ object ShippedRouteGate {
         inputs.mix == MixAnswer.RECORDER_OLD || inputs.mix == MixAnswer.UNAVAILABLE || inputs.mix == MixAnswer.UNKNOWN -> RouteReason.SHIPPED_NEW_ROUTE_REFUSED
         else -> null
     }
+
+    /**
+     * The same question for a call switched on Telecom's Wi-Fi proof (BabApps #695). With no IN_CALL first and no player the new route never acts, so the shipped route keeps the call
+     * (also when the new route has no read at all, as before); otherwise [standDownReason] decides. Null too when the new route already switched: the recorder is on the sink.
+     */
+    fun provenReason(inputs: RouteInputs?, six: LongArray): RouteReason? = when {
+        inputs?.mix == MixAnswer.USER_OFF || inputs?.recorderFar == FarChoice.SINK -> null
+        else -> standDownReason(inputs, six)
+            ?: RouteReason.SHIPPED_NEW_ROUTE_REFUSED.takeIf { inputs == null || (!inputs.inCallSeenFirst && !inputs.voiceCommPlayerExists) }
+    }
 }

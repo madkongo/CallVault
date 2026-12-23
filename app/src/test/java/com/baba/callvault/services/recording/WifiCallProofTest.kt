@@ -32,7 +32,7 @@ class WifiCallProofTest {
         now += 5_000
         assertTrue(p.proven())
         assertEquals(1, reads)
-        assertEquals(listOf("wifi call transport: WIFI why=PROP_WIFI read=1"), lines)
+        assertEquals(listOf("wifi call transport: WIFI why=PROP_WIFI read=1 at=0ms"), lines)
     }
 
     @Test fun `an older recorder a garbled answer and the apps own failures are unknown with their reason never proof`() {
@@ -51,12 +51,12 @@ class WifiCallProofTest {
         assertEquals(WifiTransport.MOBILE, WifiCallProof.parse("v1;transport=MOBILE;why=NO_PROP_WIFI").transport)
     }
 
-    @Test fun `a call that never proves is read at most three times at least a second apart`() {
+    @Test fun `a call that never proves is read at most six times at least a second apart`() {
         answers = ArrayDeque(List(10) { "v1;transport=UNKNOWN;why=TELECOM_UNREAD" })
         val p = proof()
-        repeat(20) { p.proven(); now += 300 }
-        assertEquals(WifiCallProof.MAX_READS, reads)
-        assertEquals(3, lines.size)
+        repeat(40) { p.proven(); now += 300 }
+        assertEquals(6, reads)
+        assertEquals(6, lines.size)
         val p2 = proof(); reads = 0
         p2.proven(); p2.proven(); now += 999; p2.proven()
         assertEquals("no second read inside the gap", 1, reads)
@@ -71,7 +71,7 @@ class WifiCallProofTest {
         now += 2_000
         p.logOnce(4_000, { true }, { true })
         assertEquals(1, reads)
-        assertEquals(listOf("wifi call transport: MOBILE why=NO_PROP_WIFI read=1"), lines)
+        assertEquals(listOf("wifi call transport: MOBILE why=NO_PROP_WIFI read=1 at=0ms"), lines)
     }
 
     @Test fun `the shipped decision is said on each change at most eight times`() {
@@ -103,11 +103,11 @@ class WifiCallProofTest {
         assertEquals(listOf("wifi call transport: not read (why=NOT_SAMSUNG)", "wifi call transport: not read (why=NOT_IN_COMMUNICATION)"), lines)
     }
 
-    @Test fun `r2 a busy read is not one of the three and is tried again after the gap`() {
-        answers = ArrayDeque(listOf("v1;transport=UNKNOWN;why=BUSY", "v1;transport=UNKNOWN;why=TELECOM_BUSY") + List(5) { "v1;transport=UNKNOWN;why=TELECOM_TIMEOUT" })
+    @Test fun `r2 a busy read is not one of the six and is tried again after the gap`() {
+        answers = ArrayDeque(listOf("v1;transport=UNKNOWN;why=BUSY", "v1;transport=UNKNOWN;why=TELECOM_BUSY") + List(6) { "v1;transport=UNKNOWN;why=TELECOM_TIMEOUT" })
         val p = proof()
         repeat(10) { p.proven(); now += 1_000 }
-        assertEquals(5, reads)
+        assertEquals(8, reads)
         assertEquals(WifiCallProof.MAX_READS, p.reads)
         assertEquals(WifiWhy.TELECOM_TIMEOUT, p.last.why)
     }
@@ -123,7 +123,7 @@ class WifiCallProofTest {
     @Test fun `r2 a mobile answer logs the property words it carried`() {
         answers = ArrayDeque(listOf("v1;transport=MOBILE;why=NO_PROP_WIFI;props=HD,CROSS_SIM,BOGUS"))
         proof().proven()
-        assertEquals(listOf("wifi call transport: MOBILE why=NO_PROP_WIFI read=1", "wifi call props: HD,CROSS_SIM,NEW_WORD"), lines)
+        assertEquals(listOf("wifi call transport: MOBILE why=NO_PROP_WIFI read=1 at=0ms", "wifi call props: HD,CROSS_SIM,NEW_WORD"), lines)
     }
 
     @Test fun `r2 a proof-switched call refuses any mix check but READY and says each answer once`() {
@@ -134,5 +134,68 @@ class WifiCallProofTest {
         assertFalse(p.mixReady(null))
         assertTrue(p.mixReady(SwitchCode.READY))
         assertEquals(listOf("wifi route: not switched, mix check=MIX_TOO_LATE", "wifi route: not switched, mix check=MIX_NOT_ARMED", "wifi route: not switched, mix check=UNKNOWN"), lines)
+    }
+
+    // --- r4: reads over the whole window, `at=`, and the one late log read.
+    private fun timedProof(readTakesMs: Long = 0) = (now).let { start ->
+        WifiCallProof(read = { reads++; now += readTakesMs; answers.removeFirstOrNull() }, clock = { now }, log = { lines += it.render() }, sinceStart = { now - start })
+    }
+    private val mobile = "v1;transport=MOBILE;why=NO_PROP_WIFI"
+    private val wifi = "v1;transport=WIFI;why=PROP_WIFI"
+
+    @Test fun `r4 a Wi-Fi property first seen on a read between three and five seconds proves the call and the lines say when`() {
+        answers = ArrayDeque(List(4) { mobile } + wifi)
+        val p = timedProof()
+        repeat(4) { assertFalse(p.proven()); now += 1_000 }
+        assertTrue(p.proven())
+        assertEquals(5, reads)
+        assertEquals("wifi call transport: MOBILE why=NO_PROP_WIFI read=4 at=3000ms", lines[3])
+        assertEquals("wifi call transport: WIFI why=PROP_WIFI read=5 at=4000ms", lines[4])
+    }
+
+    @Test fun `r4 a read begun inside the window and answered after it proves nothing`() {
+        answers = ArrayDeque(listOf(wifi))
+        val p = timedProof(readTakesMs = 200)
+        now += 4_900
+        assertFalse(p.proven())
+        assertEquals(listOf("wifi call transport: WIFI why=PROP_WIFI read=1 at=5100ms"), lines)
+    }
+
+    @Test fun `r4 a read answered at the window's last moment still proves the call`() {
+        answers = ArrayDeque(listOf(wifi))
+        val p = timedProof(readTakesMs = 100)
+        now += 4_900
+        assertTrue(p.proven())
+    }
+
+    @Test fun `r4 an unproven call gets one log read twenty seconds in and its Wi-Fi answer is never a proof`() {
+        answers = ArrayDeque(listOf(mobile, wifi, mobile, wifi))
+        val p = timedProof()
+        assertFalse(p.proven())
+        now += 19_999
+        p.logLate(19_999, { true }, { true }, { true })
+        assertEquals("not before twenty seconds", 1, reads)
+        now += 1
+        repeat(3) { p.logLate(20_000L + it, { true }, { true }, { true }) }
+        assertEquals("once", 2, reads)
+        assertEquals("wifi call transport: WIFI why=PROP_WIFI read=2 at=20000ms", lines.last())
+        assertEquals("the late answer is not kept", WifiTransport.MOBILE, p.last.transport)
+        assertEquals("nor counted", 1, p.reads)
+    }
+
+    @Test fun `r4 the late log read is not made after a proof nor on another maker nor outside communication nor without a carrier call`() {
+        answers = ArrayDeque(List(9) { wifi })
+        val proven = timedProof()
+        assertTrue(proven.proven())
+        proven.logLate(20_000, { true }, { true }, { true })
+        assertEquals(1, reads)
+        var asked = 0
+        timedProof().logLate(20_000, { false }, { asked++; true }, { asked++; true })
+        assertEquals("another maker is asked nothing more", 0, asked)
+        timedProof().logLate(20_000, { true }, { false }, { true })
+        val appCall = timedProof()
+        appCall.logLate(20_000, { true }, { true }, { false })
+        appCall.logLate(21_000, { true }, { true }, { true })
+        assertEquals("tried once, also when it was refused", 1, reads)
     }
 }

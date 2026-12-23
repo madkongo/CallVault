@@ -200,4 +200,99 @@ class ShippedRouteStepTest {
         assertFalse(service.shippedRouteStep(active(), readRuns = { noSideAtAll }, launch = { r, _ -> launched += r }, mixCheck = { com.baba.callvault.server.SwitchCode.READY }))
         assertTrue(launched.isEmpty())
     }
+
+    // --- #695 r4: the proof also where IN_CALL came first with app calls off, over the whole window; the real proof reads a stand-in recorder.
+    private val ready = { com.baba.callvault.server.SwitchCode.READY }
+
+    /** The recorder answers every Telecom read with [transport], [afterMs] later on the phone's clock. Returns the reads made. */
+    private fun recorderSays(transport: String, afterMs: Long = 0): () -> Int {
+        var reads = 0
+        val recorder = mockk<com.baba.callvault.server.IRecorderService>(relaxed = true)
+        every { recorder.diagnosticDump(any(), any()) } answers {
+            reads++
+            if (afterMs > 0) org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(afterMs))
+            transport
+        }
+        every { RecorderConnection.service } returns recorder
+        return { reads }
+    }
+    private val saysWifi = "v1;transport=WIFI;why=PROP_WIFI"
+    private val saysMobile = "v1;transport=MOBILE;why=NO_PROP_WIFI"
+
+    @Test fun `695 r4 a call that showed IN CALL first with app calls off starts the shipped switch on Telecom's word`() {
+        recorderSays(saysWifi)
+        val launched = ArrayList<Pair<WifiCallRoute.Reason, com.baba.callvault.services.recording.callswitch.RouteReason>>()
+        val lastRead = handoffTakeoverOff.copy(inCallSeenFirst = true)
+        assertTrue(fold2Call(voipSetting = false).shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { r, w -> launched += r to w }, lastRead = { lastRead }, mixCheck = ready))
+        assertEquals(listOf(WifiCallRoute.Reason.WIFI_CALL_PROVEN to com.baba.callvault.services.recording.callswitch.RouteReason.SHIPPED_NO_MAP), launched)
+        recorderSays(saysMobile)
+        assertFalse(fold2Call(voipSetting = false).shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { r, w -> launched += r to w }, lastRead = { lastRead }, mixCheck = ready))
+        assertEquals(1, launched.size)
+    }
+
+    @Test fun `695 r4 a Telecom read begun at 4_9 s and answered past the window starts no switch`() {
+        val launched = ArrayList<WifiCallRoute.Reason>()
+        val late = recorderSays(saysWifi, afterMs = 200)
+        assertFalse(s25EdgeCall(msIntoCall = 4_900).shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { r, _ -> launched += r }, lastRead = { handoffTakeoverOff }, mixCheck = ready))
+        assertEquals(1, late())
+        assertTrue(launched.isEmpty())
+        recorderSays(saysWifi, afterMs = 50)
+        assertTrue("answered in time", s25EdgeCall(msIntoCall = 4_900).shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { r, _ -> launched += r }, lastRead = { handoffTakeoverOff }, mixCheck = ready))
+        assertEquals(1, launched.size)
+    }
+
+    @Test fun `695 r4 twenty seconds in an unproven call is read once for the log and never switches`() {
+        val launched = ArrayList<WifiCallRoute.Reason>()
+        val call = s25EdgeCall(msIntoCall = 3_000)
+        fun step() = call.shippedRouteStep(active(), launch = { r, _ -> launched += r }, lastRead = { handoffTakeoverOff }, mixCheck = ready)
+        val early = recorderSays(saysMobile)
+        assertFalse(step())
+        assertEquals(1, early())
+        val late = recorderSays(saysWifi)
+        call.setCaptureStartedAtForTest(android.os.SystemClock.elapsedRealtime() - 20_500)
+        repeat(3) { assertFalse(step()) }
+        assertEquals("one read, whatever it says", 1, late())
+        assertTrue(launched.isEmpty())
+    }
+
+    @Test fun `695 r4 no late read once the call ended nor without a carrier call nor on another maker nor in IN CALL`() {
+        /** The Telecom reads one call makes at its 20 s tick, after [change]; one call at a time, the maker and the audio mode are the phone's. */
+        fun lateReads(manufacturer: String = "samsung", change: (RecordingForegroundService) -> Unit = {}): Int {
+            every { VoipTelephonyGate.managedCallInProgress(any()) } returns true
+            recorderSays(saysMobile)
+            val call = s25EdgeCall(manufacturer, msIntoCall = 3_000)
+            fun step() = call.shippedRouteStep(active(), lastRead = { handoffTakeoverOff }, mixCheck = ready)
+            step() // its early transport line
+            call.setCaptureStartedAtForTest(android.os.SystemClock.elapsedRealtime() - 20_500)
+            change(call)
+            val reads = recorderSays(saysMobile)
+            step()
+            return reads()
+        }
+        assertEquals("a live Samsung carrier call is read", 1, lateReads())
+        assertEquals("ended", 0, lateReads { RecordingForegroundService::class.java.getDeclaredField("stopRequested").apply { isAccessible = true }.set(it, true) })
+        assertEquals("no carrier call", 0, lateReads { every { VoipTelephonyGate.managedCallInProgress(any()) } returns false })
+        assertEquals("IN_CALL", 0, lateReads { it.getSystemService(AudioManager::class.java).mode = AudioManager.MODE_IN_CALL })
+        assertEquals("another maker", 0, lateReads("OnePlus"))
+    }
+
+    @Test fun `695 r4 the new route keeps a proven call it can act on or already switched`() {
+        val mapped = read(com.baba.callvault.services.recording.callswitch.NearKnowledge.MAP_LEARNED)
+        val sink = com.baba.callvault.services.recording.callswitch.FarChoice.SINK
+        val launched = ArrayList<WifiCallRoute.Reason>()
+        val kept = listOf(mapped, mapped.copy(voiceCommPlayerExists = false), mapped.copy(inCallSeenFirst = false), handoffTakeoverOff.copy(recorderFar = sink), mapped.copy(inCallSeenFirst = false, voiceCommPlayerExists = false, recorderFar = sink))
+        for (inputs in kept) for (runs in listOf(nearSoundFarZero, noSideAtAll).take(if (inputs.recorderFar == sink) 2 else 1)) {
+            assertFalse("$inputs", s25EdgeCall().shippedRouteStep(active(), readRuns = { runs }, launch = { r, _ -> launched += r }, lastRead = { inputs }, wifiProven = { true }, mixCheck = ready))
+        }
+        assertTrue(launched.isEmpty())
+    }
+
+    @Test fun `695 r4 with no route read yet a proven call switches as before and the opt-out setting still keeps it off`() {
+        val launched = ArrayList<WifiCallRoute.Reason>()
+        fun step(service: RecordingForegroundService) = service.shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { r, _ -> launched += r }, lastRead = { null }, wifiProven = { true }, mixCheck = ready)
+        assertTrue(step(s25EdgeCall()))
+        val optedOut = s25EdgeCall().also { AppPreferences(it).setVoipRecordingEnabled(true); AppPreferences(it).setWifiBothSidesEnabled(false) } // app calls on: the policy is wanted, only the opt-out stops it
+        assertFalse(step(optedOut))
+        assertEquals(1, launched.size)
+    }
 }

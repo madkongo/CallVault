@@ -371,7 +371,7 @@ class RecordingForegroundService : Service() {
 
     /** This call's Wi-Fi proof and its always-on lines (#695); replaced at each START, read on `cv-route` only. */
     @Volatile private var wifiProof = newWifiProof()
-    private fun newWifiProof() = WifiCallProof(log = { CallEndLog.decision(applicationContext, it) })
+    private fun newWifiProof() = WifiCallProof(log = { CallEndLog.decision(applicationContext, it) }, sinceStart = { android.os.SystemClock.elapsedRealtime() - captureStartedAt })
 
     /** When the carrier capture started (elapsedRealtime); the switch window counts from here. */
     @Volatile
@@ -1343,7 +1343,7 @@ class RecordingForegroundService : Service() {
                 AppLogger.i(WifiCallRoute.TAG, "Would have switched to the app-call capture, but this is not a Samsung; decision only")
             }
             if (decision.reason == WifiCallRoute.Reason.APP_CALLS_OFF) {
-                AppLogger.i(WifiCallRoute.TAG, "This looks like a Wi-Fi call; app-call recording is off (or, for a Telecom-proven call, the loopback policy is not wanted), so it stays one-sided")
+                AppLogger.i(WifiCallRoute.TAG, "This looks like a Wi-Fi call; app-call recording is off and Telecom has not proven a Wi-Fi call (or the loopback policy is not wanted), so it stays one-sided")
             }
         }
         lastRouteObservation = observation
@@ -1451,7 +1451,9 @@ class RecordingForegroundService : Service() {
         if (stopRequested || isShuttingDown || switchedToMix) return false
         val sinceStart = android.os.SystemClock.elapsedRealtime() - captureStartedAt
         val proof = wifiProof
-        proof.logOnce(sinceStart, { android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true) }, inCommunication) // the call's transport line, once; read only where it can matter (#695)
+        val isSamsung = { android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true) }
+        proof.logLate(sinceStart, isSamsung, inCommunication) { VoipTelephonyGate.managedCallInProgress(this) } // log only, past the window: never a switch (#695)
+        proof.logOnce(sinceStart, isSamsung, inCommunication) // the call's transport line, once; read only where it can matter (#695)
         if (sinceStart > com.baba.callvault.services.recording.callswitch.SwitchThresholds.SHIPPED_MIC_WINDOW_MS) return false // 2.5.1's window: after it the shipped route never switched
         val decision = routeDecision("change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart, wifiProven = wifiProven)
         proof.noteDecision(decision)
@@ -1465,11 +1467,11 @@ class RecordingForegroundService : Service() {
             }
             return false
         }
-        // #695: a call switched on the Wi-Fi proof opens the mix only on the recorder's own READY this tick; then it is this route's (the new route's own guard keeps off it).
+        // #695: a call switched on the Wi-Fi proof opens the mix only on the recorder's own READY this tick; then the gate says whether the new route could act on it.
         if (decision.reason == WifiCallRoute.Reason.WIFI_CALL_PROVEN && !proof.mixReady(runCatching(mixCheck).getOrNull())) return false
-        val why = com.baba.callvault.services.recording.callswitch.ShippedRouteGate.standDownReason(inputs, runCatching(readRuns).getOrDefault(LongArray(0)))
-            ?: com.baba.callvault.services.recording.callswitch.RouteReason.SHIPPED_NEW_ROUTE_REFUSED.takeIf { decision.reason == WifiCallRoute.Reason.WIFI_CALL_PROVEN }
-            ?: return false
+        val gate = com.baba.callvault.services.recording.callswitch.ShippedRouteGate
+        val runs = runCatching(readRuns).getOrDefault(LongArray(0))
+        val why = (if (decision.reason == WifiCallRoute.Reason.WIFI_CALL_PROVEN) gate.provenReason(inputs, runs) else gate.standDownReason(inputs, runs)) ?: return false
         launch(decision.reason, why)
         return true
     }
