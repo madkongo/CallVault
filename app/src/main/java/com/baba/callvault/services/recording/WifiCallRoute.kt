@@ -79,6 +79,10 @@ object WifiCallRoute {
         val inCallSeenFirst: Boolean = false,
         /** The loopback policy is wanted (app calls on, or "Record Wi-Fi calls with both sides"; [LoopbackArmPolicy]): the term of [Reason.WIFI_CALL_PROVEN] only (#695 review r1 M2). */
         val armWanted: Boolean = false,
+        /** The "Record Wi-Fi calls with both sides" setting itself. Logged only; [armWanted] is what decides. */
+        val bothSidesSetting: Boolean = false,
+        /** False when the audio state could not be read: [mode] and [voiceCallPlayers] are then only defaults, and the log says so. */
+        val audioRead: Boolean = true,
     )
 
     /**
@@ -138,6 +142,7 @@ object WifiCallRoute {
             appCallHeld = VoipRecordingCoordinator.isRecording,
             msSinceCaptureStart = msSinceCaptureStart,
             isSamsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true),
+            audioRead = probe != null,
         )
         val seen = (probe?.let { VoipEndProbe.describe(it) } ?: "mode=unknown") +
             " managed=${inputs.managedCall} voiceNet=${voiceNetworkName(context)}"

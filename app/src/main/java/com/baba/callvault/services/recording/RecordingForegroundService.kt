@@ -1076,7 +1076,7 @@ class RecordingForegroundService : Service() {
             //    aborts before touching the daemon if the call already ended — preventing a mic that
             //    turns on after the call with nothing to stop it.
             val wanted = runCatching {
-                routeDecision("start", engineCanSwitch = true, msSinceCaptureStart = 0).route
+                routeDecision("start", engineCanSwitch = true, msSinceCaptureStart = 0, note = ::noteStartDecision).route
             }.onFailure { AppLogger.w(WifiCallRoute.TAG, "route check at start failed: ${it.message}") }
                 .getOrDefault(WifiCallRoute.Route.CALL_SOURCE)
             // r5 H4: this start-time choice is 2.5.1's shipped Samsung route (the app-call mix with its microphone), unchanged by #393; with the new route in the build it is said in the report.
@@ -1327,6 +1327,7 @@ class RecordingForegroundService : Service() {
         engineCanSwitch: Boolean,
         msSinceCaptureStart: Long,
         wifiProven: (() -> Boolean)? = null,
+        note: (WifiCallRoute.Decision, WifiCallRoute.Inputs) -> Unit = { _, _ -> },
     ): WifiCallRoute.Decision {
         val (raw, seen) = WifiCallRoute.snapshot(this, switchedToMix, appPreferences.isVoipRecordingEnabled(), msSinceCaptureStart)
         if (raw.mode == android.media.AudioManager.MODE_IN_CALL) inCallSeenThisCall = true
@@ -1334,8 +1335,9 @@ class RecordingForegroundService : Service() {
             daemonConnected = raw.daemonConnected && engineCanSwitch,
             inCallSeenFirst = inCallSeenThisCall,
             armWanted = runCatching { LoopbackArmPolicy.read(this).wanted }.getOrDefault(false), // #695: the proof path's term only; 2.5.1's keep the setting
+            bothSidesSetting = appPreferences.isWifiBothSidesEnabled(),
         )
-        val decision = WifiCallRoute.decide(inputs, wifiProven)
+        val decision = WifiCallRoute.decide(inputs, wifiProven).also { note(it, inputs) }
         val observation = WifiCallRoute.Observation(decision, seen)
         if (WifiCallRoute.isWorthLogging(lastRouteObservation, observation)) {
             AppLogger.i(WifiCallRoute.TAG, "route[$where] ${decision.route} (${decision.reason}) $seen")
@@ -1348,6 +1350,11 @@ class RecordingForegroundService : Service() {
         }
         lastRouteObservation = observation
         return decision
+    }
+
+    /** The start check's always-on line, off this thread: the capture start never waits for a log write, and a quick stop never loses it (as [logOffMain]). */
+    private fun noteStartDecision(d: WifiCallRoute.Decision, i: WifiCallRoute.Inputs) {
+        serviceScope.launch(Dispatchers.IO, start = CoroutineStart.ATOMIC) { wifiProof.noteStart(d, i) }
     }
 
     /** The ports of one carrier call's route: real settings, the real recorder connection, the call's token. Split from the loop so a test can drive a switch through it. */
@@ -1455,8 +1462,7 @@ class RecordingForegroundService : Service() {
         proof.logLate(sinceStart, isSamsung, inCommunication) { VoipTelephonyGate.managedCallInProgress(this) } // log only, past the window: never a switch (#695)
         proof.logOnce(sinceStart, isSamsung, inCommunication) // the call's transport line, once; read only where it can matter (#695)
         if (sinceStart > com.baba.callvault.services.recording.callswitch.SwitchThresholds.SHIPPED_MIC_WINDOW_MS) return false // 2.5.1's window: after it the shipped route never switched
-        val decision = routeDecision("change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart, wifiProven = wifiProven)
-        proof.noteDecision(decision)
+        val decision = routeDecision("change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart, wifiProven = wifiProven, note = proof::noteDecision)
         if (decision.route != WifiCallRoute.Route.APP_CALL_MIX) return false
         val inputs = lastRead()
         if (inputs?.mix == com.baba.callvault.services.recording.callswitch.MixAnswer.USER_OFF || (inputs == null && !appPreferences.isWifiBothSidesEnabled())) {

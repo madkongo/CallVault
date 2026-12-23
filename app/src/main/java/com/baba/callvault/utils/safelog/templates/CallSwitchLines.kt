@@ -38,7 +38,8 @@ enum class CallSwitchLines(override val text: String) : LogTemplate {
     WIFI_TRANSPORT_NOT_READ("wifi call transport: not read (why={})"),
     WIFI_PROPS("wifi call props: {}"),
     WIFI_MIX_NOT_READY("wifi route: not switched, mix check={}"),
-    SHIPPED_ROUTE("wifi route: {} reason={}"),
+    SHIPPED_ROUTE("wifi route: {} reason={} mode={} incallfirst={} players={} appcalls={} bothsides={}"),
+    SHIPPED_ROUTE_START("wifi route at start: {} reason={} mode={} incallfirst={} players={} appcalls={} bothsides={}"),
     CALL_SUMMARY("call switch summary: segments={} swaps={} probes={} failures={} maxoffset={}ms shape={} verdict={} gate={}"),
     ;
     override val area get() = "CALLSWITCH"

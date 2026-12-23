@@ -78,9 +78,20 @@ class WifiCallProofTest {
         val p = proof()
         val stay = WifiCallRoute.Decision(WifiCallRoute.Route.CALL_SOURCE, WifiCallRoute.Reason.NO_IN_CALL_BEFORE)
         val go = WifiCallRoute.Decision(WifiCallRoute.Route.APP_CALL_MIX, WifiCallRoute.Reason.WIFI_CALL_PROVEN)
-        p.noteDecision(stay); p.noteDecision(stay); p.noteDecision(go)
-        assertEquals(listOf("wifi route: CALL_SOURCE reason=NO_IN_CALL_BEFORE", "wifi route: APP_CALL_MIX reason=WIFI_CALL_PROVEN"), lines)
-        repeat(20) { p.noteDecision(if (it % 2 == 0) stay else go) }
+        val seen = WifiCallRoute.Inputs(
+            mode = android.media.AudioManager.MODE_IN_COMMUNICATION, managedCall = true, voiceCallPlayers = 2, voipArmed = false, daemonConnected = true,
+            alreadySwitched = false, appCallHeld = false, msSinceCaptureStart = 0, isSamsung = true, inCallSeenFirst = true, bothSidesSetting = true,
+        )
+        p.noteDecision(stay, seen); p.noteDecision(stay, seen.copy(voiceCallPlayers = 0)); p.noteDecision(go, seen.copy(inCallSeenFirst = false, voipArmed = true, bothSidesSetting = false, voiceCallPlayers = 0))
+        assertEquals(
+            listOf(
+                "wifi route: CALL_SOURCE reason=NO_IN_CALL_BEFORE mode=IN_COMMUNICATION incallfirst=true players=2 appcalls=false bothsides=true",
+                "wifi route: APP_CALL_MIX reason=WIFI_CALL_PROVEN mode=IN_COMMUNICATION incallfirst=false players=0 appcalls=true bothsides=false",
+            ), lines,
+        )
+        p.noteStart(stay, seen.copy(audioRead = false))
+        assertEquals("audio state that could not be read is never said as a mode", "wifi route at start: CALL_SOURCE reason=NO_IN_CALL_BEFORE mode=UNKNOWN incallfirst=true players=2 appcalls=false bothsides=true", lines.removeAt(2))
+        repeat(20) { p.noteDecision(if (it % 2 == 0) stay else go, seen) }
         assertEquals(WifiCallProof.MAX_DECISION_LINES, lines.size)
     }
 

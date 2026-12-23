@@ -8,6 +8,7 @@
 
 package com.baba.callvault.services.recording
 
+import android.media.AudioManager
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedName
 import com.baba.callvault.integrations.adb.BoundedResult
@@ -17,6 +18,7 @@ import com.baba.callvault.server.TelecomProp
 import com.baba.callvault.server.WifiCallingFacts
 import com.baba.callvault.server.WifiTransport
 import com.baba.callvault.server.WifiWhy
+import com.baba.callvault.services.recording.callswitch.CallSwitchLog
 import com.baba.callvault.services.recording.callswitch.MixAnswer
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.ListSep
@@ -98,13 +100,16 @@ internal class WifiCallProof(
         readAndSay(reads + 1)
     }
 
-    /** The shipped route's decision, said when it changes, at most [MAX_DECISION_LINES] times in the call: the reason a call switched or stayed. */
+    /** The check at the call's start, said once per start and outside the cap below: what it read and what it decided. */
+    fun noteStart(d: WifiCallRoute.Decision, i: WifiCallRoute.Inputs) = log(routeLine(d, i, atStart = true))
+
+    /** The shipped route's decision and what led to it, said when the decision changes, at most [MAX_DECISION_LINES] times in the call: the reason a call switched or stayed. */
     @Synchronized
-    fun noteDecision(d: WifiCallRoute.Decision) {
+    fun noteDecision(d: WifiCallRoute.Decision, i: WifiCallRoute.Inputs) {
         if (d == lastDecision || decisionLines >= MAX_DECISION_LINES) return
         lastDecision = d
         decisionLines++
-        log(SafeLine.of(CallSwitchLines.SHIPPED_ROUTE, Arg.code(d.route), Arg.code(d.reason)))
+        log(routeLine(d, i, atStart = false))
     }
 
     /**
@@ -170,6 +175,20 @@ internal class WifiCallProof(
 
         fun line(r: Read, readNumber: Int, atMs: Long): SafeLine =
             SafeLine.of(CallSwitchLines.WIFI_TRANSPORT, Arg.code(r.transport), Arg.code(r.why), Arg.count(readNumber), Arg.ms(atMs))
+
+        private fun routeLine(d: WifiCallRoute.Decision, i: WifiCallRoute.Inputs, atStart: Boolean): SafeLine {
+            val mode = when {
+                !i.audioRead -> CallSwitchLog.ModeLabel.UNKNOWN
+                i.mode == AudioManager.MODE_IN_CALL -> CallSwitchLog.ModeLabel.IN_CALL
+                i.mode == AudioManager.MODE_IN_COMMUNICATION -> CallSwitchLog.ModeLabel.IN_COMMUNICATION
+                i.mode == AudioManager.MODE_NORMAL || i.mode == AudioManager.MODE_RINGTONE -> CallSwitchLog.ModeLabel.NOT_A_CALL
+                else -> CallSwitchLog.ModeLabel.UNKNOWN
+            }
+            return SafeLine.of(
+                if (atStart) CallSwitchLines.SHIPPED_ROUTE_START else CallSwitchLines.SHIPPED_ROUTE, Arg.code(d.route), Arg.code(d.reason),
+                Arg.code(mode), Arg.flag(i.inCallSeenFirst), Arg.count(i.voiceCallPlayers), Arg.flag(i.voipArmed), Arg.flag(i.bothSidesSetting),
+            )
+        }
 
         /** The recorder's answer for [key], bounded; the app's own failures are encoded as answers so [parse] reads one shape. */
         fun ask(key: String): String? {
