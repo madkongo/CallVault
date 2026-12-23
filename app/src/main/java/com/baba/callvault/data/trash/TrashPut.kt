@@ -246,7 +246,7 @@ internal class TrashPut(
             failed = results.any { it.second == One.Failed },
             held = results.filter { it.second == One.Held }.map { it.first },
         )
-        log.line(SafeLine.of(TrashFileLines.TRASHED, Arg.count(outcome.trashed.size), Arg.count(outcome.markedInPlace.size), Arg.count(outcome.survivors.size), Arg.count(results.count { it.second == One.Failed })))
+        log.line(SafeLine.of(TrashFileLines.TRASHED, Arg.count(outcome.trashed.size), Arg.count(outcome.markedInPlace.size), Arg.count(outcome.survivors.size), Arg.count(results.count { it.second == One.Failed }), Arg.line(com.baba.callvault.data.recordings.RemovedStamps.of(outcome.trashed))))
         if (outcome.held.isNotEmpty()) log.line(SafeLine.of(TrashFileLines.TRASH_HELD, Arg.count(outcome.held.size)))
         return PutResult(outcome, done.any { (it.second as One.Done).moved })
     }

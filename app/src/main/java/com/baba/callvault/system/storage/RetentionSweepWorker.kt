@@ -251,6 +251,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             gap.timed { RecordingSidecars.deleteOrphanedFor(applicationContext, orphanedNames) }
             logKeptByOtherFolder()
             logKeptByMarks()
+            logSweepRan(deletedLocal, deletedDrive, deletedByCap = 0, keptUnproven, stopped = true)
             return Result.success()
         }
         if (keptForeign > 0) {
@@ -307,17 +308,25 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             TAG,
             "Retention sweep complete (deletedLocal=$deletedLocal deletedDrive=$deletedDrive deletedByCap=$deletedByCap)."
         )
-        // Always-on: a user who set an age period or a size cap needs to be able to show it ran (review C126).
-        RescueLog.usb(
-            applicationContext,
-            if (deletedByCap == null) {
-                SafeLine.of(RescueLines.RETENTION_SWEEP_RAN_CAP_UNKNOWN, Arg.count(deletedLocal), Arg.count(deletedDrive), Arg.count(keptUnproven))
-            } else {
-                SafeLine.of(RescueLines.RETENTION_SWEEP_RAN, Arg.count(deletedLocal), Arg.count(deletedDrive), Arg.count(deletedByCap), Arg.count(keptUnproven))
-            },
-        )
+        logSweepRan(deletedLocal, deletedDrive, deletedByCap, keptUnproven, stopped = capStopped)
         return Result.success()
     }
+
+    /** Always-on: a user who set an age period or a size cap needs to be able to show it ran (review C126), and what it deleted, also when it was stopped (BabApps #701). */
+    private fun logSweepRan(local: Int, drive: Int, deletedByCap: Int?, keptUnproven: Int, stopped: Boolean) {
+        val names = Arg.line(com.baba.callvault.data.recordings.RemovedStamps.of(removed))
+        RescueLog.usb(
+            applicationContext,
+            if (deletedByCap == null) SafeLine.of(RescueLines.RETENTION_SWEEP_RAN_CAP_UNKNOWN, Arg.count(local), Arg.count(drive), Arg.count(keptUnproven), Arg.flag(stopped), names)
+            else SafeLine.of(RescueLines.RETENTION_SWEEP_RAN, Arg.count(local), Arg.count(drive), Arg.count(deletedByCap), Arg.count(keptUnproven), Arg.flag(stopped), names),
+        )
+    }
+
+    /** The recordings this run deleted a copy of, for [logSweepRan]. */
+    private val removed = LinkedHashSet<String>()
+
+    /** The size cap was told to stop before it had deleted all it chose. */
+    private var capStopped = false
 
     /**
      * G16 §5.3, the adaptive step: on a phone where this worker's gap log measured a freeze in the last 30 days, the sweep runs as
@@ -382,6 +391,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         for (name in doomed) {
             gap.tick("cap")
             if (isStopped) {
+                capStopped = true
                 AppLogger.w(TAG, "Storage cap was asked to stop after $deleted of ${doomed.size}; the rest waits for the next run")
                 break
             }
@@ -417,7 +427,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             if (com.baba.callvault.data.merge.MergeGuard.refuse(applicationContext, name, com.baba.callvault.data.merge.MergeGuard.Act.RETENTION)) false
             // #690 D27: a star or a collection added after this run built its keep still wins; a mark read that fails keeps the copy.
             else if (markedNow(name)) { keptMarkedLate++; false }
-            else delete()
+            else delete().also { if (it) removed += name }
         }
         return TrashStampGate.deleteUnlessTrashed(applicationContext, TrashStampGate.Reader.RETENTION, name, uri, guarded)
             ?: false.also { keptForTrashLate++ }

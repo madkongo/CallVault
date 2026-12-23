@@ -64,7 +64,7 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     FOLDER_RESCAN_PREFIXED("folder rescan: {}"),
     FORGOTTEN_CALLS_PREFIXED("forgotten calls: {}"),
     RESCAN_AMBIGUOUS_COPY("A missing copy matches more than one new file; kept listed, nothing forgotten: {}"),
-    RESCAN_DONE("Rescanned the device folder: {} added, {} re-linked after a rename, {} held back, {} of {} missing forgotten (row only, data kept)"),
+    RESCAN_DONE("Rescanned the device folder: {} added, {} re-linked after a rename, {} held back, {} of {} missing forgotten (row only, data kept): {}"),
     RESCAN_DATA_NOT_SET_ASIDE("a missing call's data could not be set aside; its row is kept for the next rescan: {}"),
     RESCAN_RENAME_TRANSCRIBING("A renamed recording is being transcribed; it is re-linked at a later rescan: {}"),
     RESCAN_RENAME_NO_ROW("No catalog row for the old name of a renamed recording; nothing re-linked: {}"),

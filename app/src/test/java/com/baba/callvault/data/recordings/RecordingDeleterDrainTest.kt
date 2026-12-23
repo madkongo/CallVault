@@ -75,4 +75,22 @@ class RecordingDeleterDrainTest {
         assertEquals(null, dao.findByName(lost))
         assertEquals(emptySet<String>(), RecordingDeleter.pendingNames(context))
     }
+
+    @Test
+    fun `701 an interrupted delete that is dropped or finished later says which`() = runBlocking {
+        val pending = RecordingDatabase.get(context).pendingUserDeleteDao()
+        pending.insertAll(listOf(PendingUserDeleteEntry(lost, System.currentTimeMillis() - 3L * 24 * 60 * 60 * 1000)))
+        RecordingDeleter.drain(context)
+        val dropped = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty().lines().filter { "an unfinished delete was dropped" in it }
+        assertEquals("$dropped", 1, dropped.size)
+        assertEquals(dropped.single(), true, "count=1 why=TOO_OLD" in dropped.single() && dropped.single().endsWith("stamp=20240102101010000.ogg"))
+
+        TwoFoldersProvider.reset()
+        org.robolectric.Robolectric.setupContentProvider(TwoFoldersProvider::class.java, "drain.gone")
+        dao.upsert(RecordingEntry(lost, localUri = "content://drain.gone/tree/dev/document/dev%2F$lost", localSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
+        pending.insertAll(listOf(PendingUserDeleteEntry(lost, System.currentTimeMillis())))
+        RecordingDeleter.drain(context)
+        val finished = (com.baba.callvault.system.diagnostics.CallDecisionJournal.readForReport(context).orEmpty().lines() + com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty().lines()).filter { "deleted for good:" in it }.distinct()
+        assertEquals("$finished", true, finished.isNotEmpty() && finished.all { "by=UNFINISHED" in it })
+    }
 }

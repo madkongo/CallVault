@@ -221,6 +221,7 @@ object DeviceFolderRescan {
                     LibraryLines.RESCAN_DONE,
                     Arg.count(plan.add.size - renamedTo.size - heldBackTo.size), Arg.count(relinked.size),
                     Arg.count(heldBack.size), Arg.count(forgotten.size), Arg.count(plan.forgetCandidates.size + elsewhere.candidates),
+                    Arg.line(RemovedStamps.of(catalog.filter { it.localUri in forgotten }.map { it.displayName })),
                 ),
             )
             Result(plan.add.size - renamedTo.size - heldBackTo.size, forgotten.size)

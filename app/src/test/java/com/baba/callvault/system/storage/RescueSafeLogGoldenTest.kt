@@ -75,14 +75,14 @@ class RescueSafeLogGoldenTest {
     fun theRetentionLinesRenderTheirOldBytes() {
         // The line tools/device-checks/g01-merge.sh greps: its bytes are the contract.
         assertEquals(
-            "retention: sweep ran (deletedLocal=2 deletedDrive=1 deletedByCap=0, kept for Drive=3)",
-            text(RescueLines.RETENTION_SWEEP_RAN, Arg.count(2), Arg.count(1), Arg.count(0), Arg.count(3)),
+            "retention: sweep ran (deletedLocal=2 deletedDrive=1 deletedByCap=0, kept for Drive=3) stopped=false: stamp=20261106100000000.ogg",
+            text(RescueLines.RETENTION_SWEEP_RAN, Arg.count(2), Arg.count(1), Arg.count(0), Arg.count(3), Arg.flag(false), Arg.line(com.baba.callvault.data.recordings.RemovedStamps.of(listOf(rec)))),
         )
         assertEquals(
-            "retention: sweep ran (deletedLocal=2 deletedDrive=1 deletedByCap=null, kept for Drive=3)",
-            text(RescueLines.RETENTION_SWEEP_RAN_CAP_UNKNOWN, Arg.count(2), Arg.count(1), Arg.count(3)),
+            "retention: sweep ran (deletedLocal=2 deletedDrive=1 deletedByCap=null, kept for Drive=3) stopped=true: none",
+            text(RescueLines.RETENTION_SWEEP_RAN_CAP_UNKNOWN, Arg.count(2), Arg.count(1), Arg.count(3), Arg.flag(true), Arg.line(com.baba.callvault.data.recordings.RemovedStamps.of(emptyList()))),
         )
-        assertTrue(Regex("""retention: sweep ran \(deletedLocal=[1-9]""").containsMatchIn(text(RescueLines.RETENTION_SWEEP_RAN, Arg.count(2), Arg.count(0), Arg.count(0), Arg.count(0))))
+        assertTrue(Regex("""retention: sweep ran \(deletedLocal=[1-9]""").containsMatchIn(text(RescueLines.RETENTION_SWEEP_RAN, Arg.count(2), Arg.count(0), Arg.count(0), Arg.count(0), Arg.flag(false), Arg.line(com.baba.callvault.data.recordings.RemovedStamps.of(emptyList())))))
         assertEquals("retention: sweep cancelled (no age period and no size cap)", text(RescueLines.RETENTION_CANCELLED))
         assertEquals(
             "retention: freeze seen in the last 30 days; foreground on",

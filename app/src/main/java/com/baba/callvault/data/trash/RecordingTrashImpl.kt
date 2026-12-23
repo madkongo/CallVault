@@ -169,7 +169,7 @@ class RecordingTrashImpl(
         }
         val enough = free >= target
         if (emptied.isNotEmpty()) {
-            log.line(SafeLine.of(TrashFileLines.LOW_SPACE_FREED, Arg.count(emptied.size), Arg.bytes(freed), Arg.flag(enough)))
+            log.line(SafeLine.of(TrashFileLines.LOW_SPACE_FREED, Arg.count(emptied.size), Arg.bytes(freed), Arg.flag(enough), Arg.line(com.baba.callvault.data.recordings.RemovedStamps.of(emptied.map { it.displayName }))))
             runCatchingSuspend { freedNotice(freed) }.onFailure { log.line(SafeLine.of(TrashFileLines.NOTICE_NOT_SHOWN, Arg.cls(it))) }
         }
         FreeSpaceOutcome(freed, emptied, enough)

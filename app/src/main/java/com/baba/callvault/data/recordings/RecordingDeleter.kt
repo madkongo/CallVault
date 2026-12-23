@@ -130,6 +130,9 @@ object RecordingDeleter {
     /** The outcome of a delete whose [deleteRecordings]/[deleteCopies] precondition said no: nothing was touched. */
     private val NOT_WANTED = DeleteOutcome(deleted = false, survivors = emptyList(), failed = true)
 
+    /** Only the after-call question sets a precondition (the trash, which does too, names itself). */
+    private fun askedBy(stillWanted: (() -> Boolean)?) = if (stillWanted == null) DeletedBy.USER else DeletedBy.AFTER_CALL
+
     /** Asks [stillWanted] under the lock; a throw is UNKNOWN, which deletes nothing. */
     private fun isStillWanted(stillWanted: (() -> Boolean)?): Boolean =
         stillWanted == null || runCatching(stillWanted).onFailure { AppLogger.w(TAG, "A delete precondition failed: ${it.javaClass.simpleName}") }.getOrDefault(false)
@@ -139,7 +142,7 @@ object RecordingDeleter {
      * names THESE copies and nothing wider, so an interrupted or refused single-copy delete is never finished as a whole-call
      * delete; the user's data goes only with the LAST copy. Guarded and serialised exactly like the name path.
      */
-    suspend fun deleteCopies(context: Context, uris: List<Uri>, recordPending: Boolean = true, stillWanted: (() -> Boolean)? = null): DeleteOutcome =
+    suspend fun deleteCopies(context: Context, uris: List<Uri>, recordPending: Boolean = true, stillWanted: (() -> Boolean)? = null, by: DeletedBy = askedBy(stillWanted)): DeleteOutcome =
         withContext(Dispatchers.IO + NonCancellable) {
             if (uris.isEmpty()) return@withContext DeleteOutcome(false, emptyList())
             val marks = RunMarks()
@@ -148,6 +151,7 @@ object RecordingDeleter {
             }
             // After the lock is released (Q8): the withdraw does no provider I/O, but it must never hold up the next delete.
             withdrawAfter(context, marks)
+            if (outcome !== NOT_WANTED) PermanentDeleteLog.ran(context, by, whole = false, uris.distinct().size, outcome, marks)
             outcome
         }
 
@@ -285,7 +289,7 @@ object RecordingDeleter {
         if (RecordingsRepository.copyLabelOf(context, uri) == DeleteLog.DRIVE) CopyKind.DRIVE else CopyKind.DEVICE
 
     private suspend fun deleteByNames(
-        context: Context, names: List<String>, knownCopies: List<Pair<String, Uri>>, stillWanted: (() -> Boolean)? = null,
+        context: Context, names: List<String>, knownCopies: List<Pair<String, Uri>>, stillWanted: (() -> Boolean)? = null, by: DeletedBy = askedBy(stillWanted),
     ): DeleteOutcome {
         val marks = RunMarks()
         val outcome = deleteLock.withLock {
@@ -306,6 +310,7 @@ object RecordingDeleter {
         }
         // After the lock is released (Q8); see deleteCopies.
         withdrawAfter(context, marks)
+        if (outcome !== NOT_WANTED) PermanentDeleteLog.ran(context, by, whole = true, names.size, outcome, marks)
         return outcome
     }
 
@@ -537,13 +542,13 @@ object RecordingDeleter {
         val staleNarrow = staleAll.filter { row -> row.copyUris.isNotEmpty() && row.copyUris.split('\n').filter { it.isNotEmpty() }.all { PendingCopy.parse(it)?.modified != null } }
         val staleDropped = (staleAll - staleNarrow.toSet()).map { it.displayName }
         if (staleDropped.isNotEmpty()) {
-            AppLogger.w(TAG, "${staleDropped.size} pending delete(s) older than 24 h were dropped without acting: no full identity to check")
+            PermanentDeleteLog.dropped(context, staleDropped.size, PermanentDeleteLog.Dropped.TOO_OLD, staleDropped)
             runCatchingSuspend { dao.clear(staleDropped) }.onFailure { AppLogger.w(TAG, "Could not clear stale deletes: ${it.javaClass.simpleName}") }
         }
         if (staleNarrow.isNotEmpty()) AppLogger.w(TAG, "${staleNarrow.size} copy delete(s) older than 24 h are finished against their stored identity")
         // Each row is finished at the scope the user chose: the whole recording, or only the copies written down. Never wider.
         val whole = recent.filter { it.copyUris.isEmpty() }.map { it.displayName }
-        if (whole.isNotEmpty()) deleteByNames(context, whole, emptyList())
+        if (whole.isNotEmpty()) deleteByNames(context, whole, emptyList(), by = DeletedBy.UNFINISHED)
         (recent + staleNarrow).filter { it.copyUris.isNotEmpty() }.forEach { row -> finishCopies(context, row.displayName, row.copyUris) }
         return recent.size + staleNarrow.size
     }
@@ -562,8 +567,8 @@ object RecordingDeleter {
             val row = copy?.let { runCatchingSuspend { db.recordingDao().findByUri(it.uri) }.getOrNull() }
             if (copy != null && row != null && copy.matches(row)) valid += Uri.parse(copy.uri) else dropped++
         }
-        if (dropped > 0) AppLogger.w(TAG, "$dropped pending copy delete(s) no longer match a catalog row, size and last-modified; dropped, not acted on")
-        if (valid.isEmpty()) runCatchingSuspend { db.pendingUserDeleteDao().clear(listOf(name)) } else deleteCopies(context, valid)
+        if (dropped > 0) PermanentDeleteLog.dropped(context, dropped, PermanentDeleteLog.Dropped.NO_LONGER_MATCHES, listOf(name))
+        if (valid.isEmpty()) runCatchingSuspend { db.pendingUserDeleteDao().clear(listOf(name)) } else deleteCopies(context, valid, by = DeletedBy.UNFINISHED)
     }
 
     fun scheduleDrain(context: Context) {

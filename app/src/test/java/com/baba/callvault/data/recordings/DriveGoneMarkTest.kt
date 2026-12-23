@@ -250,4 +250,17 @@ class DriveGoneMarkTest {
             TestHolds.reset()
         }
     }
+
+    private fun goneLines() = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty().lines().filter { "gone" in it && "stamp=" in it }
+
+    @Test
+    fun `701 a call marked as deleted in Drive is named by its stamp, and a pass that takes nothing names none`() = runBlocking {
+        copier.listing = listOf(listedOther)
+        pass().run()
+        assertEquals("the first listed GONE changes nothing", emptyList<String>(), goneLines())
+        clock += 24 * hour
+        assertEquals(1, pass().run().marked)
+        assertEquals("${goneLines()}", 1, goneLines().size)
+        assertTrue(goneLines().single(), goneLines().single().endsWith("stamp=20260101101010000.ogg"))
+    }
 }

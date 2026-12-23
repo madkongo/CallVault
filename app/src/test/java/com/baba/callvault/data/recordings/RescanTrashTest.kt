@@ -32,6 +32,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -141,5 +142,13 @@ class RescanTrashTest {
 
         assertNull(dao.findByName(marked))
         assertNotNull(dao.findByName(moved))
+    }
+
+    @Test
+    fun `701 a recording forgotten because its file is gone from the folder is named by its stamp`() = runBlocking {
+        movedCatalogued()
+        DeviceFolderRescan.run(context)
+        val said = com.baba.callvault.system.storage.DriveCopyJournal.readForReport(context).orEmpty().lines().filter { "Rescanned the device folder:" in it }
+        assertTrue("$said", said.last().endsWith("1 of 1 missing forgotten (row only, data kept): stamp=20240101111010000.ogg"))
     }
 }
