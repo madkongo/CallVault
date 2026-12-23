@@ -188,7 +188,7 @@ internal object RecorderStartupLog {
     fun recordFailure(
         stage: Stage, t: Throwable, uid: Int, pid: Int, file: File = File(pathFor(uid)), crashFile: File = File(RecorderCrashLog.pathFor(uid)),
     ): Write = runCatching {
-        if (started) { RecorderCrashLog.record(t, bootId(), pid, crashFile); return@runCatching Write.SKIPPED }
+        if (started) { RecorderCrashLog.record(t, bootId(), uid, pid, crashFile); return@runCatching Write.SKIPPED }
         append(file, format(recordOf(t, stage, System.currentTimeMillis(), bootId(), pid)))
     }.getOrDefault(Write.UNWRITABLE)
 

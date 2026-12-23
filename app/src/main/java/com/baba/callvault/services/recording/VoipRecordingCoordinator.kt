@@ -1271,7 +1271,7 @@ object VoipRecordingCoordinator {
         } finally {
             // C3: last, after the stop and publish (which can take seconds): an update install held back by this call
             // is announced as ready (one notice, no install). Never throws.
-            UpdateReadyNotice.onAnyCallEnded(context)
+            UpdateReadyNotice.onAnyCallEnded(context); RecorderLeftovers.onAnyCallEnded(context) // #701: a read of the recorder this call turned away
         }
     }
 

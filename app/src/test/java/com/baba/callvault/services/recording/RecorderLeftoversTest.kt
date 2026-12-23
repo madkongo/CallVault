@@ -11,17 +11,25 @@ package com.baba.callvault.services.recording
 import android.app.Application
 import android.os.IBinder
 import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.ProcessScope
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.server.IRecorderService
+import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.RecorderCrashLog
 import com.baba.callvault.server.RecorderDiagnostics
 import com.baba.callvault.server.callwatch.CallWatchDump
 import com.baba.callvault.services.recording.callwatch.CallWatchGate
 import com.baba.callvault.system.diagnostics.AlwaysOnWriter
 import com.baba.callvault.system.diagnostics.CallDecisionJournal
+import com.baba.callvault.system.updates.CallInProgressGate
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import io.mockk.verify
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,6 +68,8 @@ class RecorderLeftoversTest {
 
     @After
     fun tearDown() {
+        unmockkObject(CallInProgressGate, RecorderConnection)
+        RecorderLeftovers.forgetForTest()
         RecorderDiagnostics.forgetTrustForTest()
         RecorderCrashLog.forgetForTest()
         AlwaysOnWriter.resetForTest()
@@ -80,10 +90,10 @@ class RecorderLeftoversTest {
 
     private fun lines(text: String) = CallDecisionJournal.readForReport(app).orEmpty().lines().filter { text in it }
 
-    private fun crashed(t: Throwable): String {
+    private fun crashed(t: Throwable, uid: Int = 2000): String {
         RecorderCrashLog.forgetForTest()
         val file = File(tmp.newFolder(), "crash")
-        assertTrue(RecorderCrashLog.record(t, "", 41, file))
+        assertTrue(RecorderCrashLog.record(t, "", uid, 41, file))
         return RecorderCrashLog.dump(file)
     }
 
@@ -141,5 +151,90 @@ class RecorderLeftoversTest {
         read(switchOn = false)
         verify(exactly = 0) { service.diagnosticDump(CallWatchDump.KEY, any()) }
         assertEquals(emptyList<String>(), lines("recorder's call watch:"))
+    }
+
+    @Volatile private var phoneInCall = false
+
+    /** The real read after a call: the phone's own call state is [phoneInCall], the connected recorder is [service], and the settle time is nothing. */
+    private fun withPhone() {
+        RecorderLeftovers.settleMsForTest = 0L
+        mockkObject(CallInProgressGate, RecorderConnection)
+        every { CallInProgressGate.isCallInProgress(any()) } answers { phoneInCall }
+        every { RecorderConnection.service } returns service
+    }
+
+    /** Runs [block] and waits for the coroutines it launched on the process scope. */
+    private fun settled(block: () -> Unit) {
+        val scope = ProcessScope.scope.coroutineContext[Job]!!
+        val before = scope.children.toSet()
+        block()
+        runBlocking { withTimeout(20_000) { scope.children.filter { it !in before }.toList().forEach { it.join() } } }
+    }
+
+    private fun crashReads(times: Int) = verify(exactly = times) { service.diagnosticDump(RecorderCrashLog.DUMP_KEY, any()) }
+
+    @Test
+    fun `701 a recorder that came back during a call is read once, when that call has ended`() {
+        withPhone()
+        crash = crashed(IllegalStateException("x"))
+        phoneInCall = true
+        read(callUp = { phoneInCall })
+        crashReads(0)
+        phoneInCall = false
+        settled { RecorderLeftovers.onAnyCallEnded(app) }
+        assertEquals(1, lines("recorder: an exception nobody caught AFTER").size)
+        crashReads(1)
+        settled { RecorderLeftovers.onAnyCallEnded(app) }
+        crashReads(1)
+    }
+
+    @Test
+    fun `701 with two calls back to back the read waits for the second one's end`() {
+        withPhone()
+        crash = crashed(IllegalStateException("x"))
+        phoneInCall = true
+        read(callUp = { phoneInCall })
+        settled { RecorderLeftovers.onAnyCallEnded(app) } // the second call is up already
+        crashReads(0)
+        phoneInCall = false
+        settled { RecorderLeftovers.onAnyCallEnded(app) }
+        crashReads(1)
+        assertEquals(1, lines("recorder: an exception nobody caught AFTER").size)
+    }
+
+    @Test
+    fun `701 a recorder read outside a call is not read again when a call ends`() {
+        withPhone()
+        crash = crashed(IllegalStateException("x"))
+        read()
+        settled { RecorderLeftovers.onAnyCallEnded(app) }
+        crashReads(1)
+    }
+
+    @Test
+    fun `701 a recorder that arrives just after the call's end, while the call still looks up, is read as well`() {
+        withPhone()
+        crash = crashed(IllegalStateException("x"))
+        settled { RecorderLeftovers.onAnyCallEnded(app) }
+        settled { read(callUp = { true }) }
+        crashReads(1)
+    }
+
+    @Test
+    fun `701 an app call's end asks for the read a call turned away`() {
+        withPhone()
+        crash = crashed(IllegalStateException("x"))
+        read(callUp = { true })
+        settled { VoipRecordingCoordinator.onCallEnded(app) }
+        assertEquals(1, lines("recorder: an exception nobody caught AFTER").size)
+    }
+
+    @Test
+    fun `701 changing between a root and a shell recorder does not tell an old crash again`() {
+        val shell = crashed(IllegalStateException("x"), uid = 2000)
+        Thread.sleep(5)
+        val root = crashed(SecurityException("x"), uid = 0)
+        listOf(shell, root, shell, root).forEach { crash = it; read() }
+        assertEquals(2, lines("recorder: an exception nobody caught AFTER").size)
     }
 }

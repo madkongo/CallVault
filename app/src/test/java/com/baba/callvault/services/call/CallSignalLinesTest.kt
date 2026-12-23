@@ -118,4 +118,17 @@ class CallSignalLinesTest {
         assertEquals(1, shared("phone call ended before anything was decided: offhook=false after=0 ms").size)
         assertEquals(emptyList<String>(), decisions("ended before anything was decided"))
     }
+
+    @Test
+    fun `701 the end of a phone call asks for the recorder read that the call turned away`() {
+        io.mockk.mockkObject(com.baba.callvault.services.recording.RecorderLeftovers)
+        try {
+            state(TelephonyManager.EXTRA_STATE_OFFHOOK, first)
+            io.mockk.verify(exactly = 0) { com.baba.callvault.services.recording.RecorderLeftovers.onAnyCallEnded(any()) }
+            state(TelephonyManager.EXTRA_STATE_IDLE)
+            io.mockk.verify(exactly = 1) { com.baba.callvault.services.recording.RecorderLeftovers.onAnyCallEnded(any()) }
+        } finally {
+            io.mockk.unmockkObject(com.baba.callvault.services.recording.RecorderLeftovers)
+        }
+    }
 }

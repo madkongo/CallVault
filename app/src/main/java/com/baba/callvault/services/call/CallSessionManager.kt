@@ -352,7 +352,7 @@ class CallSessionManager private constructor(context: Context) {
             // CallVault mid-call — is when a recording that call left behind can be saved (backlog #4).
             CutOffRescueWorker.schedule(appContext)
             // C3: an update install held back by this call is announced as ready (one notice, no install).
-            UpdateReadyNotice.onAnyCallEnded(appContext)
+            UpdateReadyNotice.onAnyCallEnded(appContext); com.baba.callvault.services.recording.RecorderLeftovers.onAnyCallEnded(appContext) // #701: a read this call turned away
             // #469 (M1): an app call handed over at its start, and never proven taken, is judged now that it is over.
             com.baba.callvault.services.recording.AppCallMissWatch.onPhoneIdle(appContext)
             // Round 4b: a hand-off record left by a process that is gone (restarted during the call) is decided now, off main.

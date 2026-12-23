@@ -59,6 +59,7 @@ class RecorderCrashLogTest {
         assertTrue(chained.first() === first)
         val record = RecorderCrashLog.parse(written)!!
         assertEquals(77, record.pid)
+        assertEquals("the file it belongs to", 2000, record.uid)
         assertTrue("$record", record.epochMs > 0)
         assertFalse("never the message", written.contains("Dana"))
     }
@@ -73,7 +74,7 @@ class RecorderCrashLogTest {
 
     @Test
     fun `an empty, cut or foreign text is no record`() {
-        for (text in listOf("", "v1;1;b;2", "v2;1;b;2;x", "v1;x;b;2;x", "v1;1;b;2;no typed field")) assertNull(text, RecorderCrashLog.parse(text))
+        for (text in listOf("", "v1;1;b;0;2", "v2;1;b;0;2;x", "v1;x;b;0;2;x", "v1;1;b;0;2;no typed field")) assertNull(text, RecorderCrashLog.parse(text))
         assertEquals("", RecorderCrashLog.dump(File(tmp.root, "missing")))
     }
 }
