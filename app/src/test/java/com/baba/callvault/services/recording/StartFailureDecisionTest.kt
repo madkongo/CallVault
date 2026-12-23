@@ -86,17 +86,19 @@ class StartFailureDecisionTest {
         assertTrue(said.single(), "recorderConnected=false adbd=" in said.single())
     }
 
-    private fun wait(line: CarrierRecorderWait.Line): CarrierRecorderWait {
+    /** The call reads [line] when the wait is entered and [later] from then on. */
+    private fun wait(line: CarrierRecorderWait.Line, later: CarrierRecorderWait.Line = line): CarrierRecorderWait {
         var now = 0L
+        var reads = 0
         return CarrierRecorderWait(
-            budget = CallStartSerials().onAcceptedStart(0), line = { line }, newCallAnnounced = { false }, bringUp = { true }, connected = { false }, nudged = { false },
+            budget = CallStartSerials().onAcceptedStart(0), line = { if (reads++ == 0) line else later }, newCallAnnounced = { false }, bringUp = { true }, connected = { false }, nudged = { false },
             gate = { null }, clock = { now }, sleep = { now += it }, log = {},
         )
     }
 
-    private fun startWith(line: CarrierRecorderWait.Line) {
+    private fun startWith(line: CarrierRecorderWait.Line, later: CarrierRecorderWait.Line = line) {
         val service: Service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
-        runCatching { AudioRecordingEngine().startPipeline(service, RecordingMetadata("+15555550123", RecordingDirection.INCOMING), { false }, carrierWait = wait(line)) }
+        runCatching { AudioRecordingEngine().startPipeline(service, RecordingMetadata("+15555550123", RecordingDirection.INCOMING), { false }, carrierWait = wait(line, later)) }
     }
 
     @Test
@@ -124,5 +126,13 @@ class StartFailureDecisionTest {
         val noteStartSent = CallSessionManager::class.java.declaredMethods.single { it.name == "noteStartSent" }.apply { isAccessible = true }
         repeat(2) { noteStartSent.invoke(manager, { false }, false) }
         assertEquals(1, decisions("no more re-sends for this call").size)
+    }
+
+    @Test
+    fun `701 a carrier wait that ended with nothing recorded is a decision`() {
+        startWith(CarrierRecorderWait.Line.OFFHOOK, later = CarrierRecorderWait.Line.IDLE)
+        val said = decisions("carrier wait: ended with nothing recorded after")
+        assertEquals("$said", 1, said.size)
+        assertTrue(said.single(), said.single().endsWith("attempts (the call is over)"))
     }
 }

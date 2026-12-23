@@ -22,6 +22,7 @@ import com.baba.callvault.system.diagnostics.AlwaysOnWriter
 import com.baba.callvault.system.diagnostics.CallDecisionJournal
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import org.junit.After
@@ -59,10 +60,12 @@ class MixSwitchLineTest {
         AlwaysOnWriter.resetForTest()
     }
 
+    private lateinit var service: RecordingForegroundService
+
     /** One switch of a call whose capture began [msAgo] ago; [engine] null: no recording is up. Returns its one line. */
     private fun switch(engine: AudioRecordingEngine?, msAgo: Long = 1_000L): String {
         File(app.filesDir, "call_decisions.txt").delete()
-        val service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
+        service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
         service.setCaptureStartedAtForTest(android.os.SystemClock.elapsedRealtime() - msAgo)
         val cls = RecordingForegroundService::class.java
         if (engine != null) {
@@ -101,11 +104,46 @@ class MixSwitchLineTest {
         val line = switch(engine { true })
         assertTrue(line, line.startsWith("from=HANDOFF reason=WIFI_CALL exit=NOTHING_STARTED"))
         assertTrue(line, "mix=false carrier=false" in line && !line.endsWith("failure=NONE"))
+        assertTrue("the switch's own end is no hang-up: $line", "callending=false" in line)
     }
 
     @Test
     fun `a switch that threw names the class and never the message`() {
         val line = switch(engine { throw IllegalStateException("Dana Cohen") })
         assertTrue(line, line.startsWith("from=HANDOFF reason=WIFI_CALL exit=THREW") && "failure=IllegalStateException" in line && "Dana" !in line)
+        assertTrue("nobody knows what was thrown away: $line", "discarded=UNKNOWNms" in line)
+    }
+
+    @Test
+    fun `701 a hang-up during a switch after which nothing records is told as the call ending`() {
+        val hangUp = RecordingForegroundService::class.java.getDeclaredField("stopDuringSwitch").apply { isAccessible = true }
+        val line = switch(engine { hangUp.set(service, true); true })
+        assertTrue(line, "exit=NOTHING_STARTED" in line && "callending=true" in line)
+    }
+
+    /** The replacement engines the switch builds: one for [works] starts, every other route fails. */
+    private fun replacementsStartOnly(works: WifiCallRoute.Route) {
+        mockkConstructor(AudioRecordingEngine::class)
+        every { anyConstructed<AudioRecordingEngine>().startPipeline(any(), any(), any(), any(), any(), any()) } answers {
+            val route = arg<WifiCallRoute.Route>(3)
+            if (route != works) throw IllegalStateException("not this one")
+            route
+        }
+        every { anyConstructed<AudioRecordingEngine>().isAppCallMix } returns (works == WifiCallRoute.Route.APP_CALL_MIX)
+        every { anyConstructed<AudioRecordingEngine>().release(any()) } returns true
+    }
+
+    @Test
+    fun `701 a switch that worked says the mix started`() {
+        replacementsStartOnly(WifiCallRoute.Route.APP_CALL_MIX)
+        val line = switch(engine { true })
+        assertTrue(line, "exit=MIX_STARTED" in line && "mix=true carrier=false callending=false failure=NONE" in line)
+    }
+
+    @Test
+    fun `701 a switch that went back to the carrier capture says so, and what failed`() {
+        replacementsStartOnly(WifiCallRoute.Route.CALL_SOURCE)
+        val line = switch(engine { true })
+        assertTrue(line, "exit=CARRIER_RESTARTED" in line && "mix=false carrier=true callending=false failure=IllegalStateException" in line)
     }
 }

@@ -1562,7 +1562,7 @@ class RecordingForegroundService : Service() {
             // An Active state still holding the old engine is fine: release() is idempotent and
             // publishes whatever it kept at the end of the call.
         } finally {
-            runCatching { CallEndLog.decision(applicationContext, trail.line(callEnding = stopRequested || stopDuringSwitch)) }
+            runCatching { CallEndLog.decision(applicationContext, trail.line(callEndingNow = stopRequested || stopDuringSwitch)) }
             val stopNow = synchronized(switchLock) {
                 switchInProgress = false
                 stopDuringSwitch.also { stopDuringSwitch = false }
@@ -1619,7 +1619,7 @@ class RecordingForegroundService : Service() {
         if (fresh == null) {
             if (!stopRequested) notificationHelper.showErrorNotice(R.string.wifi_call_switch_aborted, NoticeRoute.PHONE)
             currentState = RecordingServiceState.Standby(active.metadata)
-            stopRequested = true
+            trail.callEnding = stopRequested || stopDuringSwitch; stopRequested = true // our own end is no hang-up (BabApps #701)
             return
         }
         if (!mix) notificationHelper.showErrorNotice(R.string.wifi_call_switch_failed, NoticeRoute.PHONE)

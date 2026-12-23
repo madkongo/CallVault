@@ -41,9 +41,15 @@ internal class MixSwitchTrail(private val reason: WifiCallRoute.Reason) {
     /** The last failure on the way: a replacement that did not start, or what the switch itself threw. */
     var failure: Throwable? = null
 
-    fun line(callEnding: Boolean): SafeLine = SafeLine.of(
-        CallSwitchLines.MIX_SWITCH_DONE, Arg.code(from), Arg.code(reason), Arg.code(exit), discardedMs?.let { Arg.ms(it) } ?: Arg.code(NoClock.UNKNOWN), Arg.flag(exit == Exit.MIX_STARTED),
-        Arg.flag(exit == Exit.CARRIER_RESTARTED), Arg.flag(callEnding), Arg.line(failure?.let { SafeLine.of(CallSwitchLines.MIX_SWITCH_FAILURE, Arg.failure(it)) } ?: SafeLine.of(CallSwitchLines.MIX_SWITCH_NO_FAILURE)),
+    /** Whether the call was ending when the switch decided its exit; null: read at the line. The switch ends the session itself when nothing started, and that is no hang-up. */
+    var callEnding: Boolean? = null
+
+    /** A first capture whose release threw: nobody knows what was thrown away. */
+    private fun discardedKnown(): Long? = discardedMs?.takeUnless { exit == Exit.THREW && from != From.NOT_REACHED && it == 0L }
+
+    fun line(callEndingNow: Boolean): SafeLine = SafeLine.of(
+        CallSwitchLines.MIX_SWITCH_DONE, Arg.code(from), Arg.code(reason), Arg.code(exit), discardedKnown()?.let { Arg.ms(it) } ?: Arg.code(NoClock.UNKNOWN), Arg.flag(exit == Exit.MIX_STARTED),
+        Arg.flag(exit == Exit.CARRIER_RESTARTED), Arg.flag(callEnding ?: callEndingNow), Arg.line(failure?.let { SafeLine.of(CallSwitchLines.MIX_SWITCH_FAILURE, Arg.failure(it)) } ?: SafeLine.of(CallSwitchLines.MIX_SWITCH_NO_FAILURE)),
     )
 
     private enum class NoClock { UNKNOWN }
