@@ -10,6 +10,7 @@ package com.baba.callvault.services.recording
 
 import android.content.Context
 import androidx.core.content.edit
+import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedName
 import com.baba.callvault.integrations.adb.BoundedResult
@@ -17,39 +18,48 @@ import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.RecorderCrashLog
 import com.baba.callvault.server.RecorderDiagnostics
 import com.baba.callvault.server.RecorderStartupTrace
+import com.baba.callvault.server.callwatch.CallWatch
+import com.baba.callvault.server.callwatch.CallWatchDump
+import com.baba.callvault.services.recording.callwatch.CallWatchGate
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.updates.CallInProgressGate
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DecisionLines
 import com.baba.callvault.utils.safelog.templates.RecorderLines
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * What the recorder knows and the app did not see, read once on every fresh recorder binder (BabApps #701): a crash after the recorder had started
- * ([RecorderCrashLog]). It goes to the always-on decisions file.
+ * ([RecorderCrashLog]), and how the calls ended that its call watch saw while the app was not there. Both go to the always-on decisions file.
  *
- * It runs on a pool thread, the read is bounded to [READ_CAP_MS], and nothing is read while a call is up, so no call waits for it. What was told is
- * remembered by its time in a preference, saved AFTER the line: a lost save repeats a line, it never hides one.
+ * It runs on a pool thread, each read is bounded to [READ_CAP_MS], and nothing is read while a call is up, so no call waits for it. What was told is
+ * remembered by its time in two preferences, saved AFTER the lines: a lost save repeats a line, it never hides one.
  */
 internal object RecorderLeftovers {
+    const val MAX_EPISODES = 5
     private const val READ_CAP_MS = 1_000L
     private const val MS_PER_SECOND = 1_000L
     private const val BOOT_ID_FILE = "/proc/sys/kernel/random/boot_id"
     private const val PREFS = "recorder_leftovers"
     private const val KEY_CRASH_AT = "crash_told_at"
+    private const val KEY_EPISODE_AT = "episode_told_at"
 
     private val unreadableTold = AtomicBoolean(false)
 
     fun read(
         context: Context,
         service: IRecorderService,
+        gate: CallWatchGate = CallWatchGate.forService(context, service),
         callUp: () -> Boolean = { runCatching { CallInProgressGate.isCallInProgress(context) }.getOrDefault(true) },
         now: () -> Long = System::currentTimeMillis,
     ) {
         if (callUp()) return
         tellCrash(context, service, now())
+        if (callUp()) return
+        tellEpisodes(context, service, gate, now())
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -77,6 +87,43 @@ internal object RecorderLeftovers {
         val age = Arg.seconds(maxOf(0L, nowMs - crash.epochMs) / MS_PER_SECOND)
         CallEndLog.decision(context, SafeLine.of(RecorderLines.CRASH_AFTER_START, Arg.line(failure), age, Arg.code(boot)))
         prefs(context).edit { putLong(KEY_CRASH_AT, crash.epochMs) }
+    }
+
+    private fun tellEpisodes(context: Context, service: IRecorderService, gate: CallWatchGate, nowMs: Long) {
+        val text = ask(context) { gate.ask(service) { it.diagnosticDump(CallWatchDump.KEY, null) }.orEmpty() } ?: return
+        val calls = CallWatchDump.parse(text)?.calls ?: return
+        val told = prefs(context).getLong(KEY_EPISODE_AT, 0L).takeIf { it <= nowMs } ?: 0L // a mark from the future: the clock was set back
+        val unseen = unseen(calls, SetupHealthStore(context).read().observedCallEnds, told)
+        if (unseen.isEmpty()) return
+        unseen.forEach { c ->
+            val at = Arg.line(SafeLine.of(DecisionLines.CALL_AT, Arg.epochMs(c.wall)))
+            CallEndLog.decision(context, SafeLine.of(RecorderLines.WATCH_EPISODE, at, Arg.code(EpisodeVerdict.of(c.verdict)), Arg.code(c.outcome)))
+        }
+        prefs(context).edit { putLong(KEY_EPISODE_AT, unseen.last().wall) }
+    }
+
+    /**
+     * The newest [MAX_EPISODES] finished episodes after [toldAt] that the app has no call end for, oldest first. An episode the app owned, or one still
+     * open, is not told. An episode older than a full ring of call ends is left out: its end may have been pushed out.
+     */
+    internal fun unseen(calls: List<CallWatchDump.Call>, ends: List<Long>, toldAt: Long): List<CallWatchDump.Call> {
+        val sorted = calls.sortedBy { it.wall }
+        val ringFrom = if (ends.size >= SetupHealthStore.RING_SIZE) ends.min() else Long.MIN_VALUE
+        return sorted.filterIndexed { i, c ->
+            val next = sorted.getOrNull(i + 1)?.wall ?: Long.MAX_VALUE
+            c.wall > toldAt && c.wall >= ringFrom && c.outcome != CallWatch.Outcome.APP && c.outcome != CallWatch.Outcome.OPEN &&
+                ends.none { it >= c.wall && it < next }
+        }.takeLast(MAX_EPISODES)
+    }
+
+    /** The watch's verdict words as a closed set; what stands in parentheses after one is left out. */
+    internal enum class EpisodeVerdict {
+        RECORD, APP_OWNS, APP_ALIVE_UNRECORDED, NOT_ANSWERED, WAIT_ANSWER, NO_DECISION, NO_SPARE, LATCH_BUSY, CAPTURE_FAILED, SKIP_APP_DECIDED, SKIP_CELL,
+        SKIP_DISARMED, SKIP_UNINSTALLED, SKIP_RULE, PKG_UNREADABLE, APK_MOVED, PROC_UNREADABLE, COUNT_ONLY, NOT_COVERED, NOT_MAPPED;
+
+        companion object {
+            fun of(word: String): EpisodeVerdict = word.substringBefore('(').let { w -> entries.firstOrNull { it.name == w } } ?: NOT_MAPPED
+        }
     }
 
     internal fun forgetForTest() = unreadableTold.set(false)

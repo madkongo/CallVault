@@ -133,6 +133,7 @@ enum class RecorderLines(override val text: String) : LogTemplate {
     CRASH_AFTER_START("recorder: an exception nobody caught AFTER it had started (not a start-up failure): {} age={}s boot={}"),
     CRASH_UNREADABLE("recorder: the record of a crash after its start could not be read"),
     LEFTOVER_NO_ANSWER("recorder: no answer to the read of its crash record and call watch; read again at the next fresh recorder"),
+    WATCH_EPISODE("recorder's call watch: a call this app has no call end for: {} verdict={} outcome={}"),
     CAPTURE_NOT_OPENED("the recorder opened no capture for this call: {}"),
     CAPTURE_NOT_OPENED_AFTER_DIRECT("the recorder opened no capture for this call: {}; the direct capture had failed first: {}"),
     STREAM_ENDED_EARLY("the capture's scrcpy stream ended before it was stopped: {} at={}ms"),

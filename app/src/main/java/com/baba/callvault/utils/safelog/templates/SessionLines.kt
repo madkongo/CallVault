@@ -10,7 +10,10 @@ package com.baba.callvault.utils.safelog.templates
 
 enum class SessionLines(override val text: String) : LogTemplate {
     SESSION_UNEXPECTED_FAILURE("call session: unexpected failure in call session, the app was kept running: {}"),
-    OUTCOME_UNANSWERED_ENDED("phone call outcome: NOT STARTED (unanswered: ended while waiting for the answer)"),
+    OUTCOME_UNANSWERED_ENDED("phone call outcome: NOT STARTED (unanswered: ended while waiting for the answer; state={} polls={} waited={} ms)"),
+    PRECISE_STATE("{}"),
+    SECOND_CALL_NOT_JUDGED("a second call rang during this one: it gets no decision of its own (this call decided={})"),
+    ENDED_BEFORE_DECISION("phone call ended before anything was decided: offhook={} after={} ms"),
     ORPHAN_CHECK_SCHEDULED("orphan check scheduled for +{} s"),
     ORPHAN_CHECK_RUNNING("orphan check running (late by {} ms)"),
     CALL_END_CHECK_QUEUED("call end check queued in {} s (a recording may be orphaned)"),

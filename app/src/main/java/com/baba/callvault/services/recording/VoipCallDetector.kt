@@ -122,6 +122,7 @@ class VoipCallDetector(private val context: Context) {
      * See [VoipStrayStartPolicy]: without it the hang-up left a stray 1 s `_voip` file (#45).
      */
     private var carrierEpisode = VoipStrayStartPolicy.Latch()
+    private val strayNote = StrayStartNote()
 
     /** Looks again when a carrier-episode tail ends, in case an app call carried on through it. */
     private val tailRecheck = Runnable { evaluate(audioManager?.mode ?: AudioManager.MODE_NORMAL) }
@@ -700,6 +701,7 @@ class VoipCallDetector(private val context: Context) {
             // so a later mode event is free to reconsider once the phone call is over.
             val managed = !VoipTelephonyGate.mayStartNow(context)
             val now = android.os.SystemClock.elapsedRealtime()
+            val inEpisode = carrierEpisode.active
             carrierEpisode = VoipStrayStartPolicy.afterTime(carrierEpisode, managed, now)
             val verdict = VoipStrayStartPolicy.verdict(latched = carrierEpisode.active, managedCall = managed)
             if (verdict != VoipStrayStartPolicy.Verdict.START) {
@@ -709,6 +711,7 @@ class VoipCallDetector(private val context: Context) {
                     handler.postDelayed(tailRecheck, wait + TAIL_RECHECK_SLACK_MS)
                 }
                 AppLogger.i(TAG, "${if (viaNormalMode) "normal-mode voice audio" else "mode=IN_COMMUNICATION"} but not an app call: $verdict (carrierEpisode=$carrierEpisode)")
+                strayNote.refused(inEpisode, verdict, managed, viaNormalMode, now)?.let { CallEndLog.decision(context, it) }
                 probe("refused")
                 return
             }
