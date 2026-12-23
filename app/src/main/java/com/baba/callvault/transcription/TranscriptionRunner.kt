@@ -425,7 +425,7 @@ class TranscriptionRunner(
             val rescued = if (isCloud || audioMs !in 1..WrongScriptRetry.MAX_RETRY_AUDIO_MS) null
             else TranscriptJunk.recover(language, ::decodeFallback)
             if (rescued != null) {
-                AppLogger.w(TAG, "'$displayName' came back as junk (${junk.kind} '${junk.token}', language ${language ?: "auto"}); a retry gave real words")
+                AppLogger.w(TAG, "'$displayName' came back as junk (${junk.forLog}, language ${language ?: "auto"}); a retry gave real words")
                 return rescued
             }
             if (token.isInterrupted) return settled
@@ -434,7 +434,7 @@ class TranscriptionRunner(
             val peak = runCatching { peakLevel(uri) }.getOrNull()
             AppLogger.w(
                 TAG,
-                "Junk transcript for '$displayName' not saved: ${junk.kind} token '${junk.token}', " +
+                "Junk transcript for '$displayName' not saved: ${junk.forLog}, " +
                     "language ${language ?: "auto"}, model $modelId, audio $audioMs ms, " +
                     "peak ${peak?.let { "%.4f".format(Locale.ROOT, it) } ?: "unknown"}, " +
                     "retried ${if (isCloud || audioMs !in 1..WrongScriptRetry.MAX_RETRY_AUDIO_MS) "no" else "yes"}"

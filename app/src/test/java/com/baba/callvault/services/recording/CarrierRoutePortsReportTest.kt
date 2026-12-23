@@ -89,4 +89,22 @@ class CarrierRoutePortsReportTest {
         assertTrue(lines.toString(), lines.count { it.startsWith("route failed") } == 3)
         assertFalse(lines.any { it.contains("uid=") })
     }
+
+    @Test fun `701 the ten-second level lines go to the shared file only, a level line of a change and every other route line to the decisions`() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val log = com.baba.callvault.services.recording.callswitch.CallSwitchLog
+        fun decisions() = com.baba.callvault.system.diagnostics.CallDecisionJournal.readForReport(app).orEmpty()
+        fun shared() = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(app).orEmpty()
+        log.write(app, log.vcLevels(com.baba.callvault.services.recording.callswitch.CallSwitchLog.LevelsWhen.EVERY, 11, 12, 10_000))
+        log.write(app, log.vcLevels(com.baba.callvault.services.recording.callswitch.CallSwitchLog.LevelsWhen.START, 21, 22, 1_000))
+        assertTrue(shared(), "vc levels: EVERY" in shared() && "vc levels: START" in shared())
+        assertFalse(decisions(), "vc levels: EVERY" in decisions())
+        assertTrue(decisions(), "vc levels: START" in decisions())
+        // The real ports write through it: a report's first route lines are decisions.
+        val service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
+        val engine = mockk<AudioRecordingEngine>(relaxed = true); every { engine.isLocalFallback } returns false
+        mockkObject(RecorderConnection); every { RecorderConnection.service } returns null
+        service.carrierPorts(RecordingServiceState.Active(engine, false, mockk(relaxed = true))).readInputs(RouteState(), ProbeState.NOT_RUN)
+        assertTrue(decisions(), "call switch start:" in decisions())
+    }
 }

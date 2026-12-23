@@ -112,4 +112,12 @@ class TranscriptJunkTest {
         }
         assertTrue(thrown)
     }
+
+    @Test
+    fun `701 the error of a junk transcript says the kind and the length, never the word`() {
+        val found = TranscriptJunk.find(said(List(7) { "foreign" }.joinToString(" "), List(7) { "foreign" }.joinToString(" ")))!!
+        assertEquals("REPEATED_TOKEN, 7 characters", found.forLog)
+        val text = TranscriptJunk.JunkTranscriptException(found).message.orEmpty()
+        assertTrue(text, "foreign" !in text && "REPEATED_TOKEN, 7 characters" in text)
+    }
 }

@@ -86,6 +86,12 @@ object CallSwitchLog {
     /** VOICE_CALL's own channel peaks (0 to 32768) over [windowMs], at the start and every 10 s (V-1). Closed code, counts, a duration. */
     fun vcLevels(whenWord: LevelsWhen, peak0: Long, peak1: Long, windowMs: Long) = SafeLine.of(L.VC_LEVELS, Arg.code(whenWord), n(peak0), n(peak1), n(windowMs))
 
+    /** Where a route line goes: the call's decisions file, but the ten-second level lines only to the shared one (BabApps #701), which they would otherwise fill. */
+    fun write(context: android.content.Context, line: SafeLine) =
+        if (isRepeatedLevels(line)) com.baba.callvault.system.diagnostics.CallEndLog.record(context, line) else com.baba.callvault.system.diagnostics.CallEndLog.decision(context, line)
+
+    internal fun isRepeatedLevels(line: SafeLine): Boolean = line.template == L.VC_LEVELS && line.render().contains(LevelsWhen.EVERY.name)
+
     /** The recorder's answer to a switch that did not happen: the ask it was given to and its code, [NoAnswer.NO_ANSWER] when none came (BabApps #701). */
     internal fun switchRefused(to: FarChoice, result: SwitchResult, step: SwitchStep, code: com.baba.callvault.server.SwitchCode?) =
         SafeLine.of(L.SWITCH_REFUSED, Arg.code(to), Arg.code(result), Arg.code(step), Arg.code(code ?: NoAnswer.NO_ANSWER))

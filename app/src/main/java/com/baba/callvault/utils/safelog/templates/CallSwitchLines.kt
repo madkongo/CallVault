@@ -45,6 +45,7 @@ enum class CallSwitchLines(override val text: String) : LogTemplate {
     MIX_SWITCH_DONE("app-call mix switch: from={} reason={} exit={} discarded={}ms mix={} carrier={} callending={} failure={}"),
     MIX_SWITCH_FAILURE("{}"),
     MIX_SWITCH_NO_FAILURE("NONE"),
+    PROOF_LEFT_TO_OTHER("wifi route: proven as a Wi-Fi call, but left to the new route (mix={} near={} far={})"),
     CALL_SUMMARY("call switch summary: segments={} swaps={} probes={} failures={} maxoffset={}ms shape={} verdict={} gate={}"),
     ;
     override val area get() = "CALLSWITCH"

@@ -49,11 +49,14 @@ object TranscriptJunk {
     enum class Kind { REPEATED_TOKEN, TAGS_ONLY }
 
     /** Why a transcript is junk, and the token (or tag) that gave it away. */
-    data class Found(val kind: Kind, val token: String)
+    data class Found(val kind: Kind, val token: String) {
+        /** For a log or an error text: the kind and the token's length, never the token, which is a word of the call (BabApps #701). */
+        val forLog: String get() = "$kind, ${token.length} characters"
+    }
 
     /** The thrown form, so the runner's failure path can tell this ending from any other. */
     class JunkTranscriptException(val found: Found) :
-        Exception("The transcript is not words (${found.kind}: '${found.token}'): wrong language, or empty audio")
+        Exception("The transcript is not words (${found.forLog}): wrong language, or empty audio")
 
     /** Why [segments] are junk, or null when they are a real transcript (or empty, which is not this guard's case). */
     fun find(segments: List<TranscriptSegment>): Found? {
@@ -98,7 +101,7 @@ object TranscriptJunk {
             val stillJunk = find(again)
             when {
                 again.isEmpty() -> AppLogger.i(TAG, "Retry with $settings gave nothing")
-                stillJunk != null -> AppLogger.i(TAG, "Retry with $settings is junk too (${stillJunk.kind}: '${stillJunk.token}')")
+                stillJunk != null -> AppLogger.i(TAG, "Retry with $settings is junk too (${stillJunk.forLog})")
                 WrongScriptRetry.isWrongScript(again, language) -> AppLogger.i(TAG, "Retry with $settings is in the wrong script")
                 else -> {
                     AppLogger.i(TAG, "Retry with $settings gave a real transcript")

@@ -50,7 +50,7 @@ internal class CarrierRoutePorts(
     /** "Record Wi-Fi calls with both sides" (D3-1): off means the far side is not reached and a lost one is declared with the setting named. */
     private val bothSidesOn: () -> Boolean = { true },
     /** Where the typed lines go: the call decisions section of the report. A test passes its own. */
-    private val sink: (SafeLine) -> Unit = { CallEndLog.decision(app, it) },
+    private val sink: (SafeLine) -> Unit = { CallSwitchLog.write(app, it) },
     private val clock: () -> Long = android.os.SystemClock::elapsedRealtime,
     /** The user's VOICE_CALL channel (0 or 1) from the learned map or the override; null = unknown. Blocking prefs read: `cv-route` only. */
     private val nearChannel: () -> Int? = { null },

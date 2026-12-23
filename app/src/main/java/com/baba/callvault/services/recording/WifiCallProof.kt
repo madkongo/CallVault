@@ -43,8 +43,8 @@ internal class WifiCallProof(
 ) {
     data class Read(val transport: WifiTransport, val why: WifiWhy, val props: List<TelecomProp> = emptyList())
 
-    /** Why a call's transport was not read at all. */
-    enum class NotRead { NOT_SAMSUNG, NOT_IN_COMMUNICATION }
+    /** Why a call's transport was not read at all; [NO_ROUTE_READ] stands for a value the new route has not read. */
+    enum class NotRead { NOT_SAMSUNG, NOT_IN_COMMUNICATION, NO_ROUTE_READ }
 
     @Volatile var last: Read = Read(WifiTransport.UNKNOWN, WifiWhy.NOT_READ)
         private set
@@ -57,6 +57,7 @@ internal class WifiCallProof(
     private var lastMixRefusal: SwitchCode? = null
     private var mixRefusalTold = false
     private var decisionLines = 0
+    private var leftTold = false
 
     /**
      * True only on a WIFI answer that is there while the switch window is still open: a read may take [ASK_CAP_MS], so the time is asked again after it.
@@ -126,6 +127,17 @@ internal class WifiCallProof(
             log(SafeLine.of(CallSwitchLines.WIFI_MIX_NOT_READY, Arg.code(check ?: MixAnswer.UNKNOWN)))
         }
         return false
+    }
+
+    /**
+     * A call proven to be a Wi-Fi call that the shipped route leaves to the new one, once per call (BabApps #701): without it the report shows the proof and a
+     * decision to switch, and then nothing. What the new route last read goes with it; it may have switched already.
+     */
+    @Synchronized
+    fun noteLeftToOther(inputs: com.baba.callvault.services.recording.callswitch.RouteInputs?) {
+        if (leftTold) return
+        leftTold = true
+        log(SafeLine.of(CallSwitchLines.PROOF_LEFT_TO_OTHER, Arg.code(inputs?.mix ?: MixAnswer.UNKNOWN), Arg.code(inputs?.near ?: NotRead.NO_ROUTE_READ), Arg.code(inputs?.recorderFar ?: NotRead.NO_ROUTE_READ)))
     }
 
     private fun readIfDue() {

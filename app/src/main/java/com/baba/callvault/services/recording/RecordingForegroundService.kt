@@ -1372,7 +1372,7 @@ class RecordingForegroundService : Service() {
             callToken = { active.engine.routeCallToken },
             showNotice = notice ?: { res -> serviceScope.launch { notificationHelper.showErrorNotice(res, NoticeRoute.PHONE) }; Unit },
             bothSidesOn = { appPreferences.isWifiBothSidesEnabled() },
-            sink = sink ?: { line -> CallEndLog.decision(applicationContext, line) },
+            sink = sink ?: { line -> com.baba.callvault.services.recording.callswitch.CallSwitchLog.write(applicationContext, line) },
             clock = seams?.clock ?: android.os.SystemClock::elapsedRealtime,
             // The user's channel from the learned map or the override (blocking prefs read: the route thread only); null = unknown, and then nothing is switched.
             nearChannel = { resolveNearChannel()?.first },
@@ -1460,7 +1460,7 @@ class RecordingForegroundService : Service() {
         proof.logLate(sinceStart, isSamsung, inCommunication) { VoipTelephonyGate.managedCallInProgress(this) } // log only, past the window: never a switch (#695)
         proof.logOnce(sinceStart, isSamsung, inCommunication) // the call's transport line, once; read only where it can matter (#695)
         if (sinceStart > com.baba.callvault.services.recording.callswitch.SwitchThresholds.SHIPPED_MIC_WINDOW_MS) return false // 2.5.1's window: after it the shipped route never switched
-        val decision = routeDecision("change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart, wifiProven = wifiProven, note = proof::noteDecision)
+        val decision = routeDecision("change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart, wifiProven = wifiProven.takeIf { appPreferences.isWifiBothSidesEnabled() }, note = proof::noteDecision)
         if (decision.route != WifiCallRoute.Route.APP_CALL_MIX) return false
         val inputs = lastRead()
         if (inputs?.mix == com.baba.callvault.services.recording.callswitch.MixAnswer.USER_OFF || (inputs == null && !appPreferences.isWifiBothSidesEnabled())) {
@@ -1475,7 +1475,9 @@ class RecordingForegroundService : Service() {
         if (decision.reason == WifiCallRoute.Reason.WIFI_CALL_PROVEN && !proof.mixReady(runCatching(mixCheck).getOrNull())) return false
         val gate = com.baba.callvault.services.recording.callswitch.ShippedRouteGate
         val runs = runCatching(readRuns).getOrDefault(LongArray(0))
-        val why = (if (decision.reason == WifiCallRoute.Reason.WIFI_CALL_PROVEN) gate.provenReason(inputs, runs) else gate.standDownReason(inputs, runs)) ?: return false
+        val proven = decision.reason == WifiCallRoute.Reason.WIFI_CALL_PROVEN
+        val why = (if (proven) gate.provenReason(inputs, runs) else gate.standDownReason(inputs, runs)) ?: return false.also { if (proven) proof.noteLeftToOther(inputs) }
+        if (stopRequested || isShuttingDown) return false // the reads above take time: a call that ended during them is not switched (BabApps #701)
         launch(decision.reason, why)
         return true
     }

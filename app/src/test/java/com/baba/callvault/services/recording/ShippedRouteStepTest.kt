@@ -295,4 +295,35 @@ class ShippedRouteStepTest {
         assertFalse(step(optedOut))
         assertEquals(1, launched.size)
     }
+
+    // --- BabApps #701
+    private fun stop(service: RecordingForegroundService) = RecordingForegroundService::class.java.getDeclaredField("stopRequested").apply { isAccessible = true }.set(service, true)
+
+    @Test fun `701 a call that ends during the route's last reads starts no switch`() {
+        val launched = ArrayList<WifiCallRoute.Reason>()
+        val old = fold2Call()
+        assertFalse(old.shippedRouteStep(active(), readRuns = { stop(old); noSideAtAll }, launch = { r, _ -> launched += r }))
+        val proven = s25EdgeCall()
+        assertFalse(proven.shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { r, _ -> launched += r }, lastRead = { handoffTakeoverOff }, wifiProven = { true }, mixCheck = { stop(proven); com.baba.callvault.server.SwitchCode.READY }))
+        assertTrue("$launched", launched.isEmpty())
+    }
+
+    @Test fun `701 with both sides off Telecom is not asked for the Wi-Fi proof, and with it on it is`() {
+        var asked = 0
+        fun step(bothSides: Boolean) = s25EdgeCall().also { AppPreferences(it).setVoipRecordingEnabled(true); AppPreferences(it).setWifiBothSidesEnabled(bothSides) } // app calls on: the policy is wanted either way
+            .shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { _, _ -> }, lastRead = { handoffTakeoverOff }, wifiProven = { asked++; true }, mixCheck = ready)
+        assertFalse(step(bothSides = false))
+        assertEquals(0, asked)
+        assertTrue(step(bothSides = true))
+        assertTrue("$asked", asked > 0)
+    }
+
+    @Test fun `701 a proven call left to the new route says so once, with what that route had read`() {
+        val mapped = read(com.baba.callvault.services.recording.callswitch.NearKnowledge.MAP_LEARNED).copy(inCallSeenFirst = false)
+        val call = s25EdgeCall()
+        repeat(3) { assertFalse(call.shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { _, _ -> }, lastRead = { mapped }, wifiProven = { true }, mixCheck = ready)) }
+        val said = com.baba.callvault.system.diagnostics.CallDecisionJournal.readForReport(call).orEmpty().lines().filter { "left to the new route" in it }
+        assertEquals("$said", 1, said.size)
+        assertTrue(said.single(), "(mix=READY near=MAP_LEARNED far=" in said.single())
+    }
 }
