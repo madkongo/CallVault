@@ -93,4 +93,26 @@ class RecordingDeleterDrainTest {
         val finished = (com.baba.callvault.system.diagnostics.CallDecisionJournal.readForReport(context).orEmpty().lines() + com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty().lines()).filter { "deleted for good:" in it }.distinct()
         assertEquals("$finished", true, finished.isNotEmpty() && finished.all { "by=UNFINISHED" in it })
     }
+
+    @Test
+    fun `701 an unfinished delete that fails the same way at every rescan is told once, and its success is told`() = runBlocking {
+        TwoFoldersProvider.reset()
+        org.robolectric.Robolectric.setupContentProvider(TwoFoldersProvider::class.java, "drain.gone")
+        TwoFoldersProvider.files += "dev/$lost"
+        TwoFoldersProvider.refuse += "dev/$lost"
+        dao.upsert(RecordingEntry(lost, localUri = "content://drain.gone/tree/dev/document/dev%2F$lost", localSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
+        val pending = RecordingDatabase.get(context).pendingUserDeleteDao()
+        fun told() = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty().lines().filter { "by=UNFINISHED" in it }
+        repeat(3) {
+            pending.insertAll(listOf(PendingUserDeleteEntry(lost, System.currentTimeMillis())))
+            RecordingDeleter.drain(context)
+        }
+        assertEquals("${told()}", 1, told().size)
+        assertEquals(told().single(), true, "copies_deleted=0 copies_kept=1" in told().single())
+        TwoFoldersProvider.refuse.clear()
+        pending.insertAll(listOf(PendingUserDeleteEntry(lost, System.currentTimeMillis())))
+        RecordingDeleter.drain(context)
+        assertEquals("${told()}", 2, told().size)
+        assertEquals(told().last(), true, "copies_deleted=1 copies_kept=0" in told().last())
+    }
 }

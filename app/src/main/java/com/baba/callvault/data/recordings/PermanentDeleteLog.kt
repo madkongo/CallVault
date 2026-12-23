@@ -41,8 +41,18 @@ internal object PermanentDeleteLog {
             Arg.count(marks.deletedKeys.values.sumOf { it.size }), Arg.count(outcome.survivors.size), Arg.count(outcome.held.size), Arg.flag(outcome.failed),
             Arg.line(RemovedStamps.of(names)),
         )
-        if (names.isEmpty()) CallEndLog.record(context, line) else CallEndLog.decision(context, line)
+        if (names.isNotEmpty()) return CallEndLog.decision(context, line)
+        // The drain runs at every folder rescan: a delete that fails there the same way again is not news.
+        if (by == DeletedBy.UNFINISHED && (unfinishedTold.size >= MAX_UNFINISHED_TOLD || !unfinishedTold.add(Triple(outcome.survivors, outcome.held, outcome.failed)))) return
+        CallEndLog.record(context, line)
     }
+
+    private const val MAX_UNFINISHED_TOLD = 50
+
+    /** The outcomes of unfinished deletes that removed nothing, told in this process. */
+    private val unfinishedTold: MutableSet<Any> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    internal fun forgetForTest() = unfinishedTold.clear()
 
     fun dropped(context: Context, count: Int, why: Dropped, names: Collection<String>) =
         CallEndLog.record(context, SafeLine.of(RemovalLines.PENDING_DROPPED, Arg.count(count), Arg.code(why), Arg.line(RemovedStamps.of(names))))

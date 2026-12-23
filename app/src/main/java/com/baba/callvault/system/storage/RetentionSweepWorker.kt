@@ -32,6 +32,10 @@ import com.baba.callvault.utils.isDeferredPromotion
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.RescueLines
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /**
  * Daily sweep that permanently deletes recordings older than the configured retention period. Reads the
@@ -84,11 +88,20 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // Q36 (round 4): one same-run metadata check per phone-copy delete, through one copier for the run.
         val stillThere = DriveStillThere(applicationContext)
         try {
-            return sweepOnce(stillThere)
+            return sweepAndTell(stillThere)
         } finally {
             stillThere.logOnce()
             stillThere.close()
             gap.finish()
+        }
+    }
+
+    /** The sweep, and its one always-on line on every way out once it had begun to judge copies: a stop cancels this coroutine, so nothing here may suspend. */
+    private suspend fun sweepAndTell(stillThere: DriveStillThere): Result {
+        try {
+            return sweepOnce(stillThere)
+        } finally {
+            if (sweepBegan) logSweepRan(deletedLocal, deletedDrive, deletedByCap, keptUnproven, stopped = !sweepFinished)
         }
     }
 
@@ -123,8 +136,6 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // Copies deleted in Drive itself: the presence pass, enqueued as its own worker when due (G16 §3.1), never run inline here.
         com.baba.callvault.data.recordings.DrivePresenceWorker.enqueueIfDue(applicationContext)
 
-        var deletedLocal = 0
-        var deletedDrive = 0
         // Age here is the catalog's `lastModified`, and nothing about an entry says how it got there.
         // So whatever catalogues an import MUST stamp it with the time it was imported, never with the
         // date the audio was originally recorded: a two-year-old voice note brought in to transcribe
@@ -141,7 +152,6 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         }
         // Names kept only because Drive holds no proven copy, for the notice (N3); a set, as age and cap overlap.
         val keptForDrive = HashSet<String>()
-        var keptUnproven = 0
         var keptForeign = 0
         // Recordings whose last copy this run deletes: their sidecars (.md, .json) are removed once at the end, with
         // one folder listing, not one per copy (C41).
@@ -202,6 +212,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             AppLogger.w(TAG, "Could not build the keep rule for a storage folder; nothing is deleted in it this run")
         }
         var stoppedEarly = false
+        sweepBegan = true
         for (entry in catalogue) {
             gap.tick("age")
             // A stop request ends the loop (R47): the first run on a big library is long, and WorkManager gives a
@@ -233,14 +244,14 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                 else if (target != StorageTarget.LOCAL && !gap.timed { stillThere.confirms(entry) }) keptUnproven++
                 // Row 27: asked last, so the count is of copies kept ONLY for this reason; a mark in the other folder keeps the copy.
                 else if (gap.timed { otherFolderKeeps(keepDrive, target, entry, localUri, entry.localSizeBytes) }) Unit
-                else if (gap.timed { lockedDelete(entry.displayName, localUri.toUri()) { RecordingsRepository.deleteCopy(applicationContext, localUri.toUri(), orphanedNames) } }) deletedLocal++
+                else gap.timed { lockedDelete(entry.displayName, localUri.toUri(), { deletedLocal++ }) { RecordingsRepository.deleteCopy(applicationContext, localUri.toUri(), orphanedNames) } }
             }
             val driveUri = entry.driveUri
             if (driveUri != null && RetentionPlan.driveAgeDue(entry, driveCutoff) &&
                 !gap.timed { isKept(keepDrive, entry, driveUri, entry.driveSizeBytes) } &&
                 !gap.timed { otherFolderKeeps(keepDevice, target, entry, driveUri, entry.driveSizeBytes) }
             ) {
-                if (gap.timed { lockedDelete(entry.displayName, driveUri.toUri()) { RecordingsRepository.deleteCopy(applicationContext, driveUri.toUri(), orphanedNames) } }) deletedDrive++
+                gap.timed { lockedDelete(entry.displayName, driveUri.toUri(), { deletedDrive++ }) { RecordingsRepository.deleteCopy(applicationContext, driveUri.toUri(), orphanedNames) } }
             }
         }
 
@@ -251,7 +262,6 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             gap.timed { RecordingSidecars.deleteOrphanedFor(applicationContext, orphanedNames) }
             logKeptByOtherFolder()
             logKeptByMarks()
-            logSweepRan(deletedLocal, deletedDrive, deletedByCap = 0, keptUnproven, stopped = true)
             return Result.success()
         }
         if (keptForeign > 0) {
@@ -279,7 +289,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // After the age pass, never before: an expired recording should go because it expired, and
         // counting it against the cap first could evict a newer one that the age rule was going to
         // spare. Running second also means the cap only ever sees what age retention chose to keep.
-        val deletedByCap = if (capBytes > 0L && sizesTrusted) sweepStorageCap(capBytes, keptForDrive, orphanedNames, keepDevice, keepDrive, stillThere, onDemand.failed)
+        deletedByCap = if (capBytes > 0L && sizesTrusted) sweepStorageCap(capBytes, keptForDrive, orphanedNames, keepDevice, keepDrive, stillThere, onDemand.failed)
         else if (capBytes > 0L) null else 0
         TrashStampGate.skipped(applicationContext, TrashStampGate.Reader.RETENTION, keptForTrashLate)
         gap.timed { RecordingSidecars.deleteOrphanedFor(applicationContext, orphanedNames) }
@@ -308,7 +318,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             TAG,
             "Retention sweep complete (deletedLocal=$deletedLocal deletedDrive=$deletedDrive deletedByCap=$deletedByCap)."
         )
-        logSweepRan(deletedLocal, deletedDrive, deletedByCap, keptUnproven, stopped = capStopped)
+        sweepFinished = !capStopped
         return Result.success()
     }
 
@@ -321,6 +331,14 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             else SafeLine.of(RescueLines.RETENTION_SWEEP_RAN, Arg.count(local), Arg.count(drive), Arg.count(deletedByCap), Arg.count(keptUnproven), Arg.flag(stopped), names),
         )
     }
+
+    /** What this run did so far, for [logSweepRan]; [deletedByCap] is null until the size cap has run. A worker instance runs once. */
+    private var deletedLocal = 0
+    private var deletedDrive = 0
+    private var deletedByCap: Int? = null
+    private var keptUnproven = 0
+    private var sweepBegan = false
+    private var sweepFinished = false
 
     /** The recordings this run deleted a copy of, for [logSweepRan]. */
     private val removed = LinkedHashSet<String>()
@@ -388,6 +406,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         if (doomed.isEmpty()) return 0
 
         var deleted = 0
+        deletedByCap = 0
         for (name in doomed) {
             gap.tick("cap")
             if (isStopped) {
@@ -399,7 +418,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             // Q36 (b): Both/Drive mode, the Drive copy is confirmed by its URI in this run, else the phone copy stays.
             val entry = entries.firstOrNull { it.displayName == name } ?: continue
             if (target != StorageTarget.LOCAL && !gap.timed { stillThere.confirms(entry) }) continue
-            if (gap.timed { lockedDelete(name, uri.toUri()) { RecordingsRepository.deleteCopy(applicationContext, uri.toUri(), orphanedNames) } }) deleted++
+            gap.timed { lockedDelete(name, uri.toUri(), { deleted++; deletedByCap = deleted }) { RecordingsRepository.deleteCopy(applicationContext, uri.toUri(), orphanedNames) } }
         }
 
         // Said plainly, because it is the one case where the setting visibly does not do what it
@@ -421,13 +440,17 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
      * #539: every automatic delete here runs under the delete lock and re-reads the trash there, so a trash that ran after this run's
      * start snapshot wins (the call is the trash's to empty). Kept for the trash, or with the trash unreadable: false, counted.
      */
-    internal suspend fun lockedDelete(name: String, uri: android.net.Uri, delete: suspend () -> Boolean): Boolean {
+    internal suspend fun lockedDelete(name: String, uri: android.net.Uri, onGone: () -> Unit = {}, delete: suspend () -> Boolean): Boolean {
         // A call a merge or un-merge holds is left for the next sweep; asked inside the delete lock, right before the delete.
         val guarded: suspend () -> Boolean = {
             if (com.baba.callvault.data.merge.MergeGuard.refuse(applicationContext, name, com.baba.callvault.data.merge.MergeGuard.Act.RETENTION)) false
             // #690 D27: a star or a collection added after this run built its keep still wins; a mark read that fails keeps the copy.
             else if (markedNow(name)) { keptMarkedLate++; false }
-            else delete().also { if (it) removed += name }
+            else {
+                // A stop before the delete still prevents it. Once it runs, its answer is kept: a stop must not lose which file is already gone (BabApps #701).
+                currentCoroutineContext().ensureActive()
+                withContext(NonCancellable) { delete().also { if (it) { removed += name; onGone() } } }
+            }
         }
         return TrashStampGate.deleteUnlessTrashed(applicationContext, TrashStampGate.Reader.RETENTION, name, uri, guarded)
             ?: false.also { keptForTrashLate++ }

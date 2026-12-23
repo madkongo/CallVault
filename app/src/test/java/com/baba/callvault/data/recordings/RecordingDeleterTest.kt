@@ -187,4 +187,18 @@ class RecordingDeleterTest {
         RecordingDeleter.deleteRecordings(context, listOf(item(b)), stillWanted = { true })
         assertTrue("${deletedLines()}", "by=AFTER_CALL scope=WHOLE asked=1" in deletedLines().single())
     }
+
+    @Test
+    fun `701 a recording named by the person's own template shows neither the contact nor the number`() = runBlocking {
+        val custom = "Dana Cohen 0501234567 20240103_101010.000+0200.ogg"
+        val noStamp = "Dana Cohen 0501234567.ogg"
+        listOf(custom, noStamp).forEach { n ->
+            TwoFoldersProvider.files += "dev/$n"
+            dao.upsert(RecordingEntry(n, localUri = uri("dev", n).toString(), localSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
+        }
+        RecordingDeleter.deleteRecordings(context, listOf(item(custom), item(noStamp)))
+        val line = deletedLines().single()
+        assertTrue(line, "copies_deleted=2" in line && "stamp=" in line)
+        for (secret in listOf("Dana", "Cohen", "0501234567", "501234567")) assertFalse(line, secret in line)
+    }
 }
