@@ -135,7 +135,7 @@ internal object FrameSwap {
     }
 
     /** Fills [chunk] unless the file ends first, so a sample is never cut in half between two reads. */
-    private fun FileInputStream.readChunk(chunk: ByteArray): Int {
+    fun FileInputStream.readChunk(chunk: ByteArray): Int {
         var got = 0
         while (got < chunk.size) {
             val n = read(chunk, got, chunk.size - got)

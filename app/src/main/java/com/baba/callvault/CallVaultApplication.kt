@@ -12,6 +12,7 @@ package com.baba.callvault
 
 import com.baba.callvault.utils.SetupLog
 import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.services.recording.echostart.OpeningFix
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.ListSep
@@ -221,6 +222,8 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                 .onFailure { setupFailure('w', SetupLines.APP_DOWNLOADS_PRUNE_FAILED, it) }
             runCatching { com.baba.callvault.system.health.CrashTraceStore.saveNew(applicationContext) }
                 .onFailure { setupFailure('w', SetupLines.APP_CRASH_TRACE_FAILED, it) }
+            // What a process killed while correcting an app call's start left in the cache (BabApps #698).
+            runCatching { OpeningFix.removeLeftovers(applicationContext) { CallEndLog.record(applicationContext, it) } }
         }.apply { isDaemon = true; name = "cv-update-cache-prune" }.start()
 
         // Keep or delete after the call: a reboot clears every notification and a killed process can lose

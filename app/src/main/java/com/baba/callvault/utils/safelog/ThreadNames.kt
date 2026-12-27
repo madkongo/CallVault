@@ -195,6 +195,8 @@ internal object ThreadNames {
         "cv-voip-diagnostics",
         "cv-voip-end-for-call",
         "cv-voip-finish-read",
+        "cv-echo-start",
+        "cv-echo-start-read",
         "cv-voip-not-ready-check",
         "cv-voip-orphan-check",
         "cv-voip-owners",

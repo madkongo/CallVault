@@ -113,6 +113,8 @@ enum class MiscLines(override val text: String) : LogTemplate {
     BC_VOIP_CALLER("cv-voip-caller"),
     BC_VOIP_START_FACT("cv-voip-start-fact"),
     BC_VOIP_FINISH_READ("cv-voip-finish-read"),
+    BC_ECHO_START("cv-echo-start"),
+    BC_ECHO_START_READ("cv-echo-start-read"),
     BC_RECORDING_CLIENTS_READ("cv-recording-clients-read"),
     BC_LIVE_ZERO_RUN("cv-live-zero-run"),
     BC_LIVE_ZERO_RUNS("cv-live-zero-runs"),

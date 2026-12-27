@@ -12,6 +12,7 @@ package com.baba.callvault.services.recording
 import com.baba.callvault.integrations.scrcpy.AudioSettingResolver
 import com.baba.callvault.system.updates.UpdateReadyNotice
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
+import com.baba.callvault.services.recording.echostart.OpeningFix
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -51,10 +52,12 @@ import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.MicYield
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.VoipCallFacts
+import com.baba.callvault.server.echo.OpeningLine
 import com.baba.callvault.data.recordings.RecordingDirection
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.templates.EchoStartLines
 import com.baba.callvault.utils.safelog.templates.RecorderLines
 import com.baba.callvault.utils.safelog.templates.VoipLines
 import com.baba.callvault.utils.safelog.templates.RescueLines
@@ -290,7 +293,7 @@ object VoipRecordingCoordinator {
         val app = context.applicationContext
         Thread {
             val t0 = android.os.SystemClock.elapsedRealtime()
-            runCatching { onCallEnded(app, endSeenAtMs = endSeenAtMs) }.onFailure { AppLogger.w(TAG, "VoIP stop failed: ${it.message}") }
+            runCatching { onCallEnded(app, endSeenAtMs = endSeenAtMs, endedForPhoneCall = true) }.onFailure { AppLogger.w(TAG, "VoIP stop failed: ${it.message}") }
             AppLogger.i(TAG, "App-call recording ended for the phone call in ${android.os.SystemClock.elapsedRealtime() - t0}ms")
             // Whatever happened, the phone call's start must not wait on a claim nobody will give back.
             DaemonSessionOwnership.release(this)
@@ -1265,9 +1268,9 @@ object VoipRecordingCoordinator {
      *   and call mode never back (BabApps item 107): a ring, not a conversation. Discarded quietly.
      */
     @Synchronized
-    fun onCallEnded(context: Context, neverConnected: Boolean = false, endSeenAtMs: Long? = null) {
+    fun onCallEnded(context: Context, neverConnected: Boolean = false, endSeenAtMs: Long? = null, endedForPhoneCall: Boolean = false) {
         try {
-            stopAtCallEnd(context, neverConnected, endSeenAtMs)
+            stopAtCallEnd(context, neverConnected, endSeenAtMs, endedForPhoneCall)
         } finally {
             // C3: last, after the stop and publish (which can take seconds): an update install held back by this call
             // is announced as ready (one notice, no install). Never throws.
@@ -1275,7 +1278,7 @@ object VoipRecordingCoordinator {
         }
     }
 
-    private fun stopAtCallEnd(context: Context, neverConnected: Boolean, endSeenAtMs: Long?) {
+    private fun stopAtCallEnd(context: Context, neverConnected: Boolean, endSeenAtMs: Long?, endedForPhoneCall: Boolean) {
         if (!recording) {
             takeNotReadyAtEnd(context)
             callEnds++
@@ -1292,7 +1295,7 @@ object VoipRecordingCoordinator {
         startBinderWatch = null
         var deferred = false
         try {
-            deferred = endRecording(context, neverConnected, startWatch, callEndedAtMs, key)
+            deferred = endRecording(context, neverConnected, startWatch, callEndedAtMs, key, endedForPhoneCall)
         } finally {
             startWatch?.close()
             // Only once the file is published, discarded, or knowingly left to the rescue (C12). A file whose finish is still
@@ -1361,6 +1364,7 @@ object VoipRecordingCoordinator {
         startWatch: VoipDaemonContinuity.StartBinderWatch?,
         callEndedAtMs: Long,
         key: Long?,
+        endedForPhoneCall: Boolean,
     ): Boolean {
         recording = false; A11yCallWatch.stop()
         // The app call's recording ended: a transcription held for this call may go now (G10-C r2, M1). Only an enqueue.
@@ -1475,8 +1479,11 @@ object VoipRecordingCoordinator {
         val finish = RecorderFinish.atRelease(diagnostics, expectedId = voipStartFinishId, memo = RecorderFinish.sharedMemo, binder = recorder?.asBinder())
         voipStartFinishId = null
         SpeakerTrackLog.voip(context, saf?.fileName ?: saf?.displayName, appLevels, c.speakerTurns, finish.waitLate, speakerReadFailed)
+        c.endedForPhoneCall = endedForPhoneCall
         val staging = saf?.stagingFile
-        if (finish.waitLate && finish.id != null && recorder != null && staging != null) {
+        // BabApps #698: a file that is finished already is waited for only when the start of the call can be corrected.
+        val opening = if (finish.waitLate) null else openingToFix(context, c, finish.state, finish.id, diagnostics)
+        if ((finish.waitLate || opening != null) && finish.id != null && recorder != null && staging != null) {
             val id = finish.id
             // Round 6 (R5-1): the end-of-call Microphone read starts NOW, at the stop, and is stamped now, so the 3 s rule measures
             // against the real end; the finish gate below delays only the publish. Only for a call that is kept.
@@ -1484,9 +1491,15 @@ object VoipRecordingCoordinator {
                 c.endedAtElapsed = android.os.SystemClock.elapsedRealtime()
                 c.endMicRead = EndMicRead.start(::ioLaunch, { MicPrivacy.readNow(context, "app call end") }, android.os.SystemClock::elapsedRealtime)
             }
-            CallEndLog.record(context, SafeLine.of(VoipLines.CO_RECORDER_STILL_FINISHING, Arg.seconds(VoipFinishGate.BOUND_MS / 1000)))
+            if (finish.waitLate) CallEndLog.record(context, SafeLine.of(VoipLines.CO_RECORDER_STILL_FINISHING, Arg.seconds(VoipFinishGate.BOUND_MS / 1000)))
             ioLaunch {
                 try {
+                    // A final first read is never read again (#698, H1): once a newer capture is accepted, a later answer is not this call's.
+                    if (opening != null) {
+                        fixOpening(context, recorder, staging, opening)
+                        finishCallEnd(context, c, diagnostics, finish.state, key)
+                        return@ioLaunch
+                    }
                     val line = VoipFinishGate.await(
                         read = {
                             // Each read bounded: TIMEOUT MEANING "no answer this poll"; the gate's bound then decides.
@@ -1499,7 +1512,12 @@ object VoipRecordingCoordinator {
                     )
                     val confirmed = RecorderFinish.atRelease(line, expectedId = id).state == FinishState.FINALISED
                     if (!confirmed) CallEndLog.record(context, SafeLine.of(VoipLines.CO_FILE_NOT_CONFIRMED, Arg.seconds(VoipFinishGate.BOUND_MS / 1000)))
-                    finishCallEnd(context, c, line ?: diagnostics, if (confirmed) FinishState.FINALISED else FinishState.UNFINALISED, key)
+                    val state = if (confirmed) FinishState.FINALISED else FinishState.UNFINALISED
+                    // The later answer may hold only this call's finish line; its levels and health are then in the first one (#698, D15).
+                    val text = line?.takeIf { CaptureLevels.parse(it) != null } ?: diagnostics ?: line
+                    val offer = listOf(line, diagnostics).firstOrNull { OpeningLine.linesIn(it).isNotEmpty() }
+                    openingToFix(context, c, state, id, offer)?.let { fixOpening(context, recorder, staging, it) }
+                    finishCallEnd(context, c, text, state, key)
                 } catch (e: Throwable) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     AppLogger.e(TAG, "Finishing the app call after its file was done failed: ${e.message}", e)
@@ -1513,6 +1531,29 @@ object VoipRecordingCoordinator {
         finishCallEnd(context, c, diagnostics, finish.state, key)
         return false
     }
+
+    /**
+     * What the recorder offers to correct the start of this call with (BabApps #698), or null: nothing offered, a call that is not
+     * kept, a file that is not finished, or a call ended for a phone call. Logs the recorder's `opening:` line for every call.
+     */
+    private fun openingToFix(context: Context, c: EndCapture, state: FinishState, id: Long?, diagnostics: String?): OpeningLine.Ready? {
+        OpeningLine.linesIn(diagnostics).mapNotNull(OpeningLine::typed).forEach { CallEndLog.record(context, it) }
+        if (state != FinishState.FINALISED || c.discardLate != null || c.neverConnected || c.unanswered) return null
+        val kept = when (val read = OpeningLine.read(diagnostics, id)) {
+            OpeningLine.Read.Nothing -> return null
+            OpeningLine.Read.Unusable -> OpeningFix.Reason.LINE
+            is OpeningLine.Read.Offer -> if (!c.endedForPhoneCall) return read.ready else OpeningFix.Reason.PHONE_CALL
+        }
+        CallEndLog.record(context, SafeLine.of(EchoStartLines.FIX_KEPT, Arg.code(kept)))
+        return null
+    }
+
+    /** Off the main thread, before the publish. Whatever happens in it, [staging] is then a complete recording to publish. */
+    private fun fixOpening(context: Context, recorder: IRecorderService, staging: File, opening: OpeningLine.Ready) {
+        runCatching { OpeningFix(OpeningFix.worldFor(context, recorder)) { CallEndLog.record(context, it) }.run(staging, opening) }
+            .onFailure { AppLogger.e(TAG, "Correcting the start of the app call failed: ${it.message}", it) }
+    }
+
     /** What [finishCallEnd] needs of the call that ended, taken before any wait (round 2, B1-1). */
     private class EndCapture(
         val saf: SafHelper.SafResult?,
@@ -1546,6 +1587,8 @@ object VoipRecordingCoordinator {
         /** Set at the stop on a deferred finish (round 6); null means "stamp and start where the call is known kept". */
         @Volatile var endedAtElapsed: Long? = null
         @Volatile var endMicRead: EndMicRead? = null
+        /** Ended because a phone call was answered (#698): nothing may then compete with that call's recording. */
+        @Volatile var endedForPhoneCall: Boolean = false
     }
     /**
      * Everything after the file's finish is final: the end of the session, discards, warnings, and the publish (or ONE raw copy
