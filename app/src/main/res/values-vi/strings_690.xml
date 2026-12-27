@@ -68,7 +68,6 @@
     </plurals>
     <string name="marks_ask_keep">Giữ lại</string>
     <string name="marks_ask_remove">Vẫn bỏ</string>
-    <string name="whatsnew_253_collections">Bộ sưu tập: nhóm các cuộc gọi từ mọi ứng dụng vào bộ sưu tập của riêng bạn. Cuộc gọi trong một bộ sưu tập được giữ lại khỏi tự dọn dẹp, giống như cuộc gọi gắn sao.</string>
     <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
     <string name="collections_long_press_hint">Nhấn giữ một bộ sưu tập để đổi tên hoặc xóa.</string>
     <plurals name="collections_card_transcripts">

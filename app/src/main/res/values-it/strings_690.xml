@@ -84,7 +84,6 @@
     </plurals>
     <string name="marks_ask_keep">Tienile</string>
     <string name="marks_ask_remove">Rimuovi comunque</string>
-    <string name="whatsnew_253_collections">Raccolte: raggruppa le chiamate di qualsiasi app in raccolte tue. Le chiamate in una raccolta restano escluse dalla pulizia automatica, come quelle preferite.</string>
     <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
     <string name="collections_long_press_hint">Tieni premuta una raccolta per rinominarla o eliminarla.</string>
     <plurals name="collections_card_transcripts">

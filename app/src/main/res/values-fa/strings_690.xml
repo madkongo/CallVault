@@ -76,7 +76,6 @@
     </plurals>
     <string name="marks_ask_keep">نگه داشتن</string>
     <string name="marks_ask_remove">با این حال برداشته شود</string>
-    <string name="whatsnew_253_collections">مجموعه‌ها: تماس‌ها را از هر برنامه‌ای در مجموعه‌های خودتان گروه‌بندی کنید. تماس‌های داخل یک مجموعه مثل تماس‌های ستاره‌دار از پاک‌سازی خودکار در امان می‌مانند.</string>
     <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
     <string name="collections_long_press_hint">برای تغییر نام یا حذف یک مجموعه، آن را لمس کنید و نگه دارید.</string>
     <plurals name="collections_card_transcripts">

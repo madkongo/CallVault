@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The What's New card of 2.5.3. Names of switches and screens are the ones this language shows. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-27 (2.5.3 What's New), needs a native-speaker check -->
+    <string name="whatsnew_253_title">Kolekcje, głośność i pewniejsze nagrywanie</string>
+    <string-array name="whatsnew_253_items">
+        <item>Kolekcje — zbieraj połączenia z dowolnej aplikacji we własne grupy; automatyczne czyszczenie ich nie rusza, tak jak oznaczonych</item>
+        <item>Głośność — zrób ciche nagranie nawet dwa razy głośniejszym lub włącz „Wyrównaj głosy”; ustawienie dotyczy każdego nagrania osobno, a plik się nie zmienia</item>
+        <item>Notatki — notatka do połączenia jest teraz widoczna na jego karcie, a wyszukiwanie ją znajduje</item>
+        <item>Połączenia Wi-Fi na Samsungach — na telefonach, na których były nieme, CallVault próbuje teraz nagrać obie strony</item>
+        <item>Połączenia w aplikacjach — jeśli na początku drugą osobę słychać podwójnie, CallVault poprawia to po rozmowie; połączenie telefoniczne, które przerwie rozmowę w aplikacji, nie powoduje już utraty jej nagrania</item>
+        <item>Trzaski — koniec z powtarzającymi się trzaskami w rozmowach nagranych z włączonym „Nagrywaj dalej, gdy proces w tle się zatrzyma”</item>
+        <item>Bezpieczniejsze czyszczenie — automatycznie usuwane są tylko pliki, o których CallVault może dowieść, że sam je utworzył, a rozdzielanie połączenia kończy się nawet po zamknięciu CallVault</item>
+        <item>Nazwy plików — dodaj {source} do własnej nazwy pliku, aby pokazać Telefon, WhatsApp, Telegram itd.</item>
+        <item>Mniej powiadomień — wyłącz „Wyskakujące powiadomienia na ekranie połączenia” (Ustawienia ▸ Nagrywanie) lub ukryj „Zapisywanie…”, wyłączając „Zapisywanie nagrań” w ustawieniach powiadomień Androida</item>
+        <item>Naprawiono — powtarzające się awarie, gdy automatyczna transkrypcja nie miała modelu mowy, brak nazw mówiących z Groq oraz pobieranie aktualizacji psujące się po utracie Wi-Fi</item>
+    </string-array>
+</resources>

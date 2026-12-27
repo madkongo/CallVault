@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The What's New card of 2.5.3. Names of switches and screens are the ones this language shows. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-27 (2.5.3 What's New), needs a native-speaker check -->
+    <string name="whatsnew_253_title">Coleções, volume e gravação mais confiável</string>
+    <string-array name="whatsnew_253_items">
+        <item>Coleções — reúna chamadas de qualquer app em grupos seus; a limpeza automática não mexe nelas, como nas marcadas</item>
+        <item>Volume — deixe uma gravação baixa até duas vezes mais alta, ou ative “Equilibrar vozes”; vale para cada gravação e o arquivo não muda</item>
+        <item>Notas — a nota de uma chamada agora aparece no cartão dela, e a busca a encontra</item>
+        <item>Chamadas por Wi-Fi na Samsung — nos celulares em que elas saíam mudas, o CallVault agora tenta gravar os dois lados</item>
+        <item>Chamadas de apps — se a outra pessoa é ouvida duas vezes no início, o CallVault corrige depois da chamada; uma ligação telefônica que interrompe uma chamada de app não faz mais perder a gravação dela</item>
+        <item>Estalos — sem mais estalos repetidos em chamadas gravadas com “Continuar gravando se o serviço auxiliar parar” ativado</item>
+        <item>Limpeza mais segura — só são apagados automaticamente os arquivos que o CallVault pode provar que criou, e separar uma chamada termina mesmo se o CallVault for fechado</item>
+        <item>Nomes de arquivo — adicione {source} a um nome personalizado para mostrar Telefone, WhatsApp, Telegram etc.</item>
+        <item>Menos avisos — desative “Notificações pop-up sobre a tela de chamada” (Configurações ▸ Gravação) ou oculte “Salvando…” desativando “Salvando gravações” nas configurações de notificações do Android</item>
+        <item>Corrigido — falhas repetidas quando a transcrição automática não tinha modelo de voz, nomes de quem fala ausentes com o Groq e downloads de atualização que quebravam quando o Wi-Fi caía</item>
+    </string-array>
+</resources>

@@ -76,7 +76,6 @@
     </plurals>
     <string name="marks_ask_keep">Conservarlas</string>
     <string name="marks_ask_remove">Quitar de todos modos</string>
-    <string name="whatsnew_253_collections">Colecciones: agrupa llamadas de cualquier app en tus propias colecciones. Las llamadas de una colección no se borran con la limpieza automática, igual que las destacadas.</string>
     <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
     <string name="collections_long_press_hint">Mantén pulsada una colección para renombrarla o eliminarla.</string>
     <plurals name="collections_card_transcripts">

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The What's New card of 2.5.3. Names of switches and screens are the ones this language shows. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-27 (2.5.3 What's New), needs a native-speaker check -->
+    <string name="whatsnew_253_title">Sammlungen, Lautstärke und zuverlässigere Aufnahmen</string>
+    <string-array name="whatsnew_253_items">
+        <item>Sammlungen — ordne Anrufe aus jeder App in eigene Gruppen; die automatische Bereinigung lässt sie in Ruhe, wie markierte Anrufe</item>
+        <item>Lautstärke — mach eine leise Aufnahme bis zu doppelt so laut oder schalte „Stimmen angleichen“ ein; gilt je Aufnahme, die Datei bleibt unverändert</item>
+        <item>Notizen — die Notiz zu einem Anruf steht jetzt auf seiner Karte, und die Suche findet sie</item>
+        <item>WLAN-Anrufe auf Samsung — auf Telefonen, bei denen diese Anrufe stumm waren, versucht CallVault jetzt, beide Seiten aufzunehmen</item>
+        <item>App-Anrufe — ist die andere Person am Anfang doppelt zu hören, korrigiert CallVault das nach dem Anruf; ein Telefonanruf, der einen App-Anruf unterbricht, kostet dich nicht mehr dessen Aufnahme</item>
+        <item>Knackser — keine wiederholten Knackser mehr in Anrufen, die mit „Weiter aufnehmen, wenn der Hintergrunddienst stoppt“ aufgenommen wurden</item>
+        <item>Sicherere Bereinigung — automatisch gelöscht werden nur Dateien, die nachweislich von CallVault stammen, und das Trennen eines Anrufs wird fertig, auch wenn CallVault geschlossen ist</item>
+        <item>Dateinamen — füge {source} in einen eigenen Dateinamen ein, um Telefon, WhatsApp, Telegram usw. zu sehen</item>
+        <item>Weniger Meldungen — schalte „Pop-up-Benachrichtigungen über dem Anrufbildschirm“ aus (Einstellungen ▸ Aufnahme) oder blende „Wird gespeichert…“ aus, indem du „Aufnahmen speichern“ in den Android-Benachrichtigungseinstellungen abschaltest</item>
+        <item>Behoben — wiederholte Abstürze, wenn für die automatische Transkription kein Sprachmodell da war, fehlende Sprechernamen mit Groq und Update-Downloads, die bei WLAN-Abbruch scheiterten</item>
+    </string-array>
+</resources>

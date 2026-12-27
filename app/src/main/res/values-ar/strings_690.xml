@@ -108,7 +108,6 @@
     </plurals>
     <string name="marks_ask_keep">إبقاؤها</string>
     <string name="marks_ask_remove">إزالة على أي حال</string>
-    <string name="whatsnew_253_collections">المجموعات: اجمع المكالمات من أي تطبيق في مجموعاتك الخاصة. المكالمات الموجودة في مجموعة لا تُحذف تلقائيًا، مثل المكالمات المفضلة.</string>
     <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
     <string name="collections_long_press_hint">اضغط مطولًا على مجموعة لإعادة تسميتها أو حذفها.</string>
     <plurals name="collections_card_transcripts">

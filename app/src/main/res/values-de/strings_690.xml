@@ -76,7 +76,6 @@
     </plurals>
     <string name="marks_ask_keep">Behalten</string>
     <string name="marks_ask_remove">Trotzdem entfernen</string>
-    <string name="whatsnew_253_collections">Sammlungen: Gruppiere Anrufe aus jeder App in eigenen Sammlungen. Anrufe in einer Sammlung werden von der automatischen Bereinigung verschont, wie markierte Anrufe.</string>
     <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
     <string name="collections_long_press_hint">Halte eine Sammlung gedrückt, um sie umzubenennen oder zu löschen.</string>
     <plurals name="collections_card_transcripts">

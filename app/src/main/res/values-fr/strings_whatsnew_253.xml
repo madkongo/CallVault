@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The What's New card of 2.5.3. Names of switches and screens are the ones this language shows. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-27 (2.5.3 What's New), needs a native-speaker check -->
+    <string name="whatsnew_253_title">Collections, volume et enregistrement plus fiable</string>
+    <string-array name="whatsnew_253_items">
+        <item>Collections — regroupez les appels de n’importe quelle appli dans vos propres groupes ; le nettoyage automatique les épargne, comme les favoris</item>
+        <item>Volume — rendez un enregistrement faible jusqu’à deux fois plus fort, ou activez « Équilibrer les voix » ; réglage gardé pour chaque enregistrement, le fichier n’est pas modifié</item>
+        <item>Notes — la note d’un appel s’affiche maintenant sur sa carte, et la recherche la trouve</item>
+        <item>Appels Wi-Fi sur Samsung — sur les téléphones où ces appels étaient muets, CallVault essaie maintenant d’enregistrer les deux côtés</item>
+        <item>Appels d’applis — si l’autre personne s’entend deux fois au début, CallVault le corrige après l’appel ; un appel téléphonique qui interrompt un appel d’appli ne fait plus perdre son enregistrement</item>
+        <item>Clics — plus de clics répétés dans les appels enregistrés avec « Continuer si le service d’arrière-plan s’arrête » activé</item>
+        <item>Nettoyage plus sûr — seuls les fichiers que CallVault peut prouver avoir créés sont supprimés automatiquement, et la séparation d’un appel se termine même si CallVault est fermé</item>
+        <item>Noms de fichiers — ajoutez {source} à un nom personnalisé pour afficher Téléphone, WhatsApp, Telegram, etc.</item>
+        <item>Moins d’avis — désactivez « Notifications contextuelles par-dessus l’écran d’appel » (Réglages ▸ Enregistrement), ou masquez « Enregistrement… » en désactivant « Sauvegarde des enregistrements » dans les réglages de notifications d’Android</item>
+        <item>Corrigé — plantages répétés quand la transcription automatique n’avait pas de modèle vocal, noms des interlocuteurs absents avec Groq et mises à jour interrompues quand le Wi-Fi coupait</item>
+    </string-array>
+</resources>

@@ -76,7 +76,6 @@
     </plurals>
     <string name="marks_ask_keep">রেখে দিন</string>
     <string name="marks_ask_remove">তবুও সরান</string>
-    <string name="whatsnew_253_collections">কালেকশন: যেকোনো অ্যাপের কল নিজের কালেকশনে গুছিয়ে রাখুন। কালেকশনের কলগুলো তারা দেওয়া কলের মতোই স্বয়ংক্রিয় মোছা থেকে রক্ষিত থাকে।</string>
     <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
     <string name="collections_long_press_hint">নাম বদলাতে বা মুছতে কোনো কালেকশনে চেপে ধরে রাখুন।</string>
     <plurals name="collections_card_transcripts">

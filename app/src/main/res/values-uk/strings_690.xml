@@ -92,7 +92,6 @@
     </plurals>
     <string name="marks_ask_keep">Залишити</string>
     <string name="marks_ask_remove">Усе одно прибрати</string>
-    <string name="whatsnew_253_collections">Добірки: об\'єднуйте дзвінки з будь-яких застосунків у власні добірки. Дзвінки в добірці не видаляються автоочищенням, як і обрані.</string>
     <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
     <string name="collections_long_press_hint">Натисніть і утримуйте добірку, щоб перейменувати або видалити її.</string>
     <plurals name="collections_card_transcripts">

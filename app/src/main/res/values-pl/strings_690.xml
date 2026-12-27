@@ -92,7 +92,6 @@
     </plurals>
     <string name="marks_ask_keep">Zachowaj</string>
     <string name="marks_ask_remove">Usuń mimo to</string>
-    <string name="whatsnew_253_collections">Kolekcje: grupuj połączenia z dowolnej aplikacji we własne kolekcje. Połączenia w kolekcji są chronione przed automatycznym czyszczeniem, tak jak oznaczone.</string>
     <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
     <string name="collections_long_press_hint">Przytrzymaj kolekcję, aby zmienić jej nazwę lub ją usunąć.</string>
     <plurals name="collections_card_transcripts">

@@ -57,6 +57,11 @@ object ReleaseHighlights {
 
     private val ALL = listOf(
         ReleaseHighlight(
+            version = "2.5.3",
+            title = R.string.whatsnew_253_title,
+            items = R.array.whatsnew_253_items,
+        ),
+        ReleaseHighlight(
             version = "2.5.2",
             title = R.string.whatsnew_252_title,
             items = R.array.whatsnew_252_items,
