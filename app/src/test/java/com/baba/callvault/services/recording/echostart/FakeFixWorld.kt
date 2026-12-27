@@ -32,6 +32,8 @@ internal class FakeFixWorld(override val folder: File) : OpeningFix.World {
     var lengthMs: () -> Long = { 8_000L }
     var writeRefusal: FrameSwapRules.Refusal? = null
     var checkRefusal: FrameSwapRules.Refusal? = null
+    var doubt: OggSwap.Doubt? = null
+    val checkedAs = CopyOnWriteArrayList<FrameSwapRules.Copy>()
     var onWrite: (() -> Unit) -> Unit = {}
     var onCheck: (() -> Unit) -> Unit = {}
     var onDecode: (File) -> Unit = {}
@@ -52,10 +54,13 @@ internal class FakeFixWorld(override val folder: File) : OpeningFix.World {
     override fun encode(pcm: File, like: OpeningLine.Ready, to: File, goOn: () -> Unit) { said("encode"); to.writeText("opening"); onEncode(goOn) }
     override fun frameCount(file: File): Int = frames
     override fun lengthMs(file: File): Long = lengthMs()
-    override fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit): FrameSwapRules.Refusal? {
-        said("write $swapFrames"); onWrite(goOn); fixed.writeBytes(FIXED); return writeRefusal
+    override fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit, onDoubt: (OggSwap.Doubt) -> Unit): FrameSwapRules.Written {
+        said("write $swapFrames"); doubt?.let(onDoubt); onWrite(goOn); fixed.writeBytes(FIXED)
+        return FrameSwapRules.Written(writeRefusal, if (doubt == null) FrameSwapRules.Copy.PAGES else FrameSwapRules.Copy.FRAMES)
     }
-    override fun check(original: File, fixed: File, swapFrames: Int, pcm: File, goOn: () -> Unit): FrameSwapRules.Refusal? { said("check"); onCheck(goOn); return checkRefusal }
+    override fun check(original: File, fixed: File, swapFrames: Int, pcm: File, copy: FrameSwapRules.Copy, goOn: () -> Unit): FrameSwapRules.Refusal? {
+        said("check"); checkedAs += copy; onCheck(goOn); return checkRefusal
+    }
     override fun decode(file: File, piece: OpeningFix.Piece): ShortArray {
         pieces += file.name to piece
         onDecode(file)

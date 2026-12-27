@@ -14,6 +14,7 @@ import android.media.MediaMuxer
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.baba.callvault.data.clips.OggEndOfStream
 import com.baba.callvault.data.merge.FrameCopy
 import com.baba.callvault.data.merge.MergeFormat
 import com.baba.callvault.data.merge.MergeFormat.optInt
@@ -22,6 +23,9 @@ import com.baba.callvault.server.encoder.EncoderOpener
 import com.baba.callvault.server.encoder.EncoderPump
 import com.baba.callvault.server.encoder.MediaEncoderIo
 import com.baba.callvault.services.recording.ScrcpyLevelDecode
+import com.baba.callvault.services.recording.echostart.FrameSwapRules.Copy
+import com.baba.callvault.system.storage.repair.Mp4BoxWalk
+import com.baba.callvault.system.storage.repair.OggPage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -52,15 +56,19 @@ import kotlin.math.sqrt
  *     HERE:            private const val OPENING_LATE_SAMPLES = 0
  *     change to:       private const val OPENING_LATE_SAMPLES = 480
  *     must fail:       every test (chirp shift; the frames still sit on the grid)
- *  2. Opus times written as they are read.
+ *  2. Opus times written as they are read. Only the copy through a muxer writes times.
  *     FrameSwapRules.kt:  { index: Int, _: Long -> firstUs + index * OPUS_FRAME_US }
  *     change to:          { _: Int, sampleUs: Long -> sampleUs }
- *     must fail:          opus_mono, opus_stereo (frame times)
+ *     must fail:          opus_mono_frame_by_frame (frame times)
  *  3. AAC written on the 1,024-sample grid from zero instead of at the original's own times.
  *     FrameSwapRules.kt:  { index, sampleUs -> if (index < originalTimes.size) originalTimes[index] else sampleUs }
  *     change to:          { index, _ -> index * 1_024L * MICROS / SAMPLE_RATE }
  *     must fail:          aac_mono_with_a_negative_first_time, aac_stereo_with_a_negative_first_time, aac_mono_with_irregular_times
  *                         (frame times or duration); on Android 16's emulator aac_mono and aac_stereo too
+ *  4. Every Opus file through the muxer.
+ *     FrameSwap.kt:       == FrameSwapRules.Codec.OPUS) {
+ *     change to:          == null) {
+ *     must fail:          opus_mono, opus_stereo (how the file was made)
  */
 @RunWith(AndroidJUnit4::class)
 class FrameSwapRoundTripTest {
@@ -77,6 +85,10 @@ class FrameSwapRoundTripTest {
 
     @Test fun opus_stereo() = roundTrip("opus_stereo", ScrcpyAudioCodec.OPUS, channels = 2)
 
+    /** A gap in the opening's page numbers, which players pass over: the page copy must leave this file to the muxer. */
+    @Test fun opus_mono_frame_by_frame() =
+        roundTrip("opus_mono_frame_by_frame", ScrcpyAudioCodec.OPUS, channels = 1, change = ::withAGapInItsPages, copy = Copy.FRAMES)
+
     @Test fun aac_mono() = roundTrip("aac_mono", ScrcpyAudioCodec.AAC, channels = 1)
 
     @Test fun aac_stereo() = roundTrip("aac_stereo", ScrcpyAudioCodec.AAC, channels = 2)
@@ -91,7 +103,10 @@ class FrameSwapRoundTripTest {
     @Test fun aac_mono_with_irregular_times() =
         roundTrip("aac_mono_irregular", ScrcpyAudioCodec.AAC, channels = 1, times = ::irregularStart)
 
-    private fun roundTrip(name: String, codec: ScrcpyAudioCodec, channels: Int, times: ((Int) -> Long)? = null) {
+    private fun roundTrip(
+        name: String, codec: ScrcpyAudioCodec, channels: Int, times: ((Int) -> Long)? = null, change: (File) -> Unit = {},
+        copy: Copy = if (codec == ScrcpyAudioCodec.OPUS) Copy.PAGES else Copy.FRAMES,
+    ) {
         val live = sound(channels, doubled = true)
         val corrected = sound(channels, doubled = false)
         val original = encode(codec, channels, live, "original").let { if (times == null) it else retimed(it, times) }
@@ -107,25 +122,26 @@ class FrameSwapRoundTripTest {
         val lateCorrected = ShortArray(corrected.size) { if (it < late) 0 else corrected[it - late] }
         val window = lateCorrected.copyOf(WINDOW_SECONDS * RATE * channels)
 
-        val start = encode(codec, channels, window, "opening-start")
-        val joined = swap("$name/first ${SWAP_SECONDS}s", original, start, swapFrames, corrected, before)
+        val start = encode(codec, channels, window, "opening-start").also(change)
+        val joined = swap("$name/first ${SWAP_SECONDS}s", original, start, swapFrames, corrected, before, copy)
         val soundOriginal = decode(original)
         val soundJoined = decode(joined)
         judgeChirps("$name/first ${SWAP_SECONDS}s", soundOriginal, soundJoined, channels)
         judgeJoin(name, joined, straight, soundJoined, channels, swapFrames * frameSamples)
 
-        val whole = encode(codec, channels, lateCorrected, "opening-whole")
-        val replaced = swap("$name/every frame", original, whole, before.frames.size, corrected, before)
+        val whole = encode(codec, channels, lateCorrected, "opening-whole").also(change)
+        val replaced = swap("$name/every frame", original, whole, before.frames.size, corrected, before, copy)
         judgeChirps("$name/every frame", soundOriginal, decode(replaced), channels)
     }
 
     /** Swaps, reads both files back on its own, and only then asks [FrameSwap.check] for its verdict. */
-    private fun swap(label: String, original: File, opening: File, swapFrames: Int, pcm: ShortArray, before: Track): File {
+    private fun swap(label: String, original: File, opening: File, swapFrames: Int, pcm: ShortArray, before: Track, copy: Copy): File {
         val fixed = File(dir, "fixed-$swapFrames")
-        val refused = FrameSwap.write(original, opening, swapFrames, fixed)
+        val written = FrameSwap.write(original, opening, swapFrames, fixed, onDoubt = { Log.i(TAG, "$label: not copied page by page: $it") })
         val new = scan(opening)
-        Log.i(TAG, "$label: swapFrames=$swapFrames of ${before.frames.size}, opening has ${new.frames.size}, write refusal=$refused")
-        assertNull("$label: write", refused)
+        Log.i(TAG, "$label: swapFrames=$swapFrames of ${before.frames.size}, opening has ${new.frames.size}, copied by ${written.copy}, write refusal=${written.refusal}")
+        assertNull("$label: write", written.refusal)
+        assertEquals("$label: how the file was made", copy, written.copy)
 
         val after = scan(fixed)
         val timeDiffs = before.frames.zip(after.frames).map { (a, b) -> b.timeUs - a.timeUs }
@@ -143,7 +159,7 @@ class FrameSwapRoundTripTest {
         assertEquals("$label: frames inside the swap that are not the opening's", 0, inside)
         assertEquals("$label: container values", before.container, after.container)
 
-        val verdict = FrameSwap.check(original, fixed, swapFrames, pcmFile(pcm))
+        val verdict = FrameSwap.check(original, fixed, swapFrames, pcmFile(pcm), written.copy)
         Log.i(TAG, "$label: check refusal=$verdict")
         assertNull("$label: check", verdict)
         return fixed
@@ -296,6 +312,22 @@ class FrameSwapRoundTripTest {
             assertTrue("the encode of $name did not finish", pump.finish().confirmed)
         }
         return file
+    }
+
+    /** Raises the sequence number of every page from the sixth on by one, each with a right CRC. */
+    private fun withAGapInItsPages(file: File) {
+        val pages = ArrayList<ByteArray>()
+        RandomAccessFile(file, "r").use { raf ->
+            val read = Mp4BoxWalk.of(raf)
+            var at = 0L
+            while (at < raf.length()) pages += OggPage.read(read, at)!!.also { at += it.size }
+        }
+        pages.drop(5).forEach { page ->
+            val next = OggPage.le32(page, OggPage.SEQUENCE_AT) + 1
+            for (i in 0 until 4) page[OggPage.SEQUENCE_AT + i] = (next ushr (8 * i)).toByte()
+            OggEndOfStream.seal(page)
+        }
+        file.outputStream().use { out -> pages.forEach(out::write) }
     }
 
     /** [file] with frame `j` at [times]`(j)`: the shape of an AAC recording from another encoder. */

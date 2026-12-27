@@ -14,7 +14,9 @@ import com.baba.callvault.data.merge.FrameCopy
 import com.baba.callvault.data.merge.MergeFormat
 import com.baba.callvault.data.merge.MergeFormat.optInt
 import com.baba.callvault.services.recording.ScrcpyLevelDecode
+import com.baba.callvault.services.recording.echostart.FrameSwapRules.Copy
 import com.baba.callvault.services.recording.echostart.FrameSwapRules.Refusal
+import com.baba.callvault.services.recording.echostart.FrameSwapRules.Written
 import com.baba.callvault.system.storage.repair.Mp4BoxWalk
 import java.io.File
 import java.io.FileInputStream
@@ -32,18 +34,27 @@ import java.nio.ByteBuffer
  */
 internal object FrameSwap {
 
-    /** Writes [fixed]: the first [swapFrames] frames from [opening], the rest from [original], timed like [original]. */
-    fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit = {}): Refusal? {
+    /**
+     * Writes [fixed]: the first [swapFrames] frames from [opening], the rest from [original], timed like [original]. An Opus file
+     * is copied by [OggSwap]; when that does not know how the file is built, [onDoubt] hears why before the slow copy begins.
+     */
+    fun write(
+        original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit = {}, onDoubt: (OggSwap.Doubt) -> Unit = {},
+    ): Written {
         // The recording is not counted: a long call would be walked once more, and the copy and [check] both reach its last frame.
         val openingFrames = frameCount(opening)
         return withAudio(original) { from, format ->
             withAudio(opening) { new, newFormat ->
-                FrameSwapRules.refusal(shapeOf(format), shapeOf(newFormat), openingFrames, swapFrames)
-                    ?: if (!sameCodecData(format, newFormat)) Refusal.CODEC_DATA else {
-                        val runs = FrameSwapRules.stretches(swapFrames)
-                            .map { FrameCopy.Run(if (it.fromOpening) new else from, it.skip, it.count) }
-                        copy(original, swapFrames, format, runs, openingFrames, fixed, goOn)
-                    }
+                val refusal = FrameSwapRules.refusal(shapeOf(format), shapeOf(newFormat), openingFrames, swapFrames)
+                    ?: if (sameCodecData(format, newFormat)) null else Refusal.CODEC_DATA
+                if (refusal != null) return Written(refusal, Copy.FRAMES)
+                if (FrameSwapRules.codecOf(format.getString(MediaFormat.KEY_MIME)) == FrameSwapRules.Codec.OPUS) {
+                    val doubt = OggSwap.write(original, opening, openingFrames, swapFrames, fixed, goOn) ?: return Written(null, Copy.PAGES)
+                    onDoubt(doubt)
+                }
+                val runs = FrameSwapRules.stretches(swapFrames)
+                    .map { FrameCopy.Run(if (it.fromOpening) new else from, it.skip, it.count) }
+                Written(copy(original, swapFrames, format, runs, openingFrames, fixed, goOn), Copy.FRAMES)
             }
         }
     }
@@ -85,25 +96,28 @@ internal object FrameSwap {
      * Reads [fixed] back and compares it with [original] (design D10): the same container values, the same frame count, the same
      * time for every frame, the same bytes in every frame outside the swap, and a swap as loud as [pcm], the audio it was
      * encoded from (PCM-16, 48 kHz, as many channels as the recording). Null = [fixed] may replace [original].
+     *
+     * Of a [Copy.PAGES] only the swapped frames and the one after them are read as frames; [OggSwap.check] proves the rest.
      */
-    fun check(original: File, fixed: File, swapFrames: Int, pcm: File, goOn: () -> Unit = {}): Refusal? =
+    fun check(original: File, fixed: File, swapFrames: Int, pcm: File, copy: Copy, goOn: () -> Unit = {}): Refusal? =
         withAudio(original) { a, formatA ->
             withAudio(fixed) { b, formatB ->
                 FrameSwapRules.containerRefusal(containerOf(formatA), containerOf(formatB))
                     ?: (if (sameCodecData(formatA, formatB)) null else Refusal.CODEC_DATA)
-                    ?: compareFrames(a, b, swapFrames, goOn)
+                    ?: (if (copy == Copy.PAGES) OggSwap.check(original, fixed, swapFrames, goOn) else null)
+                    ?: compareFrames(a, b, swapFrames, if (copy == Copy.PAGES) swapFrames + 1 else Int.MAX_VALUE, goOn)
                     ?: compareLevels(fixed, shapeOf(formatA), swapFrames, pcm, goOn)
             }
         }
 
-    /** Both files frame by frame, side by side, so a long call costs two buffers and not a list of frames. */
-    private fun compareFrames(a: MediaExtractor, b: MediaExtractor, swapFrames: Int, goOn: () -> Unit): Refusal? {
+    /** The first [count] frames of both files side by side, so a long call costs two buffers and not a list of frames. */
+    private fun compareFrames(a: MediaExtractor, b: MediaExtractor, swapFrames: Int, count: Int, goOn: () -> Unit): Refusal? {
         val bufferA = ByteBuffer.allocate(MergeFormat.FALLBACK_MAX_INPUT_SIZE)
         val bufferB = ByteBuffer.allocate(MergeFormat.FALLBACK_MAX_INPUT_SIZE)
         var index = 0
         var sizeA = a.readSampleData(bufferA, 0)
         var sizeB = b.readSampleData(bufferB, 0)
-        while (sizeA >= 0 && sizeB >= 0) {
+        while (index < count && sizeA >= 0 && sizeB >= 0) {
             if (index % ASK_EVERY_FRAMES == 0) goOn()
             FrameSwapRules.frameRefusal(index, swapFrames, a.sampleTime, b.sampleTime) {
                 sizeA == sizeB && bytes(bufferA, sizeA) == bytes(bufferB, sizeB)
@@ -112,7 +126,7 @@ internal object FrameSwap {
             sizeA = if (a.advance()) a.readSampleData(bufferA, 0) else -1
             sizeB = if (b.advance()) b.readSampleData(bufferB, 0) else -1
         }
-        return if (sizeA < 0 && sizeB < 0) null else Refusal.FRAME_COUNT
+        return if (index == count || (sizeA < 0 && sizeB < 0)) null else Refusal.FRAME_COUNT
     }
 
     private fun bytes(buffer: ByteBuffer, size: Int): ByteBuffer = buffer.duplicate().apply { clear(); limit(size) }

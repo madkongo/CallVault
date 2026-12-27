@@ -13,7 +13,9 @@ import com.baba.callvault.data.merge.FakeTrack
 import com.baba.callvault.data.merge.FakeTrack.Frame
 import com.baba.callvault.data.merge.MergeFormat
 import com.baba.callvault.services.recording.ScrcpyLevelDecode
+import com.baba.callvault.services.recording.echostart.FrameSwapRules.Copy
 import com.baba.callvault.services.recording.echostart.FrameSwapRules.Refusal
+import com.baba.callvault.services.recording.echostart.FrameSwapRules.Written
 import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
@@ -66,7 +68,7 @@ class FrameSwapTest {
         open(original, opening, original, frames = listOf(4))
         val written = FakeTrack.captureMuxers()
 
-        assertNull(FrameSwap.write(folder.newFile(), folder.newFile(), swapFrames = 3, fixed = folder.newFile()))
+        assertNull(FrameSwap.write(folder.newFile(), folder.newFile(), swapFrames = 3, fixed = folder.newFile()).refusal)
 
         assertEquals(
             listOf(Frame(100, -21_333), Frame(101, 41_333), Frame(102, 61_333), Frame(3, 81_333), Frame(4, 102_666), Frame(5, 124_000)),
@@ -82,16 +84,76 @@ class FrameSwapTest {
         val written = FakeTrack.captureMuxers()
         val file = folder.newFile().apply { writeBytes(OggPages.file(listOf(0L, 960L, 1920L))) }
 
-        assertNull(FrameSwap.write(file, folder.newFile(), swapFrames = 1, fixed = folder.newFile()))
+        assertNull(FrameSwap.write(file, folder.newFile(), swapFrames = 1, fixed = folder.newFile()).refusal)
 
         assertEquals(listOf(Frame(100, 0), Frame(1, 20_000), Frame(2, 40_000)), written)
+    }
+
+    /** An Opus file on the disk and the frames a phone's extractor would read from it, named by their packets' first byte. */
+    private class Opus(val file: File, val track: FakeTrack)
+
+    private fun opus(names: IntRange, change: (List<OggPages.Page>) -> List<OggPages.Page> = { it }): Opus {
+        val file = folder.newFile().apply { writeBytes(OggPages.bytes(change(OggPages.recording(names.map { byteArrayOf(it.toByte(), 1, 2) })))) }
+        return Opus(file, FakeTrack(format(OPUS), names.mapIndexed { i, name -> Frame(name, i * 20_000L) }))
+    }
+
+    @Test fun `test 27 an Opus recording as Android writes it is copied without a muxer`() {
+        val original = opus(0..5)
+        val opening = opus(100..103)
+        open(original.track, opening.track, original.track, frames = listOf(4))
+        val muxed = FakeTrack.captureMuxers()
+        val fixed = folder.newFile()
+        val doubts = ArrayList<OggSwap.Doubt>()
+
+        assertEquals(Written(null, Copy.PAGES), FrameSwap.write(original.file, opening.file, 2, fixed, onDoubt = { doubts += it }))
+
+        assertTrue("$muxed", muxed.isEmpty())
+        assertTrue("$doubts", doubts.isEmpty())
+        val packets = listOf(100, 101, 2, 3, 4, 5).map { byteArrayOf(it.toByte(), 1, 2) }
+        assertArrayEquals(OggPages.bytes(OggPages.recording(packets)), fixed.readBytes())
+    }
+
+    @Test fun `test 27 an Opus recording built otherwise goes through the muxer, and why is told before that starts`() {
+        val original = opus(0..5) { pages -> pages.map { if (it.sequence > 3) it.copy(sequence = it.sequence + 1) else it } }
+        val opening = opus(100..103)
+        open(original.track, opening.track, original.track, frames = listOf(4))
+        val muxed = FakeTrack.captureMuxers()
+        val told = ArrayList<Pair<OggSwap.Doubt, Int>>()
+
+        val written = FrameSwap.write(original.file, opening.file, 3, folder.newFile(), onDoubt = { told += it to muxed.size })
+
+        assertEquals(Written(null, Copy.FRAMES), written)
+        assertEquals(listOf(OggSwap.Doubt.STREAM to 0), told)
+        assertEquals(listOf(100, 101, 102, 3, 4, 5).mapIndexed { i, name -> Frame(name, i * 20_000L) }, muxed)
+    }
+
+    @Test fun `test 27 the read-back of a page copy looks at the pages, and at the times up to the frame after the swap`() {
+        val original = opus(0..5)
+        val good = opus(0..5)
+        val changed = opus(0..5) { pages -> pages.map { if (it.sequence == 6) it.copy(body = byteArrayOf(9, 9, 9)) else it } }
+        assertEquals("bytes that no frame was read of", Refusal.FRAME_BYTES, checkPages(original, changed))
+        val moved = { index: Int -> Opus(good.file, FakeTrack(format(OPUS), List(6) { Frame(it, it * 20_000L + if (it == index) 1 else 0) })) }
+        assertEquals(Refusal.FRAME_TIME, checkPages(original, moved(1)))
+        assertEquals("the frame after the swap", Refusal.FRAME_TIME, checkPages(original, moved(2)))
+        // Past it nothing is read as frames: the refusal comes from the level, asked for last, of an empty sound.
+        assertEquals(Refusal.LEVEL, checkPages(original, moved(3)))
+    }
+
+    private fun checkPages(original: Opus, fixed: Opus): Refusal? {
+        open(original.track, fixed.track)
+        mockkObject(ScrcpyLevelDecode)
+        val decoder = mockk<ScrcpyLevelDecode.MediaSource>()
+        every { decoder.next() } returns null
+        justRun { decoder.close() }
+        every { ScrcpyLevelDecode.openFile(any()) } returns decoder
+        return FrameSwap.check(original.file, fixed.file, swapFrames = 2, pcm = folder.newFile(), copy = Copy.PAGES)
     }
 
     @Test fun `an opening with other codec data writes nothing`() {
         open(FakeTrack(format(AAC), frames(4)), FakeTrack(format(AAC, csd = 2), frames(4)), frames = listOf(4))
         val written = FakeTrack.captureMuxers()
 
-        assertEquals(Refusal.CODEC_DATA, FrameSwap.write(folder.newFile(), folder.newFile(), 2, folder.newFile()))
+        assertEquals(Refusal.CODEC_DATA, FrameSwap.write(folder.newFile(), folder.newFile(), 2, folder.newFile()).refusal)
         assertTrue(written.isEmpty())
     }
 
@@ -106,7 +168,7 @@ class FrameSwapTest {
         open(original, FakeTrack(format(AAC), frames(4)), original, frames = listOf(4))
         val written = FakeTrack.captureMuxers()
 
-        assertNull(FrameSwap.write(folder.newFile(), folder.newFile(), 3, folder.newFile()))
+        assertNull(FrameSwap.write(folder.newFile(), folder.newFile(), 3, folder.newFile()).refusal)
 
         assertEquals("to its last frame all the same", 6, written.size)
         verify(exactly = 1) { MergeFormat.frameCount(any()) }
@@ -117,7 +179,7 @@ class FrameSwapTest {
         open(original, FakeTrack(format(AAC), frames(4)), original, frames = listOf(4))
         val written = FakeTrack.captureMuxers()
 
-        assertEquals(Refusal.FRAME_COUNT, FrameSwap.write(folder.newFile(), folder.newFile(), 4, folder.newFile()))
+        assertEquals(Refusal.FRAME_COUNT, FrameSwap.write(folder.newFile(), folder.newFile(), 4, folder.newFile()).refusal)
         assertTrue(written.isEmpty())
     }
 
@@ -126,7 +188,7 @@ class FrameSwapTest {
         val written = FakeTrack.captureMuxers()
         fun swapAll(openingFrames: Int): Refusal? {
             open(original, FakeTrack(format(AAC), List(openingFrames) { Frame(100 + it, 0) }), original, frames = listOf(openingFrames))
-            return FrameSwap.write(folder.newFile(), folder.newFile(), 4, folder.newFile())
+            return FrameSwap.write(folder.newFile(), folder.newFile(), 4, folder.newFile()).refusal
         }
         assertNull(swapAll(4))
         assertEquals(listOf(100, 101, 102, 103), written.map { it.name })
@@ -160,7 +222,7 @@ class FrameSwapTest {
         every { decoder.next() } returnsMany decoded.toList().chunked(3_840) { it.toByteArray() } + null
         justRun { decoder.close() }
         every { ScrcpyLevelDecode.openFile(any()) } returns decoder
-        return FrameSwap.check(folder.newFile(), folder.newFile(), swapFrames = 94, pcm = folder.newFile().apply { writeBytes(speech) }, goOn = goOn)
+        return FrameSwap.check(folder.newFile(), folder.newFile(), swapFrames = 94, pcm = folder.newFile().apply { writeBytes(speech) }, copy = Copy.FRAMES, goOn = goOn)
     }
 
     /** Two equal channels of PCM-16 from one value per frame. */
@@ -170,7 +232,7 @@ class FrameSwapTest {
 
     private fun check(original: List<Frame>, fixed: List<Frame>): Refusal? {
         open(FakeTrack(format(AAC), original), FakeTrack(format(AAC), fixed))
-        return FrameSwap.check(folder.newFile(), folder.newFile(), swapFrames = 2, pcm = folder.newFile())
+        return FrameSwap.check(folder.newFile(), folder.newFile(), swapFrames = 2, pcm = folder.newFile(), copy = Copy.FRAMES)
     }
 
     private fun frames(count: Int) = List(count) { Frame(it, it * 21_333L) }
@@ -188,7 +250,7 @@ class FrameSwapTest {
         open(original, FakeTrack(format(AAC), frames(4)), original, frames = listOf(4))
         val written = FakeTrack.captureMuxers()
         var asked = 0
-        val stopped = runCatching { FrameSwap.write(folder.newFile(), folder.newFile(), 2, folder.newFile()) { if (++asked == 3) throw Stop() } }
+        val stopped = runCatching { FrameSwap.write(folder.newFile(), folder.newFile(), 2, folder.newFile(), goOn = { if (++asked == 3) throw Stop() }) }
         assertTrue("${stopped.exceptionOrNull()}", stopped.exceptionOrNull() is Stop)
         assertEquals("frames 0, 500 and 1,000", 1_000, written.size)
     }
@@ -196,7 +258,7 @@ class FrameSwapTest {
     @Test fun `the frame by frame read-back asks every 500 frames, and stops when told to`() {
         open(FakeTrack(format(AAC), frames(1_200)), FakeTrack(format(AAC), frames(1_200)))
         var asked = 0
-        val stopped = runCatching { FrameSwap.check(folder.newFile(), folder.newFile(), 2, folder.newFile()) { if (++asked == 3) throw Stop() } }
+        val stopped = runCatching { FrameSwap.check(folder.newFile(), folder.newFile(), 2, folder.newFile(), Copy.FRAMES) { if (++asked == 3) throw Stop() } }
         assertTrue("${stopped.exceptionOrNull()}", stopped.exceptionOrNull() is Stop)
     }
 

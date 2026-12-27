@@ -9,6 +9,7 @@
 package com.baba.callvault.services.recording.echostart
 
 import com.baba.callvault.system.storage.repair.Mp4BoxWalk
+import com.baba.callvault.utils.safelog.LogKeyed
 import kotlin.math.log10
 
 /**
@@ -18,7 +19,13 @@ import kotlin.math.log10
 internal object FrameSwapRules {
 
     /** Why the opening was not swapped, or why the swapped file must not replace the original. */
-    enum class Refusal { FORMAT, CODEC_DATA, FRAME_COUNT, FIRST_TIME, FRAME_TIME, FRAME_BYTES, DURATION, ENCODER_DELAY, LEVEL }
+    enum class Refusal { FORMAT, CODEC_DATA, FRAME_COUNT, FIRST_TIME, FRAME_TIME, FRAME_BYTES, DURATION, ENCODER_DELAY, LEVEL, PAGE }
+
+    /** How the new file was made: as bytes, all but the swapped pages ([OggSwap]), or every frame through a muxer. */
+    enum class Copy(override val logKey: String) : LogKeyed { PAGES("pages"), FRAMES("frames") }
+
+    /** The new file: how it was made, and why it must not be used (null = it may be checked). */
+    data class Written(val refusal: Refusal?, val copy: Copy)
 
     enum class Codec(val mime: String, val frameSamples: Int) {
         OPUS("audio/opus", 960),

@@ -230,10 +230,10 @@ class OpeningFixEndToEndTest {
         override fun readOpening(captureId: Long, pcm: File) = timed("read") { phone.readOpening(captureId, pcm) }
         override fun lengthMs(file: File) = timed("length") { phone.lengthMs(file) }
         override fun encode(pcm: File, like: OpeningLine.Ready, to: File, goOn: () -> Unit) = timed("encode") { phone.encode(pcm, like, to, goOn) }
-        override fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit) =
-            timed("write") { phone.write(original, opening, swapFrames, fixed, goOn) }
-        override fun check(original: File, fixed: File, swapFrames: Int, pcm: File, goOn: () -> Unit) =
-            timed("check") { phone.check(original, fixed, swapFrames, pcm, goOn) }
+        override fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit, onDoubt: (OggSwap.Doubt) -> Unit) =
+            timed("write") { phone.write(original, opening, swapFrames, fixed, goOn, onDoubt) }
+        override fun check(original: File, fixed: File, swapFrames: Int, pcm: File, copy: FrameSwapRules.Copy, goOn: () -> Unit) =
+            timed("check") { phone.check(original, fixed, swapFrames, pcm, copy, goOn) }
         /** Of both files; the comparison itself comes after them and is not in here. */
         override fun decode(file: File, piece: OpeningFix.Piece) = timed("timing") { phone.decode(file, piece) }
 
@@ -266,6 +266,8 @@ class OpeningFixEndToEndTest {
         // The last of these lines carries took=.
         said.forEach { Log.i(TAG, "$name: $it") }
         assertTrue("$name: not corrected: ${said.lastOrNull()}", isFixed)
+        val copy = if (codec == ScrcpyAudioCodec.OPUS) "copy=pages" else "copy=frames"
+        assertTrue("$name: not made as $copy: $said", copy in said.last())
         keep(staging, "$name-corrected.$suffix")
         assertEquals("$name: the note", OrphanStop.CALL_ENDED, StagingNote.decode(StagingNote.fileFor(staging).readText())?.orphanStop)
         return Corrected(name, recorded, staging, changeAt, offer.ready.delayMs)

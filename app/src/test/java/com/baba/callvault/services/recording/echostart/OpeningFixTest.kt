@@ -82,7 +82,7 @@ class OpeningFixTest {
         assertArrayEquals(FakeFixWorld.FIXED, staging.readBytes())
         assertEquals(listOf("mark", "read 7", "encode", "write 215", "check"), world.steps.toList())
         assertEquals("echo start: started rule=A delayMs=270", log.first())
-        assertTrue("$log", log.last().startsWith("echo start: fixed rule=A delayMs=270 delays=2 minMs=244 maxMs=269 swapFrames=215 took="))
+        assertTrue("$log", log.last().startsWith("echo start: fixed rule=A delayMs=270 delays=2 minMs=244 maxMs=269 swapFrames=215 copy=pages took="))
         assertEquals(emptyList<String>(), world.folder.list().orEmpty().toList())
     }
 
@@ -95,6 +95,24 @@ class OpeningFixTest {
         world.checkRefusal = FrameSwapRules.Refusal.entries.first()
         assertFalse(fix())
         assertEquals("$log", 1, log.count { it == line })
+    }
+
+    @Test
+    fun `test 28 a file copied frame by frame is told as that, to the log and to the check`() {
+        world.doubt = OggSwap.Doubt.PACKETS
+        assertTrue(fix())
+        assertEquals("$log", 1, log.count { it == "echo start: not copied page by page, reason=packets; frame by frame instead" })
+        assertTrue("$log", " copy=frames took=" in log.last())
+        assertEquals(listOf(FrameSwapRules.Copy.FRAMES), world.checkedAs.toList())
+    }
+
+    @Test
+    fun `test 28 why the slow copy was needed is in the log also when that copy fails`() {
+        world.doubt = OggSwap.Doubt.TIMES
+        world.onWrite = { throw IOException("No space left on device") }
+        assertFalse(fix())
+        assertKept("error")
+        assertTrue("$log", "echo start: not copied page by page, reason=times; frame by frame instead" in log)
     }
 
     @Test

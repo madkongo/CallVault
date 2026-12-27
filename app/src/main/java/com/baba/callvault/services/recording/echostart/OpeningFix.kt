@@ -54,9 +54,9 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
         fun frameCount(file: File): Int
         /** How long [file] says it is; 0 when it does not say. Read from its container, without walking its frames. */
         fun lengthMs(file: File): Long
-        /** This and [check] call [goOn] now and then as they work. */
-        fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit): FrameSwapRules.Refusal?
-        fun check(original: File, fixed: File, swapFrames: Int, pcm: File, goOn: () -> Unit): FrameSwapRules.Refusal?
+        /** This and [check] call [goOn] now and then as they work. [onDoubt] is called before the slow copy, not after it. */
+        fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit, onDoubt: (OggSwap.Doubt) -> Unit): FrameSwapRules.Written
+        fun check(original: File, fixed: File, swapFrames: Int, pcm: File, copy: FrameSwapRules.Copy, goOn: () -> Unit): FrameSwapRules.Refusal?
         /** The decoded samples of [piece], both channels as one; fewer when the sound ends before. */
         fun decode(file: File, piece: Piece): ShortArray
     }
@@ -109,14 +109,14 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
             )
             if (sound.checkFrom == null && ready.rule == OpeningLine.Rule.A) throw Kept(Reason.NO_CHECK)
             val leftMs = limitMs(sound.frames, callMs) - (System.nanoTime() - startedAt) / 1_000_000L
-            val swapFrames = produceInTime(work, staging, ready, sound.checkFrom, leftMs)
+            val (swapFrames, copy) = produceInTime(work, staging, ready, sound.checkFrom, leftMs)
             stopForPhoneCall()
             Files.move(File(work, FIXED).toPath(), staging.toPath(), StandardCopyOption.ATOMIC_MOVE)
             val tookMs = (System.nanoTime() - startedAt) / 1_000_000L
             log(
                 SafeLine.of(
                     EchoStartLines.FIX_DONE, Arg.code(ready.rule), Arg.ms(ready.delayMs), Arg.count(used.delays), Arg.ms(used.minMs), Arg.ms(used.maxMs),
-                    Arg.count(swapFrames), Arg.ms(tookMs),
+                    Arg.count(swapFrames), Arg.code(copy), Arg.ms(tookMs),
                 ),
             )
             return true
@@ -136,7 +136,7 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
     }
 
     /** Runs [produce] on a worker for at most [leftMs]; past that its result is never looked at. */
-    private fun produceInTime(work: File, staging: File, ready: OpeningLine.Ready, checkFrom: Int?, leftMs: Long): Int {
+    private fun produceInTime(work: File, staging: File, ready: OpeningLine.Ready, checkFrom: Int?, leftMs: Long): Pair<Int, FrameSwapRules.Copy> {
         if (leftMs <= 0) throw Kept(Reason.TIMEOUT)
         val isLate = AtomicBoolean(false)
         val goOn = {
@@ -153,8 +153,8 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
         }
     }
 
-    /** Makes and checks the new file in [work]. Returns how many frames were swapped. */
-    private fun produce(work: File, staging: File, ready: OpeningLine.Ready, checkFrom: Int?, goOn: () -> Unit): Int {
+    /** Makes and checks the new file in [work]. Returns how many frames were swapped, and how the file was made. */
+    private fun produce(work: File, staging: File, ready: OpeningLine.Ready, checkFrom: Int?, goOn: () -> Unit): Pair<Int, FrameSwapRules.Copy> {
         val pcm = File(work, PCM)
         val opening = File(work, "opening")
         val fixed = File(work, FIXED)
@@ -163,11 +163,12 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
         world.encode(pcm, ready, opening, goOn)
         goOn()
         val swapFrames = if (ready.rule == OpeningLine.Rule.B) world.frameCount(staging) else ready.swapFrames
-        world.write(staging, opening, swapFrames, fixed, goOn)?.let { throw Kept(it) }
-        world.check(staging, fixed, swapFrames, pcm, goOn)?.let { throw Kept(it) }
+        val written = world.write(staging, opening, swapFrames, fixed, goOn) { log(SafeLine.of(EchoStartLines.FIX_BY_FRAME, Arg.code(it))) }
+        written.refusal?.let { throw Kept(it) }
+        world.check(staging, fixed, swapFrames, pcm, written.copy, goOn)?.let { throw Kept(it) }
         if (checkFrom != null) compareTiming(opening, staging, checkFrom, ready, goOn)
         RandomAccessFile(fixed, "rw").use { it.fd.sync() }
-        return swapFrames
+        return swapFrames to written.copy
     }
 
     /**

@@ -96,11 +96,11 @@ internal class OpeningFixPhone(private val context: Context, private val recorde
         return if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) / 1_000 else 0L
     }
 
-    override fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit) =
-        FrameSwap.write(original, opening, swapFrames, fixed, goOn)
+    override fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit, onDoubt: (OggSwap.Doubt) -> Unit) =
+        FrameSwap.write(original, opening, swapFrames, fixed, goOn, onDoubt)
 
-    override fun check(original: File, fixed: File, swapFrames: Int, pcm: File, goOn: () -> Unit) =
-        FrameSwap.check(original, fixed, swapFrames, pcm, goOn)
+    override fun check(original: File, fixed: File, swapFrames: Int, pcm: File, copy: FrameSwapRules.Copy, goOn: () -> Unit) =
+        FrameSwap.check(original, fixed, swapFrames, pcm, copy, goOn)
 
     override fun decode(file: File, piece: Piece): ShortArray = ScrcpyLevelDecode.openFile(file, piece.skipFrames).use { source ->
         val out = ShortArray(piece.samples)
