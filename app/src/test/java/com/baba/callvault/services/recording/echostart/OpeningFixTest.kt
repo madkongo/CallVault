@@ -82,8 +82,19 @@ class OpeningFixTest {
         assertArrayEquals(FakeFixWorld.FIXED, staging.readBytes())
         assertEquals(listOf("mark", "read 7", "encode", "write 215", "check"), world.steps.toList())
         assertEquals("echo start: started rule=A delayMs=270", log.first())
-        assertTrue("$log", log.last().startsWith("echo start: fixed rule=A delayMs=270 swapFrames=215 took="))
+        assertTrue("$log", log.last().startsWith("echo start: fixed rule=A delayMs=270 delays=2 minMs=244 maxMs=269 swapFrames=215 took="))
         assertEquals(emptyList<String>(), world.folder.list().orEmpty().toList())
+    }
+
+    @Test
+    fun `test 21 the log says how many delays the opening has and their range, also when the fix is refused`() {
+        val line = "echo start: opening stretches=6 tried=5 heard=4 delays=2 minMs=244 maxMs=269"
+        assertTrue(fix())
+        assertEquals("$log", 1, log.count { it == line })
+        log.clear()
+        world.checkRefusal = FrameSwapRules.Refusal.entries.first()
+        assertFalse(fix())
+        assertEquals("$log", 1, log.count { it == line })
     }
 
     @Test
@@ -219,23 +230,37 @@ class OpeningFixTest {
     }
 
     @Test
-    fun `test 9 a recorder that does not answer costs three seconds, not the call`() {
+    fun `test 9 a recorder that does not answer costs five seconds, not the call`() {
         val letGo = CountDownLatch(1)
         world.read = { _, _ -> letGo.await(20, TimeUnit.SECONDS); null }
         val startedAt = System.nanoTime()
         assertFalse(fix())
         val tookMs = (System.nanoTime() - startedAt) / 1_000_000
         letGo.countDown()
-        assertTrue("$tookMs ms", tookMs in 2_900..8_000)
+        assertTrue("$tookMs ms", tookMs in 4_900..10_000)
         assertKept("timeout")
     }
 
     @Test
+    fun `test 22 a phone that never says how long the recording is costs the same five seconds`() {
+        val letGo = CountDownLatch(1)
+        world.lengthMs = { letGo.await(20, TimeUnit.SECONDS); 8_000L }
+        val startedAt = System.nanoTime()
+        assertFalse(fix())
+        val tookMs = (System.nanoTime() - startedAt) / 1_000_000
+        val steps = world.steps.toList()
+        letGo.countDown()
+        assertTrue("$tookMs ms", tookMs in 4_900..10_000)
+        assertKept("timeout")
+        assertEquals("the recorder was not asked", listOf("mark"), steps)
+    }
+
+    @Test
     fun `test 9 a longer opening gets more time, and so does a longer call`() {
-        assertEquals(10_000L, OpeningFix.limitFor(0, 0))
-        assertEquals("half a second per second of opening", 14_500L, OpeningFix.limitFor(9 * 48_000, 0))
-        assertEquals("a second per minute of call", 11_000L, OpeningFix.limitFor(0, MINUTE_MS))
-        assertEquals("both", 39_500L, OpeningFix.limitFor(9 * 48_000, 25 * MINUTE_MS))
+        assertEquals(12_000L, OpeningFix.limitFor(0, 0))
+        assertEquals("half a second per second of opening", 16_500L, OpeningFix.limitFor(9 * 48_000, 0))
+        assertEquals("a second per minute of call", 13_000L, OpeningFix.limitFor(0, MINUTE_MS))
+        assertEquals("both", 41_500L, OpeningFix.limitFor(9 * 48_000, 25 * MINUTE_MS))
     }
 
     @Test
@@ -247,7 +272,7 @@ class OpeningFixTest {
 
     @Test
     fun `test 9 the limit goes by the sound the recorder really gave and by the recording's own length`() {
-        world.lengthMs = 1_475_000
+        world.lengthMs = { 1_475_000 }
         val asked = ArrayList<Pair<Int, Long>>()
         assertTrue(fix(limitMs = { frames, callMs -> asked += frames to callMs; 10_000 }))
         assertEquals(listOf(FakeFixWorld.PCM_FRAMES to 1_475_000L), asked)

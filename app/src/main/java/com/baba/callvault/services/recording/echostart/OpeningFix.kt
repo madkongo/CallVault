@@ -99,14 +99,26 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
             Files.createDirectories(work.toPath())
             stopForPhoneCall()
             // First, and outside the worker's time: only the answer says how much sound there is to correct.
-            val sound = fetch(File(work, PCM), work.name, ready)
+            val (sound, callMs) = fetch(File(work, PCM), staging, work.name, ready)
+            val used = sound.used
+            log(
+                SafeLine.of(
+                    EchoStartLines.FIX_OPENING, Arg.count(used.stretches), Arg.count(used.tried), Arg.count(used.heard),
+                    Arg.count(used.delays), Arg.ms(used.minMs), Arg.ms(used.maxMs),
+                ),
+            )
             if (sound.checkFrom == null && ready.rule == OpeningLine.Rule.A) throw Kept(Reason.NO_CHECK)
-            val leftMs = limitMs(sound.frames, world.lengthMs(staging)) - (System.nanoTime() - startedAt) / 1_000_000L
+            val leftMs = limitMs(sound.frames, callMs) - (System.nanoTime() - startedAt) / 1_000_000L
             val swapFrames = produceInTime(work, staging, ready, sound.checkFrom, leftMs)
             stopForPhoneCall()
             Files.move(File(work, FIXED).toPath(), staging.toPath(), StandardCopyOption.ATOMIC_MOVE)
             val tookMs = (System.nanoTime() - startedAt) / 1_000_000L
-            log(SafeLine.of(EchoStartLines.FIX_DONE, Arg.code(ready.rule), Arg.ms(ready.delayMs), Arg.count(swapFrames), Arg.ms(tookMs)))
+            log(
+                SafeLine.of(
+                    EchoStartLines.FIX_DONE, Arg.code(ready.rule), Arg.ms(ready.delayMs), Arg.count(used.delays), Arg.ms(used.minMs), Arg.ms(used.maxMs),
+                    Arg.count(swapFrames), Arg.ms(tookMs),
+                ),
+            )
             return true
         } catch (kept: Kept) {
             log(SafeLine.of(EchoStartLines.FIX_KEPT, Arg.code(kept.reason)))
@@ -158,11 +170,17 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
         return swapFrames
     }
 
-    /** Has the recorder write the corrected sound to [pcm]. Returns what it answered. */
-    private fun fetch(pcm: File, slot: String, ready: OpeningLine.Ready): OpeningAnswer.Ok {
-        val asked = BoundedCall.run(BoundedName.ECHO_START_READ, READ_MS, log, slot = slot) { world.readOpening(ready.id, pcm).orEmpty() }
-        val answer = when (asked) {
-            is BoundedResult.Done -> OpeningAnswer.parse(asked.value)
+    /**
+     * Has the recorder write the corrected sound to [pcm]. Returns what it answered, and how long the recording [staging] says it
+     * is: the phone's media service reads that, and it may hang as the recorder may.
+     */
+    private fun fetch(pcm: File, staging: File, slot: String, ready: OpeningLine.Ready): Pair<OpeningAnswer.Ok, Long> {
+        val asked = BoundedCall.run(BoundedName.ECHO_START_READ, READ_MS, log, slot = slot) {
+            val callMs = world.lengthMs(staging)
+            OpeningAnswer.parse(world.readOpening(ready.id, pcm)) to callMs
+        }
+        val (answer, callMs) = when (asked) {
+            is BoundedResult.Done -> asked.value
             is BoundedResult.Threw -> throw asked.error
             else -> throw Kept(Reason.TIMEOUT)
         }
@@ -171,7 +189,7 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
             OpeningAnswer.Failed -> throw Kept(Reason.READ)
             is OpeningAnswer.Ok -> {
                 if (pcm.length() != answer.frames * 2L * ready.channels) throw Kept(Reason.READ)
-                answer
+                answer to callMs
             }
         }
     }
@@ -194,7 +212,7 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
     }
 
     companion object {
-        private const val BASE_LIMIT_MS = 10_000L
+        private const val BASE_LIMIT_MS = 12_000L
         private const val LIMIT_MS_PER_SECOND = 500L
         private const val CALL_MS_PER_LIMIT_MS = 60L // 1 s per minute
         private const val MAX_LIMIT_MS = 60_000L
@@ -207,7 +225,7 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
         fun limitFor(frames: Int, callMs: Long): Long =
             minOf(MAX_LIMIT_MS, BASE_LIMIT_MS + frames * LIMIT_MS_PER_SECOND / SAMPLE_RATE + callMs / CALL_MS_PER_LIMIT_MS)
 
-        const val READ_MS = 3_000L
+        const val READ_MS = 5_000L
         const val SPARE_BYTES = 32L * 1024 * 1024
         private const val FIXED = "fixed"
         private const val PCM = "pcm"

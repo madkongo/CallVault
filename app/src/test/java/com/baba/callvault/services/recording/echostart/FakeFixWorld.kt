@@ -10,6 +10,7 @@ package com.baba.callvault.services.recording.echostart
 
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
 import com.baba.callvault.server.echo.OpeningAnswer
+import com.baba.callvault.server.echo.OpeningDelays
 import com.baba.callvault.server.echo.OpeningLine
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
@@ -28,7 +29,7 @@ internal class FakeFixWorld(override val folder: File) : OpeningFix.World {
     var read: (Long, File) -> String? = { _, pcm -> pcm.writeBytes(ByteArray(PCM_FRAMES * 2)); ok(checkFrom = 96_000) }
     var onEncode: (() -> Unit) -> Unit = { goOn -> repeat(PCM_FRAMES / 48_000) { goOn() } }
     var frames = 400
-    var lengthMs = 8_000L
+    var lengthMs: () -> Long = { 8_000L }
     var writeRefusal: FrameSwapRules.Refusal? = null
     var checkRefusal: FrameSwapRules.Refusal? = null
     var onWrite: (() -> Unit) -> Unit = {}
@@ -50,7 +51,7 @@ internal class FakeFixWorld(override val folder: File) : OpeningFix.World {
     override fun readOpening(captureId: Long, pcm: File): String? { said("read $captureId"); return read(captureId, pcm) }
     override fun encode(pcm: File, like: OpeningLine.Ready, to: File, goOn: () -> Unit) { said("encode"); to.writeText("opening"); onEncode(goOn) }
     override fun frameCount(file: File): Int = frames
-    override fun lengthMs(file: File): Long = lengthMs
+    override fun lengthMs(file: File): Long = lengthMs()
     override fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit): FrameSwapRules.Refusal? {
         said("write $swapFrames"); onWrite(goOn); fixed.writeBytes(FIXED); return writeRefusal
     }
@@ -69,7 +70,7 @@ internal class FakeFixWorld(override val folder: File) : OpeningFix.World {
         const val PCM_FRAMES = 144_000
         val FIXED = "the corrected recording".toByteArray()
 
-        fun ok(checkFrom: Int?) = OpeningAnswer.ok(PCM_FRAMES, checkFrom)
+        fun ok(checkFrom: Int?) = OpeningAnswer.ok(PCM_FRAMES, checkFrom, OpeningDelays.Used(stretches = 6, tried = 5, heard = 4, delays = 2, minMs = 244, maxMs = 269))
         fun ready(rule: OpeningLine.Rule = OpeningLine.Rule.A, id: Long = 7) = OpeningLine.Ready(id, rule, 270, 215, ScrcpyAudioCodec.OPUS, 24_000, 1)
     }
 }

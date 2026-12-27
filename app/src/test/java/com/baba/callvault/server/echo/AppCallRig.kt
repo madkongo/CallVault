@@ -102,16 +102,34 @@ internal class AppCallRig(
         }
 
         /** The mic: the user, quietly, and the other person again [lateFrames] later. */
-        fun micWithLateCopy(far: ShortArray, lateFrames: Int = LATE, ownPeak: Int = 300, seed: Int = 2): ShortArray {
+        fun micWithLateCopy(far: ShortArray, lateFrames: Int = LATE, ownPeak: Int = 300, seed: Int = 2): ShortArray =
+            micWithMovingCopy(far, ownPeak, seed) { lateFrames }
+
+        /** The same with a copy that is [lateAt] frames late at each frame of the mic. */
+        fun micWithMovingCopy(far: ShortArray, ownPeak: Int = 300, seed: Int = 2, lateAt: (Int) -> Int): ShortArray {
             val rnd = Random(seed)
             return ShortArray(far.size) { i ->
-                val copy = if (i >= lateFrames) far[i - lateFrames].toInt() else 0
+                val from = i - lateAt(i)
+                val copy = if (from >= 0) far[from].toInt() else 0
                 (copy + rnd.nextDouble(-1.0, 1.0) * ownPeak).toInt().toShort()
             }
         }
 
+        /** What the window keeps of a call whose line-up began to delay the far side by [delay] at frame [changeAt]. */
+        fun window(near: ShortArray, far: ShortArray, changeAt: Int, delay: Int, newBlock: (Int) -> ByteArray = ::ByteArray): OpeningWindow {
+            val mixed = ShortArray(far.size) { i -> if (i < changeAt) far[i] else far[i - delay] }
+            val window = OpeningWindow(Long.MAX_VALUE, newBlock)
+            for (at in 0..far.size - CHUNK step CHUNK) {
+                window.fed(EncoderPump.Feed.QUEUED, bytes(near, at), bytes(mixed, at), if (at < changeAt) 0 else delay)
+            }
+            return window
+        }
+
         fun opening(end: OpeningWindow.End): Opening = (end as OpeningWindow.End.Ready).opening
 
-        fun pcm(opening: Opening, channels: Int): ByteArray = ByteArrayOutputStream().also { opening.writePcm(channels, it) }.toByteArray()
+        fun delays(opening: Opening): OpeningDelays = OpeningDelays.of(opening) { 0L }
+
+        fun pcm(opening: Opening, channels: Int): ByteArray =
+            ByteArrayOutputStream().also { opening.writePcm(channels, it, delays(opening)) }.toByteArray()
     }
 }

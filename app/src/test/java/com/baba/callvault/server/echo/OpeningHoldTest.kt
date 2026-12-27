@@ -43,6 +43,12 @@ class OpeningHoldTest {
         return window
     }
 
+    /** The far side's first word comes back 245 ms late, and the rest of it 270. */
+    private fun movingDelay(): OpeningWindow {
+        val far = farVoice(8, isPausing = false).also { s -> for (i in s.indices) if (i !in RATE until 2 * RATE && i < 3 * RATE) s[i] = 0 }
+        return AppCallRig.window(AppCallRig.micWithMovingCopy(far) { if (it < 5 * RATE / 2) 11_760 else LATE }, far, changeAt = 4 * RATE, delay = LATE)
+    }
+
     private fun handOver(id: Long, window: OpeningWindow = window()) = hold.handOver(id, window, { 0 }, ScrcpyAudioCodec.OPUS, 24_000, 1)
     private fun read(id: Long) = OpeningAnswer.parse(hold.read(id, ByteArrayOutputStream()))
 
@@ -197,6 +203,18 @@ class OpeningHoldTest {
         assertEquals("opening: off reason=line-up-failed", line)
         assertEquals(OpeningLine.Read.Nothing, OpeningLine.read(line, 7))
         assertTrue("one that failed after the change keeps its delay", OpeningLine.read(hold.handOver(8, window(), { null }, ScrcpyAudioCodec.OPUS, 24_000, 1), 8) is OpeningLine.Read.Offer)
+    }
+
+    @Test
+    fun `test 21 the answer says how many delays were used and their range, and reads back as it was written`() {
+        handOver(7, movingDelay())
+        val text = hold.read(7, ByteArrayOutputStream())
+        assertTrue(text, text.startsWith("v1;ok;frames=${8 * RATE};check="))
+        assertTrue(text, text.endsWith(";stretches=2;tried=2;heard=2;delays=2;minMs=245;maxMs=270"))
+        val answer = OpeningAnswer.parse(text) as OpeningAnswer.Ok
+        assertEquals(OpeningDelays.Used(stretches = 2, tried = 2, heard = 2, delays = 2, minMs = 245, maxMs = 270), answer.used)
+        assertEquals(text, OpeningAnswer.ok(answer.frames, answer.checkFrom, answer.used))
+        listOf("v1;ok;frames=1;check=0", text.substringBeforeLast(';'), "$text;more=1").forEach { assertEquals(it, OpeningAnswer.Failed, OpeningAnswer.parse(it)) }
     }
 
     @Test

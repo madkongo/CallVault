@@ -15,9 +15,9 @@ import java.io.OutputStream
  * The one finished [Opening] the recorder keeps for the app to fetch after an app call (BabApps #698, design D13): until it is
  * read, a later call's takes its place, or [KEEP_MS] pass after the call's stop. A new call neither waits for it nor clears it.
  *
- * [later] runs a block after a delay, in milliseconds, on a thread of its own choosing.
+ * [later] runs a block after a delay, in milliseconds, on a thread of its own choosing. [nowMs] times the measuring in [read].
  */
-internal class OpeningHold(private val later: (Long, () -> Unit) -> Unit) {
+internal class OpeningHold(private val nowMs: () -> Long = { System.nanoTime() / 1_000_000L }, private val later: (Long, () -> Unit) -> Unit) {
 
     private class Held(val captureId: Long, val opening: Opening, val channels: Int)
 
@@ -80,13 +80,17 @@ internal class OpeningHold(private val later: (Long, () -> Unit) -> Unit) {
     @Synchronized
     private fun take(captureId: Long): Held? = held?.takeIf { it.captureId == captureId }?.also { held = null }
 
-    /** Writes the corrected opening of capture [captureId] to [out] and forgets it. The answer is an [OpeningAnswer]. Never throws. */
+    /**
+     * Finds the delays of capture [captureId]'s opening, writes it corrected to [out] and forgets it. The answer is an
+     * [OpeningAnswer]. Never throws.
+     */
     fun read(captureId: Long, out: OutputStream): String {
         val found = take(captureId) ?: return OpeningAnswer.GONE
         return try {
-            val check = found.opening.writePcm(found.channels, out)
+            val delays = OpeningDelays.of(found.opening, nowMs)
+            val check = found.opening.writePcm(found.channels, out, delays)
             out.flush()
-            OpeningAnswer.ok(found.opening.frames, check)
+            OpeningAnswer.ok(found.opening.frames, check, delays.used)
         } catch (t: Throwable) {
             OpeningAnswer.failed(t)
         }
@@ -97,30 +101,35 @@ internal class OpeningHold(private val later: (Long, () -> Unit) -> Unit) {
         private const val OPUS_FRAME = 960
         private const val AAC_FRAME = 1_024
 
-        private fun millis(frames: Long): Long = frames * 1_000 / EchoAligner.SAMPLE_RATE
+        fun millis(frames: Long): Long = frames * 1_000 / EchoAligner.SAMPLE_RATE
     }
 }
 
-/** What `readOpening` answers (design D8): `v1;ok;frames=N;check=F` (F = -1 for no stretch to compare), `v1;gone` or `v1;failed`. */
+/**
+ * What `readOpening` answers (design D8, D25): `v1;ok;frames=N;check=F;stretches=S;tried=R;heard=H;delays=K;minMs=A;maxMs=B` (F = -1
+ * for no stretch to compare, the rest is [OpeningDelays.Used]), `v1;gone` or `v1;failed`.
+ */
 internal sealed interface OpeningAnswer {
-    data class Ok(val frames: Int, val checkFrom: Int?) : OpeningAnswer
+    data class Ok(val frames: Int, val checkFrom: Int?, val used: OpeningDelays.Used) : OpeningAnswer
     object Gone : OpeningAnswer
     object Failed : OpeningAnswer
 
     companion object {
         const val GONE = "v1;gone"
         private const val FAILED = "v1;failed"
-        private val OK = Regex("""v1;ok;frames=(\d{1,8});check=(-1|\d{1,8})""")
+        private val OK = Regex("""v1;ok;frames=(\d{1,8});check=(-1|\d{1,8});stretches=(\d{1,4});tried=(\d{1,4});heard=(\d{1,4});delays=(\d{1,4});minMs=(\d{1,3});maxMs=(\d{1,3})""")
 
-        fun ok(frames: Int, checkFrom: Int?): String = "v1;ok;frames=$frames;check=${checkFrom ?: -1}"
+        fun ok(frames: Int, checkFrom: Int?, used: OpeningDelays.Used): String = "v1;ok;frames=$frames;check=${checkFrom ?: -1};" +
+            "stretches=${used.stretches};tried=${used.tried};heard=${used.heard};delays=${used.delays};minMs=${used.minMs};maxMs=${used.maxMs}"
 
         fun failed(t: Throwable): String = "$FAILED;${t.javaClass.simpleName}"
 
         /** Anything that is not exactly one of ours counts as failed. */
         fun parse(text: String?): OpeningAnswer {
             if (text == GONE) return Gone
-            val (frames, check) = OK.matchEntire(text.orEmpty())?.destructured ?: return Failed
-            return Ok(frames.toInt(), check.toInt().takeIf { it >= 0 })
+            val (frames, check, stretches, tried, heard, delays, minMs, maxMs) = OK.matchEntire(text.orEmpty())?.destructured ?: return Failed
+            val used = OpeningDelays.Used(stretches.toInt(), tried.toInt(), heard.toInt(), delays.toInt(), minMs.toLong(), maxMs.toLong())
+            return Ok(frames.toInt(), check.toInt().takeIf { it >= 0 }, used)
         }
     }
 }

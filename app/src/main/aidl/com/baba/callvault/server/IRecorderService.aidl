@@ -585,7 +585,7 @@ interface IRecorderService {
 
     /**
      * Writes the start of the finished app call [captureId], mixed again with the far voice in place, to [pcm] as PCM-16 at 48 kHz, and
-     * forgets it (BabApps #698, slot first+63). Answers one `v1;` line (OpeningAnswer): `ok` with the frames written, `gone` or `failed`. The app
+     * forgets it (BabApps #698, slot first+63). Answers one `v1;` line (OpeningAnswer): `ok` with the frames written and the delays used, `gone` or `failed`. The app
      * calls it only when that capture's diagnostics carry an `opening: ready` line, which an older recorder never sends, so the API level
      * does not change. [pcm] is opened read-write, never append. Appended last: transaction codes are positional.
      */

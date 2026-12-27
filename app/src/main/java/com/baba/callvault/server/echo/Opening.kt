@@ -19,7 +19,8 @@ import kotlin.math.pow
  * (BabApps #698, design D5 and D17). Never changed after it is made.
  *
  * [blocks] hold one second each: the near side, then the far side as it was mixed. Before [changeAt] the far side was mixed
- * without a delay, so it is read [delayFrames] earlier; from there on it already holds every delay the call used.
+ * without a delay, so it is read as much earlier as [OpeningDelays] says; from there on it already holds every delay the call
+ * used, the first of them [delayFrames].
  */
 internal class Opening(
     val rule: OpeningLine.Rule,
@@ -30,16 +31,23 @@ internal class Opening(
     private val blocks: List<ByteArray>,
 ) {
 
+    /** How many frames were recorded before the live line-up moved the far side: all of them when it never did. */
+    val framesBeforeChange: Int get() = minOf(changeAt, frames.toLong()).toInt()
+
+    /** One sample of the mic, and one of the far side as it was mixed. */
+    fun near(frame: Int): Int = sample(frame, 0)
+    fun far(frame: Int): Int = sample(frame, FAR_AT)
+
     /**
-     * Writes all of it as PCM-16 with [channels] channels. Returns the first frame of the stretch to compare with the recording
-     * (see [CheckRun]), or null when there is none.
+     * Writes all of it as PCM-16 with [channels] channels, the far side in place by [delays]. Returns the first frame of
+     * the stretch to compare with the recording (see [CheckRun]), or null when there is none.
      */
-    fun writePcm(channels: Int, out: OutputStream): Int? {
+    fun writePcm(channels: Int, out: OutputStream, delays: OpeningDelays): Int? {
         val stereo = ByteArray(CHUNK_FRAMES * 4)
         val mono = ByteArray(CHUNK_FRAMES * 2)
         val run = CheckRun(changeAt)
         for (from in 0 until frames step CHUNK_FRAMES) {
-            val isSameAsRecorded = mixChunk(from, stereo)
+            val isSameAsRecorded = mixChunk(from, stereo, delays)
             val (pcm, length) = if (channels == 2) stereo to stereo.size else mono to PcmDownmix.stereoToMono(stereo, stereo.size, mono)
             out.write(pcm, 0, length)
             run.accept(from, isSameAsRecorded, pcm, length)
@@ -48,19 +56,14 @@ internal class Opening(
     }
 
     /** Mixes the chunk at [from] into [stereo], left near and right far. True = the recording holds the same sound here. */
-    private fun mixChunk(from: Int, stereo: ByteArray): Boolean {
+    private fun mixChunk(from: Int, stereo: ByteArray, delays: OpeningDelays): Boolean {
         var peak = 0
         for (i in 0 until CHUNK_FRAMES) {
             val frame = from + i
-            val near = sample(frame, 0)
-            val recorded = sample(frame, FAR_AT)
-            val far = when {
-                frame >= changeAt -> recorded
-                frame < delayFrames -> 0
-                else -> sample(frame - delayFrames, FAR_AT)
-            }
+            val recorded = far(frame)
+            val far = if (frame >= changeAt) recorded else (frame - delays.at(frame)).let { if (it < 0) 0 else far(it) }
             if (frame < changeAt) peak = max(peak, max(abs(far), abs(recorded)))
-            put(stereo, 4 * i, near)
+            put(stereo, 4 * i, near(frame))
             put(stereo, 4 * i + 2, far)
         }
         return peak < EchoAligner.QUIET_PEAK
