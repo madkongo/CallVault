@@ -4,14 +4,14 @@
     <!-- 🧪 machine translation 2026-12-27 (2.5.3 What's New), needs a native-speaker check -->
     <string name="whatsnew_253_title">Bộ sưu tập, âm lượng và ghi âm ổn định hơn</string>
     <string-array name="whatsnew_253_items">
-        <item>Bộ sưu tập — xếp cuộc gọi từ mọi ứng dụng vào nhóm của riêng bạn; tự dọn dẹp không đụng đến chúng, giống như cuộc gọi gắn sao</item>
+        <item>Bộ sưu tập — thẻ của bạn nay là các bộ sưu tập cuộc gọi từ mọi ứng dụng; tự dọn dẹp không đụng đến các cuộc gọi đó, giống như cuộc gọi gắn sao</item>
         <item>Âm lượng — tăng bản ghi nhỏ tiếng lên tối đa gấp đôi, hoặc bật “Cân bằng giọng nói”; được nhớ cho từng bản ghi và tệp không thay đổi</item>
         <item>Ghi chú — ghi chú của cuộc gọi nay hiện trên thẻ của nó, và tìm kiếm cũng tìm thấy</item>
         <item>Cuộc gọi Wi-Fi trên Samsung — trên những máy mà các cuộc gọi này bị câm, CallVault nay cố ghi cả hai phía</item>
-        <item>Cuộc gọi trong ứng dụng — nếu lúc đầu nghe tiếng người kia hai lần, CallVault sẽ sửa sau cuộc gọi; cuộc gọi điện thoại xen ngang không còn làm mất bản ghi của cuộc gọi trong ứng dụng</item>
-        <item>Tiếng lách tách — không còn tiếng lách tách lặp lại trong các cuộc gọi được ghi khi bật “Vẫn ghi âm nếu tiến trình nền dừng”</item>
-        <item>Dọn dẹp an toàn hơn — chỉ tự động xóa các tệp mà CallVault chứng minh được là do mình tạo, và việc tách cuộc gọi vẫn hoàn tất dù CallVault bị đóng</item>
-        <item>Tên tệp — thêm {source} vào tên tệp tùy chỉnh để hiện Điện thoại, WhatsApp, Telegram, v.v.</item>
+        <item>Cuộc gọi trong ứng dụng — nếu lúc đầu nghe tiếng người kia hai lần, CallVault sẽ cố sửa sau cuộc gọi; cuộc gọi điện thoại xen ngang không còn làm mất bản ghi của cuộc gọi trong ứng dụng</item>
+        <item>Tiếng lách tách — đã sửa một nguyên nhân gây tiếng lách tách lặp lại trong các cuộc gọi được ghi khi bật “Vẫn ghi âm nếu tiến trình nền dừng”</item>
+        <item>Gộp và dọn dẹp — gộp và tách nay giữ lại các bản ghi ban đầu; chỉ tự động xóa các tệp mà CallVault chứng minh được là do mình tạo</item>
+        <item>Tên tệp — thêm {source} vào tên tệp tùy chỉnh để hiện Phone, WhatsApp, Telegram, v.v.</item>
         <item>Ít thông báo hơn — tắt “Thông báo bật lên trên màn hình cuộc gọi” (Cài đặt ▸ Ghi âm), hoặc ẩn “Đang lưu…” bằng cách tắt “Đang lưu bản ghi âm” trong cài đặt thông báo của Android</item>
         <item>Đã sửa — lỗi dừng ứng dụng lặp lại khi chép lời tự động không có mô hình giọng nói, thiếu tên người nói với Groq, và tải bản cập nhật bị hỏng khi mất Wi-Fi</item>
     </string-array>

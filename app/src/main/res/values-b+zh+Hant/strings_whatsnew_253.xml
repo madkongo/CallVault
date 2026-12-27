@@ -4,14 +4,14 @@
     <!-- 🧪 machine translation 2026-12-27 (2.5.3 What's New), needs a native-speaker check -->
     <string name="whatsnew_253_title">合集、播放音量和更穩定的錄音</string>
     <string-array name="whatsnew_253_items">
-        <item>合集 — 把任何 App 的通話放進你自己的分組；自動清理不會刪除它們，和星標通話一樣</item>
+        <item>合集 — 你的標籤現在就是合集，可放任何 App 的通話；自動清理不會刪除這些通話，和星標通話一樣</item>
         <item>音量 — 把聲音小的錄音放大到最多兩倍，或開啟「平衡人聲」；每則錄音分別記住，檔案不會改變</item>
         <item>備註 — 通話備註現在顯示在卡片上，搜尋也找得到</item>
         <item>Samsung Wi-Fi 通話 — 在這類通話錄出來沒有聲音的手機上，CallVault 現在會嘗試錄下雙方</item>
-        <item>App 通話 — 如果開頭對方的聲音重複出現，CallVault 會在通話後修正；電話打斷 App 通話時，不會再失去其錄音</item>
-        <item>喀嗒聲 — 開啟「背景處理程序停止時繼續錄音」時錄下的通話不再有反覆的喀嗒聲</item>
-        <item>更安全的清理 — 只自動刪除 CallVault 能證明是自己建立的檔案；拆分合併的通話即使 CallVault 被關閉也會完成</item>
-        <item>檔案名稱 — 在自訂檔案名稱中加入 {source}，即可顯示電話、WhatsApp、Telegram 等</item>
+        <item>App 通話 — 如果開頭對方的聲音重複出現，CallVault 會嘗試在通話後修正；電話打斷 App 通話時，不會再失去其錄音</item>
+        <item>喀嗒聲 — 已修正開啟「背景處理程序停止時繼續錄音」時通話出現反覆喀嗒聲的一個原因</item>
+        <item>合併與清理 — 合併和拆分現在會保留原本的錄音；只自動刪除 CallVault 能證明是自己建立的檔案</item>
+        <item>檔案名稱 — 在自訂檔案名稱中加入 {source}，即可顯示Phone、WhatsApp、Telegram 等</item>
         <item>更少通知 — 關閉「通話畫面上的彈出通知」（設定 ▸ 錄音），或在 Android 通知設定中關閉「正在儲存錄音」來隱藏「正在儲存…」</item>
         <item>已修正 — 自動轉寫沒有語音模型時反覆當機、使用 Groq 時缺少說話者名稱，以及 Wi-Fi 中斷時更新下載損壞</item>
     </string-array>

@@ -222,7 +222,7 @@
     <string name="model_import_waiting">Préparation de l\'importation…</string>
     <string name="model_importing">Importation… %1$d %%</string>
     <string name="note_saved">Enregistré</string>
-    <string name="note_saving">Enregistrement…</string>
+    <string name="note_saving">Sauvegarde…</string>
     <string name="notif_cut_off_saved_text">Votre téléphone a fermé CallVault pendant un appel. Ce qui avait été enregistré jusque-là a été sauvegardé sous %1$s.</string>
     <string name="notif_call_saved_after_restart_title">Appel enregistré après le redémarrage de CallVault</string>
     <string name="notif_call_saved_after_restart_text">CallVault a été fermé pendant un appel, mais l’enregistrement a continué et a sauvegardé tout l’appel sous %1$s.</string>

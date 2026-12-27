@@ -4,14 +4,14 @@
     <!-- 🧪 machine translation 2026-12-27 (2.5.3 What's New), needs a native-speaker check -->
     <string name="whatsnew_253_title">Colecciones, volumen y grabación más fiable</string>
     <string-array name="whatsnew_253_items">
-        <item>Colecciones — reúne llamadas de cualquier app en tus propios grupos; la limpieza automática las respeta, igual que las destacadas</item>
+        <item>Colecciones — tus etiquetas ahora son colecciones de llamadas de cualquier app; la limpieza automática respeta esas llamadas, igual que las destacadas</item>
         <item>Volumen — sube una grabación baja hasta el doble, o activa «Igualar las voces»; se guarda para cada grabación y el archivo no cambia</item>
         <item>Notas — la nota de una llamada ahora aparece en su tarjeta y la búsqueda la encuentra</item>
         <item>Llamadas por Wi-Fi en Samsung — en los teléfonos donde salían en silencio, CallVault ahora intenta grabar ambos lados</item>
-        <item>Llamadas de apps — si la otra persona se oye dos veces al principio, CallVault lo corrige después de la llamada; una llamada telefónica que interrumpe una de app ya no te hace perder su grabación</item>
-        <item>Chasquidos — se acabaron los chasquidos repetidos en las llamadas grabadas con «Seguir grabando si el proceso en segundo plano se detiene» activado</item>
-        <item>Limpieza más segura — solo se borran automáticamente los archivos que CallVault puede demostrar que creó, y separar una llamada termina aunque CallVault se cierre</item>
-        <item>Nombres de archivo — añade {source} a un nombre personalizado para mostrar Teléfono, WhatsApp, Telegram, etc.</item>
+        <item>Llamadas de apps — si la otra persona se oye dos veces al principio, CallVault intenta corregirlo después de la llamada; una llamada telefónica que interrumpe una de app ya no te hace perder su grabación</item>
+        <item>Chasquidos — corregida una causa de los chasquidos repetidos en las llamadas grabadas con «Seguir grabando si el proceso en segundo plano se detiene» activado</item>
+        <item>Combinar y limpiar — al combinar o separar llamadas ahora se conservan las grabaciones de partida; solo se borran automáticamente los archivos que CallVault puede demostrar que creó</item>
+        <item>Nombres de archivo — añade {source} a un nombre personalizado para mostrar Phone, WhatsApp, Telegram, etc.</item>
         <item>Menos avisos — desactiva «Notificaciones emergentes sobre la pantalla de llamada» (Ajustes ▸ Grabación) u oculta «Guardando…» desactivando «Guardado de grabaciones» en los ajustes de notificaciones de Android</item>
         <item>Corregido — cierres repetidos cuando la transcripción automática no tenía modelo de voz, nombres de hablantes que faltaban con Groq y descargas de actualizaciones que fallaban al caer el Wi-Fi</item>
     </string-array>

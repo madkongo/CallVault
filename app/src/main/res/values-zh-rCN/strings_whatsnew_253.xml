@@ -4,14 +4,14 @@
     <!-- 🧪 machine translation 2026-12-27 (2.5.3 What's New), needs a native-speaker check -->
     <string name="whatsnew_253_title">合集、播放音量和更稳定的录音</string>
     <string-array name="whatsnew_253_items">
-        <item>合集 — 把任意应用的通话放进你自己的分组；自动清理不会删除它们，和星标通话一样</item>
+        <item>合集 — 你的标签现在就是合集，可放任意应用的通话；自动清理不会删除这些通话，和星标通话一样</item>
         <item>音量 — 把声音小的录音放大到最多两倍，或开启“均衡人声”；每条录音单独记住，文件不会改变</item>
         <item>备注 — 通话备注现在显示在卡片上，搜索也能找到</item>
         <item>三星 Wi-Fi 通话 — 在这类通话录出来没有声音的手机上，CallVault 现在会尝试录下双方</item>
-        <item>应用通话 — 如果开头对方的声音重复出现，CallVault 会在通话后修正；电话打断应用通话时，不会再丢失其录音</item>
-        <item>咔嗒声 — 开启“后台进程停止时继续录音”时录制的通话不再有反复的咔嗒声</item>
-        <item>更安全的清理 — 只自动删除 CallVault 能证明是自己创建的文件；拆分合并的通话即使 CallVault 被关闭也会完成</item>
-        <item>文件名 — 在自定义文件名中加入 {source}，即可显示电话、WhatsApp、Telegram 等</item>
+        <item>应用通话 — 如果开头对方的声音重复出现，CallVault 会尝试在通话后修正；电话打断应用通话时，不会再丢失其录音</item>
+        <item>咔嗒声 — 修复了开启“后台进程停止时继续录音”时通话出现反复咔嗒声的一个原因</item>
+        <item>合并与清理 — 合并和拆分现在会保留原来的录音；只自动删除 CallVault 能证明是自己创建的文件</item>
+        <item>文件名 — 在自定义文件名中加入 {source}，即可显示Phone、WhatsApp、Telegram 等</item>
         <item>更少通知 — 关闭“通话界面上的弹出通知”（设置 ▸ 录音），或在 Android 通知设置中关闭“正在保存录音”来隐藏“正在保存…”</item>
         <item>已修复 — 自动转写没有语音模型时反复崩溃、使用 Groq 时缺少说话人名称，以及 Wi-Fi 断开时更新下载损坏</item>
     </string-array>
