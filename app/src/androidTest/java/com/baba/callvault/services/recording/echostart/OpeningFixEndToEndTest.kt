@@ -67,10 +67,14 @@ import kotlin.math.sqrt
  * [own_sounds] takes `near.pcm` and `far.pcm` (PCM-16, mono, 48 kHz, equally long) from the folder `echo-in/` in the app's
  * external files folder, and only keeps the files to listen to. Without them it is skipped.
  *
- * MUTATION for the device run, one edited line:
- *     Opening.kt:   else -> sample(frame - delayFrames, FAR_AT)
- *     change to:    else -> recorded
- *     must fail:    every test but [own_sounds] (the far voice is still there twice)
+ * MUTATIONS for the device run, one edited line each:
+ *     Opening.kt:        (frame - delays.at(frame)).let
+ *     change to:         frame.let
+ *     must fail:         every test but [own_sounds] (the far voice is still there twice)
+ *
+ *     OpeningDelays.kt:  return steps[i].delay
+ *     change to:         return steps.last().delay
+ *     must fail:         the two moving_delay tests, at "the word"
  */
 @RunWith(AndroidJUnit4::class)
 class OpeningFixEndToEndTest {
@@ -105,6 +109,11 @@ class OpeningFixEndToEndTest {
 
     @Test fun silent_user_aac_mono() = call(ScrcpyAudioCodec.AAC, channels = 1, silentUser())
 
+    /** The far voice's first word comes back 245 ms late, everything after it 270 (design §6 test 23). */
+    @Test fun moving_delay_opus_mono() = movingDelay(ScrcpyAudioCodec.OPUS)
+
+    @Test fun moving_delay_aac_mono() = movingDelay(ScrcpyAudioCodec.AAC)
+
     /** 25 minutes, so what the copy and the compare of the whole call cost shows in the times logged. */
     @Test fun long_call_opus_mono() = longCall(ScrcpyAudioCodec.OPUS)
 
@@ -125,16 +134,63 @@ class OpeningFixEndToEndTest {
         val frames: Int get() = far.size * repeats
     }
 
-    private fun sides(name: String, seconds: Int, isFar: (Double) -> Boolean, isOwn: (Double) -> Boolean): Sides {
+    private fun sides(name: String, seconds: Int, isFar: (Double) -> Boolean, isOwn: (Double) -> Boolean, lateAt: (Int) -> Int = { LATE }): Sides {
         val far = voice(seconds, pitch = 190.0, seed = 1, isFar)
         val own = voice(seconds, pitch = 110.0, seed = 2, isOwn)
-        val near = ShortArray(far.size) { i -> (own[i] + (if (i >= LATE) far[i - LATE] * 0.8 else 0.0)).toInt().coerceIn(-32_768, 32_767).toShort() }
+        val near = ShortArray(far.size) { i ->
+            val from = i - lateAt(i)
+            (own[i] + (if (from >= 0) far[from] * 0.8 else 0.0)).toInt().coerceIn(-32_768, 32_767).toShort()
+        }
         return Sides(name, near, far)
     }
 
     private fun conversation() = sides("conversation", 18, { it % 2.4 < 1.4 }, { it % 2.4 >= 1.6 })
     private fun lateFarVoice() = sides("late-far-voice", 75, { it >= 20 && it % 2.4 < 1.4 }, { it % 2.4 >= 1.6 })
     private fun silentUser() = sides("silent-user", 18, { it % 2.4 < 1.4 }, { it >= 12 && it % 2.4 >= 1.6 })
+
+    /** One word at 1.0 s, a pause in which the delay moves, then phrases. */
+    private fun movingDelay(codec: ScrcpyAudioCodec) {
+        val isFar = { at: Double -> at in 1.0..1.6 || (at >= 2.4 && at % 2.4 < 1.4) }
+        val sides = sides("moving-delay", 18, isFar, { it % 2.4 >= 1.6 }) { if (it < MOVE_AT) EARLY else LATE }
+        val call = correct(codec, channels = 1, sides)
+        assertTrue("${call.name}: the live delay is ${call.delayMs} ms", call.delayMs in 269..271)
+        assertTrue("${call.name}: the delay went live at frame ${call.changeAt}", call.changeAt > 3 * RATE)
+
+        val far = sides.far
+        val before = decodeMono(call.recorded, far.size)
+        val after = decodeMono(call.fixed, far.size)
+        val offset = decoderOffset(before, far, call.changeAt)
+        val oneDelay = ShortArray(far.size) { i -> ((sides.near[i] + (if (i >= LATE) far[i - LATE].toInt() else 0)) / 2).toShort() }
+        val word = RATE + EARLY to RATE * 8 / 5 + LATE
+        val phrases = RATE * 12 / 5 + LATE to call.changeAt
+        for ((what, stretch) in listOf("the word" to word, "the phrases" to phrases)) {
+            val (from, to) = stretch
+            val was = weakerCopy(before, far, 0, if (what == "the word") EARLY else LATE, from, to, offset)
+            val now = weakerCopy(after, far, EARLY, LATE, from, to, offset)
+            Log.i(TAG, "${call.name}, $what: second copy of the far voice was ${"%.3f".format(was)}, is ${"%.3f".format(now)}")
+            assertTrue("${call.name}, $what: the recording holds no echo, so nothing was measured: $was", was > 0.5)
+            assertTrue("${call.name}, $what: the far voice is still there twice: $now", now < 0.1)
+        }
+        val withOne = weakerCopy(oneDelay, far, EARLY, LATE, word.first, word.second, offset = 0)
+        assertTrue("${call.name}: one delay for all must leave the word doubled, or this proves nothing: $withOne", withOne > 0.5)
+    }
+
+    /**
+     * How strong the weaker of two copies of [far] in [sound], [a] and [b] frames late, is against the stronger. They are found
+     * together: copies 25 ms apart overlap, and measured one at a time each would count some of the other.
+     */
+    private fun weakerCopy(sound: ShortArray, far: ShortArray, a: Int, b: Int, from: Int, to: Int, offset: Int): Double {
+        var aa = 0.0; var ab = 0.0; var bb = 0.0; var sa = 0.0; var sb = 0.0
+        for (i in maxOf(from, b, -offset) until minOf(to, sound.size - offset, far.size)) {
+            val first = far[i - a].toDouble()
+            val second = far[i - b].toDouble()
+            val heard = sound[i + offset].toDouble()
+            aa += first * first; ab += first * second; bb += second * second; sa += heard * first; sb += heard * second
+        }
+        val one = abs(sa * bb - sb * ab)
+        val other = abs(sb * aa - sa * ab)
+        return minOf(one, other) / maxOf(one, other)
+    }
 
     /**
      * The same 24 seconds again and again, made once and encoded chunk by chunk. The far side is silent at their end for longer
@@ -185,7 +241,7 @@ class OpeningFixEndToEndTest {
     }
 
     /** One call through the recorder's part and the app's correction. */
-    private class Corrected(val name: String, val recorded: File, val fixed: File, val changeAt: Int)
+    private class Corrected(val name: String, val recorded: File, val fixed: File, val changeAt: Int, val delayMs: Long)
 
     private fun correct(codec: ScrcpyAudioCodec, channels: Int, sides: Sides): Corrected {
         val name = "${sides.name}-${codec.name.lowercase()}-$channels"
@@ -212,7 +268,7 @@ class OpeningFixEndToEndTest {
         assertTrue("$name: not corrected: ${said.lastOrNull()}", isFixed)
         keep(staging, "$name-corrected.$suffix")
         assertEquals("$name: the note", OrphanStop.CALL_ENDED, StagingNote.decode(StagingNote.fileFor(staging).readText())?.orphanStop)
-        return Corrected(name, recorded, staging, changeAt)
+        return Corrected(name, recorded, staging, changeAt, offer.ready.delayMs)
     }
 
     private fun call(codec: ScrcpyAudioCodec, channels: Int, sides: Sides = conversation(), minChangeAt: Int = 2 * RATE) {
@@ -382,6 +438,10 @@ class OpeningFixEndToEndTest {
         const val RATE = 48_000
         const val CHUNK = 960
         const val LATE = 270 * 48
+
+        /** What it is before [MOVE_AT] in the call whose delay moves. */
+        const val EARLY = 245 * 48
+        const val MOVE_AT = RATE * 21 / 10
 
         /** The most any phone or emulator was measured to be late (AAC, 2,048), and a little more. Early was 312 (Opus). */
         const val MAX_DECODER_OFFSET = 2_400
