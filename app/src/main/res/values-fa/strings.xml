@@ -629,7 +629,7 @@
     <string name="settings_shizuku_not_installed">Shizuku نصب نیست. CallVault به آن نیازی ندارد — این فقط برای کسانی است که همین حالا از آن استفاده می‌کنند.</string>
     <string name="settings_shizuku_not_running">Shizuku آماده نیست. Shizuku را باز کنید و وضعیت آن را بررسی کنید.</string>
     <string name="settings_shizuku_ready">Shizuku در حال اجرا و آماده است. با روشن بودن این، CallVault به مرتبط‌سازی اختصاصی خودش نیاز ندارد.</string>
-    <string name="settings_show_toasts">نمایش پیام‌های بازشو</string>
+    <string name="settings_show_toasts">اعلان‌های بازشو روی صفحهٔ تماس</string>
     <string name="settings_storage_section">فضای ذخیره‌سازی</string>
     <string name="settings_storage_target_label">محل ذخیره فایل‌های ضبط‌شده</string>
     <string name="settings_subheader_all_calls">همه تماس‌ها</string>

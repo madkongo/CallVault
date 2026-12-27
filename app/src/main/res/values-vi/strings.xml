@@ -535,7 +535,7 @@
     <string name="settings_shizuku_not_installed">Shizuku chưa được cài đặt. CallVault không cần nó — mục này chỉ dành cho người đã dùng sẵn.</string>
     <string name="settings_shizuku_not_running">Shizuku chưa sẵn sàng. Mở Shizuku và kiểm tra trạng thái.</string>
     <string name="settings_shizuku_ready">Shizuku đang chạy và sẵn sàng. Khi bật, CallVault không cần ghép nối riêng.</string>
-    <string name="settings_show_toasts">Hiển thị thông báo bật lên</string>
+    <string name="settings_show_toasts">Thông báo bật lên trên màn hình cuộc gọi</string>
     <string name="settings_storage_section">Bộ nhớ</string>
     <string name="settings_storage_target_label">Nơi lưu bản ghi âm</string>
     <string name="settings_subheader_all_calls">Tất cả cuộc gọi</string>

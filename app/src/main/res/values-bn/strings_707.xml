@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #707: what the switch for the pop-up messages about recording covers. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-27 (#707), with settings_show_toasts in strings.xml: needs a native-speaker check -->
+    <string name="settings_show_toasts_desc">রেকর্ডিং শুরু, বিরতি বা শেষ হলে স্ক্রিনের উপরে দেখানো ছোট বার্তা, যেমন “রেকর্ডিং শুরু হয়েছে”। এগুলো বন্ধ করলে রেকর্ডিংয়ে কোনো পরিবর্তন হয় না।</string>
+</resources>

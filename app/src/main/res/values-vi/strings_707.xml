@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #707: what the switch for the pop-up messages about recording covers. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-27 (#707), with settings_show_toasts in strings.xml: needs a native-speaker check -->
+    <string name="settings_show_toasts_desc">Các thông báo ngắn hiện trên màn hình, như “Đã bắt đầu ghi âm”, khi việc ghi âm bắt đầu, tạm dừng hoặc kết thúc. Tắt chúng không ảnh hưởng đến việc ghi âm.</string>
+</resources>

@@ -298,10 +298,10 @@ class ScopedSettingsScreenTest {
         fun blockOf(row: String): Int = at.count { it < body.indexOf("$row(") }
         listOf("CarrierRecordingRow", "AutoRecordIncomingRow", "AutoRecordOutgoingRow").forEach { assertEquals(it, 1, blockOf(it)) }
         listOf("VoipRecordingSwitch", "VoipAppPicker", "VoipAutoStartRow").forEach { assertEquals(it, 2, blockOf(it)) }
-        listOf("RecordFromAnswerRow", "VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallUnansweredRow")
+        listOf("RecordFromAnswerRow", "CallPopupsRow", "VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallUnansweredRow")
             .forEach { assertEquals(it, 3, blockOf(it)) }
         // Keep or delete: after the existing all-calls rows, in the agreed order.
-        val afterCall = listOf("VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallUnansweredRow")
+        val afterCall = listOf("CallPopupsRow", "VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallUnansweredRow")
         assertEquals(afterCall, afterCall.sortedBy { body.indexOf("$it(") })
     }
 

@@ -534,7 +534,7 @@
     <string name="settings_shizuku_not_installed">未安装 Shizuku。CallVault 并不需要它——此选项只面向本来就在用它的人。</string>
     <string name="settings_shizuku_not_running">Shizuku 尚未就绪。打开 Shizuku 并查看其状态。</string>
     <string name="settings_shizuku_ready">Shizuku 已就绪。开启后，CallVault 无需自行配对。</string>
-    <string name="settings_show_toasts">显示弹出消息</string>
+    <string name="settings_show_toasts">通话屏幕上方的弹出通知</string>
     <string name="settings_storage_section">存储</string>
     <string name="settings_storage_target_label">录音保存位置</string>
     <string name="settings_subheader_all_calls">所有通话</string>

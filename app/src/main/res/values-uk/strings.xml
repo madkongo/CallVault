@@ -548,7 +548,7 @@
     <string name="settings_shizuku_not_installed">Shizuku не встановлено. Для вбудованого режиму він не потрібен.</string>
     <string name="settings_shizuku_not_running">Shizuku не готовий. Відкрийте Shizuku та перевірте його стан.</string>
     <string name="settings_shizuku_ready">Shizuku працює і готовий. Коли це ввімкнено, CallVault не потребує власного сполучення.</string>
-    <string name="settings_show_toasts">Показувати спливні повідомлення</string>
+    <string name="settings_show_toasts">Спливні сповіщення поверх екрана дзвінка</string>
     <string name="settings_storage_section">Сховище</string>
     <string name="settings_storage_target_label">Де зберігати записи</string>
     <string name="settings_subheader_all_calls">Усі дзвінки</string>

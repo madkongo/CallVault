@@ -690,7 +690,7 @@
     <string name="settings_shizuku_not_installed">Το Shizuku δεν είναι εγκατεστημένο. Το CallVault δεν το χρειάζεται — αυτό είναι μόνο για όσους το χρησιμοποιούν ήδη.</string>
     <string name="settings_shizuku_not_running">Το Shizuku δεν είναι έτοιμο. Ανοίξτε το Shizuku και ελέγξτε την κατάστασή του.</string>
     <string name="settings_shizuku_ready">Το Shizuku εκτελείται και είναι έτοιμο. Με αυτό ενεργό, το CallVault δεν χρειάζεται τη δική του σύζευξη.</string>
-    <string name="settings_show_toasts">Εμφάνιση αναδυόμενων μηνυμάτων</string>
+    <string name="settings_show_toasts">Αναδυόμενες ειδοποιήσεις πάνω από την οθόνη κλήσης</string>
     <string name="settings_storage_section">Αποθηκευτικός χώρος</string>
     <string name="settings_storage_target_label">Πού θα αποθηκεύονται οι εγγραφές</string>
     <string name="settings_subheader_all_calls">Όλες οι κλήσεις</string>

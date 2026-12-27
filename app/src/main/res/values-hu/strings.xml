@@ -536,7 +536,7 @@
     <string name="settings_shizuku_not_installed">A Shizuku nincs telepítve. A CallVaultnak nincs rá szüksége — ez csak azoknak szól, akik amúgy is használják.</string>
     <string name="settings_shizuku_not_running">A Shizuku nem áll készen. Nyissa meg a Shizukut, és ellenőrizze az állapotát.</string>
     <string name="settings_shizuku_ready">A Shizuku fut és készen áll. Ezzel a CallVaultnak nincs szüksége saját párosításra.</string>
-    <string name="settings_show_toasts">Felugró üzenetek megjelenítése</string>
+    <string name="settings_show_toasts">Felugró értesítések a hívás képernyőjén</string>
     <string name="settings_storage_section">Tárhely</string>
     <string name="settings_storage_target_label">Hová mentse a felvételeket</string>
     <string name="settings_subheader_all_calls">Minden hívás</string>

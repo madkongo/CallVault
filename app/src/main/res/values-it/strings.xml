@@ -536,7 +536,7 @@
     <string name="settings_shizuku_not_installed">Shizuku non è installato. CallVault non ne ha bisogno: questo serve solo a chi lo usa già.</string>
     <string name="settings_shizuku_not_running">Shizuku non è pronto. Apri Shizuku e controllane lo stato.</string>
     <string name="settings_shizuku_ready">Shizuku è pronto. Con questa opzione CallVault non ha bisogno del proprio abbinamento.</string>
-    <string name="settings_show_toasts">Mostra messaggi pop-up</string>
+    <string name="settings_show_toasts">Notifiche pop-up sopra la schermata di chiamata</string>
     <string name="settings_storage_section">Archiviazione</string>
     <string name="settings_storage_target_label">Dove salvare le registrazioni</string>
     <string name="settings_subheader_all_calls">Tutte le chiamate</string>
