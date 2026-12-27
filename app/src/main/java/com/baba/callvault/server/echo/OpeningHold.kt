@@ -1,0 +1,111 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.server.echo
+
+import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
+import java.io.OutputStream
+
+/**
+ * The one finished [Opening] the recorder keeps for the app to fetch after an app call (BabApps #698, design D13): until it is
+ * read, a later call's takes its place, or [KEEP_MS] pass. A new call neither waits for it nor clears it.
+ *
+ * [later] runs a block after a delay, in milliseconds, on a thread of its own choosing.
+ */
+internal class OpeningHold(private val later: (Long, () -> Unit) -> Unit) {
+
+    private class Held(val captureId: Long, val opening: Opening, val channels: Int)
+
+    private var held: Held? = null
+    private var isDropToTell = false
+
+    /**
+     * Takes over what [window] holds at the end of capture [captureId], and gives back its `opening:` line for the capture's
+     * diagnostics. Never throws: the file does not depend on it.
+     */
+    fun handOver(captureId: Long, window: OpeningWindow, settledDelay: () -> Int, codec: ScrcpyAudioCodec, bitRate: Int, channels: Int): String {
+        val line = try {
+            when (val end = window.end(if (codec == ScrcpyAudioCodec.AAC) AAC_FRAME else OPUS_FRAME, settledDelay)) {
+                OpeningWindow.End.None -> OpeningLine.NONE
+                is OpeningWindow.End.Off -> OpeningLine.off(end.reason)
+                is OpeningWindow.End.Late -> OpeningLine.late(captureId, millis(end.delayFrames.toLong()), millis(end.atFrames))
+                is OpeningWindow.End.Ready -> {
+                    keep(Held(captureId, end.opening, channels))
+                    val ready = OpeningLine.Ready(captureId, end.opening.rule, millis(end.opening.delayFrames.toLong()), end.opening.swapFrames, codec, bitRate, channels)
+                    OpeningLine.ready(ready)
+                }
+            }
+        } catch (_: Throwable) {
+            OpeningLine.off(OpeningLine.Off.END)
+        }
+        return listOf(takeDropNote(), line).filter { it.isNotEmpty() }.joinToString("\n")
+    }
+
+    private fun keep(now: Held) {
+        synchronized(this) { held = now }
+        later(KEEP_MS) { drop(now) }
+    }
+
+    @Synchronized
+    private fun drop(old: Held) {
+        if (held !== old) return
+        held = null
+        isDropToTell = true
+    }
+
+    /** Said with the next call's line: the recorder has no always-on log of its own. */
+    @Synchronized
+    private fun takeDropNote(): String = if (isDropToTell) OpeningLine.DROPPED.also { isDropToTell = false } else ""
+
+    @Synchronized
+    private fun take(captureId: Long): Held? = held?.takeIf { it.captureId == captureId }?.also { held = null }
+
+    /** Writes the corrected opening of capture [captureId] to [out] and forgets it. The answer is an [OpeningAnswer]. Never throws. */
+    fun read(captureId: Long, out: OutputStream): String {
+        val found = take(captureId) ?: return OpeningAnswer.GONE
+        return try {
+            val check = found.opening.writePcm(found.channels, out)
+            out.flush()
+            OpeningAnswer.ok(found.opening.frames, check)
+        } catch (t: Throwable) {
+            OpeningAnswer.failed(t)
+        }
+    }
+
+    companion object {
+        const val KEEP_MS = 60_000L
+        private const val OPUS_FRAME = 960
+        private const val AAC_FRAME = 1_024
+
+        private fun millis(frames: Long): Long = frames * 1_000 / EchoAligner.SAMPLE_RATE
+    }
+}
+
+/** What `readOpening` answers (design D8): `v1;ok;frames=N;check=F` (F = -1 for no stretch to compare), `v1;gone` or `v1;failed`. */
+internal sealed interface OpeningAnswer {
+    data class Ok(val frames: Int, val checkFrom: Int?) : OpeningAnswer
+    object Gone : OpeningAnswer
+    object Failed : OpeningAnswer
+
+    companion object {
+        const val GONE = "v1;gone"
+        private const val FAILED = "v1;failed"
+        private val OK = Regex("""v1;ok;frames=(\d{1,8});check=(-1|\d{1,8})""")
+
+        fun ok(frames: Int, checkFrom: Int?): String = "v1;ok;frames=$frames;check=${checkFrom ?: -1}"
+
+        fun failed(t: Throwable): String = "$FAILED;${t.javaClass.simpleName}"
+
+        /** Anything that is not exactly one of ours counts as failed. */
+        fun parse(text: String?): OpeningAnswer {
+            if (text == GONE) return Gone
+            val (frames, check) = OK.matchEntire(text.orEmpty())?.destructured ?: return Failed
+            return Ok(frames.toInt(), check.toInt().takeIf { it >= 0 })
+        }
+    }
+}

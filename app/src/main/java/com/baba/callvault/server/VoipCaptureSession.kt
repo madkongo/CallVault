@@ -70,7 +70,12 @@ internal class VoipCaptureSession(
     modeReader: () -> Int? = audioReader::mode,
     /** This capture's number in the recorder, carried by its finish line (BabApps #432). */
     private val finishId: Long = 0L,
+    /** Where the copy of the call's opening goes when the capture ends (BabApps #698). */
+    private val openingHold: com.baba.callvault.server.echo.OpeningHold? = null,
 ) : RecordingSession {
+
+    /** What [openingHold] can offer for this call (see OpeningLine); "" until the capture loop ends. */
+    @Volatile private var openingLine: String = ""
 
     /** When each side's read failed for good, in ms from the start (-1 never): the per-side read faults of §2d. */
     @Volatile private var nearFailedAtMs = -1L
@@ -127,7 +132,7 @@ internal class VoipCaptureSession(
     @Volatile private var captureLevelsLine: String = ""
 
     override fun captureDiagnostics(): String =
-        (listOf(syncSummary) + faultLines + listOf(captureLevelsLine, GuardEvidence.pick(contentionEvidence, giveUpEvidence), guardKit.hold.diagnostics(), A11yHold.takeStartupNote(), muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote, nearCapture.retakeSkipNote(), quietStreak.diagnostics(), readFaultsLine, finishLine())).filter { it.isNotBlank() }.joinToString("\n")
+        (listOf(syncSummary) + faultLines + listOf(captureLevelsLine, GuardEvidence.pick(contentionEvidence, giveUpEvidence), guardKit.hold.diagnostics(), A11yHold.takeStartupNote(), muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote, nearCapture.retakeSkipNote(), quietStreak.diagnostics(), readFaultsLine, openingLine, finishLine())).filter { it.isNotBlank() }.joinToString("\n")
 
     /**
      * Review N30: the first time the call app's own capture was found silenced right after our mic re-take, as the
@@ -462,6 +467,7 @@ internal class VoipCaptureSession(
         // Lines the far side up with its copy leaking back into the mic, so the mix has one far voice
         // instead of two 60-76 ms apart (the echo report, OnePlus A17). No leak = far side untouched.
         val farAligner = SafeFarAligner(CHUNK_BYTES) { AppLogger.i(TAG, it.render()) }
+        val opening = com.baba.callvault.server.echo.OpeningWindow()
         val mono = ByteArray(CHUNK_BYTES)
         var totalFrames = 0L
         // Frames encoded after the first pause (review N20): zero with a pause means held to the end. Encode thread only.
@@ -532,6 +538,7 @@ internal class VoipCaptureSession(
                 // Bounded (BabApps #432, #205): a codec that frees no input buffer for EncoderPump.FEED_WEDGE_MS is wedged, and
                 // later slots are dropped and counted instead of spinning this thread forever.
                 val fed = pump.feed(buf, len, totalFrames * 1_000_000L / SAMPLE_RATE)
+                opening.fed(fed, n, fMix, farAligner.liveDelayFrames)
                 if (fed == com.baba.callvault.server.encoder.EncoderPump.Feed.WEDGED && pump.droppedChunks == 1L) {
                     reportFault("VoIP encoder wedged: it took no input for ${com.baba.callvault.server.encoder.EncoderPump.FEED_WEDGE_MS} ms")
                 }
@@ -562,6 +569,7 @@ internal class VoipCaptureSession(
                 }
             }
 
+            openingLine = openingHold?.handOver(finishId, opening, farAligner::settledAtEnd, codec, bitRate, encodeChannels).orEmpty()
             captureLevelsLine = runCatching { CaptureLevels.wireText(levelMeter.levels().copy(encodeChannels = encodeChannels)) }.getOrDefault("")
             readFaultsLine = VoipReadFaults.line(nearFailedAtMs, farFailedAtMs, (System.nanoTime() - startedNanos) / 1_000_000L).orEmpty()
             AppLogger.i(TAG, "VoIP capture finished: ${totalFrames / SAMPLE_RATE}s, $substituted silence-filled chunks, farPartyHeard=$farPartyHeard")
@@ -573,6 +581,7 @@ internal class VoipCaptureSession(
             }
         } finally {
             readers.forEach { it.interrupt() }
+            if (openingLine.isEmpty()) openingLine = com.baba.callvault.server.echo.OpeningLine.off(com.baba.callvault.server.echo.OpeningLine.Off.LOOP)
             // In the finally, so a capture that ends by exception still yields whatever turns it saw.
             runCatching { speakerTurnsEncoded = SpeakerTurnCodec.encode(speakers.finish()) }
                 .onFailure { AppLogger.w(TAG, "Could not encode VoIP speaker turns: ${it.message}") }

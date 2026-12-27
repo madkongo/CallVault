@@ -118,6 +118,8 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 61, IRecorderService.Stub.TRANSACTION_listSpares)
         // BabApps #579 (design 579-redesign r7 D23, RECORDER_API_LEVEL 6, AIDL-SLOTS.md 2026-12-13): the normal-mode judge's read.
         assertEquals(first + 62, IRecorderService.Stub.TRANSACTION_voipJudgeRead)
+        // BabApps #698 (AIDL-SLOTS.md 2026-12-27, no API level change): the corrected start of a finished app call.
+        assertEquals(first + 63, IRecorderService.Stub.TRANSACTION_readOpening)
     }
 
     @Test

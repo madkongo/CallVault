@@ -121,6 +121,9 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
     private val worker = HandlerThread("recorder-worker").apply { start() }
     private val workerHandler = android.os.Handler(worker.looper)
 
+    /** The start of the last app call, for the app to fetch once that call has ended (BabApps #698). */
+    private val openingHold = com.baba.callvault.server.echo.OpeningHold { delayMs, block -> workerHandler.postDelayed(block, delayMs) }
+
     /** Shizuku mode's Wi-Fi join watch (review N15); idle, with no thread, until the app arms it. */
     private val wifiJoin = WifiJoinHost(RecorderBinderProvider.AUTHORITY)
     private val approvalCalls = RecorderApprovalCalls()
@@ -462,6 +465,15 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
 
     override fun voipJudgeRead(flags: Int): String = VoipCallCandidatesReads.judgeAnswer(flags, android.os.Process.myUid())
 
+    override fun readOpening(captureId: Long, pcm: ParcelFileDescriptor?): String {
+        if (pcm == null) return com.baba.callvault.server.echo.OpeningAnswer.failed(IllegalArgumentException())
+        return try {
+            ParcelFileDescriptor.AutoCloseOutputStream(pcm).use { openingHold.read(captureId, it) }
+        } catch (t: Throwable) {
+            com.baba.callvault.server.echo.OpeningAnswer.failed(t)
+        }.also { AppLogger.i(TAG, "readOpening id=$captureId: $it") }
+    }
+
     override fun voipCallerName(packageName: String?): String? =
         runCatching { packageName?.let { VoipCallerName.resolve(it) } }
             .onFailure { AppLogger.d(TAG, "voipCallerName failed: ${it.message}") }
@@ -594,7 +606,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         postJob {
             val started = runCatching {
                 // Published with any queued pause applied before it starts (review C49).
-                voipSlot.publishThenStart(VoipCaptureSession(codecEnum, bitRate, outFd, keepStereo = stereo, journal = journal, finishId = voipFinishId)) { it.start() }
+                voipSlot.publishThenStart(VoipCaptureSession(codecEnum, bitRate, outFd, keepStereo = stereo, journal = journal, finishId = voipFinishId, openingHold = openingHold)) { it.start() }
             }.onFailure { AppLogger.e(TAG, "startVoipRecording failed: ${it.message}", it) }
             val active = started.getOrNull()
             if (active != null) {

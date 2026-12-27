@@ -4,14 +4,14 @@ data/AppPreferences.kt 2282 # every setting's getter/setter over one SharedPrefe
 data/recordings/RecordingsRepository.kt 934 # listing, name parsing, delete, contact lookup in one object; split after 2.5.2
 integrations/adb/AdbShell.kt 2741 # adb connect, wireless-debugging plan, adbd revive, loopback arm, join-toggle recovery in one object; recording path, split after the release with the call matrix
 server/RecorderBackend.kt 1104 # bring-up, retire/teardown and mode switch in one object; recording path, split after the release
-server/RecorderServiceImpl.kt 1094 # the recorder binder: start, VoIP start, stray-capture release; recording path, split after the release
-server/VoipCaptureSession.kt 928 # VoIP capture loop, feeders, mic retake, cleanup; recording path, split after the release
+server/RecorderServiceImpl.kt 1106 # the recorder binder: start, VoIP start, stray-capture release; recording path, split after the release; +12 for the readOpening slot (BabApps #698)
+server/VoipCaptureSession.kt 937 # VoIP capture loop, feeders, mic retake, cleanup; recording path, split after the release; +9 to hand the call's opening over (BabApps #698)
 services/call/CallSessionManager.kt 830 # phone-state handling, number evidence, auto-record decision, start-service; call path, split after the release
 services/recording/AudioRecordingEngine.kt 2092 # pipeline start for daemon/handoff/VoIP, late-file publish, release; recording path, split after the release
 services/recording/DaemonKeepAliveService.kt 2488 # keep-alive service: watchers, auto-blocker, backoff, notices; recording path, split after the release
 services/recording/RecordingForegroundService.kt 2924 # recording service: start, route watch, end-of-call finish, call-log reads; recording path, split after the release
 services/recording/VoipCallDetector.kt 1171 # VoIP mode detector: tap handling, episodes, normal-mode judging; recording path, split after the release
-services/recording/VoipRecordingCoordinator.kt 2165 # VoIP call start, hold, end-of-call notices and finish; recording path, split after the release
+services/recording/VoipRecordingCoordinator.kt 2207 # VoIP call start, hold, end-of-call notices and finish; recording path, split after the release; +42 to have the opening corrected before the publish (BabApps #698)
 services/recording/handoff/HandoffReceiver.kt 1548 # handoff begin/stop/abort, drain and rebuild, takeover; recording path, split after the release
 system/health/SilentFailureNotifier.kt 871 # every silent-failure notice (post/clear) in one object; split by notice family after 2.5.2
 system/storage/SafHelper.kt 822 # SAF create/copy/list/delete helpers in one object; split after 2.5.2

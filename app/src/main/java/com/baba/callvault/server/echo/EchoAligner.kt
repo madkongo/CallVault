@@ -136,6 +136,15 @@ class EchoAligner(
         }
     }
 
+    /**
+     * The capture is over: the delay that was settled and never went live, in 48 kHz frames; 0 = none. A finished search nobody
+     * took yet is taken now; one still running is not waited for. Capture thread, once, after the last [alignFar].
+     */
+    fun settledAtEnd(): Int {
+        finished.getAndSet(null)?.let { take(it) }
+        return pendingFrames.coerceAtLeast(0)
+    }
+
     /** The delay in 48 kHz frames when the last few estimates agree on a strong, audible leak. */
     private fun settledDelay(): Int? {
         if (recent.size < AGREE) return null
@@ -184,7 +193,7 @@ class EchoAligner(
         private const val AGREE_SPREAD_16K = RATE_16K / 1000   // 1 ms
         private const val RETUNE_TOLERANCE_FRAMES = SAMPLE_RATE / 1000
         /** A far chunk peaking under this (about -36 dBFS) is quiet enough to move the delay unheard. */
-        private const val QUIET_PEAK = 500
+        internal const val QUIET_PEAK = 500
         /** Move anyway after 10 s without a quiet moment. */
         private const val FORCE_AFTER_CHUNKS = 500
 
