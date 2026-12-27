@@ -51,6 +51,9 @@ object FinishLine {
     /** A previous capture's line, as the recorder answers it beside the current one. */
     fun previous(line: String): String = if (line.isEmpty()) "" else PREVIOUS_PREFIX + line
 
+    /** Whether [line] is a finish line, the current capture's or a previous one's. */
+    fun isOne(line: String): Boolean = line.trim().removePrefix(PREVIOUS_PREFIX).startsWith(PREFIX)
+
     private fun all(text: String?, withPrevious: Boolean): List<Reading> {
         if (text.isNullOrBlank()) return emptyList()
         return text.lineSequence().map { it.trim() }

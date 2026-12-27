@@ -1513,11 +1513,9 @@ object VoipRecordingCoordinator {
                     val confirmed = RecorderFinish.atRelease(line, expectedId = id).state == FinishState.FINALISED
                     if (!confirmed) CallEndLog.record(context, SafeLine.of(VoipLines.CO_FILE_NOT_CONFIRMED, Arg.seconds(VoipFinishGate.BOUND_MS / 1000)))
                     val state = if (confirmed) FinishState.FINALISED else FinishState.UNFINALISED
-                    // The later answer may hold only this call's finish line; its levels and health are then in the first one (#698, D15).
-                    val text = line?.takeIf { CaptureLevels.parse(it) != null } ?: diagnostics ?: line
-                    val offer = listOf(line, diagnostics).firstOrNull { OpeningLine.linesIn(it).isNotEmpty() }
-                    openingToFix(context, c, state, id, offer)?.let { fixOpening(context, recorder, staging, it) }
-                    finishCallEnd(context, c, text, state, key)
+                    val answer = CallEndAnswer.of(diagnostics, line, id)
+                    openingToFix(context, c, state, id, answer.opening, answer.isOpeningLost)?.let { fixOpening(context, recorder, staging, it) }
+                    finishCallEnd(context, c, answer.text, state, key)
                 } catch (e: Throwable) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     AppLogger.e(TAG, "Finishing the app call after its file was done failed: ${e.message}", e)
@@ -1534,13 +1532,14 @@ object VoipRecordingCoordinator {
 
     /**
      * What the recorder offers to correct the start of this call with (BabApps #698), or null: nothing offered, a call that is not
-     * kept, a file that is not finished, or a call ended for a phone call. Logs the recorder's `opening:` line for every call.
+     * kept, a file that is not finished, a call ended for a phone call, or [isLost]: a newer call's answer came before this call's
+     * `opening:` line was read. Logs that line for every call.
      */
-    private fun openingToFix(context: Context, c: EndCapture, state: FinishState, id: Long?, diagnostics: String?): OpeningLine.Ready? {
+    private fun openingToFix(context: Context, c: EndCapture, state: FinishState, id: Long?, diagnostics: String?, isLost: Boolean = false): OpeningLine.Ready? {
         OpeningLine.linesIn(diagnostics).mapNotNull(OpeningLine::typed).forEach { CallEndLog.record(context, it) }
         if (state != FinishState.FINALISED || c.discardLate != null || c.neverConnected || c.unanswered) return null
         val kept = when (val read = OpeningLine.read(diagnostics, id)) {
-            OpeningLine.Read.Nothing -> return null
+            OpeningLine.Read.Nothing -> if (isLost) OpeningFix.Reason.LINE_LOST else return null
             OpeningLine.Read.Unusable -> OpeningFix.Reason.LINE
             is OpeningLine.Read.Offer -> if (!c.endedForPhoneCall) return read.ready else OpeningFix.Reason.PHONE_CALL
         }

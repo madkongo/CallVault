@@ -195,6 +195,28 @@ class VoipOpeningFixWiringTest {
         assertEquals(0, worlds.get())
     }
 
+    @Test
+    fun `test 10 the recorder's last health lines are kept when its later answer has no levels`() {
+        recorderSays = { if (it == 1) text(levels(), quiet(7), busy()) else text(quiet(8), done()) }
+        recordingACall()
+        VoipRecordingCoordinator.onCallEnded(app)
+        assertPublishedOnce(recordedBytes)
+        assertTrue(log(), "VoIP near quiet runs: 8 quiet runs" in log())
+        assertFalse(log(), "VoIP near quiet runs: 7 quiet runs" in log())
+    }
+
+    @Test
+    fun `test 10 an opening line lost to the next call's answer is told`() {
+        // The next call was accepted before this one's file was done: only its finish line is left, marked as an earlier call's.
+        recorderSays = { if (it == 1) text(levels(), quiet(7), busy()) else text(nextCall, FinishLine.previous(done())) }
+        recordingACall()
+        VoipRecordingCoordinator.onCallEnded(app)
+        assertPublishedOnce(recordedBytes)
+        assertEquals(0, worlds.get())
+        assertTrue(log(), "echo start: kept as recorded, reason=line-lost" in log())
+        assertFalse("judged by its own answer\n${log()}", "99 quiet runs" in log())
+    }
+
     // ---- test 11 ----
 
     @Test
