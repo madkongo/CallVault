@@ -2,5 +2,5 @@
 <!-- BabApps #707: what the switch for the pop-up messages about recording covers. -->
 <resources>
     <!-- 🧪 machine translation 2026-12-27 (#707), with settings_show_toasts in strings.xml: needs a native-speaker check -->
-    <string name="settings_show_toasts_desc">錄音開始、暫停或結束時顯示在螢幕上方的簡短訊息，例如「已開始錄音」。關閉後不影響錄音。</string>
+    <string name="settings_show_toasts_desc">錄音開始、暫停或結束時顯示在螢幕上的簡短訊息，例如「已開始錄音」。關閉後不影響錄音。</string>
 </resources>

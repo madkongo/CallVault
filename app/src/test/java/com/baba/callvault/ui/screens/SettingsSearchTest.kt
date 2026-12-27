@@ -61,7 +61,7 @@ class SettingsSearchTest {
     @Test
     fun `the switch for the pop-up messages about recording is found by the words people use for them`() {
         val texts = SettingsSearchIndex.rows.mapValues { (_, e) -> SettingsSearch.normalize(e.words.joinToString(" ")) }
-        val queries = listOf("notification", "Notifications", "popup", "pop-up", "overlay", "recording started")
+        val queries = listOf("notification", "Notifications", "popup", "pop-up", "overlay", "recording started", "Ειδοποίηση", "Powiadomienie", "Notificação", "Уведомление")
         assertEquals(emptyList<String>(), queries.filterNot { "CallPopupsRow" in SettingsSearch.matchingRows(texts, it) })
     }
 

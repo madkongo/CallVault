@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- BabApps #707: what the switch for the pop-up messages about recording covers. -->
 <resources>
-    <string name="settings_show_toasts_desc">The short messages on top of the screen, such as “Recording started”, when recording starts, pauses or ends. Turning them off does not change what is recorded.</string>
+    <string name="settings_show_toasts_desc">The short messages shown over the screen, such as “Recording started”, when recording starts, pauses or ends. Turning them off does not change what is recorded.</string>
 </resources>

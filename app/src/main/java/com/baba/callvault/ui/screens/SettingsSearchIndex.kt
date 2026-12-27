@@ -39,7 +39,9 @@ internal object SettingsSearchIndex {
         "CallWatchRow" to Entry(listOf(R.string.settings_call_watch, R.string.settings_call_watch_description), listOf()),
         "RecordFromAnswerRow" to Entry(listOf(R.string.settings_record_from_answer, R.string.settings_record_from_answer_description), listOf()),
         "VoipAutoStartRow" to Entry(listOf(R.string.settings_voip_auto_start_description, R.string.settings_voip_auto_start_label), listOf("voip", "whatsapp", "telegram", "automatic")),
-        "CallPopupsRow" to Entry(listOf(R.string.settings_show_toasts, R.string.settings_show_toasts_desc), listOf("notifications", "pop-up", "popup", "overlay", "toast", "message", "recording started", "recording stopped", "call ended")),
+        "CallPopupsRow" to Entry(listOf(R.string.settings_show_toasts, R.string.settings_show_toasts_desc), listOf("notifications", "pop-up", "popup", "overlay", "toast", "message", "recording started", "recording stopped", "call ended",
+            // "notification" in the languages whose title has only a plural that does not contain the singular.
+            "ειδοποίηση", "powiadomienie", "notificação", "уведомление")),
         "VibrationRow" to Entry(listOf(R.string.settings_vibration_enabled), listOf()),
         "AfterCallModeRow" to Entry(listOf(R.string.settings_after_call_mode_ask, R.string.settings_after_call_mode_ask_desc, R.string.settings_after_call_mode_keep, R.string.settings_after_call_mode_keep_desc, R.string.settings_after_call_mode_label, R.string.settings_after_call_needs_notifications), listOf("keep", "delete", "discard", "ask", "after the call", "call ends", "notification")),
         "AfterCallAskStyleRow" to Entry(listOf(R.string.settings_after_call_needs_overlay, R.string.settings_after_call_style_label, R.string.settings_after_call_style_notification, R.string.settings_after_call_style_notification_desc, R.string.settings_after_call_style_popup, R.string.settings_after_call_style_popup_desc), listOf("pop-up", "popup", "notification", "overlay", "ask", "keep", "delete", "after the call")),
