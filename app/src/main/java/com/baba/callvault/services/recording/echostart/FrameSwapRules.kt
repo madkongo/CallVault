@@ -9,7 +9,6 @@
 package com.baba.callvault.services.recording.echostart
 
 import com.baba.callvault.system.storage.repair.Mp4BoxWalk
-import kotlin.math.abs
 import kotlin.math.log10
 
 /**
@@ -54,21 +53,23 @@ internal object FrameSwapRules {
         Stretch(fromOpening = false, skip = swapFrames, count = originalFrames - swapFrames),
     ).filter { it.count > 0 }
 
-    /** The time to write for frame [index]: from the index and never from a time read back, which the container shifted. */
-    fun frameTimeUs(index: Int, frameSamples: Int, firstUs: Long): Long =
-        firstUs + (index.toLong() * frameSamples * MICROS + SAMPLE_RATE / 2) / SAMPLE_RATE
-
     /**
-     * The time to write for frame 0.
-     *  - AAC: the original's own first time as read. A negative one is what makes the MP4 writer create the edit list again.
-     *  - Opus: from the first audio page's granule. The time as read is already less the pre-skip and cut off at 0. Rounded UP,
-     *    because the Ogg writer cuts the fraction off when it turns the time back into a granule.
-     * Null when the Ogg page could not be read.
+     * The time to write for each frame of the new file, from its index and the time its source gave it. Null when an Opus file's
+     * first page could not be read.
+     *  - AAC: the original's own time. Some encoders do not stamp on the 1,024-sample grid, so an index gives other times. The
+     *    swapped frames take theirs from [originalTimes]; after them the copied frame brings its own. A negative first time stays:
+     *    it is what makes the MP4 writer create the edit list again.
+     *  - Opus: from the index and the first page's granule. The times as read are already less the pre-skip and cut off at 0.
      */
-    fun firstTimeUs(codec: Codec, firstSampleUs: Long, firstGranule: Long?): Long? = when (codec) {
-        Codec.AAC -> firstSampleUs
-        Codec.OPUS -> firstGranule?.takeIf { it >= 0 }?.let { (it * MICROS + SAMPLE_RATE - 1) / SAMPLE_RATE }
-    }
+    fun writtenTimes(codec: Codec, originalTimes: LongArray, firstGranule: Long?): ((index: Int, sampleUs: Long) -> Long)? =
+        when (codec) {
+            Codec.AAC -> ({ index, sampleUs -> if (index < originalTimes.size) originalTimes[index] else sampleUs })
+            Codec.OPUS -> opusFirstTimeUs(firstGranule)?.let { firstUs -> { index: Int, _: Long -> firstUs + index * OPUS_FRAME_US } }
+        }
+
+    /** Rounded UP, because the Ogg writer cuts the fraction off when it turns the time back into a granule. */
+    fun opusFirstTimeUs(granule: Long?): Long? =
+        granule?.takeIf { it >= 0 }?.let { (it * MICROS + SAMPLE_RATE - 1) / SAMPLE_RATE }
 
     /** The granule position of an Ogg file's third page, its first audio page (pages 1 and 2 are the headers); null if unreadable. */
     fun firstAudioGranule(read: Mp4BoxWalk.ReadAt): Long? {
@@ -105,24 +106,35 @@ internal object FrameSwapRules {
     }
 
     /**
-     * Does the decoded swap sound as loud as the audio it was made from, second by second? Seconds of [pcm] at or under
-     * [QUIET_DBFS] are not judged. The last, unfinished second is judged only when it is all there is. Null = yes.
+     * Does the decoded swap sound as loud as the audio it was made from, second by second? A decoder may hand its audio back up
+     * to [DECODER_LATE_SAMPLES] late, so the level may lie anywhere between that of [pcm] and of [pcmLate], the same audio that
+     * much later, and [MAX_LEVEL_DIFFERENCE_DB] beyond. A second where both are at or under [QUIET_DBFS] is not judged. The last,
+     * unfinished second is judged only when it is all there is. Null = yes.
      */
-    fun levelRefusal(pcm: SecondLevels, decoded: SecondLevels): Refusal? {
+    fun levelRefusal(pcm: SecondLevels, pcmLate: SecondLevels, decoded: SecondLevels): Refusal? {
         val wanted = pcm.dbfs()
+        val late = pcmLate.dbfs()
         val heard = decoded.dbfs()
         val judged = if (pcm.wholeSeconds > 0) pcm.wholeSeconds else wanted.size
         if (judged == 0) return Refusal.LEVEL
         val off = (0 until judged).any { i ->
-            wanted[i] > QUIET_DBFS && (i >= heard.size || abs(wanted[i] - heard[i]) > MAX_LEVEL_DIFFERENCE_DB)
+            val low = minOf(wanted[i], late[i])
+            val high = maxOf(wanted[i], late[i])
+            high > QUIET_DBFS &&
+                (i >= heard.size || heard[i] < low - MAX_LEVEL_DIFFERENCE_DB || heard[i] > high + MAX_LEVEL_DIFFERENCE_DB)
         }
         return if (off) Refusal.LEVEL else null
     }
 
-    /** The level of each second of PCM-16 audio, taken as a stream: only one number per second is kept. */
-    class SecondLevels(private val samplesPerSecond: Int, private val maxSamples: Long) {
+    /**
+     * The level of each second of PCM-16 audio, taken as a stream: only one number per second is kept. [lateSamples] of silence
+     * come first, so the same audio can be measured as a late decoder would give it.
+     */
+    class SecondLevels(private val samplesPerSecond: Int, private val maxSamples: Long, lateSamples: Int = 0) {
         private val squares = ArrayList<Double>()
         private var samples = 0L
+
+        init { repeat(lateSamples) { add(0.0) } }
 
         val isFull: Boolean get() = samples >= maxSamples
         val wholeSeconds: Int get() = (samples / samplesPerSecond).toInt()
@@ -130,12 +142,15 @@ internal object FrameSwapRules {
         /** Takes the first [length] bytes of [pcm], little endian; anything past the limit is left out. */
         fun accept(pcm: ByteArray, length: Int) {
             for (at in 0 until length - 1 step 2) {
-                if (isFull) return
-                if (samples % samplesPerSecond == 0L) squares.add(0.0)
-                val value = ((pcm[at].toInt() and 0xFF) or (pcm[at + 1].toInt() shl 8)) / FULL_SCALE
-                squares[squares.lastIndex] += value * value
-                samples++
+                add(((pcm[at].toInt() and 0xFF) or (pcm[at + 1].toInt() shl 8)) / FULL_SCALE)
             }
+        }
+
+        private fun add(value: Double) {
+            if (isFull) return
+            if (samples % samplesPerSecond == 0L) squares.add(0.0)
+            squares[squares.lastIndex] += value * value
+            samples++
         }
 
         fun dbfs(): List<Double> = squares.mapIndexed { i, sum ->
@@ -147,7 +162,11 @@ internal object FrameSwapRules {
     const val QUIET_DBFS = -50.0
     const val MAX_LEVEL_DIFFERENCE_DB = 6.0
 
+    /** How late a decoder may hand its audio back, per channel: two AAC frames. */
+    const val DECODER_LATE_SAMPLES = 2_048
+
     private const val MICROS = 1_000_000L
+    private const val OPUS_FRAME_US = 20_000L
     private const val FULL_SCALE = 32_768.0
     private const val SILENCE_POWER = 1e-10 // -100 dBFS
     private const val HEADER_PAGES = 2

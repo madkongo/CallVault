@@ -12,8 +12,11 @@ import android.media.MediaFormat
 import com.baba.callvault.data.merge.FakeTrack
 import com.baba.callvault.data.merge.FakeTrack.Frame
 import com.baba.callvault.data.merge.MergeFormat
+import com.baba.callvault.services.recording.ScrcpyLevelDecode
 import com.baba.callvault.services.recording.echostart.FrameSwapRules.Refusal
 import io.mockk.every
+import io.mockk.justRun
+import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import org.junit.After
@@ -42,7 +45,7 @@ class FrameSwapTest {
 
     @After fun tearDown() = unmockkAll()
 
-    private fun format(mime: String, csd: Int = 1) = MediaFormat.createAudioFormat(mime, 48_000, 1).apply {
+    private fun format(mime: String, csd: Int = 1, channels: Int = 1) = MediaFormat.createAudioFormat(mime, 48_000, channels).apply {
         setByteBuffer("csd-0", ByteBuffer.wrap(byteArrayOf(csd.toByte())))
         setLong(MediaFormat.KEY_DURATION, 1_000_000L)
     }
@@ -55,23 +58,26 @@ class FrameSwapTest {
         if (frames.isNotEmpty()) every { MergeFormat.frameCount(any()) } returnsMany frames
     }
 
-    @Test fun `an AAC opening is swapped in and every frame keeps the original's grid`() {
-        val original = FakeTrack(format(AAC), List(6) { Frame(it, -21_333L + it * 21_333L) })
+    @Test fun `an AAC opening is swapped in and every frame keeps the original's own time`() {
+        val times = listOf(-21_333L, 41_333L, 61_333L, 81_333L, 102_666L, 124_000L)
+        val original = FakeTrack(format(AAC), times.mapIndexed(::Frame))
         val opening = FakeTrack(format(AAC), List(4) { Frame(100 + it, it * 21_333L) })
-        open(original, opening, frames = listOf(6, 4))
+        open(original, opening, original, frames = listOf(6, 4))
         val written = FakeTrack.captureMuxers()
 
         assertNull(FrameSwap.write(folder.newFile(), folder.newFile(), swapFrames = 3, fixed = folder.newFile()))
 
         assertEquals(
-            listOf(Frame(100, -21_333), Frame(101, 0), Frame(102, 21_334), Frame(3, 42_667), Frame(4, 64_000), Frame(5, 85_334)),
+            listOf(Frame(100, -21_333), Frame(101, 41_333), Frame(102, 61_333), Frame(3, 81_333), Frame(4, 102_666), Frame(5, 124_000)),
             written,
         )
     }
 
     @Test fun `Opus times come from the first page and not from the times read back`() {
         val asRead = listOf(0L, 13_500L, 33_500L)
-        open(FakeTrack(format(OPUS), asRead.mapIndexed(::Frame)), FakeTrack(format(OPUS), asRead.mapIndexed { i, us -> Frame(100 + i, us) }), frames = listOf(3, 3))
+        val original = FakeTrack(format(OPUS), asRead.mapIndexed(::Frame))
+        val opening = FakeTrack(format(OPUS), asRead.mapIndexed { i, us -> Frame(100 + i, us) })
+        open(original, opening, original, frames = listOf(3, 3))
         val written = FakeTrack.captureMuxers()
         val file = folder.newFile().apply { writeBytes(OggPages.file(listOf(0L, 960L, 1920L))) }
 
@@ -96,12 +102,37 @@ class FrameSwapTest {
 
     @Test fun `the original is only read`() {
         val original: File = folder.newFile().apply { writeBytes(byteArrayOf(1, 2, 3)) }
-        open(FakeTrack(format(AAC), frames(4)), FakeTrack(format(AAC), frames(4)), frames = listOf(4, 4))
+        val track = FakeTrack(format(AAC), frames(4))
+        open(track, track, track, frames = listOf(4, 4))
         FakeTrack.captureMuxers()
 
         FrameSwap.write(original, folder.newFile(), 2, folder.newFile())
 
         assertArrayEquals(byteArrayOf(1, 2, 3), original.readBytes())
+    }
+
+    @Test fun `the read-back takes a stereo decoder that is 2,048 samples late and refuses one that is too quiet`() {
+        // Two channels, two seconds: silence, then speech from 40 ms before the end of the first one.
+        val speech = pcm(List(RATE * 2) { if (it < RATE - 1_920) 0 else 3_000 })
+        val late = ByteArray(2_048 * 4) + speech
+        assertNull(checkStereo(speech, late))
+        assertEquals(Refusal.LEVEL, checkStereo(speech, ByteArray(2_048 * 4) + pcm(List(RATE * 2) { if (it < RATE - 1_920) 0 else 900 })))
+    }
+
+    private fun checkStereo(speech: ByteArray, decoded: ByteArray): Refusal? {
+        val track = FakeTrack(format(AAC, channels = 2), frames(100))
+        open(track, track)
+        mockkObject(ScrcpyLevelDecode)
+        val decoder = mockk<ScrcpyLevelDecode.MediaSource>()
+        every { decoder.next() } returnsMany listOf(decoded, null)
+        justRun { decoder.close() }
+        every { ScrcpyLevelDecode.openFile(any()) } returns decoder
+        return FrameSwap.check(folder.newFile(), folder.newFile(), swapFrames = 94, pcm = folder.newFile().apply { writeBytes(speech) })
+    }
+
+    /** Two equal channels of PCM-16 from one value per frame. */
+    private fun pcm(values: List<Int>): ByteArray = ByteArray(values.size * 4) { i ->
+        if (i % 2 == 0) values[i / 4].toByte() else (values[i / 4] shr 8).toByte()
     }
 
     private fun check(original: List<Frame>, fixed: List<Frame>): Refusal? {
@@ -114,5 +145,6 @@ class FrameSwapTest {
     private companion object {
         const val AAC = "audio/mp4a-latm"
         const val OPUS = "audio/opus"
+        const val RATE = 48_000
     }
 }

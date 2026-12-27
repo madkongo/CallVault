@@ -42,18 +42,18 @@ internal object FrameSwap {
                     ?: if (!sameCodecData(format, newFormat)) Refusal.CODEC_DATA else {
                         val runs = FrameSwapRules.stretches(originalFrames, swapFrames)
                             .map { FrameCopy.Run(if (it.fromOpening) new else from, it.skip, it.count) }
-                        copy(original, from, format, runs, originalFrames, fixed)
+                        copy(original, swapFrames, format, runs, originalFrames, fixed)
                     }
             }
         }
     }
 
     private fun copy(
-        original: File, from: MediaExtractor, format: MediaFormat, runs: List<FrameCopy.Run>, frames: Int, fixed: File,
+        original: File, swapFrames: Int, format: MediaFormat, runs: List<FrameCopy.Run>, frames: Int, fixed: File,
     ): Refusal? {
         val codec = FrameSwapRules.codecOf(format.getString(MediaFormat.KEY_MIME)) ?: return Refusal.FORMAT
         val granule = if (codec == FrameSwapRules.Codec.OPUS) firstAudioGranule(original) else null
-        val firstUs = FrameSwapRules.firstTimeUs(codec, from.sampleTime, granule) ?: return Refusal.FIRST_TIME
+        val timeOf = FrameSwapRules.writtenTimes(codec, firstTimes(original, swapFrames), granule) ?: return Refusal.FIRST_TIME
         val written = RandomAccessFile(fixed, "rw").use { out ->
             out.setLength(0)
             FrameCopy.write(
@@ -62,9 +62,15 @@ internal object FrameSwap {
                 format.optInt(MediaFormat.KEY_ENCODER_PADDING).takeIf { it > 0 },
                 runs,
                 out.fd,
-            ) { index, _ -> FrameSwapRules.frameTimeUs(index, codec.frameSamples, firstUs) }
+                timeOf,
+            )
         }
         return if (written == frames) null else Refusal.FRAME_COUNT
+    }
+
+    /** The times of the first [count] frames: only the swapped ones, so a long call costs no more than a short one. */
+    private fun firstTimes(file: File, count: Int): LongArray = withAudio(file) { extractor, _ ->
+        LongArray(count) { extractor.sampleTime.also { extractor.advance() } }
     }
 
     /**
@@ -107,11 +113,13 @@ internal object FrameSwap {
         val swapSamples = swapFrames.toLong() * codec.frameSamples * shape.channels
         val perSecond = FrameSwapRules.SAMPLE_RATE * shape.channels
         val wanted = FrameSwapRules.SecondLevels(perSecond, swapSamples)
+        val wantedLate = FrameSwapRules.SecondLevels(perSecond, swapSamples, FrameSwapRules.DECODER_LATE_SAMPLES * shape.channels)
         FileInputStream(pcm).use { input ->
             val chunk = ByteArray(PCM_CHUNK_BYTES)
             var got = input.readChunk(chunk)
             while (got > 0 && !wanted.isFull) {
                 wanted.accept(chunk, got)
+                wantedLate.accept(chunk, got)
                 got = input.readChunk(chunk)
             }
         }
@@ -123,7 +131,7 @@ internal object FrameSwap {
                 chunk = decoder.next()
             }
         }
-        return FrameSwapRules.levelRefusal(wanted, heard)
+        return FrameSwapRules.levelRefusal(wanted, wantedLate, heard)
     }
 
     /** Fills [chunk] unless the file ends first, so a sample is never cut in half between two reads. */

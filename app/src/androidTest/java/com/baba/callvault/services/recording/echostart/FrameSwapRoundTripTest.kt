@@ -53,13 +53,14 @@ import kotlin.math.sqrt
  *     change to:       private const val OPENING_LATE_SAMPLES = 480
  *     must fail:       every test (chirp shift; the frames still sit on the grid)
  *  2. Opus times written as they are read.
- *     FrameSwap.kt:    ) { index, _ -> FrameSwapRules.frameTimeUs(index, codec.frameSamples, firstUs) }
- *     change to:       ) { _, sampleUs -> sampleUs }
- *     must fail:       opus_mono, opus_stereo (frame times)
- *  3. AAC written from zero.
- *     FrameSwapRules.kt:  Codec.AAC -> firstSampleUs
- *     change to:          Codec.AAC -> 0L
- *     must fail:          aac_mono_with_a_negative_first_time, aac_stereo_with_a_negative_first_time (frame times or duration)
+ *     FrameSwapRules.kt:  { index: Int, _: Long -> firstUs + index * OPUS_FRAME_US }
+ *     change to:          { _: Int, sampleUs: Long -> sampleUs }
+ *     must fail:          opus_mono, opus_stereo (frame times)
+ *  3. AAC written on the 1,024-sample grid from zero instead of at the original's own times.
+ *     FrameSwapRules.kt:  { index, sampleUs -> if (index < originalTimes.size) originalTimes[index] else sampleUs }
+ *     change to:          { index, _ -> index * 1_024L * MICROS / SAMPLE_RATE }
+ *     must fail:          aac_mono_with_a_negative_first_time, aac_stereo_with_a_negative_first_time, aac_mono_with_irregular_times
+ *                         (frame times or duration); on Android 16's emulator aac_mono and aac_stereo too
  */
 @RunWith(AndroidJUnit4::class)
 class FrameSwapRoundTripTest {
@@ -81,22 +82,26 @@ class FrameSwapRoundTripTest {
     @Test fun aac_stereo() = roundTrip("aac_stereo", ScrcpyAudioCodec.AAC, channels = 2)
 
     @Test fun aac_mono_with_a_negative_first_time() =
-        roundTrip("aac_mono_negative", ScrcpyAudioCodec.AAC, channels = 1, firstUs = NEGATIVE_FIRST_US)
+        roundTrip("aac_mono_negative", ScrcpyAudioCodec.AAC, channels = 1, times = ::negativeStart)
 
     @Test fun aac_stereo_with_a_negative_first_time() =
-        roundTrip("aac_stereo_negative", ScrcpyAudioCodec.AAC, channels = 2, firstUs = NEGATIVE_FIRST_US)
+        roundTrip("aac_stereo_negative", ScrcpyAudioCodec.AAC, channels = 2, times = ::negativeStart)
 
-    private fun roundTrip(name: String, codec: ScrcpyAudioCodec, channels: Int, firstUs: Long? = null) {
+    /** The first times cv-a16's own encoder writes, so that every device is asked about them. */
+    @Test fun aac_mono_with_irregular_times() =
+        roundTrip("aac_mono_irregular", ScrcpyAudioCodec.AAC, channels = 1, times = ::irregularStart)
+
+    private fun roundTrip(name: String, codec: ScrcpyAudioCodec, channels: Int, times: ((Int) -> Long)? = null) {
         val live = sound(channels, doubled = true)
         val corrected = sound(channels, doubled = false)
-        val original = encode(codec, channels, live, "original").let { if (firstUs == null) it else retimed(it, firstUs) }
+        val original = encode(codec, channels, live, "original").let { if (times == null) it else retimed(it, times) }
         val straight = encode(codec, channels, corrected, "straight")
         val frameSamples = FrameSwapRules.codecOf(codec.mimeType)!!.frameSamples
         val swapFrames = SWAP_SECONDS * RATE / frameSamples
         val before = scan(original)
         Log.i(TAG, "$name original: ${before.summary()}")
-        // Without this the two "negative" tests would pass on a container that never kept the negative time.
-        if (firstUs != null) assertTrue("$name: the container did not keep the negative first time", before.frames.first().timeUs < 0)
+        // Without this the retimed tests would pass on a container that never kept the times they are about.
+        if (times != null) assertEquals("$name: the container did not keep the first times", List(4, times), before.frames.take(4).map { it.timeUs })
 
         val late = OPENING_LATE_SAMPLES * channels
         val lateCorrected = ShortArray(corrected.size) { if (it < late) 0 else corrected[it - late] }
@@ -293,15 +298,15 @@ class FrameSwapRoundTripTest {
         return file
     }
 
-    /** [file] with its first frame at [firstUs]: the shape of an AAC recording whose container holds an edit list. */
-    private fun retimed(file: File, firstUs: Long): File {
+    /** [file] with frame `j` at [times]`(j)`: the shape of an AAC recording from another encoder. */
+    private fun retimed(file: File, times: (Int) -> Long): File {
         val count = scan(file).frames.size
         val moved = File(dir, "${file.name}-retimed")
         val (extractor, format) = open(file)
         try {
             RandomAccessFile(moved, "rw").use { out ->
                 val runs = listOf(FrameCopy.Run(extractor, skip = 0, count = count))
-                val written = FrameCopy.write(format, null, null, runs, out.fd) { index, _ -> firstUs + (index * 1_024L * 1_000_000L + RATE / 2) / RATE }
+                val written = FrameCopy.write(format, null, null, runs, out.fd) { index, _ -> times(index) }
                 assertEquals(count, written)
             }
         } finally {
@@ -309,6 +314,13 @@ class FrameSwapRoundTripTest {
         }
         return moved
     }
+
+    /** Starts one frame before zero, so the container needs an edit list. As read back: cut off to whole microseconds. */
+    private fun negativeStart(index: Int): Long = (index - 1) * 1_024L * 1_000_000L / RATE
+
+    private fun irregularStart(index: Int): Long =
+        if (index < IRREGULAR_FIRST_US.size) IRREGULAR_FIRST_US[index]
+        else IRREGULAR_FIRST_US.last() + (index - IRREGULAR_FIRST_US.lastIndex) * 1_024L * 1_000_000L / RATE
 
     private fun decode(file: File): ShortArray {
         val bytes = ByteArrayOutputStream()
@@ -338,7 +350,6 @@ class FrameSwapRoundTripTest {
         const val SECONDS = 14
         const val SWAP_SECONDS = 8 // 400 Opus frames, 375 AAC frames
         const val WINDOW_SECONDS = 13 // the join and 5 s after it, as the recorder's window
-        const val NEGATIVE_FIRST_US = -21_333L
         const val COPY_DELAY_SAMPLES = 270 * 48
         const val CHIRP_SAMPLES = 9_600
         const val MAX_LAG = 1_200
@@ -346,6 +357,7 @@ class FrameSwapRoundTripTest {
         const val WIDE_SAMPLES = 2_400 // 50 ms
         const val MAX_STEP_RATIO = 1.25 // the design's starting value (§9.2)
         const val PRE_SKIP_AT = 10
+        val IRREGULAR_FIRST_US = listOf(0L, 41_333L, 61_333L, 81_333L)
         val ALL_CHIRPS = listOf(1.0, 3.0, 5.0, 10.0, 12.0)
         val DOUBLED_CHIRPS = listOf(1.0, 5.0)
 

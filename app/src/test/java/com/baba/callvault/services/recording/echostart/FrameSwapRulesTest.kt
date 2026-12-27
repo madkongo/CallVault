@@ -25,19 +25,21 @@ class FrameSwapRulesTest {
     private val opus = Shape("audio/opus", 48_000, 1)
     private val container = Container(opus, durationUs = 8_000_000, delaySamples = 312, paddingSamples = 100)
 
-    @Test fun `an AAC frame's time is its index on the 1024 grid, to the nearest microsecond`() {
-        assertEquals(listOf(0L, 21_333L, 42_667L, 64_000L), (0..3).map { FrameSwapRules.frameTimeUs(it, 1024, 0) })
+    @Test fun `an AAC frame takes the original's own time, irregular or negative, inside the swap and after it`() {
+        val times = FrameSwapRules.writtenTimes(Codec.AAC, longArrayOf(-21_333, 41_333, 61_333), firstGranule = null)!!
+        // The second argument is what the frame's own source says: the opening's grid in the swap, the original after it.
+        assertEquals(listOf(-21_333L, 41_333L, 61_333L), listOf(times(0, 0), times(1, 21_333), times(2, 42_666)))
+        assertEquals(81_333L, times(3, 81_333))
     }
 
-    @Test fun `a negative first time moves every frame, so the edit list is made again`() {
-        val first = FrameSwapRules.firstTimeUs(Codec.AAC, firstSampleUs = -21_333, firstGranule = null)
-        assertEquals(-21_333L, first)
+    @Test fun `an Opus frame's time comes from its index and never from the time read back`() {
+        val times = FrameSwapRules.writtenTimes(Codec.OPUS, longArrayOf(0, 13_500), firstGranule = 960)!!
+        assertEquals(listOf(20_000L, 40_000L, 60_000L), listOf(times(0, 0), times(1, 13_500), times(2, 33_500)))
     }
 
     @Test fun `the Opus first time turns back into the same granule when the writer cuts its fraction off`() {
         for (granule in 0L..960L) {
-            val us = FrameSwapRules.firstTimeUs(Codec.OPUS, firstSampleUs = 0, firstGranule = granule)!!
-            assertEquals(granule, us * 48_000 / 1_000_000)
+            assertEquals(granule, FrameSwapRules.opusFirstTimeUs(granule)!! * 48_000 / 1_000_000)
         }
     }
 
@@ -83,8 +85,24 @@ class FrameSwapRulesTest {
 
     @Test fun `one second that lost its sound is refused`() {
         val pcm = levels(listOf(0.1, 0.1, 0.1))
-        assertEquals(Refusal.LEVEL, FrameSwapRules.levelRefusal(pcm, levels(listOf(0.1, 0.04, 0.1))))
-        assertEquals("a second that is not there", Refusal.LEVEL, FrameSwapRules.levelRefusal(pcm, levels(listOf(0.1, 0.1))))
+        assertEquals(Refusal.LEVEL, FrameSwapRules.levelRefusal(pcm, pcm, levels(listOf(0.1, 0.04, 0.1))))
+        assertEquals("a second that is not there", Refusal.LEVEL, FrameSwapRules.levelRefusal(pcm, pcm, levels(listOf(0.1, 0.1))))
+    }
+
+    @Test fun `speech that starts in the last 40 ms of a quiet second may be heard in the next one`() {
+        // One quiet second whose last 1,920 samples are speech, then a second of speech.
+        val speech = pcm(List(RATE * 2) { if (it < RATE - 1_920) 0.0 else 0.1 })
+        val heard = realLevels(late = FrameSwapRules.DECODER_LATE_SAMPLES).apply { accept(speech, speech.size) }
+        assertNull(levelRefusal(speech, heard))
+    }
+
+    @Test fun `a second that is really 10 dB too quiet or too loud is refused, late decoder or not`() {
+        val speech = pcm(List(RATE * 2) { 0.1 })
+        for (late in listOf(0, FrameSwapRules.DECODER_LATE_SAMPLES)) for (amplitude in listOf(0.0316, 0.316)) {
+            val wrong = pcm(List(RATE * 2) { if (it < RATE) 0.1 else amplitude })
+            val heard = realLevels(late).apply { accept(wrong, wrong.size) }
+            assertEquals("late=$late amplitude=$amplitude", Refusal.LEVEL, levelRefusal(speech, heard))
+        }
     }
 
     // Boundaries: what must NOT be refused, and what cannot be read.
@@ -104,26 +122,44 @@ class FrameSwapRulesTest {
     }
 
     @Test fun `a quiet second and a level within 6 dB are not refused`() {
-        assertNull(FrameSwapRules.levelRefusal(levels(listOf(0.1, 0.0001)), levels(listOf(0.12, 0.01))))
+        val pcm = levels(listOf(0.1, 0.0001))
+        assertNull(FrameSwapRules.levelRefusal(pcm, pcm, levels(listOf(0.12, 0.01))))
     }
 
     @Test fun `no audio to compare with is refused`() {
-        assertEquals(Refusal.LEVEL, FrameSwapRules.levelRefusal(levels(emptyList()), levels(listOf(0.1))))
+        assertEquals(Refusal.LEVEL, FrameSwapRules.levelRefusal(levels(emptyList()), levels(emptyList()), levels(listOf(0.1))))
     }
 
     @Test fun `an Ogg file cut off before its first audio page has no first time`() {
         val file = OggPages.file(granules = emptyList())
         assertNull(FrameSwapRules.firstAudioGranule(Mp4BoxWalk.of(file)))
-        assertNull(FrameSwapRules.firstTimeUs(Codec.OPUS, firstSampleUs = 0, firstGranule = null))
-        assertNull(FrameSwapRules.firstTimeUs(Codec.OPUS, firstSampleUs = 0, firstGranule = -1))
+        assertNull(FrameSwapRules.writtenTimes(Codec.OPUS, longArrayOf(0), firstGranule = null))
+        assertNull(FrameSwapRules.writtenTimes(Codec.OPUS, longArrayOf(0), firstGranule = -1))
     }
 
     /** One second of steady sound per entry, at that amplitude (1.0 = full scale). */
     private fun levels(amplitudes: List<Double>) = SecondLevels(samplesPerSecond = 100, maxSamples = 1_000).apply {
         amplitudes.forEach { amplitude ->
-            val value = (amplitude * 32_768).toInt()
-            val pcm = ByteArray(200) { i -> if (i % 2 == 0) value.toByte() else (value shr 8).toByte() }
-            accept(pcm, pcm.size)
+            val second = pcm(List(100) { amplitude })
+            accept(second, second.size)
         }
+    }
+
+    private fun realLevels(late: Int) = SecondLevels(RATE, maxSamples = RATE * 2L, lateSamples = late)
+
+    /** The verdict on two seconds of mono [speech] at the real rate, as [FrameSwap] asks for it. */
+    private fun levelRefusal(speech: ByteArray, heard: SecondLevels): Refusal? = FrameSwapRules.levelRefusal(
+        realLevels(late = 0).apply { accept(speech, speech.size) },
+        realLevels(late = FrameSwapRules.DECODER_LATE_SAMPLES).apply { accept(speech, speech.size) },
+        heard,
+    )
+
+    private fun pcm(amplitudes: List<Double>): ByteArray = ByteArray(amplitudes.size * 2) { i ->
+        val value = (amplitudes[i / 2] * 32_768).toInt()
+        if (i % 2 == 0) value.toByte() else (value shr 8).toByte()
+    }
+
+    private companion object {
+        const val RATE = FrameSwapRules.SAMPLE_RATE
     }
 }
