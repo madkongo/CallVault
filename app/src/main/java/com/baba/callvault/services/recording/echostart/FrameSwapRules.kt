@@ -31,7 +31,7 @@ internal object FrameSwapRules {
     /** What a container says about its one track. */
     data class Container(val shape: Shape, val durationUs: Long, val delaySamples: Int, val paddingSamples: Int)
 
-    /** A stretch of the new file: [count] frames from one source, after leaving out its first [skip]. */
+    /** A stretch of the new file: at most [count] frames from one source, after leaving out its first [skip]. */
     data class Stretch(val fromOpening: Boolean, val skip: Int, val count: Int)
 
     const val SAMPLE_RATE = 48_000
@@ -39,19 +39,25 @@ internal object FrameSwapRules {
     fun codecOf(mime: String?): Codec? = Codec.entries.firstOrNull { it.mime == mime }
 
     /** May the first [swapFrames] frames of [original] come from [opening]? Null = yes. */
-    fun refusal(original: Shape, opening: Shape, originalFrames: Int, openingFrames: Int, swapFrames: Int): Refusal? = when {
+    fun refusal(original: Shape, opening: Shape, openingFrames: Int, swapFrames: Int): Refusal? = when {
         codecOf(original.mime) == null || original.sampleRate != SAMPLE_RATE || original != opening -> Refusal.FORMAT
-        swapFrames !in 1..originalFrames || openingFrames < swapFrames -> Refusal.FRAME_COUNT
-        // Every frame is swapped only when both encodes heard the whole call, so a different count means another frame grid.
-        swapFrames == originalFrames && openingFrames != originalFrames -> Refusal.FRAME_COUNT
+        swapFrames < 1 || openingFrames < swapFrames -> Refusal.FRAME_COUNT
         else -> null
     }
 
-    /** Where each frame of the new file comes from: the opening first, then the original from the same frame on. */
-    fun stretches(originalFrames: Int, swapFrames: Int): List<Stretch> = listOf(
+    /** Can [written] frames be the whole new file? Whether they are as many as the original's is the read-back's question. Null = yes. */
+    fun writtenRefusal(written: Int, openingFrames: Int, swapFrames: Int): Refusal? = when {
+        written < swapFrames -> Refusal.FRAME_COUNT
+        // Every frame is swapped only when both encodes heard the whole call, so a different count means another frame grid.
+        written == swapFrames && openingFrames != swapFrames -> Refusal.FRAME_COUNT
+        else -> null
+    }
+
+    /** Where each frame of the new file comes from: the opening first, then the original from the same frame on, to its end. */
+    fun stretches(swapFrames: Int): List<Stretch> = listOf(
         Stretch(fromOpening = true, skip = 0, count = swapFrames),
-        Stretch(fromOpening = false, skip = swapFrames, count = originalFrames - swapFrames),
-    ).filter { it.count > 0 }
+        Stretch(fromOpening = false, skip = swapFrames, count = Int.MAX_VALUE),
+    )
 
     /**
      * The time to write for each frame of the new file, from its index and the time its source gave it. Null when an Opus file's

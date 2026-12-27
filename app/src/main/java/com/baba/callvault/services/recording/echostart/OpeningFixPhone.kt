@@ -9,6 +9,7 @@
 package com.baba.callvault.services.recording.echostart
 
 import android.content.Context
+import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.os.ParcelFileDescriptor
 import android.os.Process
@@ -88,6 +89,12 @@ internal class OpeningFixPhone(private val context: Context, private val recorde
     }
 
     override fun frameCount(file: File): Int = FileInputStream(file).use { MergeFormat.frameCount(it.fd) }
+
+    override fun lengthMs(file: File): Long {
+        val (extractor, format) = FileInputStream(file).use { MergeFormat.openAudio(it.fd) }
+        extractor.release()
+        return if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) / 1_000 else 0L
+    }
 
     override fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit) =
         FrameSwap.write(original, opening, swapFrames, fixed, goOn)

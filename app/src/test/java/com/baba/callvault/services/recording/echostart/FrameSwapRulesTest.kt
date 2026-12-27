@@ -50,23 +50,24 @@ class FrameSwapRulesTest {
 
     @Test fun `the opening gives the first frames and the original goes on from the same frame`() {
         assertEquals(
-            listOf(Stretch(fromOpening = true, skip = 0, count = 400), Stretch(fromOpening = false, skip = 400, count = 300)),
-            FrameSwapRules.stretches(originalFrames = 700, swapFrames = 400),
+            listOf(Stretch(fromOpening = true, skip = 0, count = 400), Stretch(fromOpening = false, skip = 400, count = Int.MAX_VALUE)),
+            FrameSwapRules.stretches(swapFrames = 400),
         )
     }
 
     @Test fun `an opening of another codec, rate or channel count is refused`() {
         for (other in listOf(opus.copy(mime = "audio/mp4a-latm"), opus.copy(sampleRate = 44_100), opus.copy(channels = 2))) {
-            assertEquals(Refusal.FORMAT, FrameSwapRules.refusal(opus, other, 700, 700, 400))
+            assertEquals(Refusal.FORMAT, FrameSwapRules.refusal(opus, other, 700, 400))
         }
     }
 
     @Test fun `an opening with fewer frames than the swap is refused`() {
-        assertEquals(Refusal.FRAME_COUNT, FrameSwapRules.refusal(opus, opus, 700, openingFrames = 399, swapFrames = 400))
+        assertEquals(Refusal.FRAME_COUNT, FrameSwapRules.refusal(opus, opus, openingFrames = 399, swapFrames = 400))
+        assertEquals("nor is a swap of nothing one", Refusal.FRAME_COUNT, FrameSwapRules.refusal(opus, opus, openingFrames = 399, swapFrames = 0))
     }
 
     @Test fun `swapping every frame needs an opening of exactly as many`() {
-        assertEquals(Refusal.FRAME_COUNT, FrameSwapRules.refusal(opus, opus, 700, openingFrames = 701, swapFrames = 700))
+        assertEquals(Refusal.FRAME_COUNT, FrameSwapRules.writtenRefusal(written = 700, openingFrames = 701, swapFrames = 700))
     }
 
     @Test fun `a container that says anything else is refused`() {
@@ -108,12 +109,13 @@ class FrameSwapRulesTest {
     // Boundaries: what must NOT be refused, and what cannot be read.
 
     @Test fun `an opening that heard more than the swap is taken`() {
-        assertNull(FrameSwapRules.refusal(opus, opus, 700, openingFrames = 650, swapFrames = 400))
-        assertNull(FrameSwapRules.refusal(opus, opus, 700, openingFrames = 700, swapFrames = 700))
+        assertNull(FrameSwapRules.refusal(opus, opus, openingFrames = 650, swapFrames = 400))
+        assertNull(FrameSwapRules.writtenRefusal(written = 700, openingFrames = 650, swapFrames = 400))
+        assertNull(FrameSwapRules.writtenRefusal(written = 700, openingFrames = 700, swapFrames = 700))
     }
 
-    @Test fun `swapping every frame leaves no stretch of the original`() {
-        assertEquals(listOf(Stretch(fromOpening = true, skip = 0, count = 700)), FrameSwapRules.stretches(700, 700))
+    @Test fun `fewer frames written than were to be swapped is refused`() {
+        assertEquals(Refusal.FRAME_COUNT, FrameSwapRules.writtenRefusal(written = 399, openingFrames = 400, swapFrames = 400))
     }
 
     @Test fun `a frame inside the swap may hold other bytes`() {

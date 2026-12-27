@@ -10,9 +10,12 @@ package com.baba.callvault.services.recording.echostart
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.media.MediaFormat
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.data.merge.FakeTrack
+import com.baba.callvault.data.merge.MergeFormat
 import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.echo.OpeningAnswer
 import com.baba.callvault.server.echo.OpeningLine
@@ -21,6 +24,9 @@ import com.baba.callvault.system.storage.OrphanStop
 import com.baba.callvault.system.storage.StagingNote
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkAll
+import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -58,9 +64,9 @@ class OpeningFixTest {
         world = FakeFixWorld(File(tmp.root, "echo_start"))
     }
 
-    @After fun tearDown() = LiveStagingFiles.clearForTest()
+    @After fun tearDown() { LiveStagingFiles.clearForTest(); unmockkAll() }
 
-    private fun fix(ready: OpeningLine.Ready = FakeFixWorld.ready(), limitMs: (Int) -> Long = OpeningFix.Companion::limitFor) =
+    private fun fix(ready: OpeningLine.Ready = FakeFixWorld.ready(), limitMs: (Int, Long) -> Long = OpeningFix.Companion::limitFor) =
         OpeningFix(world, limitMs) { log += it.render() }.run(staging, ready)
 
     /** The recording is byte for byte what the recorder wrote, nothing of the fix is left, and the log says why. */
@@ -202,7 +208,7 @@ class OpeningFixTest {
         val letGo = CountDownLatch(1)
         var worker: Thread? = null
         world.onWrite = { _ -> worker = Thread.currentThread(); encoding.countDown(); awaitThroughInterrupts(letGo) }
-        assertFalse(fix(limitMs = { 500 }))
+        assertFalse(fix(limitMs = { _, _ -> 500 }))
         assertTrue(encoding.await(5, TimeUnit.SECONDS))
         assertArrayEquals(recorded, staging.readBytes())
         assertTrue("$log", log.last { it.startsWith("echo start:") }.endsWith("reason=timeout"))
@@ -225,22 +231,46 @@ class OpeningFixTest {
     }
 
     @Test
-    fun `test 9 a longer opening gets more time, 40 seconds at most`() {
-        assertEquals(10_000L, OpeningFix.limitFor(0))
-        assertEquals(14_500L, OpeningFix.limitFor(9 * 48_000))
-        assertEquals(22_500L, OpeningFix.limitFor(25 * 48_000))
-        assertEquals(40_000L, OpeningFix.limitFor(60 * 48_000))
-        assertEquals(40_000L, OpeningFix.limitFor(70 * 48_000))
-        var asked = -1
-        assertTrue(fix(limitMs = { asked = it; 10_000 }))
-        assertEquals("by the sound the recorder really gave", FakeFixWorld.PCM_FRAMES, asked)
+    fun `test 9 a longer opening gets more time, and so does a longer call`() {
+        assertEquals(10_000L, OpeningFix.limitFor(0, 0))
+        assertEquals("half a second per second of opening", 14_500L, OpeningFix.limitFor(9 * 48_000, 0))
+        assertEquals("a second per minute of call", 11_000L, OpeningFix.limitFor(0, MINUTE_MS))
+        assertEquals("both", 39_500L, OpeningFix.limitFor(9 * 48_000, 25 * MINUTE_MS))
+    }
+
+    @Test
+    fun `test 9 no call is waited for longer than a minute`() {
+        assertEquals(60_000L, OpeningFix.limitFor(60 * 48_000, 20 * MINUTE_MS))
+        assertEquals(60_000L, OpeningFix.limitFor(60 * 48_000, 21 * MINUTE_MS))
+        assertEquals(60_000L, OpeningFix.limitFor(0, 24 * 60 * MINUTE_MS))
+    }
+
+    @Test
+    fun `test 9 the limit goes by the sound the recorder really gave and by the recording's own length`() {
+        world.lengthMs = 1_475_000
+        val asked = ArrayList<Pair<Int, Long>>()
+        assertTrue(fix(limitMs = { frames, callMs -> asked += frames to callMs; 10_000 }))
+        assertEquals(listOf(FakeFixWorld.PCM_FRAMES to 1_475_000L), asked)
+    }
+
+    @Test
+    fun `test 9 the recording's length is what its container says, and nothing when it says nothing`() {
+        val format = MediaFormat.createAudioFormat("audio/opus", 48_000, 1)
+        val track = FakeTrack(format, emptyList()).extractor()
+        mockkObject(MergeFormat)
+        every { MergeFormat.openAudio(any()) } answers { track to format }
+        val phone = OpeningFixPhone(app, mockk())
+        assertEquals(0L, phone.lengthMs(staging))
+        format.setLong(MediaFormat.KEY_DURATION, 1_475_000_000L)
+        assertEquals(1_475_000L, phone.lengthMs(staging))
+        verify(exactly = 2) { track.release() }
     }
 
     @Test
     fun `test 9 the time the recorder took to answer counts`() {
         val answer = world.read
         world.read = { id, pcm -> Thread.sleep(300); answer(id, pcm) }
-        assertFalse(fix(limitMs = { 200 }))
+        assertFalse(fix(limitMs = { _, _ -> 200 }))
         assertKept("timeout")
         assertFalse("nothing was begun", "encode" in world.steps)
     }
@@ -255,7 +285,7 @@ class OpeningFixTest {
                 while (System.nanoTime() < until) { goOn(); try { Thread.sleep(10) } catch (_: InterruptedException) { continue } }
             } catch (e: Exception) { stopped.countDown(); throw e }
         }
-        assertFalse(what, fix(limitMs = { 500 }))
+        assertFalse(what, fix(limitMs = { _, _ -> 500 }))
         assertTrue("$what went on past the deadline", stopped.await(5, TimeUnit.SECONDS))
         assertArrayEquals(what, recorded, staging.readBytes())
         assertTrue("$what: $log", log.last { it.startsWith("echo start:") }.endsWith("reason=timeout"))
@@ -388,10 +418,15 @@ class OpeningFixTest {
 
     @Test
     fun `the next fix removes only leftovers no fix can still be using`() {
-        val old = File(world.folder, "1-1").apply { mkdirs(); setLastModified(System.currentTimeMillis() - 61_000) }
-        val recent = File(world.folder, "2-2").apply { mkdirs() }
+        val old = File(world.folder, "1-1").apply { mkdirs(); setLastModified(System.currentTimeMillis() - 121_000) }
+        // Longer ago than the longest fix may take, but its worker may still be on its way to the next check.
+        val recent = File(world.folder, "2-2").apply { mkdirs(); setLastModified(System.currentTimeMillis() - 61_000) }
         assertTrue(fix())
         assertFalse(old.exists())
         assertTrue(recent.exists())
+    }
+
+    private companion object {
+        const val MINUTE_MS = 60_000L
     }
 }

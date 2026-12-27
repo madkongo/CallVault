@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * file; the caller of [run] renames it, and only when the worker answered in time, so a late worker can never touch the staged
  * file. Every doubt, failure and timeout keeps the original and says why in the always-on log. Blocking: off the main thread.
  */
-internal class OpeningFix(private val world: World, private val limitMs: (frames: Int) -> Long = Companion::limitFor, private val log: (SafeLine) -> Unit) {
+internal class OpeningFix(private val world: World, private val limitMs: (frames: Int, callMs: Long) -> Long = Companion::limitFor, private val log: (SafeLine) -> Unit) {
 
     /** What the fix needs from Android and from the recorder. */
     interface World {
@@ -52,6 +52,8 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
         /** Encodes [pcm] as the recording was encoded. Calls [goOn] once per second of audio; it throws to stop. */
         fun encode(pcm: File, like: OpeningLine.Ready, to: File, goOn: () -> Unit)
         fun frameCount(file: File): Int
+        /** How long [file] says it is; 0 when it does not say. Read from its container, without walking its frames. */
+        fun lengthMs(file: File): Long
         /** This and [check] call [goOn] now and then as they work. */
         fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit): FrameSwapRules.Refusal?
         fun check(original: File, fixed: File, swapFrames: Int, pcm: File, goOn: () -> Unit): FrameSwapRules.Refusal?
@@ -99,7 +101,7 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
             // First, and outside the worker's time: only the answer says how much sound there is to correct.
             val sound = fetch(File(work, PCM), work.name, ready)
             if (sound.checkFrom == null && ready.rule == OpeningLine.Rule.A) throw Kept(Reason.NO_CHECK)
-            val leftMs = limitMs(sound.frames) - (System.nanoTime() - startedAt) / 1_000_000L
+            val leftMs = limitMs(sound.frames, world.lengthMs(staging)) - (System.nanoTime() - startedAt) / 1_000_000L
             val swapFrames = produceInTime(work, staging, ready, sound.checkFrom, leftMs)
             stopForPhoneCall()
             Files.move(File(work, FIXED).toPath(), staging.toPath(), StandardCopyOption.ATOMIC_MOVE)
@@ -194,11 +196,16 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
     companion object {
         private const val BASE_LIMIT_MS = 10_000L
         private const val LIMIT_MS_PER_SECOND = 500L
-        private const val MAX_LIMIT_MS = 40_000L
+        private const val CALL_MS_PER_LIMIT_MS = 60L // 1 s per minute
+        private const val MAX_LIMIT_MS = 60_000L
         private const val SAMPLE_RATE = 48_000
 
-        /** How long the whole correction of an opening of [frames] samples per side may take: a longer one is more work. */
-        fun limitFor(frames: Int): Long = minOf(MAX_LIMIT_MS, BASE_LIMIT_MS + frames * LIMIT_MS_PER_SECOND / SAMPLE_RATE)
+        /**
+         * How long the whole correction may take. An opening of [frames] samples per side is encoded and decoded, and the whole
+         * call, [callMs] long, is copied and compared.
+         */
+        fun limitFor(frames: Int, callMs: Long): Long =
+            minOf(MAX_LIMIT_MS, BASE_LIMIT_MS + frames * LIMIT_MS_PER_SECOND / SAMPLE_RATE + callMs / CALL_MS_PER_LIMIT_MS)
 
         const val READ_MS = 3_000L
         const val SPARE_BYTES = 32L * 1024 * 1024
@@ -207,7 +214,7 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
         private const val FOLDER = "echo_start"
 
         /** Older than any fix can still be: its process was killed. */
-        private const val LEFTOVER_AGE_MS = 60_000L
+        private const val LEFTOVER_AGE_MS = 2 * MAX_LIMIT_MS
 
         /** Test hook: the world a call's fix runs in. */
         @Volatile internal var worldFor: (Context, IRecorderService) -> World = ::OpeningFixPhone

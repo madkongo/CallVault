@@ -19,6 +19,7 @@ import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
+import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -50,7 +51,7 @@ class FrameSwapTest {
         setLong(MediaFormat.KEY_DURATION, 1_000_000L)
     }
 
-    /** Files in the order [FrameSwap] opens them; each is counted first, then read. */
+    /** Files in the order [FrameSwap] opens them; the opening is counted first. */
     private fun open(vararg tracks: FakeTrack, frames: List<Int> = emptyList()) {
         mockkObject(MergeFormat)
         val opened = tracks.toMutableList()
@@ -62,7 +63,7 @@ class FrameSwapTest {
         val times = listOf(-21_333L, 41_333L, 61_333L, 81_333L, 102_666L, 124_000L)
         val original = FakeTrack(format(AAC), times.mapIndexed(::Frame))
         val opening = FakeTrack(format(AAC), List(4) { Frame(100 + it, it * 21_333L) })
-        open(original, opening, original, frames = listOf(6, 4))
+        open(original, opening, original, frames = listOf(4))
         val written = FakeTrack.captureMuxers()
 
         assertNull(FrameSwap.write(folder.newFile(), folder.newFile(), swapFrames = 3, fixed = folder.newFile()))
@@ -77,7 +78,7 @@ class FrameSwapTest {
         val asRead = listOf(0L, 13_500L, 33_500L)
         val original = FakeTrack(format(OPUS), asRead.mapIndexed(::Frame))
         val opening = FakeTrack(format(OPUS), asRead.mapIndexed { i, us -> Frame(100 + i, us) })
-        open(original, opening, original, frames = listOf(3, 3))
+        open(original, opening, original, frames = listOf(3))
         val written = FakeTrack.captureMuxers()
         val file = folder.newFile().apply { writeBytes(OggPages.file(listOf(0L, 960L, 1920L))) }
 
@@ -87,7 +88,7 @@ class FrameSwapTest {
     }
 
     @Test fun `an opening with other codec data writes nothing`() {
-        open(FakeTrack(format(AAC), frames(4)), FakeTrack(format(AAC, csd = 2), frames(4)), frames = listOf(4, 4))
+        open(FakeTrack(format(AAC), frames(4)), FakeTrack(format(AAC, csd = 2), frames(4)), frames = listOf(4))
         val written = FakeTrack.captureMuxers()
 
         assertEquals(Refusal.CODEC_DATA, FrameSwap.write(folder.newFile(), folder.newFile(), 2, folder.newFile()))
@@ -100,10 +101,42 @@ class FrameSwapTest {
         assertEquals(Refusal.FRAME_COUNT, check(frames(4), frames(3)))
     }
 
+    @Test fun `only the opening is counted, a long recording is not walked for it`() {
+        val original = FakeTrack(format(AAC), frames(6))
+        open(original, FakeTrack(format(AAC), frames(4)), original, frames = listOf(4))
+        val written = FakeTrack.captureMuxers()
+
+        assertNull(FrameSwap.write(folder.newFile(), folder.newFile(), 3, folder.newFile()))
+
+        assertEquals("to its last frame all the same", 6, written.size)
+        verify(exactly = 1) { MergeFormat.frameCount(any()) }
+    }
+
+    @Test fun `a swap longer than the recording writes nothing`() {
+        val original = FakeTrack(format(AAC), frames(3))
+        open(original, FakeTrack(format(AAC), frames(4)), original, frames = listOf(4))
+        val written = FakeTrack.captureMuxers()
+
+        assertEquals(Refusal.FRAME_COUNT, FrameSwap.write(folder.newFile(), folder.newFile(), 4, folder.newFile()))
+        assertTrue(written.isEmpty())
+    }
+
+    @Test fun `every frame may be swapped, by an opening of exactly as many`() {
+        val original = FakeTrack(format(AAC), frames(4))
+        val written = FakeTrack.captureMuxers()
+        fun swapAll(openingFrames: Int): Refusal? {
+            open(original, FakeTrack(format(AAC), List(openingFrames) { Frame(100 + it, 0) }), original, frames = listOf(openingFrames))
+            return FrameSwap.write(folder.newFile(), folder.newFile(), 4, folder.newFile())
+        }
+        assertNull(swapAll(4))
+        assertEquals(listOf(100, 101, 102, 103), written.map { it.name })
+        assertEquals(Refusal.FRAME_COUNT, swapAll(5))
+    }
+
     @Test fun `the original is only read`() {
         val original: File = folder.newFile().apply { writeBytes(byteArrayOf(1, 2, 3)) }
         val track = FakeTrack(format(AAC), frames(4))
-        open(track, track, track, frames = listOf(4, 4))
+        open(track, track, track, frames = listOf(4))
         FakeTrack.captureMuxers()
 
         FrameSwap.write(original, folder.newFile(), 2, folder.newFile())
@@ -152,7 +185,7 @@ class FrameSwapTest {
 
     @Test fun `the copy asks whether to go on every 500 frames, and stops when told to`() {
         val original = FakeTrack(format(AAC), frames(1_200))
-        open(original, FakeTrack(format(AAC), frames(4)), original, frames = listOf(1_200, 4))
+        open(original, FakeTrack(format(AAC), frames(4)), original, frames = listOf(4))
         val written = FakeTrack.captureMuxers()
         var asked = 0
         val stopped = runCatching { FrameSwap.write(folder.newFile(), folder.newFile(), 2, folder.newFile()) { if (++asked == 3) throw Stop() } }

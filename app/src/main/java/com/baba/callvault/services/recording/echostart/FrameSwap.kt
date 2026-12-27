@@ -34,26 +34,27 @@ internal object FrameSwap {
 
     /** Writes [fixed]: the first [swapFrames] frames from [opening], the rest from [original], timed like [original]. */
     fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit = {}): Refusal? {
-        val originalFrames = frameCount(original)
+        // The recording is not counted: a long call would be walked once more, and the copy and [check] both reach its last frame.
         val openingFrames = frameCount(opening)
         return withAudio(original) { from, format ->
             withAudio(opening) { new, newFormat ->
-                FrameSwapRules.refusal(shapeOf(format), shapeOf(newFormat), originalFrames, openingFrames, swapFrames)
+                FrameSwapRules.refusal(shapeOf(format), shapeOf(newFormat), openingFrames, swapFrames)
                     ?: if (!sameCodecData(format, newFormat)) Refusal.CODEC_DATA else {
-                        val runs = FrameSwapRules.stretches(originalFrames, swapFrames)
+                        val runs = FrameSwapRules.stretches(swapFrames)
                             .map { FrameCopy.Run(if (it.fromOpening) new else from, it.skip, it.count) }
-                        copy(original, swapFrames, format, runs, originalFrames, fixed, goOn)
+                        copy(original, swapFrames, format, runs, openingFrames, fixed, goOn)
                     }
             }
         }
     }
 
     private fun copy(
-        original: File, swapFrames: Int, format: MediaFormat, runs: List<FrameCopy.Run>, frames: Int, fixed: File, goOn: () -> Unit,
+        original: File, swapFrames: Int, format: MediaFormat, runs: List<FrameCopy.Run>, openingFrames: Int, fixed: File, goOn: () -> Unit,
     ): Refusal? {
         val codec = FrameSwapRules.codecOf(format.getString(MediaFormat.KEY_MIME)) ?: return Refusal.FORMAT
         val granule = if (codec == FrameSwapRules.Codec.OPUS) firstAudioGranule(original) else null
-        val timeOf = FrameSwapRules.writtenTimes(codec, firstTimes(original, swapFrames), granule) ?: return Refusal.FIRST_TIME
+        val times = firstTimes(original, swapFrames) ?: return Refusal.FRAME_COUNT
+        val timeOf = FrameSwapRules.writtenTimes(codec, times, granule) ?: return Refusal.FIRST_TIME
         val written = RandomAccessFile(fixed, "rw").use { out ->
             out.setLength(0)
             FrameCopy.write(
@@ -67,12 +68,17 @@ internal object FrameSwap {
                 timeOf(index, sampleUs)
             }
         }
-        return if (written == frames) null else Refusal.FRAME_COUNT
+        return FrameSwapRules.writtenRefusal(written, openingFrames, swapFrames)
     }
 
-    /** The times of the first [count] frames: only the swapped ones, so a long call costs no more than a short one. */
-    private fun firstTimes(file: File, count: Int): LongArray = withAudio(file) { extractor, _ ->
-        LongArray(count) { extractor.sampleTime.also { extractor.advance() } }
+    /** The times of the first [count] frames: only the swapped ones, so a long call costs no more. Null = it has fewer. */
+    private fun firstTimes(file: File, count: Int): LongArray? = withAudio(file) { extractor, _ ->
+        val times = LongArray(count)
+        for (index in times.indices) {
+            if (index > 0 && !extractor.advance()) return null
+            times[index] = extractor.sampleTime
+        }
+        times
     }
 
     /**
