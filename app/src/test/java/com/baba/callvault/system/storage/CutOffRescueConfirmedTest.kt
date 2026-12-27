@@ -258,7 +258,7 @@ class CutOffRescueConfirmedTest {
         world.mark = phone::markComplete
         world.read = { _, _ -> throw IllegalStateException("killed here") } // as far as the process got
         com.baba.callvault.services.recording.echostart.OpeningFix(world) {}
-            .run(f, com.baba.callvault.services.recording.echostart.FakeFixWorld.ready())
+            .run(f, com.baba.callvault.services.recording.echostart.FakeFixWorld.ready(), callMs = 8_000L)
 
         run()
 

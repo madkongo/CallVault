@@ -29,7 +29,6 @@ internal class FakeFixWorld(override val folder: File) : OpeningFix.World {
     var read: (Long, File) -> String? = { _, pcm -> pcm.writeBytes(ByteArray(PCM_FRAMES * 2)); ok(checkFrom = 96_000) }
     var onEncode: (() -> Unit) -> Unit = { goOn -> repeat(PCM_FRAMES / 48_000) { goOn() } }
     var frames = 400
-    var lengthMs: () -> Long = { 8_000L }
     var writeRefusal: FrameSwapRules.Refusal? = null
     var checkRefusal: FrameSwapRules.Refusal? = null
     var doubt: OggSwap.Doubt? = null
@@ -53,7 +52,6 @@ internal class FakeFixWorld(override val folder: File) : OpeningFix.World {
     override fun readOpening(captureId: Long, pcm: File): String? { said("read $captureId"); return read(captureId, pcm) }
     override fun encode(pcm: File, like: OpeningLine.Ready, to: File, goOn: () -> Unit) { said("encode"); to.writeText("opening"); onEncode(goOn) }
     override fun frameCount(file: File): Int = frames
-    override fun lengthMs(file: File): Long = lengthMs()
     override fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit, onDoubt: (OggSwap.Doubt) -> Unit): FrameSwapRules.Written {
         said("write $swapFrames"); doubt?.let(onDoubt); onWrite(goOn); fixed.writeBytes(FIXED)
         return FrameSwapRules.Written(writeRefusal, if (doubt == null) FrameSwapRules.Copy.PAGES else FrameSwapRules.Copy.FRAMES)

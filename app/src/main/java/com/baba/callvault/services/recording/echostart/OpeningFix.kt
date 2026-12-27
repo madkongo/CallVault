@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * file; the caller of [run] renames it, and only when the worker answered in time, so a late worker can never touch the staged
  * file. Every doubt, failure and timeout keeps the original and says why in the always-on log. Blocking: off the main thread.
  */
-internal class OpeningFix(private val world: World, private val limitMs: (frames: Int, callMs: Long) -> Long = Companion::limitFor, private val log: (SafeLine) -> Unit) {
+internal class OpeningFix(private val world: World, private val limitMs: (frames: Int, callMs: Long?) -> Long = Companion::limitFor, private val log: (SafeLine) -> Unit) {
 
     /** What the fix needs from Android and from the recorder. */
     interface World {
@@ -52,8 +52,6 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
         /** Encodes [pcm] as the recording was encoded. Calls [goOn] once per second of audio; it throws to stop. */
         fun encode(pcm: File, like: OpeningLine.Ready, to: File, goOn: () -> Unit)
         fun frameCount(file: File): Int
-        /** How long [file] says it is; 0 when it does not say. Read from its container, without walking its frames. */
-        fun lengthMs(file: File): Long
         /** This and [check] call [goOn] now and then as they work. [onDoubt] is called before the slow copy, not after it. */
         fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit, onDoubt: (OggSwap.Doubt) -> Unit): FrameSwapRules.Written
         fun check(original: File, fixed: File, swapFrames: Int, pcm: File, copy: FrameSwapRules.Copy, goOn: () -> Unit): FrameSwapRules.Refusal?
@@ -85,8 +83,12 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
 
     private class Kept(val reason: Enum<*>) : Exception()
 
-    /** Corrects [staging] in place, or leaves it exactly as it is. True = corrected. Never throws. */
-    fun run(staging: File, ready: OpeningLine.Ready): Boolean {
+    /**
+     * Corrects [staging] in place, or leaves it exactly as it is. True = corrected. Never throws. [callMs] is how long the call was
+     * recorded, null when nobody knows. It is given, not read from the file: opening a long Opus file walks all its pages, which
+     * takes seconds on some phones.
+     */
+    fun run(staging: File, ready: OpeningLine.Ready, callMs: Long?): Boolean {
         val startedAt = System.nanoTime()
         // A name of its own: capture ids start again at 1 with every recorder, and an earlier worker may still be writing.
         val work = File(world.folder, "${ready.id}-$startedAt")
@@ -99,7 +101,7 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
             Files.createDirectories(work.toPath())
             stopForPhoneCall()
             // First, and outside the worker's time: only the answer says how much sound there is to correct.
-            val (sound, callMs) = fetch(File(work, PCM), staging, work.name, ready)
+            val sound = fetch(File(work, PCM), work.name, ready)
             val used = sound.used
             log(
                 SafeLine.of(
@@ -171,16 +173,12 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
         return swapFrames to written.copy
     }
 
-    /**
-     * Has the recorder write the corrected sound to [pcm]. Returns what it answered, and how long the recording [staging] says it
-     * is: the phone's media service reads that, and it may hang as the recorder may.
-     */
-    private fun fetch(pcm: File, staging: File, slot: String, ready: OpeningLine.Ready): Pair<OpeningAnswer.Ok, Long> {
+    /** Has the recorder write the corrected sound to [pcm], and returns what it answered. The time limit is the recorder's alone. */
+    private fun fetch(pcm: File, slot: String, ready: OpeningLine.Ready): OpeningAnswer.Ok {
         val asked = BoundedCall.run(BoundedName.ECHO_START_READ, READ_MS, log, slot = slot) {
-            val callMs = world.lengthMs(staging)
-            OpeningAnswer.parse(world.readOpening(ready.id, pcm)) to callMs
+            OpeningAnswer.parse(world.readOpening(ready.id, pcm))
         }
-        val (answer, callMs) = when (asked) {
+        val answer = when (asked) {
             is BoundedResult.Done -> asked.value
             is BoundedResult.Threw -> throw asked.error
             else -> throw Kept(Reason.TIMEOUT)
@@ -190,7 +188,7 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
             OpeningAnswer.Failed -> throw Kept(Reason.READ)
             is OpeningAnswer.Ok -> {
                 if (pcm.length() != answer.frames * 2L * ready.channels) throw Kept(Reason.READ)
-                answer to callMs
+                answer
             }
         }
     }
@@ -221,10 +219,10 @@ internal class OpeningFix(private val world: World, private val limitMs: (frames
 
         /**
          * How long the whole correction may take. An opening of [frames] samples per side is encoded and decoded, and the whole
-         * call, [callMs] long, is copied and compared.
+         * call, [callMs] long, is copied and compared. A call of unknown length may be a long one, so it gets the most there is.
          */
-        fun limitFor(frames: Int, callMs: Long): Long =
-            minOf(MAX_LIMIT_MS, BASE_LIMIT_MS + frames * LIMIT_MS_PER_SECOND / SAMPLE_RATE + callMs / CALL_MS_PER_LIMIT_MS)
+        fun limitFor(frames: Int, callMs: Long?): Long =
+            if (callMs == null) MAX_LIMIT_MS else minOf(MAX_LIMIT_MS, BASE_LIMIT_MS + frames * LIMIT_MS_PER_SECOND / SAMPLE_RATE + callMs / CALL_MS_PER_LIMIT_MS)
 
         const val READ_MS = 5_000L
         const val SPARE_BYTES = 32L * 1024 * 1024

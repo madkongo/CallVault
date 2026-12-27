@@ -10,11 +10,9 @@ package com.baba.callvault.services.recording.echostart
 
 import android.content.Context
 import android.content.ContextWrapper
-import android.media.MediaFormat
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import androidx.test.core.app.ApplicationProvider
-import com.baba.callvault.data.merge.FakeTrack
 import com.baba.callvault.data.merge.MergeFormat
 import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.echo.OpeningAnswer
@@ -26,7 +24,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
-import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -66,8 +63,11 @@ class OpeningFixTest {
 
     @After fun tearDown() { LiveStagingFiles.clearForTest(); unmockkAll() }
 
-    private fun fix(ready: OpeningLine.Ready = FakeFixWorld.ready(), limitMs: (Int, Long) -> Long = OpeningFix.Companion::limitFor) =
-        OpeningFix(world, limitMs) { log += it.render() }.run(staging, ready)
+    private fun fix(
+        ready: OpeningLine.Ready = FakeFixWorld.ready(),
+        callMs: Long? = 8_000L,
+        limitMs: (Int, Long?) -> Long = OpeningFix.Companion::limitFor,
+    ) = OpeningFix(world, limitMs) { log += it.render() }.run(staging, ready, callMs)
 
     /** The recording is byte for byte what the recorder wrote, nothing of the fix is left, and the log says why. */
     private fun assertKept(reason: String) {
@@ -259,18 +259,43 @@ class OpeningFixTest {
         assertKept("timeout")
     }
 
-    @Test
-    fun `test 22 a phone that never says how long the recording is costs the same five seconds`() {
-        val letGo = CountDownLatch(1)
-        world.lengthMs = { letGo.await(20, TimeUnit.SECONDS); 8_000L }
+    /**
+     * A call of 40 minutes, a recorder that needs a second for its answer, and a phone that does [open] whenever a recording is
+     * opened to read what it says of itself. The recorder's five seconds must be its own.
+     */
+    private fun assertLongCallCorrected(open: () -> Unit) {
+        val answer = world.read
+        world.read = { id, pcm -> Thread.sleep(1_000); answer(id, pcm) }
+        mockkObject(MergeFormat)
+        every { MergeFormat.openAudio(any()) } answers { open(); throw IOException("no container") }
         val startedAt = System.nanoTime()
-        assertFalse(fix())
+        assertTrue("$log", fix(callMs = 40 * MINUTE_MS))
         val tookMs = (System.nanoTime() - startedAt) / 1_000_000
-        val steps = world.steps.toList()
-        letGo.countDown()
-        assertTrue("$tookMs ms", tookMs in 4_900..10_000)
-        assertKept("timeout")
-        assertEquals("the recorder was not asked", listOf("mark"), steps)
+        assertArrayEquals(FakeFixWorld.FIXED, staging.readBytes())
+        assertTrue("$tookMs ms", tookMs < OpeningFix.READ_MS)
+    }
+
+    @Test
+    fun `test 22 a long recording that is slow to open does not take the recorder's time`() = assertLongCallCorrected { Thread.sleep(4_500) }
+
+    @Test
+    fun `test 22 a long recording that never opens for its length is corrected all the same`() {
+        val letGo = CountDownLatch(1)
+        try {
+            assertLongCallCorrected { letGo.await(20, TimeUnit.SECONDS) }
+        } finally {
+            letGo.countDown()
+        }
+    }
+
+    @Test
+    fun `test 22 a long recording whose length cannot be read is corrected all the same`() =
+        assertLongCallCorrected { throw IllegalStateException("media service died") }
+
+    @Test
+    fun `test 29 a call nobody knows the length of gets the most time there is, not the least`() {
+        assertEquals(60_000L, OpeningFix.limitFor(0, null))
+        assertEquals(60_000L, OpeningFix.limitFor(9 * 48_000, null))
     }
 
     @Test
@@ -289,24 +314,12 @@ class OpeningFixTest {
     }
 
     @Test
-    fun `test 9 the limit goes by the sound the recorder really gave and by the recording's own length`() {
-        world.lengthMs = { 1_475_000 }
-        val asked = ArrayList<Pair<Int, Long>>()
-        assertTrue(fix(limitMs = { frames, callMs -> asked += frames to callMs; 10_000 }))
-        assertEquals(listOf(FakeFixWorld.PCM_FRAMES to 1_475_000L), asked)
-    }
-
-    @Test
-    fun `test 9 the recording's length is what its container says, and nothing when it says nothing`() {
-        val format = MediaFormat.createAudioFormat("audio/opus", 48_000, 1)
-        val track = FakeTrack(format, emptyList()).extractor()
-        mockkObject(MergeFormat)
-        every { MergeFormat.openAudio(any()) } answers { track to format }
-        val phone = OpeningFixPhone(app, mockk())
-        assertEquals(0L, phone.lengthMs(staging))
-        format.setLong(MediaFormat.KEY_DURATION, 1_475_000_000L)
-        assertEquals(1_475_000L, phone.lengthMs(staging))
-        verify(exactly = 2) { track.release() }
+    fun `test 9 the limit goes by the sound the recorder really gave and by the time the call was recorded`() {
+        val asked = ArrayList<Pair<Int, Long?>>()
+        for (callMs in listOf(1_475_000L, null)) {
+            assertTrue(fix(callMs = callMs, limitMs = { frames, ms -> asked += frames to ms; 10_000 }))
+        }
+        assertEquals(listOf(FakeFixWorld.PCM_FRAMES to 1_475_000L, FakeFixWorld.PCM_FRAMES to null), asked)
     }
 
     @Test

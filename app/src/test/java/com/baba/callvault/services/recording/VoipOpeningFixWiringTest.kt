@@ -50,7 +50,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
 import java.io.File
+import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -215,6 +217,39 @@ class VoipOpeningFixWiringTest {
         assertEquals(0, worlds.get())
         assertTrue(log(), "echo start: kept as recorded, reason=line-lost" in log())
         assertFalse("judged by its own answer\n${log()}", "99 quiet runs" in log())
+    }
+
+    // ---- test 30 (r5, D26) ----
+
+    /** A call that was recorded for 40 minutes, 10 of them paused: its file holds 30, and the fix gets the time for those. */
+    private fun assertGetsTheCallsTime() {
+        val asked = CopyOnWriteArrayList<Long?>()
+        mockkObject(OpeningFix.Companion)
+        every { OpeningFix.limitFor(any(), any()) } answers { asked += secondArg<Long?>(); callOriginal() }
+        recordingACall()
+        val clock = VoipRecordingCoordinator::class.java.getDeclaredField("clock").apply { isAccessible = true }.get(null) as RecordingClock
+        clock.start()
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(20))
+        clock.pause()
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(10))
+        clock.resume()
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(10))
+        VoipRecordingCoordinator.onCallEnded(app)
+        assertPublishedOnce(FakeFixWorld.FIXED)
+        assertEquals("one limit per fix", 1, asked.size)
+        assertTrue("$asked", (asked.single() ?: -1L) in 1_800_000L..1_810_000L)
+    }
+
+    @Test
+    fun `test 30 a long call finished at the first read gets the time of its recording`() {
+        recorderSays = { text(levels(), ready(), done()) }
+        assertGetsTheCallsTime()
+    }
+
+    @Test
+    fun `test 30 a long call finished later gets the time of its recording`() {
+        recorderSays = { if (it == 1) text(levels(), quiet(7), busy()) else text(ready(), done()) }
+        assertGetsTheCallsTime()
     }
 
     // ---- test 11 ----

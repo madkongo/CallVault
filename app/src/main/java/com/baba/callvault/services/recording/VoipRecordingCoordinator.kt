@@ -1496,7 +1496,7 @@ object VoipRecordingCoordinator {
                 try {
                     // A final first read is never read again (#698, H1): once a newer capture is accepted, a later answer is not this call's.
                     if (opening != null) {
-                        fixOpening(context, recorder, staging, opening)
+                        fixOpening(context, recorder, staging, opening, c.wallRecordedMs)
                         finishCallEnd(context, c, diagnostics, finish.state, key)
                         return@ioLaunch
                     }
@@ -1514,7 +1514,7 @@ object VoipRecordingCoordinator {
                     if (!confirmed) CallEndLog.record(context, SafeLine.of(VoipLines.CO_FILE_NOT_CONFIRMED, Arg.seconds(VoipFinishGate.BOUND_MS / 1000)))
                     val state = if (confirmed) FinishState.FINALISED else FinishState.UNFINALISED
                     val answer = CallEndAnswer.of(diagnostics, line, id)
-                    openingToFix(context, c, state, id, answer.opening, answer.isOpeningLost)?.let { fixOpening(context, recorder, staging, it) }
+                    openingToFix(context, c, state, id, answer.opening, answer.isOpeningLost)?.let { fixOpening(context, recorder, staging, it, c.wallRecordedMs) }
                     finishCallEnd(context, c, answer.text, state, key)
                 } catch (e: Throwable) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
@@ -1548,8 +1548,8 @@ object VoipRecordingCoordinator {
     }
 
     /** Off the main thread, before the publish. Whatever happens in it, [staging] is then a complete recording to publish. */
-    private fun fixOpening(context: Context, recorder: IRecorderService, staging: File, opening: OpeningLine.Ready) {
-        runCatching { OpeningFix(OpeningFix.worldFor(context, recorder)) { CallEndLog.record(context, it) }.run(staging, opening) }
+    private fun fixOpening(context: Context, recorder: IRecorderService, staging: File, opening: OpeningLine.Ready, callMs: Long?) {
+        runCatching { OpeningFix(OpeningFix.worldFor(context, recorder)) { CallEndLog.record(context, it) }.run(staging, opening, callMs) }
             .onFailure { AppLogger.e(TAG, "Correcting the start of the app call failed: ${it.message}", it) }
     }
 

@@ -228,7 +228,6 @@ class OpeningFixEndToEndTest {
         }
 
         override fun readOpening(captureId: Long, pcm: File) = timed("read") { phone.readOpening(captureId, pcm) }
-        override fun lengthMs(file: File) = timed("length") { phone.lengthMs(file) }
         override fun encode(pcm: File, like: OpeningLine.Ready, to: File, goOn: () -> Unit) = timed("encode") { phone.encode(pcm, like, to, goOn) }
         override fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit, onDoubt: (OggSwap.Doubt) -> Unit) =
             timed("write") { phone.write(original, opening, swapFrames, fixed, goOn, onDoubt) }
@@ -258,10 +257,10 @@ class OpeningFixEndToEndTest {
 
         val said = ArrayList<String>()
         val world = TimedWorld(OpeningFixPhone(context, recorder(hold)))
-        val limit = { frames: Int, callMs: Long ->
+        val limit = { frames: Int, callMs: Long? ->
             OpeningFix.limitFor(frames, callMs).also { Log.i(TAG, "$name: opening ${frames / 48} ms, call $callMs ms, limit $it ms") }
         }
-        val isFixed = OpeningFix(world, limit) { said += it.render() }.run(staging, offer.ready)
+        val isFixed = OpeningFix(world, limit) { said += it.render() }.run(staging, offer.ready, callMs = containerOf(recorded).second / 1_000)
         Log.i(TAG, "$name: steps: $world")
         // The last of these lines carries took=.
         said.forEach { Log.i(TAG, "$name: $it") }
