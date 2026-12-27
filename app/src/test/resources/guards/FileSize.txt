@@ -5,7 +5,7 @@ data/recordings/RecordingsRepository.kt 934 # listing, name parsing, delete, con
 integrations/adb/AdbShell.kt 2741 # adb connect, wireless-debugging plan, adbd revive, loopback arm, join-toggle recovery in one object; recording path, split after the release with the call matrix
 server/RecorderBackend.kt 1104 # bring-up, retire/teardown and mode switch in one object; recording path, split after the release
 server/RecorderServiceImpl.kt 1106 # the recorder binder: start, VoIP start, stray-capture release; recording path, split after the release; +12 for the readOpening slot (BabApps #698)
-server/VoipCaptureSession.kt 937 # VoIP capture loop, feeders, mic retake, cleanup; recording path, split after the release; +9 to hand the call's opening over (BabApps #698)
+server/VoipCaptureSession.kt 938 # VoIP capture loop, feeders, mic retake, cleanup; recording path, split after the release; +10 to hand the call's opening over and say when the call was stopped (BabApps #698)
 services/call/CallSessionManager.kt 830 # phone-state handling, number evidence, auto-record decision, start-service; call path, split after the release
 services/recording/AudioRecordingEngine.kt 2092 # pipeline start for daemon/handoff/VoIP, late-file publish, release; recording path, split after the release
 services/recording/DaemonKeepAliveService.kt 2488 # keep-alive service: watchers, auto-blocker, backoff, notices; recording path, split after the release

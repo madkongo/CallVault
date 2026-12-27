@@ -22,6 +22,7 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.lang.ref.WeakReference
 
 /** BabApps #698, design §6 test 6: the one finished opening the recorder keeps, its `opening:` line and its answers. */
 class OpeningHoldTest {
@@ -30,11 +31,13 @@ class OpeningHoldTest {
     private val hold = OpeningHold { delayMs, block -> timers += delayMs to block }
 
     /** An 8 s call whose delay went live at 4 s, or never. The near side is loud and the far side silent in second [quietFar]. */
-    private fun window(delay: Int = LATE, quietFar: Int? = null, nearPeak: Int = 6_000): OpeningWindow {
-        val near = farVoice(8, isPausing = false, seed = 5).also { s -> for (i in s.indices) s[i] = (s[i] * nearPeak / 6_000).toShort() }
-        val far = farVoice(8, isPausing = false, seed = 6).also { s -> if (quietFar != null) s.fill(0, quietFar * RATE, (quietFar + 1) * RATE) }
-        val window = OpeningWindow(Long.MAX_VALUE)
-        for (at in 0 until 8 * RATE step 960) {
+    private fun window(
+        delay: Int = LATE, quietFar: Int? = null, seconds: Int = 8, nearPeak: (Int) -> Int = { 6_000 }, newBlock: (Int) -> ByteArray = ::ByteArray,
+    ): OpeningWindow {
+        val near = farVoice(seconds, isPausing = false, seed = 5).also { s -> for (i in s.indices) s[i] = (s[i] * nearPeak(i) / 6_000).toShort() }
+        val far = farVoice(seconds, isPausing = false, seed = 6).also { s -> if (quietFar != null) s.fill(0, quietFar * RATE, (quietFar + 1) * RATE) }
+        val window = OpeningWindow(Long.MAX_VALUE, newBlock)
+        for (at in 0 until seconds * RATE step 960) {
             window.fed(EncoderPump.Feed.QUEUED, AppCallRig.bytes(near, at), AppCallRig.bytes(far, at), if (at < 4 * RATE) 0 else delay)
         }
         return window
@@ -54,6 +57,7 @@ class OpeningHoldTest {
     @Test
     fun `test 6 an opening nobody read is dropped after a minute, and the next call's line says so once`() {
         handOver(7)
+        hold.callEnded(7)
         assertEquals(60_000L, timers.single().first)
         timers.single().second()
         assertEquals(OpeningAnswer.Gone, read(7))
@@ -67,10 +71,43 @@ class OpeningHoldTest {
         handOver(8, window(delay = 0))
         assertTrue("a call with nothing to correct clears nothing", read(7) is OpeningAnswer.Ok)
         handOver(9)
+        hold.callEnded(9)
         handOver(10)
+        hold.callEnded(10)
         assertEquals(OpeningAnswer.Gone, read(9))
-        timers[1].second()
+        timers.first().second()
         assertTrue(read(10) is OpeningAnswer.Ok)
+    }
+
+    @Test
+    fun `the minute starts at the call's stop, also when its loop ended long before or ends after it`() {
+        handOver(7)
+        assertEquals("a mic given up early ends the loop, not the call", 0, timers.size)
+        hold.callEnded(7)
+        assertEquals(1, timers.size)
+        assertTrue(read(7) is OpeningAnswer.Ok)
+
+        hold.callEnded(8)
+        assertEquals("nothing is held for it yet", 1, timers.size)
+        handOver(8)
+        assertEquals(2, timers.size)
+        timers.last().second()
+        assertEquals(OpeningAnswer.Gone, read(8))
+    }
+
+    @Test
+    fun `once the opening was read, the waiting timer does not keep its sound in memory`() {
+        val blocks = ArrayList<WeakReference<ByteArray>>()
+        handOver(7, window(newBlock = { size -> ByteArray(size).also { blocks += WeakReference(it) } }))
+        hold.callEnded(7)
+        assertTrue(read(7) is OpeningAnswer.Ok)
+        assertEquals("the timer is still waiting", 1, timers.size)
+        for (round in 1..50) {
+            if (blocks.all { it.get() == null }) break
+            System.gc()
+            Thread.sleep(20)
+        }
+        assertEquals("blocks still held", 0, blocks.count { it.get() != null })
     }
 
     @Test
@@ -102,15 +139,43 @@ class OpeningHoldTest {
         assertNull(OpeningLine.typed("opening: off reason=Dana"))
     }
 
+    private fun checkFrom(id: Long, window: OpeningWindow): Int? {
+        handOver(id, window)
+        return (read(id) as OpeningAnswer.Ok).checkFrom
+    }
+
     @Test
-    fun `the stretch to compare is where the far side is quiet now and one delay earlier, inside the swap`() {
-        hold.handOver(7, window(quietFar = 2), { 0 }, ScrcpyAudioCodec.OPUS, 24_000, 1)
-        val from = (read(7) as OpeningAnswer.Ok).checkFrom!!
-        assertTrue("$from", from >= 2 * RATE + LATE && from + Opening.RUN_FRAMES <= 3 * RATE)
-        handOver(8)
-        assertNull("a far side that never pauses leaves none", (read(8) as OpeningAnswer.Ok).checkFrom)
-        handOver(9, window(quietFar = 2, nearPeak = 100))
-        assertNull("nor does one under -50 dBFS", (read(9) as OpeningAnswer.Ok).checkFrom)
+    fun `the stretch to compare is the first one after the change, however good one before it is`() {
+        assertEquals("one chunk after the change", 4 * RATE + 960, checkFrom(7, window()))
+        assertEquals(4 * RATE + 960, checkFrom(8, window(quietFar = 2)))
+    }
+
+    @Test
+    fun `a stretch after the change that is too quiet is passed over for a later one`() {
+        // Both sides quiet for the second after the change.
+        val from = checkFrom(7, window(quietFar = 4, nearPeak = { if (it in 4 * RATE until 5 * RATE) 0 else 6_000 }))!!
+        assertTrue("$from", from in 4 * RATE + RATE / 2..5 * RATE)
+    }
+
+    @Test
+    fun `without a stretch after the change it is where the far side is quiet now and one delay earlier`() {
+        // The delay is known and never went live: 8 s without a change.
+        fun early(id: Long, window: OpeningWindow): Int? {
+            hold.handOver(id, window, { LATE }, ScrcpyAudioCodec.OPUS, 24_000, 1)
+            return (read(id) as OpeningAnswer.Ok).checkFrom
+        }
+        val from = early(7, window(delay = 0, quietFar = 2))!!
+        assertTrue("$from", from >= 2 * RATE + LATE + 960 && from + Opening.RUN_FRAMES <= 3 * RATE)
+        assertNull("a far side that never pauses leaves none", early(8, window(delay = 0)))
+        assertNull("nor does one under -50 dBFS", early(9, window(delay = 0, quietFar = 2, nearPeak = { 100 })))
+    }
+
+    @Test
+    fun `a line-up that failed is told as that, not as a call without a late copy`() {
+        val line = hold.handOver(7, window(delay = 0), { null }, ScrcpyAudioCodec.OPUS, 24_000, 1)
+        assertEquals("opening: off reason=line-up-failed", line)
+        assertEquals(OpeningLine.Read.Nothing, OpeningLine.read(line, 7))
+        assertTrue("one that failed after the change keeps its delay", OpeningLine.read(hold.handOver(8, window(), { null }, ScrcpyAudioCodec.OPUS, 24_000, 1), 8) is OpeningLine.Read.Offer)
     }
 
     @Test

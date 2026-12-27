@@ -13,7 +13,7 @@ import java.io.OutputStream
 
 /**
  * The one finished [Opening] the recorder keeps for the app to fetch after an app call (BabApps #698, design D13): until it is
- * read, a later call's takes its place, or [KEEP_MS] pass. A new call neither waits for it nor clears it.
+ * read, a later call's takes its place, or [KEEP_MS] pass after the call's stop. A new call neither waits for it nor clears it.
  *
  * [later] runs a block after a delay, in milliseconds, on a thread of its own choosing.
  */
@@ -22,13 +22,16 @@ internal class OpeningHold(private val later: (Long, () -> Unit) -> Unit) {
     private class Held(val captureId: Long, val opening: Opening, val channels: Int)
 
     private var held: Held? = null
+
+    /** The newest capture that was stopped; ids only grow. */
+    private var endedUpTo = 0L
     private var isDropToTell = false
 
     /**
      * Takes over what [window] holds at the end of capture [captureId], and gives back its `opening:` line for the capture's
      * diagnostics. Never throws: the file does not depend on it.
      */
-    fun handOver(captureId: Long, window: OpeningWindow, settledDelay: () -> Int, codec: ScrcpyAudioCodec, bitRate: Int, channels: Int): String {
+    fun handOver(captureId: Long, window: OpeningWindow, settledDelay: () -> Int?, codec: ScrcpyAudioCodec, bitRate: Int, channels: Int): String {
         val line = try {
             when (val end = window.end(if (codec == ScrcpyAudioCodec.AAC) AAC_FRAME else OPUS_FRAME, settledDelay)) {
                 OpeningWindow.End.None -> OpeningLine.NONE
@@ -46,14 +49,26 @@ internal class OpeningHold(private val later: (Long, () -> Unit) -> Unit) {
         return listOf(takeDropNote(), line).filter { it.isNotEmpty() }.joinToString("\n")
     }
 
-    private fun keep(now: Held) {
-        synchronized(this) { held = now }
-        later(KEEP_MS) { drop(now) }
+    /** Capture [captureId] was stopped: only now can the app ask. Its loop may have ended long before (a mic given up early), or end later. */
+    fun callEnded(captureId: Long) = dropLater { endedUpTo = maxOf(endedUpTo, captureId) }
+
+    private fun keep(now: Held) = dropLater { held = now }
+
+    /** The stop and the hand-over come in either order; the later of the two starts the time. */
+    private fun dropLater(change: () -> Unit) {
+        val id = synchronized(this) {
+            change()
+            held?.captureId?.takeIf { it <= endedUpTo }
+        } ?: return
+        startTimer(id)
     }
 
+    /** The timer holds the id and never the sound, which is 11.5 MB and often read long before. */
+    private fun startTimer(id: Long) = later(KEEP_MS) { drop(id) }
+
     @Synchronized
-    private fun drop(old: Held) {
-        if (held !== old) return
+    private fun drop(captureId: Long) {
+        if (held?.captureId != captureId) return
         held = null
         isDropToTell = true
     }

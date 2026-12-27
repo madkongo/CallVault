@@ -2,6 +2,8 @@ package com.baba.callvault.server.echo
 
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import kotlin.random.Random
 
@@ -48,5 +50,18 @@ class SafeFarAlignerTest {
     fun `a call whose copy was found never says it was not`() {
         val line = linesOfCall(seconds = 80, leakMs = 75).single()
         assertTrue(line, line.startsWith("VoIP echo: far voice found in the mic 75"))
+    }
+
+    @Test
+    fun `after a failure nobody knows whether there was a late copy`() {
+        val chunk = ByteArray(AppCallRig.CHUNK * 2)
+        val fine = SafeFarAligner(chunk.size, EchoAligner { it.run() }) {}
+        fine.align(chunk, chunk)
+        assertEquals("no late copy was found", 0, fine.settledAtEnd())
+
+        val broken = SafeFarAligner(chunk.size, EchoAligner { throw IllegalStateException("x") }) {}
+        val far = AppCallRig.farVoice(4, isPausing = false)
+        for (at in 0 until far.size step AppCallRig.CHUNK) broken.align(AppCallRig.bytes(far, at), AppCallRig.bytes(far, at))
+        assertNull(broken.settledAtEnd())
     }
 }

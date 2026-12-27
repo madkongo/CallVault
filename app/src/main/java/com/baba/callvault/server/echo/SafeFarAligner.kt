@@ -30,8 +30,8 @@ class SafeFarAligner(
     /** The delay the last chunk was mixed with, in 48 kHz frames; 0 after a failure, when the far side passes through raw. */
     val liveDelayFrames: Int get() = if (failed) 0 else aligner.appliedDelayFrames
 
-    /** See [EchoAligner.settledAtEnd]; 0 after a failure. Never throws. */
-    fun settledAtEnd(): Int = if (failed) 0 else runCatching { aligner.settledAtEnd() }.getOrDefault(0)
+    /** See [EchoAligner.settledAtEnd]; null when the line-up failed, so whether there was a late copy is not known. Never throws. */
+    fun settledAtEnd(): Int? = if (failed) null else runCatching { aligner.settledAtEnd() }.getOrNull()
 
     /** The far chunk to mix: lined up with its leak into [near], or [far] itself. */
     fun align(near: ByteArray, far: ByteArray): ByteArray {

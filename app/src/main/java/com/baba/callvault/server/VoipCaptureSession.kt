@@ -854,6 +854,7 @@ internal class VoipCaptureSession(
 
     override fun stop() {
         if (!stopRequested.compareAndSet(false, true)) return
+        runCatching { openingHold?.callEnded(finishId) } // its opening is kept for a minute from here (BabApps #698)
         val endLook = FlingerTracks.snapshot(A11yWord.CALL_END, { startedNanos }, guardKit.hold::recordDiag); a11yWorker.shutdown() // endLook: started while the tracks are live, on its own thread, NEVER joined (stop gains no latency); shutdown first: no guard reading or act runs against records being released, and none writes give-up evidence for a call that is ending
         runCatching { muxThread?.join(STOP_JOIN_MS) }
         val writerDone = muxThread?.isAlive != true

@@ -26,7 +26,7 @@ internal object OpeningLine {
 
     /** Why there is no copy of the opening. */
     enum class Off(override val logKey: String) : LogKeyed {
-        MEMORY("memory"), COPY("copy"), CHUNK("chunk-not-taken"), LOOP("capture-loop"), END("end"),
+        MEMORY("memory"), COPY("copy"), CHUNK("chunk-not-taken"), LOOP("capture-loop"), END("end"), LINE_UP("line-up-failed"),
     }
 
     /** [swapFrames] counts encoded frames. For rule [Rule.B] it is the recorder's own count; the file's count decides. */

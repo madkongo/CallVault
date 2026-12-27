@@ -71,21 +71,24 @@ internal class OpeningWindow(
         blocks.clear()
     }
 
-    /** The loop is over. [settledDelay] is asked once, and only when no delay went live: one that was found but not yet used. */
-    fun end(frameSamples: Int, settledDelay: () -> Int): End {
+    /**
+     * The loop is over. [settledDelay] is asked once, and only when no delay went live: one that was found but not yet used,
+     * or null when the line-up failed and nobody knows.
+     */
+    fun end(frameSamples: Int, settledDelay: () -> Int?): End {
         off?.let { return End.Off(it) }
-        val delay = if (changeDelay > 0) changeDelay else settledDelay()
+        val delay = if (changeDelay > 0) changeDelay else settledDelay() ?: return End.Off(OpeningLine.Off.LINE_UP)
         if (delay <= 0) return End.None
         val change = if (changeAt >= 0) changeAt else Long.MAX_VALUE
         val isWholeFile = kept.toLong() == fileFrames
         return when {
             change != Long.MAX_VALUE && kept - change >= MIN_AFTER_CHANGE_FRAMES -> {
                 val swapFrames = ((change + SWAP_AFTER_CHANGE_FRAMES + frameSamples - 1) / frameSamples).toInt()
-                End.Ready(Opening(OpeningLine.Rule.A, delay, change, kept, swapFrames, frameSamples, blocks.toList()))
+                End.Ready(Opening(OpeningLine.Rule.A, delay, change, kept, swapFrames, blocks.toList()))
             }
             isWholeFile -> {
                 val swapFrames = (kept + frameSamples - 1) / frameSamples
-                End.Ready(Opening(OpeningLine.Rule.B, delay, change, kept, swapFrames, frameSamples, blocks.toList()))
+                End.Ready(Opening(OpeningLine.Rule.B, delay, change, kept, swapFrames, blocks.toList()))
             }
             else -> End.Late(delay, if (changeAt >= 0) changeAt else fileFrames)
         }
