@@ -70,7 +70,8 @@ import kotlin.math.sqrt
  * MUTATIONS for the device run, one edited line each:
  *     Opening.kt:        (frame - delays.at(frame)).let
  *     change to:         frame.let
- *     must fail:         every test but [own_sounds] (the far voice is still there twice)
+ *     must fail:         every test but [own_sounds] and the two moving_delay ones, which compare
+ *                        two delays and not a missing one (the far voice is still there twice)
  *
  *     OpeningDelays.kt:  return steps[i].delay
  *     change to:         return steps.last().delay
