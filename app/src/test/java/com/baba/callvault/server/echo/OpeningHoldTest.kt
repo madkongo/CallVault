@@ -145,16 +145,37 @@ class OpeningHoldTest {
     }
 
     @Test
-    fun `the stretch to compare is the first one after the change, however good one before it is`() {
-        assertEquals("one chunk after the change", 4 * RATE + 960, checkFrom(7, window()))
-        assertEquals(4 * RATE + 960, checkFrom(8, window(quietFar = 2)))
+    fun `the stretch to compare is the loudest one after the change, not the first`() {
+        // From the change on both sides are quiet for a second, as with noise in a room: over -50 dBFS, but far from speech.
+        val noise = checkFrom(7, window(quietFar = 4, nearPeak = { if (it in 4 * RATE until 5 * RATE) 600 else 6_000 }))!!
+        assertTrue("$noise", noise >= 5 * RATE - UNMEASURED)
+        val loud = 7 * RATE until 7 * RATE + RATE / 2
+        val from = checkFrom(8, window(seconds = 12, nearPeak = { if (it in loud) 18_000 else 1_000 }))!!
+        assertTrue("$from", from + UNMEASURED in loud && from + MEASURED_TO - 1 in loud)
+    }
+
+    @Test
+    fun `a call that is under -50 dBFS after the change has nothing there to compare`() {
+        assertNull(checkFrom(7, window(seconds = 5, quietFar = 4, nearPeak = { if (it < 4 * RATE) 6_000 else 100 })))
+    }
+
+    @Test
+    fun `louder sound later than five seconds after the change is not looked for`() {
+        val from = checkFrom(7, window(seconds = 12, nearPeak = { if (it >= 9 * RATE) 18_000 else 1_000 }))!!
+        assertTrue("$from", from >= 4 * RATE + 960 && from + Opening.RUN_FRAMES <= 9 * RATE)
+    }
+
+    @Test
+    fun `however loud a stretch before the change is, one after it is taken`() {
+        val from = checkFrom(7, window(quietFar = 2, nearPeak = { if (it < 4 * RATE) 18_000 else 1_000 }))!!
+        assertTrue("not before one chunk after the change: $from", from >= 4 * RATE + 960)
     }
 
     @Test
     fun `a stretch after the change that is too quiet is passed over for a later one`() {
         // Both sides quiet for the second after the change.
         val from = checkFrom(7, window(quietFar = 4, nearPeak = { if (it in 4 * RATE until 5 * RATE) 0 else 6_000 }))!!
-        assertTrue("$from", from in 4 * RATE + RATE / 2..5 * RATE)
+        assertTrue("$from", from >= 4 * RATE + RATE / 2)
     }
 
     @Test
@@ -184,5 +205,11 @@ class OpeningHoldTest {
         val broken = object : OutputStream() { override fun write(b: Int) { throw IOException("no space") } }
         assertEquals(OpeningAnswer.Failed, OpeningAnswer.parse(hold.read(7, broken)))
         listOf(null, "", "v2;ok;frames=1;check=0", "v1;ok;frames=1", "v1;ok;frames=x;check=0").forEach { assertEquals(OpeningAnswer.Failed, OpeningAnswer.parse(it)) }
+    }
+
+    private companion object {
+        /** Of the 20 chunks of a stretch, the loudness of the 3rd to the 16th counts. */
+        const val UNMEASURED = 2 * 960
+        const val MEASURED_TO = 16 * 960
     }
 }

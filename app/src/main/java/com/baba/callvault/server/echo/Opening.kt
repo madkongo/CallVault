@@ -79,32 +79,26 @@ internal class Opening(
 
     /**
      * Finds [RUN_CHUNKS] chunks in a row that the recording and the corrected mix hold alike. The app compares their decoded
-     * sound, because an encode that is one frame early or late looks right in every other way. The first run after the change
-     * wins; one before it, the loudest, only counts when there is none after. Too quiet = no run.
+     * sound, because an encode that is one frame early or late looks right in every other way. The loudest run after the change
+     * wins (the copy ends 5 s after it): two encodes of faint noise can sound unlike although they are in place. The loudest one
+     * before the change only counts when there is none after. Too quiet = no run.
      *
      * A decoder may put the sound out up to 2,048 samples late, so what is compared can begin just before the run: the chunk
      * before it must be alike too, and only the chunks that are compared whatever the decoder does are measured.
      */
     private class CheckRun(private val changeAt: Long) {
         private val powers = ArrayDeque<Double>()
-        private var firstAfter: Int? = null
-        private var loudestBefore: Int? = null
-        private var loudest = MIN_RUN_POWER
+        private val before = Loudest()
+        private val after = Loudest()
 
         fun accept(from: Int, usable: Boolean, pcm: ByteArray, length: Int) {
-            if (firstAfter != null) return
             if (!usable) return powers.clear()
             powers.addLast(powerOf(pcm, length))
             if (powers.size > RUN_CHUNKS + 1) powers.removeFirst()
             if (powers.size <= RUN_CHUNKS) return
             val power = COMPARED_CHUNKS.sumOf { powers[1 + it] } / COMPARED_CHUNKS.count()
             val start = from - (RUN_CHUNKS - 1) * CHUNK_FRAMES
-            if (start - CHUNK_FRAMES >= changeAt) {
-                if (power > MIN_RUN_POWER) firstAfter = start
-            } else if (power > loudest) {
-                loudest = power
-                loudestBefore = start
-            }
+            (if (start - CHUNK_FRAMES >= changeAt) after else before).offer(start, power)
         }
 
         private fun powerOf(pcm: ByteArray, length: Int): Double {
@@ -116,7 +110,20 @@ internal class Opening(
             return sum / (length / 2)
         }
 
-        fun start(): Int? = firstAfter ?: loudestBefore
+        fun start(): Int? = after.start ?: before.start
+    }
+
+    /** The loudest run it was offered; null while none was loud enough. */
+    private class Loudest {
+        private var power = MIN_RUN_POWER
+        var start: Int? = null
+            private set
+
+        fun offer(start: Int, power: Double) {
+            if (power <= this.power) return
+            this.power = power
+            this.start = start
+        }
     }
 
     companion object {
