@@ -23,14 +23,17 @@ internal class FakeFixWorld(override val folder: File) : OpeningFix.World {
     val threads = CopyOnWriteArrayList<Thread>()
 
     var free: () -> Long = { Long.MAX_VALUE }
-    var phoneCall: () -> Boolean = { false }
+    var phoneCall: () -> Boolean? = { false }
     var mark: (File) -> Boolean = { true }
     var read: (Long, File) -> String? = { _, pcm -> pcm.writeBytes(ByteArray(PCM_FRAMES * 2)); ok(checkFrom = 96_000) }
     var onEncode: (() -> Unit) -> Unit = { goOn -> repeat(PCM_FRAMES / 48_000) { goOn() } }
     var frames = 400
     var writeRefusal: FrameSwapRules.Refusal? = null
     var checkRefusal: FrameSwapRules.Refusal? = null
-    var onWrite: () -> Unit = {}
+    var onWrite: (() -> Unit) -> Unit = {}
+    var onCheck: (() -> Unit) -> Unit = {}
+    var onDecode: (File) -> Unit = {}
+    val pieces = CopyOnWriteArrayList<Pair<String, OpeningFix.Piece>>()
 
     /** The one sound both files hold, and by how many samples the second encode came out late (negative = early). */
     private val sound = Random(3).let { r -> ShortArray(PCM_FRAMES) { r.nextInt(-8_000, 8_000).toShort() } }
@@ -40,21 +43,24 @@ internal class FakeFixWorld(override val folder: File) : OpeningFix.World {
     private fun said(step: String) { steps += step; threads += Thread.currentThread() }
 
     override fun freeBytes(): Long = free()
-    override fun isPhoneCallUp(): Boolean { threads += Thread.currentThread(); return phoneCall() }
+    override fun isPhoneCallUp(): Boolean? { threads += Thread.currentThread(); return phoneCall() }
     override fun markComplete(staging: File): Boolean { said("mark"); return mark(staging) }
     override fun lowerThreadPriority() = Unit
     override fun readOpening(captureId: Long, pcm: File): String? { said("read $captureId"); return read(captureId, pcm) }
     override fun encode(pcm: File, like: OpeningLine.Ready, to: File, goOn: () -> Unit) { said("encode"); to.writeText("opening"); onEncode(goOn) }
     override fun frameCount(file: File): Int = frames
-    override fun write(original: File, opening: File, swapFrames: Int, fixed: File): FrameSwapRules.Refusal? {
-        said("write $swapFrames"); onWrite(); fixed.writeBytes(FIXED); return writeRefusal
+    override fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit): FrameSwapRules.Refusal? {
+        said("write $swapFrames"); onWrite(goOn); fixed.writeBytes(FIXED); return writeRefusal
     }
-    override fun check(original: File, fixed: File, swapFrames: Int, pcm: File): FrameSwapRules.Refusal? { said("check"); return checkRefusal }
-    override fun decode(file: File, from: Int, frames: Int): ShortArray {
+    override fun check(original: File, fixed: File, swapFrames: Int, pcm: File, goOn: () -> Unit): FrameSwapRules.Refusal? { said("check"); onCheck(goOn); return checkRefusal }
+    override fun decode(file: File, piece: OpeningFix.Piece): ShortArray {
+        pieces += file.name to piece
+        onDecode(file)
+        val from = piece.skipFrames * 960 + piece.dropSamples
         val isOpening = file.name == "opening"
         if (isOpening) openingSound?.let { return it }
         val late = if (isOpening) openingLate else 0
-        return ShortArray(frames) { sound[from + it - late] }
+        return ShortArray(piece.samples) { sound[from + it - late] }
     }
 
     companion object {

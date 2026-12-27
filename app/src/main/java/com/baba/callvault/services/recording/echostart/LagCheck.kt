@@ -8,6 +8,7 @@
 
 package com.baba.callvault.services.recording.echostart
 
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 /** Whether two decoded stretches of the same sound sit at the same place (BabApps #698, design D17). */
@@ -15,7 +16,7 @@ internal object LagCheck {
 
     /** The best match: the original holds the opening's sound [lag] samples later, and how alike they are there (at most 1). */
     data class Match(val lag: Int, val likeness: Double) {
-        val isInPlace: Boolean get() = lag == 0 && likeness >= MIN_LIKENESS
+        val isInPlace: Boolean get() = abs(lag) <= IN_PLACE_SAMPLES && likeness >= MIN_LIKENESS
     }
 
     /** Compares over every lag up to [MAX_LAG] either way. Null when there is too little sound to compare. */
@@ -41,6 +42,9 @@ internal object LagCheck {
 
     /** More than one encoded frame of either codec. */
     const val MAX_LAG = 1_200
+
+    /** 1 ms. A frame is 960 or 1,024 samples, so an encode that is one frame off is far outside. */
+    private const val IN_PLACE_SAMPLES = 48
     private const val MIN_SAMPLES = 4_800 // 100 ms
     private const val MIN_LIKENESS = 0.8
 }

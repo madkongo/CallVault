@@ -28,12 +28,12 @@ import java.nio.ByteBuffer
  *
  * The recording itself is only ever read. [write] makes the new file and [check] says whether it may stand in for the original.
  * A returned [Refusal] and a throw (a file that cannot be read, a muxer that refuses) mean the same thing: keep the original.
- * Blocking: call it off the main thread.
+ * Both ask `goOn` again and again while they work; it throws to stop them. Blocking: call them off the main thread.
  */
 internal object FrameSwap {
 
     /** Writes [fixed]: the first [swapFrames] frames from [opening], the rest from [original], timed like [original]. */
-    fun write(original: File, opening: File, swapFrames: Int, fixed: File): Refusal? {
+    fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit = {}): Refusal? {
         val originalFrames = frameCount(original)
         val openingFrames = frameCount(opening)
         return withAudio(original) { from, format ->
@@ -42,14 +42,14 @@ internal object FrameSwap {
                     ?: if (!sameCodecData(format, newFormat)) Refusal.CODEC_DATA else {
                         val runs = FrameSwapRules.stretches(originalFrames, swapFrames)
                             .map { FrameCopy.Run(if (it.fromOpening) new else from, it.skip, it.count) }
-                        copy(original, swapFrames, format, runs, originalFrames, fixed)
+                        copy(original, swapFrames, format, runs, originalFrames, fixed, goOn)
                     }
             }
         }
     }
 
     private fun copy(
-        original: File, swapFrames: Int, format: MediaFormat, runs: List<FrameCopy.Run>, frames: Int, fixed: File,
+        original: File, swapFrames: Int, format: MediaFormat, runs: List<FrameCopy.Run>, frames: Int, fixed: File, goOn: () -> Unit,
     ): Refusal? {
         val codec = FrameSwapRules.codecOf(format.getString(MediaFormat.KEY_MIME)) ?: return Refusal.FORMAT
         val granule = if (codec == FrameSwapRules.Codec.OPUS) firstAudioGranule(original) else null
@@ -62,8 +62,10 @@ internal object FrameSwap {
                 format.optInt(MediaFormat.KEY_ENCODER_PADDING).takeIf { it > 0 },
                 runs,
                 out.fd,
-                timeOf,
-            )
+            ) { index, sampleUs ->
+                if (index % ASK_EVERY_FRAMES == 0) goOn()
+                timeOf(index, sampleUs)
+            }
         }
         return if (written == frames) null else Refusal.FRAME_COUNT
     }
@@ -78,24 +80,25 @@ internal object FrameSwap {
      * time for every frame, the same bytes in every frame outside the swap, and a swap as loud as [pcm], the audio it was
      * encoded from (PCM-16, 48 kHz, as many channels as the recording). Null = [fixed] may replace [original].
      */
-    fun check(original: File, fixed: File, swapFrames: Int, pcm: File): Refusal? =
+    fun check(original: File, fixed: File, swapFrames: Int, pcm: File, goOn: () -> Unit = {}): Refusal? =
         withAudio(original) { a, formatA ->
             withAudio(fixed) { b, formatB ->
                 FrameSwapRules.containerRefusal(containerOf(formatA), containerOf(formatB))
                     ?: (if (sameCodecData(formatA, formatB)) null else Refusal.CODEC_DATA)
-                    ?: compareFrames(a, b, swapFrames)
-                    ?: compareLevels(fixed, shapeOf(formatA), swapFrames, pcm)
+                    ?: compareFrames(a, b, swapFrames, goOn)
+                    ?: compareLevels(fixed, shapeOf(formatA), swapFrames, pcm, goOn)
             }
         }
 
     /** Both files frame by frame, side by side, so a long call costs two buffers and not a list of frames. */
-    private fun compareFrames(a: MediaExtractor, b: MediaExtractor, swapFrames: Int): Refusal? {
+    private fun compareFrames(a: MediaExtractor, b: MediaExtractor, swapFrames: Int, goOn: () -> Unit): Refusal? {
         val bufferA = ByteBuffer.allocate(MergeFormat.FALLBACK_MAX_INPUT_SIZE)
         val bufferB = ByteBuffer.allocate(MergeFormat.FALLBACK_MAX_INPUT_SIZE)
         var index = 0
         var sizeA = a.readSampleData(bufferA, 0)
         var sizeB = b.readSampleData(bufferB, 0)
         while (sizeA >= 0 && sizeB >= 0) {
+            if (index % ASK_EVERY_FRAMES == 0) goOn()
             FrameSwapRules.frameRefusal(index, swapFrames, a.sampleTime, b.sampleTime) {
                 sizeA == sizeB && bytes(bufferA, sizeA) == bytes(bufferB, sizeB)
             }?.let { return it }
@@ -108,7 +111,7 @@ internal object FrameSwap {
 
     private fun bytes(buffer: ByteBuffer, size: Int): ByteBuffer = buffer.duplicate().apply { clear(); limit(size) }
 
-    private fun compareLevels(fixed: File, shape: FrameSwapRules.Shape, swapFrames: Int, pcm: File): Refusal? {
+    private fun compareLevels(fixed: File, shape: FrameSwapRules.Shape, swapFrames: Int, pcm: File, goOn: () -> Unit): Refusal? {
         val codec = FrameSwapRules.codecOf(shape.mime) ?: return Refusal.FORMAT
         val swapSamples = swapFrames.toLong() * codec.frameSamples * shape.channels
         val perSecond = FrameSwapRules.SAMPLE_RATE * shape.channels
@@ -125,8 +128,11 @@ internal object FrameSwap {
         }
         val heard = FrameSwapRules.SecondLevels(perSecond, swapSamples)
         ScrcpyLevelDecode.openFile(fixed).use { decoder ->
+            var untilAsk = 0
             var chunk = decoder.next()
             while (chunk != null && !heard.isFull) {
+                if (untilAsk <= 0) { goOn(); untilAsk = perSecond * 2 }
+                untilAsk -= chunk.size
                 heard.accept(chunk, chunk.size)
                 chunk = decoder.next()
             }
@@ -178,5 +184,7 @@ internal object FrameSwap {
     private fun codecData(format: MediaFormat, key: String): ByteBuffer? =
         if (format.containsKey(key)) format.getByteBuffer(key)?.duplicate()?.apply { rewind() } else null
 
+    /** About 10 s of sound. */
+    private const val ASK_EVERY_FRAMES = 500
     private const val PCM_CHUNK_BYTES = 960 * 2 * 2
 }

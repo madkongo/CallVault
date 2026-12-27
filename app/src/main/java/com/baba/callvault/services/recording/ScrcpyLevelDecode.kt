@@ -95,17 +95,25 @@ object ScrcpyLevelDecode {
         }
     }
 
-    /** A source over a local file; the descriptor is owned by the source and closed with it (or here, on a failed open). */
-    fun openFile(file: java.io.File): MediaSource {
+    /**
+     * A source over a local file; the descriptor is owned by the source and closed with it (or here, on a failed open).
+     * The first [skipFrames] encoded frames are passed over without decoding them.
+     */
+    fun openFile(file: java.io.File, skipFrames: Int = 0): MediaSource {
         val pfd = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
         var opened = false
         try {
-            val source = MediaSource.open(pfd.fileDescriptor, pfd)
+            val source = MediaSource.open(pfd.fileDescriptor, pfd, skipFrames)
             opened = true
             return source
         } finally {
             if (!opened) runCatching { pfd.close() }
         }
+    }
+
+    /** Moves [frames] encoded frames on, one by one: a seek by time may land beside the frame, a count cannot. */
+    internal fun MediaExtractor.passOver(frames: Int) = repeat(frames) {
+        if (!advance()) throw java.io.IOException("the recording has fewer frames than asked")
     }
 
     /** A source over a document [uri] (the published recording). */
@@ -200,7 +208,7 @@ object ScrcpyLevelDecode {
             private const val WAIT_US = 10_000L
 
             /** Opens [fd] (owned and closed by the source when [owned] is given). Throws when there is no audio track or no decoder. */
-            fun open(fd: java.io.FileDescriptor, owned: java.io.Closeable?): MediaSource {
+            fun open(fd: java.io.FileDescriptor, owned: java.io.Closeable?, skipFrames: Int = 0): MediaSource {
                 val extractor = MediaExtractor()
                 var decoder: MediaCodec? = null
                 var ready = false
@@ -210,6 +218,7 @@ object ScrcpyLevelDecode {
                         extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
                     } ?: throw IllegalStateException("no audio track")
                     extractor.selectTrack(track)
+                    extractor.passOver(skipFrames)
                     val format = extractor.getTrackFormat(track)
                     val mime = format.getString(MediaFormat.KEY_MIME) ?: throw IllegalStateException("no mime")
                     val d = MediaCodec.createDecoderByType(mime)

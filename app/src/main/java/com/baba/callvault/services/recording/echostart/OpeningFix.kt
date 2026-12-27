@@ -36,15 +36,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  * file; the caller of [run] renames it, and only when the worker answered in time, so a late worker can never touch the staged
  * file. Every doubt, failure and timeout keeps the original and says why in the always-on log. Blocking: off the main thread.
  */
-internal class OpeningFix(private val world: World, private val limitMs: Long = FIX_MS, private val log: (SafeLine) -> Unit) {
+internal class OpeningFix(private val world: World, private val limitMs: (frames: Int) -> Long = Companion::limitFor, private val log: (SafeLine) -> Unit) {
 
     /** What the fix needs from Android and from the recorder. */
     interface World {
         /** Where the fix keeps its own files: app-private, on the same file system as the staged recordings. */
         val folder: File
         fun freeBytes(): Long
-        /** True when a phone call is up, and when that cannot be ruled out. */
-        fun isPhoneCallUp(): Boolean
+        /** Whether a phone call is up; null when nothing on the phone can say. */
+        fun isPhoneCallUp(): Boolean?
         /** Says in the staged file's note that this app call is complete, so a kill from here on is not told as a cut-off. */
         fun markComplete(staging: File): Boolean
         fun lowerThreadPriority()
@@ -52,16 +52,33 @@ internal class OpeningFix(private val world: World, private val limitMs: Long = 
         /** Encodes [pcm] as the recording was encoded. Calls [goOn] once per second of audio; it throws to stop. */
         fun encode(pcm: File, like: OpeningLine.Ready, to: File, goOn: () -> Unit)
         fun frameCount(file: File): Int
-        fun write(original: File, opening: File, swapFrames: Int, fixed: File): FrameSwapRules.Refusal?
-        fun check(original: File, fixed: File, swapFrames: Int, pcm: File): FrameSwapRules.Refusal?
-        /** Up to [frames] decoded samples from [from] on, both channels as one; fewer when the sound ends before. */
-        fun decode(file: File, from: Int, frames: Int): ShortArray
+        /** This and [check] call [goOn] now and then as they work. */
+        fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit): FrameSwapRules.Refusal?
+        fun check(original: File, fixed: File, swapFrames: Int, pcm: File, goOn: () -> Unit): FrameSwapRules.Refusal?
+        /** The decoded samples of [piece], both channels as one; fewer when the sound ends before. */
+        fun decode(file: File, piece: Piece): ShortArray
+    }
+
+    /**
+     * [samples] samples of a file, decoded without what is far before them: a new decoder starts at encoded frame [skipFrames]
+     * and its first [dropSamples] samples are left out. Two files cut into the same frames give the same moment for the same piece.
+     */
+    data class Piece(val skipFrames: Int, val dropSamples: Int, val samples: Int) {
+        companion object {
+            /** A decoder's sound depends on a few frames before: 100 ms of them are decoded for nothing. */
+            private const val WARM_UP_FRAMES = 5
+
+            fun from(sample: Int, samples: Int, frameSamples: Int): Piece {
+                val skip = (sample / frameSamples - WARM_UP_FRAMES).coerceAtLeast(0)
+                return Piece(skip, sample - skip * frameSamples, samples)
+            }
+        }
     }
 
     /** Why the recording stays as it was recorded (a [FrameSwapRules.Refusal] is said by its own name). */
     enum class Reason(override val logKey: String) : LogKeyed {
-        LINE("line"), PHONE_CALL("phone-call"), SPACE("space"), GONE("gone"), READ("read"), NO_CHECK("no-check"),
-        LAG("lag"), TIMEOUT("timeout"), ERROR("error"),
+        LINE("line"), LINE_LOST("line-lost"), PHONE_CALL("phone-call"), PHONE_UNREADABLE("phone-unreadable"), SPACE("space"),
+        GONE("gone"), READ("read"), NO_CHECK("no-check"), LAG("lag"), TIMEOUT("timeout"), ERROR("error"),
     }
 
     private class Kept(val reason: Enum<*>) : Exception()
@@ -78,7 +95,12 @@ internal class OpeningFix(private val world: World, private val limitMs: Long = 
             if (!world.markComplete(staging)) log(SafeLine.of(EchoStartLines.FIX_NOT_MARKED))
             removeLeftovers(world.folder, olderThanMs = LEFTOVER_AGE_MS, log)
             Files.createDirectories(work.toPath())
-            val swapFrames = produceInTime(work, staging, ready)
+            stopForPhoneCall()
+            // First, and outside the worker's time: only the answer says how much sound there is to correct.
+            val sound = fetch(File(work, PCM), work.name, ready)
+            if (sound.checkFrom == null && ready.rule == OpeningLine.Rule.A) throw Kept(Reason.NO_CHECK)
+            val leftMs = limitMs(sound.frames) - (System.nanoTime() - startedAt) / 1_000_000L
+            val swapFrames = produceInTime(work, staging, ready, sound.checkFrom, leftMs)
             stopForPhoneCall()
             Files.move(File(work, FIXED).toPath(), staging.toPath(), StandardCopyOption.ATOMIC_MOVE)
             val tookMs = (System.nanoTime() - startedAt) / 1_000_000L
@@ -95,18 +117,20 @@ internal class OpeningFix(private val world: World, private val limitMs: Long = 
     }
 
     private fun stopForPhoneCall() {
-        if (runCatching { world.isPhoneCallUp() }.getOrDefault(true)) throw Kept(Reason.PHONE_CALL)
+        val isUp = runCatching { world.isPhoneCallUp() }.getOrNull() ?: throw Kept(Reason.PHONE_UNREADABLE)
+        if (isUp) throw Kept(Reason.PHONE_CALL)
     }
 
-    /** Runs [produce] on a worker for at most [limitMs]; past that its result is never looked at. */
-    private fun produceInTime(work: File, staging: File, ready: OpeningLine.Ready): Int {
+    /** Runs [produce] on a worker for at most [leftMs]; past that its result is never looked at. */
+    private fun produceInTime(work: File, staging: File, ready: OpeningLine.Ready, checkFrom: Int?, leftMs: Long): Int {
+        if (leftMs <= 0) throw Kept(Reason.TIMEOUT)
         val isLate = AtomicBoolean(false)
         val goOn = {
             if (isLate.get()) throw Kept(Reason.TIMEOUT)
             stopForPhoneCall()
         }
-        val made = BoundedCall.run(BoundedName.ECHO_START, limitMs, log, onTimeout = { isLate.set(true) }, slot = work.name) {
-            runCatching { produce(work, staging, ready, goOn) }
+        val made = BoundedCall.run(BoundedName.ECHO_START, leftMs, log, onTimeout = { isLate.set(true) }, slot = work.name) {
+            runCatching { produce(work, staging, ready, checkFrom, goOn) }
         }
         return when (made) {
             is BoundedResult.Done -> made.value.getOrThrow()
@@ -116,27 +140,24 @@ internal class OpeningFix(private val world: World, private val limitMs: Long = 
     }
 
     /** Makes and checks the new file in [work]. Returns how many frames were swapped. */
-    private fun produce(work: File, staging: File, ready: OpeningLine.Ready, goOn: () -> Unit): Int {
-        val pcm = File(work, "pcm")
+    private fun produce(work: File, staging: File, ready: OpeningLine.Ready, checkFrom: Int?, goOn: () -> Unit): Int {
+        val pcm = File(work, PCM)
         val opening = File(work, "opening")
         val fixed = File(work, FIXED)
         world.lowerThreadPriority()
         goOn()
-        val checkFrom = fetch(pcm, work.name, ready)
-        if (checkFrom == null && ready.rule == OpeningLine.Rule.A) throw Kept(Reason.NO_CHECK)
-        goOn()
         world.encode(pcm, ready, opening, goOn)
         goOn()
         val swapFrames = if (ready.rule == OpeningLine.Rule.B) world.frameCount(staging) else ready.swapFrames
-        world.write(staging, opening, swapFrames, fixed)?.let { throw Kept(it) }
-        world.check(staging, fixed, swapFrames, pcm)?.let { throw Kept(it) }
-        if (checkFrom != null) compareTiming(opening, staging, checkFrom, ready.rule)
+        world.write(staging, opening, swapFrames, fixed, goOn)?.let { throw Kept(it) }
+        world.check(staging, fixed, swapFrames, pcm, goOn)?.let { throw Kept(it) }
+        if (checkFrom != null) compareTiming(opening, staging, checkFrom, ready, goOn)
         RandomAccessFile(fixed, "rw").use { it.fd.sync() }
         return swapFrames
     }
 
-    /** Has the recorder write the corrected sound to [pcm]. Returns where the stretch to compare begins, or null for none. */
-    private fun fetch(pcm: File, slot: String, ready: OpeningLine.Ready): Int? {
+    /** Has the recorder write the corrected sound to [pcm]. Returns what it answered. */
+    private fun fetch(pcm: File, slot: String, ready: OpeningLine.Ready): OpeningAnswer.Ok {
         val asked = BoundedCall.run(BoundedName.ECHO_START_READ, READ_MS, log, slot = slot) { world.readOpening(ready.id, pcm).orEmpty() }
         val answer = when (asked) {
             is BoundedResult.Done -> OpeningAnswer.parse(asked.value)
@@ -148,28 +169,41 @@ internal class OpeningFix(private val world: World, private val limitMs: Long = 
             OpeningAnswer.Failed -> throw Kept(Reason.READ)
             is OpeningAnswer.Ok -> {
                 if (pcm.length() != answer.frames * 2L * ready.channels) throw Kept(Reason.READ)
-                answer.checkFrom
+                answer
             }
         }
     }
 
     /** The same moment must sit at the same place in both encodes: a whole frame early or late passes every other check. */
-    private fun compareTiming(opening: File, original: File, from: Int, rule: OpeningLine.Rule) {
-        val new = world.decode(opening, from, Opening.RUN_FRAMES)
-        val old = world.decode(original, from, Opening.RUN_FRAMES)
+    private fun compareTiming(opening: File, original: File, from: Int, ready: OpeningLine.Ready, goOn: () -> Unit) {
+        val frameSamples = FrameSwapRules.codecOf(ready.codec.mimeType)?.frameSamples ?: throw Kept(FrameSwapRules.Refusal.FORMAT)
+        val piece = Piece.from(from, Opening.RUN_FRAMES, frameSamples)
+        goOn()
+        val new = world.decode(opening, piece)
+        goOn()
+        val old = world.decode(original, piece)
+        goOn()
         val match = LagCheck.best(new, old)
         if (match == null) {
-            if (rule == OpeningLine.Rule.A) throw Kept(Reason.NO_CHECK)
+            if (ready.rule == OpeningLine.Rule.A) throw Kept(Reason.NO_CHECK)
             return
         }
         if (!match.isInPlace) throw Kept(Reason.LAG)
     }
 
     companion object {
-        const val FIX_MS = 10_000L
+        private const val BASE_LIMIT_MS = 10_000L
+        private const val LIMIT_MS_PER_SECOND = 500L
+        private const val MAX_LIMIT_MS = 40_000L
+        private const val SAMPLE_RATE = 48_000
+
+        /** How long the whole correction of an opening of [frames] samples per side may take: a longer one is more work. */
+        fun limitFor(frames: Int): Long = minOf(MAX_LIMIT_MS, BASE_LIMIT_MS + frames * LIMIT_MS_PER_SECOND / SAMPLE_RATE)
+
         const val READ_MS = 3_000L
         const val SPARE_BYTES = 32L * 1024 * 1024
         private const val FIXED = "fixed"
+        private const val PCM = "pcm"
         private const val FOLDER = "echo_start"
 
         /** Older than any fix can still be: its process was killed. */

@@ -23,6 +23,7 @@ import com.baba.callvault.server.encoder.MediaEncoderIo
 import com.baba.callvault.services.recording.ScrcpyLevelDecode
 import com.baba.callvault.services.recording.VoipTelephonyGate
 import com.baba.callvault.services.recording.echostart.FrameSwap.readChunk
+import com.baba.callvault.services.recording.echostart.OpeningFix.Piece
 import com.baba.callvault.system.storage.OrphanStop
 import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.utils.AppLogger
@@ -41,14 +42,15 @@ internal class OpeningFixPhone(private val context: Context, private val recorde
      * Telecom's own answer decides. The telephony state is asked only when Telecom cannot be read, because an app call moves that
      * state too: OFFHOOK alone would switch the fix off on the phones that need it.
      */
-    override fun isPhoneCallUp(): Boolean = VoipTelephonyGate.managedCallOrNull(context)
-        ?: (runCatching { context.getSystemService(TelephonyManager::class.java)?.callState }.getOrNull() != TelephonyManager.CALL_STATE_IDLE)
+    override fun isPhoneCallUp(): Boolean? = VoipTelephonyGate.managedCallOrNull(context)
+        ?: runCatching { context.getSystemService(TelephonyManager::class.java)?.callState }.getOrNull()?.let { it != TelephonyManager.CALL_STATE_IDLE }
 
     /** Not flushed to disk here: a killed process does not need it, and no stop path waits for the disk. */
     override fun markComplete(staging: File): Boolean =
         runCatching { StagingNote.markOrphanStop(staging, OrphanStop.CALL_ENDED, appCall = true, durable = false) }.getOrDefault(false)
 
-    override fun lowerThreadPriority() = Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+    /** Slightly below normal: the recording waits for this to be published, and the background group gets a small share of a busy phone. */
+    override fun lowerThreadPriority() = Process.setThreadPriority(Process.THREAD_PRIORITY_LESS_FAVORABLE)
 
     /** Read-write and never append: some phones refuse the recorder an append-only descriptor (BabApps #561). */
     override fun readOpening(captureId: Long, pcm: File): String? {
@@ -87,22 +89,24 @@ internal class OpeningFixPhone(private val context: Context, private val recorde
 
     override fun frameCount(file: File): Int = FileInputStream(file).use { MergeFormat.frameCount(it.fd) }
 
-    override fun write(original: File, opening: File, swapFrames: Int, fixed: File) = FrameSwap.write(original, opening, swapFrames, fixed)
+    override fun write(original: File, opening: File, swapFrames: Int, fixed: File, goOn: () -> Unit) =
+        FrameSwap.write(original, opening, swapFrames, fixed, goOn)
 
-    override fun check(original: File, fixed: File, swapFrames: Int, pcm: File) = FrameSwap.check(original, fixed, swapFrames, pcm)
+    override fun check(original: File, fixed: File, swapFrames: Int, pcm: File, goOn: () -> Unit) =
+        FrameSwap.check(original, fixed, swapFrames, pcm, goOn)
 
-    override fun decode(file: File, from: Int, frames: Int): ShortArray = ScrcpyLevelDecode.openFile(file).use { source ->
-        val out = ShortArray(frames)
+    override fun decode(file: File, piece: Piece): ShortArray = ScrcpyLevelDecode.openFile(file, piece.skipFrames).use { source ->
+        val out = ShortArray(piece.samples)
         val channels = source.channels
-        var at = 0L
+        var at = 0
         var got = 0
         var chunk = source.next()
-        while (chunk != null && got < frames) {
+        while (chunk != null && got < out.size) {
             for (frame in 0 until chunk.size / (2 * channels)) {
-                if (at++ < from || got == frames) continue
+                if (at++ < piece.dropSamples || got == out.size) continue
                 out[got++] = mono(chunk, frame, channels)
             }
-            chunk = if (got < frames) source.next() else null
+            chunk = if (got < out.size) source.next() else null
         }
         out.copyOf(got)
     }

@@ -119,15 +119,15 @@ class FrameSwapTest {
         assertEquals(Refusal.LEVEL, checkStereo(speech, ByteArray(2_048 * 4) + pcm(List(RATE * 2) { if (it < RATE - 1_920) 0 else 900 })))
     }
 
-    private fun checkStereo(speech: ByteArray, decoded: ByteArray): Refusal? {
+    private fun checkStereo(speech: ByteArray, decoded: ByteArray, goOn: () -> Unit = {}): Refusal? {
         val track = FakeTrack(format(AAC, channels = 2), frames(100))
         open(track, track)
         mockkObject(ScrcpyLevelDecode)
         val decoder = mockk<ScrcpyLevelDecode.MediaSource>()
-        every { decoder.next() } returnsMany listOf(decoded, null)
+        every { decoder.next() } returnsMany decoded.toList().chunked(3_840) { it.toByteArray() } + null
         justRun { decoder.close() }
         every { ScrcpyLevelDecode.openFile(any()) } returns decoder
-        return FrameSwap.check(folder.newFile(), folder.newFile(), swapFrames = 94, pcm = folder.newFile().apply { writeBytes(speech) })
+        return FrameSwap.check(folder.newFile(), folder.newFile(), swapFrames = 94, pcm = folder.newFile().apply { writeBytes(speech) }, goOn = goOn)
     }
 
     /** Two equal channels of PCM-16 from one value per frame. */
@@ -146,5 +146,38 @@ class FrameSwapTest {
         const val AAC = "audio/mp4a-latm"
         const val OPUS = "audio/opus"
         const val RATE = 48_000
+    }
+
+    private class Stop : Exception()
+
+    @Test fun `the copy asks whether to go on every 500 frames, and stops when told to`() {
+        val original = FakeTrack(format(AAC), frames(1_200))
+        open(original, FakeTrack(format(AAC), frames(4)), original, frames = listOf(1_200, 4))
+        val written = FakeTrack.captureMuxers()
+        var asked = 0
+        val stopped = runCatching { FrameSwap.write(folder.newFile(), folder.newFile(), 2, folder.newFile()) { if (++asked == 3) throw Stop() } }
+        assertTrue("${stopped.exceptionOrNull()}", stopped.exceptionOrNull() is Stop)
+        assertEquals("frames 0, 500 and 1,000", 1_000, written.size)
+    }
+
+    @Test fun `the frame by frame read-back asks every 500 frames, and stops when told to`() {
+        open(FakeTrack(format(AAC), frames(1_200)), FakeTrack(format(AAC), frames(1_200)))
+        var asked = 0
+        val stopped = runCatching { FrameSwap.check(folder.newFile(), folder.newFile(), 2, folder.newFile()) { if (++asked == 3) throw Stop() } }
+        assertTrue("${stopped.exceptionOrNull()}", stopped.exceptionOrNull() is Stop)
+    }
+
+    @Test fun `the level read-back asks once per decoded second`() {
+        var asked = 0
+        assertNull(checkStereo(pcm(List(RATE * 2) { 3_000 }), pcm(List(RATE * 2) { 3_000 })) { asked++ })
+        // Once for the first 500 frames, and once for each of the two seconds.
+        assertEquals(3, asked)
+    }
+
+    @Test fun `passing over frames lands on the frame asked for, and says when there are too few`() {
+        val track = FakeTrack(format(AAC), frames(6)).extractor()
+        ScrcpyLevelDecode.run { track.passOver(4) }
+        assertEquals(4L * 21_333L, track.sampleTime)
+        assertTrue(runCatching { ScrcpyLevelDecode.run { track.passOver(4) } }.exceptionOrNull() is java.io.IOException)
     }
 }

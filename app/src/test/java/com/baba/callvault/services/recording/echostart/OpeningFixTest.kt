@@ -25,6 +25,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -59,7 +60,7 @@ class OpeningFixTest {
 
     @After fun tearDown() = LiveStagingFiles.clearForTest()
 
-    private fun fix(ready: OpeningLine.Ready = FakeFixWorld.ready(), limitMs: Long = OpeningFix.FIX_MS) =
+    private fun fix(ready: OpeningLine.Ready = FakeFixWorld.ready(), limitMs: (Int) -> Long = OpeningFix.Companion::limitFor) =
         OpeningFix(world, limitMs) { log += it.render() }.run(staging, ready)
 
     /** The recording is byte for byte what the recorder wrote, nothing of the fix is left, and the log says why. */
@@ -101,7 +102,7 @@ class OpeningFixTest {
 
     @Test
     fun `test 8 an encode one frame early or late, or of other sound, keeps the recording`() {
-        for (late in listOf(960, -960, 1_024, -1_024, 1, -1)) {
+        for (late in listOf(960, -960, 1_024, -1_024, 49, -49)) {
             world.openingLate = late
             assertFalse("$late samples", fix())
             assertKept("lag")
@@ -110,6 +111,24 @@ class OpeningFixTest {
         world.openingSound = ShortArray(19_200) { (it * 7_919 % 8_000).toShort() }
         assertFalse(fix())
         assertKept("lag")
+    }
+
+    @Test
+    fun `test 8 an encode that sits up to a millisecond beside the recording is in place`() {
+        for (late in listOf(0, 1, -1, 48, -48)) {
+            world.openingLate = late
+            assertTrue("$late samples: $log", fix())
+        }
+    }
+
+    @Test
+    fun `the timing check decodes the same short piece of both files, and not what comes before it`() {
+        assertTrue(fix())
+        // The stretch begins at sample 96,000, which is frame 100; five frames before it warm the decoder up.
+        val piece = OpeningFix.Piece(skipFrames = 95, dropSamples = 4_800, samples = 19_200)
+        assertEquals(listOf("opening" to piece, staging.name to piece), world.pieces.toList())
+        assertEquals("never before the first frame", OpeningFix.Piece(0, 2_880, 10), OpeningFix.Piece.from(2_880, 10, 960))
+        assertEquals("AAC frames", OpeningFix.Piece(88, 768 + 5 * 1_024, 10), OpeningFix.Piece.from(93 * 1_024 + 768, 10, 1_024))
     }
 
     @Test
@@ -182,8 +201,8 @@ class OpeningFixTest {
         val encoding = CountDownLatch(1)
         val letGo = CountDownLatch(1)
         var worker: Thread? = null
-        world.onWrite = { worker = Thread.currentThread(); encoding.countDown(); awaitThroughInterrupts(letGo) }
-        assertFalse(fix(limitMs = 500))
+        world.onWrite = { _ -> worker = Thread.currentThread(); encoding.countDown(); awaitThroughInterrupts(letGo) }
+        assertFalse(fix(limitMs = { 500 }))
         assertTrue(encoding.await(5, TimeUnit.SECONDS))
         assertArrayEquals(recorded, staging.readBytes())
         assertTrue("$log", log.last { it.startsWith("echo start:") }.endsWith("reason=timeout"))
@@ -203,6 +222,59 @@ class OpeningFixTest {
         letGo.countDown()
         assertTrue("$tookMs ms", tookMs in 2_900..8_000)
         assertKept("timeout")
+    }
+
+    @Test
+    fun `test 9 a longer opening gets more time, 40 seconds at most`() {
+        assertEquals(10_000L, OpeningFix.limitFor(0))
+        assertEquals(14_500L, OpeningFix.limitFor(9 * 48_000))
+        assertEquals(22_500L, OpeningFix.limitFor(25 * 48_000))
+        assertEquals(40_000L, OpeningFix.limitFor(60 * 48_000))
+        assertEquals(40_000L, OpeningFix.limitFor(70 * 48_000))
+        var asked = -1
+        assertTrue(fix(limitMs = { asked = it; 10_000 }))
+        assertEquals("by the sound the recorder really gave", FakeFixWorld.PCM_FRAMES, asked)
+    }
+
+    @Test
+    fun `test 9 the time the recorder took to answer counts`() {
+        val answer = world.read
+        world.read = { id, pcm -> Thread.sleep(300); answer(id, pcm) }
+        assertFalse(fix(limitMs = { 200 }))
+        assertKept("timeout")
+        assertFalse("nothing was begun", "encode" in world.steps)
+    }
+
+    /** What each step meets when it asks whether to go on. The worker is past its time from the moment the step begins. */
+    private fun assertStopsPastTheDeadline(what: String, set: (body: (() -> Unit) -> Unit) -> Unit) {
+        val stopped = CountDownLatch(1)
+        world = FakeFixWorld(world.folder)
+        set { goOn ->
+            val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            try {
+                while (System.nanoTime() < until) { goOn(); try { Thread.sleep(10) } catch (_: InterruptedException) { continue } }
+            } catch (e: Exception) { stopped.countDown(); throw e }
+        }
+        assertFalse(what, fix(limitMs = { 500 }))
+        assertTrue("$what went on past the deadline", stopped.await(5, TimeUnit.SECONDS))
+        assertArrayEquals(what, recorded, staging.readBytes())
+        assertTrue("$what: $log", log.last { it.startsWith("echo start:") }.endsWith("reason=timeout"))
+    }
+
+    @Test
+    fun `test 9 the write and the read-back stop at the deadline as well`() {
+        assertStopsPastTheDeadline("write") { world.onWrite = it }
+        assertStopsPastTheDeadline("check") { world.onCheck = it }
+    }
+
+    @Test
+    fun `the work runs only slightly below normal priority`() {
+        var priority = Int.MIN_VALUE
+        Thread {
+            OpeningFixPhone(app, mockk(relaxed = true)).lowerThreadPriority()
+            priority = android.os.Process.getThreadPriority(android.os.Process.myTid())
+        }.apply { start(); join(5_000) }
+        assertEquals(android.os.Process.THREAD_PRIORITY_LESS_FAVORABLE, priority)
     }
 
     // ---- test 12: the note ----
@@ -233,9 +305,32 @@ class OpeningFixTest {
         assertFalse(fix())
         assertKept("phone-call")
         assertEquals(emptyList<String>(), world.steps.toList())
+    }
+
+    @Test
+    fun `test 13 a phone state nobody can read stops it too, and is told as that`() {
+        world.phoneCall = { null }
+        assertFalse(fix())
+        assertKept("phone-unreadable")
         world.phoneCall = { throw SecurityException("x") }
         assertFalse(fix())
-        assertKept("phone-call")
+        assertKept("phone-unreadable")
+        assertEquals(emptyList<String>(), world.steps.toList())
+    }
+
+    @Test
+    fun `test 13 a phone call that comes during the write, the read-back or the timing check stops it there`() {
+        val steps = listOf<Pair<String, (FakeFixWorld, () -> Unit) -> Unit>>(
+            "write" to { w, ring -> w.onWrite = { goOn -> ring(); goOn(); throw AssertionError("the write went on") } },
+            "check" to { w, ring -> w.onCheck = { goOn -> ring(); goOn(); throw AssertionError("the read-back went on") } },
+            "timing" to { w, ring -> w.onDecode = { file -> if (file.name == "opening") ring() else throw AssertionError("the timing check went on") } },
+        )
+        for ((what, set) in steps) {
+            var isUp = false
+            world = FakeFixWorld(world.folder).also { w -> w.phoneCall = { isUp }; set(w) { isUp = true } }
+            assertFalse(what, fix())
+            assertKept("phone-call")
+        }
     }
 
     @Test
@@ -253,7 +348,7 @@ class OpeningFixTest {
         assertKept("phone-call")
     }
 
-    private fun isPhoneCallUp(managed: () -> Boolean, state: () -> Int): Boolean {
+    private fun isPhoneCallUp(managed: () -> Boolean, state: () -> Int): Boolean? {
         val telecom = mockk<TelecomManager> { every { isInManagedCall } answers { managed() } }
         val telephony = mockk<TelephonyManager> { every { callState } answers { state() } }
         val context = object : ContextWrapper(app) {
@@ -267,14 +362,14 @@ class OpeningFixTest {
     }
 
     @Test
-    fun `test 13 Telecom decides, an app call's own OFFHOOK is no phone call, and what cannot be read counts as one`() {
+    fun `test 13 Telecom decides, an app call's own OFFHOOK is no phone call, and what cannot be read is neither`() {
         val unreadable = { throw SecurityException("x") }
-        assertTrue(isPhoneCallUp({ true }, { TelephonyManager.CALL_STATE_IDLE }))
-        assertFalse(isPhoneCallUp({ false }, { TelephonyManager.CALL_STATE_OFFHOOK }))
-        assertTrue(isPhoneCallUp(unreadable, { TelephonyManager.CALL_STATE_OFFHOOK }))
-        assertTrue(isPhoneCallUp(unreadable, { TelephonyManager.CALL_STATE_RINGING }))
-        assertFalse(isPhoneCallUp(unreadable, { TelephonyManager.CALL_STATE_IDLE }))
-        assertTrue(isPhoneCallUp(unreadable, unreadable))
+        assertEquals(true, isPhoneCallUp({ true }, { TelephonyManager.CALL_STATE_IDLE }))
+        assertEquals(false, isPhoneCallUp({ false }, { TelephonyManager.CALL_STATE_OFFHOOK }))
+        assertEquals(true, isPhoneCallUp(unreadable, { TelephonyManager.CALL_STATE_OFFHOOK }))
+        assertEquals(true, isPhoneCallUp(unreadable, { TelephonyManager.CALL_STATE_RINGING }))
+        assertEquals(false, isPhoneCallUp(unreadable, { TelephonyManager.CALL_STATE_IDLE }))
+        assertNull(isPhoneCallUp(unreadable, unreadable))
     }
 
     // ---- what a killed process leaves ----
