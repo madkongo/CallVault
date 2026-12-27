@@ -74,6 +74,32 @@ class EchoAlignerTest {
     }
 
     @Test
+    fun `a far voice leaking 270 ms late is lined up, as on the TECNO report`() {
+        val rnd = Random(9)
+        val far = farSignal(20, rnd)
+        val aligner = EchoAligner { it.run() }
+        val out = run(aligner, nearWithLeak(far, 269.6, rnd), far)
+
+        assertEquals(269.6, aligner.appliedDelayMs, 0.5)
+        val d = aligner.appliedDelayFrames
+        val tail = 16 * 48_000
+        assertArrayEquals(far.copyOfRange(tail - d, far.size - d), out.copyOfRange(tail, far.size))
+    }
+
+    @Test
+    fun `a delay near the end of the search still writes the right far audio`() {
+        val rnd = Random(10)
+        val far = farSignal(20, rnd)
+        val aligner = EchoAligner { it.run() }
+        val out = run(aligner, nearWithLeak(far, 495.0, rnd), far)
+
+        assertEquals(495.0, aligner.appliedDelayMs, 0.5)
+        val d = aligner.appliedDelayFrames
+        val tail = 16 * 48_000
+        assertArrayEquals(far.copyOfRange(tail - d, far.size - d), out.copyOfRange(tail, far.size))
+    }
+
+    @Test
     fun `no leak, as with a headset, leaves the far side untouched`() {
         val rnd = Random(3)
         val far = farSignal(20, rnd)

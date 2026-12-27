@@ -42,6 +42,10 @@ class EchoAligner(
 
     val appliedDelayMs: Double get() = appliedDelayFrames * 1000.0 / SAMPLE_RATE
 
+    /** Finished searches that had enough far speech to look for a copy in. */
+    var searches: Int = 0
+        private set
+
     /** Last estimate, for the capture diagnostics. */
     var lastEstimateLine: SafeLine = SafeLine.of(RecorderLines.RS_ECHO_NONE)
         private set
@@ -120,6 +124,7 @@ class EchoAligner(
     }
 
     private fun take(e: EchoLagEstimator.Estimate) {
+        searches++
         lastEstimateLine = SafeLine.of(RecorderLines.RS_ECHO_ESTIMATE, Arg.dec(e.lag * 1000.0 / RATE_16K, 1), Arg.dec(e.peak, 2), Arg.dec(e.prominence, 1))
         recent.addLast(e)
         if (recent.size > AGREE) recent.removeFirst()
@@ -159,10 +164,10 @@ class EchoAligner(
         private const val RATE_16K = SAMPLE_RATE / DECIMATE
         /** About 2 s of history at 16 kHz; a power of two for the FFT. */
         private const val HIST = 32_768
-        /** Search up to 250 ms; the reports measured 59 and 75 ms. */
-        private const val MAX_LAG_16K = RATE_16K / 4
+        /** Search up to 500 ms; the reports measured 59, 75 and, on a TECNO LI9, 270 to 290 ms (#698). */
+        private const val MAX_LAG_16K = RATE_16K / 2
         private const val MAX_DELAY_FRAMES = MAX_LAG_16K * DECIMATE
-        private const val RING = 16_384                 // > MAX_DELAY_FRAMES + CHUNK_FRAMES
+        private const val RING = 32_768                 // > MAX_DELAY_FRAMES + CHUNK_FRAMES
         /** Two copies closer than this fuse into one sound; there is no echo to fix. */
         private const val MIN_LAG_16K = RATE_16K / 50   // 20 ms
         private const val ANALYSE_EVERY_CHUNKS = 50     // once a second

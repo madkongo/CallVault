@@ -23,6 +23,7 @@ enum class RecorderLines(override val text: String) : LogTemplate {
     RS_WHY_CAPTURING("the recorder says a capture is running"),
     RS_WHY_UNREADABLE("whether the recorder is capturing could not be read"),
     RS_ECHO_FOUND("VoIP echo: far voice found in the mic {} ms late ({}); far side delayed to match"),
+    RS_ECHO_NOT_FOUND("VoIP echo: no late far voice settled after {} searches (last {}); far side left as captured"),
     RS_ECHO_FAILED("VoIP echo: aligner failed, far side left as captured for this call: {}"),
     RS_ECHO_ESTIMATE("{}ms peak {} x{}"),
     RS_ECHO_NONE("none"),
