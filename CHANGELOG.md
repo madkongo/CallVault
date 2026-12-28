@@ -5,7 +5,7 @@ All notable changes to CallVault are documented here. The format is based on
 
 ## [Unreleased]
 
-## [2.5.3] — not published yet
+## [2.5.3] — 2026-12-28
 
 <!-- The release step sets the date. Everything in 2.5.3 is 🧪 VERIFYING unless a line says otherwise: tested with unit tests,
 emulators and the OnePlus 9 Pro; the Samsung Wi-Fi call and app-call echo fixes wait for the people who reported them. -->
