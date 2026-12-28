@@ -97,4 +97,19 @@ class RecordingCommandPolicyTest {
         assertEquals(true, RecordingCommandPolicy.isDuplicateStart(true, false, false, false))
         assertEquals(true, RecordingCommandPolicy.isDuplicateStart(false, true, false, false))
     }
+
+    // ── Standby notice on the SIM that is not auto-recorded ────────────────────────────
+
+    @Test
+    fun a_swipe_during_the_call_reposts_the_standby_notice() {
+        assertEquals(true, RecordingCommandPolicy.repostDismissed(stopRequested = false))
+    }
+
+    @Test
+    fun removing_the_notice_at_hang_up_does_not_repost_it() {
+        // The non-recorded SIM posts "Call in progress — Not recording" with no recording engine.
+        // Stop removes that notice, and the removal arrives as a dismiss. Reposting it leaves the
+        // notice in the shade after the call, because nothing else will stop it.
+        assertEquals(false, RecordingCommandPolicy.repostDismissed(stopRequested = true))
+    }
 }

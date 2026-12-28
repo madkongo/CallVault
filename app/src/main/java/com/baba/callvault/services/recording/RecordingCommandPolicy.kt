@@ -63,4 +63,15 @@ object RecordingCommandPolicy {
      */
     fun isDuplicateStart(hasSession: Boolean, isCurrentlyRecording: Boolean, isStarting: Boolean, stopRequested: Boolean): Boolean =
         hasSession || isCurrentlyRecording || (isStarting && !stopRequested)
+
+    /**
+     * Whether a dismissed foreground notice should be posted again.
+     *
+     * A swipe while the call is up is reposted (Android 14+ removes an ongoing notice). Removing our own
+     * notice when the call ends delivers the same action. Reposting then puts "Call in progress — Not
+     * recording" back with no call left to stop it. [stopRequested] is set before that removal, and the
+     * command path clears the shutting-down flag before it runs the action, so this flag is the one that
+     * tells the two apart.
+     */
+    fun repostDismissed(stopRequested: Boolean): Boolean = !stopRequested
 }

@@ -137,6 +137,13 @@ object SimMatch {
     fun present(choice: SimChoice, installed: List<SimCard>): Boolean =
         choice is SimChoice.Only && installed.any { choice.id.matches(it) }
 
+    /** [active] is the SIM of the call in progress, or null when it could not be told. */
+    fun atStart(choice: SimChoice, active: SimCard?, installed: List<SimCard>): SimHit {
+        val id = (choice as? SimChoice.Only)?.id ?: return SimHit.CHOSEN
+        if (active != null) return if (id.matches(active)) SimHit.CHOSEN else SimHit.OTHER
+        return if (installed.any { id.matches(it) }) SimHit.UNKNOWN else SimHit.OTHER
+    }
+
     /**
      * [call] null means the call log had no row yet. Only a call that positively matches a DIFFERENT installed SIM
      * is [SimHit.OTHER]; no row, a row with no account, or an account that matches no installed SIM is

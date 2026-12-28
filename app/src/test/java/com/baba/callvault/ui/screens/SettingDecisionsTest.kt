@@ -47,6 +47,7 @@ class SettingDecisionsTest {
         "auto_record_incoming" to Decision(Wizard(WizardStep.AUTO_RECORD)),
         "auto_record_outgoing" to Decision(Wizard(WizardStep.AUTO_RECORD)),
         "record_from_answer" to Decision(SettingsOnly("a refinement of outgoing recording; the default is right for most")),
+        "record_auto_sim" to Decision(SettingsOnly("all SIMs or one SIM; all by default so existing installs record every call")),
         // Keep or delete after the call (2026-11-06): a way of working a new user would never discover alone.
         "after_call_mode" to Decision(Wizard(WizardStep.AUTO_RECORD)),
         "after_call_ask_style" to Decision(Wizard(WizardStep.AUTO_RECORD)), // shown once Ask is on (maintainer, 2026-11-07)
@@ -186,6 +187,7 @@ class SettingDecisionsTest {
         "keep_paired_answer", "keep_paired_original_ms",
         // Names a SIM on this phone by its id; an import could pick a different SIM elsewhere (PR #85 review).
         "transcription_after_call_sim",
+        "record_auto_sim",
         // Design 2026-12-10 §5.17 (kill switch): a beta for this phone, behind the build flag; never carried to another phone.
         "call_watch_enabled",
     )
