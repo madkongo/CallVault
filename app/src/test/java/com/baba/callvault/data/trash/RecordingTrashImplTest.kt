@@ -174,6 +174,15 @@ class RecordingTrashImplTest {
     }
 
     @Test
+    fun `a trash row with no origin reads as UNKNOWN, never swept and never moved (BabApps #157)`() {
+        val json = org.json.JSONObject(TrashCatalogRow.encode(row(a))).apply { remove("origin") }.toString()
+
+        assertEquals(RecordingOrigin.UNKNOWN, TrashCatalogRow.decode(json)!!.origin)
+        assertEquals(RecordingOrigin.UNKNOWN, TrashCatalogRow.decode(org.json.JSONObject(json).put("origin", "FROM_A_NEWER_BUILD").toString())!!.origin)
+        assertEquals(RecordingOrigin.CONFIRMED, TrashCatalogRow.decode(org.json.JSONObject(json).put("origin", "CONFIRMED").toString())!!.origin)
+    }
+
+    @Test
     fun `F4 a provider without move marks the phone copy in place, never a copy`() = runBlocking {
         p.noMoveRoots += "dev"
 
@@ -892,4 +901,24 @@ class RecordingTrashImplTest {
         assertNotNull(catalog.findByName(a))
         assertEquals("note for $a", tdb.noteDao().note(a)?.text)
     }
+
+    private fun trashLines(text: String) = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty().lines().filter { text in it }
+
+    @Test
+    fun `701 the trash names what was moved, emptied and freed for space by its stamps`() = runBlocking {
+        seed(b)
+        trash.trash(listOf(item(a)))
+        assertTrue("${trashLines("trash done")}", trashLines("trash file: trash done 1").single().endsWith(": stamp=${stampOf(a)}.ogg"))
+        trash.freeBytes = { 0L }
+        trash.freeSpaceForRecording(0L)
+        assertTrue("${trashLines("low space")}", trashLines("trash file: low space emptied 1").single().endsWith(": stamp=${stampOf(a)}.ogg"))
+        trash.freeBytes = { 1L shl 40 }
+        trash.trash(listOf(item(b)))
+        trash.emptyAll()
+        val emptied = trashLines("trash file: empty ")
+        assertTrue("$emptied", "stamp=${stampOf(b)}" in emptied.last())
+    }
+
+    /** The 17 digits a line prints for a recording's date and time. */
+    private fun stampOf(name: String) = name.substringBefore('+').filter { it.isDigit() }
 }

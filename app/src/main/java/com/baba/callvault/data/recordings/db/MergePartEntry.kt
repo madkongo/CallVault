@@ -43,6 +43,9 @@ import androidx.room.Index
  * @param originalLastModified The original's timestamp, restored on un-merge.
  * @param encoderDelayUs       AAC priming / Opus pre-skip, re-applied on the split. See above.
  * @param encoderPaddingUs     End trim, same reason.
+ * @param originalOrigin       The part's own [RecordingOrigin] name when it was merged (BabApps #582, schema v10), so an un-merge restores
+ *                             a FOUND or DRIVE_SEEN call as foreign again, never as CallVault's own. Null on a manifest written before v10;
+ *                             the un-merge then restores the part as [RecordingOrigin.LEGACY].
  */
 @Entity(
     tableName = "merge_parts",
@@ -60,4 +63,5 @@ data class MergePartEntry(
     val originalLastModified: Long,
     val encoderDelayUs: Long,
     val encoderPaddingUs: Long,
+    val originalOrigin: String? = null,
 )

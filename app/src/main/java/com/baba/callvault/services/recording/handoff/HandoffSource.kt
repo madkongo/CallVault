@@ -81,12 +81,13 @@ object HandoffSource {
      *   `start_input_stream()` and it stays silent for the whole call (measured), so "held" has to mean
      *   "held stopped".
      */
-    fun deliverToApp(
+    internal fun deliverToApp(
         authority: String,
         sourceCliKey: String,
         sampleRate: Int,
         preferredChannels: Int,
         startTrack: Boolean = true,
+        report: RearmReport? = null,
     ): Boolean = runCatching {
         // A second delivery for the same call is a mid-call re-arm after the first track was torn
         // down. `heldRecord = record` below would otherwise overwrite the old reference and drop it on
@@ -94,7 +95,10 @@ object HandoffSource {
         // defect this whole investigation is about. Let go of the old one first, and audit it.
         if (heldRecord != null) {
             AppLogger.i(T, "deliver: releasing the previous held record before re-arming")
-            releaseHeld()
+            report?.previousSession = runCatching { heldRecord?.audioSessionId }.getOrNull() ?: 0
+            val released = releaseHeldChecked(false)
+            report?.oldReleased = released
+            if (!released) return@runCatching false
         }
         val rate = if (sampleRate > 0) sampleRate else DEFAULT_SAMPLE_RATE
         val source = androidAudioSourceForKey(sourceCliKey)
@@ -141,7 +145,11 @@ object HandoffSource {
             }
         } else AppLogger.i(T, "deliver: handing the track over STOPPED — the app will start it (Track A)")
         heldRecord = record
-        runCatching { onSessionOpened?.invoke(record.audioSessionId) }
+        runCatching {
+            val id = record.audioSessionId
+            report?.replacementSession = id
+            onSessionOpened?.invoke(id)
+        }
         generation++
         heldSinceMs = android.os.SystemClock.elapsedRealtime()
         heldAuditId = CaptureAudit.opened("handoff held record (source=$sourceCliKey, ch=$channelCount, rate=$rate)")
@@ -175,8 +183,9 @@ object HandoffSource {
         }.getOrNull()
         AppLogger.i(T, "deliver: extracted IAudioRecord ping=${runCatching { binder.pingBinder() }.getOrNull()} cblkFd=${cblkPfd?.fd} — delivering to app")
 
+        report?.deliveryAttempted = true
         val reply = try {
-            BinderDelivery.deliverHandoffToApp(binder, authority, cblkPfd, frameCount, rate, channelCount)
+            BinderDelivery.deliverHandoffToApp(binder, authority, cblkPfd, frameCount, rate, channelCount, report?.token)
         } finally {
             // The app received its own copy of the fd with the (synchronous) delivery. Ours is a dup made
             // by nativeFindCblkFd, and it used to be left for the garbage collector — so after one call the
@@ -187,7 +196,8 @@ object HandoffSource {
                 .onFailure { AppLogger.w(T, "deliver: could not close the host's copy of the cblk fd: ${it.message}") }
         }
         AppLogger.i(T, "deliver: BinderDelivery.deliverHandoffToApp reply=$reply")
-        afterReply(reply)
+        report?.reply = reply
+        afterReply(reply, report)
     }.onFailure { AppLogger.e(T, "deliverToApp failed: ${it.message}", it) }.getOrDefault(false)
 
     /**
@@ -220,9 +230,11 @@ object HandoffSource {
      * Releases the daemon's own reference to the handed-off track. The app owns the capture after a
      * successful handoff, so this only frees the daemon's now-redundant hold. Idempotent.
      */
-    fun releaseHeld(collectNow: Boolean = false) {
+    fun releaseHeld(collectNow: Boolean = false) { releaseHeldChecked(collectNow) }
+
+    private fun releaseHeldChecked(collectNow: Boolean): Boolean {
         // An atomic take-once (G02-D2, r3 §1a): a stop and a takeover can reach this together, and only one may release the record.
-        val rec = heldRecordRef.getAndSet(null) ?: return
+        val rec = heldRecordRef.getAndSet(null) ?: return false
         val id = heldAuditId
         heldAuditId = 0
 
@@ -250,6 +262,7 @@ object HandoffSource {
                 logHostCollection(freed)
             }.apply { isDaemon = true; name = "cv-handoff-host-release" }.start()
         }
+        return outcome.isSuccess
     }
 
     /** Test seam: how the host proxy is collected. */
@@ -267,16 +280,16 @@ object HandoffSource {
      * not open). Nobody drains it, so the microphone is let go now instead of staying held until a heal. An unknown reply (none
      * reached us) keeps today's hold: the app may be draining it. Returns whether the app has the capture.
      */
-    internal fun afterReply(reply: BinderDelivery.HandoffReply): Boolean = when (reply) {
+    internal fun afterReply(reply: BinderDelivery.HandoffReply, report: RearmReport? = null): Boolean = when (reply) {
         BinderDelivery.HandoffReply.ACCEPTED -> true
         BinderDelivery.HandoffReply.UNKNOWN -> false
         BinderDelivery.HandoffReply.REFUSED -> {
-            val released = releaseHeldDescribed()
-            com.baba.callvault.server.CaptureRecoveryLog.current.note(
-                "handoff refused by the app",
-                "the app did not take the capture; ${released ?: "no held record"} released at once so the microphone is not held (M4)",
+            val released = releaseHeldChecked(false)
+            report?.replacementReleased = released
+            if (report == null) com.baba.callvault.server.CaptureRecoveryLog.current.note(
+                "handoff refused by the app", "held record released=$released",
             )
-            AppLogger.w(T, "deliver: the app refused the handoff; released ${released ?: "nothing (none held)"}")
+            AppLogger.w(T, "deliver: the app refused the handoff, released=$released")
             false
         }
     }

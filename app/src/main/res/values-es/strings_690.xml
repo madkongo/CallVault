@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">Colecciones</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$d colección</item>
+        <item quantity="other">%1$d colecciones</item>
+    </plurals>
+    <string name="home_hub_collections_body">Tus propios grupos de llamadas de cualquier app, con Destacadas primero.</string>
+    <string name="collections_keep_note">Las llamadas de una colección no se borran con la limpieza automática, igual que las destacadas.</string>
+    <string name="collections_starred">Destacadas</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$d llamada</item>
+        <item quantity="other">%1$d llamadas</item>
+    </plurals>
+    <string name="collections_card_rename_hint">Renombrar esta colección: Destacadas es el nombre propio de la estrella.</string>
+    <string name="collections_new">Nueva colección</string>
+    <string name="collections_starred_long_press">Destacadas se llena sola con la estrella. Toca la estrella de una llamada para añadirla o quitarla.</string>
+    <string name="collections_no_calls">Aún no hay llamadas</string>
+    <string name="collection_empty">Esta colección está vacía ahora.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">Renombrar</string>
+    <string name="collection_menu_delete">Eliminar colección</string>
+    <string name="collection_new_title">Nueva colección</string>
+    <string name="collection_rename_title">Renombrar colección</string>
+    <string name="collection_name_hint">Nombre</string>
+    <string name="collection_name_starred">Destacadas es la colección propia de la estrella. Elige otro nombre.</string>
+    <string name="collection_name_merges">%1$s ya existe: al renombrar se fusionan las dos.</string>
+    <string name="collection_name_next">Siguiente</string>
+    <string name="collection_rename_ok">Renombrar</string>
+    <string name="collection_cancel">Cancelar</string>
+    <string name="collection_delete_title">¿Eliminar la colección %1$s?</string>
+    <string name="collection_delete_body">Sus llamadas siguen en tu biblioteca; solo se elimina la colección.</string>
+    <string name="collection_delete_confirm">Eliminar</string>
+    <string name="collection_pick_title">Añadir a %1$s</string>
+    <string name="collection_pick_add">Añadir</string>
+    <string name="collection_not_made">No se añadió nada, así que no se creó %1$s.</string>
+    <string name="collection_add_sheet_title">Añadir a…</string>
+    <string name="collection_add_new">Nueva colección…</string>
+    <string name="collection_add_none">Aún no hay colecciones. Crea una con Nueva colección.</string>
+    <string name="collection_menu_add">Añadir a colección…</string>
+    <string name="collection_remove_from">Quitar de %1$s</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">Se añadió %1$d llamada a %2$s.</item>
+        <item quantity="other">Se añadieron %1$d llamadas a %2$s.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">%1$d ya estaba en %2$s.</item>
+        <item quantity="other">%1$d ya estaban en %2$s.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">%1$d llamada se eliminó mientras tanto y se omitió.</item>
+        <item quantity="other">%1$d llamadas se eliminaron mientras tanto y se omitieron.</item>
+    </plurals>
+    <string name="collection_add_failed">No se pudo añadir a %1$s. No se cambió nada.</string>
+    <string name="collection_rename_failed">No se pudo renombrar %1$s. No se cambió nada.</string>
+    <string name="collection_delete_failed">No se pudo eliminar %1$s. No se cambió nada.</string>
+    <string name="collection_remove_failed">No se pudieron quitar las llamadas de %1$s. No se cambió nada.</string>
+    <string name="collection_deleted_toast">Se eliminó la colección %1$s. Sus llamadas siguen en tu biblioteca.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">Se quitó %1$d llamada de %2$s.</item>
+        <item quantity="other">Se quitaron %1$d llamadas de %2$s.</item>
+    </plurals>
+    <string name="collection_renamed_toast">Renombrada a %1$s.</string>
+    <string name="marks_busy">Espera un momento: aún se está guardando un cambio en esta llamada.</string>
+    <string name="marks_remove_ask_title">¿Quitar de %1$s?</string>
+    <string name="marks_delete_ask_title">¿Eliminar la colección %1$s?</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">%1$d llamada alcanza tu configuración de limpieza en la próxima semana (próxima limpieza, hacia las %2$s). Cuando no tenga estrella ni otra colección, podrá borrarse.</item>
+        <item quantity="other">%1$d llamadas alcanzan tu configuración de limpieza en la próxima semana (próxima limpieza, hacia las %2$s). Cuando no tengan estrella ni otra colección, podrán borrarse.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">CallVault no pudo comprobar si la limpieza automática borraría %1$d de estas llamadas. Si lo hiciera, podría borrarse en la próxima limpieza (hacia las %2$s).</item>
+        <item quantity="other">CallVault no pudo comprobar si la limpieza automática borraría %1$d de estas llamadas. Si lo hiciera, podrían borrarse en la próxima limpieza (hacia las %2$s).</item>
+    </plurals>
+    <string name="marks_ask_keep">Conservarlas</string>
+    <string name="marks_ask_remove">Quitar de todos modos</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Mantén pulsada una colección para renombrarla o eliminarla.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d transcripción</item>
+        <item quantity="other">%1$d transcripciones</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Añadir %1$d grabación a…</item>
+        <item quantity="other">Añadir %1$d grabaciones a…</item>
+    </plurals>
+</resources>

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">Kolekcje</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$d kolekcja</item>
+        <item quantity="few">%1$d kolekcje</item>
+        <item quantity="many">%1$d kolekcji</item>
+        <item quantity="other">%1$d kolekcji</item>
+    </plurals>
+    <string name="home_hub_collections_body">Twoje własne grupy połączeń z dowolnej aplikacji, najpierw Oznaczone.</string>
+    <string name="collections_keep_note">Połączenia w kolekcji są chronione przed automatycznym czyszczeniem, tak jak oznaczone.</string>
+    <string name="collections_starred">Oznaczone</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$d połączenie</item>
+        <item quantity="few">%1$d połączenia</item>
+        <item quantity="many">%1$d połączeń</item>
+        <item quantity="other">%1$d połączenia</item>
+    </plurals>
+    <string name="collections_card_rename_hint">Zmień nazwę tej kolekcji: Oznaczone to własna nazwa gwiazdki.</string>
+    <string name="collections_new">Nowa kolekcja</string>
+    <string name="collections_starred_long_press">Oznaczone wypełnia się samo po gwiazdce. Dotknij gwiazdki przy połączeniu, aby je dodać lub usunąć.</string>
+    <string name="collections_no_calls">Brak połączeń</string>
+    <string name="collection_empty">Ta kolekcja jest teraz pusta.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">Zmień nazwę</string>
+    <string name="collection_menu_delete">Usuń kolekcję</string>
+    <string name="collection_new_title">Nowa kolekcja</string>
+    <string name="collection_rename_title">Zmień nazwę kolekcji</string>
+    <string name="collection_name_hint">Nazwa</string>
+    <string name="collection_name_starred">Oznaczone to własna kolekcja gwiazdki. Wybierz inną nazwę.</string>
+    <string name="collection_name_merges">%1$s już istnieje: zmiana nazwy połączy obie.</string>
+    <string name="collection_name_next">Dalej</string>
+    <string name="collection_rename_ok">Zmień nazwę</string>
+    <string name="collection_cancel">Anuluj</string>
+    <string name="collection_delete_title">Usunąć kolekcję %1$s?</string>
+    <string name="collection_delete_body">Jej połączenia zostają w Twojej bibliotece; usuwana jest tylko kolekcja.</string>
+    <string name="collection_delete_confirm">Usuń</string>
+    <string name="collection_pick_title">Dodaj do %1$s</string>
+    <string name="collection_pick_add">Dodaj</string>
+    <string name="collection_not_made">Nic nie dodano, więc %1$s nie została utworzona.</string>
+    <string name="collection_add_sheet_title">Dodaj do…</string>
+    <string name="collection_add_new">Nowa kolekcja…</string>
+    <string name="collection_add_none">Brak kolekcji. Utwórz ją przez Nowa kolekcja.</string>
+    <string name="collection_menu_add">Dodaj do kolekcji…</string>
+    <string name="collection_remove_from">Usuń z %1$s</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">Dodano połączeń do %2$s: %1$d.</item>
+        <item quantity="few">Dodano połączeń do %2$s: %1$d.</item>
+        <item quantity="many">Dodano połączeń do %2$s: %1$d.</item>
+        <item quantity="other">Dodano połączeń do %2$s: %1$d.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">Już były w %2$s: %1$d.</item>
+        <item quantity="few">Już były w %2$s: %1$d.</item>
+        <item quantity="many">Już były w %2$s: %1$d.</item>
+        <item quantity="other">Już były w %2$s: %1$d.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">Pominięto połączeń usuniętych w międzyczasie: %1$d.</item>
+        <item quantity="few">Pominięto połączeń usuniętych w międzyczasie: %1$d.</item>
+        <item quantity="many">Pominięto połączeń usuniętych w międzyczasie: %1$d.</item>
+        <item quantity="other">Pominięto połączeń usuniętych w międzyczasie: %1$d.</item>
+    </plurals>
+    <string name="collection_add_failed">Nie udało się dodać do %1$s. Nic nie zmieniono.</string>
+    <string name="collection_rename_failed">Nie udało się zmienić nazwy %1$s. Nic nie zmieniono.</string>
+    <string name="collection_delete_failed">Nie udało się usunąć %1$s. Nic nie zmieniono.</string>
+    <string name="collection_remove_failed">Nie udało się usunąć połączeń z %1$s. Nic nie zmieniono.</string>
+    <string name="collection_deleted_toast">Usunięto kolekcję %1$s. Jej połączenia nadal są w Twojej bibliotece.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">Usunięto połączeń z %2$s: %1$d.</item>
+        <item quantity="few">Usunięto połączeń z %2$s: %1$d.</item>
+        <item quantity="many">Usunięto połączeń z %2$s: %1$d.</item>
+        <item quantity="other">Usunięto połączeń z %2$s: %1$d.</item>
+    </plurals>
+    <string name="collection_renamed_toast">Zmieniono nazwę na %1$s.</string>
+    <string name="marks_busy">Chwileczkę: zmiana tego połączenia jest jeszcze zapisywana.</string>
+    <string name="marks_remove_ask_title">Usunąć z %1$s?</string>
+    <string name="marks_delete_ask_title">Usunąć kolekcję %1$s?</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">%1$d połączenie osiągnie ustawienia czyszczenia w ciągu najbliższego tygodnia (następne czyszczenie około %2$s). Gdy nie będzie miało gwiazdki ani innej kolekcji, może zostać usunięte.</item>
+        <item quantity="few">%1$d połączenia osiągną ustawienia czyszczenia w ciągu najbliższego tygodnia (następne czyszczenie około %2$s). Gdy nie będą miały gwiazdki ani innej kolekcji, mogą zostać usunięte.</item>
+        <item quantity="many">%1$d połączeń osiągnie ustawienia czyszczenia w ciągu najbliższego tygodnia (następne czyszczenie około %2$s). Gdy nie będą miały gwiazdki ani innej kolekcji, mogą zostać usunięte.</item>
+        <item quantity="other">%1$d połączenia osiągną ustawienia czyszczenia w ciągu najbliższego tygodnia (następne czyszczenie około %2$s). Gdy nie będą miały gwiazdki ani innej kolekcji, mogą zostać usunięte.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">CallVault nie mógł sprawdzić, czy automatyczne czyszczenie usunęłoby %1$d z tych połączeń. Jeśli tak, może zostać usunięte przy następnym czyszczeniu (około %2$s).</item>
+        <item quantity="few">CallVault nie mógł sprawdzić, czy automatyczne czyszczenie usunęłoby %1$d z tych połączeń. Jeśli tak, mogą zostać usunięte przy następnym czyszczeniu (około %2$s).</item>
+        <item quantity="many">CallVault nie mógł sprawdzić, czy automatyczne czyszczenie usunęłoby %1$d z tych połączeń. Jeśli tak, mogą zostać usunięte przy następnym czyszczeniu (około %2$s).</item>
+        <item quantity="other">CallVault nie mógł sprawdzić, czy automatyczne czyszczenie usunęłoby %1$d z tych połączeń. Jeśli tak, mogą zostać usunięte przy następnym czyszczeniu (około %2$s).</item>
+    </plurals>
+    <string name="marks_ask_keep">Zachowaj</string>
+    <string name="marks_ask_remove">Usuń mimo to</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Przytrzymaj kolekcję, aby zmienić jej nazwę lub ją usunąć.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d transkrypcja</item>
+        <item quantity="few">%1$d transkrypcje</item>
+        <item quantity="many">%1$d transkrypcji</item>
+        <item quantity="other">%1$d transkrypcji</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Dodaj %1$d nagranie do…</item>
+        <item quantity="few">Dodaj %1$d nagrania do…</item>
+        <item quantity="many">Dodaj %1$d nagrań do…</item>
+        <item quantity="other">Dodaj %1$d nagrania do…</item>
+    </plurals>
+</resources>

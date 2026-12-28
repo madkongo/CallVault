@@ -10,7 +10,7 @@
 #     (docs/dev-notes/release-version-codes.md).
 #   - tools/ci/check-stale-translations.sh: on pull requests, no translation may still say what the English said
 #     before this change (needs the full history, hence fetch-depth: 0).
-#   - One Gradle step runs checkTranslations, lintDebug (a gate, with lint.xml), the unit tests (which include the guard
+#   - Two parallel lanes run checkTranslations, lintDebug (a gate, with lint.xml), the unit tests (which include the guard
 #     tests, G-1 to G-13) and assembleDebug. Releases are built locally, never here; build-app.yml was deleted for that.
 #   - tools/ci/check-16kb-alignment.sh: our own native libraries must be 16 KB page aligned.
 #
@@ -34,8 +34,15 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: Tests, lint and debug build
+  lane:
+    name: CI (${{ matrix.lane }})
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [tests, build]
+    outputs:
+      tests: ${{ steps.complete.outputs.tests }}
+      build: ${{ steps.complete.outputs.build }}
     runs-on: ubuntu-latest
     timeout-minutes: 100
 
@@ -45,7 +52,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           submodules: recursive
-          fetch-depth: 0 # the stale-translation check diffs against the pull request's merge base
+          fetch-depth: ${{ matrix.lane == 'build' && github.event_name == 'pull_request' && '0' || '1' }}
 
       - name: Setup Java 17
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
@@ -60,18 +67,31 @@ jobs:
           cache-provider: basic # DO NOT REMOVE: the default "advanced caching" of v6 is under proprietary terms.
           cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
 
+      # Persist task outputs explicitly, independent of the basic provider's default paths.
+      - name: Cache local Gradle task outputs
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-outputs-${{ runner.os }}-${{ matrix.lane }}-${{ github.sha }}
+          restore-keys: |
+            gradle-outputs-${{ runner.os }}-${{ matrix.lane }}-
+
       # NDK and CMake versions are pinned by app/build.gradle.kts (ndkVersion, externalNativeBuild.cmake.version).
       - name: Install pinned NDK and CMake
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
 
       - name: versionCode is not below the shipped floor
+        if: matrix.lane == 'build'
         run: tools/ci/check-version-floor.sh
 
       - name: The version-code gate does not deadlock a release (RC rebuilt at the same code, and the other cases)
+        if: matrix.lane == 'build'
         run: tools/ci/test-check-version-floor.sh
 
       - name: The Gradle release gate refuses a reused code (dry run, builds nothing)
+        if: matrix.lane == 'build'
         # CI has no release key; on GitHub the release signing config demands one at configuration time. The dry run signs
         # nothing, so placeholders let the gate itself be tested.
         env:
@@ -82,39 +102,91 @@ jobs:
         run: tools/ci/test-release-gate-gradle.sh
 
       - name: Translations on pull requests are not stale
-        if: github.event_name == 'pull_request'
+        if: matrix.lane == 'build' && github.event_name == 'pull_request'
         run: tools/ci/check-stale-translations.sh "$(git merge-base origin/main HEAD)"
 
       # Robolectric downloads each SDK's Android jar mid-run with no retry; one failed download failed 19 tests (2026-12-11).
       # Kept between runs, and on a miss fetched up front with retries and a SHA-512 check.
       - name: Cache Robolectric's Android jars
+        if: matrix.lane == 'tests'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository/org/robolectric/android-all-instrumented
           key: robolectric-android-all-${{ hashFiles('tools/ci/prefetch-robolectric-jars.sh') }}
 
       - name: Robolectric's Android jars are present before the tests
+        if: matrix.lane == 'tests'
         run: tools/ci/prefetch-robolectric-jars.sh
 
-      - name: Translations, lint, unit tests (with the guards) and debug build
-        run: ./gradlew checkTranslations lintDebug testDebugUnitTest assembleDebug --stacktrace
+      # Kotlin compiles in-process. Release the larger heap before the checks reuse the compiled tests.
+      - name: Compile debug unit tests
+        if: matrix.lane == 'tests'
+        run: |
+          /usr/bin/time -v ./gradlew --no-daemon --build-cache --profile \
+            "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+            :app:compileDebugUnitTestKotlin --stacktrace
+
+      # Rerun the test task (including source guards) while reusing cacheable prerequisites.
+      - name: Debug unit tests
+        id: tests
+        if: matrix.lane == 'tests'
+        run: |
+          /usr/bin/time -v ./gradlew --build-cache --profile --stacktrace \
+            ${{ github.event.repository.private && '-PcvTestForks=2' || '' }} testDebugUnitTest --rerun
+
+      - name: Translations, lint and debug build
+        id: build
+        if: matrix.lane == 'build'
+        run: /usr/bin/time -v ./gradlew --build-cache --profile --stacktrace checkTranslations lintDebug assembleDebug
 
       - name: Our native libraries are 16 KB page aligned
+        if: matrix.lane == 'build'
         run: |
           tools/ci/check-16kb-alignment.sh \
             app/build/intermediates/merged_native_libs/debug/mergeDebugNativeLibs/out/lib/arm64-v8a \
             "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
 
       - name: Print the debug APK checksum
+        if: matrix.lane == 'build'
         run: sha256sum app/build/outputs/apk/debug/*.apk
 
-      - name: Upload test reports on failure
+      - name: Upload test and lint reports on failure
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: test-and-lint-reports
+          name: test-and-lint-reports-${{ matrix.lane }}
           path: |
             app/build/reports/tests
             app/build/reports/lint-results-debug.html
           retention-days: 14
           if-no-files-found: ignore
+
+      - name: Upload Gradle profiles
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: gradle-profile-${{ matrix.lane }}
+          path: build/reports/profile
+          retention-days: 14
+          if-no-files-found: warn
+
+      # Each matrix child sets only its own output. A skipped task cannot mark its lane green.
+      - name: Record lane success
+        id: complete
+        if: steps[matrix.lane].outcome == 'success'
+        run: echo "${{ matrix.lane }}=success" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: Tests, lint and debug build
+    needs: lane
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both lanes
+        env:
+          RESULT: ${{ needs.lane.result }}
+          TESTS: ${{ needs.lane.outputs.tests }}
+          BUILD: ${{ needs.lane.outputs.build }}
+        run: |
+          echo "Matrix=$RESULT tests=$TESTS build=$BUILD"
+          [[ "$RESULT" == success && "$TESTS" == success && "$BUILD" == success ]]

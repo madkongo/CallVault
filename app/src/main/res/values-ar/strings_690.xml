@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">المجموعات</string>
+    <plurals name="home_collections_count">
+        <item quantity="zero">%1$d مجموعة</item>
+        <item quantity="one">%1$d مجموعة</item>
+        <item quantity="two">%1$d مجموعتان</item>
+        <item quantity="few">%1$d مجموعات</item>
+        <item quantity="many">%1$d مجموعة</item>
+        <item quantity="other">%1$d مجموعة</item>
+    </plurals>
+    <string name="home_hub_collections_body">مجموعاتك الخاصة من المكالمات من أي تطبيق، والمفضلة أولاً.</string>
+    <string name="collections_keep_note">المكالمات الموجودة في مجموعة لا تُحذف تلقائيًا، مثل المكالمات المفضلة.</string>
+    <string name="collections_starred">المفضلة</string>
+    <plurals name="collections_card_calls">
+        <item quantity="zero">%1$d مكالمة</item>
+        <item quantity="one">%1$d مكالمة</item>
+        <item quantity="two">%1$d مكالمتان</item>
+        <item quantity="few">%1$d مكالمات</item>
+        <item quantity="many">%1$d مكالمة</item>
+        <item quantity="other">%1$d مكالمة</item>
+    </plurals>
+    <string name="collections_card_rename_hint">أعد تسمية هذه المجموعة: «المفضلة» هو الاسم الخاص بالنجمة.</string>
+    <string name="collections_new">مجموعة جديدة</string>
+    <string name="collections_starred_long_press">تمتلئ «المفضلة» تلقائيًا من النجمة. اضغط على النجمة في مكالمة لإضافتها أو إزالتها.</string>
+    <string name="collections_no_calls">لا توجد مكالمات بعد</string>
+    <string name="collection_empty">هذه المجموعة فارغة الآن.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">إعادة تسمية</string>
+    <string name="collection_menu_delete">حذف المجموعة</string>
+    <string name="collection_new_title">مجموعة جديدة</string>
+    <string name="collection_rename_title">إعادة تسمية المجموعة</string>
+    <string name="collection_name_hint">الاسم</string>
+    <string name="collection_name_starred">«المفضلة» هي مجموعة النجمة نفسها. اختر اسمًا آخر.</string>
+    <string name="collection_name_merges">%1$s موجودة بالفعل: إعادة التسمية تدمج المجموعتين.</string>
+    <string name="collection_name_next">التالي</string>
+    <string name="collection_rename_ok">إعادة تسمية</string>
+    <string name="collection_cancel">إلغاء</string>
+    <string name="collection_delete_title">حذف المجموعة %1$s؟</string>
+    <string name="collection_delete_body">تبقى مكالماتها في مكتبتك؛ تُحذف المجموعة فقط.</string>
+    <string name="collection_delete_confirm">حذف</string>
+    <string name="collection_pick_title">إضافة إلى %1$s</string>
+    <string name="collection_pick_add">إضافة</string>
+    <string name="collection_not_made">لم تُضف أي مكالمة، لذا لم يتم إنشاء %1$s.</string>
+    <string name="collection_add_sheet_title">إضافة إلى…</string>
+    <string name="collection_add_new">مجموعة جديدة…</string>
+    <string name="collection_add_none">لا توجد مجموعات بعد. أنشئ واحدة عبر «مجموعة جديدة».</string>
+    <string name="collection_menu_add">إضافة إلى مجموعة…</string>
+    <string name="collection_remove_from">إزالة من %1$s</string>
+    <plurals name="collection_added_toast">
+        <item quantity="zero">أُضيفت %1$d مكالمة إلى %2$s.</item>
+        <item quantity="one">أُضيفت %1$d مكالمة إلى %2$s.</item>
+        <item quantity="two">أُضيفت %1$d مكالمتان إلى %2$s.</item>
+        <item quantity="few">أُضيفت %1$d مكالمات إلى %2$s.</item>
+        <item quantity="many">أُضيفت %1$d مكالمة إلى %2$s.</item>
+        <item quantity="other">أُضيفت %1$d مكالمة إلى %2$s.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="zero">كان عدد %1$d موجودًا بالفعل في %2$s.</item>
+        <item quantity="one">كان عدد %1$d موجودًا بالفعل في %2$s.</item>
+        <item quantity="two">كان عدد %1$d موجودًا بالفعل في %2$s.</item>
+        <item quantity="few">كان عدد %1$d موجودًا بالفعل في %2$s.</item>
+        <item quantity="many">كان عدد %1$d موجودًا بالفعل في %2$s.</item>
+        <item quantity="other">كان عدد %1$d موجودًا بالفعل في %2$s.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="zero">تم تخطي %1$d من المكالمات لأنها حُذفت في هذه الأثناء.</item>
+        <item quantity="one">تم تخطي %1$d من المكالمات لأنها حُذفت في هذه الأثناء.</item>
+        <item quantity="two">تم تخطي %1$d من المكالمات لأنها حُذفت في هذه الأثناء.</item>
+        <item quantity="few">تم تخطي %1$d من المكالمات لأنها حُذفت في هذه الأثناء.</item>
+        <item quantity="many">تم تخطي %1$d من المكالمات لأنها حُذفت في هذه الأثناء.</item>
+        <item quantity="other">تم تخطي %1$d من المكالمات لأنها حُذفت في هذه الأثناء.</item>
+    </plurals>
+    <string name="collection_add_failed">تعذرت الإضافة إلى %1$s. لم يتغير شيء.</string>
+    <string name="collection_rename_failed">تعذرت إعادة تسمية %1$s. لم يتغير شيء.</string>
+    <string name="collection_delete_failed">تعذر حذف %1$s. لم يتغير شيء.</string>
+    <string name="collection_remove_failed">تعذرت إزالة المكالمات من %1$s. لم يتغير شيء.</string>
+    <string name="collection_deleted_toast">تم حذف المجموعة %1$s. ما زالت مكالماتها في مكتبتك.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="zero">أُزيل عدد %1$d من المكالمات من %2$s.</item>
+        <item quantity="one">أُزيل عدد %1$d من المكالمات من %2$s.</item>
+        <item quantity="two">أُزيل عدد %1$d من المكالمات من %2$s.</item>
+        <item quantity="few">أُزيل عدد %1$d من المكالمات من %2$s.</item>
+        <item quantity="many">أُزيل عدد %1$d من المكالمات من %2$s.</item>
+        <item quantity="other">أُزيل عدد %1$d من المكالمات من %2$s.</item>
+    </plurals>
+    <string name="collection_renamed_toast">تمت إعادة التسمية إلى %1$s.</string>
+    <string name="marks_busy">انتظر لحظة: ما زال تغيير على هذه المكالمة قيد الحفظ.</string>
+    <string name="marks_remove_ask_title">إزالة من %1$s؟</string>
+    <string name="marks_delete_ask_title">حذف المجموعة %1$s؟</string>
+    <plurals name="marks_ask_body">
+        <item quantity="zero">تبلغ %1$d من المكالمات إعدادات التنظيف لديك خلال الأسبوع القادم (أقرب تنظيف نحو %2$s). بعد أن لا تحمل نجمة ولا أي مجموعة أخرى، يمكن حذفها.</item>
+        <item quantity="one">تبلغ %1$d من المكالمات إعدادات التنظيف لديك خلال الأسبوع القادم (أقرب تنظيف نحو %2$s). بعد أن لا تحمل نجمة ولا أي مجموعة أخرى، يمكن حذفها.</item>
+        <item quantity="two">تبلغ %1$d من المكالمات إعدادات التنظيف لديك خلال الأسبوع القادم (أقرب تنظيف نحو %2$s). بعد أن لا تحمل نجمة ولا أي مجموعة أخرى، يمكن حذفها.</item>
+        <item quantity="few">تبلغ %1$d من المكالمات إعدادات التنظيف لديك خلال الأسبوع القادم (أقرب تنظيف نحو %2$s). بعد أن لا تحمل نجمة ولا أي مجموعة أخرى، يمكن حذفها.</item>
+        <item quantity="many">تبلغ %1$d من المكالمات إعدادات التنظيف لديك خلال الأسبوع القادم (أقرب تنظيف نحو %2$s). بعد أن لا تحمل نجمة ولا أي مجموعة أخرى، يمكن حذفها.</item>
+        <item quantity="other">تبلغ %1$d من المكالمات إعدادات التنظيف لديك خلال الأسبوع القادم (أقرب تنظيف نحو %2$s). بعد أن لا تحمل نجمة ولا أي مجموعة أخرى، يمكن حذفها.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="zero">تعذّر على CallVault التحقق مما إذا كان التنظيف التلقائي سيحذف %1$d من هذه المكالمات. إذا كان سيحذفها، فقد تُحذف عند التنظيف التالي (نحو %2$s).</item>
+        <item quantity="one">تعذّر على CallVault التحقق مما إذا كان التنظيف التلقائي سيحذف %1$d من هذه المكالمات. إذا كان سيحذفها، فقد تُحذف عند التنظيف التالي (نحو %2$s).</item>
+        <item quantity="two">تعذّر على CallVault التحقق مما إذا كان التنظيف التلقائي سيحذف %1$d من هذه المكالمات. إذا كان سيحذفها، فقد تُحذف عند التنظيف التالي (نحو %2$s).</item>
+        <item quantity="few">تعذّر على CallVault التحقق مما إذا كان التنظيف التلقائي سيحذف %1$d من هذه المكالمات. إذا كان سيحذفها، فقد تُحذف عند التنظيف التالي (نحو %2$s).</item>
+        <item quantity="many">تعذّر على CallVault التحقق مما إذا كان التنظيف التلقائي سيحذف %1$d من هذه المكالمات. إذا كان سيحذفها، فقد تُحذف عند التنظيف التالي (نحو %2$s).</item>
+        <item quantity="other">تعذّر على CallVault التحقق مما إذا كان التنظيف التلقائي سيحذف %1$d من هذه المكالمات. إذا كان سيحذفها، فقد تُحذف عند التنظيف التالي (نحو %2$s).</item>
+    </plurals>
+    <string name="marks_ask_keep">إبقاؤها</string>
+    <string name="marks_ask_remove">إزالة على أي حال</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">اضغط مطولًا على مجموعة لإعادة تسميتها أو حذفها.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="zero">%1$d تفريغ</item>
+        <item quantity="one">تفريغ واحد (%1$d)</item>
+        <item quantity="two">تفريغان (%1$d)</item>
+        <item quantity="few">%1$d تفريغات</item>
+        <item quantity="many">%1$d تفريغًا</item>
+        <item quantity="other">%1$d تفريغ</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="zero">إضافة %1$d تسجيل إلى…</item>
+        <item quantity="one">إضافة تسجيل واحد (%1$d) إلى…</item>
+        <item quantity="two">إضافة تسجيلين (%1$d) إلى…</item>
+        <item quantity="few">إضافة %1$d تسجيلات إلى…</item>
+        <item quantity="many">إضافة %1$d تسجيلًا إلى…</item>
+        <item quantity="other">إضافة %1$d تسجيل إلى…</item>
+    </plurals>
+</resources>

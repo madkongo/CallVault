@@ -232,7 +232,7 @@ object TranscriptExport {
                 // that happened to contain one would truncate its own subtitle and leave the rest as
                 // a malformed cue of its own.
                 val text = (speaker + segment.text.trim())
-                    .replace(Regex("\\s*\\n\\s*\\n\\s*"), "\n")
+                    .let(::collapseBlankLines)
                     .let { if (srt) it else escapeForVtt(it) }
 
                 appendLine(index + 1)
@@ -241,6 +241,36 @@ object TranscriptExport {
                 appendLine()
             }
     }
+
+    /**
+     * [text] with every stretch of whitespace that holds two or more line breaks replaced by one line break. One pass, so a long
+     * run of spaces costs its length once (BabApps #462: the pattern this replaces, `\s*\n\s*\n\s*`, is quadratic on such a run).
+     *
+     * On the JVM this equals `\s*\n\s*\n\s*`: the whole whitespace run goes, from its first character to its last, and whitespace is
+     * the ASCII `\s` set (space, tab, line feed, vertical tab, form feed, carriage return). On Android's ICU the old `\s` also
+     * covered a non-breaking space and U+2028; this code uses the ASCII set on every platform, so there those two are text.
+     */
+    internal fun collapseBlankLines(text: String): String {
+        val out = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            if (!isPatternSpace(text[i])) {
+                out.append(text[i++])
+                continue
+            }
+            val start = i
+            var breaks = 0
+            while (i < text.length && isPatternSpace(text[i])) {
+                if (text[i] == '\n') breaks++
+                i++
+            }
+            if (breaks >= 2) out.append('\n') else out.append(text, start, i)
+        }
+        return out.toString()
+    }
+
+    /** Java's `\s` without flags: the six ASCII whitespace characters, nothing from Unicode. */
+    private fun isPatternSpace(c: Char): Boolean = c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\u000C' || c == '\r'
 
     /**
      * `HH:MM:SS,mmm` for SRT, `HH:MM:SS.mmm` for WebVTT.

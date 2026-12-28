@@ -131,13 +131,11 @@
     <string name="merge_pick_hint">Zaznacz to, co ją kontynuuje. Numery odpowiadają kolejności zaznaczania.</string>
     <string name="merge_primary_hint">Rozpoczyna połączoną rozmowę</string>
     <string name="merge_title">Połącz rozmowy z: %1$s</string>
-    <string name="settings_merge_keep_originals_description">Po połączeniu pozostaw w telefonie także rozmowy, z których powstało. Domyślnie wyłączone, dzięki czemu połączenie zostawia jedno nagranie. Rozdzielenie połączonej rozmowy działa w obu przypadkach.</string>
     <string name="settings_merge_keep_originals_title">Zachowuj oryginały po scaleniu</string>
     <string name="unmerge_confirm">Rozdziel</string>
-    <string name="unmerge_message">Znów stanie się tymi rozmowami, każda z własną transkrypcją i znacznikami:</string>
+    <string name="unmerge_message">Powstaną osobne nagrania, nawet jeśli masz oryginały. Połączone nagranie pozostanie.</string>
     <string name="unmerge_title">Rozdzielić tę rozmowę?</string>
-    <string name="merge_note_will_delete">Pozostałe rozmowy zostaną usunięte. Późniejsze rozdzielenie je przywróci.</string>
-    <string name="merge_note_will_keep">Pozostałe rozmowy zostaną też zachowane w telefonie.</string>
+    <string name="merge_note_will_keep">Powstanie połączone nagranie. Wybrane nagrania pozostaną.</string>
     <string name="home_scroll_to_top">Do góry</string>
     <string name="home_whatsnew_full_notes">Pełne informacje o wydaniu</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
@@ -310,8 +308,7 @@
     <string name="merge_progress_title">Łączenie</string>
     <string name="unmerge_progress_title">Rozdzielanie</string>
     <string name="merge_progress_step">Rozmowa %1$d z %2$d</string>
-    <string name="merge_progress_done">Połączono pomyślnie</string>
-    <string name="unmerge_progress_done">Rozdzielono pomyślnie</string>
+    <string name="merge_progress_done">Utworzono połączone nagranie.</string>
     <string name="progress_closing_in">Zamknięcie za %1$d s</string>
     <string name="merge_progress_working">Łączenie rozmów</string>
     <string name="unmerge_progress_working">Rozdzielanie rozmów</string>
@@ -415,9 +412,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Strona drugiej osoby w rozmowie (%1$s) jest cicha przez całą rozmowę. Nagrano tylko Twoją stronę. Plik został zachowany.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Jedna z dwóch stron ostatniej rozmowy jest cicha przez całą rozmowę. Nagrano tylko jeden głos. Plik został zachowany.</string>
+    <string name="home_health_handoff">Ostatnia rozmowa — Nagrywanie zakończyło się przedwcześnie. Nagrana część została zapisana.</string>
+    <string name="home_health_handoff_at">Rozmowa (%1$s) — Nagrywanie zakończyło się przedwcześnie. Nagrana część została zapisana.</string>
+    <string name="home_health_failed_one_side_lost">Ostatnia rozmowa — Przez część lub całość rozmowy nagrywał się głos tylko jednej osoby.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Jedna z dwóch stron rozmowy (%1$s) jest cicha przez całą rozmowę. Nagrano tylko jeden głos. Plik został zachowany.</string>
+    <string name="home_health_failed_one_side_lost_at">Rozmowa (%1$s) — Przez część lub całość rozmowy nagrywał się głos tylko jednej osoby.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Strona drugiej osoby w ostatniej rozmowie jest cicha przez całą rozmowę. Nagrano tylko Twoją stronę. Plik został zachowany.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

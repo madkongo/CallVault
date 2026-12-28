@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #640: keep the plain-http OK for the custom server on every network, and forget it. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-22 (#640), needs a native-speaker check -->
+    <string name="http_consent_always">Toujours autoriser pour ce serveur</string>
+    <string name="http_consent_always_note">Toujours autoriser : CallVault envoie à %1$s en http non chiffré sur tous les réseaux, y compris publics et non fiables, sans redemander. Toute personne sur ces réseaux peut lire ce qui est envoyé. Vous pouvez l’oublier sous l’adresse.</string>
+    <string name="http_consent_always_state">Le http non chiffré vers ce serveur est autorisé sur tous les réseaux.</string>
+    <string name="http_consent_always_forget">Oublier</string>
+</resources>

@@ -14,13 +14,15 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.ModeCapability
 import com.baba.callvault.services.recording.VoipRingListenerAccess
 import com.baba.callvault.services.recording.VoipToggleEffects
-import kotlinx.coroutines.CompletableDeferred
+import com.baba.callvault.transcription.TranscriptionScheduler
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockkObject
 import io.mockk.runs
 import io.mockk.unmockkAll
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -54,17 +56,40 @@ class ImportSyncsRingListenerTest {
     @After
     fun tearDown() = unmockkAll()
 
+    private fun importAndCheckIsolation(voipOn: Boolean) {
+        mockkObject(SettingsReconcile, TranscriptionScheduler)
+        // This fixture owns no WorkManager. Keep the real mode and VoIP wiring, and leave
+        // background effects to SettingsReconcileTest and the scheduler tests.
+        val real = SettingsReconcile.effectsFor(app)
+        every { SettingsReconcile.effectsFor(any()) } returns SettingsReconcile.Effects(
+            reconcileModes = real.reconcileModes,
+            isVoipOn = real.isVoipOn,
+            applyVoip = real.applyVoip,
+            applyTranscription = {},
+            applySync = {},
+            applyRetention = {},
+            applyUpdates = {},
+        )
+        // Wait for the actual import job before checking for scheduler calls or releasing mocks.
+        every { SettingsReconcile.afterImport(any<SettingsReconcile.ImportBefore>(), any(), any()) } answers {
+            callOriginal().also { job -> runBlocking { job.join() } }
+        }
+        viewModel.importSettings(file(voipOn))
+        verify(exactly = 1) { SettingsReconcile.afterImport(any<SettingsReconcile.ImportBefore>(), any(), any()) }
+        verify(exactly = 0) { TranscriptionScheduler.apply(any()) }
+    }
+
     @Test
     fun `an import that turns app calls on re-syncs the listener`() {
         AppPreferences(app).setVoipRecordingEnabled(false)
-        viewModel.importSettings(file(voipOn = true))
+        importAndCheckIsolation(voipOn = true)
         verify(exactly = 1) { VoipToggleEffects.apply(any<android.content.Context>(), true) }
     }
 
     @Test
     fun `an import that leaves app calls as they were does not`() {
         AppPreferences(app).setVoipRecordingEnabled(false)
-        viewModel.importSettings(file(voipOn = false))
+        importAndCheckIsolation(voipOn = false)
         verify(exactly = 0) { VoipToggleEffects.apply(any<android.content.Context>(), any()) }
     }
 

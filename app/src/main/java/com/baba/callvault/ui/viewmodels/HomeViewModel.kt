@@ -82,6 +82,7 @@ import com.baba.callvault.integrations.adb.UsbDefaultMode
 import com.baba.callvault.integrations.adb.UsbSetResult
 import com.baba.callvault.system.updates.UpdateInstallWorker
 import com.baba.callvault.system.updates.UpdateBannerState
+import com.baba.callvault.system.updates.UpdateBannerWaitFeed
 import com.baba.callvault.system.updates.UpdateDownloadNetwork
 import com.baba.callvault.system.updates.UpdateManager
 import com.baba.callvault.system.updates.UpdateScheduler
@@ -173,6 +174,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
          */
         NEEDS_WIFI(R.string.home_status_needs_wifi_title, R.string.home_status_needs_wifi_suggestion),
         NEEDS_WIFI_RESTARTED(R.string.readiness_restart_title, R.string.readiness_wifi_card_body), NEEDS_WIFI_UNTIL(R.string.readiness_until_wifi_title, R.string.readiness_wifi_card_body), // #554 S-6/S-7: offline on, so never "turn on Keep recording off Wi-Fi"
+        NEEDS_WIFI_USB_NOT_HOLDING(R.string.readiness_until_wifi_title, R.string.readiness_usb_not_holding_text), // #681: USB debugging does not hold adbd up here; tap opens Developer options
         /**
          * An update left the old recorder running and the hand-over to the new one gave up or is unsupported by it (W5 G04-D2 §2.12): without
          * Wi-Fi nothing else can restart it, so calls are not recorded until Wi-Fi is on. Cleared as soon as a recorder is held.
@@ -365,7 +367,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
          */
         val tagsByRecording: Map<String, Set<String>> = emptyMap(),
         /**
-         * What the summary and transcript indexes found for [contactQuery], by display name; empty
+         * What the summary, transcript and note indexes found for [contactQuery], by display name; empty
          * for a blank query. Filled a moment after typing (see [setContactQuery]), so the list
          * first narrows by name and tag and then gains the content hits.
          */
@@ -450,6 +452,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Observable Home UI state (status + recordings). */
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    private val waitFeed = UpdateBannerWaitFeed(appContext, viewModelScope) { wait -> _uiState.update { it.copy(updateWait = wait) } } // the update banner's wording follows the network (#563)
 
     /** The per-recording keys of the last list, published whole and swapped whole (G11 §3.1); only [listing]'s builds touch it. */
     private val keysCache = RecordingKeysCache()
@@ -540,7 +543,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == AppPreferences.AVAILABLE_UPDATE_TAG_KEY) {
                 _uiState.update { it.copy(availableUpdateTag = preferences.getAvailableUpdateTag(), updatePopupTag = updatePopupTag()) }
-                viewModelScope.launch { val downloaded = readUpdateDownloaded(); _uiState.update { it.copy(updateDownloaded = downloaded) } }
+                viewModelScope.launch { val downloaded = readUpdateOnDisk().first; _uiState.update { it.copy(updateDownloaded = downloaded) } }
             }
             if (key == AppPreferences.PRIVILEGED_MODE_KEY) {
                 _uiState.update { it.copy(privilegedMode = preferences.getPrivilegedMode()) }
@@ -1254,11 +1257,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { withContext(Dispatchers.IO) { UpdateTap.useMobileData(appContext) } }
     }
 
-    /** Whether the whole APK of the advertised release is already cached, read off the main thread. */
-    private suspend fun readUpdateDownloaded(): Boolean = withContext(Dispatchers.IO) {
-        val tag = preferences.getAvailableUpdateTag() ?: return@withContext false
-        UpdateManager.bytesStillToFetch(appContext, tag, preferences.getAvailableUpdateSize()) == 0L
-    }
+    /** What the cache holds of the advertised release, read off the main thread: whether all of it, and the percent (-1 when it cannot be told). */
+    private suspend fun readUpdateOnDisk() = withContext(Dispatchers.IO) { UpdateManager.onDisk(appContext, preferences.getAvailableUpdateTag(), preferences.getAvailableUpdateSize()) }
 
     /** Mirrors the install job's RUNNING/ENQUEUED state into [HomeUiState.isUpdateInstalling]. */
     private fun observeInstallWork() {
@@ -1266,14 +1266,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             WorkManager.getInstance(appContext)
                 .getWorkInfosForUniqueWorkFlow(UpdateScheduler.INSTALL_WORK_NAME)
                 .collect { infos ->
-                    val running = infos.firstOrNull { info -> !info.state.isFinished }
-                    val percent = running?.progress?.getInt(UpdateInstallWorker.KEY_PROGRESS, -1) ?: -1
-                    val downloaded = readUpdateDownloaded()
+                    val (downloaded, onDiskPercent) = readUpdateOnDisk()
+                    val percent = UpdateBannerState.percent(infos, onDiskPercent)
+                    val wait = waitFeed.onJobs(infos)
                     _uiState.update {
                         it.copy(
                             isUpdateInstalling = UpdateInstallWorker.isBannerBusy(infos.map { it.state }),
                             updateProgressPercent = percent,
-                            updateWait = UpdateBannerState.wait(infos),
+                            updateWait = wait,
                             updateDownloaded = downloaded,
                             availableUpdateTag = preferences.getAvailableUpdateTag(),
                             updatePopupTag = updatePopupTag()
@@ -1339,7 +1339,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(contactQuery = query, contentHits = if (query.isBlank()) emptyMap() else it.contentHits) }
         contentSearchJob?.cancel()
         if (query.isBlank()) return
-        // The summary and transcript indexes, one pause after the last keystroke rather than one
+        // The summary, transcript and note indexes, one pause after the last keystroke rather than one
         // query per key. Name and tag matches show at once; these join when the indexes answer.
         contentSearchJob = viewModelScope.launch {
             delay(CONTENT_SEARCH_DEBOUNCE_MS)
@@ -1553,50 +1553,27 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * Joins [primary] and [others] into one recording, in that order.
      *
      * [onDone] gets null on success or a message to show. The work is all in [MergeService], which
-     * verifies the joined file before deleting anything.
+     * keeps the selected recordings and confirms the new file.
      */
     fun merge(
-        primary: String,
-        others: List<String>,
+        primary: RecordingItem,
+        others: List<RecordingItem>,
         onPartProgress: (Int) -> Unit = {},
         onPhase: (MergePhase) -> Unit = {},
         onDone: (MergeFailure?) -> Unit,
     ) {
-        viewModelScope.launch {
-            val outcome = withContext(Dispatchers.IO) {
-                MergeService.merge(
-                    appContext, primary, others,
-                    onPartProgress = { index ->
-                        // Back to the main thread: this drives a dialog the user is watching.
-                        viewModelScope.launch { onPartProgress(index) }
-                    },
-                    onPhase = { phase ->
-                        viewModelScope.launch { onPhase(phase) }
-                    },
-                )
-            }
-            refresh()
-            onDone(outcome.failureOrNull())
+        val selected = listOf(primary) + others
+        com.baba.callvault.ProcessScope.scope.launch {
+            val outcome = MergeService.merge(appContext,primary.displayName,selected.drop(1).map { it.displayName },
+                onPartProgress = { index -> viewModelScope.launch { onPartProgress(index) } },
+                onPhase = { phase -> viewModelScope.launch { onPhase(phase) } })
+            com.baba.callvault.data.merge.MergeOffers.deliver(outcome,selected)
+            viewModelScope.launch { refresh(); onDone(outcome.failureOrNull()) }
         }
     }
 
-    /** Cuts a merged recording back into the calls it was made from. */
-    fun unMerge(
-        mergedName: String,
-        onPartProgress: (Int, Boolean) -> Unit = { _, _ -> },
-        onDone: (MergeFailure?) -> Unit,
-    ) {
-        viewModelScope.launch {
-            val outcome = withContext(Dispatchers.IO) {
-                MergeService.unMerge(appContext, mergedName) { index, finished ->
-                    // Straight back to the main thread: this drives a list the user is watching.
-                    viewModelScope.launch { onPartProgress(index, finished) }
-                }
-            }
-            refresh()
-            onDone(outcome.failureOrNull())
-        }
-    }
+    fun unMerge(item: RecordingItem, onPartProgress: (Int,Boolean) -> Unit = { _,_ -> }, onDone: (MergeFailure?) -> Unit) =
+        launchUnMerge(appContext,item.displayName,listOf(item),viewModelScope,{ refresh() },onPartProgress,onDone)
 
     fun dismissDeleteOutcome() {
         _deleteOutcome.value = null
@@ -1645,7 +1622,25 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     /** U3 with the dialog's answer. One snackbar for the batch. */
     fun deleteRecordings(items: List<RecordingItem>, choice: DeleteChoice) =
-        startWholeDelete(items) { finishRouted(TrashDeleteRouter.deleteWhole(appContext, items, choice), it) }
+        startWholeDelete(items) { routeWhole(items, choice, it) }
+
+    internal suspend fun moveCreatedSelection(offer: com.baba.callvault.data.merge.MergeOffer): Boolean {
+        val issue = offer.tap(appContext) {
+            withContext(Dispatchers.Main.immediate) {
+                deleteRecordings(offer.items, DeleteChoice.TRASH, offer)
+            }
+        }
+        if (issue != null) com.baba.callvault.data.UserWrites.tell(appContext,issue.messageId())
+        return issue == null
+    }
+
+    private suspend fun deleteRecordings(items: List<RecordingItem>, choice: DeleteChoice, offer: com.baba.callvault.data.merge.MergeOffer) {
+        require(items === offer.items)
+        routeWhole(items, choice, startWholeDelete(items))
+    }
+
+    private suspend fun routeWhole(items: List<RecordingItem>, choice: DeleteChoice, uris: Set<Uri>) =
+        finishRouted(TrashDeleteRouter.deleteWhole(appContext, items, choice), uris)
 
     /** The snackbar's Undo: restores [names] (RECORDING entries) now. What could not be restored stays in the trash (logged). */
     fun undoTrash(names: List<String>) {
@@ -1702,13 +1697,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /** Stops the player on any copy of [items], marks them deleting, runs [act]: not cancellable, journalled first (#258, #539 F1). */
     private fun startWholeDelete(items: List<RecordingItem>, act: suspend (Set<Uri>) -> Unit) {
         if (items.isEmpty()) return
+        val uris = startWholeDelete(items)
+        viewModelScope.launch { act(uris) }
+    }
+
+    private fun startWholeDelete(items: List<RecordingItem>): Set<Uri> {
         val uris = items.map { it.uri }
         val active = playback.value.activeUri
         if (active != null && items.any { active == it.uri || active == it.localUri || active == it.driveUri }) {
             PlaybackSession.stop(PlaybackSession.StopReason.USER)
         }
         _uiState.update { it.copy(deletingUris = it.deletingUris + uris) }
-        viewModelScope.launch { act(uris.toSet()) }
+        return uris.toSet()
     }
 
     /** Starts inline playback of [item]'s primary copy. */
@@ -1839,10 +1839,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             usbDebuggingOn: Boolean = false,
             autoBlockerInferred: Boolean = false,
             askingWho: Boolean = false,
-            recorderDownAlerted: Boolean = false, restartWords: com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords = com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords.TODAY,
+            recorderDownAlerted: Boolean = false, restartWords: com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords = com.baba.callvault.services.recording.ReadinessWifiWords.RestartWords.TODAY, usbNotHolding: Boolean = false,
         ): HomeStatus? = when (notice) {
             // #554 R2-M1: all three off-Wi-Fi notices; with offline recording on, never the card that says to turn it on.
-            ReadinessNotice.NEEDS_WIFI_TO_RESTART, ReadinessNotice.NEEDS_WIFI, ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED -> needsWifiStatus(restartWords)
+            ReadinessNotice.NEEDS_WIFI_TO_RESTART, ReadinessNotice.NEEDS_WIFI -> needsWifiStatus(restartWords)
+            ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED -> if (usbNotHolding) HomeStatus.NEEDS_WIFI_USB_NOT_HOLDING else needsWifiStatus(restartWords) // #681
             ReadinessNotice.AUTO_BLOCKER -> if (autoBlockerInferred) HomeStatus.AUTO_BLOCKER_MAYBE else HomeStatus.AUTO_BLOCKER
             ReadinessNotice.WD_OFF_BY_USER ->
                 if (askingWho) HomeStatus.WD_OFF_ASKING else if (usbDebuggingOn) HomeStatus.WD_OFF_BY_USER_USB_ON else HomeStatus.WD_OFF_BY_USER

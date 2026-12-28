@@ -14,5 +14,6 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
     <string name="g09_handoff_not_used_source">غير مستخدم مع مصدر الصوت لديك: تُسجَّل المكالمات بالطريقة المعتادة.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_wrap">لا يُستخدم خيار «مواصلة التسجيل إذا توقف المساعد» على هذا الهاتف لأنه تسبب في أصوات طقطقة في التسجيلات.</string>
     <string name="g09_handoff_not_used_paused">غير مستخدم حالياً: أوقف هذا الهاتف CallVault مؤخراً، لذا تلتقط عملية المسجّل المكالمات.</string>
 </resources>

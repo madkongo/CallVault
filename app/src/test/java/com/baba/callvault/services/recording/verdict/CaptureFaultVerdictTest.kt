@@ -13,6 +13,7 @@ import com.baba.callvault.data.health.FailureReason
 import com.baba.callvault.data.health.UnverifiedReason
 import com.baba.callvault.server.CaptureFaultLines
 import com.baba.callvault.server.CaptureLevels
+import com.baba.callvault.server.ReadFaultFacts
 import com.baba.callvault.server.ReadFaultTally
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -111,5 +112,53 @@ class CaptureFaultVerdictTest {
         assertTrue(ev("x=1\n$line").captureThreadDied)
         assertFalse(ev("x=1").captureThreadDied)
         assertFalse(ev(null).captureThreadDied)
+    }
+
+    /** [sound] windows of sound and [gap] windows of lost audio filled with silence, 100 ms each (BabApps #569, #571). */
+    private fun factsWithGap(sound: Int, gap: Int, readFaultMs: Long): CallFacts {
+        val b = CaptureLevelTrack.Builder(2)
+        repeat(sound / 2) { b.add(intArrayOf(5000, 5000)) }
+        repeat(gap) { b.addGap() }
+        repeat(sound - sound / 2) { b.add(intArrayOf(5000, 5000)) }
+        return CallFacts(
+            path = CapturePath.DIRECT, finish = FinishState.FINALISED, sizeBytes = 100_000L, track = b.build(),
+            connection = Connection.Yes(0L), readFaultMs = readFaultMs,
+        )
+    }
+
+    @Test
+    fun `a 2_4 s gap the capture recovered from is an incomplete file, never a failed capture`() {
+        // The recorder reopened the record and filled the time: the read-fault time of a recovered run is 0, the gap is in the track.
+        assertEquals(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), CallVerdict.judge(factsWithGap(sound = 76, gap = 24, readFaultMs = 0L)))
+    }
+
+    @Test
+    fun `an unrecovered 2_4 s tail on a 10 s call is still a lost capture`() {
+        assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT, "read faults"), CallVerdict.judge(factsWithGap(sound = 100, gap = 0, readFaultMs = 2_400L)))
+    }
+
+    @Test
+    fun `a recovered run beside a long call does not read as a lost capture`() {
+        assertEquals(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), CallVerdict.judge(factsWithGap(sound = 1_000, gap = 100, readFaultMs = 0L)))
+    }
+
+    @Test fun appEvidenceExcludesHistory() {
+        val history = com.baba.callvault.server.CaptureRecoveryLog.MARKER + "voip read faults: nearMs=45000 farMs=0"
+        val evidence = com.baba.callvault.services.recording.VoipRecordingCoordinator.appCallEvidence(
+            io.mockk.mockk(relaxed = true), null, "clean" + history, 1000L, false, io.mockk.mockk(relaxed = true), 0L, FinishState.FINALISED,
+        )
+        assertEquals(0L, evidence.readFaultMs)
+    }
+
+    @Test
+    fun returnedAudioLeavesAGapOnly() {
+        val prefix = "readErrors=9 longestRun=3 longestRunMs=45000 recoveredMs=0 lostMs=45000 unreturnedMs="
+        val returned = factsWithGap(750, 450, ReadFaultFacts.verdictMs(prefix + "0"))
+        assertEquals(0L, returned.readFaultMs)
+        val outcome = CallVerdict.judge(returned)
+        assertEquals(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), outcome)
+        assertEquals(45, GapStatement.of(outcome, returned.track, false)?.seconds)
+        val lost = returned.copy(readFaultMs = ReadFaultFacts.verdictMs(prefix + "31000"))
+        assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT, "read faults"), CallVerdict.judge(lost))
     }
 }

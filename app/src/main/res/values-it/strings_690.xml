@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">Raccolte</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$d raccolta</item>
+        <item quantity="many">%1$d raccolte</item>
+        <item quantity="other">%1$d raccolte</item>
+    </plurals>
+    <string name="home_hub_collections_body">I tuoi gruppi di chiamate da qualsiasi app, con Preferiti per primi.</string>
+    <string name="collections_keep_note">Le chiamate in una raccolta restano escluse dalla pulizia automatica, come quelle preferite.</string>
+    <string name="collections_starred">Preferiti</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$d chiamata</item>
+        <item quantity="many">%1$d chiamate</item>
+        <item quantity="other">%1$d chiamate</item>
+    </plurals>
+    <string name="collections_card_rename_hint">Rinomina questa raccolta: Preferiti è il nome proprio della stella.</string>
+    <string name="collections_new">Nuova raccolta</string>
+    <string name="collections_starred_long_press">Preferiti si riempie da solo con la stella. Tocca la stella su una chiamata per aggiungerla o toglierla.</string>
+    <string name="collections_no_calls">Ancora nessuna chiamata</string>
+    <string name="collection_empty">Questa raccolta ora è vuota.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">Rinomina</string>
+    <string name="collection_menu_delete">Elimina raccolta</string>
+    <string name="collection_new_title">Nuova raccolta</string>
+    <string name="collection_rename_title">Rinomina raccolta</string>
+    <string name="collection_name_hint">Nome</string>
+    <string name="collection_name_starred">Preferiti è la raccolta propria della stella. Scegli un altro nome.</string>
+    <string name="collection_name_merges">%1$s esiste già: rinominando le due raccolte si uniscono.</string>
+    <string name="collection_name_next">Avanti</string>
+    <string name="collection_rename_ok">Rinomina</string>
+    <string name="collection_cancel">Annulla</string>
+    <string name="collection_delete_title">Eliminare la raccolta %1$s?</string>
+    <string name="collection_delete_body">Le sue chiamate restano nella tua libreria; viene eliminata solo la raccolta.</string>
+    <string name="collection_delete_confirm">Elimina</string>
+    <string name="collection_pick_title">Aggiungi a %1$s</string>
+    <string name="collection_pick_add">Aggiungi</string>
+    <string name="collection_not_made">Non è stato aggiunto nulla, quindi %1$s non è stata creata.</string>
+    <string name="collection_add_sheet_title">Aggiungi a…</string>
+    <string name="collection_add_new">Nuova raccolta…</string>
+    <string name="collection_add_none">Ancora nessuna raccolta. Creane una con Nuova raccolta.</string>
+    <string name="collection_menu_add">Aggiungi a raccolta…</string>
+    <string name="collection_remove_from">Rimuovi da %1$s</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">%1$d chiamata aggiunta a %2$s.</item>
+        <item quantity="many">%1$d chiamate aggiunte a %2$s.</item>
+        <item quantity="other">%1$d chiamate aggiunte a %2$s.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">%1$d era già in %2$s.</item>
+        <item quantity="many">%1$d erano già in %2$s.</item>
+        <item quantity="other">%1$d erano già in %2$s.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">%1$d chiamata è stata eliminata nel frattempo ed è stata saltata.</item>
+        <item quantity="many">%1$d chiamate sono state eliminate nel frattempo e sono state saltate.</item>
+        <item quantity="other">%1$d chiamate sono state eliminate nel frattempo e sono state saltate.</item>
+    </plurals>
+    <string name="collection_add_failed">Impossibile aggiungere a %1$s. Non è stato modificato nulla.</string>
+    <string name="collection_rename_failed">Impossibile rinominare %1$s. Non è stato modificato nulla.</string>
+    <string name="collection_delete_failed">Impossibile eliminare %1$s. Non è stato modificato nulla.</string>
+    <string name="collection_remove_failed">Impossibile rimuovere le chiamate da %1$s. Non è stato modificato nulla.</string>
+    <string name="collection_deleted_toast">Raccolta %1$s eliminata. Le sue chiamate sono ancora nella tua libreria.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">%1$d chiamata rimossa da %2$s.</item>
+        <item quantity="many">%1$d chiamate rimosse da %2$s.</item>
+        <item quantity="other">%1$d chiamate rimosse da %2$s.</item>
+    </plurals>
+    <string name="collection_renamed_toast">Rinominata in %1$s.</string>
+    <string name="marks_busy">Attendi un momento: una modifica a questa chiamata è ancora in fase di salvataggio.</string>
+    <string name="marks_remove_ask_title">Rimuovere da %1$s?</string>
+    <string name="marks_delete_ask_title">Eliminare la raccolta %1$s?</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">%1$d chiamata raggiunge le tue impostazioni di pulizia entro la prossima settimana (prossima pulizia verso le %2$s). Quando non avrà più né stella né un\'altra raccolta, potrà essere eliminata.</item>
+        <item quantity="many">%1$d chiamate raggiungono le tue impostazioni di pulizia entro la prossima settimana (prossima pulizia verso le %2$s). Quando non avranno più né stella né un\'altra raccolta, potranno essere eliminate.</item>
+        <item quantity="other">%1$d chiamate raggiungono le tue impostazioni di pulizia entro la prossima settimana (prossima pulizia verso le %2$s). Quando non avranno più né stella né un\'altra raccolta, potranno essere eliminate.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">CallVault non ha potuto verificare se la pulizia automatica eliminerebbe %1$d di queste chiamate. In tal caso potrebbe essere eliminata alla prossima pulizia (verso le %2$s).</item>
+        <item quantity="many">CallVault non ha potuto verificare se la pulizia automatica eliminerebbe %1$d di queste chiamate. In tal caso potrebbero essere eliminate alla prossima pulizia (verso le %2$s).</item>
+        <item quantity="other">CallVault non ha potuto verificare se la pulizia automatica eliminerebbe %1$d di queste chiamate. In tal caso potrebbero essere eliminate alla prossima pulizia (verso le %2$s).</item>
+    </plurals>
+    <string name="marks_ask_keep">Tienile</string>
+    <string name="marks_ask_remove">Rimuovi comunque</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Tieni premuta una raccolta per rinominarla o eliminarla.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d trascrizione</item>
+        <item quantity="many">%1$d trascrizioni</item>
+        <item quantity="other">%1$d trascrizioni</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Aggiungi %1$d registrazione a…</item>
+        <item quantity="many">Aggiungi %1$d registrazioni a…</item>
+        <item quantity="other">Aggiungi %1$d registrazioni a…</item>
+    </plurals>
+</resources>

@@ -69,7 +69,7 @@
     <string name="home_status_needs_wifi_title">Le Wi-Fi est nécessaire pour enregistrer</string>
     <string name="home_status_needs_wifi_suggestion">L’enregistreur est arrêté et ne peut pas démarrer sans Wi-Fi, donc les appels ne sont pas enregistrés. Connectez-vous au Wi-Fi ou activez « Continuer à enregistrer sans Wi-Fi » dans les réglages.</string>
     <string name="notif_stopped_by_user_title">Vous avez arrêté CallVault</string>
-    <string name="notif_stopped_by_user_text">Les appels n’ont pas été enregistrés pendant l’arrêt. CallVault est de nouveau ouvert et enregistre les nouveaux appels.</string>
+    <string name="notif_stopped_by_user_text">CallVault est de nouveau ouvert. Certains appels ont pu ne pas être enregistrés pendant l’arrêt. Vérifiez l’état de l’enregistrement sur l’écran d’accueil.</string>
     <string name="home_stopped_by_user_text">Vous avez arrêté CallVault : les appels n’ont pas été enregistrés pendant l’arrêt.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="home_status_battery_title">Autoriser l’utilisation illimitée de la batterie</string>

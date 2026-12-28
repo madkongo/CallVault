@@ -39,6 +39,10 @@ object RecorderDiagnostics {
         return plainOf(raw, hostIsOurs(service, installedApkPath))
     }
 
+    /** The typed lines in [raw], a text the recorder answered to another ask (its crash record), under the same trust rule as [read]. */
+    internal fun typed(service: IRecorderService, raw: String, installedApkPath: String?): List<SafeLine> =
+        if (SafeWire.hasField(raw)) plainOf(raw, hostIsOurs(service, installedApkPath)).lines else emptyList()
+
     internal fun plainOf(raw: String, trusted: Boolean): Read =
         SafeWire.rewrite(raw, trusted).let { Read(it.plain, it.lines) }
 

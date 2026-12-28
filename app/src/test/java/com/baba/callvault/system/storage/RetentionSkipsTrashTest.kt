@@ -78,7 +78,8 @@ class RetentionSkipsTrashTest {
         coEvery { RecordingsRepository.deleteCopy(any(), any(), any()) } returns true
         val item = RecordingItem(trashedUri, trashedName, 500L, old, null, null, old, number = null)
         mockkObject(UntrackedRecordings)
-        coEvery { UntrackedRecordings.find(any()) } returns UntrackedRecordings.Found(device = listOf(item), drive = emptyList())
+        // As production gives it: a file with no row is listed as left alone, never as deletable.
+        coEvery { UntrackedRecordings.find(any()) } returns UntrackedRecordings.Found(device = emptyList(), drive = emptyList(), leftAlone = listOf(item))
         doc = mockk()
         every { doc.delete() } returns true
         mockkStatic(DocumentFile::class)
@@ -140,12 +141,12 @@ class RetentionSkipsTrashTest {
     }
 
     @Test
-    fun `with nothing in the trash the untracked copy ages out as before`() {
+    fun `with nothing in the trash a file with no catalogue row is still never deleted by age`() {
         coEvery { TrashedKeys.snapshotOrNull(any()) } returns TrashedKeys.Snapshot.EMPTY
 
         sweep()
 
-        verify(exactly = 1) { doc.delete() }
+        verify(exactly = 0) { doc.delete() }
     }
 
     // ---- round 2: a trash that lands after the run's start snapshot still wins, under the delete lock
@@ -169,5 +170,34 @@ class RetentionSkipsTrashTest {
 
         verify(exactly = 0) { doc.delete() }
         assertEquals(false, catalogedDeletes())
+    }
+
+    // ---- the size cap and the trash (BabApps #157, M3): a trashed row is neither evicted nor replaced
+
+    @Test
+    fun `a trashed row the cap picks is neither evicted nor replaced by the next oldest`() {
+        runBlocking {
+            prefs.setRetentionLocalDays(0)
+            prefs.setStorageCapBytes(1200L)
+            // Four own recordings of 500 B over a 1200 B cap: the two oldest are picked. The oldest is in the trash.
+            val oldestName = "20240101_090000.000+0200_in_0500000001.ogg"
+            val thirdName = "20240103_101010.000+0200_in_0503333333.ogg"
+            val newestName = "20240104_101010.000+0200_in_0504444444.ogg"
+            fun own(name: String, at: Long) = RecordingEntry(name, localUri = "content://com.example.dev/tree/r/document/$name", localSizeBytes = 500L, lastModified = at, origin = RecordingOrigin.RECORDED)
+            dao.upsert(own(oldestName, 100L))
+            dao.upsert(own(thirdName, 3_000L))
+            dao.upsert(own(newestName, 4_000L))
+            coEvery { TrashedKeys.snapshotOrNull(any()) } returns TrashedKeys.Snapshot(setOf(oldestName), emptySet())
+        }
+
+        sweep()
+
+        fun deleted(name: String) = runCatching {
+            coVerify(atLeast = 1) { RecordingsRepository.deleteCopy(any(), Uri.parse("content://com.example.dev/tree/r/document/$name"), any()) }
+        }.isSuccess
+        assertEquals("the trashed row is the trash's, the cap leaves it", false, deleted("20240101_090000.000+0200_in_0500000001.ogg"))
+        assertEquals("the second oldest goes: the cap needed it anyway", true, catalogedDeletes())
+        assertEquals("the cap does not reach for a replacement for the refused row", false, deleted("20240103_101010.000+0200_in_0503333333.ogg"))
+        assertEquals(false, deleted("20240104_101010.000+0200_in_0504444444.ogg"))
     }
 }

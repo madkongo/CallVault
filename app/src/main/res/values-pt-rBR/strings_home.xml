@@ -125,13 +125,11 @@
     <string name="merge_pick_hint">Marque o que a continua. Os números seguem a ordem em que você marca.</string>
     <string name="merge_primary_hint">Começa a chamada mesclada</string>
     <string name="merge_title">Mesclar chamadas com %1$s</string>
-    <string name="settings_merge_keep_originals_description">Depois de mesclar, deixar também no telefone as chamadas que a formaram. Desativado por padrão, para que uma mesclagem deixe uma única gravação. Separar uma chamada mesclada funciona nos dois casos.</string>
     <string name="settings_merge_keep_originals_title">Manter os originais após mesclar</string>
     <string name="unmerge_confirm">Separar</string>
-    <string name="unmerge_message">Ela volta a ser estas chamadas, cada uma com a transcrição e as marcações que tinha:</string>
+    <string name="unmerge_message">Serão criadas gravações separadas mesmo que os originais ainda existam. A gravação combinada será mantida.</string>
     <string name="unmerge_title">Separar esta chamada?</string>
-    <string name="merge_note_will_delete">As outras chamadas são removidas. Separá-la depois as traz de volta.</string>
-    <string name="merge_note_will_keep">As outras chamadas também são mantidas no telefone.</string>
+    <string name="merge_note_will_keep">Uma gravação combinada será criada e as selecionadas serão mantidas.</string>
     <string name="home_scroll_to_top">Topo</string>
     <string name="home_whatsnew_full_notes">Notas de versão completas</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
@@ -304,8 +302,7 @@
     <string name="merge_progress_title">Mesclando</string>
     <string name="unmerge_progress_title">Separando</string>
     <string name="merge_progress_step">Chamada %1$d de %2$d</string>
-    <string name="merge_progress_done">Mescladas com sucesso</string>
-    <string name="unmerge_progress_done">Separadas com sucesso</string>
+    <string name="merge_progress_done">Gravação combinada criada.</string>
     <string name="progress_closing_in">Fecha em %1$d s</string>
     <string name="merge_progress_working">Juntando as chamadas</string>
     <string name="unmerge_progress_working">Separando as chamadas</string>
@@ -409,9 +406,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">O lado da outra pessoa da sua chamada (%1$s) está em silêncio durante toda a chamada. Só o seu lado foi gravado. O arquivo foi mantido.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Um dos dois lados da sua última chamada está em silêncio durante toda a chamada. Apenas uma voz foi gravada. O arquivo foi mantido.</string>
+    <string name="home_health_handoff">Última chamada — A gravação parou antes do fim. A parte gravada foi salva.</string>
+    <string name="home_health_handoff_at">Chamada (%1$s) — A gravação parou antes do fim. A parte gravada foi salva.</string>
+    <string name="home_health_failed_one_side_lost">Última chamada — Apenas uma voz foi gravada durante parte ou toda a chamada.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Um dos dois lados da sua chamada (%1$s) está em silêncio durante toda a chamada. Apenas uma voz foi gravada. O arquivo foi mantido.</string>
+    <string name="home_health_failed_one_side_lost_at">Chamada (%1$s) — Apenas uma voz foi gravada durante parte ou toda a chamada.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">O lado da outra pessoa da sua última chamada está em silêncio durante toda a chamada. Só o seu lado foi gravado. O arquivo foi mantido.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

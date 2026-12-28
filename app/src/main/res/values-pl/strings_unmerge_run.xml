@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">Operacja nadal trwa.</string>
+    <string name="merge_failed_call_active">Może trwać rozmowa. Spróbuj ponownie po niej.</string>
+    <string name="delete_held_by_merge">Nie przeniesiono ani nie usunięto, bo trwa łączenie lub rozdzielanie: %1$s. Spróbuj ponownie po zakończeniu.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Trwa jeszcze inne usuwanie. Spróbuj ponownie za chwilę.</string>
+    <string name="merge_failed_being_deleted">Tej rozmowy nie można jeszcze scalić: jej usuwanie się nie zakończyło. Ponowna próba następuje przy każdym uruchomieniu aplikacji.</string>
+    <string name="merge_failed_drive_copy_running">Trwa jeszcze kopiowanie tej rozmowy na Drive. Spróbuj ponownie po jego zakończeniu.</string>
+    <string name="merge_failed_name_unavailable">Dla scalonego nagrania nie została żadna wolna nazwa. Nic nie zostało zmienione.</string>
+    <string name="merge_failed_storage">Za mało miejsca, aby bezpiecznie zacząć. Nic nie zostało zmienione.</string>
+    <string name="merge_phase_waiting_for_drive">Oczekiwanie na zakończenie kopiowania na Drive</string>
+    <string name="run_card_unreadable">Nie można odczytać starych dzienników.</string>
+    <string name="run_card_stop">Zatrzymaj</string>
+    <string name="run_stop_failed">Nie można zatrzymać operacji.</string>
+    <string name="trash_kept_held">Zachowano w koszu: jest właśnie scalane lub rozdzielane.</string>
+    <string name="join_failed">Nie udało się połączyć nagrań. %1$s Mogły powstać pliki. Sprawdź Nagrania i folder nagrań.</string>
+    <string name="separate_failed">Nie udało się rozdzielić nagrań. %1$s Mogły powstać pliki. Sprawdź Nagrania i folder nagrań.</string>
+    <string name="merge_library">Nie można zaktualizować biblioteki.</string>
+    <string name="merge_details">Nie można skopiować szczegółów.</string>
+    <string name="merge_tracks">Nagranie ma kilka ścieżek dźwiękowych.</string>
+    <string name="merge_partition">Części nie obejmują całego dźwięku.</string>
+    <string name="copy_unfinished">Niepełna kopia może zawierać dźwięk. Zapisz ją przed usunięciem.</string>
+    <string name="save_unfinished">Zapisz kopię</string>
+    <string name="copy_failed">Nie można zapisać kopii.</string>
+    <string name="copy_unknown">Nie można odczytać niepełnych kopii.</string>
+    <string name="run_stopped">Zatrzymano. Sprawdź Nagrania, folder nagrań i Kosz.</string>
+    <string name="run_interrupted">Przerwano operację. Sprawdź Nagrania, folder nagrań i Kosz.</string>
+    <string name="run_running">Operacja nadal trwa.</string>
+    <string name="run_gone">Brak oczekujących operacji.</string>
+    <plurals name="created_parts">
+        <item quantity="one">Liczba utworzonych osobnych nagrań: %1$d.</item>
+        <item quantity="few">Liczba utworzonych osobnych nagrań: %1$d.</item>
+        <item quantity="many">Liczba utworzonych osobnych nagrań: %1$d.</item>
+        <item quantity="other">Liczba utworzonych osobnych nagrań: %1$d.</item>
+    </plurals>
+    <string name="merge_move_originals">Przenieś oryginały do kosza</string>
+    <string name="merge_move_join">Przenieś połączone nagranie do kosza</string>
+    <string name="merge_check_outputs">Sprawdź nowe nagrania przed przeniesieniem zaznaczonych do kosza.</string>
+    <string name="merge_check_selection">Nie udało się potwierdzić wyboru. Wybierz nagrania w sekcji Nagrania.</string>
+</resources>

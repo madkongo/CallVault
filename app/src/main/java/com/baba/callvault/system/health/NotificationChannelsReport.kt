@@ -30,6 +30,7 @@ object NotificationChannelsReport {
         RecordingNotificationHelper.CHANNEL_ID_SERVICE,
         RecordingNotificationHelper.CHANNEL_ID_ERROR,
         RecordingNotificationHelper.CHANNEL_ID_QUIET,
+        RecordingNotificationHelper.CHANNEL_ID_SAVING,
         SilentFailureNotifier.CHANNEL_ID,
     )
 

@@ -118,6 +118,8 @@ object SettingsGroups {
         HomeSection.Recordings -> SettingsScope.RECORDINGS
         HomeSection.Transcripts -> SettingsScope.TRANSCRIPTS
         HomeSection.Summaries -> SettingsScope.SUMMARIES
+        // A collection mixes calls, transcripts and summaries: the whole of Settings (#690 D12).
+        HomeSection.Collections -> SettingsScope.ALL
     }
 
     /**
@@ -128,7 +130,7 @@ object SettingsGroups {
         SettingsGroup.CALLS_TO_RECORD -> listOf(
             "CarrierRecordingRow", "VoipRecordingSwitch", "VoipAppPicker",
             "AutoRecordIncomingRow", "AutoRecordOutgoingRow", "RecordSimRow", "WifiBothSidesRow", "CallWatchRow", "RecordFromAnswerRow", "VoipAutoStartRow",
-            "VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallBackupRow", "AfterCallUnansweredRow", "AfterCallDelayRow", "AfterCallOnOpenRow",
+            "CallPopupsRow", "VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallBackupRow", "AfterCallUnansweredRow", "AfterCallDelayRow", "AfterCallOnOpenRow",
         )
         SettingsGroup.CALLS_TO_SKIP -> listOf(
             "IgnoreContactsIncomingRow", "IgnoreContactsOutgoingRow", "IgnoreAnonymousIncomingRow",
@@ -140,7 +142,7 @@ object SettingsGroups {
             "StorageTargetRow", "RecordingFolderRow", "DriveFolderRow", "UploadScheduleSubSection", "WifiOnlyRow", "OtherAudioRow", "UploadAgainRow",
             "HideRecordingsRow", "MetadataFileRow", "TranscriptSidecarRow",
         )
-        SettingsGroup.CLEANING_UP -> listOf("TrashSettingsRows", "RetentionPolicyRows", "MergeSubSection")
+        SettingsGroup.CLEANING_UP -> listOf("TrashSettingsRows", "RetentionPolicyRows")
         SettingsGroup.CONNECTION -> listOf("ConnectionRows")
         SettingsGroup.TRANSCRIPTION_AND_SUMMARIES -> listOf(
             "TranscriptionServiceRows", "TranscriptionModelChoiceRow", "TranscriptionModelDownloadRows",
@@ -160,7 +162,7 @@ object SettingsGroups {
         SettingsGroup.CALLS_TO_RECORD -> listOf(
             "carrier_recording_enabled", "voip_recording_enabled", "voip_recording", "voip_excluded_packages", "voip_user_call_apps", "wifi_both_sides",
             "auto_record_incoming", "auto_record_outgoing", "record_auto_sim", "record_from_answer", "voip_auto_start",
-            "vibration_enabled", "after_call_mode", "after_call_ask_style", "after_call_backup_while_waiting", "after_call_unanswered",
+            "show_toasts", "vibration_enabled", "after_call_mode", "after_call_ask_style", "after_call_backup_while_waiting", "after_call_unanswered",
             "after_call_unanswered_hours", "after_call_ask_on_open",
         )
         SettingsGroup.CALLS_TO_SKIP -> listOf(
@@ -178,7 +180,7 @@ object SettingsGroups {
         )
         SettingsGroup.CLEANING_UP -> listOf(
             "retention_linked", "retention_local_days", "retention_drive_days",
-            "retention_time_hour", "retention_time_minute", "storage_cap_bytes", "keep_originals_after_merge",
+            "retention_time_hour", "retention_time_minute", "storage_cap_bytes",
             "trash_keep_days", "delete_default",
         )
         SettingsGroup.CONNECTION -> listOf(
@@ -194,7 +196,7 @@ object SettingsGroups {
             "transcription_after_call_sim",
             "summary_confirm_requirements", "summary_language",
         )
-        SettingsGroup.APP -> listOf("theme_mode", "dynamic_color", "show_toasts", "start_page", "update_check_enabled")
+        SettingsGroup.APP -> listOf("theme_mode", "dynamic_color", "start_page", "update_check_enabled")
         SettingsGroup.HELP_AND_ABOUT -> listOf("logging_enabled")
     }
 }

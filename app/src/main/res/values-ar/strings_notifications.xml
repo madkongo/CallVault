@@ -63,7 +63,7 @@
     <string name="home_status_needs_wifi_title">يلزم Wi-Fi للتسجيل</string>
     <string name="home_status_needs_wifi_suggestion">توقف المسجل ولا يمكن تشغيله بدون Wi-Fi، لذلك لا تُسجَّل المكالمات. اتصل بشبكة Wi-Fi أو فعّل «مواصلة التسجيل بدون Wi-Fi» في الإعدادات.</string>
     <string name="notif_stopped_by_user_title">لقد أوقفت CallVault</string>
-    <string name="notif_stopped_by_user_text">لم تُسجَّل المكالمات أثناء إيقافه. CallVault مفتوح الآن ويسجّل المكالمات الجديدة.</string>
+    <string name="notif_stopped_by_user_text">فُتح CallVault مجددًا. ربما لم تُسجّل بعض المكالمات أثناء توقفه. تحقّق من حالة التسجيل على الشاشة الرئيسية.</string>
     <string name="home_stopped_by_user_text">لقد أوقفت CallVault — لم تُسجَّل المكالمات أثناء إيقافه.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="home_status_battery_title">السماح باستخدام البطارية دون قيود</string>

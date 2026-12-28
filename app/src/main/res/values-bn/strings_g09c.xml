@@ -14,5 +14,6 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
     <string name="g09_handoff_not_used_source">আপনার অডিও উৎসের সঙ্গে ব্যবহৃত হয় না: কল সাধারণ পদ্ধতিতে রেকর্ড হয়।</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_wrap">রেকর্ডিংয়ে খটখট শব্দ হওয়ার কারণে এই ফোনে “সহায়ক থামলেও রেকর্ডিং চালু রাখুন” বিকল্পটি ব্যবহার করা হচ্ছে না।</string>
     <string name="g09_handoff_not_used_paused">আপাতত ব্যবহৃত হচ্ছে না: এই ফোন সম্প্রতি CallVault থামিয়ে দিয়েছে, তাই রেকর্ডার প্রসেস কল ধারণ করছে।</string>
 </resources>

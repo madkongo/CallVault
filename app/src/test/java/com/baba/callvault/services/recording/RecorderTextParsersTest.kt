@@ -140,6 +140,14 @@ class RecorderTextParsersTest {
     }
 
     @Test
+    fun `T17 a read-fault line with the recovered and lost time is accepted`() {
+        val text = ReadFaultTally(sumLost = true).also { it.onRead(-6, 0); it.noteNoAudio(2_000); it.onRead(4096, 2_020); it.onRead(-6, 3_000); it.noteNoAudio(4_000); it.closeRunRecovered(4_000) }.summary()!!
+        assertTrue(text, text.contains("recoveredMs=1000") && text.contains("lostMs=2000"))
+        assertTrue("the app parser accepts the new tail: $text", RecorderHealthText.readFaults(text) != null)
+        assertTrue("and the old line without it", RecorderHealthText.readFaults("readErrors=1 longestRun=1 longestRunMs=2000") != null)
+    }
+
+    @Test
     fun `fault, read-fault and finish lines from their producers keep every value`() {
         val tally = ReadFaultTally().also { it.onRead(-6, 0); it.onRead(0, 10); it.onRead(-3, 50) }
         val lines = listOf(
@@ -154,7 +162,7 @@ class RecorderTextParsersTest {
             FinishLine.line(42, FinishLine.State.FINALISED, true, true),
             FinishLine.previous(FinishLine.line(41, FinishLine.State.UNFINALISED, null, false)),
         )
-        for (l in lines) assertSame("normal-mode app call capture health: ", VoipLines.CO_NORMAL_CAPTURE_HEALTH, l, RecorderHealthText.healthLine(l))
+        for (l in lines) assertSame("normal-mode app call capture health: ", VoipLines.CO_NORMAL_CAPTURE_HEALTH, l.removeSuffix(" unreturnedMs=0"), RecorderHealthText.healthLine(l))
     }
 
     @Test

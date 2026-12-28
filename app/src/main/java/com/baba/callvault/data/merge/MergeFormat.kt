@@ -31,25 +31,29 @@ internal object MergeFormat {
     class Incompatible(val failure: MergeFailure, message: String) : IllegalArgumentException(message)
 
     /** The audio track's index, or -1. A CallVault recording has exactly one track. */
-    fun audioTrackOf(extractor: MediaExtractor): Int =
-        (0 until extractor.trackCount).firstOrNull { i ->
-            extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-        } ?: -1
-
-    /** Opens [fd] and selects its audio track, or throws if it has none. */
-    fun openAudio(fd: FileDescriptor): Pair<MediaExtractor, MediaFormat> {
-        val extractor = MediaExtractor()
-        extractor.setDataSource(fd)
-        val track = audioTrackOf(extractor)
-        if (track < 0) {
-            extractor.release()
-            throw Incompatible(MergeFailure.JOIN_FAILED, "No audio track")
+    fun audioTrackOf(extractor: MediaExtractor): Int {
+        val tracks = (0 until extractor.trackCount).filter { i ->
+            val mime = extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)
+            if (mime.isNullOrBlank()) throw Incompatible(MergeFailure.NOT_AVAILABLE, "Unknown track")
+            mime.startsWith("audio/")
         }
-        extractor.selectTrack(track)
-        return extractor to extractor.getTrackFormat(track)
+        if (tracks.size > 1) throw Incompatible(MergeFailure.MULTIPLE_TRACKS, "Multiple audio tracks")
+        return tracks.singleOrNull() ?: throw Incompatible(MergeFailure.NOT_AVAILABLE, "No audio")
     }
 
-    /** The three properties that must agree, rendered for a message a person can act on. */
+    fun openAudio(fd: FileDescriptor): Pair<MediaExtractor, MediaFormat> {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(fd)
+            val track = audioTrackOf(extractor)
+            extractor.selectTrack(track)
+            return extractor to extractor.getTrackFormat(track)
+        } catch (failure: Throwable) {
+            extractor.release()
+            throw failure
+        }
+    }
+
     fun describe(f: MediaFormat): String {
         val mime = f.getString(MediaFormat.KEY_MIME) ?: "?"
         val rate = f.optInt(MediaFormat.KEY_SAMPLE_RATE)
@@ -133,12 +137,12 @@ internal object MergeFormat {
             val capacity = format.optInt(MediaFormat.KEY_MAX_INPUT_SIZE, FALLBACK_MAX_INPUT_SIZE)
                 .coerceAtLeast(FALLBACK_MAX_INPUT_SIZE)
             val buffer = java.nio.ByteBuffer.allocate(capacity)
-            var n = 0
+            var n = 0L
             while (extractor.readSampleData(buffer, 0) >= 0) {
-                n++
+                n = Math.incrementExact(n)
                 if (!extractor.advance()) break
             }
-            n
+            Math.toIntExact(n)
         } finally {
             extractor.release()
         }

@@ -94,6 +94,7 @@ class HandoffEncoder(
     private val faults = DebugFaults.current()
 
     private val gapPlan = GapPlan()
+    internal val retrySegments = RetrySegments(sampleRate, captureChannels)
 
     /** The first gap's length, asked BEFORE its zeros are written to the pipe: they are the first frames of the next read (design §3.2 step 6, L3). */
     fun markGapNext(frames: Long) = gapPlan.markNext(frames)
@@ -268,7 +269,7 @@ class HandoffEncoder(
                 runCatching { CapturedSpeakerTurns.publish(captureSessionId, SpeakerTurnCodec.encode(speakers.finish())) }
                     .onFailure { AppLogger.w(TAG, "Could not encode speaker turns: ${it.message}") }
             }
-            levels = runCatching { meter.levels() }.getOrNull()
+            levels = runCatching { retrySegments.attach(meter.levels().copy(encodeChannels = encodeChannels)) }.getOrNull()
             if (publishOutputs) levels?.let { l -> runCatching { CapturedCaptureLevels.publish(captureSessionId, l) }
                 .onFailure { AppLogger.w(TAG, "Could not publish the capture levels: ${it.message}") } }
             // A takeover's gaps, for the details file's callvault.gaps[] (r2 H3): published with the levels, before the call-end code looks for them.

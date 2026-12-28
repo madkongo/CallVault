@@ -42,6 +42,8 @@ object WifiCallRoute {
 
     enum class Reason {
         WIFI_CALL,
+        /** 2.5.1's own path cannot switch this call (no IN_CALL first and no player, or app-call recording off), but Telecom lists the carrier call as a Wi-Fi call (#695). */
+        WIFI_CALL_PROVEN,
         ALREADY_SWITCHED,
         NOT_MANAGED,
         WINDOW_PASSED,
@@ -63,7 +65,7 @@ object WifiCallRoute {
         val managedCall: Boolean,
         /** Active players with usage VOICE_COMMUNICATION. Logged; not a condition since 2026-11-08 (#45). */
         val voiceCallPlayers: Int,
-        /** App-call recording is on, so its capture policy is armed. */
+        /** App-call recording is on, so its capture policy is armed (2.5.1's term, for [Reason.WIFI_CALL]). */
         val voipArmed: Boolean,
         val daemonConnected: Boolean,
         /** One-way latch: once switched, never again (and never back). */
@@ -75,9 +77,19 @@ object WifiCallRoute {
         val isSamsung: Boolean,
         /** This call's mode was IN_CALL at some earlier check, before it flipped to IN_COMMUNICATION. */
         val inCallSeenFirst: Boolean = false,
+        /** The loopback policy is wanted (app calls on, or "Record Wi-Fi calls with both sides"; [LoopbackArmPolicy]): the term of [Reason.WIFI_CALL_PROVEN] only (#695 review r1 M2). */
+        val armWanted: Boolean = false,
+        /** The "Record Wi-Fi calls with both sides" setting itself. Logged only; [armWanted] is what decides. */
+        val bothSidesSetting: Boolean = false,
+        /** False when the audio state could not be read: [mode] and [voiceCallPlayers] are then only defaults, and the log says so. */
+        val audioRead: Boolean = true,
     )
 
-    fun decide(i: Inputs): Decision {
+    /**
+     * [wifiProof] is asked only on a Samsung call where it is the last thing missing (#695): IN_COMMUNICATION, the loopback policy wanted, everything else
+     * ready, and 2.5.1's own path unable to switch the call. Null (the start, the main thread) never proves anything.
+     */
+    fun decide(i: Inputs, wifiProof: (() -> Boolean)? = null): Decision {
         fun stay(reason: Reason) = Decision(Route.CALL_SOURCE, reason)
         if (i.alreadySwitched) return stay(Reason.ALREADY_SWITCHED)
         if (!i.managedCall) return stay(Reason.NOT_MANAGED)
@@ -92,12 +104,18 @@ object WifiCallRoute {
         // Wi-Fi calls do (~0.6 s in). An app call that is up but not recorded (ignored caller, unanswered
         // "Ask me") holds IN_COMMUNICATION from before the phone call; switching then would cost the phone
         // call its far side. Review 2026-11-08, HIGH-2.
-        if (i.voiceCallPlayers < 1 && !i.inCallSeenFirst) return stay(Reason.NO_IN_CALL_BEFORE)
+        // #695: when that path cannot switch a Samsung call (IN_COMMUNICATION from the first read, or app-call recording off), Telecom's own Wi-Fi
+        // property of the carrier call is the proof instead, asked last. Every other maker stays exactly as before.
+        val shipped = i.voiceCallPlayers >= 1 || i.inCallSeenFirst
+        if (!shipped && !i.isSamsung) return stay(Reason.NO_IN_CALL_BEFORE)
         if (i.appCallHeld) return stay(Reason.APP_CALL_HELD)
-        if (!i.voipArmed) return stay(Reason.APP_CALLS_OFF)
-        if (!i.daemonConnected) return stay(Reason.DAEMON_DOWN)
+        val ownPath = shipped && i.voipArmed
+        if (!ownPath && !(i.isSamsung && i.armWanted)) return stay(Reason.APP_CALLS_OFF)
+        if (!i.daemonConnected) return stay(if (shipped && !ownPath) Reason.APP_CALLS_OFF else Reason.DAEMON_DOWN)
         if (!i.isSamsung) return stay(Reason.NOT_SAMSUNG)
-        return Decision(Route.APP_CALL_MIX, Reason.WIFI_CALL)
+        if (ownPath) return Decision(Route.APP_CALL_MIX, Reason.WIFI_CALL)
+        if (wifiProof?.invoke() == true) return Decision(Route.APP_CALL_MIX, Reason.WIFI_CALL_PROVEN)
+        return stay(if (shipped) Reason.APP_CALLS_OFF else Reason.NO_IN_CALL_BEFORE)
     }
 
     /** A decision and what it was made from, as logged. */
@@ -124,6 +142,7 @@ object WifiCallRoute {
             appCallHeld = VoipRecordingCoordinator.isRecording,
             msSinceCaptureStart = msSinceCaptureStart,
             isSamsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true),
+            audioRead = probe != null,
         )
         val seen = (probe?.let { VoipEndProbe.describe(it) } ?: "mode=unknown") +
             " managed=${inputs.managedCall} voiceNet=${voiceNetworkName(context)}"

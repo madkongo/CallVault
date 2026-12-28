@@ -160,4 +160,39 @@ class StorageCapPolicyTest {
         Candidate("mid.m4a", 100L, lastModified = 2L, isFavourite = "mid.m4a" in favourites),
         Candidate("new.m4a", 100L, lastModified = 3L, isFavourite = "new.m4a" in favourites)
     )
+
+    private fun cand(name: String, size: Long, at: Long, foreign: Boolean = false, imported: Boolean = false) =
+        StorageCapPolicy.Candidate(name, size, at, isFavourite = false, isImported = imported, isForeign = foreign)
+
+    @Test
+    fun `files nobody proved CallVault wrote are not counted, so they cannot push own recordings out (BabApps #157)`() {
+        val library = listOf(cand("stranger.mp3", 10_000L, 1L, foreign = true), cand("today.ogg", 100L, 3L), cand("old.ogg", 100L, 2L))
+
+        assertEquals(emptyList<String>(), StorageCapPolicy.selectForEviction(library, capBytes = 200L))
+        assertEquals(listOf("old.ogg"), StorageCapPolicy.selectForEviction(library, capBytes = 150L))
+    }
+
+    @Test
+    fun `an unproven file is never evicted, however much own data is over the cap`() {
+        val library = listOf(cand("stranger.mp3", 10_000L, 1L, foreign = true), cand("a.ogg", 100L, 2L))
+
+        assertEquals(listOf("a.ogg"), StorageCapPolicy.selectForEviction(library, capBytes = 50L))
+    }
+
+    @Test
+    fun `an import still counts toward the total even though it is never evicted`() {
+        val library = listOf(cand("import.m4a", 500L, 1L, foreign = true, imported = true), cand("a.ogg", 100L, 2L))
+
+        assertEquals(listOf("a.ogg"), StorageCapPolicy.selectForEviction(library, capBytes = 400L))
+    }
+
+    @Test
+    fun `the over-cap line counts an import as the cap counts it, and leaves out unproven files that are not imports (L3)`() {
+        val library = listOf(
+            cand("import.m4a", 500L, 1L, foreign = true, imported = true), cand("stranger.mp3", 9_000L, 2L, foreign = true),
+            cand("starred.ogg", 70L, 3L).copy(isFavourite = true), cand("plain.ogg", 11L, 4L),
+        )
+
+        assertEquals(570L, StorageCapPolicy.protectedBytes(library))
+    }
 }

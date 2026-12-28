@@ -8,12 +8,15 @@
 
 package com.baba.callvault.server
 
+import android.content.Context
 import android.os.IBinder
+import android.os.SystemClock
 import com.baba.callvault.utils.SetupJournal
 import com.baba.callvault.utils.SetupLog
 import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallEndLines
 import com.baba.callvault.utils.safelog.templates.SetupLines
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -129,8 +132,16 @@ object RecorderConnection {
         runCatching { com.baba.callvault.integrations.adb.PairingProof.onRecorderBinderArrived(com.baba.callvault.integrations.adb.WdLedger.attachedContext()) }
         // The VoIP capture policy lives in the daemon process, so a relaunch loses it. Re-arm on every
         // fresh binder — it must be registered BEFORE a call starts, and there is no later chance.
-        onDaemonReady?.invoke()
-        runCatching { onConnected?.invoke() }.onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_ON_CONNECTED_FAILED, Arg.failure(it))) }
+        // BabApps #562: the arrival is kept as a record, so work that finds no hook yet (a delivery before the application's onCreate) is run
+        // when the hook is installed. Whichever of the two comes last runs it, once per delivery.
+        try {
+            val record = ReadyRecord(service, SystemClock.elapsedRealtime(), SideloadHandover.isArrivingByHandover())
+            latestReady.set(record)
+            dispatchReady(record, replayed = false)
+        } finally {
+            // Whatever the ready work did, the delivery is finished: the keep-alive hears of the recorder, and the provider (the caller) goes on to link its death.
+            runCatching { onConnected?.invoke() }.onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_ON_CONNECTED_FAILED, Arg.failure(it))) }
+        }
     }
 
     /**
@@ -143,11 +154,77 @@ object RecorderConnection {
     var onConnected: (() -> Unit)? = null
 
     /**
-     * Invoked whenever a fresh daemon binder arrives, for state the daemon cannot keep across a
-     * relaunch. Set once at app start; runs on a binder thread, so implementations must not block.
+     * One delivered binder's "ready" (BabApps #562): what the per-binder work needs to know about that delivery. [service] is the recorder the work
+     * is for (never read again from the holder, which may hold a newer one by then), [arrivedAt] is its arrival on the elapsed clock, [byHandover] says it
+     * came with an update hand-over's nonce (read where the flag is set, around the arm), and [replayed] says the work runs later than the arrival
+     * (the hook was not installed yet when it came).
+     */
+    class ReadyRecord internal constructor(val service: IRecorderService, val arrivedAt: Long, val byHandover: Boolean) {
+        /** Null only for a stand-in recorder in a test; a real one always has a binder. */
+        internal val binder: IBinder? = service.asBinder()
+        internal val handled = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        /** Set once, by the one caller that wins [handled], before the hook runs. */
+        @Volatile var replayed: Boolean = false
+            internal set
+    }
+
+    /** The newest delivery, kept until its work has run once. A dead or replaced one is not cleared: it fails the held-binder check and is skipped. */
+    private val latestReady = java.util.concurrent.atomic.AtomicReference<ReadyRecord?>(null)
+
+    /** Where the always-on lines of the ready work are written; set when the hook is installed. A delivery before that has no context to write with. */
+    @Volatile private var readyLogContext: Context? = null
+
+    /**
+     * The per-binder work, for state the daemon cannot keep across a relaunch (the VoIP arm above all). Runs ONCE per delivery: from the delivery when the
+     * hook is installed, or from [installDaemonReadyHook] when the delivery came first. It may run on the delivery's binder thread (inside the swap's write
+     * lock) or on a worker, so implementations must not block the former and must not rely on the lock. A throw is caught and told.
      */
     @Volatile
-    var onDaemonReady: (() -> Unit)? = null
+    var onDaemonReady: ((ReadyRecord) -> Unit)? = null
+
+    /**
+     * Installs the per-binder [hook] (once, at the application's onCreate) and, when a recorder was delivered before it and its work has not run, hands the
+     * replay to [post] (which decides the thread and the moment). The replay and a delivery that races the install run the work exactly once between them.
+     */
+    fun installDaemonReadyHook(context: Context, hook: (ReadyRecord) -> Unit, post: (() -> Unit) -> Unit) {
+        readyLogContext = context.applicationContext
+        onDaemonReady = hook
+        val parked = latestReady.get()?.takeIf { !it.handled.get() } ?: return
+        post { dispatchReady(parked, replayed = true) }
+    }
+
+    private fun dispatchReady(record: ReadyRecord, replayed: Boolean) {
+        val hook = onDaemonReady ?: return
+        // Exactly once per delivery, whoever gets here first.
+        if (!record.handled.compareAndSet(false, true)) return
+        val ageMs = SystemClock.elapsedRealtime() - record.arrivedAt
+        // The binder was replaced or died before its turn: the newer one's own delivery runs its work, and nothing is armed for this one.
+        val held = holder.get()
+        if (held !== record.service && (record.binder == null || held?.asBinder() !== record.binder)) {
+            tellReady(SafeLine.of(CallEndLines.RC_READY_STALE, Arg.ms(ageMs)))
+            return
+        }
+        record.replayed = replayed
+        if (replayed) tellReady(SafeLine.of(CallEndLines.RC_READY_REPLAYED, Arg.ms(ageMs), Arg.flag(record.byHandover)))
+        try {
+            hook(record)
+        } catch (t: Throwable) {
+            // Never lets the delivery fail: onConnected and the provider's death link come after this. The hook does not suspend, so a
+            // CancellationException here is a bounded call that was cancelled inside it, not this thread's own cancellation; an Error is told the same way.
+            tellReady(SafeLine.of(CallEndLines.RC_DAEMON_READY_FAILED, Arg.failure(t)))
+        }
+    }
+
+    private fun tellReady(line: SafeLine) {
+        val ctx = readyLogContext ?: com.baba.callvault.integrations.adb.WdLedger.attachedContext()
+        if (ctx != null) runCatching { com.baba.callvault.system.diagnostics.CallEndLog.record(ctx, line) }
+    }
+
+    internal fun resetReadyForTest() {
+        latestReady.set(null)
+        readyLogContext = null
+    }
 
     /**
      * Optional hook fired (in addition to clearing [service]) the instant the daemon binder dies, so a

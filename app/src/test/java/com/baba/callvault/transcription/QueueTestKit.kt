@@ -102,7 +102,9 @@ internal object QueueTestKit {
         runBlocking { TranscriptionScheduler.afterCallCancel?.join() }
         // The WorkManager itself is cancelled and dropped by each test's IsolatedWorkManagerRule.
         TranscriptionWorkList.unreadForTest = false
+        com.baba.callvault.utils.ForegroundPromotion.isShown = { _, _ -> true }
         TranscriptionKick.uninstallForTest()
+        ModelHoldLog.resetForTest(context)
         EngineRuns.clearForTest()
         TranscriptionRunGate.reset()
         TranscriptionInFlight.releaseAll()
@@ -114,7 +116,7 @@ internal object QueueTestKit {
         TranscriptionKick.beforeReplace = {}
         TranscriptionKick.storeReads = { _, _ -> true }
         com.baba.callvault.server.DebugFaults.readForTest = null
-        listOf("cv_transcription_deferrals", RenameForwarding.FILE, "cv_transcription_parked", "cv_transcription_legacy")
+        listOf("cv_transcription_deferrals", RenameForwarding.FILE, "cv_transcription_parked", "cv_transcription_legacy", ModelWaitingNotice.FILE)
             .forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.MANUAL)
         AppPreferences(context).setTranscriptionRequiresCharging(false)

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.summary
 
+import com.baba.callvault.utils.isDeferredPromotion
 import com.baba.callvault.data.settings.FreezeGate
 import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
@@ -86,7 +87,7 @@ class SummaryWorker(
      * which is exactly the shape Android reclaims first at cached-process priority.
      */
     override suspend fun getForegroundInfo(): ForegroundInfo =
-        HeavyWorkNotification.forWork(applicationContext, R.string.heavy_work_summarising)
+        HeavyWorkNotification.forWork(applicationContext, R.string.heavy_work_summarising, HeavyWorkNotification.SUMMARY_NOTIFICATION_ID)
 
     /** What the checks before the notification decided. */
     private sealed interface Preflight {
@@ -95,7 +96,12 @@ class SummaryWorker(
         data class Defer(val cause: TranscriptionDeferrals.Cause) : Preflight
     }
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    /** The one owner of this run's foreground start (BabApps #576): see [com.baba.callvault.utils.ForegroundPromotion]. */
+    private val promotion = com.baba.callvault.utils.ForegroundPromotion(this)
+
+    override suspend fun doWork(): Result = promotion.settling { runWork() }
+
+    private suspend fun runWork(): Result = withContext(Dispatchers.IO) {
         if (FreezeGate.holds(applicationContext, FrozenConsumer.SUMMARY)) return@withContext Result.success()
         val queued = inputData.getString(KEY_DISPLAY_NAME)
             ?: run {
@@ -120,8 +126,10 @@ class SummaryWorker(
         // Best-effort: a phone that refuses the foreground service should still summarise, just more vulnerable to being
         // killed — failing outright here would be worse than the risk it guards against.
         foregroundHook()
-        runCatchingSuspend { setForeground(getForegroundInfo()) }
+        val started = promotion.promote(getForegroundInfo())
             .onFailure { AppLogger.w(TAG, "Could not run summarisation in the foreground: ${it.javaClass.simpleName}") }
+        // Deferred: no start could be queued safely yet (ForegroundPromotion logs why). Nothing was loaded, so the summary is retried after the back-off.
+        if (started.isDeferredPromotion()) return@withContext deferred(queued, TranscriptionDeferrals.Cause.SYSTEM_STOP)
 
         val runner = runnerFactory(applicationContext)
         val summary = summarise(go.displayName, model, go.modelPath, go.language, requestSeq, watch, runner)

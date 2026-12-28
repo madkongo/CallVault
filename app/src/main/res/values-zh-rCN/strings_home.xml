@@ -125,13 +125,11 @@
     <string name="merge_pick_hint">勾选接续的通话。编号按你勾选的顺序排列。</string>
     <string name="merge_primary_hint">作为合并后通话的开头</string>
     <string name="merge_title">合并与 %1$s 的通话</string>
-    <string name="settings_merge_keep_originals_description">合并之后，把构成它的那些通话也留在手机上。默认关闭，因此一次合并只留下一条录音。无论开启与否，都可以把合并后的通话拆开。</string>
     <string name="settings_merge_keep_originals_title">合并后保留原始通话</string>
     <string name="unmerge_confirm">拆开</string>
-    <string name="unmerge_message">它会重新变回下面这些通话，各自带着原有的转写稿和标记：</string>
+    <string name="unmerge_message">即使原录音仍在，也会创建单独的录音。合并录音将保留。</string>
     <string name="unmerge_title">拆开这通电话？</string>
-    <string name="merge_note_will_delete">其余通话会被移除。之后拆开就能把它们找回来。</string>
-    <string name="merge_note_will_keep">其余通话也会保留在手机上。</string>
+    <string name="merge_note_will_keep">将创建合并录音并保留所选录音。</string>
     <string name="home_scroll_to_top">回到顶部</string>
     <string name="home_whatsnew_full_notes">完整发行说明</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
@@ -304,8 +302,7 @@
     <string name="merge_progress_title">正在合并</string>
     <string name="unmerge_progress_title">正在拆开</string>
     <string name="merge_progress_step">第 %1$d 通，共 %2$d 通</string>
-    <string name="merge_progress_done">合并成功</string>
-    <string name="unmerge_progress_done">拆开成功</string>
+    <string name="merge_progress_done">已创建合并录音。</string>
     <string name="progress_closing_in">%1$d 秒后关闭</string>
     <string name="merge_progress_working">正在接合通话</string>
     <string name="unmerge_progress_working">正在分离通话</string>
@@ -409,9 +406,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">你的通话（%1$s）中，对方在整通通话中都是静音，只录到了你这一方。文件已保留。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">你上一通通话其中一方在整通通话中都是静音，只录到了一个人的声音。文件已保留。</string>
+    <string name="home_health_handoff">上次通话 — 录音提前停止，已保存录制的部分。</string>
+    <string name="home_health_handoff_at">通话 (%1$s) — 录音提前停止，已保存录制的部分。</string>
+    <string name="home_health_failed_one_side_lost">上次通话 — 部分或整通电话只录到一方的声音。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">你的通话（%1$s）其中一方在整通通话中都是静音，只录到了一个人的声音。文件已保留。</string>
+    <string name="home_health_failed_one_side_lost_at">通话 (%1$s) — 部分或整通电话只录到一方的声音。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">你上一通通话中，对方在整通通话中都是静音，只录到了你这一方。文件已保留。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

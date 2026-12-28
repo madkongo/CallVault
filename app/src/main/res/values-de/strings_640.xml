@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #640: keep the plain-http OK for the custom server on every network, and forget it. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-22 (#640), needs a native-speaker check -->
+    <string name="http_consent_always">Für diesen Server immer erlauben</string>
+    <string name="http_consent_always_note">Immer erlauben: CallVault sendet an %1$s über unverschlüsseltes http in jedem Netzwerk, auch in öffentlichen und nicht vertrauenswürdigen, und fragt nicht mehr nach. Jeder in diesen Netzwerken kann mitlesen, was gesendet wird. Du kannst das unter der Adresse widerrufen.</string>
+    <string name="http_consent_always_state">Unverschlüsseltes http zu diesem Server ist in jedem Netzwerk erlaubt.</string>
+    <string name="http_consent_always_forget">Widerrufen</string>
+</resources>

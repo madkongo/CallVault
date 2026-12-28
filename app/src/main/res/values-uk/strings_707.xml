@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #707: what the switch for the pop-up messages about recording covers. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-27 (#707), with settings_show_toasts in strings.xml: needs a native-speaker check -->
+    <string name="settings_show_toasts_desc">Короткі повідомлення поверх екрана, наприклад «Запис розпочато», коли запис починається, призупиняється або закінчується. Їх вимкнення не впливає на сам запис.</string>
+</resources>

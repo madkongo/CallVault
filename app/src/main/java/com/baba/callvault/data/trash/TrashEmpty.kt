@@ -11,7 +11,9 @@ package com.baba.callvault.data.trash
 import android.content.Context
 import android.net.Uri
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.recordings.DeletedBy
 import com.baba.callvault.data.recordings.RecordingDeleter
+import com.baba.callvault.data.recordings.RemovedStamps
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.recordings.db.RecordingOrigin
@@ -73,7 +75,7 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
             if (r == null) emptied += k else kept[k] = r
         }
         cleanLibrarySidecars(cascaded, automatic, listings)
-        if (keys.isNotEmpty()) log.line(SafeLine.of(TrashFileLines.EMPTIED, Arg.code(trigger), Arg.count(emptied.size), Arg.count(kept.size)))
+        if (keys.isNotEmpty()) log.line(SafeLine.of(TrashFileLines.EMPTIED, Arg.code(trigger), Arg.count(emptied.size), Arg.count(kept.size), Arg.line(RemovedStamps.of(emptied.map { it.displayName }))))
         kept.values.toSet().forEach { log.line(SafeLine.of(TrashFileLines.EMPTY_KEPT, Arg.code(it))) }
         return EmptyOutcome(emptied, kept)
     }
@@ -113,7 +115,7 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
         // recordPending = false: the trash entry (EMPTYING) is the journal; a pending-delete row would let the deleter's drain finish
         // it by NAME, which could reach a same-named file that is not the one the user trashed.
         // [stillWanted] is asked under the deleter's own lock, right before the files go (the low-space path holds no journal state).
-        return RecordingDeleter.deleteCopies(context, uris, recordPending = false, stillWanted = stillWanted)
+        return RecordingDeleter.deleteCopies(context, uris, recordPending = false, stillWanted = stillWanted, by = DeletedBy.TRASH)
     }
 
     private suspend fun plan(key: TrashKey, automatic: Boolean, listings: TrashListings): Plan {
@@ -197,9 +199,14 @@ internal class TrashEmpty(private val context: Context, private val store: Trash
         // The lock was released for the delete: the exact entry must still be the one planned and still EMPTYING, or nothing more is
         // done (no cascade, no removal, no state change).
         if (!stillOurs(e)) return KeptReason.BUSY.also { log.line(SafeLine.of(TrashFileLines.EMPTY_KEPT, Arg.code(KeptReason.BUSY))) }
-        if (outcome.survivors.isNotEmpty() || outcome.failed) {
+        // A held call (a merge or un-merge works on it) is not deleted: kept, never read as "every copy is gone".
+        if (outcome.survivors.isNotEmpty() || outcome.failed || outcome.held.isNotEmpty()) {
             backInTrash(key)
-            return if (outcome.survivors.any { it.unknown }) KeptReason.UNKNOWN else KeptReason.FAILED
+            return when {
+                outcome.survivors.any { it.unknown } -> KeptReason.UNKNOWN
+                outcome.held.isNotEmpty() && outcome.survivors.isEmpty() && !outcome.failed -> KeptReason.HELD
+                else -> KeptReason.FAILED
+            }
         }
         if (act.giveBack) return giveBack(e)
         // Every copy is gone. The data goes only when no catalog row holds the name (a partial trash, U9, kept the Drive copy listed).

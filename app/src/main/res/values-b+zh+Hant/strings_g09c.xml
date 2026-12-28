@@ -14,5 +14,6 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
     <string name="g09_handoff_not_used_source">不適用於你的音訊來源：通話將以一般方式錄音。</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_wrap">由於「背景處理程序停止時繼續錄音」曾導致錄音中出現喀噠聲，這支手機不使用此功能。</string>
     <string name="g09_handoff_not_used_paused">暫時不使用：此手機最近暫停過 CallVault，因此由錄音程序來擷取通話。</string>
 </resources>

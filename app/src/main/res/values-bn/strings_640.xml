@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #640: keep the plain-http OK for the custom server on every network, and forget it. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-22 (#640), needs a native-speaker check -->
+    <string name="http_consent_always">এই সার্ভারের জন্য সবসময় অনুমতি দিন</string>
+    <string name="http_consent_always_note">সবসময় অনুমতি: CallVault প্রতিটি নেটওয়ার্কে, পাবলিক ও অবিশ্বস্ত নেটওয়ার্কসহ, সাধারণ http-তে %1$s-এ পাঠায় এবং আর জিজ্ঞেস করে না। ওই নেটওয়ার্কের যে কেউ পাঠানো তথ্য পড়তে পারে। ঠিকানার নিচে এটি ভুলে যেতে পারেন।</string>
+    <string name="http_consent_always_state">এই সার্ভারে সাধারণ http প্রতিটি নেটওয়ার্কে অনুমোদিত।</string>
+    <string name="http_consent_always_forget">ভুলে যান</string>
+</resources>

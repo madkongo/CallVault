@@ -24,6 +24,7 @@ import com.baba.callvault.R
 import com.baba.callvault.data.recordings.DeviceFolderRescan
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.system.PersistentFolderPickerContract
+import com.baba.callvault.ui.common.RecordingLabel
 import com.baba.callvault.ui.viewmodels.HomeViewModel
 
 /** What is left after a delete that did not finish, and how to finish it (moved out of HomeScreen, C182). */
@@ -34,6 +35,7 @@ internal fun DeleteOutcomeDialog(viewModel: HomeViewModel) {
     val deleteFolderPicker = rememberLauncherForActivityResult(PersistentFolderPickerContract()) { picked ->
         if (picked != null) viewModel.regrantDeleteFolder(picked) // cancelled: the dialog stays as it was
     }
+    val recordings = viewModel.uiState.collectAsStateWithLifecycle().value.recordings
     deleteOutcome?.let { outcome ->
         // A copy the provider refused to delete: the recording and its notes are kept, and Retry tries that copy again.
         val unreadable = outcome.survivors.filter { it.folderUnreadable }
@@ -52,6 +54,11 @@ internal fun DeleteOutcomeDialog(viewModel: HomeViewModel) {
                     if (has(RecordingDeleter.CopyKind.DEVICE, true)) Text(stringResource(R.string.delete_device_copy_unreachable))
                     if (unreadable.isNotEmpty()) Text(stringResource(R.string.delete_device_folder_unreadable))
                     if (outcome.failed) Text(stringResource(R.string.delete_failed_generic))
+                    // A call a merge or un-merge was working on was left alone: it says which, and why (BabApps #582).
+                    if (outcome.held.isNotEmpty()) {
+                        val labels = outcome.held.joinToString { RecordingLabel.forDisplayName(recordings, it) }
+                        Text(stringResource(R.string.delete_held_by_merge, labels))
+                    }
                 }
             },
             // Retry only where a copy is left to retry; a copy whose folder cannot be read gets "Choose folder" instead (Retry would

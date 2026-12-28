@@ -103,6 +103,7 @@ enum class DecisionLines(override val text: String) : LogTemplate {
     HISTORY_ENTRY("{} boot={} master={} calls={} autoIn={} autoOut={}"),
     HISTORY_ENTRY_LATE("{} boot={} master={} calls={} autoIn={} autoOut={} late"),
     HISTORY_ENTRY_UNKNOWN("an entry of unknown content"),
+    APP_CALL_HELD_AS_PHONE("call audio seen, not recorded as an app call: held to be a phone call: {} managed={} normalmode={}"),
     CALL_AT("callAt={} ms"),
     CHANGED_AT("changedAt={} ms"),
     LAST_READING_AT("lastReadingAt={} ms"),

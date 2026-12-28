@@ -63,7 +63,7 @@ class TelecomCallsTest {
                 mCallAudioManager:
         """.trimIndent()
         val r = TelecomCalls.parse(dump).result as TelecomCalls.Result.Read
-        assertEquals(listOf(TelecomCalls.Call("io.devyce.client", "ACTIVE")), r.calls)
+        assertEquals(listOf(TelecomCalls.Call("io.devyce.client", "ACTIVE", selfManaged = false, wifi = false)), r.calls)
     }
 
     @Test fun `a dump without mCalls is UNREAD, never empty`() {

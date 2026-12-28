@@ -277,6 +277,21 @@ class TranscriptionRunnerTest {
     }
 
     @Test
+    fun cloudTurnLabelsStored() = runBlocking {
+        val name = "cloud-turns.ogg"
+        catalogued(name)
+        storeTurns(name, "0:A;2000:B")
+        val body = """{"segments":[{"start":0,"end":4,"text":"שלום לך. היי!"}],"words":[
+            {"word":"שלום","start":0,"end":1},{"word":"לך","start":1,"end":2},
+            {"word":"היי","start":2,"end":4}]}"""
+        val runner = runnerReturning(com.baba.callvault.transcription.cloud.VerboseJsonParser.segments(body, "Groq"))
+        runner.runBatch("cloud:groq/whisper-large-v3-turbo", MODEL_PATH, "he", listOf(name))
+        val rows = transcript(name)!!.segments
+        assertEquals(listOf("שלום לך.", "היי!"), rows.map { it.text })
+        assertEquals(listOf("A", "B"), rows.map { it.speaker })
+    }
+
+    @Test
     fun labels_segments_with_the_side_that_spoke_them() = runBlocking {
         // Arrange: the capture recorded who was talking, as it does on any stereo carrier call.
         catalogued("labelled.ogg")

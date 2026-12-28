@@ -21,8 +21,11 @@ import com.baba.callvault.data.recordings.db.RecordingOrigin
  *
  * - [Ownership.UNKNOWN]: origin UNKNOWN (an own write whose catalog row failed; the ledger named it), or no row while the own-publish
  *   ledger names the file. Copied to Drive, never moved or deleted. Checked FIRST, so no name signal can turn it into "own".
- * - [Ownership.OWN]: origin RECORDED, MERGED, RESCUED, WAITING, REPAIRED or LEGACY; a merge output; an authored name
- *   ([AuthoredName.isCallVaultName], which knows the recovered and "(repaired)" grammars).
+ * - [Ownership.OWN]: origin RECORDED, MERGED, RESCUED, WAITING, REPAIRED, LEGACY or CONFIRMED (the user said "mine", so its upload goes on whatever its name); a merge output; an authored name
+ *   ([AuthoredName.isCallVaultName], which knows the recovered and "(repaired)" grammars). NOTE: this is deliberately NOT retention's rule
+ *   ([RetentionPolicy.isOursToSweep]): LEGACY is ambiguous and a name proves nothing, so a LEGACY row or a FOUND row with a template-shaped
+ *   name can read OWN here (uploaded without the "other audio" switch; phone copy removed in Drive-only mode after a proven Drive copy).
+ *   Aligning it would stop uploads of a whole pre-2.5.2 library, so it is a separate item (BabApps #157 round 2).
  * - [Ownership.FOREIGN]: everything else, FOUND and DRIVE_SEEN rows and files with no row included. A star, tag or sidecar is never
  *   a signal (r3 N6).
  */
@@ -49,7 +52,7 @@ class FileOwnership private constructor(
         val origin = origins[name]
         if (origin == RecordingOrigin.UNKNOWN) return Ownership.UNKNOWN
         if (origin == null) return if (OwnPublishLedger.hashOf(name) in ledger) Ownership.UNKNOWN else Ownership.FOREIGN
-        if (origin.isOwnWriter || origin == RecordingOrigin.LEGACY) return Ownership.OWN
+        if (origin.isOwnWriter || origin == RecordingOrigin.LEGACY || origin == RecordingOrigin.CONFIRMED) return Ownership.OWN
         if (name in mergedNames) return Ownership.OWN
         if (AuthoredName.isCallVaultName(name, template)) return Ownership.OWN
         return Ownership.FOREIGN
@@ -85,7 +88,7 @@ class FileOwnership private constructor(
             val found = RecordingCatalog.findResult(context, name)
             if (found.isFailure) return Ownership.UNKNOWN
             val origin = found.getOrNull()?.origin
-            if (origin != null && (origin.isOwnWriter || origin == RecordingOrigin.LEGACY)) return Ownership.OWN
+            if (origin != null && (origin.isOwnWriter || origin == RecordingOrigin.LEGACY || origin == RecordingOrigin.CONFIRMED)) return Ownership.OWN
             if (origin == RecordingOrigin.UNKNOWN) return Ownership.UNKNOWN
             val ledger = OwnPublishLedger.hashedNames(context) ?: return Ownership.UNKNOWN
             val merged = RecordingCatalog.mergedNamesOrNull(context) ?: return Ownership.UNKNOWN

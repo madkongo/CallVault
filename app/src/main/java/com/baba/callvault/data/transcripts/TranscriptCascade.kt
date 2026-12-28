@@ -17,6 +17,7 @@ import com.baba.callvault.summary.SummaryStoreFailures
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.transcription.RunStore
 import com.baba.callvault.transcription.TranscriptionControl
+import com.baba.callvault.services.playback.PlaybackLevels
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
@@ -62,10 +63,10 @@ object TranscriptCascade {
     suspend fun deleteFor(context: Context, requested: Collection<String>, reason: CascadeReason): Boolean {
         if (requested.isEmpty()) return true
         // A merged recording holds its parts' data, hidden, for un-merge (N2). Deleting it for good takes that too.
-        val expanded = HiddenMergeParts.withHiddenPartsOf(context, requested)
+        val expanded = HiddenMergeParts.withHiddenPartsOf(context, requested) ?: return false
         // The clean-up never takes a star's data: starred calls are protected before they get here, and this is the last
         // line if one slips through (BabApps #431).
-        val displayNames = if (reason == CascadeReason.RETENTION_DELETE) withoutStarred(context, expanded) ?: return false else expanded
+        val displayNames = if (reason == CascadeReason.RETENTION_DELETE) withoutMarked(context, expanded) ?: return false else expanded
         if (displayNames.isEmpty()) return true
 
         // Before anything is removed, and before the early return below: a recording can be deleted
@@ -83,6 +84,9 @@ object TranscriptCascade {
         // (not at a count that would end its generation early). Before the database check: the count lives in its own prefs.
         runCatchingSuspend { withContext(Dispatchers.IO) { SummaryStoreFailures.clear(context, displayNames) } }
             .onFailure { AppLogger.w(TAG, "Could not clear the summary store-failure counts: ${it.javaClass.simpleName}") }
+        // The recording's playback volume (#689) lives in its own prefs too, so it goes before the database check as well.
+        runCatchingSuspend { withContext(Dispatchers.IO) { PlaybackLevels.clear(context, displayNames) } }
+            .onFailure { AppLogger.w(TAG, "Could not clear the playback levels: ${it.javaClass.simpleName}") }
         if (!TranscriptDatabase.exists(context)) return true
 
         // Every data step's result; a failed one makes the whole cascade "not done" (review H1: never reported as gone).
@@ -191,13 +195,16 @@ object TranscriptCascade {
         return allGone
     }
 
-    /** [names] minus the starred ones. A failed read (null) keeps nothing from being deleted: the whole batch is spared. */
-    private suspend fun withoutStarred(context: Context, names: List<String>): List<String>? {
+    /**
+     * [names] minus the marked ones: starred, or in a collection (any tag, #690 D27). A failed read (null) keeps nothing from being
+     * deleted: the whole batch is spared.
+     */
+    private suspend fun withoutMarked(context: Context, names: List<String>): List<String>? {
         if (!TranscriptDatabase.exists(context)) return names
         return runCatchingSuspend {
-            val dao = TranscriptDatabase.get(context).favouriteDao()
-            val kept = names.filterNot { dao.isFavourite(it) }
-            if (kept.size != names.size) AppLogger.w(TAG, "The clean-up asked to cascade ${names.size - kept.size} starred recording(s); their data is kept")
+            val db = TranscriptDatabase.get(context)
+            val kept = names.filterNot { db.favouriteDao().isFavourite(it) || db.tagDao().hasAny(it) }
+            if (kept.size != names.size) AppLogger.w(TAG, "The clean-up asked to cascade ${names.size - kept.size} marked (starred or collected) recording(s); their data is kept")
             kept
         }.getOrElse {
             AppLogger.w(TAG, "Could not tell which recordings are starred; the clean-up cascades nothing this time: ${it.message}")

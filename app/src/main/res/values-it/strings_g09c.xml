@@ -14,5 +14,6 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
     <string name="g09_handoff_not_used_source">Non usata con la tua sorgente audio: le chiamate sono registrate nel modo consueto.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_wrap">Su questo telefono non viene usata l’opzione «Continua a registrare se il processo in background si ferma» perché ha causato dei clic nelle registrazioni.</string>
     <string name="g09_handoff_not_used_paused">Non usata per ora: questo telefono ha messo in pausa CallVault di recente, quindi il processo registratore acquisisce le chiamate.</string>
 </resources>

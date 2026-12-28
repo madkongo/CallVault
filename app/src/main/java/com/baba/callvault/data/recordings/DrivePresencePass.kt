@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.merge.MergeGuard
 import android.content.Context
 import androidx.core.net.toUri
 import com.baba.callvault.data.AppPreferences
@@ -28,6 +29,7 @@ import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.templates.RemovalLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -126,6 +128,9 @@ internal class DrivePresencePass(
 
     private val db get() = RecordingDatabase.get(context)
 
+    /** The calls this pass marked, or whose row it forgot, for [RemovalLines.GONE_IN_DRIVE]. */
+    private val removed = ArrayList<String>()
+
     /**
      * Runs one pass. `attempted_at` is written FIRST, whatever happens next (metered, thrown, stopped), so list loads cost at most one
      * pass an hour; `checked_at` only after a completed pass. Writes the always-on line, and the daily back-off summary. The copier is
@@ -137,6 +142,7 @@ internal class DrivePresencePass(
         if (report.completed) DrivePresenceStamps.recordChecked(context, now())
         val passLine: SafeLine = report.safeLine()
         UsbDebuggingEvents.record(context, passLine)
+        if (removed.isNotEmpty()) UsbDebuggingEvents.record(context, SafeLine.of(RemovalLines.GONE_IN_DRIVE, Arg.line(RemovedStamps.of(removed))))
         if (report.marked > 0) announceMarked(report.marked)
         dailySummary()
         report
@@ -194,7 +200,10 @@ internal class DrivePresencePass(
                         when (DriveCopyProtocol.readPresence(outcome.data)) {
                             Presence.GONE -> {
                                 if (row.displayName in backoff) backoffDao.delete(row.displayName, KIND)
-                                val marked = applyGone(row, uri, listedPass)
+                                val marked = MergeGuard.unlessHeld(context, row.displayName, MergeGuard.Act.RESCAN) {
+                                    if (db.recordingDao().findByName(row.displayName) != row) null
+                                    else applyGone(row, uri, listedPass)
+                                } ?: continue
                                 r = r.copy(gone = r.gone + 1, marked = r.marked + if (marked) 1 else 0)
                             }
                             Presence.PRESENT -> {
@@ -252,6 +261,7 @@ internal class DrivePresencePass(
     private suspend fun applyGone(row: RecordingEntry, uri: String, listedPass: Boolean): Boolean {
         if (row.localUri == null || !listedPass) {
             DriveCatalogRepair.forgetGoneCopy(context, uri)
+            if (db.recordingDao().findByUri(uri) == null) removed += row.displayName // its row is kept when its data could not be set aside
             return false
         }
         val dao = db.recordingDao()
@@ -264,7 +274,7 @@ internal class DrivePresencePass(
             return false
         }
         if (at - first < GONE_CONFIRM_AFTER_MS) return false
-        return dao.dropDriveAsGone(row.displayName, uri, at) > 0
+        return (dao.dropDriveAsGone(row.displayName, uri, at) > 0).also { if (it) removed += row.displayName }
     }
 
     /**

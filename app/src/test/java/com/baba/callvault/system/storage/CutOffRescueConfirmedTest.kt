@@ -251,6 +251,23 @@ class CutOffRescueConfirmedTest {
     }
 
     @Test
+    fun `698 test 12 an app killed while a call's start was corrected leaves a recording that is saved in full`() {
+        val f = stage("killed", ageMs = 2 * guardMs, stop = OrphanStop.NONE)
+        val phone = com.baba.callvault.services.recording.echostart.OpeningFixPhone(context, io.mockk.mockk(relaxed = true))
+        val world = com.baba.callvault.services.recording.echostart.FakeFixWorld(File(context.cacheDir, "echo_start"))
+        world.mark = phone::markComplete
+        world.read = { _, _ -> throw IllegalStateException("killed here") } // as far as the process got
+        com.baba.callvault.services.recording.echostart.OpeningFix(world) {}
+            .run(f, com.baba.callvault.services.recording.echostart.FakeFixWorld.ready(), callMs = 8_000L)
+
+        run()
+
+        assertEquals(listOf("killed.ogg"), published.toList())
+        assertNotNull("the saved-in-full notice", posted(savedInFullId))
+        assertNull("no false cut-off notice", posted(cutOffId))
+    }
+
+    @Test
     fun `a quiet-wait run that finds a call-ended file says the call was saved in full`() {
         stage("full", ageMs = CutOffRescuePolicy.QUIET_MS + 30_000L, stop = OrphanStop.CALL_ENDED)
 

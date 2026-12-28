@@ -11,6 +11,7 @@ package com.baba.callvault.data.userdata
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.transcripts.TranscriptCascade
+import com.baba.callvault.data.transcripts.db.CallSummaryEntry
 import com.baba.callvault.data.transcripts.db.RecordingNoteEntry
 import com.baba.callvault.data.transcripts.db.RecordingTagEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
@@ -65,7 +66,9 @@ class UserDataCarrierTest {
 
         assertTrue(ok)
         listOf(a, b).forEach { assertTrue(db.favouriteDao().isFavourite(it)); assertEquals(listOf("work"), db.tagDao().tagsFor(it)) }
-        assertFalse("moved: the source no longer carries it", db.favouriteDao().isFavourite(m))
+        assertTrue(db.favouriteDao().isFavourite(m))
+        assertEquals("one note", db.noteDao().note(m)?.text)
+        assertEquals(listOf("work"), db.tagDao().tagsFor(m))
         assertEquals("From the merged call\none note", db.noteDao().note(a)?.text)
     }
 
@@ -92,5 +95,16 @@ class UserDataCarrierTest {
         assertTrue(db.userSyncDao().find(a)!!.isDirty)
         assertTrue(db.userSyncDao().find(b)!!.isDirty)
         listOf(a, b).forEach { db.userSyncDao().deleteFor(it) }
+    }
+
+    @Test
+    fun `T56 an un-merge carried twice gives the first part the merged summary once and never puts it in its note`() = runBlocking {
+        db.summaryDao().upsert(CallSummaryEntry(m, "{\"s\":1}", "model", createdAt = 1L, searchText = "the merged summary"))
+        val parts = listOf(CarrySide(a, 0, 1_000), CarrySide(b, 1_000, 1_000))
+
+        repeat(2) { UserDataCarrier.carry(context, listOf(CarrySide(m)), parts, CarryPlan.UNMERGE, "From the merged call") } // a re-run after a death
+
+        assertEquals("{\"s\":1}", db.summaryDao().summary(a)?.document)
+        assertFalse("${db.noteDao().note(a)?.text}", db.noteDao().note(a)?.text.orEmpty().contains("the merged summary"))
     }
 }

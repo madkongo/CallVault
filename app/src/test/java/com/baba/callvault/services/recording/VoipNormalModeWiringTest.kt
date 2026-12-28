@@ -118,9 +118,9 @@ class VoipNormalModeWiringTest {
 
     @Test fun `the call sites hand the evidence, the plan and the seen note on`() {
         val detector = source("VoipCallDetector.kt")
-        assertTrue(detector.contains("VoipNormalModeEvidence.read("))
-        assertTrue(detector.contains("judgeNormalCandidate(players, recorders, evidence)"))
-        assertTrue(detector.contains("            evidence = evidence,"))
+        assertTrue("the lookup thread reads the evidence (moved out of the detector, BabApps #579)", source("VoipJudgeLookup.kt").contains("VoipNormalModeEvidence.read("))
+        assertTrue(detector.contains("judgeNormalCandidate(a, tag)"))
+        assertTrue(detector.contains("            evidence = a.evidence,"))
         val coordinator = source("VoipRecordingCoordinator.kt")
         assertTrue(coordinator.contains("VoipAnswerHold.plan(context, prefs.isRecordFromAnswerEnabled(), callPackage, viaNormalMode)"))
         assertTrue(coordinator.contains("answerPlan == VoipAnswerHold.Plan.LEARN"))

@@ -96,7 +96,7 @@ class SettingDecisionsTest {
         "show_sim_label" to Decision(SettingsOnly("only matters on dual-SIM phones; off by default")),
         "write_transcript_sidecar" to Decision(SettingsOnly("PC-backup users; changeable any time and back-fills")),
         "hide_recordings" to Decision(SettingsOnly("ON for new installs (E1, written at first start, applied when the wizard picks the folder); existing installs keep theirs and get a one-time Home card; changeable any time")),
-        "keep_originals_after_merge" to Decision(SettingsOnly("only meaningful once merging is used")),
+        "keep_originals_after_merge" to Decision(SettingsOnly("inert legacy import key, no user decision")),
         // #539 trash bin: safe defaults (30 days; ask each time), getting them wrong costs no recording, and the first delete
         // shows the feature (the dialog's trash line names the keep time; Remember my choice sets the second). No mode gate.
         "trash_keep_days" to Decision(SettingsOnly("#539: safe default 30 days; visible on the first delete; Settings ▸ Cleaning up")),

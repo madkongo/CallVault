@@ -29,6 +29,9 @@ data class RecordingCopies(
 
 @Dao
 interface RecordingDao {
+    @Query("SELECT rowid FROM recordings WHERE displayName = :name")
+    suspend fun rowIdFor(name: String): Long?
+
 
     /**
      * Which copies each recording has, as a stream.

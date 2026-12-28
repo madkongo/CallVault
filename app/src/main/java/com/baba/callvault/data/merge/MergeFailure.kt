@@ -14,6 +14,8 @@ package com.baba.callvault.data.merge
  * exception message, a file name or a call name never reaches a toast (BabApps #444, N2-097).
  */
 enum class MergeFailure(val log: String) {
+    MULTIPLE_TRACKS("This recording has more than one audio track"),
+    DETAILS("Could not copy recording details"),
     NEEDS_TWO("A merge needs at least two calls"),
     DUPLICATE_PART("The same call was chosen twice"),
     NOT_AVAILABLE("A call is not in the catalog, or is not on the phone or in Drive"),
@@ -28,14 +30,28 @@ enum class MergeFailure(val log: String) {
     INCOMPLETE("The merged recording was incomplete"),
     NOT_A_MERGE("This recording was not made by merging"),
     MERGED_NOT_ON_PHONE("The merged recording must be on the phone to take apart"),
-    UNMERGE_FAILED("The recording could not be taken apart, so nothing was changed"),
-    UNMERGE_PART_INCOMPLETE("A recovered call was incomplete, so nothing was changed"),
-    RESTORE_FAILED("A call could not be restored to the folder; nothing was changed"),
-    RESTORE_FAILED_PARTIAL("A call could not be restored to the folder; a partly restored call may be left"),
-    CATALOGUE_FAILED("A call could not be restored to the library; nothing was changed"),
-    CATALOGUE_FAILED_PARTIAL("A call could not be restored to the library; a partly restored call may be left"),
+    CATALOGUE_FAILED("Could not update the library"),
     /** G11-A: earlier note and tag saves did not finish within the bound, so nothing was started. */
     BUSY("Earlier note or tag saves are still being written; nothing was started"),
-    /** G09-A F2: the distribution is frozen while a skip list is unreadable or unreviewed, and a merge would copy and delete calls. */
+    /** BabApps #582: a merge or un-merge of this call is already running; it finishes on its own. */
+    UNMERGE_RUNNING("A merge or un-merge of this call is already running; nothing was started"),
+    CALL_ACTIVE("Call activity could not be ruled out"),
+
+    /** G09-A F2: the distribution is frozen while a skip list is unreadable or unreviewed, and a merge or un-merge would copy and delete calls. */
     FROZEN("Backups and clean-up are paused until the skip list is reviewed; nothing was started"),
+
+    /** BabApps #582 D3: the one delete lock was not free within 30 s; nothing was started (retry later). */
+    BUSY_DELETING("Another delete is still running; nothing was started"),
+
+    /** BabApps #582 D3: a call has a pending delete the person asked for; the app-start drain finishes it (final for this tap). */
+    BEING_DELETED("A delete of this call has not finished; nothing was started"),
+
+    /** BabApps #582 D5: a copy of the call to Drive did not finish within the 120 s drain; nothing was changed (retry later). */
+    DRIVE_COPY_RUNNING("A copy of this call to Drive is still running; nothing was changed"),
+
+    /** BabApps #582 D3: no free name for the merged recording, or a name that cannot be journaled; nothing was changed. */
+    NAME_UNAVAILABLE("No free name for the merged recording; nothing was changed"),
+
+    /** BabApps #582 D1: the run's journal could not be written; nothing was changed. */
+    STORAGE("The run's record could not be written; nothing was changed"),
 }

@@ -61,14 +61,19 @@ object CallWatchArming {
         )
     }
 
-    /** On every fresh binder (RecorderConnection.onDaemonReady). Nothing at all while the switch is off. */
-    fun onDaemonReady(context: Context) {
+    /**
+     * On every fresh binder (RecorderConnection.onDaemonReady), for [svc], the recorder that was delivered (never read again from the holder: a replay may
+     * run after a newer one was delivered, which has its own turn). Nothing at all while the switch is off.
+     */
+    fun onDaemonReady(context: Context, svc: IRecorderService) {
         if (!CallWatchSwitch.isOn(context)) return
-        val svc = RecorderConnection.service ?: return
         val app = context.applicationContext
         CallWatchPolicyWatch.install(app) // review C1: from now on every policy write re-arms (or disarms) the recorder
         // §5.7: the ENDED watch recordings are adopted first (judged, then published, deleted or held), then the spares are re-armed.
         // A session still live or ending when the app came back is adopted by the bounded post-call tries (emulator journey 2026-12-10).
+        // BabApps #562 round 3 (F8): the adoption is NOT held to the held-recorder check the arm below has. When a replay reaches here and [svc] has been
+        // replaced since, adopting [svc]'s ENDED sessions is intended: they are recordings of calls that already happened, and the newer recorder's own
+        // delivery does not know them. Only the arm (live state) belongs to the held recorder alone.
         Thread({
             CallWatchAdoption.run(app, svc); armUntilLockFree(app, svc); CallWatchDecisions.adoptAfterCall(app, svc)
         }, "cv-callwatch-arm").start()
@@ -84,6 +89,8 @@ object CallWatchArming {
         held: () -> IRecorderService? = { RecorderConnection.service },
         sleep: (Long) -> Unit = { Thread.sleep(it) },
     ): Answer {
+        // A replay can come after a newer recorder was delivered: the first arm is held to the same check as the retries.
+        if (held()?.asBinder() !== svc.asBinder()) return Answer.NO_CALL
         var answer = arm(context, svc, Trigger.CONNECT)
         for (pause in LOCK_RETRY_PAUSES_MS) {
             if (answer != Answer.LOCK_BUSY) return answer

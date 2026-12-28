@@ -8,164 +8,121 @@
 
 package com.baba.callvault.data.merge
 
-import com.baba.callvault.data.recordings.db.RecordingOrigin
-import android.content.Context
 import android.net.Uri
-import android.os.ParcelFileDescriptor
-import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
-import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.StorageTarget
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.recordings.db.RecordingDatabase
+import com.baba.callvault.data.merge.MergeService.Outcome
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StorageRouter
-import com.baba.callvault.testing.IsolatedDbRule
-import io.mockk.every
-import io.mockk.justRun
-import io.mockk.mockkObject
-import io.mockk.unmockkAll
-import io.mockk.verify
-import io.mockk.verifyOrder
-import kotlinx.coroutines.launch
+import com.baba.callvault.ui.common.RunStop
+import com.baba.callvault.ui.common.UnMergeResume
+import io.mockk.*
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
+import org.junit.Assert.*
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.File
 import java.io.FileDescriptor
-import java.io.FileOutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
-/**
- * The order merge removes things in (review C4): the originals may only go once the merged file is published in
- * the user's folder and read back at the right size. The audio layer is stubbed; it has its own instrumented test.
- */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
-class MergeServiceSafetyTest {
+class MergeServiceSafetyTest : MergeHarness() {
 
-    @get:Rule
-    val isolatedDb = IsolatedDbRule()
+    private suspend fun remoteSource(): File {
+        val row = requireNotNull(dao.findByName(partB))
+        dao.upsert(row.copy(localUri=null,localSizeBytes=null,driveUri=row.localUri,driveSizeBytes=50))
+        return File(context.filesDir,partB)
+    }
 
-    private lateinit var context: Context
-    private lateinit var staging: File
-    private val partA = "20260901_143200.000+0300_out_5551234.m4a"
-    private val partB = "20260901_144000.000+0300_in_5551234.m4a"
-    private val publishedUri = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ARec/document/primary%3ARec%2Fmerged.m4a")
-    private val stagedBytes = 100
+    private fun downloads() = MergeScratch.list(context).mapNotNull { it.local }
+        .filter { it.name.startsWith("download-") }
 
-    private val dao get() = RecordingDatabase.get(context).recordingDao()
+    @Test fun confirmedDownloadCleared() = runBlocking<Unit> {
+        val remote = remoteSource()
+        val previous = downloads()
+        val read = MergeIO.stream
+        var claimed = false
+        try {
+            MergeIO.stream = { c,u ->
+                if (u == Uri.fromFile(remote) && published.isNotEmpty()) claimed = CallBusy.isBusy(partB)
+                read(c,u)
+            }
+            merge(partA,partB)
+            assertEquals(previous,downloads())
+            assertTrue(claimed)
+            assertArrayEquals(ByteArray(50),remote.readBytes())
+            assertTrue(File(context.filesDir,partA).exists() && published.single().exists())
+            assertEquals(0,deletes)
+        } finally { MergeIO.stream = read }
+    }
 
-    @Before
-    fun setUp(): Unit = runBlocking {
-        context = ApplicationProvider.getApplicationContext()
-        val prefs = AppPreferences(context)
-        prefs.setRecordingFolderUri(Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ARec"))
-        prefs.setKeepOriginalsAfterMerge(false)
-        listOf(partA, partB).forEach { name ->
-            val file = File(context.filesDir, name).apply { writeBytes(ByteArray(50)) }
-            RecordingCatalog.recordLocal(context, name, Uri.fromFile(file), 50L, 1_000L, origin = RecordingOrigin.RECORDED)
+    @Test fun uncertainDownloadKept() = runBlocking<Unit> {
+        val remote = remoteSource()
+        val previous = downloads()
+        afterPublish = { remote.writeBytes(ByteArray(50) { 9 }) }
+        merge(partA,partB)
+        val kept = downloads() - previous.toSet()
+        assertEquals(1,kept.size)
+        assertArrayEquals(ByteArray(50),kept.single().readBytes())
+        assertArrayEquals(ByteArray(50) { 9 },remote.readBytes())
+        assertTrue(published.single().exists())
+    }
+
+    @Test fun lostRemoteKept() = runBlocking<Unit> {
+        val remote = remoteSource()
+        val previous = downloads()
+        afterPublish = { check(remote.delete()) }
+        merge(partA,partB)
+        val kept = downloads() - previous.toSet()
+        assertEquals(1,kept.size)
+        assertArrayEquals(ByteArray(50),kept.single().readBytes())
+    }
+
+    @Test fun equalSizeMismatch() = runBlocking<Unit> {
+        afterPublish = { it.writeBytes(ByteArray(it.length().toInt())) }
+        assertEquals(Outcome.Failed(MergeFailure.SAVE_FAILED), MergeService.merge(context, partA, listOf(partB)))
+        assertTrue(published.single().exists())
+        assertEquals(0, deletes)
+        assertNull(dao.findByName(published.single().name))
+    }
+
+    @Test fun seedConflict() = runBlocking<Unit> {
+        afterPublish = { file -> runBlocking { dao.upsert(dao.findByName(partC)!!.copy(displayName = file.name)) } }
+        assertEquals(Outcome.Failed(MergeFailure.CATALOGUE_FAILED), MergeService.merge(context, partA, listOf(partB)))
+        val final = published.single()
+        assertEquals(dao.findByName(partC)!!.localUri, dao.findByName(final.name)!!.localUri)
+        assertTrue(manifests.partsOf(final.name).isEmpty())
+        assertTrue(final.exists())
+    }
+
+    @Test fun wrongName() = runBlocking<Unit> {
+        publishedUri = { file ->
+            val other = File(output, "other.m4a")
+            check(file.renameTo(other))
+            android.net.Uri.fromFile(other)
         }
-        staging = File(context.filesDir, "merge-staging.tmp").apply { delete() }
-
-        mockkObject(SafHelper, AudioConcat, MergeFormat, StorageRouter)
-        every { SafHelper.createAudioFile(any(), any(), any(), any(), any()) } answers {
-            staging.createNewFile()
-            val fd = ParcelFileDescriptor.open(staging, ParcelFileDescriptor.MODE_READ_WRITE)
-            SafHelper.SafResult(uri = null, descriptor = fd, displayName = "Rec/x", stagingFile = staging)
-        }
-        every { AudioConcat.concat(any(), any(), any()) } answers {
-            FileOutputStream(secondArg<FileDescriptor>()).write(ByteArray(stagedBytes))
-            listOf(
-                AudioConcat.PartBoundary(0, 10, 0L, 1_000_000L, 0L, 0L),
-                AudioConcat.PartBoundary(10, 5, 1_000_000L, 500_000L, 0L, 0L),
-            )
-        }
-        every { MergeFormat.frameCount(any()) } returns 15
-        every { SafHelper.deleteDocument(any(), any()) } returns true
-        justRun { StorageRouter.route(any(), any(), any(), any()) }
+        assertEquals(Outcome.Failed(MergeFailure.SAVE_FAILED), MergeService.merge(context, partA, listOf(partB)))
+        assertEquals(0, deletes)
     }
 
-    @After
-    fun tearDown(): Unit = runBlocking {
-        unmockkAll()
-        val parts = RecordingDatabase.get(context).mergePartDao()
-        dao.getAll().forEach {
-            parts.deleteParts(it.displayName)
-            dao.deleteByName(it.displayName)
-        }
+    @Test fun failedExportKeepsCut() = runBlocking<Unit> {
+        beforePublish = { error("offline") }
+        assertTrue(MergeService.merge(context, partA, listOf(partB)) is Outcome.Failed)
+        val scratch = MergeScratch.list(context).single()
+        val dest = File(output, "saved")
+        val audio = ByteArray(100) { 7 }
+        assertFalse(MergeScratch.export(context, scratch, Uri.fromFile(File(output, "missing/path"))))
+        assertArrayEquals(audio, File(scratch.uri.path!!).readBytes())
+        val stream = MergeIO.stream
+        try {
+            MergeIO.stream = { c,uri -> if (uri == Uri.fromFile(dest)) ByteArray(100).inputStream() else stream(c,uri) }
+            assertFalse(MergeScratch.export(context,scratch,Uri.fromFile(dest)))
+            assertArrayEquals(audio,File(scratch.uri.path!!).readBytes())
+        } finally { MergeIO.stream = stream }
+        assertTrue(MergeScratch.export(context, scratch, Uri.fromFile(dest)))
+        assertArrayEquals(audio, dest.readBytes())
+        assertFalse(File(scratch.uri.path!!).exists())
     }
 
-    @Test
-    fun `a failed publish keeps both originals and leaves no staged copy behind`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns null
-
-        val outcome = MergeService.merge(context, partA, listOf(partB))
-
-        assertTrue(outcome is MergeService.Outcome.Failed)
-        assertNotNull("part A must still be catalogued", dao.findByName(partA)?.localUri)
-        assertNotNull("part B must still be catalogued", dao.findByName(partB)?.localUri)
-        verify(exactly = 0) { SafHelper.deleteDocument(any(), any()) }
-        assertFalse("the staged merge must not be stranded", staging.exists())
-    }
-
-    @Test
-    fun `a published file of the wrong size keeps both originals`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns publishedUri
-        every { SafHelper.fileSize(any(), publishedUri) } returns 7L
-
-        val outcome = MergeService.merge(context, partA, listOf(partB))
-
-        assertTrue(outcome is MergeService.Outcome.Failed)
-        assertNotNull(dao.findByName(partA)?.localUri)
-        assertNotNull(dao.findByName(partB)?.localUri)
-        // Only the short published copy is removed, never an original.
-        verify(exactly = 1) { SafHelper.deleteDocument(any(), any()) }
-        assertNull("no merged row for a copy that was not proven", dao.getAll().firstOrNull { it.displayName != partA && it.displayName != partB })
-    }
-
-    @Test
-    fun `originals are removed only after the merged file is published and read back`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns publishedUri
-        every { SafHelper.fileSize(any(), publishedUri) } returns stagedBytes.toLong()
-
-        val outcome = MergeService.merge(context, partA, listOf(partB))
-
-        assertTrue(outcome is MergeService.Outcome.Merged)
-        val mergedName = (outcome as MergeService.Outcome.Merged).mergedName
-        assertEquals(publishedUri.toString(), dao.findByName(mergedName)?.localUri)
-        assertNull(dao.findByName(partA))
-        assertNull(dao.findByName(partB))
-        verifyOrder {
-            SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-            SafHelper.fileSize(any(), publishedUri)
-            SafHelper.deleteDocument(any(), partA)
-            SafHelper.deleteDocument(any(), partB)
-        }
-    }
-
-    @Test
-    fun `a merge cancelled once the originals start to go still finishes, so the merged call is not left unrouted (C92)`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns publishedUri
-        every { SafHelper.fileSize(any(), publishedUri) } returns stagedBytes.toLong()
-        lateinit var job: kotlinx.coroutines.Job
-        // The screen is rebuilt (its scope cancelled) at the moment the first original is deleted.
-        every { SafHelper.deleteDocument(any(), any()) } answers { job.cancel(); true }
-        var outcome: MergeService.Outcome? = null
-
-        job = launch { outcome = MergeService.merge(context, partA, listOf(partB)) }
-        job.join()
-
-        assertTrue("the merge must run to its end: $outcome", outcome is MergeService.Outcome.Merged)
-        assertNull("part A fully retired", dao.findByName(partA))
-        assertNull("part B fully retired", dao.findByName(partB))
-        verify(exactly = 1) { StorageRouter.route(any(), any(), any(), any()) }
-    }
 }

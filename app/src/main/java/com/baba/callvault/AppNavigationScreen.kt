@@ -14,6 +14,7 @@ import com.baba.callvault.ui.common.SettingsSidebar
 import androidx.compose.runtime.CompositionLocalProvider
 import com.baba.callvault.ui.screens.HttpOkQuestion
 import com.baba.callvault.ui.screens.LocalOpenSettingsGroup
+import com.baba.callvault.ui.screens.ModelNeededRequest
 import com.baba.callvault.ui.screens.SettingsGroup
 import com.baba.callvault.ui.screens.SettingsGroups
 import com.baba.callvault.ui.screens.SettingsScope
@@ -194,6 +195,8 @@ fun AppNavigationScreen(
         if (target != null) goToSection(target)
         // The http OK notice (W3-G13 §16.5): Settings opens at the custom server, below.
         if (target != null && notificationDestination == NotificationDestination.HttpOk) HttpOkQuestion.request()
+        // The model notice (BabApps #576): Settings opens at the transcription group, where the model is got.
+        if (target != null && notificationDestination == NotificationDestination.ModelNeeded) ModelNeededRequest.request()
         AppLogger.d(
             "CV:Nav",
             "Opened from the ${notificationDestination.key} notification; showing $screenState" +
@@ -333,6 +336,10 @@ fun AppNavigationScreen(
                 // The http OK notice asked for the custom server's question: Settings opens at its group (general r1 M1).
                 val httpOkWanted by HttpOkQuestion.wanted.collectAsStateWithLifecycle()
                 LaunchedEffect(httpOkWanted) { if (httpOkWanted) openSettingsGroup(SettingsGroup.TRANSCRIPTION_AND_SUMMARIES) }
+                val modelNeededWanted by ModelNeededRequest.wanted.collectAsStateWithLifecycle()
+                LaunchedEffect(modelNeededWanted) {
+                    if (modelNeededWanted && ModelNeededRequest.take()) openSettingsGroup(SettingsGroup.TRANSCRIPTION_AND_SUMMARIES)
+                }
 
                 // A tap on Share, Transcribe, Summarise or Join while the backups are paused opens the Home card's question here (G09-A F2).
                 val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()

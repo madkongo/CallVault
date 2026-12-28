@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #640: keep the plain-http OK for the custom server on every network, and forget it. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-22 (#640), needs a native-speaker check -->
+    <string name="http_consent_always">一律允許此伺服器</string>
+    <string name="http_consent_always_note">一律允許：CallVault 會在每個網路上（包括公用和不受信任的網路）以未加密的 http 傳送至 %1$s，且不再詢問。這些網路上的任何人都能讀取傳送的內容。你可以在位址下方撤銷此設定。</string>
+    <string name="http_consent_always_state">此伺服器在每個網路上都允許未加密的 http。</string>
+    <string name="http_consent_always_forget">撤銷</string>
+</resources>

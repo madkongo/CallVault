@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #689: a recording's playback volume, at the bottom of the player card. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
+    <string name="playback_volume_title">مستوى الصوت</string>
+    <string name="playback_volume_reset">إعادة الضبط</string>
+    <string name="playback_volume_even_out">موازنة الأصوات</string>
+    <string name="playback_volume_even_out_hint">يقرّب مستوى الأصوات الهادئة والمرتفعة من بعضها</string>
+    <string name="playback_volume_kept">يُحفظ لهذا التسجيل. لا يتغير الملف نفسه.</string>
+    <string name="playback_volume_unavailable">تعذّر على هذا الهاتف تطبيق إعداد الصوت هذا.</string>
+    <string name="playback_volume_not_in_control">تطبيق آخر يتحكم في المؤثرات الصوتية، لذا قد لا يُطبَّق هذا.</string>
+</resources>

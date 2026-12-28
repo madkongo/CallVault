@@ -58,8 +58,8 @@ internal object TrashCatalogRow {
                 driveGoneFirstAt = o.long("driveGoneFirstAt"),
                 driveGoneAt = o.long("driveGoneAt"),
                 driveSeenEqualAt = o.long("driveSeenEqualAt"),
-                // An origin this build does not know reads as LEGACY, the SQL default for rows of unknown history.
-                origin = RecordingOrigin.entries.firstOrNull { e -> e.name == o.optString("origin") } ?: RecordingOrigin.LEGACY,
+                // A missing or unknown origin reads as UNKNOWN, as RecordingOrigin.fromStored does: never swept, never moved (BabApps #157).
+                origin = RecordingOrigin.fromStored(o.optString("origin").takeIf { v -> v.isNotEmpty() }),
                 driveEvidenceUri = o.str("driveEvidenceUri"),
                 driveEvidenceSize = o.long("driveEvidenceSize"),
                 driveEvidenceKind = o.str("driveEvidenceKind"),

@@ -123,12 +123,12 @@
     <string name="home_filter_favourites_chip">Destacadas</string>
     <string name="home_health_failed_cut_off">Tu última llamada se cortó cuando el teléfono cerró CallVault; se guardó la parte grabada hasta entonces.</string>
     <string name="home_health_failed_cut_off_at">Tu llamada (%1$s) se cortó cuando el teléfono cerró CallVault; se guardó la parte grabada hasta entonces.</string>
-    <string name="home_health_missed_shizuku">%1$s no se grabó: Shizuku no se estaba ejecutando</string>
-    <string name="home_health_missed_shizuku_unnamed">No se grabó una llamada: Shizuku no se estaba ejecutando</string>
+    <string name="home_health_missed_shizuku">%1$s no se grabó: Shizuku no estaba disponible</string>
+    <string name="home_health_missed_shizuku_unnamed">No se grabó una llamada: Shizuku no estaba disponible</string>
     <string name="home_hero_pill_recovery_stuck">Sin grabar</string>
     <string name="home_hero_pill_mic_off">Sin grabar</string>
     <string name="carrier_call_silent_mic_off">No se captó sonido en esta llamada. El acceso al micrófono está desactivado en los ajustes rápidos, así que el micrófono está apagado para las apps y CallVault no puede grabar tu voz. El archivo se conserva por si quieres comprobarlo.</string>
-    <string name="home_hero_pill_shizuku">Shizuku detenido</string>
+    <string name="home_hero_pill_shizuku">Shizuku no está listo</string>
     <string name="home_hero_pill_starting">Iniciando…</string>
     <string name="home_hero_pill_stopped">Detenido</string>
     <string name="home_hero_pill_with_mode">%1$s · %2$s</string>
@@ -165,7 +165,7 @@
     <string name="home_status_ready_title">Listo para grabar</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault no consigue reiniciar su grabador, así que las llamadas no se están grabando. Volver a abrir la app suele solucionarlo.</string>
     <string name="home_status_recovery_stuck_title">La grabación está caída</string>
-    <string name="home_status_shizuku_suggestion">Abre Shizuku e inícialo. Se detiene cada vez que se reinicia el teléfono, y CallVault no puede grabar hasta que esté en marcha.</string>
+    <string name="home_status_shizuku_suggestion">Consulta las instrucciones de Shizuku en los ajustes de CallVault.</string>
     <string name="home_status_shizuku_title">Shizuku no está listo</string>
     <string name="home_status_stopped_suggestion">CallVault está desactivado, no se grabarán las llamadas.</string>
     <string name="home_status_stopped_title">Grabación detenida</string>
@@ -200,7 +200,7 @@
     <string name="mode_switch_recorder_failed">El grabador no se inició. No se grabará nada hasta que lo haga.</string>
     <string name="mode_switch_shizuku_not_installed">Shizuku no está instalado, así que no hay a qué cambiar.</string>
     <string name="mode_switch_shizuku_not_permitted">Shizuku todavía no ha permitido a CallVault usarlo. Ábrelo, concede el permiso y vuelve a intentarlo.</string>
-    <string name="mode_switch_shizuku_not_running">Shizuku no se está ejecutando. Ábrelo, inícialo y vuelve a intentarlo: se detiene cada vez que se reinicia el teléfono.</string>
+    <string name="mode_switch_shizuku_not_running">Shizuku no está listo. Abre Shizuku y comprueba su estado. Luego vuelve a intentarlo.</string>
     <string name="mode_switch_to_shizuku">Cambiando a Shizuku…</string>
     <string name="mode_switch_to_standalone">Cambiando a CallVault…</string>
     <string name="mode_switch_voip_not_armed">Cambiado, pero no se pudo preparar la grabación de llamadas de aplicaciones. Las llamadas telefónicas se grabarán; las de aplicaciones puede que no hasta que vuelvas a abrir CallVault.</string>
@@ -229,7 +229,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault se cerró durante una llamada, pero la grabación continuó y guardó la llamada completa como %1$s. Siguió grabando %2$d s después de que terminó la llamada.</string>
     <string name="notif_cut_off_saved_title">Una llamada se cortó</string>
     <string name="notif_health_channel">Problemas que requieren tu atención</string>
-    <string name="notif_health_recorder_text_shizuku">No se grabarán llamadas hasta que Shizuku vuelva a estar en marcha. Un reinicio lo detiene, así que hay que iniciarlo una vez tras reiniciar el teléfono.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku no está listo. Consulta las instrucciones de Shizuku en los ajustes de CallVault.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Las llamadas no se están grabando</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -289,9 +289,9 @@
     <string name="permissions_shizuku_active">Usando Shizuku. No hay nada que emparejar: la configuración está lista.</string>
     <string name="permissions_shizuku_needs_permission">Permite CallVault en Shizuku para terminar. No se graba nada hasta entonces.</string>
     <string name="permissions_shizuku_offer_body">CallVault puede usarlo y saltarse el emparejamiento por completo. O configura CallVault por su cuenta, para que no necesite nada más en marcha.</string>
-    <string name="permissions_shizuku_offer_stopped">Inícialo desde la app de Shizuku y vuelve aquí, y CallVault podrá usarlo en lugar del emparejamiento. O configura CallVault por su cuenta — no necesita nada más en marcha.</string>
+    <string name="permissions_shizuku_offer_stopped">Abre Shizuku y comprueba su estado. Cuando esté listo, vuelve aquí para usarlo sin emparejamiento. También puedes configurar CallVault de forma independiente.</string>
     <string name="permissions_shizuku_offer_title">Shizuku se está ejecutando en este teléfono</string>
-    <string name="permissions_shizuku_offer_title_stopped">Shizuku no se está ejecutando</string>
+    <string name="permissions_shizuku_offer_title_stopped">Shizuku no está listo</string>
     <string name="permissions_shizuku_use">Usar Shizuku</string>
     <string name="permissions_shizuku_use_callvault">Usar CallVault</string>
     <string name="permissions_status_granted">Concedido</string>
@@ -331,7 +331,7 @@
     <string name="recording_error_capture_never_started">La grabación no se inició: prueba otro formato de audio en Ajustes</string>
     <string name="recording_error_daemon_died">El daemon de grabación se detuvo: esta llamada NO se está grabando. Comprueba que las opciones de desarrollador y la depuración inalámbrica estén activadas.</string>
     <string name="recording_error_late_finish_failed">No se pudo terminar la grabación de esta llamada. Se conserva el audio sin procesar.</string>
-    <string name="recording_error_handoff_ended">La grabación de esta llamada se detuvo antes de tiempo y el resto no se está grabando. Se conserva lo grabado hasta ahora.</string>
+    <string name="recording_error_handoff_ended">La grabación se detuvo antes de tiempo. El resto de la llamada no se está grabando.</string>
     <string name="recording_error_drive_copy_failed">No se pudo copiar una grabación a tu carpeta en la nube. Sigue guardada en este dispositivo: revisa la carpeta en Ajustes.</string>
     <string name="recording_error_empty_file">La grabación está vacía: no se capturó audio porque el daemon de grabación no estaba en ejecución. Comprueba que las opciones de desarrollador y la depuración inalámbrica estén activadas.</string>
     <string name="recording_error_empty_file_shizuku">La grabación está vacía: no se capturó audio. Abre Shizuku y comprueba que sigue en marcha; se detiene cada vez que se reinicia el teléfono.</string>
@@ -360,7 +360,8 @@
     <string name="retention_confirm_message">Las grabaciones más antiguas que el período seleccionado se eliminarán permanentemente de su dispositivo o de Google Drive. Esto no se puede deshacer.</string>
     <string name="retention_confirm_title">¿Activar eliminación automática?</string>
     <string name="retention_daily">Diaria (1 día)</string>
-    <string name="retention_description">Las grabaciones más antiguas que el período seleccionado se eliminan permanentemente, salvo las destacadas. Se comprueba una vez al día a la hora indicada abajo.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">Las grabaciones más antiguas que el período seleccionado se eliminan permanentemente, salvo las destacadas y las llamadas de una colección, que nunca se eliminan. Se comprueba una vez al día a la hora indicada abajo.</string>
     <string name="retention_drive_label">Grabaciones en Drive</string>
     <string name="retention_keep_forever">Conservar para siempre</string>
     <string name="retention_linked_label">Mismo período para el dispositivo y Drive</string>
@@ -535,9 +536,9 @@
     <string name="settings_shizuku_mode">Modo Shizuku</string>
     <string name="settings_shizuku_no_permission">Shizuku se está ejecutando, pero todavía no ha permitido que CallVault lo use.</string>
     <string name="settings_shizuku_not_installed">Shizuku no está instalado. CallVault no lo necesita: esto es solo para quien ya lo usa.</string>
-    <string name="settings_shizuku_not_running">Shizuku está instalado pero no se está ejecutando. Hay que iniciarlo de nuevo cada vez que se reinicia el teléfono.</string>
+    <string name="settings_shizuku_not_running">Shizuku no está listo. Abre Shizuku y comprueba su estado.</string>
     <string name="settings_shizuku_ready">Shizuku está listo. Con esto activado, CallVault no necesita su propio emparejamiento.</string>
-    <string name="settings_show_toasts">Mostrar mensajes emergentes</string>
+    <string name="settings_show_toasts">Notificaciones emergentes sobre la pantalla de llamada</string>
     <string name="settings_storage_section">Almacenamiento</string>
     <string name="settings_storage_target_label">Dónde guardar las grabaciones</string>
     <string name="settings_subheader_all_calls">Todas las llamadas</string>
@@ -620,8 +621,10 @@
     <string name="settings_wd_disable_when_idle_description">Desactiva la Depuración inalámbrica una vez que el servicio de grabación está conectado; se reactiva brevemente solo cuando es necesario.</string>
     <string name="settings_wd_enforce_description">Si desactivas la depuración inalámbrica cuando CallVault no tiene otra forma de acceder, la vuelve a activar para seguir grabando llamadas. Si esta opción está desactivada, tu interruptor se queda apagado y la notificación indica que la grabación está en pausa.</string>
     <string name="settings_wd_enforce_label">Mantener la depuración inalámbrica activa para grabar</string>
-    <string name="storage_cap_caption">Cuando tus grabaciones superen esto, la limpieza diaria elimina las más antiguas de este teléfono hasta que quepan. Las destacadas nunca se eliminan, aunque eso implique excederse. Una grabación que también esté en Drive solo pierde su copia local. El audio que hayas importado tampoco se elimina nunca por el límite: no tiene copia en Drive, así que este teléfono guarda la única.</string>
-    <string name="storage_cap_confirm_message">Se eliminarán grabaciones de este teléfono siempre que superen el límite, empezando por las más antiguas. Las destacadas nunca se tocan. No se puede deshacer.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Cuando tus grabaciones superen esto, la limpieza diaria elimina las más antiguas de este teléfono hasta que quepan. Las llamadas destacadas y las de una colección nunca se eliminan, aunque eso implique excederse. Una grabación que también esté en Drive solo pierde su copia local. El audio que hayas importado tampoco se elimina nunca por el límite: no tiene copia en Drive, así que este teléfono guarda la única.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">Se eliminarán grabaciones de este teléfono siempre que superen el límite, empezando por las más antiguas. Las llamadas destacadas y las de una colección nunca se eliminan. No se puede deshacer.</string>
     <string name="storage_cap_gigabytes">%1$d GB en este teléfono</string>
     <string name="storage_cap_label">Limitar el espacio usado</string>
     <string name="storage_cap_off">Sin límite</string>
@@ -868,10 +871,12 @@
     <string name="voip_missed_no_folder">Una llamada de aplicación no se grabó — falta la carpeta de grabaciones o no se puede escribir en ella. Vuelve a elegirla en Ajustes.</string>
     <string name="voip_missed_not_ready">Una llamada de aplicación no se grabó — CallVault no estaba listo a tiempo. Puede ocurrir durante un rato después de terminar una llamada telefónica. La siguiente debería grabarse con normalidad.</string>
     <string name="voip_missed_capture_failed">Una llamada de aplicación no se grabó — la grabadora no pudo abrir el audio de la llamada en este teléfono. Si vuelve a ocurrir, comparte un informe de depuración desde Ajustes.</string>
-    <string name="voip_one_sided_warning">De esa llamada solo se grabó tu lado: la otra app no permite capturar el audio de sus llamadas.</string>
+    <string name="voip_one_sided_warning">No se oyó el otro lado de esa llamada: puede que la otra app no permita capturar el audio de sus llamadas, o que la otra persona no haya hablado.</string>
     <string name="voip_recorder_died_warning">La grabadora se cerró durante esa llamada de app, así que la grabación se detuvo antes de tiempo. Se conserva la parte grabada hasta ese momento.</string>
     <string name="voip_mic_yielded_warning">No se pudo grabar esta llamada de aplicación sin silenciarte, así que la grabación se detuvo. Se conserva el audio guardado hasta ahora.</string>
-    <string name="voip_mic_sharing_ignored_warning">Este teléfono no permitió que CallVault compartiera el micrófono con la app de la llamada, así que la grabación se detuvo para que te sigan oyendo. El audio guardado hasta ahora se conserva.</string>
+    <string name="voip_mic_sharing_ignored_warning">Android indicó que el micrófono de la aplicación de llamadas estaba silenciado. La grabación se detuvo para evitar interferir con la llamada.</string>
+    <string name="voip_mic_short_saved">Android indicó que el micrófono de la aplicación de llamadas estaba silenciado. La grabación se detuvo para evitar interferir con la llamada. Se guardó menos de un segundo de audio.</string>
+    <string name="voip_mic_no_audio">Android indicó que el micrófono de la aplicación de llamadas estaba silenciado. La grabación se detuvo para evitar interferir con la llamada. No se guardó ningún audio.</string>
     <string name="voip_one_sided_warning_vivo">De esa llamada de app solo se grabó tu lado. En teléfonos vivo, abre la app Grabadora → Grabación de llamadas en apps y actívala (con Inicio automático) para grabar también a la otra persona.</string>
     <string name="voip_one_sided_warning_vivo_overseas">De esa llamada de app solo se grabó tu lado. Este teléfono vivo impide que las apps graben a la otra persona en llamadas de apps, y su app Grabadora no tiene ninguna opción para permitirlo. Las llamadas telefónicas normales se siguen grabando por ambos lados.</string>
     <string name="voip_prompt_text">Toca Grabar para grabar esta llamada.</string>
@@ -978,7 +983,9 @@
     <string name="carrier_call_part_silent">Esta llamada se quedó en silencio y no volvió: el final no tiene sonido. El archivo se conserva por si quieres comprobarlo.</string>
     <string name="carrier_call_side_lost">Tu lado de esta llamada está en silencio durante toda la llamada. Solo se grabó a la otra persona.</string>
     <string name="carrier_call_own_side_mic_off">Tu lado está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos.</string>
-    <string name="carrier_call_one_side_lost">Uno de los dos lados de esta llamada está en silencio durante toda la llamada. Solo se grabó una voz.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Solo se grabó una voz durante parte de la llamada o toda ella.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">El lado de la otra persona está en silencio durante toda la llamada. Solo se grabó tu lado.</string>
     <string name="carrier_call_part_silent_mic_off">Una parte de esta llamada está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos.</string>
     <string name="offline_failed_recording">Se está grabando una llamada ahora mismo. Activar esto reinicia el servicio de depuración de Android y la cortaría. Inténtalo de nuevo después de la llamada.</string>
@@ -1041,8 +1048,11 @@
     <string name="settings_usb_debugging_call">Sin cambios: hay una llamada en curso. Inténtelo de nuevo cuando termine.</string>
     <string name="settings_usb_debugging_unknown">No se pudo confirmar el cambio. Compruebe la depuración USB en las opciones de desarrollador.</string>
     <string name="unstar_title">¿Quitar la estrella de esta grabación?</string>
-    <string name="unstar_body_unknown">CallVault no pudo comprobar si la limpieza automática borraría esta grabación. Si lo hiciera, se borraría en la próxima limpieza diaria (hacia las %1$s). Las grabaciones con estrella nunca se borran.</string>
-    <string name="unstar_body_ask">La limpieza automática está activada. Esta llamada alcanza tu configuración de limpieza (%1$s) dentro de la próxima semana (la próxima limpieza, hacia las %2$s), así que al quitarle la estrella puede borrarse %3$s. Las grabaciones con estrella nunca se borran.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">CallVault no pudo comprobar si la limpieza automática borraría esta grabación. Si lo hiciera, se borraría en la próxima limpieza diaria (hacia las %1$s). Las llamadas con estrella y las de una colección nunca se borran.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">La limpieza automática está activada. Esta llamada alcanza tu configuración de limpieza (%1$s) dentro de la próxima semana (la próxima limpieza, hacia las %2$s), así que al quitarle la estrella puede borrarse %3$s. Las llamadas con estrella y las de una colección nunca se borran.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">hoy a las %1$s</string>
     <string name="unstar_when_tomorrow">mañana a las %1$s</string>
     <string name="unstar_past_cap">cerca o por encima del límite de tamaño</string>

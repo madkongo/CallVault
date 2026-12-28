@@ -24,6 +24,11 @@ import org.junit.Test
 class SettingsSearchIndexDriftTest {
 
     /** The mode row is drawn outside the groups (ScopedSettingsContent) by this function. */
+    @Test fun noMergeSwitch() {
+        org.junit.Assert.assertFalse(SettingsSearchIndex.rows.containsKey("MergeSubSection"))
+        org.junit.Assert.assertFalse(allRows().contains("MergeSubSection"))
+    }
+
     private val rowFunctions = mapOf(SettingsSearchIndex.MODE_ROW to "PrivilegedModeSubSection")
 
     /** Strings the scan cannot see because they are built outside ui/ (file-name presets, utils/FileNameTemplates.kt). */

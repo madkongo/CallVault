@@ -17,11 +17,13 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.RecordingsRepository
+import com.baba.callvault.data.recordings.UntrackedRecordings
 import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.testing.IsolatedDbRule
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.coVerify
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
@@ -67,8 +69,10 @@ class RetentionKeepsForeignCataloguedTest {
         prefs.setStorageTarget(StorageTarget.LOCAL)
         prefs.setFileNameTemplate(AppPreferences.DefaultsValue.FILE_NAME_TEMPLATE)
         prefs.setRetentionDriveDays(0)
-        listOf(foreign, ours, mergedForeignShape).forEachIndexed { i, n ->
-            dao.upsert(RecordingEntry(n, localUri = local(n), localSizeBytes = 500L, lastModified = old + i, origin = RecordingOrigin.RECORDED))
+        // The foreign file is in the catalogue (a rescan found it) with the FOUND origin: nobody proved CallVault wrote it.
+        dao.upsert(RecordingEntry(foreign, localUri = local(foreign), localSizeBytes = 500L, lastModified = old, origin = RecordingOrigin.FOUND))
+        listOf(ours, mergedForeignShape).forEachIndexed { i, n ->
+            dao.upsert(RecordingEntry(n, localUri = local(n), localSizeBytes = 500L, lastModified = old + i + 1, origin = RecordingOrigin.RECORDED))
         }
         // A merge output is CallVault's whatever its name: the merge wrote it.
         parts.insertAll(listOf(MergePartEntry(mergedForeignShape, 1, "x.m4a", 0, 1, 0L, 1L, 1L, 0L, 0L)))
@@ -112,5 +116,170 @@ class RetentionKeepsForeignCataloguedTest {
 
         assertFalse(deleted(foreign))
         assertTrue(deleted(ours))
+    }
+
+    @Test
+    fun `a custom template without a date never lets a found file be swept by age (157)`() {
+        // `audio_{day-}_{time-}` compiles to a grammar that fits another app's `audio_2024-03-05_14-22-10`.
+        prefs.setFileNameTemplate("audio_{day-}_{time-}")
+        prefs.setRetentionLocalDays(7)
+
+        sweep()
+
+        assertFalse(deleted(foreign))
+        assertTrue("its own recording still goes", deleted(ours))
+    }
+
+    @Test
+    fun `unproven bytes never count toward the cap, so they cannot push own recordings out (157)`() {
+        // 500 B unproven + 500 B own + 500 B merge output. The cap governs what CallVault manages: 1000 B is exactly the own bytes.
+        prefs.setStorageCapBytes(1000L)
+
+        sweep()
+
+        assertFalse(deleted(foreign))
+        assertFalse("its own recordings fit the cap without the stranger's bytes", deleted(ours))
+        assertFalse(deleted(mergedForeignShape))
+    }
+
+    @Test
+    fun `the cap still evicts own recordings when they alone exceed it (157)`() {
+        prefs.setStorageCapBytes(500L)
+
+        sweep()
+
+        assertFalse(deleted(foreign))
+        assertTrue("the oldest own recording goes", deleted(ours))
+        assertFalse("and it stops the moment the own bytes fit", deleted(mergedForeignShape))
+    }
+
+    @Test
+    fun `a found file with a built-in CallVault name is kept too, the origin decides (157)`() {
+        val found = "20240102_101010.000+0200_in_0502222222.ogg"
+        runBlocking { dao.upsert(RecordingEntry(found, localUri = local(found), localSizeBytes = 500L, lastModified = old, origin = RecordingOrigin.FOUND)) }
+        prefs.setRetentionLocalDays(7)
+
+        sweep()
+
+        assertFalse(deleted(found))
+    }
+
+    @Test
+    fun `a row from before the origin column goes only on the built-in stamp (157)`() {
+        val legacyStamped = "20240103_101010.000+0200_in_0503333333.ogg"
+        val legacyForeignShape = "audio_2024-03-06_14-22-10.ogg"
+        runBlocking {
+            dao.upsert(RecordingEntry(legacyStamped, localUri = local(legacyStamped), localSizeBytes = 500L, lastModified = old, origin = RecordingOrigin.LEGACY))
+            dao.upsert(RecordingEntry(legacyForeignShape, localUri = local(legacyForeignShape), localSizeBytes = 500L, lastModified = old, origin = RecordingOrigin.LEGACY))
+        }
+        prefs.setFileNameTemplate("audio_{day-}_{time-}")
+        prefs.setRetentionLocalDays(7)
+
+        sweep()
+
+        assertTrue(deleted(legacyStamped))
+        assertFalse(deleted(legacyForeignShape))
+    }
+
+    @Test
+    fun `a sweep that left a file alone for want of proof records how many and how big, for the storage line (157)`(): Unit = runBlocking {
+        prefs.setRetentionLocalDays(7)
+
+        sweep()
+
+        assertEquals("the one found file", UnprovenKept.Counts(1, 500L), UnprovenKept.read(context))
+    }
+
+    @Test
+    fun `a sweep with nothing unproven records zero, so the line goes away (157)`(): Unit = runBlocking {
+        dao.deleteByName(foreign)
+        UnprovenKept.record(context, 4, 99L)
+        prefs.setRetentionLocalDays(7)
+
+        sweep()
+
+        assertEquals(UnprovenKept.Counts(0, 0L), UnprovenKept.read(context))
+    }
+
+    @Test
+    fun `a sweep with retention and the cap both off records zero (157)`(): Unit = runBlocking {
+        UnprovenKept.record(context, 4, 99L)
+
+        sweep()
+
+        assertEquals(UnprovenKept.Counts(0, 0L), UnprovenKept.read(context))
+    }
+
+    @Test
+    fun `a rowless file seen in both folders is not in the count the storage line cannot show (157, L5)`(): Unit = runBlocking {
+        fun item(n: String) = RecordingsRepository.RecordingItem(
+            uri = Uri.parse("content://x/$n"), displayName = n, sizeBytes = 70L, lastModified = 1L, direction = null, displayDate = null, startedAtMillis = 1L, number = null,
+        )
+        mockkObject(UntrackedRecordings)
+        // "stray.ogg" in the device and the Drive folder; `ours` already has a row (a copy in the other folder only).
+        coEvery { UntrackedRecordings.find(any()) } returns UntrackedRecordings.Found(
+            device = emptyList(), drive = emptyList(), leftAlone = listOf(item("stray.ogg"), item("stray.ogg"), item(ours)),
+        )
+        prefs.setRetentionLocalDays(7)
+
+        sweep()
+
+        assertEquals("only the found row; strays are not in the number (L5)", UnprovenKept.Counts(1, 500L), UnprovenKept.read(context))
+    }
+
+    private fun nightlyLines(block: () -> Unit): List<String> {
+        val lines = mutableListOf<String>()
+        mockkObject(com.baba.callvault.integrations.adb.UsbDebuggingEvents)
+        every { com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(any(), any(), any()) } answers { lines += secondArg<com.baba.callvault.utils.safelog.SafeLine>().render() }
+        block()
+        return lines.filter { it.startsWith("retention: left ") }
+    }
+
+    @Test
+    fun `the nightly line is written when a catalogued file was left alone (157)`() {
+        prefs.setRetentionLocalDays(7)
+
+        val lines = nightlyLines { sweep() }
+
+        assertEquals(lines.toString(), 1, lines.size)
+    }
+
+    @Test
+    fun `the nightly line is written when only a rowless file was left alone (157)`() {
+        runBlocking { dao.deleteByName(foreign) }
+        mockkObject(UntrackedRecordings)
+        val stray = RecordingsRepository.RecordingItem(
+            uri = Uri.parse("content://x/stray.ogg"), displayName = "stray.ogg", sizeBytes = 70L, lastModified = 1L, direction = null, displayDate = null, startedAtMillis = 1L, number = null,
+        )
+        coEvery { UntrackedRecordings.find(any()) } returns UntrackedRecordings.Found(device = emptyList(), drive = emptyList(), leftAlone = listOf(stray))
+        prefs.setRetentionLocalDays(7)
+
+        val lines = nightlyLines { sweep() }
+
+        assertEquals(lines.toString(), 1, lines.size)
+    }
+
+    @Test
+    fun `a night with nothing left alone writes no nightly line but still resets a stale count (157)`(): Unit = runBlocking {
+        dao.deleteByName(foreign)
+        UnprovenKept.record(context, 4, 99L)
+        prefs.setRetentionLocalDays(7)
+
+        val lines = nightlyLines { sweep() }
+
+        assertEquals(emptyList<String>(), lines)
+        assertEquals(UnprovenKept.Counts(0, 0L), UnprovenKept.read(context))
+    }
+
+    @Test
+    fun `a sweep asked to stop leaves the count as it was (157)`(): Unit = runBlocking {
+        UnprovenKept.record(context, 9, 9L)
+        prefs.setRetentionLocalDays(7)
+        val worker = TestListenableWorkerBuilder<RetentionSweepWorker>(context).build()
+        worker.stop(androidx.work.WorkInfo.STOP_REASON_UNKNOWN)
+
+        worker.doWork()
+
+        assertEquals(UnprovenKept.Counts(9, 9L), UnprovenKept.read(context))
     }
 }

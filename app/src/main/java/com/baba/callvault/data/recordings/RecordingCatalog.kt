@@ -230,7 +230,9 @@ object RecordingCatalog {
         deleteLocalAfter: Boolean,
         origin: RecordingOrigin,
         lastModified: Long = 0L,
-    ) = withContext(NonCancellable) {
+        /** BabApps #582 D15: the caller's own upload lease, which lets the stamp pass a claim that is still draining. */
+        lease: com.baba.callvault.system.storage.UploadLeases.Lease? = null,
+    ): StampResult = withContext(NonCancellable) {
         // Not cancellable: by the time this runs the file IS in Drive. A worker stopped at this moment
         // ("markDrive failed: Job was cancelled", Honor BVL-N49, 2026-11-03) left the row looking unsynced,
         // which is the symptom the "not reaching Drive" warning counts. It is one small database write.
@@ -240,11 +242,29 @@ object RecordingCatalog {
         // Narrow on purpose: only a sidecar extension is skipped. A recording whose extension is not on the
         // audio list (the folder scan also accepts audio by MIME type) must still get its Drive stamp, or
         // the health check warns that recordings are not reaching Drive when they are.
-        if (isSidecarFile(displayName)) return@withContext
+        if (isSidecarFile(displayName)) return@withContext StampResult.STAMPED
+        // BabApps #582 D15 (the adoption guard): a call a merge or un-merge holds is never stamped, and a landing for a hidden merge part
+        // never makes a row (it would un-hide the part). Every caller holds the delete lock, so the answer cannot go stale before the write.
+        if (com.baba.callvault.data.merge.MergeGuard.verdict(context, displayName, com.baba.callvault.data.merge.MergeGuard.Act.STAMP, lease) !=
+            com.baba.callvault.data.merge.MergeGuard.Verdict.FREE
+        ) {
+            com.baba.callvault.data.merge.MergeGuard.noteHeld(context, com.baba.callvault.data.merge.MergeGuard.Act.STAMP)
+            return@withContext StampResult.REFUSED_HELD
+        }
+        var result = StampResult.STAMPED
         runCatching {
             val dao = dao(context)
             val size = driveSizeBytes?.takeIf { it > 0L }
             val existing = dao.findByName(displayName)
+            if (existing == null && RecordingDatabase.get(context).mergePartDao().mergedNameContaining(displayName) != null) {
+                result = StampResult.REFUSED_HIDDEN_PART
+                runCatchingSuspend {
+                    com.baba.callvault.system.diagnostics.CallEndLog.record(
+                        context, SafeLine.of(com.baba.callvault.utils.safelog.templates.UnMergeLines.LANDED_FOR_HIDDEN_PART, Arg.code(origin)),
+                    )
+                }
+                return@runCatching
+            }
             if (existing?.driveNameStale == true && existing.driveUri != driveUri.toString()) {
                 // The row tracks a copy under the OLD name (N2-003). The new name is now in Drive; the old copy goes only when it is
                 // proven to be the same call: the uploaded size equals the device copy's. Until then the row keeps the old reference.
@@ -278,9 +298,15 @@ object RecordingCatalog {
                 if (dao.clearDriveGoneMarks(displayName) > 0) AppLogger.i(TAG, "A Drive copy is back; its Drive-gone marks are cleared")
                 if (deleteLocalAfter) dao.clearLocal(displayName)
             }
-        }.onFailure { AppLogger.w(TAG, "markDrive('$displayName') failed: ${it.message}") }
-        Unit
+        }.onFailure {
+            AppLogger.w(TAG, "markDrive('$displayName') failed: ${it.message}")
+            result = StampResult.FAILED
+        }
+        result
     }
+
+    /** What [markDrive] did (BabApps #582 D15). Only [STAMPED] recorded the copy. */
+    enum class StampResult { STAMPED, REFUSED_HIDDEN_PART, REFUSED_HELD, FAILED }
 
     /**
      * Remembers [durationSeconds] for [displayName] so the file never has to be opened for it again.

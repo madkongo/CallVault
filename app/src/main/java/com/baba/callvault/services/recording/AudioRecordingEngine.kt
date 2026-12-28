@@ -40,6 +40,7 @@ import com.baba.callvault.services.recording.verdict.CapturePath
 import com.baba.callvault.services.recording.verdict.FinishState
 import com.baba.callvault.server.CaptureLevels
 import com.baba.callvault.services.recording.handoff.HandoffReceiver
+import com.baba.callvault.services.recording.handoff.HandoffWrapFault
 import com.baba.callvault.services.recording.handoff.HandoffSource
 import com.baba.callvault.services.recording.handoff.HandoffStopPlan
 import com.baba.callvault.system.diagnostics.CallEndLog
@@ -84,15 +85,14 @@ class AudioRecordingEngine {
          * The capture path's word for the route lines, from the flags [CallEndLog.capturePathName] reads; the same table, as
          * typed words (CallPathSafeLogGoldenTest holds the two equal for every flag combination).
          */
-        internal fun pathWord(appCallMix: Boolean, handoff: Boolean, daemon: Boolean, expectsDirect: Boolean): Arg = CallWords.word(
-            when {
-                appCallMix -> CallEndLines.CAPTURE_PATH_APP_CALL_MIX
-                handoff -> CallEndLines.CAPTURE_PATH_HANDOFF
-                daemon && expectsDirect -> CallEndLines.CAPTURE_PATH_DAEMON_DIRECT
-                daemon -> CallEndLines.CAPTURE_PATH_DAEMON_SCRCPY
-                else -> CallEndLines.CAPTURE_PATH_LOCAL_SCRCPY
-            },
-        )
+        internal fun pathWord(appCallMix: Boolean, handoff: Boolean, daemon: Boolean, expectsDirect: Boolean): Arg = CallWords.word(pathTemplate(appCallMix, handoff, daemon, expectsDirect))
+        internal fun pathTemplate(appCallMix: Boolean, handoff: Boolean, daemon: Boolean, expectsDirect: Boolean): CallEndLines = when {
+            appCallMix -> CallEndLines.CAPTURE_PATH_APP_CALL_MIX
+            handoff -> CallEndLines.CAPTURE_PATH_HANDOFF
+            daemon && expectsDirect -> CallEndLines.CAPTURE_PATH_DAEMON_DIRECT
+            daemon -> CallEndLines.CAPTURE_PATH_DAEMON_SCRCPY
+            else -> CallEndLines.CAPTURE_PATH_LOCAL_SCRCPY
+        }
 
         /** How often the daemon-mode liveness watch re-checks that the daemon's binder is alive. */
         private const val DAEMON_LIVENESS_POLL_MS = 2000L
@@ -139,6 +139,7 @@ class AudioRecordingEngine {
      * Calls the attached callbacks with parsed audio packets and stream metadata.
      */
     var scrcpyClient: ScrcpyClient? = null
+    @Volatile internal var localStreamEnd: com.baba.callvault.server.StreamEndFact? = null // did the local stream end by itself (BabApps #701)
 
     /** Writes scrcpy decoded audio packets into the output container (OPUS/AAC). */
     var scrcpyAudioMuxer: ScrcpyAudioMuxer? = null
@@ -398,11 +399,14 @@ class AudioRecordingEngine {
      */
     private class LateRecorderFinish(val id: Long, val recorder: com.baba.callvault.server.IRecorderService, val finalNow: Boolean = false, val firstAnswer: String? = null)
 
+    internal val speakerLate get() = lateRecorder != null
+    internal var mixSpeakerLevels: CaptureLevels? = null
+        private set
+    internal var speakerReadFailed = false
+        private set
     @Volatile private var lateRecorder: LateRecorderFinish? = null
-
     /** Test hook: the late poll's interval. */
     internal var latePollMsForTest: Long = LATE_POLL_MS
-
     /**
      * The levels of a file finished late (a late handoff encoder's own result, or the recorder's diagnostics re-read after its
      * late finish), for the verdict; null when none were measured. Read after [completeLateFinish].
@@ -412,20 +416,16 @@ class AudioRecordingEngine {
      * end takes exactly this entry, so a back-to-back call can neither take nor wipe it.
      */
     val captureSessionId: Long = com.baba.callvault.server.CaptureSessionIds.next()
-
     @Volatile var lateLevels: com.baba.callvault.server.CaptureLevels? = null
         private set
-
     /** The staged file registered as live while the encoder is still writing it, so the rescue worker leaves it alone. */
     private var lateStaging: File? = null
-
     /**
      * True when [release] returned while an encoder was still writing the file: the handoff encoder (review C110) or the
      * recorder's (BabApps #432). The caller must run [completeLateFinish] off the main thread and only then read
      * [currentRecordingUri] and the other results.
      */
     val isFinishingLate: Boolean get() = lateEncoder != null || lateEncoderResult != null || lateRecorder != null || decodeWanted
-
     /**
      * Waits for the encoder a release gave up on, at most [waitMs], then closes the output and publishes the file as a normal
      * release would. Returns whether the file was confirmed finished. FINALISED needs the encoder's own word (the handoff
@@ -581,6 +581,7 @@ class AudioRecordingEngine {
     internal fun handoffCaptureEnded(line: SafeLine) {
         // compareAndSet: told once, and never once a release has begun (a hang-up can invalidate the track first).
         if (!handoffRecordingFlag.compareAndSet(true, false)) return
+        helperWatch.captureEnded()
         appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(MiscLines.HO_ENGINE_ENDED, Arg.line(line))) }
         runCatching { onHandoffCaptureEnded?.invoke(line) }
             .onFailure { AppLogger.w(TAG, "The service's capture-ended listener failed: ${it.message}") }
@@ -671,7 +672,10 @@ class AudioRecordingEngine {
     @Volatile var recorderLostAtRelease: Boolean = false
         private set
 
-    internal fun rememberStartBinderForTest(binder: android.os.IBinder) { startBinder = binder }
+    internal fun rememberStartBinderForTest(binder: android.os.IBinder) { startBinder = binder; helperWatch.armDirect() }
+
+    /** BabApps #685, logging only: whether the recorder helper died during this call, and whether resilient recording kept it. */
+    val helperWatch = HelperDeathWatch()
 
     /**
      * The id the recorder gave this call's capture when it accepted the start (round 2, B1-2), read right after the start; null
@@ -865,24 +869,27 @@ class AudioRecordingEngine {
 
     /** Remembers the binder to compare the poll against; a failure is said, since it silently disables the swap check. */
     private fun rememberStartBinder(service: IRecorderService) {
+        helperWatch.armDirect()
         startBinder = runCatching { service.asBinder() }
             .onFailure { AppLogger.w(TAG, "Could not read the recorder binder; a recorder relaunched mid-call will not be noticed by identity (${it.message})") }
             .getOrNull()
     }
 
+    /** #685: at release, the one always-on line on a recorder helper that died during this call (none when it lived). */
+    private fun recordHelperDeath(diedNow: Boolean) = helperWatch.finish(pathTemplate(isAppCallMix, handoffMode, daemonMode, daemonExpectsDirect), diedNow)?.let { line -> appContext?.let { CallEndLog.record(it, line) } }
+
     private val livenessHandler = Handler(Looper.getMainLooper())
     private val livenessWatch = object : Runnable {
         override fun run() {
             if (!daemonRecording) return
-            // pingBinder() probes the daemon process directly, so a dead daemon is detected even if
-            // the provider's linkToDeath failed and RecorderConnection.isConnected never cleared.
-            // C63: a recorder relaunched in under a poll interval answers the ping too, so the binder is also compared
-            // with the one this recording started on; another binder is another process, and this capture died.
+            // pingBinder() probes the daemon directly (a failed linkToDeath leaves isConnected stale-true). C63: a recorder relaunched
+            // in under a poll interval answers the ping too, so the binder is compared with the start one: another binder, this capture died.
             val current = RecorderConnection.service?.asBinder()
             val answers = runCatching { current?.pingBinder() == true }.getOrDefault(false)
             val lost = VoipDaemonContinuity.recorderLost(startBinder, current, answers)
             if (lost) {
                 AppLogger.e(TAG, "Recorder daemon binder died while a recording is live — no audio is being captured")
+                helperWatch.noteDeath()
                 onDaemonLostDuringRecording?.invoke()
                 return // One-shot: the daemon-mode pipeline cannot recover mid-call.
             }
@@ -1030,10 +1037,6 @@ class AudioRecordingEngine {
         // dying mid-call. Anything else (pref off, or output/playback sources) falls through to the
         // unchanged daemon path below. When the pref is OFF this branch is skipped entirely, so the
         // default recording path is byte-identical to before.
-        // Ruled out entirely in Shizuku mode — see [HandoffPolicy]. A Shizuku-hosted process cannot get
-        // an AudioRecord into RECORDING state, and unlike the daemon's own capture the handoff has no
-        // fallback: the app would hold a record that never produces a frame and write an empty file
-        // while reporting success.
         val appGetsPaused = AppPauseWatch.preferRecorderCapture(context)
         if (appGetsPaused && preferences.isHandoffPersistEnabled()) {
             AppLogger.i(TAG, "Not using resilient recording: this phone has paused CallVault recently, so the recorder process captures")
@@ -1043,6 +1046,7 @@ class AudioRecordingEngine {
                 sourceSupported = HandoffSource.supportsHandoff(audioSourceEnum.cliKey),
                 mode = preferences.getPrivilegedMode(),
                 appGetsPaused = appGetsPaused,
+                wrapFault = HandoffWrapFault.get(context).active.value,
             ) &&
             startHandoffPipeline(context, audioSourceEnum, codecEnum, bitRate, recordStereo, isCancelled).also { ok ->
                 if (!ok) { handoffJournalForFallback?.close(); handoffJournalForFallback = null; handoffCallToken = 0L }
@@ -1096,6 +1100,7 @@ class AudioRecordingEngine {
         currentCodecEnum = codecEnum
         scrcpyAudioMuxer?.initialize(currentCodecEnum)
 
+        localStreamEnd = com.baba.callvault.server.StreamEndFact()
         scrcpyClient = ScrcpyClient(
             input = launcher.audioInput,
             expectedCodec = codecEnum,
@@ -1118,11 +1123,9 @@ class AudioRecordingEngine {
 
                 /** Called when the stream ends normally (EOF) or with an error. */
                 override fun onStreamEnd(error: String?) {
-                    if (error != null) {
-                        AppLogger.w(TAG, "Scrcpy-client reported stopping parsing due to an audio stream error: $error")
-                    } else {
-                        AppLogger.d(TAG, "Scrcpy-client reported our pipe read stream ended normally (EOF)")
-                    }
+                    localStreamEnd?.ended(error)
+                    if (error != null) AppLogger.w(TAG, "Scrcpy-client reported stopping parsing due to an audio stream error: $error")
+                    else AppLogger.d(TAG, "Scrcpy-client reported our pipe read stream ended normally (EOF)")
                 }
             }
         )
@@ -1282,12 +1285,12 @@ class AudioRecordingEngine {
         val outcome = wait.awaitRecorder()
         when (outcome) {
             is CarrierRecorderWait.Outcome.NotEntered -> {
-                CallEndLog.record(context, SafeLine.of(CallLines.ENG_WAIT_NOT_ENTERED, outcome.why))
+                CallEndLog.decision(context, SafeLine.of(CallLines.ENG_WAIT_NOT_ENTERED, outcome.why))
                 return null
             }
             is CarrierRecorderWait.Outcome.Ended -> {
                 lastWaitEnd = "the wait ended after ${outcome.waitedMs / 1000} s and ${outcome.attempts} attempts: ${outcome.reason}"
-                CallEndLog.record(context, SafeLine.of(CallLines.ENG_WAIT_ENDED, Arg.seconds(outcome.waitedMs / 1000), Arg.count(outcome.attempts), outcome.why))
+                CallEndLog.decision(context, SafeLine.of(CallLines.ENG_WAIT_ENDED, Arg.seconds(outcome.waitedMs / 1000), Arg.count(outcome.attempts), outcome.why))
                 return null
             }
             is CarrierRecorderWait.Outcome.Recovered -> Unit
@@ -1308,7 +1311,7 @@ class AudioRecordingEngine {
             return WifiCallRoute.Route.CALL_SOURCE
         }
         lastWaitEnd = "the recorder came up after ${waitedMs / 1000} s but the late start was refused"
-        CallEndLog.record(context, SafeLine.of(CallLines.ENG_CARRIER_WAIT_REFUSED, Arg.seconds(waitedMs / 1000)))
+        CallEndLog.decision(context, SafeLine.of(CallLines.ENG_CARRIER_WAIT_REFUSED, Arg.seconds(waitedMs / 1000)))
         return null
     }
 
@@ -1400,22 +1403,11 @@ class AudioRecordingEngine {
             // The recorder says this capture's id as soon as it accepts the start (round 2, B1-2). One cheap read; null from an
             // older recorder (then the "newer than last" rule applies at release).
             startFinishId = RecorderFinish.startedId(runCatching { com.baba.callvault.server.RecorderDiagnostics.read(service, context.applicationInfo?.sourceDir)?.plain }.getOrNull())
-            // Name the capture path the daemon is expected to take. This line used to assert "scrcpy"
-            // unconditionally, which predates the direct AudioRecord path and sends whoever reads a bug
-            // report to the wrong component — a VOICE_CALL/AAC recording goes direct, not through scrcpy.
-            // The daemon logs which path it actually took, but that never reaches this file: it runs in
-            // its own process, where AppLogger was never given a context to write one.
+            // Name the path the daemon is expected to take (a VOICE_CALL/AAC recording goes direct, not through scrcpy). The daemon's own
+            // line on the path it took never reaches this file: it runs in its own process, where AppLogger has no context.
             daemonExpectsDirect = DirectAudioRecorderSession.supports(audioSourceEnum, codecEnum)
-            val expectedPath = if (daemonExpectsDirect) {
-                "direct AudioRecord"
-            } else {
-                "scrcpy"
-            }
-            AppLogger.i(
-                TAG,
-                "Daemon startRecording dispatched; it owns capture + muxing from here " +
-                    "(expected path: $expectedPath — the daemon falls back to scrcpy if the direct path cannot start)"
-            )
+            val expectedPath = if (daemonExpectsDirect) "direct AudioRecord" else "scrcpy"
+            AppLogger.i(TAG, "Daemon startRecording dispatched; it owns capture + muxing from here (expected path: $expectedPath — the daemon falls back to scrcpy if the direct path cannot start)")
             // A successful dispatch only proves the binder was alive at that instant — watch it so a
             // daemon that dies moments later surfaces as a failure instead of a silent empty file.
             rememberStartBinder(service)
@@ -1516,6 +1508,8 @@ class AudioRecordingEngine {
                 downmixToMono = !recordStereo,
                 journal = handoffJournal,
                 captureSessionId = captureSessionId,
+                preferCandidate = HandoffWrapFault.get(context)::prefers,
+                reportWrap = HandoffWrapFault.get(context)::report,
             ),
             stagingFile = stagingFile,
             direct = if (stagingFile == null && !isWaitingOutput) {
@@ -1538,6 +1532,7 @@ class AudioRecordingEngine {
             onSnapshot = { label -> appContext?.let { com.baba.callvault.system.diagnostics.MicOpDiagnostics.snapshotAsync(it, label) } },
             onCaptureEnded = { line -> handoffCaptureEnded(line) },
             callUp = { appContext?.let { CallActivity.deviceCallStillUp(it) } },
+            retryCallUp = { appContext?.let { CallActivity.retryCallActive(it) } },
             takeover = takeoverHooks,
         )
         handoffVoiceCall = audioSourceEnum == ScrcpyAudioSource.VOICE_CALL
@@ -1561,6 +1556,7 @@ class AudioRecordingEngine {
         // case — doing so would orphan the running capture AND hand the same fd to a second (daemon) writer.
         if (HandoffReceiver.isLive) {
             handoffRecordingFlag.set(true)
+            helperWatch.armHandoff(runCatching { service.asBinder() }.getOrNull())
             AppLogger.i(TAG, "Handoff established (delivered=$delivered); app now owns capture (survives daemon death)")
             return true
         }
@@ -1576,16 +1572,16 @@ class AudioRecordingEngine {
      * [withGaps]: in direct mode the composite covers the whole file, so its GAP records are the file's own `callvault.gaps[]` (a handoff call's come from its relay). A dump that is
      * unreadable or empty changes nothing: the lines it would have made are simply absent, and the summary says UNKNOWN for what it could not read.
      */
-    private fun readCompositeRecords(service: IRecorderService, withGaps: Boolean) {
+    private fun readCompositeRecords(service: IRecorderService, withGaps: Boolean): Boolean {
         // A build without the feature asks the recorder for nothing of it: a release call end costs exactly what it did in 2.5.1.
-        if (!com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()) return
+        if (!com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()) return false
         val dump = (com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.TAKEOVER_TRACE, COMPOSITE_TRACE_READ_MS) {
             service.diagnosticDump(com.baba.callvault.server.CompositeTrace.DUMP_KEY, null)
         } as? com.baba.callvault.integrations.adb.BoundedResult.Done)?.value
-        if (dump.isNullOrBlank()) return
+        if (dump.isNullOrBlank()) return false
         com.baba.callvault.data.health.CapturedCompositeTrace.publish(captureSessionId, dump)
-        if (withGaps) com.baba.callvault.services.recording.callswitch.CompositeTraceLines.gaps(dump).takeIf { it.isNotEmpty() }
-            ?.let { com.baba.callvault.data.health.CapturedGaps.publish(captureSessionId, it) }
+        return withGaps && com.baba.callvault.services.recording.callswitch.CompositeTraceLines.gaps(dump).takeIf { it.isNotEmpty() }
+            ?.also { com.baba.callvault.data.health.CapturedGaps.publish(captureSessionId, it) } != null
     }
 
     /**
@@ -1625,6 +1621,7 @@ class AudioRecordingEngine {
             // #278 (G12-A1 round 2 L1): every capture path says its route at release. The handoff is the app's own capture of
             // the daemon's held track; the recorder writes no path line for it.
             appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_ROUTE_HANDOFF, capturePathArg())) }
+            recordHelperDeath(diedNow = false)
             // Resilient-recording teardown: stop() flips the drain flag and BLOCKS until the app-side
             // encoder finalises the container trailer into outputPfd; only then close our fd handle. Then
             // best-effort ask the daemon to release its held track (ignored if the daemon already died —
@@ -1726,6 +1723,7 @@ class AudioRecordingEngine {
                     (current != null && runCatching { current.isBinderAlive }.getOrDefault(true) == false)
                 VoipDaemonContinuity.recorderLost(startBinder, current, pingAlive = !explicitlyNotAlive)
             }
+            recordHelperDeath(diedNow = recorderLostAtRelease)
             var stopped = false
             var lastDiagnostics: String? = null
             if (daemon == null) {
@@ -1741,25 +1739,27 @@ class AudioRecordingEngine {
                 // daemon's own log reaches a report only via logcat, which exists only if debug
                 // logging was already on when the call happened (issue #28b). An older daemon has no
                 // such method, hence the guard; empty is the normal, healthy answer.
-                val diagnostics = runCatching { com.baba.callvault.server.RecorderDiagnostics.read(daemon, appContext?.applicationInfo?.sourceDir)?.plain }.getOrNull()
+                val answer = runCatching { com.baba.callvault.server.RecorderDiagnostics.read(daemon, appContext?.applicationInfo?.sourceDir) }.getOrNull()
+                val diagnostics = answer?.plain; CaptureEvidence.tell(appContext, answer?.lines)
                 lastDiagnostics = diagnostics; daemonTookScrcpy = RouteRead.tookScrcpy(diagnostics)
                 // The loudness the direct capture measured (review N28) rides on the same answer; an older
                 // recorder sends none, which the call end reads as "not measured", never as silence.
-                if (!isAppCallMix) CaptureLevels.parse(diagnostics)?.let { CapturedCaptureLevels.publish(captureSessionId, it) }
+                if (isAppCallMix) mixSpeakerLevels = CaptureLevels.parse(diagnostics)
+                else CaptureLevels.parse(diagnostics)?.let { CapturedCaptureLevels.publish(captureSessionId, it) }
                 // The speaker turns of THIS call, read now, while the recorder is still the one the call started on: asked later, a
                 // recorder that has since begun the next call would answer with that call's turns (N2-050).
                 if (!recorderLostAtRelease) {
-                    runCatching { daemon.speakerTurns().orEmpty() }.getOrDefault("")
+                    runCatching { daemon.speakerTurns().orEmpty() }.onFailure { speakerReadFailed = true }.getOrDefault("")
                         .takeIf { it.isNotBlank() }
                         ?.let { CapturedSpeakerTurns.publish(captureSessionId, it) }
                     // The composite's own records of THIS call (direct mode, G02-D3 r4): read now for the same reason, kept for the route's end lines, and its gaps go to the details file.
-                    if (!isAppCallMix) readCompositeRecords(daemon, withGaps = true)
+                    if (!isAppCallMix) DirectGapsCallEnd.record(appContext, diagnostics, readCompositeRecords(daemon, withGaps = true), captureSessionId)
                 }
                 diagnostics
                     ?.let { CaptureLevels.strip(it) }
                     ?.takeIf { it.isNotBlank() }
                     ?.let { AppLogger.w(TAG, "Capture health for the recording just ended: $it") }
-                lastReadFaultMs = maxOf(com.baba.callvault.server.ReadFaultTally.longestRunMsIn(diagnostics), com.baba.callvault.server.VoipReadFaults.longestMsIn(diagnostics)) // an app-call mix reports each side (§2d)
+                lastReadFaultMs = com.baba.callvault.server.ReadFaultFacts.verdictMs(diagnostics)
                 lastCaptureThreadDied = com.baba.callvault.server.CaptureFaultLines.threadDiedIn(diagnostics)
                 // Asked after stopRecording, as the app-call path does: the session measured it.
                 if (isAppCallMix) {
@@ -1799,6 +1799,7 @@ class AudioRecordingEngine {
             return finishRelease(discard)
         }
 
+        localStreamEnd?.stopping()
         val launcherStopped = runCatching { scrcpyLauncher?.stop() }.isSuccess
         if (discard && !launcherStopped) return keepForCallEnd()
         scrcpyLauncher = null
@@ -1825,7 +1826,7 @@ class AudioRecordingEngine {
             localMuxer.stopOk == true && readEnded -> FinishState.FINALISED
             else -> FinishState.UNFINALISED
         }
-        // #278 (G12-A1): the local path has no recorder to ask.
+        CaptureEvidence.tell(appContext, listOfNotNull(localStreamEnd?.line())) // #278 (G12-A1), next line: the local path has no recorder to ask.
         appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_ROUTE_LOCAL_SCRCPY, capturePathArg())) }
         runCatching { outputPfd?.close() }
         runCatching { takeJournal()?.close() } // unused by this path: the app's journal copy is closed with the output

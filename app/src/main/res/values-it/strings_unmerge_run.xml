@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">Operazione ancora in corso.</string>
+    <string name="merge_failed_call_active">Potrebbe esserci una chiamata. Riprova dopo.</string>
+    <string name="delete_held_by_merge">Non spostata né eliminata, perché è in corso un\'unione o una separazione: %1$s. Riprova quando sarà terminata.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Un\'altra eliminazione è ancora in corso. Riprova tra un momento.</string>
+    <string name="merge_failed_being_deleted">Questa chiamata non può ancora essere unita: la sua eliminazione non è terminata. Si riprova a ogni avvio dell\'app.</string>
+    <string name="merge_failed_drive_copy_running">Una copia di questa chiamata su Drive è ancora in corso. Riprova quando sarà terminata.</string>
+    <string name="merge_failed_name_unavailable">Non è rimasto alcun nome libero per la registrazione unita. Non è stato modificato nulla.</string>
+    <string name="merge_failed_storage">Spazio insufficiente per iniziare in sicurezza. Non è stato modificato nulla.</string>
+    <string name="merge_phase_waiting_for_drive">In attesa del completamento di una copia su Drive</string>
+    <string name="run_card_unreadable">Vecchi registri illeggibili.</string>
+    <string name="run_card_stop">Interrompi</string>
+    <string name="run_stop_failed">Impossibile fermare l’operazione.</string>
+    <string name="trash_kept_held">Conservata nel cestino: è in corso di unione o separazione.</string>
+    <string name="join_failed">Unione non riuscita. %1$s Potrebbero essere stati creati file. Controlla Registrazioni e la relativa cartella.</string>
+    <string name="separate_failed">Separazione non riuscita. %1$s Potrebbero essere stati creati file. Controlla Registrazioni e la relativa cartella.</string>
+    <string name="merge_library">Impossibile aggiornare la libreria.</string>
+    <string name="merge_details">Impossibile copiare i dettagli.</string>
+    <string name="merge_tracks">La registrazione ha più tracce audio.</string>
+    <string name="merge_partition">Le parti non coprono tutto l’audio.</string>
+    <string name="copy_unfinished">La copia incompleta potrebbe contenere audio. Salvala prima di cancellarla.</string>
+    <string name="save_unfinished">Salva una copia</string>
+    <string name="copy_failed">Impossibile salvare la copia.</string>
+    <string name="copy_unknown">Copie incomplete illeggibili.</string>
+    <string name="run_stopped">Interrotta. Controlla Registrazioni, la cartella e il Cestino.</string>
+    <string name="run_interrupted">Operazione interrotta. Controlla Registrazioni, la cartella e il Cestino.</string>
+    <string name="run_running">Operazione ancora in corso.</string>
+    <string name="run_gone">Nessuna operazione in sospeso.</string>
+    <plurals name="created_parts">
+        <item quantity="one">Create %1$d registrazioni separate.</item>
+        <item quantity="other">Create %1$d registrazioni separate.</item>
+    </plurals>
+    <string name="merge_move_originals">Sposta gli originali nel cestino</string>
+    <string name="merge_move_join">Sposta la registrazione unita nel cestino</string>
+    <string name="merge_check_outputs">Controlla le nuove registrazioni prima di spostare la selezione nel cestino.</string>
+    <string name="merge_check_selection">Impossibile confermare la selezione. Seleziona le registrazioni in Registrazioni.</string>
+</resources>

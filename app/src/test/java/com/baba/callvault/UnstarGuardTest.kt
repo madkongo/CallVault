@@ -33,13 +33,17 @@ class UnstarGuardTest {
         "data/transcripts/TranscriptCascade.kt" to "the recording itself was deleted, so its star goes with it",
         "services/recording/aftercall/AfterCallEngagement.kt" to "read only (isFavourite)",
         "data/transcripts/db/RecordingUserSyncEntry.kt" to "the sidecar ledger's backfill reads the star table to seed its rows (INSERT ... SELECT, never a delete)",
+        "system/storage/RetentionSweepWorker.kt" to "read only (isFavourite): re-reads the marks under the delete lock before each delete (#690 D16)",
     )
 
     private val reach = Regex("""favouriteDao\s*\(|RecordingFavouriteDao|recording_favourites|FavouriteRepository\s*\.\s*(remove|toggle)\b|FavouriteRepository\s*::\s*(remove|toggle)|\bwith\s*\(\s*FavouriteRepository""")
     private val deleteQuery = Regex("""DELETE\s+FROM\s+`?recording_favourites""", RegexOption.IGNORE_CASE)
 
     /** Allowed entries that may only READ the stars; one of them calling a write fails the scan. */
-    private val readOnly = setOf("services/recording/aftercall/AfterCallEngagement.kt", "data/transcripts/db/RecordingRekeyDao.kt", "data/userdata/UserSidecarBackfill.kt")
+    private val readOnly = setOf(
+        "services/recording/aftercall/AfterCallEngagement.kt", "data/transcripts/db/RecordingRekeyDao.kt", "data/userdata/UserSidecarBackfill.kt",
+        "system/storage/RetentionSweepWorker.kt",
+    )
 
     private val readMethods = setOf("isFavourite", "observeIsFavourite", "observeAll", "allFavourites")
 
@@ -111,5 +115,52 @@ class UnstarGuardTest {
     @Test fun `a read-only file that only reads is accepted`() {
         assertTrue(readOnlyViolations("db.favouriteDao().isFavourite(n)").isEmpty())
         assertTrue(readOnlyViolations("TranscriptDatabase.get(c).favouriteDao().observeAll()").isEmpty())
+    }
+
+    // #690 D23: a tag is a mark that keeps a call from auto-delete, so every tag REMOVAL goes through the guard too.
+
+    /** Files allowed to remove a tag, and why. A new user-facing removal must go through UnstarGuard (MarkRemoval). */
+    private val tagRemovalAllowed = mapOf(
+        "system/storage/MarkRemoval.kt" to "the guard's removal step, run only after the ask (or a SAFE verdict)",
+        "data/transcripts/TagRepository.kt" to "defines the removals; reached from MarkRemoval only",
+        "data/userdata/UserDataStore.kt" to "the one door for a tag change: DB, ledger and sidecar together",
+        "data/transcripts/db/RecordingTagEntry.kt" to "defines the DAO and its DELETE queries",
+    )
+
+    private val tagRemoval = Regex(
+        """TagRepository\s*(\.|::)\s*(remove|removeFromMany|deleteEverywhere)\b|UserDataStore\s*(\.|::)\s*(removeTag\w*|deleteTagEverywhere)\b""" +
+            """|tagDao\s*\(\s*\)\s*\.\s*(remove|deleteEverywhere)\b|DELETE\s+FROM\s+`?recording_tags`?\s+WHERE\s+tag\b|\bwith\s*\(\s*TagRepository""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    internal fun removesTags(src: String): Boolean = tagRemoval.containsMatchIn(stripped(src))
+
+    @Test fun `no file removes a tag outside the allow-list`() {
+        val offenders = files().filter { (_, f) -> removesTags(f.readText()) }.map { (r, f) -> f.relativeTo(r).path }.filter { it !in tagRemovalAllowed }
+        assertEquals("These files remove tags without UnstarGuard: $offenders", emptyList<String>(), offenders)
+    }
+
+    @Test fun `every tag-removal allow-list entry still removes tags`() {
+        val present = files().filter { (_, f) -> removesTags(f.readText()) }.map { (r, f) -> f.relativeTo(r).path }.toSet()
+        assertEquals(emptyList<String>(), tagRemovalAllowed.keys.filter { it !in present })
+    }
+
+    @Test fun `the tag-removal scan catches every route`() {
+        assertTrue(removesTags("TagRepository.remove(c, n, t)"))
+        assertTrue(removesTags("TagRepository.removeFromMany(c, names, t)"))
+        assertTrue(removesTags("TagRepository.deleteEverywhere(c, t)"))
+        assertTrue(removesTags("val f = TagRepository::deleteEverywhere"))
+        assertTrue(removesTags("UserDataStore.removeTagFromMany(c, names, t)"))
+        assertTrue(removesTags("db.tagDao().remove(n, t)"))
+        assertTrue(removesTags("""@Query("DELETE FROM recording_tags WHERE tag = :tag")"""))
+        assertTrue(!removesTags("TagRepository.add(c, n, t)"))
+        assertTrue(!removesTags("// TagRepository.remove(c, n, t)"))
+    }
+
+    @Test fun `the screens remove tags through the guard`() {
+        val home = stripped(files().first { (r, f) -> f.relativeTo(r).path == "ui/screens/HomeScreen.kt" }.second.readText())
+        assertTrue(home.contains("CollectionWrites.removeTag(") && home.contains("CollectionWrites.deleteCollection("))
+        val shell = stripped(files().first { (r, f) -> f.relativeTo(r).path == "ui/screens/CollectionShell.kt" }.second.readText())
+        assertTrue(shell.contains("UnstarGuard.removeTag(") && shell.contains("UnstarGuard.removeFromCollection(") && shell.contains("UnstarGuard.deleteCollection("))
     }
 }

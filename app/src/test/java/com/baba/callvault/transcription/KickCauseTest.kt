@@ -140,14 +140,15 @@ class KickCauseTest {
     }
 
     @Test
-    fun `the real worker records a missing model as MODEL_MISSING`() = runBlocking {
+    fun `the real worker holds a missing model and records no deferral`() = runBlocking {
         val worker = TestListenableWorkerBuilder<TranscriptionWorker>(context)
             .setInputData(workDataOf(TranscriptionWorker.KEY_DISPLAY_NAME to "A.ogg", TranscriptionWorker.KEY_USER_REQUESTED to true))
             .build()
 
-        // No model in a JVM test: the on-device service waits for it.
-        assertEquals(ListenableWorker.Result.retry(), worker.doWork())
+        // No model in a JVM test: the on-device service holds the run for it (BabApps #576), it no longer retries.
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
 
-        assertEquals(TranscriptionDeferrals.Cause.MODEL_MISSING, TranscriptionDeferrals.lastCause(context, worker.id))
+        assertEquals(null, TranscriptionDeferrals.lastCause(context, worker.id))
+        assertEquals(TranscriptionParking.HoldReason.MODEL, TranscriptionParking.all(context).single().holdReason)
     }
 }

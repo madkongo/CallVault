@@ -691,7 +691,7 @@ private fun TranscriptNoteDialog(
                 value = draft.text,
                 onValueChange = draft::edit,
                 placeholder = { Text(stringResource(R.string.transcript_note_hint)) },
-                supportingText = if (draft.retrying) { { Text(stringResource(R.string.note_not_saved_retrying)) } } else null,
+                supportingText = { NoteSupport(draft) }, // the retry notice, else the #688 counter
                 modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
                 // Content direction: a note is written in the language the call was in, not the
                 // app's.

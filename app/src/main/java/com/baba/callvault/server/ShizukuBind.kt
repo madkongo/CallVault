@@ -67,5 +67,6 @@ object ShizukuCounters {
         ShizukuRecorderHealth.reset()
         com.baba.callvault.services.recording.DaemonKeepAliveService.shizukuRecovery.reset()
         com.baba.callvault.services.recording.ShizukuNoBinderStreak.reset()
+        ShizukuBindTold.reset()
     }
 }

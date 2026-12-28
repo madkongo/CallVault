@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #576: the notice that after-call transcription waits for a speech model. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-12 (#576), needs a native-speaker check -->
+    <string name="transcription_waiting_model_title">Расшифровка ждёт речевую модель</string>
+    <string name="transcription_waiting_model_text">Ваши звонки сохранены, но ничего не расшифровывается, потому что на этом телефоне нет речевой модели. Нажмите, чтобы получить её; ожидающие звонки расшифруются сами.</string>
+</resources>

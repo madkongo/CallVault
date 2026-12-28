@@ -26,6 +26,12 @@
         <item quantity="one">CallVault Drive কপি যাচাই করার সময় %dটি কল এখনও এই ফোনে আছে।</item>
         <item quantity="other">CallVault Drive কপিগুলো যাচাই করার সময় %dটি কল এখনও এই ফোনে আছে।</item>
     </plurals>
+    <plurals name="g16d_usage_unproven">
+        <item quantity="one">আপনার রেকর্ডিং ফোল্ডারে %1$dটি ফাইল রেখে দেওয়া হয়েছে, কারণ CallVault প্রমাণ করতে পারে না যে এটি সে-ই তৈরি করেছে। স্বয়ংক্রিয় মুছে ফেলা এটি ছুঁয়ে দেখে না। আপনি রেকর্ডিং তালিকায় নিজেই এটি মুছতে পারেন।</item>
+        <item quantity="other">আপনার রেকর্ডিং ফোল্ডারে %1$dটি ফাইল রেখে দেওয়া হয়েছে, কারণ CallVault প্রমাণ করতে পারে না যে সেগুলো সে-ই তৈরি করেছে। স্বয়ংক্রিয় মুছে ফেলা সেগুলো ছুঁয়ে দেখে না। আপনি রেকর্ডিং তালিকায় নিজেই সেগুলো মুছতে পারেন।</item>
+    </plurals>
+    <string name="g16d_usage_unproven_size">এর মধ্যে %1$s এই ফোনে আছে।</string>
+    <string name="g16d_usage_unproven_limit">এ ধরনের ফাইল স্থানের সীমায় গণনা হয় না।</string>
     <string name="g16d_storage_full_stopped_at">স্টোরেজ পূর্ণ: এই কলের রেকর্ডিং %1$s-এ থেমে গেছে।</string>
     <string name="g16d_recording_stopped_writing_at">এই কলের রেকর্ডিং %1$s-এ লেখা বন্ধ হয়ে গেছে।</string>
     <string name="g16d_cleanup_title">রেকর্ডিং গোছানো হচ্ছে</string>

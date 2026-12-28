@@ -4,7 +4,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="note_save_failed_retrying">无法保存你的笔记。CallVault 会继续尝试。</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="merge_failed_busy">笔记仍在保存中。请稍后再试。</string>
+    <string name="merge_failed_busy">其他操作正在进行。请重启应用后重试。</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="library_text_file_kept">文字已删除，但无法更新录音旁边的文件，该文件可能仍包含此文字。</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->

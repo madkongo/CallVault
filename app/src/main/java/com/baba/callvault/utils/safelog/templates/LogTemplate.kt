@@ -36,11 +36,13 @@ object TemplateRegistry {
         RecorderLines::class.java,
         CallLines::class.java,
         VoipLines::class.java,
+        VoipJudgeLines::class.java,
         KeepAliveLines::class.java,
         DriveLines::class.java,
         RescueLines::class.java,
         RepairLines::class.java,
         LibraryLines::class.java,
+        CollectionLines::class.java,
         MiscLines::class.java,
         OrphanLines::class.java,
         MicHealLines::class.java,
@@ -55,6 +57,11 @@ object TemplateRegistry {
         TrashFileLines::class.java,
         TrashRouteLines::class.java,
         TextTrashLines::class.java,
+        ConditionLines::class.java,
+        UnMergeLines::class.java,
+        AppCallNameLines::class.java,
+        RemovalLines::class.java,
+        EchoStartLines::class.java,
     )
 
     val all: List<LogTemplate> get() = AREAS.flatMap { it.enumConstants.orEmpty().toList() }

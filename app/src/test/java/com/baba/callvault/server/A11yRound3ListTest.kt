@@ -17,8 +17,10 @@ import org.junit.Test
 class A11yRound3ListTest {
     private class Fake(var list: MutableList<Int>) : A11yUidAccess {
         val writes = ArrayList<List<Int>>()
+        var reads = 0
         var onRead: () -> Unit = {}
         override fun readDump(): String? {
+            reads++
             onRead()
             return if (list.isEmpty()) "\tAccessibility UIDs: No UIDs present." else
                 "\tAccessibility UIDs: \n" + list.mapIndexed { i, u -> "\t\tUID[$i]=$u" }.joinToString("\n")
@@ -57,11 +59,73 @@ class A11yRound3ListTest {
         val h = A11yHold(f, { 0L }, 0L, q::post)
         h.begin(); q.drain()
         f.writes.clear()
+        f.reads = 0
         h.onAppChange(setOf(7001))
+        f.list = mutableListOf(8000)
         h.onAppChange(setOf(7002))
-        q.drain()
-        assertTrue("a stale chain wrote ${f.writes}", f.writes.none { 7001 in it })
-        assertTrue(7002 in f.list && 2000 in f.list)
+        repeat(4) { q.jobs.removeAt(0).run() }
+        assertTrue(q.jobs.isEmpty())
+        assertEquals(5, f.reads)
+        assertEquals(listOf(listOf(8000, 2000)), f.writes)
+    }
+
+    @Test fun supersededDuringSettleRead() = supersedeDuringRead(delayed = false)
+
+    @Test fun supersededDuringRecheckRead() = supersedeDuringRead(delayed = true)
+
+    private fun supersedeDuringRead(delayed: Boolean) {
+        val f = Fake(mutableListOf(10320, 2000))
+        val q = Queue()
+        val marker = Marker()
+        val h = A11yHold(f, { 0L }, 0L, q::post, marker)
+        var repairs = 0
+        h.onListWritten = { repairs++ }
+        fun step() = q.jobs.removeAt(0).run()
+        h.begin(); step()
+        h.onAppChange(null)
+        step() // first snapshot
+        if (delayed) step() // stable, self still present
+        val target = f.reads + if (delayed) 1 else 2
+        f.onRead = {
+            if (f.reads == target) {
+                f.list = mutableListOf(8000)
+                h.onAppChange(null)
+            }
+        }
+        step()
+        assertTrue(f.writes.isEmpty())
+        assertFalse(marker.set)
+        assertFalse(h.confirmedWithin(2000))
+        assertEquals(0, repairs)
+        assertTrue(h.diagnostics(), "result=CHANGED" in h.diagnostics())
+        f.list = mutableListOf(9000, 8001, 9000)
+        repeat(4) { if (q.jobs.isNotEmpty()) step() }
+        assertTrue(q.jobs.isEmpty())
+        assertEquals(listOf(listOf(9000, 8001, 9000, 2000)), f.writes)
+        assertTrue(marker.set)
+        assertEquals(1, repairs)
+    }
+
+    @Test fun currentPolicyAndReadBudgetAcrossCallAndCleanup() {
+        val f = Fake(mutableListOf(9, 7, 9))
+        val marker = Marker()
+        val h = A11yHold(f, { 0L }, marker = marker)
+        h.begin()
+        assertEquals(2, f.reads)
+        f.list = mutableListOf(8, 6, 8)
+        h.confirmOn(A11yWord.NEAR_SILENCED)
+        assertEquals(4, f.reads)
+        f.list = mutableListOf(7, 2000, 5, 7)
+        h.end()
+        assertEquals(6, f.reads)
+        assertFalse(marker.set)
+        f.list = mutableListOf(6, 4, 6, 2000)
+        marker.set()
+        assertEquals(A11yWord.REMOVED, A11yHold.cleanStale(f, marker, { false }, { 0L }))
+        A11yHold.takeStartupNote()
+        assertFalse(marker.set)
+        assertEquals(8, f.reads)
+        assertEquals(listOf(listOf(9, 7, 9, 2000), listOf(8, 6, 8, 2000), listOf(7, 5, 7), listOf(6, 4, 6)), f.writes)
     }
 
     // ---- 8: our entry left by a failed removal is ours at the next begin ----

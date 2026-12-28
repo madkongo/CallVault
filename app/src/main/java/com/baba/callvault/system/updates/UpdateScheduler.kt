@@ -9,10 +9,12 @@
 package com.baba.callvault.system.updates
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -47,6 +49,9 @@ object UpdateScheduler {
 
     /** Unique name of the user-initiated install work; the Home banner observes its state. */
     const val INSTALL_WORK_NAME = "cv_update_install"
+
+    /** The first retry of an install job comes after this long; each further one adds as much again (linear). */
+    const val INSTALL_BACKOFF_SECONDS = 30L
 
     fun apply(context: Context) {
         val workManager = WorkManager.getInstance(context)
@@ -104,34 +109,50 @@ object UpdateScheduler {
      * may use mobile data but never while roaming (R25). Runs in WorkManager so it outlives the UI.
      */
     fun enqueueInstallNow(context: Context, network: UpdateDownloadNetwork) {
-        val request = OneTimeWorkRequestBuilder<UpdateInstallWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(network.networkType).build())
-            .build()
         WorkManager.getInstance(context)
-            .enqueueUniqueWork(INSTALL_WORK_NAME, ExistingWorkPolicy.KEEP, request)
+            .enqueueUniqueWork(INSTALL_WORK_NAME, ExistingWorkPolicy.KEEP, installRequest(network))
     }
 
     /**
-     * "Use mobile data" on the waiting banner (W3-G17 3.4): the job that waits for an unmetered network is changed in place to
-     * [UpdateDownloadNetwork.ANY] (same id, so the banner keeps watching the same job). Blocking: call off the main thread.
+     * The install job for [network]. The network is written into its input data every time, so a job replaced by "Use mobile data"
+     * is [UpdateDownloadNetwork.ANY] because it says so, not because a key is missing. A retry (a pause, an older download still running)
+     * comes after 30 s, then 60 s, 90 s and so on, never the 5 hours an exponential back-off reaches.
+     */
+    internal fun installRequest(network: UpdateDownloadNetwork, id: java.util.UUID? = null): OneTimeWorkRequest {
+        val builder = OneTimeWorkRequestBuilder<UpdateInstallWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(network.networkType).build())
+            .setInputData(androidx.work.workDataOf(UpdateInstallWorker.KEY_NETWORK to network.name))
+            .setBackoffCriteria(BackoffPolicy.LINEAR, INSTALL_BACKOFF_SECONDS, TimeUnit.SECONDS)
+        if (id != null) builder.setId(id)
+        return builder.build()
+    }
+
+    /**
+     * "Use mobile data" on the waiting banner (W3-G17 3.4): the job that waits for an unmetered network is replaced by a fresh one that
+     * may use mobile data ([ExistingWorkPolicy.REPLACE] on the same unique name, so the banner, which watches by that name, follows it).
+     * A fresh request, not an in-place change: a changed job keeps WorkManager's run count and enqueue time, so after many retries its
+     * next start lay past the ten-minute window of the tap's consent and the tap was judged expired and lost (#563). A fresh job starts at once.
+     * Blocking: call off the main thread.
      *
-     * The tap is a fresh consent for [tag], granted BEFORE the change so a job that starts at once sees it, and dropped again when the
-     * change did not reach a job that has not started (it was already running, or already finished), so no stale consent is left.
+     * The tap is a fresh consent for [tag], granted BEFORE the replacement (it also starts the failed-check and no-progress counts again),
+     * so a job that starts at once sees it, and dropped again when the replacement was not made, so no stale consent is left. A job that
+     * started in the moment between the read and the replacement is stopped and starts again from the partial file (the consent of a job that
+     * had started is not shortened: [UpdateInstallConsent.grant]).
      */
     fun useMobileDataForWaitingInstall(context: Context, tag: String): UseMobileResult {
         val manager = WorkManager.getInstance(context)
         val infos = runCatching { manager.getWorkInfosForUniqueWork(INSTALL_WORK_NAME).get(WORK_CALL_TIMEOUT_S, TimeUnit.SECONDS) }
             .getOrNull() ?: return UseMobileResult.FAILED
-        val waiting = infos.firstOrNull { it.state == WorkInfo.State.ENQUEUED } ?: return UseMobileResult.NOT_WAITING
-        UpdateInstallConsent.grant(context, tag)
-        val request = OneTimeWorkRequestBuilder<UpdateInstallWorker>()
-            .setId(waiting.id)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(UpdateDownloadNetwork.ANY.networkType).build())
-            .build()
-        val result = runCatching { manager.updateWork(request).get(WORK_CALL_TIMEOUT_S, TimeUnit.SECONDS) }.getOrNull()
-        if (result == WorkManager.UpdateResult.APPLIED_IMMEDIATELY) return UseMobileResult.CHANGED
-        UpdateInstallConsent.clear(context)
-        return if (result == null) UseMobileResult.FAILED else UseMobileResult.TOO_LATE
+        if (infos.none { it.state == WorkInfo.State.ENQUEUED }) return UseMobileResult.NOT_WAITING
+        val freshConsent = UpdateInstallConsent.grant(context, tag)
+        val replaced = runCatching {
+            manager.enqueueUniqueWork(INSTALL_WORK_NAME, ExistingWorkPolicy.REPLACE, installRequest(UpdateDownloadNetwork.ANY))
+                .result.get(WORK_CALL_TIMEOUT_S, TimeUnit.SECONDS)
+        }.isSuccess
+        if (replaced) return UseMobileResult.CHANGED
+        // Only a record this tap wrote is dropped: the consent of a job that had already started is not ours to clear.
+        if (freshConsent) UpdateInstallConsent.clear(context)
+        return UseMobileResult.FAILED
     }
 }
 

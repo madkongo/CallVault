@@ -28,7 +28,12 @@ internal class CaptureRecoveryLog(
     private val shellAppState: () -> String = ShellApplication::state,
 ) {
 
-    private val events = ArrayList<String>()
+    // Every event carries the number of its FIRST write, so the summary lists them in the order they happened (a keyed line updated later keeps its place).
+    private class Entry(val seq: Long, val text: String)
+
+    private val events = ArrayList<Entry>()
+    private val keyedEvents = LinkedHashMap<String, Entry>()
+    private var nextSeq = 0L
     private var dropped = 0
 
     @Volatile
@@ -38,7 +43,23 @@ internal class CaptureRecoveryLog(
     fun note(what: String, outcome: String) {
         val event = clip("${labelOf(what)}=${oneLine(outcome)}", MAX_EVENT)
         synchronized(this) {
-            if (events.size < MAX_EVENTS) events += event else dropped++
+            if (events.size < MAX_EVENTS) events += Entry(nextSeq++, event) else dropped++
+            active = true
+        }
+    }
+
+    /**
+     * Like [note], but an event with the same [key] is replaced in place, and keyed events have their own room of [MAX_KEYED]: an incident
+     * updated on every attempt (a reopen that keeps failing, a probe) never uses the general slots, so a burst of them cannot push another
+     * component's note out of the [MAX_EVENTS] (BabApps #569). A new key past the room is counted in the "(+N more)" tail.
+     */
+    fun noteKeyed(key: String, outcome: String) {
+        val event = clip("${labelOf(key)}=${oneLine(outcome)}", MAX_EVENT)
+        synchronized(this) {
+            val old = keyedEvents[key]
+            if (old != null) keyedEvents[key] = Entry(old.seq, event)
+            else if (keyedEvents.size < MAX_KEYED) keyedEvents[key] = Entry(nextSeq++, event)
+            else dropped++
             active = true
         }
     }
@@ -52,6 +73,8 @@ internal class CaptureRecoveryLog(
     fun reset() {
         synchronized(this) {
             events.clear()
+            keyedEvents.clear()
+            nextSeq = 0L
             dropped = 0
             active = false
         }
@@ -61,8 +84,9 @@ internal class CaptureRecoveryLog(
     fun drain(): String {
         val (taken, more) = synchronized(this) {
             if (!active) return ""
-            val copy = events.toList() to dropped
+            val copy = (events + keyedEvents.values).sortedBy { it.seq }.map { it.text } to dropped
             events.clear()
+            keyedEvents.clear()
             dropped = 0
             active = false
             copy
@@ -85,6 +109,9 @@ internal class CaptureRecoveryLog(
         /** A worst-case sink and mic chain (about 400 characters each, three reasons apiece) fit whole. */
         const val MAX_SUMMARY = 1_200
         private const val MAX_EVENTS = 8
+
+        /** Room for the keyed incidents of the direct capture: three incidents of two lines, a hold line and a same-record gap line. */
+        private const val MAX_KEYED = 8
         private const val MAX_EVENT = 600
         private const val SEPARATOR = "; "
         const val MAX_REASON = 100

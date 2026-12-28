@@ -13,13 +13,11 @@ import com.baba.callvault.data.settings.FreezeGate
 import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
 import androidx.core.net.toUri
-import androidx.documentfile.provider.DocumentFile
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.DriveCatalogRepair
-import com.baba.callvault.data.recordings.FileFingerprint
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RecordingSidecars
 import com.baba.callvault.data.recordings.RecordingsRepository
@@ -27,13 +25,17 @@ import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.recordings.UntrackedRecordings
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
-import com.baba.callvault.data.transcripts.CascadeReason
-import com.baba.callvault.data.transcripts.TranscriptCascade
+import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.isDeferredPromotion
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.RescueLines
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /**
  * Daily sweep that permanently deletes recordings older than the configured retention period. Reads the
@@ -69,17 +71,37 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
     private var keptByOtherMark = 0
     private var keptByOtherUnknown = 0
 
-    override suspend fun doWork(): Result {
+    /** Why each copy (by its URI) was kept by its own folder's marks this run, counted once per copy (#690 D24). */
+    private val keptByMark = HashMap<String, DurableKeep.Why>()
+
+    /** Copies kept because the call was marked after this run built its keep, or its marks could not be re-read (#690 D27). */
+    private var keptMarkedLate = 0
+
+    /** The one owner of this run's foreground start (BabApps #576): see [com.baba.callvault.utils.ForegroundPromotion]. */
+    private val promotion = com.baba.callvault.utils.ForegroundPromotion(this)
+
+    override suspend fun doWork(): Result = promotion.settling { runWork() }
+
+    private suspend fun runWork(): Result {
         // G09-A F2: no retention at all this run (age, size cap, untracked pass, orphan sidecars) while frozen.
         if (FreezeGate.holds(applicationContext, FrozenConsumer.RETENTION)) return Result.success()
         // Q36 (round 4): one same-run metadata check per phone-copy delete, through one copier for the run.
         val stillThere = DriveStillThere(applicationContext)
         try {
-            return sweepOnce(stillThere)
+            return sweepAndTell(stillThere)
         } finally {
             stillThere.logOnce()
             stillThere.close()
             gap.finish()
+        }
+    }
+
+    /** The sweep, and its one always-on line on every way out once it had begun to judge copies: a stop cancels this coroutine, so nothing here may suspend. */
+    private suspend fun sweepAndTell(stillThere: DriveStillThere): Result {
+        try {
+            return sweepOnce(stillThere)
+        } finally {
+            if (sweepBegan) logSweepRan(deletedLocal, deletedDrive, deletedByCap, keptUnproven, stopped = !sweepFinished)
         }
     }
 
@@ -99,6 +121,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         if (localDays <= 0 && driveDays <= 0 && capBytes <= 0L) {
             AppLogger.i(TAG, "Retention off and no size cap; nothing to sweep.")
             SilentFailureNotifier.updateRetentionWaitingForDrive(applicationContext, 0)
+            UnprovenKept.record(applicationContext, 0, 0L) // nothing is being kept alone while retention and the cap are off
             return Result.success()
         }
 
@@ -113,8 +136,6 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // Copies deleted in Drive itself: the presence pass, enqueued as its own worker when due (G16 §3.1), never run inline here.
         com.baba.callvault.data.recordings.DrivePresenceWorker.enqueueIfDue(applicationContext)
 
-        var deletedLocal = 0
-        var deletedDrive = 0
         // Age here is the catalog's `lastModified`, and nothing about an entry says how it got there.
         // So whatever catalogues an import MUST stamp it with the time it was imported, never with the
         // date the audio was originally recorded: a two-year-old voice note brought in to transcribe
@@ -125,14 +146,12 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // file's content key, an unreadable sidecar, a parked starred call's size. A folder whose sidecars cannot be
         // listed yields null, and nothing in that folder is deleted this run.
         val target = prefs.getStorageTarget()
-        val template = prefs.getFileNameTemplate()
         val mergedNames = mergedNames() ?: run {
             AppLogger.w(TAG, "Could not read which recordings are merges; skipping retention this run")
             return Result.success()
         }
         // Names kept only because Drive holds no proven copy, for the notice (N3); a set, as age and cap overlap.
         val keptForDrive = HashSet<String>()
-        var keptUnproven = 0
         var keptForeign = 0
         // Recordings whose last copy this run deletes: their sidecars (.md, .json) are removed once at the end, with
         // one folder listing, not one per copy (C41).
@@ -159,26 +178,25 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         val onDemand = EvidenceOnDemand(applicationContext, stillThere, now)
         if (target != StorageTarget.LOCAL && sizesTrusted) {
             val wanted = catalogue.filter {
-                it.localUri != null && RetentionPolicy.agesOut(it.displayName) && RetentionPolicy.isOursToSweep(it, template, mergedNames) &&
+                it.localUri != null && RetentionPolicy.agesOut(it.displayName) && RetentionPolicy.isOursToSweep(it, mergedNames) &&
                     (capBytes > 0L || RetentionPolicy.isExpired(it.lastModified, localCutoff))
             }
             if (onDemand.proveAll(wanted) > 0) catalogue = readCatalogue() ?: catalogue
         }
         // Only the sidecars of THIS run's deletion candidates are read (the rest come from the cache), so a night's reads follow the
         // candidates, not the library (round 2, H2). The cap may take any device copy, so with a cap every device call is a candidate.
+        // A file with no catalogue row is never deleted (#157): find() lists them as left alone only, so nothing here reads its other lists.
         val untracked = UntrackedRecordings.find(applicationContext).let { found ->
             fun inTrash(item: RecordingItem) = trash.holdsDocument(item.uri) || trash.holdsName(item.displayName)
-            keptTrashed += found.device.count(::inTrash) + found.drive.count(::inTrash)
-            found.copy(device = found.device.filterNot(::inTrash), drive = found.drive.filterNot(::inTrash))
+            keptTrashed += found.leftAlone.count(::inTrash)
+            found.copy(leftAlone = found.leftAlone.filterNot(::inTrash))
         }
         fun base(name: String) = name.substringBeforeLast('.', name)
         val deviceCandidates = HashSet<String>().apply {
             catalogue.filter { it.localUri != null && (capBytes > 0L || RetentionPolicy.isExpired(it.lastModified, localCutoff)) }.forEach { add(base(it.displayName)) }
-            untracked.device.filter { RetentionPolicy.isExpired(it.lastModified, localCutoff) }.forEach { add(base(it.displayName)) }
         }
         val driveCandidates = HashSet<String>().apply {
             catalogue.filter { it.driveUri != null && RetentionPolicy.isExpired(it.lastModified, driveCutoff) }.forEach { add(base(it.displayName)) }
-            untracked.drive.filter { RetentionPolicy.isExpired(it.lastModified, driveCutoff) }.forEach { add(base(it.displayName)) }
         }
         // Round 2, L2: foreground only once there is work (a candidate to judge), never on a night with nothing to delete.
         if (deviceCandidates.isNotEmpty() || driveCandidates.isNotEmpty()) goForegroundIfFrozen(now)
@@ -189,11 +207,12 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         val keepDevice = DurableKeep.load(applicationContext, prefs.getRecordingFolderUri(), readBases = readBasesDevice)
         val keepDrive = DurableKeep.load(applicationContext, prefs.getDriveFolderUri(), readBases = readBasesDrive)
         // A folder with no keep rule (its sidecars could not be listed) is treated as "everything in it is kept" by isKept(), the
-        // untracked pass and the size cap below: nothing is deleted there this run.
+        // size cap below: nothing is deleted there this run.
         if (keepDevice == null || keepDrive == null) {
             AppLogger.w(TAG, "Could not build the keep rule for a storage folder; nothing is deleted in it this run")
         }
         var stoppedEarly = false
+        sweepBegan = true
         for (entry in catalogue) {
             gap.tick("age")
             // A stop request ends the loop (R47): the first run on a big library is long, and WorkManager gives a
@@ -206,13 +225,13 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             if (!RetentionPolicy.agesOut(entry.displayName)) continue
             if (trash.holdsName(entry.displayName)) { keptTrashed++; continue }
             // Catalogued is not authored: the rescan lists other apps' audio too (review C10).
-            if (!RetentionPolicy.isOursToSweep(entry, template, mergedNames)) {
+            if (!RetentionPolicy.isOursToSweep(entry, mergedNames)) {
                 keptForeign++
                 continue
             }
             val ts = entry.lastModified
             val localUri = entry.localUri
-            if (localUri != null && sizesTrusted && RetentionPolicy.isExpired(ts, localCutoff) &&
+            if (localUri != null && RetentionPlan.localAgeDue(entry, sizesTrusted, localCutoff) &&
                 !gap.timed { isKept(keepDevice, entry, localUri, entry.localSizeBytes) }
             ) {
                 // In Both/Drive mode the device copy is the only one until Drive holds it at the same size (C7).
@@ -225,14 +244,14 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                 else if (target != StorageTarget.LOCAL && !gap.timed { stillThere.confirms(entry) }) keptUnproven++
                 // Row 27: asked last, so the count is of copies kept ONLY for this reason; a mark in the other folder keeps the copy.
                 else if (gap.timed { otherFolderKeeps(keepDrive, target, entry, localUri, entry.localSizeBytes) }) Unit
-                else if (gap.timed { lockedDelete(entry.displayName, localUri.toUri()) { RecordingsRepository.deleteCopy(applicationContext, localUri.toUri(), orphanedNames) } }) deletedLocal++
+                else gap.timed { lockedDelete(entry.displayName, localUri.toUri(), { deletedLocal++ }) { RecordingsRepository.deleteCopy(applicationContext, localUri.toUri(), orphanedNames) } }
             }
             val driveUri = entry.driveUri
-            if (driveUri != null && RetentionPolicy.isExpired(ts, driveCutoff) &&
+            if (driveUri != null && RetentionPlan.driveAgeDue(entry, driveCutoff) &&
                 !gap.timed { isKept(keepDrive, entry, driveUri, entry.driveSizeBytes) } &&
                 !gap.timed { otherFolderKeeps(keepDevice, target, entry, driveUri, entry.driveSizeBytes) }
             ) {
-                if (gap.timed { lockedDelete(entry.displayName, driveUri.toUri()) { RecordingsRepository.deleteCopy(applicationContext, driveUri.toUri(), orphanedNames) } }) deletedDrive++
+                gap.timed { lockedDelete(entry.displayName, driveUri.toUri(), { deletedDrive++ }) { RecordingsRepository.deleteCopy(applicationContext, driveUri.toUri(), orphanedNames) } }
             }
         }
 
@@ -242,51 +261,35 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             TrashStampGate.skipped(applicationContext, TrashStampGate.Reader.RETENTION, keptForTrashLate)
             gap.timed { RecordingSidecars.deleteOrphanedFor(applicationContext, orphanedNames) }
             logKeptByOtherFolder()
+            logKeptByMarks()
             return Result.success()
         }
         if (keptForeign > 0) {
-            AppLogger.i(TAG, "Kept $keptForeign catalogued file(s) whose name is not one CallVault writes")
+            AppLogger.i(TAG, "Kept $keptForeign catalogued file(s) nothing proves CallVault wrote")
+        }
+        // #157: every file this run could not delete for want of proof, counted once: the always-on line, and the count the storage usage
+        // line shows. Only a run that looked at everything writes it (a partial run would show a wrong number).
+        if (untracked.complete) {
+            // A rowless file in both folders is one recording: counted once, by name.
+            // A copy in one folder of a recording the catalogue holds by name only for the other is that recording, already counted.
+            val rowNames = catalogue.mapTo(HashSet()) { it.displayName }
+            val rowless = untracked.leftAlone.filter { it.displayName !in rowNames }.distinctBy { it.displayName }
+            // Told only when it has news; the count below still runs on a quiet night, to reset a stale one.
+            if (keptForeign > 0 || rowless.isNotEmpty()) {
+                RescueLog.usb(applicationContext, SafeLine.of(RescueLines.RETENTION_KEPT_UNPROVEN, Arg.count(keptForeign), Arg.count(rowless.size)))
+            }
+            // The number the storage line shows is read from the catalogue NOW, so a row an own writer upgraded while this run was walking is not
+            // counted from a stale start. Strays without a row are in the log line only (the count cannot show them).
+            UnprovenCount.recordCurrent(applicationContext)
         }
         if (keptUnproven > 0) {
             AppLogger.i(TAG, "Kept $keptUnproven expired device copies whose Drive copy is not proven yet; retried next run")
         }
 
-        // The folders, not just our record of them. A recording the catalog has lost is exactly as old as
-        // one it remembers, and the setting promises a daily check of the folder — so a bookkeeping gap
-        // must not quietly become an exemption that lasts forever.
-        // An untracked device file has no catalogued Drive copy, so in Both/Drive mode nothing proves it reached
-        // Drive: it may be the only copy, and it stays (review C7). Device-only mode is unchanged.
-        val untrackedDevice = if (keepDevice == null) emptyList()
-        else untracked.device.filter { !keepDevice.protects(it.displayName, it.sizeBytes) { gap.timed { keyOfItem(it) } } }
-        val deletedDeviceNames = if (target == StorageTarget.LOCAL) {
-            deleteExpired(untrackedDevice, localCutoff, "device")
-        } else {
-            val keptFiles = untrackedDevice.filter { RetentionPolicy.isExpired(it.lastModified, localCutoff) }
-            // Untracked files are kept (no catalogued Drive copy to prove); they are not a proof failure, so not in the notice (round 5).
-            val kept = keptFiles.size
-            if (kept > 0) {
-                AppLogger.i(TAG, "Kept $kept expired untracked device file(s): no proven Drive copy in $target mode")
-            }
-            emptyList()
-        }
-        val deletedDriveNames = deleteExpired(
-            // Row 27: the other folder is asked only about an item old enough to go (a not-yet-expired item is passed on and filtered by age).
-            if (keepDrive == null) emptyList() else untracked.drive.filter {
-                !RetentionPolicy.isExpired(it.lastModified, driveCutoff) || (
-                    !keepDrive.protects(it.displayName, it.sizeBytes) { gap.timed { keyOfItem(it) } } &&
-                        !otherFolderKeepsItem(keepDevice, target, it)
-                    )
-            },
-            driveCutoff, "Drive",
-        )
-        deletedLocal += deletedDeviceNames.size
-        deletedDrive += deletedDriveNames.size
-        orphanedNames += cascadeForUntracked(untracked, deletedDeviceNames + deletedDriveNames)
-
         // After the age pass, never before: an expired recording should go because it expired, and
         // counting it against the cap first could evict a newer one that the age rule was going to
         // spare. Running second also means the cap only ever sees what age retention chose to keep.
-        val deletedByCap = if (capBytes > 0L && sizesTrusted) sweepStorageCap(capBytes, keptForDrive, orphanedNames, keepDevice, keepDrive, stillThere, onDemand.failed)
+        deletedByCap = if (capBytes > 0L && sizesTrusted) sweepStorageCap(capBytes, keptForDrive, orphanedNames, keepDevice, keepDrive, stillThere, onDemand.failed)
         else if (capBytes > 0L) null else 0
         TrashStampGate.skipped(applicationContext, TrashStampGate.Reader.RETENTION, keptForTrashLate)
         gap.timed { RecordingSidecars.deleteOrphanedFor(applicationContext, orphanedNames) }
@@ -302,7 +305,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             val which = when {
                 !sizesTrusted -> "device-copy age pass"
                 deletedByCap == null -> "size cap"
-                else -> "untracked-file pass"
+                else -> "folder listing"
             }
             AppLogger.w(TAG, "The $which did not finish this run; the 'kept for Drive' notice is left as it was")
         } else {
@@ -310,21 +313,38 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         }
 
         logKeptByOtherFolder()
+        logKeptByMarks()
         AppLogger.i(
             TAG,
             "Retention sweep complete (deletedLocal=$deletedLocal deletedDrive=$deletedDrive deletedByCap=$deletedByCap)."
         )
-        // Always-on: a user who set an age period or a size cap needs to be able to show it ran (review C126).
-        RescueLog.usb(
-            applicationContext,
-            if (deletedByCap == null) {
-                SafeLine.of(RescueLines.RETENTION_SWEEP_RAN_CAP_UNKNOWN, Arg.count(deletedLocal), Arg.count(deletedDrive), Arg.count(keptUnproven))
-            } else {
-                SafeLine.of(RescueLines.RETENTION_SWEEP_RAN, Arg.count(deletedLocal), Arg.count(deletedDrive), Arg.count(deletedByCap), Arg.count(keptUnproven))
-            },
-        )
+        sweepFinished = !capStopped
         return Result.success()
     }
+
+    /** Always-on: a user who set an age period or a size cap needs to be able to show it ran (review C126), and what it deleted, also when it was stopped (BabApps #701). */
+    private fun logSweepRan(local: Int, drive: Int, deletedByCap: Int?, keptUnproven: Int, stopped: Boolean) {
+        val names = Arg.line(com.baba.callvault.data.recordings.RemovedStamps.of(removed))
+        RescueLog.usb(
+            applicationContext,
+            if (deletedByCap == null) SafeLine.of(RescueLines.RETENTION_SWEEP_RAN_CAP_UNKNOWN, Arg.count(local), Arg.count(drive), Arg.count(keptUnproven), Arg.flag(stopped), names)
+            else SafeLine.of(RescueLines.RETENTION_SWEEP_RAN, Arg.count(local), Arg.count(drive), Arg.count(deletedByCap), Arg.count(keptUnproven), Arg.flag(stopped), names),
+        )
+    }
+
+    /** What this run did so far, for [logSweepRan]; [deletedByCap] is null until the size cap has run. A worker instance runs once. */
+    private var deletedLocal = 0
+    private var deletedDrive = 0
+    private var deletedByCap: Int? = null
+    private var keptUnproven = 0
+    private var sweepBegan = false
+    private var sweepFinished = false
+
+    /** The recordings this run deleted a copy of, for [logSweepRan]. */
+    private val removed = LinkedHashSet<String>()
+
+    /** The size cap was told to stop before it had deleted all it chose. */
+    private var capStopped = false
 
     /**
      * G16 §5.3, the adaptive step: on a phone where this worker's gap log measured a freeze in the last 30 days, the sweep runs as
@@ -333,19 +353,9 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
      */
     private suspend fun goForegroundIfFrozen(now: Long) {
         if (!WorkerGapLog.foregroundDue(WorkerGapLog.PrefsFreezeStore(applicationContext), "retention", now)) return
-        val outcome = com.baba.callvault.utils.runCatchingSuspend {
-            setForeground(com.baba.callvault.transcription.HeavyWorkNotification.forCleanUp(applicationContext))
-        }
-        RescueLog.usb(
-            applicationContext,
-            SafeLine.of(
-                RescueLines.RETENTION_FREEZE,
-                Arg.line(
-                    outcome.exceptionOrNull()?.let { SafeLine.of(RescueLines.RETENTION_FOREGROUND_REFUSED, Arg.failure(it)) }
-                        ?: SafeLine.of(RescueLines.RETENTION_FOREGROUND_ON),
-                ),
-            ),
-        )
+        val outcome = promotion.promote(com.baba.callvault.transcription.HeavyWorkNotification.forCleanUp(applicationContext))
+        // Whatever the outcome, the clean-up goes on (a deferral or a refusal only leaves it without the foreground).
+        RescueLog.usb(applicationContext, SafeLine.of(RescueLines.RETENTION_FREEZE, Arg.line(foregroundOutcomeLine(outcome))))
     }
 
     /**
@@ -374,7 +384,6 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
 
         val prefs = AppPreferences(applicationContext)
         val target = prefs.getStorageTarget()
-        val template = prefs.getFileNameTemplate()
         val mergedNames = mergedNames() ?: run {
             AppLogger.w(TAG, "Could not read which recordings are merges; skipping the size cap this run")
             return null
@@ -385,11 +394,11 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             return null
         }
         val uriByName = entries.mapNotNull { e -> e.localUri?.let { e.displayName to it } }.toMap()
-        val candidates = entries.mapNotNull { entry ->
-            val protectedByMark = gap.timed { keepDevice.protectsEntry(applicationContext, entry, entry.localUri, entry.localSizeBytes) } ||
+        val candidates = RetentionPlan.capCandidates(entries, mergedNames, target) { entry ->
+            val protectedByMark = gap.timed { isKept(keepDevice, entry, entry.localUri, entry.localSizeBytes) } ||
                 // Row 27: every copy with a device URI is asked about the Drive folder, because the cap's candidates are only known after this; the logged count is of copies kept by that folder, not of evictions.
                 (entry.localUri != null && gap.timed { otherFolderKeeps(keepDrive, target, entry, entry.localUri, entry.localSizeBytes) })
-            StorageCapPolicy.candidateFor(entry, protectedByMark, target, template, mergedNames)
+            protectedByMark
         }
 
         keptForDrive += RetentionDriveNotice.keptByCap(candidates, capBytes).filter { it in proofFailed }
@@ -397,9 +406,11 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         if (doomed.isEmpty()) return 0
 
         var deleted = 0
+        deletedByCap = 0
         for (name in doomed) {
             gap.tick("cap")
             if (isStopped) {
+                capStopped = true
                 AppLogger.w(TAG, "Storage cap was asked to stop after $deleted of ${doomed.size}; the rest waits for the next run")
                 break
             }
@@ -407,18 +418,17 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             // Q36 (b): Both/Drive mode, the Drive copy is confirmed by its URI in this run, else the phone copy stays.
             val entry = entries.firstOrNull { it.displayName == name } ?: continue
             if (target != StorageTarget.LOCAL && !gap.timed { stillThere.confirms(entry) }) continue
-            if (gap.timed { lockedDelete(name, uri.toUri()) { RecordingsRepository.deleteCopy(applicationContext, uri.toUri(), orphanedNames) } }) deleted++
+            gap.timed { lockedDelete(name, uri.toUri(), { deleted++; deletedByCap = deleted }) { RecordingsRepository.deleteCopy(applicationContext, uri.toUri(), orphanedNames) } }
         }
 
         // Said plainly, because it is the one case where the setting visibly does not do what it
         // says: the library stays over the cap and that is the intended answer, not a failure.
-        val protectedBytes = candidates.filter { it.isFavourite || it.isImported || it.isOnlyCopy || it.isForeign }.sumOf { it.sizeBytes }
+        val protectedBytes = StorageCapPolicy.protectedBytes(candidates)
         if (protectedBytes > capBytes) {
             val unproven = candidates.count { it.isOnlyCopy }
-            val foreign = candidates.count { it.isForeign }
             AppLogger.i(
                 TAG,
-                "Starred, imported, not-yet-in-Drive ($unproven) and not-CallVault ($foreign) files alone " +
+                "Starred, imported and not-yet-in-Drive ($unproven) files alone " +
                     "($protectedBytes bytes) exceed the ${capBytes}-byte cap; staying over it rather than deleting them."
             )
         }
@@ -427,74 +437,57 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
     }
 
     /**
-     * Deletes the untracked copies that are past [cutoff], straight through SAF.
-     *
-     * No catalog bookkeeping, because there is no entry to keep — which also makes this the one part of
-     * the sweep that retries itself for free: the folder is re-enumerated every run, so a copy that fails
-     * to delete today is simply found again tomorrow.
-     */
-    /**
      * #539: every automatic delete here runs under the delete lock and re-reads the trash there, so a trash that ran after this run's
      * start snapshot wins (the call is the trash's to empty). Kept for the trash, or with the trash unreadable: false, counted.
      */
-    private suspend fun lockedDelete(name: String, uri: android.net.Uri, delete: suspend () -> Boolean): Boolean =
-        TrashStampGate.deleteUnlessTrashed(applicationContext, TrashStampGate.Reader.RETENTION, name, uri, delete)
+    internal suspend fun lockedDelete(name: String, uri: android.net.Uri, onGone: () -> Unit = {}, delete: suspend () -> Boolean): Boolean {
+        // A call a merge or un-merge holds is left for the next sweep; asked inside the delete lock, right before the delete.
+        val guarded: suspend () -> Boolean = {
+            if (com.baba.callvault.data.merge.MergeGuard.refuse(applicationContext, name, com.baba.callvault.data.merge.MergeGuard.Act.RETENTION)) false
+            // #690 D27: a star or a collection added after this run built its keep still wins; a mark read that fails keeps the copy.
+            else if (markedNow(name)) { keptMarkedLate++; false }
+            else {
+                // A stop before the delete still prevents it. Once it runs, its answer is kept: a stop must not lose which file is already gone (BabApps #701).
+                currentCoroutineContext().ensureActive()
+                withContext(NonCancellable) { delete().also { if (it) { removed += name; onGone() } } }
+            }
+        }
+        return TrashStampGate.deleteUnlessTrashed(applicationContext, TrashStampGate.Reader.RETENTION, name, uri, guarded)
             ?: false.also { keptForTrashLate++ }
-
-    /** Copies left alone because the trash took their call after this run's start (or could not be read at delete time). */
-    private var keptForTrashLate = 0
-
-    private suspend fun deleteExpired(items: List<RecordingItem>, cutoff: Long?, where: String): List<RecordingItem> {
-        val deleted = mutableListOf<RecordingItem>()
-        for (item in items) {
-            gap.tick(if (where == "device") "untracked_device" else "untracked_drive")
-            if (isStopped) {
-                AppLogger.w(TAG, "Untracked $where pass was asked to stop; the rest is found again next run")
-                break
-            }
-            if (!RetentionPolicy.isExpired(item.lastModified, cutoff)) continue
-            val gone = gap.timed {
-                lockedDelete(item.displayName, item.uri) { runCatchingSuspend { DocumentFile.fromSingleUri(applicationContext, item.uri)?.delete() == true }.getOrDefault(false) }
-            }
-            if (gone) deleted += item
-            else AppLogger.w(TAG, "Could not delete untracked $where copy '${item.displayName}'")
-        }
-        if (deleted.isNotEmpty()) {
-            AppLogger.i(TAG, "Deleted ${deleted.size} untracked $where recording(s) past the retention period")
-        }
-        return deleted
     }
 
     /**
-     * Takes the transcript, note and summary of every untracked recording this sweep deleted the LAST copy
-     * of — the cascade the catalogued half gets for free from [RecordingCatalog], and this half never had.
-     *
-     * Only names nothing is left of: an untracked copy that survived in the other folder, or a catalog row
-     * that still holds a copy, means the recording still exists and its transcript must stay. See
-     * [UntrackedCascade] for why that distinction is the whole point.
+     * Whether [name] carries a star or a tag NOW, read inside the delete lock right before a delete (#690 D27). No transcripts database
+     * means no marks; a failed read is treated as marked (the copy is kept).
      */
-    private suspend fun cascadeForUntracked(untracked: UntrackedRecordings.Found, deleted: List<RecordingItem>): List<String> {
-        if (deleted.isEmpty()) return emptyList()
-        // By URI, not by name: a name with a copy in each folder appears twice, and only the copy that was
-        // actually deleted may be crossed off. Comparing names here would call a surviving copy deleted.
-        val deletedUris = deleted.map { it.uri }.toSet()
-        val survivingUntracked = (untracked.device + untracked.drive)
-            .filterNot { it.uri in deletedUris }
-            .map { it.displayName }
-        val cataloguedWithCopies = RecordingCatalog.all(applicationContext)
-            .filter { it.localUri != null || it.driveUri != null }
-            .map { it.displayName }
-
-        val orphaned = UntrackedCascade.orphanedNames(
-            deleted = deleted.map { it.displayName },
-            survivingUntracked = survivingUntracked,
-            cataloguedWithCopies = cataloguedWithCopies,
-        )
-        if (orphaned.isEmpty()) return emptyList()
-        AppLogger.i(TAG, "Removing what ${orphaned.size} deleted untracked recording(s) left behind")
-        TranscriptCascade.deleteFor(applicationContext, orphaned, CascadeReason.RETENTION_DELETE)
-        return orphaned.toList()
+    private suspend fun markedNow(name: String): Boolean {
+        if (!TranscriptDatabase.exists(applicationContext)) return false
+        return runCatchingSuspend {
+            val db = TranscriptDatabase.get(applicationContext)
+            db.favouriteDao().isFavourite(name) || db.tagDao().hasAny(name)
+        }.getOrElse {
+            AppLogger.w(TAG, "Could not re-read a call's marks before deleting it; kept: ${it.javaClass.simpleName}")
+            true
+        }
     }
+
+    /** The two always-on counts lines of #690: copies kept by marks (by reason), and copies kept by a mark added mid-run. */
+    private fun logKeptByMarks() {
+        if (keptByMark.isNotEmpty()) {
+            val by = keptByMark.values.groupingBy { it }.eachCount()
+            RescueLog.usb(
+                applicationContext,
+                SafeLine.of(
+                    RescueLines.RETENTION_KEPT_MARKS,
+                    Arg.count(by[DurableKeep.Why.STAR] ?: 0), Arg.count(by[DurableKeep.Why.COLLECTION] ?: 0), Arg.count(by[DurableKeep.Why.SIDECAR] ?: 0),
+                ),
+            )
+        }
+        if (keptMarkedLate > 0) RescueLog.usb(applicationContext, SafeLine.of(RescueLines.RETENTION_KEPT_MARKED_LATE, Arg.count(keptMarkedLate)))
+    }
+
+    /** Copies left alone because the trash took their call after this run's start (or could not be read at delete time). */
+    private var keptForTrashLate = 0
 
     /**
      * Row 27: whether the OTHER storage folder's marks keep this copy. Outside device-only mode a star found only in the other
@@ -505,14 +498,6 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         if (target == StorageTarget.LOCAL) return false
         if (other == null) { keptByOtherUnknown++; return true }
         if (other.protectsEntry(applicationContext, entry, uri, size)) { keptByOtherMark++; return true }
-        return false
-    }
-
-    /** [otherFolderKeeps] for an untracked file (no catalogue entry): by name, size and content key. */
-    private fun otherFolderKeepsItem(other: DurableKeep?, target: StorageTarget, item: RecordingItem): Boolean {
-        if (target == StorageTarget.LOCAL) return false
-        if (other == null) { keptByOtherUnknown++; return true }
-        if (other.protects(item.displayName, item.sizeBytes) { gap.timed { keyOfItem(item) } }) { keptByOtherMark++; return true }
         return false
     }
 
@@ -527,12 +512,12 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
     }
 
     /** Whether [keep] protects this copy; a folder with no keep rule protects everything in it (nothing is deleted there). */
-    private fun isKept(keep: DurableKeep?, entry: RecordingEntry, uri: String?, size: Long?): Boolean =
-        keep == null || keep.protectsEntry(applicationContext, entry, uri, size)
-
-    /** The content key of an untracked file, read only when a keep rule needs it; null when it cannot be read (then it is kept). */
-    private fun keyOfItem(item: RecordingItem): String? =
-        FileFingerprint.of(applicationContext, item.uri, item.sizeBytes, 0L)?.contentKey()
+    private fun isKept(keep: DurableKeep?, entry: RecordingEntry, uri: String?, size: Long?): Boolean {
+        if (keep == null) return true
+        val why = keep.whyProtectsEntry(applicationContext, entry, uri, size) ?: return false
+        keptByMark[uri ?: entry.displayName] = why
+        return true
+    }
 
     /** Names of merge outputs, or null when they cannot be read (the caller then deletes nothing). */
     private suspend fun mergedNames(): Set<String>? = runCatching {
@@ -544,5 +529,12 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
 
     companion object {
         private const val TAG = "CV:RetentionSweep"
+
+        /** What the freeze line says of the promotion: on, deferred (said as one, never as a refusal: round 5, A4), or refused. */
+        internal fun foregroundOutcomeLine(outcome: kotlin.Result<Unit>): SafeLine = when {
+            outcome.isSuccess -> SafeLine.of(RescueLines.RETENTION_FOREGROUND_ON)
+            outcome.isDeferredPromotion() -> SafeLine.of(RescueLines.RETENTION_FOREGROUND_DEFERRED, Arg.code((outcome.exceptionOrNull() as com.baba.callvault.utils.PromotionDeferred).reason))
+            else -> SafeLine.of(RescueLines.RETENTION_FOREGROUND_REFUSED, Arg.failure(outcome.exceptionOrNull()!!))
+        }
     }
 }

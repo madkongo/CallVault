@@ -26,6 +26,11 @@
         <item quantity="one">CallVault 检查 Drive 副本期间，仍有 %d 个通话保留在此手机上。</item>
         <item quantity="other">CallVault 检查 Drive 副本期间，仍有 %d 个通话保留在此手机上。</item>
     </plurals>
+    <plurals name="g16d_usage_unproven">
+        <item quantity="other">录音文件夹中有 %1$d 个文件被保留，因为 CallVault 无法证明它们是自己创建的。自动删除不会处理它们。你可以在录音列表中自行删除。</item>
+    </plurals>
+    <string name="g16d_usage_unproven_size">其中 %1$s 在这部手机上。</string>
+    <string name="g16d_usage_unproven_limit">这类文件不计入空间上限。</string>
     <string name="g16d_storage_full_stopped_at">存储空间已满：此通话的录音在 %1$s 处停止。</string>
     <string name="g16d_recording_stopped_writing_at">此通话的录音在 %1$s 处停止写入。</string>
     <string name="g16d_cleanup_title">正在整理录音</string>

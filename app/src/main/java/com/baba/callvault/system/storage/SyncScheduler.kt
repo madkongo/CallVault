@@ -9,6 +9,7 @@
 package com.baba.callvault.system.storage
 
 import android.content.Context
+import com.baba.callvault.utils.PromotedWork
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -76,7 +77,7 @@ object SyncScheduler {
         val oldSignature = scheduler.getString(KEY_SIGNATURE, null)
 
         if (target == StorageTarget.LOCAL || mode == SyncScheduleMode.IMMEDIATE) {
-            workManager.cancelUniqueWork(WORK_NAME)
+            PromotedWork.cancelUniqueWork(workManager, WORK_NAME)
             scheduler.edit().remove(KEY_SIGNATURE).apply()
             AppLogger.i(TAG, "Periodic sweep cancelled (target=$target mode=$mode).")
             val was = if (oldSignature == null) DriveLogArgs.word(DriveLines.W_NONE_WORD) else signatureArg(oldSignature)
@@ -107,7 +108,7 @@ object SyncScheduler {
         // changing what WorkManager does. Which of the two happened is read back off this thread, for the journal.
         val signature = signature(target, mode, hour, minute, dayOfWeek, DriveNetworkRule.signature(context))
         val decision = decide(oldSignature, signature)
-        val operation = workManager.enqueueUniquePeriodicWork(WORK_NAME, decision.policy, request)
+        val operation = PromotedWork.enqueueUniquePeriodic(workManager, WORK_NAME, decision.policy, request)
         scheduler.edit().putString(KEY_SIGNATURE, signature).apply()
         AppLogger.i(TAG, "Periodic sweep ${decision.policy.name} (mode=$mode at $hour:$minute, initialDelayMs=$initialDelayMillis).")
         logOutcome(context, workManager, operation, request.id, decision, oldSignature, signature, initialDelayMillis / 60_000, Reanchor(mode, hour, minute, dayOfWeek, constraints))

@@ -109,6 +109,10 @@ class PcmChannelRelay(
         runCatching { input.close() }
     }
 
+    /** Read after awaitDone. Resampling can change the frame count. */
+    var outputBytes = 0L
+        private set
+
     private fun run() {
         val frameBytes = fromChannels * 2
         val buf = ByteArray(CHUNK_BYTES)
@@ -122,7 +126,10 @@ class PcmChannelRelay(
             val whole = total - total % frameBytes
             if (whole > 0) {
                 val written = PcmChannelConverter.convert(buf, whole, fromChannels, toChannels, out)
-                if (resampler == null) output.write(out, 0, written) else resampler.process(out, written).let { output.write(it, 0, it.size) }
+                val data = resampler?.process(out, written)
+                val count = data?.size ?: written
+                output.write(data ?: out, 0, count)
+                outputBytes += count
             }
             held = total - whole
             if (held > 0) System.arraycopy(buf, whole, buf, 0, held)

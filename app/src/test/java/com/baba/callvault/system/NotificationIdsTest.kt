@@ -29,6 +29,10 @@ class NotificationIdsTest {
             "HeavyWorkNotification" to HeavyWorkNotification.NOTIFICATION_ID,
             "HeavyWorkNotification.DRIVE_COPY" to HeavyWorkNotification.DRIVE_COPY_NOTIFICATION_ID,
             "HeavyWorkNotification.CLEAN_UP" to HeavyWorkNotification.CLEAN_UP_NOTIFICATION_ID,
+            "HeavyWorkNotification.SUMMARY" to HeavyWorkNotification.SUMMARY_NOTIFICATION_ID,
+            "HeavyWorkNotification.MODEL_TRANSFER" to HeavyWorkNotification.MODEL_TRANSFER_NOTIFICATION_ID,
+            "HeavyWorkNotification.DRIVE_CATCH_UP" to HeavyWorkNotification.DRIVE_CATCH_UP_NOTIFICATION_ID,
+            "TranscriptNotifier.MODEL_NEEDED" to TranscriptNotifier.ID_MODEL_NEEDED,
             "DebugNotificationHelper" to DebugNotificationHelper.NOTIFICATION_ID,
             "AdbPairingService" to AdbPairingService.NOTIFICATION_ID,
             "AdbConnectionService" to AdbConnectionService.NOTIF_ID,
@@ -43,6 +47,10 @@ class NotificationIdsTest {
             "NewerDataNotice" to NewerDataNotice.NOTIFICATION_ID,
             "NewerDataNotice.LIBRARY" to NewerDataNotice.LIBRARY_NOTIFICATION_ID,
             "PlaybackNotice" to com.baba.callvault.services.playback.PlaybackNotice.ID,
+            "TrashNotice" to com.baba.callvault.data.trash.TrashNotice.NOTIFICATION_ID,
+            "CallVaultApplication.LEGACY_READINESS" to 4714 /* the value of the constant in CallVaultApplication */,
+            "CallVaultApplication.LEGACY_LAUNCH" to 4715 /* the value of the constant in CallVaultApplication */,
+            "UnMergeStuckNotice" to com.baba.callvault.ui.common.UnMergeStuckNotice.NOTIFICATION_ID,
         )
         val all = named.entries.map { it.key to it.value } +
             SilentFailureNotifier.ALL_IDS.map { "SilentFailureNotifier" to it } +
@@ -50,6 +58,10 @@ class NotificationIdsTest {
             com.baba.callvault.system.health.OemKillNotifier.ALL_IDS.map { "OemKillNotifier" to it }
         val duplicates = all.groupBy({ it.second }, { it.first }).filterValues { it.size > 1 }
         assertEquals("ids used twice: $duplicates", emptyMap<Int, List<String>>(), duplicates)
+        // The after-call notices take a whole range of their own (AfterCallPolicy).
+        val range = com.baba.callvault.services.recording.aftercall.AfterCallPolicy.NOTIFICATION_ID_BASE.let { it until it + com.baba.callvault.services.recording.aftercall.AfterCallPolicy.NOTIFICATION_ID_SPAN }
+        assertEquals("an id inside the after-call range", emptyList<Pair<String, Int>>(), all.filter { it.second in range })
+        assertEquals("4767 belongs only to the un-merge notice", listOf("UnMergeStuckNotice" to 4767), all.filter { it.second == 4767 })
     }
 
     @Test

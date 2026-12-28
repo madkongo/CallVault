@@ -123,12 +123,12 @@
     <string name="home_filter_favourites_chip">Markiert</string>
     <string name="home_health_failed_cut_off">Dein letzter Anruf wurde abgeschnitten, als das Handy CallVault geschlossen hat – der bis dahin aufgenommene Teil wurde gespeichert.</string>
     <string name="home_health_failed_cut_off_at">Dein Anruf (%1$s) wurde abgeschnitten, als das Handy CallVault geschlossen hat – der bis dahin aufgenommene Teil wurde gespeichert.</string>
-    <string name="home_health_missed_shizuku">%1$s wurde nicht aufgezeichnet — Shizuku lief nicht</string>
-    <string name="home_health_missed_shizuku_unnamed">Ein Anruf wurde nicht aufgezeichnet — Shizuku lief nicht</string>
+    <string name="home_health_missed_shizuku">%1$s wurde nicht aufgezeichnet — Shizuku war nicht verfügbar</string>
+    <string name="home_health_missed_shizuku_unnamed">Ein Anruf wurde nicht aufgezeichnet — Shizuku war nicht verfügbar</string>
     <string name="home_hero_pill_recovery_stuck">Nimmt nicht auf</string>
     <string name="home_hero_pill_mic_off">Nimmt nicht auf</string>
     <string name="carrier_call_silent_mic_off">Bei diesem Anruf wurde kein Ton aufgenommen. Der Mikrofonzugriff ist in den Schnelleinstellungen ausgeschaltet, daher ist das Mikrofon für Apps abgeschaltet und CallVault kann Ihre Stimme nicht aufnehmen. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
-    <string name="home_hero_pill_shizuku">Shizuku gestoppt</string>
+    <string name="home_hero_pill_shizuku">Shizuku ist nicht bereit</string>
     <string name="home_hero_pill_starting">Wird gestartet…</string>
     <string name="home_hero_pill_stopped">Gestoppt</string>
     <string name="home_hero_pill_with_mode">%1$s · %2$s</string>
@@ -165,7 +165,7 @@
     <string name="home_status_ready_title">Bereit zur Aufnahme</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault kann den Recorder nicht neu starten, daher werden Anrufe nicht aufgezeichnet. Die App erneut zu öffnen behebt das meistens.</string>
     <string name="home_status_recovery_stuck_title">Aufnahme ist ausgefallen</string>
-    <string name="home_status_shizuku_suggestion">Öffnen Sie Shizuku und starten Sie es. Es stoppt bei jedem Neustart des Telefons, und CallVault kann bis dahin nicht aufzeichnen.</string>
+    <string name="home_status_shizuku_suggestion">Hinweise zu Shizuku finden Sie in den CallVault-Einstellungen.</string>
     <string name="home_status_shizuku_title">Shizuku ist nicht bereit</string>
     <string name="home_status_stopped_suggestion">CallVault ist ausgeschaltet, Anrufe werden nicht aufgezeichnet.</string>
     <string name="home_status_stopped_title">Aufnahme gestoppt</string>
@@ -200,7 +200,7 @@
     <string name="mode_switch_recorder_failed">Der Recorder wurde nicht gestartet. Bis dahin wird nichts aufgezeichnet.</string>
     <string name="mode_switch_shizuku_not_installed">Shizuku ist nicht installiert, es gibt nichts, wohin gewechselt werden könnte.</string>
     <string name="mode_switch_shizuku_not_permitted">Shizuku hat CallVault noch nicht erlaubt. Öffnen Sie Shizuku, erlauben Sie es und versuchen Sie es erneut.</string>
-    <string name="mode_switch_shizuku_not_running">Shizuku läuft nicht. Öffnen Sie Shizuku, starten Sie es und versuchen Sie es erneut — es stoppt bei jedem Neustart.</string>
+    <string name="mode_switch_shizuku_not_running">Shizuku ist nicht bereit. Öffnen Sie Shizuku und prüfen Sie den Status. Versuchen Sie es dann erneut.</string>
     <string name="mode_switch_to_shizuku">Wechsel zu Shizuku…</string>
     <string name="mode_switch_to_standalone">Wechsel zu CallVault…</string>
     <string name="mode_switch_voip_not_armed">Umgeschaltet, aber die App-Anrufaufzeichnung konnte nicht vorbereitet werden. Telefonanrufe werden aufgezeichnet; App-Anrufe möglicherweise erst, wenn du CallVault erneut öffnest.</string>
@@ -229,7 +229,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault wurde während eines Anrufs geschlossen, aber die Aufnahme lief weiter und hat den ganzen Anruf als %1$s gespeichert. Sie nahm noch %2$d s nach dem Ende des Anrufs weiter auf.</string>
     <string name="notif_cut_off_saved_title">Ein Anruf wurde abgeschnitten</string>
     <string name="notif_health_channel">Probleme, die Sie betreffen</string>
-    <string name="notif_health_recorder_text_shizuku">Anrufe werden erst wieder aufgezeichnet, wenn Shizuku läuft. Ein Neustart beendet es, es muss also nach jedem Neustart einmal gestartet werden.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku ist nicht bereit. Hinweise zu Shizuku finden Sie in den CallVault-Einstellungen.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Anrufe werden nicht aufgenommen</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -289,9 +289,9 @@
     <string name="permissions_shizuku_active">Shizuku wird verwendet. Es gibt nichts zu koppeln — die Einrichtung ist fertig.</string>
     <string name="permissions_shizuku_needs_permission">Erlauben Sie CallVault in Shizuku, um fertig zu werden. Bis dahin wird nichts aufgezeichnet.</string>
     <string name="permissions_shizuku_offer_body">CallVault kann es stattdessen nutzen und die Kopplung ganz überspringen. Oder richten Sie CallVault eigenständig ein, sodass nichts anderes laufen muss.</string>
-    <string name="permissions_shizuku_offer_stopped">Starten Sie es in der Shizuku-App und kommen Sie zurück, dann kann CallVault es statt der Kopplung nutzen. Oder richten Sie CallVault eigenständig ein — dann muss nichts anderes laufen.</string>
+    <string name="permissions_shizuku_offer_stopped">Öffnen Sie Shizuku und prüfen Sie den Status. Sobald Shizuku bereit ist, kehren Sie hierher zurück, um es ohne Kopplung zu nutzen. Oder richten Sie CallVault eigenständig ein.</string>
     <string name="permissions_shizuku_offer_title">Shizuku läuft auf diesem Telefon</string>
-    <string name="permissions_shizuku_offer_title_stopped">Shizuku läuft nicht</string>
+    <string name="permissions_shizuku_offer_title_stopped">Shizuku ist nicht bereit</string>
     <string name="permissions_shizuku_use">Shizuku verwenden</string>
     <string name="permissions_shizuku_use_callvault">CallVault verwenden</string>
     <string name="permissions_status_granted">Gewährt</string>
@@ -331,7 +331,7 @@
     <string name="recording_error_capture_never_started">Aufnahme nicht gestartet — versuche ein anderes Audioformat in den Einstellungen</string>
     <string name="recording_error_daemon_died">Der Aufnahme-Daemon wurde beendet — dieser Anruf wird NICHT aufgezeichnet. Prüfen Sie, ob die Entwickleroptionen und das drahtlose Debugging aktiviert sind.</string>
     <string name="recording_error_late_finish_failed">Die Aufnahme dieses Anrufs konnte nicht abgeschlossen werden. Die Rohaudiodaten bleiben erhalten.</string>
-    <string name="recording_error_handoff_ended">Die Aufnahme dieses Anrufs wurde vorzeitig beendet, der Rest wird nicht aufgezeichnet. Der bisher aufgenommene Teil bleibt erhalten.</string>
+    <string name="recording_error_handoff_ended">Die Aufnahme wurde vorzeitig beendet. Der Rest dieses Anrufs wird nicht aufgezeichnet.</string>
     <string name="recording_error_drive_copy_failed">Eine Aufnahme konnte nicht in Ihren Cloud-Ordner kopiert werden. Sie ist weiterhin auf diesem Gerät gespeichert — prüfen Sie den Ordner in den Einstellungen.</string>
     <string name="recording_error_empty_file">Die Aufnahme ist leer — es wurde kein Audio aufgezeichnet, da der Aufnahme-Daemon nicht lief. Prüfen Sie, ob die Entwickleroptionen und das drahtlose Debugging aktiviert sind.</string>
     <string name="recording_error_empty_file_shizuku">Die Aufnahme ist leer — es wurde kein Ton aufgezeichnet. Öffnen Sie Shizuku und prüfen Sie, ob es noch läuft; es stoppt bei jedem Neustart des Telefons.</string>
@@ -360,7 +360,8 @@
     <string name="retention_confirm_message">Aufnahmen, die älter als der gewählte Zeitraum sind, werden dauerhaft von Ihrem Gerät und/oder Google Drive gelöscht. Dies kann nicht rückgängig gemacht werden.</string>
     <string name="retention_confirm_title">Automatisches Löschen aktivieren?</string>
     <string name="retention_daily">Täglich (1 Tag)</string>
-    <string name="retention_description">Aufnahmen, die älter als der gewählte Zeitraum sind, werden dauerhaft gelöscht, außer markierte. Wird einmal täglich zur unten angegebenen Zeit geprüft.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">Aufnahmen, die älter als der gewählte Zeitraum sind, werden dauerhaft gelöscht, außer markierte und Anrufe in einer Sammlung, die nie gelöscht werden. Wird einmal täglich zur unten angegebenen Zeit geprüft.</string>
     <string name="retention_drive_label">Drive-Aufnahmen</string>
     <string name="retention_keep_forever">Dauerhaft behalten</string>
     <string name="retention_linked_label">Gleicher Zeitraum für Gerät &amp; Drive</string>
@@ -535,9 +536,9 @@
     <string name="settings_shizuku_mode">Shizuku-Modus</string>
     <string name="settings_shizuku_no_permission">Shizuku läuft, hat CallVault die Nutzung aber noch nicht erlaubt.</string>
     <string name="settings_shizuku_not_installed">Shizuku ist nicht installiert. CallVault braucht es nicht — dies ist nur für Personen, die es ohnehin nutzen.</string>
-    <string name="settings_shizuku_not_running">Shizuku ist installiert, läuft aber nicht. Es muss nach jedem Neustart des Telefons erneut gestartet werden.</string>
+    <string name="settings_shizuku_not_running">Shizuku ist nicht bereit. Öffnen Sie Shizuku und prüfen Sie den Status.</string>
     <string name="settings_shizuku_ready">Shizuku läuft und ist bereit. Damit braucht CallVault keine eigene Kopplung.</string>
-    <string name="settings_show_toasts">Pop-up-Meldungen anzeigen</string>
+    <string name="settings_show_toasts">Pop-up-Benachrichtigungen über dem Anrufbildschirm</string>
     <string name="settings_storage_section">Speicher</string>
     <string name="settings_storage_target_label">Speicherort für Aufnahmen</string>
     <string name="settings_subheader_all_calls">Alle Anrufe</string>
@@ -620,8 +621,10 @@
     <string name="settings_wd_disable_when_idle_description">Drahtloses Debugging deaktivieren, sobald der Aufnahmedienst verbunden ist; nur bei Bedarf kurz wieder aktiviert.</string>
     <string name="settings_wd_enforce_description">Schaltest du WLAN-Debugging aus, während CallVault keinen anderen Zugang hat, schaltet CallVault es wieder ein, damit Anrufe weiter aufgenommen werden. Ist diese Option aus, bleibt dein Schalter aus und die Benachrichtigung meldet, dass die Aufnahme pausiert ist.</string>
     <string name="settings_wd_enforce_label">WLAN-Debugging für die Aufnahme eingeschaltet lassen</string>
-    <string name="storage_cap_caption">Sobald Ihre Aufnahmen das überschreiten, löscht die tägliche Bereinigung die ältesten von diesem Telefon, bis es wieder passt. Markierte Aufnahmen werden nie gelöscht, auch wenn das Limit dadurch überschritten bleibt. Eine auch in Drive gespeicherte Aufnahme verliert nur ihre Kopie hier. Von Ihnen importierte Audiodateien löscht das Limit ebenfalls nie: Es gibt keine Kopie in Drive, dieses Telefon hält also die einzige.</string>
-    <string name="storage_cap_confirm_message">Aufnahmen werden von diesem Telefon gelöscht, sobald sie das Limit überschreiten — die ältesten zuerst. Markierte Aufnahmen sind ausgenommen. Das lässt sich nicht rückgängig machen.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Sobald Ihre Aufnahmen das überschreiten, löscht die tägliche Bereinigung die ältesten von diesem Telefon, bis es wieder passt. Markierte Anrufe und Anrufe in einer Sammlung werden nie gelöscht, auch wenn das Limit dadurch überschritten bleibt. Eine auch in Drive gespeicherte Aufnahme verliert nur ihre Kopie hier. Von Ihnen importierte Audiodateien löscht das Limit ebenfalls nie: Es gibt keine Kopie in Drive, dieses Telefon hält also die einzige.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">Aufnahmen werden von diesem Telefon gelöscht, sobald sie das Limit überschreiten — die ältesten zuerst. Markierte Anrufe und Anrufe in einer Sammlung werden nie gelöscht. Das lässt sich nicht rückgängig machen.</string>
     <string name="storage_cap_gigabytes">%1$d GB auf diesem Telefon</string>
     <string name="storage_cap_label">Speicherplatz begrenzen</string>
     <string name="storage_cap_off">Kein Limit</string>
@@ -868,10 +871,12 @@
     <string name="voip_missed_no_folder">Ein App-Anruf wurde nicht aufgezeichnet — der Aufnahmeordner fehlt oder ist nicht beschreibbar. Wähle ihn in den Einstellungen erneut aus.</string>
     <string name="voip_missed_not_ready">Ein App-Anruf wurde nicht aufgezeichnet — CallVault war nicht rechtzeitig bereit. Das kann kurz nach dem Ende eines Telefonats passieren. Der nächste Anruf sollte normal aufgezeichnet werden.</string>
     <string name="voip_missed_capture_failed">Ein App-Anruf wurde nicht aufgezeichnet — der Rekorder konnte den Anruf-Ton auf diesem Telefon nicht öffnen. Wenn das wieder passiert, teile bitte einen Debug-Bericht aus den Einstellungen.</string>
-    <string name="voip_one_sided_warning">Von diesem App-Anruf wurde nur deine Seite aufgenommen — die andere App erlaubt es nicht, ihr Gesprächsaudio aufzuzeichnen.</string>
+    <string name="voip_one_sided_warning">Die Gegenseite dieses App-Anrufs war nicht zu hören — die andere App erlaubt es möglicherweise nicht, ihr Gesprächsaudio aufzuzeichnen, oder die andere Person hat nichts gesagt.</string>
     <string name="voip_recorder_died_warning">Der Recorder wurde während dieses App-Anrufs beendet, daher wurde die Aufnahme vorzeitig gestoppt. Der bis dahin aufgenommene Teil bleibt erhalten.</string>
     <string name="voip_mic_yielded_warning">Dieser App-Anruf konnte nicht aufgezeichnet werden, ohne Sie stummzuschalten. Die Aufnahme wurde daher beendet. Das bisher gespeicherte Audio bleibt erhalten.</string>
-    <string name="voip_mic_sharing_ignored_warning">Dieses Telefon hat CallVault nicht erlaubt, das Mikrofon mit der Anruf-App zu teilen. Die Aufnahme wurde daher beendet, damit Sie hörbar bleiben. Das bisher gespeicherte Audio bleibt erhalten.</string>
+    <string name="voip_mic_sharing_ignored_warning">Android hat gemeldet, dass das Mikrofon der Anruf-App stummgeschaltet ist. Zum Schutz des Gesprächs wurde die Aufnahme gestoppt.</string>
+    <string name="voip_mic_short_saved">Android hat gemeldet, dass das Mikrofon der Anruf-App stummgeschaltet ist. Zum Schutz des Gesprächs wurde die Aufnahme gestoppt. Es wurde weniger als eine Sekunde Ton gespeichert.</string>
+    <string name="voip_mic_no_audio">Android hat gemeldet, dass das Mikrofon der Anruf-App stummgeschaltet ist. Zum Schutz des Gesprächs wurde die Aufnahme gestoppt. Es wurde kein Ton gespeichert.</string>
     <string name="voip_one_sided_warning_vivo">Von diesem App-Anruf wurde nur Ihre Seite aufgenommen. Öffnen Sie auf vivo die App „Recorder“ → In-App-Anrufaufnahme und schalten Sie sie ein (samt automatischem Aufnahmestart), um auch die andere Person aufzunehmen.</string>
     <string name="voip_one_sided_warning_vivo_overseas">Von diesem App-Anruf wurde nur Ihre Seite aufgenommen. Dieses vivo-Telefon hindert Apps daran, die andere Person bei App-Anrufen aufzunehmen, und seine Recorder-App bietet keine Option, das zu erlauben. Normale Telefonanrufe werden weiterhin beidseitig aufgenommen.</string>
     <string name="voip_prompt_text">Auf „Aufnehmen“ tippen, um diesen Anruf aufzunehmen.</string>
@@ -978,7 +983,9 @@
     <string name="carrier_call_part_silent">Dieser Anruf wurde still und blieb es: Das Ende hat keinen Ton. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
     <string name="carrier_call_side_lost">Ihre Seite dieses Anrufs ist den ganzen Anruf über still. Nur die andere Person wurde aufgenommen.</string>
     <string name="carrier_call_own_side_mic_off">Ihre Seite ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war.</string>
-    <string name="carrier_call_one_side_lost">Eine der beiden Seiten dieses Anrufs ist den ganzen Anruf über still. Es wurde nur eine Stimme aufgenommen.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Zeitweise oder während des gesamten Anrufs wurde nur eine Stimme aufgenommen.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Die Seite der anderen Person ist den ganzen Anruf über still. Nur Ihre Seite wurde aufgenommen.</string>
     <string name="carrier_call_part_silent_mic_off">Ein Teil dieses Anrufs ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war.</string>
     <string name="offline_failed_recording">Gerade wird ein Anruf aufgezeichnet. Das Einschalten startet den Debugging-Dienst von Android neu und würde den Anruf beenden. Versuchen Sie es nach dem Anruf erneut.</string>
@@ -1041,8 +1048,11 @@
     <string name="settings_usb_debugging_call">Nicht geändert: Ein Anruf läuft. Versuchen Sie es danach erneut.</string>
     <string name="settings_usb_debugging_unknown">Die Änderung konnte nicht bestätigt werden. Prüfen Sie das USB-Debugging in den Entwickleroptionen.</string>
     <string name="unstar_title">Stern dieser Aufnahme entfernen?</string>
-    <string name="unstar_body_unknown">CallVault konnte nicht prüfen, ob die automatische Bereinigung diese Aufnahme löschen würde. Falls ja, wird sie bei der nächsten täglichen Bereinigung (etwa %1$s) gelöscht. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
-    <string name="unstar_body_ask">Die automatische Bereinigung ist aktiv. Dieser Anruf erreicht Ihre Bereinigungseinstellungen (%1$s) innerhalb der nächsten Woche (nächste Bereinigung etwa %2$s); nach dem Entfernen des Sterns kann er %3$s gelöscht werden. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">CallVault konnte nicht prüfen, ob die automatische Bereinigung diese Aufnahme löschen würde. Falls ja, wird sie bei der nächsten täglichen Bereinigung (etwa %1$s) gelöscht. Mit Stern markierte Anrufe und Anrufe in einer Sammlung werden nie gelöscht.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">Die automatische Bereinigung ist aktiv. Dieser Anruf erreicht Ihre Bereinigungseinstellungen (%1$s) innerhalb der nächsten Woche (nächste Bereinigung etwa %2$s); nach dem Entfernen des Sterns kann er %3$s gelöscht werden. Mit Stern markierte Anrufe und Anrufe in einer Sammlung werden nie gelöscht.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">heute um %1$s</string>
     <string name="unstar_when_tomorrow">morgen um %1$s</string>
     <string name="unstar_past_cap">Größenlimit fast erreicht oder überschritten</string>

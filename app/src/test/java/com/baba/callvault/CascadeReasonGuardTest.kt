@@ -75,8 +75,9 @@ class CascadeReasonGuardTest {
             if (!(path.startsWith("data/merge/") || path == "data/recordings/DriveCatalogRepair.kt")) continue
             val src = stripped(f.readText())
             val first = cascadingCall.findAll(src).firstOrNull { m ->
-                // reason = null forgets the row and keeps the data
-                !Regex("""reason\s*=\s*null""").containsMatchIn(argsOf(src, m))
+                // reason = null forgets the row and keeps the data; MERGE_ROLLBACK removes only the copies a merge made on its own output
+                // (BabApps #582 D6): the originals keep theirs, so nothing has to be carried first
+                !Regex("""reason\s*=\s*null""").containsMatchIn(argsOf(src, m)) && !argsOf(src, m).contains("CascadeReason.MERGE_ROLLBACK")
             } ?: continue
             val before = src.substring(0, first.range.first)
             if (!Regex("""UserDataCarrier\s*\.\s*carry\s*\(|ForgottenRecordings\s*\.\s*park\s*\(""").containsMatchIn(before)) bad += path

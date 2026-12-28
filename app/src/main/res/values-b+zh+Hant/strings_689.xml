@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #689: a recording's playback volume, at the bottom of the player card. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
+    <string name="playback_volume_title">音量</string>
+    <string name="playback_volume_reset">重設</string>
+    <string name="playback_volume_even_out">平衡人聲</string>
+    <string name="playback_volume_even_out_hint">讓小聲和大聲的人聲音量更接近</string>
+    <string name="playback_volume_kept">僅為這段錄音保留。檔案本身不會變更。</string>
+    <string name="playback_volume_unavailable">這支手機無法套用這項聲音設定。</string>
+    <string name="playback_volume_not_in_control">另一個應用程式正在控制音效，因此這項設定可能不會生效。</string>
+</resources>

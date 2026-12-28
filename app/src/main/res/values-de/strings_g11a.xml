@@ -4,7 +4,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="note_save_failed_retrying">Deine Notiz konnte nicht gespeichert werden. CallVault versucht es weiter.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="merge_failed_busy">Notizen werden noch gespeichert. Versuche es gleich noch einmal.</string>
+    <string name="merge_failed_busy">Ein anderer Vorgang läuft. Starte die App neu und versuche es erneut.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="library_text_file_kept">Der Text wurde gelöscht, aber die Datei neben der Aufnahme konnte nicht aktualisiert werden und enthält ihn möglicherweise noch.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->

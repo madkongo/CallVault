@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #576: the notice that after-call transcription waits for a speech model. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-12 (#576), needs a native-speaker check -->
+    <string name="transcription_waiting_model_title">Η απομαγνητοφώνηση περιμένει ένα μοντέλο ομιλίας</string>
+    <string name="transcription_waiting_model_text">Οι κλήσεις σας αποθηκεύονται, αλλά δεν απομαγνητοφωνείται τίποτα επειδή αυτό το τηλέφωνο δεν έχει μοντέλο ομιλίας. Πατήστε για να πάρετε ένα· οι κλήσεις που περιμένουν θα απομαγνητοφωνηθούν μόνες τους.</string>
+</resources>

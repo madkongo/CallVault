@@ -334,6 +334,7 @@ enum class DriveLines(override val text: String) : LogTemplate {
     SWEEP_COMPLETE("sweep complete: copied={} failures={} skipped={} stubs={} deleteLocal={} deleted={} kept={} unverified={} foreign={} gone_by_user={}"),
     SWEEP_NOTIFICATION_FAILED("copy notification could not be shown: {}"),
     SWEEP_CHECKING_NOTIFICATION_FAILED("checking notification could not be shown: {}"),
+    SWEEP_FOREGROUND_DEFERRED("{} notification not shown: its foreground start was deferred (cause={}); the sweep goes on"),
     ;
     override val area get() = "DRIVE"
 }

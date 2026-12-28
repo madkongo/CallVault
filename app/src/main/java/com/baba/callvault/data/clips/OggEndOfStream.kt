@@ -53,14 +53,19 @@ object OggEndOfStream {
             if (size != null && at + size == bytes.size) {
                 val page = bytes.copyOfRange(at, at + size)
                 page[HEADER_TYPE] = (page[HEADER_TYPE].toInt() or EOS_FLAG).toByte()
-                for (i in 0 until 4) page[CRC_OFFSET + i] = 0
-                val crc = crc(page)
-                for (i in 0 until 4) page[CRC_OFFSET + i] = (crc ushr (8 * i)).toByte()
+                seal(page)
                 return at to page
             }
             at = lastIndexOf(bytes, CAPTURE, before = at)
         }
         return null
+    }
+
+    /** Puts the right CRC into [page], which is one whole page. */
+    fun seal(page: ByteArray) {
+        for (i in 0 until 4) page[CRC_OFFSET + i] = 0
+        val crc = crc(page)
+        for (i in 0 until 4) page[CRC_OFFSET + i] = (crc ushr (8 * i)).toByte()
     }
 
     /** Ogg's CRC-32: polynomial 0x04C11DB7, not reflected, initial 0. */

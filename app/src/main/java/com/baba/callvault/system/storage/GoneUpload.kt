@@ -42,7 +42,19 @@ internal object GoneUpload {
 
     private val inFlight = HashSet<String>()
 
+    /** BabApps #582 D4: the copy and its stamp run under an upload lease; a held call is not uploaded now (the next move sees it). */
     private suspend fun uploadOnce(context: Context, copier: DriveCopier, c: MoveProof.Candidate, driveFolder: Uri, journal: (SafeLine) -> Unit): Boolean {
+        val lease = UploadLeases.acquire(context, c.name, UploadLeases.maxMsFor(c.deviceSize)) ?: return false
+        return try {
+            uploadLeased(context, copier, c, driveFolder, journal, lease)
+        } finally {
+            UploadLeases.release(lease)
+        }
+    }
+
+    private suspend fun uploadLeased(
+        context: Context, copier: DriveCopier, c: MoveProof.Candidate, driveFolder: Uri, journal: (SafeLine) -> Unit, lease: UploadLeases.Lease,
+    ): Boolean {
         val mime = com.baba.callvault.utils.runCatchingSuspend { DocumentFile.fromSingleUri(context, c.deviceUri)?.type }.getOrNull() ?: DEFAULT_MIME
         val request = DriveCopyProtocol.Request(c.deviceUri, driveFolder, c.name, mime, c.deviceSize, existing = null, existingSize = -1L, staging = null, lookup = false)
         val outcome = copier.call(DriveCopyProtocol.MSG_COPY, DriveCopyProtocol.copyRequest(request), CloudCopyPolicy.fileTimeoutMs(c.deviceSize))
@@ -59,9 +71,12 @@ internal object GoneUpload {
         }
         // #539 (review H2): the upload itself goes ahead (the safe direction); the stamp asks the trash first, under the delete lock, so
         // a call trashed meanwhile is never put back in the library (its new Drive copy goes to its trash entry instead).
-        TrashStampGate.stampUnlessTrashed(context, TrashStampGate.Reader.GONE, c.name, copied.uri, reply.driveSize, reply.driveMtime, c.deviceUri) {
-            RecordingCatalog.markDrive(context, c.name, copied.uri, CloudCopyPolicy.driveSizeToRecord(reply.driveSize), deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
-            DriveEvidence.record(context, c.name, copied.uri, c.deviceSize, DriveEvidence.UPLOAD, reply.driveSize, reply.driveMtime)
+        TrashStampGate.stampUnlessTrashed(context, TrashStampGate.Reader.GONE, c.name, copied.uri, reply.driveSize, reply.driveMtime, c.deviceUri, lease) {
+            val stamped = RecordingCatalog.markDrive(context, c.name, copied.uri, CloudCopyPolicy.driveSizeToRecord(reply.driveSize), deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN, lease = lease)
+            if (stamped == RecordingCatalog.StampResult.STAMPED) {
+                DriveEvidence.record(context, c.name, copied.uri, c.deviceSize, DriveEvidence.UPLOAD, reply.driveSize, reply.driveMtime)
+            }
+            stamped
         }
         journal(SafeLine.of(DriveLines.GONE_UPLOADED, Arg.recording(c.name)))
         return true

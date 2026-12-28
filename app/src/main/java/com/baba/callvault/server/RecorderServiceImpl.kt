@@ -100,6 +100,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
      * refused), answered beside the FAILED finish line. Empty for any other failed start. Written and read on the worker thread only.
      */
     private var failedStartRoute: String = ""
+    @Volatile private var directFailure: Throwable? = null // this start's failed direct capture (BabApps #701)
     /** What [captureDiagnostics] answers: the last capture's health, or why the last app-call start failed. */
     private val captureHealth = CaptureDiagnosticsSlot()
 
@@ -119,6 +120,9 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
      */
     private val worker = HandlerThread("recorder-worker").apply { start() }
     private val workerHandler = android.os.Handler(worker.looper)
+
+    /** The start of the last app call, for the app to fetch once that call has ended (BabApps #698). */
+    private val openingHold = com.baba.callvault.server.echo.OpeningHold { delayMs, block -> workerHandler.postDelayed(block, delayMs) }
 
     /** Shizuku mode's Wi-Fi join watch (review N15); idle, with no thread, until the app arms it. */
     private val wifiJoin = WifiJoinHost(RecorderBinderProvider.AUTHORITY)
@@ -245,8 +249,9 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
 
         // Heavy work (AudioRecord/encoder init or scrcpy launch) OFF the binder thread.
         postJob {
+            var failed: Throwable? = null
             val active = runCatching { startWithFallback(sourceEnum, codecEnum, bitRate, outFd, stereo, finishId, journal) }
-                .onFailure { AppLogger.e(TAG, "startRecording failed (all paths): ${it.message}", it) }
+                .onFailure { failed = it; AppLogger.e(TAG, "startRecording failed (all paths): ${it.message}", it) }
                 .getOrNull()
             if (active != null) {
                 session = active
@@ -258,7 +263,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
                 journal.close()
                 session = null
                 // Its final line (round 3, B2-2): FAILED, nothing written; the app takes the empty-capture path at once.
-                captureHealth.captureFailed(finishId, failedStartRoute)
+                captureHealth.captureFailed(finishId, CaptureRoute.notOpened(failedStartRoute, failed, directFailure))
                 recordingActive.set(false)
                 onResult?.let { cb -> runCatching { cb(false, failedStartRoute.ifEmpty { "all_paths" }) } }
             }
@@ -275,6 +280,8 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
             return
         }
         watchClaimed = false
+        // The capture is claimed for this stop: from here no reopen or probe may install a record (BabApps #569), before the posted stop runs.
+        runCatching { session?.markEnding() }
         AppStartBinderSender.noteOwnerCall() // a stop that really tears a session down ends the app's ownership
         AppLogger.i(TAG, "stopRecording requested")
         // BLOCK this (synchronous) binder call until teardown finishes, so when the app's
@@ -385,16 +392,12 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         workerHandler.post { exitProcess(0) }
     }
 
-    // "Resilient recording" (Option B): create the privileged AudioRecord for the requested source,
-    // extract the IAudioRecord + cblk, and DELIVER them to the app. Runs on the binder thread so the
-    // synchronous push completes (app is capturing) before this returns true. Fast (create+extract).
+    // Synchronous handoff. Run any refusal proof outside the capture gate.
     override fun startHandoff(source: String?, sampleRate: Int, channels: Int): Boolean {
         if (source == null || watchSafe(false) { callWatch.ownsCapture() }) { AppLogger.e(TAG, "startHandoff refused: ${if (source == null) "null source" else "a watch session holds the capture"}"); return false }
         AppLogger.i(TAG, "startHandoff source=$source rate=$sampleRate channels=$channels")
         speakerTurnsHold.beginCall() // a handoff call has no daemon turns; the last daemon call's are not its own (review C60)
-        // Loaded lazily (not at daemon boot): a user who never enables Resilient recording should
-        // not pay for the dlopen, and daemon boot is on the critical path of a call that is already
-        // ringing. Idempotent, and cheap once loaded.
+        var report: com.baba.callvault.services.recording.handoff.RearmReport? = null
         if (!AudioHandoffNative.ensureLoadedFromApk(apkPath)) {
             AppLogger.e(TAG, "startHandoff: libaudiohandoff.so unavailable in the daemon")
             return false
@@ -404,8 +407,8 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
                 // Fix round 2 N3: a watch start that claimed (under this gate) after the check above refuses it; flags only, never the core's lock.
                 if (watchClaimed && recordingActive.get()) { AppLogger.w(TAG, "startHandoff refused: a watch session holds the capture"); return@synchronized false }
                 // A late re-arm (or a new call's delivery) must never open a second VOICE_CALL capture beside a running takeover's (Q39, design §3.3 M5).
-                if (takeoverState.isBusy()) {
-                    AppLogger.w(TAG, "startHandoff refused: a takeover is running")
+                if (takeoverState.isBusy() || recordingActive.get()) {
+                    AppLogger.w(TAG, "startHandoff refused: another capture is running")
                     return@synchronized false
                 }
                 // The first delivery of a call opens a new takeover generation; a re-arm only adds (design §3.3, M7, R5-M1).
@@ -418,14 +421,17 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
                     AppLogger.w(TAG, "startHandoff: re-arm refused by the handoff_end_for_good fault")
                     return@synchronized false
                 }
+                if (!first) report = com.baba.callvault.services.recording.handoff.RearmReport()
                 val delivered = HandoffSource.deliverToApp(
-                    RecorderBinderProvider.AUTHORITY, source, sampleRate, channels
+                    RecorderBinderProvider.AUTHORITY, source, sampleRate, channels, report = report
                 )
                 if (delivered && first && faults.has(DebugFaults.Fault.HANDOFF_END_FOR_GOOD)) {
                     val after = faults.ms(DebugFaults.Fault.HANDOFF_END_FOR_GOOD).takeIf { it > 0 } ?: 5_000L
                     workerHandler.postDelayed({ runCatching { HandoffSource.releaseHeld() } }, after)
                 }
                 delivered
+            }.also { ok ->
+                if (!ok) report?.publish { ReleaseProofRunner.run(it) { !takeoverState.handoffOpen.get() } }
             }
         }.onFailure { AppLogger.w(TAG, "startHandoff error: ${it.message}") }.getOrDefault(false)
             .also { if (it) watchSafe(Unit) { callWatch.onAppSession() } } // review H2: a handoff capture is the app's call
@@ -456,6 +462,17 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
 
     override fun voipCallCandidates(excludedUids: IntArray?, readTelecom: Boolean): String =
         VoipCallCandidatesReads.answer(excludedUids?.toSet().orEmpty(), readTelecom, android.os.Process.myUid())
+
+    override fun voipJudgeRead(flags: Int): String = VoipCallCandidatesReads.judgeAnswer(flags, android.os.Process.myUid())
+
+    override fun readOpening(captureId: Long, pcm: ParcelFileDescriptor?): String {
+        if (pcm == null) return com.baba.callvault.server.echo.OpeningAnswer.failed(IllegalArgumentException())
+        return try {
+            ParcelFileDescriptor.AutoCloseOutputStream(pcm).use { openingHold.read(captureId, it) }
+        } catch (t: Throwable) {
+            com.baba.callvault.server.echo.OpeningAnswer.failed(t)
+        }.also { AppLogger.i(TAG, "readOpening id=$captureId: $it") }
+    }
 
     override fun voipCallerName(packageName: String?): String? =
         runCatching { packageName?.let { VoipCallerName.resolve(it) } }
@@ -589,7 +606,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         postJob {
             val started = runCatching {
                 // Published with any queued pause applied before it starts (review C49).
-                voipSlot.publishThenStart(VoipCaptureSession(codecEnum, bitRate, outFd, keepStereo = stereo, journal = journal, finishId = voipFinishId)) { it.start() }
+                voipSlot.publishThenStart(VoipCaptureSession(codecEnum, bitRate, outFd, keepStereo = stereo, journal = journal, finishId = voipFinishId, openingHold = openingHold)) { it.start() }
             }.onFailure { AppLogger.e(TAG, "startVoipRecording failed: ${it.message}", it) }
             val active = started.getOrNull()
             if (active != null) {
@@ -752,6 +769,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         if (key == CompositeTrace.DUMP_KEY) return compositeTrace.dump()
         if (key == StartRefusals.ATTEMPT_KEY) return startRefusals.current().toString()
         if (key == StartRefusals.REFUSAL_KEY) return startRefusals.answer()
+        if (key == VoipAudioPolicy.ARMED_DUMP_KEY) return VoipAudioPolicy.armedAnswer()
         if (key == HeldCapturesFact.DUMP_KEY) {
             return HeldCapturesFact(StrayCaptureRegistry.shared.liveSessionIds().size, HandoffSource.isHolding(), CaptureAudit.liveCount()).encode()
         }
@@ -761,6 +779,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         if (key == StaleRecorderScan.DUMP_KEY) return staleScan.last
         // G06-D (#277): what an earlier start of this uid's recorder wrote when it died while starting (see RecorderStartupLog).
         if (key == RecorderStartupLog.DUMP_KEY) return RecorderStartupLog.dump(java.io.File(RecorderStartupLog.pathFor(android.os.Process.myUid())))
+        if (key == RecorderCrashLog.DUMP_KEY) return RecorderCrashLog.dump(android.os.Process.myUid())
         if (key == SecurityLast.DUMP_KEY) return SecurityLast.encode(clientPolicy)
         if (key == SecurityLast.HOST_PID_KEY) return android.os.Process.myPid().toString()
         if (key == SELF_STOP_DUMP_KEY) return AppStartBinderSender.selfStopFact()
@@ -768,6 +787,8 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         if (key == CALL_EPISODES_DETAIL_DUMP_KEY) return AppStartBinderSender.callEpisodeDetailFact()
         // G07-E (#368): the two debugging-switch reads are answered in process (bounded, spawn fallback capped), not by a `settings` spawn.
         if (RecorderSettingRead.owns(key)) return settingRead.answer(key)
+        WifiCallingFacts.answer(key)?.let { return it } // BabApps #695: the live call's transport, and the Wi-Fi Calling setting for the report
+        if (key == "voip_owners") return VoipCallCandidatesReads.owners { DiagnosticDumps.run(key, arg) }
         return if (key == OtherRecordersLive.DUMP_KEY) OtherRecordersLive.read(::systemPackagesForUid) { DiagnosticDumps.run(key, arg) } else DiagnosticDumps.run(key, arg)
     }
 
@@ -991,7 +1012,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
         journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
     ): RecordingSession {
         captureRoute = CaptureRoute.scrcpyDirectUnsupported()
-        failedStartRoute = ""
+        failedStartRoute = ""; directFailure = null
         if (DirectAudioRecorderSession.supports(source, codec)) {
             // The composite of a stereo VOICE_CALL capture exists only in a build with the feature on (the enable gate): off, this capture is exactly what it always was.
             val composed = com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()
@@ -1001,7 +1022,7 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
                 compositeHolder = if (composed) compositeHolder else null,
             )
             val directStart = runCatching { direct.start() }
-                .onFailure { AppLogger.w(TAG, "Direct capture unavailable, falling back to scrcpy: ${it.message}") }
+                .onFailure { directFailure = it; AppLogger.w(TAG, "Direct capture unavailable, falling back to scrcpy: ${it.message}") }
             if (directStart.isSuccess) {
                 AppLogger.i(TAG, "Recording via DIRECT AudioRecord — source=${source.cliKey} codec=${codec.cliKey}")
                 captureRoute = CaptureRoute.direct()
@@ -1055,9 +1076,9 @@ open class RecorderServiceImpl(private val apkPath: String) : CallWatchSlots() {
 
         /**
          * What [recorderApiLevel] answers: 1 = startRecording2 / startVoipRecording2 exist (G02-E §2c); 2 = handoverToInstalled (G04-D2, first+48);
-         * 3 = takeOverCapture (first+49); 4 = switchCallSource (first+50); 5 = the nine call-watch slots (first+53..first+61). Assigned together with the AIDL slot (AIDL-SLOTS.md, 2026-12-03).
+         * 3 = takeOverCapture (first+49); 4 = switchCallSource (first+50); 5 = the nine call-watch slots (first+53..first+61); 6 = voipJudgeRead (first+62, BabApps #579). Assigned together with the AIDL slot (AIDL-SLOTS.md).
          */
-        const val RECORDER_API_LEVEL = 5
+        const val RECORDER_API_LEVEL = 6
 
         private const val TAG = "CV:RecorderServer"
 

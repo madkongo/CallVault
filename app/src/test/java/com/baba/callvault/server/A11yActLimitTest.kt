@@ -19,9 +19,35 @@ import org.junit.Test
 class A11yActLimitTest {
     private class Fake : A11yUidAccess {
         @Volatile var gate: CountDownLatch? = null
-        private var list = listOf(10320)
-        override fun readDump(): String? { gate?.await(10, TimeUnit.SECONDS); return "\tAccessibility UIDs: \n" + list.mapIndexed { i, u -> "\t\tUID[$i]=$u" }.joinToString("\n") }
-        override fun write(uids: List<Int>): Int { list = uids; return 0 }
+        var list = listOf(10320)
+        val events = mutableListOf<String>()
+        override fun readDump(): String {
+            events += "read"
+            gate?.await(10, TimeUnit.SECONDS)
+            return "\tAccessibility UIDs: \n" + list.mapIndexed { i, u -> "\t\tUID[$i]=$u" }.joinToString("\n")
+        }
+        override fun write(uids: List<Int>): Int { events += "write"; list = uids; return 0 }
+    }
+
+    @Test fun expiredMissingSelfReopensWithinTwoReads() {
+        var now = 0L
+        val f = Fake()
+        val hold = A11yHold(f, { now })
+        val kit = NearGuardKit(
+            hold, { listOf(RawCap(10500, 1, now > 0, true)) }, { 10500 }, { false },
+            { f.events += "release" }, { f.events += "reopen"; true }, { f.events += "gave up" },
+        )
+        hold.begin()
+        kit.near.tick(now) { null }
+        now = 6_000L
+        assertEquals(false, hold.confirmedWithin(5_000L))
+        f.list = listOf(10501)
+        f.events.clear()
+        assertTrue(kit.near.tick(now) { null })
+        assertEquals(listOf("release", "read", "write", "read", "reopen"), f.events)
+        assertEquals(listOf(10501, 2000), f.list)
+        assertTrue(hold.confirmedWithin(0L))
+        assertEquals(false, kit.guard.isGivenUp)
     }
 
     @Test fun `a list job blocked for seconds delays the re-open by 1_5 s at most when the confirmation is fresh`() {

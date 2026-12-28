@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #560: the {source} file-name tag, and when app calls follow the custom file name. -->
+<resources>
+    <string name="placeholder_source_desc">The call\'s source: Phone, or the calling app (WhatsApp, Telegram…)</string>
+    <string name="settings_file_name_source_hint">App calls are named this way only when the name has {source} and {date}.</string>
+</resources>

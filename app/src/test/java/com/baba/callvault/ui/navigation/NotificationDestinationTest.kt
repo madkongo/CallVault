@@ -34,6 +34,7 @@ class NotificationDestinationTest {
             fromIntentExtra("transcript_failed", false)
         )
         assertEquals(NotificationDestination.HttpOk, fromIntentExtra("http_ok", false))
+        assertEquals(NotificationDestination.ModelNeeded, fromIntentExtra("model_needed", false))
     }
 
     @Test

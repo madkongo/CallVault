@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.merge
 
+import com.baba.callvault.utils.runCatchingSuspend
 import android.content.Context
 import com.baba.callvault.data.recordings.RecordingSidecars
 import com.baba.callvault.data.recordings.db.RecordingDatabase
@@ -30,14 +31,16 @@ import kotlinx.coroutines.flow.map
  *
  * #539: [now] and [observe] also include the names the trash hides ([com.baba.callvault.data.trash.TrashedKeys.namesForDisplay]),
  * so every list, count, tag, favourite and search that hides merged parts hides trashed calls the same way. [withHiddenPartsOf]
- * (the delete cascade) is unchanged: it reads the merge manifest only.
+ * also protects restorable recordings and other manifests during permanent deletion.
  */
 object HiddenMergeParts {
 
     private const val TAG = "CV:HiddenParts"
 
     /** The hidden part names and the trashed names now; each empty (logged) when it cannot be read. */
-    suspend fun now(context: Context): Set<String> = mergePartsNow(context) + TrashedKeys.namesForDisplay(context)
+    /** BabApps #582 D17: also every merge output whose journal is below CATALOGUED, so nobody can open, play or note it before it is kept. */
+    suspend fun now(context: Context): Set<String> =
+        mergePartsNow(context) + TrashedKeys.namesForDisplay(context)
 
     private suspend fun mergePartsNow(context: Context): Set<String> = runCatching {
         RecordingDatabase.get(context).mergePartDao().hiddenPartNames().toSet()
@@ -56,27 +59,26 @@ object HiddenMergeParts {
             }
             .combine(TrashedKeys.observeNames(context)) { parts, trashed -> parts + trashed }
 
-    /**
-     * [names] plus the hidden parts of any merged recording among them, for the delete cascade: deleting a merged
-     * call for good must take its hidden parts' data too. Also drops those recordings' manifests. On a failed read
-     * the merged call's own data is still deleted and the failure is logged.
-     */
-    suspend fun withHiddenPartsOf(context: Context, names: Collection<String>): List<String> = runCatching {
+
+    /** Caller holds the delete lock. Read all dependencies before touching a manifest or sidecar.
+     * Null means incomplete so Trash can keep the entry for its existing drain. */
+    suspend fun withHiddenPartsOf(context: Context, names: Collection<String>): List<String>? = runCatchingSuspend {
         val dao = RecordingDatabase.get(context).mergePartDao()
-        val expanded = names.toMutableList()
-        names.forEach { name ->
-            val hidden = dao.hiddenPartsOf(name)
-            if (dao.partsOf(name).isNotEmpty()) {
-                if (hidden.isNotEmpty()) AppLogger.i(TAG, "Deleting ${hidden.size} hidden part(s) with a merged recording")
-                expanded += hidden
-                dao.deleteParts(name)
-                // Their audio went with the merge; their sidecars were kept for un-merge, and go now with the rest.
-                RecordingSidecars.deleteFor(context, hidden)
+        val parents = names.distinct().filter { dao.partsOf(it).isNotEmpty() }
+        if (parents.isEmpty()) return@runCatchingSuspend names.toList()
+        val trash = checkNotNull(TrashedKeys.snapshotOrNull(context))
+        val guard = checkNotNull(MergeGuard.snapshot(context))
+        val children = parents.flatMap { dao.hiddenPartsOf(it) }.distinct().filterNot { child ->
+            trash.holdsName(child) || guard.holds(child).also { held ->
+                if (held) MergeGuard.noteHeld(context, MergeGuard.Act.DELETE)
             }
         }
-        expanded.distinct()
+        parents.forEach { dao.deleteParts(it) }
+        if (children.isNotEmpty()) RecordingSidecars.deleteFor(context, children)
+        (names + children).distinct()
     }.getOrElse {
-        AppLogger.w(TAG, "Could not read the merge manifest while deleting; hidden parts may be left: ${it.message}")
-        names.toList()
+        AppLogger.w(TAG, "Merge dependencies unreadable, cascade incomplete: ${it.javaClass.simpleName}")
+        MergeGuard.noteHeld(context, MergeGuard.Act.DELETE)
+        null
     }
 }

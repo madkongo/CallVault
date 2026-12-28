@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">কালেকশন</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$dটি কালেকশন</item>
+        <item quantity="other">%1$dটি কালেকশন</item>
+    </plurals>
+    <string name="home_hub_collections_body">যেকোনো অ্যাপ থেকে আপনার নিজের কলের গ্রুপ, শুরুতে তারা দেওয়া।</string>
+    <string name="collections_keep_note">কালেকশনের কলগুলো তারা দেওয়া কলের মতোই স্বয়ংক্রিয় মোছা থেকে রক্ষিত থাকে।</string>
+    <string name="collections_starred">তারা দেওয়া</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$dটি কল</item>
+        <item quantity="other">%1$dটি কল</item>
+    </plurals>
+    <string name="collections_card_rename_hint">এই কালেকশনের নাম বদলান: তারা দেওয়া হলো তারার নিজের নাম।</string>
+    <string name="collections_new">নতুন কালেকশন</string>
+    <string name="collections_starred_long_press">তারা দেওয়া নিজে থেকেই তারা থেকে ভরে যায়। কোনো কল যোগ বা বাদ দিতে সেটির তারায় ট্যাপ করুন।</string>
+    <string name="collections_no_calls">এখনও কোনো কল নেই</string>
+    <string name="collection_empty">এই কালেকশন এখন খালি।</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">নাম বদলান</string>
+    <string name="collection_menu_delete">কালেকশন মুছুন</string>
+    <string name="collection_new_title">নতুন কালেকশন</string>
+    <string name="collection_rename_title">কালেকশনের নাম বদলান</string>
+    <string name="collection_name_hint">নাম</string>
+    <string name="collection_name_starred">তারা দেওয়া হলো তারার নিজের কালেকশন। অন্য একটি নাম বেছে নিন।</string>
+    <string name="collection_name_merges">%1$s আগে থেকেই আছে: নাম বদলালে দুটি এক হয়ে যাবে।</string>
+    <string name="collection_name_next">পরবর্তী</string>
+    <string name="collection_rename_ok">নাম বদলান</string>
+    <string name="collection_cancel">বাতিল</string>
+    <string name="collection_delete_title">%1$s কালেকশন মুছবেন?</string>
+    <string name="collection_delete_body">এর কলগুলো আপনার লাইব্রেরিতেই থাকবে; শুধু কালেকশনটি মুছবে।</string>
+    <string name="collection_delete_confirm">মুছুন</string>
+    <string name="collection_pick_title">%1$s-এ যোগ করুন</string>
+    <string name="collection_pick_add">যোগ করুন</string>
+    <string name="collection_not_made">কিছু যোগ হয়নি, তাই %1$s তৈরি হয়নি।</string>
+    <string name="collection_add_sheet_title">যোগ করুন…</string>
+    <string name="collection_add_new">নতুন কালেকশন…</string>
+    <string name="collection_add_none">এখনও কোনো কালেকশন নেই। নতুন কালেকশন দিয়ে একটি বানান।</string>
+    <string name="collection_menu_add">কালেকশনে যোগ করুন…</string>
+    <string name="collection_remove_from">%1$s থেকে সরান</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">%1$dটি কল %2$s-এ যোগ হয়েছে।</item>
+        <item quantity="other">%1$dটি কল %2$s-এ যোগ হয়েছে।</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">%1$dটি আগে থেকেই %2$s-এ ছিল।</item>
+        <item quantity="other">%1$dটি আগে থেকেই %2$s-এ ছিল।</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">%1$dটি কল ইতিমধ্যে মুছে যাওয়ায় বাদ দেওয়া হয়েছে।</item>
+        <item quantity="other">%1$dটি কল ইতিমধ্যে মুছে যাওয়ায় বাদ দেওয়া হয়েছে।</item>
+    </plurals>
+    <string name="collection_add_failed">%1$s-এ যোগ করা যায়নি। কিছুই বদলায়নি।</string>
+    <string name="collection_rename_failed">%1$s-এর নাম বদলানো যায়নি। কিছুই বদলায়নি।</string>
+    <string name="collection_delete_failed">%1$s মোছা যায়নি। কিছুই বদলায়নি।</string>
+    <string name="collection_remove_failed">%1$s থেকে কলগুলো সরানো যায়নি। কিছুই বদলায়নি।</string>
+    <string name="collection_deleted_toast">%1$s কালেকশন মুছে গেছে। এর কলগুলো এখনও আপনার লাইব্রেরিতে আছে।</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">%1$dটি কল %2$s থেকে সরানো হয়েছে।</item>
+        <item quantity="other">%1$dটি কল %2$s থেকে সরানো হয়েছে।</item>
+    </plurals>
+    <string name="collection_renamed_toast">নাম বদলে %1$s হয়েছে।</string>
+    <string name="marks_busy">একটু অপেক্ষা করুন: এই কলের একটি পরিবর্তন এখনও সংরক্ষণ হচ্ছে।</string>
+    <string name="marks_remove_ask_title">%1$s থেকে সরাবেন?</string>
+    <string name="marks_delete_ask_title">%1$s কালেকশন মুছবেন?</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">আগামী এক সপ্তাহের মধ্যে %1$dটি কল আপনার ক্লিন-আপ সেটিংসে পৌঁছাবে (পরবর্তী ক্লিন-আপ প্রায় %2$s)। এতে তারা বা অন্য কোনো কালেকশন না থাকলে সেটি মুছে ফেলা যেতে পারে।</item>
+        <item quantity="other">আগামী এক সপ্তাহের মধ্যে %1$dটি কল আপনার ক্লিন-আপ সেটিংসে পৌঁছাবে (পরবর্তী ক্লিন-আপ প্রায় %2$s)। এগুলোতে তারা বা অন্য কোনো কালেকশন না থাকলে এগুলো মুছে ফেলা যেতে পারে।</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">স্বয়ংক্রিয় ক্লিন-আপ এই কলগুলোর %1$dটি মুছবে কি না, CallVault তা যাচাই করতে পারেনি। মুছলে পরবর্তী ক্লিন-আপে (প্রায় %2$s) সেটি মুছে যেতে পারে।</item>
+        <item quantity="other">স্বয়ংক্রিয় ক্লিন-আপ এই কলগুলোর %1$dটি মুছবে কি না, CallVault তা যাচাই করতে পারেনি। মুছলে পরবর্তী ক্লিন-আপে (প্রায় %2$s) সেটি মুছে যেতে পারে।</item>
+    </plurals>
+    <string name="marks_ask_keep">রেখে দিন</string>
+    <string name="marks_ask_remove">তবুও সরান</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">নাম বদলাতে বা মুছতে কোনো কালেকশনে চেপে ধরে রাখুন।</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$dটি ট্রান্সক্রিপ্ট</item>
+        <item quantity="other">%1$dটি ট্রান্সক্রিপ্ট</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">%1$dটি রেকর্ডিং যোগ করুন…</item>
+        <item quantity="other">%1$dটি রেকর্ডিং যোগ করুন…</item>
+    </plurals>
+</resources>

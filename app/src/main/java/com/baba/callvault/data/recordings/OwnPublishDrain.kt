@@ -8,6 +8,10 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.data.trash.TrashedKeys
+import com.baba.callvault.data.recordings.db.RecordingDatabase
+import com.baba.callvault.data.merge.MergeGuard
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -93,8 +97,7 @@ object OwnPublishDrain {
                 Doc.Gone -> { done += e; gone++ }
                 Doc.Unknown -> kept++
                 is Doc.Found -> {
-                    val failure = RecordingCatalog.recordLocalReporting(context, doc.name, e.uri.toUri(), doc.size, doc.lastModified, e.origin, fromDrain = true)
-                    if (failure == null) { done += e; recorded++ } else kept++
+                    if (replay(context, e, doc)) { done += e; recorded++ } else kept++
                 }
             }
         }
@@ -104,6 +107,26 @@ object OwnPublishDrain {
         }
         return Report(recorded, gone, kept, read.unreadable)
     }
+
+    private suspend fun replay(context: Context, entry: OwnPublishLedger.Entry, doc: Doc.Found): Boolean =
+        runCatchingSuspend {
+            MergeGuard.unlessHeld(context, doc.name, MergeGuard.Act.RESCAN) {
+                val uri = entry.uri.toUri()
+                val trash = TrashedKeys.snapshotOrNull(context) ?: return@unlessHeld false
+                if (trash.holdsName(doc.name) || trash.holdsDocument(uri) || trash.emptiedBefore(doc.name, doc.lastModified)) return@unlessHeld false
+                if (OwnPublishLedger.hashOf(doc.name) != entry.nameHash) return@unlessHeld false
+                val db = RecordingDatabase.get(context)
+                val dao = db.recordingDao()
+                val row = dao.findByName(doc.name)
+                if (row != null && row.localUri != entry.uri) return@unlessHeld false
+                if (row == null && db.mergePartDao().mergedNameContaining(doc.name) != null) return@unlessHeld false
+                if (dao.findByUri(entry.uri)?.displayName?.let { it != doc.name } == true) return@unlessHeld false
+                RecordingCatalog.recordLocalReporting(context, doc.name, uri, doc.size, doc.lastModified, entry.origin, fromDrain = true) == null
+            } == true
+        }.getOrElse {
+            AppLogger.w(TAG, "Ledger replay deferred: ${it.javaClass.simpleName}")
+            false
+        }
 
     private fun lookup(context: Context, uri: Uri): Doc {
         lookupForTest?.let { return it(uri) }

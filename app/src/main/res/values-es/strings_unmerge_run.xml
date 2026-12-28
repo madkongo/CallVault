@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">Esta operación sigue en curso.</string>
+    <string name="merge_failed_call_active">Puede haber una llamada. Vuelve a intentarlo después.</string>
+    <string name="delete_held_by_merge">No se movió ni se eliminó porque se está uniendo o separando: %1$s. Inténtalo de nuevo cuando termine.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Todavía hay otra eliminación en curso. Inténtalo de nuevo en un momento.</string>
+    <string name="merge_failed_being_deleted">Todavía no se puede unir esta llamada: no ha terminado de eliminarse. Se vuelve a intentar cada vez que se inicia la app.</string>
+    <string name="merge_failed_drive_copy_running">Todavía se está copiando esta llamada a Drive. Inténtalo de nuevo cuando termine.</string>
+    <string name="merge_failed_name_unavailable">No quedó ningún nombre libre para la grabación unida. No se cambió nada.</string>
+    <string name="merge_failed_storage">No hay espacio suficiente para empezar con seguridad. No se cambió nada.</string>
+    <string name="merge_phase_waiting_for_drive">Esperando a que termine una copia a Drive</string>
+    <string name="run_card_unreadable">No se pudieron leer los registros anteriores.</string>
+    <string name="run_card_stop">Detener</string>
+    <string name="run_stop_failed">No se pudo detener la operación.</string>
+    <string name="trash_kept_held">Se conserva en la papelera: se está uniendo o separando.</string>
+    <string name="join_failed">No se pudo terminar la unión. %1$s Es posible que se hayan creado archivos. Revisa Grabaciones y su carpeta.</string>
+    <string name="separate_failed">No se pudo terminar la separación. %1$s Es posible que se hayan creado archivos. Revisa Grabaciones y su carpeta.</string>
+    <string name="merge_library">No se pudo actualizar la biblioteca.</string>
+    <string name="merge_details">No se pudieron copiar los detalles.</string>
+    <string name="merge_tracks">Esta grabación tiene varias pistas de audio.</string>
+    <string name="merge_partition">Las partes no cubren todo el audio.</string>
+    <string name="copy_unfinished">La copia incompleta puede contener audio. Guárdala antes de borrarla.</string>
+    <string name="save_unfinished">Guardar una copia</string>
+    <string name="copy_failed">No se pudo guardar la copia.</string>
+    <string name="copy_unknown">No se pudieron leer las copias incompletas.</string>
+    <string name="run_stopped">Se detuvo. Revisa Grabaciones, su carpeta y la Papelera.</string>
+    <string name="run_interrupted">Se interrumpió la operación. Revisa Grabaciones, su carpeta y la Papelera.</string>
+    <string name="run_running">Esta operación sigue en curso.</string>
+    <string name="run_gone">No hay operaciones pendientes.</string>
+    <plurals name="created_parts">
+        <item quantity="one">Se crearon %1$d grabaciones separadas.</item>
+        <item quantity="other">Se crearon %1$d grabaciones separadas.</item>
+    </plurals>
+    <string name="merge_move_originals">Mover originales a la papelera</string>
+    <string name="merge_move_join">Mover grabación combinada a la papelera</string>
+    <string name="merge_check_outputs">Revisa las nuevas grabaciones antes de mover la selección a la papelera.</string>
+    <string name="merge_check_selection">No se pudo confirmar la selección. Selecciona las grabaciones en Grabaciones.</string>
+</resources>

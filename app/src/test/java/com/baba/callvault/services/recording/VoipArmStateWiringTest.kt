@@ -35,12 +35,16 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class VoipArmStateWiringTest {
 
+    @get:org.junit.Rule
+    val judgeState = VoipJudgeStateRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val audio = context.getSystemService(AudioManager::class.java)
     private var detector: VoipCallDetector? = null
 
     @Before
     fun setUp() {
+        VoipJudgeHistory.forgetForTest()   // the judge history is process-wide: a test starts with none
         VoipArmState.resetForTest()
         AppPreferences(context).setVoipRecordingEnabled(true)
         AppPreferences(context).setVoipAutoStartEnabled(true)

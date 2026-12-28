@@ -101,6 +101,9 @@ internal object AppStartBinderSender {
     internal fun watchStrategy(): WakeStrategy? = deathContext?.wake
 
     /** The watch's post-call wake (§5.5): one wake step with the registered death watch's strategy; false when none is registered. */
+    /** The app's own uid, from the provider the binder was delivered through; null when no binder was ever delivered or the lookup failed. The witness's foreign probes need it. */
+    internal fun appUidForWatch(): Int? = deathContext?.let { ctx -> runCatching { resolveAppUid(ctx.authority) }.getOrNull() }
+
     internal fun wakeAppForWatch(): Boolean = deathContext?.let { wakeApp(it.binder, it.authority, it.apkPath, it.wake) } ?: false
 
     /** One wake step: the standalone host's hand-over, or the Shizuku host's touch. True when the provider answered. */
@@ -480,6 +483,28 @@ internal object AppStartBinderSender {
                 val usage = attrs?.let { method(it.javaClass, "getUsage")?.invoke(it) } as? Int
                 val active = runCatching { method(config.javaClass, "isActive")?.invoke(config) as? Boolean }.getOrNull() ?: true
                 usage == USAGE_VOICE_COMMUNICATION && active
+            }
+        }.getOrNull()
+
+        /** The active recordings as (uid, audio source) facts for the direct capture's managed-call witness; null when unreadable. A uid that cannot be read is -1. */
+        fun recordingFacts(): List<com.baba.callvault.server.callwatch.ManagedCallWitness.AudioFact>? = runCatching {
+            val list = getRecording?.invoke(service) as? List<*> ?: return@runCatching null
+            list.filterNotNull().map { config ->
+                val source = method(config.javaClass, "getClientAudioSource")?.invoke(config) as? Int ?: -1
+                val uid = method(config.javaClass, "getClientUid")?.invoke(config) as? Int ?: -1
+                com.baba.callvault.server.callwatch.ManagedCallWitness.AudioFact(uid, source)
+            }
+        }.getOrNull()
+
+        /** The active playback configurations as (uid, usage, active) facts for the same witness; null when unreadable. A uid that cannot be read is -1. */
+        fun playbackFacts(): List<com.baba.callvault.server.callwatch.ManagedCallWitness.AudioFact>? = runCatching {
+            val list = getPlayback?.invoke(service) as? List<*> ?: return@runCatching null
+            list.filterNotNull().map { config ->
+                val attrs = method(config.javaClass, "getAudioAttributes")?.invoke(config)
+                val usage = attrs?.let { method(it.javaClass, "getUsage")?.invoke(it) } as? Int ?: -1
+                val uid = method(config.javaClass, "getClientUid")?.invoke(config) as? Int ?: -1
+                val active = runCatching { method(config.javaClass, "isActive")?.invoke(config) as? Boolean }.getOrNull() ?: true
+                com.baba.callvault.server.callwatch.ManagedCallWitness.AudioFact(uid, usage, active)
             }
         }.getOrNull()
     }

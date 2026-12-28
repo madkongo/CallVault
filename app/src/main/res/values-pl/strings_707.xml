@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #707: what the switch for the pop-up messages about recording covers. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-27 (#707), with settings_show_toasts in strings.xml: needs a native-speaker check -->
+    <string name="settings_show_toasts_desc">Krótkie komunikaty na ekranie, na przykład „Rozpoczęto nagrywanie”, gdy nagrywanie się zaczyna, zostaje wstrzymane lub się kończy. Ich wyłączenie nie wpływa na nagrywanie.</string>
+</resources>

@@ -164,10 +164,13 @@ object UserDataCarrier {
             if (fresh.isNotEmpty()) sections += fresh.joinToString(PARAGRAPH_BREAK)
         }
         if (summary != null) {
-            if (db.summaryDao().summary(first.name) == null) {
+            val firstSummary = db.summaryDao().summary(first.name)
+            if (firstSummary == null) {
                 db.summaryDao().upsert(CallSummaryEntry(first.name, summary.document, summary.model, summary.createdAt, summary.searchText))
                 touched += first.name
-            } else if (summary.searchText.isNotBlank()) {
+            } else if (firstSummary.document != summary.document && summary.searchText.isNotBlank()) {
+                // BabApps #582 §12: a first part whose summary IS the merged call's (an earlier run of this un-merge copied it) gets nothing
+                // more; only a different summary of its own makes the merged one go into the note, once.
                 val known = paragraphs(firstNote.orEmpty()).toSet()
                 if (summary.searchText.trim() !in known) sections += summary.searchText.trim()
             }
@@ -182,12 +185,6 @@ object UserDataCarrier {
         splitTranscript(db, merged, parts)?.let { touched += it }
         carryMarksOut(db, merged, parts)?.let { touched += it }
 
-        // Only now does the merged call let go of what it carried: every part holds it.
-        if (starred) db.favouriteDao().deleteFor(merged.name)
-        tags.forEach { db.tagDao().remove(merged.name, it) }
-        if (note != null) db.noteDao().deleteNote(merged.name)
-        // The merged call's own row changed too (it lost the star, tags or note): its ledger moves with it, in this transaction.
-        if (starred || tags.isNotEmpty() || note != null) touched += merged.name
         return touched.toList()
     }
 

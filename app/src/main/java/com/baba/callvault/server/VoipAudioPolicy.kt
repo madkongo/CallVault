@@ -40,6 +40,12 @@ import java.lang.reflect.Constructor
 internal object VoipAudioPolicy {
     private const val TAG = "CV:VoipPolicy"
 
+    /**
+     * The dump key the app reads before it arms again ([armedAnswer]): "1" when a policy is registered that no call can pre-date, "0" otherwise. An older
+     * recorder refuses the key (null).
+     */
+    const val ARMED_DUMP_KEY = "voip_armed"
+
     // Pinned from AOSP (AudioMix.java / AudioMixingRule.java).
     private const val MIX_ROLE_PLAYERS = 0                  // = AudioMix.MIX_TYPE_PLAYERS
     private const val RULE_MATCH_ATTRIBUTE_USAGE = 0x1
@@ -56,6 +62,24 @@ internal object VoipAudioPolicy {
 
     /** True while a policy is registered and a sink can be created. */
     val isArmed: Boolean get() = policy != null
+
+    /**
+     * The answer to [ARMED_DUMP_KEY] (BabApps #562 round 3, F2). "1" tells the app it need not stamp the recorder as fresh, so it is said only when that
+     * is certain: a policy is registered, no call voice was live when it registered (its snapshot is known and empty, so no call's track pre-dates it), and
+     * no capture self-test is in flight ([selfTestRunning]: a test that armed the policy itself takes it away at its end). Anything else is "0", the strict
+     * side: the app stamps as for a fresh recorder. Read under this object's lock, so the policy and its snapshot are one arm's.
+     */
+    @Synchronized
+    fun armedAnswer(selfTestRunning: Boolean = CaptureSelfTestGate.isRunning()): String =
+        if (policy != null && armState.snapshot?.isEmpty() == true && !selfTestRunning) "1" else "0"
+
+    /** A test stands in for a registered policy (the real one needs the audio service), armed with [snapshot] as its call-voice players at the arm. */
+    @Synchronized
+    internal fun setArmedForTest(armed: Boolean, snapshot: Set<Int>? = emptySet()) {
+        armState.disarmed()
+        policy = if (armed) Any() else null
+        if (armed) armState.arm(readPlayers = { snapshot }, register = { true })
+    }
 
     /**
      * Registers the loopback mix. Idempotent. Returns false when the device or its OEM build does not

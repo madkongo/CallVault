@@ -9,6 +9,7 @@
 package com.baba.callvault.summary
 
 import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.utils.PromotedWork
 import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
 import androidx.work.BackoffPolicy
@@ -205,11 +206,11 @@ object SummaryScheduler {
                 TranscriptionTags.tagsFor(TranscriptionTags.Request(kind = null, name = null, requestSeq = requestSeq, requestSeqUnread = requestSeqUnread))
                     .forEach(::addTag)
             }
-            .setBackoffCriteria(BackoffPolicy.LINEAR, BACKOFF_SECONDS, TimeUnit.SECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
             .build()
 
         // KEEP: a second tap on a recording already waiting or running adds nothing; a finished one is replaced by the new request.
-        WorkManager.getInstance(context).enqueueUniqueWork(workNameFor(displayName), policy, request)
+        PromotedWork.enqueueUnique(WorkManager.getInstance(context), workNameFor(displayName), policy, request)
         AppLogger.i(TAG, "Summary requested with ${model.id}")
     }
 
@@ -244,7 +245,7 @@ object SummaryScheduler {
             names.forEach { name ->
                 // Only to clear the deferral counts of what is cancelled; an unread list leaves them to the app-start prune.
                 TranscriptionWorkList.byUniqueName(context, workNameFor(name))?.forEach { TranscriptionDeferrals.clearSummary(context, it.id) }
-                workManager.cancelUniqueWork(workNameFor(name))
+                PromotedWork.cancelUniqueWork(workManager, workNameFor(name))
                 requests.release(name)
             }
         }
@@ -263,8 +264,8 @@ object SummaryScheduler {
         TranscriptionKick.stopOrder.withLock {
             TranscriptionWorkList.byTag(context, TAG_ALL)?.filterNot { it.state.isFinished }
                 ?.forEach { TranscriptionDeferrals.clearSummary(context, it.id) }
-            workManager.cancelAllWorkByTag(TAG_ALL)
-            workManager.cancelUniqueWork(LEGACY_WORK_NAME)
+            PromotedWork.cancelAllWorkByTag(workManager, TAG_ALL)
+            PromotedWork.cancelUniqueWork(workManager, LEGACY_WORK_NAME)
         }
         AppLogger.i(TAG, "Every summary stopped ($reached run(s) reached)")
         return reached

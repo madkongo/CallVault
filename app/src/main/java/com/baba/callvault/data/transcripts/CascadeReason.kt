@@ -23,4 +23,7 @@ enum class CascadeReason {
 
     /** A merge or an un-merge retired a recording whose data was first moved by `UserDataCarrier.carry`. */
     MERGE_RETIRE_AFTER_CARRY,
+
+    /** BabApps #582 D9: an interrupted merge was undone; only the output's own copied data, never visible (D17), goes. */
+    MERGE_ROLLBACK,
 }

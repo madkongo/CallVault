@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">Thao tác vẫn đang chạy.</string>
+    <string name="merge_failed_call_active">Có thể đang có cuộc gọi. Hãy thử lại sau cuộc gọi.</string>
+    <string name="delete_held_by_merge">Chưa được di chuyển hoặc xóa vì đang ghép hoặc tách: %1$s. Hãy thử lại khi xong.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Một thao tác xóa khác vẫn đang chạy. Hãy thử lại sau giây lát.</string>
+    <string name="merge_failed_being_deleted">Chưa thể gộp cuộc gọi này: việc xóa nó chưa hoàn tất. Ứng dụng sẽ thử lại mỗi lần khởi động.</string>
+    <string name="merge_failed_drive_copy_running">Việc sao chép cuộc gọi này lên Drive vẫn đang chạy. Hãy thử lại khi xong.</string>
+    <string name="merge_failed_name_unavailable">Không còn tên trống nào cho bản ghi đã gộp. Không có gì bị thay đổi.</string>
+    <string name="merge_failed_storage">Không đủ dung lượng để bắt đầu an toàn. Không có gì bị thay đổi.</string>
+    <string name="merge_phase_waiting_for_drive">Đang chờ việc sao chép lên Drive hoàn tất</string>
+    <string name="run_card_unreadable">Không đọc được nhật ký cũ.</string>
+    <string name="run_card_stop">Dừng</string>
+    <string name="run_stop_failed">Không thể dừng thao tác.</string>
+    <string name="trash_kept_held">Được giữ lại trong thùng rác: đang được gộp hoặc tách.</string>
+    <string name="join_failed">Không thể ghép xong. %1$s Có thể đã tạo một số tệp. Kiểm tra Bản ghi và thư mục bản ghi.</string>
+    <string name="separate_failed">Không thể tách xong. %1$s Có thể đã tạo một số tệp. Kiểm tra Bản ghi và thư mục bản ghi.</string>
+    <string name="merge_library">Không cập nhật được thư viện.</string>
+    <string name="merge_details">Không sao chép được chi tiết.</string>
+    <string name="merge_tracks">Bản ghi có nhiều rãnh âm thanh.</string>
+    <string name="merge_partition">Các phần không bao gồm toàn bộ âm thanh.</string>
+    <string name="copy_unfinished">Bản sao chưa hoàn tất có thể có âm thanh. Lưu bản sao trước khi xóa.</string>
+    <string name="save_unfinished">Lưu bản sao</string>
+    <string name="copy_failed">Không lưu được bản sao.</string>
+    <string name="copy_unknown">Không đọc được bản sao chưa hoàn tất.</string>
+    <string name="run_stopped">Đã dừng. Kiểm tra Bản ghi, thư mục và Thùng rác.</string>
+    <string name="run_interrupted">Thao tác bị gián đoạn. Kiểm tra Bản ghi, thư mục và Thùng rác.</string>
+    <string name="run_running">Thao tác vẫn đang chạy.</string>
+    <string name="run_gone">Không có thao tác đang chờ.</string>
+    <plurals name="created_parts">
+        <item quantity="other">Đã tạo %1$d bản ghi riêng.</item>
+    </plurals>
+    <string name="merge_move_originals">Chuyển bản gốc vào thùng rác</string>
+    <string name="merge_move_join">Chuyển bản ghi đã ghép vào thùng rác</string>
+    <string name="merge_check_outputs">Kiểm tra các bản ghi mới trước khi chuyển mục đã chọn vào thùng rác.</string>
+    <string name="merge_check_selection">Không thể xác nhận lựa chọn. Hãy chọn bản ghi trong mục Bản ghi.</string>
+</resources>

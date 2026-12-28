@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #576: the notice that after-call transcription waits for a speech model. -->
+<resources>
+    <string name="transcription_waiting_model_title">Transcription is waiting for a speech model</string>
+    <string name="transcription_waiting_model_text">Your calls are saved, but nothing is transcribed because this phone has no speech model. Tap to get one; the waiting calls then transcribe on their own.</string>
+</resources>

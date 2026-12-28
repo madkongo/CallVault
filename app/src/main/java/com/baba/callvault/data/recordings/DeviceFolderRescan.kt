@@ -88,6 +88,7 @@ object DeviceFolderRescan {
      * @param inFolder whether a device copy's URI lies in the current folder. Copies elsewhere (a folder used before,
      *   an SD card since removed) are never candidates: this folder's listing says nothing about them.
      * @param now for [SETTLE_MS]: a copy written in the last moments may be mid-publish and is left alone.
+     * @param isHeld whether a merge or un-merge holds a call (by name): it is not added, not a forget candidate and not part of a rename.
      */
     internal fun plan(
         target: StorageTarget,
@@ -96,16 +97,19 @@ object DeviceFolderRescan {
         catalog: List<RecordingEntry>,
         inFolder: (String) -> Boolean,
         now: Long,
+        isHeld: (String) -> Boolean = { false },
         fingerprintOf: (Listed) -> FileFingerprint? = { null },
     ): Plan {
         val knownLocal = catalog.filter { it.localUri != null }
         val knownNames = knownLocal.map { it.displayName }.toSet()
-        val add = audio.filter { it.name !in knownNames && RecordingsRepository.seedsFromDevice(target, it.name) }
+        // A call a merge or un-merge holds stays in the catalog (so its file is still "known" and is never added as new, which would reset
+        // its date or recreate a row deleted meanwhile), and is neither forgotten nor renamed; the next rescan sees it again.
+        val add = audio.filter { it.name !in knownNames && !isHeld(it.name) && RecordingsRepository.seedsFromDevice(target, it.name) }
         // No listing proves nothing, so then nothing is a candidate. An empty listing is still a listing: the
         // per-document check below decides each one.
         val missing = if (allNames == null) emptyList()
         else knownLocal
-            .filter { it.displayName !in allNames && now - it.lastModified > SETTLE_MS }
+            .filter { it.displayName !in allNames && !isHeld(it.displayName) && now - it.lastModified > SETTLE_MS }
             .filter { it.localUri != null && inFolder(it.localUri) }
         // A missing copy that matches a new file only by what the catalog remembers of it is a RENAME (C100); one
         // that might be is left alone. Neither is forgotten here.
@@ -156,12 +160,13 @@ object DeviceFolderRescan {
             names?.filter { com.baba.callvault.system.interop.TranscriptSidecar.isSidecarName(it) }?.let {
                 com.baba.callvault.system.interop.SidecarMarks.markFound(context, it)
             }
+            val mergeHeld = com.baba.callvault.data.merge.MergeGuard.heldPredicate(context) // BabApps #582: held, or unknown (keep)
             val plan = plan(
                 prefs.getStorageTarget(), audio.filterNot { inTrash(it, trash) }, names, catalog,
-                inFolder, System.currentTimeMillis(), fingerprintOf,
+                inFolder, System.currentTimeMillis(), fingerprintOf = fingerprintOf, isHeld = mergeHeld,
             )
             // Rows outside today's folder (a folder used before) are checked against their OWN folder, with the same two proofs (#557).
-            val elsewhere = goneElsewhere(context, catalog, inFolder, System.currentTimeMillis())
+            val elsewhere = goneElsewhere(context, catalog.filterNot { mergeHeld(it.displayName) }, inFolder, System.currentTimeMillis())
             val gone = plan.forgetCandidates.filter { isGone(context, it.toUri()) }.toSet() + elsewhere.gone
             // Renamed in the folder (C100): the call moves to its new name with its transcript and notes. Only for a
             // copy proven gone. A pair that could not be linked now (being transcribed, or the move failed) is neither
@@ -181,12 +186,16 @@ object DeviceFolderRescan {
             // listed and probed (seconds) is seen, so its file is not added back and its name is not parked (F3). Unknown: neither runs.
             val acted = RecordingDeleter.withDeleteLock {
                 val now = com.baba.callvault.data.trash.TrashedKeys.snapshotOrNull(context) ?: return@withDeleteLock null
-                val newNames = plan.add.filter { it.name !in renamedTo && it.name !in heldBackTo && !inTrash(it, now) }
+                val heldNow = com.baba.callvault.data.merge.MergeGuard.heldPredicate(context) // asked again under the lock a claim is taken in (UNKNOWN holds every name)
+                // Looked at again here, under the lock a merge or un-merge takes its claim through: a call claimed since the plan was made is left.
+                val newNames = plan.add.filter { it.name !in renamedTo && it.name !in heldBackTo && !inTrash(it, now) && !heldNow(it.name) }
+                    .filter { com.baba.callvault.data.merge.AdoptionGuard.mayAddFound(context, it.name, it.uri.toUri()) } // F5: a hidden part only when whole
                 newNames.forEach { recordFound(context, it.name, it.uri.toUri(), it.sizeBytes, it.lastModified, ledger) }
                 // Only the catalog row is forgotten: a rescan never deletes a transcript, note, summary or tag (data goes on a
                 // user's delete only). A forgotten call's data stays, and a later rename or restore finds it again.
                 val trashedNow = catalog.filter { now.holdsName(it.displayName) }.mapNotNull { it.localUri }.toSet()
-                val forgotten = gone - relinked - heldBack - trashedNow
+                val busyNow = catalog.filter { heldNow(it.displayName) }.mapNotNull { it.localUri }.toSet()
+                val forgotten = gone - relinked - heldBack - trashedNow - busyNow
                 forgetRows(context, catalog, forgotten)
                 newNames to forgotten
             } ?: run {
@@ -212,6 +221,7 @@ object DeviceFolderRescan {
                     LibraryLines.RESCAN_DONE,
                     Arg.count(plan.add.size - renamedTo.size - heldBackTo.size), Arg.count(relinked.size),
                     Arg.count(heldBack.size), Arg.count(forgotten.size), Arg.count(plan.forgetCandidates.size + elsewhere.candidates),
+                    Arg.line(RemovedStamps.of(catalog.filter { it.localUri in forgotten }.map { it.displayName })),
                 ),
             )
             Result(plan.add.size - renamedTo.size - heldBackTo.size, forgotten.size)
@@ -306,6 +316,33 @@ object DeviceFolderRescan {
         val from = rename.from.displayName
         val to = rename.to.name
         val shownFrom = Arg.recording(from)
+        // BabApps #582 D14: the check and every database write of the rename run in ONE delete-lock section, the one a merge or un-merge
+        // takes its claim in, so a call claimed meanwhile is never renamed under its run. Provider I/O (the re-route, sidecars) follows it.
+        val linked = RecordingDeleter.withDeleteLock { relinkLocked(context, rename, from, to, shownFrom, catalogRename) }
+        if (linked != RenameResult.RELINKED) return linked
+        // The Drive copy could not be renamed with the call: the row tracks it under the old name, and one upload of the new name is queued
+        // (the router follows the chosen target and schedule), which settles it (N2-003, BabApps #431).
+        // Never for a file CallVault did not write (round 2, L8, T5): Immediate mode never uploads one; the stale reference just stays.
+        if (RecordingCatalog.all(context).firstOrNull { it.displayName == to }?.driveNameStale == true &&
+            com.baba.callvault.system.storage.FileOwnership.classOfOne(context, to) != com.baba.callvault.system.storage.Ownership.FOREIGN
+        ) {
+            val mime = if (to.endsWith(".ogg", ignoreCase = true)) "audio/ogg" else "audio/mp4"
+            runCatchingSuspend { com.baba.callvault.system.storage.StorageRouter.route(context, rename.to.uri.toUri(), to, mime) }
+                .onFailure { AppLogger.w(TAG, "Could not queue the upload of a renamed call: ${it.javaClass.simpleName}") }
+        }
+        val sidecars = runCatchingSuspend { RecordingSidecars.renameFor(context, from, to) }.getOrDefault(0)
+        journal(context, SafeLine.of(LibraryLines.RESCAN_RELINKED, shownFrom, Arg.recording(to), Arg.count(sidecars)))
+        return RenameResult.RELINKED
+    }
+
+    /** Part (a) of [applyRename]: runs inside the delete lock; database and in-memory work only, no provider I/O (D14). */
+    private suspend fun relinkLocked(
+        context: Context, rename: RenameMatcher.Rename, from: String, to: String, shownFrom: Arg,
+        catalogRename: suspend (Context, String, String, Uri, Long, Long) -> Boolean,
+    ): RenameResult {
+        if (com.baba.callvault.data.merge.MergeGuard.refuse(context, from, com.baba.callvault.data.merge.MergeGuard.Act.RENAME) ||
+            com.baba.callvault.data.merge.MergeGuard.refuse(context, to, com.baba.callvault.data.merge.MergeGuard.Act.RENAME)
+        ) return RenameResult.DEFERRED
         if (TranscriptionInFlight.isAmong(listOf(from, to))) {
             journal(context, SafeLine.of(LibraryLines.RESCAN_RENAME_TRANSCRIBING, shownFrom))
             return RenameResult.DEFERRED
@@ -337,18 +374,6 @@ object DeviceFolderRescan {
         }
         // The old name's finished passes (G10 §3.2, §4.4): their key holds the old name, so nothing can ever resume from them.
         com.baba.callvault.transcription.PassCheckpoint.deleteFor(context, listOf(from))
-        // The Drive copy could not be renamed with the call: the row tracks it under the old name, and one upload of the new name is queued
-        // (the router follows the chosen target and schedule), which settles it (N2-003, BabApps #431).
-        // Never for a file CallVault did not write (round 2, L8, T5): Immediate mode never uploads one; the stale reference just stays.
-        if (RecordingCatalog.all(context).firstOrNull { it.displayName == to }?.driveNameStale == true &&
-            com.baba.callvault.system.storage.FileOwnership.classOfOne(context, to) != com.baba.callvault.system.storage.Ownership.FOREIGN
-        ) {
-            val mime = if (to.endsWith(".ogg", ignoreCase = true)) "audio/ogg" else "audio/mp4"
-            runCatchingSuspend { com.baba.callvault.system.storage.StorageRouter.route(context, rename.to.uri.toUri(), to, mime) }
-                .onFailure { AppLogger.w(TAG, "Could not queue the upload of a renamed call: ${it.javaClass.simpleName}") }
-        }
-        val sidecars = runCatchingSuspend { RecordingSidecars.renameFor(context, from, to) }.getOrDefault(0)
-        journal(context, SafeLine.of(LibraryLines.RESCAN_RELINKED, shownFrom, Arg.recording(to), Arg.count(sidecars)))
         return RenameResult.RELINKED
     }
 

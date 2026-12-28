@@ -189,8 +189,8 @@ object SystemLogCollector {
             LineSkeleton(vocabulary.words, ReportPackages.kept(context.packageName)),
             AppLogger::redactForReport, context.applicationInfo.uid, ourPids, stripUid,
         )
-        val logOut = render.render(capped)
-        val usbOut = render.render(usbLines)
+        val logOut = render.render(capped, merged)
+        val usbOut = render.render(usbLines, log?.lines.orEmpty())
         val vocabularyLine = if (vocabulary.bundled) "framework vocabulary: ${vocabulary.words.size} words" else
             "framework vocabulary: not in this build, so every word outside a template is a placeholder"
 

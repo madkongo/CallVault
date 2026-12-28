@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.utils.isDeferredPromotion
 import com.baba.callvault.data.settings.FreezeGate
 import com.baba.callvault.data.settings.FrozenConsumer
 import com.baba.callvault.data.LibraryWords
@@ -29,6 +30,7 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.templates.MiscLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,7 +60,12 @@ class TranscriptionWorker(
      * Writes the run's start and end to the always-on Drive journal, so one report shows what the phone was
      * transcribing around every Drive sweep (a Honor phone's sweeps stalled while 6 whisper threads ran).
      */
-    override suspend fun doWork(): Result {
+    /** The one owner of this run's foreground start (BabApps #576): see [com.baba.callvault.utils.ForegroundPromotion]. */
+    private val promotion = com.baba.callvault.utils.ForegroundPromotion(this)
+
+    override suspend fun doWork(): Result = promotion.settling { runWork() }
+
+    private suspend fun runWork(): Result {
         // G09-A F2: before the run gate and the engine choice. success(), not parked, not retried: the lift queues it again.
         if (FreezeGate.holds(applicationContext, FrozenConsumer.TRANSCRIPTION_RUN)) return Result.success()
         val started = SystemClock.elapsedRealtime()
@@ -100,6 +107,12 @@ class TranscriptionWorker(
             TranscriptionHolds.hold(applicationContext, parkedRun(), reason, isPeriodic)
             return Result.success()
         }
+        // A lasting precondition (no model, no cloud set-up, a metered network the switch forbids) ends the run BEFORE the gate: a
+        // run that holds the gate only to find it cannot start used to refuse every other run behind it as BUSY and then wake
+        // them all by leaving (BabApps #576, A-1).
+        val early = AppPreferences(applicationContext)
+        val earlyModel = TranscriptionModel.fromId(early.getTranscriptionModelId()) ?: TranscriptionModel.DEFAULT
+        lastingPreconditionExit(early, earlyModel, chooseEngine(early, earlyModel))?.let { return it }
         // Summaries already wait for a transcription; this is the other half. Both models in the main process
         // are ~2.5 GB and 12 threads, slower and hotter, and the same pairing can crash (review R38, C83).
         // A cloud run uses no model on this phone, so a summary holding the permit does not hold it back (G10 §2.3).
@@ -144,54 +157,86 @@ class TranscriptionWorker(
         else -> TranscriptionRunGate.Kind.SWEEP
     }
 
+    /** The engine this run would use now: its own override ("transcribe again", #72), else the setting. */
+    private fun chooseEngine(prefs: AppPreferences, model: TranscriptionModel): TranscriptionEngineChoice {
+        val single = inputData.getString(KEY_DISPLAY_NAME)
+        val serviceOverride = inputData.getString(KEY_SERVICE)?.let { TranscriptionService.fromKey(it) }
+        return TranscriptionEngineChoice.choose(
+            applicationContext, prefs, model, isNamedRun = single != null, serviceOverride = serviceOverride, oneRunName = single,
+        )
+    }
+
+    /**
+     * The exits for a LASTING precondition (BabApps #576, A-1/A-2): no speech model, a cloud service not set up, a metered network
+     * the switch does not allow. Such a run never takes the gate, never goes foreground and never retries on WorkManager's back-off
+     * (a retry only finds the same thing, once per attempt): it is held until the precondition's own ready signal, or ends. Null
+     * when the run may go on.
+     */
+    private suspend fun lastingPreconditionExit(prefs: AppPreferences, model: TranscriptionModel, chosen: TranscriptionEngineChoice): Result? {
+        when (chosen) {
+            is TranscriptionEngineChoice.Run -> Unit
+            // Held, never retried: the hold is released by the MODEL_READY kick (a finished download or import), by the engine
+            // being set up, and by the app start when the model is found there. The nightly sweep keeps its one-time retry.
+            TranscriptionEngineChoice.WaitForModel -> {
+                AppLogger.i(TAG, "Model ${model.id} is not installed yet; holding the run")
+                if (isPeriodic) {
+                    return retryLater("model ${model.id} not installed", SweepRetryLines.modelMissing(model), TranscriptionDeferrals.Cause.MODEL_MISSING)
+                }
+                if (TranscriptionHolds.holdForMissingModel(applicationContext, parkedRun(), runKind())) return Result.success()
+                // The hold could not be written: the run is kept, never forgotten. Its back-off is exponential and it starts no
+                // foreground service, so a store that stays unwritable costs one quiet attempt per back-off step.
+                return retryLater("model ${model.id} not installed and the hold could not be recorded", SweepRetryLines.modelMissing(model), TranscriptionDeferrals.Cause.MODEL_MISSING)
+            }
+            // A sweep with no key set up would mark every waiting call failed; it waits instead.
+            TranscriptionEngineChoice.CloudNotSetUp -> {
+                AppLogger.i(TAG, "Cloud transcription is chosen but not set up; nothing transcribed")
+                return Result.success()
+            }
+        }
+        // The switch can be turned off after this run was queued with "any network" (review R23): look again now.
+        if (UnattendedRunPolicy.mustWaitForUnmetered(chosen.isCloud, prefs.getTranscriptionCloudMobileData(), isNetworkMetered())) {
+            AppLogger.i(TAG, "Cloud run not started: mobile data is not allowed and the network is metered")
+            com.baba.callvault.system.storage.DriveCopyJournal.record(applicationContext, SafeLine.of(LibraryLines.TRANSCRIPTION_RUN_DEFERRED_METERED))
+            // Parked, not retried: a retry waits out WorkManager's back-off, up to 5 h, even once the switch is on again
+            // (audit #16). The nightly sweep keeps its own one-time retry.
+            if (isPeriodic) return retryLater("mobile data is not allowed for cloud transcription", LibraryWords.word(LibraryLines.RETRY_REASON_MOBILE_DATA), null)
+            TranscriptionScheduler.parkForMobileData(applicationContext, parkedRun())
+            return Result.success()
+        }
+        return null
+    }
+
     private suspend fun runBatch(yieldWatch: RunYield.Watch): Result = withContext(Dispatchers.IO) {
         // Promote out of cached-process priority before allocating anything. Best-effort: a phone that
         // refuses the foreground service should still transcribe, just more vulnerable to being killed
         // — failing the whole job here would be a worse outcome than the risk it guards against.
-        suspend fun promote() {
-            runCatching { setForeground(getForegroundInfo()) }
-                .onFailure { AppLogger.w(TAG, "Could not run transcription in the foreground: ${it.message}") }
-        }
+        // True when the start was DEFERRED (no start could be queued safely yet: ForegroundPromotion says why): nothing was started, nothing was loaded,
+        // and the run ends with a retry (below), so a start is never queued behind that service's stop (BabApps #576).
+        suspend fun promote(): Boolean = promotion.promote(getForegroundInfo())
+            .onFailure { AppLogger.w(TAG, "Could not run transcription in the foreground: ${it.javaClass.simpleName}") }
+            .isDeferredPromotion()
 
-        // An automatic run is promoted at once, as it always was. A run the user just confirmed is
-        // decided below, once its length is known — see [TranscriptionNoticePolicy].
+        fun foregroundDeferred(): Result =
+            retryLater("the foreground start was deferred", Arg.line(SafeLine.of(MiscLines.RETRY_REASON_FOREGROUND)), TranscriptionDeferrals.Cause.SYSTEM_STOP)
+
+        // An automatic run is promoted below, once every quick early exit has passed (BabApps #576: a run promoted and then
+        // ended at once makes WorkManager start and stop its foreground service, and a stop queued before the next run's start kills
+        // the app: see ForegroundPromotion). A run the user just confirmed is decided later still, once its length is known:
+        // see [TranscriptionNoticePolicy].
         val userRequested = inputData.getBoolean(KEY_USER_REQUESTED, false)
-        if (!userRequested) promote()
 
         val prefs = AppPreferences(applicationContext)
 
         val model = TranscriptionModel.fromId(prefs.getTranscriptionModelId())
             ?: TranscriptionModel.DEFAULT
         val single = inputData.getString(KEY_DISPLAY_NAME)
-
-        // A per-run engine from "transcribe again" (#72); only a named run carries one.
         val serviceOverride = inputData.getString(KEY_SERVICE)?.let { TranscriptionService.fromKey(it) }
-        val engine = when (val chosen = TranscriptionEngineChoice.choose(
-            applicationContext, prefs, model, isNamedRun = single != null, serviceOverride = serviceOverride, oneRunName = single,
-        )) {
-            is TranscriptionEngineChoice.Run -> chosen
-            // Retry rather than fail: the model may still be downloading, and the work should pick up
-            // once it lands instead of the user having to ask again.
-            TranscriptionEngineChoice.WaitForModel -> {
-                AppLogger.i(TAG, "Model ${model.id} is not installed yet; will retry")
-                return@withContext retryLater("model ${model.id} not installed", SweepRetryLines.modelMissing(model), TranscriptionDeferrals.Cause.MODEL_MISSING)
-            }
-            // A sweep with no key set up would mark every waiting call failed; it waits instead.
-            TranscriptionEngineChoice.CloudNotSetUp -> {
-                AppLogger.i(TAG, "Cloud transcription is chosen but not set up; nothing transcribed")
-                return@withContext Result.success()
-            }
-        }
-        // The switch can be turned off after this run was queued with "any network" (review R23): look again now.
-        if (UnattendedRunPolicy.mustWaitForUnmetered(engine.isCloud, prefs.getTranscriptionCloudMobileData(), isNetworkMetered())) {
-            AppLogger.i(TAG, "Cloud run not started: mobile data is not allowed and the network is metered")
-            com.baba.callvault.system.storage.DriveCopyJournal.record(applicationContext, SafeLine.of(LibraryLines.TRANSCRIPTION_RUN_DEFERRED_METERED))
-            // Parked, not retried: a retry waits out WorkManager's back-off, up to 5 h, even once the switch is on again
-            // (audit #16). The nightly sweep keeps its own one-time retry.
-            if (isPeriodic) return@withContext retryLater("mobile data is not allowed for cloud transcription", LibraryWords.word(LibraryLines.RETRY_REASON_MOBILE_DATA), null)
-            TranscriptionScheduler.parkForMobileData(applicationContext, parkedRun())
-            return@withContext Result.success()
-        }
+
+        // The lasting preconditions were checked before the gate (see [runWork]); looked at again here for the one that changed in
+        // between (a model deleted, a switch turned). The same exits, so the run still ends without a retry.
+        val chosen = chooseEngine(prefs, model)
+        lastingPreconditionExit(prefs, model, chosen)?.let { return@withContext it }
+        val engine = chosen as TranscriptionEngineChoice.Run
         val names = if (single != null) {
             listOf(single)
         } else {
@@ -203,6 +248,10 @@ class TranscriptionWorker(
             return@withContext Result.success()
         }
 
+        // Every early exit is behind us (a mode, a hold, the gate, the engine, the network, an empty list): only now is the run
+        // worth a foreground service (ForegroundAfterEarlyExitsGuardTest).
+        if (!userRequested && promote()) return@withContext foregroundDeferred()
+
         AppLogger.i(TAG, "Transcribing ${names.size} recording(s) with ${engine.modelId}")
 
         if (userRequested) {
@@ -211,7 +260,7 @@ class TranscriptionWorker(
             val estimatedMs = single?.let { estimatedMsFor(it, prefs, serviceOverride) } ?: 0L
             if (TranscriptionNoticePolicy.showsNotification(userRequested = true, estimatedMs = estimatedMs)) {
                 AppLogger.i(TAG, "Showing the notification: this run may outlast Android's job limit (~${estimatedMs / 1000}s)")
-                promote()
+                if (promote()) return@withContext foregroundDeferred()
             } else {
                 AppLogger.i(TAG, "No notification: the user just confirmed this run and it is short (~${estimatedMs / 1000}s)")
             }

@@ -26,6 +26,18 @@ package com.baba.callvault.testing
  */
 object SharedStateReset {
     fun resetAll() {
+        // BabApps #576: most tests queue after-call runs and need them queued; the hold tests switch the real check back on.
+        com.baba.callvault.transcription.TranscriptionScheduler.nothingCanTranscribe = { _, _ -> false }
+        com.baba.callvault.transcription.TranscriptionHolds.existingRecordings = { null }
+        // BabApps #576 r6: every promotion seam back to its default, then the permissive test world (no real Processor, no real STOP).
+        com.baba.callvault.utils.ForegroundTestWorld.reset()
+        com.baba.callvault.transcription.ModelWaitingNotice.resetForTest()
+        // BabApps #576 M4: the model hold log's cache is process-wide (its file is per test sandbox).
+        com.baba.callvault.transcription.ModelHoldLog.resetForTest()
+        com.baba.callvault.transcription.TranscriptionEngineChoice.resetKeyCheckForTest()
+        // BabApps #576 round 4: the release's "clear pending" keys and the parking's pending tombstones are process-wide.
+        com.baba.callvault.transcription.TranscriptionHolds.resetForTest()
+        com.baba.callvault.transcription.TranscriptionParking.resetForTest()
         com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(null)
         com.baba.callvault.integrations.adb.AdbShell.forgetTraceGatesForTest()
         com.baba.callvault.integrations.adb.FirstUnlock.forgetForTest()
@@ -83,6 +95,10 @@ object SharedStateReset {
         com.baba.callvault.server.SwapStartGate.endSwap()
         com.baba.callvault.server.RespawnHandshake.shared.cancel()
         com.baba.callvault.server.RecorderConnection.forgetHostPidForTest()
+        // BabApps #562: the newest delivery's ready record, kept for a replay, belongs to the test that made it.
+        com.baba.callvault.server.RecorderConnection.resetReadyForTest()
+        com.baba.callvault.ReadySteps.forgetForTest()
+        com.baba.callvault.services.recording.VoipStartRecovery.resetFreshBinderForTest()
         com.baba.callvault.server.DeliveryGuard.forgetForTest()
         // G08-D: the once-per-process line of an unreadable grant observation.
         com.baba.callvault.system.permissions.GrantObservations.forgetForTest()
@@ -105,6 +121,9 @@ object SharedStateReset {
         // said-once flags, the ring's last write and the self-check's once-per-APK set are process-wide.
         com.baba.callvault.services.recording.DeathStreakLine.shared.reset()
         com.baba.callvault.services.recording.ShizukuNoBinderStreak.reset()
+        com.baba.callvault.server.ShizukuBindTold.forgetForTest()
+        com.baba.callvault.services.recording.RecorderLeftovers.forgetForTest()
+        com.baba.callvault.data.recordings.PermanentDeleteLog.forgetForTest()
         com.baba.callvault.integrations.adb.AdbShell.lastReleaseDecisionLine = null
         com.baba.callvault.server.RecorderStartupTrace.forgetForTest()
         com.baba.callvault.server.RecorderStartupLog.forgetForTest()

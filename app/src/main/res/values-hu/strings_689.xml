@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #689: a recording's playback volume, at the bottom of the player card. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
+    <string name="playback_volume_title">Hangerő</string>
+    <string name="playback_volume_reset">Visszaállítás</string>
+    <string name="playback_volume_even_out">Hangok kiegyenlítése</string>
+    <string name="playback_volume_even_out_hint">Közelebb hozza egymáshoz a halk és a hangos beszéd hangerejét</string>
+    <string name="playback_volume_kept">Ehhez a felvételhez megőrizve. Maga a fájl nem változik.</string>
+    <string name="playback_volume_unavailable">Ez a telefon nem tudta alkalmazni ezt a hangbeállítást.</string>
+    <string name="playback_volume_not_in_control">Egy másik alkalmazás vezérli a hangeffektusokat, így ez lehet, hogy nem érvényesül.</string>
+</resources>

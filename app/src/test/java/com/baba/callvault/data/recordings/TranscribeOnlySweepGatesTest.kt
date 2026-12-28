@@ -68,11 +68,14 @@ class TranscribeOnlySweepGatesTest {
         assertTrue(CloudCopyPolicy.mayGoToCloud(call))
     }
 
+    private fun entry(name: String) =
+        com.baba.callvault.data.recordings.db.RecordingEntry(name, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.RECORDED)
+
     @Test
     fun `it is never deleted for being old`() {
         assertFalse(RetentionPolicy.agesOut(transcribeOnly))
-        assertFalse(RetentionPolicy.isEligible(transcribeOnly, startedAtMillis = 1L, activeTemplate = DEFAULT_TEMPLATE))
-        assertTrue(RetentionPolicy.isEligible(call, startedAtMillis = 1L, activeTemplate = DEFAULT_TEMPLATE))
+        assertFalse(RetentionPolicy.isOursToSweep(entry(transcribeOnly), emptySet()) && RetentionPolicy.agesOut(transcribeOnly))
+        assertTrue(RetentionPolicy.isOursToSweep(entry(call), emptySet()) && RetentionPolicy.agesOut(call))
     }
 
     @Test

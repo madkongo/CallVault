@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #689: a recording's playback volume, at the bottom of the player card. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
+    <string name="playback_volume_title">Гучність</string>
+    <string name="playback_volume_reset">Скинути</string>
+    <string name="playback_volume_even_out">Вирівняти голоси</string>
+    <string name="playback_volume_even_out_hint">Зближує гучність тихих і гучних голосів</string>
+    <string name="playback_volume_kept">Зберігається для цього запису. Сам файл не змінюється.</string>
+    <string name="playback_volume_unavailable">Цей телефон не зміг застосувати це налаштування звуку.</string>
+    <string name="playback_volume_not_in_control">Звуковими ефектами керує інший застосунок, тому це може не спрацювати.</string>
+</resources>

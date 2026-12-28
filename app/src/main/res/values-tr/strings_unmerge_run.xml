@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">İşlem hâlâ sürüyor.</string>
+    <string name="merge_failed_call_active">Arama sürüyor olabilir. Aramadan sonra tekrar deneyin.</string>
+    <string name="delete_held_by_merge">Taşınmadı veya silinmedi, çünkü birleştirme ya da ayırma işlemi sürüyor: %1$s. İşlem bitince tekrar deneyin.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Başka bir silme işlemi hâlâ sürüyor. Birazdan tekrar deneyin.</string>
+    <string name="merge_failed_being_deleted">Bu görüşme henüz birleştirilemez: silinmesi tamamlanmadı. Uygulama her başladığında yeniden denenir.</string>
+    <string name="merge_failed_drive_copy_running">Bu görüşmenin Drive\'a kopyalanması hâlâ sürüyor. Bitince tekrar deneyin.</string>
+    <string name="merge_failed_name_unavailable">Birleştirilmiş kayıt için boş bir ad kalmadı. Hiçbir şey değiştirilmedi.</string>
+    <string name="merge_failed_storage">Güvenle başlamak için yeterli alan yok. Hiçbir şey değiştirilmedi.</string>
+    <string name="merge_phase_waiting_for_drive">Drive\'a kopyalamanın bitmesi bekleniyor</string>
+    <string name="run_card_unreadable">Eski işlem kayıtları okunamadı.</string>
+    <string name="run_card_stop">Durdur</string>
+    <string name="run_stop_failed">İşlem durdurulamadı.</string>
+    <string name="trash_kept_held">Çöp kutusunda tutuldu: birleştiriliyor veya ayrılıyor.</string>
+    <string name="join_failed">Birleştirme tamamlanamadı. %1$s Dosyalar oluşturulmuş olabilir. Kayıtları ve kayıt klasörünü kontrol edin.</string>
+    <string name="separate_failed">Ayırma tamamlanamadı. %1$s Dosyalar oluşturulmuş olabilir. Kayıtları ve kayıt klasörünü kontrol edin.</string>
+    <string name="merge_library">Kitaplık güncellenemedi.</string>
+    <string name="merge_details">Kayıt ayrıntıları kopyalanamadı.</string>
+    <string name="merge_tracks">Kayıtta birden fazla ses parçası var.</string>
+    <string name="merge_partition">Parçalar tüm sesi kapsamıyor.</string>
+    <string name="copy_unfinished">Eksik kopyada ses olabilir. Temizlemeden önce bir kopya kaydedin.</string>
+    <string name="save_unfinished">Kopya kaydet</string>
+    <string name="copy_failed">Kopya kaydedilemedi.</string>
+    <string name="copy_unknown">Eksik kopyalar okunamadı.</string>
+    <string name="run_stopped">Durduruldu. Kayıtları, kayıt klasörünü ve Çöp Kutusunu kontrol edin.</string>
+    <string name="run_interrupted">İşlem kesildi. Kayıtları, kayıt klasörünü ve Çöp Kutusunu kontrol edin.</string>
+    <string name="run_running">İşlem hâlâ sürüyor.</string>
+    <string name="run_gone">Bekleyen işlem yok.</string>
+    <plurals name="created_parts">
+        <item quantity="one">%1$d ayrı kayıt oluşturuldu.</item>
+        <item quantity="other">%1$d ayrı kayıt oluşturuldu.</item>
+    </plurals>
+    <string name="merge_move_originals">Orijinalleri çöp kutusuna taşı</string>
+    <string name="merge_move_join">Birleştirilmiş kaydı çöp kutusuna taşı</string>
+    <string name="merge_check_outputs">Seçimi çöp kutusuna taşımadan önce yeni kayıtları kontrol edin.</string>
+    <string name="merge_check_selection">Seçim doğrulanamadı. Kayıtları Kayıtlar bölümünden seçin.</string>
+</resources>

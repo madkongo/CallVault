@@ -9,6 +9,7 @@
 package com.baba.callvault.system.storage
 
 import com.baba.callvault.data.isAfterCallBackupWhileWaiting
+import com.baba.callvault.utils.PromotedWork
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.work.Constraints
@@ -49,7 +50,12 @@ import java.util.concurrent.TimeUnit
  */
 class DriveCatchUpWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
+    /** The one owner of this run's foreground start (BabApps #576): see [com.baba.callvault.utils.ForegroundPromotion]. */
+    private val promotion = com.baba.callvault.utils.ForegroundPromotion(this)
+
+    override suspend fun doWork(): Result = promotion.settling { runWork() }
+
+    private suspend fun runWork(): Result {
         // G09-A F2: the Immediate-mode catch-up copies to Drive, so it waits while the distribution is frozen; the lift reschedules it.
         if (com.baba.callvault.data.settings.FreezeGate.holds(applicationContext, com.baba.callvault.data.settings.FrozenConsumer.DRIVE_COPY)) return Result.success()
         val minAge = inputData.getLong(KEY_MIN_AGE_MS, DriveCatchUp.DEFAULT_MIN_AGE_MS)
@@ -57,7 +63,7 @@ class DriveCatchUpWorker(context: Context, params: WorkerParameters) : Coroutine
         val report = DriveCatchUp.run(
             applicationContext, System.currentTimeMillis(), minAge, ignoreBackoff,
             isStopped = { isStopped },
-            onFirstProof = { com.baba.callvault.utils.runCatchingSuspend { setForeground(com.baba.callvault.transcription.HeavyWorkNotification.forDriveCheck(applicationContext)) } },
+            onFirstProof = { promotion.promote(com.baba.callvault.transcription.HeavyWorkNotification.forDriveCheck(applicationContext, com.baba.callvault.transcription.HeavyWorkNotification.DRIVE_CATCH_UP_NOTIFICATION_ID)) },
         ) ?: return Result.retry()
         AppLogger.i(TAG, "Catch-up: requeued=${report.requeued} backoff=${report.backoff} gone_by_user=${report.goneByUser}")
         return Result.success()
@@ -87,7 +93,7 @@ class DriveCatchUpWorker(context: Context, params: WorkerParameters) : Coroutine
             val wm = WorkManager.getInstance(context)
             val state = context.applicationContext.getSharedPreferences(STATE_FILE, Context.MODE_PRIVATE)
             if (prefs.getStorageTarget() == StorageTarget.LOCAL || prefs.getSyncScheduleMode() != SyncScheduleMode.IMMEDIATE) {
-                wm.cancelUniqueWork(WORK_NAME)
+                PromotedWork.cancelUniqueWork(wm, WORK_NAME)
                 state.edit().remove(KEY_SIGNATURE).apply()
                 return
             }
@@ -97,7 +103,7 @@ class DriveCatchUpWorker(context: Context, params: WorkerParameters) : Coroutine
                 .setConstraints(constraints(context))
                 .setInitialDelay(PERIOD_HOURS, TimeUnit.HOURS)
                 .build()
-            wm.enqueueUniquePeriodicWork(WORK_NAME, policy, request)
+            PromotedWork.enqueueUniquePeriodic(wm, WORK_NAME, policy, request)
             state.edit().putString(KEY_SIGNATURE, signature).apply()
         }
 
@@ -111,7 +117,7 @@ class DriveCatchUpWorker(context: Context, params: WorkerParameters) : Coroutine
                 .setInputData(Data.Builder().putLong(KEY_MIN_AGE_MS, minAgeMs).putBoolean(KEY_IGNORE_BACKOFF, ignoreBackoff).build())
                 .setConstraints(constraints(context))
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(nowWorkName(minAgeMs, ignoreBackoff), ExistingWorkPolicy.REPLACE, request)
+            PromotedWork.enqueueUnique(WorkManager.getInstance(context), nowWorkName(minAgeMs, ignoreBackoff), ExistingWorkPolicy.REPLACE, request)
         }
 
         private const val STATE_FILE = "cv_drive_catchup"
@@ -145,6 +151,8 @@ object DriveCatchUp {
     fun select(
         rows: List<RecordingEntry>, ownership: FileOwnership, held: Set<String>, superseded: Set<String>,
         backoff: Map<String, DriveCatchUpEntry>, now: Long, minAgeMs: Long, ignoreBackoff: Boolean,
+        /** BabApps #582: names a merge or un-merge holds (a pre-filter only: the copy worker's lease decides). */
+        mergeHeld: (String) -> Boolean = { false },
     ): Selection {
         var waiting = 0
         var gone = 0
@@ -152,6 +160,8 @@ object DriveCatchUp {
         for (r in rows) {
             if (r.localUri == null || r.driveUri != null) continue
             if (RecordingCatalog.isSidecarFile(r.displayName)) continue
+            // A call a merge or un-merge holds is not queued now; the next catch-up sees it again.
+            if (mergeHeld(r.displayName)) continue
             // A header-only stub holds no audio (N10, the sweep's rule): never uploaded, never moved (round 2, L1).
             if (CloudCopyPolicy.noAudioStubReason(r.displayName, r.localSizeBytes ?: 0L) != null) continue
             if (r.lastModified > 0L && now - r.lastModified < minAgeMs) continue
@@ -202,7 +212,7 @@ object DriveCatchUp {
             UsbDebuggingEvents.record(context, SafeLine.of(DriveLines.SWEEP_NOT_STARTED_HELD_UNREADABLE))
             return null
         }
-        val pick = select(rows, ownership, noUpload, superseded, backoff, now, minAgeMs, ignoreBackoff)
+        val pick = select(rows, ownership, noUpload, superseded, backoff, now, minAgeMs, ignoreBackoff, com.baba.callvault.data.merge.MergeGuard.heldPredicate(context))
         val sidecars = sidecarUris(context, prefs)
         var requeued = 0
         for (r in pick.queue) {
@@ -253,8 +263,9 @@ object DriveCatchUp {
     ) {
         fun journal(line: SafeLine) = DriveCopyJournal.record(context, line)
         val skips = MoveSkips.load(context, rows, now)
+        val mergeHeld = com.baba.callvault.data.merge.MergeGuard.heldPredicate(context)
         val candidates = rows.filter {
-            it.localUri != null && it.driveUri != null && !RecordingCatalog.isSidecarFile(it.displayName) &&
+            it.localUri != null && it.driveUri != null && !RecordingCatalog.isSidecarFile(it.displayName) && !mergeHeld(it.displayName) &&
                 ownership.classOf(it.displayName) == Ownership.OWN && !skips.skips(it.displayName) &&
                 CloudCopyPolicy.mayGoToCloud(it.displayName) && !AfterCallPolicy.isHeldFile(it.displayName, held)
         }

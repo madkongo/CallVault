@@ -42,6 +42,10 @@ class EchoAligner(
 
     val appliedDelayMs: Double get() = appliedDelayFrames * 1000.0 / SAMPLE_RATE
 
+    /** Finished searches that had enough far speech to look for a copy in. */
+    var searches: Int = 0
+        private set
+
     /** Last estimate, for the capture diagnostics. */
     var lastEstimateLine: SafeLine = SafeLine.of(RecorderLines.RS_ECHO_NONE)
         private set
@@ -120,6 +124,7 @@ class EchoAligner(
     }
 
     private fun take(e: EchoLagEstimator.Estimate) {
+        searches++
         lastEstimateLine = SafeLine.of(RecorderLines.RS_ECHO_ESTIMATE, Arg.dec(e.lag * 1000.0 / RATE_16K, 1), Arg.dec(e.peak, 2), Arg.dec(e.prominence, 1))
         recent.addLast(e)
         if (recent.size > AGREE) recent.removeFirst()
@@ -129,6 +134,15 @@ class EchoAligner(
                 pendingFrames = frames
             }
         }
+    }
+
+    /**
+     * The capture is over: the delay that was settled and never went live, in 48 kHz frames; 0 = none. A finished search nobody
+     * took yet is taken now; one still running is not waited for. Capture thread, once, after the last [alignFar].
+     */
+    fun settledAtEnd(): Int {
+        finished.getAndSet(null)?.let { take(it) }
+        return pendingFrames.coerceAtLeast(0)
     }
 
     /** The delay in 48 kHz frames when the last few estimates agree on a strong, audible leak. */
@@ -159,10 +173,10 @@ class EchoAligner(
         private const val RATE_16K = SAMPLE_RATE / DECIMATE
         /** About 2 s of history at 16 kHz; a power of two for the FFT. */
         private const val HIST = 32_768
-        /** Search up to 250 ms; the reports measured 59 and 75 ms. */
-        private const val MAX_LAG_16K = RATE_16K / 4
+        /** Search up to 500 ms; the reports measured 59, 75 and, on a TECNO LI9, 270 to 290 ms (#698). */
+        private const val MAX_LAG_16K = RATE_16K / 2
         private const val MAX_DELAY_FRAMES = MAX_LAG_16K * DECIMATE
-        private const val RING = 16_384                 // > MAX_DELAY_FRAMES + CHUNK_FRAMES
+        private const val RING = 32_768                 // > MAX_DELAY_FRAMES + CHUNK_FRAMES
         /** Two copies closer than this fuse into one sound; there is no echo to fix. */
         private const val MIN_LAG_16K = RATE_16K / 50   // 20 ms
         private const val ANALYSE_EVERY_CHUNKS = 50     // once a second
@@ -179,7 +193,7 @@ class EchoAligner(
         private const val AGREE_SPREAD_16K = RATE_16K / 1000   // 1 ms
         private const val RETUNE_TOLERANCE_FRAMES = SAMPLE_RATE / 1000
         /** A far chunk peaking under this (about -36 dBFS) is quiet enough to move the delay unheard. */
-        private const val QUIET_PEAK = 500
+        internal const val QUIET_PEAK = 500
         /** Move anyway after 10 s without a quiet moment. */
         private const val FORCE_AFTER_CHUNKS = 500
 

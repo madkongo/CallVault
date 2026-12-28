@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #576: the notice that after-call transcription waits for a speech model. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-12 (#576), needs a native-speaker check -->
+    <string name="transcription_waiting_model_title">النسخ النصي بانتظار نموذج الكلام</string>
+    <string name="transcription_waiting_model_text">مكالماتك محفوظة، لكن لا يتم نسخها نصيًا لأن هذا الهاتف لا يحتوي على نموذج كلام. اضغط للحصول على نموذج؛ ثم تُنسخ المكالمات المنتظرة تلقائيًا.</string>
+</resources>

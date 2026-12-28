@@ -19,6 +19,7 @@ import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.integrations.adb.AdbSettingsFault
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.integrations.adb.JoinToggleMarker
+import com.baba.callvault.integrations.adb.WirelessDebuggingSettledVerdict
 import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.RecorderConnection
 import io.mockk.every
@@ -101,12 +102,17 @@ class WdMovedCodeWiringTest {
         cr.notifyChange(uri, null)
 
         assertTrue("the observer reached the handler: a user-off is waiting for its verdict", waitFor(10_000) { AdbShell.userOffPending.isPending() })
-        // Robolectric's clock is fake on every thread, so the settle window is advanced rather than waited for.
-        // The pending mark is set BEFORE the evidence read and the settle step is posted after it, so one advance of 3 s can come too early: advance again until the step has run.
-        assertTrue("the settle step ran and finished the verdict", waitFor(15_000) {
-            shadowOf(watch.handler()!!.looper).idleFor(java.time.Duration.ofSeconds(3))
-            !AdbShell.userOffPending.isPending()
-        })
+        // The pending mark is set BEFORE the evidence read and the settle step is posted after it. A barrier queued behind the handler's
+        // own task runs only once that task has finished, so from here the settle step is certainly waiting for its time (BabApps #467:
+        // advancing the clock in a loop while the handler was still reading raced it, and moved the fake clock under its bounded reads).
+        val handlerDone = java.util.concurrent.CountDownLatch(1)
+        watch.post(Runnable { handlerDone.countDown() })
+        assertTrue("the handler finished and posted the settle step", handlerDone.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        // Robolectric's clock is fake on every thread, so the settle window is advanced once, by its own length, not waited for.
+        shadowOf(watch.handler()!!.looper).idleFor(java.time.Duration.ofMillis(WirelessDebuggingSettledVerdict.SETTLE_WINDOW_MS))
+        // The raw flag, with the clock left out: the pending mark also expires by the fake clock alone, so reading it with the clock
+        // would pass without the settle step ever running. Only the step's finally clears it.
+        assertTrue("the settle step ran and finished the verdict", waitFor(15_000) { !AdbShell.userOffPending.isPending(nowMs = 0L) })
 
         DaemonKeepAliveService::class.java.getDeclaredMethod("unregisterAdbWatchers").apply { isAccessible = true }.invoke(service)
         assertFalse(AdbShell.userOffPending.isPending())

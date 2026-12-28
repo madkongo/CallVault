@@ -4,7 +4,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="note_save_failed_retrying">Impossibile salvare la nota. CallVault continuerà a provare.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="merge_failed_busy">Le note sono ancora in salvataggio. Riprova tra un momento.</string>
+    <string name="merge_failed_busy">Altra operazione in corso. Riavvia l’app e riprova.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="library_text_file_kept">Il testo è stato eliminato, ma il file accanto alla registrazione non è stato aggiornato e potrebbe contenerlo ancora.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->

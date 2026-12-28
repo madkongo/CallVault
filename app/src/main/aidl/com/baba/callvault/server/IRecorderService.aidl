@@ -574,4 +574,20 @@ interface IRecorderService {
 
     /** The spare ids this recorder holds or reports, one `v1;` line. First+61. */
     String listSpares();
+
+    /**
+     * The normal-mode VoIP judge's read (BabApps #579, RECORDER_API_LEVEL 6, slot first+62): the `v1;` live lists of [voipCallCandidates]
+     * with nothing excluded, plus the fields [flags] ask for (1 = Telecom through its gate, 2 = Telecom always from a fresh dump, 4 = the running
+     * RECORD_AUDIO holders). Never empty, never throws. The app calls it only on a recorder that answers level 6 or more. Appended last:
+     * transaction codes are positional.
+     */
+    String voipJudgeRead(int flags);
+
+    /**
+     * Writes the start of the finished app call [captureId], mixed again with the far voice in place, to [pcm] as PCM-16 at 48 kHz, and
+     * forgets it (BabApps #698, slot first+63). Answers one `v1;` line (OpeningAnswer): `ok` with the frames written and the delays used, `gone` or `failed`. The app
+     * calls it only when that capture's diagnostics carry an `opening: ready` line, which an older recorder never sends, so the API level
+     * does not change. [pcm] is opened read-write, never append. Appended last: transaction codes are positional.
+     */
+    String readOpening(long captureId, in ParcelFileDescriptor pcm);
 }

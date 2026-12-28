@@ -27,10 +27,10 @@ class MergeCarryFailureTest : MergeHarness() {
 
         val outcome = MergeService.merge(context, partA, listOf(partB))
 
-        org.junit.Assert.assertTrue("$outcome", outcome is MergeService.Outcome.Merged)
+        org.junit.Assert.assertTrue("$outcome", outcome == MergeService.Outcome.Failed(MergeFailure.DETAILS))
         assertNotNull("part A is still listed", dao.findByName(partA))
         assertNotNull("part B is still listed", dao.findByName(partB))
         org.junit.Assert.assertTrue(tdb.favouriteDao().isFavourite(partA))
-        assertNull(null)
+        assertNotNull(dao.findByName(published.single().name))
     }
 }

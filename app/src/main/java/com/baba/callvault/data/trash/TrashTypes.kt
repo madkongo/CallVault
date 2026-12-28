@@ -72,14 +72,17 @@ interface TrashSettings {
  * @param survivors copies that were not taken (refused, unknown, folder unreadable), as the deleter reports them, so the existing
  *   survivors dialog can show them. A name with a survivor is NOT in [trashed]; its entry stays in its journal state for the drain.
  * @param failed nothing could be decided for at least one name (the database could not be written, the precondition said no).
+ * @param held names a merge or un-merge was working on, which were therefore not touched (BabApps #582): the others went on. Not a failure:
+ *   the screen says which call was not moved and why.
  */
 data class TrashOutcome(
     val trashed: List<String>,
     val markedInPlace: List<String>,
     val survivors: List<RecordingDeleter.CopyPlace>,
     val failed: Boolean,
+    val held: List<String> = emptyList(),
 ) {
-    val isComplete: Boolean get() = survivors.isEmpty() && !failed
+    val isComplete: Boolean get() = survivors.isEmpty() && !failed && held.isEmpty()
 
     companion object {
         val NOTHING = TrashOutcome(emptyList(), emptyList(), emptyList(), failed = false)
@@ -134,6 +137,9 @@ enum class KeptReason {
      * so the call stays hidden and the drain runs the rest again; never told as "nothing changed".
      */
     FINISHING,
+
+    /** BabApps #582 D13: a merge or un-merge holds the call; the entry is back in the trash and the next empty tries again. */
+    HELD,
 }
 
 data class EmptyOutcome(val emptied: List<TrashKey>, val kept: Map<TrashKey, KeptReason>) {

@@ -42,7 +42,8 @@ object StorageCapPolicy {
      *                     policy. See [selectForEviction] rule 3 for why.
      * @param isOnlyCopy   A call whose Drive copy is not proven yet (review C7), so the device copy is the only
      *                     one; never deleted by this policy, for the same reason as an import.
-     * @param isForeign    Catalogued, but not a file CallVault wrote (review C10); never deleted by this policy.
+     * @param isForeign    Catalogued, but nothing proves CallVault wrote it (review C10, BabApps #157); never deleted by this policy and
+     *                     left out of the total (unless it is an import, which still counts, rule 4).
      */
     data class Candidate(
         val displayName: String,
@@ -61,7 +62,7 @@ object StorageCapPolicy {
      * The ONE place the sweep and the unstar check (BabApps #426) build candidates, so they cannot drift apart.
      */
     fun candidateFor(
-        entry: RecordingEntry, isFavourite: Boolean, target: StorageTarget, template: String, mergedNames: Set<String>,
+        entry: RecordingEntry, isFavourite: Boolean, target: StorageTarget, mergedNames: Set<String>,
     ): Candidate? {
         if (entry.localUri == null) return null
         val size = entry.localSizeBytes ?: return null
@@ -75,8 +76,8 @@ object StorageCapPolicy {
             isImported = ImportedRecording.isImported(entry.displayName),
             // Counted toward the total, never evicted: until Drive holds it, this is the only copy (C7).
             isOnlyCopy = !RetentionPolicy.deviceCopyMayGo(target, entry),
-            // Counted, never evicted: catalogued is not authored (review C10).
-            isForeign = !RetentionPolicy.isOursToSweep(entry, template, mergedNames),
+            // Never evicted AND never counted toward the cap: the cap governs what CallVault can prove it manages (BabApps #157).
+            isForeign = !RetentionPolicy.isOursToSweep(entry, mergedNames),
         )
     }
 
@@ -100,7 +101,8 @@ object StorageCapPolicy {
      *    would otherwise delete the original.
      * 4. **Protected recordings still count toward the total.** They occupy the phone, and
      *    pretending they do not would let a library of starred or imported files sit far over the
-     *    cap while the sweep deleted ordinary recordings that were not the problem.
+     *    cap while the sweep deleted ordinary recordings that were not the problem. The exception is a file nobody proved CallVault
+     *    wrote ([Candidate.isForeign]): it is not counted at all, because the cap governs what CallVault manages (BabApps #157).
      * 5. **Oldest first, and it stops the moment it is under.** Not one recording more.
      * 6. **A recording of unknown or zero size is skipped.** Deleting it cannot be shown to free
      *    anything, so the sweep would take it *and* carry on to the next one — destroying more than
@@ -110,7 +112,8 @@ object StorageCapPolicy {
     fun selectForEviction(candidates: List<Candidate>, capBytes: Long): List<String> {
         if (capBytes <= 0L) return emptyList()
 
-        var total = candidates.sumOf { it.sizeBytes.coerceAtLeast(0L) }
+        // Unproven files are not the cap's business: counting bytes it can never evict would push every own recording out (BabApps #157).
+        var total = candidates.filter { !it.isForeign || it.isImported }.sumOf { it.sizeBytes.coerceAtLeast(0L) }
         if (total <= capBytes) return emptyList()
 
         val evicted = mutableListOf<String>()
@@ -128,4 +131,8 @@ object StorageCapPolicy {
         }
         return evicted
     }
+
+    /** Bytes the cap cannot evict but still counts: starred, imported and not-yet-in-Drive files CallVault manages, imports included. */
+    fun protectedBytes(candidates: List<Candidate>): Long =
+        candidates.filter { (!it.isForeign || it.isImported) && (it.isFavourite || it.isImported || it.isOnlyCopy) }.sumOf { it.sizeBytes }
 }

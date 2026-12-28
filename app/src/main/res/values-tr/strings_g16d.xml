@@ -26,6 +26,12 @@
         <item quantity="one">CallVault Drive kopyasını kontrol ederken %d arama hâlâ bu telefonda.</item>
         <item quantity="other">CallVault Drive kopyalarını kontrol ederken %d arama hâlâ bu telefonda.</item>
     </plurals>
+    <plurals name="g16d_usage_unproven">
+        <item quantity="one">Kayıt klasörlerinizdeki %1$d dosya saklanıyor, çünkü CallVault onu kendisinin oluşturduğunu kanıtlayamıyor. Otomatik silme ona dokunmaz. Kayıt listesinde kendiniz silebilirsiniz.</item>
+        <item quantity="other">Kayıt klasörlerinizdeki %1$d dosya saklanıyor, çünkü CallVault onları kendisinin oluşturduğunu kanıtlayamıyor. Otomatik silme onlara dokunmazlar. Kayıt listesinde kendiniz silebilirsiniz.</item>
+    </plurals>
+    <string name="g16d_usage_unproven_size">Bunun %1$s kadarı bu telefonda.</string>
+    <string name="g16d_usage_unproven_limit">Bu tür dosyalar alan sınırına sayılmaz.</string>
     <string name="g16d_storage_full_stopped_at">Depolama dolu: bu aramanın kaydı %1$s noktasında durdu.</string>
     <string name="g16d_recording_stopped_writing_at">Bu aramanın kaydı %1$s noktasında yazılmayı bıraktı.</string>
     <string name="g16d_cleanup_title">Kayıtlar düzenleniyor</string>

@@ -32,17 +32,41 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
     /** The bound of [callAppCaptures]; a timeout is unread, and the caller's dump answers as before. */
     private const val CALLAPP_CAPS_CAP_MS = 300L
 
+    override val modeBlockLog = VoipCallCandidates.ModeBlockLog { AppLogger.i(TAG, it) }
+
     fun answer(excludedUids: Set<Int>, readTelecom: Boolean, hostUid: Int): String =
         runCatching {
             VoipCallCandidates.collect(excludedUids, readTelecom, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), modeMemo)
         }.onFailure { AppLogger.w(TAG, "candidates read failed: ${it.javaClass.simpleName}") }
             // Never empty, so the app cannot mistake a failure here for an old recorder's stub: every source unread.
-            .getOrDefault("v1;cap=unread;play=unread;mode=unread;tel=unread;filtered=0;ms=0")
+            .getOrDefault(UNREAD_ANSWER)
+
+    /**
+     * The normal-mode judge's read (BabApps #579, `voipJudgeRead`): the live lists with nothing excluded, plus what [flags] ask for
+     * ([VoipJudgeRead]). Never throws: any failure answers every source unread, never an empty reply an old recorder could give.
+     */
+    fun judgeAnswer(flags: Int, hostUid: Int): String =
+        runCatching { VoipJudgeRead.compose(flags, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), recordOps, audioEpoch) }
+            .onFailure { AppLogger.w(TAG, "judge read failed: ${it.javaClass.simpleName}") }
+            .getOrDefault(UNREAD_ANSWER)
+
+    /** The running RECORD_AUDIO holders for the judge's recorder check (BabApps #579 D17): one per host, push or poll. */
+    @Volatile private var recordOps = RecordOps(AppOpsRecordSource()) { nowMs() }
+
+    /** The audioserver life this host's answers come from (BabApps #579 D21). */
+    private val audioEpoch = AudioServerEpoch()
+
+    private const val UNREAD_ANSWER = "v1;cap=unread;play=unread;mode=unread;tel=unread;filtered=0;ms=0"
 
     /** The mode owner read from the dump, kept for one VoIP call: [endCall] (and the next call's start) clears it (BabApps #545 S1-M3). */
     private val modeMemo = VoipCallCandidates.ModeMemo()
 
-    /** A VoIP call starts or ends: the mode owner of the last one answers for nothing. */
+    fun owners(read: () -> String?): String? = audioEpoch.owners(read)
+
+    internal fun resetRecordOpsForTest() {
+        recordOps = RecordOps(AppOpsRecordSource()) { nowMs() }
+    }
+
     fun endCall() = modeMemo.clear()
 
     override fun nowMs(): Long = android.os.SystemClock.elapsedRealtime()
@@ -58,6 +82,18 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
     override fun telecomDump(capMs: Long): String? =
         (BoundedCall.run(BoundedName.CAND_TELECOM, capMs, log = { AppLogger.d(TAG, it.render()) }) {
             BoundedProcess.runText(arrayOf(SHELL, "-c", "dumpsys telecom"), capMs, TAG)
+        } as? BoundedResult.Done)?.value
+
+    /** Telecom's `isInCall`, in-process and bounded (D1): null = unreadable. The service is looked up per call, so a restarted Telecom is found. */
+    override fun telecomInCall(capMs: Long): Boolean? =
+        (BoundedCall.run(BoundedName.CAND_TEL_GATE, capMs, log = { AppLogger.d(TAG, it.render()) }) {
+            com.baba.callvault.server.callwatch.CarrierSignals.inCall(AppStartBinderSender.telecomService())
+        } as? BoundedResult.Done)?.value
+
+    /** Telecom's `isInManagedCall` as the shell (BabApps #579 D6), under the gate's own name: read only after the gate answered, never beside it. */
+    override fun telecomManaged(capMs: Long): Boolean? =
+        (BoundedCall.run(BoundedName.CAND_TEL_GATE, capMs, log = { AppLogger.d(TAG, it.render()) }) {
+            com.baba.callvault.server.callwatch.CarrierSignals.managedUp(AppStartBinderSender.telecomService())
         } as? BoundedResult.Done)?.value
 
     /**
@@ -85,9 +121,9 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
 
     private val modeOwnerMethod = ResolveOnce { Class.forName("android.media.IAudioService").getMethod("getModeOwnerUid") }
 
-    /** A system service's binder by name (the same hidden ServiceManager lookup [audioService] makes); null when there is none. For the accessibility and audio-policy watches (BabApps #545 S1-H3). */
-    internal fun serviceBinder(name: String): android.os.IBinder? =
-        Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, name) as? android.os.IBinder
+    /** A system service's binder by name (the same hidden ServiceManager lookup [audioService] makes); null when there is none. For the accessibility and audio-policy watches (BabApps #545 S1-H3); [method] `checkService` never waits (BabApps #579 D21). */
+    internal fun serviceBinder(name: String, method: String = "getService"): android.os.IBinder? =
+        Class.forName("android.os.ServiceManager").getMethod(method, String::class.java).invoke(null, name) as? android.os.IBinder
 
     private fun audioService(): Any? {
         val binder = serviceBinder("audio") ?: return null

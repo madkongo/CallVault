@@ -37,6 +37,9 @@ interface RoutePorts {
     /** Tester-report lines (V-rows). Defaults are no-ops so a world that cannot say something stays silent rather than guess. */
     fun logProbe(result: ProbeState, why: RouteReason?, count: Int) {}
     fun logSwitchDone(to: FarChoice, gapMs: Long) {}
+
+    /** A switch that did not happen: what the recorder answered, or what the ask [threw] (BabApps #701). */
+    fun logSwitchRefused(to: FarChoice, result: SwitchResult, threw: Throwable?) {}
     fun logSummary(summary: CallSummary) {}
 
     /** The recorder's own composite records, already typed lines (offset, levels, sink, privacy, far players, ...), told at the call's end. */
@@ -221,8 +224,11 @@ class RouteOrchestrator(private val ports: RoutePorts, initial: RouteState = Rou
         }
     }
 
+    private var refusalLines = 0
+
     private fun doSwitch(to: FarChoice, d: RouteDecision) {
-        val result = runCatching { ports.switchTo(to) }.getOrDefault(SwitchResult.UNKNOWN)
+        var threw: Throwable? = null
+        val result = runCatching { ports.switchTo(to) }.onFailure { threw = it }.getOrDefault(SwitchResult.UNKNOWN)
         val now = ports.nowMs()
         when (result) {
             SwitchResult.OK -> { closeSpanAt(to); swaps++; runCatching { ports.logSwitchDone(to, 0L) }; state = state.afterSwitch(to, now); probe = ProbeState.NOT_RUN; retryAtMs = null; unknownTo = null; lastStay = null; ports.logSwitched(to, d, state.switchesUsed) }
@@ -232,6 +238,8 @@ class RouteOrchestrator(private val ports: RoutePorts, initial: RouteState = Rou
                 probe = ProbeState.UNAVAILABLE; lastStay = null
                 retryAtMs = ports.nowMs() + SwitchThresholds.PROBE_RETRY_MS
                 if (result == SwitchResult.UNKNOWN) unknownTo = to
+                // As many lines as there are probes in a call, so a refusal that repeats every tick is told and never floods.
+                if (refusalLines < SwitchThresholds.MAX_PROBES) { refusalLines++; runCatching { ports.logSwitchRefused(to, result, threw) } }
             }
         }
     }

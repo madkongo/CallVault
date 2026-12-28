@@ -6,6 +6,7 @@
     <string name="update_mobile_data_body_no_size">Dieses Update ist ein großer Download. Jetzt über mobile Daten herunterladen oder warten, bis es im WLAN von selbst heruntergeladen wird?</string>
     <string name="home_update_banner_waiting_wifi">Warte auf ein WLAN ohne Datenbegrenzung.</string>
     <string name="home_update_banner_waiting_roaming">Warte auf ein Netz ohne Roaming.</string>
+    <string name="home_update_banner_waiting_network">Warte auf ein Netz.</string>
     <string name="home_update_banner_use_mobile">Mobile Daten nutzen</string>
     <string name="home_update_banner_downloaded">Heruntergeladen. Tippe auf Aktualisieren, um zu installieren.</string>
     <string name="update_notif_downloaded_title">CallVault %1$s ist heruntergeladen</string>

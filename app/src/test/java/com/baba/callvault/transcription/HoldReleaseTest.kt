@@ -131,9 +131,11 @@ class HoldReleaseTest {
         assertEquals(ListenableWorker.Result.success(), afterCallWorker().doWork())
         assertEquals(HoldReason.HOT, held().single().holdReason)
 
-        // A tap on a hot phone goes on (no model in the test: it waits for one, which is a retry, not a hold).
-        assertEquals(ListenableWorker.Result.retry(), tapWorker().doWork())
-        assertEquals(listOf(afterCallKey), held().map { it.key })
+        // A tap on a hot phone goes on (no model in the test: it is held for one, a MODEL hold, not a heat hold).
+        assertEquals(ListenableWorker.Result.success(), tapWorker().doWork())
+        assertEquals(setOf(afterCallKey, tapKey), held().map { it.key }.toSet())
+        assertEquals(HoldReason.MODEL, held().single { it.key == tapKey }.holdReason)
+        assertEquals(HoldReason.HOT, held().single { it.key == afterCallKey }.holdReason)
 
         faults("tx_call_up=true")
         assertEquals(ListenableWorker.Result.success(), tapWorker().doWork())

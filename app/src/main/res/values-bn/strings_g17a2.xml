@@ -6,6 +6,7 @@
     <string name="update_mobile_data_body_no_size">এই আপডেটটি বড় ডাউনলোড। এখনই মোবাইল ডেটায় ডাউনলোড করবেন, নাকি Wi-Fi পেলে নিজে থেকে ডাউনলোড হওয়ার জন্য অপেক্ষা করবেন?</string>
     <string name="home_update_banner_waiting_wifi">সীমাহীন Wi-Fi নেটওয়ার্কের জন্য অপেক্ষা করা হচ্ছে।</string>
     <string name="home_update_banner_waiting_roaming">রোমিং নয় এমন নেটওয়ার্কের জন্য অপেক্ষা করা হচ্ছে।</string>
+    <string name="home_update_banner_waiting_network">নেটওয়ার্কের জন্য অপেক্ষা করা হচ্ছে।</string>
     <string name="home_update_banner_use_mobile">মোবাইল ডেটা ব্যবহার করুন</string>
     <string name="home_update_banner_downloaded">ডাউনলোড হয়েছে। ইনস্টল করতে আপডেটে ট্যাপ করুন।</string>
     <string name="update_notif_downloaded_title">CallVault %1$s ডাউনলোড হয়েছে</string>

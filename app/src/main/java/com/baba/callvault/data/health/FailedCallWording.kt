@@ -34,6 +34,8 @@ object FailedCallWording {
             FailureReason.OTHER_SIDE_LOST -> pick(callTimeKnown, R.string.home_health_failed_other_side_lost_at, R.string.home_health_failed_other_side_lost)
             FailureReason.OWN_SIDE_MIC_OFF -> pick(callTimeKnown, R.string.home_health_failed_own_side_mic_off_at, R.string.home_health_failed_own_side_mic_off)
             FailureReason.SIDE_LOST -> pick(callTimeKnown, R.string.home_health_failed_side_lost_at, R.string.home_health_failed_side_lost)
+            FailureReason.HANDOFF_ENDED -> pick(callTimeKnown, R.string.home_health_handoff_at, R.string.home_health_handoff)
+            FailureReason.HANDOFF_UNFINISHED -> R.string.home_call_not_recorded
             FailureReason.DAEMON_DIED -> pick(callTimeKnown, R.string.home_health_failed_daemon_at, R.string.home_health_failed_daemon)
             FailureReason.ONE_SIDED -> when (oneSided) {
                 OneSidedKind.PLAIN -> pick(callTimeKnown, R.string.home_health_failed_one_sided_at, R.string.home_health_failed_one_sided)

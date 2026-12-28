@@ -125,13 +125,11 @@
     <string name="merge_pick_hint">Đánh dấu phần tiếp nối. Số thứ tự theo đúng thứ tự bạn đánh dấu.</string>
     <string name="merge_primary_hint">Mở đầu cuộc gọi đã gộp</string>
     <string name="merge_title">Gộp các cuộc gọi với %1$s</string>
-    <string name="settings_merge_keep_originals_description">Sau khi gộp, vẫn giữ trên máy những cuộc gọi đã tạo nên nó. Mặc định tắt, nên một lần gộp chỉ để lại một bản ghi. Việc tách một cuộc gọi đã gộp vẫn hoạt động trong cả hai trường hợp.</string>
     <string name="settings_merge_keep_originals_title">Giữ bản gốc sau khi gộp</string>
     <string name="unmerge_confirm">Tách ra</string>
-    <string name="unmerge_message">Nó sẽ trở lại thành các cuộc gọi sau, mỗi cuộc giữ nguyên bản chép lời và các dấu của nó:</string>
+    <string name="unmerge_message">Tạo các bản ghi riêng ngay cả khi còn bản gốc. Bản ghép vẫn được giữ.</string>
     <string name="unmerge_title">Tách cuộc gọi này ra?</string>
-    <string name="merge_note_will_delete">Các cuộc gọi kia sẽ bị xoá. Tách ra sau này sẽ đưa chúng trở lại.</string>
-    <string name="merge_note_will_keep">Các cuộc gọi kia cũng được giữ lại trên máy.</string>
+    <string name="merge_note_will_keep">Tạo bản ghi ghép và giữ các bản ghi đã chọn.</string>
     <string name="home_scroll_to_top">Lên đầu</string>
     <string name="home_whatsnew_full_notes">Ghi chú phát hành đầy đủ</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
@@ -304,8 +302,7 @@
     <string name="merge_progress_title">Đang gộp</string>
     <string name="unmerge_progress_title">Đang tách</string>
     <string name="merge_progress_step">Cuộc gọi %1$d trên %2$d</string>
-    <string name="merge_progress_done">Đã gộp thành công</string>
-    <string name="unmerge_progress_done">Đã tách thành công</string>
+    <string name="merge_progress_done">Đã tạo bản ghi ghép.</string>
     <string name="progress_closing_in">Đóng sau %1$d giây</string>
     <string name="merge_progress_working">Đang ghép các cuộc gọi</string>
     <string name="unmerge_progress_working">Đang tách các cuộc gọi</string>
@@ -409,9 +406,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Phía người kia trong cuộc gọi (%1$s) im lặng suốt cuộc gọi. Chỉ ghi được phía bạn. Tệp được giữ lại.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Một trong hai phía của cuộc gọi gần nhất của bạn im lặng suốt cuộc gọi. Chỉ ghi được một giọng nói. Tệp được giữ lại.</string>
+    <string name="home_health_handoff">Cuộc gọi gần nhất — Quá trình ghi âm đã dừng sớm. Phần đã ghi âm đã được lưu.</string>
+    <string name="home_health_handoff_at">Cuộc gọi (%1$s) — Quá trình ghi âm đã dừng sớm. Phần đã ghi âm đã được lưu.</string>
+    <string name="home_health_failed_one_side_lost">Cuộc gọi gần nhất — Chỉ có giọng nói của một bên được ghi lại trong một phần hoặc toàn bộ cuộc gọi.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Một trong hai phía của cuộc gọi của bạn (%1$s) im lặng suốt cuộc gọi. Chỉ ghi được một giọng nói. Tệp được giữ lại.</string>
+    <string name="home_health_failed_one_side_lost_at">Cuộc gọi (%1$s) — Chỉ có giọng nói của một bên được ghi lại trong một phần hoặc toàn bộ cuộc gọi.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Phía người kia trong cuộc gọi gần nhất im lặng suốt cuộc gọi. Chỉ ghi được phía bạn. Tệp được giữ lại.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

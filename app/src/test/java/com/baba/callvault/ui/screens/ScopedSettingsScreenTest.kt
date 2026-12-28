@@ -166,7 +166,7 @@ class ScopedSettingsScreenTest {
         "settings_usb_default_busy", "transcription_language_auto_hint",
         "settings_wd_left_on_by_setting", "settings_wd_left_on_by_user",
         // Resilient recording is on but this call will not use it: a live status from the engine's own decision (G09-C, N2-080).
-        "g09_handoff_not_used_source", "g09_handoff_not_used_paused",
+        "g09_handoff_not_used_source", "g09_handoff_not_used_paused", "g09_handoff_not_used_wrap",
         // Stay paired for good: the write failed / someone else set the limit.
         "keep_paired_setting_failed", "keep_paired_setting_external", "keep_paired_setting_changed",
         // Keep or delete: why the choice did not take yet (a permission is still missing).
@@ -298,10 +298,10 @@ class ScopedSettingsScreenTest {
         fun blockOf(row: String): Int = at.count { it < body.indexOf("$row(") }
         listOf("CarrierRecordingRow", "AutoRecordIncomingRow", "AutoRecordOutgoingRow").forEach { assertEquals(it, 1, blockOf(it)) }
         listOf("VoipRecordingSwitch", "VoipAppPicker", "VoipAutoStartRow").forEach { assertEquals(it, 2, blockOf(it)) }
-        listOf("RecordFromAnswerRow", "VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallUnansweredRow")
+        listOf("RecordFromAnswerRow", "CallPopupsRow", "VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallUnansweredRow")
             .forEach { assertEquals(it, 3, blockOf(it)) }
         // Keep or delete: after the existing all-calls rows, in the agreed order.
-        val afterCall = listOf("VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallUnansweredRow")
+        val afterCall = listOf("CallPopupsRow", "VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallUnansweredRow")
         assertEquals(afterCall, afterCall.sortedBy { body.indexOf("$it(") })
     }
 

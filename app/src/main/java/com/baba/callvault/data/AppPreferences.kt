@@ -57,6 +57,7 @@ class AppPreferences(context: Context) {
         /** An http OK given while the host resolved PRIVATE, and one given for any address (security r1 MEDIUM-1). */
         private const val HTTP_OK_PRIVATE = "P|"
         private const val HTTP_OK_ANY = "A|"
+        private const val EVERY_NETWORK_OK = com.baba.callvault.system.net.CleartextConsent.EVERY_NETWORK
 
         /**
          * How long an approval is trusted before the access point is approved again. CallVault cannot see Android's
@@ -471,7 +472,7 @@ class AppPreferences(context: Context) {
         LOOPBACK_ADB_PORT("loopback_adb_port"),
         ADB_LAST_CONNECT_PORT("adb_last_connect_port"),
         OFFLINE_RECORDING_ENABLED("offline_recording_enabled"),
-        KEEP_ORIGINALS_AFTER_MERGE("keep_originals_after_merge"),
+
 
         // --- In-app updates ---
         UPDATE_CHECK_ENABLED("update_check_enabled"),
@@ -851,18 +852,6 @@ class AppPreferences(context: Context) {
 
     /** Sets the offline-recording (loopback) opt-in flag. */
     fun setOfflineRecordingEnabled(enabled: Boolean) = setBoolean(Key.OFFLINE_RECORDING_ENABLED, enabled)
-
-    /**
-     * Whether merging keeps the calls it was made from.
-     *
-     * Off by default, so a merge leaves one recording — the point of the feature. Keeping them is
-     * safe to offer because it is not what makes un-merge possible: the merged file contains the
-     * originals' encoded frames, so un-merge cuts them back out exactly whether or not the separate
-     * files are still there. This setting is for people who would rather hold the originals anyway,
-     * and it costs roughly double the storage on a merged call.
-     */
-    fun isKeepOriginalsAfterMerge() = getBoolean(Key.KEEP_ORIGINALS_AFTER_MERGE, false)
-    fun setKeepOriginalsAfterMerge(keep: Boolean) = setBoolean(Key.KEEP_ORIGINALS_AFTER_MERGE, keep)
 
     // -------- Persistent Recorder Server (CallVault Plan 5) --------
 
@@ -1308,9 +1297,7 @@ class AppPreferences(context: Context) {
     fun setTranscriptionCustomBaseUrl(url: String) {
         setString(Key.TRANSCRIPTION_CUSTOM_BASE_URL, url.trim())
         val consented = getCustomHttpConsentOrigin() ?: return
-        if (com.baba.callvault.system.net.CleartextConsent.originOf(url) != consented) {
-            prefs.edit { remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id).remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id) }
-        }
+        if (com.baba.callvault.system.net.CleartextConsent.originOf(url) != consented) forgetCustomHttpConsent()
     }
 
     /** The origin (`host:port`) the stored http OKs are for, or null when there are none. An OK stored by host alone never matches. */
@@ -1339,12 +1326,22 @@ class AppPreferences(context: Context) {
     fun grantCustomHttpConsent(origin: String, networkKey: String, wasPrivate: Boolean) {
         val sameHost = getCustomHttpConsentOrigin() == origin
         val before = if (sameHost) getCustomHttpConsentNetworks() - networkKey else emptyMap()
-        val kept = if (before.size >= MAX_HTTP_CONSENT_NETWORKS) emptyMap() else before
+        // The cap starts the per-network OKs again; the every-network OK (#640) is one entry and is kept.
+        val kept = if (before.size >= MAX_HTTP_CONSENT_NETWORKS) before.filterKeys { it == EVERY_NETWORK_OK } else before
         val after = (kept + (networkKey to wasPrivate)).map { (key, private) -> (if (private) HTTP_OK_PRIVATE else HTTP_OK_ANY) + key }.toSet()
         prefs.edit {
             putString(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id, origin)
             putStringSet(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id, after)
         }
+    }
+
+    /** Whether the stored http OKs include one for every network ([com.baba.callvault.system.net.CleartextConsent.EVERY_NETWORK]) for [origin] (BabApps #640). */
+    fun hasCustomHttpConsentEveryNetwork(origin: String?): Boolean =
+        origin != null && getCustomHttpConsentOrigin() == origin && EVERY_NETWORK_OK in getCustomHttpConsentNetworks()
+
+    /** Forgets every http OK for the custom server (BabApps #640): the next send asks again, on every network. */
+    fun forgetCustomHttpConsent() {
+        prefs.edit { remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id).remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id) }
     }
 
     fun getTranscriptionCustomModel(): String = getString(Key.TRANSCRIPTION_CUSTOM_MODEL).orEmpty()
@@ -2169,6 +2166,7 @@ class AppPreferences(context: Context) {
         val settings = JSONObject()
         val all = prefs.all
         for (key in EXPORTABLE_KEYS) {
+            if (key == "keep_originals_after_merge") continue
             val v = all[key] ?: continue
             val entry = JSONObject()
             when (v) {
@@ -2204,7 +2202,7 @@ class AppPreferences(context: Context) {
         }
 
     /** The exportable settings as stored now, in the stored type. A snapshot: it does not follow later writes. */
-    fun currentSettings(): Map<String, Any?> = prefs.all.filterKeys { it in EXPORTABLE_KEYS }
+    fun currentSettings(): Map<String, Any?> = prefs.all.filterKeys { it in EXPORTABLE_KEYS && it != "keep_originals_after_merge" }
 
     /**
      * Writes [values] (already checked by [SettingsSchema]) in ONE edit, so either all of them land or none does.
@@ -2212,7 +2210,7 @@ class AppPreferences(context: Context) {
      */
     fun applySettings(values: Map<String, Any>): Boolean = runCatching {
         for (key in values.keys) require(key in EXPORTABLE_KEYS) { "not an exported setting" }
-        commitWithFreeze(values)
+        commitWithFreeze(values - "keep_originals_after_merge")
     }.isSuccess
 
     /** The preferences as stored now (every key, stored type). A snapshot: it does not follow later writes. */

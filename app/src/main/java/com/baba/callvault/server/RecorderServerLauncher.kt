@@ -160,6 +160,8 @@ object RecorderServerLauncher {
                 // The pairing refresh's own stop (a call arrived) ended this wait while no call's STOP did: a call that joined this run runs for itself.
                 if (RelaunchLockStop.current()() && !BringUpDeadline.current()()) launch.stoppedByRefresh = true
                 SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_LOCK_HELD, if (holder == null) Arg.line(SafeLine.of(SetupLines.LA_LOCK_HELD_SOMEONE)) else Arg.threadName(holder)))
+                launch.lastFailedStep = LaunchFailedStep.LOCK_NOT_TAKEN
+                timeline(context, SafeLine.of(SwitchLines.SW_L_LOCK_NOT_TAKEN, Arg.code(launch.caller), Arg.code(launch.lastFailedStep)))
                 false
             },
         ) {
@@ -262,7 +264,7 @@ object RecorderServerLauncher {
         val caller = launch.caller
         timeline(context, SafeLine.of(SwitchLines.SW_L_REQUESTED, Arg.code(caller)))
         val ok = launchWithAttempts(context, launch, apk, perAttemptMs)
-        timeline(context, SafeLine.of(SwitchLines.SW_L_FINISHED, Arg.code(caller), Arg.flag(ok), Arg.ms(SystemClock.elapsedRealtime() - askedAt)))
+        timeline(context, SafeLine.of(SwitchLines.SW_L_FINISHED, Arg.code(caller), Arg.flag(ok), Arg.ms(SystemClock.elapsedRealtime() - askedAt), Arg.code(launch.lastFailedStep)))
         return ok
     }
 
@@ -349,6 +351,7 @@ object RecorderServerLauncher {
                 }
             }
             if (!connected) {
+                launch.lastFailedStep = LaunchFailedStep.NOT_CONNECTED
                 SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_NOT_CONNECTED, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
                 return@repeat
             }
@@ -369,12 +372,14 @@ object RecorderServerLauncher {
             when (next) {
                 ReusedConnectionProbe.Next.STOPPED -> return stoppedByCall(context, launch, SafeLine.of(SwitchLines.SW_L_WHERE_BEFORE, Arg.seq(n)))
                 ReusedConnectionProbe.Next.NOT_CONNECTED -> {
+                    launch.lastFailedStep = LaunchFailedStep.NOT_CONNECTED
                     SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_NOT_CONNECTED, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
                     return@repeat
                 }
                 ReusedConnectionProbe.Next.SHELL_READY -> Unit
                 ReusedConnectionProbe.Next.WAIT_FOR_SHELL ->
                     if (!AdbShell.waitForShellReady(context, SHELL_READY_TIMEOUT_MS)) {
+                        launch.lastFailedStep = LaunchFailedStep.SHELL_NOT_READY
                         SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_SHELL_NOT_READY, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
                         return@repeat
                     }
@@ -393,7 +398,7 @@ object RecorderServerLauncher {
                 // the daemon sends it again when it sees this app's process die while recording.
                 launch.sparedDaemon = true
                 val ok = pollConnected(SPARED_WAIT_MS) == Poll.CONNECTED
-                if (ok) launch.sparedDaemon = false
+                if (ok) launch.sparedDaemon = false else launch.lastFailedStep = LaunchFailedStep.SPARED_RECORDER
                 SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(if (ok) SetupLines.LA_LEFT_RECORDING_ARRIVED else SetupLines.LA_LEFT_RECORDING_NOT_YET, Arg.seq(n)))
                 if (ok) applyWdPolicy(context)
                 return ok
@@ -409,6 +414,7 @@ object RecorderServerLauncher {
                 Poll.STOPPED -> return stoppedByCall(context, launch, SafeLine.of(SwitchLines.SW_L_WHERE_WAIT, Arg.seq(n)))
                 Poll.NONE -> Unit
             }
+            launch.lastFailedStep = LaunchFailedStep.NO_BINDER
             SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_BINDER_NOT_DELIVERED, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS), Arg.ms(perAttemptMs)))
             if (keyState.pidLinePrinted()) {
                 SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.TR_LAUNCH_PID_NO_BINDER, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
@@ -419,6 +425,7 @@ object RecorderServerLauncher {
             val failuresBefore = keyFailures
             keyFailures = KeyAttempts.afterAttempt(keyFailures, fallback, keyState)
             if (keyFailures > failuresBefore) {
+                launch.lastFailedStep = LaunchFailedStep.KEY_NOT_DELIVERED
                 SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.TR_NO_KEY_ATTEMPT, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
                 if (KeyAttempts.remember(keyFailures, MAX_LAUNCH_ATTEMPTS)) KeyChannelMemory.markFailedHere(context)
             }
@@ -727,6 +734,7 @@ object RecorderServerLauncher {
      */
     private fun stoppedByCall(context: Context, launch: LaunchContext, where: SafeLine): Boolean {
         launch.stoppedByCall = true
+        launch.lastFailedStep = LaunchFailedStep.STOPPED
         timeline(context, SafeLine.of(SwitchLines.SW_L_STOPPED_BY_CALL, Arg.code(launch.caller), Arg.line(where)))
         return RecorderConnection.isConnected
     }

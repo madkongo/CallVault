@@ -125,13 +125,11 @@
     <string name="merge_pick_hint">Haken Sie an, was ihn fortsetzt. Die Nummern folgen der Reihenfolge Ihrer Auswahl.</string>
     <string name="merge_primary_hint">Beginnt den zusammengeführten Anruf</string>
     <string name="merge_title">Anrufe mit %1$s zusammenführen</string>
-    <string name="settings_merge_keep_originals_description">Nach dem Zusammenführen die Anrufe, aus denen er entstanden ist, ebenfalls auf dem Telefon lassen. Standardmäßig aus, sodass eine Zusammenführung eine einzige Aufnahme hinterlässt. Das Trennen funktioniert in beiden Fällen.</string>
     <string name="settings_merge_keep_originals_title">Originale nach dem Zusammenführen behalten</string>
     <string name="unmerge_confirm">Trennen</string>
-    <string name="unmerge_message">Er wird wieder zu diesen Anrufen, jeweils mit dem Transkript und den Markierungen, die er hatte:</string>
+    <string name="unmerge_message">Separate Aufnahmen werden auch dann erstellt, wenn die Originale noch da sind. Die gemeinsame Aufnahme bleibt erhalten.</string>
     <string name="unmerge_title">Diesen Anruf wieder trennen?</string>
-    <string name="merge_note_will_delete">Die anderen Anrufe werden entfernt. Ein späteres Trennen holt sie zurück.</string>
-    <string name="merge_note_will_keep">Die anderen Anrufe bleiben ebenfalls auf dem Telefon.</string>
+    <string name="merge_note_will_keep">Eine gemeinsame Aufnahme wird erstellt. Die ausgewählten Aufnahmen bleiben erhalten.</string>
     <string name="home_scroll_to_top">Nach oben</string>
     <string name="home_whatsnew_full_notes">Vollständige Versionshinweise</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
@@ -304,8 +302,7 @@
     <string name="merge_progress_title">Wird zusammengeführt</string>
     <string name="unmerge_progress_title">Wird getrennt</string>
     <string name="merge_progress_step">Anruf %1$d von %2$d</string>
-    <string name="merge_progress_done">Erfolgreich zusammengeführt</string>
-    <string name="unmerge_progress_done">Erfolgreich getrennt</string>
+    <string name="merge_progress_done">Gemeinsame Aufnahme erstellt.</string>
     <string name="progress_closing_in">Schließt in %1$d s</string>
     <string name="merge_progress_working">Anrufe werden verbunden</string>
     <string name="unmerge_progress_working">Anrufe werden getrennt</string>
@@ -409,9 +406,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Die Seite der anderen Person Ihres Anrufs (%1$s) ist den ganzen Anruf über still. Nur Ihre Seite wurde aufgenommen. Die Datei bleibt erhalten.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Eine der beiden Seiten Ihres letzten Anrufs ist den ganzen Anruf über still. Es wurde nur eine Stimme aufgenommen. Die Datei bleibt erhalten.</string>
+    <string name="home_health_handoff">Letzter Anruf — Die Aufnahme endete vorzeitig. Der aufgezeichnete Teil wurde gespeichert.</string>
+    <string name="home_health_handoff_at">Anruf (%1$s) — Die Aufnahme endete vorzeitig. Der aufgezeichnete Teil wurde gespeichert.</string>
+    <string name="home_health_failed_one_side_lost">Letzter Anruf — Zeitweise oder während des gesamten Anrufs wurde nur eine Stimme aufgenommen.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Eine der beiden Seiten Ihres Anrufs (%1$s) ist den ganzen Anruf über still. Es wurde nur eine Stimme aufgenommen. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_one_side_lost_at">Anruf (%1$s) — Zeitweise oder während des gesamten Anrufs wurde nur eine Stimme aufgenommen.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Die Seite der anderen Person Ihres letzten Anrufs ist den ganzen Anruf über still. Nur Ihre Seite wurde aufgenommen. Die Datei bleibt erhalten.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

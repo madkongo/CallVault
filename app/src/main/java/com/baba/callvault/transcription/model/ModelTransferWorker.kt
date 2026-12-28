@@ -9,7 +9,9 @@
 
 package com.baba.callvault.transcription.model
 
+import com.baba.callvault.utils.isDeferredPromotion
 import android.content.Context
+import com.baba.callvault.utils.PromotedWork
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
@@ -69,10 +71,16 @@ class ModelTransferWorker(
         HeavyWorkNotification.forWork(
             applicationContext,
             if (inputData.getString(KEY_OP) == OP_BACKUP) R.string.heavy_work_backing_up_model
-            else R.string.heavy_work_importing_model
+            else R.string.heavy_work_importing_model,
+            HeavyWorkNotification.MODEL_TRANSFER_NOTIFICATION_ID,
         )
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    /** The one owner of this run's foreground start (BabApps #576): see [com.baba.callvault.utils.ForegroundPromotion]. */
+    private val promotion = com.baba.callvault.utils.ForegroundPromotion(this)
+
+    override suspend fun doWork(): Result = promotion.settling { runWork() }
+
+    private suspend fun runWork(): Result = withContext(Dispatchers.IO) {
         val id = inputData.getString(KEY_MODEL_ID)
         val model = ModelTransfer.catalogue().firstOrNull { it.id == id }
         val uri = inputData.getString(KEY_URI)?.let(Uri::parse)
@@ -84,8 +92,10 @@ class ModelTransferWorker(
         // provider can take longer — the stop deletes the partial copy and the re-run starts from zero,
         // so without this a big import could never finish. Best-effort, like the transcription and
         // summary workers: a phone that refuses the foreground service still gets the copy attempted.
-        runCatching { setForeground(getForegroundInfo()) }
-            .onFailure { AppLogger.w(TAG, "Could not run the ${model.id} transfer in the foreground: ${it.message}") }
+        val started = promotion.promote(getForegroundInfo())
+            .onFailure { AppLogger.w(TAG, "Could not run the ${model.id} transfer in the foreground: ${it.javaClass.simpleName}") }
+        // Deferred: no start could be queued safely yet (ForegroundPromotion logs why). Nothing was copied yet, so the transfer is tried again (the same input).
+        if (started.isDeferredPromotion()) return@withContext Result.retry()
         when (inputData.getString(KEY_OP)) {
             OP_IMPORT -> importModel(model, uri).also {
                 // A restored model resolves MODEL_MISSING exactly like a finished download (G10-B r2b): the run that
@@ -349,8 +359,7 @@ class ModelTransferWorker(
                 // constraint fires at a different, OEM-set threshold, so a phone between the two would
                 // be stopped mid-copy, have the partial deleted, regain the space and re-run — forever.
                 .build()
-            WorkManager.getInstance(context)
-                .enqueueUniqueWork(importWorkName(model), ExistingWorkPolicy.REPLACE, request)
+            PromotedWork.enqueueUnique(WorkManager.getInstance(context), importWorkName(model), ExistingWorkPolicy.REPLACE, request)
             AppLogger.i(TAG, "Queued import of ${model.id}")
         }
 
@@ -360,21 +369,20 @@ class ModelTransferWorker(
             val request = OneTimeWorkRequestBuilder<ModelTransferWorker>()
                 .setInputData(inputFor(model, OP_BACKUP, target))
                 .build()
-            WorkManager.getInstance(context)
-                .enqueueUniqueWork(backupWorkName(model), ExistingWorkPolicy.REPLACE, request)
+            PromotedWork.enqueueUnique(WorkManager.getInstance(context), backupWorkName(model), ExistingWorkPolicy.REPLACE, request)
             AppLogger.i(TAG, "Queued backup of ${model.id}")
         }
 
         /** The user's cancel: marks the model first, so the stopped run releases its read grant. */
         fun cancelImport(context: Context, model: DownloadableModel) {
             cancelledImports.add(model.id)
-            WorkManager.getInstance(context).cancelUniqueWork(importWorkName(model))
+            PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), importWorkName(model))
         }
 
         /** The user's cancel: marks the model first, so the stopped run releases its write grant. */
         fun cancelBackup(context: Context, model: DownloadableModel) {
             cancelledBackups.add(model.id)
-            WorkManager.getInstance(context).cancelUniqueWork(backupWorkName(model))
+            PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), backupWorkName(model))
         }
 
         /** Progress percent reported by a running transfer, or null. */

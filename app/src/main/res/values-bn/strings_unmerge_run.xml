@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">কাজ এখনও চলছে।</string>
+    <string name="merge_failed_call_active">কল চলতে পারে। কলের পরে আবার চেষ্টা করুন।</string>
+    <string name="delete_held_by_merge">সরানো বা মোছা হয়নি, কারণ এটির একত্রীকরণ বা একত্রীকরণ বাতিল চলছে: %1$s। শেষ হলে আবার চেষ্টা করুন।</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">আরেকটি মোছার কাজ এখনও চলছে। একটু পরে আবার চেষ্টা করুন।</string>
+    <string name="merge_failed_being_deleted">এই কলটি এখনই মার্জ করা যাবে না: এটি মোছার কাজ শেষ হয়নি। অ্যাপ চালু হওয়ার প্রতিবার আবার চেষ্টা করা হবে।</string>
+    <string name="merge_failed_drive_copy_running">এই কলটি Drive-এ কপি করার কাজ এখনও চলছে। শেষ হলে আবার চেষ্টা করুন।</string>
+    <string name="merge_failed_name_unavailable">মার্জ করা রেকর্ডিংয়ের জন্য কোনো খালি নাম বাকি ছিল না। কিছুই বদলানো হয়নি।</string>
+    <string name="merge_failed_storage">নিরাপদে শুরু করার মতো জায়গা নেই। কিছুই বদলানো হয়নি।</string>
+    <string name="merge_phase_waiting_for_drive">Drive-এ কপি শেষ হওয়ার জন্য অপেক্ষা করা হচ্ছে</string>
+    <string name="run_card_unreadable">পুরনো কাজের লগ পড়া যায়নি।</string>
+    <string name="run_card_stop">থামান</string>
+    <string name="run_stop_failed">কাজ থামানো যায়নি।</string>
+    <string name="trash_kept_held">ট্র্যাশে রাখা হয়েছে: এটি মার্জ বা আনমার্জ হচ্ছে।</string>
+    <string name="join_failed">জোড়া লাগানো যায়নি। %1$s কিছু ফাইল তৈরি হয়ে থাকতে পারে। রেকর্ডিং ও তার ফোল্ডার দেখুন।</string>
+    <string name="separate_failed">আলাদা করা যায়নি। %1$s কিছু ফাইল তৈরি হয়ে থাকতে পারে। রেকর্ডিং ও তার ফোল্ডার দেখুন।</string>
+    <string name="merge_library">লাইব্রেরি আপডেট করা যায়নি।</string>
+    <string name="merge_details">রেকর্ডিংয়ের তথ্য কপি করা যায়নি।</string>
+    <string name="merge_tracks">এই রেকর্ডিংয়ে একাধিক অডিও ট্র্যাক আছে।</string>
+    <string name="merge_partition">অংশগুলোতে পুরো অডিও নেই।</string>
+    <string name="copy_unfinished">অসম্পূর্ণ কপিতে অডিও থাকতে পারে। মুছার আগে কপি রাখুন।</string>
+    <string name="save_unfinished">কপি রাখুন</string>
+    <string name="copy_failed">কপি রাখা যায়নি।</string>
+    <string name="copy_unknown">অসম্পূর্ণ কপি পড়া যায়নি।</string>
+    <string name="run_stopped">থামানো হয়েছে। রেকর্ডিং, তার ফোল্ডার ও ট্র্যাশ দেখুন।</string>
+    <string name="run_interrupted">কাজ বাধাগ্রস্ত হয়েছে। রেকর্ডিং, তার ফোল্ডার ও ট্র্যাশ দেখুন।</string>
+    <string name="run_running">কাজ এখনও চলছে।</string>
+    <string name="run_gone">কোনো কাজ অপেক্ষায় নেই।</string>
+    <plurals name="created_parts">
+        <item quantity="one">%1$dটি আলাদা রেকর্ডিং তৈরি হয়েছে।</item>
+        <item quantity="other">%1$dটি আলাদা রেকর্ডিং তৈরি হয়েছে।</item>
+    </plurals>
+    <string name="merge_move_originals">মূল রেকর্ডিংগুলি ট্র্যাশে সরান</string>
+    <string name="merge_move_join">একত্রিত রেকর্ডিংটি ট্র্যাশে সরান</string>
+    <string name="merge_check_outputs">নির্বাচিত রেকর্ডিংগুলি ট্র্যাশে সরানোর আগে নতুন রেকর্ডিংগুলি পরীক্ষা করুন।</string>
+    <string name="merge_check_selection">নির্বাচন নিশ্চিত করা যায়নি। রেকর্ডিং বিভাগে রেকর্ডিংগুলি বেছে নিন।</string>
+</resources>

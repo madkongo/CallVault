@@ -52,7 +52,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
     <string name="mode_switch_cause_start_refused">لم يقبل Shizuku طلب التشغيل</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
-    <string name="mode_switch_cause_not_ready">توقف Shizuku أو لم يعد يسمح لـ CallVault</string>
+    <string name="mode_switch_cause_not_ready">Shizuku ليس جاهزًا</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
     <string name="mode_switch_cause_call_started">بدأت مكالمة قبل أن يكون جاهزًا</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->

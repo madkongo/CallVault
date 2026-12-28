@@ -115,4 +115,25 @@ class VoipIdentityReaderTest {
         assertEquals(Kind.UNKNOWN, v.identity.kind)
         assertEquals(0, rec.calls)
     }
+    @Test fun isolatedTelecomSlot() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val service = FakeRecorder {
+            entered.countDown()
+            release.await(5, TimeUnit.SECONDS)
+            null
+        }
+        val worker = Thread { VoipIdentityReader.judgeTelecom(service, false, false) }
+        worker.start()
+        try {
+            assertTrue(entered.await(3, TimeUnit.SECONDS))
+            val key = VoipOwnersReader.slotOf(service)
+            assertTrue(com.baba.callvault.integrations.adb.BoundedCall.isRunning(
+                com.baba.callvault.integrations.adb.BoundedName.JUDGE_TELECOM, key))
+            assertEquals(0, com.baba.callvault.integrations.adb.BoundedCall.runningCount(VoipIdentityReader.START_SLOT))
+        } finally {
+            release.countDown()
+            worker.join(2000)
+        }
+    }
 }

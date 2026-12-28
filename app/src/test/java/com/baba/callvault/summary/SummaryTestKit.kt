@@ -136,6 +136,8 @@ internal object SummaryTestKit {
 
     fun reset(context: Context) {
         SummaryWorker.resetForTest()
+        // A test's foreground start counts as settled at once; the settle tests set their own.
+        com.baba.callvault.utils.ForegroundPromotion.isShown = { _, _ -> true }
         SummaryRunner.resetForTest()
         SummaryScheduler.resetForTest()
         SummaryStoreFailures.clearForTest(context)

@@ -143,12 +143,12 @@
     <string name="home_filter_favourites_chip">Отмеченные</string>
     <string name="home_health_failed_cut_off">Последний звонок прервался, когда телефон закрыл CallVault, — записанная до этого часть сохранена.</string>
     <string name="home_health_failed_cut_off_at">Звонок (%1$s) прервался, когда телефон закрыл CallVault, — записанная до этого часть сохранена.</string>
-    <string name="home_health_missed_shizuku">%1$s не записан — Shizuku не был запущен</string>
-    <string name="home_health_missed_shizuku_unnamed">Звонок не записан — Shizuku не был запущен</string>
+    <string name="home_health_missed_shizuku">%1$s не записан — Shizuku был недоступен</string>
+    <string name="home_health_missed_shizuku_unnamed">Звонок не записан — Shizuku был недоступен</string>
     <string name="home_hero_pill_recovery_stuck">Не записывает</string>
     <string name="home_hero_pill_mic_off">Не записывает</string>
     <string name="carrier_call_silent_mic_off">Во время этого звонка звук не записался. Доступ к микрофону отключён в быстрых настройках, поэтому микрофон выключен для приложений, и CallVault не может записать ваш голос. Файл сохранён на случай, если вы захотите его проверить.</string>
-    <string name="home_hero_pill_shizuku">Shizuku остановлен</string>
+    <string name="home_hero_pill_shizuku">Shizuku не готов</string>
     <string name="home_hero_pill_starting">Запуск…</string>
     <string name="home_hero_pill_stopped">Остановлено</string>
     <string name="home_hero_pill_with_mode">%1$s · %2$s</string>
@@ -185,7 +185,7 @@
     <string name="home_status_ready_title">Готово к записи</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault не может перезапустить свой рекордер, поэтому звонки не записываются. Обычно помогает повторное открытие приложения.</string>
     <string name="home_status_recovery_stuck_title">Запись не работает</string>
-    <string name="home_status_shizuku_suggestion">Откройте Shizuku и запустите его. Он останавливается при каждой перезагрузке телефона, и до запуска CallVault не может записывать.</string>
+    <string name="home_status_shizuku_suggestion">Инструкции по Shizuku см. в настройках CallVault.</string>
     <string name="home_status_shizuku_title">Shizuku не готов</string>
     <string name="home_status_stopped_suggestion">CallVault выключен, звонки не будут записываться.</string>
     <string name="home_status_stopped_title">Запись остановлена</string>
@@ -220,7 +220,7 @@
     <string name="mode_switch_recorder_failed">Рекордер не запустился. До этого ничего записываться не будет.</string>
     <string name="mode_switch_shizuku_not_installed">Shizuku не установлен, переключаться не на что.</string>
     <string name="mode_switch_shizuku_not_permitted">Shizuku ещё не разрешил CallVault. Откройте его, разрешите и повторите.</string>
-    <string name="mode_switch_shizuku_not_running">Shizuku не запущен. Откройте его, запустите и повторите — он останавливается при каждой перезагрузке.</string>
+    <string name="mode_switch_shizuku_not_running">Shizuku не готов. Откройте Shizuku и проверьте его состояние. Затем повторите попытку.</string>
     <string name="mode_switch_to_shizuku">Переключение на Shizuku…</string>
     <string name="mode_switch_to_standalone">Переключение на CallVault…</string>
     <string name="mode_switch_voip_not_armed">Переключено, но подготовить запись звонков в приложениях не удалось. Телефонные звонки будут записываться; звонки в приложениях — возможно, только после повторного открытия CallVault.</string>
@@ -249,7 +249,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault закрылся во время звонка, но запись продолжилась и сохранила весь звонок как %1$s. Запись шла ещё %2$d с после окончания звонка.</string>
     <string name="notif_cut_off_saved_title">Звонок был прерван</string>
     <string name="notif_health_channel">Проблемы, требующие внимания</string>
-    <string name="notif_health_recorder_text_shizuku">Звонки не будут записываться, пока снова не заработает Shizuku. Перезагрузка останавливает его, поэтому после перезапуска телефона его нужно один раз запустить.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku не готов. Инструкции по Shizuku см. в настройках CallVault.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Звонки не записываются</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -309,9 +309,9 @@
     <string name="permissions_shizuku_active">Используется Shizuku. Привязывать нечего — настройка завершена.</string>
     <string name="permissions_shizuku_needs_permission">Разрешите CallVault в Shizuku, чтобы завершить. До этого ничего не записывается.</string>
     <string name="permissions_shizuku_offer_body">CallVault может использовать его и полностью пропустить привязку. Или настройте CallVault самостоятельно, чтобы ему больше ничего не требовалось.</string>
-    <string name="permissions_shizuku_offer_stopped">Запустите его в приложении Shizuku и вернитесь — тогда CallVault сможет использовать его вместо привязки. Или настройте CallVault самостоятельно: ему больше ничего не потребуется.</string>
+    <string name="permissions_shizuku_offer_stopped">Откройте Shizuku и проверьте его состояние. Когда Shizuku будет готов, вернитесь сюда, чтобы использовать его без привязки. Или настройте CallVault отдельно.</string>
     <string name="permissions_shizuku_offer_title">На этом телефоне запущен Shizuku</string>
-    <string name="permissions_shizuku_offer_title_stopped">Shizuku не запущен</string>
+    <string name="permissions_shizuku_offer_title_stopped">Shizuku не готов</string>
     <string name="permissions_shizuku_use">Использовать Shizuku</string>
     <string name="permissions_shizuku_use_callvault">Использовать CallVault</string>
     <string name="permissions_status_granted">Получено</string>
@@ -351,7 +351,7 @@
     <string name="recording_error_capture_never_started">Запись не началась — попробуйте другой аудиоформат в настройках</string>
     <string name="recording_error_daemon_died">Демон записи остановился — этот вызов НЕ записывается. Убедитесь, что параметры разработчика и беспроводная отладка включены.</string>
     <string name="recording_error_late_finish_failed">Не удалось завершить запись этого звонка. Исходный звук сохранён.</string>
-    <string name="recording_error_handoff_ended">Запись этого звонка остановилась раньше времени, остальная часть не записывается. Записанная часть сохранена.</string>
+    <string name="recording_error_handoff_ended">Запись остановилась раньше времени. Оставшаяся часть разговора не записывается.</string>
     <string name="recording_error_drive_copy_failed">Не удалось скопировать запись в вашу облачную папку. Она по-прежнему сохранена на этом устройстве — проверьте папку в настройках.</string>
     <string name="recording_error_empty_file">Запись пуста — звук не был захвачен, так как демон записи не был запущен. Убедитесь, что параметры разработчика и беспроводная отладка включены.</string>
     <string name="recording_error_empty_file_shizuku">Запись пуста — звук не был записан. Откройте Shizuku и проверьте, работает ли он: он останавливается при каждой перезагрузке телефона.</string>
@@ -380,7 +380,8 @@
     <string name="retention_confirm_message">Записи старше выбранного срока будут безвозвратно удалены с вашего устройства и/или из Google Drive. Это действие нельзя отменить.</string>
     <string name="retention_confirm_title">Включить автоудаление?</string>
     <string name="retention_daily">Ежедневно (1 день)</string>
-    <string name="retention_description">Записи старше выбранного срока удаляются безвозвратно, кроме отмеченных. Проверка выполняется раз в день в указанное ниже время.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">Записи старше выбранного срока удаляются безвозвратно, кроме отмеченных и звонков в подборке, которые не удаляются никогда. Проверка выполняется раз в день в указанное ниже время.</string>
     <string name="retention_drive_label">Записи в Drive</string>
     <string name="retention_keep_forever">Хранить вечно</string>
     <string name="retention_linked_label">Одинаковый срок для устройства и Drive</string>
@@ -557,9 +558,9 @@
     <string name="settings_shizuku_mode">Режим Shizuku</string>
     <string name="settings_shizuku_no_permission">Shizuku запущен, но ещё не разрешил CallVault им пользоваться.</string>
     <string name="settings_shizuku_not_installed">Shizuku не установлен. CallVault в нём не нуждается — это только для тех, кто уже им пользуется.</string>
-    <string name="settings_shizuku_not_running">Shizuku установлен, но не запущен. Его нужно запускать заново после каждой перезагрузки телефона.</string>
+    <string name="settings_shizuku_not_running">Shizuku не готов. Откройте Shizuku и проверьте его состояние.</string>
     <string name="settings_shizuku_ready">Shizuku запущен и готов. С этим параметром CallVault не нужна собственная привязка.</string>
-    <string name="settings_show_toasts">Показывать всплывающие сообщения</string>
+    <string name="settings_show_toasts">Всплывающие уведомления поверх экрана звонка</string>
     <string name="settings_storage_section">Хранилище</string>
     <string name="settings_storage_target_label">Куда сохранять записи</string>
     <string name="settings_subheader_all_calls">Все звонки</string>
@@ -642,8 +643,10 @@
     <string name="settings_wd_disable_when_idle_description">Отключать отладку по Wi-Fi после подключения службы записи; ненадолго включать снова только при необходимости.</string>
     <string name="settings_wd_enforce_description">Если выключить отладку по Wi-Fi, когда у CallVault нет другого доступа, он включит её снова, чтобы звонки продолжали записываться. Если эта настройка выключена, ваш переключатель остаётся выключенным, а уведомление сообщает, что запись приостановлена.</string>
     <string name="settings_wd_enforce_label">Держать отладку по Wi-Fi включённой для записи</string>
-    <string name="storage_cap_caption">Когда записи превысят этот объём, ежедневная очистка удалит самые старые с этого телефона, пока они не поместятся. Отмеченные записи не удаляются никогда, даже если из-за этого лимит остаётся превышенным. Запись, которая есть и в Drive, теряет только локальную копию. Импортированное аудио лимит тоже никогда не удаляет: копии в Drive у него нет, поэтому единственная хранится на этом телефоне.</string>
-    <string name="storage_cap_confirm_message">Записи будут удаляться с этого телефона всякий раз, когда объём превысит лимит, начиная с самых старых. Отмеченные не трогаются. Отменить будет нельзя.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Когда записи превысят этот объём, ежедневная очистка удалит самые старые с этого телефона, пока они не поместятся. Отмеченные звонки и звонки в подборке не удаляются никогда, даже если из-за этого лимит остаётся превышенным. Запись, которая есть и в Drive, теряет только локальную копию. Импортированное аудио лимит тоже никогда не удаляет: копии в Drive у него нет, поэтому единственная хранится на этом телефоне.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">Записи будут удаляться с этого телефона всякий раз, когда объём превысит лимит, начиная с самых старых. Отмеченные звонки и звонки в подборке не трогаются. Отменить будет нельзя.</string>
     <string name="storage_cap_gigabytes">%1$d ГБ на этом телефоне</string>
     <string name="storage_cap_label">Ограничить занимаемое место</string>
     <string name="storage_cap_off">Без ограничения</string>
@@ -890,10 +893,12 @@
     <string name="voip_missed_no_folder">Звонок в приложении не был записан — папка записей отсутствует или недоступна для записи. Выберите её заново в настройках.</string>
     <string name="voip_missed_not_ready">Звонок в приложении не был записан — CallVault не успел подготовиться. Это возможно недолгое время после завершения телефонного звонка. Следующий звонок должен записаться как обычно.</string>
     <string name="voip_missed_capture_failed">Звонок в приложении не был записан — рекордер не смог открыть звук звонка на этом телефоне. Если это повторится, отправьте отладочный отчёт из настроек.</string>
-    <string name="voip_one_sided_warning">Из этого звонка записана только ваша сторона — другое приложение не разрешает захват звука своих звонков.</string>
+    <string name="voip_one_sided_warning">Вторую сторону этого звонка не слышно — другое приложение, возможно, не разрешает захват звука своих звонков, или собеседник молчал.</string>
     <string name="voip_recorder_died_warning">Рекордер был закрыт во время этого звонка в приложении, поэтому запись остановилась раньше. Уже записанная часть сохранена.</string>
     <string name="voip_mic_yielded_warning">Этот звонок в приложении нельзя было записать, не отключив ваш микрофон, поэтому запись остановлена. Уже записанный фрагмент останется в записи.</string>
-    <string name="voip_mic_sharing_ignored_warning">Этот телефон не позволил CallVault делить микрофон с приложением звонка, поэтому запись остановлена, чтобы вас было слышно. Уже записанный звук сохранён.</string>
+    <string name="voip_mic_sharing_ignored_warning">По данным Android, микрофон приложения для звонков был отключён. Запись остановлена, чтобы не мешать разговору.</string>
+    <string name="voip_mic_short_saved">По данным Android, микрофон приложения для звонков был отключён. Запись остановлена, чтобы не мешать разговору. Сохранено менее секунды аудио.</string>
+    <string name="voip_mic_no_audio">По данным Android, микрофон приложения для звонков был отключён. Запись остановлена, чтобы не мешать разговору. Звук не сохранён.</string>
     <string name="voip_one_sided_warning_vivo">В этом звонке через приложение записана только ваша сторона. На vivo откройте приложение «Диктофон» → Запись звонков в приложениях и включите её (вместе с автозапуском), чтобы записывать и собеседника.</string>
     <string name="voip_one_sided_warning_vivo_overseas">В этом звонке через приложение записана только ваша сторона. Этот телефон vivo не даёт приложениям записывать собеседника в звонках через приложения, а в его приложении «Диктофон» нет настройки, чтобы это разрешить. Обычные телефонные звонки по-прежнему записываются с обеих сторон.</string>
     <string name="voip_prompt_text">Нажмите «Записать», чтобы записать этот звонок.</string>
@@ -1000,7 +1005,9 @@
     <string name="carrier_call_part_silent">Этот звонок стал беззвучным и звук не вернулся: в конце записи нет звука. Файл сохранён на случай, если вы захотите его проверить.</string>
     <string name="carrier_call_side_lost">Ваша сторона этого звонка беззвучна на протяжении всего звонка. Записан только собеседник.</string>
     <string name="carrier_call_own_side_mic_off">Ваша сторона беззвучна, потому что доступ к микрофону был отключён в быстрых настройках.</string>
-    <string name="carrier_call_one_side_lost">Одна из двух сторон этого звонка беззвучна на протяжении всего звонка. Записан только один голос.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">На протяжении всего разговора или его части записался голос только одного собеседника.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Сторона собеседника беззвучна на протяжении всего звонка. Записана только ваша сторона.</string>
     <string name="carrier_call_part_silent_mic_off">Часть этого звонка беззвучна, потому что доступ к микрофону был отключён в быстрых настройках.</string>
     <string name="offline_failed_recording">Сейчас записывается звонок. Включение этой функции перезапускает службу отладки Android и прервало бы звонок. Попробуйте ещё раз после звонка.</string>
@@ -1063,8 +1070,11 @@
     <string name="settings_usb_debugging_call">Не изменено: идёт звонок. Повторите после звонка.</string>
     <string name="settings_usb_debugging_unknown">Не удалось подтвердить изменение. Проверьте отладку по USB в параметрах разработчика.</string>
     <string name="unstar_title">Снять звёздочку с этой записи?</string>
-    <string name="unstar_body_unknown">CallVault не смог проверить, удалит ли автоочистка эту запись. Если удалит, это произойдёт при ближайшей ежедневной очистке (около %1$s). Записи со звёздочкой никогда не удаляются.</string>
-    <string name="unstar_body_ask">Автоочистка включена. Этот звонок достигнет ваших настроек очистки (%1$s) в течение ближайшей недели (ближайшая очистка около %2$s), поэтому после снятия звёздочки он может быть удалён %3$s. Записи со звёздочкой никогда не удаляются.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">CallVault не смог проверить, удалит ли автоочистка эту запись. Если удалит, это произойдёт при ближайшей ежедневной очистке (около %1$s). Звонки со звёздочкой и звонки в подборке никогда не удаляются.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">Автоочистка включена. Этот звонок достигнет ваших настроек очистки (%1$s) в течение ближайшей недели (ближайшая очистка около %2$s), поэтому после снятия звёздочки он может быть удалён %3$s. Звонки со звёздочкой и звонки в подборке никогда не удаляются.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">сегодня в %1$s</string>
     <string name="unstar_when_tomorrow">завтра в %1$s</string>
     <string name="unstar_past_cap">близко к лимиту размера или выше него</string>

@@ -139,10 +139,9 @@
     <string name="merge_pick_hint">آنچه را که ادامه‌اش می‌دهد علامت بزنید. شماره‌ها به ترتیبی که علامت می‌زنید دنبال می‌شوند.</string>
     <string name="merge_primary_hint">تماس ادغام‌شده را آغاز می‌کند</string>
     <string name="merge_title">ادغام تماس‌ها با %1$s</string>
-    <string name="settings_merge_keep_originals_description">پس از ادغام، تماس‌هایی را که ادغام از آن‌ها ساخته شده نیز روی گوشی نگه دار. به‌طور پیش‌فرض خاموش است، بنابراین یک ادغام تنها یک فایل ضبط‌شده باقی می‌گذارد. لغو ادغام یک تماس ادغام‌شده در هر دو حالت کار می‌کند.</string>
     <string name="settings_merge_keep_originals_title">نگه داشتن نسخه‌های اصلی پس از ادغام</string>
     <string name="unmerge_confirm">لغو ادغام</string>
-    <string name="unmerge_message">دوباره به این تماس‌ها تبدیل می‌شود، هر کدام با رونوشت و نشانه‌هایی که داشت:</string>
+    <string name="unmerge_message">حتی اگر نسخه‌های اصلی را دارید، ضبط‌های جداگانه ایجاد می‌شوند. ضبط ترکیبی باقی می‌ماند.</string>
     <string name="unmerge_title">این تماس لغو ادغام شود؟</string>
     <plurals name="merge_row_badge">
         <item quantity="one">%1$d تماس</item>
@@ -152,8 +151,7 @@
         <item quantity="one">%1$d تماس · %2$s</item>
         <item quantity="other">%1$d تماس · %2$s</item>
     </plurals>
-    <string name="merge_note_will_delete">تماس‌های دیگر حذف می‌شوند. لغو ادغام در آینده آن‌ها را بازمی‌گرداند.</string>
-    <string name="merge_note_will_keep">تماس‌های دیگر نیز روی گوشی نگه داشته می‌شوند.</string>
+    <string name="merge_note_will_keep">یک ضبط ترکیبی ایجاد می‌شود و ضبط‌های انتخابی باقی می‌مانند.</string>
     <string name="home_scroll_to_top">بالا</string>
     <string name="home_whatsnew_full_notes">یادداشت‌های کامل نسخه</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
@@ -326,8 +324,7 @@
     <string name="merge_progress_title">در حال ادغام</string>
     <string name="unmerge_progress_title">در حال لغو ادغام</string>
     <string name="merge_progress_step">تماس %1$d از %2$d</string>
-    <string name="merge_progress_done">با موفقیت ادغام شد</string>
-    <string name="unmerge_progress_done">با موفقیت لغو ادغام شد</string>
+    <string name="merge_progress_done">ضبط ترکیبی ایجاد شد.</string>
     <string name="progress_closing_in">بسته شدن تا %1$d ثانیه</string>
     <string name="merge_progress_working">در حال پیوستن تماس‌ها</string>
     <string name="unmerge_progress_working">در حال جدا کردن تماس‌ها</string>
@@ -427,9 +424,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">سمت طرف مقابل در تماس (%1$s) در تمام مدت تماس بی‌صداست. فقط سمت شما ضبط شد. فایل نگه داشته شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">یکی از دو طرف آخرین تماس شما در تمام مدت تماس بی‌صداست. فقط یک صدا ضبط شد. فایل نگه داشته شد.</string>
+    <string name="home_health_handoff">آخرین تماس — ضبط زودتر متوقف شد. بخش ضبط‌شده ذخیره شد.</string>
+    <string name="home_health_handoff_at">تماس (%1$s) — ضبط زودتر متوقف شد. بخش ضبط‌شده ذخیره شد.</string>
+    <string name="home_health_failed_one_side_lost">آخرین تماس — در بخشی از تماس یا تمام آن فقط صدای یک طرف ضبط شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">یکی از دو طرف تماس شما (%1$s) در تمام مدت تماس بی‌صداست. فقط یک صدا ضبط شد. فایل نگه داشته شد.</string>
+    <string name="home_health_failed_one_side_lost_at">تماس (%1$s) — در بخشی از تماس یا تمام آن فقط صدای یک طرف ضبط شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">سمت طرف مقابل در آخرین تماس در تمام مدت تماس بی‌صداست. فقط سمت شما ضبط شد. فایل نگه داشته شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

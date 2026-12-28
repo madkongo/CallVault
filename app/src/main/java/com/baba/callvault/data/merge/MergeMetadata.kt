@@ -177,23 +177,4 @@ object MergeMetadata {
             )
         )
     }
-
-    /**
-     * Removes everything the merge created, leaving each part's own rows as they always were.
-     *
-     * That is the whole of un-merging the metadata, and it is why [onMerge] copies rather than moves.
-     */
-    suspend fun onUnMerge(context: Context, mergedName: String) {
-        val db = TranscriptDatabase.get(context)
-        db.transcriptDao().deleteFor(mergedName)
-        db.flagDao().deleteFor(mergedName)
-        // The merged call's star, tags and note were moved to the parts by the carrier before this runs
-        // (MergeService.unMerge); what is left here is what the merge itself made.
-        db.tagDao().deleteFor(mergedName)
-        db.noteDao().deleteNote(mergedName)
-        db.noteDao().deleteWaveform(mergedName)
-        db.speakerTurnsDao().deleteFor(mergedName)
-        db.summaryDao().deleteFor(mergedName)
-        AppLogger.i(TAG, "Cleared the merged metadata for $mergedName; the parts kept their own")
-    }
 }

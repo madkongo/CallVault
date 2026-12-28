@@ -50,7 +50,7 @@ internal class CarrierRoutePorts(
     /** "Record Wi-Fi calls with both sides" (D3-1): off means the far side is not reached and a lost one is declared with the setting named. */
     private val bothSidesOn: () -> Boolean = { true },
     /** Where the typed lines go: the call decisions section of the report. A test passes its own. */
-    private val sink: (SafeLine) -> Unit = { CallEndLog.decision(app, it) },
+    private val sink: (SafeLine) -> Unit = { CallSwitchLog.write(app, it) },
     private val clock: () -> Long = android.os.SystemClock::elapsedRealtime,
     /** The user's VOICE_CALL channel (0 or 1) from the learned map or the override; null = unknown. Blocking prefs read: `cv-route` only. */
     private val nearChannel: () -> Int? = { null },
@@ -88,9 +88,19 @@ internal class CarrierRoutePorts(
 
     /** The route's last read (null before the first): what the shipped-route hand-over looks at. */
     fun lastRead(): RouteInputs? = lastInputs
+
+    /** The recorder's own answer to this tick's mix check, before a handoff call's UNAVAILABLE stands in for it; null when it was not asked or did not answer (#695 review r1 M1). */
+    @Volatile var lastCheckCode: SwitchCode? = null
+        private set
     private var lastNearRunMs = LiveCaptureZeroRun.NONE
     private var lastSwitchGapMs = 0L
     private var lastSwitchWasK1 = false
+
+    /** How far the last switch got and the recorder's last word on it, for [logSwitchRefused] only (BabApps #701); written and read on `cv-route`. */
+    private var switchStep = CallSwitchLog.SwitchStep.NOT_ASKED
+    private var switchCode: SwitchCode? = null
+
+    private fun askStep(step: CallSwitchLog.SwitchStep, reply: SwitchReply?): SwitchReply? = reply.also { switchStep = step; switchCode = it?.code }
 
     /** The user's channel, resolved until it is known; a call's channel never changes (the learned map is written at a call's end). */
     private var nearCh: Int? = null
@@ -169,6 +179,7 @@ internal class CarrierRoutePorts(
         // player says so in the reply's `far`), and once at the start so a direct composite is told the user's channel before anything else.
         val askNow = bothSidesOn() && (mode == ModeKind.IN_COMMUNICATION || state.far == FarChoice.SINK || (nearCh != null && !nearTold))
         val reply = if (askNow) ask("SINK", FLAG_CHECK) else null
+        lastCheckCode = reply?.code
         if (reply != null && nearCh != null) nearTold = true
         // The takeover is off in 2.5.2 (TakeoverSwitch): K1 cannot end the segment, so the route cannot act on a handoff call. Saying so (UNAVAILABLE) hands the call to 2.5.1's own switch inside its window.
         val k1Off = isHandoffCall() && !com.baba.callvault.services.recording.handoff.TakeoverSwitch.isOn()
@@ -244,6 +255,7 @@ internal class CarrierRoutePorts(
 
     override fun switchTo(far: FarChoice): SwitchResult {
         // R1-3: no decision on a guess. The decision never gets here with the user's channel unknown; a caller that does is refused, and asks nothing.
+        switchStep = CallSwitchLog.SwitchStep.NOT_ASKED; switchCode = null
         if (near() == null) return SwitchResult.REFUSED
         lastSwitchWasK1 = false
         val started = clock()
@@ -254,7 +266,7 @@ internal class CarrierRoutePorts(
 
     /** One selection ask: OK only when the recorder says the far source is now what was asked. */
     private fun selectNow(far: FarChoice): SwitchResult {
-        val r = ask(if (far == FarChoice.SINK) "SINK" else "VC_FAR", 0) ?: return SwitchResult.UNKNOWN
+        val r = askStep(CallSwitchLog.SwitchStep.SELECT, ask(if (far == FarChoice.SINK) "SINK" else "VC_FAR", 0)) ?: return SwitchResult.UNKNOWN
         return if (r.code == SwitchCode.OK && r.far == (if (far == FarChoice.SINK) FarSrc.SINK else FarSrc.VC_FAR)) SwitchResult.OK else SwitchResult.REFUSED
     }
 
@@ -263,7 +275,7 @@ internal class CarrierRoutePorts(
      * composite (REFUSED_NO_COMPOSITE) in a handoff call needs K1 first.
      */
     private fun toSink(): SwitchResult {
-        val open = ask("SINK", FLAG_CANDIDATE_OPEN) ?: return SwitchResult.UNKNOWN
+        val open = askStep(CallSwitchLog.SwitchStep.OPEN, ask("SINK", FLAG_CANDIDATE_OPEN)) ?: return SwitchResult.UNKNOWN
         return when (open.code) {
             SwitchCode.OK -> selectNow(FarChoice.SINK)
             SwitchCode.REFUSED_NO_COMPOSITE -> if (isHandoffCall()) takeOverWithComposite() else SwitchResult.REFUSED
@@ -283,7 +295,7 @@ internal class CarrierRoutePorts(
         val deadline = clock() + SwitchThresholds.K1_APP_BOUND_MS
         while (clock() < deadline) {
             pause(K1_POLL_MS)
-            val r = ask("SINK", FLAG_CHECK, boundMs = (deadline - clock()).coerceIn(K1_POLL_MS, SwitchThresholds.ASK_APP_BOUND_MS))
+            val r = askStep(CallSwitchLog.SwitchStep.TAKEOVER, ask("SINK", FLAG_CHECK, boundMs = (deadline - clock()).coerceIn(K1_POLL_MS, SwitchThresholds.ASK_APP_BOUND_MS)))
             if (r?.far == FarSrc.SINK && r.code != SwitchCode.REFUSED_NO_COMPOSITE) return SwitchResult.OK
         }
         return SwitchResult.UNKNOWN // the recorder may still be opening: the next CHECK reconciles it, and nothing is claimed
@@ -328,6 +340,9 @@ internal class CarrierRoutePorts(
         val proof = if (lastSwitchWasK1) CallSwitchLog.ProofLabel.PROVEN else CallSwitchLog.ProofLabel.NOT_NEEDED
         val gate = if (lastSwitchWasK1 && to == FarChoice.SINK) CallSwitchLog.GateLabel.PENDING else CallSwitchLog.GateLabel.NOT_RUN
         line(CallSwitchLog.switchDone(to, if (gapMs > 0L) gapMs else lastSwitchGapMs, proof, gate))
+    }
+    override fun logSwitchRefused(to: FarChoice, result: SwitchResult, threw: Throwable?) {
+        line(if (threw != null) CallSwitchLog.switchThrew(to, threw) else CallSwitchLog.switchRefused(to, result, switchStep, switchCode))
     }
     override fun logSummary(summary: CallSummary) { line(CallSwitchLog.summary(summary)) }
     override fun logLines(lines: List<SafeLine>) { lines.forEach(::line) }

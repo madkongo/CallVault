@@ -8,6 +8,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.guards.GuardKit
 import com.baba.callvault.integrations.adb.WifiState
 import com.baba.callvault.services.boot.BootDownReason
 import java.io.File
@@ -47,13 +48,13 @@ class RefusalCaptureTest {
 
     @Test fun `the keep-alive receiver is not exported, the confirming look is removed on teardown, and eligibility work is off the main thread`() {
         val svc = src("services/recording/DaemonKeepAliveService.kt")
-        val reg = svc.substring(svc.indexOf("ContextCompat.registerReceiver(")).take(700)
+        val reg = GuardKit.blockFrom(svc, svc.indexOf("ContextCompat.registerReceiver("), '(')
         assertTrue(reg.contains("RECEIVER_NOT_EXPORTED"))
-        val unreg = svc.substring(svc.indexOf("private fun unregisterAdbWatchers()")).take(1500)
+        val unreg = GuardKit.blockFrom(svc, svc.indexOf("private fun unregisterAdbWatchers()"))
         assertTrue(unreg.contains("removeCallbacks(earlyConfirmRunnable)"))
-        val destroy = svc.substring(svc.indexOf("override fun onDestroy()")).take(900)
+        val destroy = GuardKit.blockFrom(svc, svc.indexOf("override fun onDestroy()"))
         assertTrue(destroy.contains("removeCallbacks(earlyConfirmRunnable)") || destroy.contains("unregisterAdbWatchers()"))
-        val early = svc.substring(svc.indexOf("private fun requestEarlyAdbdCheck(")).take(900)
+        val early = GuardKit.blockFrom(svc, svc.indexOf("private fun requestEarlyAdbdCheck("))
         val threadAt = early.indexOf("Thread {")
         assertTrue("isDaemonAlive and the preferences are read inside the thread", threadAt in 0 until early.indexOf("AdbdEarlyCheckPolicy.shouldRun("))
         assertTrue(!svc.contains("wirelessDebuggingRefusedSince"))

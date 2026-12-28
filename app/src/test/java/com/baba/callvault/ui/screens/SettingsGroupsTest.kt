@@ -117,7 +117,7 @@ class SettingsGroupsTest {
     fun `every exportable setting and every gated switch has a home in all settings`() {
         // Not rows on either screen: the two legacy gated switches have had no Settings row since before the
         // split. (The summary language has its own row since BabApps item 135.)
-        val noRowOnEitherScreen = setOf("persistent_server", "wd_disable_when_idle")
+        val noRowOnEitherScreen = setOf("keep_originals_after_merge", "persistent_server", "wd_disable_when_idle")
         val prefs = AppPreferences(ApplicationProvider.getApplicationContext())
         val required = AppPreferences.EXPORTABLE_KEYS + prefs.gatedSwitchCapabilities().keys - noRowOnEitherScreen
         val placed = all.flatMap { SettingsGroups.settingKeysOf(it) }.toSet()

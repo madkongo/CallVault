@@ -54,6 +54,13 @@ object RecordingExtrasRepository {
         }
     }
 
+    /** Every non-blank note by recording name, for the list's note strip (#688); empty until the database exists (C164). */
+    fun allNotes(context: Context): Flow<Map<String, String>> = onceTranscriptsExist(context, emptyMap()) { notesOf(it) }
+
+    /** [allNotes] over one database; a seam for tests. */
+    internal fun notesOf(db: TranscriptDatabase): Flow<Map<String, String>> =
+        db.noteDao().observeAllNotes().map { rows -> rows.filter { it.text.isNotBlank() }.associate { it.displayName to it.text } }
+
     /**
      * Saves [text], or removes the note when it has been emptied, then rewrites the sidecar. For a writer that is itself
      * the owner of the note (merge); every UI save goes through [com.baba.callvault.data.UserWrites], which calls

@@ -37,9 +37,9 @@ class TakeoverSlotLevelTest {
         EngineTakeoverHooks.build(ApplicationProvider.getApplicationContext(), service, "voice_call", { true }) {}
 
     @Test
-    fun `takeOverCapture is the slot first+49 and this recorder answers level 4 (G02-D3 added switchCallSource)`() {
+    fun `takeOverCapture is the slot first+49 and this recorder answers level 6 (BabApps 579 added voipJudgeRead)`() {
         assertEquals(first + 49, IRecorderService.Stub.TRANSACTION_takeOverCapture)
-        assertEquals(5, RecorderServiceImpl.RECORDER_API_LEVEL)
+        assertEquals(6, RecorderServiceImpl.RECORDER_API_LEVEL)
         assertTrue("the app asks only a recorder that has the method", RecorderServiceImpl.RECORDER_API_LEVEL >= TakeoverThresholds.MIN_RECORDER_LEVEL)
     }
 

@@ -15,6 +15,21 @@ import org.junit.Test
 /** BabApps #522: the accessibility-uid list as `dumpsys media.audio_policy` prints it, and the list arithmetic. */
 class A11yUidsTest {
 
+    @Test fun malformedContinuationCannotReplacePolicy() {
+        for (rows in listOf("\nUID[0]=7\nUID[1]=bad", " No UIDs present.\nUID[0]=7", "\nNo UIDs present.\nUID[0]=7")) {
+            val dump = "Accessibility UIDs:$rows"
+            val access = object : A11yUidAccess {
+                var writes = 0
+                override fun readDump() = dump
+                override fun write(uids: List<Int>): Int { writes++; return 0 }
+            }
+            val result = A11yUidKeeper(access, { 0L }).assertList(A11yWord.SET, A11yWord.CALL_START)
+            assertEquals(0, access.writes)
+            assertEquals(A11yUidKeeper.Outcome.Failed(A11yWord.FAILED_UNREADABLE), result)
+            assertNull(A11yUids.parse(dump))
+        }
+    }
+
     // The OnePlus 12 sample (a real accessibility app, uid 10320, and ours).
     private val op12 = "\tAccessibility UIDs: \n\t\tUID[0]=10320\n\t\tUID[1]=2000\n\tInput Method Service UID=10255"
     private val emulatorEmpty = "  Accessibility UIDs: No UIDs present.\n  Input Method Service UID=-1"

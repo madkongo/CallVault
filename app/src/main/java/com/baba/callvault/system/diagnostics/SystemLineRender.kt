@@ -8,6 +8,9 @@
 
 package com.baba.callvault.system.diagnostics
 
+import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.RedactionLogLines
+
 /**
  * The system report's log lines as they may leave the phone (G12-B, design W3-G12 §3.9):
  * - OUR lines ([LogUid.isOurs]) keep their message, through the export redactor;
@@ -34,7 +37,28 @@ class SystemLineRender(
 
     private class Run(val key: Pair<String, String>, val index: Int, val firstTime: String, var lastTime: String, var count: Int)
 
-    fun render(raw: List<String>): Out {
+    // A threadtime entry can repeat its header on each line. Find tails BEFORE the USB keyword
+    // filter or the report cap can separate them from the exception. Only own lines use this set.
+    private fun messageTails(source: List<String>): Set<String> {
+        val tails = HashSet<String>()
+        val open = HashSet<String>()
+        var stamp = ""
+        for (line in source) {
+            val parts = SystemLogFilter.partsOf(line) ?: continue
+            if (parts.stamp != stamp) {
+                open.clear()
+                stamp = parts.stamp
+            }
+            val header = line.dropLast(parts.message.length)
+            val continuing = header in open
+            if (continuing) tails += line
+            if (RedactionLogLines.continuesMessage(parts.message, continuing)) open += header else open -= header
+        }
+        return tails
+    }
+
+    fun render(raw: List<String>, source: List<String> = raw): Out {
+        val tails = messageTails(source)
         val out = ArrayList<String>(raw.size)
         val runs = ArrayList<Run>()
         val families = HashSet<Pair<String, String>>()
@@ -57,7 +81,8 @@ class SystemLineRender(
             val (ours, _) = LogUid.isOurs(parts.tag, parts.pid, parts.uid, appUid, ourPids)
             if (ours) {
                 current = null
-                out += clean(line)
+                val safe = if (original in tails) line.dropLast(parts.message.length) + RedactionLogLines.MESSAGE_PLACEHOLDER else line
+                out += AppLogger.redact(safe, strict = true)
                 continue
             }
             val listed = SystemLogFilter.isListedTag(parts.tag)

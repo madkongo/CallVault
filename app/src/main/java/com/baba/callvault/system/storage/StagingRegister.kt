@@ -276,6 +276,6 @@ class StagingRegister(private val file: File) {
          * backoff, and not a publish live in this process.
          */
         fun needsWork(row: Row, nowMs: Long, minAgeMs: Long, live: Set<String>): Boolean =
-            row.publishId !in live && nowMs - row.createdAt > minAgeMs && nowMs >= row.nextJudgeAt
+            row.caller != Caller.MERGE && row.publishId !in live && nowMs - row.createdAt > minAgeMs && nowMs >= row.nextJudgeAt
     }
 }

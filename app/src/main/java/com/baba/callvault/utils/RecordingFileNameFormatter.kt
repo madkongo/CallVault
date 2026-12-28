@@ -48,8 +48,14 @@ object RecordingFileNameFormatter {
         DIRECTION("{direction}", R.string.placeholder_direction_desc),
         PHONE_NUMBER("{phone_number}", R.string.placeholder_phone_number_desc),
         CONTACT_NAME("{contact_name}", R.string.placeholder_contact_name_desc),
-        CROSS_COUNTRY("{cross_country}", R.string.placeholder_cross_country_desc)
+        CROSS_COUNTRY("{cross_country}", R.string.placeholder_cross_country_desc),
+        // The call's source (BabApps #560): [PHONE_SOURCE] for a phone call, the calling app's label for an app call named by
+        // the template ([com.baba.callvault.services.recording.AppCallPublishName]).
+        SOURCE("{source}", R.string.placeholder_source_desc)
     }
+
+    /** What `{source}` writes for a phone (carrier) call. Fixed English, whatever the phone's language, so names parse the same everywhere. */
+    const val PHONE_SOURCE = "Phone"
 
     /**
      * Formats a filename based on the user defined string template and the recording metadata and audio codec.
@@ -59,6 +65,7 @@ object RecordingFileNameFormatter {
      * - {phone_number}: The best available phone number
      * - {contact_name}: The contact name, if available
      * - {cross_country}: true/false indicating if the call is cross-country
+     * - {source}: [PHONE_SOURCE] (an app call's name is built by AppCallPublishName)
      *
      * @param context The context needed to resolve contacts and read preferences.
      * @param metadata Defines the main properties (direction, phone number, cross country).
@@ -96,7 +103,9 @@ object RecordingFileNameFormatter {
             // For numbers with no saved contact at all, fall back to the number itself so the
             // filename still identifies the call — unless the template already carries the number
             // via {phone_number}, in which case duplicating it would just add noise.
-            contactStr = getContactName(context, phoneStr)
+            // The name is the contact's own text, so it is cleaned before it can sit in a path (BabApps #572). The number
+            // and the voicemail label are ours and need no cleaning.
+            contactStr = getContactName(context, phoneStr)?.let(::cleanContactName)?.takeIf { it.isNotEmpty() }
                 ?: VoicemailLabel.labelOrNull(context, phoneStr)
                 ?: phoneStr.takeUnless { template.contains(FileNamePlaceholder.PHONE_NUMBER.tag) && !isHonorDialer }
                 ?: ""
@@ -148,12 +157,16 @@ object RecordingFileNameFormatter {
         contact: String,
         crossCountry: String,
         timeZone: TimeZone = TimeZone.getDefault(),
+        source: String = PHONE_SOURCE,
     ): String {
         fun format(pattern: String, locale: Locale) =
             SimpleDateFormat(pattern, locale).apply { this.timeZone = timeZone }.format(startedAt)
+        // An app call has no number or cross-country fact and may have no proven direction (#560 D7): each empty one drops too.
         val empties = buildSet {
             if (phone.isEmpty()) add(FileNamePlaceholder.PHONE_NUMBER.tag)
             if (contact.isEmpty()) add(FileNamePlaceholder.CONTACT_NAME.tag)
+            if (direction.isEmpty()) add(FileNamePlaceholder.DIRECTION.tag)
+            if (crossCountry.isEmpty()) add(FileNamePlaceholder.CROSS_COUNTRY.tag)
         }
         // Only a template with the full {date} drops: its stamp (ms + zone) is unique, so a name written with an empty tag
         // cannot be mistaken for another app's file. Every other template renders as it always did (BabApps #464 r2).
@@ -170,6 +183,7 @@ object RecordingFileNameFormatter {
             .replace(FileNamePlaceholder.PHONE_NUMBER.tag, phone)
             .replace(FileNamePlaceholder.CONTACT_NAME.tag, contact)
             .replace(FileNamePlaceholder.CROSS_COUNTRY.tag, crossCountry)
+            .replace(FileNamePlaceholder.SOURCE.tag, source)
     }
 
     /**
@@ -222,6 +236,25 @@ object RecordingFileNameFormatter {
         if (digits.length < MIN_DIALLED_DIGITS) return null
         return if (trimmed.startsWith('+')) "+$digits" else digits
     }
+
+    /**
+     * What cannot be carried in a file name or a provider's path: the path and drive separators and the characters Windows and
+     * some sync tools refuse (`/ \ : * ? " < > |`), control characters, and the braces that would read as a tag once the name is in
+     * the template (a contact called "{cross_country}" would otherwise turn into "false"). Left out, not replaced: a "_" would be
+     * read back as a separator between fields.
+     */
+    private val UNSAFE_IN_NAME = Regex("""[/\\:*?"<>|{}\p{Cntrl}]""")
+
+    /**
+     * [name], a contact's own text, as it may sit in a file name (BabApps #572): unsafe characters out, runs of spaces made one, and no
+     * space or dot at either end (a trailing dot is dropped by some file systems and renamed by others). Names in any script,
+     * with emoji, are kept as they are. Empty when nothing is left, so the caller treats it as no name.
+     *
+     * Only names written from now on change. A name already on disk is read as it always was: the contact part is free text to
+     * [com.baba.callvault.data.recordings.AuthoredName] and to the list's parser, so an old "AC:DC_..." still matches.
+     */
+    internal fun cleanContactName(name: String): String =
+        name.replace(UNSAFE_IN_NAME, "").replace(Regex("""\s+"""), " ").trim().trim('.').trim()
 
     private fun getContactName(context: Context, phoneNumber: String): String? {
         if (!PermissionChecks.hasContactsPermission(context)) return null

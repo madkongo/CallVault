@@ -105,13 +105,17 @@ internal class MoveProof(
         val (held, ready) = ripe.partition { (waiting[it.name]?.nextAt ?: 0L) > at }
         var r = Report(backoff = held.size)
         val start = elapsed()
-        for (c in ready.sortedBy { it.seenAt }.take(MAX_MOVE_PROOFS_PER_RUN)) {
+        // BabApps #582 D4: each candidate's proof, stamp and delete run under an upload lease, so a claim on its call drains it first.
+        var lease: UploadLeases.Lease? = null
+        try { for (c in ready.sortedBy { it.seenAt }.take(MAX_MOVE_PROOFS_PER_RUN)) {
+            UploadLeases.release(lease); lease = null
             // Observation only (Q36): no exit, no state; a throw from the gap log is swallowed here, before anything is decided.
             runCatchingSuspend { tick("proof") }
             if (stopped()) { r = r.copy(stoppedBy = "stop"); break }
             val left = PROOF_BUDGET_MS - (elapsed() - start)
             if (left <= 0L) { r = r.copy(stoppedBy = "budget"); break }
             if (inCall()) { r = r.copy(stoppedBy = "call"); break }
+            lease = UploadLeases.acquire(context, c.name, UploadLeases.maxMsFor(c.deviceSize)) ?: continue
             if (r.proofs == 0) onFirstProof()
             r = r.copy(proofs = r.proofs + 1)
             val safe = Arg.recording(c.name)
@@ -153,13 +157,20 @@ internal class MoveProof(
                     // #539 (review H2): the stamp and the phone-copy delete run under the delete lock after re-reading the trash. A call
                     // in the trash (by name or by this phone document) is the trash's: no row is re-created and its phone copy stays.
                     // Unreadable: the same, this run.
+                    var heldByMerge = false
                     val deleted = TrashStampGate.deleteUnlessTrashed(context, TrashStampGate.Reader.MOVE, c.name, c.deviceUri) {
-                        RecordingCatalog.markDrive(context, c.name, c.driveUri, c.driveSize, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
+                        // Inside the delete lock, before the stamp and the delete: a merge or un-merge that claimed the call since the walk began wins.
+                        if (com.baba.callvault.data.merge.MergeGuard.refuse(context, c.name, com.baba.callvault.data.merge.MergeGuard.Act.DEVICE_DELETE, lease)) {
+                            heldByMerge = true
+                            return@deleteUnlessTrashed false
+                        }
+                        RecordingCatalog.markDrive(context, c.name, c.driveUri, c.driveSize, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN, lease = lease)
                         DriveEvidence.record(context, c.name, c.driveUri, c.deviceSize, DriveEvidence.PROOF, providerMtime = providerMtime)
                         val gone = device.delete(c.deviceUri, c.name)
-                        RecordingCatalog.markDrive(context, c.name, c.driveUri, c.driveSize, deleteLocalAfter = gone, origin = RecordingOrigin.DRIVE_SEEN)
+                        RecordingCatalog.markDrive(context, c.name, c.driveUri, c.driveSize, deleteLocalAfter = gone, origin = RecordingOrigin.DRIVE_SEEN, lease = lease)
                         gone
                     }
+                    if (heldByMerge) continue // its always-on line was written by the check; nothing moved, nothing stamped
                     if (deleted == null) {
                         TrashStampGate.skipped(context, TrashStampGate.Reader.MOVE, 1)
                         continue
@@ -182,7 +193,7 @@ internal class MoveProof(
                 }
                 Verify.UNKNOWN -> { countUnknown(c.name); r = r.copy(unknown = r.unknown + 1) }
             }
-        }
+        } } finally { UploadLeases.release(lease) }
         val reportLine: SafeLine = r.line()
         journal(reportLine)
         return r

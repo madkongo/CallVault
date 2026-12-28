@@ -6,6 +6,7 @@
     <string name="update_mobile_data_body_no_size">Cette mise à jour est un gros téléchargement. La télécharger maintenant avec les données mobiles, ou attendre qu\'elle se télécharge toute seule en Wi-Fi ?</string>
     <string name="home_update_banner_waiting_wifi">En attente d\'un réseau Wi-Fi non limité.</string>
     <string name="home_update_banner_waiting_roaming">En attente d\'un réseau sans itinérance.</string>
+    <string name="home_update_banner_waiting_network">En attente d\'un réseau.</string>
     <string name="home_update_banner_use_mobile">Utiliser les données mobiles</string>
     <string name="home_update_banner_downloaded">Téléchargée. Touchez Mettre à jour pour l\'installer.</string>
     <string name="update_notif_downloaded_title">CallVault %1$s est téléchargée</string>

@@ -6,6 +6,11 @@ import org.junit.Test
 
 /** BabApps #432, #256: the recorder's stop budget is larger than the waits inside it, and the app's binder wait did not grow. */
 class StopBudgetTest {
+    @Test fun settleMargin() {
+        val joins = StopBudget.READ_JOIN_MS + StopBudget.READ_SETTLE_JOIN_MS + StopBudget.ENCODE_JOIN_MS
+        assertTrue(StopBudget.STOP_AWAIT_MS >= joins + StopBudget.EOS_DRAIN_MS + 1000L)
+    }
+
 
     @Test
     fun `the stop deadline is longer than the session's own joins plus the EOS drain`() {

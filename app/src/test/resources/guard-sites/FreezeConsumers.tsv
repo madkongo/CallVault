@@ -5,15 +5,9 @@ data/clips/ClipCutter.kt	File.delete	cut	our own log, key, journal, download or 
 data/clips/ClipCutter.kt	File.delete	withSeekableSource	our own log, key, journal, download or cache file; no recording
 data/clips/ClipTranscriber.kt	TranscriptionEngineChoice.choose	<none>	the engine seam is called only from transcribe(), which checks FreezeGate first
 data/merge/AppCallJoinSuggestion.kt	MergeService.merge	<none>	the join suggestion only starts MergeService.merge, which checks FreezeGate at its start
-data/merge/MergeService.kt	File.delete	cleanUp	MergeService.merge checks FreezeGate at its start; its helpers run only under it
-data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
-data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
-data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
-data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
-data/merge/MergeService.kt	SafHelper.deleteDocument	deleteFiles	MergeService.merge checks FreezeGate at its start; its helpers run only under it
-data/merge/MergeService.kt	SafHelper.deleteDocument	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
-data/merge/MergeService.kt	SafHelper.deleteDocument	publishVerified	MergeService.merge checks FreezeGate at its start; its helpers run only under it
-data/merge/MergeService.kt	SafHelper.deleteDocument	removePublished	MergeService.merge checks FreezeGate at its start; its helpers run only under it
+data/merge/MergeService.kt	File.delete	publish	Only a compared duplicate under checkReady
+data/merge/MergeService.kt	File.delete	clearDownloads	checkReady checks FreezeGate immediately before deleting a proven duplicate
+ui/common/RunStop.kt	File.delete	<none>	Only close invokes remove on inactive journal history, never audio
 data/recordings/AudioImport.kt	SafHelper.deleteDocument	import	removes the staging copy of a file the user imported
 data/recordings/CatalogSeedWorker.kt	DriveCopyClient	<none>	reads the Drive listing to learn what is there; copies and deletes nothing
 data/recordings/CatalogSeedWorker.kt	DriveCopyClient	doWork	reads the Drive listing to learn what is there; copies and deletes nothing
@@ -43,7 +37,7 @@ services/recording/AudioRecordingEngine.kt	File.delete	finalizeStagingIfNeeded	o
 services/recording/AudioRecordingEngine.kt	File.delete	finalizeStagingIfNeeded	our own staging file of the live capture
 services/recording/AudioRecordingEngine.kt	File.delete	moveRaw	our own staging file of the live capture
 services/recording/RecordingForegroundService.kt	SafHelper.deleteDocument	discardSilentSelfManaged	a stub or staging file of a call that never recorded (empty, never connected); the too-short delete sits behind MinDurationPolicy.shouldDiscard(frozen)
-services/recording/VoipRecordingCoordinator.kt	SafHelper.deleteDocument	discardStarted	a stub or staging file of a call that never recorded (empty, never connected); the too-short delete sits behind MinDurationPolicy.shouldDiscard(frozen)
+services/recording/VoipRecordingCoordinator.kt	SafHelper.deleteDocument	discardOutput	Cleanup of unpublished call output only. Both staged and waiting outputs have a null document URI. Published short clips use MinDurationPolicy with DistributionFreeze.active.
 services/recording/callwatch/CallWatchTrim.kt	File.delete	apply	our own scratch file of the trim (the <stem>.cut copy); the recording itself is never deleted, a failed trim publishes it whole
 services/recording/callwatch/CallWatchTrim.kt	File.delete	apply	our own scratch file of the trim (the <stem>.cut copy); the recording itself is never deleted, a failed trim publishes it whole
 summary/SummaryRunner.kt	SummaryRunner	<none>	built only by the worker or the clip transcriber, both of which check FreezeGate first
@@ -83,9 +77,8 @@ system/storage/DriveStillThere.kt	DriveCopyClient	copier	runs only under the cop
 system/storage/HideRecordings.kt	File.delete	apply	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/HideRecordings.kt	File.delete	apply	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/MoveProof.kt	SafHelper.deleteDocument	delete	runs only under the copy worker, the sweep or retention, which check FreezeGate first
-system/storage/RecordingCopyWorker.kt	DriveCopyClient	copy	copy() runs only from doWork, which checks FreezeGate first
+system/storage/RecordingCopyWorker.kt	DriveCopyClient	copyLeased	copyLeased runs through copy after doWork checks FreezeGate
 system/storage/RecordingCopyWorker.kt	SafHelper.deleteDocument	finish	copy() runs only from doWork, which checks FreezeGate first
-system/storage/RetentionSweepWorker.kt	File.delete	deleteExpired	the sweep helpers run only from doWork, which checks FreezeGate first
 system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
 system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
 system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
@@ -106,8 +99,6 @@ system/storage/StagingNote.kt	File.delete	deleteWithNote	our own staging or wait
 system/storage/StagingNote.kt	File.delete	writeAtomically	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/StagingRegister.kt	File.delete	readTracked	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/StagingRegister.kt	File.delete	readTracked	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
-system/storage/StaleTempSweep.kt	File.delete	run	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
-system/storage/StaleTempSweep.kt	File.delete	run	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
 system/storage/SyncSweepWorker.kt	DriveCopyClient	run	the sweep helpers run only from doWork, which checks FreezeGate first
 system/storage/SyncSweepWorker.kt	SafHelper.deleteDocument	sweep	the sweep helpers run only from doWork, which checks FreezeGate first
 system/storage/WaitingPublisher.kt	File.delete	run	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
@@ -136,7 +127,7 @@ system/storage/repair/RepairDebugFaults.kt	File.delete	armed	repair of our own c
 system/storage/repair/RepairFolder.kt	DocumentsContract.deleteDocument	publish	repair of our own cut-off recording: local files, the publish is local
 system/storage/repair/RepairOriginals.kt	RecordingDeleter.delete	deleteOriginal	the user's own Delete tap, which is allowed while frozen
 system/storage/repair/RepairState.kt	File.delete	deleteRaw	repair of our own cut-off recording: local files, the publish is local
-system/updates/GitHubReleases.kt	File.delete	downloadApk	our own log, key, journal, download or cache file; no recording
+system/updates/GitHubReleases.kt	File.delete	discard	our own log, key, journal, download or cache file; no recording
 system/updates/UpdateManager.kt	File.delete	pruneStaleDownloads	our own log, key, journal, download or cache file; no recording
 system/updates/UpdateManager.kt	File.delete	pruneStalePartials	our own log, key, journal, download or cache file; no recording
 transcription/PassCheckpoint.kt	File.delete	discard	a model file, a checkpoint or a cloud temp file; no recording
@@ -146,7 +137,7 @@ transcription/PassCheckpoint.kt	File.delete	write	a model file, a checkpoint or 
 transcription/TranscriptionCanRun.kt	TranscriptionEngineChoice.choose	check	built only by the worker or the clip transcriber, both of which check FreezeGate first
 transcription/TranscriptionEngineChoice.kt	CloudTranscriber	choose	built only by the worker or the clip transcriber, both of which check FreezeGate first
 transcription/TranscriptionRunner.kt	TranscriptionRunner	<none>	built only by the worker or the clip transcriber, both of which check FreezeGate first
-transcription/TranscriptionWorker.kt	TranscriptionEngineChoice.choose	runBatch	TranscriptionWorker.doWork checks FreezeGate before any of its steps
+transcription/TranscriptionWorker.kt	TranscriptionEngineChoice.choose	chooseEngine	TranscriptionWorker.doWork checks FreezeGate before any of its steps
 transcription/TranscriptionWorker.kt	TranscriptionRunner	runBatch	TranscriptionWorker.doWork checks FreezeGate before any of its steps
 transcription/TranscriptionWorker.kt	TranscriptionRunner	runBatch	TranscriptionWorker.doWork checks FreezeGate before any of its steps
 transcription/cloud/CloudAudio.kt	File.delete	deletePieces	a model file, a checkpoint or a cloud temp file; no recording

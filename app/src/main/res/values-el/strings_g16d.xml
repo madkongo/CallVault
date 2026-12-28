@@ -26,6 +26,12 @@
         <item quantity="one">%d κλήση βρίσκεται ακόμη σε αυτό το τηλέφωνο όσο το CallVault ελέγχει το αντίγραφό της στο Drive.</item>
         <item quantity="other">%d κλήσεις βρίσκονται ακόμη σε αυτό το τηλέφωνο όσο το CallVault ελέγχει τα αντίγραφά τους στο Drive.</item>
     </plurals>
+    <plurals name="g16d_usage_unproven">
+        <item quantity="one">%1$d αρχείο στους φακέλους εγγραφών σας διατηρείται, επειδή το CallVault δεν μπορεί να αποδείξει ότι το δημιούργησε. Η αυτόματη διαγραφή το αφήνει ήσυχο. Μπορείτε να το διαγράψετε μόνοι σας στη λίστα εγγραφών.</item>
+        <item quantity="other">%1$d αρχεία στους φακέλους εγγραφών σας διατηρούνται, επειδή το CallVault δεν μπορεί να αποδείξει ότι τα δημιούργησε. Η αυτόματη διαγραφή τα αφήνει ήσυχα. Μπορείτε να τα διαγράψετε μόνοι σας στη λίστα εγγραφών.</item>
+    </plurals>
+    <string name="g16d_usage_unproven_size">%1$s από αυτά βρίσκονται σε αυτό το τηλέφωνο.</string>
+    <string name="g16d_usage_unproven_limit">Τέτοια αρχεία δεν προσμετρώνται στο όριο χώρου.</string>
     <string name="g16d_storage_full_stopped_at">Ο χώρος γέμισε: η εγγραφή αυτής της κλήσης σταμάτησε στο %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Η εγγραφή αυτής της κλήσης σταμάτησε να γράφεται στο %1$s.</string>
     <string name="g16d_cleanup_title">Τακτοποίηση εγγραφών</string>

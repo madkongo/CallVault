@@ -105,20 +105,13 @@ internal class A11yUidKeeper(
 
     /** Puts [uid] on the list and reads it back. [action] and [why] only name the line. */
     @Synchronized
-    fun assertList(action: A11yWord, why: A11yWord, retry: Boolean = true): Outcome =
-        assertWith(action, why, retry) { A11yUids.withUid(it, uid) }
-
-    /** Like [assertList], writing [A11yUids.reconcile] of the settled read and the app's set (design C). */
-    @Synchronized
-    fun assertReconciled(action: A11yWord, why: A11yWord, app: Set<Int>?, removed: Set<Int>): Outcome =
-        assertWith(action, why, true) { A11yUids.reconcile(it, app, removed, uid) }
-
-    private fun assertWith(action: A11yWord, why: A11yWord, retry: Boolean, target: (List<Int>) -> List<Int>): Outcome {
+    fun assertList(action: A11yWord, why: A11yWord, retry: Boolean = true, current: () -> Boolean = { true }): Outcome {
         if (closed) return fail(action, why, emptyList(), false, emptyList(), A11yWord.CLOSED)
         val epochAtStart = epoch.get()
         val before = readList(retry)
+        if (!current()) return fail(action, why, before.orEmpty(), false, emptyList(), A11yWord.CHANGED)
         if (before == null) return fail(action, why, emptyList(), false, emptyList(), A11yWord.FAILED_UNREADABLE)
-        val wanted = target(before)
+        val wanted = A11yUids.withUid(before, uid)
         if (wanted == before) {
             // Our own marker says a daemon of ours wrote this entry and its removal failed: it is ours to take off at this call's end (never a uid that was there on its own).
             if (action == A11yWord.SET && A11yUids.holds(before, uid) && marker.isSet()) owned = true

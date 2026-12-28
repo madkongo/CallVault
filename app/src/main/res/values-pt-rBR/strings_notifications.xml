@@ -69,7 +69,7 @@
     <string name="home_status_needs_wifi_title">Precisa de Wi-Fi para gravar</string>
     <string name="home_status_needs_wifi_suggestion">O gravador está parado e não consegue iniciar sem Wi-Fi, então as chamadas não estão sendo gravadas. Conecte-se a uma rede Wi-Fi ou ative “Continuar gravando sem Wi-Fi” nas Configurações.</string>
     <string name="notif_stopped_by_user_title">Você parou o CallVault</string>
-    <string name="notif_stopped_by_user_text">As chamadas não foram gravadas enquanto ele estava parado. O CallVault está aberto de novo e grava as novas chamadas.</string>
+    <string name="notif_stopped_by_user_text">O CallVault foi reaberto. Algumas chamadas podem não ter sido gravadas enquanto ele estava parado. Confira o status da gravação na tela inicial.</string>
     <string name="home_stopped_by_user_text">Você parou o CallVault — as chamadas não foram gravadas enquanto ele estava parado.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="home_status_battery_title">Permitir uso da bateria sem restrições</string>

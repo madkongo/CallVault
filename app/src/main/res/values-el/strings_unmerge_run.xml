@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">Η λειτουργία συνεχίζεται.</string>
+    <string name="merge_failed_call_active">Ίσως υπάρχει κλήση. Δοκιμάστε ξανά μετά.</string>
+    <string name="delete_held_by_merge">Δεν μετακινήθηκε ή διαγράφηκε, επειδή εκτελείται ένωση ή διαχωρισμός της: %1$s. Δοκιμάστε ξανά όταν ολοκληρωθεί.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Μια άλλη διαγραφή εκτελείται ακόμη. Δοκιμάστε ξανά σε λίγο.</string>
+    <string name="merge_failed_being_deleted">Δεν είναι ακόμη δυνατή η συγχώνευση αυτής της κλήσης: η διαγραφή της δεν έχει ολοκληρωθεί. Θα επαναληφθεί κάθε φορά που ξεκινά η εφαρμογή.</string>
+    <string name="merge_failed_drive_copy_running">Ένα αντίγραφο αυτής της κλήσης στο Drive εκτελείται ακόμη. Δοκιμάστε ξανά όταν ολοκληρωθεί.</string>
+    <string name="merge_failed_name_unavailable">Δεν έμεινε ελεύθερο όνομα για τη συγχωνευμένη εγγραφή. Δεν άλλαξε τίποτα.</string>
+    <string name="merge_failed_storage">Δεν υπάρχει αρκετός χώρος για ασφαλή εκκίνηση. Δεν άλλαξε τίποτα.</string>
+    <string name="merge_phase_waiting_for_drive">Αναμονή για την ολοκλήρωση αντιγραφής στο Drive</string>
+    <string name="run_card_unreadable">Αδυναμία ανάγνωσης παλιών αρχείων καταγραφής.</string>
+    <string name="run_card_stop">Διακοπή</string>
+    <string name="run_stop_failed">Αδυναμία διακοπής.</string>
+    <string name="trash_kept_held">Διατηρήθηκε στον κάδο: συγχωνεύεται ή διαχωρίζεται.</string>
+    <string name="join_failed">Η ένωση απέτυχε. %1$s Ίσως δημιουργήθηκαν αρχεία. Ελέγξτε τις Εγγραφές και τον φάκελό τους.</string>
+    <string name="separate_failed">Ο διαχωρισμός απέτυχε. %1$s Ίσως δημιουργήθηκαν αρχεία. Ελέγξτε τις Εγγραφές και τον φάκελό τους.</string>
+    <string name="merge_library">Αδυναμία ενημέρωσης βιβλιοθήκης.</string>
+    <string name="merge_details">Αδυναμία αντιγραφής στοιχείων.</string>
+    <string name="merge_tracks">Η εγγραφή έχει πολλά κανάλια ήχου σε ξεχωριστά κομμάτια.</string>
+    <string name="merge_partition">Τα μέρη δεν καλύπτουν όλο τον ήχο.</string>
+    <string name="copy_unfinished">Το ημιτελές αντίγραφο ίσως περιέχει ήχο. Αποθηκεύστε το πριν το διαγράψετε.</string>
+    <string name="save_unfinished">Αποθήκευση αντιγράφου</string>
+    <string name="copy_failed">Αδυναμία αποθήκευσης.</string>
+    <string name="copy_unknown">Αδυναμία ανάγνωσης ημιτελών αντιγράφων.</string>
+    <string name="run_stopped">Διακόπηκε. Ελέγξτε τις Εγγραφές, τον φάκελο και τον Κάδο.</string>
+    <string name="run_interrupted">Η λειτουργία διακόπηκε. Ελέγξτε τις Εγγραφές, τον φάκελο και τον Κάδο.</string>
+    <string name="run_running">Η λειτουργία συνεχίζεται.</string>
+    <string name="run_gone">Καμία εκκρεμής λειτουργία.</string>
+    <plurals name="created_parts">
+        <item quantity="one">Δημιουργήθηκαν %1$d χωριστές εγγραφές.</item>
+        <item quantity="other">Δημιουργήθηκαν %1$d χωριστές εγγραφές.</item>
+    </plurals>
+    <string name="merge_move_originals">Μετακίνηση πρωτοτύπων στον κάδο</string>
+    <string name="merge_move_join">Μετακίνηση συγχωνευμένης ηχογράφησης στον κάδο</string>
+    <string name="merge_check_outputs">Ελέγξτε τις νέες ηχογραφήσεις πριν μετακινήσετε την επιλογή στον κάδο.</string>
+    <string name="merge_check_selection">Δεν ήταν δυνατή η επιβεβαίωση της επιλογής. Επιλέξτε ηχογραφήσεις στις Ηχογραφήσεις.</string>
+</resources>

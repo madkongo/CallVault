@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #689: a recording's playback volume, at the bottom of the player card. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
+    <string name="playback_volume_title">Lautstärke</string>
+    <string name="playback_volume_reset">Zurücksetzen</string>
+    <string name="playback_volume_even_out">Stimmen angleichen</string>
+    <string name="playback_volume_even_out_hint">Bringt leise und laute Stimmen näher zusammen</string>
+    <string name="playback_volume_kept">Für diese Aufnahme gespeichert. Die Datei selbst wird nicht verändert.</string>
+    <string name="playback_volume_unavailable">Dieses Telefon konnte diese Klangeinstellung nicht anwenden.</string>
+    <string name="playback_volume_not_in_control">Eine andere App steuert die Klangeffekte, daher wirkt dies eventuell nicht.</string>
+</resources>

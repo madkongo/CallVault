@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #576: the notice that after-call transcription waits for a speech model. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-12 (#576), needs a native-speaker check -->
+    <string name="transcription_waiting_model_title">ট্রান্সক্রিপশন একটি স্পিচ মডেলের জন্য অপেক্ষা করছে</string>
+    <string name="transcription_waiting_model_text">আপনার কল সংরক্ষিত আছে, কিন্তু এই ফোনে স্পিচ মডেল নেই বলে কিছুই ট্রান্সক্রাইব হচ্ছে না। একটি মডেল পেতে ট্যাপ করুন; তারপর অপেক্ষমাণ কলগুলো নিজে থেকেই ট্রান্সক্রাইব হবে।</string>
+</resources>

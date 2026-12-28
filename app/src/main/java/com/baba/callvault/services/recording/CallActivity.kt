@@ -44,6 +44,16 @@ object CallActivity {
 
     fun isActive(context: Context): Boolean = isActive(read(context))
 
+    /** Audio mode and ringing can outlive the call that owned the recording. */
+    internal fun retryCallActive(managed: Boolean?, offHook: Boolean?) = managed == true || offHook == true
+
+    @SuppressLint("MissingPermission")
+    fun retryCallActive(context: Context): Boolean {
+        @Suppress("DEPRECATION")
+        val state = runCatching { context.getSystemService(TelephonyManager::class.java)?.callState }.getOrNull()
+        return retryCallActive(VoipTelephonyGate.managedCallOrNull(context), state?.let { it == TelephonyManager.CALL_STATE_OFFHOOK })
+    }
+
     /**
      * Whether the phone's own call state still says a call is up: Telecom, the telephony state or the audio mode. Null when none
      * of the three could be read. Deliberately without our own notice or any app call: this asks about the line, for the

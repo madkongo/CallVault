@@ -26,6 +26,12 @@
         <item quantity="one">%d تماس هنوز روی این گوشی است تا CallVault نسخهٔ Drive آن را بررسی کند.</item>
         <item quantity="other">%d تماس هنوز روی این گوشی است تا CallVault نسخه‌های Drive آن‌ها را بررسی کند.</item>
     </plurals>
+    <plurals name="g16d_usage_unproven">
+        <item quantity="one">%1$d فایل در پوشه‌های ضبط شما نگه داشته می‌شود، چون CallVault نمی‌تواند ثابت کند که خودش آن را ساخته است. حذف خودکار به آن دست نمی‌زند. می‌توانید خودتان آن را در فهرست ضبط‌ها پاک کنید.</item>
+        <item quantity="other">%1$d فایل در پوشه‌های ضبط شما نگه داشته می‌شوند، چون CallVault نمی‌تواند ثابت کند که خودش آن‌ها را ساخته است. حذف خودکار به آن‌ها دست نمی‌زند. می‌توانید خودتان آن‌ها را در فهرست ضبط‌ها پاک کنید.</item>
+    </plurals>
+    <string name="g16d_usage_unproven_size">%1$s از آن‌ها در این گوشی است.</string>
+    <string name="g16d_usage_unproven_limit">این‌گونه فایل‌ها در محدودیت فضا حساب نمی‌شوند.</string>
     <string name="g16d_storage_full_stopped_at">حافظه پر است: ضبط این تماس در %1$s متوقف شد.</string>
     <string name="g16d_recording_stopped_writing_at">نوشتن ضبط این تماس در %1$s متوقف شد.</string>
     <string name="g16d_cleanup_title">مرتب کردن ضبط‌ها</string>

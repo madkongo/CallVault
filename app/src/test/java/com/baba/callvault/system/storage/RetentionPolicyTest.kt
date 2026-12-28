@@ -67,34 +67,19 @@ class RetentionPolicyTest {
         assertFalse(RetentionPolicy.isExpired(-1L, RetentionPolicy.cutoffFor(7, now)))
     }
 
-    // ---- isEligible: the gate that stops us deleting somebody else's audio
-
-    @Test
-    fun `a name carrying CallVault's timestamp is ours to sweep`() {
-        assertTrue(RetentionPolicy.isEligible("20260804_101010.123+0300_in_5551234.ogg", now, activeTemplate = DEFAULT_TEMPLATE))
-        assertTrue(RetentionPolicy.isEligible("20260804_101010.123+0300_voip-WhatsApp_Dana.ogg", now, activeTemplate = DEFAULT_TEMPLATE))
-    }
-
-    @Test
-    fun `a name the template could not parse is left alone`() {
-        // e.g. music the user keeps in the same folder: old, audio, and none of our business.
-        assertFalse(RetentionPolicy.isEligible("my favourite album.mp3", startedAtMillis = null, activeTemplate = DEFAULT_TEMPLATE))
-    }
+    // ---- the sweep's gate against deleting somebody else's audio is the catalogue origin (BabApps #157), see RetentionAuthorshipTest
 
     @Test
     fun `an imported file is never deleted by age, timestamp or not`() {
-        // It carries our timestamp — we wrote the name — so the template gate alone would hand it to
-        // the sweep. A voice note someone imported to transcribe is not a call, and the retention
-        // period they chose for their calls was never an instruction to destroy it.
-        assertFalse(RetentionPolicy.isEligible("20260804_101010.123+0300_import.m4a", now, activeTemplate = DEFAULT_TEMPLATE))
-        assertFalse(RetentionPolicy.isEligible("20260804_101010.123+0300_import_Standup.m4a", now, activeTemplate = DEFAULT_TEMPLATE))
+        assertFalse(RetentionPolicy.agesOut("20260804_101010.123+0300_import.m4a"))
+        assertFalse(RetentionPolicy.agesOut("20260804_101010.123+0300_import_Standup.m4a"))
     }
 
     @Test
-    fun `a call with a contact called Important is still swept`() {
+    fun `a call with a contact called Important still ages out`() {
         // The import exemption reads the marker slot, not the whole name; a looser test would quietly
         // exempt this call from retention for ever.
-        assertTrue(RetentionPolicy.isEligible("20260804_101010.123+0300_in_Important.ogg", now, activeTemplate = DEFAULT_TEMPLATE))
+        assertTrue(RetentionPolicy.agesOut("20260804_101010.123+0300_in_Important.ogg"))
     }
 
     @Test

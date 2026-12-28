@@ -191,13 +191,42 @@ internal object RecorderHealthText {
 
     // ---- read faults and the finish line ----
 
-    private val READ_FAULTS = Regex("""readErrors=(\d{1,9})(?: firstCode=(-?\d{1,6})\(([A-Z_]{1,24}|code -?\d{1,6})\))? longestRun=(\d{1,9}) longestRunMs=(\d{1,9})(?: emptyReads=(\d{1,9}))?""")
+    private val READ_FAULTS = Regex("""readErrors=(\d{1,9})(?: firstCode=(-?\d{1,6})\(([A-Z_]{1,24}|code -?\d{1,6})\))? longestRun=(\d{1,9}) longestRunMs=(\d{1,9})(?: emptyReads=(\d{1,9}))?(?: recoveredMs=(\d{1,9}))?(?: lostMs=(\d{1,9}))?(?: unreturnedMs=\d{1,9})?""")
     private val FINISH_LINE = Regex("""(prev )?finish: id=(\d{1,7}) state=(FINALISED|UNFINALISED|FAILED) mux=(ok|threw|none) eos=(ok|no|none)""")
 
     fun readFaults(text: String): Arg? {
         val g = READ_FAULTS.matchEntire(cap(text))?.groupValues ?: return null
         val first = if (g[2].isEmpty()) empty() else line(V.RT_READ_FIRST_CODE, Arg.status(g[2].toInt()), readName(g[3]) ?: return null)
-        return line(V.RT_READ_FAULTS, count(g[1]), first, count(g[4]), ms(g[5]), if (g[6].isEmpty()) empty() else line(V.RT_READ_EMPTY, count(g[6])))
+        return line(
+            V.RT_READ_FAULTS, count(g[1]), first, count(g[4]), ms(g[5]),
+            // g[7] and g[8], the time of the runs the capture recovered from and the time it lost, are accepted and not shown here (the verdict reads unreturnedMs): the call's `direct gaps` line carries what was filled.
+            if (g[6].isEmpty()) empty() else line(V.RT_READ_EMPTY, count(g[6])),
+        )
+    }
+
+    /** What the recorder's `direct gaps:` line says (BabApps #569, #571); numbers only, so nothing here is free text. */
+    data class DirectGaps(
+        val reopens: Int, val probes: Int, val deadMs: Long, val filledMs: Long, val dropFilledMs: Long, val zeroDropped: Long,
+        val splicedMs: Long, val unrecoveredMs: Long, val incidentsNotKeyed: Int, val spans: List<com.baba.callvault.data.health.CapturedGap>,
+    )
+
+    private val DIRECT_GAPS = Regex(
+        """direct gaps: reopens=(\d{1,6}) probes=(\d{1,6}) deadMs=(\d{1,9}) filledMs=(\d{1,9}) dropFilledMs=(\d{1,9}) zeroDropped=(\d{1,9}) """ +
+            """splicedMs=(\d{1,9}) unrecoveredMs=(\d{1,9}) incidentsNotKeyed=(\d{1,6}) spans=(-|\d{1,9}\+\d{1,9}(?:,\d{1,9}\+\d{1,9}){0,7})""",
+    )
+
+    /** The `direct gaps:` line of the recorder's own capture health (never the process-global recovery summary after it), or null when there is none or it does not match. */
+    fun directGaps(diagnostics: String?): DirectGaps? {
+        val own = com.baba.callvault.server.CaptureRecoveryLog.split(diagnostics).first ?: return null
+        for (raw in own.lineSequence()) {
+            val g = DIRECT_GAPS.matchEntire(cap(raw.trim()))?.groupValues ?: continue
+            val spans = if (g[10] == "-") emptyList() else g[10].split(',').mapNotNull { s ->
+                val (start, len) = s.split('+').takeIf { it.size == 2 } ?: return@mapNotNull null
+                com.baba.callvault.data.health.CapturedGap(start.toLong(), len.toLong())
+            }
+            return DirectGaps(g[1].toInt(), g[2].toInt(), g[3].toLong(), g[4].toLong(), g[5].toLong(), g[6].toLong(), g[7].toLong(), g[8].toLong(), g[9].toInt(), spans)
+        }
+        return null
     }
 
     private fun tri(w: String): Arg = word(if (w == "ok") V.RT_MUX_OK else if (w == "none") V.RT_FINISH_ABSENT else V.RT_MUX_THREW)
@@ -213,7 +242,7 @@ internal object RecorderHealthText {
 
     /** One health line typed, or null when no parser knows it. */
     fun healthLine(text: String): Arg? =
-        micContention(text) ?: A11yHealthText.parse(text) ?: mute(text) ?: quiet(text) ?: sync(text) ?: fault(text) ?: readFaults(text) ?: finish(text)
+        micContention(text) ?: A11yHealthText.parse(text) ?: mute(text) ?: quiet(text) ?: sync(text) ?: fault(text) ?: readFaults(text) ?: finish(text) ?: com.baba.callvault.server.echo.OpeningLine.typed(text)?.let { Arg.line(it) }
 
     /** The capture-health text as it was written: one typed or skeleton item per line, plus a count only when a line was not known. */
     fun health(text: String): Arg {

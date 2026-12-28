@@ -341,7 +341,7 @@ class ModeSwitchTransactionTest {
         serving(PrivilegedMode.STANDALONE)
         prefs.setVoipRecordingEnabled(true)
         shizukuUp = { RecorderConnection.onBinderReceived(host()); true }
-        every { VoipCaptureController.sync(any()) } answers {
+        every { VoipCaptureController.sync(any(), any()) } answers {
             if (AppPreferences(app).getPrivilegedMode().needsShizuku) release.await(30, TimeUnit.SECONDS)
             true
         }
@@ -431,7 +431,7 @@ class ModeSwitchTransactionTest {
         serving(PrivilegedMode.STANDALONE)
         prefs.setVoipRecordingEnabled(true)
         shizukuUp = { RecorderConnection.onBinderReceived(host()); true }
-        every { VoipCaptureController.sync(any()) } returns true
+        every { VoipCaptureController.sync(any(), any()) } returns true
         val holding = CountDownLatch(1)
         val hung = Thread {
             BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.SWITCH_VOIP_ARM, 60_000) { holding.countDown(); release.await(30, TimeUnit.SECONDS); true }
@@ -449,7 +449,7 @@ class ModeSwitchTransactionTest {
     @Test
     fun `an interrupt while the VoIP step waits out a busy slot skips the second arm and keeps the flag`() {
         prefs.setVoipRecordingEnabled(true)
-        every { VoipCaptureController.sync(any()) } returns true
+        every { VoipCaptureController.sync(any(), any()) } returns true
         val holding = CountDownLatch(1)
         val hung = Thread {
             BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.SWITCH_VOIP_ARM, 60_000) { holding.countDown(); release.await(30, TimeUnit.SECONDS); true }
@@ -463,7 +463,7 @@ class ModeSwitchTransactionTest {
         assertTrue("the interrupt must reach whoever interrupted this thread", flagKept)
         assertFalse(arm.armed)
         assertFalse("an interrupt is not a recorder timeout, so no restore", arm.timedOut)
-        verify(exactly = 0) { VoipCaptureController.sync(any()) }
+        verify(exactly = 0) { VoipCaptureController.sync(any(), any()) }
         release.countDown()
         hung.join(5_000)
     }

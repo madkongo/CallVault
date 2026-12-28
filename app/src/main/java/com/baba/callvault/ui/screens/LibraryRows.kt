@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Sell
@@ -199,7 +200,7 @@ internal fun LibraryNameRow(
 
 /**
  * The line under a Recordings row that says why the search line found it: a small icon for the kind
- * of place (tag, summary, transcript) and the words around the match, the match in bold. A name or
+ * of place (tag, note, summary, transcript) and the words around the match, the match in bold. A name or
  * number match draws nothing: the title already shows it.
  *
  * An icon rather than a word so the line needs no new text in sixteen languages; the excerpt
@@ -210,6 +211,7 @@ internal fun SearchReasonLine(why: RecordingSearch.Why, modifier: Modifier = Mod
     val found = why.excerpt ?: return
     val icon = when (why.kind) {
         RecordingSearch.Kind.TAG -> Icons.Filled.Sell
+        RecordingSearch.Kind.NOTE -> Icons.AutoMirrored.Filled.Notes
         RecordingSearch.Kind.SUMMARY -> Icons.Filled.Summarize
         else -> Icons.Filled.Subject
     }

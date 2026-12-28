@@ -5,6 +5,52 @@ All notable changes to CallVault are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.5.3] — 2026-12-28
+
+<!-- The release step sets the date. Everything in 2.5.3 is 🧪 VERIFYING unless a line says otherwise: tested with unit tests,
+emulators and the OnePlus 9 Pro; the Samsung Wi-Fi call and app-call echo fixes wait for the people who reported them. -->
+
+### Highlights
+
+The changes on the What's New card.
+
+- **Collections.** Put calls from any app into your own groups, with Starred first. Calls in a collection are kept from auto-delete, like Starred calls, and CallVault asks before a removal would let auto-delete take a call within the next week. (BabApps #690) <!-- 🧪 VERIFYING -->
+- **Playback volume.** A volume slider from 0% to 200% on the recording page, and "Even out voices", which brings quiet and loud voices closer together. Kept for each recording; the file itself is not changed. (BabApps #689) <!-- 🧪 VERIFYING; the "Even out voices" wording ✅ VERIFIED 2026-12-21 (owner, OP12) -->
+- **Notes on the card.** A call's note shows on its card in the list, can be added or edited from the menu, and is found by the search again. (BabApps #688, #466) <!-- 🧪 VERIFYING -->
+- **Samsung Wi-Fi calls that came out silent.** Some Samsung phones run a Wi-Fi call in communication mode from its first second. CallVault now asks Android whether the call runs over Wi-Fi and, if so, switches to the capture it uses for app calls, to try to record both sides. (BabApps #695, #697) <!-- 🧪 VERIFYING: no Samsung here to test on -->
+- **App calls that start with an echo.** When the other person's voice comes back through the microphone late, the start of the call was heard twice until CallVault had measured the delay. The start is now corrected after the call. If anything about the correction is in doubt, the recording stays as it was. (BabApps #698) <!-- 🧪 VERIFYING -->
+- **A phone call during an app call.** The app call recorded so far is saved when the phone call takes over. (BabApps #693) <!-- 🧪 VERIFYING -->
+- **Clicks.** A cause of repeated clicks in calls recorded with "Keep recording if the helper stops" on is fixed; if a phone still produces them, CallVault uses the direct way of recording on the next calls. (BabApps #672) <!-- 🧪 VERIFYING -->
+- **Safer clean-up.** Auto-delete removes only files CallVault can prove it made, and Settings says how many it leaves alone. Un-merging carries on if you leave its screen; if the app is closed in the middle, CallVault tells you it was interrupted. No other clean-up touches a call while it is being merged or split. (BabApps #157, #594, #599, #609, #582) <!-- 🧪 VERIFYING -->
+- **File names for app calls.** Add `{source}` to a custom file name to show Phone, WhatsApp, Telegram and so on. App calls follow a custom name when it has `{source}` and `{date}`. (BabApps #560) <!-- 🧪 VERIFYING -->
+- **Fewer notices.** The switch for the messages shown over the call screen is now called "Pop-up notifications over the call screen", explains itself, sits under Settings ▸ Recording and is found by searching for "notification". "Saving…" has its own notification category, "Saving recordings", so it can be switched off in Android's settings. (BabApps #707, #564) <!-- Settings part of #707 ✅ TESTED BY CLAUDE 2026-12-27 on the OnePlus 9 Pro; the rest 🧪 VERIFYING -->
+
+### Fixed
+- **Repeated crashes with no speech model.** Automatic transcription with no model installed ran again about every second and could crash the app. It now waits for a model and says so. (BabApps #576, #597, #612)
+- **Speaker names with Groq.** Transcripts made by Groq keep the speaker names. (BabApps #677)
+- **Updates.** An update download survives a lost Wi-Fi connection instead of ending in a broken file. (BabApps #563)
+- **With "Keep recording if the helper stops" on, a recording that stopped after an audio change,** for example when leaving Android Auto: a refused takeover is tried once more, and the end is reported for what it was. (BabApps #674)
+- **App calls whose microphone the phone had already silenced** wait for the call's own microphone instead of stopping at 0:00. (BabApps #673)
+- **A microphone stream that dies during a call** is opened again, and the time it was down is written as silence, so the two sides stay in step. (BabApps #569, #571)
+- **Plain http transcription servers.** "Always allow for this server" remembers your answer; Forget takes it back. (BabApps #640)
+- **Date and time** show on every row of the recordings list, not only on recent calls. (BabApps #651)
+- **"Call in progress" notice** goes away when the call ends, also with the Ready notification switched off. (BabApps #692)
+- **App calls are no longer named after another app's notice,** such as "displaying over other apps". (BabApps #696)
+- **Off-Wi-Fi recording that stops at every Wi-Fi drop:** CallVault recognises the USB setting that causes it and says what to change. (BabApps #681)
+- **Contact names** lose the characters a file name can't carry. (BabApps #572)
+- **Imported audio** is shown as saved when no transcription model is installed. (BabApps #661)
+- **Merged and split calls** show the right length to the second. (BabApps #662)
+- **Other accessibility services** are left as they were during app calls. (BabApps #574)
+- **Apps you switched off for app-call recording** are respected on phones that report the calling app differently. (BabApps #675)
+- **Less work during app calls:** the check for voice chats reads far less from Android. (BabApps #579, #590, #325)
+
+### Changed
+- **Your tags are now collections.** Every call that already has a tag is kept from auto-delete and from the space limit, like a Starred call. (BabApps #690) <!-- 🧪 VERIFYING -->
+- **Merge and un-merge keep what you started from.** The new recording is made and checked, and the old ones stay until you move them to the trash. The "keep originals" switch is gone. (BabApps #582) <!-- 🧪 VERIFYING -->
+- **Auto-delete leaves older files it can't prove are CallVault's.** After updating, some recordings it used to delete may stay, and they don't count toward the space limit. Delete them yourself in the list if you don't want them. (BabApps #157) <!-- 🧪 VERIFYING -->
+- **Notes** stop at 500 characters; longer ones you already have are kept. (BabApps #688)
+- **Reports say more.** A debug report says why a call was not recorded or why it stopped, what removed a recording, and what the Wi-Fi call check read. Error text in shared reports is redacted more strictly. (BabApps #701, #685, #679, #521)
+
 ## [2.5.2] — 2026-12-11
 
 Published as **2.5.2.1** (20961), so that people on the private 2.5.2 builds are offered the update; the app is the same as build 20960.

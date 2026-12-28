@@ -123,12 +123,12 @@
     <string name="home_filter_favourites_chip">Csillagozott</string>
     <string name="home_health_failed_cut_off">Az utolsó hívásod megszakadt, amikor a telefon bezárta a CallVaultot – az addig rögzített részt mentettük.</string>
     <string name="home_health_failed_cut_off_at">A hívásod (%1$s) megszakadt, amikor a telefon bezárta a CallVaultot – az addig rögzített részt mentettük.</string>
-    <string name="home_health_missed_shizuku">%1$s nem lett rögzítve — a Shizuku nem futott</string>
-    <string name="home_health_missed_shizuku_unnamed">Egy hívás nem lett rögzítve — a Shizuku nem futott</string>
+    <string name="home_health_missed_shizuku">%1$s nem lett rögzítve — a Shizuku nem volt elérhető</string>
+    <string name="home_health_missed_shizuku_unnamed">Egy hívás nem lett rögzítve — a Shizuku nem volt elérhető</string>
     <string name="home_hero_pill_recovery_stuck">Nem rögzít</string>
     <string name="home_hero_pill_mic_off">Nem rögzít</string>
     <string name="carrier_call_silent_mic_off">Ebben a hívásban nem rögzült hang. A mikrofonhozzáférés ki van kapcsolva a gyorsbeállításokban, ezért a mikrofon ki van kapcsolva az alkalmazások számára, és a CallVault nem tudja rögzíteni a hangját. A fájl megmaradt, ha ellenőrizni szeretné.</string>
-    <string name="home_hero_pill_shizuku">Shizuku leállt</string>
+    <string name="home_hero_pill_shizuku">A Shizuku nem áll készen</string>
     <string name="home_hero_pill_starting">Indítás…</string>
     <string name="home_hero_pill_stopped">Leállítva</string>
     <string name="home_hero_pill_with_mode">%1$s · %2$s</string>
@@ -165,7 +165,7 @@
     <string name="home_status_ready_title">Készen áll a rögzítésre</string>
     <string name="home_status_recovery_stuck_suggestion">A CallVault nem tudja újraindítani a rögzítőt, így a hívások nem kerülnek rögzítésre. Az alkalmazás újranyitása általában megoldja.</string>
     <string name="home_status_recovery_stuck_title">A rögzítés leállt</string>
-    <string name="home_status_shizuku_suggestion">Nyissa meg a Shizukut és indítsa el. A telefon minden újraindításakor leáll, és a CallVault addig nem tud rögzíteni.</string>
+    <string name="home_status_shizuku_suggestion">A Shizuku útmutatóját a CallVault beállításaiban találja.</string>
     <string name="home_status_shizuku_title">A Shizuku nem áll készen</string>
     <string name="home_status_stopped_suggestion">A CallVault ki van kapcsolva, a hívások nem lesznek rögzítve.</string>
     <string name="home_status_stopped_title">Rögzítés leállítva</string>
@@ -200,7 +200,7 @@
     <string name="mode_switch_recorder_failed">A felvevő nem indult el. Addig semmi nem kerül rögzítésre.</string>
     <string name="mode_switch_shizuku_not_installed">A Shizuku nincs telepítve, így nincs mire váltani.</string>
     <string name="mode_switch_shizuku_not_permitted">A Shizuku még nem engedélyezte a CallVaultot. Nyissa meg, engedélyezze, majd próbálja újra.</string>
-    <string name="mode_switch_shizuku_not_running">A Shizuku nem fut. Nyissa meg, indítsa el, majd próbálja újra — minden újraindításkor leáll.</string>
+    <string name="mode_switch_shizuku_not_running">A Shizuku nem áll készen. Nyissa meg a Shizukut, és ellenőrizze az állapotát. Ezután próbálja újra.</string>
     <string name="mode_switch_to_shizuku">Váltás Shizukura…</string>
     <string name="mode_switch_to_standalone">Váltás CallVaultra…</string>
     <string name="mode_switch_voip_not_armed">Átváltva, de az alkalmazáshívások rögzítését nem sikerült előkészíteni. A telefonhívások rögzülnek; az alkalmazáshívások lehet, hogy csak a CallVault újranyitása után.</string>
@@ -229,7 +229,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">A CallVault bezárult egy hívás közben, de a felvétel folytatódott, és a teljes hívást elmentette ezen a néven: %1$s. A hívás vége után még %2$d másodpercig rögzített.</string>
     <string name="notif_cut_off_saved_title">Egy hívás megszakadt</string>
     <string name="notif_health_channel">Beavatkozást igénylő problémák</string>
-    <string name="notif_health_recorder_text_shizuku">Addig nem lesz hívásrögzítés, amíg a Shizuku újra nem fut. Az újraindítás leállítja, ezért a telefon újraindulása után egyszer el kell indítani.</string>
+    <string name="notif_health_recorder_text_shizuku">A Shizuku nem áll készen. A Shizuku útmutatóját a CallVault beállításaiban találja.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">A hívások nincsenek rögzítve</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -289,9 +289,9 @@
     <string name="permissions_shizuku_active">A Shizuku van használatban. Nincs mit párosítani — a beállítás kész.</string>
     <string name="permissions_shizuku_needs_permission">Engedélyezze a CallVaultot a Shizukuban a befejezéshez. Addig semmi nem kerül rögzítésre.</string>
     <string name="permissions_shizuku_offer_body">A CallVault használhatja helyette, és teljesen kihagyhatja a párosítást. Vagy állítsa be a CallVaultot önállóan, hogy semmi másra ne legyen szüksége.</string>
-    <string name="permissions_shizuku_offer_stopped">Indítsa el a Shizuku alkalmazásban, majd térjen vissza, és a CallVault használhatja a párosítás helyett. Vagy állítsa be a CallVaultot önállóan — így semmi másnak nem kell futnia.</string>
+    <string name="permissions_shizuku_offer_stopped">Nyissa meg a Shizukut, és ellenőrizze az állapotát. Ha készen áll, térjen vissza ide, hogy párosítás nélkül használhassa. Vagy állítsa be önállóan a CallVaultot.</string>
     <string name="permissions_shizuku_offer_title">A Shizuku fut ezen a telefonon</string>
-    <string name="permissions_shizuku_offer_title_stopped">A Shizuku nem fut</string>
+    <string name="permissions_shizuku_offer_title_stopped">A Shizuku nem áll készen</string>
     <string name="permissions_shizuku_use">Shizuku használata</string>
     <string name="permissions_shizuku_use_callvault">CallVault használata</string>
     <string name="permissions_status_granted">Engedélyezve</string>
@@ -331,7 +331,7 @@
     <string name="recording_error_capture_never_started">A felvétel nem indult el — próbálj másik hangformátumot a Beállításokban</string>
     <string name="recording_error_daemon_died">A rögzítő démon leállt — ez a hívás NINCS rögzítve. Ellenőrizze, hogy a fejlesztői beállítások és a vezeték nélküli hibakeresés engedélyezve vannak-e.</string>
     <string name="recording_error_late_finish_failed">Ennek a hívásnak a felvételét nem sikerült befejezni. A nyers hang megmaradt.</string>
-    <string name="recording_error_handoff_ended">Ennek a hívásnak a rögzítése idő előtt leállt, a hátralévő rész nem kerül rögzítésre. Az eddig rögzített rész megmarad.</string>
+    <string name="recording_error_handoff_ended">A felvétel idő előtt leállt. A hívás hátralévő részét az alkalmazás nem rögzíti.</string>
     <string name="recording_error_drive_copy_failed">Egy felvételt nem sikerült a felhőmappájába másolni. Továbbra is mentve van ezen az eszközön — ellenőrizze a mappát a Beállításokban.</string>
     <string name="recording_error_empty_file">A felvétel üres — nem történt hangrögzítés, mert a rögzítő démon nem futott. Ellenőrizze, hogy a fejlesztői beállítások és a vezeték nélküli hibakeresés engedélyezve vannak-e.</string>
     <string name="recording_error_empty_file_shizuku">A felvétel üres — nem rögzült hang. Nyissa meg a Shizukut, és ellenőrizze, hogy még fut-e; a telefon minden újraindításakor leáll.</string>
@@ -360,7 +360,8 @@
     <string name="retention_confirm_message">A kiválasztott időszaknál régebbi felvételek véglegesen törlődnek az eszközéről és/vagy a Google Drive-ról. Ez nem vonható vissza.</string>
     <string name="retention_confirm_title">Engedélyezi az automatikus törlést?</string>
     <string name="retention_daily">Naponta (1 nap)</string>
-    <string name="retention_description">A kiválasztott időszaknál régebbi felvételek véglegesen törlődnek, kivéve a csillagozottakat. Naponta egyszer ellenőrizve, az alább megadott időpontban.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">A kiválasztott időszaknál régebbi felvételek véglegesen törlődnek, kivéve a csillagozottakat és a gyűjteményben lévő hívásokat, amelyek soha nem törlődnek. Naponta egyszer ellenőrizve, az alább megadott időpontban.</string>
     <string name="retention_drive_label">Drive-on lévő felvételek</string>
     <string name="retention_keep_forever">Megtartás örökre</string>
     <string name="retention_linked_label">Azonos időszak az eszközre és a Drive-ra</string>
@@ -535,9 +536,9 @@
     <string name="settings_shizuku_mode">Shizuku mód</string>
     <string name="settings_shizuku_no_permission">A Shizuku fut, de még nem engedélyezte a CallVault számára a használatát.</string>
     <string name="settings_shizuku_not_installed">A Shizuku nincs telepítve. A CallVaultnak nincs rá szüksége — ez csak azoknak szól, akik amúgy is használják.</string>
-    <string name="settings_shizuku_not_running">A Shizuku telepítve van, de nem fut. A telefon minden újraindítása után újra el kell indítani.</string>
+    <string name="settings_shizuku_not_running">A Shizuku nem áll készen. Nyissa meg a Shizukut, és ellenőrizze az állapotát.</string>
     <string name="settings_shizuku_ready">A Shizuku fut és készen áll. Ezzel a CallVaultnak nincs szüksége saját párosításra.</string>
-    <string name="settings_show_toasts">Felugró üzenetek megjelenítése</string>
+    <string name="settings_show_toasts">Felugró értesítések a hívás képernyőjén</string>
     <string name="settings_storage_section">Tárhely</string>
     <string name="settings_storage_target_label">Hová mentse a felvételeket</string>
     <string name="settings_subheader_all_calls">Minden hívás</string>
@@ -620,8 +621,10 @@
     <string name="settings_wd_disable_when_idle_description">A vezeték nélküli hibakeresés letiltása, amint a rögzítőszolgáltatás csatlakozott; csak szükség esetén kapcsol be röviden.</string>
     <string name="settings_wd_enforce_description">Ha kikapcsolod a vezeték nélküli hibakeresést, miközben a CallVault máshogy nem fér hozzá, visszakapcsolja, hogy a hívások rögzítése folytatódjon. Ha ez ki van kapcsolva, a kapcsolód kikapcsolva marad, és az értesítés jelzi, hogy a rögzítés szünetel.</string>
     <string name="settings_wd_enforce_label">Vezeték nélküli hibakeresés bekapcsolva tartása a rögzítéshez</string>
-    <string name="storage_cap_caption">Amint a felvételek túllépik ezt, a napi takarítás a legrégebbieket törli erről a telefonról, amíg vissza nem fér. A csillagozott felvételek soha nem törlődnek, még akkor sem, ha így a korlát felett marad. A Drive-ban is meglévő felvétel csak az itteni példányát veszíti el. Az általad importált hangfájlokat sem törli a korlát: nincs másolatuk a Drive-ban, így ez a telefon őrzi az egyetlent.</string>
-    <string name="storage_cap_confirm_message">A felvételek törlődnek erről a telefonról, valahányszor túllépik a korlátot, a legrégebbiekkel kezdve. A csillagozottakat soha nem érinti. Ez nem vonható vissza.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Amint a felvételek túllépik ezt, a napi takarítás a legrégebbieket törli erről a telefonról, amíg vissza nem fér. A csillagozott és a gyűjteményben lévő hívások soha nem törlődnek, még akkor sem, ha így a korlát felett marad. A Drive-ban is meglévő felvétel csak az itteni példányát veszíti el. Az általad importált hangfájlokat sem törli a korlát: nincs másolatuk a Drive-ban, így ez a telefon őrzi az egyetlent.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">A felvételek törlődnek erről a telefonról, valahányszor túllépik a korlátot, a legrégebbiekkel kezdve. A csillagozott és a gyűjteményben lévő hívásokat soha nem érinti. Ez nem vonható vissza.</string>
     <string name="storage_cap_gigabytes">%1$d GB ezen a telefonon</string>
     <string name="storage_cap_label">Tárhely korlátozása</string>
     <string name="storage_cap_off">Nincs korlát</string>
@@ -868,10 +871,12 @@
     <string name="voip_missed_no_folder">Egy alkalmazáshívás nem lett rögzítve — a felvételek mappája hiányzik vagy nem írható. Válaszd ki újra a Beállításokban.</string>
     <string name="voip_missed_not_ready">Egy alkalmazáshívás nem lett rögzítve — a CallVault nem állt készen időben. Ez egy telefonhívás vége után egy rövid ideig előfordulhat. A következő hívás már rendben rögzül.</string>
     <string name="voip_missed_capture_failed">Egy alkalmazáshívás nem lett rögzítve — a rögzítő nem tudta megnyitni a hívás hangját ezen a telefonon. Ha újra előfordul, ossz meg egy hibakeresési jelentést a Beállításokból.</string>
-    <string name="voip_one_sided_warning">Abból az alkalmazáshívásból csak a te oldalad rögzült — a másik alkalmazás nem engedi a hívás hangjának rögzítését.</string>
+    <string name="voip_one_sided_warning">Abban az alkalmazáshívásban a másik fél nem hallatszott — lehet, hogy a másik alkalmazás nem engedi a hívás hangjának rögzítését, vagy a másik személy nem szólt semmit.</string>
     <string name="voip_recorder_died_warning">A felvevő bezárult az alkalmazáshívás közben, ezért a felvétel korán leállt. Az addig rögzített rész megmarad.</string>
     <string name="voip_mic_yielded_warning">Ezt az alkalmazáshívást nem lehetett rögzíteni anélkül, hogy lenémítaná Önt, ezért a felvétel leállt. Az eddig mentett hang megmarad.</string>
-    <string name="voip_mic_sharing_ignored_warning">Ez a telefon nem engedte, hogy a CallVault megossza a mikrofont a hívóalkalmazással, ezért a felvétel leállt, hogy Önt továbbra is hallani lehessen. Az addig mentett hang megmarad.</string>
+    <string name="voip_mic_sharing_ignored_warning">Az Android szerint a hívóalkalmazás mikrofonja el volt némítva. A felvétel leállt, hogy ne zavarja a hívást.</string>
+    <string name="voip_mic_short_saved">Az Android szerint a hívóalkalmazás mikrofonja el volt némítva. A felvétel leállt, hogy ne zavarja a hívást. Kevesebb mint egy másodpercnyi hangot mentettünk.</string>
+    <string name="voip_mic_no_audio">Az Android szerint a hívóalkalmazás mikrofonja el volt némítva. A felvétel leállt, hogy ne zavarja a hívást. Nem mentettünk hangot.</string>
     <string name="voip_one_sided_warning_vivo">Ennél az alkalmazáson keresztüli hívásnál csak az Ön oldala került rögzítésre. vivo készüléken nyissa meg a Hangrögzítő alkalmazást → Alkalmazáson belüli hívásrögzítés, és kapcsolja be (az automatikus indítással együtt), hogy a másik felet is rögzítse.</string>
     <string name="voip_one_sided_warning_vivo_overseas">Ennél az alkalmazáson keresztüli hívásnál csak az Ön oldala került rögzítésre. Ez a vivo telefon megakadályozza, hogy az alkalmazások rögzítsék a másik felet az alkalmazáson keresztüli hívásokban, és a Hangrögzítő alkalmazásában nincs ezt engedélyező beállítás. A normál telefonhívások továbbra is mindkét oldalon rögzítésre kerülnek.</string>
     <string name="voip_prompt_text">Koppintson a Rögzítés gombra a hívás rögzítéséhez.</string>
@@ -978,7 +983,9 @@
     <string name="carrier_call_part_silent">Ez a hívás elnémult, és nem tért vissza a hang: a vége hang nélküli. A fájl megmaradt, ha ellenőrizni szeretné.</string>
     <string name="carrier_call_side_lost">A te oldalad ebben a hívásban az egész hívás alatt néma. Csak a másik személy került rögzítésre.</string>
     <string name="carrier_call_own_side_mic_off">A te oldalad néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban.</string>
-    <string name="carrier_call_one_side_lost">A hívás két oldala közül az egyik az egész hívás alatt néma. Csak egy hang került rögzítésre.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">A hívás egy részében vagy egészében csak az egyik fél hangját sikerült rögzíteni.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">A másik személy oldala az egész hívás alatt néma. Csak a te oldalad került rögzítésre.</string>
     <string name="carrier_call_part_silent_mic_off">A hívás egy része néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban.</string>
     <string name="offline_failed_recording">Éppen hívást rögzít. Ennek bekapcsolása újraindítja az Android hibakeresési szolgáltatását, és megszakítaná a hívást. Próbálja újra a hívás után.</string>
@@ -1041,8 +1048,11 @@
     <string name="settings_usb_debugging_call">Nem változott: hívás van folyamatban. Próbálja újra a hívás után.</string>
     <string name="settings_usb_debugging_unknown">A változtatást nem sikerült megerősíteni. Ellenőrizze az USB-hibakeresést a fejlesztői beállításokban.</string>
     <string name="unstar_title">Eltávolítja a csillagot erről a felvételről?</string>
-    <string name="unstar_body_unknown">A CallVault nem tudta ellenőrizni, hogy az automatikus tisztítás törölné-e ezt a felvételt. Ha igen, a következő napi tisztításkor (kb. %1$s) törlődik. A csillagozott felvételeket soha nem törli.</string>
-    <string name="unstar_body_ask">Az automatikus tisztítás be van kapcsolva. Ez a hívás a következő héten eléri a tisztítási beállításait (%1$s) (a következő tisztítás kb. %2$s), ezért a csillag eltávolítása után törölhető %3$s. A csillagozott felvételeket soha nem törli.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">A CallVault nem tudta ellenőrizni, hogy az automatikus tisztítás törölné-e ezt a felvételt. Ha igen, a következő napi tisztításkor (kb. %1$s) törlődik. A csillagozott és a gyűjteményben lévő hívásokat soha nem törli.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">Az automatikus tisztítás be van kapcsolva. Ez a hívás a következő héten eléri a tisztítási beállításait (%1$s) (a következő tisztítás kb. %2$s), ezért a csillag eltávolítása után törölhető %3$s. A csillagozott és a gyűjteményben lévő hívásokat soha nem törli.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">ma %1$s-kor</string>
     <string name="unstar_when_tomorrow">holnap %1$s-kor</string>
     <string name="unstar_past_cap">a méretkorlát közelében vagy felette</string>

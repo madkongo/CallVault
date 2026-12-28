@@ -61,6 +61,13 @@ internal class SystemAudioReader {
     /** The audio mode (`AudioManager.MODE_*`), or null when the audio service does not answer. */
     fun mode(): Int? = runCatching { getModeMethod?.invoke(service) as? Int }.getOrNull()
 
+    /** The audio mode with the throwable when the call failed, so the mode watch's line can say threw and not null (BabApps #569 r4). */
+    fun modeRead(): ModeReadResult = try {
+        ModeReadResult(getModeMethod?.invoke(service) as? Int, null)
+    } catch (t: Throwable) {
+        ModeReadResult(null, (t as? java.lang.reflect.InvocationTargetException)?.cause ?: t)
+    }
+
     /** Whether the system microphone mute is on; null when neither route answers. */
     fun microphoneMuted(): Boolean? {
         runCatching { isMicrophoneMutedMethod?.invoke(service) as? Boolean }.getOrNull()?.let { return it }

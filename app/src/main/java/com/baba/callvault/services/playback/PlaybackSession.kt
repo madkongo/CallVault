@@ -150,8 +150,17 @@ object PlaybackSession {
         startWatching(ctx)
         // Started while the app is on screen: that is what lets Android 17 keep the audio going in the background.
         noticeUnavailable = !startNotice(ctx)
-        controller.play(ctx, uri, startAtMs)
+        controller.play(ctx, uri, startAtMs, name)
         name?.let { resolveLabel(ctx, it) }
+    }
+
+    /** A recording's volume while the slider moves: heard at once when it is the loaded one, not saved (BabApps #689). */
+    fun previewLevel(name: String, level: PlaybackLevel) = controller.setLevel(name, level)
+
+    /** A recording's volume the user settled on: heard at once when loaded, and kept for that recording. */
+    fun saveLevel(context: Context, name: String, level: PlaybackLevel) {
+        controller.setLevel(name, level, settled = true)
+        PlaybackLevels.set(context, name, level)
     }
 
     /** The app's Play from a paused track. The service is detached then, so it is brought back to the foreground first. */

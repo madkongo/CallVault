@@ -20,7 +20,7 @@ class VoipReadFaultsTest {
         assertEquals(35_000L, VoipReadFaults.longestMsIn(text))
         assertEquals(0L, VoipReadFaults.longestMsIn("sync ..."))
         assertEquals(0L, VoipReadFaults.longestMsIn(null))
-        assertEquals("the generic tally key is not confused with it", 0L, ReadFaultTally.longestRunMsIn("voip read faults: nearMs=1200 farMs=35000"))
+        assertEquals("the generic tally key is not confused with it", 0L, ReadFaultFacts.of("voip read faults: nearMs=1200 farMs=35000").longestRunMs)
     }
 
     @Test

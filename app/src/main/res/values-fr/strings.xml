@@ -123,12 +123,12 @@
     <string name="home_filter_favourites_chip">Favoris</string>
     <string name="home_health_failed_cut_off">Votre dernier appel a été interrompu quand le téléphone a fermé CallVault — la partie enregistrée jusque-là a été sauvegardée.</string>
     <string name="home_health_failed_cut_off_at">Votre appel (%1$s) a été interrompu quand le téléphone a fermé CallVault — la partie enregistrée jusque-là a été sauvegardée.</string>
-    <string name="home_health_missed_shizuku">%1$s n\'a pas été enregistré — Shizuku ne fonctionnait pas</string>
-    <string name="home_health_missed_shizuku_unnamed">Un appel n\'a pas été enregistré — Shizuku ne fonctionnait pas</string>
+    <string name="home_health_missed_shizuku">%1$s n\'a pas été enregistré — Shizuku était indisponible</string>
+    <string name="home_health_missed_shizuku_unnamed">Un appel n\'a pas été enregistré — Shizuku était indisponible</string>
     <string name="home_hero_pill_recovery_stuck">N\'enregistre pas</string>
     <string name="home_hero_pill_mic_off">N\'enregistre pas</string>
     <string name="carrier_call_silent_mic_off">Aucun son n’a été capté lors de cet appel. L’accès au microphone est désactivé dans les réglages rapides ; le microphone est donc coupé pour les applications et CallVault ne peut pas enregistrer votre voix. Le fichier est conservé au cas où vous voudriez le vérifier.</string>
-    <string name="home_hero_pill_shizuku">Shizuku arrêté</string>
+    <string name="home_hero_pill_shizuku">Shizuku n\'est pas prêt</string>
     <string name="home_hero_pill_starting">Démarrage…</string>
     <string name="home_hero_pill_stopped">Arrêté</string>
     <string name="home_hero_pill_with_mode">%1$s · %2$s</string>
@@ -165,7 +165,7 @@
     <string name="home_status_ready_title">Prêt à enregistrer</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault n\'arrive pas à redémarrer son enregistreur, les appels ne sont donc pas enregistrés. Rouvrir l\'application suffit généralement.</string>
     <string name="home_status_recovery_stuck_title">L\'enregistrement est hors service</string>
-    <string name="home_status_shizuku_suggestion">Ouvrez Shizuku et démarrez-le. Il s\'arrête à chaque redémarrage du téléphone, et CallVault ne peut pas enregistrer tant qu\'il ne fonctionne pas.</string>
+    <string name="home_status_shizuku_suggestion">Consultez les instructions pour Shizuku dans les paramètres de CallVault.</string>
     <string name="home_status_shizuku_title">Shizuku n\'est pas prêt</string>
     <string name="home_status_stopped_suggestion">CallVault est désactivé, les appels ne seront pas enregistrés.</string>
     <string name="home_status_stopped_title">Enregistrement arrêté</string>
@@ -200,7 +200,7 @@
     <string name="mode_switch_recorder_failed">L\'enregistreur n\'a pas démarré. Rien ne sera enregistré tant que ce n\'est pas le cas.</string>
     <string name="mode_switch_shizuku_not_installed">Shizuku n\'est pas installé, il n\'y a donc rien vers quoi basculer.</string>
     <string name="mode_switch_shizuku_not_permitted">Shizuku n\'a pas encore autorisé CallVault. Ouvrez-le, autorisez-le puis réessayez.</string>
-    <string name="mode_switch_shizuku_not_running">Shizuku ne fonctionne pas. Ouvrez-le, démarrez-le puis réessayez — il s\'arrête à chaque redémarrage.</string>
+    <string name="mode_switch_shizuku_not_running">Shizuku n\'est pas prêt. Ouvrez Shizuku et vérifiez son état. Puis réessayez.</string>
     <string name="mode_switch_to_shizuku">Passage à Shizuku…</string>
     <string name="mode_switch_to_standalone">Passage à CallVault…</string>
     <string name="mode_switch_voip_not_armed">Basculé, mais l\'enregistrement des appels d\'applications n\'a pas pu être préparé. Les appels téléphoniques seront enregistrés ; les appels d\'applications peut-être pas avant que vous rouvriez CallVault.</string>
@@ -222,14 +222,14 @@
     <string name="model_import_waiting">Préparation de l\'importation…</string>
     <string name="model_importing">Importation… %1$d %%</string>
     <string name="note_saved">Enregistré</string>
-    <string name="note_saving">Enregistrement…</string>
+    <string name="note_saving">Sauvegarde…</string>
     <string name="notif_cut_off_saved_text">Votre téléphone a fermé CallVault pendant un appel. Ce qui avait été enregistré jusque-là a été sauvegardé sous %1$s.</string>
     <string name="notif_call_saved_after_restart_title">Appel enregistré après le redémarrage de CallVault</string>
     <string name="notif_call_saved_after_restart_text">CallVault a été fermé pendant un appel, mais l’enregistrement a continué et a sauvegardé tout l’appel sous %1$s.</string>
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault a été fermé pendant un appel, mais l’enregistrement a continué et a sauvegardé tout l’appel sous %1$s. Il a continué d’enregistrer pendant %2$d s après la fin de l’appel.</string>
     <string name="notif_cut_off_saved_title">Un appel a été interrompu</string>
     <string name="notif_health_channel">Problèmes qui vous concernent</string>
-    <string name="notif_health_recorder_text_shizuku">Aucun appel ne sera enregistré tant que Shizuku ne fonctionne pas à nouveau. Un redémarrage l\'arrête : il doit être relancé une fois après chaque redémarrage du téléphone.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku n\'est pas prêt. Consultez les instructions pour Shizuku dans les paramètres de CallVault.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Les appels ne sont pas enregistrés</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -289,9 +289,9 @@
     <string name="permissions_shizuku_active">Shizuku est utilisé. Il n\'y a rien à appairer — la configuration est terminée.</string>
     <string name="permissions_shizuku_needs_permission">Autorisez CallVault dans Shizuku pour terminer. Rien n\'est enregistré avant.</string>
     <string name="permissions_shizuku_offer_body">CallVault peut l\'utiliser et éviter complètement l\'appairage. Ou configurez CallVault seul, pour qu\'il n\'ait besoin de rien d\'autre.</string>
-    <string name="permissions_shizuku_offer_stopped">Lancez-le depuis l\'application Shizuku puis revenez, et CallVault pourra l\'utiliser au lieu de l\'appairage. Ou configurez CallVault seul — il n\'a besoin de rien d\'autre.</string>
+    <string name="permissions_shizuku_offer_stopped">Ouvrez Shizuku et vérifiez son état. Une fois Shizuku prêt, revenez ici pour l’utiliser sans appairage. Vous pouvez aussi configurer CallVault seul.</string>
     <string name="permissions_shizuku_offer_title">Shizuku fonctionne sur ce téléphone</string>
-    <string name="permissions_shizuku_offer_title_stopped">Shizuku ne fonctionne pas</string>
+    <string name="permissions_shizuku_offer_title_stopped">Shizuku n\'est pas prêt</string>
     <string name="permissions_shizuku_use">Utiliser Shizuku</string>
     <string name="permissions_shizuku_use_callvault">Utiliser CallVault</string>
     <string name="permissions_status_granted">Accordé</string>
@@ -331,7 +331,7 @@
     <string name="recording_error_capture_never_started">L\'enregistrement n\'a pas démarré — essayez un autre format audio dans les Réglages</string>
     <string name="recording_error_daemon_died">Le démon d\'enregistrement s\'est arrêté — cet appel n\'est PAS enregistré. Vérifiez que les options pour les développeurs et le débogage sans fil sont activés.</string>
     <string name="recording_error_late_finish_failed">L\'enregistrement de cet appel n\'a pas pu être terminé. L\'audio brut est conservé.</string>
-    <string name="recording_error_handoff_ended">L\'enregistrement de cet appel s\'est arrêté plus tôt et la suite n\'est pas enregistrée. La partie déjà enregistrée est conservée.</string>
+    <string name="recording_error_handoff_ended">L’enregistrement s’est arrêté avant la fin. La suite de cet appel n’est pas enregistrée.</string>
     <string name="recording_error_drive_copy_failed">Un enregistrement n\'a pas pu être copié dans votre dossier cloud. Il reste enregistré sur cet appareil — vérifiez le dossier dans les Paramètres.</string>
     <string name="recording_error_empty_file">L\'enregistrement est vide — aucun audio n\'a été capturé car le démon d\'enregistrement n\'était pas actif. Vérifiez que les options pour les développeurs et le débogage sans fil sont activés.</string>
     <string name="recording_error_empty_file_shizuku">L\'enregistrement est vide : aucun son n\'a été capturé. Ouvrez Shizuku et vérifiez qu\'il fonctionne toujours ; il s\'arrête à chaque redémarrage du téléphone.</string>
@@ -360,7 +360,8 @@
     <string name="retention_confirm_message">Les enregistrements plus anciens que la période sélectionnée seront définitivement supprimés de votre appareil et/ou de Google Drive. Cette action est irréversible.</string>
     <string name="retention_confirm_title">Activer la suppression automatique ?</string>
     <string name="retention_daily">Quotidien (1 jour)</string>
-    <string name="retention_description">Les enregistrements plus anciens que la période sélectionnée sont définitivement supprimés, sauf les favoris. Vérifié une fois par jour à l\'heure indiquée ci-dessous.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">Les enregistrements plus anciens que la période sélectionnée sont définitivement supprimés, sauf les favoris et les appels d\'une collection, qui ne sont jamais supprimés. Vérifié une fois par jour à l\'heure indiquée ci-dessous.</string>
     <string name="retention_drive_label">Enregistrements sur Drive</string>
     <string name="retention_keep_forever">Conserver indéfiniment</string>
     <string name="retention_linked_label">Même période pour l\'appareil et Drive</string>
@@ -535,9 +536,9 @@
     <string name="settings_shizuku_mode">Mode Shizuku</string>
     <string name="settings_shizuku_no_permission">Shizuku fonctionne, mais n\'a pas encore autorisé CallVault à l\'utiliser.</string>
     <string name="settings_shizuku_not_installed">Shizuku n\'est pas installé. CallVault n\'en a pas besoin : ceci s\'adresse uniquement à ceux qui l\'utilisent déjà.</string>
-    <string name="settings_shizuku_not_running">Shizuku est installé mais ne fonctionne pas. Il doit être relancé après chaque redémarrage du téléphone.</string>
+    <string name="settings_shizuku_not_running">Shizuku n\'est pas prêt. Ouvrez Shizuku et vérifiez son état.</string>
     <string name="settings_shizuku_ready">Shizuku fonctionne et est prêt. Avec cette option, CallVault n\'a pas besoin de son propre appairage.</string>
-    <string name="settings_show_toasts">Afficher les messages contextuels</string>
+    <string name="settings_show_toasts">Notifications contextuelles par-dessus l’écran d’appel</string>
     <string name="settings_storage_section">Stockage</string>
     <string name="settings_storage_target_label">Où enregistrer les enregistrements</string>
     <string name="settings_subheader_all_calls">Tous les appels</string>
@@ -620,8 +621,10 @@
     <string name="settings_wd_disable_when_idle_description">Désactiver le débogage sans fil une fois le service d\'enregistrement connecté ; réactivé brièvement uniquement au besoin.</string>
     <string name="settings_wd_enforce_description">Si vous désactivez le débogage sans fil alors que CallVault n\'a pas d\'autre accès, il le réactive pour que les appels continuent d\'être enregistrés. Si cette option est désactivée, votre interrupteur reste éteint et la notification indique que l\'enregistrement est en pause.</string>
     <string name="settings_wd_enforce_label">Garder le débogage sans fil activé pour l\'enregistrement</string>
-    <string name="storage_cap_caption">Dès que vos enregistrements dépassent cette taille, le nettoyage quotidien supprime les plus anciens de ce téléphone jusqu\'à repasser dessous. Les favoris ne sont jamais supprimés, quitte à rester au-dessus de la limite. Un enregistrement également présent sur Drive ne perd que sa copie locale. Les fichiers audio que vous avez importés ne sont jamais supprimés non plus : ils n\'ont pas de copie sur Drive, ce téléphone détient donc la seule.</string>
-    <string name="storage_cap_confirm_message">Des enregistrements seront supprimés de ce téléphone dès que la limite est dépassée, les plus anciens d\'abord. Les favoris ne sont jamais pris. Action irréversible.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Dès que vos enregistrements dépassent cette taille, le nettoyage quotidien supprime les plus anciens de ce téléphone jusqu\'à repasser dessous. Les favoris et les appels d\'une collection ne sont jamais supprimés, quitte à rester au-dessus de la limite. Un enregistrement également présent sur Drive ne perd que sa copie locale. Les fichiers audio que vous avez importés ne sont jamais supprimés non plus : ils n\'ont pas de copie sur Drive, ce téléphone détient donc la seule.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">Des enregistrements seront supprimés de ce téléphone dès que la limite est dépassée, les plus anciens d\'abord. Les favoris et les appels d\'une collection ne sont jamais supprimés. Action irréversible.</string>
     <string name="storage_cap_gigabytes">%1$d Go sur ce téléphone</string>
     <string name="storage_cap_label">Limiter l\'espace utilisé</string>
     <string name="storage_cap_off">Aucune limite</string>
@@ -868,10 +871,12 @@
     <string name="voip_missed_no_folder">Un appel d\'application n\'a pas été enregistré — le dossier d\'enregistrement est absent ou non accessible en écriture. Choisissez-le à nouveau dans les Réglages.</string>
     <string name="voip_missed_not_ready">Un appel d\'application n\'a pas été enregistré — CallVault n\'était pas prêt à temps. Cela peut arriver peu après la fin d\'un appel téléphonique. Le prochain devrait s\'enregistrer normalement.</string>
     <string name="voip_missed_capture_failed">Un appel d\'application n\'a pas été enregistré — l\'enregistreur n\'a pas pu ouvrir l\'audio de l\'appel sur ce téléphone. Si cela se reproduit, partagez un rapport de débogage depuis les Paramètres.</string>
-    <string name="voip_one_sided_warning">Seule votre voix a été enregistrée pour cet appel — l\'autre application n\'autorise pas la capture de l\'audio de ses appels.</string>
+    <string name="voip_one_sided_warning">L\'autre côté de cet appel n\'a pas été entendu — l\'autre application n\'autorise peut-être pas la capture de l\'audio de ses appels, ou l\'autre personne n\'a rien dit.</string>
     <string name="voip_recorder_died_warning">L\'enregistreur a été fermé pendant cet appel d\'application, l\'enregistrement s\'est donc arrêté plus tôt. La partie déjà enregistrée est conservée.</string>
     <string name="voip_mic_yielded_warning">Cet appel d\'application n\'a pas pu être enregistré sans vous couper le micro, l\'enregistrement s\'est donc arrêté. L\'audio enregistré jusqu\'ici est conservé.</string>
-    <string name="voip_mic_sharing_ignored_warning">Ce téléphone n\'a pas permis à CallVault de partager le micro avec l\'application d\'appel ; l\'enregistrement s\'est donc arrêté pour que vous restiez audible. L\'audio enregistré jusqu\'ici est conservé.</string>
+    <string name="voip_mic_sharing_ignored_warning">Android a signalé que le micro de l’application d’appel était coupé. L’enregistrement s’est arrêté pour ne pas perturber votre appel.</string>
+    <string name="voip_mic_short_saved">Android a signalé que le micro de l’application d’appel était coupé. L’enregistrement s’est arrêté pour ne pas perturber votre appel. Moins d’une seconde d’audio a été enregistrée.</string>
+    <string name="voip_mic_no_audio">Android a signalé que le micro de l’application d’appel était coupé. L’enregistrement s’est arrêté pour ne pas perturber votre appel. Aucun son n’a été enregistré.</string>
     <string name="voip_one_sided_warning_vivo">Seul votre côté de cet appel via une application a été enregistré. Sur vivo, ouvrez l\'application Enregistreur → Enregistrement des appels dans les applications et activez-la (avec le démarrage automatique) pour enregistrer aussi l\'autre personne.</string>
     <string name="voip_one_sided_warning_vivo_overseas">Seul votre côté de cet appel via une application a été enregistré. Ce téléphone vivo empêche les applications d\'enregistrer l\'autre personne lors des appels via une application, et son application Enregistreur ne propose aucune option pour l\'autoriser. Les appels téléphoniques normaux sont toujours enregistrés des deux côtés.</string>
     <string name="voip_prompt_text">Appuyez sur Enregistrer pour enregistrer cet appel.</string>
@@ -978,7 +983,9 @@
     <string name="carrier_call_part_silent">Cet appel est devenu silencieux et ne l’est pas redevenu : la fin n’a pas de son. Le fichier est conservé au cas où vous voudriez le vérifier.</string>
     <string name="carrier_call_side_lost">Votre côté de cet appel est silencieux pendant tout l’appel. Seule l’autre personne a été enregistrée.</string>
     <string name="carrier_call_own_side_mic_off">Votre côté est silencieux, car l’accès au microphone était désactivé dans les réglages rapides.</string>
-    <string name="carrier_call_one_side_lost">L’un des deux côtés de cet appel est silencieux pendant tout l’appel. Une seule voix a été enregistrée.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Une seule voix a été enregistrée pendant tout ou partie de l’appel.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Le côté de l’autre personne est silencieux pendant tout l’appel. Seul votre côté a été enregistré.</string>
     <string name="carrier_call_part_silent_mic_off">Une partie de cet appel est silencieuse, car l’accès au microphone était désactivé dans les réglages rapides.</string>
     <string name="offline_failed_recording">Un appel est en cours d\'enregistrement. Activer cette option redémarre le service de débogage d\'Android et y mettrait fin. Réessayez après l\'appel.</string>
@@ -1041,8 +1048,11 @@
     <string name="settings_usb_debugging_call">Rien n\'a changé : un appel est en cours. Réessayez après l\'appel.</string>
     <string name="settings_usb_debugging_unknown">Le changement n\'a pas pu être confirmé. Vérifiez le débogage USB dans les options pour les développeurs.</string>
     <string name="unstar_title">Retirer l’étoile de cet enregistrement ?</string>
-    <string name="unstar_body_unknown">CallVault n’a pas pu vérifier si le nettoyage automatique supprimerait cet enregistrement. Si c’est le cas, il sera supprimé lors du prochain nettoyage quotidien (vers %1$s). Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
-    <string name="unstar_body_ask">Le nettoyage automatique est activé. Cet appel atteint vos réglages de nettoyage (%1$s) dans la semaine à venir (prochain nettoyage vers %2$s) ; une fois l’étoile retirée, il peut être supprimé %3$s. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">CallVault n’a pas pu vérifier si le nettoyage automatique supprimerait cet enregistrement. Si c’est le cas, il sera supprimé lors du prochain nettoyage quotidien (vers %1$s). Les appels marqués d’une étoile et les appels d’une collection ne sont jamais supprimés.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">Le nettoyage automatique est activé. Cet appel atteint vos réglages de nettoyage (%1$s) dans la semaine à venir (prochain nettoyage vers %2$s) ; une fois l’étoile retirée, il peut être supprimé %3$s. Les appels marqués d’une étoile et les appels d’une collection ne sont jamais supprimés.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">aujourd’hui à %1$s</string>
     <string name="unstar_when_tomorrow">demain à %1$s</string>
     <string name="unstar_past_cap">proche de la limite de taille ou au-delà</string>

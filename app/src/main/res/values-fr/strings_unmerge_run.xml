@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">Cette opération est en cours.</string>
+    <string name="merge_failed_call_active">Un appel est possible. Réessayez après l’appel.</string>
+    <string name="delete_held_by_merge">Ni déplacé ni supprimé, car une fusion ou une séparation est en cours : %1$s. Réessayez quand elle sera terminée.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Une autre suppression est encore en cours. Réessayez dans un instant.</string>
+    <string name="merge_failed_being_deleted">Cet appel ne peut pas encore être fusionné : sa suppression n’est pas terminée. Une nouvelle tentative a lieu à chaque démarrage de l’appli.</string>
+    <string name="merge_failed_drive_copy_running">Une copie de cet appel vers Drive est encore en cours. Réessayez quand elle sera terminée.</string>
+    <string name="merge_failed_name_unavailable">Aucun nom libre n’était disponible pour l’enregistrement fusionné. Rien n’a été modifié.</string>
+    <string name="merge_failed_storage">Pas assez d’espace pour démarrer en toute sécurité. Rien n’a été modifié.</string>
+    <string name="merge_phase_waiting_for_drive">En attente de la fin d’une copie vers Drive</string>
+    <string name="run_card_unreadable">Anciens journaux illisibles.</string>
+    <string name="run_card_stop">Arrêter</string>
+    <string name="run_stop_failed">Arrêt impossible.</string>
+    <string name="trash_kept_held">Conservé dans la corbeille : il est en cours de fusion ou de séparation.</string>
+    <string name="join_failed">Échec de la fusion. %1$s Des fichiers ont pu être créés. Vérifiez Enregistrements et le dossier associé.</string>
+    <string name="separate_failed">Échec de la séparation. %1$s Des fichiers ont pu être créés. Vérifiez Enregistrements et le dossier associé.</string>
+    <string name="merge_library">Mise à jour de la bibliothèque impossible.</string>
+    <string name="merge_details">Copie des détails impossible.</string>
+    <string name="merge_tracks">Cet enregistrement a plusieurs pistes audio.</string>
+    <string name="merge_partition">Les parties ne couvrent pas tout le son.</string>
+    <string name="copy_unfinished">La copie incomplète peut contenir du son. Sauvegardez-la avant de l’effacer.</string>
+    <string name="save_unfinished">Enregistrer une copie</string>
+    <string name="copy_failed">Enregistrement de la copie impossible.</string>
+    <string name="copy_unknown">Copies incomplètes illisibles.</string>
+    <string name="run_stopped">Arrêté. Vérifiez Enregistrements, le dossier associé et la corbeille.</string>
+    <string name="run_interrupted">Opération interrompue. Vérifiez Enregistrements, le dossier associé et la corbeille.</string>
+    <string name="run_running">Cette opération est en cours.</string>
+    <string name="run_gone">Aucune opération en attente.</string>
+    <plurals name="created_parts">
+        <item quantity="one">%1$d enregistrements séparés créés.</item>
+        <item quantity="other">%1$d enregistrements séparés créés.</item>
+    </plurals>
+    <string name="merge_move_originals">Mettre les originaux à la corbeille</string>
+    <string name="merge_move_join">Mettre l’enregistrement fusionné à la corbeille</string>
+    <string name="merge_check_outputs">Vérifiez les nouveaux enregistrements avant de mettre la sélection à la corbeille.</string>
+    <string name="merge_check_selection">Impossible de confirmer la sélection. Sélectionnez les enregistrements dans Enregistrements.</string>
+</resources>

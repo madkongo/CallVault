@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #689: a recording's playback volume, at the bottom of the player card. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
+    <string name="playback_volume_title">Ένταση</string>
+    <string name="playback_volume_reset">Επαναφορά</string>
+    <string name="playback_volume_even_out">Εξισορρόπηση φωνών</string>
+    <string name="playback_volume_even_out_hint">Φέρνει πιο κοντά την ένταση των σιγανών και των δυνατών φωνών</string>
+    <string name="playback_volume_kept">Διατηρείται για αυτή την ηχογράφηση. Το ίδιο το αρχείο δεν αλλάζει.</string>
+    <string name="playback_volume_unavailable">Αυτό το τηλέφωνο δεν μπόρεσε να εφαρμόσει αυτή τη ρύθμιση ήχου.</string>
+    <string name="playback_volume_not_in_control">Μια άλλη εφαρμογή ελέγχει τα εφέ ήχου, οπότε αυτό ίσως να μην εφαρμοστεί.</string>
+</resources>

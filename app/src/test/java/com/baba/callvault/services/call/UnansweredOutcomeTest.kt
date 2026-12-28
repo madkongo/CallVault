@@ -104,7 +104,8 @@ class UnansweredOutcomeTest {
         shadowOf(Looper.getMainLooper()).idle()
         val lines = journal().lines().filter { it.contains("phone call outcome:") }
         assertEquals(lines.toString(), 1, lines.size)
-        assertTrue(lines.single(), lines.single().endsWith("phone call outcome: NOT STARTED (unanswered: ended while waiting for the answer)"))
+        // BabApps #701: with what the wait had read, so a phone that never reports the answer differs from a call nobody answered.
+        assertTrue(lines.single(), Regex("""phone call outcome: NOT STARTED \(unanswered: ended while waiting for the answer; state=(null|-?\d+) polls=\d+ waited=\d+ ms\)$""").containsMatchIn(lines.single()))
     }
 
     @Test

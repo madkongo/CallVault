@@ -36,6 +36,9 @@ import java.io.File
 @Config(sdk = [35])
 class VoipDecisionWiringTest {
 
+    @get:org.junit.Rule
+    val judgeState = VoipJudgeStateRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val audio = context.getSystemService(AudioManager::class.java)
     private val prefs = AppPreferences(context)
@@ -43,6 +46,7 @@ class VoipDecisionWiringTest {
 
     @Before
     fun setUp() {
+        VoipJudgeHistory.forgetForTest()   // the judge history is process-wide: a test starts with none
         VoipArmState.resetForTest()
         AlwaysOnWriter.resetForTest()
         File(context.filesDir, "call_decisions.txt").delete()

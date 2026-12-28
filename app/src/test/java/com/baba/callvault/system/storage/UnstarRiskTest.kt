@@ -42,7 +42,7 @@ class UnstarRiskTest {
 
     private fun judge(
         ageDays: Double, r: UnstarRisk.Rules, n: String = name, started: Long? = ago(ageDays), rowDates: List<Long> = listOf(ago(ageDays)),
-        catalogue: List<RecordingEntry>? = emptyList(), starred: Set<String> = emptySet(), sweepAt: Long = now,
+        catalogue: List<RecordingEntry>? = listOf(entry(n)), starred: Set<String> = emptySet(), sweepAt: Long = now,
     ) = UnstarRisk.judge(n, started, rowDates, catalogue, starred, r, sweepAt, now)
 
     // ---- off / inside / past
@@ -149,12 +149,74 @@ class UnstarRiskTest {
         assertEquals(Kind.SAFE, judge(90.0, rules(local = 30, cap = 1L), n = importName, catalogue = listOf(entry(importName))).kind)
 
     @Test fun `a file CallVault did not write is never deleted`() =
-        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30, cap = 1L), n = strangerName, started = null, catalogue = listOf(entry(strangerName))).kind)
+        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30, cap = 1L), n = strangerName, started = null, catalogue = listOf(entry(strangerName).copy(origin = RecordingOrigin.FOUND))).kind)
+
+    @Test fun `a found file with a CallVault name asks, the drain may upgrade it before the sweep (BabApps #157, L1)`() =
+        assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = listOf(entry().copy(origin = RecordingOrigin.FOUND))).kind)
+
+    @Test fun `a name with no catalogue row asks by name, because a row made later could be swept (BabApps #157)`() =
+        assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = emptyList()).kind)
+
+    @Test fun `a name that is not CallVault's with no row stays safe`() =
+        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30), n = strangerName, started = null, catalogue = emptyList()).kind)
+
+    @Test fun `a FOUND row asks by name too, because the drain can upgrade it later (L1)`() =
+        assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = listOf(entry().copy(origin = RecordingOrigin.FOUND))).kind)
+
+    @Test fun `a DRIVE_SEEN row asks by name too (L4)`() =
+        assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = listOf(entry().copy(origin = RecordingOrigin.DRIVE_SEEN))).kind)
+
+    @Test fun `a FOUND row whose name no template fits stays safe to unstar (L1)`() =
+        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30), n = strangerName, catalogue = listOf(entry(strangerName).copy(origin = RecordingOrigin.FOUND))).kind)
+
+    @Test fun `an UNKNOWN row asks by name, because the drain can upgrade it to a swept origin (BabApps #157)`() =
+        assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = listOf(entry().copy(origin = RecordingOrigin.UNKNOWN))).kind)
+
+    @Test fun `a LEGACY row with a name only a custom template fits asks by name, because an own writer can upgrade it later (LOW-4)`() {
+        val custom = "{contact_name}_{day-}_{time-}"
+        val customName = "Dana_2026-08-04_10-10-10.ogg"
+        val legacy = entry(customName).copy(origin = RecordingOrigin.LEGACY)
+        val v = judge(90.0, UnstarRisk.Rules(30, 0, 0L, StorageTarget.LOCAL, custom, emptySet()), n = customName, catalogue = listOf(legacy))
+        assertEquals(Kind.ASK, v.kind)
+    }
+
+    @Test fun `a LEGACY row whose name no template fits stays safe to unstar (LOW-4)`() =
+        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30), n = strangerName, catalogue = listOf(entry(strangerName).copy(origin = RecordingOrigin.LEGACY))).kind)
+
+    @Test fun `a confirmed row asks`() =
+        assertEquals(Kind.ASK, judge(90.0, rules(local = 30), n = strangerName, started = ago(90.0), catalogue = listOf(entry(strangerName).copy(origin = RecordingOrigin.CONFIRMED))).kind)
+
+    @Test fun `an unreadable catalogue still asks by name, the safe direction (BabApps #157)`() =
+        assertEquals(Kind.ASK, judge(90.0, rules(local = 30), catalogue = null).kind)
 
     @Test fun `a merge output with any name is ours`() =
         assertEquals(Kind.ASK, judge(90.0, rules(local = 30).copy(mergedNames = setOf(strangerName)), n = strangerName).kind)
 
     // ---- size cap, with headroom for one more recording
+
+    @Test fun pendingTargetCanTriggerCapWarning() {
+        for (origin in listOf(RecordingOrigin.UNKNOWN, RecordingOrigin.FOUND, RecordingOrigin.DRIVE_SEEN, RecordingOrigin.LEGACY)) {
+            val pending = entry().copy(origin = origin)
+            val verdict = judge(90.0, rules(cap = 100L), catalogue = listOf(pending), starred = setOf(name))
+            assertEquals(origin.toString(), Kind.ASK, verdict.kind)
+            assertEquals(true, verdict.capApplies)
+        }
+    }
+
+    @Test fun pendingCapPredictionRequiresEligibleTargetAndExcludesForeignPeers() {
+        val pending = entry().copy(origin = RecordingOrigin.UNKNOWN)
+        for (row in listOf(
+            entry(strangerName).copy(origin = RecordingOrigin.FOUND),
+            entry(importName).copy(origin = RecordingOrigin.UNKNOWN),
+            pending.copy(localSizeBytes = null),
+            pending.copy(localUri = null),
+        )) {
+            assertEquals(Kind.SAFE, judge(90.0, rules(cap = 1L), n = row.displayName, catalogue = listOf(row)).kind)
+        }
+        val peer = entry(second, ageDays = 1.0, size = 800L).copy(origin = RecordingOrigin.UNKNOWN)
+        // The peer reserves headroom, but its bytes are not part of the owned total.
+        assertEquals(Kind.SAFE, judge(90.0, rules(cap = 1_000L), catalogue = listOf(pending, peer)).kind)
+    }
 
     @Test fun `the size cap picking it asks, even inside every period`() {
         val e = entry(ageDays = 1.0, size = 600L)
@@ -201,6 +263,26 @@ class UnstarRiskTest {
         val v = judge(1.0, rules(local = 30, cap = 100L), started = null, rowDates = listOf(0L), catalogue = listOf(e))
         assertEquals(Kind.ASK, v.kind)
         assertEquals(true, v.capApplies)
+    }
+
+    // BabApps #599: the headroom is one more CALL, so it is the largest own call, never a file the cap neither counts nor deletes.
+
+    @Test fun `a large file CallVault did not write is not headroom, own calls well under the limit unstar without a question (BabApps #599)`() {
+        val e = entry(ageDays = 2.0, size = 100L)
+        val foreign = entry(strangerName, ageDays = 3.0, size = 5_000L).copy(origin = RecordingOrigin.FOUND)
+        assertEquals(Kind.SAFE, judge(2.0, rules(cap = 1_000L), catalogue = listOf(e, foreign)).kind)
+    }
+
+    @Test fun `a large import is not headroom for one more call, the limit cannot be reached so no question (BabApps #599)`() {
+        val e = entry(ageDays = 2.0, size = 100L)
+        val import = entry(importName, ageDays = 3.0, size = 800L).copy(origin = RecordingOrigin.IMPORTED)
+        assertEquals(Kind.SAFE, judge(2.0, rules(cap = 1_000L), catalogue = listOf(e, import)).kind)
+    }
+
+    @Test fun `a pending own call the drain has not proven yet still counts as headroom, the safe direction (BabApps #599 A-5)`() {
+        val e = entry(ageDays = 2.0, size = 300L)
+        val pending = entry(second, ageDays = 1.0, size = 800L).copy(origin = RecordingOrigin.UNKNOWN)
+        assertEquals(Kind.ASK, judge(2.0, rules(cap = 1_000L), catalogue = listOf(e, pending)).kind)
     }
 
     @Test fun `a corrupt negative size cannot raise the effective cap`() {

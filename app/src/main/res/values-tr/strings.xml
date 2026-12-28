@@ -88,7 +88,8 @@
     <string name="retention_period_label">Kayıtları otomatik sil</string>
     <string name="retention_local_label">Cihazdaki kayıtlar</string>
     <string name="retention_drive_label">Drive’daki kayıtlar</string>
-    <string name="retention_description">Seçilen süreden eski kayıtlar, yıldızlılar hariç kalıcı olarak silinir. Aşağıdaki saatte günde bir kez denetlenir.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">Seçilen süreden eski kayıtlar, yıldızlılar ve bir koleksiyondaki aramalar hariç kalıcı olarak silinir; bunlar asla silinmez. Aşağıdaki saatte günde bir kez denetlenir.</string>
     <string name="retention_time_label">Çalışma saati (yerel saatiniz)</string>
     <string name="retention_confirm_title">Otomatik silme açılsın mı?</string>
     <string name="retention_confirm_message">Seçilen süreden eski kayıtlar cihazınızdan ve/veya Google Drive’dan kalıcı olarak silinecek. Bu geri alınamaz.</string>
@@ -100,13 +101,13 @@
     <string name="permissions_shizuku_active">Shizuku kullanılıyor. Eşleştirilecek bir şey yok — kurulum tamam.</string>
     <string name="permissions_shizuku_use">Shizuku’yu kullan</string>
     <string name="permissions_shizuku_use_callvault">CallVault’u kullan</string>
-    <string name="permissions_shizuku_offer_title_stopped">Shizuku çalışmıyor</string>
-    <string name="permissions_shizuku_offer_stopped">Shizuku uygulamasından başlatıp geri gelin, CallVault eşleştirme yerine onu kullanabilir. Ya da CallVault’u kendi başına kurun — başka hiçbir şeyin çalışmasına gerek yok.</string>
-    <string name="home_hero_pill_shizuku">Shizuku durdu</string>
+    <string name="permissions_shizuku_offer_title_stopped">Shizuku hazır değil</string>
+    <string name="permissions_shizuku_offer_stopped">Shizuku’yu açıp durumunu kontrol edin. Hazır olduğunda eşleştirme yapmadan kullanmak için buraya dönün. İsterseniz CallVault’u bağımsız olarak kurun.</string>
+    <string name="home_hero_pill_shizuku">Shizuku hazır değil</string>
     <string name="home_status_shizuku_title">Shizuku hazır değil</string>
-    <string name="home_status_shizuku_suggestion">Shizuku’yu açıp başlatın. Telefon yeniden başlayınca durur ve o çalışana kadar CallVault kayıt yapamaz.</string>
-    <string name="home_health_missed_shizuku">%1$s kaydedilmedi — Shizuku çalışmıyordu</string>
-    <string name="home_health_missed_shizuku_unnamed">Bir arama kaydedilmedi — Shizuku çalışmıyordu</string>
+    <string name="home_status_shizuku_suggestion">Shizuku ile ilgili talimatlar için CallVault ayarlarına bakın.</string>
+    <string name="home_health_missed_shizuku">%1$s kaydedilmedi — Shizuku kullanılamıyordu</string>
+    <string name="home_health_missed_shizuku_unnamed">Bir arama kaydedilmedi — Shizuku kullanılamıyordu</string>
     <string name="settings_unavailable_in_shizuku">Shizuku modunda kullanılamaz — bunun için CallVault’un kendi kaydedicisi gerekir.</string>
     <string name="mode_switch_to_shizuku">Shizuku’ya geçiliyor…</string>
     <string name="mode_switch_to_standalone">CallVault’a geçiliyor…</string>
@@ -119,7 +120,7 @@
     <string name="mode_switch_ready_standalone">CallVault kendi kaydedicisiyle kaydediyor. VoIP aramaları ve konuşmacı adları dahil her şey kullanılabilir.</string>
     <string name="mode_switch_ready">Kaydedici çalışıyor. Aramalar kaydedilecek.</string>
     <string name="mode_switch_shizuku_not_installed">Shizuku yüklü değil, bu yüzden geçilecek bir şey yok.</string>
-    <string name="mode_switch_shizuku_not_running">Shizuku çalışmıyor. Shizuku’yu açıp başlatın, sonra yeniden deneyin — telefon yeniden başlayınca durur.</string>
+    <string name="mode_switch_shizuku_not_running">Shizuku hazır değil. Shizuku’yu açıp durumunu kontrol edin. Ardından tekrar deneyin.</string>
     <string name="mode_switch_shizuku_not_permitted">Shizuku, CallVault’un onu kullanmasına henüz izin vermedi. Shizuku’yu açıp izin verin, sonra yeniden deneyin.</string>
     <string name="mode_switch_voip_not_armed">Geçildi, ancak uygulama araması kaydı hazırlanamadı. Telefon aramaları kaydedilir; uygulama aramaları, CallVault’u yeniden açana kadar kaydedilmeyebilir.</string>
     <string name="mode_switch_recorder_failed">Kaydedici başlamadı. Başlayana kadar hiçbir şey kaydedilmeyecek.</string>
@@ -129,7 +130,7 @@
     <string name="settings_subsection_privileges">CallVault izni nasıl alır</string>
     <string name="settings_shizuku_mode">Shizuku modu</string>
     <string name="settings_shizuku_not_installed">Shizuku yüklü değil. CallVault’un ona ihtiyacı yok — bu yalnızca zaten kullananlar için.</string>
-    <string name="settings_shizuku_not_running">Shizuku yüklü ama çalışmıyor. Telefon her yeniden başladığında yeniden başlatılmalıdır.</string>
+    <string name="settings_shizuku_not_running">Shizuku hazır değil. Shizuku’yu açıp durumunu kontrol edin.</string>
     <string name="settings_shizuku_no_permission">Shizuku çalışıyor, ancak CallVault’un onu kullanmasına henüz izin vermedi.</string>
     <string name="settings_shizuku_ready">Shizuku çalışıyor ve hazır. Bu açıkken CallVault’un kendi eşleştirmesine ihtiyacı yok.</string>
     <string name="settings_shizuku_grant">Shizuku’da CallVault’a izin ver</string>
@@ -153,10 +154,12 @@
     <string name="voip_missed_capture_failed">Bir uygulama araması kaydedilmedi — kaydedici bu telefonda arama sesini açamadı. Tekrar olursa lütfen Ayarlar\'dan bir hata ayıklama raporu paylaşın.</string>
     <string name="voip_missed_no_folder">Bir uygulama araması kaydedilmedi — kayıt klasörü eksik veya yazılamıyor. Ayarlar’da yeniden seçin.</string>
     <string name="voip_missed_label">Uygulama araması</string>
-    <string name="voip_one_sided_warning">O uygulama aramasının yalnızca sizin tarafınız kaydedildi — diğer uygulama arama sesinin yakalanmasına izin vermiyor.</string>
+    <string name="voip_one_sided_warning">O uygulama aramasında karşı tarafın sesi duyulmadı — diğer uygulama arama sesinin yakalanmasına izin vermiyor olabilir ya da karşıdaki kişi konuşmadı.</string>
     <string name="voip_recorder_died_warning">Kaydedici o uygulama araması sırasında kapandı, bu yüzden kayıt erken durdu. Şimdiye kadar kaydedilen bölüm saklandı.</string>
     <string name="voip_mic_yielded_warning">Bu uygulama görüşmesi sizi sessize almadan kaydedilemedi, bu nedenle kayıt durduruldu. Şimdiye kadar kaydedilen ses saklanır.</string>
-    <string name="voip_mic_sharing_ignored_warning">Bu telefon CallVault\'ın mikrofonu arama uygulamasıyla paylaşmasına izin vermedi; bu yüzden sesiniz duyulmaya devam etsin diye kayıt durduruldu. Şimdiye kadar kaydedilen ses saklanır.</string>
+    <string name="voip_mic_sharing_ignored_warning">Android, arama uygulamasının mikrofonunun sessize alındığını bildirdi. Aramanızı etkilememek için kayıt durduruldu.</string>
+    <string name="voip_mic_short_saved">Android, arama uygulamasının mikrofonunun sessize alındığını bildirdi. Aramanızı etkilememek için kayıt durduruldu. Bir saniyeden az ses kaydedildi.</string>
+    <string name="voip_mic_no_audio">Android, arama uygulamasının mikrofonunun sessize alındığını bildirdi. Aramanızı etkilememek için kayıt durduruldu. Ses kaydedilmedi.</string>
     <string name="voip_one_sided_warning_vivo">O uygulama aramasının yalnızca sizin tarafınız kaydedildi. vivo’da, karşı kişiyi de kaydetmek için Recorder uygulamasını açın → Uygulama içi arama kaydı’nı açın (Kaydı otomatik başlat ile birlikte).</string>
     <string name="voip_one_sided_warning_vivo_overseas">O uygulama aramasının yalnızca sizin tarafınız kaydedildi. Bu vivo telefon, uygulamaların uygulama aramalarında karşı kişiyi kaydetmesini engelliyor ve Recorder uygulamasında buna izin verme seçeneği yok. Normal telefon aramaları yine her iki tarafı da kaydeder.</string>
     <string name="voip_recording_unavailable">Bu cihazda açılamadı — VoIP kaydı burada kullanılamıyor.</string>
@@ -290,7 +293,7 @@
     <string name="settings_start_page">Uygulama şurada açılsın</string>
     <string name="settings_start_page_hub">Merkez (ana sayfa)</string>
     <string name="settings_dynamic_color">Sistem renklerini kullan</string>
-    <string name="settings_show_toasts">Açılır mesajları göster</string>
+    <string name="settings_show_toasts">Arama ekranının üstünde açılır bildirimler</string>
     <string name="settings_vibration_enabled">İşlemlerde titreş</string>
 
     <string name="settings_theme_mode_system">Sistem varsayılanı</string>
@@ -380,7 +383,7 @@
     <string name="recording_error_empty_file">Kayıt boş — kaydedici arka plan hizmeti çalışmadığı için hiç ses yakalanmadı. Geliştirici seçeneklerinin ve Kablosuz hata ayıklamanın açık olduğunu denetleyin.</string>
     <string name="recording_error_daemon_died">Kaydedici arka plan hizmeti durdu — bu arama KAYDEDİLMİYOR. Geliştirici seçeneklerinin ve Kablosuz hata ayıklamanın açık olduğunu denetleyin.</string>
     <string name="recording_error_late_finish_failed">Bu aramanın kaydı tamamlanamadı. Ham ses saklandı.</string>
-    <string name="recording_error_handoff_ended">Bu aramanın kaydı erken durdu ve geri kalanı kaydedilmiyor. Şimdiye kadar kaydedilen kısım saklandı.</string>
+    <string name="recording_error_handoff_ended">Kayıt erken durdu. Bu aramanın geri kalanı kaydedilmiyor.</string>
     <string name="recording_error_capture_never_started">Kayıt başlamadı — Ayarlar’da farklı bir ses biçimi deneyin</string>
     <string name="recording_error_drive_copy_failed">Bir kayıt bulut klasörünüze kopyalanamadı. Yine de bu cihazda kayıtlı — Ayarlar’da klasörü denetleyin.</string>
     <string name="recording_unexpected_error">Kayıt sırasında beklenmeyen bir hata oluştu. Lütfen bunu, yeniden oluşturma adımları ve uygulama günlükleriyle birlikte bildirin.</string>
@@ -825,8 +828,10 @@
     <string name="storage_cap_label">Kullanılan alanı sınırla</string>
     <string name="storage_cap_off">Sınır yok</string>
     <string name="storage_cap_gigabytes">Bu telefonda %1$d GB</string>
-    <string name="storage_cap_caption">Kayıtlarınız bunu aştığında, günlük temizlik sığana kadar en eskileri bu telefondan siler. Yıldızlı kayıtlar, aşılsa bile asla silinmez. Drive’da da tutulan bir kayıt yalnızca buradaki kopyasını kaybeder. İçe aktardığınız ses de sınır tarafından asla silinmez: Drive’da kopyası yoktur, bu yüzden tek kopya bu telefondadır.</string>
-    <string name="storage_cap_confirm_message">Kayıtlar sınırı aştıkça bu telefondan, en eskiden başlayarak silinecek. Yıldızlı kayıtlar asla alınmaz. Bu geri alınamaz.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Kayıtlarınız bunu aştığında, günlük temizlik sığana kadar en eskileri bu telefondan siler. Yıldızlı aramalar ve bir koleksiyondaki aramalar, aşılsa bile asla silinmez. Drive’da da tutulan bir kayıt yalnızca buradaki kopyasını kaybeder. İçe aktardığınız ses de sınır tarafından asla silinmez: Drive’da kopyası yoktur, bu yüzden tek kopya bu telefondadır.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">Kayıtlar sınırı aştıkça bu telefondan, en eskiden başlayarak silinecek. Yıldızlı aramalar ve bir koleksiyondaki aramalar asla silinmez. Bu geri alınamaz.</string>
     <string name="notif_health_channel">Sizi gerektiren sorunlar</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Aramalar kaydedilmiyor</string>
@@ -846,7 +851,7 @@
     <string name="notif_drive_backup_reason_folder">Drive klasörü okunamıyor</string>
     <string name="notif_drive_backup_reason_error">bir hata onu durdurdu (%1$s)</string>
     <string name="notif_drive_backup_reason_copies">Google Drive kopyaları kabul etmiyor</string>
-    <string name="notif_health_recorder_text_shizuku">Shizuku yeniden çalışana kadar aramalar kaydedilmeyecek. Yeniden başlatma onu durdurur, bu yüzden telefon yeniden başladıktan sonra bir kez başlatılması gerekir.</string>
+    <string name="notif_health_recorder_text_shizuku">Shizuku hazır değil. Shizuku ile ilgili talimatlar için CallVault ayarlarına bakın.</string>
     <string name="settings_offline_recording_reboot_note">Telefon yeniden başladıktan sonra bu özellik, ancak telefon Android\'in kablosuz hata ayıklamaya izin verdiği bir Wi-Fi ağındayken yeniden çalışır. İnternet gerekmez. CallVault, çalışırken bağlandığın her Wi-Fi\'yi bu listeye ekler; böylece sık kullandığın ağlar hazır olur. Yapman gereken bir şey olursa CallVault sana söyler.</string>
     <string name="general_stop">Durdur</string>
     <string name="settings_search_hint">Ayarlarda ara</string>
@@ -1076,7 +1081,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Sizin tarafınız sessiz, çünkü mikrofon erişimi hızlı ayarlarda kapalıydı.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">Bu görüşmenin iki tarafından biri görüşme boyunca sessiz. Yalnızca tek bir ses kaydedildi.</string>
+    <string name="carrier_call_one_side_lost">Aramanın bir bölümünde veya tamamında yalnızca bir kişinin sesi kaydedildi.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Karşı tarafın sesi görüşme boyunca sessiz. Yalnızca sizin tarafınız kaydedildi.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
@@ -1182,8 +1187,10 @@
     <string name="settings_usb_debugging_call">Değiştirilmedi: bir arama sürüyor. Arama bittikten sonra tekrar deneyin.</string>
     <string name="settings_usb_debugging_unknown">Değişiklik doğrulanamadı. Geliştirici seçeneklerinde USB hata ayıklamayı kontrol edin.</string>
     <string name="unstar_title">Bu kayıttaki yıldız kaldırılsın mı?</string>
-    <string name="unstar_body_unknown">CallVault, otomatik temizliğin bu kaydı silip silmeyeceğini denetleyemedi. Silecekse bir sonraki günlük temizlikte (yaklaşık %1$s) silinir. Yıldızlı kayıtlar asla silinmez.</string>
-    <string name="unstar_body_ask">Otomatik temizlik açık. Bu arama önümüzdeki hafta içinde temizlik ayarlarınıza (%1$s) ulaşıyor (sonraki temizlik yaklaşık %2$s); yıldız kaldırılırsa %3$s silinebilir. Yıldızlı kayıtlar asla silinmez.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">CallVault, otomatik temizliğin bu kaydı silip silmeyeceğini denetleyemedi. Silecekse bir sonraki günlük temizlikte (yaklaşık %1$s) silinir. Yıldızlı aramalar ve bir koleksiyondaki aramalar asla silinmez.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">Otomatik temizlik açık. Bu arama önümüzdeki hafta içinde temizlik ayarlarınıza (%1$s) ulaşıyor (sonraki temizlik yaklaşık %2$s); yıldız kaldırılırsa %3$s silinebilir. Yıldızlı aramalar ve bir koleksiyondaki aramalar asla silinmez.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">bugün saat %1$s</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->

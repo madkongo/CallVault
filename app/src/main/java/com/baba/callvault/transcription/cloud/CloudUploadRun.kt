@@ -508,7 +508,13 @@ internal class CloudUploadRun(
         if (format.contentType == "audio/ogg") MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG else MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
 
     private fun shift(segments: List<TranscriptSegment>, byMs: Long) =
-        segments.map { it.copy(startMs = it.startMs + byMs, endMs = it.endMs + byMs) }
+        segments.map { segment ->
+            segment.copy(
+                startMs = segment.startMs + byMs,
+                endMs = segment.endMs + byMs,
+                parts = segment.parts.map { it.copy(startMs = it.startMs + byMs, endMs = it.endMs + byMs) },
+            )
+        }
 
     private companion object {
         const val TAG = "CV:CloudTranscribe"

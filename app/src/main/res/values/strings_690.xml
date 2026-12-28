@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <string name="home_collections_title">Collections</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$d collection</item>
+        <item quantity="other">%1$d collections</item>
+    </plurals>
+    <string name="home_hub_collections_body">Your own groups of calls from any app, with Starred first.</string>
+    <string name="collections_keep_note">Calls in a collection are kept from auto-delete, like Starred calls.</string>
+    <string name="collections_starred">Starred</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$d call</item>
+        <item quantity="other">%1$d calls</item>
+    </plurals>
+    <string name="collections_card_rename_hint">Rename this collection: Starred is the star\'s own name.</string>
+    <string name="collections_new">New collection</string>
+    <string name="collections_starred_long_press">Starred fills itself from the star. Tap the star on a call to add or remove it.</string>
+    <string name="collections_no_calls">No calls yet</string>
+    <string name="collection_empty">This collection is empty now.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">Rename</string>
+    <string name="collection_menu_delete">Delete collection</string>
+    <string name="collection_new_title">New collection</string>
+    <string name="collection_rename_title">Rename collection</string>
+    <string name="collection_name_hint">Name</string>
+    <string name="collection_name_starred">Starred is the star\'s own collection. Pick another name.</string>
+    <string name="collection_name_merges">%1$s already exists: renaming merges the two.</string>
+    <string name="collection_name_next">Next</string>
+    <string name="collection_rename_ok">Rename</string>
+    <string name="collection_cancel">Cancel</string>
+    <string name="collection_delete_title">Delete the collection %1$s?</string>
+    <string name="collection_delete_body">Its calls stay in your library; only the collection goes.</string>
+    <string name="collection_delete_confirm">Delete</string>
+    <string name="collection_pick_title">Add to %1$s</string>
+    <string name="collection_pick_add">Add</string>
+    <string name="collection_not_made">Nothing added, so %1$s was not made.</string>
+    <string name="collection_add_sheet_title">Add to…</string>
+    <string name="collection_add_new">New collection…</string>
+    <string name="collection_add_none">No collections yet. Make one with New collection.</string>
+    <string name="collection_menu_add">Add to collection…</string>
+    <string name="collection_remove_from">Remove from %1$s</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">Added %1$d call to %2$s.</item>
+        <item quantity="other">Added %1$d calls to %2$s.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">%1$d was already in %2$s.</item>
+        <item quantity="other">%1$d were already in %2$s.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">%1$d call was deleted meanwhile and was skipped.</item>
+        <item quantity="other">%1$d calls were deleted meanwhile and were skipped.</item>
+    </plurals>
+    <string name="collection_add_failed">Could not add to %1$s. Nothing was changed.</string>
+    <string name="collection_rename_failed">Could not rename %1$s. Nothing was changed.</string>
+    <string name="collection_delete_failed">Could not delete %1$s. Nothing was changed.</string>
+    <string name="collection_remove_failed">Could not remove the calls from %1$s. Nothing was changed.</string>
+    <string name="collection_deleted_toast">Deleted the collection %1$s. Its calls are still in your library.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">Removed %1$d call from %2$s.</item>
+        <item quantity="other">Removed %1$d calls from %2$s.</item>
+    </plurals>
+    <string name="collection_renamed_toast">Renamed to %1$s.</string>
+    <string name="marks_busy">Wait a moment: a change to this call is still being saved.</string>
+    <string name="marks_remove_ask_title">Remove from %1$s?</string>
+    <string name="marks_delete_ask_title">Delete the collection %1$s?</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">%1$d call reaches your clean-up settings within the next week (next clean-up about %2$s). Once it has no star and no other collection, it can be deleted.</item>
+        <item quantity="other">%1$d calls reach your clean-up settings within the next week (next clean-up about %2$s). Once they have no star and no other collection, they can be deleted.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">CallVault could not check whether auto clean-up would delete %1$d of these calls. If it would, it can be deleted at the next clean-up (about %2$s).</item>
+        <item quantity="other">CallVault could not check whether auto clean-up would delete %1$d of these calls. If it would, they can be deleted at the next clean-up (about %2$s).</item>
+    </plurals>
+    <string name="marks_ask_keep">Keep them</string>
+    <string name="marks_ask_remove">Remove anyway</string>
+    <string name="collections_long_press_hint">Long-press a collection to rename or delete it.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d transcript</item>
+        <item quantity="other">%1$d transcripts</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Add %1$d recording to…</item>
+        <item quantity="other">Add %1$d recordings to…</item>
+    </plurals>
+    <string name="collections_card_body" translatable="false">%1$s · %2$s</string>
+</resources>

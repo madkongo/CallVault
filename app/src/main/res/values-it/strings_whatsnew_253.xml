@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The What's New card of 2.5.3. Names of switches and screens are the ones this language shows. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-27 (2.5.3 What's New), needs a native-speaker check -->
+    <string name="whatsnew_253_title">Raccolte, volume e registrazione più affidabile</string>
+    <string-array name="whatsnew_253_items">
+        <item>Raccolte — i tuoi tag ora sono raccolte di chiamate di qualsiasi app; la pulizia automatica non tocca quelle chiamate, come le preferite</item>
+        <item>Volume — rendi una registrazione debole fino a due volte più forte, o attiva «Uniforma le voci»; vale per ogni registrazione e il file non cambia</item>
+        <item>Note — la nota di una chiamata ora appare sulla sua scheda e la ricerca la trova</item>
+        <item>Chiamate Wi-Fi su Samsung — sui telefoni dove risultavano mute, CallVault ora prova a registrare entrambi i lati</item>
+        <item>Chiamate delle app — se all’inizio l’altra persona si sente due volte, CallVault prova a correggerlo dopo la chiamata; una telefonata che interrompe una chiamata di un’app non ne fa più perdere la registrazione</item>
+        <item>Clic — risolta una causa dei clic ripetuti nelle chiamate registrate con «Continua a registrare se il processo in background si ferma» attivo</item>
+        <item>Unione e pulizia — unendo o separando le chiamate, ora le registrazioni di partenza restano; vengono eliminati in automatico solo i file che CallVault può dimostrare di aver creato</item>
+        <item>Nomi dei file — aggiungi {source} a un nome personalizzato per mostrare Phone, WhatsApp, Telegram e così via</item>
+        <item>Meno avvisi — disattiva «Notifiche pop-up sopra la schermata di chiamata» (Impostazioni ▸ Registrazione) o nascondi «Salvataggio…» disattivando «Salvataggio delle registrazioni» nelle impostazioni delle notifiche di Android</item>
+        <item>Corretto — arresti ripetuti quando la trascrizione automatica non aveva un modello vocale, nomi di chi parla mancanti con Groq e download degli aggiornamenti interrotti alla caduta del Wi-Fi</item>
+    </string-array>
+</resources>

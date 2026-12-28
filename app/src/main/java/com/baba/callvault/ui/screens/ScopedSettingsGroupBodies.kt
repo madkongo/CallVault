@@ -113,6 +113,7 @@ private fun CallsToRecordBody(preferences: AppPreferences, updateTrigger: Int, a
     // Covers app calls too (when the app shows a call timer), so under "All calls" it shows while either
     // kind of call is recorded, not only phone calls as it did under "When to start".
     ShownWhen(isPhoneOn || isAppOn) { SearchFiltered("RecordFromAnswerRow") { RecordFromAnswerRow(preferences, updateTrigger, actions) } }
+    SearchFiltered("CallPopupsRow") { CallPopupsRow(preferences, updateTrigger, actions) }
     SearchFiltered("VibrationRow") { VibrationRow(preferences, updateTrigger, actions) }
     // Keep or delete after the call (2026-11-06): for phone and app calls alike, so under "All calls".
     SearchFiltered(SettingsFolds.ASK_SWITCH, unfolds = SettingsFolds.foldedBy(SettingsFolds.ASK_SWITCH, switches)) { AfterCallModeRow(onAskChange = { isAskingAfterCall = it }) }
@@ -195,7 +196,6 @@ private fun CleaningUpBody(preferences: AppPreferences, updateTrigger: Int, acti
     SettingsDivider()
     SearchFiltered("RetentionPolicyRows") { RetentionPolicyRows(preferences, updateTrigger, actions) }
     SettingsDivider()
-    SearchFiltered("MergeSubSection") { MergeSubSection(preferences, updateTrigger) }
 }
 
 @Composable

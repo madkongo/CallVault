@@ -128,26 +128,45 @@ internal object SideloadHandoverWiring {
     }
 
     /**
-     * A fresh recorder binder is ready (`onDaemonReady`): the successor's stay and the late start are told. It runs on a binder thread INSIDE the
-     * swap's write lock, so it does only the arrival flag read (cheap) and posts the rest: the bounded stay read (up to 500 ms) and the phase read
-     * run off that thread (r2 Kotlin M2, L6). [offThread] is a seam; the default runs on the process scope.
+     * [reportLateStart] for a ready that runs later than the arrival (BabApps #562): the phase is read now, so a call that began after the recorder came is
+     * not a late start. Told only when the ring or the answer is known to be at or before the arrival ([HandoverFacts.lateStartOfReplay]); an unreadable
+     * phase or time is unknown and tells nothing.
+     */
+    fun reportLateStartOfReplay(
+        arrivedByHandover: Boolean, phase: () -> CallPhase.Phase, answeredAgeMs: () -> Long?, ringedAtOrBefore: () -> Boolean,
+        log: (SideloadHandoverRunner.Event) -> Unit,
+    ) {
+        if (!arrivedByHandover) return
+        val p = runCatching(phase).getOrNull() ?: return
+        val age = if (p == CallPhase.Phase.ANSWERED) runCatching(answeredAgeMs).getOrNull() else null
+        val ringed = p == CallPhase.Phase.RINGING && runCatching(ringedAtOrBefore).getOrDefault(false)
+        HandoverFacts.lateStartOfReplay(p, age, ringed)?.let(log)
+    }
+
+    /**
+     * A fresh recorder binder is ready (`onDaemonReady`): the successor's stay and the late start are told. It runs once per delivery: on the delivery's
+     * binder thread INSIDE the swap's write lock, or, when the recorder came before the application's onCreate, on a worker ([replayed]). Either way it does
+     * only the cheap reads here and posts the rest: the bounded stay read (up to 500 ms) and the phase read run off that thread (r2 Kotlin M2, L6).
+     * [offThread] is a seam; the default runs on the process scope.
+     *
+     * [arrivedByHandover] and [arrivedAt] belong to the delivery (its ready record), so a replay judges the recorder that came, not the call state of
+     * a later moment: the flag is only set while the arrival is armed and is never read again afterwards.
      */
     fun onDaemonReady(
         context: Context, service: IRecorderService, offThread: ((() -> Unit) -> Unit)? = null,
         phaseOf: (Context) -> CallPhase.Phase = { CallPhaseReader.readLogged(it).phase }, logTo: ((SideloadHandoverRunner.Event) -> Unit)? = null,
+        arrivedByHandover: Boolean, arrivedAt: Long = SystemClock.elapsedRealtime(), replayed: Boolean = false,
+        ringedAtOrBefore: (Long) -> Boolean = { com.baba.callvault.services.recording.VoipRingMemory.ringingAtOrBefore(it) },
     ) {
         val app = context.applicationContext
         installLog(app)
         val log: (SideloadHandoverRunner.Event) -> Unit = logTo ?: { HandoverLog.record(app, it) }
-        // Taken NOW, on the arming thread: the flag is cleared when the arm ends, so the posted work must not read it later.
-        val arrivedByHandover = SideloadHandover.takeArrivedByHandover()
-        val arrivedAt = SystemClock.elapsedRealtime()
-        // The late-start line is DECIDED here, on the arming thread, at the arrival (r2b Kotlin N1: a call that starts after the arrival must not be
+        // The late-start line is DECIDED here, at the arrival's own time (r2b Kotlin N1: a call that starts after the arrival must not be
         // told as a late start). The phase read is in-process; only the writing of the line is posted.
         var lateLine: SideloadHandoverRunner.Event? = null
-        reportLateStart(
-            arrivedByHandover, { phaseOf(app) }, { com.baba.callvault.services.recording.VoipRingMemory.answeredAgeMs(arrivedAt) },
-        ) { lateLine = it }
+        val answeredAge = { com.baba.callvault.services.recording.VoipRingMemory.answeredAgeMs(arrivedAt) }
+        if (replayed) reportLateStartOfReplay(arrivedByHandover, { phaseOf(app) }, answeredAge, { ringedAtOrBefore(arrivedAt) }) { lateLine = it }
+        else reportLateStart(arrivedByHandover, { phaseOf(app) }, answeredAge) { lateLine = it }
         val work = {
             reportStayed({ key ->
                 StaleBinderCalls.runOrNull(SwapStartGate.BUSY_READ_CAP_MS) { Reply(service.diagnosticDump(key, null)) }?.text

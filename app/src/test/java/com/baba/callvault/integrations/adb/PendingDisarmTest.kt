@@ -8,6 +8,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.guards.GuardKit
 import com.baba.callvault.utils.safelog.SafeLine
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
@@ -169,8 +170,8 @@ class PendingDisarmTest {
 
     @Test
     fun `the keep-alive looks at the request when a call ends and on every tick`() {
-        val released = keepAlive.substring(keepAlive.indexOf("SharedStatusNotice.onReleased = {"))
-        assertTrue(released.take(1500).contains("runPendingDisarmAsync"))
+        val released = GuardKit.blockFrom(keepAlive, keepAlive.indexOf("SharedStatusNotice.onReleased = {"))
+        assertTrue(released.contains("runPendingDisarmAsync"))
         val tick = bodyOf(keepAlive, "private val watchdog = object : Runnable")
         assertTrue("the tick must look at the pending close on every run", tick.contains("OfflineRecording.runPendingDisarmAsync("))
     }

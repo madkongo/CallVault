@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #689: a recording's playback volume, at the bottom of the player card. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#689), needs a native-speaker check -->
+    <string name="playback_volume_title">صدا</string>
+    <string name="playback_volume_reset">بازنشانی</string>
+    <string name="playback_volume_even_out">یکسان‌سازی صداها</string>
+    <string name="playback_volume_even_out_hint">بلندی صداهای آرام و بلند را به هم نزدیک‌تر می‌کند</string>
+    <string name="playback_volume_kept">برای همین ضبط نگه داشته می‌شود. خود فایل تغییر نمی‌کند.</string>
+    <string name="playback_volume_unavailable">این گوشی نتوانست این تنظیم صدا را اعمال کند.</string>
+    <string name="playback_volume_not_in_control">برنامهٔ دیگری جلوه‌های صوتی را کنترل می‌کند، پس ممکن است این اعمال نشود.</string>
+</resources>

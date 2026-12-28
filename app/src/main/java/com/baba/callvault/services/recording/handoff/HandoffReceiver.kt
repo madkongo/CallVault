@@ -68,6 +68,8 @@ object HandoffReceiver {
         val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
         /** The call's capture session: the turns and levels this capture measures are published under it (N2-050). */
         val captureSessionId: Long = com.baba.callvault.server.CaptureSessionIds.NONE,
+        val preferCandidate: (HandoffGeometry) -> Boolean = { false },
+        val reportWrap: ((HandoffGeometry, AudioHandoffNative.DrainStats) -> Unit)? = null,
     )
 
     @Volatile private var pending: Target? = null
@@ -90,6 +92,7 @@ object HandoffReceiver {
     @Volatile private var onEvent: ((SafeLine) -> Unit)? = null
 
     /** Whether the phone call is still up (null when it cannot be told); supplied by the engine, Context-less like the rest. */
+    @Volatile private var retryCallUp: (() -> Boolean?)? = null
     @Volatile private var callUp: (() -> Boolean?)? = null
 
     @Volatile internal var callEndWaitMsForTest: Long = HandoffCallEnd.DEFAULT_WAIT_MS
@@ -143,6 +146,8 @@ object HandoffReceiver {
      * call's delivery, report into it or reset its stop state (review C33 / C135, fix round 2).
      */
     @Volatile private var sessionId: Long = 0L
+    @Volatile internal var retry: RearmRetry? = null
+        private set
     @Volatile private var rearmSession: Long = -1L
 
     internal val currentSession: Long get() = sessionId
@@ -241,9 +246,6 @@ object HandoffReceiver {
      */
     private const val MAX_REARMS = HandoffEarlyEnd.MAX_REARMS
 
-    /** Granularity of the pause before a rebuild, so a stop is noticed within this. */
-    private const val REARM_BACKOFF_STEP_MS = 50L
-
     /**
      * Describes the audio route for the always-on timeline at each invalidation. Set by the Application (this object
      * has no Context); null in unit tests.
@@ -278,6 +280,7 @@ object HandoffReceiver {
         stagingFile: java.io.File? = null,
         direct: DirectOutput? = null,
         takeover: TakeoverHooks? = null,
+        retryCallUp: (() -> Boolean?)? = callUp,
     ) {
         synchronized(stateLock) {
             sessionId++
@@ -293,6 +296,7 @@ object HandoffReceiver {
         awaitingRearm = false // a drain of the previous session may still be waiting; its delivery is not ours
         pending = target
         this.callUp = callUp
+        this.retryCallUp = retryCallUp
         this.requestRearm = requestRearm
         this.onEvent = onEvent
         this.onSnapshot = onSnapshot
@@ -490,7 +494,8 @@ object HandoffReceiver {
      * Holds the binder + cblk and starts the drain + encode into the pending target's output fd.
      */
     /** @return whether this delivery was TAKEN (sweep M4): false tells the recorder to let go of a capture nobody drains. */
-    fun onReceived(binder: IBinder?, cblkFd: ParcelFileDescriptor?, frameCount: Int, sampleRate: Int, channels: Int): Boolean {
+    fun onReceived(binder: IBinder?, cblkFd: ParcelFileDescriptor?, frameCount: Int, sampleRate: Int, channels: Int,
+        attempt: IBinder? = null, sizeOf: (Int) -> Int = { AudioHandoffNative.nativeAshmemSize(it) }): Boolean {
         val target = pending
         if (target == null) {
             AppLogger.w(T, "onReceived with no pending target — ignoring handoff")
@@ -504,11 +509,18 @@ object HandoffReceiver {
             val fdNum = cblkFd?.fd ?: -1
             val geo = if (fdNum >= 0) HandoffGeometry.of(
                 frameCount = frameCount, sampleRate = sampleRate, channels = channels,
-                cblkSize = AudioHandoffNative.nativeAshmemSize(fdNum),
+                cblkSize = sizeOf(fdNum),
             ) else null
             val bad = if (geo == null) "missing cblk fd" else geo.validationError()
             if (cblkFd == null || geo == null || bad != null) {
-                AppLogger.e(T, "re-armed handoff rejected ($bad) — the recording ends here")
+                AppLogger.e(T, "re-armed handoff rejected ($bad)")
+                val refusal = if (geo == null) L.HO_REARM_NO_RING else L.HO_REARM_BAD_RING
+                logRearm(SafeLine.of(refusal))
+                val active = retry
+                if (attempt != null && active != null && rearmed.isEmpty()) {
+                    active.rejected(attempt)
+                    releaseLeftoverTrack(takeLeftoverTrack(active.session))
+                }
                 runCatching { cblkFd?.close() }
                 return false
             }
@@ -522,6 +534,7 @@ object HandoffReceiver {
             } else {
                 // Only reachable if a previous attempt's capture is still parked, which `rebuild`
                 // clears before asking. Closing is ours to do: `put` leaves ownership with us.
+                logRearm(SafeLine.of(L.HO_REARM_DUPLICATE))
                 AppLogger.e(T, "a re-armed capture is already waiting — closing this duplicate")
                 runCatching { cblkFd.close() }
             }
@@ -915,8 +928,7 @@ object HandoffReceiver {
 
         val session = sessionId
         val ask = requestRearm
-        val drain = Thread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask) }
-            .apply { isDaemon = true; name = "cv-handoff-drain" }
+        val drain = handoffDrainThread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask, target, enc.retrySegments) }
         drainThread = drain
         drainStarted += session
         drain.start()
@@ -932,20 +944,9 @@ object HandoffReceiver {
     }
 
     /**
-     * Drains, and rebuilds the capture when the platform takes it away mid-call.
-     *
-     * **Why this loop exists.** AudioFlinger invalidates a record track on route changes, input
-     * preemption and audioserver restarts. An ordinary `AudioRecord` never notices: `obtainBuffer()`
-     * sees the dead track and calls `restoreRecord_l()`, which recreates it — preserving position,
-     * retrying three times — and recording continues. The handoff deliberately bypasses `AudioRecord`
-     * to drain the control block directly, and in doing so gave that recovery up. The result was
-     * measured in the field on 2026-09-04: a 710-second call whose drain ended after 1.06 s produced a
-     * 2511-byte file, with nothing in the app noticing. This restores parity.
-     *
-     * The pipe and the encoder are deliberately kept alive across a rebuild, so the output file
-     * continues rather than being finalised and restarted. The audio buffered when the track died is
-     * unrecoverable — AOSP's own restore loses it too — so a seam of a few hundred milliseconds
-     * remains. That is the difference between a whole recording and losing the rest of the call.
+     * AudioFlinger may invalidate a track on route changes, preemption or server restart.
+     * Reading the ring bypasses AudioRecord.restoreRecord_l(), so we rebuild here while
+     * keeping the pipe and encoder alive. Lost frames at the seam cannot be recovered.
      */
     private fun superviseDrain(
         firstCblkFd: Int,
@@ -953,11 +954,11 @@ object HandoffReceiver {
         writeFd: Int,
         flag: ByteBuffer,
         session: Long,
-        ask: (() -> Boolean)?,
+        ask: (() -> Boolean)?, target: Target, segments: RetrySegments,
     ) {
         val pipe = HandoffPipeOwner(writeFd) { ParcelFileDescriptor.adoptFd(it).close() }
         try {
-            drainAndRebuild(firstCblkFd, firstGeometry, writeFd, flag, pipe, session, ask)
+            drainAndRebuild(firstCblkFd, firstGeometry, writeFd, flag, pipe, session, ask, target, segments)
         } finally {
             // The single close of the write end (review C116), whichever way the loop ended, an exception included.
             pipe.close()
@@ -972,7 +973,7 @@ object HandoffReceiver {
         flag: ByteBuffer,
         pipe: HandoffPipeOwner,
         session: Long,
-        ask: (() -> Boolean)?,
+        ask: (() -> Boolean)?, target: Target, segments: RetrySegments,
     ) {
         var cblkFdNum = firstCblkFd
         var geometry = firstGeometry
@@ -1004,6 +1005,7 @@ object HandoffReceiver {
                         true,
                         stats,
                         geometry.sampleRate * geometry.frameSize * STAGE_CAP_SECONDS,
+                        geometry.trialOffset, target.preferCandidate(geometry),
                     )
                 }.onFailure {
                     // ERROR with the throwable: an UnsatisfiedLinkError here means no audio at all, and its
@@ -1017,6 +1019,8 @@ object HandoffReceiver {
                 // outer finally closes the same descriptor number again.
                 if (exit.isClean || exit == AudioHandoffNative.DrainExit.SEGMENT_CLOSED) (segment?.pipe ?: pipe).nativeClosedIt()
                 val s = AudioHandoffNative.DrainStats.read(stats)
+                runCatching { target.reportWrap?.invoke(geometry, s) }
+                    .onFailure { AppLogger.e(T, "QUIRK wrap diagnostic failed", it) }
                 // The final flush (only at a stop: exit STOPPED) left bytes unwritten, abandoned or on a broken pipe: the end of the call
                 // was not saved (round 2 B1-3, round 3 N2/L3). Kept for THIS session only.
                 // A segment end that gave up on its flush (r5, Kotlin H1) dropped audio too: told the same way, so the gap the takeover reports is not understated.
@@ -1105,13 +1109,10 @@ object HandoffReceiver {
                 val pauseMs = HandoffEarlyEnd.backoffBeforeRebuildMs(rearms, s.elapsedMs)
                 rearms++
                 AppLogger.w(T, "rebuilding the capture, attempt $rearms/$MAX_REARMS after ${pauseMs}ms (call is still up)")
-                // Let the audio route that invalidated the capture settle before asking for the next one: four
-                // rebuilds in one second were all spent before it had (BabApps item 104).
-                if (!pauseBeforeRebuild(flag, session, pauseMs)) {
-                    AppLogger.i(T, "stop requested during back-off — ending normally")
-                    return
-                }
-                val next = rebuild(session, ask)
+                if (!pauseBeforeRebuild(flag, session, pauseMs)) return
+                val attempt = RearmRetry(session)
+                val next = rebuild(session, ask, attempt, rearms, flag)
+                if (attempt.retried) rearms++
                 if (next != null && session != sessionId) {
                     // A new call began while this drain waited for its replacement: that capture is nobody's now.
                     AppLogger.w(T, "a replacement capture arrived for an earlier recording; closing it, the current recording is not affected")
@@ -1132,8 +1133,7 @@ object HandoffReceiver {
                     endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session, rebuildCause)
                     return
                 }
-                // Let go of the dead track only once its replacement is in hand, so a failed rebuild does
-                // not also throw away the reference that keeps the app's claim on the old one.
+                // An explicit rejection may already have released the invalidated track for the proof.
                 var oldHeld = held
                 val oldCblk = cblk
                 synchronized(stateLock) { held = next.binder; cblk = next.cblk }
@@ -1163,6 +1163,7 @@ object HandoffReceiver {
                 // [forceReleaseCaptureInput] exists at end of call.
                 if (oldHeld != null) forceReleaseCaptureInput(java.lang.ref.WeakReference(oldHeld))
                 oldHeld = null // this loop's frame lives for the whole call: it must not keep the old proxy reachable (G02-D2 fix review L)
+                segments.next(converted?.relay?.outputBytes ?: (s.bytesStreamed - s.unwrittenBytes), attempt.retried)
                 cblkFdNum = next.cblk.fd
                 geometry = next.geometry
                 if (geometry.channels != targetChannels || geometry.sampleRate != firstGeometry.sampleRate) {
@@ -1419,6 +1420,10 @@ object HandoffReceiver {
         }.getOrDefault(SinkRead.UNKNOWN)
     }
 
+    internal fun logRearm(line: SafeLine) {
+        runCatching { onEvent?.invoke(line) }.onFailure { AppLogger.w(T, "handoff timeline unavailable") }
+    }
+
     internal fun setOnEventForTest(listener: ((SafeLine) -> Unit)?) { onEvent = listener }
 
     /** Test hooks for the takeover wiring (G02-D2): the real branch choice of [endCaptureAndRelease], and the recording pipe's read end. */
@@ -1434,32 +1439,22 @@ object HandoffReceiver {
         runCatching { onEvent?.invoke(line) }
     }
 
-    /**
-     * The pause before a rebuild. Waits [HandoffEarlyEnd.REARM_BACKOFF_MS] in short steps and stops early on the stop flag;
-     * false when a stop landed (nothing is rebuilt, the normal end follows).
-     */
-    private fun pauseBeforeRebuild(flag: ByteBuffer, session: Long, pauseMs: Long): Boolean {
-        fun stopped() = flag.getInt(0) != 0 || isStoppingFor(session)
-        var waited = 0L
-        while (waited < pauseMs) {
-            if (stopped()) return false
-            try {
-                Thread.sleep(REARM_BACKOFF_STEP_MS)
-            } catch (e: InterruptedException) {
-                Thread.currentThread().interrupt()
-                return !stopped()
-            }
-            waited += REARM_BACKOFF_STEP_MS
-        }
-        return !stopped()
+    private fun pauseBeforeRebuild(flag: ByteBuffer, session: Long, pauseMs: Long) = pauseRearm(pauseMs) {
+        flag.getInt(0) != 0 || isStoppingFor(session) || session != sessionId || pending == null
+    }
+
+    /** The service admits stop here before scheduling release. Never hold stateLock across startHandoff:
+     * the synchronous provider callback takes it to relinquish the old track. */
+    internal fun noteStopAdmission(session: Long) = synchronized(stateLock) {
+        if (sessionId == session) stoppedUpTo = session
     }
 
     /** Test hook: [rebuild] for [session], returning whether a replacement capture was collected (it is closed again). */
     internal fun rebuildForTest(session: Long, ask: (() -> Boolean)?): Boolean =
-        rebuild(session, ask)?.also { runCatching { it.cblk.close() } } != null
+        rebuild(session, ask, RearmRetry(session), 1, ByteBuffer.allocate(4))?.also { runCatching { it.cblk.close() } } != null
 
     /** Asks the daemon for a replacement capture and waits for it to be pushed back. */
-    private fun rebuild(session: Long, ask: (() -> Boolean)?): Rearm? {
+    private fun rebuild(session: Long, ask: (() -> Boolean)?, attempt: RearmRetry, used: Int, flag: ByteBuffer): Rearm? {
         rebuildCause = EndCause.REBUILD_REFUSED
         if (ask == null) {
             AppLogger.e(T, "no rebuild path wired for this session")
@@ -1473,9 +1468,18 @@ object HandoffReceiver {
         // would point the drain at shared memory whose track is gone, so it is closed before asking.
         rearmed.clear()
         rearmSession = session
+        retry = attempt
         awaitingRearm = true
         return try {
-            val asked = runCatching { ask() }
+            val asked = runCatching {
+                fun stopped() = !routesToRearm() || retry !== attempt || pending == null || isStoppingFor(session) ||
+                    flag.getInt(0) != 0 || !rearmed.isEmpty() || encodeThread?.isAlive != true
+                attempt.run(used, { synchronized(stateLock) { stopped() } }, {
+                    pauseBeforeRebuild(flag, session, it) && synchronized(stateLock) {
+                        !stopped() && retryCallUp?.invoke() == true && !stopped()
+                    }
+                }, { onEvent?.invoke(it) }, ask)
+            }
             if (asked.isFailure) {
                 val why = asked.exceptionOrNull()
                 rebuildCause = EndCause.REBUILD_THREW
@@ -1483,8 +1487,6 @@ object HandoffReceiver {
                 runCatching { onEvent?.invoke(SafeLine.of(L.HO_REARM_FAILED, why?.let { Arg.cls(it) } ?: Arg.line(SafeLine.of(M.MICDIAG_PS_NONE)))) }
                 return null
             }
-            // False now also means the app REJECTED the re-armed delivery: the recorder reads G06-B's accepted flag, so a
-            // rejection is never reported as accepted (sweep M5). Either way: the existing failure path, said always-on.
             if (asked.getOrNull() != true) {
                 AppLogger.e(T, "the daemon refused to re-arm the capture, or the app rejected the replacement")
                 runCatching { onEvent?.invoke(SafeLine.of(L.HO_REARM_REFUSED)) }
@@ -1500,14 +1502,11 @@ object HandoffReceiver {
                     null
                 }
         } finally {
-            // Cleared BEFORE the flag, deliberately. A delivery landing in this window while the flag
-            // is still set merely parks and is closed by the next attempt's clear(); one landing after
-            // the flag is cleared would fall through to the ordinary path and could start a second
-            // capture against the same output. A stranded fd is the cheaper of the two failures.
-            // Only if this session still owns the flag: a new call's own rebuild may have set it since.
+            // Clear before lowering the flag so a late delivery cannot start a second capture.
             if (rearmSession == session) {
                 rearmed.clear()
                 awaitingRearm = false
+                retry = null
             }
         }
     }

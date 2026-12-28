@@ -52,6 +52,8 @@ data class CallFacts(
     val finish: FinishState,
     val sizeBytes: Long,
     val daemonLost: Boolean = false,
+    val handoffEnded: Boolean = false,
+    val retryWindows: List<IntRange> = emptyList(),
     /** What each 100 ms window of each channel sounded like; null when the path measured nothing. */
     val track: CaptureLevelTrack? = null,
     val connection: Connection = Connection.Unknown,
@@ -102,6 +104,9 @@ data class CallFacts(
     val trackLossy: Boolean = false,
     /** The capture's read or encode thread died (BabApps #185, C38): the call is never Verified. Not the counted read faults of [readFaultMs]. */
     val captureThreadDied: Boolean = false,
+    /** BabApps #685: whether the recorder helper died during the call and what that did to it (null: not watched), and when, in ms into the recording. */
+    val helperDeath: HelperDeath? = null,
+    val helperDiedAtMs: Long = -1L,
 ) {
     /** The first moment worth judging: after the ringing, or 0. */
     companion object {

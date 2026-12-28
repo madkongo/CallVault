@@ -39,7 +39,45 @@ internal object CallCandidatesAnswer {
         val telFormatMismatch: Boolean,
         val filtered: Int,
         val recorderMs: Long?,
+        /** The host could not read Telecom's cheap "is a call up" gate and read the full dump instead (BabApps #579 round 4, D1). */
+        val telGateUnread: Boolean = false,
+        /** The `voipJudgeRead` fields (BabApps #579 D23): ABSENT = the recorder does not send it (an old host), UNREAD = it sent a word it could not read. */
+        val judge: JudgeFields = JudgeFields.UNREAD,
     )
+
+    /** A field's state: ABSENT (not sent: an old host), READ (a value), EMPTY (`-`: none), UNREAD (`unread` or a word this app does not know). */
+    enum class Seen { ABSENT, READ, EMPTY, UNREAD }
+
+    enum class Gate { ABSENT, NONE, IN, UNREAD }
+
+    /** `tmanaged`: NOT_READ = `-` (the host reads it only with the gate in). */
+    enum class Managed { ABSENT, NO, YES, NOT_READ, UNREAD }
+
+    enum class RecSource { ABSENT, PUSH, POLL, UNREAD }
+
+    data class Pkgs(val seen: Seen, val pkgs: List<String> = emptyList())
+
+    data class Holder(val uid: Int, val pkg: String)
+
+    data class Holders(val seen: Seen, val holders: List<Holder> = emptyList())
+
+    /** [deaths] null = the host has no audioserver linked (`unlinked`). Only meaningful when [seen] is READ. */
+    data class Epoch(val seen: Seen, val nonce: String = "", val deaths: Long? = null)
+
+    /** The judge read's own fields; [UNREAD] for a reply that is not a `v1;` answer at all. */
+    data class JudgeFields(
+        val gate: Gate,
+        val ongoing: Pkgs,
+        val self: Pkgs,
+        val managed: Managed,
+        val rec: Holders,
+        val recSource: RecSource,
+        val epoch: Epoch,
+    ) {
+        companion object {
+            val UNREAD = JudgeFields(Gate.UNREAD, Pkgs(Seen.UNREAD), Pkgs(Seen.UNREAD), Managed.UNREAD, Holders(Seen.UNREAD), RecSource.UNREAD, Epoch(Seen.UNREAD))
+        }
+    }
 
     const val VC = "VC"
 
@@ -86,6 +124,8 @@ internal object CallCandidatesAnswer {
             unknown = false, capState = capState, caps = caps, playState = playState, players = players,
             modeState = modeState, modeUid = modeUid, telState = telState, telPackages = telPackages,
             telFormatMismatch = telMismatch, filtered = fields["filtered"]?.toIntOrNull() ?: 0, recorderMs = fields["ms"]?.toLongOrNull(),
+            telGateUnread = fields["tgate"] == "unread",
+            judge = CallCandidatesJudgeFields.parse(fields),
         )
     }
 

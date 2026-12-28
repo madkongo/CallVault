@@ -10,6 +10,7 @@ package com.baba.callvault.services.recording
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +47,37 @@ class HandoffEngineEndedTest {
 
         assertFalse(engine.handoffRecording)
         assertEquals(listOf(stalledLine.render()), told)
+    }
+
+    private fun linkedBinder(recipient: io.mockk.CapturingSlot<android.os.IBinder.DeathRecipient>): android.os.IBinder = io.mockk.mockk(relaxed = true) {
+        io.mockk.every { linkToDeath(capture(recipient), any()) } returns Unit
+        io.mockk.every { isBinderAlive } returns true
+    }
+
+    @Test
+    fun `685 a recorder helper that dies during a live handoff is a death the recording survived read at release`() {
+        val engine = liveEngine()
+        val recipient = io.mockk.slot<android.os.IBinder.DeathRecipient>()
+        engine.helperWatch.armHandoff(linkedBinder(recipient))
+        recipient.captured.binderDied()
+
+        runCatching { engine.release() } // only its first step matters here: the watch is read before the capture is stopped
+
+        assertEquals(com.baba.callvault.services.recording.verdict.HelperDeath.HANDOFF_CONTINUED, engine.helperWatch.death)
+    }
+
+    @Test
+    fun `685 an early end of the handoff capture stops the helper watch`() {
+        val engine = liveEngine()
+        val recipient = io.mockk.slot<android.os.IBinder.DeathRecipient>()
+        val binder = linkedBinder(recipient)
+        engine.helperWatch.armHandoff(binder)
+
+        engine.handoffCaptureEnded(SafeLine.of(MiscLines.WORD_OTHER))
+        recipient.captured.binderDied()
+
+        io.mockk.verify { binder.unlinkToDeath(recipient.captured, any()) }
+        assertNull(engine.helperWatch.finish(com.baba.callvault.utils.safelog.templates.CallEndLines.CAPTURE_PATH_HANDOFF))
     }
 
     @Test

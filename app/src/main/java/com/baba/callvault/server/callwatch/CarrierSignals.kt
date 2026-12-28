@@ -41,13 +41,56 @@ class CarrierSignals {
         /** A VoIP call: Telecom has a call up and it is not a managed one. [isInCall] is read only after [managed] said no managed call. */
         fun voipOf(managed: Boolean?, isInCall: () -> Boolean?): Boolean = managed == false && isInCall() == true
 
-        /** `ITelecomService.isInManagedCall(callingPackage[, featureId])` as the shell; null when absent or unreadable (never `isInCall`). */
-        fun managedUp(service: Any?): Boolean? = call(service, "isInManagedCall")
+        /**
+         * `ITelecomService.isInCall(callingPackage[, featureId])` as the shell: any ongoing call, managed or SELF-MANAGED (AOSP 11 to 17,
+         * `CallsManager.hasOngoingCalls` with CALL_FILTER_ALL). Null when absent or unreadable (a thrown SecurityException included).
+         */
+        fun inCall(service: Any?): Boolean? = call(service, "isInCall")
 
-        private fun call(service: Any?, name: String): Boolean? = runCatching {
+        /** `ITelecomService.isInManagedCall(callingPackage[, featureId])` as the shell; null when absent or unreadable (never `isInCall`). */
+        fun managedUp(service: Any?, pkg: String = SHELL_PACKAGE): Boolean? = call(service, "isInManagedCall", pkg)
+
+        /**
+         * `isInManagedCall(pkg)` with the kind of failure kept (BabApps #569 r7, design D4): only a [SecurityException] from Telecom is
+         * [ManagedAnswer.Refused], only a missing method is [ManagedAnswer.Missing]; no binder, a remote failure, any other throwable or a
+         * null return is [ManagedAnswer.Transport] (it says nothing about the calling package). Never throws.
+         */
+        internal fun managedAnswer(service: Any?, pkg: String): ManagedAnswer {
+            if (service == null) return ManagedAnswer.Transport("NoBinder")
+            val m = try {
+                service.javaClass.methods.firstOrNull { m -> m.name == "isInManagedCall" && m.parameterTypes.all { it == String::class.java } }
+            } catch (t: Throwable) {
+                return ManagedAnswer.Transport(t.javaClass.simpleName)
+            }
+            if (m == null) return ManagedAnswer.Missing
+            return try {
+                val v = m.invoke(service, *Array<Any?>(m.parameterTypes.size) { if (it == 0) pkg else null })
+                if (v is Boolean) ManagedAnswer.Value(v) else ManagedAnswer.Transport("Null")
+            } catch (e: java.lang.reflect.InvocationTargetException) {
+                val cause = e.cause
+                if (cause is SecurityException) ManagedAnswer.Refused else ManagedAnswer.Transport(cause?.javaClass?.simpleName ?: "Invoke")
+            } catch (t: Throwable) {
+                ManagedAnswer.Transport(t.javaClass.simpleName)
+            }
+        }
+
+        /** The calling package every call-watch read passes; a root host needs `root` instead (see the direct capture's managed-call witness). */
+        private const val SHELL_PACKAGE = "com.android.shell"
+
+        private fun call(service: Any?, name: String, pkg: String = SHELL_PACKAGE): Boolean? = runCatching {
             val m = service?.javaClass?.methods?.firstOrNull { m -> m.name == name && m.parameterTypes.all { it == String::class.java } }
                 ?: return@runCatching null
-            m.invoke(service, *Array<Any?>(m.parameterTypes.size) { if (it == 0) "com.android.shell" else null }) as? Boolean
+            m.invoke(service, *Array<Any?>(m.parameterTypes.size) { if (it == 0) pkg else null }) as? Boolean
         }.getOrNull()
     }
+}
+
+/** What one `isInManagedCall` call answered (design D4): a value, an explicit refusal of the calling package, no such method, or a transport failure. */
+internal sealed class ManagedAnswer {
+    class Value(val value: Boolean) : ManagedAnswer()
+    object Refused : ManagedAnswer()
+    object Missing : ManagedAnswer()
+
+    /** [kind]: the class simple name of the failure (or `NoBinder`, `Null`), for the count in the witness line. */
+    class Transport(val kind: String) : ManagedAnswer()
 }

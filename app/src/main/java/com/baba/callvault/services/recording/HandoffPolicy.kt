@@ -44,6 +44,7 @@ object HandoffPolicy {
      * @param sourceSupported whether this audio source can be captured by a Java `AudioRecord` at all.
      * @param mode where privileges come from. Both hosts can take this path now; kept as a parameter so
      *   the decision stays in one place if a mode ever has to be ruled out again.
+     * @param wrapFault repeated discontinuities were detected on this app and OS build.
      * @param appGetsPaused this phone has been seen pausing CallVault's process ([AppPausePolicy]). The handoff
      *   only records while the app keeps reading, so there the recorder process must own the capture: a paused
      *   app cut a 43 s call to 4.4 s on an Honor BVL-N59 (2026-11-05). False on every phone that never paused it.
@@ -54,17 +55,19 @@ object HandoffPolicy {
         sourceSupported: Boolean,
         mode: PrivilegedMode,
         appGetsPaused: Boolean = false,
-    ): Boolean = enabled && sourceSupported && !appGetsPaused
+        wrapFault: Boolean = false,
+    ): Boolean = enabled && sourceSupported && !appGetsPaused && !wrapFault
 
     /**
      * Why a recording will NOT take the resilient path although the user's switch is on, or null when it will (or the switch is
      * off). For the Settings hint under the switch (N2-080): the switch keeps showing the user's choice, the hint says what
      * the engine does. The source is read through [AudioSettingResolver], the same reader the engine uses, so the row and the
-     * engine cannot disagree about an unknown or debug-only stored source. [SOURCE] is named first: the user can change it
-     * today, while a pause clears itself.
+     * engine cannot disagree about an unknown or debug-only stored source.
+     * A confirmed wrap fault applies across sources until the OS or app changes.
      */
-    fun notUsedBecause(enabled: Boolean, storedSourceKey: String?, sdk: Int, appGetsPaused: Boolean): HandoffNotUsed? {
+    fun notUsedBecause(enabled: Boolean, storedSourceKey: String?, sdk: Int, appGetsPaused: Boolean, wrapFault: Boolean = false): HandoffNotUsed? {
         if (!enabled) return null
+        if (wrapFault) return HandoffNotUsed.WRAP_FAULT
         val resolved = AudioSettingResolver.source(storedSourceKey, sdk).value.cliKey
         return when {
             !HandoffSource.supportsHandoff(resolved) -> HandoffNotUsed.SOURCE
@@ -75,4 +78,4 @@ object HandoffPolicy {
 }
 
 /** The reason [HandoffPolicy.notUsedBecause] gives. */
-enum class HandoffNotUsed { SOURCE, APP_PAUSED }
+enum class HandoffNotUsed { SOURCE, APP_PAUSED, WRAP_FAULT }

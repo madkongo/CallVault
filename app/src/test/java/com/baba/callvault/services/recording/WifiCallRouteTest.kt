@@ -72,7 +72,7 @@ class WifiCallRouteTest {
         // An unrecorded WhatsApp call (ignored contact, unanswered Ask me) leaves the mode in
         // IN_COMMUNICATION; answering a phone call on top of it must not switch, or the phone call loses
         // its far side. The Fold2's Wi-Fi call goes IN_CALL first and flips ~0.6 s later; this never did.
-        val d = decide(wifiCall.copy(voiceCallPlayers = 0, inCallSeenFirst = false))
+        val d = decide(wifiCall.copy(voiceCallPlayers = 0, inCallSeenFirst = false, armWanted = true)) // #695 r2: the proof path reads the policy term, here wanted
         assertEquals(Route.CALL_SOURCE, d.route)
         assertEquals(Reason.NO_IN_CALL_BEFORE, d.reason)
     }
@@ -175,5 +175,105 @@ class WifiCallRouteTest {
         assertEquals(false, WifiCallRoute.isWorthLogging(a, a.copy()))
         assertEquals(true, WifiCallRoute.isWorthLogging(null, a))
         assertEquals(true, WifiCallRoute.isWorthLogging(a, a.copy(seen = "mode=NORMAL vcPlay=0")))
+    }
+    // --- #695: a Samsung Wi-Fi call that is IN_COMMUNICATION from the first read (S25 Edge): Telecom's Wi-Fi property is the proof.
+    private val fromFirstRead = wifiCall.copy(voiceCallPlayers = 0, inCallSeenFirst = false, voipArmed = false, armWanted = true) // the report: app-call recording off
+
+    @Test
+    fun `695 a Samsung call IN COMMUNICATION from the first read with the Wi-Fi proof switches`() {
+        assertEquals(WifiCallRoute.Decision(Route.APP_CALL_MIX, Reason.WIFI_CALL_PROVEN), WifiCallRoute.decide(fromFirstRead) { true })
+    }
+
+    @Test
+    fun `695 the same call without the proof or with no proof asked stays as today`() {
+        assertEquals(WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.NO_IN_CALL_BEFORE), WifiCallRoute.decide(fromFirstRead) { false })
+        assertEquals(WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.NO_IN_CALL_BEFORE), WifiCallRoute.decide(fromFirstRead, null))
+    }
+
+    @Test
+    fun `695 a Samsung VoLTE call in IN CALL never switches and the proof is never asked`() {
+        var asked = 0
+        val d = WifiCallRoute.decide(fromFirstRead.copy(mode = AudioManager.MODE_IN_CALL)) { asked++; true }
+        assertEquals(WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.MODE_NOT_IN_COMMUNICATION), d)
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun `695 another maker stays exactly as before and is never asked`() {
+        var asked = 0
+        val d = WifiCallRoute.decide(fromFirstRead.copy(isSamsung = false)) { asked++; true }
+        assertEquals(WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.NO_IN_CALL_BEFORE), d)
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun `695 the proof is asked last never when something else already stays`() {
+        for (blocked in listOf(fromFirstRead.copy(armWanted = false), fromFirstRead.copy(daemonConnected = false), fromFirstRead.copy(appCallHeld = true), fromFirstRead.copy(managedCall = false))) {
+            var asked = 0
+            assertEquals(Route.CALL_SOURCE, WifiCallRoute.decide(blocked) { asked++; true }.route)
+            assertEquals("$blocked", 0, asked)
+        }
+    }
+
+    @Test
+    fun `695 a call that already shows IN CALL first or a player needs no proof`() {
+        var asked = 0
+        assertEquals(Reason.WIFI_CALL, WifiCallRoute.decide(wifiCall.copy(voiceCallPlayers = 0, inCallSeenFirst = true)) { asked++; false }.reason)
+        assertEquals(Reason.WIFI_CALL, WifiCallRoute.decide(wifiCall) { asked++; false }.reason)
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun `695 r2 the old Wi-Fi call reasons keep the app-call setting and only the proof path reads the policy`() {
+        val oldPath = wifiCall.copy(voipArmed = false, armWanted = true)
+        assertEquals(WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.APP_CALLS_OFF), decide(oldPath))
+        assertEquals(WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.APP_CALLS_OFF), decide(oldPath.copy(voiceCallPlayers = 0, inCallSeenFirst = true)))
+        assertEquals(Reason.WIFI_CALL, decide(wifiCall.copy(voipArmed = true, armWanted = false)).reason)
+        var asked = 0
+        assertEquals(Reason.APP_CALLS_OFF, WifiCallRoute.decide(fromFirstRead.copy(voipArmed = true, armWanted = false)) { asked++; true }.reason)
+        assertEquals(0, asked)
+    }
+
+    // --- #695 r4: the proof is asked whenever 2.5.1's own path cannot switch the call.
+    private val inCallFirstAppCallsOff = wifiCall.copy(voiceCallPlayers = 0, inCallSeenFirst = true, voipArmed = false, armWanted = true)
+    private val playerAppCallsOff = wifiCall.copy(voiceCallPlayers = 1, inCallSeenFirst = false, voipArmed = false, armWanted = true)
+
+    @Test
+    fun `695 r4 IN CALL first or a player with app calls off switches on the proof and stays as today without it`() {
+        for (call in listOf(inCallFirstAppCallsOff, playerAppCallsOff)) {
+            var asked = 0
+            assertEquals(WifiCallRoute.Decision(Route.APP_CALL_MIX, Reason.WIFI_CALL_PROVEN), WifiCallRoute.decide(call) { asked++; true })
+            assertEquals(1, asked)
+            assertEquals(WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.APP_CALLS_OFF), WifiCallRoute.decide(call) { false })
+            assertEquals("the start asks no proof", WifiCallRoute.Decision(Route.CALL_SOURCE, Reason.APP_CALLS_OFF), WifiCallRoute.decide(call, null))
+        }
+    }
+
+    @Test
+    fun `695 r4 with app calls on 2_5_1's path switches and the proof is never asked`() {
+        var asked = 0
+        for (call in listOf(inCallFirstAppCallsOff, playerAppCallsOff)) {
+            assertEquals(WifiCallRoute.Decision(Route.APP_CALL_MIX, Reason.WIFI_CALL), WifiCallRoute.decide(call.copy(voipArmed = true)) { asked++; true })
+        }
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun `695 r4 every call that is not ours keeps today's reason and the proof is never asked`() {
+        var asked = 0
+        for (call in listOf(inCallFirstAppCallsOff, playerAppCallsOff)) {
+            val cases = listOf(
+                call.copy(armWanted = false) to Reason.APP_CALLS_OFF,
+                call.copy(isSamsung = false) to Reason.APP_CALLS_OFF,
+                call.copy(isSamsung = false, voipArmed = true) to Reason.NOT_SAMSUNG,
+                call.copy(mode = AudioManager.MODE_IN_CALL) to Reason.MODE_NOT_IN_COMMUNICATION,
+                call.copy(msSinceCaptureStart = WifiCallRoute.SWITCH_WINDOW_MS + 1) to Reason.WINDOW_PASSED,
+                call.copy(appCallHeld = true) to Reason.APP_CALL_HELD,
+                call.copy(daemonConnected = false) to Reason.APP_CALLS_OFF,
+                call.copy(daemonConnected = false, voipArmed = true) to Reason.DAEMON_DOWN,
+            )
+            for ((inputs, reason) in cases) assertEquals("$inputs", WifiCallRoute.Decision(Route.CALL_SOURCE, reason), WifiCallRoute.decide(inputs) { asked++; true })
+        }
+        assertEquals(0, asked)
     }
 }

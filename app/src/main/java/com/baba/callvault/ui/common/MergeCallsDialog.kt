@@ -75,7 +75,7 @@ private fun MergeCard(
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             // Back is blocked while working for the same reason a tap outside is: it would hide a
-            // job that is still deleting the user's original calls.
+            // creation progress.
             dismissOnBackPress = !compact,
             dismissOnClickOutside = !compact,
         )
@@ -107,30 +107,27 @@ private val COMPACT_WIDTH = 284.dp
  * spells the same thing out a second way.
  *
  * @param candidates every other call with this number that is on the phone, newest first.
- * @param onConfirm  receives the ticked names in tick order — the primary is not included.
+ * @param onConfirm  receives the ticked recordings in tick order — the primary is not included.
  */
 @Composable
 fun MergeCallsDialog(
     primary: RecordingItem,
     candidates: List<RecordingItem>,
-    /** Whether the calls being merged in will be kept — [AppPreferences.isKeepOriginalsAfterMerge]. */
-    keepOriginals: Boolean,
     /** Null while the user is still choosing; set once the merge starts, and the card morphs. */
     progress: MergeProgressState?,
-    onConfirm: (List<String>) -> Unit,
+    onConfirm: (List<RecordingItem>) -> Unit,
     onDismiss: () -> Unit,
     onCloseProgress: () -> Unit,
 ) {
     // A list, not a set: ticking order is the merge order, so it has to be remembered.
-    var picked by remember { mutableStateOf(listOf<String>()) }
+    var picked by remember { mutableStateOf(listOf<RecordingItem>()) }
     val who = primary.contactName ?: primary.number ?: primary.displayName
     val totalSeconds = (primary.durationSeconds ?: 0L) +
-        picked.sumOf { name -> candidates.firstOrNull { it.displayName == name }?.durationSeconds ?: 0L }
+        picked.sumOf { it.durationSeconds ?: 0L }
 
     MergeCard(
         compact = progress != null,
-        // Not dismissible once it is working: tapping away would hide a job that is still deleting
-        // the user's original calls.
+        // Not dismissible once it is working: tapping away would hide a creation progress.
         onDismissRequest = { if (progress == null) onDismiss() },
     ) {
         if (progress != null) {
@@ -168,7 +165,7 @@ fun MergeCallsDialog(
             Spacer(Modifier.size(4.dp))
             LazyColumn(modifier = Modifier.heightIn(max = 280.dp)) {
                 items(candidates, key = { it.displayName }) { item ->
-                    val at = picked.indexOf(item.displayName)
+                    val at = picked.indexOfFirst { it.displayName == item.displayName }
                     MergeRow(
                         item = item,
                         // +2 because the primary is 1 and this list starts after it.
@@ -176,8 +173,8 @@ fun MergeCallsDialog(
                         enabled = true,
                         checked = at >= 0,
                         onToggle = {
-                            picked = if (at >= 0) picked - item.displayName
-                            else picked + item.displayName
+                            picked = if (at >= 0) picked - picked[at]
+                            else picked + item
                         }
                     )
                 }
@@ -202,7 +199,7 @@ fun MergeCallsDialog(
             // otherwise find out by noticing three calls missing.
             Text(
                 text = stringResource(
-                    if (keepOriginals) R.string.merge_note_will_keep else R.string.merge_note_will_delete
+                    R.string.merge_note_will_keep
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

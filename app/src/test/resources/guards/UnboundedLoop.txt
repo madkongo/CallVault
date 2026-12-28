@@ -3,7 +3,9 @@
 integrations/adb/ConnectPortScan.kt 1 # port-scan worker thread: ends when stopped() is true or the shared index runs past the port list
 integrations/adb/ShellOutputRead.kt 1 # read loop: ends at end of stream (n < 0), on an IOException, or when stopWhen() says so; not clock-bound, a stuck stream is ended by closing it
 server/DiagnosticDumps.kt 1 # drains a reader to end of stream (read returns -1) with a size cap on what it keeps
-server/DirectAudioRecorderSession.kt 2 # capture loop ends on stopRequested; the writer loop ends when queue.take times out and the reader is finished (the encoder drain moved to EncoderPump, bounded, BabApps #432)
+server/DirectModeWatch.kt 1 # the watch thread's loop ends on close (flag, and an interrupt wakes its timed park); every pass parks for at most one second and every read has a stuck budget (BabApps #569 r4)
+server/DirectReadLoop.kt 2 # the recover loop ends when an attempt succeeds, the call ends or a stop comes (every wait in it is a timed park on the stop latch, and a dead record is probed at most every 120 s; BabApps #569); the gate loop beside it parks on the same latch each second and ends on the same three
+server/DirectEncodeLoop.kt 1 # the writer loop ends when queue.take times out and the reader is finished (the encoder drain moved to EncoderPump, bounded, BabApps #432)
 server/KeptSwitchApproval.kt 1 # a deadline: returns false when clock() - since reaches untilMs (the elapsedRealtime test is behind the clock parameter)
 server/SuccessorHandoff.kt 1 # a deadline: returns null when now() - start reaches timeoutMs (the clock is injected as now)
 server/TakeoverFeed.kt 2 # the read loop ends when the record is released (read returns < 0) or an end is set; the write loop ends when the reader is done and the queue is empty, or on EPIPE; both are daemon threads freed by every end path

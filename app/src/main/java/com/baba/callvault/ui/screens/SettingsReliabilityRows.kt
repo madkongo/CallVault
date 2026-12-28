@@ -34,6 +34,7 @@ import java.io.File
 import com.baba.callvault.services.recording.DaemonKeepAliveService
 import com.baba.callvault.services.recording.WifiJoinWatch
 import com.baba.callvault.services.recording.AppPauseWatch
+import com.baba.callvault.services.recording.handoff.HandoffWrapFault
 import com.baba.callvault.services.recording.HandoffNotUsed
 import com.baba.callvault.services.recording.HandoffPolicy
 import com.baba.callvault.services.recording.VoipCaptureController
@@ -82,11 +83,7 @@ import com.baba.callvault.ui.common.OfflineDialogMode
 import com.baba.callvault.ui.common.OfflineRecordingDialog
 
 /**
- * Opt-in "Resilient recording" toggle (audio-capture handoff, Option B). Default OFF — the recording
- * path is byte-identical to daemon mode. When ON (and the source is handoff-compatible) the daemon hands
- * its live capture to the always-alive app, so a recording keeps going and finalises even if the
- * background helper (daemon) is killed mid-call (e.g. screen-lock restarts adbd). A plain preference with
- * no arming side effects, so — unlike the offline toggle — it writes straight from the switch.
+ * Keep the user's choice visible even when capture policy temporarily requires direct recording.
  */
 @Composable
 internal fun HandoffPersistToggle() {
@@ -94,7 +91,6 @@ internal fun HandoffPersistToggle() {
     val prefs = remember { AppPreferences(context) }
     var enabled by remember { mutableStateOf(prefs.isHandoffPersistEnabled()) }
 
-    // The daemon hands its live AudioRecord to the app; a Shizuku-hosted process cannot start one.
     val supported = capabilityAvailable(ModeCapability.RESILIENT_RECORDING)
 
     SettingsToggleRow(
@@ -111,15 +107,18 @@ internal fun HandoffPersistToggle() {
     )
     // N2-080: the switch keeps showing the user's choice; this says when the engine will not use it.
     if (supported) {
-        val notUsed = remember(enabled) {
+        val wrapFault by HandoffWrapFault.get(context).active.collectAsStateWithLifecycle()
+        val notUsed = remember(enabled, wrapFault) {
             HandoffPolicy.notUsedBecause(
                 enabled = enabled,
                 storedSourceKey = prefs.getAudioSource(),
                 sdk = android.os.Build.VERSION.SDK_INT,
                 appGetsPaused = AppPauseWatch.preferRecorderCapture(context),
+                wrapFault = wrapFault,
             )
         }
         when (notUsed) {
+            HandoffNotUsed.WRAP_FAULT -> SettingsHint(stringResource(R.string.g09_handoff_not_used_wrap))
             HandoffNotUsed.SOURCE -> SettingsHint(stringResource(R.string.g09_handoff_not_used_source))
             HandoffNotUsed.APP_PAUSED -> SettingsHint(stringResource(R.string.g09_handoff_not_used_paused))
             null -> Unit

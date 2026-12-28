@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">操作仍在進行。</string>
+    <string name="merge_failed_call_active">可能正在通話。請在通話結束後重試。</string>
+    <string name="delete_held_by_merge">未移動或刪除,因為這通通話正在合併或取消合併:%1$s。請在完成後再試一次。</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">另一項刪除仍在進行中。請稍後再試。</string>
+    <string name="merge_failed_being_deleted">這通通話暫時無法合併：它的刪除尚未完成。每次啟動應用程式時都會再試一次。</string>
+    <string name="merge_failed_drive_copy_running">這通通話複製到 Drive 的作業仍在進行中。請在完成後再試一次。</string>
+    <string name="merge_failed_name_unavailable">合併後的錄音已沒有可用的名稱。未做任何變更。</string>
+    <string name="merge_failed_storage">空間不足，無法安全開始。未做任何變更。</string>
+    <string name="merge_phase_waiting_for_drive">正在等待複製到 Drive 完成</string>
+    <string name="run_card_unreadable">無法讀取舊操作紀錄。</string>
+    <string name="run_card_stop">停止</string>
+    <string name="run_stop_failed">無法停止操作。</string>
+    <string name="trash_kept_held">保留在垃圾桶中：它正在合併或取消合併。</string>
+    <string name="join_failed">無法完成合併。 %1$s 可能已建立部分檔案。請檢查錄音清單和錄音資料夾。</string>
+    <string name="separate_failed">無法完成分割。 %1$s 可能已建立部分檔案。請檢查錄音清單和錄音資料夾。</string>
+    <string name="merge_library">無法更新媒體庫。</string>
+    <string name="merge_details">無法複製錄音詳細資料。</string>
+    <string name="merge_tracks">此錄音有多個音軌。</string>
+    <string name="merge_partition">各部分未涵蓋所有音訊。</string>
+    <string name="copy_unfinished">未完成的副本可能包含音訊。清除前請儲存副本。</string>
+    <string name="save_unfinished">儲存副本</string>
+    <string name="copy_failed">無法儲存副本。</string>
+    <string name="copy_unknown">無法讀取未完成的副本。</string>
+    <string name="run_stopped">已停止。 請檢查錄音清單、錄音資料夾和垃圾桶。</string>
+    <string name="run_interrupted">操作中斷。 請檢查錄音清單、錄音資料夾和垃圾桶。</string>
+    <string name="run_running">操作仍在進行。</string>
+    <string name="run_gone">沒有待處理的操作。</string>
+    <plurals name="created_parts">
+        <item quantity="other">已建立 %1$d 筆個別錄音。</item>
+    </plurals>
+    <string name="merge_move_originals">將原始錄音移至垃圾桶</string>
+    <string name="merge_move_join">將合併錄音移至垃圾桶</string>
+    <string name="merge_check_outputs">將所選項目移至垃圾桶前，請先檢查新錄音。</string>
+    <string name="merge_check_selection">無法確認所選項目。請在「錄音」中選取錄音。</string>
+</resources>

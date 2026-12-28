@@ -49,6 +49,13 @@ class CloudResumeTest {
     private val whole = Request("audio.ogg", "audio/ogg")
     private var token = 0L
 
+    @Test fun wordOffset() {
+        val body = """{"segments":[{"start":0,"end":2,"text":"hi"}],"words":[{"word":"hi","start":0.25,"end":1.5}]}"""
+        val lines = run(recording(20), FakeService { _, _ -> HttpReply(200, body) }, null)
+        assertEquals(270_000L, lines[1].startMs)
+        assertEquals(listOf(TranscriptSegment(270_250, 271_500, "hi")), lines[1].parts)
+    }
+
     @Before
     fun setUp() { PassCheckpoint.root(context).deleteRecursively() }
 

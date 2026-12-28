@@ -80,6 +80,9 @@ object TranscriptNotifier {
      */
     internal const val ID_HTTP_OK = 4749
 
+    /** Transcription waits for a speech model (BabApps #576): its own id, so it never merges into or erases a transcript notice. */
+    internal const val ID_MODEL_NEEDED = 4763
+
     /**
      * Where the merge state is kept: on the notification itself.
      *
@@ -139,6 +142,29 @@ object TranscriptNotifier {
             text = if (shade.displayName == null) words.getString(R.string.g13a_http_ok_many_text, place)
             else words.getString(R.string.g13a_http_ok_text, label, place),
         )
+    }
+
+    /**
+     * Says that transcription waits for a speech model, and that a tap goes to where one is got. Told once by [ModelWaitingNotice];
+     * a count is not kept (the calls are waiting, not failing).
+     */
+    internal fun modelNeeded(context: Context): Boolean {
+        val words = LocalizedContext.of(context)
+        return post(
+            context = context,
+            id = ID_MODEL_NEEDED,
+            destination = NotificationDestination.ModelNeeded,
+            openTranscript = null,
+            shade = TranscriptNotice.Shade(count = 1, displayName = null, audioDeleted = false),
+            title = words.getString(R.string.transcription_waiting_model_title),
+            text = words.getString(R.string.transcription_waiting_model_text),
+        )
+    }
+
+    /** A model (or an engine) is there: the notice has nothing left to ask. */
+    internal fun clearModelNeeded(context: Context) {
+        runCatching { NotificationManagerCompat.from(context).cancel(ID_MODEL_NEEDED) }
+            .onFailure { AppLogger.w(TAG, "Could not clear the model notice (${it.javaClass.simpleName})") }
     }
 
     /** The OK was given and the waiting recordings are queued again: the notice has nothing left to ask. */
@@ -255,7 +281,7 @@ object TranscriptNotifier {
         shade: TranscriptNotice.Shade,
         title: String,
         text: String,
-    ) {
+    ): Boolean {
         ensureChannel(context)
 
         val open = PendingIntent.getActivity(
@@ -303,9 +329,10 @@ object TranscriptNotifier {
             )
             .build()
 
-        if (!PermissionChecks.hasNotificationPermission(context)) return
-        runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
+        if (!PermissionChecks.hasNotificationPermission(context)) return false
+        return runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
             .onFailure { AppLogger.w(TAG, "Could not post the transcript notice: ${it.message}") }
+            .isSuccess
     }
 
     /** Idempotent: creating an existing channel updates nothing the user has since changed. */

@@ -167,6 +167,12 @@ private fun CustomTemplateEditor(text: String, problem: CustomFileNameTemplate.P
         supportingText = problem?.let { { Text(problemText(it, text)) } },
         modifier = Modifier.fillMaxWidth()
     )
+    // BabApps #560: when app calls follow this name, so the user knows before saving (D11).
+    Text(
+        text = stringResource(R.string.settings_file_name_source_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
     Text(
         text = stringResource(R.string.settings_file_name_custom_tap_tag),
         style = MaterialTheme.typography.labelMedium,

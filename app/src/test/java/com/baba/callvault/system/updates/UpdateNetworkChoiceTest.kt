@@ -130,4 +130,34 @@ class UpdateNetworkChoiceTest {
         val verdict = UpdateInstallConsent.decide(record, "v9.9.9", 3, UpdateInstallConsent.WINDOW_MS + 60_000)
         assertEquals(Verdict.EXPIRED, verdict)
     }
+
+    // --- BabApps #563 round 5 (L2): unreadable is not offline ------------------------------------------------------------------------
+
+    private fun caps(vararg have: Int): android.net.NetworkCapabilities = io.mockk.mockk {
+        io.mockk.every { hasCapability(any()) } answers { firstArg<Int>() in have }
+    }
+
+    @Test fun `a service that cannot be asked, or a read that throws, is unknown and not none`() {
+        assertEquals(UpdateNetworkRead.UNKNOWN, UpdateNetworkChoice.read(null as android.net.ConnectivityManager?))
+        val throwing = io.mockk.mockk<android.net.ConnectivityManager> { io.mockk.every { activeNetwork } throws SecurityException("no permission") }
+        assertEquals(UpdateNetworkRead.UNKNOWN, UpdateNetworkChoice.read(throwing))
+    }
+
+    @Test fun `no active network, or one without internet, is none`() {
+        val noActive = io.mockk.mockk<android.net.ConnectivityManager> { io.mockk.every { activeNetwork } returns null }
+        assertEquals(UpdateNetworkRead.NONE, UpdateNetworkChoice.read(noActive))
+        assertEquals(UpdateNetworkRead.NONE, UpdateNetworkChoice.readFrom(null))
+        assertEquals(UpdateNetworkRead.NONE, UpdateNetworkChoice.readFrom(caps()))
+    }
+
+    @Test fun `capabilities tell unmetered from metered`() {
+        val net = android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
+        val unmetered = android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED
+        assertEquals(UpdateNetworkRead.UNMETERED, UpdateNetworkChoice.readFrom(caps(net, unmetered)))
+        assertEquals(UpdateNetworkRead.METERED, UpdateNetworkChoice.readFrom(caps(net)))
+    }
+
+    @Test fun `an unknown reading makes a Wi-Fi tap wait, as before, and never asks`() {
+        assertEquals(UpdateTapPlan.Start(UpdateDownloadNetwork.WIFI_ONLY), planOf(big, UpdateNetworkRead.UNKNOWN).second)
+    }
 }

@@ -37,6 +37,57 @@ object TagRepository {
 
     private fun dao(context: Context) = TranscriptDatabase.get(context).tagDao()
 
+    /** Which collection edit an always-on failure line names (#690 D25). */
+    enum class EditOp { RENAME, DELETE, REMOVE }
+
+    /** What a rename did (#690 D25). [Failed]'s error is logged by class only. */
+    sealed interface RenameResult {
+        data class Renamed(val name: String) : RenameResult
+        data object NotATag : RenameResult
+        data object Unchanged : RenameResult
+        /** The new name is Starred's own (#690 D6). */
+        data object Refused : RenameResult
+        data class Failed(val error: Throwable) : RenameResult
+    }
+
+    /** What a bulk removal or a delete everywhere did (#690 D25). */
+    sealed interface EditResult {
+        data class Done(val count: Int) : EditResult
+        data class Failed(val error: Throwable) : EditResult
+    }
+
+    /** What a bulk add did (#690 D2, D3). */
+    sealed interface AddResult {
+        data class Added(val tag: String, val added: Int, val already: Int) : AddResult
+        data object NotATag : AddResult
+        data object Refused : AddResult
+        data class Failed(val error: Throwable) : AddResult
+    }
+
+    /**
+     * Adds the tag [input] to every one of [names] in ONE transaction (#690 D2). Canonicalised here, inside the caller's FIFO item,
+     * against the tags read now (D6); a name whose key is in [refusedKeys] (Starred's own) is refused and nothing is written.
+     */
+    suspend fun addToMany(context: Context, names: Collection<String>, input: String, refusedKeys: Set<String>): AddResult {
+        val existing = runCatchingSuspend { dao(context).allTags() }.getOrElse { return AddResult.Failed(it) }
+        val tag = TagName.canonical(input, existing) ?: return AddResult.NotATag
+        if (TagName.key(tag) in refusedKeys) return AddResult.Refused
+        return runCatchingSuspend {
+            val already = UserDataStore.addTagToMany(context, names, tag)
+            AddResult.Added(tag, names.size - already, already)
+        }.getOrElse {
+            AppLogger.w(TAG, "Could not add a tag to several recordings: ${it.javaClass.simpleName}")
+            AddResult.Failed(it)
+        }
+    }
+
+    /** Takes [tag] off every one of [names] in one transaction (#690 O2). Reached only through the mark-removal check. */
+    suspend fun removeFromMany(context: Context, names: Collection<String>, tag: String): EditResult =
+        runCatchingSuspend { EditResult.Done(UserDataStore.removeTagFromMany(context, names, tag)) as EditResult }.getOrElse {
+            AppLogger.w(TAG, "Could not remove a tag from several recordings: ${it.javaClass.simpleName}")
+            EditResult.Failed(it)
+        }
+
     /** The tags on one recording. */
     fun tagsFor(context: Context, displayName: String): Flow<List<String>> =
         onceTranscriptsExist(context, emptyList()) { it.tagDao().observeFor(displayName) }
@@ -109,20 +160,21 @@ object TagRepository {
      * to repair *work* and *Work Stuff* having been coined separately. The canonicalisation excludes
      * the tag being renamed, so correcting only its capitalisation is not mistaken for a no-op.
      *
-     * Null means the new name was not a tag at all, or was the same one back again.
+     * The result says what happened (#690 D25); a new name whose key is in [refusedKeys] (Starred's own, D6) is refused.
      */
-    suspend fun rename(context: Context, tag: String, input: String): String? {
-        val others = runCatchingSuspend { dao(context).allTags() }.getOrDefault(emptyList())
+    suspend fun rename(context: Context, tag: String, input: String, refusedKeys: Set<String> = emptySet()): RenameResult {
+        val others = runCatchingSuspend { dao(context).allTags() }.getOrElse { return RenameResult.Failed(it) }
             .filterNot { it == tag }
-        val renamed = TagName.canonical(input, others) ?: return null
-        if (renamed == tag) return null
+        val renamed = TagName.canonical(input, others) ?: return RenameResult.NotATag
+        if (renamed == tag) return RenameResult.Unchanged
+        if (TagName.key(renamed) in refusedKeys) return RenameResult.Refused
 
         return runCatchingSuspend {
             UserDataStore.renameTagEverywhere(context, tag, renamed)
-            renamed
+            RenameResult.Renamed(renamed) as RenameResult
         }.getOrElse {
-            AppLogger.w(TAG, "Could not rename a tag: ${it.message}")
-            null
+            AppLogger.w(TAG, "Could not rename a tag: ${it.javaClass.simpleName}")
+            RenameResult.Failed(it)
         }
     }
 
@@ -145,11 +197,12 @@ object TagRepository {
         }.onFailure { AppLogger.w(TAG, "Could not dismiss a suggested tag: ${it.message}") }
     }
 
-    /** Removes [tag] from every recording carrying it. */
-    suspend fun deleteEverywhere(context: Context, tag: String) {
-        runCatchingSuspend { UserDataStore.deleteTagEverywhere(context, tag) }
-            .onFailure { AppLogger.w(TAG, "Could not delete a tag: ${it.message}") }
-    }
+    /** Removes [tag] from every recording carrying it. Reached only through the mark-removal check (#690 D20). */
+    suspend fun deleteEverywhere(context: Context, tag: String): EditResult =
+        runCatchingSuspend { EditResult.Done(UserDataStore.deleteTagEverywhere(context, tag)) as EditResult }.getOrElse {
+            AppLogger.w(TAG, "Could not delete a tag: ${it.javaClass.simpleName}")
+            EditResult.Failed(it)
+        }
 
     /** Takes [tag] off [displayName]. Leaves it on every other recording that carries it. */
     suspend fun remove(context: Context, displayName: String, tag: String) {

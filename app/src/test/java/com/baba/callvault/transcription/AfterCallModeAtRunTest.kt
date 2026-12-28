@@ -77,8 +77,9 @@ class AfterCallModeAtRunTest {
         val worker = TestListenableWorkerBuilder<TranscriptionWorker>(context)
             .setInputData(workDataOf(TranscriptionWorker.KEY_DISPLAY_NAME to "call.ogg", TranscriptionWorker.KEY_USER_REQUESTED to true)).build()
 
-        // No model in the test: a tap that went on waits for it (retry), it was not dropped.
-        assertEquals(ListenableWorker.Result.retry(), worker.doWork())
+        // No model in the test: a tap that went on is held for it (no retry, #576), it was not dropped.
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
+        assertEquals(TranscriptionParking.HoldReason.MODEL, TranscriptionParking.all(context).single().holdReason)
     }
 
     @Test

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.merge.TestHolds
 import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.os.ParcelFileDescriptor
@@ -231,5 +232,35 @@ class DriveGoneMarkTest {
         assertEquals(Presence.UNKNOWN, DriveCopyHandler.classifyOpen({ null }) { true })
         val f = File.createTempFile("presence", ".bin").apply { writeText("x"); deleteOnExit() }
         assertEquals(Presence.PRESENT, DriveCopyHandler.classifyOpen({ ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY) }) { false })
+    }
+
+    @Test
+    fun heldRowSurvivesSecondGone() = runBlocking<Unit> {
+        copier.listing = listOf(listedOther)
+        pass().run()
+        clock += 24 * hour
+        val before = dao.findByName(call)!!
+        assertTrue(before.driveGoneFirstAt != null)
+        val claim = TestHolds.hold(context, listOf(call))
+        try {
+            assertEquals(0, pass().run().marked)
+            assertEquals(before, dao.findByName(call))
+        } finally {
+            TestHolds.release(context, claim)
+            TestHolds.reset()
+        }
+    }
+
+    private fun goneLines() = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty().lines().filter { "gone" in it && "stamp=" in it }
+
+    @Test
+    fun `701 a call marked as deleted in Drive is named by its stamp, and a pass that takes nothing names none`() = runBlocking {
+        copier.listing = listOf(listedOther)
+        pass().run()
+        assertEquals("the first listed GONE changes nothing", emptyList<String>(), goneLines())
+        clock += 24 * hour
+        assertEquals(1, pass().run().marked)
+        assertEquals("${goneLines()}", 1, goneLines().size)
+        assertTrue(goneLines().single(), goneLines().single().endsWith("stamp=20260101101010000.ogg"))
     }
 }

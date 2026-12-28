@@ -35,7 +35,7 @@ object StorageRouter {
     }
 
     /** [route], saying whether an Immediate copy is queued (or one already is, under its unique name); [fromCatchUp]: G16 §4.4. */
-    internal fun routeCopy(context: Context, localUri: Uri, displayName: String, mimeType: String, fromCatchUp: Boolean): Boolean {
+    internal fun routeCopy(context: Context, localUri: Uri, displayName: String, mimeType: String, fromCatchUp: Boolean, bothOnly: Boolean = false): Boolean {
         // An imported file is the user's own audio, not a call we recorded, and under DRIVE the copy
         // is followed by a delete of the local original — so routing one would take their file off
         // the phone. Same gate as the scheduled sweep; see [CloudCopyPolicy.mayGoToCloud].
@@ -45,7 +45,7 @@ object StorageRouter {
         }
         val prefs = AppPreferences(context)
         val target = prefs.getStorageTarget()
-        if (target == StorageTarget.LOCAL) return false
+        if (target == StorageTarget.LOCAL || (bothOnly && target != StorageTarget.BOTH)) return false
         val driveFolder = prefs.getDriveFolderUri()
         if (driveFolder == null) {
             AppLogger.w(TAG, "Storage target is $target but no Drive folder is configured; keeping local copy only.")
@@ -111,6 +111,33 @@ object StorageRouter {
         if (sidecar) builder.addTag(SIDECAR_TAG)
         val policy = if (sidecar) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP
         WorkManager.getInstance(context).enqueueUniqueWork(copyWorkName(displayName), policy, builder.build())
+    }
+
+    /**
+     * How long a copy refused for a merge or un-merge waits before it is queued again (BabApps #582 D4): 5 min, 30 min, 2 h, then 6 h every
+     * time after, counted in the request's own data ([RecordingCopyWorker.KEY_BUSY_REQUEUES]), so a parked journal costs a few wakes a day.
+     */
+    internal val BUSY_REQUEUE_MINUTES = longArrayOf(5L, 30L, 120L, 360L)
+
+    internal fun busyRequeueMinutes(requeues: Int): Long = BUSY_REQUEUE_MINUTES[requeues.coerceIn(0, BUSY_REQUEUE_MINUTES.size - 1)]
+
+    /**
+     * Queues [displayName]'s copy afresh after [busyRequeueMinutes] (BabApps #582): it follows the running copy in its unique chain, so
+     * it is neither dropped by KEEP while that one runs nor counted against the failure attempts of the one that ended. The release of the
+     * run that held the call cancels it and routes afresh (D10).
+     */
+    internal fun requeueBusyCopy(context: Context, displayName: String, data: Data) {
+        val requeues = data.getInt(RecordingCopyWorker.KEY_BUSY_REQUEUES, 0)
+        val next = Data.Builder().putAll(data).putInt(RecordingCopyWorker.KEY_BUSY_REQUEUES, requeues + 1).build()
+        val request = OneTimeWorkRequestBuilder<RecordingCopyWorker>()
+            .setInputData(next)
+            .setConstraints(DriveNetworkRule.copyConstraints(context))
+            .setInitialDelay(busyRequeueMinutes(requeues), TimeUnit.MINUTES)
+            .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
+            .addTag(COPY_TAG)
+            .apply { if (data.getBoolean(RecordingCopyWorker.KEY_IS_SIDECAR, false)) addTag(SIDECAR_TAG) }
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(copyWorkName(displayName), ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
     /** Whether the setting that writes [sidecarName] (`.md` transcript or `.json` details) is on. */

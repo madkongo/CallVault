@@ -54,8 +54,9 @@ class StorageUsageLineTest {
 
     private fun usage(
         calls: Int = 412, known: Long = gb, unmeasured: Int = 0, waiting: Long = 0L,
-        free: StorageUsage.Free = StorageUsage.Free.Phone(12_000_000_000L), move: Int? = null,
-    ) = StorageUsage(calls, known, unmeasured, waiting, free, move)
+        free: StorageUsage.Free = StorageUsage.Free.Phone(12_000_000_000L), move: Int? = null, unproven: UnprovenKept.Counts? = null,
+        spaceLimitSet: Boolean = false,
+    ) = StorageUsage(calls, known, unmeasured, waiting, free, move, unproven, spaceLimitSet)
 
     @Test
     fun `all sizes known says about, with the call count and the free space`() {
@@ -112,6 +113,87 @@ class StorageUsageLineTest {
         )
         assertTrue(StorageUsageText.lines(context, usage(move = 0)).none { "still on this phone" in it })
         assertTrue(StorageUsageText.lines(context, usage(move = null)).none { "still on this phone" in it })
+    }
+
+    @Test
+    fun `files retention leaves alone for want of proof are told with their size and what to do, and not when there are none (BabApps #157)`() {
+        val lines = StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(3, 40_000_000L)))
+        val expected = "3 files in your recording folders are kept because CallVault can't prove it made them. Automatic deletion leaves them alone. " +
+            "You can delete them yourself in the recordings list."
+        assertTrue(lines.toString(), expected in lines)
+        assertTrue(lines.toString(), "${size(40_000_000L)} of that is on this phone." in lines)
+        assertTrue("no space-limit clause while no limit is set", lines.none { "space limit" in it })
+        assertTrue(StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(1, 5L))).any { it.startsWith("1 file in") })
+        assertTrue("no review action is offered (it moved to #594)", lines.none { "Review" in it || "review" in it })
+        assertTrue("no size line when nothing is on the phone (L6)", StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(2, 0L))).none { "of that" in it || "(0" in it })
+        assertTrue(StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(0, 0L))).none { "leave" in it })
+        assertTrue(StorageUsageText.lines(context, usage(unproven = null)).none { "leave" in it })
+    }
+
+    @Test
+    fun `the space-limit clause is shown only when a space limit is set, and only with files left alone`() {
+        val withLimit = StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(3, 40_000_000L), spaceLimitSet = true))
+        assertTrue(withLimit.toString(), "Files like these don't count toward the space limit." in withLimit)
+        assertTrue(StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(3, 0L), spaceLimitSet = true)).any { "space limit" in it })
+        assertTrue(StorageUsageText.lines(context, usage(unproven = null, spaceLimitSet = true)).none { "space limit" in it })
+        assertTrue(StorageUsageText.lines(context, usage(unproven = UnprovenKept.Counts(3, 40_000_000L), spaceLimitSet = false)).none { "space limit" in it })
+    }
+
+    @Test
+    fun `the reader says whether a space limit is set`(): Unit = runBlocking {
+        val dao = RecordingDatabase.get(context).recordingDao()
+        suspend fun read() = StorageUsageReader.read(context, localUsage = { dao.localUsage() }, waitingBytes = { 0L }, free = { StorageUsage.Free.Unknown }, movePending = { null }, log = {})!!
+        prefs.setStorageCapBytes(0L)
+        assertEquals(false, read().spaceLimitSet)
+        prefs.setStorageCapBytes(5_000_000_000L)
+        try {
+            assertEquals(true, read().spaceLimitSet)
+        } finally {
+            prefs.setStorageCapBytes(0L)
+        }
+    }
+
+    @Test
+    fun `the unproven count round-trips, and the reader hides it while retention and the cap are both off`(): Unit = runBlocking {
+        assertNull(UnprovenKept.read(context))
+        UnprovenKept.record(context, 5, 1234L)
+        assertEquals(UnprovenKept.Counts(5, 1234L), UnprovenKept.read(context))
+        val dao = RecordingDatabase.get(context).recordingDao()
+        suspend fun read() = StorageUsageReader.read(context, localUsage = { dao.localUsage() }, waitingBytes = { 0L }, free = { StorageUsage.Free.Unknown }, movePending = { null }, log = {})!!
+        prefs.setRetentionLocalDays(0); prefs.setRetentionDriveDays(0); prefs.setStorageCapBytes(0L)
+        assertNull("both off: nothing is being kept alone", read().unprovenKept)
+        prefs.setRetentionLocalDays(7)
+        assertEquals(UnprovenKept.Counts(5, 1234L), read().unprovenKept)
+        prefs.setRetentionLocalDays(0)
+    }
+
+    @Test
+    fun `a count that cannot be read is told in the always-on log, not dropped silently (BabApps #157, LOW-2)`(): Unit = runBlocking {
+        val told = mutableListOf<String>()
+        io.mockk.mockkObject(com.baba.callvault.system.diagnostics.CallEndLog)
+        io.mockk.every { com.baba.callvault.system.diagnostics.CallEndLog.record(any(), any()) } answers { told += secondArg<com.baba.callvault.utils.safelog.SafeLine>().render() }
+        io.mockk.mockkObject(RecordingDatabase.Companion)
+        io.mockk.every { RecordingDatabase.get(any()) } throws IllegalStateException("database is locked")
+        try {
+            assertNull(UnprovenKept.read(context))
+        } finally {
+            io.mockk.unmockkAll()
+        }
+        assertEquals(1, told.size)
+        assertTrue(told.toString(), told.single().startsWith("retention: the count of files left alone could not be read"))
+    }
+
+    @Test
+    fun `a count that was never written is not an error and tells nothing`(): Unit = runBlocking {
+        val told = mutableListOf<String>()
+        io.mockk.mockkObject(com.baba.callvault.system.diagnostics.CallEndLog)
+        io.mockk.every { com.baba.callvault.system.diagnostics.CallEndLog.record(any(), any()) } answers { told += secondArg<com.baba.callvault.utils.safelog.SafeLine>().render() }
+        try {
+            assertNull(UnprovenKept.read(context))
+        } finally {
+            io.mockk.unmockkAll()
+        }
+        assertEquals(emptyList<String>(), told)
     }
 
     @Test

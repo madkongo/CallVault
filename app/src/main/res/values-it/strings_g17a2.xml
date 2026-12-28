@@ -6,6 +6,7 @@
     <string name="update_mobile_data_body_no_size">Questo aggiornamento è un download grande. Scaricarlo ora con i dati mobili o attendere che si scarichi da solo quando sei in Wi-Fi?</string>
     <string name="home_update_banner_waiting_wifi">In attesa di una rete Wi-Fi senza limiti di dati.</string>
     <string name="home_update_banner_waiting_roaming">In attesa di una rete senza roaming.</string>
+    <string name="home_update_banner_waiting_network">In attesa di una rete.</string>
     <string name="home_update_banner_use_mobile">Usa i dati mobili</string>
     <string name="home_update_banner_downloaded">Scaricato. Tocca Aggiorna per installare.</string>
     <string name="update_notif_downloaded_title">CallVault %1$s è stato scaricato</string>

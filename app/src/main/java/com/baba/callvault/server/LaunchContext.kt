@@ -41,7 +41,15 @@ class LaunchContext(val caller: BringUpCaller, val isCall: Boolean = false) {
     @Volatile
     var stoppedByRefresh: Boolean = false
         internal set
+
+    /** The last step of this run that failed, for its "finished" line (BabApps #701); NONE when every step worked. Only ever said, never decided on. */
+    @Volatile
+    var lastFailedStep: LaunchFailedStep = LaunchFailedStep.NONE
+        internal set
 }
+
+/** Where one launch run last failed (BabApps #701). [KEY_NOT_DELIVERED] is a missing binder whose attempt also never passed the start key. */
+enum class LaunchFailedStep { NONE, NOT_CONNECTED, SHELL_NOT_READY, NO_BINDER, KEY_NOT_DELIVERED, SPARED_RECORDER, STOPPED, LOCK_NOT_TAKEN }
 
 /** One finished standalone run: whether a binder is available, and the run's own [LaunchContext]. */
 data class LaunchResult(val connected: Boolean, val context: LaunchContext)

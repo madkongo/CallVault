@@ -56,4 +56,13 @@ class VoipEndProbeTest {
         assertFalse(VoipEndProbe.isWorthLogging(previous = inCall, current = inCall.copy()))
         assertTrue(VoipEndProbe.isWorthLogging(previous = null, current = inCall))
     }
+
+    @Test
+    fun `L10 a snapshot that differs only in its call-voice signature is not logged again, a new piid writes no line`() {
+        val sig = VoipJudgeSignal.sigOf(listOf("AudioPlaybackConfiguration piid:87 type:x u/pid:-1/-1 state:started"), listOf(1 to 7))
+        val withSig = inCall.copy(vcSig = sig)
+        assertFalse(VoipEndProbe.isWorthLogging(previous = inCall, current = withSig))
+        assertTrue("the signature is part of the value", withSig != inCall)
+        assertTrue(VoipEndProbe.isWorthLogging(previous = inCall, current = withSig.copy(voiceCommRecorders = 2)))
+    }
 }

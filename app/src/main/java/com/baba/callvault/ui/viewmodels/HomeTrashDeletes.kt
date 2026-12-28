@@ -71,7 +71,7 @@ internal class HomeTrashDeletes {
                     val names = if (isRetry) ((_snack.value?.names ?: undoKeys.keys.toList()) + t.trashed).distinct() else t.trashed
                     _snack.value = HomeViewModel.TrashSnack(names, t.markedInPlace.size)
                 }
-                RecordingDeleter.DeleteOutcome(deleted = t.trashed.isNotEmpty(), survivors = t.survivors, failed = t.failed) to DeleteChoice.TRASH
+                RecordingDeleter.DeleteOutcome(deleted = t.trashed.isNotEmpty(), survivors = t.survivors, failed = t.failed, held = t.held) to DeleteChoice.TRASH
             }
         }
         survivorChoices = survivorChoices + outcome.survivors.associate { it.uri.toString() to choice }

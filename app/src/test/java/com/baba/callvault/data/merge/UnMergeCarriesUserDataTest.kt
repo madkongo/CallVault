@@ -26,6 +26,11 @@ import org.junit.Test
  * could delete.
  */
 class UnMergeCarriesUserDataTest : MergeHarness() {
+    private suspend fun splitLegacy(j: String): MergeService.Outcome {
+        listOf(partA,partB).forEach { dao.deleteByName(it); java.io.File(context.filesDir,it).delete() }
+        return MergeService.unMerge(context,j)
+    }
+
 
     private suspend fun mergedWithMarks(): String {
         val merged = merge(partA, partB)
@@ -41,7 +46,7 @@ class UnMergeCarriesUserDataTest : MergeHarness() {
     fun `un-merge puts the merged call's star and tags on every part`() = runBlocking {
         val merged = mergedWithMarks()
 
-        val outcome = MergeService.unMerge(context, merged)
+        val outcome = splitLegacy(merged)
 
         assertEquals(MergeService.Outcome.UnMerged(2), outcome)
         listOf(partA, partB).forEach { part ->
@@ -55,7 +60,7 @@ class UnMergeCarriesUserDataTest : MergeHarness() {
         note(partA, "part A's own note")
         val merged = mergedWithMarks()
 
-        MergeService.unMerge(context, merged)
+        splitLegacy(merged)
 
         val first = tdb.noteDao().note(partA)!!.text
         assertTrue(first, "part A's own note" in first)
@@ -79,7 +84,7 @@ class UnMergeCarriesUserDataTest : MergeHarness() {
             )
         )
 
-        MergeService.unMerge(context, merged)
+        splitLegacy(merged)
 
         val a = tdb.transcriptDao().segmentsFor(partA)
         val b = tdb.transcriptDao().segmentsFor(partB)
@@ -99,21 +104,21 @@ class UnMergeCarriesUserDataTest : MergeHarness() {
             listOf(com.baba.callvault.data.transcripts.db.TranscriptSegmentEntry(0, merged, 100, 800, "re-transcribed words", null))
         )
 
-        MergeService.unMerge(context, merged)
+        splitLegacy(merged)
 
         assertEquals(listOf("A's own words"), tdb.transcriptDao().segmentsFor(partA).map { it.text })
     }
 
     @Test
-    fun `the merged call's rows are gone only after the parts hold them`() = runBlocking {
+    fun `the merged call's rows remain after the parts hold them`() = runBlocking {
         val merged = mergedWithMarks()
 
-        MergeService.unMerge(context, merged)
+        splitLegacy(merged)
 
-        assertFalse(tdb.favouriteDao().isFavourite(merged))
-        assertNull(tdb.noteDao().note(merged))
-        assertTrue(tdb.tagDao().tagsFor(merged).isEmpty())
-        assertTrue(RecordingDatabase.get(context).mergePartDao().partsOf(merged).isEmpty())
+        assertTrue(tdb.favouriteDao().isFavourite(merged))
+        assertNotNull(tdb.noteDao().note(merged))
+        assertTrue(tdb.tagDao().tagsFor(merged).isNotEmpty())
+        assertTrue(RecordingDatabase.get(context).mergePartDao().partsOf(merged).isNotEmpty())
         assertTrue(tdb.favouriteDao().isFavourite(partA))
     }
 }

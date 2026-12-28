@@ -15,13 +15,19 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.CancellationSignal
 import com.baba.callvault.services.playback.AndroidCallAudioGate
+import com.baba.callvault.services.playback.AndroidPlaybackEffects
 import com.baba.callvault.services.playback.CallAudioGate
+import com.baba.callvault.services.playback.EvenOutConfig
+import com.baba.callvault.services.playback.PlaybackEffects
+import com.baba.callvault.services.playback.PlaybackLevel
+import com.baba.callvault.services.playback.PlaybackLevels
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.UiLines
 import java.io.FileNotFoundException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -64,6 +70,10 @@ class RecordingPlaybackController(
     private val noisyFor: (Context) -> NoisyWatcher = { AndroidNoisyWatcher(it) },
     /** The audio-mode check that keeps a recording from playing into a call (GitHub #96, BabApps #536). */
     private val callGateFor: (Context) -> CallAudioGate = { AndroidCallAudioGate(it) },
+    /** The sound effects of one player's session, for its recording's volume (BabApps #689). */
+    private val effectsFor: (sessionId: Int) -> PlaybackEffects = { AndroidPlaybackEffects(it) },
+    /** The level saved for a recording; read on [ioDispatcher] beside the open. */
+    private val levelFor: (Context, String?) -> PlaybackLevel = { context, name -> PlaybackLevels.get(context, name) },
 ) {
 
     /** Opens a recording's bytes; may block for as long as its provider does. A seam for tests. */
@@ -84,10 +94,15 @@ class RecordingPlaybackController(
          * any time, which cancels the open.
          */
         const val OPEN_DEADLINE_MS = 120_000L
+        /** The player volume is logged in thousandths (250 = a quarter). */
+        private const val PER_MILLE = 1000f
     }
 
     /** Coarse playback phase for the active track. */
     enum class Phase { IDLE, LOADING, PLAYING, PAUSED, ERROR }
+
+    /** Why the recording's volume setting is not heard: the phone could not apply it, or another app controls the effect. */
+    enum class EffectTrouble { UNAVAILABLE, NOT_IN_CONTROL }
 
     /**
      * Snapshot of playback state for the UI.
@@ -99,6 +114,7 @@ class RecordingPlaybackController(
      * @param speed        Playback rate; 1f is normal. Survives a seek, not a new track.
      * @param blockedByCall True when playing was refused or paused because the phone's audio mode says a call is on.
      * @param seekEpoch    Counts seeks, so the playback notice can republish on a seek and not on every position tick.
+     * @param effectTrouble Set when this track's volume setting could not be applied (BabApps #689); null when it is.
      */
     data class PlaybackState(
         val activeUri: Uri? = null,
@@ -108,6 +124,7 @@ class RecordingPlaybackController(
         val speed: Float = 1f,
         val blockedByCall: Boolean = false,
         val seekEpoch: Int = 0,
+        val effectTrouble: EffectTrouble? = null,
     )
 
     private val _state = MutableStateFlow(PlaybackState())
@@ -133,19 +150,32 @@ class RecordingPlaybackController(
     /** A seek asked for while [Phase.LOADING]: applied in the prepared callback, never on an unprepared player. */
     private var pendingSeekMs: Int? = null
 
+    /** The loaded recording's name and volume; a level set by the user before the saved one was read wins ([levelTouched]). */
+    private var levelKey: String? = null
+    private var level: PlaybackLevel = PlaybackLevel.NORMAL
+    private var levelTouched = false
+    private var effects: PlaybackEffects? = null
+    private val reportedProblems = HashSet<PlaybackEffects.EffectProblem>()
+    /** The effects of this player could not be made at all: not tried again until the next player (#689 D6). */
+    private var effectsUnmade: PlaybackEffects.EffectProblem? = null
+
     /**
      * Starts (or restarts) playback of [uri]. Releases any previously playing track first, then
      * prepares asynchronously and auto-starts on completion. Errors transition to [Phase.ERROR].
      *
      * @param context Application context used to open the SAF content URI.
      * @param uri     The recording's content URI.
+     * @param levelKey The recording's name, whose saved volume it plays at (normal when null). Not carried to the next track.
      */
-    fun play(context: Context, uri: Uri, startAtMs: Int = 0) {
+    fun play(context: Context, uri: Uri, startAtMs: Int = 0, levelKey: String? = null) {
         val appCtx = context.applicationContext
         cancelOpen()
         releasePlayer()
         appContext = appCtx
         pendingSeekMs = null
+        this.levelKey = levelKey
+        level = PlaybackLevel.NORMAL
+        levelTouched = false
         _state.update { PlaybackState(activeUri = uri, phase = Phase.LOADING, speed = it.speed) }
 
         val mine = ++generation
@@ -168,8 +198,13 @@ class RecordingPlaybackController(
             note(appCtx, SafeLine.of(UiLines.PLAYBACK_OPEN_TIMED_OUT, Arg.flag(drive)))
         }
         scope.launch {
+            var saved = PlaybackLevel.NORMAL
             val afd = try {
-                withContext(ioDispatcher) { opener.open(appCtx, uri, signal) ?: throw FileNotFoundException() }
+                withContext(ioDispatcher) {
+                    // Not a suspend call: a failure is the store's own (it logs and answers normal); this is a last guard.
+                    saved = try { levelFor(appCtx, levelKey) } catch (e: RuntimeException) { PlaybackLevel.NORMAL }
+                    opener.open(appCtx, uri, signal) ?: throw FileNotFoundException()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -188,6 +223,7 @@ class RecordingPlaybackController(
                 return@launch
             }
             watchdog?.cancel()
+            if (!levelTouched) level = saved
             startPlayer(uri, startAtMs, afd)
         }
     }
@@ -200,6 +236,8 @@ class RecordingPlaybackController(
                 player = this
                 setAudioAttributes(PLAYBACK_AUDIO_ATTRIBUTES)
                 binder.bind(this, afd)
+                // The applied line only for a recording with its own level: at normal nothing is logged, as before (#689).
+                applyEffects(settled = !level.isNormal)
                 setOnPreparedListener { mp ->
                     val duration = mp.duration.coerceAtLeast(0)
                     // Seek here rather than at the call site: until this callback runs the duration
@@ -339,7 +377,7 @@ class RecordingPlaybackController(
                 val uri = s.activeUri
                 if (ctx != null && uri != null) {
                     AppLogger.i(TAG, "resume in ERROR: loading $uri again from ${s.positionMs} ms")
-                    play(ctx, uri, s.positionMs)
+                    play(ctx, uri, s.positionMs, levelKey)
                 }
             }
             Phase.LOADING, Phase.IDLE -> Unit
@@ -393,6 +431,84 @@ class RecordingPlaybackController(
         runCatching {
             player?.takeIf { it.isPlaying }?.let { it.playbackParams = it.playbackParams.setSpeed(speed) }
         }.onFailure { AppLogger.w(TAG, "Could not set playback speed to $speed: ${it.message}") }
+    }
+
+    /**
+     * The volume of the recording named [key], live: applied at once when it is the loaded one, ignored otherwise (the page
+     * saves it, and it applies at that recording's next play). [settled] (the user let go of the slider) writes one
+     * always-on line with what was applied, so a phone's log shows whether the boost is really on. Main thread only.
+     */
+    fun setLevel(key: String?, newLevel: PlaybackLevel, settled: Boolean = false) {
+        if (key == null || key != levelKey) return
+        level = newLevel
+        levelTouched = true
+        applyEffects(settled)
+    }
+
+    /**
+     * Puts [level] on the player: its own volume (below normal), then the session's effects (a boost above normal, even
+     * out). With even out on, the player stays at full volume (silent at 0 %) and the whole level is even out's output
+     * gain, so the compressor cannot undo it. When even out failed for this player, the level plays as if it were off
+     * (the player's volume below normal, the boost above), so the slider still works. With no effect wanted and none made
+     * yet, nothing is made: at 100 % this is today's player (#689 D5).
+     */
+    private fun applyEffects(settled: Boolean = false) {
+        val mp = player ?: return
+        val problems = if (effects == null && effectsUnmade == null && !level.needsEffects) emptyList() else effectProblems(mp)
+        val evenOutFailed = effectsUnmade != null || problems.any { it.kind == PlaybackEffects.Kind.EVEN_OUT }
+        val heard = if (level.evenOut && evenOutFailed) level.copy(evenOut = false) else level
+        val volumeSet = applyPlayerVolume(mp, heard, settled)
+        if (settled) noteLevelApplied(heard, volumeSet && problems.isEmpty())
+        reportEffects(problems)
+    }
+
+    /** Sets the player's own volume to [heard]'s; false when the player refused it (one line, at [settled] only, so a drag cannot flood the log). */
+    private fun applyPlayerVolume(mp: MediaPlayer, heard: PlaybackLevel, settled: Boolean): Boolean {
+        val volume = heard.playerVolume
+        return runCatching { mp.setVolume(volume, volume) }
+            .onFailure { e -> if (settled) appContext?.let { note(it, SafeLine.of(UiLines.PLAYBACK_VOLUME_FAILED, Arg.cls(e))) } }
+            .isSuccess
+    }
+
+    private fun effectProblems(mp: MediaPlayer): List<PlaybackEffects.EffectProblem> =
+        // Effects that could not be made are a problem only while the level wants one (r1 L1): Reset clears the line.
+        effectsUnmade?.let { if (level.needsEffects) listOf(it) else emptyList() } ?: try {
+            val fx = effects ?: effectsFor(mp.audioSessionId).also { effects = it }
+            fx.apply(level)
+        } catch (e: RuntimeException) {
+            listOf(PlaybackEffects.EffectProblem(PlaybackEffects.Kind.BOOST, e).also { effectsUnmade = it })
+        }
+
+    /** What was applied: [heard] is [level], or [level] without even out when even out failed. */
+    private fun noteLevelApplied(heard: PlaybackLevel, inPlace: Boolean) {
+        val ctx = appContext ?: return
+        val line = SafeLine.of(
+            UiLines.PLAYBACK_LEVEL_APPLIED,
+            Arg.count(heard.volumePercent),
+            Arg.count(heard.boostMillibels),
+            Arg.count((heard.playerVolume * PER_MILLE).roundToInt()),
+            Arg.flag(level.evenOut),
+            Arg.dec(if (heard.evenOut) EvenOutConfig.postGainDb(heard).toDouble() else 0.0, 1),
+            Arg.flag(inPlace),
+        )
+        note(ctx, line)
+    }
+
+    /** One always-on line per new problem of this player, and the page's line from the worst one. */
+    private fun reportEffects(problems: List<PlaybackEffects.EffectProblem>) {
+        val ctx = appContext
+        problems.filter { reportedProblems.add(it) }.forEach { p ->
+            if (ctx == null) return@forEach
+            val line = p.error?.let { SafeLine.of(UiLines.PLAYBACK_EFFECT_FAILED, Arg.code(p.kind), Arg.cls(it)) }
+                ?: SafeLine.of(UiLines.PLAYBACK_EFFECT_NO_CONTROL, Arg.code(p.kind))
+            note(ctx, line)
+        }
+        val trouble = when {
+            problems.any { it.error != null } -> EffectTrouble.UNAVAILABLE
+            problems.isNotEmpty() -> EffectTrouble.NOT_IN_CONTROL
+            else -> null
+        }
+        _state.update { it.copy(effectTrouble = trouble) }
     }
 
     /** Refreshes [PlaybackState.positionMs] from the player; call on a UI ticker while playing. */
@@ -478,6 +594,11 @@ class RecordingPlaybackController(
         runCatching { modeListener?.close() }
         modeListener = null
         giveUpAudio()
+        // The effects first: they belong to the player's session and go with it.
+        runCatching { effects?.release() }
+        effects = null
+        effectsUnmade = null
+        reportedProblems.clear()
         runCatching { player?.release() }
         player = null
     }

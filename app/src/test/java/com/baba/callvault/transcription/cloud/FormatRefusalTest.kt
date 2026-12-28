@@ -212,7 +212,7 @@ class FormatRefusalTest {
     @Test
     fun `a read parked until the stream is closed ends at the deadline and the body counts as unread`() {
         val closed = java.util.concurrent.CountDownLatch(1)
-        var disconnected = false
+        val disconnected = java.util.concurrent.CountDownLatch(1)
         val parked = object : InputStream() {
             override fun read(): Int = 'a'.code
             override fun read(b: ByteArray, off: Int, len: Int): Int {
@@ -222,12 +222,12 @@ class FormatRefusalTest {
             override fun close() { closed.countDown() }
         }
         val started = System.nanoTime()
-        val body = ErrorBody.read({ }, deadlineMs = 200L, onDeadline = { disconnected = true }) { parked }
+        val body = ErrorBody.read({ }, deadlineMs = 200L, onDeadline = { disconnected.countDown() }) { parked }
         val tookMs = (System.nanoTime() - started) / 1_000_000L
 
         assertEquals("", body)
         assertTrue("took $tookMs ms", tookMs < 3_000L)
-        assertTrue("the connection was disconnected", disconnected)
+        assertTrue("the connection was disconnected", disconnected.await(3, java.util.concurrent.TimeUnit.SECONDS))
     }
 
     @Test

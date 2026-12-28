@@ -131,9 +131,9 @@ val extractLibphonenumberMetadata = tasks.register<ExtractMetadataTask>("extract
 val ciVersionCode = providers.gradleProperty("versionCode").map { raw ->
     raw.toIntOrNull()?.takeIf { it > 0 }
         ?: throw GradleException("-PversionCode must be a positive integer, got '$raw'")
-}.orElse(20961)
+}.orElse(20980)
 
-val ciVersionName = providers.gradleProperty("versionName").orElse("2.5.2.1")
+val ciVersionName = providers.gradleProperty("versionName").orElse("2.5.3")
 
 // Any release build needs a versionCode that no OTHER build has used (tools/ci/versioncode-highest-issued.txt, "<code> <versionName>" of
 // the highest code ever built, from the BabApps build ledger): above it, or equal to it with the very same versionName (a real
@@ -448,7 +448,10 @@ android {
                 it.forkEvery = (project.findProperty("cvTestForkEvery") as String?)?.toLong() ?: 150L
                 // GitHub's runners take well over 15 minutes for the ~15,000 tests (CI run 48779942502 timed out with no failure),
                 // so CI gets 45; on the shared Mac a hung test must still fail fast.
-                it.timeout.set(Duration.ofMinutes(if (isEnvironmentGithubCI) 45L else 15L))
+                // -PcvTestTimeoutMin=N lets the merge gate (callvault-gate-and-merge gate.sh) allow more time when other sessions load
+                // the shared Mac (2026-12-13: every gate cut off at 15 min with 0 failures). Plain local runs keep 15 to fail a hang fast.
+                it.timeout.set(Duration.ofMinutes((project.findProperty("cvTestTimeoutMin") as String?)?.toLong()
+                    ?: if (isEnvironmentGithubCI) 45L else 15L))
                 it.inputs.dir("src/main/java/com/baba/callvault/ui")
                 // The guard tests scan the whole main source tree, the notice and licence files and the lint exceptions
                 // (BabApps #402): a change to any of them must re-run the tests instead of being skipped as up to date.
@@ -495,6 +498,11 @@ android {
         // path-scoped <ignore> in lint.xml (no lint-baseline.xml, which would drop the reasons).
         lintConfig = file("lint.xml")
     }
+}
+
+// Opt in to debug lint alongside Android test compilation in targeted verification jobs.
+if (providers.gradleProperty("lintWithAndroidTests").orNull == "true") {
+    tasks.matching { it.name == "compileDebugAndroidTestKotlin" }.configureEach { dependsOn("lintDebug") }
 }
 
 // Guard baselines (app/src/test/resources/guards/*.txt, BabApps #402). Fixers never lower a count by hand: the wave
@@ -635,7 +643,17 @@ dependencies {
     implementation(libs.libphonenumber)
 
     // WorkManager: reliable background task execution for post-call Drive copy.
-    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    // Pinned STRICTLY (BabApps #576 D11): ForegroundPromotion relies on the 2.10.0 bytecode of Processor, WorkForegroundUpdater and
+    // SystemForegroundService (redesign §8). Gradle can downgrade a higher transitive request to 2.10.0. Check dependency
+    // compatibility before adding a WorkManager consumer and re-read the bytecode before moving the pin.
+    implementation("androidx.work:work-runtime-ktx") { version { strictly("2.10.0") } }
+    constraints {
+        implementation("androidx.work:work-runtime") { version { strictly("2.10.0") } }
+    }
+    // The compiler needs the supertype of WorkManager's foreground service to call its getInstance() (ForegroundPromotion, BabApps #576
+    // M2). compileOnly: the APK already carries this artifact through work-runtime, so nothing is added to it.
+    compileOnly("androidx.lifecycle:lifecycle-service:2.10.0")
+    testCompileOnly("androidx.lifecycle:lifecycle-service:2.10.0")
 
     // Room: the on-device recordings catalog — CallVault's own source of truth for the Home list,
     // so it never depends on a cloud provider's (Google Drive's) eventually-consistent folder listing.
@@ -666,7 +684,7 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     // Lets tests exercise code that enqueues work. Without it WorkManager throws "not initialized"
     // the moment a test touches a scheduler, which would otherwise push that code out of test reach.
-    testImplementation("androidx.work:work-testing:2.10.0")
+    testImplementation("androidx.work:work-testing") { version { strictly("2.10.0") } }
     // Virtual time for the few pieces that debounce: a note draft's save can be asserted without
     // sleeping through it. Same version as the runtime coroutines.
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.merge
 
+import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
@@ -69,71 +70,9 @@ import java.io.FileOutputStream
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
-class MergeKeepsPartDataTest {
-
-    @get:Rule
-    val isolatedDb = IsolatedDbRule()
-
-    private lateinit var context: Context
-    private val partA = "20260901_143200.000+0300_out_5551234.m4a"
-    private val partB = "20260901_144000.000+0300_in_5551234.m4a"
-    private val folder = "content://com.android.externalstorage.documents/tree/primary%3ARec"
+class MergeKeepsPartDataTest : MergeHarness() {
     private val word = "zanzibar"
-
-    private val dao get() = RecordingDatabase.get(context).recordingDao()
-    private val tdb get() = TranscriptDatabase.get(context)
-
-    @Before
-    fun setUp(): Unit = runBlocking {
-        context = ApplicationProvider.getApplicationContext()
-        val prefs = AppPreferences(context)
-        prefs.setRecordingFolderUri(Uri.parse(folder))
-        prefs.setKeepOriginalsAfterMerge(false)
-        listOf(partA, partB).forEach { name ->
-            val file = File(context.filesDir, name).apply { writeBytes(ByteArray(50)) }
-            RecordingCatalog.recordLocal(context, name, Uri.fromFile(file), 50L, 1_000L, origin = RecordingOrigin.RECORDED)
-            giveEverything(name)
-        }
-
-        mockkObject(SafHelper, AudioConcat, AudioSplit, MergeFormat, StorageRouter)
-        every { SafHelper.createAudioFile(any(), any(), any(), any(), any()) } answers {
-            val staging = File.createTempFile("merge", ".tmp", context.filesDir)
-            val fd = ParcelFileDescriptor.open(staging, ParcelFileDescriptor.MODE_READ_WRITE)
-            SafHelper.SafResult(uri = null, descriptor = fd, displayName = "Rec/x", stagingFile = staging)
-        }
-        every { AudioConcat.concat(any(), any(), any()) } answers {
-            FileOutputStream(secondArg<FileDescriptor>()).write(ByteArray(100))
-            listOf(
-                AudioConcat.PartBoundary(0, 10, 0L, 1_000_000L, 0L, 0L),
-                AudioConcat.PartBoundary(10, 10, 1_000_000L, 1_000_000L, 0L, 0L),
-            )
-        }
-        every { AudioSplit.split(any(), any(), any(), any()) } answers {
-            thirdArg<List<FileDescriptor>>().forEach { FileOutputStream(it).write(ByteArray(40)) }
-        }
-        every { MergeFormat.frameCount(any()) } returnsMany listOf(20, 10, 10)
-        every { SafHelper.deleteDocument(any(), any()) } returns true
-        justRun { StorageRouter.route(any(), any(), any(), any()) }
-        // The merged file is published from staging; the parts come back from the un-merge cuts.
-        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } answers {
-            val published = File(context.filesDir, "pub-" + thirdArg<String>())
-            arg<File>(4).copyTo(published, overwrite = true)
-            Uri.fromFile(published)
-        }
-        every { SafHelper.fileSize(any(), any()) } answers { File(secondArg<Uri>().path!!).length() }
-    }
-
-    @After
-    fun tearDown(): Unit = runBlocking {
-        unmockkAll()
-        AppPreferences(context).setDriveFolderUri(null)
-        val parts = RecordingDatabase.get(context).mergePartDao()
-        dao.getAll().forEach {
-            parts.deleteParts(it.displayName)
-            RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE)
-        }
-        listOf(partA, partB).forEach { com.baba.callvault.data.transcripts.TranscriptCascade.deleteFor(context, listOf(it), CascadeReason.USER_DELETE) }
-    }
+    @Before fun details() = runBlocking<Unit> { giveEverything(partA); giveEverything(partB) }
 
     private suspend fun giveEverything(name: String) {
         tdb.transcriptDao().upsertTranscript(TranscriptEntry(name, TranscriptState.DONE, "model", "en", 1L, null))
@@ -166,7 +105,7 @@ class MergeKeepsPartDataTest {
     @Test
     fun `merge then un-merge gives each part back everything it had`() = runBlocking {
         val merged = merge()
-        assertNull("the parts leave the list", dao.findByName(partA))
+        assertNotNull("the parts remain listed", dao.findByName(partA))
 
         val outcome = MergeService.unMerge(context, merged)
 
@@ -179,6 +118,8 @@ class MergeKeepsPartDataTest {
     @Test
     fun `while merged the parts show in no list, count or search`() = runBlocking {
         val merged = merge()
+        dao.deleteByName(partA)
+        dao.deleteByName(partB)
 
         val transcripts = LibraryCounts.transcripts(context).first().map { it.displayName }
         assertFalse(partA in transcripts)
@@ -197,6 +138,8 @@ class MergeKeepsPartDataTest {
     fun `deleting the merged call deletes the hidden part data too`() = runBlocking {
         val merged = merge()
 
+        dao.deleteByName(partA)
+        dao.deleteByName(partB)
         RecordingCatalog.removeName(context, merged, CascadeReason.USER_DELETE)
 
         listOf(partA, partB).forEach { name ->
@@ -259,6 +202,8 @@ class MergeKeepsPartDataTest {
         val merged = merge()
         sidecars.forEach { verify(exactly = 0) { it.delete() } }
 
+        dao.deleteByName(partA)
+        dao.deleteByName(partB)
         RecordingCatalog.removeName(context, merged, CascadeReason.USER_DELETE)
 
         sidecars.forEach { verify(exactly = 1) { it.delete() } }
@@ -269,14 +214,9 @@ class MergeKeepsPartDataTest {
 
     @Test
     fun `deleting a chained merge keeps the parts an earlier surviving merge still needs`() = runBlocking {
-        // M1 = A+B with keep-originals OFF, so A and B are hidden parts of M1.
         val m1 = merge()
-        // M2 = M1+C with keep-originals ON, so M1 survives and M2's flattened manifest lists A, B and C.
-        val partC = "20260901_150000.000+0300_in_5551234.m4a"
-        val fileC = File(context.filesDir, partC).apply { writeBytes(ByteArray(50)) }
-        RecordingCatalog.recordLocal(context, partC, Uri.fromFile(fileC), 50L, 1_000L, origin = RecordingOrigin.RECORDED)
-        AppPreferences(context).setKeepOriginalsAfterMerge(true)
-        every { MergeFormat.frameCount(any()) } returnsMany listOf(20, 10, 10)
+        dao.deleteByName(partA)
+        dao.deleteByName(partB)
         val m2 = (MergeService.merge(context, m1, listOf(partC)) as MergeService.Outcome.Merged).mergedName
         assertNotNull("M1 survives a keep-originals merge", dao.findByName(m1))
 
@@ -286,9 +226,26 @@ class MergeKeepsPartDataTest {
         hasEverything(partB)
         assertEquals(2, RecordingDatabase.get(context).mergePartDao().partsOf(m1).size)
         // And M1 still takes apart with everything.
-        AppPreferences(context).setKeepOriginalsAfterMerge(false)
         assertEquals(MergeService.Outcome.UnMerged(2), MergeService.unMerge(context, m1))
         hasEverything(partA)
         RecordingCatalog.removeName(context, partC, CascadeReason.USER_DELETE)
+    }
+
+    @Test
+    fun rowlessParentRetainsLegacyDataUntilLastManifestGoes() = runBlocking<Unit> {
+        val (sidecars, _) = sidecarsInBothFolders()
+        val manifests = RecordingDatabase.get(context).mergePartDao()
+        dao.deleteByName(partA)
+        val parents = listOf("first.m4a", "second.m4a")
+        manifests.insertAll(parents.map { MergePartEntry(it, 1, partA, 0, 10, 0, 10, 1, 0, 0) })
+        RecordingCatalog.removeName(context, parents.first(), CascadeReason.USER_DELETE)
+        hasEverything(partA)
+        sidecars.forEach { verify(exactly = 0) { it.delete() } }
+        RecordingCatalog.removeName(context, parents.last(), CascadeReason.USER_DELETE)
+        assertNull(tdb.noteDao().note(partA))
+        sidecars.filter { it.name!!.startsWith(partA.substringBeforeLast('.')) }.also { owned ->
+            assertEquals(4, owned.size)
+            owned.forEach { verify(exactly = 1) { it.delete() } }
+        }
     }
 }

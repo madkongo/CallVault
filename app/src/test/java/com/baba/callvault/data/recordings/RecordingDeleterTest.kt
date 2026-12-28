@@ -164,4 +164,41 @@ class RecordingDeleterTest {
 
         assertEquals(emptySet<String>(), RecordingDeleter.pendingNames(context))
     }
+
+    private fun deletedLines() = com.baba.callvault.system.diagnostics.CallDecisionJournal.readForReport(context).orEmpty().lines().filter { "deleted for good:" in it }
+
+    @Test
+    fun `701 a user's permanent delete leaves one line with its counts, what is left and the stamps, never the number`() = runBlocking {
+        TwoFoldersProvider.refuse += "drive/$b"
+        RecordingDeleter.deleteRecordings(context, listOf(item(a), item(b)))
+        val said = deletedLines()
+        assertEquals("$said", 1, said.size)
+        val line = said.single()
+        assertTrue(line, "by=USER scope=WHOLE asked=2 " in line && "copies_deleted=3 copies_kept=1" in line)
+        assertTrue(line, line.endsWith("stamp=20240101101010000.ogg, stamp=20240102101010000.ogg"))
+        assertFalse(line, "0501111111" in line || "0502222222" in line)
+    }
+
+    @Test
+    fun `701 the after-call delete is told as that, a delete no longer wanted and the trash's own say nothing here`() = runBlocking {
+        RecordingDeleter.deleteRecordings(context, listOf(item(a)), stillWanted = { false })
+        RecordingDeleter.deleteCopies(context, listOf(uri("drive", a)), recordPending = false, stillWanted = { true }, by = DeletedBy.TRASH)
+        assertEquals(emptyList<String>(), deletedLines())
+        RecordingDeleter.deleteRecordings(context, listOf(item(b)), stillWanted = { true })
+        assertTrue("${deletedLines()}", "by=AFTER_CALL scope=WHOLE asked=1" in deletedLines().single())
+    }
+
+    @Test
+    fun `701 a recording named by the person's own template shows neither the contact nor the number`() = runBlocking {
+        val custom = "Dana Cohen 0501234567 20240103_101010.000+0200.ogg"
+        val noStamp = "Dana Cohen 0501234567.ogg"
+        listOf(custom, noStamp).forEach { n ->
+            TwoFoldersProvider.files += "dev/$n"
+            dao.upsert(RecordingEntry(n, localUri = uri("dev", n).toString(), localSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
+        }
+        RecordingDeleter.deleteRecordings(context, listOf(item(custom), item(noStamp)))
+        val line = deletedLines().single()
+        assertTrue(line, "copies_deleted=2" in line && "stamp=" in line)
+        for (secret in listOf("Dana", "Cohen", "0501234567", "501234567")) assertFalse(line, secret in line)
+    }
 }

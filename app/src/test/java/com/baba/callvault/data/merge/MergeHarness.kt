@@ -69,42 +69,66 @@ abstract class MergeHarness {
         context = ApplicationProvider.getApplicationContext()
         val prefs = AppPreferences(context)
         prefs.setRecordingFolderUri(Uri.parse(folder))
-        prefs.setKeepOriginalsAfterMerge(false)
         listOf(partA, partB, partC).forEach { name ->
             val file = File(context.filesDir, name).apply { writeBytes(ByteArray(50)) }
             RecordingCatalog.recordLocal(context, name, Uri.fromFile(file), 50L, 1_000L, origin = RecordingOrigin.RECORDED)
         }
-        mockkObject(SafHelper, AudioConcat, AudioSplit, MergeFormat, StorageRouter)
-        every { SafHelper.createAudioFile(any(), any(), any(), any(), any()) } answers {
-            val staging = File.createTempFile("merge", ".tmp", context.filesDir)
-            val fd = ParcelFileDescriptor.open(staging, ParcelFileDescriptor.MODE_READ_WRITE)
-            SafHelper.SafResult(uri = null, descriptor = fd, displayName = "Rec/x", stagingFile = staging)
+        TestHolds.reset()
+        com.baba.callvault.system.updates.UpdateCallGate.readerOverride = {
+            com.baba.callvault.system.updates.UpdateCallGate.Verdict.FREE
         }
+        prefs.setStorageTarget(com.baba.callvault.data.StorageTarget.LOCAL)
+        mockkObject(SafHelper, AudioConcat, AudioSplit, MergeFormat, StorageRouter,
+            com.baba.callvault.system.updates.UpdateCallGate)
+        every { com.baba.callvault.system.updates.UpdateCallGate.callFree(any(), any()) } returns true
+        every { SafHelper.listFolder(any(), any(), any()) } answers {
+            SafHelper.FolderListing((listOf(partA, partB, partC).map { File(context.filesDir, it) } + published)
+                .filter { it.exists() }.map { SafHelper.FolderListing.Entry(it.name, Uri.fromFile(it), it.length(), 1L, "audio/mp4") })
+        }
+        // Five bytes per encoded sample. Count from the actual open file, including chained joins.
+        every { MergeFormat.frameCount(any()) } answers { frames(firstArg()) }
         every { AudioConcat.concat(any(), any(), any()) } answers {
-            FileOutputStream(secondArg<FileDescriptor>()).write(ByteArray(100))
-            listOf(
-                AudioConcat.PartBoundary(0, 10, 0L, 1_000_000L, 0L, 0L),
-                AudioConcat.PartBoundary(10, 10, 1_000_000L, 1_000_000L, 0L, 0L),
-            )
+            var start = 0
+            firstArg<List<FileDescriptor>>().map { fd ->
+                val count = frames(fd)
+                FileOutputStream(secondArg<FileDescriptor>()).write(ByteArray(count * 5) { 7 })
+                AudioConcat.PartBoundary(start, count, start * 100_000L, count * 100_000L, 0, 0)
+                    .also { start += count }
+            }
         }
         every { AudioSplit.split(any(), any(), any(), any()) } answers {
-            thirdArg<List<FileDescriptor>>().forEach { FileOutputStream(it).write(ByteArray(40)) }
+            thirdArg<List<FileDescriptor>>().zip(secondArg<List<AudioSplit.Cut>>()).forEach { (fd, cut) ->
+                FileOutputStream(fd).write(ByteArray(cut.frameCount * 5) { 7 })
+            }
         }
-        // merge verifies 20 frames; un-merge verifies each restored part at 10
-        every { MergeFormat.frameCount(any()) } returnsMany listOf(20, 10, 10)
-        every { SafHelper.deleteDocument(any(), any()) } returns true
-        justRun { StorageRouter.route(any(), any(), any(), any()) }
-        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } answers {
-            val published = File(context.filesDir, "pub-" + thirdArg<String>())
-            arg<File>(4).copyTo(published, overwrite = true)
-            Uri.fromFile(published)
+        every { SafHelper.deleteDocument(any(), any()) } answers { deletes++; false }
+        every { StorageRouter.routeCopy(any(),any(),any(),any(),false,true) } returns true
+        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } answers {
+            val dest = File(output, thirdArg<String>())
+            beforePublish(dest)
+            arg<File>(4).copyTo(dest)
+            published.add(dest)
+            afterPublish(dest)
+            publishedUri(dest)
         }
-        every { SafHelper.fileSize(any(), any()) } answers { File(secondArg<Uri>().path!!).length() }
     }
+
+    protected val output by lazy { File(context.filesDir, "published").apply { mkdirs() } }
+    protected val published = mutableListOf<File>()
+    protected var beforePublish: (File) -> Unit = {}
+    protected var afterPublish: (File) -> Unit = {}
+    protected var publishedUri: (File) -> Uri = { Uri.fromFile(it) }
+    protected var deletes = 0
+    protected val manifests get() = RecordingDatabase.get(context).mergePartDao()
+    protected fun frames(fd: FileDescriptor) = (java.io.FileInputStream(fd).channel.size() / 5).toInt()
 
     @After
     fun harnessTearDown(): Unit = runBlocking {
+        MergeIO.limitForTest = null
+        TestHolds.reset()
+        PlaybackStopHook.listener = null
         unmockkAll()
+        com.baba.callvault.system.updates.UpdateCallGate.resetForTest()
         AppPreferences(context).setDriveFolderUri(null)
         val parts = RecordingDatabase.get(context).mergePartDao()
         dao.getAll().forEach {

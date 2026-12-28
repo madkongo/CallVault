@@ -26,6 +26,12 @@
         <item quantity="one">%d Anruf ist noch auf diesem Telefon, während CallVault seine Drive-Kopie prüft.</item>
         <item quantity="other">%d Anrufe sind noch auf diesem Telefon, während CallVault ihre Drive-Kopien prüft.</item>
     </plurals>
+    <plurals name="g16d_usage_unproven">
+        <item quantity="one">%1$d Datei in Ihren Aufnahmeordnern bleibt erhalten, weil CallVault nicht belegen kann, dass es sie erstellt hat. Das automatische Löschen lässt sie in Ruhe. Sie können sie selbst in der Aufnahmeliste löschen.</item>
+        <item quantity="other">%1$d Dateien in Ihren Aufnahmeordnern bleiben erhalten, weil CallVault nicht belegen kann, dass es sie erstellt hat. Das automatische Löschen lässt sie in Ruhe. Sie können sie selbst in der Aufnahmeliste löschen.</item>
+    </plurals>
+    <string name="g16d_usage_unproven_size">%1$s davon liegen auf diesem Telefon.</string>
+    <string name="g16d_usage_unproven_limit">Solche Dateien zählen nicht zum Speicherlimit.</string>
     <string name="g16d_storage_full_stopped_at">Speicher voll: Die Aufnahme dieses Anrufs endete bei %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Die Aufnahme dieses Anrufs wurde ab %1$s nicht mehr geschrieben.</string>
     <string name="g16d_cleanup_title">Aufnahmen werden aufgeräumt</string>

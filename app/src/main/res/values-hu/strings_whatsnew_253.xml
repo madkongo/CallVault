@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The What's New card of 2.5.3. Names of switches and screens are the ones this language shows. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-27 (2.5.3 What's New), needs a native-speaker check -->
+    <string name="whatsnew_253_title">Gyűjtemények, hangerő és megbízhatóbb felvétel</string>
+    <string-array name="whatsnew_253_items">
+        <item>Gyűjtemények — a címkéid mostantól bármelyik alkalmazás hívásait tartalmazó gyűjtemények; az automatikus tisztítás nem nyúl ezekhez a hívásokhoz, ahogy a csillagozottakhoz sem</item>
+        <item>Hangerő — a halk felvételt akár kétszer hangosabbá teheted, vagy bekapcsolhatod: „Hangok kiegyenlítése”; felvételenként megmarad, a fájl nem változik</item>
+        <item>Jegyzetek — a hívás jegyzete már a kártyáján is látszik, és a keresés megtalálja</item>
+        <item>Wi-Fi-hívások Samsungon — azokon a telefonokon, ahol ezek némák voltak, a CallVault most megpróbálja mindkét oldalt felvenni</item>
+        <item>Alkalmazáshívások — ha az elején a másik fél kétszer hallatszik, a CallVault a hívás után megpróbálja kijavítani; ha telefonhívás szakít meg egy alkalmazáshívást, annak felvétele többé nem vész el</item>
+        <item>Kattogás — kijavítottuk az ismétlődő kattogás egyik okát azokban a hívásokban, amelyeknél be van kapcsolva: „Rögzítés folytatása, ha a háttérfolyamat leáll”</item>
+        <item>Egyesítés és tisztítás — az egyesítés és a szétválasztás mostantól megtartja az eredeti felvételeket; automatikusan csak olyan fájl törlődik, amelyről a CallVault bizonyítani tudja, hogy ő készítette</item>
+        <item>Fájlnevek — írd be a {source} jelölőt az egyéni fájlnévbe, hogy látsszon: Phone, WhatsApp, Telegram és így tovább</item>
+        <item>Kevesebb értesítés — kapcsold ki: „Felugró értesítések a hívás képernyőjén” (Beállítások ▸ Felvétel), vagy rejtsd el ezt: „Mentés…” a „Felvételek mentése” kikapcsolásával az Android értesítési beállításaiban</item>
+        <item>Javítva — ismétlődő összeomlás, ha az automatikus átíráshoz nem volt beszédmodell, hiányzó beszélőnevek Groq esetén, és a Wi-Fi megszakadásakor elromló frissítésletöltés</item>
+    </string-array>
+</resources>

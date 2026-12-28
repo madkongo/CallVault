@@ -332,6 +332,8 @@ object ReadinessNoticeText {
             ReadinessWifiWords.restartText(restartWords(context)) ?: text(notice)
         } else if (notice == ReadinessNotice.WIFI_UP_ALLOW_PROMPT) {
             R.string.readiness_allow_wifi_text
+        } else if (notice == ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED && com.baba.callvault.integrations.adb.UsbHoldsAdbdProbe.showsAdvice(context)) {
+            R.string.readiness_usb_not_holding_text // #681: USB debugging does not hold adbd up on this phone
         } else if (notice == ReadinessNotice.AUTO_BLOCKER) {
             // Said as a fact only where the key was read; the paired off is worded as what CallVault sees. Cached: this runs on main.
             if (AutoBlocker.cachedVerdict() != AutoBlockerVerdict.CONFIRMED) R.string.notif_autoblocker_maybe_text else R.string.notif_autoblocker_text

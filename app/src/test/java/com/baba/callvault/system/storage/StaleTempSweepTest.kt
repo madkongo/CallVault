@@ -16,7 +16,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** R34: temps a killed merge leaves are removed; a staged call recording is never deleted by this sweep. */
+/** Age cannot prove that another copy exists. */
 class StaleTempSweepTest {
 
     @get:Rule val tmp = TemporaryFolder()
@@ -29,15 +29,16 @@ class StaleTempSweepTest {
         File(dir, name).apply { writeBytes(ByteArray(bytes) { 1 }); setLastModified(modified) }
 
     @Test
-    fun an_old_merge_temp_is_deleted_and_counted() {
+    fun interruptedJoinSurvivesAgeSweep() {
         val staging = tmp.newFolder("staging")
         val m = file(staging, "merge_stage_1.tmp", 100, old)
 
         val r = StaleTempSweep.run(staging, null, now) { false }
 
-        assertFalse(m.exists())
-        assertEquals(1, r.mergeStageDeleted)
-        assertEquals(100L, r.bytesFreed)
+        assertTrue(ByteArray(100) { 1 }.contentEquals(m.takeIf { it.isFile }?.readBytes()))
+        assertEquals(0, r.mergeStageDeleted)
+        assertEquals(0L, r.bytesFreed)
+        assertFalse(StaleTempSweep.hasStale(staging, null, now))
     }
 
     @Test
@@ -74,16 +75,17 @@ class StaleTempSweepTest {
     }
 
     @Test
-    fun an_old_merge_download_in_cache_is_deleted_and_a_fresh_one_kept() {
+    fun interruptedDownloadSurvivesAgeSweep() {
         val cache = tmp.newFolder("merge-temp")
         val stale = file(cache, "1-a.m4a", 40, old)
         val live = file(cache, "2-b.m4a", 40, fresh)
 
         val r = StaleTempSweep.run(null, cache, now)
 
-        assertFalse(stale.exists())
+        assertTrue(ByteArray(40) { 1 }.contentEquals(stale.takeIf { it.isFile }?.readBytes()))
         assertTrue(live.exists())
-        assertEquals(1, r.mergeTempDeleted)
+        assertEquals(0, r.mergeTempDeleted)
+        assertFalse(StaleTempSweep.hasStale(null, cache, now))
     }
 
     @Test

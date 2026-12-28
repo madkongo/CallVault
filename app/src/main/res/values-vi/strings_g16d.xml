@@ -26,6 +26,11 @@
         <item quantity="one">%d cuộc gọi vẫn còn trên điện thoại này trong khi CallVault kiểm tra bản sao trên Drive.</item>
         <item quantity="other">%d cuộc gọi vẫn còn trên điện thoại này trong khi CallVault kiểm tra các bản sao trên Drive.</item>
     </plurals>
+    <plurals name="g16d_usage_unproven">
+        <item quantity="other">%1$d tệp trong thư mục bản ghi của bạn được giữ lại vì CallVault không thể chứng minh chính nó đã tạo ra chúng. Tính năng tự động xóa bỏ qua chúng. Bạn có thể tự xóa chúng trong danh sách bản ghi.</item>
+    </plurals>
+    <string name="g16d_usage_unproven_size">Trong đó %1$s nằm trên điện thoại này.</string>
+    <string name="g16d_usage_unproven_limit">Những tệp như vậy không tính vào giới hạn dung lượng.</string>
     <string name="g16d_storage_full_stopped_at">Bộ nhớ đầy: bản ghi của cuộc gọi này đã dừng ở %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Bản ghi của cuộc gọi này đã ngừng ghi ở %1$s.</string>
     <string name="g16d_cleanup_title">Đang dọn dẹp bản ghi</string>

@@ -623,7 +623,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** Saves where calls are transcribed, and re-applies the sweep: a cloud run needs a network. */
     override fun setTranscriptionService(service: TranscriptionService) {
         preferences.setTranscriptionService(service)
-        TranscriptionScheduler.apply(appContext)
+        TranscriptionScheduler.serviceChanged(appContext)
         refresh()
     }
 

@@ -26,6 +26,13 @@ internal interface RecordingSession {
     fun stop()
 
     /**
+     * The recorder's stop has claimed this capture and the posted [stop] has not run yet (BabApps #569). A session that can reopen its record
+     * stops doing so now: nothing may be opened or installed after the stop began. Called on the binder thread, so it must not block. Nothing to
+     * do for a session that never reopens (VoIP, scrcpy), which is why it is defaulted.
+     */
+    fun markEnding() {}
+
+    /**
      * Speaker turns observed during this recording, encoded by
      * [com.baba.callvault.server.speakers.SpeakerTurnCodec], or `""` when there are none.
      *

@@ -23,6 +23,7 @@ class A11yUidKeeperTest {
         var status = 0
         var throwOnWrite: Throwable? = null
         var store = true
+        var afterWrite: () -> Unit = {}
         var reads = 0
         override fun readDump(): String? {
             reads++
@@ -34,6 +35,7 @@ class A11yUidKeeperTest {
             throwOnWrite?.let { throw it }
             writes += uids
             if (status == 0 && store) list = uids.toMutableList()
+            afterWrite()
             return status
         }
     }
@@ -41,6 +43,34 @@ class A11yUidKeeperTest {
     private var now = 1_000L
     private val lines = ArrayList<SafeLine>()
     private fun keeper(p: FakePolicy) = A11yUidKeeper(p, { now }, sink = { lines += it })
+
+    @Test fun laterForeignChangeIsNeverCorrected() {
+        val p = FakePolicy(mutableListOf(7))
+        p.afterWrite = { p.list = mutableListOf(9, 2000) }
+        val k = keeper(p)
+        assertEquals(A11yUidKeeper.Outcome.On(true), k.assertList(A11yWord.SET, A11yWord.CALL_START))
+        assertEquals(listOf(listOf(7, 2000)), p.writes)
+        assertEquals(listOf(9, 2000), p.list)
+    }
+
+    @Test fun unknownReadbackAndFailedRemovalKeepCleanupProof() {
+        val p = FakePolicy(mutableListOf(7))
+        val marker = object : A11yMarker {
+            var marked = false
+            override fun isSet() = marked
+            override fun set(): Boolean { marked = true; return true }
+            override fun clear() { marked = false }
+        }
+        val k = A11yUidKeeper(p, { now }, marker = marker)
+        p.afterWrite = { p.dumpOk = false }
+        assertEquals(A11yUidKeeper.Outcome.Failed(A11yWord.FAILED_UNREADABLE), k.assertList(A11yWord.SET, A11yWord.CALL_START))
+        assertFalse(k.isConfirmedWithin(2000))
+        assertTrue(marker.marked)
+        p.dumpOk = true
+        p.status = 1
+        assertEquals(A11yWord.FAILED_SETTER_STATUS, k.closeAndRemove(A11yWord.REMOVE, A11yWord.CALL_END))
+        assertTrue(marker.marked)
+    }
 
     @Test fun `ours is added to the list as read, keeping the other uid`() {
         val p = FakePolicy(mutableListOf(10320))

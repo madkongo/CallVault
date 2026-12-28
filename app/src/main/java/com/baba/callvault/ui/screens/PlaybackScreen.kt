@@ -110,6 +110,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Label
 import com.baba.callvault.data.transcripts.TagName
 import com.baba.callvault.ui.common.CvCard
+import com.baba.callvault.ui.common.NoteCounter
+import com.baba.callvault.ui.common.NoteSaveStatus
 import com.baba.callvault.ui.common.rememberNoteDraft
 import com.baba.callvault.ui.common.rememberSpokenPositionMs
 import com.baba.callvault.ui.common.CvScaffold
@@ -188,6 +190,8 @@ fun PlaybackScreen(
     onShare: () -> Unit = {},
     /** Opens "Share a part" from where the user is listening. */
     onSharePart: () -> Unit = {},
+    /** This recording's saved volume (#689): a slider move is heard live, a settled one is kept. */
+    volume: VolumeControls = VolumeControls(),
     modifier: Modifier = Modifier
 ) {
     val isActive = playback.activeUri == item.uri
@@ -267,6 +271,7 @@ fun PlaybackScreen(
                     summaryScrollRequests++
                 },
                 summaryExpanded = summaryExpanded,
+                volume = volume,
             )
             // G02-E2: a 2.5.1 recording cut off before its index does not open; offer to repair it as a new copy.
             RepairItCard(item, playback)
@@ -598,6 +603,7 @@ private fun PlayerCard(
     onSummarise: () -> Unit,
     onToggleSummary: () -> Unit,
     summaryExpanded: Boolean,
+    volume: VolumeControls,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     // Falls back to the length from the call log rather than showing 0:00 for a recording that is
@@ -763,39 +769,7 @@ private fun PlayerCard(
                     modifier = Modifier.size(PLAYER_CONTROL_SIZE)
                 )
             }
-        }
-    }
-}
-
-/**
- * The playback speed, as a chip between the elapsed and total times.
- *
- * A cycling control rather than a menu: one tap per step is fewer taps than opening a list to change
- * by one notch, and it is pressed repeatedly while listening.
- *
- * Sized deliberately rather than left to wrap. As a bare `TextButton` in its own row it had a large
- * target for free; sitting on a text row it needs stating, or it becomes a 16dp-tall thing to hit
- * while holding the phone one-handed.
- */
-@Composable
-private fun SpeedChip(speed: Float, onClick: () -> Unit) {
-    val accent = MaterialTheme.colorScheme.primary
-
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        // Stated, not defaulted: this theme resolves M3's tonal container to CoralDeep, which comes
-        // out maroon and reads as an error rather than as a control.
-        color = accent.copy(alpha = SPEED_CHIP_ALPHA),
-        contentColor = accent,
-        modifier = Modifier.heightIn(min = PLAYER_CONTROL_SIZE)
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp)) {
-            Text(
-                text = stringResource(R.string.playback_speed, formatSpeed(speed)),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
-            )
+            VolumeSection(volume, trouble = if (isActive) playback.effectTrouble else null)
         }
     }
 }
@@ -811,8 +785,7 @@ private fun SpeedChip(speed: Float, onClick: () -> Unit) {
  * The speed control stays a pill rather than a circle: its label is two characters wide and squeezing
  * "1.5×" into a circle would either clip it or force the circle wider than the play button.
  */
-private val PLAYER_CONTROL_SIZE = 48.dp
-private const val SPEED_CHIP_ALPHA = 0.14f
+internal val PLAYER_CONTROL_SIZE = 48.dp
 
 /**
  * The call's time, worded as the list words it — "Today 16:26", not "2026-08-20 16:26".
@@ -1166,19 +1139,7 @@ private fun NoteCard(note: String, recordingKey: String, onNoteChange: (String) 
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.weight(1f))
-            if (draft.text.isNotBlank() || !draft.isSaved || draft.retrying) {
-                Text(
-                    text = stringResource(
-                        when {
-                            draft.retrying -> R.string.note_not_saved_retrying
-                            draft.isSaved -> R.string.note_saved
-                            else -> R.string.note_saving
-                        }
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            NoteSaveStatus(draft)
         }
         Spacer(Modifier.height(8.dp))
         // A long note opens folded to a few lines and a "more"; a tap opens the editor. Judged on the
@@ -1234,6 +1195,7 @@ private fun NoteCard(note: String, recordingKey: String, onNoteChange: (String) 
                 // Content direction: these notes are written in the same language the call was in.
                 textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content)
             )
+            NoteCounter(draft.text, Modifier.padding(top = 4.dp)) // #688: input stops at 500
             if (expanded && CollapsePolicy.isLong(draft.text)) {
                 TextButton(onClick = { expanded = false }) {
                     Text(stringResource(R.string.general_show_less))
@@ -1242,8 +1204,3 @@ private fun NoteCard(note: String, recordingKey: String, onNoteChange: (String) 
         }
     }
 }
-
-/** "1×", "1.5×" — a trailing ".0" on a speed reads like a measurement rather than a setting. */
-private fun formatSpeed(speed: Float): String =
-    if (speed == speed.toInt().toFloat()) speed.toInt().toString()
-    else String.format(Locale.US, "%.2f", speed).trimEnd('0').trimEnd('.')

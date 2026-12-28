@@ -59,6 +59,13 @@ class RecordingNotificationHelper(base: Context) {
         /** #375: the standby of a call the user's rules skipped. IMPORTANCE_LOW, so no heads-up; still has Record. */
         const val CHANNEL_ID_QUIET = "recording_channel_quiet"
 
+        /**
+         * #564: the "Saving…" notice after a call, on its own channel so a person can switch it off in Android's settings and keep
+         * "Recording service" on: the recording-start buzz obeys that channel ([BuzzGate.channelOf]). A blocked one only hides the notice;
+         * the service stays in the foreground until the file is written. Created with the others, before any foreground post uses it.
+         */
+        const val CHANNEL_ID_SAVING = "recording_channel_saving"
+
         const val SERVICE_NOTIFICATION_ID = 1
         const val ERROR_NOTIFICATION_ID = 2
         const val BATTERY_EXEMPTION_NOTIFICATION_ID = 4733
@@ -189,6 +196,18 @@ class RecordingNotificationHelper(base: Context) {
             lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
         }
         manager.createNotificationChannel(quietChannel)
+
+        val savingChannel = NotificationChannel(
+            CHANNEL_ID_SAVING, context.getString(R.string.recording_channel_saving_name), NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            this.group = groupId
+            setSound(null, null)
+            enableLights(false)
+            enableVibration(false)
+            setShowBadge(false)
+            lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+        }
+        manager.createNotificationChannel(savingChannel)
     }
 
     /**
@@ -356,7 +375,7 @@ class RecordingNotificationHelper(base: Context) {
      * foreground so the phone does not freeze or kill the process before the encoder has written its end. Silent, no actions.
      */
     fun getSavingNotification(): Notification =
-        NotificationCompat.Builder(context, CHANNEL_ID_SERVICE)
+        NotificationCompat.Builder(context, CHANNEL_ID_SAVING)
             .setSmallIcon(R.drawable.ic_mic)
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(context.getString(R.string.note_saving))

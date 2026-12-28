@@ -10,6 +10,7 @@ package com.baba.callvault.system.storage
 
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 
 /**
  * Whether removing a recording's star could let the next clean-up delete it (BabApps #426).
@@ -34,7 +35,9 @@ import com.baba.callvault.data.recordings.db.RecordingEntry
  * otherwise be unstarred silently and deleted two days later. Asking early is the intended safe direction.
  *
  * **Size cap headroom.** One more call may land before the sweep, so the cap is lowered by the size of the largest
- * recording in the catalogue (one call, not a day of calls; never below zero). The check runs on the full catalogue,
+ * CallVault call in the catalogue (one call, not a day of calls; never below zero), judged by the same row test as
+ * [isSweepable]. A file no rule could ever make CallVault's, and an import, are not calls CallVault records, so they are not headroom: a large one
+ * made every unstar ask while the limit could never be reached (BabApps #599). The check runs on the full catalogue,
  * before the age pass, so it may ask about a recording the age pass would have removed first. Over-asking is intended.
  *
  * Built from the sweep's own helpers ([RetentionPolicy.cutoffFor], [RetentionPolicy.isExpired],
@@ -90,9 +93,21 @@ object UnstarRisk {
         val isOff: Boolean get() = localDays <= 0 && driveDays <= 0 && capBytes <= 0L
     }
 
-    /** Whether the sweep could ever delete [displayName] automatically (not an import, and a name CallVault wrote). */
-    fun isSweepable(displayName: String, rules: Rules): Boolean =
-        RetentionPolicy.agesOut(displayName) && RetentionPolicy.isOursToSweep(displayName, rules.template, rules.mergedNames)
+    /**
+     * Whether the sweep could ever delete [displayName] automatically (not an import, and proven CallVault's, BabApps #157). With the
+     * catalogue the sweep's own row test decides, so the verdict matches what the sweep does. A row that is missing, UNKNOWN, FOUND, DRIVE_SEEN or LEGACY may be
+     * upgraded later (the own-publish drain), and then the sweep could delete it unwarned, so those, and an unreadable catalogue, are
+     * answered by the name test: it over-asks, the safe direction (BabApps #157).
+     */
+    fun isSweepable(displayName: String, rules: Rules, catalogue: List<RecordingEntry>? = null): Boolean {
+        if (!RetentionPolicy.agesOut(displayName)) return false
+        val byName = { RetentionPolicy.mayBeSweptByNameOnly(displayName, rules.template, rules.mergedNames) }
+        if (catalogue == null) return byName()
+        val row = catalogue.firstOrNull { it.displayName == displayName } ?: return byName()
+        // An UNKNOWN, FOUND, DRIVE_SEEN or LEGACY row can be upgraded later (an own writer's publish proves it, RecordingOrigin.merge), after which the sweep may delete it: ask now, by name (over-asking is safe).
+        if (row.origin == RecordingOrigin.UNKNOWN || row.origin == RecordingOrigin.FOUND || row.origin == RecordingOrigin.DRIVE_SEEN || row.origin == RecordingOrigin.LEGACY) return byName()
+        return RetentionPolicy.isOursToSweep(row, rules.mergedNames)
+    }
 
     /**
      * @param startedAtMillis the call start parsed from the name, or null.
@@ -106,7 +121,34 @@ object UnstarRisk {
         displayName: String, startedAtMillis: Long?, rowDates: List<Long>, catalogue: List<RecordingEntry>?,
         starred: Set<String>, rules: Rules, sweepAt: Long, now: Long,
     ): Verdict {
-        if (rules.isOff || !isSweepable(displayName, rules)) return Verdict.SAFE
+        val capPicked = catalogue != null && capPicks(displayName, catalogue, starred - displayName, rules)
+        return judgeWithCap(displayName, startedAtMillis, rowDates, catalogue, capPicked, rules, sweepAt, now)
+    }
+
+    /** One call of a batch whose marks are being removed together (#690 D20). */
+    data class Member(val displayName: String, val startedAtMillis: Long?, val rowDates: List<Long>)
+
+    /**
+     * [judge] for several calls that lose their LAST mark together (#690 D20): the age check per call exactly as [judge] does it, and
+     * the size cap computed ONCE with every member unprotected ([marked] minus all of them), so two calls that only together pass the
+     * cap are both asked about (T17). [marked] is every name the clean-up spares as marked (stars, tags, sidecar keeps).
+     */
+    fun judgeMany(
+        members: List<Member>, catalogue: List<RecordingEntry>?, marked: Set<String>, rules: Rules, sweepAt: Long, now: Long,
+    ): Map<String, Verdict> {
+        if (members.isEmpty()) return emptyMap()
+        val losing = members.mapTo(HashSet()) { it.displayName }
+        val picked = if (catalogue != null) capPicksMany(losing, catalogue, marked - losing, rules) else emptySet()
+        return members.associate { m ->
+            m.displayName to judgeWithCap(m.displayName, m.startedAtMillis, m.rowDates, catalogue, m.displayName in picked, rules, sweepAt, now)
+        }
+    }
+
+    private fun judgeWithCap(
+        displayName: String, startedAtMillis: Long?, rowDates: List<Long>, catalogue: List<RecordingEntry>?,
+        capPicked: Boolean, rules: Rules, sweepAt: Long, now: Long,
+    ): Verdict {
+        if (rules.isOff || !isSweepable(displayName, rules, catalogue)) return Verdict.SAFE
         val judgeAt = sweepAt + LOOKAHEAD_MS
         val date = (listOfNotNull(startedAtMillis) + rowDates).filter { it > 0L }.minOrNull()
         val deviceDays = rules.localDays.coerceAtLeast(0)
@@ -114,7 +156,6 @@ object UnstarRisk {
         fun passes(days: Int) = days > 0 && date != null && RetentionPolicy.isExpired(date, RetentionPolicy.cutoffFor(days, judgeAt))
         val devicePassed = passes(deviceDays)
         val drivePassed = passes(driveDays)
-        val capPicked = catalogue != null && capPicks(displayName, catalogue, starred - displayName, rules)
         if (devicePassed || drivePassed || capPicked) {
             return Verdict(
                 Kind.ASK,
@@ -139,16 +180,33 @@ object UnstarRisk {
         startedAtMillis?.takeIf { it > 0L } ?: rowDates.filter { it in PLAUSIBLE_AFTER_MS..now }.minOrNull()
 
     /**
-     * Whether the cap would pick [displayName] once unstarred. Its "Drive copy not proven" flag is cleared (copy state is
-     * not predicted), and the cap is lowered by the largest recording as headroom for one more call.
+     * The largest size among rows that are, or may yet prove to be, CallVault calls (the [isSweepable] row test, one row at a time): what
+     * one more call could add before the sweep (BabApps #599). A row judged by name counts, the safe direction. Never below zero.
+     *
+     * Accepted narrow limit (#599 review A-4): a pending own call (UNKNOWN until the drain upgrades it) whose name fits only an OLDER
+     * template is left out, as [isSweepable] leaves it out for the unstarred file itself. It needs a failed catalogue write and a
+     * template change inside the drain's window; the headroom is one call's size, so at worst a question is not asked that once.
      */
-    private fun capPicks(displayName: String, catalogue: List<RecordingEntry>, starredAfter: Set<String>, rules: Rules): Boolean {
-        if (rules.capBytes <= 0L) return false
-        val headroom = (catalogue.maxOfOrNull { it.localSizeBytes ?: 0L } ?: 0L).coerceAtLeast(0L)
+    private fun ownCallHeadroom(catalogue: List<RecordingEntry>, rules: Rules): Long =
+        (catalogue.filter { mayBeOwnCall(it, rules) }.maxOfOrNull { it.localSizeBytes ?: 0L } ?: 0L).coerceAtLeast(0L)
+
+    private fun mayBeOwnCall(row: RecordingEntry, rules: Rules): Boolean = isSweepable(row.displayName, rules, listOf(row))
+
+    /**
+     * For the warning only, assume ownership and Drive proof can resolve for the target admitted by
+     * [isSweepable]. Keep other rows unchanged and reserve room for one more call.
+     */
+    private fun capPicks(displayName: String, catalogue: List<RecordingEntry>, starredAfter: Set<String>, rules: Rules): Boolean =
+        displayName in capPicksMany(setOf(displayName), catalogue, starredAfter, rules)
+
+    /** Which of [subjects] the cap would pick, with [subjects] all unprotected at once and every other row as it is (#690 T17). */
+    private fun capPicksMany(subjects: Set<String>, catalogue: List<RecordingEntry>, starredAfter: Set<String>, rules: Rules): Set<String> {
+        if (rules.capBytes <= 0L) return emptySet()
+        val headroom = ownCallHeadroom(catalogue, rules)
         val candidates = catalogue.mapNotNull {
-            StorageCapPolicy.candidateFor(it, it.displayName in starredAfter, rules.target, rules.template, rules.mergedNames)
-                ?.let { c -> if (it.displayName == displayName) c.copy(isOnlyCopy = false) else c }
+            StorageCapPolicy.candidateFor(it, it.displayName in starredAfter, rules.target, rules.mergedNames)
+                ?.let { c -> if (it.displayName in subjects) c.copy(isOnlyCopy = false, isForeign = false) else c }
         }
-        return displayName in StorageCapPolicy.selectForEviction(candidates, (rules.capBytes - headroom).coerceAtLeast(1L))
+        return StorageCapPolicy.selectForEviction(candidates, (rules.capBytes - headroom).coerceAtLeast(1L)).filterTo(HashSet()) { it in subjects }
     }
 }

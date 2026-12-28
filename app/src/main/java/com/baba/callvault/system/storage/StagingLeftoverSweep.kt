@@ -21,7 +21,7 @@ import kotlinx.coroutines.CancellationException
  *
  * Every reading is fresh, every provider call is bounded by the [Env], and every unknown keeps the document (checklist 5). A
  * document is deleted, by its recorded URI only, when its final document is confirmed (size + content key) or it is a proven orphan
- * (incomplete while its private file is intact, or a failed merge whose inputs are all still catalogued). A complete one with no
+ * (incomplete while its private file is intact). Merge rows are reserved for manual recovery. A complete one with no
  * other copy is FINISHED, never deleted. A call starting stops the run before the next delete or rename (round 2, L2). A kept row
  * backs off: 1 h, 6 h, 24 h, then daily.
  */
@@ -46,6 +46,12 @@ class StagingLeftoverSweep(private val env: Env) {
         fun privateSize(path: String): Long?
         /** Whether the catalog has a row for [name]; null when it cannot be read. */
         suspend fun catalogued(name: String): Boolean?
+
+        /**
+         * BabApps #582 D11 (F1): whether a merge or un-merge holds [finalName] now (HELD or UNKNOWN), asked under the delete lock. The
+         * default keeps: an Env that cannot ask never lets a merge's hidden copy be finished or removed under its run.
+         */
+        suspend fun mergeHeld(finalName: String): Boolean = true
         /** Catalogues and hands on a finished leftover; see the finish row. */
         suspend fun finish(row: StagingRegister.Row, uri: String, name: String, size: Long)
         fun removeRow(row: StagingRegister.Row)
@@ -127,17 +133,8 @@ class StagingLeftoverSweep(private val env: Env) {
         if (finalConfirmed(row, key)) return deleteByUri(row, uri)
         val privateSize = env.privateSize(row.privatePath)
         if (doc.size < row.expectedSize && privateSize == row.expectedSize) return deleteByUri(row, uri)
-        if (row.caller == StagingRegister.Caller.MERGE && doc.size < row.expectedSize) {
-            val merged = env.catalogued(row.finalName) ?: return Action.KEEP
-            val inputs = row.mergeInputs.map { env.catalogued(it) }
-            if (!merged && row.mergeInputs.isNotEmpty() && inputs.all { it == true }) return deleteByUri(row, uri)
-        }
         val complete = doc.size == row.expectedSize && row.expectedSize > 0L
-        val otherCopyGone = if (row.caller == StagingRegister.Caller.MERGE) {
-            privateSize == null || row.mergeInputs.any { env.catalogued(it) == false }
-        } else {
-            privateSize == null
-        }
+        val otherCopyGone = privateSize == null
         if (complete && otherCopyGone) {
             // Round 3 (M2): a repaired copy is G02-E's to publish (rekey, sidecars, `repair_superseded`): never finished here.
             if (row.caller == StagingRegister.Caller.REPAIR) { env.handBackRepair(row); return Action.HANDED_BACK }

@@ -29,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -122,6 +123,33 @@ class SummaryWorkerOrderTest {
         assertEquals(ListenableWorker.Result.retry(), worker.doWork())
         assertEquals(0, foregrounds)
         assertEquals(TranscriptionDeferrals.Cause.YIELD, TranscriptionDeferrals.summaryLastCause(context, worker.id))
+    }
+
+    @Test
+    fun `a foreground start that is deferred defers the summary as a retry, before the model is loaded`() = runBlocking {
+        com.baba.callvault.utils.ForegroundTestWorld.deferEveryPromotion()
+        try {
+            val worker = SummaryTestKit.worker(context, CALL)
+
+            assertEquals(ListenableWorker.Result.retry(), worker.doWork())
+
+            assertEquals("the summary was generated behind a deferred start", 0, host.generates)
+            assertEquals(TranscriptionDeferrals.Cause.SYSTEM_STOP, TranscriptionDeferrals.summaryLastCause(context, worker.id))
+        } finally {
+            com.baba.callvault.utils.ForegroundTestWorld.reset()
+        }
+    }
+
+    @Test
+    fun `a summary that ends at once holds its return until the foreground start has settled`() = runBlocking {
+        val asked = mutableListOf<Int>()
+        com.baba.callvault.utils.ForegroundPromotion.isShown = { _, id -> asked += id; asked.size >= 3 }
+        val worker = SummaryTestKit.worker(context, CALL)
+
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
+
+        assertTrue("returned before the notification was seen: $asked", asked.size >= 3)
+        assertEquals(setOf(com.baba.callvault.transcription.HeavyWorkNotification.SUMMARY_NOTIFICATION_ID), asked.toSet())
     }
 
     @Test

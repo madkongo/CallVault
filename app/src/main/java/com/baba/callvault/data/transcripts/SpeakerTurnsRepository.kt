@@ -9,6 +9,7 @@
 package com.baba.callvault.data.transcripts
 
 import android.content.Context
+import com.baba.callvault.system.diagnostics.SpeakerTrackLog
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.ChannelMap
 import com.baba.callvault.services.recording.verdict.ChannelMapCache
@@ -51,7 +52,7 @@ object SpeakerTurnsRepository {
      */
     suspend fun collectAfterCall(context: Context, displayName: String, turns: String, outgoing: Boolean) {
         if (turns.isBlank()) {
-            AppLogger.i(TAG, "No speaker turns for this recording (mono capture, or an older daemon)")
+            SpeakerTrackLog.store(context, displayName, null)
             return
         }
         AppLogger.i(TAG, "Speaker turns came from this call's own capture")
@@ -65,6 +66,7 @@ object SpeakerTurnsRepository {
         // and holds less firmly, and two observations are enough to settle this without it.
         val usable = if (outgoing) FirstSpeakerHeuristic.observe(turns) else ChannelMap.UNKNOWN
 
+        var stored = false
         runCatching {
             val db = TranscriptDatabase.get(context)
             db.speakerTurnsDao().upsert(
@@ -76,10 +78,13 @@ object SpeakerTurnsRepository {
                     updatedAt = System.currentTimeMillis()
                 )
             )
+            stored = true
+            SpeakerTrackLog.store(context, displayName, true)
             AppLogger.i(TAG, "Stored speaker turns; this call suggested ${usable.key}")
             logTrustedMap(context)
         }.onFailure {
-            AppLogger.w(TAG, "Could not store speaker turns: ${it.message}")
+            if (!stored) SpeakerTrackLog.store(context, displayName, false)
+            AppLogger.w(TAG, if (stored) "Could not log speaker mapping" else "Could not store speaker turns")
         }
     }
 

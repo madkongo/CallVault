@@ -54,7 +54,8 @@ class InstallOutcomeTest {
         var session: UpdateInstaller.SessionResult = UpdateInstaller.SessionResult.COMMITTED,
         var throwAtShell: Boolean = false,
     ) : UpdateManager.Steps {
-        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit) = downloaded
+        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit, cancel: DownloadCancel, onEvent: (DownloadEvent, Int, DownloadCause?) -> Unit) = downloaded
+        override fun isOffline(context: Context) = false
         override fun verify(context: Context, apk: File) = valid
         override fun offWifiHold(context: Context, tag: String) = hold
         override fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult {
@@ -131,5 +132,12 @@ class InstallOutcomeTest {
         assertEquals(false, spinnerUp())
         assertNull(AppPreferences(context).getPendingUpdateTag())
         assertNotNull(nm.getNotification(4730))
+    }
+
+    @Test fun `only a stop, an earlier download still running and a pause for no network ask WorkManager for another run`() {
+        assertEquals(
+            setOf(InstallOutcome.STOPPED, InstallOutcome.EARLIER_DOWNLOAD_RUNNING, InstallOutcome.PAUSED_OFFLINE),
+            InstallOutcome.entries.filter { it.retriesLater }.toSet(),
+        )
     }
 }

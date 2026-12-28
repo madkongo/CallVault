@@ -9,18 +9,13 @@
 package com.baba.callvault.transcription
 
 import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.utils.PromotedWork
 import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
-import android.os.BatteryManager
-import androidx.work.BackoffPolicy
-import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.workDataOf
 import com.baba.callvault.ProcessScope
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
@@ -32,7 +27,7 @@ import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.LibraryLines
-import java.util.Calendar
+import com.baba.callvault.utils.safelog.templates.MiscLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -74,20 +69,8 @@ object TranscriptionScheduler {
     /** On the periodic sweep only: [TranscriptionWorker] reads it to know it must never return retry (review N36). */
     const val TAG_PERIODIC = "cv_transcription_periodic"
 
-    /** Wait before the sweep's one-time retry; WorkManager's own backoff takes over if that run retries too. */
-    private const val SWEEP_RETRY_DELAY_MINUTES = 15L
-
-    /** A tap's fallback back-off when a kick is missed (G10 §3.1): LINEAR is delay x attempt, so it stays short. */
-    private const val TAP_BACKOFF_SECONDS = 30L
-
-    /** Linear back-off of an after-call run that had to defer to another run: asked again every minute. */
-    private const val AFTER_CALL_BACKOFF_MINUTES = 1L
-
     private const val TAG = "CV:TranscriptionScheduler"
     private const val WORK_QUERY_SECONDS = 5L
-    private const val DAILY_PERIOD_HOURS = 24L
-    private const val STATE_FILE = "cv_transcription_scheduler"
-    private const val KEY_SIGNATURE = "signature"
 
     /**
      * Reconciles the periodic sweep with the current prefs: cancels it for MANUAL, otherwise
@@ -96,7 +79,6 @@ object TranscriptionScheduler {
     fun apply(context: Context) {
         val prefs = AppPreferences(context)
         val mode = prefs.getTranscriptionMode()
-        val workManager = WorkManager.getInstance(context)
 
         // Manual and per-call both mean "no sweep": per-call keeps up with new calls and deliberately
         // never touches the back catalogue.
@@ -105,61 +87,16 @@ object TranscriptionScheduler {
         if (!mode.transcribesOnCallEnd && afterCallCancel?.isActive != true) {
             afterCallCancel = ProcessScope.scope.launch { cancelQueuedAfterCallRuns(context.applicationContext) }
         }
-        if (!mode.needsPeriodicSweep) {
-            workManager.cancelUniqueWork(WORK_NAME)
-            // Forgotten, so switching back on re-enqueues instead of KEEP-ing a request that no longer exists.
-            context.applicationContext.getSharedPreferences(STATE_FILE, Context.MODE_PRIVATE)
-                .edit().remove(KEY_SIGNATURE).apply()
-            AppLogger.i(TAG, "Periodic transcription cancelled (mode=$mode).")
-            return
-        }
-
-        val hour = prefs.getTranscriptionHour()
-        val minute = prefs.getTranscriptionMinute()
-
-        // Charging and battery-not-low by default: a backlog can be hours of sustained CPU, which is
-        // not something to spend someone's battery on while they are out with the phone in a pocket.
-        // A cloud service (issue #48) also needs a network: Wi-Fi unless mobile data was allowed.
-        val run = runConstraints(prefs, requiresCharging = prefs.getTranscriptionRequiresCharging())
-        val constraints = Constraints.Builder()
-            .setRequiresCharging(run.requiresCharging)
-            .setRequiredNetworkType(run.networkType)
-            .setRequiresBatteryNotLow(true)
-            .setRequiresStorageNotLow(true)
-            .build()
-
-        val request = PeriodicWorkRequestBuilder<TranscriptionWorker>(
-            DAILY_PERIOD_HOURS, TimeUnit.HOURS
-        )
-            .setConstraints(constraints)
-            .setInitialDelay(nextDailyDelayMillis(hour, minute), TimeUnit.MILLISECONDS)
-            .addTag(TAG_RUN)
-            .addTag(TAG_PERIODIC)
-            .addTag(TranscriptionTags.Kind.SWEEP.tag)
-            .build()
-
-        // UPDATE is not used: it keeps the queued request's own timing, so a new hour was ignored once the
-        // sweep had run (review C127). An unchanged schedule is KEEP (a live request is left alone, and one is
-        // enqueued when none is live); a changed one is a fresh request with a delay counted from now.
-        // Everything that changes WHEN or WHETHER the sweep runs is in the signature, because KEEP no longer
-        // carries a changed constraint across the way UPDATE did.
-        val state = context.applicationContext.getSharedPreferences(STATE_FILE, Context.MODE_PRIVATE)
-        val signature = signature(hour, minute, run.requiresCharging, run.networkType)
-        val policy = decide(state.getString(KEY_SIGNATURE, null), signature)
-        workManager.enqueueUniquePeriodicWork(WORK_NAME, policy, request)
-        state.edit().putString(KEY_SIGNATURE, signature).apply()
-        AppLogger.i(TAG, "Periodic transcription ${policy.name} at $hour:$minute ($signature).")
+        TranscriptionRequests.applySweep(context, prefs, mode)
     }
 
-    /** Unchanged -> KEEP; changed, or never recorded -> CANCEL_AND_REENQUEUE. Never UPDATE (see [apply]). */
+    /** Unchanged -> KEEP; changed, or never recorded -> CANCEL_AND_REENQUEUE. Never UPDATE (see [TranscriptionRequests.applySweep]). */
     internal fun decide(oldSignature: String?, newSignature: String): ExistingPeriodicWorkPolicy =
-        if (oldSignature == newSignature) ExistingPeriodicWorkPolicy.KEEP
-        else ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
+        TranscriptionRequests.decide(oldSignature, newSignature)
 
-    /** The schedule as one comparable string; digits are formatted with the root locale (see SyncScheduler C22). */
+    /** The schedule as one comparable string (see [TranscriptionRequests.signature]). */
     internal fun signature(hour: Int, minute: Int, requiresCharging: Boolean, networkType: NetworkType): String =
-        String.format(java.util.Locale.ROOT, "%02d:%02d", hour, minute) +
-            "/charging=$requiresCharging/net=${networkType.name}"
+        TranscriptionRequests.signature(hour, minute, requiresCharging, networkType)
 
     /**
      * Transcribes now, on request.
@@ -197,7 +134,7 @@ object TranscriptionScheduler {
     ) {
         supersedeParked(context, displayName)
         supersedeOldNames(context, displayName)
-        val request = oneTimeRequest(
+        val request = TranscriptionRequests.oneTimeRequest(
             context, displayName, requiresCharging, language, userRequested, service,
             kind = if (displayName == null) TranscriptionTags.Kind.SWEEP else TranscriptionTags.Kind.TAP,
             requestSeq = requestSeq,
@@ -260,128 +197,12 @@ object TranscriptionScheduler {
     private suspend fun isDriveOnlyNow(context: Context, displayName: String): Boolean =
         RecordingCatalog.findResult(context, displayName).getOrNull()?.let { it.localUri == null && it.driveUri != null } == true
 
-    /**
-     * A kicked request built again from its tags (G10 §3.9), under its own unique name, with REPLACE: the same inputs and
-     * constraints (`requestSeq` carried, never re-read), and WorkManager's back-off starts again from nothing.
-     */
-    internal fun enqueueRebuilt(context: Context, uniqueName: String, tags: TranscriptionTags.Request) {
-        val afterCall = tags.kind == TranscriptionTags.Kind.AFTER_CALL
-        val request = oneTimeRequest(
-            context,
-            tags.name,
-            requiresCharging = afterCall && AppPreferences(context).getTranscriptionRequiresCharging(),
-            language = tags.language,
-            userRequested = tags.userRequested,
-            service = tags.service?.let { TranscriptionService.fromKey(it) },
-            afterCall = afterCall,
-            kind = tags.kind,
-            requestSeq = tags.requestSeq,
-            requestSeqUnread = tags.requestSeqUnread,
-            driveOnly = tags.driveOnly,
-        )
-        WorkManager.getInstance(context).enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
-    }
+    /** A kicked request built again from its tags (G10 §3.9); see [TranscriptionRequests.enqueueRebuilt]. */
+    internal fun enqueueRebuilt(context: Context, uniqueName: String, tags: TranscriptionTags.Request) =
+        TranscriptionRequests.enqueueRebuilt(context, uniqueName, tags)
 
-    private fun oneTimeRequest(
-        context: Context,
-        displayName: String?,
-        requiresCharging: Boolean,
-        language: String?,
-        userRequested: Boolean,
-        service: TranscriptionService?,
-        afterCall: Boolean = false,
-        kind: TranscriptionTags.Kind? = if (afterCall) TranscriptionTags.Kind.AFTER_CALL else TranscriptionTags.Kind.TAP,
-        requestSeq: Long? = null,
-        requestSeqUnread: Boolean = false,
-        driveOnly: Boolean = false,
-    ): androidx.work.OneTimeWorkRequest =
-        OneTimeWorkRequestBuilder<TranscriptionWorker>()
-            .apply {
-                // The queue drain names no recording, but carries the sequence it was requested with (G11-A2).
-                if (displayName == null && requestSeq != null) setInputData(workDataOf(TranscriptionWorker.KEY_REQUEST_SEQ to requestSeq))
-                if (displayName != null) {
-                    setInputData(
-                        workDataOf(
-                            TranscriptionWorker.KEY_DISPLAY_NAME to displayName,
-                            // Absent unless the user picked one, which is what lets the worker tell
-                            // "chose auto-detect" apart from "did not choose".
-                            TranscriptionWorker.KEY_LANGUAGE to language,
-                            TranscriptionWorker.KEY_USER_REQUESTED to userRequested,
-                            TranscriptionWorker.KEY_SERVICE to service?.key,
-                            // Only an after-call run is subject to the one-SIM rule (issue #81), checked by the worker.
-                            TranscriptionWorker.KEY_AFTER_CALL to afterCall,
-                            TranscriptionWorker.KEY_REQUEST_SEQ to requestSeq,
-                            TranscriptionWorker.KEY_REQUEST_SEQ_UNREAD to requestSeqUnread,
-                        )
-                    )
-                }
-                // A cloud run waits for its network even when tapped: Wi-Fi only means Wi-Fi only.
-                val run = runConstraints(AppPreferences(context), requiresCharging, service, driveOnly)
-                setConstraints(
-                    Constraints.Builder()
-                        .setRequiresCharging(run.requiresCharging)
-                        .setRequiredNetworkType(run.networkType)
-                        // An unattended after-call run does not start on a nearly flat battery (review R10); the
-                        // nightly sweep already had this. A tap is the user's own decision and is never held.
-                        .setRequiresBatteryNotLow(afterCall)
-                        .build()
-                )
-                addTag(TAG_RUN)
-                // What later readers need and WorkManager never shows again: kind, recording and inputs (G10 §3.1).
-                TranscriptionTags.tagsFor(
-                    TranscriptionTags.Request(
-                        kind = kind,
-                        name = displayName,
-                        language = language.takeIf { displayName != null },
-                        service = service?.key.takeIf { displayName != null },
-                        userRequested = userRequested && displayName != null,
-                        requestSeq = requestSeq,
-                        requestSeqUnread = requestSeqUnread && displayName != null,
-                        driveOnly = driveOnly && displayName != null,
-                    )
-                ).forEach(::addTag)
-                // A tap's back-off is only the fallback when a kick is missed (§3.1, §3.9).
-                if (displayName != null && !afterCall) setBackoffCriteria(BackoffPolicy.LINEAR, TAP_BACKOFF_SECONDS, TimeUnit.SECONDS)
-                if (afterCall) setBackoffCriteria(BackoffPolicy.LINEAR, AFTER_CALL_BACKOFF_MINUTES, TimeUnit.MINUTES)
-            }
-            .build()
-
-    /**
-     * The sweep's retry, as one-time work. A periodic worker that returns retry runs on WorkManager's
-     * backoff (up to 5 h), not on its period, so a bad night could push the next run far off the chosen time
-     * (review N36). The periodic work succeeds instead and asks for this: the same drain, a little later,
-     * under the sweep's own constraints. KEEP, so two bad nights in a row do not stack up retries.
-     *
-     * [onCharger] (a Saver hold, G10-C §4.2): its own unique name [TranscriptionHolds.SWEEP_RETRY_CHARGER_WORK_NAME], with
-     * REPLACE and a charger required, so a plain retry an earlier call hold left is never kept in its place.
-     */
-    fun enqueueSweepRetry(context: Context, onCharger: Boolean = false) {
-        val prefs = AppPreferences(context)
-        val run = runConstraints(prefs, requiresCharging = onCharger || prefs.getTranscriptionRequiresCharging())
-        val request = OneTimeWorkRequestBuilder<TranscriptionWorker>()
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiresCharging(run.requiresCharging)
-                    .setRequiredNetworkType(run.networkType)
-                    .setRequiresBatteryNotLow(true)
-                    .setRequiresStorageNotLow(true)
-                    .build()
-            )
-            .setInitialDelay(SWEEP_RETRY_DELAY_MINUTES, TimeUnit.MINUTES)
-            .addTag(TAG_RUN)
-            .addTag(TranscriptionTags.Kind.SWEEP.tag)
-            .addTag(TranscriptionTags.SWEEP_RETRY)
-            .build()
-        if (onCharger) {
-            WorkManager.getInstance(context)
-                .enqueueUniqueWork(TranscriptionHolds.SWEEP_RETRY_CHARGER_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
-            AppLogger.i(TAG, "Sweep retry queued for the next charger (Battery Saver is on).")
-            return
-        }
-        WorkManager.getInstance(context)
-            .enqueueUniqueWork(SWEEP_RETRY_WORK_NAME, ExistingWorkPolicy.KEEP, request)
-        AppLogger.i(TAG, "Sweep retry queued in $SWEEP_RETRY_DELAY_MINUTES min.")
-    }
+    /** The sweep's one-time retry (review N36); see [TranscriptionRequests.enqueueSweepRetry]. */
+    fun enqueueSweepRetry(context: Context, onCharger: Boolean = false) = TranscriptionRequests.enqueueSweepRetry(context, onCharger)
 
     /**
      * The pill's Stop, "stop what runs" (G10 §3.1): the decoding runs and the queued taps, never another call's after-call run
@@ -416,6 +237,19 @@ object TranscriptionScheduler {
             return
         }
 
+        // Nothing can transcribe (no speech model, and no cloud engine): no run is queued, because it could only start, find that
+        // out and end, once per call (BabApps #576). The call is held for the model instead, and the user is told once.
+        if (nothingCanTranscribe(context, prefs)) {
+            AppLogger.i(TAG, "Not queueing '$displayName': no speech model and no cloud engine; held for the model")
+            holdForModel(context.applicationContext, displayName)
+            return
+        }
+
+        queueAfterCall(context, displayName, prefs)
+    }
+
+    /** Queues the after-call run of [displayName] (KEEP: the same call queued twice is one run). */
+    private fun queueAfterCall(context: Context, displayName: String, prefs: AppPreferences) {
         supersedeParked(context, displayName)
         val requiresCharging = prefs.getTranscriptionRequiresCharging()
         AppLogger.i(
@@ -426,13 +260,55 @@ object TranscriptionScheduler {
         // Its own unique work, not the chain a tap uses: an after-call run waiting for a charger must never
         // be the prerequisite of a tapped Transcribe, and Stop must not silently drop it (review C124).
         // KEEP: the same call queued twice is one run. The worker defers to any run already going
-        // ([TranscriptionRunGate]); a short linear back-off keeps that wait short.
-        val request = oneTimeRequest(context, displayName, requiresCharging, null, false, null, afterCall = true)
+        // ([TranscriptionRunGate]); a short exponential back-off keeps that wait short.
+        val request = TranscriptionRequests.oneTimeRequest(context, displayName, requiresCharging, null, false, null, afterCall = true)
         WorkManager.getInstance(context).enqueueUniqueWork(
             AFTER_CALL_WORK_PREFIX + displayName,
             ExistingWorkPolicy.KEEP,
             request,
         )
+    }
+
+    /**
+     * True when a named run would wait for a speech model: an on-device run with no installed model, a prefs read and one file stat,
+     * so it is safe on the call-end path. A cloud service is never "nothing" here: it needs no model, and whether its key is set up
+     * is the run's own business (no key is decrypted and no client is built at call end).
+     */
+    internal val realNothingCanTranscribe: (Context, AppPreferences) -> Boolean = { context, prefs ->
+        val model = com.baba.callvault.transcription.model.TranscriptionModel.fromId(prefs.getTranscriptionModelId())
+            ?: com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT
+        !prefs.getTranscriptionService().isCloud &&
+            com.baba.callvault.transcription.model.ModelRepository.pathFor(context, model) == null
+    }
+
+    /** Test seam for [realNothingCanTranscribe]: most tests queue after-call runs and need them queued, with or without a model on the JVM. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var nothingCanTranscribe: (Context, AppPreferences) -> Boolean = realNothingCanTranscribe
+
+    /**
+     * The where-to-transcribe setting changed: re-applies the sweep (a cloud run needs a network) and asks the runs held for want of
+     * an engine again (BabApps #576), since the engine may be the one just chosen.
+     */
+    fun serviceChanged(context: Context) {
+        apply(context)
+        TranscriptionKick.request(context, TranscriptionKick.Reason.MODEL_READY)
+    }
+
+    /** The hold for [nothingCanTranscribe], written off the call-end thread (a prefs commit); tests join it. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var modelHoldJob: Job? = null
+
+    private fun holdForModel(context: Context, displayName: String) {
+        modelHoldJob = ProcessScope.scope.launch(Dispatchers.IO) {
+            val parked = TranscriptionParking.Parked(displayName, null, false, null, afterCall = true)
+            // The hold re-checks the engine itself (a model that landed before the record was written releases it at once). A hold
+            // that could not be written must not lose the call: it is queued as a normal run, which holds itself again, or retries.
+            if (!TranscriptionHolds.holdForMissingModel(context, parked, TranscriptionRunGate.Kind.AFTER_CALL)) {
+                queueAfterCall(context, displayName, AppPreferences(context))
+            }
+        }
     }
 
     /** The last mode-change cancel [apply] started; tests join it. */
@@ -454,13 +330,13 @@ object TranscriptionScheduler {
         waiting?.forEach {
             // Asked again before each cancel: a switch back to "after each call" meanwhile keeps the runs it queued.
             if (AppPreferences(context).getTranscriptionMode().transcribesOnCallEnd) return 0
-            workManager.cancelWorkById(it.id)
+            PromotedWork.cancelWorkById(workManager, it.id)
             TranscriptionDeferrals.clear(context, it.id)
         }
         val parked = TranscriptionParking.all(context).filter { it.afterCall }
         parked.forEach {
             TranscriptionParking.clear(context, it.key)
-            workManager.cancelUniqueWork(PARKED_WORK_PREFIX + it.key)
+            PromotedWork.cancelUniqueWork(workManager, PARKED_WORK_PREFIX + it.key)
             // The dropped run will not resume: its finished passes go (G10-C r1 L7).
             it.displayName?.let { name -> PassCheckpoint.deleteFor(context, listOf(name)) }
         }
@@ -492,7 +368,7 @@ object TranscriptionScheduler {
     private fun supersedeOldNames(context: Context, displayName: String?) {
         if (displayName == null) return
         val old = runCatching { RenameForwarding.withNamesForwardingTo(context, listOf(displayName)) - displayName }.getOrDefault(emptySet())
-        old.forEach { WorkManager.getInstance(context).cancelUniqueWork(TranscriptionControl.TAP_WORK_PREFIX + it) }
+        old.forEach { PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), TranscriptionControl.TAP_WORK_PREFIX + it) }
         if (old.isNotEmpty()) journal(context, SafeLine.of(LibraryLines.TRANSCRIPTION_TAP_REPLACED_OLDER_NAME))
     }
 
@@ -500,37 +376,17 @@ object TranscriptionScheduler {
     private fun supersedeParked(context: Context, displayName: String?) {
         val parked = TranscriptionParking.all(context).firstOrNull { it.displayName == displayName && displayName != null } ?: return
         TranscriptionParking.clear(context, parked.key)
-        runCatching { WorkManager.getInstance(context).cancelUniqueWork(PARKED_WORK_PREFIX + parked.key) }
+        runCatching { PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), PARKED_WORK_PREFIX + parked.key) }
         journal(context, SafeLine.of(LibraryLines.TRANSCRIPTION_PARKED_REPLACED))
     }
 
-    /**
-     * Queues [parked] under its own unique name with REPLACE, under the current rules. [forceCharging]: a Saver hold waits
-     * for a charger whatever the setting (G10-C §4.2: zero wakes until one).
-     */
-    internal fun enqueueParked(context: Context, parked: TranscriptionParking.Parked, forceCharging: Boolean = false) {
-        val prefs = AppPreferences(context)
-        val request = oneTimeRequest(
-            context,
-            parked.displayName,
-            requiresCharging = forceCharging || (parked.afterCall && prefs.getTranscriptionRequiresCharging()),
-            language = parked.language,
-            userRequested = parked.userRequested,
-            service = parked.service?.let { TranscriptionService.fromKey(it) },
-            afterCall = parked.afterCall,
-            // Carried, never re-read (G10 §2.7): a parked request keeps the sequence it was requested with.
-            requestSeq = parked.requestSeq,
-            requestSeqUnread = parked.requestSeqUnread,
-            kind = when {
-                parked.displayName == null -> TranscriptionTags.Kind.SWEEP
-                parked.afterCall -> TranscriptionTags.Kind.AFTER_CALL
-                else -> TranscriptionTags.Kind.TAP
-            },
-            driveOnly = parked.driveOnly && parked.displayName != null,
-        )
-        WorkManager.getInstance(context)
-            .enqueueUniqueWork(PARKED_WORK_PREFIX + parked.key, ExistingWorkPolicy.REPLACE, request)
-    }
+    /** Queues [parked] under its own unique name; see [TranscriptionRequests.enqueueParked]. */
+    internal fun enqueueParked(
+        context: Context,
+        parked: TranscriptionParking.Parked,
+        forceCharging: Boolean = false,
+        policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE,
+    ) = TranscriptionRequests.enqueueParked(context, parked, forceCharging, policy)
 
     /**
      * Queues every parked run again under the CURRENT network rule: with mobile data now allowed they no longer wait for
@@ -545,7 +401,7 @@ object TranscriptionScheduler {
             // The recording may have been deleted or merged away while the run waited: starting it would only fail.
             if (parked.displayName != null && RecordingCatalog.contains(context, parked.displayName) == false) {
                 TranscriptionParking.clear(context, parked.key)
-                runCatching { workManager.cancelUniqueWork(PARKED_WORK_PREFIX + parked.key) }
+                runCatching { PromotedWork.cancelUniqueWork(workManager, PARKED_WORK_PREFIX + parked.key) }
                 journal(context, SafeLine.of(LibraryLines.TRANSCRIPTION_PARKED_DROPPED_GONE))
                 return@forEach
             }
@@ -566,13 +422,28 @@ object TranscriptionScheduler {
      * call or heat hold has no work until its release (G10-C, §4.2).
      */
     internal fun renameParked(context: Context, from: String, to: String) {
+        // The same name: the record would be written under its own key and then cleared, which removes the hold (round 5, A8).
+        if (from == to) return
+        // Each record on its own: the new record is written FIRST and the old one cleared only once it is on disk, so a refused write loses no
+        // held run; one record's failure is told and the loop goes on to the next (BabApps #576 round 4).
         TranscriptionParking.all(context).filter { it.displayName == from }.forEach { old ->
-            TranscriptionParking.clear(context, old.key)
-            runCatching { WorkManager.getInstance(context).cancelUniqueWork(PARKED_WORK_PREFIX + old.key) }
-            val moved = old.copy(displayName = to, storageKey = null)
-            when (moved.holdReason) {
-                TranscriptionParking.HoldReason.MOBILE_DATA -> parkForMobileData(context, moved)
-                else -> TranscriptionHolds.rehold(context, moved)
+            runCatching {
+                val moved = old.copy(displayName = to, storageKey = null)
+                when (moved.holdReason) {
+                    TranscriptionParking.HoldReason.MOBILE_DATA -> {
+                        check(TranscriptionParking.park(context, moved)) { "the hold record was not committed" }
+                        enqueueParked(context, moved)
+                        journal(context, SafeLine.of(LibraryLines.TRANSCRIPTION_CLOUD_RUN_PARKED))
+                    }
+                    else -> TranscriptionHolds.rehold(context, moved)
+                }
+                val cleared = TranscriptionParking.clear(context, old.key)
+                runCatching { PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), PARKED_WORK_PREFIX + old.key) }
+                // The old record is still on disk (its clear was refused and told): said as a rename that did not finish, not as a move.
+                check(cleared) { "the old hold record was not removed" }
+            }.onFailure {
+                AppLogger.w(TAG, "A held run could not be moved to the new name: ${it.javaClass.simpleName}")
+                CallEndLog.record(context, SafeLine.of(MiscLines.TRANSCRIPTION_PARKED_RENAME_FAILED, Arg.failure(it)))
             }
         }
     }
@@ -584,33 +455,5 @@ object TranscriptionScheduler {
             runCatchingSuspend { releaseParkedNow(app) }
                 .onFailure { AppLogger.w(TAG, "Could not re-queue the parked cloud runs: ${it.message}") }
         }
-    }
-
-    /** The constraints for one run under the current where-to-transcribe settings. */
-    private fun runConstraints(
-        prefs: AppPreferences,
-        requiresCharging: Boolean,
-        service: TranscriptionService? = null,
-        driveOnly: Boolean = false,
-    ): TranscriptionRouting.RunConstraints =
-        TranscriptionRouting.constraints(
-            isCloud = (service ?: prefs.getTranscriptionService()).isCloud,
-            allowMobileData = prefs.getTranscriptionCloudMobileData(),
-            requiresCharging = requiresCharging,
-            driveOnly = if (driveOnly) TranscriptionRouting.driveNetwork(prefs.isDriveWifiOnly()) else null,
-        )
-
-    /** Millis from now until the next occurrence of [hour]:[minute] (today if ahead, else tomorrow). */
-    private fun nextDailyDelayMillis(hour: Int, minute: Int): Long {
-        val now = System.currentTimeMillis()
-        val next = Calendar.getInstance().apply {
-            timeInMillis = now
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        if (next.timeInMillis <= now) next.add(Calendar.DAY_OF_YEAR, 1)
-        return next.timeInMillis - now
     }
 }

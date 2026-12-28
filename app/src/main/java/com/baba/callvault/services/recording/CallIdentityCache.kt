@@ -43,7 +43,8 @@ internal class CallIdentityCache(private val now: () -> Long, private val maxAge
      * [unknown], never an older cached read.
      */
     fun forRecordTap(episode: Int, unknown: CallAppIdentity.Verdict, fresh: () -> CallAppIdentity.Verdict?): CallAppIdentity.Verdict {
-        confirmed(episode)?.let { return it }
+        // The prompt may have waited for an answer. Never learn a mic quirk from that old silence flag.
+        confirmed(episode)?.takeIf { it.silencedApp == null }?.let { return it }
         val read = fresh() ?: return unknown
         put(episode, read)
         return read

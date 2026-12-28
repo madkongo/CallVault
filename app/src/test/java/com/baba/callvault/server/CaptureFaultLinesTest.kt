@@ -108,9 +108,9 @@ class CaptureFaultLinesTest {
 
     @Test
     fun `the app reads the fault run back out of the capture diagnostics, 0 when there is none`() {
-        assertEquals(30_000L, ReadFaultTally.longestRunMsIn("a=1\nreadErrors=4 firstCode=-6(DEAD_OBJECT) longestRun=3 longestRunMs=30000\nb=2"))
-        assertEquals(0L, ReadFaultTally.longestRunMsIn("readErrors=4 firstCode=-6(DEAD_OBJECT) longestRun=3"))
-        assertEquals(0L, ReadFaultTally.longestRunMsIn(null))
-        assertEquals(0L, ReadFaultTally.longestRunMsIn("longestRunMs=abc"))
+        assertEquals(30_000L, ReadFaultFacts.of("a=1\nreadErrors=4 firstCode=-6(DEAD_OBJECT) longestRun=3 longestRunMs=30000\nb=2").longestRunMs)
+        assertEquals(0L, ReadFaultFacts.of("readErrors=4 firstCode=-6(DEAD_OBJECT) longestRun=3").longestRunMs)
+        assertEquals(0L, ReadFaultFacts.of(null).longestRunMs)
+        assertEquals(0L, ReadFaultFacts.of("longestRunMs=abc").longestRunMs)
     }
 }

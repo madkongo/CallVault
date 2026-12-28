@@ -6,6 +6,7 @@
     <string name="update_mobile_data_body_no_size">Это обновление большого размера. Скачать сейчас через мобильный интернет или подождать, пока оно скачается само при подключении к Wi-Fi?</string>
     <string name="home_update_banner_waiting_wifi">Ожидание сети Wi-Fi без ограничения трафика.</string>
     <string name="home_update_banner_waiting_roaming">Ожидание сети без роуминга.</string>
+    <string name="home_update_banner_waiting_network">Ожидание сети.</string>
     <string name="home_update_banner_use_mobile">Использовать мобильный интернет</string>
     <string name="home_update_banner_downloaded">Скачано. Нажмите «Обновить», чтобы установить.</string>
     <string name="update_notif_downloaded_title">CallVault %1$s скачан</string>

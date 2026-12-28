@@ -52,7 +52,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
     <string name="mode_switch_cause_start_refused">Shizuku не принял запрос на запуск</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
-    <string name="mode_switch_cause_not_ready">Shizuku остановлен или больше не разрешает доступ CallVault</string>
+    <string name="mode_switch_cause_not_ready">Shizuku не готов</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
     <string name="mode_switch_cause_call_started">звонок начался раньше, чем он был готов</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->

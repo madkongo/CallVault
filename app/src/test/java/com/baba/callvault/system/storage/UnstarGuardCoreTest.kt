@@ -4,6 +4,7 @@ import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.system.storage.UnstarRisk.Kind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -22,10 +23,10 @@ class UnstarGuardCoreTest {
 
     private val day = 24L * 60L * 60L * 1000L
     private val now = 1_754_300_000_000L
-    private val name = "20260804_101010.123+0300_in_5551234.ogg"
+    private val name = NAME
     private val template = AppPreferences.DefaultsValue.FILE_NAME_TEMPLATE
 
-    private class FakeEnv(var rules: () -> UnstarRisk.Rules, var catalogue: List<RecordingEntry>? = emptyList(), val now: Long) : UnstarGuard.Env {
+    private class FakeEnv(var rules: () -> UnstarRisk.Rules, var catalogue: List<RecordingEntry>? = listOf(RecordingEntry(NAME, "content://dev/x", null, 100L, null, 0L, origin = RecordingOrigin.RECORDED)), val now: Long) : UnstarGuard.Env {
         val added = mutableListOf<String>()
         val removed = mutableListOf<String>()
         val events = mutableListOf<String>()
@@ -97,9 +98,17 @@ class UnstarGuardCoreTest {
         assertNoPrivateData(env)
     }
 
-    @Test fun `no catalogue row is needed, the subject's own dates are used`() = runBlocking {
+    @Test fun `a recording with no catalogue row asks by name, because a row made later could be swept (BabApps #157)`() = runBlocking {
         val env = FakeEnv({ rules() }, catalogue = emptyList(), now = now)
         assertEquals(Kind.ASK, core(env).toggle(subject(), true)!!.verdict.kind)
+        assertTrue(env.removed.isEmpty())
+    }
+
+    @Test fun `a found recording with a CallVault name asks, because the drain may upgrade it before the clean-up (BabApps #157, L1)`() = runBlocking {
+        val found = RecordingEntry(name, "content://dev/x", null, 100L, null, 1L, origin = RecordingOrigin.FOUND)
+        val env = FakeEnv({ rules() }, catalogue = listOf(found), now = now)
+        assertEquals(Kind.ASK, core(env).toggle(subject(), true)!!.verdict.kind)
+        assertTrue(env.removed.isEmpty())
     }
 
     @Test fun `an exception while reading asks as unknown and logs only the class`() = runBlocking {
@@ -181,3 +190,5 @@ class UnstarGuardCoreTest {
         assertEquals(listOf(name), env.removed)
     }
 }
+
+private const val NAME = "20260804_101010.123+0300_in_5551234.ogg"

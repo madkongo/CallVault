@@ -80,13 +80,14 @@ object RecordingDeleter {
      * @param deleted at least one file went.
      * @param survivors the copies that are still there; empty means every copy asked for is gone.
      */
-    data class DeleteOutcome(val deleted: Boolean, val survivors: List<CopyPlace>, val failed: Boolean = false) {
-        val isComplete: Boolean get() = survivors.isEmpty() && !failed
+    data class DeleteOutcome(val deleted: Boolean, val survivors: List<CopyPlace>, val failed: Boolean = false, val held: List<String> = emptyList()) {
+        /** [held]: names a merge or un-merge was working on, which were therefore not touched (BabApps #582); the others went on. Not a failure. */
+        val isComplete: Boolean get() = survivors.isEmpty() && !failed && held.isEmpty()
 
         /** This outcome with [earlier]'s survivors kept: two deletes in a row must not hide the first one's dialog (round 2, Kotlin L5). */
         fun mergedWith(earlier: DeleteOutcome?): DeleteOutcome =
             if (earlier == null) this
-            else DeleteOutcome(deleted || earlier.deleted, (earlier.survivors + survivors).distinctBy { it.uri.toString() }, failed || earlier.failed)
+            else DeleteOutcome(deleted || earlier.deleted, (earlier.survivors + survivors).distinctBy { it.uri.toString() }, failed || earlier.failed, (earlier.held + held).distinct())
     }
 
     /** One delete at a time; the app-start drain waits for a user's delete and the other way round (round 2, Kotlin L4). */
@@ -99,6 +100,19 @@ object RecordingDeleter {
     internal suspend fun <T> withDeleteLock(block: suspend () -> T): T = deleteLock.withLock { block() }
 
     /** Whether a delete holds the lock now. For the test that proves the after-call withdraw runs after it is released. */
+    internal suspend fun <T> withLockDeadline(waitMs: Long, block: suspend () -> T): T? {
+        var acquired = false
+        try {
+            kotlinx.coroutines.withTimeoutOrNull(waitMs) {
+                deleteLock.lock()
+                acquired = true
+            } ?: return null
+            return block()
+        } finally {
+            if (acquired) deleteLock.unlock()
+        }
+    }
+
     internal val isBusy: Boolean get() = deleteLock.isLocked
 
     /**
@@ -116,6 +130,9 @@ object RecordingDeleter {
     /** The outcome of a delete whose [deleteRecordings]/[deleteCopies] precondition said no: nothing was touched. */
     private val NOT_WANTED = DeleteOutcome(deleted = false, survivors = emptyList(), failed = true)
 
+    /** Only the after-call question sets a precondition (the trash, which does too, names itself). */
+    private fun askedBy(stillWanted: (() -> Boolean)?) = if (stillWanted == null) DeletedBy.USER else DeletedBy.AFTER_CALL
+
     /** Asks [stillWanted] under the lock; a throw is UNKNOWN, which deletes nothing. */
     private fun isStillWanted(stillWanted: (() -> Boolean)?): Boolean =
         stillWanted == null || runCatching(stillWanted).onFailure { AppLogger.w(TAG, "A delete precondition failed: ${it.javaClass.simpleName}") }.getOrDefault(false)
@@ -125,7 +142,7 @@ object RecordingDeleter {
      * names THESE copies and nothing wider, so an interrupted or refused single-copy delete is never finished as a whole-call
      * delete; the user's data goes only with the LAST copy. Guarded and serialised exactly like the name path.
      */
-    suspend fun deleteCopies(context: Context, uris: List<Uri>, recordPending: Boolean = true, stillWanted: (() -> Boolean)? = null): DeleteOutcome =
+    suspend fun deleteCopies(context: Context, uris: List<Uri>, recordPending: Boolean = true, stillWanted: (() -> Boolean)? = null, by: DeletedBy = askedBy(stillWanted)): DeleteOutcome =
         withContext(Dispatchers.IO + NonCancellable) {
             if (uris.isEmpty()) return@withContext DeleteOutcome(false, emptyList())
             val marks = RunMarks()
@@ -134,6 +151,7 @@ object RecordingDeleter {
             }
             // After the lock is released (Q8): the withdraw does no provider I/O, but it must never hold up the next delete.
             withdrawAfter(context, marks)
+            if (outcome !== NOT_WANTED) PermanentDeleteLog.ran(context, by, whole = false, uris.distinct().size, outcome, marks)
             outcome
         }
 
@@ -142,6 +160,19 @@ object RecordingDeleter {
         // Which recording each copy belongs to, read BEFORE anything is deleted.
         val found = uris.mapNotNull { u -> runCatchingSuspend { db.recordingDao().findByUri(u.toString()) }.getOrNull()?.let { it to u } }
         val byName = found.groupBy({ it.first.displayName }, { it.second })
+        // A call a merge or un-merge holds is not touched, and no record of this delete is written (see deleteByNames).
+        // BabApps #582 D13: split, as deleteByNames does: a held owner's copies are untouched and listed; the other copies go on. An owner
+        // whose hold cannot be read (UNKNOWN) is untouched too, and the outcome says failed, never "held" (T25).
+        val verdicts = byName.keys.associateWith { com.baba.callvault.data.merge.MergeGuard.verdict(context, it, com.baba.callvault.data.merge.MergeGuard.Act.DELETE) }
+        val heldNames = verdicts.filterValues { it == com.baba.callvault.data.merge.MergeGuard.Verdict.HELD }.keys.toList()
+        val unknownNames0 = verdicts.filterValues { it == com.baba.callvault.data.merge.MergeGuard.Verdict.UNKNOWN }.keys
+        if (heldNames.isNotEmpty() || unknownNames0.isNotEmpty()) {
+            com.baba.callvault.data.merge.MergeGuard.noteHeld(context, com.baba.callvault.data.merge.MergeGuard.Act.DELETE)
+            val kept = byName.filterKeys { it in heldNames || it in unknownNames0 }.values.flatten().toSet()
+            val rest = uris.filterNot { it in kept }
+            val base = if (rest.isEmpty()) DeleteOutcome(deleted = false, survivors = emptyList()) else deleteCopiesLocked(context, rest, marks, recordPending)
+            return base.copy(held = (base.held + heldNames).distinct(), failed = base.failed || unknownNames0.isNotEmpty())
+        }
         markHeldDeleteStarted(context, byName.keys) // N2-083: the user's intent, on record before any copy is touched
         tombstoneHeld(context, byName.keys, found.map { it.first.displayName to it.second }, marks)
         // A delete nobody asked for (the unanswered timeout's Drive copy) writes no record: it is never retried later (BabApps #548).
@@ -258,14 +289,28 @@ object RecordingDeleter {
         if (RecordingsRepository.copyLabelOf(context, uri) == DeleteLog.DRIVE) CopyKind.DRIVE else CopyKind.DEVICE
 
     private suspend fun deleteByNames(
-        context: Context, names: List<String>, knownCopies: List<Pair<String, Uri>>, stillWanted: (() -> Boolean)? = null,
+        context: Context, names: List<String>, knownCopies: List<Pair<String, Uri>>, stillWanted: (() -> Boolean)? = null, by: DeletedBy = askedBy(stillWanted),
     ): DeleteOutcome {
         val marks = RunMarks()
         val outcome = deleteLock.withLock {
-            if (!isStillWanted(stillWanted)) NOT_WANTED else deleteByNamesLocked(context, names, knownCopies, marks)
+            if (!isStillWanted(stillWanted)) NOT_WANTED
+            else {
+                // A call a merge or un-merge holds is not deleted now: nothing is recorded for it, so nothing finishes it behind that run's back.
+                // The others go on; the outcome names the held ones, which is not a failure.
+                // An unreadable hold (UNKNOWN) keeps the name too, and is told as a failure, not as "held" (BabApps #582 T25).
+                val verdicts = names.associateWith { com.baba.callvault.data.merge.MergeGuard.verdict(context, it, com.baba.callvault.data.merge.MergeGuard.Act.DELETE) }
+                val held = verdicts.filterValues { it == com.baba.callvault.data.merge.MergeGuard.Verdict.HELD }.keys
+                val unknown = verdicts.filterValues { it == com.baba.callvault.data.merge.MergeGuard.Verdict.UNKNOWN }.keys
+                if (held.isNotEmpty() || unknown.isNotEmpty()) com.baba.callvault.data.merge.MergeGuard.noteHeld(context, com.baba.callvault.data.merge.MergeGuard.Act.DELETE)
+                val rest = names.filter { it !in held && it !in unknown }
+                val base = if (rest.isEmpty()) DeleteOutcome(deleted = false, survivors = emptyList())
+                else deleteByNamesLocked(context, rest, knownCopies.filter { it.first in rest }, marks)
+                base.copy(held = held.toList(), failed = base.failed || unknown.isNotEmpty())
+            }
         }
         // After the lock is released (Q8); see deleteCopies.
         withdrawAfter(context, marks)
+        if (outcome !== NOT_WANTED) PermanentDeleteLog.ran(context, by, whole = true, names.size, outcome, marks)
         return outcome
     }
 
@@ -497,13 +542,13 @@ object RecordingDeleter {
         val staleNarrow = staleAll.filter { row -> row.copyUris.isNotEmpty() && row.copyUris.split('\n').filter { it.isNotEmpty() }.all { PendingCopy.parse(it)?.modified != null } }
         val staleDropped = (staleAll - staleNarrow.toSet()).map { it.displayName }
         if (staleDropped.isNotEmpty()) {
-            AppLogger.w(TAG, "${staleDropped.size} pending delete(s) older than 24 h were dropped without acting: no full identity to check")
+            PermanentDeleteLog.dropped(context, staleDropped.size, PermanentDeleteLog.Dropped.TOO_OLD, staleDropped)
             runCatchingSuspend { dao.clear(staleDropped) }.onFailure { AppLogger.w(TAG, "Could not clear stale deletes: ${it.javaClass.simpleName}") }
         }
         if (staleNarrow.isNotEmpty()) AppLogger.w(TAG, "${staleNarrow.size} copy delete(s) older than 24 h are finished against their stored identity")
         // Each row is finished at the scope the user chose: the whole recording, or only the copies written down. Never wider.
         val whole = recent.filter { it.copyUris.isEmpty() }.map { it.displayName }
-        if (whole.isNotEmpty()) deleteByNames(context, whole, emptyList())
+        if (whole.isNotEmpty()) deleteByNames(context, whole, emptyList(), by = DeletedBy.UNFINISHED)
         (recent + staleNarrow).filter { it.copyUris.isNotEmpty() }.forEach { row -> finishCopies(context, row.displayName, row.copyUris) }
         return recent.size + staleNarrow.size
     }
@@ -522,8 +567,8 @@ object RecordingDeleter {
             val row = copy?.let { runCatchingSuspend { db.recordingDao().findByUri(it.uri) }.getOrNull() }
             if (copy != null && row != null && copy.matches(row)) valid += Uri.parse(copy.uri) else dropped++
         }
-        if (dropped > 0) AppLogger.w(TAG, "$dropped pending copy delete(s) no longer match a catalog row, size and last-modified; dropped, not acted on")
-        if (valid.isEmpty()) runCatchingSuspend { db.pendingUserDeleteDao().clear(listOf(name)) } else deleteCopies(context, valid)
+        if (dropped > 0) PermanentDeleteLog.dropped(context, dropped, PermanentDeleteLog.Dropped.NO_LONGER_MATCHES, listOf(name))
+        if (valid.isEmpty()) runCatchingSuspend { db.pendingUserDeleteDao().clear(listOf(name)) } else deleteCopies(context, valid, by = DeletedBy.UNFINISHED)
     }
 
     fun scheduleDrain(context: Context) {

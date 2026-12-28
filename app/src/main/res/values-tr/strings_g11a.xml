@@ -4,7 +4,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="note_save_failed_retrying">Notunuz kaydedilemedi. CallVault denemeye devam edecek.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="merge_failed_busy">Notlar hâlâ kaydediliyor. Birazdan tekrar deneyin.</string>
+    <string name="merge_failed_busy">Başka bir işlem sürüyor. Uygulamayı yeniden başlatıp tekrar deneyin.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="library_text_file_kept">Metin silindi ancak kaydın yanındaki dosya güncellenemedi ve metni hâlâ içeriyor olabilir.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->

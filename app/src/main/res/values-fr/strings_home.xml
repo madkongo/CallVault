@@ -126,13 +126,11 @@
     <string name="merge_pick_hint">Cochez ce qui le poursuit. Les numéros suivent l’ordre dans lequel vous cochez.</string>
     <string name="merge_primary_hint">Commence l’appel fusionné</string>
     <string name="merge_title">Fusionner les appels avec %1$s</string>
-    <string name="settings_merge_keep_originals_description">Après une fusion, laisser également sur le téléphone les appels dont elle est issue. Désactivé par défaut, afin qu’une fusion ne laisse qu’un seul enregistrement. Séparer un appel fusionné fonctionne dans les deux cas.</string>
     <string name="settings_merge_keep_originals_title">Conserver les originaux après la fusion</string>
     <string name="unmerge_confirm">Séparer</string>
-    <string name="unmerge_message">Il redevient ces appels, chacun avec la transcription et les repères qu’il avait :</string>
+    <string name="unmerge_message">Des enregistrements séparés seront créés même si vous avez les originaux. La version regroupée est conservée.</string>
     <string name="unmerge_title">Séparer cet appel ?</string>
-    <string name="merge_note_will_delete">Les autres appels sont supprimés. Les séparer plus tard les fait revenir.</string>
-    <string name="merge_note_will_keep">Les autres appels sont également conservés sur le téléphone.</string>
+    <string name="merge_note_will_keep">Un enregistrement regroupé sera créé. Les enregistrements sélectionnés seront conservés.</string>
     <string name="home_scroll_to_top">Haut</string>
     <string name="home_whatsnew_full_notes">Notes de version complètes</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
@@ -305,8 +303,7 @@
     <string name="merge_progress_title">Fusion</string>
     <string name="unmerge_progress_title">Séparation</string>
     <string name="merge_progress_step">Appel %1$d sur %2$d</string>
-    <string name="merge_progress_done">Fusion réussie</string>
-    <string name="unmerge_progress_done">Séparation réussie</string>
+    <string name="merge_progress_done">Enregistrement regroupé créé.</string>
     <string name="progress_closing_in">Fermeture dans %1$d s</string>
     <string name="merge_progress_working">Assemblage des appels</string>
     <string name="unmerge_progress_working">Séparation des appels</string>
@@ -410,9 +407,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Le côté de l’autre personne de votre appel (%1$s) est silencieux pendant tout l’appel. Seul votre côté a été enregistré. Le fichier est conservé.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">L’un des deux côtés de votre dernier appel est silencieux pendant tout l’appel. Une seule voix a été enregistrée. Le fichier est conservé.</string>
+    <string name="home_health_handoff">Dernier appel — L’enregistrement s’est arrêté avant la fin. La partie enregistrée a été sauvegardée.</string>
+    <string name="home_health_handoff_at">Appel (%1$s) — L’enregistrement s’est arrêté avant la fin. La partie enregistrée a été sauvegardée.</string>
+    <string name="home_health_failed_one_side_lost">Dernier appel — Une seule voix a été enregistrée pendant tout ou partie de l’appel.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">L’un des deux côtés de votre appel (%1$s) est silencieux pendant tout l’appel. Une seule voix a été enregistrée. Le fichier est conservé.</string>
+    <string name="home_health_failed_one_side_lost_at">Appel (%1$s) — Une seule voix a été enregistrée pendant tout ou partie de l’appel.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Le côté de l’autre personne de votre dernier appel est silencieux pendant tout l’appel. Seul votre côté a été enregistré. Le fichier est conservé.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

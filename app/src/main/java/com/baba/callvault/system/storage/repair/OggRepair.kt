@@ -37,35 +37,32 @@ object OggRepair {
         data object Damaged : Plan
     }
 
-    private const val HEADER = 27
-    private const val MAX_PAGE = HEADER + 255 + 255 * 255
-
     /** Walks the pages of [read] (length [length]). */
     fun plan(length: Long, read: Mp4BoxWalk.ReadAt): Plan {
-        val page = ByteArray(MAX_PAGE)
+        val page = ByteArray(OggPage.MAX_SIZE)
         var pos = 0L
         var index = 0
         var headersEnd = -1 // the index of the page on which OpusTags completes
         var lastGood = -1L
         var audioPages = 0
         while (pos < length) {
-            val got = read.read(pos, page, minOf(MAX_PAGE.toLong(), length - pos).toInt())
-            val size = validPageSize(page, got) ?: break
-            val bodyAt = HEADER + (page[26].toInt() and 0xFF)
-            val granule = le64(page, 6)
+            val got = read.read(pos, page, minOf(OggPage.MAX_SIZE.toLong(), length - pos).toInt())
+            val size = OggPage.validSize(page, got) ?: break
+            val bodyAt = OggPage.bodyAt(page)
+            val granule = OggPage.le64(page, OggPage.GRANULE_AT)
             when {
-                index == 0 -> if (!startsWith(page, bodyAt, "OpusHead") || (page[5].toInt() and 0x02) == 0) return Plan.BadHeaders
+                index == 0 -> if (!OggPage.startsWith(page, bodyAt, "OpusHead") || (page[5].toInt() and 0x02) == 0) return Plan.BadHeaders
                 index == 1 -> {
-                    if (!startsWith(page, bodyAt, "OpusTags")) return Plan.BadHeaders
-                    if (endsAPacket(page)) headersEnd = 1
+                    if (!OggPage.startsWith(page, bodyAt, "OpusTags")) return Plan.BadHeaders
+                    if (OggPage.endsAPacket(page)) headersEnd = 1
                 }
-                headersEnd < 0 -> if (endsAPacket(page)) headersEnd = index
+                headersEnd < 0 -> if (OggPage.endsAPacket(page)) headersEnd = index
                 granule != -1L -> { lastGood = pos + size; audioPages++ }
             }
             pos += size
             index++
         }
-        if (index == 0) return if (length >= 4 && read.read(0, page, 4) == 4 && startsWith(page, 0, "OggS")) Plan.BadHeaders else Plan.NotOgg
+        if (index == 0) return if (length >= 4 && read.read(0, page, 4) == 4 && OggPage.startsWith(page, 0, "OggS")) Plan.BadHeaders else Plan.NotOgg
         if (index < 2) return Plan.BadHeaders
         // E1-5: what follows the last good page may be at most the one page a kill tore. More pages after it means damage inside
         // the stream: never "no audio" (that deletes) and never a lossless prefix (that would drop audio and delete the raw).
@@ -83,7 +80,7 @@ object OggRepair {
         while (at < length) {
             val n = read.read(at, buf, minOf(buf.size.toLong(), length - at).toInt())
             if (n < 4) break
-            for (i in 0..n - 4) if (startsWith(buf, i, "OggS")) { found++; if (found >= stopAt) return found }
+            for (i in 0..n - 4) if (OggPage.startsWith(buf, i, "OggS")) { found++; if (found >= stopAt) return found }
             at += n - 3 // overlap three bytes so a pattern across windows is seen once
             if (n < buf.size) break
         }
@@ -112,13 +109,13 @@ object OggRepair {
         RandomAccessFile(file, "r").use { raf ->
             val read = Mp4BoxWalk.of(raf)
             val len = raf.length()
-            val page = ByteArray(MAX_PAGE)
+            val page = ByteArray(OggPage.MAX_SIZE)
             var pos = 0L
             var lastEos = false
             var pages = 0
             while (pos < len) {
-                val got = read.read(pos, page, minOf(MAX_PAGE.toLong(), len - pos).toInt())
-                val size = validPageSize(page, got) ?: return@use false
+                val got = read.read(pos, page, minOf(OggPage.MAX_SIZE.toLong(), len - pos).toInt())
+                val size = OggPage.validSize(page, got) ?: return@use false
                 if (lastEos) return@use false // EOS before the last page
                 lastEos = (page[5].toInt() and 0x04) != 0
                 pos += size
@@ -127,33 +124,4 @@ object OggRepair {
             pages >= 3 && lastEos && pos == len
         }
     }.getOrDefault(false)
-
-    /** The page's size when [page] (first [got] bytes) starts with a complete, CRC-valid page; null otherwise. */
-    private fun validPageSize(page: ByteArray, got: Int): Int? {
-        if (got < HEADER || !startsWith(page, 0, "OggS") || page[4].toInt() != 0) return null
-        val segs = page[26].toInt() and 0xFF
-        if (got < HEADER + segs) return null
-        var body = 0
-        for (i in 0 until segs) body += page[HEADER + i].toInt() and 0xFF
-        val size = HEADER + segs + body
-        if (got < size) return null
-        val stored = le32(page, 22)
-        val copy = page.copyOf(size)
-        for (i in 22..25) copy[i] = 0
-        return if (OggEndOfStream.crc(copy) == stored) size else null
-    }
-
-    private fun endsAPacket(page: ByteArray): Boolean {
-        val segs = page[26].toInt() and 0xFF
-        return segs > 0 && (page[HEADER + segs - 1].toInt() and 0xFF) < 255
-    }
-
-    private fun startsWith(b: ByteArray, at: Int, s: String): Boolean =
-        at + s.length <= b.size && s.indices.all { b[at + it] == s[it].code.toByte() }
-
-    private fun le32(b: ByteArray, at: Int): Int =
-        (b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8) or ((b[at + 2].toInt() and 0xFF) shl 16) or ((b[at + 3].toInt() and 0xFF) shl 24)
-
-    private fun le64(b: ByteArray, at: Int): Long =
-        (le32(b, at).toLong() and 0xFFFFFFFFL) or (le32(b, at + 4).toLong() shl 32)
 }

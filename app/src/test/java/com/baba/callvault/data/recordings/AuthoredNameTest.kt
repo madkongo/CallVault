@@ -23,8 +23,7 @@ class AuthoredNameTest {
     private val default = "{date}_{direction}_{contact_name}"
 
     /** The sweep's real question: parsed as the list parses it, then asked whether it may age out. */
-    private fun eligible(name: String, template: String = default) =
-        RetentionPolicy.isEligible(name, RecordingsRepository.parseName(name).startedAtMillis, template)
+    private fun eligible(name: String, template: String = default) = AuthoredName.isCallVaultName(name, template)
 
     @Test
     fun `other apps' audio with a day and time in the name is never ours`() {

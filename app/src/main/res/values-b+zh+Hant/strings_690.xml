@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">合集</string>
+    <plurals name="home_collections_count">
+        <item quantity="other">%1$d 個合集</item>
+    </plurals>
+    <string name="home_hub_collections_body">把任意應用的通話歸入你自己的分組，星標優先顯示。</string>
+    <string name="collections_keep_note">合集中的通話和星標通話一樣，不會被自動清理刪除。</string>
+    <string name="collections_starred">星標</string>
+    <plurals name="collections_card_calls">
+        <item quantity="other">%1$d 通通話</item>
+    </plurals>
+    <string name="collections_card_rename_hint">重新命名此合集：星標是星標自己的名稱。</string>
+    <string name="collections_new">新增合集</string>
+    <string name="collections_starred_long_press">星標會根據星標自動填入。點按通話上的星標即可新增或移除。</string>
+    <string name="collections_no_calls">還沒有通話</string>
+    <string name="collection_empty">此合集現在是空的。</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">重新命名</string>
+    <string name="collection_menu_delete">刪除合集</string>
+    <string name="collection_new_title">新增合集</string>
+    <string name="collection_rename_title">重新命名合集</string>
+    <string name="collection_name_hint">名稱</string>
+    <string name="collection_name_starred">星標是星標自己的合集，請換一個名稱。</string>
+    <string name="collection_name_merges">%1$s 已存在：重新命名會將兩者合並。</string>
+    <string name="collection_name_next">下一步</string>
+    <string name="collection_rename_ok">重新命名</string>
+    <string name="collection_cancel">取消</string>
+    <string name="collection_delete_title">刪除合集 %1$s？</string>
+    <string name="collection_delete_body">其中的通話仍保留在你的資料庫中，只刪除合集本身。</string>
+    <string name="collection_delete_confirm">刪除</string>
+    <string name="collection_pick_title">新增至 %1$s</string>
+    <string name="collection_pick_add">新增</string>
+    <string name="collection_not_made">沒有新增任何內容，因此未建立 %1$s。</string>
+    <string name="collection_add_sheet_title">新增至…</string>
+    <string name="collection_add_new">新增合集…</string>
+    <string name="collection_add_none">還沒有合集。用「新增合集」建立一個。</string>
+    <string name="collection_menu_add">新增至合集…</string>
+    <string name="collection_remove_from">從 %1$s 中移除</string>
+    <plurals name="collection_added_toast">
+        <item quantity="other">已將 %1$d 通通話新增至 %2$s。</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="other">其中 %1$d 通已在 %2$s 中。</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="other">有 %1$d 通通話在此期間被刪除，已跳過。</item>
+    </plurals>
+    <string name="collection_add_failed">無法新增至 %1$s。未做任何變更。</string>
+    <string name="collection_rename_failed">無法重新命名 %1$s。未做任何變更。</string>
+    <string name="collection_delete_failed">無法刪除 %1$s。未做任何變更。</string>
+    <string name="collection_remove_failed">無法從 %1$s 中移除這些通話。未做任何變更。</string>
+    <string name="collection_deleted_toast">已刪除合集 %1$s。其中的通話仍在你的資料庫中。</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="other">已從 %2$s 中移除 %1$d 通通話。</item>
+    </plurals>
+    <string name="collection_renamed_toast">已重新命名為 %1$s。</string>
+    <string name="marks_busy">請稍候：對這通通話的變更仍在儲存。</string>
+    <string name="marks_remove_ask_title">從 %1$s 中移除？</string>
+    <string name="marks_delete_ask_title">刪除合集 %1$s？</string>
+    <plurals name="marks_ask_body">
+        <item quantity="other">有 %1$d 通通話將在未來一週內達到你的清理設定（下一次清理約在 %2$s）。一旦它們沒有星標，也不在其他合集中，就可能被刪除。</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="other">CallVault 無法確認自動清理是否會刪除其中 %1$d 通通話。如果會，它們可能在下一次清理（約 %2$s）時被刪除。</item>
+    </plurals>
+    <string name="marks_ask_keep">保留</string>
+    <string name="marks_ask_remove">仍然移除</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">長按合集即可重新命名或刪除。</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="other">%1$d 份逐字稿</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="other">將 %1$d 個錄音新增至…</item>
+    </plurals>
+</resources>

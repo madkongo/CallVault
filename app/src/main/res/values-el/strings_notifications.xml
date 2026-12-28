@@ -71,7 +71,7 @@
     <string name="home_status_needs_wifi_title">Απαιτείται Wi-Fi για εγγραφή</string>
     <string name="home_status_needs_wifi_suggestion">Ο καταγραφέας έχει σταματήσει και δεν μπορεί να ξεκινήσει χωρίς Wi-Fi, επομένως οι κλήσεις δεν εγγράφονται. Συνδεθείτε σε Wi-Fi ή ενεργοποιήστε στις Ρυθμίσεις το «Συνέχιση εγγραφής χωρίς Wi-Fi».</string>
     <string name="notif_stopped_by_user_title">Τερματίσατε το CallVault</string>
-    <string name="notif_stopped_by_user_text">Οι κλήσεις δεν ηχογραφήθηκαν όσο ήταν τερματισμένο. Το CallVault είναι ξανά ανοιχτό και ηχογραφεί τις νέες κλήσεις.</string>
+    <string name="notif_stopped_by_user_text">Το CallVault άνοιξε ξανά. Όσο ήταν κλειστό, ίσως δεν καταγράφηκαν κάποιες κλήσεις. Ελέγξτε την κατάσταση εγγραφής στην αρχική οθόνη.</string>
     <string name="home_stopped_by_user_text">Τερματίσατε το CallVault — οι κλήσεις δεν ηχογραφήθηκαν όσο ήταν τερματισμένο.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="home_status_battery_title">Να επιτρέπεται η χρήση μπαταρίας χωρίς περιορισμούς</string>

@@ -122,9 +122,10 @@ class WorkerGapLogTest {
         val r = "system/storage/RetentionSweepWorker.kt"
         assertTrue(G16dSource.body(r, "for (entry in catalogue)").contains("gap.timed { isKept(keepDevice"))
         assertTrue(G16dSource.body(r, "for (entry in catalogue)").contains("gap.timed { isKept(keepDrive"))
-        assertTrue(G16dSource.body(r, "private suspend fun sweepStorageCap(").contains("gap.timed { keepDevice.protectsEntry("))
+        // #690 D24: the cap asks the device keep through isKept (which counts why it kept the copy); still timed.
+        assertTrue(G16dSource.body(r, "private suspend fun sweepStorageCap(").contains("gap.timed { isKept(keepDevice, entry, entry.localUri"))
         val text = G16dSource.text(r)
-        assertEquals(2, Regex("""gap\.timed \{ keyOfItem\(it\) \}""").findAll(text).count())
+        assertEquals("the untracked deletion pass is gone (#157), so no keyOfItem read", 0, Regex("""keyOfItem""").findAll(text).count())
         assertTrue(text.contains("gap.timed { RecordingSidecars.deleteOrphanedFor("))
         val copy = G16dSource.body("system/storage/SyncSweepWorker.kt", "for (entry in DriveSweepOrder.newestFirst(pending))")
         assertTrue(copy.contains("SafHelper.deleteDocument(") && copy.contains("gap.timed { SafHelper.deleteDocument(live") && copy.contains("gap.timed { live.length() }"))
@@ -204,7 +205,6 @@ class WorkerGapLogTest {
         val retention = G16dSource.text("system/storage/RetentionSweepWorker.kt")
         assertTrue(G16dSource.body("system/storage/RetentionSweepWorker.kt", "for (entry in catalogue)").contains("gap.tick(\"age\")"))
         assertTrue(G16dSource.body("system/storage/RetentionSweepWorker.kt", "for (name in doomed)").contains("gap.tick(\"cap\")"))
-        assertTrue(G16dSource.body("system/storage/RetentionSweepWorker.kt", "for (item in items)").contains("gap.tick("))
         assertTrue(retention.contains("gap.finish()"))
         val sync = G16dSource.text("system/storage/SyncSweepWorker.kt")
         assertTrue(G16dSource.body("system/storage/SyncSweepWorker.kt", "for (entry in DriveSweepOrder.newestFirst(pending))").contains("gap.tick(\"copy\")"))

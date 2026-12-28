@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #681: off-Wi-Fi recording stops at every Wi-Fi drop because USB debugging does not hold adbd up on this phone. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#681), needs a native-speaker check -->
+    <string name="readiness_usb_not_holding_text">Auf diesem Telefon stoppt die Aufnahme ohne WLAN jedes Mal, wenn das WLAN wegfällt, weil USB-Debugging allein sie nicht am Laufen hält. Zur Behebung die Entwickleroptionen öffnen und \"ADB-Debugging im Nur-Laden-Modus zulassen\" einschalten (oder die ähnliche Einstellung Ihres Telefons). Bis dahin mit einem WLAN verbinden, um Anrufe aufzunehmen.</string>
+</resources>

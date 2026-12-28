@@ -25,6 +25,12 @@
         <item quantity="one">%d call is still on this phone while CallVault checks its Drive copy.</item>
         <item quantity="other">%d calls are still on this phone while CallVault checks their Drive copies.</item>
     </plurals>
+    <plurals name="g16d_usage_unproven">
+        <item quantity="one">%1$d file in your recording folders is kept because CallVault can\'t prove it made it. Automatic deletion leaves it alone. You can delete it yourself in the recordings list.</item>
+        <item quantity="other">%1$d files in your recording folders are kept because CallVault can\'t prove it made them. Automatic deletion leaves them alone. You can delete them yourself in the recordings list.</item>
+    </plurals>
+    <string name="g16d_usage_unproven_size">%1$s of that is on this phone.</string>
+    <string name="g16d_usage_unproven_limit">Files like these don\'t count toward the space limit.</string>
     <string name="g16d_storage_full_stopped_at">Storage full: this call\'s recording stopped at %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">This call\'s recording stopped writing at %1$s.</string>
     <string name="g16d_cleanup_title">Tidying up recordings</string>

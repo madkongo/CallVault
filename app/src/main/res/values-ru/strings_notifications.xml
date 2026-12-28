@@ -69,7 +69,7 @@
     <string name="home_status_needs_wifi_title">Для записи нужен Wi-Fi</string>
     <string name="home_status_needs_wifi_suggestion">Рекордер остановлен и не может запуститься без Wi-Fi, поэтому звонки не записываются. Подключитесь к Wi-Fi или включите в настройках «Записывать без Wi-Fi».</string>
     <string name="notif_stopped_by_user_title">Вы остановили CallVault</string>
-    <string name="notif_stopped_by_user_text">Пока приложение было остановлено, звонки не записывались. CallVault снова открыт и записывает новые звонки.</string>
+    <string name="notif_stopped_by_user_text">CallVault снова открыт. Пока приложение было остановлено, некоторые звонки могли не записаться. Проверьте статус записи на главном экране.</string>
     <string name="home_stopped_by_user_text">Вы остановили CallVault — пока приложение было остановлено, звонки не записывались.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="home_status_battery_title">Разрешить работу без ограничений батареи</string>

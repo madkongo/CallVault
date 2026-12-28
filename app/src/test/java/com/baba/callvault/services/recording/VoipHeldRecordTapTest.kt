@@ -50,6 +50,9 @@ import java.time.Duration
 @Config(sdk = [35])
 class VoipHeldRecordTapTest {
 
+    @get:org.junit.Rule
+    val judgeState = VoipJudgeStateRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val nm get() = context.getSystemService(NotificationManager::class.java)
@@ -62,10 +65,11 @@ class VoipHeldRecordTapTest {
     /** How many owner lookups the recorder host leaves unanswered before it answers (r2b N2). */
     private var silentJudges = 0
     private var detector: VoipCallDetector? = null
-    private var savedReady: (() -> Unit)? = null
+    private var savedReady: ((RecorderConnection.ReadyRecord) -> Unit)? = null
 
     @Before
     fun setUp() {
+        VoipJudgeHistory.forgetForTest()   // the judge history is process-wide: a test starts with none
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val prefs = AppPreferences(context)
         prefs.setRecordingState(RecordingState.ACTIVE)
@@ -83,12 +87,14 @@ class VoipHeldRecordTapTest {
         shadowOf(context.packageManager).setPackagesForUid(lineUid, "jp.naver.line.android")
         savedReady = RecorderConnection.onDaemonReady
         RecorderConnection.onDaemonReady = null
+        RecorderConnection.resetReadyForTest() // a binder delivered with no hook is parked; none may be left for the next test
     }
 
     @After
     fun tearDown() {
         detector?.destroy()
         RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
+        RecorderConnection.resetReadyForTest()
         RecorderConnection.onDaemonReady = savedReady
         shadowOf(am).setActivePlaybackConfigurationsFor(emptyList())
         shadowOf(am).setActiveRecordingConfigurations(emptyList(), false)
@@ -112,7 +118,7 @@ class VoipHeldRecordTapTest {
         val service = mockk<IRecorderService>(relaxed = true)
         var calls = 0
         every { service.diagnosticDump("voip_owners", any()) } answers { if (++calls <= silentJudges) null else dump }
-        every { service.asBinder() } returns mockk(relaxed = true)
+        every { service.asBinder() } returns android.os.Binder()
         RecorderConnection.onBinderReceived(service)
     }
 
@@ -176,14 +182,14 @@ class VoipHeldRecordTapTest {
 
     @Test
     fun `N2, a start after the deadline still uses the tap the user gave, with no new prompt`() {
-        silentJudges = VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES // the host answers only at the first slow check
+        silentJudges = VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES // Keep the host silent through the tap deadline.
         lineCallUp()
         VoipRecordPrompt.show(context, null)
         val d = VoipCallDetector(context).also { detector = it }
         d.sync()
         d.startNow()
 
-        runUntil(60_000) { log().contains(TAP_RECORDS) }
+        runUntil(120_000) { log().contains(TAP_RECORDS) }
 
         assertTrue(log(), log().contains("record tap: the app-call check had no answer by its deadline; the tap stays held while this call's audio lasts"))
         assertTrue("the slow check's start must use the held tap:\n${log()}", log().contains(TAP_RECORDS))

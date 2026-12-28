@@ -9,6 +9,8 @@ package com.baba.callvault.server.callwatch
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** rv-callwatch-build-gp H5 (design §5.5 r4 M2): the end rule's Telecom read counts managed (carrier) calls only. */
@@ -35,4 +37,23 @@ class CarrierSignalsManagedTest {
     @Test fun `no managed read is unreadable, never isInCall`() = assertNull(CarrierSignals.managedUp(OnlyInCall()))
 
     @Test fun `no service is unreadable`() = assertNull(CarrierSignals.managedUp(null))
+
+    @Suppress("unused", "UNUSED_PARAMETER")
+    class Refusing { fun isInManagedCall(pkg: String?): Boolean = throw SecurityException("package does not belong to uid") }
+
+    @Suppress("unused", "UNUSED_PARAMETER")
+    class Failing { fun isInManagedCall(pkg: String?): Boolean = throw IllegalStateException("binder died") }
+
+    @Suppress("unused", "UNUSED_PARAMETER")
+    class NullAnswer { fun isInManagedCall(pkg: String?): Boolean? = null }
+
+    @Test
+    fun `T46 only a SecurityException is a refusal, a missing method is missing, anything else is transport`() {
+        assertSame(ManagedAnswer.Refused, CarrierSignals.managedAnswer(Refusing(), "root"))
+        assertSame(ManagedAnswer.Missing, CarrierSignals.managedAnswer(OnlyInCall(), "root"))
+        assertTrue(CarrierSignals.managedAnswer(Failing(), "root") is ManagedAnswer.Transport)
+        assertTrue(CarrierSignals.managedAnswer(NullAnswer(), "root") is ManagedAnswer.Transport)
+        assertTrue(CarrierSignals.managedAnswer(null, "root") is ManagedAnswer.Transport)
+        assertEquals(true, (CarrierSignals.managedAnswer(CarrierUp(), "root") as ManagedAnswer.Value).value)
+    }
 }

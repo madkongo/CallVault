@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #576: the notice that after-call transcription waits for a speech model. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-12 (#576), needs a native-speaker check -->
+    <string name="transcription_waiting_model_title">Az átirat egy beszédmodellre vár</string>
+    <string name="transcription_waiting_model_text">A hívásaid mentve vannak, de semmi sem készül átirat, mert ezen a telefonon nincs beszédmodell. Koppints egy modell beszerzéséhez; a várakozó hívásokról ezután magától készül átirat.</string>
+</resources>

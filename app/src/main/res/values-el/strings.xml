@@ -277,12 +277,12 @@
     <string name="home_filter_favourites_chip">Με αστέρι</string>
     <string name="home_health_failed_cut_off">Η τελευταία σας κλήση διακόπηκε όταν το τηλέφωνο έκλεισε το CallVault — το μέρος που καταγράφηκε πριν από αυτό αποθηκεύτηκε.</string>
     <string name="home_health_failed_cut_off_at">Η κλήση σας (%1$s) διακόπηκε όταν το τηλέφωνο έκλεισε το CallVault — το μέρος που καταγράφηκε πριν από αυτό αποθηκεύτηκε.</string>
-    <string name="home_health_missed_shizuku">Το %1$s δεν καταγράφηκε — το Shizuku δεν εκτελούνταν</string>
-    <string name="home_health_missed_shizuku_unnamed">Μια κλήση δεν καταγράφηκε — το Shizuku δεν εκτελούνταν</string>
+    <string name="home_health_missed_shizuku">Το %1$s δεν καταγράφηκε — το Shizuku δεν ήταν διαθέσιμο</string>
+    <string name="home_health_missed_shizuku_unnamed">Μια κλήση δεν καταγράφηκε — το Shizuku δεν ήταν διαθέσιμο</string>
     <string name="home_hero_pill_recovery_stuck">Δεν γίνεται εγγραφή</string>
     <string name="home_hero_pill_mic_off">Δεν γίνεται εγγραφή</string>
     <string name="carrier_call_silent_mic_off">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Η πρόσβαση στο μικρόφωνο είναι απενεργοποιημένη στις γρήγορες ρυθμίσεις, επομένως το μικρόφωνο είναι κλειστό για τις εφαρμογές και το CallVault δεν μπορεί να καταγράψει τη φωνή σας. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
-    <string name="home_hero_pill_shizuku">Το Shizuku σταμάτησε</string>
+    <string name="home_hero_pill_shizuku">Το Shizuku δεν είναι έτοιμο</string>
     <string name="home_hero_pill_starting">Εκκίνηση…</string>
     <string name="home_hero_pill_stopped">Διακόπηκε</string>
     <string name="home_hero_pill_with_mode">%1$s · %2$s</string>
@@ -319,7 +319,7 @@
     <string name="home_status_ready_title">Έτοιμο για εγγραφή</string>
     <string name="home_status_recovery_stuck_suggestion">Το CallVault αποτυγχάνει επανειλημμένα να επανεκκινήσει την εγγραφή του, οπότε οι κλήσεις δεν καταγράφονται. Το ξανάνοιγμα της εφαρμογής συνήθως το διορθώνει.</string>
     <string name="home_status_recovery_stuck_title">Η εγγραφή δεν λειτουργεί</string>
-    <string name="home_status_shizuku_suggestion">Ανοίξτε το Shizuku και ξεκινήστε το. Σταματά κάθε φορά που επανεκκινεί το τηλέφωνο, και το CallVault δεν μπορεί να κάνει εγγραφή μέχρι να εκτελείται.</string>
+    <string name="home_status_shizuku_suggestion">Για οδηγίες σχετικά με το Shizuku, δείτε τις ρυθμίσεις του CallVault.</string>
     <string name="home_status_shizuku_title">Το Shizuku δεν είναι έτοιμο</string>
     <string name="home_status_stopped_suggestion">Το CallVault είναι απενεργοποιημένο, οι κλήσεις δεν θα καταγράφονται.</string>
     <string name="home_status_stopped_title">Η εγγραφή διακόπηκε</string>
@@ -354,7 +354,7 @@
     <string name="mode_switch_recorder_failed">Η εγγραφή δεν ξεκίνησε. Τίποτα δεν θα καταγραφεί μέχρι να ξεκινήσει.</string>
     <string name="mode_switch_shizuku_not_installed">Το Shizuku δεν είναι εγκατεστημένο, οπότε δεν υπάρχει τίποτα για μετάβαση.</string>
     <string name="mode_switch_shizuku_not_permitted">Το Shizuku δεν έχει επιτρέψει ακόμα στο CallVault να το χρησιμοποιήσει. Ανοίξτε το Shizuku και επιτρέψτε το, μετά δοκιμάστε ξανά.</string>
-    <string name="mode_switch_shizuku_not_running">Το Shizuku δεν εκτελείται. Ανοίξτε το Shizuku και ξεκινήστε το, μετά δοκιμάστε ξανά — σταματά κάθε φορά που επανεκκινεί το τηλέφωνο.</string>
+    <string name="mode_switch_shizuku_not_running">Το Shizuku δεν είναι έτοιμο. Ανοίξτε το Shizuku και ελέγξτε την κατάστασή του. Έπειτα δοκιμάστε ξανά.</string>
     <string name="mode_switch_to_shizuku">Μετάβαση στο Shizuku…</string>
     <string name="mode_switch_to_standalone">Μετάβαση στο CallVault…</string>
     <string name="mode_switch_voip_not_armed">Έγινε μετάβαση, αλλά η εγγραφή κλήσεων εφαρμογών δεν μπόρεσε να ενεργοποιηθεί. Οι τηλεφωνικές κλήσεις θα καταγράφονται· οι κλήσεις εφαρμογών ίσως όχι μέχρι να ξανανοίξετε το CallVault.</string>
@@ -383,7 +383,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">Το CallVault έκλεισε κατά τη διάρκεια μιας κλήσης, αλλά η εγγραφή συνεχίστηκε και αποθήκευσε ολόκληρη την κλήση ως %1$s. Συνέχισε να καταγράφει για %2$d δευτ. μετά το τέλος της κλήσης.</string>
     <string name="notif_cut_off_saved_title">Μια κλήση διακόπηκε</string>
     <string name="notif_health_channel">Προβλήματα που σας χρειάζονται</string>
-    <string name="notif_health_recorder_text_shizuku">Οι κλήσεις δεν θα καταγράφονται μέχρι το Shizuku να εκτελείται ξανά. Μια επανεκκίνηση το σταματά, οπότε πρέπει να ξεκινά μία φορά αφού επανεκκινήσει το τηλέφωνο.</string>
+    <string name="notif_health_recorder_text_shizuku">Το Shizuku δεν είναι έτοιμο. Για οδηγίες σχετικά με το Shizuku, δείτε τις ρυθμίσεις του CallVault.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Οι κλήσεις δεν καταγράφονται</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -443,9 +443,9 @@
     <string name="permissions_shizuku_active">Χρήση Shizuku. Δεν υπάρχει τίποτα για σύζευξη — η ρύθμιση ολοκληρώθηκε.</string>
     <string name="permissions_shizuku_needs_permission">Επιτρέψτε το CallVault στο Shizuku για να ολοκληρωθεί. Τίποτα δεν καταγράφεται μέχρι να το κάνετε.</string>
     <string name="permissions_shizuku_offer_body">Το CallVault μπορεί να το χρησιμοποιήσει αντ\' αυτού και να παραλείψει εντελώς τη σύζευξη. Ή ρυθμίστε το CallVault μόνο του, ώστε να μη χρειάζεται τίποτα άλλο να εκτελείται.</string>
-    <string name="permissions_shizuku_offer_stopped">Ξεκινήστε το από την εφαρμογή Shizuku και επιστρέψτε, και το CallVault μπορεί να το χρησιμοποιήσει αντί της σύζευξης. Ή ρυθμίστε το CallVault μόνο του — δεν χρειάζεται τίποτα άλλο να εκτελείται.</string>
+    <string name="permissions_shizuku_offer_stopped">Ανοίξτε το Shizuku και ελέγξτε την κατάστασή του. Όταν είναι έτοιμο, επιστρέψτε εδώ για να το χρησιμοποιήσετε χωρίς σύζευξη. Ή ρυθμίστε το CallVault αυτόνομα.</string>
     <string name="permissions_shizuku_offer_title">Το Shizuku εκτελείται σε αυτό το τηλέφωνο</string>
-    <string name="permissions_shizuku_offer_title_stopped">Το Shizuku δεν εκτελείται</string>
+    <string name="permissions_shizuku_offer_title_stopped">Το Shizuku δεν είναι έτοιμο</string>
     <string name="permissions_shizuku_use">Χρήση Shizuku</string>
     <string name="permissions_shizuku_use_callvault">Χρήση CallVault</string>
     <string name="permissions_status_granted">Παραχωρήθηκε</string>
@@ -485,7 +485,7 @@
     <string name="recording_error_capture_never_started">Η εγγραφή δεν ξεκίνησε — δοκιμάστε διαφορετική μορφή ήχου στις Ρυθμίσεις</string>
     <string name="recording_error_daemon_died">Ο δαίμονας εγγραφής σταμάτησε — αυτή η κλήση ΔΕΝ καταγράφεται. Ελέγξτε ότι οι Επιλογές προγραμματιστή και ο ασύρματος εντοπισμός σφαλμάτων είναι ενεργοποιημένα.</string>
     <string name="recording_error_late_finish_failed">Η εγγραφή αυτής της κλήσης δεν μπόρεσε να ολοκληρωθεί. Ο ακατέργαστος ήχος διατηρείται.</string>
-    <string name="recording_error_handoff_ended">Η εγγραφή αυτής της κλήσης σταμάτησε νωρίς και το υπόλοιπο δεν καταγράφεται. Το τμήμα που καταγράφηκε ως τώρα διατηρείται.</string>
+    <string name="recording_error_handoff_ended">Η εγγραφή σταμάτησε πρόωρα. Η υπόλοιπη κλήση δεν καταγράφεται.</string>
     <string name="recording_error_drive_copy_failed">Μια εγγραφή δεν μπόρεσε να αντιγραφεί στον φάκελό σας στο cloud. Εξακολουθεί να είναι αποθηκευμένη σε αυτή τη συσκευή — ελέγξτε τον φάκελο στις Ρυθμίσεις.</string>
     <string name="recording_error_empty_file">Η εγγραφή είναι κενή — δεν καταγράφηκε ήχος επειδή ο δαίμονας εγγραφής δεν εκτελούνταν. Ελέγξτε ότι οι Επιλογές προγραμματιστή και ο ασύρματος εντοπισμός σφαλμάτων είναι ενεργοποιημένα.</string>
     <string name="recording_error_empty_file_shizuku">Η εγγραφή είναι κενή — δεν καταγράφηκε ήχος. Ανοίξτε το Shizuku και ελέγξτε ότι εξακολουθεί να εκτελείται· σταματά κάθε φορά που επανεκκινεί το τηλέφωνο.</string>
@@ -514,7 +514,8 @@
     <string name="retention_confirm_message">Οι εγγραφές που είναι παλαιότερες από την επιλεγμένη περίοδο θα διαγραφούν οριστικά από τη συσκευή σας ή/και το Google Drive. Αυτό δεν μπορεί να αναιρεθεί.</string>
     <string name="retention_confirm_title">Ενεργοποίηση αυτόματης διαγραφής;</string>
     <string name="retention_daily">Καθημερινά (1 ημέρα)</string>
-    <string name="retention_description">Οι εγγραφές που είναι παλαιότερες από την επιλεγμένη περίοδο διαγράφονται οριστικά, εκτός από αυτές με αστέρι. Ελέγχεται μία φορά την ημέρα την παρακάτω ώρα.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="retention_description">Οι εγγραφές που είναι παλαιότερες από την επιλεγμένη περίοδο διαγράφονται οριστικά, εκτός από αυτές με αστέρι και τις κλήσεις σε συλλογή, που δεν διαγράφονται ποτέ. Ελέγχεται μία φορά την ημέρα την παρακάτω ώρα.</string>
     <string name="retention_drive_label">Εγγραφές στο Drive</string>
     <string name="retention_keep_forever">Διατήρηση για πάντα</string>
     <string name="retention_linked_label">Ίδια περίοδος για συσκευή &amp; Drive</string>
@@ -689,9 +690,9 @@
     <string name="settings_shizuku_mode">Λειτουργία Shizuku</string>
     <string name="settings_shizuku_no_permission">Το Shizuku εκτελείται, αλλά δεν έχει επιτρέψει ακόμα στο CallVault να το χρησιμοποιήσει.</string>
     <string name="settings_shizuku_not_installed">Το Shizuku δεν είναι εγκατεστημένο. Το CallVault δεν το χρειάζεται — αυτό είναι μόνο για όσους το χρησιμοποιούν ήδη.</string>
-    <string name="settings_shizuku_not_running">Το Shizuku είναι εγκατεστημένο αλλά δεν εκτελείται. Πρέπει να ξεκινά ξανά μετά από κάθε επανεκκίνηση του τηλεφώνου.</string>
+    <string name="settings_shizuku_not_running">Το Shizuku δεν είναι έτοιμο. Ανοίξτε το Shizuku και ελέγξτε την κατάστασή του.</string>
     <string name="settings_shizuku_ready">Το Shizuku εκτελείται και είναι έτοιμο. Με αυτό ενεργό, το CallVault δεν χρειάζεται τη δική του σύζευξη.</string>
-    <string name="settings_show_toasts">Εμφάνιση αναδυόμενων μηνυμάτων</string>
+    <string name="settings_show_toasts">Αναδυόμενες ειδοποιήσεις πάνω από την οθόνη κλήσης</string>
     <string name="settings_storage_section">Αποθηκευτικός χώρος</string>
     <string name="settings_storage_target_label">Πού θα αποθηκεύονται οι εγγραφές</string>
     <string name="settings_subheader_all_calls">Όλες οι κλήσεις</string>
@@ -774,8 +775,10 @@
     <string name="settings_wd_disable_when_idle_description">Απενεργοποίηση του ασύρματου εντοπισμού σφαλμάτων μόλις συνδεθεί η υπηρεσία εγγραφής· ενεργοποιείται ξανά για λίγο μόνο όταν χρειάζεται.</string>
     <string name="settings_wd_enforce_description">Αν απενεργοποιήσετε τον ασύρματο εντοπισμό σφαλμάτων ενώ τίποτα άλλο δεν επιτρέπει την πρόσβαση στο CallVault, τον ενεργοποιεί ξανά ώστε οι κλήσεις να συνεχίσουν να καταγράφονται. Όταν αυτό είναι ανενεργό, ο διακόπτης σας μένει ανενεργός και η ειδοποίηση λέει ότι η εγγραφή είναι σε παύση.</string>
     <string name="settings_wd_enforce_label">Διατήρηση ασύρματου εντοπισμού σφαλμάτων ενεργού για την εγγραφή</string>
-    <string name="storage_cap_caption">Μόλις οι εγγραφές σας ξεπεράσουν αυτό, ο καθημερινός καθαρισμός διαγράφει τις παλαιότερες από αυτό το τηλέφωνο μέχρι να χωρέσουν. Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ, ακόμα κι αν αυτό σημαίνει υπέρβαση του ορίου. Μια εγγραφή που διατηρείται και στο Drive χάνει μόνο το αντίγραφό της εδώ. Ο ήχος που εισαγάγατε δεν διαγράφεται ποτέ από το όριο: δεν έχει αντίγραφο στο Drive, οπότε αυτό το τηλέφωνο κρατά το μοναδικό.</string>
-    <string name="storage_cap_confirm_message">Οι εγγραφές θα διαγράφονται από αυτό το τηλέφωνο όποτε ξεπερνούν το όριο, από τις παλαιότερες πρώτα. Οι εγγραφές με αστέρι δεν αφαιρούνται ποτέ. Αυτό δεν μπορεί να αναιρεθεί.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_caption">Μόλις οι εγγραφές σας ξεπεράσουν αυτό, ο καθημερινός καθαρισμός διαγράφει τις παλαιότερες από αυτό το τηλέφωνο μέχρι να χωρέσουν. Οι κλήσεις με αστέρι και οι κλήσεις σε συλλογή δεν διαγράφονται ποτέ, ακόμα κι αν αυτό σημαίνει υπέρβαση του ορίου. Μια εγγραφή που διατηρείται και στο Drive χάνει μόνο το αντίγραφό της εδώ. Ο ήχος που εισαγάγατε δεν διαγράφεται ποτέ από το όριο: δεν έχει αντίγραφο στο Drive, οπότε αυτό το τηλέφωνο κρατά το μοναδικό.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="storage_cap_confirm_message">Οι εγγραφές θα διαγράφονται από αυτό το τηλέφωνο όποτε ξεπερνούν το όριο, από τις παλαιότερες πρώτα. Οι κλήσεις με αστέρι και οι κλήσεις σε συλλογή δεν διαγράφονται ποτέ. Αυτό δεν μπορεί να αναιρεθεί.</string>
     <string name="storage_cap_gigabytes">%1$d GB σε αυτό το τηλέφωνο</string>
     <string name="storage_cap_label">Περιορισμός χώρου που χρησιμοποιείται</string>
     <string name="storage_cap_off">Χωρίς όριο</string>
@@ -1022,10 +1025,12 @@
     <string name="voip_missed_no_folder">Μια κλήση εφαρμογής δεν καταγράφηκε — ο φάκελος εγγραφών λείπει ή δεν είναι δυνατή η εγγραφή σε αυτόν. Επιλέξτε τον ξανά στις Ρυθμίσεις.</string>
     <string name="voip_missed_not_ready">Μια κλήση εφαρμογής δεν καταγράφηκε — το CallVault δεν ήταν έτοιμο εγκαίρως. Αυτό μπορεί να συμβεί για λίγη ώρα αφού τελειώσει μια τηλεφωνική κλήση. Η επόμενη κλήση θα πρέπει να καταγραφεί κανονικά.</string>
     <string name="voip_missed_capture_failed">Μια κλήση εφαρμογής δεν καταγράφηκε — η εγγραφή δεν μπόρεσε να ανοίξει τον ήχο της κλήσης σε αυτό το τηλέφωνο. Αν συμβεί ξανά, μοιραστείτε μια αναφορά εντοπισμού σφαλμάτων από τις Ρυθμίσεις.</string>
-    <string name="voip_one_sided_warning">Καταγράφηκε μόνο η δική σας πλευρά αυτής της κλήσης εφαρμογής — η άλλη εφαρμογή δεν επιτρέπει την καταγραφή του ήχου της κλήσης της.</string>
+    <string name="voip_one_sided_warning">Η άλλη πλευρά αυτής της κλήσης εφαρμογής δεν ακούστηκε — η άλλη εφαρμογή ίσως δεν επιτρέπει την καταγραφή του ήχου της κλήσης της, ή το άλλο άτομο δεν μίλησε.</string>
     <string name="voip_recorder_died_warning">Το πρόγραμμα εγγραφής έκλεισε κατά τη διάρκεια αυτής της κλήσης εφαρμογής, οπότε η εγγραφή σταμάτησε νωρίς. Το τμήμα που έχει ηχογραφηθεί διατηρείται.</string>
     <string name="voip_mic_yielded_warning">Αυτή η κλήση εφαρμογής δεν μπορούσε να ηχογραφηθεί χωρίς να σας κάνει σίγαση, γι\' αυτό η ηχογράφηση σταμάτησε. Ο ήχος που έχει αποθηκευτεί μέχρι τώρα διατηρείται.</string>
-    <string name="voip_mic_sharing_ignored_warning">Αυτό το τηλέφωνο δεν επέτρεψε στο CallVault να μοιραστεί το μικρόφωνο με την εφαρμογή κλήσης, για αυτό η εγγραφή σταμάτησε ώστε να ακούγεστε. Ο ήχος που έχει αποθηκευτεί μέχρι τώρα διατηρείται.</string>
+    <string name="voip_mic_sharing_ignored_warning">Το Android ανέφερε ότι το μικρόφωνο της εφαρμογής κλήσεων ήταν σε σίγαση. Η εγγραφή σταμάτησε για να μην επηρεαστεί η κλήση σας.</string>
+    <string name="voip_mic_short_saved">Το Android ανέφερε ότι το μικρόφωνο της εφαρμογής κλήσεων ήταν σε σίγαση. Η εγγραφή σταμάτησε για να μην επηρεαστεί η κλήση σας. Αποθηκεύτηκε λιγότερο από ένα δευτερόλεπτο ήχου.</string>
+    <string name="voip_mic_no_audio">Το Android ανέφερε ότι το μικρόφωνο της εφαρμογής κλήσεων ήταν σε σίγαση. Η εγγραφή σταμάτησε για να μην επηρεαστεί η κλήση σας. Δεν αποθηκεύτηκε ήχος.</string>
     <string name="voip_one_sided_warning_vivo">Καταγράφηκε μόνο η δική σας πλευρά αυτής της κλήσης εφαρμογής. Σε vivo, ανοίξτε την εφαρμογή Recorder → Εγγραφή κλήσεων εντός εφαρμογής και ενεργοποιήστε την (με Αυτόματη έναρξη εγγραφής) για να καταγράφεται και το άλλο άτομο.</string>
     <string name="voip_one_sided_warning_vivo_overseas">Καταγράφηκε μόνο η δική σας πλευρά αυτής της κλήσης εφαρμογής. Αυτό το τηλέφωνο vivo εμποδίζει τις εφαρμογές να καταγράφουν το άλλο άτομο σε κλήσεις εφαρμογών, και η εφαρμογή Recorder του δεν έχει επιλογή για να το επιτρέψει. Οι κανονικές τηλεφωνικές κλήσεις εξακολουθούν να καταγράφονται και από τις δύο πλευρές.</string>
     <string name="voip_prompt_text">Πατήστε Εγγραφή για να καταγράψετε αυτή την κλήση.</string>
@@ -1132,7 +1137,9 @@
     <string name="carrier_call_part_silent">Αυτή η κλήση σίγασε και δεν επανήλθε: το τέλος δεν έχει ήχο. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
     <string name="carrier_call_side_lost">Η δική σας πλευρά αυτής της κλήσης είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο το άλλο άτομο.</string>
     <string name="carrier_call_own_side_mic_off">Η δική σας πλευρά είναι σιωπηλή επειδή η πρόσβαση στο μικρόφωνο ήταν απενεργοποιημένη στις γρήγορες ρυθμίσεις.</string>
-    <string name="carrier_call_one_side_lost">Η μία από τις δύο πλευρές αυτής της κλήσης είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο μία φωνή.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Σε μέρος ή σε όλη τη διάρκεια της κλήσης καταγράφηκε μόνο μία φωνή.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Η πλευρά του άλλου ατόμου είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο η δική σας πλευρά.</string>
     <string name="carrier_call_part_silent_mic_off">Ένα μέρος αυτής της κλήσης είναι σιωπηλό επειδή η πρόσβαση στο μικρόφωνο ήταν απενεργοποιημένη στις γρήγορες ρυθμίσεις.</string>
     <string name="offline_failed_recording">Αυτή τη στιγμή καταγράφεται μια κλήση. Η ενεργοποίηση αυτής της επιλογής επανεκκινεί την υπηρεσία εντοπισμού σφαλμάτων του Android και θα τερμάτιζε την κλήση. Δοκιμάστε ξανά μετά την κλήση.</string>
@@ -1195,8 +1202,11 @@
     <string name="settings_usb_debugging_call">Δεν άλλαξε: υπάρχει κλήση σε εξέλιξη. Δοκιμάστε ξανά μετά την κλήση.</string>
     <string name="settings_usb_debugging_unknown">Δεν ήταν δυνατή η επιβεβαίωση της αλλαγής. Ελέγξτε την αποσφαλμάτωση USB στις επιλογές προγραμματιστή.</string>
     <string name="unstar_title">Αφαίρεση αστεριού από αυτή την εγγραφή;</string>
-    <string name="unstar_body_unknown">Το CallVault δεν μπόρεσε να ελέγξει αν ο αυτόματος καθαρισμός θα διέγραφε αυτή την εγγραφή. Αν ναι, θα διαγραφεί στον επόμενο ημερήσιο καθαρισμό (περίπου %1$s). Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
-    <string name="unstar_body_ask">Ο αυτόματος καθαρισμός είναι ενεργός. Η κλήση αυτή φτάνει τις ρυθμίσεις καθαρισμού σας (%1$s) μέσα στην επόμενη εβδομάδα (ο επόμενος καθαρισμός περίπου %2$s), οπότε μετά την αφαίρεση του αστεριού μπορεί να διαγραφεί %3$s. Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_unknown">Το CallVault δεν μπόρεσε να ελέγξει αν ο αυτόματος καθαρισμός θα διέγραφε αυτή την εγγραφή. Αν ναι, θα διαγραφεί στον επόμενο ημερήσιο καθαρισμό (περίπου %1$s). Οι κλήσεις με αστέρι και οι κλήσεις σε συλλογή δεν διαγράφονται ποτέ.</string>
+    <!-- 🧪 #690 wording 2026-12-20, needs a native-speaker check -->
+    <string name="unstar_body_ask">Ο αυτόματος καθαρισμός είναι ενεργός. Η κλήση αυτή φτάνει τις ρυθμίσεις καθαρισμού σας (%1$s) μέσα στην επόμενη εβδομάδα (ο επόμενος καθαρισμός περίπου %2$s), οπότε μετά την αφαίρεση του αστεριού μπορεί να διαγραφεί %3$s. Οι κλήσεις με αστέρι και οι κλήσεις σε συλλογή δεν διαγράφονται ποτέ.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
     <string name="unstar_when_today">σήμερα στις %1$s</string>
     <string name="unstar_when_tomorrow">αύριο στις %1$s</string>
     <string name="unstar_past_cap">κοντά ή πάνω από το όριο μεγέθους</string>

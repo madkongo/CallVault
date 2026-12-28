@@ -41,6 +41,9 @@ internal object VoipCallCandidates {
     const val DUMP_CAP_MS = 400L
     const val TELECOM_CAP_MS = 400L
 
+    /** The cap on the Telecom gate: one in-process binder call to Telecom. TIMEOUT MEANING: unreadable, so the full dump is read. */
+    const val TEL_GATE_CAP_MS = 150L
+
     /** The first uid Android gives an installed app; anything below is the platform. */
     private const val APP_UID_START = 10_000
 
@@ -67,6 +70,8 @@ internal object VoipCallCandidates {
 
     /** The reads, each bounded by the cap it is given; the phone in production, a fake in tests. */
     interface Reads {
+        val modeBlockLog: ModeBlockLog? get() = null
+
         /** null = timed out, busy or threw. */
         fun reflect(capMs: Long): Reflected?
 
@@ -75,6 +80,12 @@ internal object VoipCallCandidates {
 
         /** `dumpsys telecom`; null = timed out, failed or cut short. */
         fun telecomDump(capMs: Long): String?
+
+        /** Telecom's cheap `isInCall` (BabApps #579 round 4, D1): null = unreadable (absent, threw, timed out). A fake that does not say is unreadable. */
+        fun telecomInCall(capMs: Long): Boolean? = null
+
+        /** Telecom's `isInManagedCall` as the shell (BabApps #579 D6, `tmanaged`): null = unreadable. A fake that does not say is unreadable. */
+        fun telecomManaged(capMs: Long): Boolean? = null
 
         fun nowMs(): Long
     }
@@ -129,7 +140,15 @@ internal object VoipCallCandidates {
         }
     }
 
-    fun collect(excludedUids: Set<Int>, readTelecom: Boolean, hostUid: Int, reads: Reads, faults: Faults = NO_FAULTS, memo: ModeMemo? = null): String {
+    fun collect(
+        excludedUids: Set<Int>,
+        readTelecom: Boolean,
+        hostUid: Int,
+        reads: Reads,
+        faults: Faults = NO_FAULTS,
+        memo: ModeMemo? = null,
+        ask: TelAsk = TelAsk.OLD,
+    ): String {
         val t0 = reads.nowMs()
         fun left(): Long = TOTAL_BUDGET_MS - (reads.nowMs() - t0)
         var filtered = 0
@@ -172,16 +191,47 @@ internal object VoipCallCandidates {
             val needDump = (modeWasNotRead && remembered == null) || cap == Src.Unread
             if (needDump) {
                 val dump = if (left() > 0) reads.audioDump(minOf(DUMP_CAP_MS, left())) else null
-                if (modeWasNotRead) { mode = modeFromDump(dump); memo?.remember(seen, mode, reads.nowMs()) }
+                if (modeWasNotRead) { mode = modeFromDump(dump, reads); memo?.remember(seen, mode, reads.nowMs()) }
                 if (cap == Src.Unread && dump != null) cap = capturesFromDump(dump, hostUid)
             }
         }
-        if (skipPossible || readTelecom) {
+        var gateWord: String? = null
+        var judgeFields = ""
+        if (readTelecom && !skipPossible && ask != TelAsk.OLD) {
+            // voipJudgeRead (BabApps #579 D6): never a reused field; the gate, the ONGOING and self-managed calls, the managed-call read.
+            val judged = VoipJudgeTelecom.read(fresh = ask == TelAsk.FRESH, reads = reads, left = ::left)
+            tel = judged.tel
+            judgeFields = judged.fields
+        } else if (readTelecom && !skipPossible) {
+            // The normal-mode judge's read through voipCallCandidates (its only caller with readTelecom and nothing excluded): gated and always fresh on a positive or unread gate.
+            val gated = gatedTelecom(reads, ::left)
+            tel = gated.first
+            gateWord = gated.second
+        } else if (skipPossible || readTelecom) {
             tel = if (left() > 0) telecomField(reads.telecomDump(minOf(TELECOM_CAP_MS, left()))) else UNREAD
         }
         faults.modeOwner?.let { mode = Mode.Owner(it) }
 
-        return "v1;cap=${capField(cap)};play=${playField(play)};mode=${modeField(mode)};tel=$tel;filtered=$filtered;ms=${reads.nowMs() - t0}"
+        val gate = gateWord?.let { ";tgate=$it" }.orEmpty()
+        return "v1;cap=${capField(cap)};play=${playField(play)};mode=${modeField(mode)};tel=$tel;filtered=$filtered;ms=${reads.nowMs() - t0}$gate$judgeFields"
+    }
+
+    /**
+     * How a Telecom read with nothing excluded is made. OLD: `voipCallCandidates`, gated. GATED and FRESH: `voipJudgeRead` (BabApps #579 D6, D23), never cached; FRESH dumps whatever the gate says.
+     */
+    enum class TelAsk { OLD, GATED, FRESH }
+
+    /**
+     * Telecom for the normal-mode judge (D1). `isInCall` false: no call of any kind is up, so the field is EMPTY with no dump (a voice room
+     * costs one binder call, never a `dumpsys telecom`). True or unreadable: read the dump fresh.
+     * The second value says how the gate read: `none`, `in` or `unread` (the app says an unreadable gate in its always-on log).
+     */
+    private fun gatedTelecom(reads: Reads, left: () -> Long): Pair<String, String> {
+        val inCall = if (left() > 0) reads.telecomInCall(minOf(TEL_GATE_CAP_MS, left())) else null
+        if (inCall == false) return EMPTY to "none"
+        val word = if (inCall == true) "in" else "unread"
+        val field = if (left() > 0) telecomField(reads.telecomDump(minOf(TELECOM_CAP_MS, left()))) else UNREAD
+        return field to word
     }
 
     private fun applyCaptureFaults(cap: Src<RawCap>, faults: Faults): Src<RawCap> {
@@ -198,16 +248,64 @@ internal object VoipCallCandidates {
      * The mode owner line, in either measured format (fixtures/g03a, 2026-11-27):
      * SDK 34 `mAudioModeOwner: AudioModeInfo: mMode=MODE_IN_COMMUNICATION, mPid=…, mUid=…`;
      * SDK 37 `mAudioModeOwner: AudioDeviceBroker$AudioModeInfo[mMode=3, mPid=…, mUid=…, …]` (3 = MODE_IN_COMMUNICATION).
-     * No line or no dump = UNREAD. Another mode = EMPTY (nobody holds communication mode). A platform uid (< 10000) = EMPTY,
+     * Only a missing line allows the current owner block as a fallback (#101). Another mode = EMPTY (nobody holds communication mode). A platform uid (< 10000) = EMPTY,
      * neutral: on SDK 37 Telecom (uid 1000) takes the mode during a self-managed call, which never contradicts the capture
      * and playback owner; a skip still needs both, CONFIRMED twice.
      */
-    private fun modeFromDump(dump: String?): Mode {
-        val line = dump?.lineSequence()?.firstOrNull { it.contains("mAudioModeOwner") } ?: return Mode.Unread
+    private fun modeFromDump(dump: String?, reads: Reads): Mode {
+        if (dump == null) return Mode.Unread
+        val line = dump.lineSequence().firstOrNull { it.contains("mAudioModeOwner") }
+        if (line == null) {
+            val owner = modeFromBlock(dump)
+            if (owner != Mode.Unread) reads.modeBlockLog?.report()
+            return owner
+        }
         val mode = MODE_VALUE.find(line)?.groupValues?.get(1) ?: return Mode.Unread
         if (mode != "MODE_IN_COMMUNICATION" && mode != MODE_IN_COMMUNICATION_VALUE) return Mode.Empty
         val uid = MODE_OWNER_LINE.find(line)?.groupValues?.get(1)?.toIntOrNull() ?: return Mode.Unread
         return if (uid >= APP_UID_START) Mode.Owner(uid) else Mode.Empty
+    }
+
+    class ModeBlockLog(private val write: (String) -> Unit) {
+        private val logged = java.util.concurrent.atomic.AtomicBoolean()
+
+        fun report() {
+            if (logged.compareAndSet(false, true)) write("QUIRK mode owner read from the Mode owner block")
+        }
+    }
+
+    private val BLOCK_MODE = Regex("""- Mode:\s+(\w+)""")
+    private val BLOCK_UID = Regex("""- Uid:\s+(\d+)""")
+
+    /** The requester stack repeats Mode and Uid, but says nothing about the current owner. */
+    private fun modeFromBlock(dump: String): Mode {
+        val lines = dump.lineSequence().map { it.trim() }.dropWhile { it != "- Mode owner:" }.drop(1)
+        var mode: String? = null
+        var uid: Int? = null
+        var none = false
+        for (field in lines) {
+            when {
+                field == "- Mode owner stack:" -> return when {
+                    none && mode == null && uid == null -> Mode.Empty
+                    none || mode == null -> Mode.Unread
+                    mode != "MODE_IN_COMMUNICATION" -> Mode.Empty
+                    uid == null -> Mode.Unread
+                    uid < APP_UID_START -> Mode.Empty
+                    else -> Mode.Owner(uid)
+                }
+                field == "- Mode owner:" -> return Mode.Unread
+                field == "None" -> none = true
+                field.startsWith("- Mode:") -> {
+                    if (mode != null) return Mode.Unread
+                    mode = BLOCK_MODE.matchEntire(field)?.groupValues?.get(1) ?: return Mode.Unread
+                }
+                field.startsWith("- Uid:") -> {
+                    if (uid != null) return Mode.Unread
+                    uid = BLOCK_UID.matchEntire(field)?.groupValues?.get(1)?.toIntOrNull() ?: return Mode.Unread
+                }
+            }
+        }
+        return Mode.Unread
     }
 
     private val MODE_VALUE = Regex("""mMode=(\w+)""")
@@ -225,8 +323,10 @@ internal object VoipCallCandidates {
         return if (kept.isEmpty()) Src.Empty else Src.Read(kept)
     }
 
-    private fun telecomField(dump: String?): String {
-        val parsed = TelecomCalls.parse(dump)
+    private fun telecomField(dump: String?): String = telecomFieldOf(TelecomCalls.parse(dump))
+
+    /** The `tel=` value: every non-ended call's package (as before), `empty`, `unread` or `unread:format`. */
+    internal fun telecomFieldOf(parsed: TelecomCalls.Parsed): String {
         return when (val r = parsed.result) {
             is TelecomCalls.Result.Read -> r.calls.map { it.pkg }.distinct().joinToString(",")
             TelecomCalls.Result.Empty -> EMPTY
@@ -235,7 +335,11 @@ internal object VoipCallCandidates {
     }
 
     private fun capField(cap: Src<RawCap>): String = when (cap) {
-        is Src.Read -> cap.items.joinToString(",") { "${it.uid}:${sourceName(it.source)}:${it.silenced ?: "null"}" }
+        // Keep identity evidence unchanged, but a paused input cannot confirm silence or recovery.
+        is Src.Read -> cap.items.joinToString(",") {
+            val silence = if (it.active == false) null else it.silenced
+            "${it.uid}:${sourceName(it.source)}:${silence ?: "null"}"
+        }
         Src.Empty -> EMPTY
         Src.Unread -> UNREAD
     }
@@ -253,8 +357,8 @@ internal object VoipCallCandidates {
         Mode.NotRead -> NOT_READ
     }
 
-    private const val EMPTY = "empty"
-    private const val UNREAD = "unread"
+    internal const val EMPTY = "empty"
+    internal const val UNREAD = "unread"
     private const val NOT_READ = "not-read"
 
     private val SOURCE_NAMES = mapOf(

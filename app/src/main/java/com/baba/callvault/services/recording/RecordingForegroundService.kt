@@ -21,7 +21,6 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
-import android.content.pm.ServiceInfo
 import android.provider.CallLog
 import android.telephony.PhoneNumberUtils
 import android.provider.DocumentsContract
@@ -76,6 +75,7 @@ import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.RecordingFileNameFormatter
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.diagnostics.SpeakerTrackLog
 import com.baba.callvault.system.diagnostics.CallWords
 import com.baba.callvault.system.diagnostics.ProbePath
 import com.baba.callvault.system.storage.FreeSpaceMonitor
@@ -242,9 +242,11 @@ class RecordingForegroundService : Service() {
      * so a recorded call shows one notification instead of two.
      *
      * Not for a start ignored because the VoIP recorder already has the call: that notification is the
-     * keep-alive's own VoIP recording notice, and replacing it with a carrier prompt would hide it.
+     * keep-alive's own VoIP recording notice, and replacing it with a carrier prompt would hide it. Not either
+     * while the keep-alive's channel is blocked (#692): its "Ready" never shows, so it could never replace this
+     * notice at the call's end. See [StatusNoticeSharing].
      */
-    private var sharesStatusNotice = true
+    private var noticeSharing = StatusNoticeSharing.Mode.SHARED
 
     /** The current state of the service. */
     @Volatile
@@ -315,13 +317,9 @@ class RecordingForegroundService : Service() {
      */
     private val recordingClock = RecordingClock()
 
-    /**
-     * True once the mid-call daemon-death warning has been shown for the current session. The
-     * end-of-call empty-file check consults this so the same failure doesn't raise a second error
-     * notification that overwrites the first (both share the error notification ID).
-     */
-    @Volatile
-    private var daemonLossNotified: Boolean = false
+    // Both early ends suppress a second empty-file notice. Snapshot the cause separately for Home.
+    @Volatile private var daemonLossNotified = false
+    @Volatile private var handoffEnded = false
 
     /**
      * Late handoff finishes still running (review C110); the service leaves the foreground only when this is 0 and no
@@ -370,6 +368,10 @@ class RecordingForegroundService : Service() {
 
     /** This call's mode was seen in IN_CALL — the first half of the Samsung Wi-Fi-call flip (#45). */
     @Volatile private var inCallSeenThisCall = false
+
+    /** This call's Wi-Fi proof and its always-on lines (#695); replaced at each START, read on `cv-route` only. */
+    @Volatile private var wifiProof = newWifiProof()
+    private fun newWifiProof() = WifiCallProof(log = { CallEndLog.decision(applicationContext, it) }, sinceStart = { android.os.SystemClock.elapsedRealtime() - captureStartedAt })
 
     /** When the carrier capture started (elapsedRealtime); the switch window counts from here. */
     @Volatile
@@ -865,12 +867,8 @@ class RecordingForegroundService : Service() {
 
                         AppLogger.e(TAG, "Failed to start recording session.", e)
                         // Always on: with logging off a failed start left nothing to read (GH #89).
-                        val startFailedLine: SafeLine = CallEndLog.startFailed(
-                            e,
-                            recorderConnected = com.baba.callvault.server.RecorderConnection.isConnected,
-                            adbd = com.baba.callvault.integrations.adb.AdbShell.adbdState().toString(),
-                        )
-                        CallEndLog.record(applicationContext, startFailedLine)
+                        val startFailedLine: SafeLine = CallEndLog.startFailed(e, RecorderConnection.isConnected, com.baba.callvault.integrations.adb.AdbShell.adbdState().toString())
+                        CallEndLog.decision(applicationContext, startFailedLine)
                         // Don't assert a cause here — this generic catch sees ALL start failures (daemon,
                         // ADB, storage, …). Prefixing "ADB connection failed" mislabels e.g. a SAF storage
                         // error as an ADB problem (real field report: "Unsupported mode: rw"). Just surface
@@ -983,7 +981,7 @@ class RecordingForegroundService : Service() {
         val (appCall, appCallLine) = if (isStartRequest) appCallAtStart() else RecordingPolicy.AppCallAtStart.CARRIER to null
         // A hand-off posts the same benign placeholder as a stand-down: this service records nothing for an app call either way.
         val voipCall = appCall != RecordingPolicy.AppCallAtStart.CARRIER
-        if (isStartRequest) sharesStatusNotice = !voipCall
+        noticeSharing = StatusNoticeSharing.next(applicationContext, isStartRequest, voipCall, noticeSharing, ::logOffMain)
         val opening = RecordingNoticePolicy.opening(
             isStartRequest = isStartRequest,
             hasSession = hasSession || isCurrentlyRecording,
@@ -1059,6 +1057,7 @@ class RecordingForegroundService : Service() {
         // 1. Create a new session (declared here to allow cleanup if startPipeline fails)
         val activeSession = newEngine()
         daemonLossNotified = false
+        handoffEnded = false
         captureNeverStartedNotified = false
         captureStartedWallMs = 0L // a failed attempt must not name the previous call's time
         callRoute = CallAudioRoute.UNKNOWN
@@ -1070,13 +1069,14 @@ class RecordingForegroundService : Service() {
         shippedOptOutTold = false
         lastRouteObservation = null
         inCallSeenThisCall = false
+        wifiProof = newWifiProof()
 
         try {
             // 2. Try to start the pipeline. Pass our stop flag so the (slow, daemon-cold-start) start
             //    aborts before touching the daemon if the call already ended — preventing a mic that
             //    turns on after the call with nothing to stop it.
             val wanted = runCatching {
-                routeDecision("start", engineCanSwitch = true, msSinceCaptureStart = 0).route
+                routeDecision("start", engineCanSwitch = true, msSinceCaptureStart = 0, note = ::noteStartDecision).route
             }.onFailure { AppLogger.w(WifiCallRoute.TAG, "route check at start failed: ${it.message}") }
                 .getOrDefault(WifiCallRoute.Route.CALL_SOURCE)
             // r5 H4: this start-time choice is 2.5.1's shipped Samsung route (the app-call mix with its microphone), unchanged by #393; with the new route in the build it is said in the report.
@@ -1168,6 +1168,8 @@ class RecordingForegroundService : Service() {
                 AppLogger.i(TAG, "Not starting a second recording: ${e.message}")
             } else {
                 AppLogger.e(TAG, e.message ?: "", e.cause ?: e)
+                // The same facts as the generic catch of ACTION_START (BabApps #701): most failed starts end here, and said nothing with logging off.
+                CallEndLog.decision(applicationContext, CallEndLog.startFailed(e.cause ?: e, RecorderConnection.isConnected, com.baba.callvault.integrations.adb.AdbShell.adbdState().toString()))
                 if (budget.endedByNewCall()) {
                     // R2-L1: a STANDBY for the next call ended this waiting start. Its "not recorded" notice is still due (Q25): it
                     // is a separate error notice, so it cannot touch the new call's Record notice. Nothing else of the old start's
@@ -1211,6 +1213,7 @@ class RecordingForegroundService : Service() {
         // Resilient recording that ended early mid-call (review C33): the call may still be up and nothing more is being
         // recorded. Counted like the recorder dying, so the short file is not judged Verified, and said at once.
         onHandoffCaptureEnded = {
+            handoffEnded = true
             daemonLossNotified = true
             SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.NONE)
             notificationHelper.showErrorNotice(R.string.recording_error_handoff_ended, NoticeRoute.PHONE)
@@ -1325,16 +1328,18 @@ class RecordingForegroundService : Service() {
         where: String,
         engineCanSwitch: Boolean,
         msSinceCaptureStart: Long,
+        wifiProven: (() -> Boolean)? = null,
+        note: (WifiCallRoute.Decision, WifiCallRoute.Inputs) -> Unit = { _, _ -> },
     ): WifiCallRoute.Decision {
-        val (raw, seen) = WifiCallRoute.snapshot(
-            this, switchedToMix, appPreferences.isVoipRecordingEnabled(), msSinceCaptureStart
-        )
+        val (raw, seen) = WifiCallRoute.snapshot(this, switchedToMix, appPreferences.isVoipRecordingEnabled(), msSinceCaptureStart)
         if (raw.mode == android.media.AudioManager.MODE_IN_CALL) inCallSeenThisCall = true
         val inputs = raw.copy(
             daemonConnected = raw.daemonConnected && engineCanSwitch,
             inCallSeenFirst = inCallSeenThisCall,
+            armWanted = runCatching { LoopbackArmPolicy.read(this).wanted }.getOrDefault(false), // #695: the proof path's term only; 2.5.1's keep the setting
+            bothSidesSetting = appPreferences.isWifiBothSidesEnabled(),
         )
-        val decision = WifiCallRoute.decide(inputs)
+        val decision = WifiCallRoute.decide(inputs, wifiProven).also { note(it, inputs) }
         val observation = WifiCallRoute.Observation(decision, seen)
         if (WifiCallRoute.isWorthLogging(lastRouteObservation, observation)) {
             AppLogger.i(WifiCallRoute.TAG, "route[$where] ${decision.route} (${decision.reason}) $seen")
@@ -1342,11 +1347,16 @@ class RecordingForegroundService : Service() {
                 AppLogger.i(WifiCallRoute.TAG, "Would have switched to the app-call capture, but this is not a Samsung; decision only")
             }
             if (decision.reason == WifiCallRoute.Reason.APP_CALLS_OFF) {
-                AppLogger.i(WifiCallRoute.TAG, "This looks like a Wi-Fi call; with app-call recording on it could be recorded with both sides")
+                AppLogger.i(WifiCallRoute.TAG, "This looks like a Wi-Fi call; app-call recording is off and Telecom has not proven a Wi-Fi call (or the loopback policy is not wanted), so it stays one-sided")
             }
         }
         lastRouteObservation = observation
         return decision
+    }
+
+    /** The start check's always-on line, off this thread: the capture start never waits for a log write, and a quick stop never loses it (as [logOffMain]). */
+    private fun noteStartDecision(d: WifiCallRoute.Decision, i: WifiCallRoute.Inputs) {
+        serviceScope.launch(Dispatchers.IO, start = CoroutineStart.ATOMIC) { wifiProof.noteStart(d, i) }
     }
 
     /** The ports of one carrier call's route: real settings, the real recorder connection, the call's token. Split from the loop so a test can drive a switch through it. */
@@ -1366,7 +1376,7 @@ class RecordingForegroundService : Service() {
             callToken = { active.engine.routeCallToken },
             showNotice = notice ?: { res -> serviceScope.launch { notificationHelper.showErrorNotice(res, NoticeRoute.PHONE) }; Unit },
             bothSidesOn = { appPreferences.isWifiBothSidesEnabled() },
-            sink = sink ?: { line -> CallEndLog.decision(applicationContext, line) },
+            sink = sink ?: { line -> com.baba.callvault.services.recording.callswitch.CallSwitchLog.write(applicationContext, line) },
             clock = seams?.clock ?: android.os.SystemClock::elapsedRealtime,
             // The user's channel from the learned map or the override (blocking prefs read: the route thread only); null = unknown, and then nothing is switched.
             nearChannel = { resolveNearChannel()?.first },
@@ -1443,11 +1453,18 @@ class RecordingForegroundService : Service() {
         readRuns: () -> LongArray = { LiveZeroRunSource.readSix(0) },
         launch: (WifiCallRoute.Reason, com.baba.callvault.services.recording.callswitch.RouteReason) -> Unit = ::startShippedSwitch,
         lastRead: () -> com.baba.callvault.services.recording.callswitch.RouteInputs? = { routePorts?.lastRead() },
+        wifiProven: () -> Boolean = { wifiProof.proven() },
+        mixCheck: () -> com.baba.callvault.server.SwitchCode? = { routePorts?.lastCheckCode },
+        inCommunication: () -> Boolean = { getSystemService(android.media.AudioManager::class.java)?.mode == android.media.AudioManager.MODE_IN_COMMUNICATION },
     ): Boolean {
         if (stopRequested || isShuttingDown || switchedToMix) return false
         val sinceStart = android.os.SystemClock.elapsedRealtime() - captureStartedAt
+        val proof = wifiProof
+        val isSamsung = { android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true) }
+        proof.logLate(sinceStart, isSamsung, inCommunication) { VoipTelephonyGate.managedCallInProgress(this) } // log only, past the window: never a switch (#695)
+        proof.logOnce(sinceStart, isSamsung, inCommunication) // the call's transport line, once; read only where it can matter (#695)
         if (sinceStart > com.baba.callvault.services.recording.callswitch.SwitchThresholds.SHIPPED_MIC_WINDOW_MS) return false // 2.5.1's window: after it the shipped route never switched
-        val decision = routeDecision("change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart)
+        val decision = routeDecision("change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart, wifiProven = wifiProven.takeIf { appPreferences.isWifiBothSidesEnabled() }, note = proof::noteDecision)
         if (decision.route != WifiCallRoute.Route.APP_CALL_MIX) return false
         val inputs = lastRead()
         if (inputs?.mix == com.baba.callvault.services.recording.callswitch.MixAnswer.USER_OFF || (inputs == null && !appPreferences.isWifiBothSidesEnabled())) {
@@ -1458,7 +1475,13 @@ class RecordingForegroundService : Service() {
             }
             return false
         }
-        val why = com.baba.callvault.services.recording.callswitch.ShippedRouteGate.standDownReason(inputs, runCatching(readRuns).getOrDefault(LongArray(0))) ?: return false
+        // #695: a call switched on the Wi-Fi proof opens the mix only on the recorder's own READY this tick; then the gate says whether the new route could act on it.
+        if (decision.reason == WifiCallRoute.Reason.WIFI_CALL_PROVEN && !proof.mixReady(runCatching(mixCheck).getOrNull())) return false
+        val gate = com.baba.callvault.services.recording.callswitch.ShippedRouteGate
+        val runs = runCatching(readRuns).getOrDefault(LongArray(0))
+        val proven = decision.reason == WifiCallRoute.Reason.WIFI_CALL_PROVEN
+        val why = (if (proven) gate.provenReason(inputs, runs) else gate.standDownReason(inputs, runs)) ?: return false.also { if (proven) proof.noteLeftToOther(inputs) }
+        if (stopRequested || isShuttingDown) return false // the reads above take time: a call that ended during them is not switched (BabApps #701)
         launch(decision.reason, why)
         return true
     }
@@ -1532,15 +1555,18 @@ class RecordingForegroundService : Service() {
      * handler, and a crash would lose the call.
      */
     private fun switchToAppCallMix(reason: WifiCallRoute.Reason) {
+        val trail = MixSwitchTrail(reason)
         try {
-            runSwitch(reason)
+            runSwitch(trail)
         } catch (e: Throwable) {
+            trail.exit = MixSwitchTrail.Exit.THREW; trail.failure = e
             // Throwable, not Exception: an Error from native handoff code must not crash the app mid-call.
             AppLogger.e(WifiCallRoute.TAG, "switch failed unexpectedly: ${e.message}", e)
             notificationHelper.showErrorNotice(R.string.wifi_call_switch_aborted, NoticeRoute.PHONE)
             // An Active state still holding the old engine is fine: release() is idempotent and
             // publishes whatever it kept at the end of the call.
         } finally {
+            runCatching { CallEndLog.decision(applicationContext, trail.line(callEndingNow = stopRequested || stopDuringSwitch)) }
             val stopNow = synchronized(switchLock) {
                 switchInProgress = false
                 stopDuringSwitch.also { stopDuringSwitch = false }
@@ -1551,10 +1577,10 @@ class RecordingForegroundService : Service() {
         }
     }
 
-    private fun runSwitch(reason: WifiCallRoute.Reason) {
+    private fun runSwitch(trail: MixSwitchTrail) {
         val active = currentState as? RecordingServiceState.Active
         if (active == null || stopRequested) {
-            AppLogger.i(WifiCallRoute.TAG, "switch skipped: the call is ending")
+            trail.exit = MixSwitchTrail.Exit.CALL_ENDING
             return
         }
         // The window bounds what a switch can discard, including when a STOP lands between this
@@ -1562,21 +1588,21 @@ class RecordingForegroundService : Service() {
         // case the queue was slow.
         val sinceStart = android.os.SystemClock.elapsedRealtime() - captureStartedAt
         if (sinceStart > WifiCallRoute.SWITCH_WINDOW_MS + SWITCH_QUEUE_GRACE_MS) {
-            AppLogger.w(WifiCallRoute.TAG, "switch skipped: ${sinceStart}ms since the capture started, past the window")
+            trail.exit = MixSwitchTrail.Exit.PAST_WINDOW
             return
         }
         val old = active.engine
-        val from = when {
-            old.handoffRecording -> "handoff"
-            old.daemonRecording -> "daemon"
-            else -> "local"
+        trail.from = when {
+            old.handoffRecording -> MixSwitchTrail.From.HANDOFF
+            old.daemonRecording -> MixSwitchTrail.From.DAEMON
+            else -> MixSwitchTrail.From.LOCAL
         }
         val discardedMs = recordingClock.audioElapsedMs()
         if (!old.release(discard = true)) {
             // Possibly still live: opening the mix and mic now would make two voice captures. The
             // old engine stays the session untouched; the call-end stop asks it to stop again and
             // finalises one file (the part before the failed stop, or the whole call if it kept going).
-            AppLogger.w(WifiCallRoute.TAG, "switch from=$from abandoned: the first capture did not confirm it stopped; it stays the session")
+            trail.exit = MixSwitchTrail.Exit.FIRST_CAPTURE_KEPT
             notificationHelper.showErrorNotice(R.string.wifi_call_switch_aborted, NoticeRoute.PHONE)
             return
         }
@@ -1585,20 +1611,19 @@ class RecordingForegroundService : Service() {
         CapturedSpeakerTurns.clear(old.captureSessionId)
         CapturedCaptureLevels.clear(old.captureSessionId)
         com.baba.callvault.data.health.CapturedGaps.clear(old.captureSessionId)
-        captureRestartedMidCall = true // whatever replaces it starts a new clock
+        trail.discardedMs = discardedMs; captureRestartedMidCall = true // whatever replaces it starts a new clock
         val startedAt = old.currentStartedAt
-        var fresh = startReplacement(active.metadata, startedAt, WifiCallRoute.Route.APP_CALL_MIX)
+        var fresh = startReplacement(active.metadata, startedAt, WifiCallRoute.Route.APP_CALL_MIX, trail)
         val mix = fresh?.isAppCallMix == true
         if (fresh == null && !stopRequested) {
-            AppLogger.w(WifiCallRoute.TAG, "switch from=$from: restarting the carrier capture once")
-            fresh = startReplacement(active.metadata, startedAt, WifiCallRoute.Route.CALL_SOURCE)
+            fresh = startReplacement(active.metadata, startedAt, WifiCallRoute.Route.CALL_SOURCE, trail) // the carrier capture, once
         }
-        AppLogger.i(WifiCallRoute.TAG, "switch from=$from reason=$reason discarded=${discardedMs}ms startVoip=$mix restarted=${fresh != null}")
+        trail.exit = if (mix) MixSwitchTrail.Exit.MIX_STARTED else if (fresh != null) MixSwitchTrail.Exit.CARRIER_RESTARTED else MixSwitchTrail.Exit.NOTHING_STARTED
         isAppMixSession = mix
         if (fresh == null) {
             if (!stopRequested) notificationHelper.showErrorNotice(R.string.wifi_call_switch_aborted, NoticeRoute.PHONE)
             currentState = RecordingServiceState.Standby(active.metadata)
-            stopRequested = true
+            trail.callEnding = stopRequested || stopDuringSwitch; stopRequested = true // our own end is no hang-up (BabApps #701)
             return
         }
         if (!mix) notificationHelper.showErrorNotice(R.string.wifi_call_switch_failed, NoticeRoute.PHONE)
@@ -1610,6 +1635,7 @@ class RecordingForegroundService : Service() {
         metadata: RecordingMetadata,
         startedAt: Date?,
         route: WifiCallRoute.Route,
+        trail: MixSwitchTrail,
     ): AudioRecordingEngine? {
         val engine = newEngine()
         // The same call: the live start's budget (its serial and STOP baseline, R3-L2), plus the switch's own abort flag. Never waits.
@@ -1618,6 +1644,7 @@ class RecordingForegroundService : Service() {
             engine.startPipeline(this, metadata, { stopRequested || budget?.ended() == true }, route, startedAt)
             engine
         } catch (e: Throwable) {
+            trail.failure = (e as? PipelineInitializationException)?.cause ?: e
             when (e) {
                 is CancellationException -> AppLogger.i(WifiCallRoute.TAG, "replacement $route: the call ended (${e.message})")
                 is PipelineInitializationException -> AppLogger.e(WifiCallRoute.TAG, "replacement $route failed: ${e.message}", e.cause ?: e)
@@ -1645,7 +1672,9 @@ class RecordingForegroundService : Service() {
      * removes the foreground notification, and stops the service.
      */
     private fun stopRecordingSessionAndService(inline: Boolean = false) {
-        // A Wi-Fi-call switch is closing one capture and opening another; it finishes the stop itself.
+        (currentState as? RecordingServiceState.Active)?.engine?.handoffSessionId?.let {
+            com.baba.callvault.services.recording.handoff.HandoffReceiver.noteStopAdmission(it)
+        }
         val deferred = synchronized(switchLock) {
             if (switchInProgress) stopDuringSwitch = true
             switchInProgress
@@ -1669,8 +1698,7 @@ class RecordingForegroundService : Service() {
         routeWatcher = null
         // No low-space tick for this call from here on; the session line is written on the watch's own thread.
         spaceWatch?.stop()
-        // The timeline belongs to the call that just ended; leaving it running would date the next
-        // call's marks from this one's start.
+        // Do not carry this call's marks into the next call.
         recordingClock.reset()
         val activeSession = (currentState as? RecordingServiceState.Active)?.engine
         activeSession?.routeGateListener = null
@@ -1683,6 +1711,7 @@ class RecordingForegroundService : Service() {
             }
             AppLogger.d(TAG, "No active session, exiting standby state, removing foreground notification and stopping service.")
             stopForeground(STOP_FOREGROUND_REMOVE)
+            logOffMain(StatusNoticeSharing.removedLine(noticeSharing)) // #692: the line the report lacked
             // Hands the shared notification back, so "Ready to record calls" replaces the finished call.
             SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
             stopSelf() // Stop the service since the session is over
@@ -1701,7 +1730,6 @@ class RecordingForegroundService : Service() {
         // And the start time, for the same reason: the rename below runs later, on another thread.
         val startedAt = activeSession.currentStartedAt
         val appCallMix = activeSession.isAppCallMix
-
         // What the call's end reads from this service's live per-call fields, taken NOW on the calling thread and without I/O: the
         // release below runs on the finish worker (#279), and a call that starts meanwhile resets every one of these fields.
         val switchedToMixAtStop = switchedToMix
@@ -1712,6 +1740,7 @@ class RecordingForegroundService : Service() {
         val evidence = callEvidence.get() // ONE snapshot: every field below belongs to the same call
         val selfManagedAtStop = selfManagedStart
         val daemonLossAtStop = daemonLossNotified
+        val handoffEndedAtStop = handoffEnded
         val callWallMsAtStop = captureStartedWallMs
         val neverStartedAtStop = captureNeverStartedNotified
         val captureStartedAtStop = captureStartedAt
@@ -1771,12 +1800,14 @@ class RecordingForegroundService : Service() {
             micBlocked = evidence.micBlocked || evidence.guard.micBlockedAtMs.isNotEmpty(),
             otherRecorders = evidence.otherRecorders, firstCallSinceBoot = evidence.firstCallSinceBoot,
             uptimeAtStartMs = evidence.uptimeAtStartMs, guard = evidence.guard, selfManagedStart = selfManagedAtStop, startedAtMs = startedAt?.time,
-            daemonLoss = daemonLossAtStop || activeSession.recorderLostAtRelease, callAtMs = callWallMsAtStop.takeIf { it > 0L },
+            handoffEnded = handoffEndedAtStop, daemonLoss = daemonLossAtStop || activeSession.recorderLostAtRelease, callAtMs = callWallMsAtStop.takeIf { it > 0L },
             neverStarted = neverStartedAtStop,
+            speakerLevels = activeSession.mixSpeakerLevels, speakerLate = activeSession.speakerLate,
+            speakerReadFailed = activeSession.speakerReadFailed,
             capturedMs = capturedAtStop,
             path = if (appCallMix) com.baba.callvault.services.recording.verdict.CapturePath.VOIP else activeSession.capturePath(),
             finish = activeSession.finishState, connection = connectionAtStart ?: Connection.Unknown,
-            readFaultMs = activeSession.lastReadFaultMs, captureThreadDied = activeSession.lastCaptureThreadDied,
+            readFaultMs = activeSession.lastReadFaultMs, captureThreadDied = activeSession.lastCaptureThreadDied, helperDeath = activeSession.helperWatch.death, helperDiedAtMs = activeSession.helperWatch.diedAtMs,
             nearChannel = if (appCallMix) 0 else evidence.nearChannel,
             nearSource = if (appCallMix) com.baba.callvault.services.recording.verdict.CallFacts.NEAR_CERTAIN else evidence.nearSource,
             droppedTailMs = activeSession.droppedTailMs,
@@ -1791,7 +1822,6 @@ class RecordingForegroundService : Service() {
             EndMicRead.start({ block -> lateFinishScope.launch(block = block) }, { MicPrivacy.readNow(applicationContext, "call end") }, android.os.SystemClock::elapsedRealtime)
         } else null
         val startedAtMsForLog = callWallMsAtStop.takeIf { it > 0L }
-
         // The steps below read what release() produced. When the handoff encoder was still writing at the call's end
         // (review C110), release() returned without closing or publishing; the file is finished in the background and these
         // steps then run on it, exactly as for any other call (call-log rename, after-call decision, routing).
@@ -1831,11 +1861,13 @@ class RecordingForegroundService : Service() {
                     // kept (never deleted). Said at once and counted as a failed call.
                     AppLogger.e(TAG, "The late handoff file does not open; the raw audio is kept and the call counts as failed")
                     CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_COUNTED_FAILED))
+                    SpeakerTrackLog.carrier(applicationContext, null, mix)
                     notificationHelper.showErrorNotice(R.string.recording_error_late_finish_failed, NoticeRoute.PHONE)
                     recordHealth(0L, "the unfinished recording", mix, mix.callAtMs)
                     return@afterRelease
                 }
                 AudioRecordingEngine.LateOutcome.INTERRUPTED -> {
+                    SpeakerTrackLog.carrier(applicationContext, null, mix)
                     AppLogger.w(TAG, "The late handoff finish was interrupted; the file is left for the cut-off rescue")
                     return@afterRelease
                 }
@@ -1851,13 +1883,14 @@ class RecordingForegroundService : Service() {
             val finished: FinishedFile? = uriToRename?.let { FinishedFile.Document(it) }
                 ?: activeSession.waitingRecording?.let { FinishedFile.Waiting(it) }
             if (activeSession.waitingEmpty) {
+                SpeakerTrackLog.carrier(applicationContext, null, mix)
                 AppLogger.e(TAG, "The waiting recording is empty (0 bytes) — capture never ran. Notifying instead of keeping it.")
                 notifyEmptyCapture(mix.lost(daemonLossAtStop))
                 recordHealth(0L, "the waiting recording", mix, mix.callAtMs)
             } else if (finished == null) {
+                SpeakerTrackLog.carrier(applicationContext, null, mix)
                 reportNoFile(activeSession, mix)
             }
-
             // If the initialization metadata do not contain a phone number, we attempt to query the call log as a fallback.
             // TODO: Remove this fallback logic once we have a more reliable way to get phone number (using a privileged shell and hidden api)
             val isHonorPreset = AppPreferences(applicationContext).getFileNameTemplate() == HONOR_DIALER_TEMPLATE
@@ -1869,7 +1902,6 @@ class RecordingForegroundService : Service() {
                     val rawNumber =
                         tryGetFinalNumberFromLog(applicationContext, originalMetadata.direction, startedAt)
                     val sanitizedRaw = PhoneNumberManager.sanitizeOemNumber(rawNumber) ?: ""
-
                     val finalNumber = if (sanitizedRaw.isNotBlank()) {
                         val parsed = phoneNumberManager.parsePhoneNumber(sanitizedRaw)
                         if (parsed != null) {
@@ -1879,7 +1911,6 @@ class RecordingForegroundService : Service() {
                     } else {
                         sanitizedRaw
                     }
-
                     // finalUri tracks the URI after any rename attempt, for routing exactly once.
                     val finalUri: FinishedFile
                     if (finalNumber.isNotBlank()) {
@@ -1910,7 +1941,6 @@ class RecordingForegroundService : Service() {
                         AppLogger.d(TAG, "Call log confirmed the call is anonymous, or no actual number was found. Keeping file name as is.")
                         finalUri = finished
                     }
-
                     // Route exactly once, after any rename has been applied.
                     routeFinished(
                         finalUri, mimeType, activeSession.lastCapturedByteCount, originalMetadata.direction, mix
@@ -2018,6 +2048,7 @@ class RecordingForegroundService : Service() {
         if (ServiceForegroundPolicy.mayLeaveForeground(currentState is RecordingServiceState.Standby, lateFinishesPending.get())) {
             AppLogger.i(TAG, "Stopping foreground service. Goodbye >3")
             stopForeground(STOP_FOREGROUND_REMOVE)
+            logOffMain(StatusNoticeSharing.removedLine(noticeSharing)) // #692 L2: a recorded call's notice too
             // Hands the shared notification back, so "Ready to record calls" replaces the finished call.
             SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
             stopSelf() // Stop the service since the session is over
@@ -2173,8 +2204,10 @@ class RecordingForegroundService : Service() {
         direction: RecordingDirection? = null,
         mix: MixResult = MixResult(appCallMix = false, farHeard = null),
     ) {
-        val doc = DocumentFile.fromSingleUri(applicationContext, uri) ?: return
-        val name = doc.name ?: return
+        val doc = DocumentFile.fromSingleUri(applicationContext, uri)
+        val name = doc?.name
+        SpeakerTrackLog.carrier(applicationContext, name, mix)
+        if (doc == null || name == null) return
         // Prefer the exact captured count when we have it (staged recordings): a cloud destination like
         // Google Drive reports length 0 right after the write (async upload), which would otherwise make
         // a genuine recording look empty. Fall back to the document length for direct-to-SAF (local) files.
@@ -2329,7 +2362,6 @@ class RecordingForegroundService : Service() {
         if (plan.notify) notifyEmptyCapture(mix.lost(daemonLossNotified))
         if (plan.recordHealth) recordHealth(0L, "the empty capture", mix, mix.callAtMs)
     }
-
     /**
      * The "capture never ran" notice. Not over the mid-call daemon-death warning, which is the more actionable message
      * and shares the same notification id (don't overwrite it and double-vibrate).
@@ -2374,7 +2406,6 @@ class RecordingForegroundService : Service() {
             notificationHelper.showErrorNotice(emptyFileMessage, NoticeRoute.PHONE)
         }
     }
-
     /**
      * A free-space warning when a call ends with almost no room left. It does NOT claim the call was cut short: a
      * complete long call also ends on a nearly full phone. The file is kept as it is (review R2).
@@ -2386,7 +2417,6 @@ class RecordingForegroundService : Service() {
         CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_CUT_SHORT, Arg.count((free / (1024 * 1024)).toInt()), shownName))
         if (!lost) notificationHelper.showErrorNotice(R.string.storage_full_cut_short_text, NoticeRoute.PHONE)
     }
-
     /** Both sides or a failure, never a quiet near-only success (#45), for a Wi-Fi call recorded as an app call. */
     private fun reportMixOutcome(name: String, mix: MixResult, judged: JudgedCall) {
         reportCarrierLevels(name, mix, judged)
@@ -2400,7 +2430,6 @@ class RecordingForegroundService : Service() {
             if (!mix.lost(daemonLossNotified)) notificationHelper.showErrorNotice(R.string.wifi_call_far_unknown, NoticeRoute.PHONE)
         }
     }
-
     /**
      * Review N28: a carrier recording is judged on what the capture measured. One always-on line per call with the
      * levels (so "why was my call flagged / not flagged" can be answered from a report), and a silent call is said so,
@@ -2436,7 +2465,6 @@ class RecordingForegroundService : Service() {
         // The post is bounded (0.5 s) but is still a wait, and this may run on the thread that routes the file (which may be main): off it.
         lateFinishScope.launch { sayGaps(judged, mix) }
     }
-
     /**
      * The one statement about the gaps a takeover left in this file (G02-D2, #400, r3 H3), for every gap of the call: made here, at the end, from the same
      * level record the verdict read. A notice that cannot be shown (notifications blocked or the channel off) is said in the always-on log, and the Home
@@ -2539,6 +2567,7 @@ class RecordingForegroundService : Service() {
             is FinishedFile.Document -> DocumentFile.fromSingleUri(applicationContext, target.uri)?.name
             is FinishedFile.Waiting -> target.file.name
         }
+        SpeakerTrackLog.carrier(applicationContext, name, mix)
         val recording: Arg = name?.let { Arg.recording(it) } ?: CallWords.word(CallLines.WORD_EMPTY)
         CallEndLog.decision(applicationContext, SafeLine.of(DecisionLines.PHONE_SELF_MANAGED_DISCARDED, recording, levels))
         when (target) {
@@ -2559,6 +2588,7 @@ class RecordingForegroundService : Service() {
      */
     private fun routeWaitingRecording(file: java.io.File, mimeType: String, knownByteCount: Long?, direction: RecordingDirection?, mix: MixResult) {
         val name = WaitingNote.read(file)?.note?.fileName ?: file.name
+        SpeakerTrackLog.carrier(applicationContext, name, mix)
         val sizeBytes = knownByteCount ?: file.length()
         CoroutineScope(Dispatchers.IO).launch {
             val kept = WaitingCallSteps.atCallEnd(
@@ -2582,7 +2612,6 @@ class RecordingForegroundService : Service() {
             )
         }
     }
-
     /**
      * Records what this call proved, for the Home status card, from the one verdict (BabApps #432). Best-effort: a store that
      * cannot be written leaves the previous state rather than corrupting it. Always writes one CallEndLog line with the evidence
@@ -2606,7 +2635,6 @@ class RecordingForegroundService : Service() {
             NoticeClearing.afterOutcome(applicationContext, NoticeRoute.PHONE, judged.outcome)
         }.onFailure { AppLogger.w(TAG, "Could not record setup health for '$name': ${it.message}") }
     }
-
     /** The near channel and its source from the learned map or the user's override, or null if it cannot be read. Blocking prefs I/O; IO only. */
     private fun resolveNearChannel(): Pair<Int?, String>? =
         runCatching { NearChannel.resolve(applicationContext, AppPreferences(applicationContext).getSpeakerMapOverride()) }.getOrNull()
@@ -2677,40 +2705,9 @@ class RecordingForegroundService : Service() {
     }
 
 
-    /**
-     * Calls [startForeground] with the appropriate [ServiceInfo] foreground service type.
-     * Uses [ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE] on API 34+ as required by
-     * Android 14's FGS type enforcement; falls back to DATA_SYNC on API 30-33.
-     *
-     * @param notification The notification to display while in the foreground.
-     */
+    /** startForeground under the id [StatusNoticeSharing.claimId] picks, with the foreground type for this Android version. */
     private fun startForegroundWithType(notification: Notification) {
-        // Claimed before posting, so the keep-alive — on the same thread — never sees the id as free and
-        // re-posts "Ready" over it. A notice that does not share gives the id back instead.
-        val notificationId = if (sharesStatusNotice) {
-            SharedStatusNotice.claim(SharedStatusNotice.Owner.CARRIER, notification)
-            SharedStatusNotice.ID
-        } else {
-            SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
-            RecordingNotificationHelper.SERVICE_NOTIFICATION_ID
-        }
-        if (Build.VERSION.SDK_INT >= 34) {
-            // specialUse is the best type to use from Android 14+ for our call recording use-cases.
-            // See: https://developer.android.com/about/versions/14/changes/fgs-types-required#special-use
-            startForeground(
-                notificationId,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
-        } else {
-            // Android 11-13 uses the not yet restricted Data Sync type.
-            // Starting Android 15, dataSync type is restricted to a total of 6 hours runtime in a specific time period.
-            startForeground(
-                notificationId,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        }
+        startForeground(StatusNoticeSharing.claimId(noticeSharing, notification), notification, StatusNoticeSharing.foregroundType(Build.VERSION.SDK_INT))
     }
 }
 
@@ -2744,6 +2741,7 @@ internal data class MixResult(
     val startedAtMs: Long? = null,
     /** Snapshots taken when the call ended (see [EndSnapshot]); null reads the live field. */
     val daemonLoss: Boolean? = null,
+    val handoffEnded: Boolean = false,
     val callAtMs: Long? = null,
     val neverStarted: Boolean? = null,
     /** How long the capture ran, taken at call end. */
@@ -2755,7 +2753,7 @@ internal data class MixResult(
     /** Whether the call connected, from the call itself. */
     val connection: com.baba.callvault.services.recording.verdict.Connection = com.baba.callvault.services.recording.verdict.Connection.Unknown,
     /** The longest run of failed capture reads, in ms. */
-    val readFaultMs: Long = 0L, val captureThreadDied: Boolean = false, // the second: a capture thread died (BabApps #185, C38)
+    val readFaultMs: Long = 0L, val captureThreadDied: Boolean = false, val helperDeath: com.baba.callvault.services.recording.verdict.HelperDeath? = null, val helperDiedAtMs: Long = -1L, // the second: a capture thread died (BabApps #185, C38); then whether the recorder helper died mid-call and when (#685)
     /** Audio the handoff drain dropped at the end of the call (BabApps #432 round 2, B1-3), in ms. */
     val droppedTailMs: Long = 0L,
     /** Where the connection came from: start, answer-wait, call-log or none (for the verdict line). */
@@ -2767,6 +2765,9 @@ internal data class MixResult(
     val marks: List<Long> = emptyList(),
     /** The speaker turns this call's capture measured, taken at the stop (N2-050); a late encoder's are taken by [turnsNow]. */
     val speakerTurns: String = "",
+    val speakerLevels: CaptureLevels? = null,
+    val speakerLate: Boolean = false,
+    val speakerReadFailed: Boolean = false,
     /** The takeover gaps this call's file holds, taken at the stop (r2 H3); a late encoder's are taken by [gapsNow]. */
     val gaps: List<com.baba.callvault.data.health.CapturedGap> = emptyList(),
     /** The source spans of a call whose far source changed (G02-D3, `callvault.sources[]`); empty for a call that never switched. */
@@ -2797,8 +2798,8 @@ internal data class MixResult(
             path = path,
             finish = finish,
             sizeBytes = sizeBytes,
-            daemonLost = lost(liveDaemonLoss),
-            track = levels?.track,
+            daemonLost = lost(liveDaemonLoss) && !handoffEnded, handoffEnded = handoffEnded,
+            track = levels?.track, retryWindows = levels?.retryWindows.orEmpty(),
             trackLossy = levels?.lossy == true,
             connection = connection,
             muteSpans = spans(guard.muteSpans),
@@ -2808,7 +2809,7 @@ internal data class MixResult(
             zeroRunSupported = startKnown && !guard.zeroRunUnsupported,
             micBlockedAtMs = guard.micBlockedAtMs.map { if (startKnown) (it - uptimeAtStartMs).coerceAtLeast(0L) else 0L },
             micAllowedAtMs = guard.micAllowedAtMs.map { if (startKnown) (it - uptimeAtStartMs).coerceAtLeast(0L) else 0L },
-            readFaultMs = readFaultMs, captureThreadDied = captureThreadDied,
+            readFaultMs = readFaultMs, captureThreadDied = captureThreadDied, helperDeath = helperDeath, helperDiedAtMs = helperDiedAtMs,
             droppedTailMs = droppedTailMs,
             voip = if (appCallMix) com.baba.callvault.services.recording.verdict.VoipFacts(farHeard ?: false) else null,
             noSoundReason = noSoundCause.reason,

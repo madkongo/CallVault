@@ -72,7 +72,9 @@ class NoteDraft(
     private var lastEnqueued: String? = null
     private var lastEnqueuedAt = 0L
 
-    fun edit(new: String) {
+    /** The keyboard's [typed] text, held to [NoteLimit] first: new input stops at the limit, an old long note stays whole. */
+    fun edit(typed: String) {
+        val new = NoteLimit.accept(text, typed)
         if (new == text && isSaved) return
         text = new
         isSaved = false

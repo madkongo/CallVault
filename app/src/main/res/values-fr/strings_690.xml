@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">Collections</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$d collection</item>
+        <item quantity="other">%1$d collections</item>
+    </plurals>
+    <string name="home_hub_collections_body">Vos propres groupes d\'appels, de n\'importe quelle appli, avec les Favoris en premier.</string>
+    <string name="collections_keep_note">Les appels d\'une collection sont épargnés par le nettoyage automatique, comme les favoris.</string>
+    <string name="collections_starred">Favoris</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$d appel</item>
+        <item quantity="other">%1$d appels</item>
+    </plurals>
+    <string name="collections_card_rename_hint">Renommer cette collection : Favoris est le nom propre de l\'étoile.</string>
+    <string name="collections_new">Nouvelle collection</string>
+    <string name="collections_starred_long_press">Favoris se remplit tout seul avec l\'étoile. Touchez l\'étoile d\'un appel pour l\'ajouter ou le retirer.</string>
+    <string name="collections_no_calls">Aucun appel pour l\'instant</string>
+    <string name="collection_empty">Cette collection est vide pour l\'instant.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">Renommer</string>
+    <string name="collection_menu_delete">Supprimer la collection</string>
+    <string name="collection_new_title">Nouvelle collection</string>
+    <string name="collection_rename_title">Renommer la collection</string>
+    <string name="collection_name_hint">Nom</string>
+    <string name="collection_name_starred">Favoris est la collection propre de l\'étoile. Choisissez un autre nom.</string>
+    <string name="collection_name_merges">%1$s existe déjà : renommer fusionne les deux.</string>
+    <string name="collection_name_next">Suivant</string>
+    <string name="collection_rename_ok">Renommer</string>
+    <string name="collection_cancel">Annuler</string>
+    <string name="collection_delete_title">Supprimer la collection %1$s ?</string>
+    <string name="collection_delete_body">Ses appels restent dans votre bibliothèque ; seule la collection est supprimée.</string>
+    <string name="collection_delete_confirm">Supprimer</string>
+    <string name="collection_pick_title">Ajouter à %1$s</string>
+    <string name="collection_pick_add">Ajouter</string>
+    <string name="collection_not_made">Rien n\'a été ajouté, donc %1$s n\'a pas été créée.</string>
+    <string name="collection_add_sheet_title">Ajouter à…</string>
+    <string name="collection_add_new">Nouvelle collection…</string>
+    <string name="collection_add_none">Aucune collection pour l\'instant. Créez-en une avec Nouvelle collection.</string>
+    <string name="collection_menu_add">Ajouter à une collection…</string>
+    <string name="collection_remove_from">Retirer de %1$s</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">%1$d appel ajouté à %2$s.</item>
+        <item quantity="other">%1$d appels ajoutés à %2$s.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">%1$d était déjà dans %2$s.</item>
+        <item quantity="other">%1$d étaient déjà dans %2$s.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">%1$d appel a été supprimé entre-temps et ignoré.</item>
+        <item quantity="other">%1$d appels ont été supprimés entre-temps et ignorés.</item>
+    </plurals>
+    <string name="collection_add_failed">Impossible d\'ajouter à %1$s. Rien n\'a été modifié.</string>
+    <string name="collection_rename_failed">Impossible de renommer %1$s. Rien n\'a été modifié.</string>
+    <string name="collection_delete_failed">Impossible de supprimer %1$s. Rien n\'a été modifié.</string>
+    <string name="collection_remove_failed">Impossible de retirer les appels de %1$s. Rien n\'a été modifié.</string>
+    <string name="collection_deleted_toast">Collection %1$s supprimée. Ses appels sont toujours dans votre bibliothèque.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">%1$d appel retiré de %2$s.</item>
+        <item quantity="other">%1$d appels retirés de %2$s.</item>
+    </plurals>
+    <string name="collection_renamed_toast">Renommée en %1$s.</string>
+    <string name="marks_busy">Patientez un instant : une modification de cet appel est encore en cours d\'enregistrement.</string>
+    <string name="marks_remove_ask_title">Retirer de %1$s ?</string>
+    <string name="marks_delete_ask_title">Supprimer la collection %1$s ?</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">%1$d appel atteint vos réglages de nettoyage dans la semaine à venir (prochain nettoyage vers %2$s). Une fois sans étoile ni autre collection, il peut être supprimé.</item>
+        <item quantity="other">%1$d appels atteignent vos réglages de nettoyage dans la semaine à venir (prochain nettoyage vers %2$s). Une fois sans étoile ni autre collection, ils peuvent être supprimés.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">CallVault n\'a pas pu vérifier si le nettoyage automatique supprimerait %1$d de ces appels. Si c\'est le cas, il peut être supprimé lors du prochain nettoyage (vers %2$s).</item>
+        <item quantity="other">CallVault n\'a pas pu vérifier si le nettoyage automatique supprimerait %1$d de ces appels. Si c\'est le cas, ils peuvent être supprimés lors du prochain nettoyage (vers %2$s).</item>
+    </plurals>
+    <string name="marks_ask_keep">Les garder</string>
+    <string name="marks_ask_remove">Retirer quand même</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Appuyez longuement sur une collection pour la renommer ou la supprimer.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d transcription</item>
+        <item quantity="other">%1$d transcriptions</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Ajouter %1$d enregistrement à…</item>
+        <item quantity="other">Ajouter %1$d enregistrements à…</item>
+    </plurals>
+</resources>

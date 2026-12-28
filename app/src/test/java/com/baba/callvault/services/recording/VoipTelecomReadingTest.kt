@@ -50,6 +50,6 @@ class VoipTelecomReadingTest {
         val confirm = detector.substringAfter("private val normalConfirmRunnable").substringBefore("private fun lookUpOwners")
         assertTrue(confirm.contains("lookUpOwners(snap)"))
         assertTrue("one debug line per change of the counts, no host call", detector.contains("AppLogger.d(TAG, \"normal-mode voice audio: "))
-        assertTrue(detector.contains("VoipNormalModeEvidence.read("))
+        assertTrue("the lookup thread reads the evidence (BabApps #579 moved it out of the detector)", source("VoipJudgeLookup.kt").contains("VoipNormalModeEvidence.read("))
     }
 }

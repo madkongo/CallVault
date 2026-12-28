@@ -4,7 +4,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="note_save_failed_retrying">Không thể lưu ghi chú của bạn. CallVault sẽ tiếp tục thử.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="merge_failed_busy">Ghi chú vẫn đang được lưu. Hãy thử lại sau giây lát.</string>
+    <string name="merge_failed_busy">Đang có thao tác khác. Khởi động lại ứng dụng và thử lại.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="library_text_file_kept">Văn bản đã bị xóa, nhưng không thể cập nhật tệp bên cạnh bản ghi và tệp đó có thể vẫn chứa văn bản.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->

@@ -125,13 +125,11 @@
     <string name="merge_pick_hint">Spunta ciò che la prosegue. I numeri seguono l’ordine in cui spunti.</string>
     <string name="merge_primary_hint">Apre la chiamata unita</string>
     <string name="merge_title">Unisci le chiamate con %1$s</string>
-    <string name="settings_merge_keep_originals_description">Dopo l’unione, lascia sul telefono anche le chiamate da cui è nata. Disattivato per impostazione predefinita, così un’unione lascia una sola registrazione. Separare una chiamata unita funziona in entrambi i casi.</string>
     <string name="settings_merge_keep_originals_title">Conserva gli originali dopo l\'unione</string>
     <string name="unmerge_confirm">Separa</string>
-    <string name="unmerge_message">Tornerà a essere queste chiamate, ciascuna con la trascrizione e i segnaposti che aveva:</string>
+    <string name="unmerge_message">Verranno create registrazioni separate anche se hai gli originali. La registrazione unita rimane.</string>
     <string name="unmerge_title">Separare questa chiamata?</string>
-    <string name="merge_note_will_delete">Le altre chiamate vengono rimosse. Separandola in seguito tornano.</string>
-    <string name="merge_note_will_keep">Le altre chiamate restano anche sul telefono.</string>
+    <string name="merge_note_will_keep">Verrà creata una registrazione unita. Le registrazioni selezionate saranno conservate.</string>
     <string name="home_scroll_to_top">Su</string>
     <string name="home_whatsnew_full_notes">Note di rilascio complete</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
@@ -304,8 +302,7 @@
     <string name="merge_progress_title">Unione</string>
     <string name="unmerge_progress_title">Separazione</string>
     <string name="merge_progress_step">Chiamata %1$d di %2$d</string>
-    <string name="merge_progress_done">Unite correttamente</string>
-    <string name="unmerge_progress_done">Separate correttamente</string>
+    <string name="merge_progress_done">Registrazione unita creata.</string>
     <string name="progress_closing_in">Si chiude tra %1$d s</string>
     <string name="merge_progress_working">Unione delle chiamate</string>
     <string name="unmerge_progress_working">Separazione delle chiamate</string>
@@ -409,9 +406,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Il lato dell’altra persona della tua chiamata (%1$s) è silenzioso per tutta la chiamata. È stato registrato solo il tuo lato. Il file è conservato.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Uno dei due lati della tua ultima chiamata è silenzioso per tutta la chiamata. È stata registrata una sola voce. Il file è conservato.</string>
+    <string name="home_health_handoff">Ultima chiamata — La registrazione si è interrotta in anticipo. La parte registrata è stata salvata.</string>
+    <string name="home_health_handoff_at">Chiamata (%1$s) — La registrazione si è interrotta in anticipo. La parte registrata è stata salvata.</string>
+    <string name="home_health_failed_one_side_lost">Ultima chiamata — Per tutta la chiamata o parte di essa è stata registrata una sola voce.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Uno dei due lati della tua chiamata (%1$s) è silenzioso per tutta la chiamata. È stata registrata una sola voce. Il file è conservato.</string>
+    <string name="home_health_failed_one_side_lost_at">Chiamata (%1$s) — Per tutta la chiamata o parte di essa è stata registrata una sola voce.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Il lato dell’altra persona della tua ultima chiamata è silenzioso per tutta la chiamata. È stato registrato solo il tuo lato. Il file è conservato.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

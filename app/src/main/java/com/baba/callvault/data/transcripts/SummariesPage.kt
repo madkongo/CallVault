@@ -82,6 +82,16 @@ object SummariesPage {
             failed = emptyList(),
             ready = ready.filter { it in names },
         )
+
+        /** Every group cut down to [names], keeping each group (#690 D10), unlike [matching] (ready only, for a search). */
+        fun narrowedTo(names: Set<String>): Groups = Groups(
+            working = working.filter { it.displayName in names },
+            failed = failed.filter { it in names },
+            ready = ready.filter { it in names },
+        )
+
+        /** Every distinct call the page shows: a collection's tab count (#690 D10). */
+        fun shownNames(): Set<String> = (working.map { it.displayName } + failed + ready).toSet()
     }
 
     /**

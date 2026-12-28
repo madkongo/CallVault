@@ -126,10 +126,9 @@
     <string name="merge_pick_hint">যেগুলো এর পরের অংশ সেগুলোতে টিক দিন। নম্বর আপনার টিক দেওয়ার ক্রম অনুসরণ করে।</string>
     <string name="merge_primary_hint">একত্রিত কলের শুরু</string>
     <string name="merge_title">%1$s-এর সঙ্গে কল একত্র করুন</string>
-    <string name="settings_merge_keep_originals_description">একত্র করার পর যে কলগুলো থেকে এটি তৈরি, সেগুলোও ফোনে রেখে দিন। শুরুতে বন্ধ, তাই একত্র করলে একটি রেকর্ডিং থাকে। একত্রিত কল আলাদা করা দুই ক্ষেত্রেই কাজ করে।</string>
     <string name="settings_merge_keep_originals_title">একত্র করার পর মূল কলগুলো রাখুন</string>
     <string name="unmerge_confirm">আলাদা করুন</string>
-    <string name="unmerge_message">এটি আবার এই কলগুলোতে ভাগ হবে, প্রতিটি তার আগের ট্রান্সক্রিপ্ট ও চিহ্নসহ:</string>
+    <string name="unmerge_message">আসলগুলো থাকলেও আলাদা রেকর্ডিং তৈরি হবে। যুক্ত রেকর্ডিংটিও থাকবে।</string>
     <string name="unmerge_title">এই কলটি আলাদা করবেন?</string>
     <plurals name="merge_row_badge">
         <item quantity="one">%1$d টি কল</item>
@@ -139,8 +138,7 @@
         <item quantity="one">%1$d টি কল · %2$s</item>
         <item quantity="other">%1$d টি কল · %2$s</item>
     </plurals>
-    <string name="merge_note_will_delete">অন্য কলগুলো সরিয়ে ফেলা হবে। পরে আলাদা করলে সেগুলো ফিরে আসবে।</string>
-    <string name="merge_note_will_keep">অন্য কলগুলোও ফোনে থেকে যাবে।</string>
+    <string name="merge_note_will_keep">একটি যুক্ত রেকর্ডিং তৈরি হবে এবং নির্বাচিত রেকর্ডিংগুলো থাকবে।</string>
     <string name="home_scroll_to_top">ওপরে</string>
     <string name="home_whatsnew_full_notes">পুরো রিলিজ নোট</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
@@ -313,8 +311,7 @@
     <string name="merge_progress_title">একত্র করা হচ্ছে</string>
     <string name="unmerge_progress_title">আলাদা করা হচ্ছে</string>
     <string name="merge_progress_step">%2$d টির মধ্যে %1$d নম্বর কল</string>
-    <string name="merge_progress_done">সফলভাবে একত্র করা হয়েছে</string>
-    <string name="unmerge_progress_done">সফলভাবে আলাদা করা হয়েছে</string>
+    <string name="merge_progress_done">যুক্ত রেকর্ডিং তৈরি হয়েছে।</string>
     <string name="progress_closing_in">%1$d সেকেন্ডে বন্ধ হবে</string>
     <string name="merge_progress_working">কলগুলো জোড়া হচ্ছে</string>
     <string name="unmerge_progress_working">কলগুলো আলাদা হচ্ছে</string>
@@ -409,9 +406,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">আপনার কলে (%1$s) অপর ব্যক্তির দিক পুরো কল জুড়ে নীরব। শুধু আপনার দিক রেকর্ড করা হয়েছে। ফাইলটি রাখা হয়েছে।</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">আপনার শেষ কলের দুই পক্ষের একটি পুরো কল জুড়ে নীরব। শুধু একজনের কণ্ঠ রেকর্ড হয়েছে। ফাইলটি রাখা হয়েছে।</string>
+    <string name="home_health_handoff">শেষ কল — রেকর্ডিং আগেই থেমে গেছে। রেকর্ড করা অংশ সংরক্ষিত হয়েছে।</string>
+    <string name="home_health_handoff_at">কল (%1$s) — রেকর্ডিং আগেই থেমে গেছে। রেকর্ড করা অংশ সংরক্ষিত হয়েছে।</string>
+    <string name="home_health_failed_one_side_lost">শেষ কল — কলের কিছু অংশে বা পুরো কলে শুধু এক পক্ষের কণ্ঠ রেকর্ড হয়েছে।</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">আপনার কলের (%1$s) দুই পক্ষের একটি পুরো কল জুড়ে নীরব। শুধু একজনের কণ্ঠ রেকর্ড হয়েছে। ফাইলটি রাখা হয়েছে।</string>
+    <string name="home_health_failed_one_side_lost_at">কল (%1$s) — কলের কিছু অংশে বা পুরো কলে শুধু এক পক্ষের কণ্ঠ রেকর্ড হয়েছে।</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">আপনার শেষ কলে অপর ব্যক্তির দিক পুরো কল জুড়ে নীরব। শুধু আপনার দিক রেকর্ড করা হয়েছে। ফাইলটি রাখা হয়েছে।</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

@@ -6,6 +6,7 @@
     <string name="update_mobile_data_body_no_size">Bu güncelleme büyük bir indirme. Şimdi mobil veriyle mi indirelim, yoksa Wi-Fi\'ye bağlanınca kendiliğinden inmesini mi bekleyelim?</string>
     <string name="home_update_banner_waiting_wifi">Sınırsız bir Wi-Fi ağı bekleniyor.</string>
     <string name="home_update_banner_waiting_roaming">Dolaşımda olmayan bir ağ bekleniyor.</string>
+    <string name="home_update_banner_waiting_network">Bir ağ bekleniyor.</string>
     <string name="home_update_banner_use_mobile">Mobil veriyi kullan</string>
     <string name="home_update_banner_downloaded">İndirildi. Yüklemek için Güncelle\'ye dokunun.</string>
     <string name="update_notif_downloaded_title">CallVault %1$s indirildi</string>

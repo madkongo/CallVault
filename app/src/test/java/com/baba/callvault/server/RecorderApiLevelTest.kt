@@ -28,8 +28,8 @@ class RecorderApiLevelTest {
     }
 
     @Test
-    fun `this recorder answers 4 (switchCallSource exists after takeOverCapture, G02-D3)`() {
-        assertEquals(RecorderServiceImpl.RECORDER_API_LEVEL, 5)
+    fun `this recorder answers 6 (voipJudgeRead exists after the call-watch slots, BabApps 579)`() {
+        assertEquals(6, RecorderServiceImpl.RECORDER_API_LEVEL)
         assertTrue("a level-3 recorder still has the level-2 method the app asks for", RecorderServiceImpl.RECORDER_API_LEVEL >= HandoverAsk.MIN_LEVEL)
     }
 

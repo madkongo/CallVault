@@ -79,14 +79,48 @@ object UserDataStore {
         requestWrite(context)
     }
 
-    suspend fun deleteTagEverywhere(context: Context, tag: String) {
+    /** Removes [tag] from every recording; returns how many carried it. */
+    suspend fun deleteTagEverywhere(context: Context, tag: String): Int {
         val db = TranscriptDatabase.get(context)
-        db.withTransaction {
+        val affected = db.withTransaction {
             val affected = db.tagDao().namesTaggedWith(tag)
             db.tagDao().deleteEverywhere(tag)
             bump(db, affected)
+            affected
         }
         requestWrite(context)
+        return affected.size
+    }
+
+    /**
+     * Adds [tag] to every one of [names] in ONE transaction with their ledger bumps, then ONE writer request (#690 D2). Returns how many
+     * already carried it (nothing is written or bumped for those).
+     */
+    suspend fun addTagToMany(context: Context, names: Collection<String>, tag: String): Int {
+        val db = TranscriptDatabase.get(context)
+        val fresh = db.withTransaction {
+            val had = db.tagDao().namesTaggedWith(tag).toHashSet()
+            val fresh = names.distinct().filterNot { it in had }
+            fresh.forEach { db.tagDao().add(RecordingTagEntry(it, tag)) }
+            bump(db, fresh)
+            fresh
+        }
+        if (fresh.isNotEmpty()) requestWrite(context)
+        return names.distinct().size - fresh.size
+    }
+
+    /** Takes [tag] off every one of [names] in ONE transaction, then ONE writer request; returns how many carried it (#690 O2). */
+    suspend fun removeTagFromMany(context: Context, names: Collection<String>, tag: String): Int {
+        val db = TranscriptDatabase.get(context)
+        val removed = db.withTransaction {
+            val had = db.tagDao().namesTaggedWith(tag).toHashSet()
+            val removed = names.distinct().filter { it in had }
+            removed.forEach { db.tagDao().remove(it, tag) }
+            bump(db, removed)
+            removed
+        }
+        if (removed.isNotEmpty()) requestWrite(context)
+        return removed.size
     }
 
     /** The prefix of a parked (forgotten) call's data key. See [com.baba.callvault.data.recordings.ForgottenRecordings]. */

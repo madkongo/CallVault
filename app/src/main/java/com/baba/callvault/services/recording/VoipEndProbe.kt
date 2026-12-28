@@ -40,7 +40,7 @@ import com.baba.callvault.utils.safelog.templates.VoipLines
  * [VoipCallDetector]'s header says — and it vanished 27 ms before the mode left IN_COMMUNICATION.
  * Each player's usage:contentType is logged too, in case another ROM labels it differently.
  */
-object VoipEndProbe {
+internal object VoipEndProbe {
 
     data class Snapshot(
         val mode: Int,
@@ -50,18 +50,28 @@ object VoipEndProbe {
         val playerKinds: List<String>,
         /** Recordings from the voice-call microphone source (WhatsApp's, and possibly ours). */
         val voiceCommRecorders: Int,
+        /**
+         * The call-voice audio the app sees, keyed for the judge's change signal (BabApps #579 round 3; a constructor value since round 4, L10).
+         * The end-of-call probe leaves it out when it compares snapshots ([isWorthLogging]): a new piid must not make it write a line.
+         */
+        internal val vcSig: VoipJudgeSignal.Sig = VoipJudgeSignal.Sig.EMPTY,
     )
 
-    fun capture(audioManager: AudioManager): Snapshot {
-        val players = runCatching { audioManager.activePlaybackConfigurations }.getOrDefault(emptyList())
-        val recorders = runCatching { audioManager.activeRecordingConfigurations }.getOrDefault(emptyList())
+    fun capture(audioManager: AudioManager, strict: Boolean = false): Snapshot {
+        val players = runCatching { audioManager.activePlaybackConfigurations }.getOrElse { if (strict) throw it else emptyList() }
+        val recorders = runCatching { audioManager.activeRecordingConfigurations }.getOrElse { if (strict) throw it else emptyList() }
+        val voicePlayers = players.filter { it.audioAttributes.usage == AudioAttributes.USAGE_VOICE_COMMUNICATION }
+        val voiceRecordings = recorders.filter { it.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION }
         return Snapshot(
             mode = audioManager.mode,
-            voiceCallPlayers = players.count { it.audioAttributes.usage == AudioAttributes.USAGE_VOICE_COMMUNICATION },
+            voiceCallPlayers = voicePlayers.size,
             playerKinds = players.map { "${it.audioAttributes.usage}:${it.audioAttributes.contentType}" }.sorted(),
-            voiceCommRecorders = recorders.count {
-                it.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION
-            },
+            voiceCommRecorders = voiceRecordings.size,
+            // A player is read through its text (its piid is not in the public API); a text that cannot be read is an unparsed player, still counted.
+            vcSig = VoipJudgeSignal.sigOf(
+                voicePlayers.map { runCatching { it.toString() }.getOrDefault("") },
+                voiceRecordings.map { it.clientAudioSessionId to it.clientAudioSource },
+            ),
         )
     }
 
@@ -106,5 +116,5 @@ object VoipEndProbe {
     }
 
     /** Only changes are logged; the heartbeat covers "nothing changed for a while". */
-    fun isWorthLogging(previous: Snapshot?, current: Snapshot): Boolean = previous != current
+    fun isWorthLogging(previous: Snapshot?, current: Snapshot): Boolean = previous?.copy(vcSig = current.vcSig) != current
 }

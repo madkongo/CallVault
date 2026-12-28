@@ -27,7 +27,7 @@
     <string name="mode_switch_timed_out">The switch is taking longer than it should. The status on the home screen shows which recorder is running.</string>
     <string name="mode_switch_cause_no_answer">it did not answer in time</string>
     <string name="mode_switch_cause_start_refused">Shizuku did not accept the start request</string>
-    <string name="mode_switch_cause_not_ready">Shizuku stopped or no longer allows CallVault</string>
+    <string name="mode_switch_cause_not_ready">Shizuku is not ready</string>
     <string name="mode_switch_cause_call_started">a call started before it was ready</string>
     <string name="mode_switch_cause_voip_no_answer">the new recorder did not answer the app-call setup</string>
 </resources>

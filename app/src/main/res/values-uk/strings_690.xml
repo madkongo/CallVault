@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">Добірки</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$d добірка</item>
+        <item quantity="few">%1$d добірки</item>
+        <item quantity="many">%1$d добірок</item>
+        <item quantity="other">%1$d добірки</item>
+    </plurals>
+    <string name="home_hub_collections_body">Ваші власні групи дзвінків із будь-яких застосунків, спершу Обрані.</string>
+    <string name="collections_keep_note">Дзвінки в добірці не видаляються автоочищенням, як і обрані.</string>
+    <string name="collections_starred">Обрані</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$d дзвінок</item>
+        <item quantity="few">%1$d дзвінки</item>
+        <item quantity="many">%1$d дзвінків</item>
+        <item quantity="other">%1$d дзвінка</item>
+    </plurals>
+    <string name="collections_card_rename_hint">Перейменувати цю добірку: «Обрані» — власна назва зірочки.</string>
+    <string name="collections_new">Нова добірка</string>
+    <string name="collections_starred_long_press">«Обрані» наповнюється сама за зірочкою. Торкніться зірочки біля дзвінка, щоб додати його або прибрати.</string>
+    <string name="collections_no_calls">Дзвінків поки немає</string>
+    <string name="collection_empty">Ця добірка тепер порожня.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">Перейменувати</string>
+    <string name="collection_menu_delete">Видалити добірку</string>
+    <string name="collection_new_title">Нова добірка</string>
+    <string name="collection_rename_title">Перейменувати добірку</string>
+    <string name="collection_name_hint">Назва</string>
+    <string name="collection_name_starred">«Обрані» — власна добірка зірочки. Виберіть іншу назву.</string>
+    <string name="collection_name_merges">%1$s уже існує: під час перейменування вони об\'єднаються.</string>
+    <string name="collection_name_next">Далі</string>
+    <string name="collection_rename_ok">Перейменувати</string>
+    <string name="collection_cancel">Скасувати</string>
+    <string name="collection_delete_title">Видалити добірку %1$s?</string>
+    <string name="collection_delete_body">Її дзвінки залишаться у вашій бібліотеці; видаляється лише добірка.</string>
+    <string name="collection_delete_confirm">Видалити</string>
+    <string name="collection_pick_title">Додати до %1$s</string>
+    <string name="collection_pick_add">Додати</string>
+    <string name="collection_not_made">Нічого не додано, тому %1$s не створено.</string>
+    <string name="collection_add_sheet_title">Додати до…</string>
+    <string name="collection_add_new">Нова добірка…</string>
+    <string name="collection_add_none">Добірок поки немає. Створіть її через «Нова добірка».</string>
+    <string name="collection_menu_add">Додати до добірки…</string>
+    <string name="collection_remove_from">Прибрати з %1$s</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">Дзвінків додано до %2$s: %1$d.</item>
+        <item quantity="few">Дзвінків додано до %2$s: %1$d.</item>
+        <item quantity="many">Дзвінків додано до %2$s: %1$d.</item>
+        <item quantity="other">Дзвінків додано до %2$s: %1$d.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">Уже були в %2$s: %1$d.</item>
+        <item quantity="few">Уже були в %2$s: %1$d.</item>
+        <item quantity="many">Уже були в %2$s: %1$d.</item>
+        <item quantity="other">Уже були в %2$s: %1$d.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">Пропущено дзвінків, видалених за цей час: %1$d.</item>
+        <item quantity="few">Пропущено дзвінків, видалених за цей час: %1$d.</item>
+        <item quantity="many">Пропущено дзвінків, видалених за цей час: %1$d.</item>
+        <item quantity="other">Пропущено дзвінків, видалених за цей час: %1$d.</item>
+    </plurals>
+    <string name="collection_add_failed">Не вдалося додати до %1$s. Нічого не змінено.</string>
+    <string name="collection_rename_failed">Не вдалося перейменувати %1$s. Нічого не змінено.</string>
+    <string name="collection_delete_failed">Не вдалося видалити %1$s. Нічого не змінено.</string>
+    <string name="collection_remove_failed">Не вдалося прибрати дзвінки з %1$s. Нічого не змінено.</string>
+    <string name="collection_deleted_toast">Добірку %1$s видалено. Її дзвінки залишилися у вашій бібліотеці.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">Дзвінків прибрано з %2$s: %1$d.</item>
+        <item quantity="few">Дзвінків прибрано з %2$s: %1$d.</item>
+        <item quantity="many">Дзвінків прибрано з %2$s: %1$d.</item>
+        <item quantity="other">Дзвінків прибрано з %2$s: %1$d.</item>
+    </plurals>
+    <string name="collection_renamed_toast">Перейменовано на %1$s.</string>
+    <string name="marks_busy">Зачекайте трохи: зміна цього дзвінка ще зберігається.</string>
+    <string name="marks_remove_ask_title">Прибрати з %1$s?</string>
+    <string name="marks_delete_ask_title">Видалити добірку %1$s?</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">%1$d дзвінок досягне ваших налаштувань очищення протягом найближчого тижня (найближче очищення близько %2$s). Коли в нього не буде ні зірочки, ні іншої добірки, його може бути видалено.</item>
+        <item quantity="few">%1$d дзвінки досягнуть ваших налаштувань очищення протягом найближчого тижня (найближче очищення близько %2$s). Коли в них не буде ні зірочки, ні іншої добірки, їх може бути видалено.</item>
+        <item quantity="many">%1$d дзвінків досягнуть ваших налаштувань очищення протягом найближчого тижня (найближче очищення близько %2$s). Коли в них не буде ні зірочки, ні іншої добірки, їх може бути видалено.</item>
+        <item quantity="other">%1$d дзвінка досягнуть ваших налаштувань очищення протягом найближчого тижня (найближче очищення близько %2$s). Коли в них не буде ні зірочки, ні іншої добірки, їх може бути видалено.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">CallVault не зміг перевірити, чи видалить автоочищення %1$d із цих дзвінків. Якщо видалить, його може бути видалено під час найближчого очищення (близько %2$s).</item>
+        <item quantity="few">CallVault не зміг перевірити, чи видалить автоочищення %1$d із цих дзвінків. Якщо видалить, їх може бути видалено під час найближчого очищення (близько %2$s).</item>
+        <item quantity="many">CallVault не зміг перевірити, чи видалить автоочищення %1$d із цих дзвінків. Якщо видалить, їх може бути видалено під час найближчого очищення (близько %2$s).</item>
+        <item quantity="other">CallVault не зміг перевірити, чи видалить автоочищення %1$d із цих дзвінків. Якщо видалить, їх може бути видалено під час найближчого очищення (близько %2$s).</item>
+    </plurals>
+    <string name="marks_ask_keep">Залишити</string>
+    <string name="marks_ask_remove">Усе одно прибрати</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Натисніть і утримуйте добірку, щоб перейменувати або видалити її.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d транскрипція</item>
+        <item quantity="few">%1$d транскрипції</item>
+        <item quantity="many">%1$d транскрипцій</item>
+        <item quantity="other">%1$d транскрипції</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">Додати %1$d запис до…</item>
+        <item quantity="few">Додати %1$d записи до…</item>
+        <item quantity="many">Додати %1$d записів до…</item>
+        <item quantity="other">Додати %1$d запису до…</item>
+    </plurals>
+</resources>

@@ -6,6 +6,7 @@
     <string name="update_mobile_data_body_no_size">Bản cập nhật này có dung lượng lớn. Tải ngay bằng dữ liệu di động, hay đợi để nó tự tải khi bạn có Wi-Fi?</string>
     <string name="home_update_banner_waiting_wifi">Đang chờ mạng Wi-Fi không giới hạn dữ liệu.</string>
     <string name="home_update_banner_waiting_roaming">Đang chờ mạng không chuyển vùng.</string>
+    <string name="home_update_banner_waiting_network">Đang chờ mạng.</string>
     <string name="home_update_banner_use_mobile">Dùng dữ liệu di động</string>
     <string name="home_update_banner_downloaded">Đã tải xong. Nhấn Cập nhật để cài đặt.</string>
     <string name="update_notif_downloaded_title">CallVault %1$s đã được tải xuống</string>

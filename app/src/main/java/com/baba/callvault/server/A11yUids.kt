@@ -41,29 +41,23 @@ internal object A11yUids {
         val at = lines.indexOfFirst { it.trimStart().startsWith(HEADER) }
         if (at < 0) return null
         val rest = lines[at].substringAfter(HEADER).trim()
-        if (rest == NONE_PRESENT) return emptyList()
-        if (rest.isNotEmpty()) return null
+        if (rest.isNotEmpty() && rest != NONE_PRESENT) return null
         val out = ArrayList<Int>()
         var next = at + 1
-        if (next < lines.size && lines[next].trim() == NONE_PRESENT) return emptyList()
+        val empty = rest == NONE_PRESENT || lines.getOrNull(next)?.trim() == NONE_PRESENT
+        if (empty && rest.isEmpty()) next++
         while (next < lines.size) {
-            val m = ENTRY.matchEntire(lines[next]) ?: break
+            val row = lines[next].trimStart()
+            if (!row.startsWith("UID")) break
+            if (empty) return null
+            val m = ENTRY.matchEntire(row) ?: return null
             if (m.groupValues[1].toInt() != out.size) return null // a gap or a repeat: torn, not trusted
             out += m.groupValues[2].toIntOrNull() ?: return null
             next++
         }
-        // An entry-shaped line with a bad value ("UID[0]=abc") stopped the loop with nothing read: that is unreadable too.
-        if (out.isEmpty()) return null
+        if (!empty && out.isEmpty()) return null
         return out
     }
-
-    /**
-     * The list to write (BabApps #522, design C): what the system lists now ([read]) plus the enabled accessibility services' uids the app computed
-     * ([app], when it could), plus [uid], minus the uids the app says were enabled before and are not now ([removed]). Never [uid] removed, never
-     * built from an unreadable read (the caller does not call this then).
-     */
-    fun reconcile(read: List<Int>, app: Set<Int>?, removed: Set<Int>, uid: Int): List<Int> =
-        ((read + (app?.sorted() ?: emptyList()) + uid).distinct()).filter { it == uid || it !in removed }
 
     fun holds(list: List<Int>, uid: Int): Boolean = uid in list
 

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.diagnostics
 
+import com.baba.callvault.guards.GuardKit
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -132,6 +133,6 @@ class CallEndLogTest {
         ).map(::File).first { it.exists() }.readText()
         val catchAt = src.indexOf("AppLogger.e(TAG, \"Failed to start recording session.\", e)")
         assertTrue(catchAt > 0)
-        assertTrue(src.substring(catchAt, catchAt + 1500).contains("CallEndLog.startFailed("))
+        assertTrue(GuardKit.restOfBlock(src, catchAt).contains("CallEndLog.startFailed("))
     }
 }

@@ -15,6 +15,7 @@ import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.transcripts.FavouriteRepository
+import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.system.storage.UnstarRisk.Kind
 import com.baba.callvault.ui.common.RecordingLabel
@@ -32,6 +33,11 @@ import kotlinx.coroutines.withContext
  * The only door for removing a star (BabApps #426): every unstar button goes through [toggle], which asks first when
  * the next clean-up could delete the recording ([UnstarRisk]). `UnstarGuardTest` fails if another file reaches the
  * stars. Re-starring never asks.
+ *
+ * Since #690 a tag (a collection) keeps a call from the clean-up like a star, so this is also the only door for removing a
+ * tag: [removeTag], [removeFromCollection] and [deleteCollection] judge the calls that lose their LAST mark ([MarkRemoval]),
+ * with the same in-flight set, so an unstar and a tag removal on one call never run their checks at once. Unstarring a
+ * call that still carries a tag is safe (it stays kept) and never asks (D22).
  *
  * The decision lives in [Core], behind the small [Env] interface, so it is tested on the JVM; [AndroidEnv] is the
  * only part that touches the phone. It reads settings and the catalogue only (no storage-folder access), runs off the
@@ -71,7 +77,10 @@ object UnstarGuard {
     interface Env {
         suspend fun rules(): UnstarRisk.Rules
         suspend fun catalogue(): List<RecordingEntry>?
+        /** Every name the clean-up spares as marked: stars, tags and what the sidecar cache keeps. */
         suspend fun starred(): Set<String>
+        /** The tags [displayName] carries now; a call with one stays kept when its star goes (#690 D22). */
+        suspend fun tagsOf(displayName: String): Set<String> = emptySet()
         fun now(): Long
         fun cleanupHour(): Int
         fun cleanupMinute(): Int
@@ -96,7 +105,7 @@ object UnstarGuard {
                     env.addStar(subject.displayName)
                     return null
                 }
-                val verdict = verdictFor(subject)
+                val verdict = if (stillTagged(subject.displayName)) UnstarRisk.Verdict.SAFE else verdictFor(subject)
                 if (verdict.kind == Kind.SAFE) {
                     removeLogged(subject.displayName)
                     return null
@@ -129,6 +138,16 @@ object UnstarGuard {
 
         /** The user chose "Keep starred" (or dismissed the dialog). */
         fun keepStarred(ask: Ask) = env.record(SafeLine.of(RescueLines.UNSTAR_KEPT, Arg.code(ask.verdict.kind)))
+
+        /** Whether the call keeps a tag once its star goes (#690 D22). A failed read is "no": the call is judged, which only over-asks. */
+        private suspend fun stillTagged(displayName: String): Boolean = try {
+            env.tagsOf(displayName).isNotEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            env.debug("Could not read the tags of '$displayName': ${e.message}")
+            false
+        }
 
         /** Never throws except for cancellation: a failed read is UNKNOWN, so the user is asked. */
         private suspend fun verdictFor(subject: Subject): UnstarRisk.Verdict = try {
@@ -174,11 +193,14 @@ object UnstarGuard {
          * rule (a folder that cannot be listed) the database stars are the floor.
          */
         override suspend fun starred(): Set<String> {
-            val stars = FavouriteRepository.snapshot(context).toSet()
+            val tagged = if (TranscriptDatabase.exists(context)) TranscriptDatabase.get(context).tagDao().allTagged().toSet() else emptySet()
+            val stars = FavouriteRepository.snapshot(context).toSet() + tagged
             val keep = DurableKeep.load(context, prefs.getRecordingFolderUri(), readBases = emptySet()) ?: return stars
             val catalogue = RecordingCatalog.allOrNull(context) ?: return stars
             return stars + catalogue.filter { keep.protectsEntry(context, it, it.localUri, it.localSizeBytes) }.map { it.displayName }
         }
+        override suspend fun tagsOf(displayName: String): Set<String> =
+            if (TranscriptDatabase.exists(context)) TranscriptDatabase.get(context).tagDao().tagsFor(displayName).toSet() else emptySet()
         override fun now() = System.currentTimeMillis()
         override fun cleanupHour() = prefs.getRetentionTimeHour()
         override fun cleanupMinute() = prefs.getRetentionTimeMinute()
@@ -204,4 +226,24 @@ object UnstarGuard {
     suspend fun confirmUnstar(context: Context, ask: Ask) = withContext(Dispatchers.IO) { core(context).confirmUnstar(ask) }
 
     suspend fun keepStarred(context: Context, ask: Ask) = withContext(Dispatchers.IO) { core(context).keepStarred(ask) }
+
+    private fun marks(context: Context) = MarkRemoval.Core(MarkRemoval.AndroidEnv(context.applicationContext), inFlight)
+
+    /** The playback screen's chip: takes [tag] off one call, asking first when that was its last mark at risk (#690 D20). */
+    suspend fun removeTag(context: Context, displayName: String, tag: String): MarkRemoval.Outcome =
+        withContext(Dispatchers.IO) { marks(context).begin(MarkRemoval.Act.REMOVE_TAG, tag, setOf(displayName)) }
+
+    /** "Remove from <name>" in a collection's selection mode (#690 O2). */
+    suspend fun removeFromCollection(context: Context, displayNames: Set<String>, tag: String): MarkRemoval.Outcome =
+        withContext(Dispatchers.IO) { marks(context).begin(MarkRemoval.Act.REMOVE_FROM_COLLECTION, tag, displayNames) }
+
+    /** Deletes the collection [tag] (every call keeps its recording, only the tag goes), asking first (#690 D8, D20). */
+    suspend fun deleteCollection(context: Context, tag: String): MarkRemoval.Outcome =
+        withContext(Dispatchers.IO) { marks(context).begin(MarkRemoval.Act.DELETE_COLLECTION, tag, emptySet()) }
+
+    /** "Remove anyway" on a mark-removal ask. */
+    suspend fun confirmMarks(context: Context, ask: MarkRemoval.Ask) = withContext(Dispatchers.IO) { marks(context).confirm(ask) }
+
+    /** "Keep them", or a dismiss, on a mark-removal ask: nothing changes. */
+    suspend fun keepMarks(context: Context, ask: MarkRemoval.Ask) = withContext(Dispatchers.IO) { marks(context).keep(ask) }
 }

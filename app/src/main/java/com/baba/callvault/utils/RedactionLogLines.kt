@@ -83,35 +83,67 @@ internal object RedactionLogLines {
      * - [continuation] (the line follows a message that went on): same, and in strict mode the whole line is the message.
      */
     fun messageRules(text: String, strict: Boolean, continuation: Boolean): String {
-        if (continuation && !hasThrowableSeparator(text) && !isFrame(text)) {
+        val colon = throwableSeparator(text, strict)
+        val nested = colon >= 0 && (!strict || isNestedThrowable(text, colon))
+        if (continuation && !nested && !isFrame(text, strict)) {
             return if (strict && text.isNotBlank()) text.takeWhile { it == ' ' || it == '\t' } + MESSAGE_PLACEHOLDER else cutQuotedAndDumps(text)
         }
-        val colon = throwableSeparator(text)
         if (colon < 0) return if (strict) cutQuotedAndDumps(text) else text
         val head = text.substring(0, colon + MESSAGE_SEPARATOR.length)
         val tail = text.substring(colon + MESSAGE_SEPARATOR.length)
         return if (strict) head + MESSAGE_PLACEHOLDER else head + cutQuotedAndDumps(tail)
     }
 
+    // throwableSeparator checked the suffix. Only one class may fill the gap after the label.
+    private fun isNestedThrowable(text: String, colon: Int): Boolean {
+        val head = text.substring(0, colon).trimStart(' ', '\t')
+        val name = when {
+            head.startsWith("Caused by: ") -> head.removePrefix("Caused by: ")
+            head.startsWith("Suppressed: ") -> head.removePrefix("Suppressed: ")
+            else -> return false
+        }
+        return name.split('.').all { isIdentifier(it) && !it.first().isDigit() && '-' !in it }
+    }
+
     /** Whether the line after [line] still belongs to a message: a throwable separator starts one, a stack frame ends it. */
-    fun continuesMessage(line: String, wasInMessage: Boolean): Boolean = when {
-        isFrame(line) -> false
-        hasThrowableSeparator(line) -> true
-        else -> wasInMessage
-    }
+    fun continuesMessage(line: String, wasInMessage: Boolean, strict: Boolean = true): Boolean =
+        if (wasInMessage) !isFrame(line, strict) else throwableSeparator(line, strict) >= 0
 
-    private fun isFrame(line: String): Boolean {
+    // Match the whole line. A message can start with "at " or "... " too.
+    private fun isFrame(line: String, strict: Boolean): Boolean {
         val t = line.trimStart()
-        return t.startsWith("at ") || t.startsWith("... ")
+        if (t.startsWith("... ")) {
+            val end = digitsEnd(t, 4)
+            return !strict || (end > 4 && t.substring(end) == " more")
+        }
+        if (!t.startsWith("at ")) return false
+        return !strict || isStackElement(t)
     }
 
-    private fun hasThrowableSeparator(text: String) = throwableSeparator(text) >= 0
+    private fun isStackElement(t: String): Boolean {
+        val open = t.indexOf('(')
+        if (open <= 3 || !t.endsWith(')')) return false
+        val call = t.substring(3, open).split('.')
+        if (call.size < 2 || !call.dropLast(1).all(::isIdentifier)) return false
+        val method = call.last()
+        if (!isIdentifier(method) && method != "<init>" && method != "<clinit>") return false
+
+        val location = t.substring(open + 1, t.lastIndex)
+        if (location == "Native Method" || location == "Unknown Source") return true
+        val file = location.substringBefore(':')
+        if (!file.endsWith(".java") && !file.endsWith(".kt")) return false
+        if (!isIdentifier(file.substringBeforeLast('.'))) return false
+        return file == location || (file.length + 1 < location.length && digitsEnd(location, file.length + 1) == location.length)
+    }
+
+    private fun isIdentifier(text: String) =
+        text.isNotEmpty() && text.all { isAsciiAlnum(it) || it == '_' || it == '$' || it == '-' }
 
     /** The index of the first `: ` that follows a throwable's class name, or -1. */
-    private fun throwableSeparator(text: String): Int {
+    private fun throwableSeparator(text: String, strict: Boolean): Int {
         var colon = text.indexOf(MESSAGE_SEPARATOR)
         while (colon >= 0) {
-            if (endsWithThrowableName(text, colon)) return colon
+            if (endsWithThrowableName(text, colon, strict)) return colon
             colon = text.indexOf(MESSAGE_SEPARATOR, colon + 1)
         }
         return -1
@@ -156,13 +188,13 @@ internal object RedactionLogLines {
         return -1
     }
 
-    private fun endsWithThrowableName(text: String, colon: Int): Boolean {
+    private fun endsWithThrowableName(text: String, colon: Int, strict: Boolean): Boolean {
         var start = colon
         while (start > 0 && (isAsciiAlnum(text[start - 1]) || text[start - 1] == '.' || text[start - 1] == '_' || text[start - 1] == '$')) start--
         val name = text.substring(start, colon)
         // A class name, not a log key such as `lastError`: dotted, or starting with a capital.
         if (name.isEmpty() || !(name.contains('.') || name[0].isUpperCase())) return false
         val suffix = THROWABLE_SUFFIXES.firstOrNull { name.endsWith(it) } ?: return false
-        return name.length > suffix.length // "Error: " alone is a word, "IOException: " is a class
+        return (strict && name == "Exception") || name.length > suffix.length // "Error: " alone is a word, "IOException: " is a class
     }
 }

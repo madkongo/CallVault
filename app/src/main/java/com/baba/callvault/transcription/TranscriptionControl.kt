@@ -9,6 +9,7 @@
 package com.baba.callvault.transcription
 
 import android.content.Context
+import com.baba.callvault.utils.PromotedWork
 import androidx.work.WorkManager
 import com.baba.callvault.data.recordings.DriveTempCopy
 import com.baba.callvault.utils.AppLogger
@@ -45,7 +46,7 @@ object TranscriptionControl {
 
     /** Test seam: the WorkManager cancels, so a JVM test can see them without a WorkManager. */
     internal var cancelUniqueWork: (Context, String) -> Unit = { context, name ->
-        WorkManager.getInstance(context).cancelUniqueWork(name)
+        PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), name)
     }
 
     fun cancelFor(context: Context, names: Collection<String>, scope: Scope): Int {

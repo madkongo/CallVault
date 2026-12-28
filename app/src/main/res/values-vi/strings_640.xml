@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #640: keep the plain-http OK for the custom server on every network, and forget it. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-22 (#640), needs a native-speaker check -->
+    <string name="http_consent_always">Luôn cho phép với máy chủ này</string>
+    <string name="http_consent_always_note">Luôn cho phép: CallVault gửi tới %1$s qua http không mã hóa trên mọi mạng, kể cả mạng công cộng và không tin cậy, và không hỏi lại. Bất kỳ ai trên các mạng đó đều có thể đọc nội dung được gửi. Bạn có thể bỏ quyền này dưới địa chỉ.</string>
+    <string name="http_consent_always_state">Http không mã hóa tới máy chủ này được phép trên mọi mạng.</string>
+    <string name="http_consent_always_forget">Bỏ quyền</string>
+</resources>

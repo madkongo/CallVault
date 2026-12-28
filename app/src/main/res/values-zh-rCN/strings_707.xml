@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #707: what the switch for the pop-up messages about recording covers. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-27 (#707), with settings_show_toasts in strings.xml: needs a native-speaker check -->
+    <string name="settings_show_toasts_desc">录音开始、暂停或结束时显示在屏幕上的简短消息，例如“已开始录音”。关闭后不影响录音。</string>
+</resources>

@@ -125,13 +125,11 @@
     <string name="merge_pick_hint">Marca lo que la continúa. Los números siguen el orden en que las marcas.</string>
     <string name="merge_primary_hint">Empieza la llamada combinada</string>
     <string name="merge_title">Combinar llamadas con %1$s</string>
-    <string name="settings_merge_keep_originals_description">Después de combinar, dejar también en el teléfono las llamadas de las que se formó. Desactivado de forma predeterminada, así una combinación deja una sola grabación. Separar una llamada combinada funciona igual en ambos casos.</string>
     <string name="settings_merge_keep_originals_title">Conservar los originales tras combinar</string>
     <string name="unmerge_confirm">Separar</string>
-    <string name="unmerge_message">Volverá a ser estas llamadas, cada una con la transcripción y las marcas que tenía:</string>
+    <string name="unmerge_message">Se crearán grabaciones separadas aunque conserves las originales. La grabación conjunta se conserva.</string>
     <string name="unmerge_title">¿Separar esta llamada?</string>
-    <string name="merge_note_will_delete">Las demás llamadas se eliminan. Separarla más adelante las recupera.</string>
-    <string name="merge_note_will_keep">Las demás llamadas también se conservan en el teléfono.</string>
+    <string name="merge_note_will_keep">Se creará una grabación conjunta y se conservarán las seleccionadas.</string>
     <string name="home_scroll_to_top">Arriba</string>
     <string name="home_whatsnew_full_notes">Notas de versión completas</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
@@ -304,8 +302,7 @@
     <string name="merge_progress_title">Combinando</string>
     <string name="unmerge_progress_title">Separando</string>
     <string name="merge_progress_step">Llamada %1$d de %2$d</string>
-    <string name="merge_progress_done">Combinadas correctamente</string>
-    <string name="unmerge_progress_done">Separadas correctamente</string>
+    <string name="merge_progress_done">Grabación conjunta creada.</string>
     <string name="progress_closing_in">Se cierra en %1$d s</string>
     <string name="merge_progress_working">Uniendo las llamadas</string>
     <string name="unmerge_progress_working">Separando las llamadas</string>
@@ -409,9 +406,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">El lado de la otra persona de tu llamada (%1$s) está en silencio durante toda la llamada. Solo se grabó tu lado. El archivo se conserva.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Uno de los dos lados de tu última llamada está en silencio durante toda la llamada. Solo se grabó una voz. El archivo se conserva.</string>
+    <string name="home_health_handoff">Última llamada — La grabación terminó antes de tiempo. Se guardó la parte grabada.</string>
+    <string name="home_health_handoff_at">Llamada (%1$s) — La grabación terminó antes de tiempo. Se guardó la parte grabada.</string>
+    <string name="home_health_failed_one_side_lost">Última llamada — Solo se grabó una voz durante parte de la llamada o toda ella.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Uno de los dos lados de tu llamada (%1$s) está en silencio durante toda la llamada. Solo se grabó una voz. El archivo se conserva.</string>
+    <string name="home_health_failed_one_side_lost_at">Llamada (%1$s) — Solo se grabó una voz durante parte de la llamada o toda ella.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">El lado de la otra persona de tu última llamada está en silencio durante toda la llamada. Solo se grabó tu lado. El archivo se conserva.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

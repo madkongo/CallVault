@@ -37,22 +37,30 @@ internal object TrashStampGate {
     /** Which reader is talking, for the always-on line. */
     enum class Reader { RETENTION, COPY, SWEEP, RESCAN, SEED, RECONCILE, MOVE, GONE }
 
-    enum class Verdict { NOT_TRASHED, TRASHED, UNKNOWN }
+    /** [BUSY]: a merge or un-merge holds the call (BabApps #582); nothing was stamped, so the landed document is found again by name at the next copy. */
+    enum class Verdict { NOT_TRASHED, TRASHED, UNKNOWN, BUSY }
 
     /** See the class comment. [stamp] runs inside the delete lock, so it must not take it (it is a catalog write, no provider I/O). */
     suspend fun stampUnlessTrashed(
         context: Context, reader: Reader, name: String, driveUri: Uri, driveSize: Long, driveMtime: Long, sourceUri: Uri?,
-        stamp: suspend () -> Unit,
+        /** BabApps #582: the caller's upload lease (a STAMP passes a draining claim only with it). */
+        lease: UploadLeases.Lease? = null,
+        /** The stamp; a [RecordingCatalog.StampResult] other than STAMPED (held, or a hidden merge part) is read as [Verdict.BUSY] (D15). */
+        stamp: suspend () -> Any?,
     ): Verdict = RecordingDeleter.withDeleteLock {
         val snapshot = TrashedKeys.snapshotOrNull(context)
         when {
+            // Asked inside the lock a merge or un-merge takes its claim through, so the answer cannot go stale before the stamp.
+            com.baba.callvault.data.merge.MergeGuard.refuse(context, name, com.baba.callvault.data.merge.MergeGuard.Act.STAMP, lease) -> Verdict.BUSY
             snapshot == null -> {
                 unknown(context, reader)
                 Verdict.UNKNOWN
             }
             !snapshot.holdsName(name) -> {
-                stamp()
-                Verdict.NOT_TRASHED
+                val stamped = stamp()
+                if (stamped is com.baba.callvault.data.recordings.RecordingCatalog.StampResult &&
+                    stamped != com.baba.callvault.data.recordings.RecordingCatalog.StampResult.STAMPED
+                ) Verdict.BUSY else Verdict.NOT_TRASHED
             }
             runCatchingSuspend { addDriveCopy(context, name, sourceUri, driveUri, driveSize, driveMtime) }
                 .onFailure { AppLogger.w(TAG, "Could not add a landed upload to its trash entry: ${it.javaClass.simpleName}") }

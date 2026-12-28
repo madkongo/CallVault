@@ -139,10 +139,9 @@
     <string name="merge_pick_hint">Επιλέξτε τι τη συνεχίζει. Οι αριθμοί ακολουθούν τη σειρά με την οποία επιλέγετε.</string>
     <string name="merge_primary_hint">Ξεκινά τη συγχωνευμένη κλήση</string>
     <string name="merge_title">Συγχώνευση κλήσεων με %1$s</string>
-    <string name="settings_merge_keep_originals_description">Μετά τη συγχώνευση, αφήστε και τις κλήσεις από τις οποίες προέκυψε στο τηλέφωνο. Ανενεργό από προεπιλογή, ώστε μια συγχώνευση να αφήνει μία εγγραφή. Ο διαχωρισμός μιας συγχωνευμένης κλήσης λειτουργεί και με τους δύο τρόπους.</string>
     <string name="settings_merge_keep_originals_title">Διατήρηση πρωτοτύπων μετά τη συγχώνευση</string>
     <string name="unmerge_confirm">Διαχωρισμός</string>
-    <string name="unmerge_message">Γίνεται ξανά αυτές οι κλήσεις, η καθεμία με την απομαγνητοφώνηση και τις σημειώσεις που είχε:</string>
+    <string name="unmerge_message">Θα δημιουργηθούν χωριστές εγγραφές ακόμη και αν υπάρχουν οι αρχικές. Η ενιαία εγγραφή παραμένει.</string>
     <string name="unmerge_title">Διαχωρισμός αυτής της κλήσης;</string>
     <plurals name="merge_row_badge">
         <item quantity="one">%1$d κλήση</item>
@@ -152,8 +151,7 @@
         <item quantity="one">%1$d κλήση · %2$s</item>
         <item quantity="other">%1$d κλήσεις · %2$s</item>
     </plurals>
-    <string name="merge_note_will_delete">Οι άλλες κλήσεις αφαιρούνται. Ο διαχωρισμός αργότερα τις επαναφέρει.</string>
-    <string name="merge_note_will_keep">Οι άλλες κλήσεις κρατιούνται και στο τηλέφωνο.</string>
+    <string name="merge_note_will_keep">Θα δημιουργηθεί ενιαία εγγραφή. Οι επιλεγμένες εγγραφές διατηρούνται.</string>
     <string name="home_scroll_to_top">Κορυφή</string>
     <string name="home_whatsnew_full_notes">Πλήρεις σημειώσεις έκδοσης</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
@@ -326,8 +324,7 @@
     <string name="merge_progress_title">Συγχώνευση</string>
     <string name="unmerge_progress_title">Διαχωρισμός</string>
     <string name="merge_progress_step">Κλήση %1$d από %2$d</string>
-    <string name="merge_progress_done">Η συγχώνευση ολοκληρώθηκε επιτυχώς</string>
-    <string name="unmerge_progress_done">Ο διαχωρισμός ολοκληρώθηκε επιτυχώς</string>
+    <string name="merge_progress_done">Δημιουργήθηκε ενιαία εγγραφή.</string>
     <string name="progress_closing_in">Κλείσιμο σε %1$ds</string>
     <string name="merge_progress_working">Ένωση των κλήσεων</string>
     <string name="unmerge_progress_working">Διαχωρισμός των κλήσεων</string>
@@ -427,9 +424,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Η πλευρά του άλλου ατόμου της κλήσης σας (%1$s) είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο η δική σας πλευρά. Το αρχείο διατηρείται.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Η μία από τις δύο πλευρές της τελευταίας σας κλήσης είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο μία φωνή. Το αρχείο διατηρείται.</string>
+    <string name="home_health_handoff">Τελευταία κλήση — Η εγγραφή σταμάτησε πρόωρα. Το καταγεγραμμένο μέρος αποθηκεύτηκε.</string>
+    <string name="home_health_handoff_at">Κλήση (%1$s) — Η εγγραφή σταμάτησε πρόωρα. Το καταγεγραμμένο μέρος αποθηκεύτηκε.</string>
+    <string name="home_health_failed_one_side_lost">Τελευταία κλήση — Σε μέρος ή σε όλη τη διάρκεια της κλήσης καταγράφηκε μόνο μία φωνή.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Η μία από τις δύο πλευρές της κλήσης σας (%1$s) είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο μία φωνή. Το αρχείο διατηρείται.</string>
+    <string name="home_health_failed_one_side_lost_at">Κλήση (%1$s) — Σε μέρος ή σε όλη τη διάρκεια της κλήσης καταγράφηκε μόνο μία φωνή.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Η πλευρά του άλλου ατόμου της τελευταίας σας κλήσης είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο η δική σας πλευρά. Το αρχείο διατηρείται.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

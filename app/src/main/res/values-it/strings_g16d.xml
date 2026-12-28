@@ -26,6 +26,13 @@
         <item quantity="one">%d chiamata è ancora su questo telefono mentre CallVault controlla la sua copia su Drive.</item>
         <item quantity="other">%d chiamate sono ancora su questo telefono mentre CallVault controlla le loro copie su Drive.</item>
     </plurals>
+    <plurals name="g16d_usage_unproven">
+        <item quantity="one">%1$d file nelle tue cartelle delle registrazioni viene conservato perché CallVault non può dimostrare di averlo creato. L’eliminazione automatica lo lascia stare. Puoi eliminarlo tu nell’elenco delle registrazioni.</item>
+        <item quantity="many">%1$d file nelle tue cartelle delle registrazioni vengono conservati perché CallVault non può dimostrare di averli creati. L’eliminazione automatica li lascia stare. Puoi eliminarli tu nell’elenco delle registrazioni.</item>
+        <item quantity="other">%1$d file nelle tue cartelle delle registrazioni vengono conservati perché CallVault non può dimostrare di averli creati. L’eliminazione automatica li lascia stare. Puoi eliminarli tu nell’elenco delle registrazioni.</item>
+    </plurals>
+    <string name="g16d_usage_unproven_size">Di questi, %1$s sono su questo telefono.</string>
+    <string name="g16d_usage_unproven_limit">Questi file non contano per il limite di spazio.</string>
     <string name="g16d_storage_full_stopped_at">Memoria piena: la registrazione di questa chiamata si è fermata a %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">La registrazione di questa chiamata ha smesso di essere scritta a %1$s.</string>
     <string name="g16d_cleanup_title">Riordino delle registrazioni</string>

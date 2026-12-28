@@ -96,8 +96,8 @@ internal fun PrivacySubSection(preferences: AppPreferences, updateTrigger: Int) 
 }
 
 /**
- * The app's look: its language, theme, dynamic colour and toasts. Shared with the new Settings screen's
- * "App" group; vibration, the last row of Visual on the classic screen, is [VibrationRow].
+ * The app's look: its language, theme and dynamic colour. Shared with the new Settings screen's
+ * "App" group; what a call's start and end do is [CallPopupsRow] and [VibrationRow].
  */
 /**
  * What the app-language picker shows for [tag]. The Traditional Chinese screens (values-b+zh+Hant,
@@ -118,7 +118,6 @@ internal fun appLanguageDisplayName(tag: String): String = when (tag) {
 internal fun AppearanceRows(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
     val currentThemeMode = remember(updateTrigger) { preferences.getThemeMode() }
     val isDynamicColorEnabled = remember(updateTrigger) { preferences.isDynamicColorEnabled() }
-    val isShowToastsEnabled = remember(updateTrigger) { preferences.isShowToastsEnabled() }
     val context = LocalContext.current
     val resources = LocalResources.current
 
@@ -194,6 +193,7 @@ internal fun AppearanceRows(preferences: AppPreferences, updateTrigger: Int, act
                 HomeSection.Recordings -> R.string.home_recordings_title
                 HomeSection.Transcripts -> R.string.home_transcripts_title
                 HomeSection.Summaries -> R.string.home_summaries_title
+                HomeSection.Collections -> R.string.home_collections_title
             }
             OptionItem(section.key, stringResource(labelRes))
         }
@@ -217,13 +217,20 @@ internal fun AppearanceRows(preferences: AppPreferences, updateTrigger: Int, act
             checked         = isDynamicColorEnabled,
             onCheckedChange = { actions.setDynamicColorEnabled(it) }
         )
-        SettingsToggleRow(
-            icon            = Icons.Filled.NotificationsActive,
-            label           = stringResource(R.string.settings_show_toasts),
-            checked         = isShowToastsEnabled,
-            onCheckedChange = { actions.setShowToastsEnabled(it) }
-        )
     }
+}
+
+/** The pop-up messages about a recording, over the call screen (#707: moved here from the App group, where nobody looked for it). */
+@Composable
+internal fun CallPopupsRow(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
+    val isShowToastsEnabled = remember(updateTrigger) { preferences.isShowToastsEnabled() }
+    SettingsToggleRow(
+        icon            = Icons.Filled.NotificationsActive,
+        label           = stringResource(R.string.settings_show_toasts),
+        description     = stringResource(R.string.settings_show_toasts_desc),
+        checked         = isShowToastsEnabled,
+        onCheckedChange = { actions.setShowToastsEnabled(it) }
+    )
 }
 
 /** Vibrate when a recording starts and stops. */

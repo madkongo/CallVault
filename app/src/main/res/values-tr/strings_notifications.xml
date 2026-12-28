@@ -70,7 +70,7 @@
     <string name="home_status_needs_wifi_title">Kaydetmek için Wi-Fi gerekli</string>
     <string name="home_status_needs_wifi_suggestion">Kaydedici durdu ve Wi-Fi olmadan başlayamaz, bu yüzden aramalar kaydedilmiyor. Wi-Fi’ye bağlanın veya Ayarlar’da “Wi-Fi dışında kaydetmeyi sürdür” seçeneğini açın.</string>
     <string name="notif_stopped_by_user_title">CallVault’u durdurdunuz</string>
-    <string name="notif_stopped_by_user_text">Durdurulduğu sürece aramalar kaydedilmedi. CallVault yeniden açık ve yeni aramaları kaydediyor.</string>
+    <string name="notif_stopped_by_user_text">CallVault yeniden açıldı. Uygulama durdurulmuşken bazı aramalar kaydedilmemiş olabilir. Ana ekranda kayıt durumunu kontrol edin.</string>
     <string name="home_stopped_by_user_text">CallVault’u durdurdunuz — durdurulduğu sürece aramalar kaydedilmedi.</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="home_status_battery_title">Kısıtlanmamış pil kullanımına izin ver</string>

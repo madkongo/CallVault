@@ -8,6 +8,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.guards.GuardKit
 import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -35,7 +36,7 @@ class StoppedAdbdWaitsTest {
         val a = s.indexOf("val deadline = startedAt + LOOPBACK_SELFHEAL_MS")
         assertTrue(a > 0)
         // the wait loop itself polls adbd and gives up only on a persistent stop
-        assertTrue(s.substring(a, a + 1500).contains("adbdPersistentlyStopped()"))
+        assertTrue(GuardKit.restOfBlock(s, a).contains("adbdPersistentlyStopped()"))
     }
 
     @Test
@@ -45,7 +46,8 @@ class StoppedAdbdWaitsTest {
         assertTrue(a > 0)
         val call = s.lastIndexOf("reviveAdbdIfStopped(", a)
         assertTrue(call > 0)
-        val window = s.substring(maxOf(0, call - 900), a + 900)
+        // The block that holds the revival call and the "re-arming" line: the whole branch, however it grows.
+        val window = GuardKit.blockHolding(s, call, a)
         assertTrue(window.contains("adbdPersistentlyStopped()"))
         assertTrue(window.contains("reviveAdbdIfStopped("))
     }

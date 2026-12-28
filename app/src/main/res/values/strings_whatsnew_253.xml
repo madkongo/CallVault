@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The What's New card of 2.5.3. Names of switches and screens are the ones this language shows. -->
+<resources>
+    <string name="whatsnew_253_title">Collections, playback volume and steadier recording</string>
+    <string-array name="whatsnew_253_items">
+        <item>Collections — your tags are now collections of calls from any app; auto-delete leaves those calls alone, like Starred calls</item>
+        <item>Volume — make a quiet recording up to twice as loud, or turn on “Even out voices”; kept for each recording, and the file is not changed</item>
+        <item>Notes — a call’s note now shows on its card, and search finds it</item>
+        <item>Samsung Wi-Fi calls — on phones where these calls came out silent, CallVault now tries to record both sides</item>
+        <item>App calls — if the other person is heard twice at the start, CallVault tries to correct it after the call; a phone call that interrupts an app call no longer costs you its recording</item>
+        <item>Clicks — fixed a cause of repeated clicks in calls recorded with “Keep recording if the helper stops” on</item>
+        <item>Merge and clean-up — merging and un-merging now keep the recordings you started from; auto-delete removes only files CallVault can prove it made</item>
+        <item>File names — add {source} to a custom file name to show Phone, WhatsApp, Telegram and so on</item>
+        <item>Fewer notices — turn off “Pop-up notifications over the call screen” (Settings ▸ Recording), or hide “Saving…” by switching off “Saving recordings” in Android’s notification settings</item>
+        <item>Fixed — repeated crashes when automatic transcription had no speech model, speaker names missing with Groq, and update downloads that broke when Wi-Fi dropped</item>
+    </string-array>
+</resources>

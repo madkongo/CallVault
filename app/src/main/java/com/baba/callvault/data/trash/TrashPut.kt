@@ -10,6 +10,7 @@ package com.baba.callvault.data.trash
 
 import android.content.Context
 import android.net.Uri
+import com.baba.callvault.data.merge.matchesSelection
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.RecordingDeleter.CopyKind
@@ -51,6 +52,9 @@ internal class TrashPut(
         data class Done(val moved: Boolean, val marked: Boolean) : One
         data class Kept(val survivors: List<CopyPlace>) : One
         data object Failed : One
+
+        /** A merge or un-merge holds this call: it was not touched, and the rest of the batch went on. */
+        data object Held : One
     }
 
     /**
@@ -62,7 +66,12 @@ internal class TrashPut(
         val listings = TrashListings(context)
         val results = ArrayList<Pair<String, One>>()
         for ((name, its) in items.groupBy { it.displayName }) {
-            results += RecordingDeleter.withDeleteLock { if (wanted()) trashName(name, its, listings) else null } ?: break
+            results += RecordingDeleter.withDeleteLock {
+                if (!wanted()) return@withDeleteLock null
+                // A call a merge or un-merge holds is not trashed now; only it is skipped, and the outcome names it.
+                if (com.baba.callvault.data.merge.MergeGuard.refuse(context, name, com.baba.callvault.data.merge.MergeGuard.Act.TRASH)) return@withDeleteLock name to One.Held
+                trashName(name, its, listings)
+            } ?: break
         }
         return if (results.isEmpty()) null else collect(results)
     }
@@ -70,6 +79,7 @@ internal class TrashPut(
     /** [trashItems] for chosen copies of one name; null when [wanted] said no. */
     suspend fun trashUris(name: String, uris: List<Uri>, hidesName: Boolean, wanted: () -> Boolean): PutResult? = RecordingDeleter.withDeleteLock {
         if (!wanted()) return@withDeleteLock null
+        if (com.baba.callvault.data.merge.MergeGuard.refuse(context, name, com.baba.callvault.data.merge.MergeGuard.Act.TRASH)) return@withDeleteLock collect(listOf(name to One.Held))
         val row = runCatchingSuspend { catalog().findByName(name) }.getOrElse { return@withDeleteLock failed(it) }
         val local = uris.firstOrNull { !isDrive(it) }
         val drive = uris.firstOrNull { isDrive(it) }
@@ -78,6 +88,10 @@ internal class TrashPut(
 
     private suspend fun trashName(name: String, items: List<RecordingItem>, listings: TrashListings): Pair<String, One> {
         val row = runCatchingSuspend { catalog().findByName(name) }.getOrElse { log.line(SafeLine.of(TrashFileLines.CATALOG_FAILED, Arg.cls(it))); return name to One.Failed }
+        if (items.any { !it.matchesSelection(row) }) {
+            log.line(SafeLine.of(TrashFileLines.SELECTION_CHANGED))
+            return name to One.Failed
+        }
         // The row's copies, and the screen's own URI when the row does not hold it (a screen's URI belongs to its own name).
         val shown = items.map { it.uri }
         val local = row?.localUri?.let(Uri::parse) ?: shown.firstOrNull { !isDrive(it) }
@@ -230,8 +244,10 @@ internal class TrashPut(
             markedInPlace = done.filter { (it.second as One.Done).marked }.map { it.first },
             survivors = results.flatMap { (it.second as? One.Kept)?.survivors.orEmpty() },
             failed = results.any { it.second == One.Failed },
+            held = results.filter { it.second == One.Held }.map { it.first },
         )
-        log.line(SafeLine.of(TrashFileLines.TRASHED, Arg.count(outcome.trashed.size), Arg.count(outcome.markedInPlace.size), Arg.count(outcome.survivors.size), Arg.count(results.count { it.second == One.Failed })))
+        log.line(SafeLine.of(TrashFileLines.TRASHED, Arg.count(outcome.trashed.size), Arg.count(outcome.markedInPlace.size), Arg.count(outcome.survivors.size), Arg.count(results.count { it.second == One.Failed }), Arg.line(com.baba.callvault.data.recordings.RemovedStamps.of(outcome.trashed))))
+        if (outcome.held.isNotEmpty()) log.line(SafeLine.of(TrashFileLines.TRASH_HELD, Arg.count(outcome.held.size)))
         return PutResult(outcome, done.any { (it.second as One.Done).moved })
     }
 

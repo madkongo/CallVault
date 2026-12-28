@@ -230,13 +230,13 @@ object TranscriptRepository {
     }
 
     /**
-     * What the summary and transcript indexes find for the Recordings page's one search line: for
-     * each recording, an excerpt from its summary and/or its transcript.
+     * What the summary, transcript and note indexes find for the Recordings page's one search line: for
+     * each recording, an excerpt from its summary, its transcript and/or its note.
      *
-     * Two indexed `MATCH` queries and nothing else — no row of either table is read unless the index
+     * Three indexed `MATCH` queries and nothing else — no row of any of the tables is read unless the index
      * matched it, so a library of thousands costs what its matches cost, not what its size does.
      * Same guards as [searchPage]: the quoting (the last word a prefix, for someone still typing),
-     * the missing-database answer, and one `runCatching` per index so a failing one still leaves the other.
+     * the missing-database answer, and one `runCatching` per index so a failing one still leaves the other indexes (three now).
      */
     suspend fun searchContent(context: Context, query: String): Map<String, RecordingSearch.ContentHit> {
         if (PageSearch.matchExpression(query, prefixLast = true).isEmpty()) return emptyMap()
@@ -256,8 +256,11 @@ object TranscriptRepository {
         val transcripts = searchForms("transcripts", prepared) { db.transcriptDao().search(it) }
             .mapNotNull { hit -> PageSearch.excerpt(hit.snippet, query)?.let { hit.displayName to it } }
             .toMap()
-        return (summaries.keys + transcripts.keys).associateWith {
-            RecordingSearch.ContentHit(summary = summaries[it], transcript = transcripts[it])
+        val notes = searchForms("notes", prepared) { db.noteDao().searchNotes(it) }
+            .mapNotNull { hit -> PageSearch.excerpt(hit.snippet, query)?.let { hit.displayName to it } }
+            .toMap()
+        return (summaries.keys + transcripts.keys + notes.keys).associateWith {
+            RecordingSearch.ContentHit(summary = summaries[it], transcript = transcripts[it], note = notes[it])
         }
     }
 

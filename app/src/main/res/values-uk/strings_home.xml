@@ -66,15 +66,13 @@
     <string name="settings_merge_keep_originals_title">Залишати оригінали після обʼєднання</string>
     <string name="unmerge_confirm">Розділити</string>
     <string name="unmerge_title">Розділити цей дзвінок?</string>
-    <string name="merge_note_will_delete">Інші дзвінки буде видалено. Пізніше їх можна відновити розділенням.</string>
-    <string name="merge_note_will_keep">Інші записи також залишаться на телефоні.</string>
+    <string name="merge_note_will_keep">Буде створено об’єднаний запис. Вибрані записи залишаться.</string>
     <string name="home_scroll_to_top">Угору</string>
     <string name="home_whatsnew_full_notes">Повний список змін</string>
     <string name="merge_progress_title">Обʼєднання</string>
     <string name="unmerge_progress_title">Розділення</string>
     <string name="merge_progress_step">Дзвінок %1$d із %2$d</string>
-    <string name="merge_progress_done">Успішно обʼєднано</string>
-    <string name="unmerge_progress_done">Успішно розділено</string>
+    <string name="merge_progress_done">Створено об’єднаний запис.</string>
     <string name="progress_closing_in">Закриття через %1$d с</string>
     <string name="merge_progress_working">Обʼєднання дзвінків</string>
     <string name="unmerge_progress_working">Розділення дзвінків</string>
@@ -189,8 +187,7 @@
     <string name="whatsnew_156_title">Контроль запису та впорядкування архіву</string>
     <string name="whatsnew_156_body">Для звичайних і VoIP-дзвінків тепер можна незалежно вибирати автоматичний запис, запит дозволу чи вимкнення.\n\nДодано масове видалення й надсилання записів, а також вибір, яку копію видаляти — локальну чи на Drive.</string>
     <string name="whatsnew_156_where">Налаштування ▸ Запис ▸ Телефонні дзвінки</string>
-    <string name="settings_merge_keep_originals_description">Після обʼєднання залишати початкові записи на телефоні. За замовчуванням вимкнено. Обʼєднану розмову можна розділити.</string>
-    <string name="unmerge_message">Знову зʼявляться ці дзвінки з їхніми транскрипціями та мітками:</string>
+    <string name="unmerge_message">Окремі записи буде створено, навіть якщо оригінали залишилися. Об’єднаний запис збережеться.</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
     <string name="whatsnew_252_title">Новий вигляд і зрозуміле повідомлення, якщо дзвінок не записано</string>
     <string-array name="whatsnew_252_items">
@@ -408,9 +405,11 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Сторона співрозмовника у вашому дзвінку (%1$s) беззвучна протягом усього дзвінка. Записано лише вашу сторону. Файл збережено.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Одна з двох сторін вашого останнього дзвінка беззвучна протягом усього дзвінка. Записано лише один голос. Файл збережено.</string>
+    <string name="home_health_handoff">Останній дзвінок — Запис передчасно зупинився. Записану частину збережено.</string>
+    <string name="home_health_handoff_at">Дзвінок (%1$s) — Запис передчасно зупинився. Записану частину збережено.</string>
+    <string name="home_health_failed_one_side_lost">Останній дзвінок — Протягом усієї розмови або її частини записався голос лише одного співрозмовника.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Одна з двох сторін вашого дзвінка (%1$s) беззвучна протягом усього дзвінка. Записано лише один голос. Файл збережено.</string>
+    <string name="home_health_failed_one_side_lost_at">Дзвінок (%1$s) — Протягом усієї розмови або її частини записався голос лише одного співрозмовника.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Сторона співрозмовника у вашому останньому дзвінку беззвучна протягом усього дзвінка. Записано лише вашу сторону. Файл збережено.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

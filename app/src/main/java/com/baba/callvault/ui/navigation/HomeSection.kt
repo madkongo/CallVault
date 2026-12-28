@@ -28,7 +28,10 @@ enum class HomeSection(val key: String) {
     Transcripts("transcripts"),
 
     /** Everything summarised. */
-    Summaries("summaries");
+    Summaries("summaries"),
+
+    /** The user's collections (tags shown as folders, with Starred first), #690. Back returns to the hub. */
+    Collections("collections");
 
     companion object {
 
@@ -91,7 +94,9 @@ enum class HomeSection(val key: String) {
                 NotificationDestination.Transcript,
                 NotificationDestination.TranscriptFailed,
                 // Under the Settings panel the router opens at the custom server: the waiting rows are on this page.
-                NotificationDestination.HttpOk -> Transcripts
+                NotificationDestination.HttpOk,
+                // Settings opens at the transcription group, where the model is got (AppNavigationScreen).
+                NotificationDestination.ModelNeeded -> Transcripts
             }
         }
     }

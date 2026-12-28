@@ -61,11 +61,11 @@ object CallInProgressGate {
     }
 
     /** Reads the live state. Any failure reads as "safe", for the same fail-open reason. */
-    fun mayInstall(context: Context): Boolean {
+    fun mayInstall(context: Context, what: String = "the update install"): Boolean {
         val state = readState(context)
         val allowed = mayInstall(state.telephony, state.voip, state.mode)
         if (!allowed) {
-            AppLogger.i(TAG, "Deferring the update install: a call is in progress (telephony=${state.telephony} voip=${state.voip} mode=${state.mode})")
+            AppLogger.i(TAG, "Deferring $what: a call is in progress (telephony=${state.telephony} voip=${state.voip} mode=${state.mode})")
         }
         return allowed
     }

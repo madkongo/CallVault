@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #564: the name of the "Saving…" notice's own channel, shown in Android's notification settings. -->
+<resources>
+    <string name="recording_channel_saving_name">Aufnahmen speichern</string>
+</resources>

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">Bộ sưu tập</string>
+    <plurals name="home_collections_count">
+        <item quantity="other">%1$d bộ sưu tập</item>
+    </plurals>
+    <string name="home_hub_collections_body">Các nhóm cuộc gọi của riêng bạn từ mọi ứng dụng, Gắn sao đứng đầu.</string>
+    <string name="collections_keep_note">Cuộc gọi trong một bộ sưu tập được giữ lại khỏi tự dọn dẹp, giống như cuộc gọi gắn sao.</string>
+    <string name="collections_starred">Gắn sao</string>
+    <plurals name="collections_card_calls">
+        <item quantity="other">%1$d cuộc gọi</item>
+    </plurals>
+    <string name="collections_card_rename_hint">Đổi tên bộ sưu tập này: Gắn sao là tên riêng của ngôi sao.</string>
+    <string name="collections_new">Bộ sưu tập mới</string>
+    <string name="collections_starred_long_press">Gắn sao tự điền theo ngôi sao. Chạm vào ngôi sao trên một cuộc gọi để thêm hoặc bỏ nó.</string>
+    <string name="collections_no_calls">Chưa có cuộc gọi nào</string>
+    <string name="collection_empty">Bộ sưu tập này hiện đang trống.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">Đổi tên</string>
+    <string name="collection_menu_delete">Xóa bộ sưu tập</string>
+    <string name="collection_new_title">Bộ sưu tập mới</string>
+    <string name="collection_rename_title">Đổi tên bộ sưu tập</string>
+    <string name="collection_name_hint">Tên</string>
+    <string name="collection_name_starred">Gắn sao là bộ sưu tập riêng của ngôi sao. Hãy chọn tên khác.</string>
+    <string name="collection_name_merges">%1$s đã tồn tại: đổi tên sẽ gộp hai bộ sưu tập.</string>
+    <string name="collection_name_next">Tiếp</string>
+    <string name="collection_rename_ok">Đổi tên</string>
+    <string name="collection_cancel">Hủy</string>
+    <string name="collection_delete_title">Xóa bộ sưu tập %1$s?</string>
+    <string name="collection_delete_body">Các cuộc gọi của nó vẫn ở trong thư viện của bạn; chỉ bộ sưu tập bị xóa.</string>
+    <string name="collection_delete_confirm">Xóa</string>
+    <string name="collection_pick_title">Thêm vào %1$s</string>
+    <string name="collection_pick_add">Thêm</string>
+    <string name="collection_not_made">Chưa thêm gì, nên %1$s chưa được tạo.</string>
+    <string name="collection_add_sheet_title">Thêm vào…</string>
+    <string name="collection_add_new">Bộ sưu tập mới…</string>
+    <string name="collection_add_none">Chưa có bộ sưu tập nào. Hãy tạo một bộ bằng Bộ sưu tập mới.</string>
+    <string name="collection_menu_add">Thêm vào bộ sưu tập…</string>
+    <string name="collection_remove_from">Bỏ khỏi %1$s</string>
+    <plurals name="collection_added_toast">
+        <item quantity="other">Đã thêm %1$d cuộc gọi vào %2$s.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="other">%1$d cuộc gọi đã có sẵn trong %2$s.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="other">%1$d cuộc gọi đã bị xóa trong lúc đó nên được bỏ qua.</item>
+    </plurals>
+    <string name="collection_add_failed">Không thể thêm vào %1$s. Không có gì thay đổi.</string>
+    <string name="collection_rename_failed">Không thể đổi tên %1$s. Không có gì thay đổi.</string>
+    <string name="collection_delete_failed">Không thể xóa %1$s. Không có gì thay đổi.</string>
+    <string name="collection_remove_failed">Không thể bỏ các cuộc gọi khỏi %1$s. Không có gì thay đổi.</string>
+    <string name="collection_deleted_toast">Đã xóa bộ sưu tập %1$s. Các cuộc gọi của nó vẫn ở trong thư viện của bạn.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="other">Đã bỏ %1$d cuộc gọi khỏi %2$s.</item>
+    </plurals>
+    <string name="collection_renamed_toast">Đã đổi tên thành %1$s.</string>
+    <string name="marks_busy">Chờ một chút: thay đổi trên cuộc gọi này vẫn đang được lưu.</string>
+    <string name="marks_remove_ask_title">Bỏ khỏi %1$s?</string>
+    <string name="marks_delete_ask_title">Xóa bộ sưu tập %1$s?</string>
+    <plurals name="marks_ask_body">
+        <item quantity="other">%1$d cuộc gọi sẽ chạm tới cài đặt dọn dẹp của bạn trong tuần tới (lần dọn dẹp gần nhất khoảng %2$s). Khi không còn gắn sao và không nằm trong bộ sưu tập nào khác, chúng có thể bị xóa.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="other">CallVault không thể kiểm tra liệu tự dọn dẹp có xóa %1$d trong số các cuộc gọi này không. Nếu có, chúng có thể bị xóa trong lần dọn dẹp tiếp theo (khoảng %2$s).</item>
+    </plurals>
+    <string name="marks_ask_keep">Giữ lại</string>
+    <string name="marks_ask_remove">Vẫn bỏ</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Nhấn giữ một bộ sưu tập để đổi tên hoặc xóa.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="other">%1$d bản chép lời</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="other">Thêm %1$d bản ghi âm vào…</item>
+    </plurals>
+</resources>

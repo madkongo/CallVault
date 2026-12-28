@@ -39,13 +39,11 @@ class A11yReviewRoundTest {
         h.begin(); q.step()                    // the call-start assert: 10320 + 2000
         f.list = mutableListOf()               // AudioService, step one (30 ms): the list is cleared
         h.onAppChange(setOf(10187))
-        var wroteBefore = f.writes
-        // settle reads: [] then [] (identical), so the write happens on the cleared list
-        while (f.writes == wroteBefore && q.step()) Unit
-        assertTrue(f.list.contains(2000) && f.list.contains(10187))
+        repeat(2) { assertTrue(q.step()) }
+        assertEquals(listOf(2000), f.list)
         f.list = mutableListOf(10187)          // step two (1 s later): the final list, without ours
-        while (q.step()) Unit                  // the re-check 1.5 s after the write
-        assertTrue(f.list.toString(), f.list.containsAll(listOf(10187, 2000)))
+        assertTrue(q.step())
+        assertEquals(listOf(10187, 2000), f.list)
     }
 
     @Test fun `the confirmation is forgotten at once, so no blind re-take`() {
@@ -57,13 +55,19 @@ class A11yReviewRoundTest {
         assertFalse(h.confirmOn(A11yWord.BEFORE_RETAKE))
     }
 
-    @Test fun `a uid the app says is no longer enabled is dropped, the others kept, ours added`() {
-        val f = Fake(mutableListOf(10320, 10187)); val h = A11yHold(f, { 0L })
-        h.begin()
+    @Test fun policyOwnsServiceRemoval() {
+        val f = Fake(mutableListOf(10320, 10187)); val q = Queue()
+        val h = A11yHold(f, { 0L }, 0L, q::post)
+        h.begin(); q.step()
         h.onAppChange(setOf(10320, 10187))
-        f.list = mutableListOf(10320, 10187)   // the stale read still shows 10187
-        h.onAppChange(setOf(10320))             // the app: 10187 was turned off
-        assertEquals(listOf(10320, 2000), f.list)
+        repeat(3) { assertTrue(q.step()) }
+        f.list = mutableListOf(10320, 10187)
+        h.onAppChange(setOf(10320))
+        repeat(2) { assertTrue(q.step()) }
+        assertEquals(listOf(10320, 10187, 2000), f.list)
+        f.list = mutableListOf(10400)
+        assertTrue(q.step())
+        assertEquals(listOf(10400, 2000), f.list)
     }
 
     @Test fun `with no app set the settled read plus ours is written, other uids kept`() {
@@ -76,6 +80,7 @@ class A11yReviewRoundTest {
     @Test fun `an unreadable list is never written from, even with an app set`() {
         val f = object : A11yUidAccess { var w = 0; override fun readDump(): String? = null; override fun write(uids: List<Int>): Int { w++; return 0 } }
         val h = A11yHold(f, { 0L })
+        h.begin()
         h.onAppChange(setOf(10320))
         assertEquals(0, f.w)
     }

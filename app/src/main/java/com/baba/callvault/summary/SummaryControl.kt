@@ -9,6 +9,7 @@
 package com.baba.callvault.summary
 
 import android.content.Context
+import com.baba.callvault.utils.PromotedWork
 import androidx.work.WorkManager
 import com.baba.callvault.transcription.EngineRuns
 import com.baba.callvault.transcription.Interrupt
@@ -33,7 +34,7 @@ object SummaryControl {
 
     /** Test seam for the WorkManager cancel. */
     internal var cancelUniqueWork: (Context, String) -> Unit = { context, name ->
-        WorkManager.getInstance(context).cancelUniqueWork(name)
+        PromotedWork.cancelUniqueWork(WorkManager.getInstance(context), name)
     }
 
     fun cancelFor(context: Context, names: Collection<String>): Int {

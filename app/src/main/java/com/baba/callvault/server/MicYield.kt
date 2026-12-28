@@ -109,12 +109,13 @@ internal object MicYield {
             if (action == Action.YIELD) "action=yielded (our mic released, recording stopped)"
             else "action=kept re-taking (yield is off)"
 
-    /**
-     * The user's words for a yield: only a real QUIRK (the list was confirmed ON and the call app was still silenced) gets the specific "this phone did not let
-     * CallVault share the microphone" text; every other cause (NO_LIST, a failed read, re-assert or re-open) keeps the generic "could not be recorded without muting you".
-     */
-    fun noticeFor(evidence: String): Int = when (packOf(evidence)) {
-        "QUIRK" -> com.baba.callvault.R.string.voip_mic_sharing_ignored_warning
+    /** The silence flag does not establish who caused it. Wall time can include the rest of the call. */
+    fun noticeFor(evidence: String, encodedMs: Long? = null, saved: Boolean = false): Int = when (packOf(evidence)) {
+        "QUIRK" -> when {
+            encodedMs == 0L -> com.baba.callvault.R.string.voip_mic_no_audio
+            saved && encodedMs != null && encodedMs in 1L..999L -> com.baba.callvault.R.string.voip_mic_short_saved
+            else -> com.baba.callvault.R.string.voip_mic_sharing_ignored_warning
+        }
         else -> com.baba.callvault.R.string.voip_mic_yielded_warning
     }
 

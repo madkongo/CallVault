@@ -86,6 +86,41 @@ object RecorderFinish {
         return if (fileOpens()) FinishState.UNFINALISED else FinishState.FAILED_RAW_KEPT
     }
 
+    /**
+     * What the app makes of a capture's stop. [STOPPED_BY_FINISH]: confirmed by its own line while the recorder reads busy with another
+     * capture. The three STILL_RECORDING kinds say why the stop was not confirmed (logged, "log every unknown").
+     */
+    enum class StopVerdict(override val logKey: String) : com.baba.callvault.utils.safelog.LogKeyed {
+        STOPPED("stopped"),
+        STOPPED_BY_FINISH("own-finish"),
+        STILL_RECORDING_NO_ID("no-own-id"),
+        STILL_RECORDING_NO_OWN_LINE("no-own-line"),
+        STILL_RECORDING_OWN_LINE_CURRENT("own-line-current");
+
+        val stillRecording: Boolean get() = this != STOPPED && this != STOPPED_BY_FINISH
+
+        /**
+         * The recorder's speaker turns are this capture's only after a plain stop: once another capture was accepted, its start has
+         * begun a new turn hold that races this capture's teardown, so they are not read (BabApps #693, M1) and the file gets none.
+         */
+        val speakerTurnsAreOwn: Boolean get() = this == STOPPED
+    }
+
+    /**
+     * BabApps #693: is the capture [ownId] stopped, after its stop returned? The recorder's [recorderReadsRecording] flag is shared:
+     * a carrier capture started the moment this one's stop cleared it reads true too. So this capture's own line decides first:
+     * a final line (the encoder is done), or its line beside a newer capture's (a newer start was accepted, which needs this
+     * capture's claim released). With no line for this capture (an older recorder, no id), the flag decides, as before.
+     */
+    fun stopVerdict(recorderReadsRecording: Boolean, diagnostics: String?, ownId: Long?): StopVerdict {
+        if (!recorderReadsRecording) return StopVerdict.STOPPED
+        if (ownId == null) return StopVerdict.STILL_RECORDING_NO_ID
+        val own = read(diagnostics, ownId) ?: return StopVerdict.STILL_RECORDING_NO_OWN_LINE
+        if (own.state != FinishLine.State.UNFINALISED) return StopVerdict.STOPPED_BY_FINISH
+        val current = read(diagnostics)
+        return if (current != null && current.id > ownId) StopVerdict.STOPPED_BY_FINISH else StopVerdict.STILL_RECORDING_OWN_LINE_CURRENT
+    }
+
     /** The finish line of the capture's own health only: the recovery summary after its marker is free text and is never read. */
     private fun read(diagnostics: String?): FinishLine.Reading? = FinishLine.parse(CaptureRecoveryLog.split(diagnostics).first)
     private fun read(diagnostics: String?, id: Long): FinishLine.Reading? = FinishLine.parse(CaptureRecoveryLog.split(diagnostics).first, id)

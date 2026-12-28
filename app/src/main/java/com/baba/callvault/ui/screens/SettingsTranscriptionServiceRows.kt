@@ -225,6 +225,9 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
     // question (the dialog), pinned to the host and network it was asked for.
     var httpWaiting by rememberSaveable(service) { mutableStateOf<HttpConsentAsk?>(null) }
     var httpAsk by rememberSaveable(service) { mutableStateOf<HttpConsentAsk?>(null) }
+    // #640: the every-network OK is kept for this address (read back from prefs after each status read); a bump re-reads both.
+    var httpAlways by rememberSaveable(service) { mutableStateOf(false) }
+    var httpReread by rememberSaveable(service) { mutableStateOf(0) }
 
     // The "waiting for your OK" notice was tapped (general r1 M3): ask at once, or, when this network already has the OK,
     // queue the waiting recordings again at once. Read off the main thread (a bounded name lookup).
@@ -243,14 +246,16 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
     }
 
     // What the address needs, read off the main thread (a bounded name lookup) a moment after the last keystroke.
-    LaunchedEffect(service, baseUrl) {
+    LaunchedEffect(service, baseUrl, httpReread) {
         if (service != TranscriptionService.CUSTOM || CloudEndpoint.validCustomBaseUrl(baseUrl) == null) {
             httpWaiting = null
+            httpAlways = false
             return@LaunchedEffect
         }
         delay(HTTP_STATUS_DEBOUNCE_MS)
         val status = withContext(Dispatchers.IO) { CustomServerNet.status(context, baseUrl) }
         httpWaiting = (status as? CleartextConsent.Status.Ask)?.let { HttpConsentAsk.of(it, forTest = false) }
+        httpAlways = withContext(Dispatchers.IO) { preferences.hasCustomHttpConsentEveryNetwork(CleartextConsent.originOf(baseUrl)) }
     }
 
     /** Runs the Test, after the http question when the address needs one. [pinnedOrigin]: a one-off "Send anyway". */
@@ -267,12 +272,22 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
             }
             val outcome = withContext(Dispatchers.IO) {
                 runCatching { keyStore.set(service, typed) }
+                    // The engine may now be set up: runs held for want of one are asked again (BabApps #576).
+                    .onSuccess { com.baba.callvault.transcription.TranscriptionKick.request(context, com.baba.callvault.transcription.TranscriptionKick.Reason.MODEL_READY) }
                 // Never a crash from a button: anything unexpected reads as "refused".
                 runCatching { CloudTranscriptionClient.forEndpoint(context, endpoint, pinnedOrigin).test(endpoint, typed) }
                     .onFailure { AppLogger.w(TAG, "Key test failed (${it.javaClass.simpleName})") }
                     .getOrDefault(CloudTranscriptionClient.TestOutcome.REFUSED)
             }
             test = outcome.toTestState()
+        }
+    }
+
+    /** After an OK asked by the Test: run it, if the address is still the one the OK was for. */
+    fun testAfterOk(ask: HttpConsentAsk, pinnedOrigin: String?) {
+        val endpoint = CloudEndpoint.resolve(service, baseUrl, model)
+        if (ask.forTest && endpoint != null && CloudConsent.originIs(endpoint, ask.origin)) {
+            startTest(endpoint, key.orEmpty(), askFirst = false, pinnedOrigin = pinnedOrigin)
         }
     }
 
@@ -296,10 +311,16 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
                         withContext(Dispatchers.IO) { HttpOkRequeue.oneNow(context, ask.origin, ask.isPrivate) }
                     }
                     httpWaiting = null
-                    val endpoint = CloudEndpoint.resolve(service, baseUrl, model)
-                    if (ask.forTest && endpoint != null && CloudConsent.originIs(endpoint, ask.origin)) {
-                        startTest(endpoint, key.orEmpty(), askFirst = false, pinnedOrigin = ask.origin.takeIf { ask.networkKey == null })
-                    }
+                    testAfterOk(ask, pinnedOrigin = ask.origin.takeIf { ask.networkKey == null })
+                }
+            },
+            // #640: the OK for this server on every network; it is read back, so the row under the address says it only once kept.
+            onAlways = {
+                httpAsk = null
+                scope.launch {
+                    withContext(Dispatchers.IO) { HttpAlwaysOk.give(context, preferences, ask.origin, ask.isPrivate) }
+                    httpReread++
+                    testAfterOk(ask, pinnedOrigin = null)
                 }
             },
             // Cancel sends nothing.
@@ -343,6 +364,14 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
                 modifier = Modifier.fillMaxWidth(),
             )
             httpWaiting?.let { HttpConsentWarning(it, onOpen = { httpAsk = it }) }
+            if (httpAlways) {
+                HttpAlwaysAllowedLine(onForget = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { HttpAlwaysOk.forget(context, preferences) }
+                        httpReread++
+                    }
+                })
+            }
             OutlinedTextField(
                 value = model,
                 onValueChange = {

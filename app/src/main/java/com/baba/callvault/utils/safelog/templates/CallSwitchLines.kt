@@ -34,6 +34,18 @@ enum class CallSwitchLines(override val text: String) : LogTemplate {
     ARM_STATE("loopback arm: {} ok={}"),
     VC_LEVELS("vc levels: {} ch0 peak={} ch1 peak={} over={}ms"),
     FAR_PLAYER("far player class: {} players={}"),
+    WIFI_TRANSPORT("wifi call transport: {} why={} read={} at={}ms"),
+    WIFI_TRANSPORT_NOT_READ("wifi call transport: not read (why={})"),
+    WIFI_PROPS("wifi call props: {}"),
+    WIFI_MIX_NOT_READY("wifi route: not switched, mix check={}"),
+    SHIPPED_ROUTE("wifi route: {} reason={} mode={} incallfirst={} players={} appcalls={} bothsides={}"),
+    SHIPPED_ROUTE_START("wifi route at start: {} reason={} mode={} incallfirst={} players={} appcalls={} bothsides={}"),
+    SWITCH_REFUSED("switch refused: to={} result={} step={} code={}"),
+    SWITCH_THREW("switch refused: to={} threw={}"),
+    MIX_SWITCH_DONE("app-call mix switch: from={} reason={} exit={} discarded={}ms mix={} carrier={} callending={} failure={}"),
+    MIX_SWITCH_FAILURE("{}"),
+    MIX_SWITCH_NO_FAILURE("NONE"),
+    PROOF_LEFT_TO_OTHER("wifi route: proven as a Wi-Fi call, but left to the new route (mix={} near={} far={})"),
     CALL_SUMMARY("call switch summary: segments={} swaps={} probes={} failures={} maxoffset={}ms shape={} verdict={} gate={}"),
     ;
     override val area get() = "CALLSWITCH"

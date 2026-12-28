@@ -478,4 +478,86 @@ class PublishViaHiddenStagingTest {
         assertEquals(r.uri, saf.docs.keys.single())
         assertTrue(reg.rows.isEmpty())
     }
+    @Test
+    fun mergeNeverFallsBackToDirect() {
+        val saf = FakeFolderProvider(bytes).apply { refuseHiddenCreate = true }
+        assertNull(publisher(saf).publish(request(caller = StagingRegister.Caller.MERGE)))
+        assertTrue(saf.docs.isEmpty() && saf.deleted.isEmpty())
+        assertEquals(listOf("create"), saf.log)
+    }
+
+    @Test
+    fun mergeKeepsPartialWrite() {
+        val saf = FakeFolderProvider(bytes).apply { failWrite = true }
+        val reg = FakeRegister()
+        assertNull(publisher(saf, reg).publish(request(caller = StagingRegister.Caller.MERGE)))
+        assertTrue(saf.deleted.isEmpty())
+        assertTrue(bytes.copyOf(bytes.size / 2).contentEquals(saf.docs.getValue(reg.rows.values.single().uri!!).bytes))
+    }
+
+    @Test
+    fun mergeKeepsStableIdAfterUncertainRename() {
+        val saf = FakeFolderProvider(bytes, pathIds = false).apply { renameThenThrow = true }
+        val reg = FakeRegister()
+        assertNull(publisher(saf, reg).publish(request(caller = StagingRegister.Caller.MERGE)))
+        val uri = created.single().stagingUri!!
+        assertTrue(saf.deleted.isEmpty())
+        assertEquals("call.ogg", saf.docs.getValue(uri).name)
+        assertTrue(bytes.contentEquals(saf.docs.getValue(uri).bytes))
+        assertEquals(uri, reg.rows.values.single().uri)
+    }
+
+    @Test
+    fun refusedMergeRenameLeavesOnlyHiddenCopy() {
+        val saf = FakeFolderProvider(bytes).apply { refuseRename = true }
+        assertNull(publisher(saf).publish(request(caller = StagingRegister.Caller.MERGE)))
+        assertTrue(saf.deleted.isEmpty())
+        assertTrue(bytes.contentEquals(saf.docs.getValue(created.single().stagingUri!!).bytes))
+        assertTrue(saf.listing().isEmpty())
+    }
+
+    @Test
+    fun mergeRefusesEarlierScratch() {
+        val saf = FakeFolderProvider(bytes)
+        val uri = saf.put(".call.cvpart.ogg", bytes.copyOf())
+        val reg = FakeRegister().apply { put(row(uri).copy(caller = StagingRegister.Caller.MERGE)) }
+        assertNull(publisher(saf, reg).publish(request(caller = StagingRegister.Caller.MERGE)))
+        assertEquals(0, saf.calls)
+        assertTrue(bytes.contentEquals(saf.docs.getValue(uri).bytes))
+    }
+
+    @Test
+    fun mergeDoesNotWriteWithoutRegisteredUri() {
+        val saf = FakeFolderProvider(bytes)
+        val register = object : StagedPublish.Reg by FakeRegister() {
+            override fun stage(publishId: String, uri: String) = false
+        }
+        val result = StagedPublish(saf, register, { lines += it.render() }).publish(request(caller = StagingRegister.Caller.MERGE))
+        assertNull(result)
+        assertEquals(listOf("create"), saf.log)
+        assertTrue(saf.deleted.isEmpty())
+    }
+
+    @Test
+    fun mergeRejectsOldTokenBeforeProviderAccess() {
+        val saf = FakeFolderProvider(bytes)
+        val old = saf.put("call.ogg", bytes.copyOf())
+        val token = PublishToken("old", null, old, bytes.size.toLong())
+        assertNull(publisher(saf).publish(request(token = token, caller = StagingRegister.Caller.MERGE)))
+        assertEquals(0, saf.calls)
+        assertTrue(bytes.contentEquals(saf.docs.getValue(old).bytes))
+    }
+
+    @Test
+    fun otherPublishNeverSupersedesMerge() {
+        val saf = FakeFolderProvider(bytes)
+        val old = saf.put(".earlier.cvpart.ogg", bytes.copyOf(7))
+        val reg = FakeRegister()
+        reg.put(row(old, path = "/other").copy(caller = StagingRegister.Caller.MERGE, ownerKey = "owner"))
+        assertNotNull(publisher(saf, reg).publish(request(publishId = "owner")))
+        assertTrue(saf.deleted.isEmpty())
+        assertTrue(bytes.copyOf(7).contentEquals(saf.docs.getValue(old).bytes))
+        assertEquals(old, reg.rows.getValue("p0").uri)
+    }
+
 }

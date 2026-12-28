@@ -171,6 +171,8 @@ fun TranscriptsScreen(
     titleTrailing: (@Composable () -> Unit)? = null,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    /** Drawn as a collection's tab (#690 D10): its own title and tabs, no search line, no import, its own empty text. */
+    collection: CollectionFrame? = null,
     /** "Files beside N recordings still hold deleted text…" (G11-A2 §2.3), or null while none is older than 10 minutes. */
     sidecarNotice: String? = null,
 ) {
@@ -196,7 +198,7 @@ fun TranscriptsScreen(
                     R.plurals.home_selected_count, selection.selected.size, selection.selected.size
                 )
             } else {
-                stringResource(R.string.home_transcripts_title)
+                collection?.title ?: stringResource(R.string.home_transcripts_title)
             },
         // Leaving selection comes first, exactly as on the recordings list: while rows are picked
         // the arrow has to undo that rather than the navigation, or there is no way out but acting.
@@ -221,7 +223,7 @@ fun TranscriptsScreen(
         // button; the two choices are explained on the sheet it opens, when they are being made.
         // Not while selecting, where every tap on the page has become a toggle.
         floatingActionButton = {
-            if (!selection.active) {
+            if (!selection.active && collection == null) {
                 ImportFab(
                     importing = importing,
                     expanded = !listState.isScrollInProgress,
@@ -250,6 +252,8 @@ fun TranscriptsScreen(
                 // The "Select all" row, pinned at the top while selecting and hidden otherwise. Above the
                 // search and import cards (both of which hide during selection anyway), so it sits
                 // directly over the rows whose ticks it drives.
+                // A collection's tabs, first and always shown, so a tab is one tap away whatever the list holds (#690).
+                collection?.let { frame -> item { frame.header() } }
                 if (selection.active) {
                     item {
                         LibrarySelectAllRow(
@@ -270,7 +274,7 @@ fun TranscriptsScreen(
                 // finds each carrying the words around the match. Only once there is something to
                 // search — on an empty page it would be a field that can only ever find nothing.
                 val searching = query.isNotBlank()
-                if (!selection.active && (searching || !groups.isEmpty)) {
+                if (collection == null && !selection.active && (searching || !groups.isEmpty)) {
                     item {
                         SearchLine(
                             query = query,
@@ -293,7 +297,9 @@ fun TranscriptsScreen(
 
                 if (groups.isEmpty) {
                     item {
-                        if (searching) {
+                        if (collection != null) {
+                            LibrarySectionEmpty(title = collection.emptyText, hint = "")
+                        } else if (searching) {
                             LibrarySectionEmpty(
                                 title = stringResource(R.string.search_no_matches_title),
                                 hint = stringResource(R.string.search_no_matches_hint, query.trim()),

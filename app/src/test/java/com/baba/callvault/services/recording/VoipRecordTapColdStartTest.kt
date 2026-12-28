@@ -49,6 +49,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class VoipRecordTapColdStartTest {
 
+    @get:org.junit.Rule
+    val judgeState = VoipJudgeStateRule()
+
     @get:Rule
     val workManagerRule = IsolatedWorkManagerRule()
 
@@ -58,6 +61,7 @@ class VoipRecordTapColdStartTest {
 
     @Before
     fun setUp() {
+        VoipJudgeHistory.forgetForTest()   // the judge history is process-wide: a test starts with none
         workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #576: the notice that after-call transcription waits for a speech model. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-12 (#576), needs a native-speaker check -->
+    <string name="transcription_waiting_model_title">Die Transkription wartet auf ein Sprachmodell</string>
+    <string name="transcription_waiting_model_text">Ihre Anrufe sind gespeichert, aber es wird nichts transkribiert, weil dieses Telefon kein Sprachmodell hat. Tippen Sie, um eines zu laden; die wartenden Anrufe werden dann von selbst transkribiert.</string>
+</resources>

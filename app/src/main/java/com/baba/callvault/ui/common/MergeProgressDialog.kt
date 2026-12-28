@@ -47,7 +47,7 @@ import com.baba.callvault.data.merge.MergePhase
 import kotlinx.coroutines.delay
 
 /** How long the "done" state stays up before closing itself. */
-private const val AUTO_CLOSE_SECONDS = 5
+
 
 /**
  * The height the progress body always occupies.
@@ -77,7 +77,7 @@ data class MergeProgressState(
 ) {
     /** A phase with no per-part count to show — a busy spinner and a label, not the "n/total" ring. */
     val isBusyPhase: Boolean
-        get() = !finished && (phase == MergePhase.DOWNLOADING || phase == MergePhase.DELETING_TEMP)
+        get() = !finished && (phase == MergePhase.DOWNLOADING || phase == MergePhase.DELETING_TEMP || phase == MergePhase.WAITING_FOR_DRIVE)
 }
 
 /**
@@ -174,10 +174,12 @@ fun MergeProgressBody(state: MergeProgressState) {
 
         Spacer(Modifier.size(16.dp))
         Text(
-            text = stringResource(
+            text = if (state.finished && state.isUnMerge)
+                androidx.compose.ui.res.pluralStringResource(R.plurals.created_parts, state.total, state.total)
+            else stringResource(
                 when {
-                    state.finished && state.isUnMerge -> R.string.unmerge_progress_done
                     state.finished -> R.string.merge_progress_done
+                    state.phase == MergePhase.WAITING_FOR_DRIVE -> R.string.merge_phase_waiting_for_drive
                     state.phase == MergePhase.DOWNLOADING -> R.string.merge_progress_downloading
                     state.phase == MergePhase.DELETING_TEMP -> R.string.merge_progress_cleaning_up
                     state.isUnMerge -> R.string.unmerge_progress_working
@@ -207,32 +209,9 @@ fun MergeProgressBody(state: MergeProgressState) {
  */
 @Composable
 fun MergeProgressFooter(state: MergeProgressState, onClose: () -> Unit) {
-    var remaining by remember { mutableIntStateOf(AUTO_CLOSE_SECONDS) }
-
-    // Closes itself, but never silently: the countdown is visible, and Close is there for anyone who
-    // would rather not wait it out.
-    LaunchedEffect(state.finished) {
-        if (!state.finished) return@LaunchedEffect
-        remaining = AUTO_CLOSE_SECONDS
-        while (remaining > 0) {
-            delay(1000)
-            remaining -= 1
-        }
-        onClose()
-    }
-
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (state.finished) {
-            Text(
-                text = stringResource(R.string.progress_closing_in, remaining),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.size(8.dp))
-            TextButton(onClick = onClose) { Text(stringResource(R.string.general_close)) }
-        } else {
-            // Same height as a TextButton, so the footer does not appear from nowhere at the end.
-            Spacer(Modifier.height(40.dp))
-        }
+    if (state.finished) {
+        TextButton(onClick = onClose) { Text(stringResource(R.string.general_close)) }
+    } else {
+        Spacer(Modifier.height(40.dp))
     }
 }

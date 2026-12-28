@@ -160,6 +160,7 @@ internal class TakeoverFeed(
                 }
                 is DrivenPart.Swap -> events.add(TakeoverCtl.Event.Swapped(framesQueued, part.gapFrames, part.far == FarSrc.SINK, 1 - (composite?.nearCh ?: 0), part.carryHeard))
                 is DrivenPart.Gap -> events.add(TakeoverCtl.Event.Gap(framesQueued, part.frames, TakeoverCtl.GapKind.OVERRUN))
+                is DrivenPart.Splice -> Unit // the takeover never splices: it carries no gaps of its own (design D3)
             }
         }
 
@@ -205,7 +206,7 @@ internal class TakeoverFeed(
                     if (lost > 0L) {
                         trace.note(TakeoverTrace.Event.LOST, TakeoverCtl.GapKind.OVERRUN, lost * 1000L / rate)
                         // A composite's output runs behind capture time, so a loss goes INTO its timeline (where it happened), not onto the output's current frame.
-                        if (driver != null) driver.gap(lost) else events.add(TakeoverCtl.Event.Gap(framesQueued, lost, TakeoverCtl.GapKind.OVERRUN))
+                        if (driver != null) emit(driver.gap(lost)) else events.add(TakeoverCtl.Event.Gap(framesQueued, lost, TakeoverCtl.GapKind.OVERRUN))
                     }
                     if (driver != null) {
                         if (chunksRead++ % STAMP_EVERY_CHUNKS == 0L) driver.refreshClock(runCatching { record.timestamp() }.getOrNull()?.let { it.nanoTime to it.framePosition })

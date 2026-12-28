@@ -262,14 +262,20 @@ class BatteryAllowListTest {
         assertEquals(0, BatteryAllowList.load(context).tries)
     }
 
+    /** What the recorder's delivery hands the hook: a held-looking recorder with its arrival time. */
+    private fun delivered() = com.baba.callvault.server.RecorderConnection.ReadyRecord(
+        io.mockk.mockk<com.baba.callvault.server.IRecorderService>(relaxed = true).also { io.mockk.every { it.asBinder() } returns io.mockk.mockk<android.os.IBinder>(relaxed = true) },
+        arrivedAt = 0L, byHandover = false,
+    )
+
     @Test
     fun `a fresh recorder binder queues one pass, through the real onDaemonReady hook`() {
         workManagerRule.start(
             androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build(),
         )
         val queued = { androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork("battery-allow-list").get().size }
-        com.baba.callvault.onDaemonReady(context)
-        com.baba.callvault.onDaemonReady(context)
+        com.baba.callvault.onDaemonReady(context, delivered())
+        com.baba.callvault.onDaemonReady(context, delivered())
         assertEquals("one pass per connect, each queued behind the last (idempotent)", 2, queued())
     }
 
@@ -301,7 +307,7 @@ class BatteryAllowListTest {
     fun `the real onDaemonReady hook asks unthrottled`() {
         BatteryAllowList.requestPass(context, now = System.currentTimeMillis()) // a resume just took the window
         workManagerRule.start(androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build())
-        com.baba.callvault.onDaemonReady(context)
+        com.baba.callvault.onDaemonReady(context, delivered())
         assertEquals(1, androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork("battery-allow-list").get().size)
     }
 

@@ -45,6 +45,12 @@ internal object TranscriptionRunGate {
         allowed
     }
 
+    /**
+     * Frees the slot, then runs the leave hooks (the kick). EVERY leave kicks (BabApps #576, round 2): a run that left because it
+     * could not start can no longer wake the others into a loop, since such a run ends BEFORE the gate (the lasting preconditions
+     * are checked first), and the kick itself wakes one waiting run at a time, at least [TranscriptionKick.GATE_KICK_MIN_GAP_MS]
+     * apart. A leave that did no work still freed the gate a refused run is waiting for.
+     */
     fun leave(kind: Kind, workId: java.util.UUID? = null) {
         synchronized(lock) {
             if (active > 0) active--

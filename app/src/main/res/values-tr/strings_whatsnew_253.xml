@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The What's New card of 2.5.3. Names of switches and screens are the ones this language shows. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-27 (2.5.3 What's New), needs a native-speaker check -->
+    <string name="whatsnew_253_title">Koleksiyonlar, ses düzeyi ve daha güvenilir kayıt</string>
+    <string-array name="whatsnew_253_items">
+        <item>Koleksiyonlar — etiketleriniz artık her uygulamadan aramaların koleksiyonları; otomatik temizlik, yıldızlı aramalar gibi bu aramalara da dokunmaz</item>
+        <item>Ses düzeyi — kısık bir kaydı iki katına kadar yükseltin veya “Sesleri dengele” seçeneğini açın; her kayıt için ayrı saklanır, dosya değişmez</item>
+        <item>Notlar — bir aramanın notu artık kartında görünüyor ve arama onu buluyor</item>
+        <item>Samsung’da Wi-Fi aramaları — bu aramaların sessiz çıktığı telefonlarda CallVault artık iki tarafı da kaydetmeye çalışıyor</item>
+        <item>Uygulama aramaları — başta karşı taraf iki kez duyuluyorsa CallVault bunu aramadan sonra düzeltmeye çalışır; bir uygulama aramasını kesen telefon araması artık o kaydı kaybettirmez</item>
+        <item>Tıkırtılar — “Yardımcı durursa kaydı sürdür” açıkken kaydedilen aramalarda tekrarlayan tıkırtıların bir nedeni giderildi</item>
+        <item>Birleştirme ve temizlik — birleştirme ve ayırma artık başlangıçtaki kayıtları saklar; yalnızca CallVault’un kendi oluşturduğunu kanıtlayabildiği dosyalar otomatik silinir</item>
+        <item>Dosya adları — Phone, WhatsApp, Telegram vb. göstermek için özel dosya adına {source} ekleyin</item>
+        <item>Daha az bildirim — “Arama ekranının üstünde açılır bildirimler” seçeneğini kapatın (Ayarlar ▸ Kayıt) veya Android bildirim ayarlarında “Kayıtların kaydedilmesi” kategorisini kapatarak “Kaydediliyor…” bildirimini gizleyin</item>
+        <item>Düzeltildi — otomatik yazıya dökme için konuşma modeli yokken tekrarlanan çökmeler, Groq ile eksik kalan konuşmacı adları ve Wi-Fi kesilince bozulan güncelleme indirmeleri</item>
+    </string-array>
+</resources>

@@ -25,6 +25,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -91,5 +92,67 @@ class RetentionRemovesSidecarsTest {
         TestListenableWorkerBuilder<RetentionSweepWorker>(context).build().doWork()
 
         coVerify(exactly = 1) { RecordingSidecars.deleteOrphanedFor(any(), match { it.toList() == listOf(gone) }) }
+    }
+
+    private fun swept() = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty().lines().filter { "retention: sweep ran" in it }
+
+    @Test
+    fun `701 the sweep's line names what it deleted, up to five and how many more`() = runBlocking {
+        TestListenableWorkerBuilder<RetentionSweepWorker>(context).build().doWork()
+        assertEquals("${swept()}", 1, swept().size)
+        assertTrue(swept().single(), swept().single().contains("stopped=false: ") && "stamp=20240101101010000" in swept().single() && "stamp=20240102101010000" in swept().single())
+        val seven = (1..7).map { "2024020${it}_101010.000+0200_in_050$it.ogg" }
+        assertEquals("the first five and the rest as a number", 5, "stamp=".toRegex().findAll(com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.RemovalLines.GONE_IN_DRIVE, com.baba.callvault.utils.safelog.Arg.line(com.baba.callvault.data.recordings.RemovedStamps.of(seven))).render()).count())
+        assertTrue(com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.RemovalLines.GONE_IN_DRIVE, com.baba.callvault.utils.safelog.Arg.line(com.baba.callvault.data.recordings.RemovedStamps.of(seven))).render().endsWith("+2 more"))
+    }
+
+    /** What WorkManager does to a running worker at a stop; its method is hidden from apps. */
+    private fun stopNow(worker: androidx.work.ListenableWorker) {
+        val stop = androidx.work.ListenableWorker::class.java.methods.single { it.name == "stop" }
+        if (stop.parameterCount == 0) stop.invoke(worker) else stop.invoke(worker, androidx.work.WorkInfo.STOP_REASON_USER)
+    }
+
+    @Test
+    fun `701 a sweep that was stopped after its first deletion still says what it deleted`() = runBlocking {
+        val worker = TestListenableWorkerBuilder<RetentionSweepWorker>(context).build()
+        coEvery { RecordingsRepository.deleteCopy(any(), any(), any()) } answers { stopNow(worker); true }
+        worker.doWork()
+        assertEquals("${swept()}", 1, swept().size)
+        assertTrue(swept().single(), "(deletedLocal=1 deletedDrive=0 deletedByCap=null," in swept().single() && "stopped=true: stamp=2024010" in swept().single())
+    }
+
+    /** WorkManager's real stop: it cancels the coroutine while the first file is being deleted. Returns what the sweep threw. */
+    private fun sweepCancelledInItsFirstDeletion(): Throwable? = runBlocking {
+        lateinit var job: kotlinx.coroutines.Job
+        var thrown: Throwable? = null
+        coEvery { RecordingsRepository.deleteCopy(any(), any(), any()) } coAnswers {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { job.cancel(); true } // as the real one: the answer is lost at its return
+        }
+        val worker = TestListenableWorkerBuilder<RetentionSweepWorker>(context).build()
+        job = launch { try { worker.doWork() } catch (t: Throwable) { thrown = t; throw t } }
+        job.join()
+        thrown
+    }
+
+    @Test
+    fun `701 a sweep whose work is cancelled in a deletion names that recording once, and the cancellation goes on`() {
+        val thrown = sweepCancelledInItsFirstDeletion()
+        assertTrue("$thrown", thrown is kotlinx.coroutines.CancellationException)
+        coVerify(exactly = 1) { RecordingsRepository.deleteCopy(any(), any(), any()) }
+        assertEquals("${swept()}", 1, swept().size)
+        assertTrue(swept().single(), "(deletedLocal=1 deletedDrive=0 deletedByCap=null," in swept().single() && "stopped=true: stamp=2024010" in swept().single())
+    }
+
+    @Test
+    fun `701 a size cap cancelled in its first deletion counts that one`() {
+        prefs.setRetentionLocalDays(0)
+        prefs.setStorageCapBytes(1L)
+        try {
+            assertTrue(sweepCancelledInItsFirstDeletion() is kotlinx.coroutines.CancellationException)
+            assertEquals("${swept()}", 1, swept().size)
+            assertTrue(swept().single(), "(deletedLocal=0 deletedDrive=0 deletedByCap=1," in swept().single() && "stopped=true: stamp=2024010" in swept().single())
+        } finally {
+            prefs.setStorageCapBytes(0L)
+        }
     }
 }

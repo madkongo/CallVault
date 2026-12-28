@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #690: Collections (tags shown as folders, with Starred first), kept from auto-delete like Starred calls. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-20 (#690), needs a native-speaker check -->
+    <string name="home_collections_title">Gyűjtemények</string>
+    <plurals name="home_collections_count">
+        <item quantity="one">%1$d gyűjtemény</item>
+        <item quantity="other">%1$d gyűjtemény</item>
+    </plurals>
+    <string name="home_hub_collections_body">Saját hívásgyűjteményeid bármelyik alkalmazásból, elöl a Csillagozott.</string>
+    <string name="collections_keep_note">A gyűjteményben lévő hívásokat az automatikus tisztítás nem törli, ahogy a csillagozottakat sem.</string>
+    <string name="collections_starred">Csillagozott</string>
+    <plurals name="collections_card_calls">
+        <item quantity="one">%1$d hívás</item>
+        <item quantity="other">%1$d hívás</item>
+    </plurals>
+    <string name="collections_card_rename_hint">Gyűjtemény átnevezése: a Csillagozott a csillag saját neve.</string>
+    <string name="collections_new">Új gyűjtemény</string>
+    <string name="collections_starred_long_press">A Csillagozott magától megtelik a csillag alapján. Koppints a hívás csillagára a hozzáadáshoz vagy eltávolításhoz.</string>
+    <string name="collections_no_calls">Még nincs hívás</string>
+    <string name="collection_empty">Ez a gyűjtemény most üres.</string>
+    <string name="collection_tab_count">%1$s (%2$d)</string>
+    <string name="collection_menu_rename">Átnevezés</string>
+    <string name="collection_menu_delete">Gyűjtemény törlése</string>
+    <string name="collection_new_title">Új gyűjtemény</string>
+    <string name="collection_rename_title">Gyűjtemény átnevezése</string>
+    <string name="collection_name_hint">Név</string>
+    <string name="collection_name_starred">A Csillagozott a csillag saját gyűjteménye. Válassz másik nevet.</string>
+    <string name="collection_name_merges">A(z) %1$s már létezik: az átnevezés összevonja a kettőt.</string>
+    <string name="collection_name_next">Tovább</string>
+    <string name="collection_rename_ok">Átnevezés</string>
+    <string name="collection_cancel">Mégse</string>
+    <string name="collection_delete_title">Törlöd a(z) %1$s gyűjteményt?</string>
+    <string name="collection_delete_body">A hívásai a könyvtárban maradnak; csak a gyűjtemény törlődik.</string>
+    <string name="collection_delete_confirm">Törlés</string>
+    <string name="collection_pick_title">Hozzáadás: %1$s</string>
+    <string name="collection_pick_add">Hozzáadás</string>
+    <string name="collection_not_made">Semmi nem került hozzáadásra, ezért a(z) %1$s nem jött létre.</string>
+    <string name="collection_add_sheet_title">Hozzáadás ehhez…</string>
+    <string name="collection_add_new">Új gyűjtemény…</string>
+    <string name="collection_add_none">Még nincs gyűjtemény. Hozz létre egyet az Új gyűjteménnyel.</string>
+    <string name="collection_menu_add">Hozzáadás gyűjteményhez…</string>
+    <string name="collection_remove_from">Eltávolítás innen: %1$s</string>
+    <plurals name="collection_added_toast">
+        <item quantity="one">%1$d hívás hozzáadva ehhez: %2$s.</item>
+        <item quantity="other">%1$d hívás hozzáadva ehhez: %2$s.</item>
+    </plurals>
+    <plurals name="collection_already_toast">
+        <item quantity="one">%1$d már benne volt ebben: %2$s.</item>
+        <item quantity="other">%1$d már benne volt ebben: %2$s.</item>
+    </plurals>
+    <plurals name="collection_dropped_toast">
+        <item quantity="one">%1$d hívást időközben töröltek, ezért kimaradt.</item>
+        <item quantity="other">%1$d hívást időközben töröltek, ezért kimaradt.</item>
+    </plurals>
+    <string name="collection_add_failed">Nem sikerült hozzáadni ehhez: %1$s. Semmi sem változott.</string>
+    <string name="collection_rename_failed">Nem sikerült átnevezni: %1$s. Semmi sem változott.</string>
+    <string name="collection_delete_failed">Nem sikerült törölni: %1$s. Semmi sem változott.</string>
+    <string name="collection_remove_failed">Nem sikerült eltávolítani a hívásokat innen: %1$s. Semmi sem változott.</string>
+    <string name="collection_deleted_toast">A(z) %1$s gyűjtemény törölve. A hívásai még a könyvtáradban vannak.</string>
+    <plurals name="collection_removed_toast">
+        <item quantity="one">%1$d hívás eltávolítva innen: %2$s.</item>
+        <item quantity="other">%1$d hívás eltávolítva innen: %2$s.</item>
+    </plurals>
+    <string name="collection_renamed_toast">Új név: %1$s.</string>
+    <string name="marks_busy">Várj egy pillanatot: a hívás egy módosítása még mentés alatt van.</string>
+    <string name="marks_remove_ask_title">Eltávolítod innen: %1$s?</string>
+    <string name="marks_delete_ask_title">Törlöd a(z) %1$s gyűjteményt?</string>
+    <plurals name="marks_ask_body">
+        <item quantity="one">%1$d hívás a következő héten eléri a tisztítási beállításaidat (a következő tisztítás kb. %2$s). Ha már nincs csillagja és más gyűjteménye sem, törölhető.</item>
+        <item quantity="other">%1$d hívás a következő héten eléri a tisztítási beállításaidat (a következő tisztítás kb. %2$s). Ha már nincs csillagjuk és más gyűjteményük sem, törölhetők.</item>
+    </plurals>
+    <plurals name="marks_ask_body_unknown">
+        <item quantity="one">A CallVault nem tudta ellenőrizni, hogy az automatikus tisztítás törölné-e ezek közül %1$d hívást. Ha igen, a következő tisztításkor (kb. %2$s) törölhető.</item>
+        <item quantity="other">A CallVault nem tudta ellenőrizni, hogy az automatikus tisztítás törölné-e ezek közül %1$d hívást. Ha igen, a következő tisztításkor (kb. %2$s) törölhetők.</item>
+    </plurals>
+    <string name="marks_ask_keep">Megtartom</string>
+    <string name="marks_ask_remove">Eltávolítás mégis</string>
+    <!-- 🧪 machine translation 2026-12-20 (#690 round 2), needs a native-speaker check -->
+    <string name="collections_long_press_hint">Tartsa lenyomva a gyűjteményt az átnevezéshez vagy törléshez.</string>
+    <plurals name="collections_card_transcripts">
+        <item quantity="one">%1$d átirat</item>
+        <item quantity="other">%1$d átirat</item>
+    </plurals>
+    <plurals name="collection_add_sheet_title_count">
+        <item quantity="one">%1$d felvétel hozzáadása ehhez…</item>
+        <item quantity="other">%1$d felvétel hozzáadása ehhez…</item>
+    </plurals>
+</resources>

@@ -266,6 +266,8 @@ class CallSessionManager private constructor(context: Context) {
      * [AnswerWait]. Cancelled by IDLE, so a call that is never picked up records nothing.
      */
     private var answerJob: Job? = null
+    private var answerTrail = AnswerTrail(0L)
+    private val callSignals = CallSignalNotes(appContext)
 
 
     init {
@@ -316,8 +318,8 @@ class CallSessionManager private constructor(context: Context) {
 
         AppLogger.i(TAG, "Received new phone state: $stateString (TelephonyManagerINT:$receivedCallState) | Number: ${phoneNumber}")
 
-        if (receivedCallState == TelephonyManager.CALL_STATE_OFFHOOK) carrierOffhookSeen = true
-        if (receivedCallState == TelephonyManager.CALL_STATE_IDLE) carrierOffhookSeen = false
+        callSignals.onState(receivedCallState, decided = session.lastDecision != null)
+        if (receivedCallState != TelephonyManager.CALL_STATE_RINGING) carrierOffhookSeen = receivedCallState == TelephonyManager.CALL_STATE_OFFHOOK
 
         // A dialled number belongs to the outgoing call that follows it, never to a ringing call or the next call.
         if (receivedCallState != TelephonyManager.CALL_STATE_OFFHOOK) {
@@ -330,9 +332,7 @@ class CallSessionManager private constructor(context: Context) {
             // G12-A1 (design §2.2): an outgoing call still held for "start when answered" ended unanswered; read before the cancel.
             val endedWhileWaitingForAnswer = answerJob?.isActive == true
             answerJob?.cancel()
-            if (endedWhileWaitingForAnswer) {
-                CallEndLog.decision(appContext, SafeLine.of(SessionLines.OUTCOME_UNANSWERED_ENDED))
-            }
+            if (endedWhileWaitingForAnswer) CallEndLog.decision(appContext, answerTrail.unansweredLine(System.currentTimeMillis()))
             session.callAt = 0L
             // G04-E (#124): "only during calls" asks for its release check once the quiet time has passed. Memory and a handler post, no I/O.
             com.baba.callvault.integrations.adb.DuringCallsWd.onCallIdle()
@@ -341,7 +341,7 @@ class CallSessionManager private constructor(context: Context) {
             // CallVault mid-call — is when a recording that call left behind can be saved (backlog #4).
             CutOffRescueWorker.schedule(appContext)
             // C3: an update install held back by this call is announced as ready (one notice, no install).
-            UpdateReadyNotice.onAnyCallEnded(appContext)
+            UpdateReadyNotice.onAnyCallEnded(appContext); com.baba.callvault.services.recording.RecorderLeftovers.onAnyCallEnded(appContext) // #701: a read this call turned away
             // #469 (M1): an app call handed over at its start, and never proven taken, is judged now that it is over.
             com.baba.callvault.services.recording.AppCallMissWatch.onPhoneIdle(appContext)
             // Round 4b: a hand-off record left by a process that is gone (restarted during the call) is decided now, off main.
@@ -700,7 +700,7 @@ class CallSessionManager private constructor(context: Context) {
             StartIntentConfirm.AfterSend.GIVE_UP -> {
                 session.startRefusals++
                 session.wasRecordingServiceStartIntentSend = true
-                CallEndLog.record(appContext, SafeLine.of(SessionLines.START_REFUSED_GIVE_UP))
+                CallEndLog.decision(appContext, SafeLine.of(SessionLines.START_REFUSED_GIVE_UP))
             }
         }
     }
@@ -721,8 +721,7 @@ class CallSessionManager private constructor(context: Context) {
         session.startResent = true
         val sent = start()
         CallEndLog.record(
-            appContext,
-            SafeLine.of(
+            appContext, SafeLine.of(
                 SessionLines.START_UNHANDLED_RESENT,
                 Arg.ms(StartIntentConfirm.CONFIRM_GRACE_MS),
                 Arg.line(SafeLine.of(if (sent) SessionLines.WORD_TAKEN else SessionLines.WORD_REFUSED)),
@@ -779,6 +778,7 @@ class CallSessionManager private constructor(context: Context) {
      */
     private suspend fun startWhenAnswered(metadata: RecordingMetadata, simLabel: String?) {
         val startedAt = System.currentTimeMillis()
+        val trail = AnswerTrail(startedAt).also { answerTrail = it }
         var polls = 0
         while (true) {
             val host = RecorderConnection.service
@@ -787,7 +787,7 @@ class CallSessionManager private constructor(context: Context) {
             }
             val state: Int? = AnswerWait.parseState(dump)
             val elapsed: Long = System.currentTimeMillis() - startedAt
-            polls++
+            polls++; trail.polls = polls; trail.lastState = state
             if (AnswerWait.decide(state, elapsed, hostConnected = host != null) == AnswerWait.Decision.START) {
                 val why: AnswerWait.StartWhy = AnswerWait.startWhy(state, elapsed, hostConnected = host != null)
                 AppLogger.i(TAG, "Sending start INTENT for ${metadata.direction} call after $polls polls: $why (state=$state, ${elapsed}ms).")

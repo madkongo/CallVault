@@ -4,7 +4,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="note_save_failed_retrying">A jegyzetet nem sikerült menteni. A CallVault tovább próbálkozik.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="merge_failed_busy">A jegyzetek mentése még folyamatban van. Próbáld újra egy pillanat múlva.</string>
+    <string name="merge_failed_busy">Más művelet fut. Indítsa újra az alkalmazást és próbálja újra.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="library_text_file_kept">A szöveg törölve, de a felvétel melletti fájlt nem sikerült frissíteni, és még tartalmazhatja.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->

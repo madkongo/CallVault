@@ -118,6 +118,8 @@ fun SummariesScreen(
     titleTrailing: (@Composable () -> Unit)? = null,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    /** Drawn as a collection's tab (#690 D10): its own title and tabs, no search line, no import, its own empty text. */
+    collection: CollectionFrame? = null,
 ) {
     // Resolved once for the whole page rather than per row: a row that looked itself up would put a
     // walk of the recordings list behind every visible line of the screen.
@@ -131,7 +133,7 @@ fun SummariesScreen(
                     R.plurals.home_selected_count, selection.selected.size, selection.selected.size
                 )
             } else {
-                stringResource(R.string.home_summaries_title)
+                collection?.title ?: stringResource(R.string.home_summaries_title)
             },
         // Leaving selection comes first, exactly as on the recordings list and on Transcripts.
         onBack = if (selection.active) selection.onClear else onBack,
@@ -168,6 +170,8 @@ fun SummariesScreen(
             ) {
                 // The "Select all" row, pinned at the top while selecting and hidden otherwise — sitting
                 // directly over the rows whose ticks it drives.
+                // A collection's tabs, first and always shown, so a tab is one tap away whatever the list holds (#690).
+                collection?.let { frame -> item { frame.header() } }
                 if (selection.active) {
                     item {
                         LibrarySelectAllRow(
@@ -182,7 +186,7 @@ fun SummariesScreen(
                 // is something to search — on an empty page it would be a field that can only ever find
                 // nothing.
                 val searching = query.isNotBlank()
-                if (!selection.active && (searching || !groups.isEmpty)) {
+                if (collection == null && !selection.active && (searching || !groups.isEmpty)) {
                     item {
                         SearchLine(
                             query = query,
@@ -194,7 +198,9 @@ fun SummariesScreen(
 
                 if (groups.isEmpty) {
                     item {
-                        if (searching) {
+                        if (collection != null) {
+                            LibrarySectionEmpty(title = collection.emptyText, hint = "")
+                        } else if (searching) {
                             LibrarySectionEmpty(
                                 title = stringResource(R.string.search_no_matches_title),
                                 hint = stringResource(R.string.search_no_matches_hint, query.trim()),

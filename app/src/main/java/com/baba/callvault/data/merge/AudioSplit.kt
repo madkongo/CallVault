@@ -8,13 +8,10 @@
 
 package com.baba.callvault.data.merge
 
-import android.media.MediaCodec
 import android.media.MediaFormat
-import android.media.MediaMuxer
 import com.baba.callvault.data.merge.MergeFormat.optInt
 import com.baba.callvault.utils.AppLogger
 import java.io.FileDescriptor
-import java.nio.ByteBuffer
 
 /**
  * Cuts a merged recording back into the calls it was made from — the inverse of [AudioConcat].
@@ -64,7 +61,7 @@ object AudioSplit {
         require(cuts.size == outputs.size) { "Each cut needs somewhere to go" }
         require(cuts.isNotEmpty()) { "Nothing to split" }
         cuts.zipWithNext().forEach { (a, b) ->
-            require(a.frameStart + a.frameCount <= b.frameStart) { "Cuts overlap" }
+            require(Math.addExact(a.frameStart, a.frameCount) <= b.frameStart) { "Cuts overlap" }
         }
 
         cuts.forEachIndexed { i, cut ->
@@ -79,56 +76,18 @@ object AudioSplit {
         val (extractor, format) = MergeFormat.openAudio(merged)
         try {
             val rate = format.optInt(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(1)
-            val outFormat = MediaFormat.createAudioFormat(
-                format.getString(MediaFormat.KEY_MIME) ?: error("No mime"),
-                rate,
-                format.optInt(MediaFormat.KEY_CHANNEL_COUNT, 1)
-            ).apply {
-                // Carry every key the decoder needs (csd-0 above all — without the codec-specific
-                // data the part is a file no decoder will open).
-                copyKeysFrom(format)
+            var baseUs = -1L
+            val written = FrameCopy.write(
+                format,
                 // Restore what concatenation dropped, so the decoder trims this part as its own
                 // encoder intended rather than as the merged stream's.
-                if (cut.encoderDelayUs > 0) {
-                    setInteger(MediaFormat.KEY_ENCODER_DELAY, (cut.encoderDelayUs * rate / 1_000_000L).toInt())
-                }
-                if (cut.encoderPaddingUs > 0) {
-                    setInteger(MediaFormat.KEY_ENCODER_PADDING, (cut.encoderPaddingUs * rate / 1_000_000L).toInt())
-                }
-            }
-
-            val muxer = MediaMuxer(output, MergeFormat.muxerFormatFor(format))
-            val trackIndex = muxer.addTrack(outFormat)
-            muxer.start()
-
-            val capacity = format.optInt(MediaFormat.KEY_MAX_INPUT_SIZE, MergeFormat.FALLBACK_MAX_INPUT_SIZE)
-                .coerceAtLeast(MergeFormat.FALLBACK_MAX_INPUT_SIZE)
-            val buffer = ByteBuffer.allocate(capacity)
-            val info = MediaCodec.BufferInfo()
-
-            var index = 0
-            var written = 0
-            var baseUs = -1L
-            try {
-                while (written < cut.frameCount) {
-                    val size = extractor.readSampleData(buffer, 0)
-                    if (size < 0) break
-                    if (index >= cut.frameStart) {
-                        val sampleUs = extractor.sampleTime
-                        if (baseUs < 0) baseUs = sampleUs
-                        info.offset = 0
-                        info.size = size
-                        info.presentationTimeUs = sampleUs - baseUs
-                        info.flags = SampleFlags.toBufferFlags(extractor.sampleFlags)
-                        muxer.writeSampleData(trackIndex, buffer, info)
-                        written++
-                    }
-                    index++
-                    if (!extractor.advance()) break
-                }
-            } finally {
-                runCatching { muxer.stop() }
-                runCatching { muxer.release() }
+                delaySamples = samplesOf(cut.encoderDelayUs, rate),
+                paddingSamples = samplesOf(cut.encoderPaddingUs, rate),
+                runs = listOf(FrameCopy.Run(extractor, skip = cut.frameStart, count = cut.frameCount)),
+                output = output,
+            ) { _, sampleUs ->
+                if (baseUs < 0) baseUs = sampleUs
+                Math.subtractExact(sampleUs, baseUs)
             }
             check(written == cut.frameCount) {
                 "Recovered $written of ${cut.frameCount} frames from ${cut.frameStart}"
@@ -138,12 +97,6 @@ object AudioSplit {
         }
     }
 
-    /** Copies the keys a muxed audio track needs that [MediaFormat.createAudioFormat] does not set. */
-    private fun MediaFormat.copyKeysFrom(source: MediaFormat) {
-        listOf("csd-0", "csd-1", "csd-2").forEach { key ->
-            if (source.containsKey(key)) setByteBuffer(key, source.getByteBuffer(key))
-        }
-        listOf(MediaFormat.KEY_BIT_RATE, MediaFormat.KEY_MAX_INPUT_SIZE, MediaFormat.KEY_AAC_PROFILE)
-            .forEach { key -> if (source.containsKey(key)) setInteger(key, source.getInteger(key)) }
-    }
+    /** [us] in samples at [rate], or null when the merge recorded none. */
+    private fun samplesOf(us: Long, rate: Int): Int? = if (us > 0) (us * rate / 1_000_000L).toInt() else null
 }

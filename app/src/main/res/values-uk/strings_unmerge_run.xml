@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #582: un-merge outliving its screen. -->
+<resources>
+    <string name="merge_failed_unmerge_running">Операція ще триває.</string>
+    <string name="merge_failed_call_active">Можливо, триває дзвінок. Повторіть після нього.</string>
+    <string name="delete_held_by_merge">Не переміщено й не видалено, бо триває об\'єднання або розділення: %1$s. Спробуйте ще раз, коли воно завершиться.</string>
+    <!-- BabApps #582 round 5: machine-written, unreviewed. -->
+    <string name="merge_failed_busy_deleting">Інше видалення ще виконується. Спробуйте за мить.</string>
+    <string name="merge_failed_being_deleted">Цей дзвінок поки не можна об’єднати: його видалення не завершено. Спроба повторюється під час кожного запуску застосунку.</string>
+    <string name="merge_failed_drive_copy_running">Копіювання цього дзвінка на Drive ще триває. Спробуйте ще раз, коли воно завершиться.</string>
+    <string name="merge_failed_name_unavailable">Для об’єднаного запису не залишилося вільної назви. Нічого не змінено.</string>
+    <string name="merge_failed_storage">Недостатньо місця для безпечного початку. Нічого не змінено.</string>
+    <string name="merge_phase_waiting_for_drive">Очікування завершення копіювання на Drive</string>
+    <string name="run_card_unreadable">Не вдалося прочитати старі журнали.</string>
+    <string name="run_card_stop">Зупинити</string>
+    <string name="run_stop_failed">Не вдалося зупинити операцію.</string>
+    <string name="trash_kept_held">Залишено в кошику: триває об’єднання або розділення.</string>
+    <string name="join_failed">Не вдалося завершити об’єднання. %1$s Можливо, створено файли. Перевірте «Записи» та папку записів.</string>
+    <string name="separate_failed">Не вдалося завершити поділ. %1$s Можливо, створено файли. Перевірте «Записи» та папку записів.</string>
+    <string name="merge_library">Не вдалося оновити бібліотеку.</string>
+    <string name="merge_details">Не вдалося скопіювати відомості.</string>
+    <string name="merge_tracks">Запис має кілька звукових доріжок.</string>
+    <string name="merge_partition">Частини охоплюють не весь звук.</string>
+    <string name="copy_unfinished">Неповна копія може містити звук. Збережіть її перед очищенням.</string>
+    <string name="save_unfinished">Зберегти копію</string>
+    <string name="copy_failed">Не вдалося зберегти копію.</string>
+    <string name="copy_unknown">Не вдалося прочитати неповні копії.</string>
+    <string name="run_stopped">Зупинено. Перевірте «Записи», папку записів і кошик.</string>
+    <string name="run_interrupted">Операцію перервано. Перевірте «Записи», папку записів і кошик.</string>
+    <string name="run_running">Операція ще триває.</string>
+    <string name="run_gone">Немає операцій у черзі.</string>
+    <plurals name="created_parts">
+        <item quantity="one">Створено окремих записів: %1$d.</item>
+        <item quantity="few">Створено окремих записів: %1$d.</item>
+        <item quantity="many">Створено окремих записів: %1$d.</item>
+        <item quantity="other">Створено окремих записів: %1$d.</item>
+    </plurals>
+    <string name="merge_move_originals">Перемістити оригінали в кошик</string>
+    <string name="merge_move_join">Перемістити об’єднаний запис у кошик</string>
+    <string name="merge_check_outputs">Перевірте нові записи, перш ніж переміщувати вибрані в кошик.</string>
+    <string name="merge_check_selection">Не вдалося підтвердити вибір. Виберіть записи в розділі «Записи».</string>
+</resources>

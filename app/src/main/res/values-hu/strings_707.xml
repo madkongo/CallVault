@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #707: what the switch for the pop-up messages about recording covers. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-27 (#707), with settings_show_toasts in strings.xml: needs a native-speaker check -->
+    <string name="settings_show_toasts_desc">Rövid üzenetek a képernyőn, például „A felvétel elindult”, amikor a felvétel elindul, szünetel vagy véget ér. A kikapcsolásuk nem változtat a felvételen.</string>
+</resources>

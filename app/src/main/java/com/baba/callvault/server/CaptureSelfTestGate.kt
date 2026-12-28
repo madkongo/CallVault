@@ -49,6 +49,9 @@ internal object CaptureSelfTestGate {
         return true
     }
 
+    /** Whether a self-test is in flight (between [tryEnter] and [leave]). */
+    fun isRunning(): Boolean = running.get()
+
     fun leave() {
         running.set(false)
     }
