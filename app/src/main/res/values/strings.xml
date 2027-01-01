@@ -663,6 +663,7 @@
     <string name="drive_copy_progress">%1$d of %2$d copied</string>
     <string name="drive_copy_stop">Stop for now</string>
     <string name="transcription_model_label">Model</string>
+    <string name="transcription_model_tinyasr" translatable="false">TinyASR</string>
     <string name="transcription_model_small">Fast</string>
     <!--
       "Best quality" deliberately keeps its key and moves to the q8_0 tier, rather than a new key

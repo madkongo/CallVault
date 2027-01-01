@@ -120,6 +120,11 @@ object TranscriptionLabels {
      */
     @StringRes
     fun titleOf(model: TranscriptionModel): Int = when (model) {
+        // One name for every file: the language picks the file, so the user never chooses between them.
+        TranscriptionModel.TINYASR_AR, TranscriptionModel.TINYASR_TR, TranscriptionModel.TINYASR_PL, TranscriptionModel.TINYASR_HI_UR,
+        TranscriptionModel.TINYASR_ES_IT_PT, TranscriptionModel.TINYASR_FR_DE, TranscriptionModel.TINYASR_EN_RU_UK, TranscriptionModel.TINYASR_FA,
+        TranscriptionModel.TINYASR_BN, TranscriptionModel.TINYASR_EL, TranscriptionModel.TINYASR_VI, TranscriptionModel.TINYASR_ZH,
+        TranscriptionModel.TINYASR_HU, TranscriptionModel.TINYASR_HE, TranscriptionModel.TINYASR_YUE -> R.string.transcription_model_tinyasr
         TranscriptionModel.SMALL_Q5_1 -> R.string.transcription_model_small
         TranscriptionModel.LARGE_V3_TURBO_Q5_0 -> R.string.transcription_model_best_small_download
         TranscriptionModel.LARGE_V3_TURBO_Q8_0 -> R.string.transcription_model_best
@@ -133,6 +138,10 @@ object TranscriptionLabels {
      */
     @StringRes
     fun creditOf(model: TranscriptionModel): Int? = when (model) {
+        TranscriptionModel.TINYASR_AR, TranscriptionModel.TINYASR_TR, TranscriptionModel.TINYASR_PL, TranscriptionModel.TINYASR_HI_UR,
+        TranscriptionModel.TINYASR_ES_IT_PT, TranscriptionModel.TINYASR_FR_DE, TranscriptionModel.TINYASR_EN_RU_UK, TranscriptionModel.TINYASR_FA,
+        TranscriptionModel.TINYASR_BN, TranscriptionModel.TINYASR_EL, TranscriptionModel.TINYASR_VI, TranscriptionModel.TINYASR_ZH,
+        TranscriptionModel.TINYASR_HU, TranscriptionModel.TINYASR_HE, TranscriptionModel.TINYASR_YUE,
         TranscriptionModel.SMALL_Q5_1,
         TranscriptionModel.LARGE_V3_TURBO_Q5_0,
         TranscriptionModel.LARGE_V3_TURBO_Q8_0 -> null

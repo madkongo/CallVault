@@ -69,14 +69,15 @@ fun TranscribeAgainDialog(
             com.baba.callvault.data.AppPreferences(context).getTranscriptionModelId()
         }
     }
+    val installedIds = rememberInstalledModelIds()
     var service by remember(services) { mutableStateOf(services.first()) }
     var language by remember(languageSetting, services) {
         mutableStateOf(
             TranscribeAgainLanguage.forService(TranscriptionLabels.preselectedLanguageKey(languageSetting), languageSetting, services.first(), modelId),
         )
     }
-    androidx.compose.runtime.LaunchedEffect(modelId) {
-        language = TranscribeAgainLanguage.forService(language, languageSetting, service, modelId)
+    androidx.compose.runtime.LaunchedEffect(modelId, installedIds) {
+        language = TranscribeAgainLanguage.forService(language, languageSetting, service, modelId, installedIds)
     }
     var deleteSummary by remember(hasSummary) { mutableStateOf(hasSummary) }
 
@@ -100,6 +101,7 @@ fun TranscribeAgainDialog(
                     onSelected = { language = it },
                     modelId = modelId,
                     isCloud = service.isCloud,
+                    installedIds = installedIds,
                 )
                 if (services.size > 1) {
                     Text(
@@ -114,7 +116,7 @@ fun TranscribeAgainDialog(
                                 onClick = {
                                     service = option
                                     // A pick the new engine cannot decode moves now, so the field and the confirm agree.
-                                    language = TranscribeAgainLanguage.forService(language, languageSetting, option, modelId)
+                                    language = TranscribeAgainLanguage.forService(language, languageSetting, option, modelId, installedIds)
                                 },
                                 label = { Text(serviceName(option)) },
                                 // Stated, not left to Material's default, which renders coral in this theme.
@@ -177,9 +179,9 @@ internal object TranscribeAgainLanguage {
      * offered; else Detect automatically. Offered is computed without keeping the current pick visible, so an undecodable
      * pick is never kept just because it is selected.
      */
-    fun forService(current: String, setting: String?, service: TranscriptionService, modelId: String?): String {
+    fun forService(current: String, setting: String?, service: TranscriptionService, modelId: String?, installedIds: Set<String>? = null): String {
         val offered = com.baba.callvault.transcription.model.TranscriptionModelOffer
-            .languagesOffered(TranscriptionLabels.LANGUAGE_OPTIONS, modelId, selectedLanguage = null, isCloud = service.isCloud)
+            .languagesOffered(TranscriptionLabels.LANGUAGE_OPTIONS, modelId, selectedLanguage = null, isCloud = service.isCloud, installedIds = installedIds)
             .mapTo(HashSet()) { com.baba.callvault.transcription.TranscriptionLanguageChoice.encode(it) }
         val settingKey = com.baba.callvault.transcription.TranscriptionLanguageChoice.encode(setting)
         return when {

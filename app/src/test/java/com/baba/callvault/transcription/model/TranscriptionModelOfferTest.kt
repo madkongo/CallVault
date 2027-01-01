@@ -17,7 +17,7 @@ import org.junit.Test
 class TranscriptionModelOfferTest {
 
     private val persian = TranscriptionModel.LARGE_V3_TURBO_PERSIAN_Q5_0
-    private val general = TranscriptionModel.entries.filter { it.language == null }
+    private val general = TranscriptionModel.entries.filter { it.language == null && !it.isTinyAsr }
 
     @Test
     fun persian_pinned_lists_the_persian_tier() {
@@ -32,7 +32,7 @@ class TranscriptionModelOfferTest {
             val offered = TranscriptionModelOffer.offered(language, TranscriptionModel.DEFAULT.id, emptySet())
 
             assertFalse("listed for $language", persian in offered)
-            assertEquals("general tiers for $language", general, offered)
+            assertEquals("general tiers for $language", general, offered.filterNot { it.isTinyAsr })
         }
     }
 

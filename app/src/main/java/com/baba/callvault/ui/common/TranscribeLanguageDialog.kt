@@ -82,6 +82,7 @@ fun TranscribeLanguageDialog(
                     label = stringResource(R.string.transcription_language_label),
                     selectedKey = picked,
                     onSelected = { picked = it },
+                    installedIds = rememberInstalledModelIds(),
                 )
             }
         },

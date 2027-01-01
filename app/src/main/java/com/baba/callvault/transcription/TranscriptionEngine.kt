@@ -13,10 +13,12 @@ import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import com.baba.callvault.server.speakers.OfflineSpeakerLabeller
+import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.SafeLine
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.Executors
 
 /**
@@ -263,6 +265,35 @@ object TranscriptionEngine {
             .getOrDefault(emptyList())
     }
 
+    /** TinyASR's pointer, or 0. It needs its voice detector, so a detector that could not be unpacked is a failed load. */
+    private fun loadTinyAsr(context: Context, modelPath: String, threads: Int): Long {
+        val vadPath = VadModel.ensureTinyAsrExtracted(context) ?: return 0L
+        return TinyAsrNative.load(modelPath, vadPath, threads.coerceAtMost(TINYASR_MAX_THREADS))
+    }
+
+    /** Past this TinyASR gains nothing worth the heat: it is already many times faster than the call is long. */
+    private const val TINYASR_MAX_THREADS = 4
+
+    /**
+     * One TinyASR pass over [audio], in its own timeline. [DecodeSettings] and the prompt are whisper's and do not apply.
+     * Empty when the run was interrupted; throws, as [decodePass] does, when the pass failed and nobody asked it to stop.
+     */
+    private fun tinyAsrPass(
+        token: RunToken, spurious: (SafeLine) -> Unit, ptr: Long, audio: FloatArray, language: String?, pass: Int, passes: Int,
+    ): List<TranscriptSegment> {
+        requireNotNull(language) { "TinyASR must be told the language" }
+        whisperActive = true
+        val words = try {
+            TinyAsrNative.transcribe(ptr, audio, language)
+        } finally {
+            whisperActive = false
+        }
+        if (words != null) return TinyAsrWords.segments(words)
+        if (EngineAbortCheck.isInterrupted(token, EngineRuns.whisper, spurious)) return emptyList()
+        AppLogger.w(TAG, "TinyASR failed on pass $pass/$passes; the transcript is not stored as complete")
+        error("TinyASR failed on pass $pass/$passes")
+    }
+
     suspend fun transcribe(
         context: Context,
         uri: Uri,
@@ -324,18 +355,23 @@ object TranscriptionEngine {
         lastSetupMs = 0L
         val setupStartedAt = SystemClock.elapsedRealtime()
         val libDir = context.applicationInfo.nativeLibraryDir
-        // systemInfo loads the ggml backends under the shared gate, so a summary starting at the same
-        // moment cannot register them at the same time (C83).
-        NativeBackendGate.shared.ensureLoaded("whisper") { WhisperNative.systemInfo(libDir) }
-        val ptr = WhisperNative.initContext(modelPath, libDir)
-        if (ptr == 0L) error("Could not load whisper model at $modelPath")
+        val isTinyAsr = TranscriptionModel.entries.any { it.isTinyAsr && it.fileName == File(modelPath).name }
+        val threads = preferredThreadCount()
+        val ptr = if (isTinyAsr) {
+            loadTinyAsr(context, modelPath, threads)
+        } else {
+            // systemInfo loads the ggml backends under the shared gate, so a summary starting at the same
+            // moment cannot register them at the same time (C83).
+            NativeBackendGate.shared.ensureLoaded("whisper") { WhisperNative.systemInfo(libDir) }
+            WhisperNative.initContext(modelPath, libDir)
+        }
+        if (ptr == 0L) error("Could not load the speech model at $modelPath")
         try {
-            val threads = preferredThreadCount()
             lastThreadCount = threads
             // Extracted here rather than at startup: it costs a file copy once in the app's
             // lifetime, and this is the only place that needs it. Null when it could not be
             // unpacked, which decodes exactly as the app did before VAD existed.
-            val vadModelPath = if (settings.useVad) VadModel.ensureExtracted(context) else null
+            val vadModelPath = if (settings.useVad && !isTinyAsr) VadModel.ensureExtracted(context) else null
             // Setup ends here — the next thing this does is decode audio. Captured before the loop
             // so a run aborted part-way still leaves an honest figure behind.
             lastSetupMs = SystemClock.elapsedRealtime() - setupStartedAt
@@ -347,13 +383,14 @@ object TranscriptionEngine {
 
             val all = mutableListOf<TranscriptSegment>()
 
-            // One whisper pass over [audio], whose text is trusted from [chunk] on (chunk.decodeFromMs is where the audio
+            // One pass of the engine over [audio], whose text is trusted from [chunk] on (chunk.decodeFromMs is where the audio
             // REALLY started, which a seek may have moved earlier than planned).
             fun passOver(audio: FloatArray, chunk: ChunkPlan.Chunk, index: Int, total: Int): List<TranscriptSegment> {
-                // A slice decoded after a Stop is never handed to whisper (N2-118).
+                // A slice decoded after a Stop is never handed to the engine (N2-118).
                 if (token.isInterrupted) return emptyList()
                 token.passIndex = index + 1
                 token.passCount = total
+                if (isTinyAsr) return ChunkPlan.stitch(tinyAsrPass(token, spurious, ptr, audio, language, index + 1, total), chunk)
                 // Bracketed as tightly as possible around the native call: outside it, the counter
                 // still holds whatever the previous run left behind.
                 whisperActive = true
@@ -451,7 +488,7 @@ object TranscriptionEngine {
 
             return all.also { AppLogger.i(TAG, "Produced ${it.size} segments across ${if (sequential) chunkCount else plan.size} pass(es)") }
         } finally {
-            WhisperNative.freeContext(ptr)
+            if (isTinyAsr) TinyAsrNative.free(ptr) else WhisperNative.freeContext(ptr)
         }
         } finally {
             // The handover out, after the run's last native call and before the runner releases the permit.

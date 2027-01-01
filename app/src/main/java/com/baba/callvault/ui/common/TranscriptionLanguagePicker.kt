@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -70,13 +71,25 @@ import androidx.compose.ui.platform.LocalContext
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.transcription.TranscriptionLanguageChoice
 import com.baba.callvault.transcription.cloud.TranscriptionService
+import com.baba.callvault.transcription.model.ModelRepository
 import com.baba.callvault.transcription.model.TranscriptionModelOffer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** How many rows to leave above the selected one when the list opens scrolled to it. */
 private const val ROWS_ABOVE_SELECTED = 2
 
 /** Tall enough for most of the list, short enough that the dialog never reads as a new screen. */
 private val DIALOG_MAX_HEIGHT = 560.dp
+
+/** The speech models on the phone, for [TranscriptionLanguagePicker]; null until the disk has answered, off the main thread. */
+@Composable
+internal fun rememberInstalledModelIds(): Set<String>? {
+    val context = LocalContext.current
+    return produceState<Set<String>?>(null, context) {
+        value = withContext(Dispatchers.IO) { ModelRepository.installedModels(context).mapTo(HashSet()) { it.id } }
+    }.value
+}
 
 /**
  * The one transcription-language picker, used by Settings (classic and per-page), the setup wizard and
@@ -95,6 +108,8 @@ private val DIALOG_MAX_HEIGHT = 560.dp
  * @param modelId the on-device model whose vocabulary filters the list; null reads the stored choice afresh on
  *   every composition (it used to be read once, so the list kept the model it was first drawn with, review C159).
  * @param isCloud whether a cloud service transcribes, in which case nothing is hidden; null reads the stored service.
+ * @param installedIds for a language picked for one run only: the models on the phone, so only a language that can start
+ *   is listed ([TranscriptionModelOffer.languagesOffered]); null where the choice is a setting.
  */
 @Composable
 fun TranscriptionLanguagePicker(
@@ -104,6 +119,7 @@ fun TranscriptionLanguagePicker(
     modifier: Modifier = Modifier,
     modelId: String? = null,
     isCloud: Boolean? = null,
+    installedIds: Set<String>? = null,
 ) {
     // Cantonese is hidden while the small model is selected: small cannot decode it (BabApps item 117) - but
     // only for on-device runs; the cloud service decodes it (review C159).
@@ -118,6 +134,7 @@ fun TranscriptionLanguagePicker(
                 effectiveModelId,
                 selectedKey.takeIf { it != TranscriptionLanguageChoice.AUTO },
                 effectiveIsCloud,
+                installedIds,
             ).map { code ->
                 TranscriptionLanguageChoice.encode(code) to stringResource(TranscriptionLabels.languageOf(code))
             }

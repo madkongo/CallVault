@@ -26,6 +26,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.transcription.model.TranscriptionModel
+import com.baba.callvault.transcription.model.TranscriptionModelChoice
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
@@ -111,7 +112,7 @@ class TranscriptionWorker(
         // run that holds the gate only to find it cannot start used to refuse every other run behind it as BUSY and then wake
         // them all by leaving (BabApps #576, A-1).
         val early = AppPreferences(applicationContext)
-        val earlyModel = TranscriptionModel.fromId(early.getTranscriptionModelId()) ?: TranscriptionModel.DEFAULT
+        val earlyModel = TranscriptionModelChoice.forRun(applicationContext, early, inputData.getString(KEY_LANGUAGE))
         lastingPreconditionExit(early, earlyModel, chooseEngine(early, earlyModel))?.let { return it }
         // Summaries already wait for a transcription; this is the other half. Both models in the main process
         // are ~2.5 GB and 12 threads, slower and hotter, and the same pairing can crash (review R38, C83).
@@ -227,8 +228,7 @@ class TranscriptionWorker(
 
         val prefs = AppPreferences(applicationContext)
 
-        val model = TranscriptionModel.fromId(prefs.getTranscriptionModelId())
-            ?: TranscriptionModel.DEFAULT
+        val model = TranscriptionModelChoice.forRun(applicationContext, prefs, inputData.getString(KEY_LANGUAGE))
         val single = inputData.getString(KEY_DISPLAY_NAME)
         val serviceOverride = inputData.getString(KEY_SERVICE)?.let { TranscriptionService.fromKey(it) }
 
@@ -257,7 +257,7 @@ class TranscriptionWorker(
         if (userRequested) {
             // A user request always names one recording. Its length is read from the container, which
             // costs milliseconds and happens before the model is loaded.
-            val estimatedMs = single?.let { estimatedMsFor(it, prefs, serviceOverride) } ?: 0L
+            val estimatedMs = single?.let { estimatedMsFor(it, prefs, serviceOverride, model) } ?: 0L
             if (TranscriptionNoticePolicy.showsNotification(userRequested = true, estimatedMs = estimatedMs)) {
                 AppLogger.i(TAG, "Showing the notification: this run may outlast Android's job limit (~${estimatedMs / 1000}s)")
                 if (promote()) return@withContext foregroundDeferred()
@@ -373,7 +373,7 @@ class TranscriptionWorker(
                 // A new recording is a new clock; announcing the same one again changes nothing.
                 progress.startRecording(
                     displayName = current,
-                    estimatedMs = estimatedMsFor(current, prefs, serviceOverride),
+                    estimatedMs = estimatedMsFor(current, prefs, serviceOverride, model),
                     nowMs = SystemClock.elapsedRealtime(),
                 )
                 publishProgress(progress.percent(reportedPercent = 0, nowMs = SystemClock.elapsedRealtime()))
@@ -452,6 +452,7 @@ class TranscriptionWorker(
         // The engine this run actually uses (#72 can pick one): pricing a phone run at cloud speed skipped
         // the notification that keeps a 13-minute job alive (measured on the OP9, 2026-11-05).
         service: TranscriptionService?,
+        model: TranscriptionModel,
     ): Long {
         val uri = RecordingCatalog.all(applicationContext)
             .firstOrNull { it.displayName == displayName }
@@ -460,7 +461,7 @@ class TranscriptionWorker(
             ?: return 0L
         val audioMs = runCatching { AudioDecoder.durationMs(applicationContext, uri) }.getOrDefault(0L)
         return if (audioMs <= 0L) 0L else TranscriptionEstimate.estimateMs(
-            audioMs, TranscriptionRouting.runCost(prefs, service ?: prefs.getTranscriptionService()),
+            audioMs, TranscriptionRouting.runCost(prefs, service ?: prefs.getTranscriptionService(), model),
         )
     }
 

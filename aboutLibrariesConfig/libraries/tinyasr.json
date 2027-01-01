@@ -1,0 +1,15 @@
+{
+  "uniqueId": "com.github.dkaraush.tinyasr",
+  "developers": [
+    {
+      "name": "The TinyASR authors",
+      "organisationUrl": "https://github.com/dkaraush/tinyasr"
+    }
+  ],
+  "description": "Small on-device speech recognition in Rust. Built into the app as native code; its language models are downloaded.",
+  "name": "TinyASR",
+  "website": "https://github.com/dkaraush/tinyasr",
+  "licenses": [
+    "Apache-2.0"
+  ]
+}

@@ -5,6 +5,11 @@ All notable changes to CallVault are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- **TinyASR for on-device transcription.** New installs transcribe with TinyASR: one 31-40 MB model for the chosen language
+  instead of a Whisper model of 190-874 MB, and many times faster. Whisper stays under Settings ▸ Transcription ▸ Model, and is
+  still what runs with "Detect automatically". An install that already uses a Whisper model keeps it.
+
 ## [2.5.3] — 2026-12-28
 
 <!-- The release step sets the date. Everything in 2.5.3 is 🧪 VERIFYING unless a line says otherwise: tested with unit tests,

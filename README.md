@@ -64,7 +64,7 @@ Recordings are Opus in an `.ogg` file at 24 kbps by default (AAC/`.m4a` also ava
 
 Both run on the phone, on the CPU, with no account and no network.
 
-**Transcription** uses [whisper.cpp](https://github.com/ggerganov/whisper.cpp). Two models — 190 MB, or 574 MB for better quality — downloaded once over Wi-Fi.
+**Transcription** uses [TinyASR](https://github.com/dkaraush/tinyasr) by default: one 31–40 MB model per language group, downloaded once. [whisper.cpp](https://github.com/ggerganov/whisper.cpp) models (190–874 MB) can be chosen instead, and are what detects the language automatically.
 
 **Summaries** use [llama.cpp](https://github.com/ggerganov/llama.cpp) with Google's Gemma. It is a 2.6 GB download and needs a similar amount of memory to run, so it wants a recent phone; CallVault states the cost before it downloads anything.
 
@@ -224,7 +224,7 @@ Built on the work of:
 
 - [scrcpy](https://github.com/Genymobile/scrcpy) — the fallback audio-capture server
 - [libadb-android](https://github.com/MuntashirAkon/libadb-android) — the embedded ADB client
-- [whisper.cpp](https://github.com/ggerganov/whisper.cpp) and [llama.cpp](https://github.com/ggerganov/llama.cpp) — on-device transcription and summaries
+- [TinyASR](https://github.com/dkaraush/tinyasr), [whisper.cpp](https://github.com/ggerganov/whisper.cpp) and [llama.cpp](https://github.com/ggerganov/llama.cpp) — on-device transcription and summaries
 - [Gemma](https://ai.google.dev/gemma) by Google — the summarisation model, Apache-2.0, downloaded on request rather than bundled
 
 ## License

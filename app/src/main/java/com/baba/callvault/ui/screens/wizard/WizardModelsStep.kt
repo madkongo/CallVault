@@ -112,6 +112,8 @@ internal fun ModelsStep(
                     onLanguageChange = { chosen ->
                         language = chosen
                         prefs.setTranscriptionLanguage(chosen)
+                        // With TinyASR the language decides which file is downloaded.
+                        modelId = prefs.getTranscriptionModelId()
                     }
                 )
             }

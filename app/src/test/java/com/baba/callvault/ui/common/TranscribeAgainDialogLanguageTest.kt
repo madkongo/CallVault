@@ -48,6 +48,14 @@ class TranscribeAgainDialogLanguageTest {
     }
 
     @Test
+    fun `with TinyASR a pick whose file is not on the phone moves to the setting's language`() {
+        val tiny = TranscriptionModel.TINYASR_HE.id
+        assertEquals("he", TranscribeAgainLanguage.forService("fr", "he", TranscriptionService.ON_DEVICE, tiny, setOf(tiny)))
+        val both = setOf(tiny, TranscriptionModel.TINYASR_FR_DE.id)
+        assertEquals("fr", TranscribeAgainLanguage.forService("fr", "he", TranscriptionService.ON_DEVICE, tiny, both))
+    }
+
+    @Test
     fun `the dialog's picker follows the chosen service and the stored model`() {
         val dialog = SourceBlock.after("ui/common/TranscribeAgainDialog.kt", Regex("""fun TranscribeAgainDialog\("""))
         assertTrue("the picker is not told the chosen engine: $dialog", Regex("""isCloud\s*=\s*service\.isCloud""").containsMatchIn(dialog))

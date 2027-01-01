@@ -14,7 +14,7 @@ import com.baba.callvault.utils.AppLogger
 import java.io.File
 
 /**
- * The Silero voice-activity model that whisper uses to trim dead air, unpacked from the APK.
+ * The Silero voice-activity models that the on-device engines use to trim dead air, unpacked from the APK.
  *
  * **Bundled rather than downloaded.** The speech models are hundreds of megabytes and have to be
  * fetched; this one is 864 KB, which is smaller than several of the PNGs already in the APK. A
@@ -36,6 +36,9 @@ object VadModel {
     /** Name in `assets/` and, unchanged, on disk. The version is in the name deliberately. */
     private const val ASSET_NAME = "ggml-silero-v5.1.2.bin"
 
+    /** The same detector in the ONNX form TinyASR reads, as published with its models. */
+    private const val TINYASR_ASSET_NAME = "silero_vad-tinyasr-0b8ad96c.onnx"
+
     /**
      * Absolute path to the unpacked model, or null if it could not be produced.
      *
@@ -53,13 +56,19 @@ object VadModel {
      * aapt's no-compress list.
      */
     @WorkerThread
-    fun ensureExtracted(context: Context): String? {
-        val destination = File(context.filesDir, ASSET_NAME)
+    fun ensureExtracted(context: Context): String? = ensureExtracted(context, ASSET_NAME)
+
+    /** As [ensureExtracted], for TinyASR, which cuts speech into pieces with it: there null means the run cannot start. */
+    @WorkerThread
+    fun ensureTinyAsrExtracted(context: Context): String? = ensureExtracted(context, TINYASR_ASSET_NAME)
+
+    private fun ensureExtracted(context: Context, assetName: String): String? {
+        val destination = File(context.filesDir, assetName)
         if (destination.isFile && destination.length() > 0) return destination.absolutePath
 
         return try {
-            val partial = File(context.filesDir, "$ASSET_NAME.partial")
-            context.assets.open(ASSET_NAME).use { input ->
+            val partial = File(context.filesDir, "$assetName.partial")
+            context.assets.open(assetName).use { input ->
                 partial.outputStream().use { output -> input.copyTo(output) }
             }
             check(partial.renameTo(destination)) { "could not rename ${partial.name}" }
@@ -68,7 +77,7 @@ object VadModel {
         } catch (e: Exception) {
             // Warn, never throw. Losing VAD costs quality; failing the transcription costs the
             // transcript, and the caller has no way to make this succeed on retry.
-            AppLogger.w(TAG, "VAD model unavailable, decoding without it: ${e.message}")
+            AppLogger.w(TAG, "VAD model $assetName unavailable: ${e.message}")
             null
         }
     }

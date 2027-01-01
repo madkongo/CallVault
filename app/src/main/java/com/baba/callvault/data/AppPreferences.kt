@@ -1229,9 +1229,9 @@ class AppPreferences(context: Context) {
     }
 
     /** Gets the chosen model tier. */
-    fun getTranscriptionModelId(): String =
-        getString(Key.TRANSCRIPTION_MODEL_ID, DefaultsValue.TRANSCRIPTION_MODEL_ID)
-            ?: DefaultsValue.TRANSCRIPTION_MODEL_ID
+    fun getTranscriptionModelId(): String = com.baba.callvault.transcription.model.TranscriptionModelOffer.effectiveId(
+        getStoredTranscriptionModelId() ?: DefaultsValue.TRANSCRIPTION_MODEL_ID, getTranscriptionLanguage())
+    fun getStoredTranscriptionModelId(): String? = getString(Key.TRANSCRIPTION_MODEL_ID)
 
     /** Sets the chosen model tier. */
     fun setTranscriptionModelId(id: String) = setString(Key.TRANSCRIPTION_MODEL_ID, id)

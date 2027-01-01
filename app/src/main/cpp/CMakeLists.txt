@@ -96,8 +96,51 @@ endif()
 
 add_subdirectory(${WHISPER_ROOT} ${CMAKE_CURRENT_BINARY_DIR}/whisper.cpp)
 
-add_library(whispercv SHARED whispercv.cpp)
-target_link_libraries(whispercv whisper ${log-lib})
+# --- On-device transcription (TinyASR) ---
+#
+# A dependency-free Rust library, built from the pinned third_party/hermes-asr submodule: its vendor/tinyasr is
+# upstream tinyasr (https://github.com/dkaraush/tinyasr, whose own repository carries 1.3 GB of models) plus three
+# small fixes for dropped words, kept in that repository's patches/ folder. It picks its dotprod / i8mm kernels at run time.
+#
+# Cargo runs on a copy in the build directory, because it writes a Cargo.lock beside the manifest and would leave the
+# submodule modified. --offline: there is nothing to download, and a build must not start to.
+set(TINYASR_ROOT ${CALLVAULT_REPO_ROOT}/third_party/hermes-asr/vendor/tinyasr)
+set(TINYASR_BUILD ${CMAKE_CURRENT_BINARY_DIR}/tinyasr)
+if(ANDROID_ABI STREQUAL "arm64-v8a")
+    set(TINYASR_TARGET aarch64-linux-android)
+elseif(ANDROID_ABI STREQUAL "x86_64")
+    set(TINYASR_TARGET x86_64-linux-android)
+else()
+    message(FATAL_ERROR "No Rust target is mapped for ABI ${ANDROID_ABI}")
+endif()
+find_program(CARGO cargo HINTS $ENV{CARGO_HOME}/bin $ENV{HOME}/.cargo/bin)
+if(NOT CARGO)
+    message(FATAL_ERROR "cargo not found. Install Rust 1.85+ and run: rustup target add ${TINYASR_TARGET}")
+endif()
+if(NOT EXISTS ${TINYASR_ROOT}/Cargo.toml)
+    message(FATAL_ERROR "third_party/hermes-asr is empty. Run: git submodule update --init --recursive")
+endif()
+set(TINYASR_LIB ${TINYASR_BUILD}/target/${TINYASR_TARGET}/release/libtinyasr.a)
+file(GLOB_RECURSE TINYASR_SOURCES CONFIGURE_DEPENDS ${TINYASR_ROOT}/src/*.rs)
+add_custom_command(
+    OUTPUT ${TINYASR_LIB}
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${TINYASR_ROOT} ${TINYASR_BUILD}/src
+    COMMAND ${CMAKE_COMMAND} -E env
+        "CARGO_TARGET_DIR=${TINYASR_BUILD}/target"
+        "RUSTFLAGS=--remap-path-prefix=${TINYASR_BUILD}=tinyasr"
+        ${CARGO} build --release --offline --lib --features c-api --target ${TINYASR_TARGET}
+        --manifest-path ${TINYASR_BUILD}/src/Cargo.toml
+    DEPENDS ${TINYASR_SOURCES} ${TINYASR_ROOT}/Cargo.toml
+    COMMENT "Building TinyASR for ${TINYASR_TARGET}"
+    VERBATIM)
+add_custom_target(tinyasr_build DEPENDS ${TINYASR_LIB})
+
+# Both engines in one library: they share the abort flag and the progress counter (engine_run.h).
+# zlib is part of the NDK and of every Android; TinyASR's models are published gzipped.
+add_library(whispercv SHARED whispercv.cpp tinyasrcv.cpp)
+add_dependencies(whispercv tinyasr_build)
+target_include_directories(whispercv PRIVATE ${TINYASR_ROOT}/include)
+target_link_libraries(whispercv whisper ${TINYASR_LIB} z ${log-lib})
 
 # --- On-device summarisation (llama.cpp) ---
 #

@@ -59,7 +59,7 @@ class ModelHoldRoundTwoTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val script = QueueTestKit.Script()
     private val model = TranscriptionModel.DEFAULT
-    private val other = TranscriptionModel.entries.first { it != TranscriptionModel.DEFAULT }
+    private val other = TranscriptionModel.entries.first { it != TranscriptionModel.DEFAULT && !it.isTinyAsr }
     private val manager get() = shadowOf(context.getSystemService(NotificationManager::class.java))
     private val asked = mutableListOf<TranscriptionKick.Reason>()
 
@@ -143,6 +143,22 @@ class ModelHoldRoundTwoTest {
 
         assertEquals("a tier that is not installed released a run", 0, TranscriptionHolds.release(context, TranscriptionHolds.Trigger.MODEL_READY))
         assertEquals(1, TranscriptionParking.all(context).size)
+    }
+
+    @Test
+    fun `with TinyASR, choosing a language whose file is already installed asks the held runs again, and they are released`() = runBlocking {
+        val prefs = AppPreferences(context)
+        prefs.setTranscriptionLanguage("fr")
+        prefs.setTranscriptionModelId(TranscriptionModel.TINYASR_FR_DE.id)
+        worker("a.ogg").doWork()
+        install(TranscriptionModel.TINYASR_HE)
+        assertEquals("another language's file released a run", 0, TranscriptionHolds.release(context, TranscriptionHolds.Trigger.MODEL_READY))
+        asked.clear()
+
+        prefs.setTranscriptionLanguage("he")
+
+        assertTrue("no MODEL_READY after the language changed: $asked", TranscriptionKick.Reason.MODEL_READY in asked)
+        assertEquals(1, TranscriptionHolds.release(context, TranscriptionHolds.Trigger.MODEL_READY))
     }
 
     // ---- 2: the race

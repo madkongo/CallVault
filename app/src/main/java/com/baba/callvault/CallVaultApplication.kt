@@ -33,6 +33,7 @@ import com.baba.callvault.system.storage.SyncScheduler
 import com.baba.callvault.summary.SummaryModel
 import com.baba.callvault.transcription.model.ModelRepository
 import com.baba.callvault.transcription.model.TranscriptionModel
+import com.baba.callvault.transcription.model.TranscriptionModelChoice
 import com.baba.callvault.system.updates.UpdateScheduler
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.VoipCaptureController
@@ -109,6 +110,10 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // unchanged for every existing one. Two small prefs reads and one package-info read; nothing after the first start.
         runCatching { com.baba.callvault.system.storage.HideRecordingsDefault.settle(applicationContext) }
             .onFailure { com.baba.callvault.utils.AppLogger.w("CV:HideRecordings", "Could not settle the default: ${it.javaClass.simpleName}") }
+        // A new install starts on TinyASR; one that has or chose a Whisper model keeps it. After the first start: one prefs read
+        // and a stat per Whisper tier.
+        runCatching { TranscriptionModelChoice.settleFirstRun(AppPreferences(applicationContext), ModelRepository.modelsDir(applicationContext)) }
+            .onFailure { com.baba.callvault.utils.AppLogger.w("CV:Transcribe", "Could not settle the speech model: ${it.javaClass.simpleName}") }
         AppLogger.init(applicationContext)
         // BabApps #560: the app-call name marks, loaded off the main thread now so the list never waits for them.
         com.baba.callvault.data.recordings.AppCallNames.install(applicationContext)

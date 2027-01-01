@@ -392,10 +392,14 @@ class TranscriptionRunner(
             fallbackDecodes[settings] = outcome
             return outcome.getOrThrow()
         }
+        // The fallbacks are whisper's decode settings. TinyASR has none, so decoding again would only give the same text.
+        val isTinyAsr = TranscriptionModel.fromId(modelId)?.isTinyAsr == true
+        val hasFallbacks = !isCloud && !isTinyAsr
         suspend fun decodeAll(): List<TranscriptSegment> {
             // small has no Cantonese token; whisper would reject the pin (BabApps item 117).
             check(isCloud || TranscriptionModelOffer.canDecodeId(modelId, language)) {
-                "The small model cannot transcribe $language; pick a large-v3-turbo model"
+                if (isTinyAsr) "$modelId cannot transcribe ${language ?: "without a language"}"
+                else "The small model cannot transcribe $language; pick a large-v3-turbo model"
             }
             val firstStartedAt = SystemClock.elapsedRealtime()
             val first = transcriber.transcribe(
@@ -412,7 +416,7 @@ class TranscriptionRunner(
             // English on two phones with nothing in the pipeline broken. See WrongScriptRetry.
             // Retries get no speaker detector — the first decode already heard the whole file, and
             // feeding it again would count every turn twice.
-            val settled = if (isCloud || !WrongScriptRetry.shouldRetry(first, language, audioMs)) first
+            val settled = if (!hasFallbacks || !WrongScriptRetry.shouldRetry(first, language, audioMs)) first
             else {
                 AppLogger.w(TAG, "Transcript is not in the pinned language's script ($language); decoding again")
                 WrongScriptRetry.recover(first, language, ::decodeFallback)
@@ -422,7 +426,7 @@ class TranscriptionRunner(
             // audio, not a transcript (BabApps item 139). The same fallbacks are tried first; if none
             // gives words, the run FAILS instead of storing the junk as a finished transcript.
             val junk = TranscriptJunk.find(settled) ?: return settled
-            val rescued = if (isCloud || audioMs !in 1..WrongScriptRetry.MAX_RETRY_AUDIO_MS) null
+            val rescued = if (!hasFallbacks || audioMs !in 1..WrongScriptRetry.MAX_RETRY_AUDIO_MS) null
             else TranscriptJunk.recover(language, ::decodeFallback)
             if (rescued != null) {
                 AppLogger.w(TAG, "'$displayName' came back as junk (${junk.forLog}, language ${language ?: "auto"}); a retry gave real words")
@@ -437,7 +441,7 @@ class TranscriptionRunner(
                 "Junk transcript for '$displayName' not saved: ${junk.forLog}, " +
                     "language ${language ?: "auto"}, model $modelId, audio $audioMs ms, " +
                     "peak ${peak?.let { "%.4f".format(Locale.ROOT, it) } ?: "unknown"}, " +
-                    "retried ${if (isCloud || audioMs !in 1..WrongScriptRetry.MAX_RETRY_AUDIO_MS) "no" else "yes"}"
+                    "retried ${if (!hasFallbacks || audioMs !in 1..WrongScriptRetry.MAX_RETRY_AUDIO_MS) "no" else "yes"}"
             )
             throw TranscriptJunk.JunkTranscriptException(junk)
         }

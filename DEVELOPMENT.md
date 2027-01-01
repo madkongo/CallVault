@@ -12,7 +12,8 @@ clean machine (the check for this item is a fresh checkout built by following on
 | Android SDK | platform 36 (`compileSdk 36`), build-tools 36.0.0 | `minSdk` is 30. |
 | NDK | 27.2.12479018 | builds `libaudiohandoff.so`, `whisper.cpp` and `llama.cpp` natives |
 | CMake | 3.22.1 | same native build |
-| Git submodules | `third_party/whisper.cpp`, `third_party/llama.cpp` | `git submodule update --init --recursive` after cloning; without them the native build fails |
+| Rust | 1.85 or newer, with `rustup target add aarch64-linux-android` | builds TinyASR; the crate has no dependencies, so nothing is downloaded |
+| Git submodules | `third_party/whisper.cpp`, `third_party/llama.cpp`, `third_party/hermes-asr` (TinyASR) | `git submodule update --init --recursive` after cloning; without them the native build fails |
 
 Install the SDK pieces with
 `sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"`.
@@ -62,7 +63,7 @@ without hardware acceleration. Scripted phone checks live in `tools/device-check
 | `integrations/adb`, `integrations/scrcpy` | the on-device ADB client, pairing, Shizuku support, scrcpy-based capture |
 | `system` | permissions, storage and Drive copy, updates, diagnostics, health checks |
 | `data` | preferences, recording catalog (Room), transcripts, merge, clips, health state |
-| `transcription`, `summary` | on-device Whisper transcription, cloud transcription (BYOK), llama.cpp summaries |
+| `transcription`, `summary` | on-device TinyASR and Whisper transcription, cloud transcription (BYOK), llama.cpp summaries |
 | `ui` | Compose screens, view models, theme |
 | `utils` | logging (`AppLogger`), file naming, device info, helpers |
 

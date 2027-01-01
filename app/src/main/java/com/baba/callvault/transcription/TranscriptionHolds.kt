@@ -164,8 +164,7 @@ internal object TranscriptionHolds {
     @androidx.annotation.VisibleForTesting
     internal var engineReadyNow: (Context, Parked) -> Boolean = { context, record ->
         val prefs = com.baba.callvault.data.AppPreferences(context)
-        val model = com.baba.callvault.transcription.model.TranscriptionModel.fromId(prefs.getTranscriptionModelId())
-            ?: com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT
+        val model = com.baba.callvault.transcription.model.TranscriptionModelChoice.forRun(context, prefs, record.language)
         val service = record.service?.let { com.baba.callvault.transcription.cloud.TranscriptionService.fromKey(it) }
         TranscriptionEngineChoice.isReady(context, prefs, model, service)
     }
