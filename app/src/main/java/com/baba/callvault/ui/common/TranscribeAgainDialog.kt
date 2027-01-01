@@ -181,7 +181,10 @@ internal object TranscribeAgainLanguage {
      */
     fun forService(current: String, setting: String?, service: TranscriptionService, modelId: String?, installedIds: Set<String>? = null): String {
         val offered = com.baba.callvault.transcription.model.TranscriptionModelOffer
-            .languagesOffered(TranscriptionLabels.LANGUAGE_OPTIONS, modelId, selectedLanguage = null, isCloud = service.isCloud, installedIds = installedIds)
+            .languagesOffered(
+                TranscriptionLabels.LANGUAGE_OPTIONS, modelId, selectedLanguage = null, isCloud = service.isCloud,
+                installedIds = installedIds, keepsSelected = false,
+            )
             .mapTo(HashSet()) { com.baba.callvault.transcription.TranscriptionLanguageChoice.encode(it) }
         val settingKey = com.baba.callvault.transcription.TranscriptionLanguageChoice.encode(setting)
         return when {

@@ -271,10 +271,11 @@ internal object TranscriptionHolds {
         var released = 0
         var modelReleased = 0
         // One readiness answer per service for this whole release: the key check is a Keystore decrypt, and this runs under the lock (BabApps #576 L1).
-        val readyBy = HashMap<String?, Boolean>()
+        // On this phone the run's own language can pick another model file, so there it is one answer per language.
+        val readyBy = HashMap<Pair<String?, String?>, Boolean>()
         // A check that throws counts as not ready for the rest of this release (told once here), so it is not repeated for every held call.
         val ready: (Parked) -> Boolean = { record ->
-            readyBy.getOrPut(record.service) {
+            readyBy.getOrPut(record.service to TranscriptionRouting.languageForModel(app, record.service, record.language)) {
                 runCatching { engineReadyNow(app, record) }.onFailure {
                     AppLogger.w(TAG, "The engine readiness check failed: ${it.javaClass.simpleName}")
                     CallEndLog.record(app, SafeLine.of(MiscLines.TRANSCRIPTION_HELD_CHECK_FAILED, Arg.failure(it)))

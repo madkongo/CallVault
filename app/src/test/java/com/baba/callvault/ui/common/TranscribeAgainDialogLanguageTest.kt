@@ -56,6 +56,14 @@ class TranscribeAgainDialogLanguageTest {
     }
 
     @Test
+    fun `with TinyASR, auto-detect picked for a cloud does not stay when this phone has no whisper model`() {
+        val tiny = TranscriptionModel.TINYASR_HE.id
+        assertEquals("he", TranscribeAgainLanguage.forService(auto, "he", TranscriptionService.ON_DEVICE, tiny, setOf(tiny)))
+        assertEquals(auto, TranscribeAgainLanguage.forService(auto, "he", TranscriptionService.ON_DEVICE, tiny, setOf(tiny, large)))
+        assertEquals(auto, TranscribeAgainLanguage.forService(auto, "he", TranscriptionService.GROQ, tiny, setOf(tiny)))
+    }
+
+    @Test
     fun `the dialog's picker follows the chosen service and the stored model`() {
         val dialog = SourceBlock.after("ui/common/TranscribeAgainDialog.kt", Regex("""fun TranscribeAgainDialog\("""))
         assertTrue("the picker is not told the chosen engine: $dialog", Regex("""isCloud\s*=\s*service\.isCloud""").containsMatchIn(dialog))

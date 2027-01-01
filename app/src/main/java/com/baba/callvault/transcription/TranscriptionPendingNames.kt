@@ -70,11 +70,11 @@ internal object TranscriptionPendingNames : AfterCallPending {
             val name = request.name
             // A named run is a run of that recording; anything else (a sweep, the queue drain, 2.5.1 work whose name only its
             // input data holds) drains the queue's rows.
-            if (name != null) { if (engines.ready(named = true, service = request.service)) named += name } else sweepLive = true
+            if (name != null) { if (engines.ready(named = true, service = request.service, language = request.language)) named += name } else sweepLive = true
         }
         for (held in parkedBefore + parkedAfter) {
             val name = held.displayName
-            if (name != null) { if (engines.ready(named = true, service = held.service)) named += name } else sweepLive = true
+            if (name != null) { if (engines.ready(named = true, service = held.service, language = held.language)) named += name } else sweepLive = true
         }
         if (sweepLive && engines.ready(named = false, service = null)) {
             named += sweepCandidates(context, rows) ?: return unknown(context, LibraryLines.UNKNOWN_STATES_UNREAD)
@@ -92,12 +92,13 @@ internal object TranscriptionPendingNames : AfterCallPending {
      * made, keeps the work held but never ends a hold in the log.
      */
     private class Engines(private val context: Context) {
-        private val answers = HashMap<Pair<Boolean, String?>, TranscriptionCanRun.Answer>()
+        private val answers = HashMap<Triple<Boolean, String?, String?>, TranscriptionCanRun.Answer>()
         val blocking = HashSet<TranscriptionCanRun.Blocker>()
         var anyReady = false
-        fun ready(named: Boolean, service: String?): Boolean {
-            val answer = answers.getOrPut(named to service) {
-                TranscriptionCanRun.check(context, named, service?.let { TranscriptionService.fromKey(it) })
+        fun ready(named: Boolean, service: String?, language: String? = null): Boolean {
+            val modelLanguage = TranscriptionRouting.languageForModel(context, service, language)
+            val answer = answers.getOrPut(Triple(named, service, modelLanguage)) {
+                TranscriptionCanRun.check(context, named, service?.let { TranscriptionService.fromKey(it) }, modelLanguage)
             }
             return when (answer) {
                 TranscriptionCanRun.Answer.Ready -> { anyReady = true; true }

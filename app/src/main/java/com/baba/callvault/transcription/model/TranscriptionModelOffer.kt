@@ -110,6 +110,8 @@ object TranscriptionModelOffer {
      *
      * With TinyASR every language is listed in Settings, where picking one offers its download. A dialog asking about one
      * run passes [installedIds]: there only a language whose file is on the phone can start.
+     *
+     * [keepsSelected] false asks what can really run: null is then auto-detect like any other choice, not "the selected one".
      */
     fun languagesOffered(
         all: List<String?>,
@@ -117,11 +119,12 @@ object TranscriptionModelOffer {
         selectedLanguage: String?,
         isCloud: Boolean = false,
         installedIds: Set<String>? = null,
+        keepsSelected: Boolean = true,
     ): List<String?> {
         val isTinyAsr = TranscriptionModel.fromId(modelId)?.isTinyAsr == true
         return all.filter {
             when {
-                isCloud || it == selectedLanguage -> true
+                isCloud || (keepsSelected && it == selectedLanguage) -> true
                 modelId != null && isTinyAsr -> installedIds == null || effectiveId(modelId, it) in installedIds
                 else -> canDecodeId(modelId, it)
             }

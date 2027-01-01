@@ -19,6 +19,7 @@ import com.baba.callvault.transcription.model.ModelDownloadFailures
 import com.baba.callvault.transcription.model.ModelDownloadWorker
 import com.baba.callvault.transcription.model.ModelTransferWorker
 import com.baba.callvault.transcription.model.TranscriptionModel
+import com.baba.callvault.transcription.model.TranscriptionModelChoice
 import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
@@ -63,10 +64,15 @@ object TranscriptionCanRun {
     fun blocker(context: Context, isNamedRun: Boolean = false, service: TranscriptionService? = null): Blocker? =
         (check(context, isNamedRun, service) as? Answer.Blocked)?.blocker
 
-    /** [isNamedRun] as the worker passes it, [service] the run's own engine (a Transcribe again's), null for the setting. */
-    fun check(context: Context, isNamedRun: Boolean = false, service: TranscriptionService? = null): Answer = runCatching {
+    /**
+     * [isNamedRun] as the worker passes it, [service] the run's own engine (a Transcribe again's), null for the setting, and
+     * [language] the run's own as its request carries it, which decides the model as it does for the worker.
+     */
+    fun check(
+        context: Context, isNamedRun: Boolean = false, service: TranscriptionService? = null, language: String? = null,
+    ): Answer = runCatching {
         val prefs = AppPreferences(context)
-        val model = TranscriptionModel.fromId(prefs.getTranscriptionModelId()) ?: TranscriptionModel.DEFAULT
+        val model = TranscriptionModelChoice.forRun(context, prefs, language)
         when (TranscriptionEngineChoice.choose(context, prefs, model, isNamedRun, serviceOverride = service)) {
             is TranscriptionEngineChoice.Run -> Answer.Ready
             TranscriptionEngineChoice.WaitForModel -> waitingForModel(context, model)

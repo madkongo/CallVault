@@ -161,6 +161,21 @@ class ModelHoldRoundTwoTest {
         assertEquals(1, TranscriptionHolds.release(context, TranscriptionHolds.Trigger.MODEL_READY))
     }
 
+    @Test
+    fun `with TinyASR, a held run whose own language is ready is released whatever the other held languages lack`() = runBlocking {
+        val prefs = AppPreferences(context)
+        prefs.setTranscriptionLanguage("en")
+        prefs.setTranscriptionModelId(TranscriptionModel.TINYASR_EN_RU_UK.id)
+        // On both sides of the runnable one, so neither order lets one language answer for another.
+        listOf("a.ogg" to "fr", "b.ogg" to "he", "c.ogg" to "fr").forEach { (name, language) ->
+            assertTrue(TranscriptionHolds.holdForMissingModel(context, held(name).copy(language = language), TranscriptionRunGate.Kind.TAP))
+        }
+        install(TranscriptionModel.TINYASR_HE)
+
+        assertEquals(1, TranscriptionHolds.release(context, TranscriptionHolds.Trigger.MODEL_READY))
+        assertEquals(setOf("fr"), TranscriptionParking.all(context).map { it.language }.toSet())
+    }
+
     // ---- 2: the race
 
     @Test
