@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transcription_language_auto_hint_tinyasr">Język jest rozpoznawany na początku każdej rozmowy. TinyASR zapisuje tylko pobrane języki, więc pobierz każdy, którego używasz w rozmowach. W jednej rozmowie zapisywany jest jeden język.</string>
+    <string name="transcription_tinyasr_language_to_download">Język do pobrania</string>
+    <string name="transcription_tinyasr_on_phone">Na tym telefonie: %1$s</string>
+    <string name="transcript_failed_language_missing">Nie pobrano języka do transkrypcji: %1$s</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transcription_language_auto_hint_tinyasr">Η γλώσσα εντοπίζεται από την αρχή κάθε κλήσης. Το TinyASR γράφει μόνο τις γλώσσες που έχετε κατεβάσει, γι\' αυτό κατεβάστε κάθε γλώσσα που χρησιμοποιείται στις κλήσεις σας. Γράφει μία γλώσσα ανά κλήση.</string>
+    <string name="transcription_tinyasr_language_to_download">Γλώσσα για λήψη</string>
+    <string name="transcription_tinyasr_on_phone">Σε αυτό το τηλέφωνο: %1$s</string>
+    <string name="transcript_failed_language_missing">Δεν έχει γίνει λήψη της γλώσσας για μεταγραφή: %1$s</string>
+</resources>

@@ -8,8 +8,15 @@
 
 package com.baba.callvault.transcription.model
 
+/** Where the TinyASR files are, at the revision the vendored engine was tested with. */
+private const val TINYASR_URL =
+    "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/"
+
+/** See the note above the TinyASR entries. */
+private const val TINYASR_RTF = 0.15
+
 /**
- * The whisper.cpp models CallVault offers, and nothing else.
+ * The on-device speech models CallVault offers, and nothing else: TinyASR's language files and the whisper.cpp tiers.
  *
  * The spec settled on two tiers after measuring on the OP12: `tiny` and `base` are unusable for
  * Hebrew, and `medium` is dominated by turbo on both quality and speed, so offering them would only
@@ -17,7 +24,7 @@ package com.baba.callvault.transcription.model
  * file may assume how many there are: the catalogue is enumerated with `entries` everywhere,
  * including in the wizard's size note, which used to name two of them by hand.
  *
- * **Every general tier here must be multilingual.** All the languages the app offers have to keep a
+ * **Every general Whisper tier here must be multilingual.** All the languages the app offers have to keep a
  * working option, so a single-language build (`*.en`, or a fine-tune) can never replace a tier, only
  * ever be an addition beside one. Both `large-v3-turbo` quants and `small` are multilingual, which is
  * what makes the choice between them purely one of size, speed and fidelity. A single-language
@@ -40,6 +47,7 @@ package com.baba.callvault.transcription.model
  *                      has actually run one. Used to warn honestly about how long a long call takes.
  * @param language      Null for a general multilingual tier. Otherwise the whisper language code the
  *                      tier was trained for; the picker offers it only while that language is pinned.
+ * @param tinyAsrLanguages Null for a whisper.cpp model. Otherwise a TinyASR file, and the languages it can write.
  *
  * The entries are ordered by **download size**, which is what the picker and the wizard's size note
  * both show, and deliberately not by how good they are — the largest is now also the fastest, so any
@@ -52,8 +60,170 @@ enum class TranscriptionModel(
     override val sha256: String,
     override val sizeBytes: Long,
     val realTimeFactor: Double,
-    val language: String? = null
+    val language: String? = null,
+    val tinyAsrLanguages: Set<String>? = null
 ) : DownloadableModel {
+    /*
+     * TinyASR (https://github.com/dkaraush/tinyasr), the default engine for a pinned language. One 31-40 MB file per
+     * language group instead of one large multilingual file, so the "model" the user picks is TinyASR and the language
+     * decides which file that is: see TranscriptionModelOffer.effectiveId. Each entry lists the languages of ITS group
+     * that the app offers; every language in TranscriptionLanguageChoice.SUPPORTED is in exactly one.
+     *
+     * The URL is pinned to the revision the vendored engine was tested with (third_party/hermes-asr/models.json). The
+     * file stays gzipped on disk, as published, so the digest checked is the published one.
+     *
+     * realTimeFactor is an opening guess, deliberately slow, and is replaced by the phone's own after the first run.
+     */
+    TINYASR_AR(
+        id = "tinyasr-ar",
+        fileName = "ar.tzf.gz",
+        url = TINYASR_URL + "ar.tzf.gz",
+        sha256 = "ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3",
+        sizeBytes = 31_288_180L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("ar")
+    ),
+
+    TINYASR_TR(
+        id = "tinyasr-tr-az",
+        fileName = "tr-az.tzf.gz",
+        url = TINYASR_URL + "tr-az.tzf.gz",
+        sha256 = "8c24de3262e4615cb0734a32be7ebf9e48eaddf60d9a9bfd4f95d16bb0691a78",
+        sizeBytes = 31_313_496L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("tr")
+    ),
+
+    TINYASR_PL(
+        id = "tinyasr-pl-cs-sk",
+        fileName = "pl-cs-sk.tzf.gz",
+        url = TINYASR_URL + "pl-cs-sk.tzf.gz",
+        sha256 = "66ecf9a7b787e9dc77e8b1eb56357e38f309101ea8c531825b34961f8da891fd",
+        sizeBytes = 31_813_763L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("pl")
+    ),
+
+    TINYASR_HI_UR(
+        id = "tinyasr-hi-mr-ur",
+        fileName = "hi-mr-ur.tzf.gz",
+        url = TINYASR_URL + "hi-mr-ur.tzf.gz",
+        sha256 = "e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed",
+        sizeBytes = 31_845_582L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("hi", "ur")
+    ),
+
+    TINYASR_ES_IT_PT(
+        id = "tinyasr-en-es-it-pt",
+        fileName = "en-es-it-pt.tzf.gz",
+        url = TINYASR_URL + "en-es-it-pt.tzf.gz",
+        sha256 = "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20",
+        sizeBytes = 32_201_841L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("es", "it", "pt")
+    ),
+
+    TINYASR_FR_DE(
+        id = "tinyasr-fr-de",
+        fileName = "fr-de.tzf.gz",
+        url = TINYASR_URL + "fr-de.tzf.gz",
+        sha256 = "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226",
+        sizeBytes = 32_274_593L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("fr", "de")
+    ),
+
+    TINYASR_EN_RU_UK(
+        id = "tinyasr-en-ru-uk",
+        fileName = "en-ru-uk.tzf.gz",
+        url = TINYASR_URL + "en-ru-uk.tzf.gz",
+        sha256 = "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53",
+        sizeBytes = 33_400_935L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("en", "ru", "uk")
+    ),
+
+    TINYASR_FA(
+        id = "tinyasr-fa",
+        fileName = "fa.tzf.gz",
+        url = TINYASR_URL + "fa.tzf.gz",
+        sha256 = "88dce8f9af55e337f325834222808017fe5764a35e5a8ac52375b4779808e71f",
+        sizeBytes = 35_815_690L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("fa")
+    ),
+
+    TINYASR_BN(
+        id = "tinyasr-bn",
+        fileName = "bn.tzf.gz",
+        url = TINYASR_URL + "bn.tzf.gz",
+        sha256 = "acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791",
+        sizeBytes = 35_834_382L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("bn")
+    ),
+
+    TINYASR_EL(
+        id = "tinyasr-el",
+        fileName = "el.tzf.gz",
+        url = TINYASR_URL + "el.tzf.gz",
+        sha256 = "d3f8672c1908d2bcc34c92ee33b32ea89deea0c0e94559b923d5b4a7f3cc2361",
+        sizeBytes = 35_845_004L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("el")
+    ),
+
+    TINYASR_VI(
+        id = "tinyasr-vi",
+        fileName = "vi.tzf.gz",
+        url = TINYASR_URL + "vi.tzf.gz",
+        sha256 = "57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe",
+        sizeBytes = 36_794_068L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("vi")
+    ),
+
+    TINYASR_ZH(
+        id = "tinyasr-zh",
+        fileName = "zh.tzf.gz",
+        url = TINYASR_URL + "zh.tzf.gz",
+        sha256 = "533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59",
+        sizeBytes = 37_248_428L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("zh")
+    ),
+
+    TINYASR_HU(
+        id = "tinyasr-hu-fi-et",
+        fileName = "hu-fi-et.tzf.gz",
+        url = TINYASR_URL + "hu-fi-et.tzf.gz",
+        sha256 = "1a9748a89206e1dd0d34111d36e9c26e6ce81118da9258287601adcaaebca353",
+        sizeBytes = 37_774_766L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("hu")
+    ),
+
+    TINYASR_HE(
+        id = "tinyasr-he",
+        fileName = "he.tzf.gz",
+        url = TINYASR_URL + "he.tzf.gz",
+        sha256 = "dcda824d137c690816796803af6dfccaab82beb3a1d9387e446803b12aa2d365",
+        sizeBytes = 37_799_563L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("he")
+    ),
+
+    TINYASR_YUE(
+        id = "tinyasr-yue",
+        fileName = "yue.tzf.gz",
+        url = TINYASR_URL + "yue.tzf.gz",
+        sha256 = "8e7cce5aed5c546930259bb7f0eb5073b72194c2a403775b5b30e00c32fec29e",
+        sizeBytes = 39_728_127L,
+        realTimeFactor = TINYASR_RTF,
+        tinyAsrLanguages = setOf("yue")
+    ),
+
     /** Fast tier. Hebrew comes out as gist rather than clean prose, at roughly real time. */
     SMALL_Q5_1(
         id = "small-q5_1",
@@ -173,9 +343,19 @@ enum class TranscriptionModel(
         realTimeFactor = 1.10
     );
 
+    /** Whether TinyASR runs this file rather than whisper.cpp. */
+    val isTinyAsr: Boolean get() = tinyAsrLanguages != null
+
     companion object {
+        /** The TinyASR file that writes [language], or null (auto-detect included). */
+        fun tinyAsrFor(language: String?): TranscriptionModel? =
+            entries.firstOrNull { language != null && it.tinyAsrLanguages?.contains(language) == true }
+
         /**
-         * The tier chosen when the user has expressed no preference.
+         * The Whisper tier that runs when nothing else is stored.
+         *
+         * It is no longer what a new install starts on: `TranscriptionModelOffer.firstRunId` stores TinyASR there, once.
+         * It stays the fallback for an install with nothing stored, because those already run on it.
          *
          * Best rather than Fast, decided 2026-08-17. Fast produces Hebrew *gist*; Best produces clean
          * Hebrew, and a transcript you cannot trust is not worth the battery it cost. The price is a

@@ -127,9 +127,13 @@ internal object TranscriptionKick {
         val prefs: android.content.SharedPreferences,
     )
 
-    /** The settings that can make an engine ready with nothing else announcing it (BabApps #576): the chosen model tier, the service, the consent. */
+    /**
+     * The settings that can make an engine ready with nothing else announcing it (BabApps #576): the chosen model tier, the
+     * language (with TinyASR it decides which file runs), the service, the consent.
+     */
     private val ENGINE_SETTING_KEYS = setOf(
         com.baba.callvault.data.AppPreferences.Key.TRANSCRIPTION_MODEL_ID.id,
+        com.baba.callvault.data.AppPreferences.Key.TRANSCRIPTION_LANGUAGE.id,
         com.baba.callvault.data.AppPreferences.Key.TRANSCRIPTION_SERVICE.id,
         com.baba.callvault.data.AppPreferences.Key.TRANSCRIPTION_CLOUD_CONSENT.id,
     )

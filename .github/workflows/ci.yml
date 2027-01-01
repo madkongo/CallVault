@@ -47,7 +47,7 @@ jobs:
     timeout-minutes: 100
 
     steps:
-      # whisper.cpp and llama.cpp are submodules and the native CMake build reads them directly.
+      # whisper.cpp, llama.cpp and hermes-asr (TinyASR) are submodules and the native CMake build reads them directly.
       - name: Checkout Repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -81,6 +81,10 @@ jobs:
       - name: Install pinned NDK and CMake
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+
+      # TinyASR (third_party/hermes-asr) is Rust without dependencies. The runner image has rustup and a stable toolchain.
+      - name: Install the Rust target for the native build
+        run: rustup target add aarch64-linux-android
 
       - name: versionCode is not below the shipped floor
         if: matrix.lane == 'build'

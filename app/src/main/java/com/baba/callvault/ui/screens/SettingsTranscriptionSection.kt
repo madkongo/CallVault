@@ -188,8 +188,9 @@ internal fun TranscriptionConfirmRow(preferences: AppPreferences, updateTrigger:
 internal fun TranscriptionModelDownloadRows(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
     val modelId = remember(updateTrigger) { preferences.getTranscriptionModelId() }
     val selectedModel = TranscriptionModel.fromId(modelId) ?: TranscriptionModel.DEFAULT
-    TranscriptionModelRows(
-        model = selectedModel,
+    val language = remember(updateTrigger) { preferences.getTranscriptionLanguage() }
+    TinyAsrLanguagesOr(selectedModel, language, updateTrigger) { shownModel -> TranscriptionModelRows(
+        model = shownModel,
         updateTrigger = updateTrigger,
         onDownload = { model, network -> actions.downloadTranscriptionModel(model, network) },
         onCancel = { actions.cancelTranscriptionModelDownload(it) },
@@ -198,7 +199,7 @@ internal fun TranscriptionModelDownloadRows(preferences: AppPreferences, updateT
         onCancelImport = { actions.cancelModelImport(it) },
         onBackup = { model, uri -> actions.backUpModel(model, uri) },
         onCancelBackup = { actions.cancelModelBackup(it) }
-    )
+    ) }
 }
 
 /** The paragraph saying what the chosen mode means in practice. */
@@ -392,7 +393,11 @@ internal fun TranscriptionLanguageField(
             isCloud = isCloud,
         )
         if (language == null) {
-            HintText(stringResource(R.string.transcription_language_auto_hint))
+            // TinyASR detects the language itself, and needs each language's file; whisper's own detection has other limits.
+            val prefs = AppPreferences(LocalContext.current)
+            val onTinyAsr = !(isCloud ?: prefs.getTranscriptionService().isCloud) &&
+                TranscriptionModel.fromId(modelId ?: prefs.getTranscriptionModelId())?.isTinyAsr == true
+            HintText(stringResource(if (onTinyAsr) R.string.transcription_language_auto_hint_tinyasr else R.string.transcription_language_auto_hint))
         }
     }
 }

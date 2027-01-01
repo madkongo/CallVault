@@ -4,3 +4,6 @@
 [submodule "third_party/llama.cpp"]
 	path = third_party/llama.cpp
 	url = https://github.com/ggml-org/llama.cpp.git
+[submodule "third_party/hermes-asr"]
+	path = third_party/hermes-asr
+	url = https://github.com/NousResearch/hermes-asr.git

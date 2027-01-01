@@ -83,6 +83,11 @@ object ModelRepository {
         return TranscriptionModel.entries.filter { isInstalled(dir, it) }
     }
 
+    /** Whether any whisper.cpp model is here, complete or still downloading. */
+    fun hasWhisperFile(dir: File): Boolean = TranscriptionModel.entries
+        .filterNot { it.isTinyAsr }
+        .any { File(dir, it.fileName).isFile || partFileFor(dir, it).isFile }
+
     /**
      * Whether [file]'s SHA-256 equals [expectedSha256], comparing case-insensitively.
      *

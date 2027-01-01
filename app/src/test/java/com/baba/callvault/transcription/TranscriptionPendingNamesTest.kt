@@ -307,6 +307,26 @@ class TranscriptionPendingNamesTest {
         assertFalse(timeline().contains("transcription can run again"))
     }
 
+    @Test
+    fun `with TinyASR, a run keeps its copy by its own language's file, not by the setting's`() {
+        val prefs = AppPreferences(context)
+        val hebrew = com.baba.callvault.transcription.model.TranscriptionModel.TINYASR_HE
+        val file = java.io.File(com.baba.callvault.transcription.model.ModelRepository.modelsDir(context), hebrew.fileName)
+        modelFile().delete()
+        prefs.setTranscriptionLanguage("en")
+        prefs.setTranscriptionModelId(com.baba.callvault.transcription.model.TranscriptionModel.TINYASR_EN_RU_UK.id)
+        try {
+            java.io.RandomAccessFile(file, "rw").use { it.setLength(hebrew.sizeBytes) }
+            runBlocking {
+                TranscriptionParking.park(context, TranscriptionParking.Parked(A, "fr", true, null, afterCall = false))
+                TranscriptionParking.park(context, TranscriptionParking.Parked(B, "he", true, null, afterCall = false))
+            }
+            assertEquals(setOf(B), names())
+        } finally {
+            file.delete()
+        }
+    }
+
     // ---- G-M3: the race window ----
 
     @Test

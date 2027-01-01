@@ -164,6 +164,8 @@ class ScopedSettingsScreenTest {
         "settings_usb_debugging_shizuku_hint", "settings_usb_debugging_failed", "settings_usb_debugging_call", "settings_usb_debugging_unknown",
         "settings_usb_debugging_on_hint", "settings_usb_debugging_recommended",
         "settings_usb_default_busy", "transcription_language_auto_hint",
+        // The same warning for TinyASR: a language that is not downloaded cannot be written.
+        "transcription_language_auto_hint_tinyasr",
         "settings_wd_left_on_by_setting", "settings_wd_left_on_by_user",
         // Resilient recording is on but this call will not use it: a live status from the engine's own decision (G09-C, N2-080).
         "g09_handoff_not_used_source", "g09_handoff_not_used_paused", "g09_handoff_not_used_wrap",

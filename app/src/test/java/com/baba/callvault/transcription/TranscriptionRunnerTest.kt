@@ -62,6 +62,22 @@ class TranscriptionRunnerTest {
     }
 
     @Test
+    fun a_detected_language_is_stored_with_the_transcript_and_decides_its_script() = runBlocking {
+        catalogued("auto.ogg")
+        val runner = TranscriptionRunner(context) { _, _, _, language, _, _, _ ->
+            assertNull("nothing was pinned", language)
+            RunToken.required().detectedLanguage = "yue"
+            listOf(TranscriptSegment(0L, 1_000L, "电话"))
+        }
+
+        runner.runBatch(MODEL_ID, MODEL_PATH, null, listOf("auto.ogg"))
+
+        val stored = transcript("auto.ogg")
+        assertEquals("yue", stored?.transcript?.language)
+        assertEquals("電話", stored?.segments?.single()?.text)
+    }
+
+    @Test
     fun marks_a_recording_done_and_stores_its_segments() = runBlocking {
         // Arrange
         catalogued("ok.ogg")

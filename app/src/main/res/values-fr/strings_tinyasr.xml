@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transcription_language_auto_hint_tinyasr">La langue est détectée au début de chaque appel. TinyASR ne peut écrire que les langues téléchargées : téléchargez donc toutes celles utilisées dans vos appels. Une seule langue est écrite par appel.</string>
+    <string name="transcription_tinyasr_language_to_download">Langue à télécharger</string>
+    <string name="transcription_tinyasr_on_phone">Sur ce téléphone : %1$s</string>
+    <string name="transcript_failed_language_missing">Langue non téléchargée pour la transcription : %1$s</string>
+</resources>

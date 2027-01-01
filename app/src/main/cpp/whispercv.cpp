@@ -17,6 +17,7 @@
 #include <string>
 #include "whisper.h"
 #include "ggml-backend.h"
+#include "engine_run.h"
 #include "jni_utf8.h"
 
 static inline whisper_context *ctx_of(jlong p) {
@@ -52,7 +53,7 @@ static void ensure_backends(const char *lib_dir) {
 // until the run finished on its own — minutes on a short call, hours on a long one — with the row
 // still showing a spinner the whole time. whisper calls abort_callback before each ggml computation,
 // so returning true here ends the run in a fraction of a second.
-static std::atomic<bool> g_abort{false};
+std::atomic<bool> g_abort{false};
 
 // transcribe's own return codes, outside whisper_full's range (it returns small negatives).
 static constexpr jint WHISPERCV_ABORTED_AT_ENTRY = -100;
@@ -65,7 +66,7 @@ static constexpr jint WHISPERCV_NO_AUDIO = -101;
  * AttachCurrentThread, and the UI reads this on a tick it already runs. An int is atomic and the
  * reader only ever wants the latest value, so there is nothing to synchronise.
  */
-static std::atomic<int> g_progress{0};
+std::atomic<int> g_progress{0};
 
 /** Total audio length of the run in progress, so a segment's end time can be turned into a share. */
 static std::atomic<int64_t> g_total_ms{0};

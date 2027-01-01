@@ -14,19 +14,27 @@ CallVault remains licensed under GPL-3.0. Source: this repository.
 ## Bundled third-party code
 
 CallVault's native transcription and summary engines are built from these projects, which are included as source in
-`third_party/` and compiled into the app. Both are redistributed under the MIT licence; whisper.cpp includes the
-ggml tensor library.
+`third_party/` and compiled into the app. whisper.cpp and llama.cpp are redistributed under the MIT licence and include
+the ggml tensor library; TinyASR is redistributed under the Apache License 2.0.
 
 - whisper.cpp — Copyright (c) 2023-2026 The ggml authors — MIT licence (https://github.com/ggml-org/whisper.cpp)
 - llama.cpp — Copyright (c) 2023-2026 The ggml authors — MIT licence (https://github.com/ggml-org/llama.cpp)
+- TinyASR — Copyright the TinyASR authors — Apache License 2.0 (https://github.com/dkaraush/tinyasr), built from the
+  patched source in hermes-asr (https://github.com/NousResearch/hermes-asr, Apache License 2.0), whose `patches/`
+  folder holds the changes
 
-The licence texts are in `third_party/whisper.cpp/LICENSE` and `third_party/llama.cpp/LICENSE`.
+The licence texts are in `third_party/whisper.cpp/LICENSE`, `third_party/llama.cpp/LICENSE` and
+`third_party/hermes-asr/vendor/tinyasr/LICENSE`.
 
 ## Bundled third-party model weights
 
 `app/src/main/assets/ggml-silero-v5.1.2.bin` is the Silero voice-activity-detection
 model, converted to ggml format. It is used to trim non-speech audio before
 transcription and is redistributed here under the MIT licence.
+`app/src/main/assets/silero_vad-tinyasr-0b8ad96c.onnx` is the same model in ONNX form, as published with the
+TinyASR models (https://huggingface.co/TelegramMessenger/TinyASR), for the TinyASR engine.
+`app/src/main/assets/tinylid-40237963.bin` is TinyASR's spoken-language detector, a small classifier on the encoder of
+OpenAI's Whisper tiny (MIT licence), as published with the same models under the Apache License 2.0.
 
 - Silero VAD — Copyright (c) 2024 Silero Team — MIT licence
   (https://github.com/snakers4/silero-vad)

@@ -121,6 +121,9 @@ class RunToken(
     /** How many passes of this run came from a checkpoint (G10 §4.4): > 0 means resumed, so its speed is not learned (M8). */
     @Volatile var resumedPasses: Int = 0
 
+    /** The language TinyASR's "Detect automatically" heard, or null: the text is in it although the request named none. */
+    @Volatile var detectedLanguage: String? = null
+
     val interrupt: Interrupt? get() = state.get()
     val isInterrupted: Boolean get() = state.get() != null
     val isTerminal: Boolean get() = state.get()?.isTerminal == true

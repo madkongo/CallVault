@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transcription_language_auto_hint_tinyasr">প্রতিটি কলের শুরু থেকে ভাষা শনাক্ত করা হয়। TinyASR শুধু ডাউনলোড করা ভাষাই লিখতে পারে, তাই আপনার কলে ব্যবহৃত প্রতিটি ভাষা ডাউনলোড করুন। এটি প্রতি কলে একটি ভাষাই লেখে।</string>
+    <string name="transcription_tinyasr_language_to_download">ডাউনলোড করার ভাষা</string>
+    <string name="transcription_tinyasr_on_phone">এই ফোনে আছে: %1$s</string>
+    <string name="transcript_failed_language_missing">ট্রান্সক্রিপশনের জন্য ভাষাটি ডাউনলোড করা নেই: %1$s</string>
+</resources>

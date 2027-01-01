@@ -70,6 +70,19 @@ object TranscriptionRouting {
     }
 
     /**
+     * As above for a run on [model], which a language picked for that run alone may have changed
+     * ([com.baba.callvault.transcription.model.TranscriptionModelChoice.forRun]).
+     */
+    fun runCost(prefs: AppPreferences, service: TranscriptionService, model: TranscriptionModel): TranscriptionEstimate.RunCost =
+        if (service.isCloud) CLOUD_RUN_COST else prefs.getRunCost(model)
+
+    /** [language] when it can decide which model a run on [service] (a key; null: the setting's) needs, else null: a cloud needs none. */
+    fun languageForModel(context: Context, service: String?, language: String?): String? {
+        val engine = service?.let { TranscriptionService.fromKey(it) } ?: AppPreferences(context).getTranscriptionService()
+        return language.takeUnless { engine.isCloud }
+    }
+
+    /**
      * The engines a "transcribe again" (#72) can use now: this phone when its model is installed, and every
      * cloud service already set up (address, key and the user's consent to send). The setting comes first.
      */

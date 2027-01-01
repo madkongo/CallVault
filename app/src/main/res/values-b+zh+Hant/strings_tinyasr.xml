@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transcription_language_auto_hint_tinyasr">語言會根據每通通話的開頭判斷。TinyASR 只能寫出已下載的語言，請下載通話中會用到的每種語言。每通通話只會以一種語言轉寫。</string>
+    <string name="transcription_tinyasr_language_to_download">要下載的語言</string>
+    <string name="transcription_tinyasr_on_phone">此手機上已有：%1$s</string>
+    <string name="transcript_failed_language_missing">尚未下載轉寫所需的語言：%1$s</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transcription_language_auto_hint_tinyasr">Мова визначається за початком кожного дзвінка. TinyASR записує лише завантажені мови, тому завантажте всі, якими ви розмовляєте телефоном. Для одного дзвінка використовується одна мова.</string>
+    <string name="transcription_tinyasr_language_to_download">Мова для завантаження</string>
+    <string name="transcription_tinyasr_on_phone">На цьому телефоні: %1$s</string>
+    <string name="transcript_failed_language_missing">Мову для розшифрування не завантажено: %1$s</string>
+</resources>

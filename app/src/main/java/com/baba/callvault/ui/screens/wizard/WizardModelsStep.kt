@@ -109,9 +109,12 @@ internal fun ModelsStep(
             ) {
                 TranscriptionLanguageField(
                     language = language,
+                    modelId = modelId,
                     onLanguageChange = { chosen ->
                         language = chosen
                         prefs.setTranscriptionLanguage(chosen)
+                        // With TinyASR the language decides which file is downloaded.
+                        modelId = prefs.getTranscriptionModelId()
                     }
                 )
             }
@@ -133,8 +136,8 @@ internal fun ModelsStep(
             }
 
             SettingsSubHeader(stringResource(R.string.settings_section_transcription))
-            TranscriptionModelRows(
-                model = selectedModel,
+            TinyAsrLanguagesOr(selectedModel, language, updateTrigger) { shownModel -> TranscriptionModelRows(
+                model = shownModel,
                 updateTrigger = updateTrigger,
                 onDownload = onDownloadModel,
                 onCancel = onCancelModelDownload,
@@ -142,7 +145,7 @@ internal fun ModelsStep(
                 // No backup in setup: a fresh install has nothing to save yet.
                 onImport = onImportModel,
                 onCancelImport = onCancelModelImport
-            )
+            ) }
         }
 
         // The rows are the summariser's own, so the requirements dialog (3.46 GB to download, about
