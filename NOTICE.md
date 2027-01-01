@@ -33,6 +33,8 @@ model, converted to ggml format. It is used to trim non-speech audio before
 transcription and is redistributed here under the MIT licence.
 `app/src/main/assets/silero_vad-tinyasr-0b8ad96c.onnx` is the same model in ONNX form, as published with the
 TinyASR models (https://huggingface.co/TelegramMessenger/TinyASR), for the TinyASR engine.
+`app/src/main/assets/tinylid-40237963.bin` is TinyASR's spoken-language detector, a small classifier on the encoder of
+OpenAI's Whisper tiny (MIT licence), as published with the same models under the Apache License 2.0.
 
 - Silero VAD — Copyright (c) 2024 Silero Team — MIT licence
   (https://github.com/snakers4/silero-vad)

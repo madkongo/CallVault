@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TinyASR with "Detect automatically". -->
+<resources>
+    <!-- Under "Detect automatically" when the TinyASR model is selected. -->
+    <string name="transcription_language_auto_hint_tinyasr">The language is worked out from the start of each call. TinyASR can only write the languages you have downloaded, so download each one your calls use. It writes one language per call.</string>
+    <!-- The label of a language list; the rows under it download or delete that language. -->
+    <string name="transcription_tinyasr_language_to_download">Language to download</string>
+    <!-- %1$s is a list of language names. -->
+    <string name="transcription_tinyasr_on_phone">On this phone: %1$s</string>
+    <!-- On the row of a call that failed; %1$s is the language spoken in it. -->
+    <string name="transcript_failed_language_missing">Language not downloaded for transcription: %1$s</string>
+</resources>

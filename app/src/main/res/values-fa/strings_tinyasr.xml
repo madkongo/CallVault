@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transcription_language_auto_hint_tinyasr">زبان از ابتدای هر تماس تشخیص داده می‌شود. TinyASR فقط زبان‌هایی را می‌نویسد که دانلود کرده‌اید، پس هر زبانی را که در تماس‌هایتان به کار می‌رود دانلود کنید. برای هر تماس یک زبان نوشته می‌شود.</string>
+    <string name="transcription_tinyasr_language_to_download">زبان برای دانلود</string>
+    <string name="transcription_tinyasr_on_phone">روی این گوشی: %1$s</string>
+    <string name="transcript_failed_language_missing">زبان لازم برای رونویسی دانلود نشده است: %1$s</string>
+</resources>

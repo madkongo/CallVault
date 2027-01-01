@@ -320,7 +320,7 @@ object TranscriptionEngine {
     }
 
     private fun transcribeHeld(
-        token: RunToken, context: Context, uri: Uri, modelPath: String, language: String?, prompt: String?,
+        token: RunToken, context: Context, uri: Uri, givenModelPath: String, givenLanguage: String?, prompt: String?,
         settings: DecodeSettings, speakers: OfflineSpeakerLabeller?,
     ): List<TranscriptSegment> {
         // The handover in (r2 M1): this run becomes the holder, the native flag is cleared once, and this run's own sticky
@@ -355,8 +355,17 @@ object TranscriptionEngine {
         lastSetupMs = 0L
         val setupStartedAt = SystemClock.elapsedRealtime()
         val libDir = context.applicationInfo.nativeLibraryDir
-        val isTinyAsr = TranscriptionModel.entries.any { it.isTinyAsr && it.fileName == File(modelPath).name }
+        val isTinyAsr = TranscriptionModel.entries.any { it.isTinyAsr && it.fileName == File(givenModelPath).name }
         val threads = preferredThreadCount()
+        // TinyASR is told the language, so "Detect automatically" listens to the start of the call first. The answer can
+        // name another of its files than the one the run was given. No speech at all: nothing was recognised.
+        val detected = if (!isTinyAsr || givenLanguage != null) null else {
+            val choice = TinyAsrLanguage.detect(context, uri, length, threads.coerceAtMost(TINYASR_MAX_THREADS)) { token.isInterrupted }
+            choice as? TinyAsrLanguage.Found ?: return emptyList()
+        }
+        token.detectedLanguage = detected?.language
+        val language = detected?.language ?: givenLanguage
+        val modelPath = detected?.let { TinyAsrLanguage.pathOf(it.model, givenModelPath) } ?: givenModelPath
         val ptr = if (isTinyAsr) {
             loadTinyAsr(context, modelPath, threads)
         } else {

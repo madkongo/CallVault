@@ -103,7 +103,7 @@ object ClipTranscriber {
                 null -> {
                     // Pinned Cantonese is stored in Hong Kong Traditional, like a whole call (BabApps item 117).
                     // ...and pinned Chinese on a Hong Kong / Taiwan phone or app (BabApps item 125).
-                    val conversion = ChineseScript.forTranscript(language, ChineseScript.effectiveLocale())
+                    val conversion = ChineseScript.forTranscript(language ?: token.detectedLanguage, ChineseScript.effectiveLocale())
                     val lines = segments.map {
                         ClipLine(it.startMs, it.endMs, ChineseScript.convert(it.text, conversion))
                     }

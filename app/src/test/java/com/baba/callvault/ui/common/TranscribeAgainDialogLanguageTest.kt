@@ -56,10 +56,9 @@ class TranscribeAgainDialogLanguageTest {
     }
 
     @Test
-    fun `with TinyASR, auto-detect picked for a cloud does not stay when this phone has no whisper model`() {
+    fun `with TinyASR, auto-detect stays when one of its files is on the phone`() {
         val tiny = TranscriptionModel.TINYASR_HE.id
-        assertEquals("he", TranscribeAgainLanguage.forService(auto, "he", TranscriptionService.ON_DEVICE, tiny, setOf(tiny)))
-        assertEquals(auto, TranscribeAgainLanguage.forService(auto, "he", TranscriptionService.ON_DEVICE, tiny, setOf(tiny, large)))
+        assertEquals(auto, TranscribeAgainLanguage.forService(auto, "he", TranscriptionService.ON_DEVICE, tiny, setOf(tiny)))
         assertEquals(auto, TranscribeAgainLanguage.forService(auto, "he", TranscriptionService.GROQ, tiny, setOf(tiny)))
     }
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transcription_language_auto_hint_tinyasr">Ngôn ngữ được nhận diện từ phần đầu mỗi cuộc gọi. TinyASR chỉ viết được những ngôn ngữ bạn đã tải xuống, vì vậy hãy tải mọi ngôn ngữ dùng trong các cuộc gọi của bạn. Mỗi cuộc gọi chỉ được viết bằng một ngôn ngữ.</string>
+    <string name="transcription_tinyasr_language_to_download">Ngôn ngữ cần tải xuống</string>
+    <string name="transcription_tinyasr_on_phone">Trên điện thoại này: %1$s</string>
+    <string name="transcript_failed_language_missing">Chưa tải ngôn ngữ để chép lời: %1$s</string>
+</resources>

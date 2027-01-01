@@ -7,8 +7,11 @@ All notable changes to CallVault are documented here. The format is based on
 
 ### Added
 - **TinyASR for on-device transcription.** New installs transcribe with TinyASR: one 31-40 MB model for the chosen language
-  instead of a Whisper model of 190-874 MB, and many times faster. Whisper stays under Settings ▸ Transcription ▸ Model, and is
-  still what runs with "Detect automatically". An install that already uses a Whisper model keeps it.
+  instead of a Whisper model of 190-874 MB, and many times faster. Whisper stays under Settings ▸ Transcription ▸ Model, and an
+  install that already uses a Whisper model keeps it.
+- **"Detect automatically" with TinyASR.** The start of each call decides its language, and that language's model writes it.
+  Download each language your calls use; a call in one that is not downloaded fails with its name, rather than being written
+  in the wrong language.
 
 ## [2.5.3] — 2026-12-28
 

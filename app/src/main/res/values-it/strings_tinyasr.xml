@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transcription_language_auto_hint_tinyasr">La lingua viene rilevata dall\'inizio di ogni chiamata. TinyASR può scrivere solo le lingue scaricate, quindi scarica tutte quelle usate nelle tue chiamate. Scrive una sola lingua per chiamata.</string>
+    <string name="transcription_tinyasr_language_to_download">Lingua da scaricare</string>
+    <string name="transcription_tinyasr_on_phone">Su questo telefono: %1$s</string>
+    <string name="transcript_failed_language_missing">Lingua non scaricata per la trascrizione: %1$s</string>
+</resources>

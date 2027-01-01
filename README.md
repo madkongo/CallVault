@@ -64,7 +64,7 @@ Recordings are Opus in an `.ogg` file at 24 kbps by default (AAC/`.m4a` also ava
 
 Both run on the phone, on the CPU, with no account and no network.
 
-**Transcription** uses [TinyASR](https://github.com/dkaraush/tinyasr) by default: one 31–40 MB model per language group, downloaded once. [whisper.cpp](https://github.com/ggerganov/whisper.cpp) models (190–874 MB) can be chosen instead, and are what detects the language automatically.
+**Transcription** uses [TinyASR](https://github.com/dkaraush/tinyasr) by default: one 31–40 MB model per language group, downloaded once. [whisper.cpp](https://github.com/ggerganov/whisper.cpp) models (190–874 MB) can be chosen instead. With "Detect automatically", TinyASR works out the language from the start of each call and uses that language's model, which must be downloaded.
 
 **Summaries** use [llama.cpp](https://github.com/ggerganov/llama.cpp) with Google's Gemma. It is a 2.6 GB download and needs a similar amount of memory to run, so it wants a recent phone; CallVault states the cost before it downloads anything.
 

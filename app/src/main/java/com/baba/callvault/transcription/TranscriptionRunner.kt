@@ -398,7 +398,7 @@ class TranscriptionRunner(
         suspend fun decodeAll(): List<TranscriptSegment> {
             // small has no Cantonese token; whisper would reject the pin (BabApps item 117).
             check(isCloud || TranscriptionModelOffer.canDecodeId(modelId, language)) {
-                if (isTinyAsr) "$modelId cannot transcribe ${language ?: "without a language"}"
+                if (isTinyAsr) "$modelId cannot transcribe $language"
                 else "The small model cannot transcribe $language; pick a large-v3-turbo model"
             }
             val firstStartedAt = SystemClock.elapsedRealtime()
@@ -478,7 +478,7 @@ class TranscriptionRunner(
                 // Pinned Cantonese is written in Hong Kong Traditional whatever whisper (or a cloud
                 // service) answered in; every other language is stored as it came (BabApps item 117).
                 // Pinned Chinese on a zh-HK / zh-TW / zh-Hant phone or app likewise (BabApps item 125); zh-CN never.
-                val conversion = ChineseScript.forTranscript(language, ChineseScript.effectiveLocale())
+                val conversion = ChineseScript.forTranscript(language ?: token.detectedLanguage, ChineseScript.effectiveLocale())
                 val segments = if (conversion == null) decoded else decoded.map { ChineseScript.convert(it, conversion) }
                 // BEFORE `labelled()`, which reads the turns straight back out to put a speaker on
                 // each segment. Storing them after -- where this first went -- left the turns in the
@@ -500,7 +500,7 @@ class TranscriptionRunner(
                 val stored = try {
                     withContext(NonCancellable) {
                         RunStore.store(context, token, labelled) { at ->
-                            TranscriptEntry(displayName, TranscriptState.DONE, modelId, language, at, null)
+                            TranscriptEntry(displayName, TranscriptState.DONE, modelId, language ?: token.detectedLanguage, at, null)
                         }
                     }
                 } catch (e: CancellationException) {

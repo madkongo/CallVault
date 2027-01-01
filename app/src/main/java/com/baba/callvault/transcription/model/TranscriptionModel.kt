@@ -347,12 +347,12 @@ enum class TranscriptionModel(
     val isTinyAsr: Boolean get() = tinyAsrLanguages != null
 
     companion object {
-        /** The TinyASR file that writes [language], or null (auto-detect included: TinyASR must be told the language). */
+        /** The TinyASR file that writes [language], or null (auto-detect included). */
         fun tinyAsrFor(language: String?): TranscriptionModel? =
             entries.firstOrNull { language != null && it.tinyAsrLanguages?.contains(language) == true }
 
         /**
-         * The Whisper tier that runs when nothing else is stored, and whenever TinyASR cannot (auto-detect).
+         * The Whisper tier that runs when nothing else is stored.
          *
          * It is no longer what a new install starts on: `TranscriptionModelOffer.firstRunId` stores TinyASR there, once.
          * It stays the fallback for an install with nothing stored, because those already run on it.

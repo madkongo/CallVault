@@ -22,8 +22,15 @@ object TinyAsrNative {
     external fun free(ptr: Long)
 
     /**
-     * Recognises [audio] (16 kHz mono float in [-1, 1]) in [language], which the model must have: TinyASR never guesses.
+     * Recognises [audio] (16 kHz mono float in [-1, 1]) in [language], which the model must have: TinyASR never guesses
+     * ([detectLanguage] does, before it).
      * @return the words as [TinyAsrWords] reads them, or null when the pass was aborted or failed.
      */
     external fun transcribe(ptr: Long, audio: FloatArray, language: String): String?
+
+    /**
+     * Which of [candidates] (comma-separated codes) is spoken in [audio] (16 kHz mono float), from its first 30 s of speech.
+     * @return the code and its probability in thousandths ("he 973"), "" when there is no speech, or null when it failed.
+     */
+    external fun detectLanguage(detectorPath: String, vadPath: String, audio: FloatArray, candidates: String, threads: Int): String?
 }

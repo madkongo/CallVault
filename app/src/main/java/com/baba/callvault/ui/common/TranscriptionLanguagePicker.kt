@@ -110,6 +110,7 @@ internal fun rememberInstalledModelIds(): Set<String>? {
  * @param isCloud whether a cloud service transcribes, in which case nothing is hidden; null reads the stored service.
  * @param installedIds for a language picked for one run only: the models on the phone, so only a language that can start
  *   is listed ([TranscriptionModelOffer.languagesOffered]); null where the choice is a setting.
+ * @param withAuto false leaves auto-detect out, where one language must be named.
  */
 @Composable
 fun TranscriptionLanguagePicker(
@@ -120,6 +121,7 @@ fun TranscriptionLanguagePicker(
     modelId: String? = null,
     isCloud: Boolean? = null,
     installedIds: Set<String>? = null,
+    withAuto: Boolean = true,
 ) {
     // Cantonese is hidden while the small model is selected: small cannot decode it (BabApps item 117) - but
     // only for on-device runs; the cloud service decodes it (review C159).
@@ -130,7 +132,7 @@ fun TranscriptionLanguagePicker(
     val items = LanguageSearch.itemsFor(
         TranscriptionLabels.sortLanguageOptions(
             TranscriptionModelOffer.languagesOffered(
-                TranscriptionLabels.LANGUAGE_OPTIONS,
+                TranscriptionLabels.LANGUAGE_OPTIONS.filter { withAuto || it != null },
                 effectiveModelId,
                 selectedKey.takeIf { it != TranscriptionLanguageChoice.AUTO },
                 effectiveIsCloud,

@@ -8,11 +8,13 @@
 #include <zlib.h>
 #include <algorithm>
 #include <cstdio>
+#include <memory>
 #include <string>
 #include <vector>
 #include "engine_run.h"
 #include "jni_utf8.h"
 #include "tinyasr.h"
+#include "tinylid.h"
 
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, "CV:TinyAsr", __VA_ARGS__)
 
@@ -126,6 +128,41 @@ Java_com_baba_callvault_transcription_TinyAsrNative_transcribe(JNIEnv *env, jobj
     g_progress.store(100, std::memory_order_relaxed);
     // Never NewStringUTF the engine's bytes directly: see jni_utf8.h.
     return env->NewStringUTF(to_modified_utf8(out.c_str()).c_str());
+}
+
+// Which of [candidates] (comma-separated codes) is spoken: "<code> <probability in thousandths>", "" when there is no
+// speech, null when a file could not be read or the audio could not be judged. Hears the first 30 s of speech. The model
+// is small (4 MB) and asked once or twice per recording, so it is not kept between calls.
+JNIEXPORT jstring JNICALL
+Java_com_baba_callvault_transcription_TinyAsrNative_detectLanguage(JNIEnv *env, jobject, jstring detector_path,
+                                                                   jstring vad_path, jfloatArray audio,
+                                                                   jstring candidates, jint threads) {
+    const std::vector<uint8_t> model = read_file(string_of(env, detector_path).c_str());
+    const std::vector<uint8_t> vad = read_file(string_of(env, vad_path).c_str());
+    const std::unique_ptr<TinylidModel, decltype(&tinylid_free)> lid(tinylid_load(model.data(), model.size()),
+                                                                     tinylid_free);
+    if (lid == nullptr || tinylid_set_vad(lid.get(), vad.data(), vad.size()) != 0) {
+        LOGW("could not load the language detector");
+        return nullptr;
+    }
+    tinylid_set_threads(lid.get(), static_cast<uint32_t>(std::max(1, threads)));
+
+    const jsize n = env->GetArrayLength(audio);
+    jfloat *samples = env->GetFloatArrayElements(audio, nullptr);
+    if (samples == nullptr) return nullptr;  // an OutOfMemoryError is pending
+    char language[32] = "";
+    float p = 0.0f;
+    const int32_t found = tinylid_detect(lid.get(), samples, static_cast<size_t>(n), string_of(env, candidates).c_str(),
+                                         language, sizeof language, &p);
+    env->ReleaseFloatArrayElements(audio, samples, JNI_ABORT);
+    if (found < 0) {
+        LOGW("could not judge the language");
+        return nullptr;
+    }
+    // Thousandths, so the number never depends on the locale's decimal separator.
+    const std::string out =
+        found == 0 ? std::string() : std::string(language) + ' ' + std::to_string(static_cast<int>(p * 1000.0f));
+    return env->NewStringUTF(out.c_str());
 }
 
 }
